@@ -2457,9 +2457,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   not write `outputs.json` of the harness home. This needs a qory that writes `outputs.json`.
 - Two faults of the factory's machinery no longer reach the member: a checks script that
   cannot run, is refused or exits with 2 or 3, and an `outputs.json` beside the inputs file
-  that is missing or cannot be read, when `qory.outbox` is a folder that end can write to.
-  The end check then writes `fault.json` with one reason line to the outbox, in place of an
-  `escalate` verdict, and qory ends the run as a fault of the harness. An inputs file that is
+  that is missing, cannot be read or is no list of outputs, when `qory.outbox` is a folder
+  that end can write to. The end check then writes `fault.json` with one reason line to the
+  outbox, in place of an `escalate` verdict, and qory ends the run as a fault of the harness.
+  The end gate writes it too when the end check itself crashes or exits 2 or 3. After writing
+  `fault.json`, the session runs `checks.cjs end` itself, so the stop reaches qory on a
+  runtime with no end hook. When the outbox folder takes no `fault.json`, end escalates with
+  the reason as the one point. An inputs file that is
   no JSON object, or an outbox folder that end cannot use, still escalates with points, as
   do an agent's drafts that fail the end check 3 times. This needs a qory that reads
   `fault.json`.
@@ -3746,6 +3750,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `points.json` read as left over, and end dropped its points. With `QORY_SESSION` set, end
   records in `.reports/end.json` the newest verdict version that each session saw, also one
   it stored itself, and counts no version recorded for another session.
+- With `QORY_SESSION` set, a `points.json` that an earlier session left beside its `passed`
+  counts for nothing in a later session while it is unchanged, a failed verdict lookup is a
+  finding that asks to run end again, and end runs one `work-item show` per call, so it ends
+  within the end gate's time.
+- `step begin` finds each step's agent file where qory writes it for every runtime,
+  Copilot's `.agent.md` included, from one table of runtimes. From `.agents` it reads only
+  the harness home, never the checkout's folders.
+- `panel` starts a member for a folder of the change, such as `docs/guides/` or
+  `docs/guides`, when one of the member's paths can match a file below that folder.
+- A broken `step-roles.json` gives its cause: not valid JSON, not a JSON object, larger than
+  64 KiB, not a regular file, or an entry with no skill name or list of roles.
 - After a writer start on review claims alone, when the drafts are the same as their newest
   version, no review of that draft follows and each claim stays open. In Shape, a claim
   starts a follow of its workflow once per run. Before, a claim that no reviewer could check

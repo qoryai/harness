@@ -97,9 +97,10 @@
 // platform: end checks only that file, {"reason": "<one line of 1 to 500 characters>"} with no
 // other member, writes it to the outbox folder of qory.outbox, runs no verdict and exits 0. A
 // fault.json in another form is a finding, until the third check, which writes a fixed reason
-// and exits 0. When outputs.json beside that file is missing or cannot be read, and
-// qory.outbox is a folder that end can write to, end writes fault.json there, runs no
-// verdict and exits 0. An inputs file that is no JSON object, or a qory.outbox that is no
+// and exits 0. When outputs.json beside that file is missing, cannot be read or is not a
+// list of outputs, and qory.outbox is a folder that end can write to, end writes fault.json
+// there, runs no verdict and exits 0. The end gate writes it too when end itself crashes or
+// exits 2 or 3. An inputs file that is no JSON object, or a qory.outbox that is no
 // such folder, is a finding as any other: the run still escalates. With points.json,
 // and in every call when QORY_SESSION is set, it runs `work-item show` for the run's id and
 // `artifact pull verdict`. The verdict of the session is the newest version in the pulled
