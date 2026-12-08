@@ -89,8 +89,7 @@ run whose input file has no `target`.
 
 3. Run `step begin` for the step `checks` of the workflow `write-acceptance-checks`, as "The
    build ledger" lists. Its files are the `acceptance-criteria.json` of the newest version
-   that the pull wrote, the build plan of step 2, the `SKILL.md` of this skill and the agent
-   file of ${qory:agents/check-writer}. With "Replay checks", start no agent and
+   that the pull wrote and the build plan of step 2. With "Replay checks", start no agent and
    push nothing: the checks are locked, so go to "The end".
 4. Write the Files of step 2 to `<folder>/.notes/acceptance-check-writer-files.txt`,
    one path per line, and run `notes` for the writer with `--files`, as "Notes in a start"

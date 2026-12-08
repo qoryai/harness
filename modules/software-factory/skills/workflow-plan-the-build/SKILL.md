@@ -34,8 +34,7 @@ of a run whose input file has no `target`.
 2. Run `step begin` for the step `plan` of the workflow `plan-the-build`, as "The build
    ledger" lists. Its files are the `acceptance-criteria.json` of the target version,
    `<folder>/acceptance-criteria/main/v<T>/acceptance-criteria.json`, and, when the work
-   item has one, the `spec.md` that the pull wrote, the `SKILL.md` of this skill and the
-   agent file of ${qory:agents/planner}. `<T>` is the `target` of
+   item has one, the `spec.md` that the pull wrote. `<T>` is the `target` of
    `.qory/build/changes.json` in the working folder, which `changes` wrote: the criteria
    version that the checks script reads the build plan against. After the line "Full run:",
    that file has no `target`, and `<T>` is the largest `number` of the versions of

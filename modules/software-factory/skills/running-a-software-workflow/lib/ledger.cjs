@@ -86,6 +86,7 @@ module.exports = (lib) => {
       : 'or Reply: disputed: <why> '}to the report of ${id}.\n${cause}` };
   }
   const starts = require('./start.cjs')(lib);
+  const { stepFiles } = require('./step-files.cjs')(lib);
 
   // git runs git in the working folder of the session.
   function git(io, args) {
@@ -508,6 +509,8 @@ module.exports = (lib) => {
     origin,
     start,
     replay: (io, row) => follows(io, row.commit, head(io)),
+    // The skill and the agent files of a step, as lib/step-files.cjs finds them.
+    files: stepFiles,
     // The model of an agent start, as lib/models.cjs reads it from the plugin folder.
     model: (io, agent) => lib.agentModel(io.plugin, agent, io.env),
     finish,

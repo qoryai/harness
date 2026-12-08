@@ -18,6 +18,9 @@
 //   running, which resume of this session marked failed, id is the id of the new row, and
 //   inputs is the argument --inputs, or undefined;
 // - replay(io, row): whether a done row with the same inputs replays;
+// - files(io, { id, workflow }): the files of the harness that rule the step id of workflow,
+//   such as its skill and the agent files of its roles, which the session may not be allowed
+//   to read: step begin adds their hashes to the inputs after the files that the call lists;
 // - model(io, agent): the model of a start of agent, which step end adds to each --attempt,
 //   or unknown;
 // - finish(io, { ledger, place, state, report, root, values }): at step end, { findings,
@@ -310,10 +313,13 @@ function push(io, root, ledger, rows, verb) {
 }
 
 // inputs returns the SHA-256 of the JSON list of the SHA-256 of each file, in the order given,
-// then `note <id>` for each id of notes, sorted, so the order that qory prints counts for
-// nothing. Paths differ from one machine to the next, so only the bytes count. With no note,
-// the list is that of the files alone.
-function inputs(io, files, notes = []) {
+// then of each file of own, the files of the harness that files of the hook returns, then
+// `note <id>` for each id of notes, sorted, so the order that qory prints counts for nothing.
+// Paths differ from one machine to the next, so only the bytes count. A file of own that
+// cannot be read is left out, as the hook leaves out a missing one. With no note, the list is
+// that of the files alone.
+function inputs(io, files, notes = [], own = []) {
+  const hash = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
   const hashes = files.map((file) => {
     let bytes;
     try {
@@ -322,8 +328,15 @@ function inputs(io, files, notes = []) {
       throw new Missing(`Name input files that exist and can be read.\n${quote(file)} cannot ` +
         'be read.');
     }
-    return crypto.createHash('sha256').update(bytes).digest('hex');
+    return hash(bytes);
   });
+  for (const file of own) {
+    try {
+      hashes.push(hash(fs.readFileSync(file)));
+    } catch {
+      // Left out.
+    }
+  }
   const list = [...hashes, ...[...notes].sort().map((id) => `note ${id}`)];
   return crypto.createHash('sha256').update(JSON.stringify(list)).digest('hex');
 }
@@ -446,7 +459,8 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes, giv
     return { status: 1, findings: [], last: `End the step ${short(rows.steps[open].id, 22)}, ` +
       `row ${open + 1}, with step end, or run checks.cjs resume after a crash.` };
   }
-  const hash = inputs(io, files, notes || []);
+  const hash = inputs(io, files, notes || [], ledger.files ? ledger.files(io, { id, workflow })
+    : []);
   const top = highest(rows, id);
   // shortcut: a pass made while a note was open has no row with the inputs of the files alone,
   // so after all notes close no row matches, a new pass runs, and it fails with "the session

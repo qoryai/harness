@@ -1,0 +1,106 @@
+// The files of the harness that rule a step of the build ledger: the SKILL.md of its skill and
+// the agent file of each role that the step starts. step begin hashes them after the files that
+// the session lists, so a change to the skill or to an agent runs the step again. The session
+// cannot name them itself: they are in the plugin folder, outside the folders that Claude Code
+// lets it read.
+//
+// A step of this module takes the skill of its workflow, workflow-<workflow>, the name that qory
+// gives a workflow's skill, and the roles of STEP_ROLES. A step of any other kind, such as
+// script, takes its skill and roles from STEP_ROLES_FILE at the top of the folder of the module
+// that runs it, as qory composes it at <home>/modules/<module>: an object from the kind to
+// { skill, roles }, such as {"script": {"skill": "<skill>", "roles": ["<role>"]}}, where the
+// agent of each role is the one that roles.json binds. qory reads no such file. The first
+// module by name whose file has the kind counts.
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { ROLES } = require('./blocked-criterion.cjs');
+
+// The roles of each kind of step of this module. A revert starts no agent, and its one file,
+// the ledger, differs each time, so it takes no skill either: null.
+const STEP_ROLES = {
+  plan: ['planner'],
+  checks: ['check-writer'],
+  deliverable: ['developer', 'debugger'],
+  fix: ['developer', 'debugger'],
+  'small-change': ['developer'],
+  revert: null,
+};
+const STEP_ROLES_FILE = 'step-roles.json';
+// The largest STEP_ROLES_FILE that the lookup reads, in bytes.
+const MAX_BYTES = 64 * 1024;
+
+module.exports = (lib) => {
+  const { Missing, NAME, isObject } = lib;
+  const { agentOf, homeOf } = require('./roles.cjs')(lib);
+  // The agent of software-factory that fills each role, when roles.json binds none.
+  const AGENTS = new Map(ROLES);
+
+  // found returns the first regular file part of the plugin folders of plugin, as
+  // lib/models.cjs finds an agent file, or null.
+  function found(plugin, part) {
+    for (const folder of lib.pluginFolders(plugin)) {
+      const file = path.join(folder, part);
+      try {
+        if (fs.statSync(file).isFile()) return file;
+      } catch {
+        // Not in this folder.
+      }
+    }
+    return null;
+  }
+
+  // declared returns { skill, roles } of kind in the STEP_ROLES_FILE of the modules of plugin,
+  // or null when no module declares kind. A file that cannot be read or breaks the form is a
+  // fault of its module.
+  function declared(plugin, kind) {
+    for (const { name, folder } of lib.moduleFolders(plugin)) {
+      const file = path.join(folder, STEP_ROLES_FILE);
+      let data;
+      try {
+        const stat = fs.statSync(file);
+        if (!stat.isFile() || stat.size > MAX_BYTES) throw new Error('too large');
+        data = JSON.parse(fs.readFileSync(file, 'utf8'));
+      } catch (error) {
+        if (error && error.code === 'ENOENT') continue;
+        data = undefined;
+      }
+      const entry = isObject(data) ? data[kind] : undefined;
+      if (isObject(data) && entry === undefined) continue;
+      if (!isObject(entry) || typeof entry.skill !== 'string' || !NAME.test(entry.skill) ||
+        !Array.isArray(entry.roles) ||
+        !entry.roles.every((role) => typeof role === 'string' && NAME.test(role))) {
+        throw new Missing(`Fix ${STEP_ROLES_FILE} of the module ${name}, then compose the ` +
+          'harness with qory again.', [`${file} is no JSON object whose ${kind} has a skill ` +
+          'name and a list of role names.']);
+      }
+      return entry;
+    }
+    return null;
+  }
+
+  // stepFiles returns the SKILL.md and the agent files of the step id of workflow, in that
+  // order, each a file that exists. A file that the plugin folders lack is left out, and so is
+  // an agent that roles.json binds to no role of the step.
+  function stepFiles(io, { id, workflow }) {
+    if (!io.plugin) return [];
+    const kind = String(id).split(':')[0];
+    const roles = Object.hasOwn(STEP_ROLES, kind) ? STEP_ROLES[kind] : undefined;
+    const step = roles === undefined ? declared(io.plugin, kind)
+      : roles && { skill: `workflow-${workflow}`, roles };
+    if (!step) return [];
+    const home = homeOf(io.plugin);
+    const files = [found(io.plugin, path.join('skills', step.skill, 'SKILL.md'))];
+    for (const role of step.roles) {
+      const agent = agentOf(home, role, AGENTS.get(role));
+      if (typeof agent !== 'string' || !NAME.test(agent)) continue;
+      files.push(found(io.plugin, path.join('agents', `${agent}.md`)) ||
+        found(io.plugin, path.join('agents', `${agent}.toml`)));
+    }
+    return files.filter(Boolean);
+  }
+
+  return { stepFiles, STEP_ROLES_FILE };
+};

@@ -67,9 +67,8 @@ proposal, the change that each note of step 4 of "The order of the run" asks for
 fix of each open finding.
 
 1. Run `step begin small-change make-a-small-change --inputs <inputs> --notes <file>...`, as
-   "The build ledger" lists. Its files are the proposal of step 2 of "The order of the run",
-   the `SKILL.md` of this skill, the agent file of the developer, and
-   `<in>/open-findings.json` when it exists. With `--notes`, the script reads the notes of
+   "The build ledger" lists. Its files are the proposal of step 2 of "The order of the run"
+   and `<in>/open-findings.json` when it exists. With `--notes`, the script reads the notes of
    the work item, so a new note runs the step as a new pass with that note. With "Replay
    small-change", an earlier session made this change with the same notes: skip the rest of
    this section, and go on with "The submission".

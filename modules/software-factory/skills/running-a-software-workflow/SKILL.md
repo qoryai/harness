@@ -197,8 +197,10 @@ with 2, 3 or 4 otherwise, end as "Failures" lists for the checks script.
 2. Before each step, run
    `checks.cjs step begin <id> <workflow> --inputs <path> <file>...`, with the id of the
    step, such as `deliverable:d-2`, the name of your workflow, the path of the run's
-   inputs, the file that ends in `/in/inputs.json` in the prompt, and the files that your
-   workflow lists for the step: its inputs, its skill file and its role's agent file.
+   inputs, the file that ends in `/in/inputs.json` in the prompt, and the data files that
+   your workflow lists for the step. Name no skill or agent file: `step begin` adds the
+   `SKILL.md` of the step's skill and the agent file of each role of the step, so a change
+   to either runs the step again.
    - With "Replay <id>", start no agent and push nothing for the step: read the report
      above that line, and go on to the next step.
    - With "Run <id> as pass <N>", start the step's agent.
