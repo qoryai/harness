@@ -183,6 +183,7 @@ process:
       description: >-
         Build sends the change to each repository for review. A member reviews it there and
         merges it. The stage ends when the destination has the change for each repository.
+      hands_over: true
       inputs: []
       sequence: []
       outputs: []

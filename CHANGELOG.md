@@ -2453,6 +2453,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   adapter of the destination decides whether the change opens as a draft. Before, the schema
   required `"draft": true`, and `report-build` wrote it. A pull request with `draft` now fails
   the schema, which allows no other member.
+- Release in `process.yaml` of software-factory has `hands_over: true`, and no earlier stage
+  has the key: the change is handed over for people to review from Release on. Before, no
+  stage had the key. qory takes the key from commit `bedd06bc` on.
 - Release's stage description in `process.yaml` of software-factory no longer says "draft":
   Build sends the change to each repository for review, and a member reviews it there and
   merges it.

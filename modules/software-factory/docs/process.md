@@ -83,7 +83,7 @@ escalation (`process.yaml:5`). A stage with an open blocking finding stays at it
 a gate `none` too.
 
 Qory Apiary sends the pull request to the destination after that approval: `pull-request` has
-`deliver: {send: after_gate}` (`process.yaml:212`), and Qory Apiary sends such a type when
+`deliver: {send: after_gate}` (`process.yaml:213`), and Qory Apiary sends such a type when
 an approval at a gate covers the version.
 
 ## Verify and its returns
@@ -154,7 +154,13 @@ is `{track: fast-track}`.
 ## Gates and approvals
 
 Release runs no workflow. Each stage but Build ends with a gate at which a member approves
-the result (`process.yaml:40`, `:65`, `:180`, `:189`).
+the result (`process.yaml:40`, `:65`, `:180`, `:190`).
+
+Release has `hands_over: true` (`process.yaml:186`), and no earlier stage has the key. The
+change is handed over for people to review from the first stage with `true` on, and every
+later stage keeps it handed over. A stage without the key has `false` (qory
+`contracts/harness/v1/process.schema.json:27`, at commit `bedd06bc`). qory checks that the
+value is `true` or `false`, and sends nothing for it.
 
 Each stage has a `description`: one paragraph of plain text, at most 500 characters, on
 what the stage does and what exists when it ends.
@@ -182,7 +188,7 @@ Qory Apiary's states are `running`, `waiting_inputs`, `waiting_answers`,
 ## The schemas of custom types
 
 For a custom type, `process.yaml` has the same JSON Schema as
-`skills/running-a-software-workflow/schemas/<type>.schema.json` (`process.yaml:213`).
+`skills/running-a-software-workflow/schemas/<type>.schema.json` (`process.yaml:214`).
 
 Qory Apiary checks a run's version of a custom structured type against the `json_schema`
 of the run's process version: the schema that the harness file had when that version was

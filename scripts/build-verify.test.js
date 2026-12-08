@@ -6233,6 +6233,17 @@ test('process.yaml describes Build and its approval as approved', () => {
   }
 });
 
+// The change is handed over for people to review from the first stage with hands_over: true on,
+// as qory's process schema defines the key: at Release, where a member reviews and merges it.
+test('process.yaml hands the change over at Release, and at no earlier stage', () => {
+  const yaml = fs.readFileSync(PROCESS, 'utf8');
+  const names = Object.keys(stagesOf(yaml));
+  assert.deepEqual(names, ['Explore', 'Shape', 'Build', 'Verify', 'Release']);
+  assert.deepEqual(names.map((name) => stageOf(name).hands_over),
+    [undefined, undefined, undefined, undefined, true]);
+  assert.equal((yaml.match(/hands_over:/g) || []).length, 1);
+});
+
 // ---- The limit on a change of the criteria in a locked stage ------------------------------
 
 // A stage object of the work item, as qory writes it to stage.json for the push check: the six
