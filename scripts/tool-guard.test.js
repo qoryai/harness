@@ -6155,6 +6155,7 @@ const SESSION_NONE = 'Report in your text and write no file: qory.review_session
 const SESSION_SHELL = 'Run only read commands, such as cat, grep or ls: a reviewer writes its';
 const REPORTS_KEPT = 'Leave the report folder to the reviewers.';
 const INPUTS_KEPT = 'Leave inputs.json of the harness home as it is';
+const OUTPUTS_KEPT = 'Leave outputs.json of the harness home as it is';
 const HOME_KEPT = 'Leave the harness home as it is: a review runs with the guards and agents';
 // The reviewer agent on Claude Code, an agent of the harness's plugin.
 const REVIEWER = 'harness:code-reviewer';
@@ -6469,34 +6470,45 @@ test('a link, a .. path, mv, cp or ln into the report folder is denied', () => {
     REPORTS_KEPT);
 });
 
-test('a session with qory.review or qory.review_session writes no inputs.json of its home', () => {
+// keptInHome checks that a session with qory.review or qory.review_session writes no file name
+// of its home, which qory writes, and gets a deny that starts with head; a session with
+// neither member writes it.
+function keptInHome(name, head) {
   const review = sessionSetup();
   const reviewer = sessionSetup((dir) => ({ review: { report: path.join(dir, 'report.json') } }));
   const plain = sessionSetup(() => ({ run: { id: 'r-1' } }));
   for (const { home, call } of [review, reviewer]) {
-    const inputs = path.join(home, 'inputs.json');
+    const file = path.join(home, name);
     for (const type of [undefined, 'worker', REVIEWER]) {
-      firstLine(call(writeAs(inputs, type)), INPUTS_KEPT);
-      firstLine(call(codex('apply_patch', { command: add(inputs) }, type)), INPUTS_KEPT);
+      firstLine(call(writeAs(file, type)), head);
+      firstLine(call(codex('apply_patch', { command: add(file) }, type)), head);
     }
-    firstLine(call(claude('Edit', { file_path: inputs, old_string: 'a', new_string: 'b' },
-      'worker')), INPUTS_KEPT);
+    firstLine(call(claude('Edit', { file_path: file, old_string: 'a', new_string: 'b' },
+      'worker')), head);
   }
   // A shell command of the main session or an agent of a review session.
-  const inputs = path.join(review.home, 'inputs.json');
-  for (const command of [`echo '{}' > ${inputs}`, `cp ${LOCKED} ${inputs}`, `rm ${inputs}`,
-    `mv ${LOCKED} ${inputs}`, `cd ${review.home} && echo x > inputs.json`]) {
-    firstLine(review.call(bashAs(command)), INPUTS_KEPT);
-    firstLine(review.call(bashAs(command, 'worker')), INPUTS_KEPT);
+  const file = path.join(review.home, name);
+  for (const command of [`echo '{}' > ${file}`, `cp ${LOCKED} ${file}`, `rm ${file}`,
+    `mv ${LOCKED} ${file}`, `cd ${review.home} && echo x > ${name}`]) {
+    firstLine(review.call(bashAs(command)), head);
+    firstLine(review.call(bashAs(command, 'worker')), head);
   }
   // Through a link to the home.
   const linked = next('session-home-link');
   fs.symlinkSync(review.home, linked);
-  firstLine(review.call(writeAs(path.join(linked, 'inputs.json'), 'worker')), INPUTS_KEPT);
+  firstLine(review.call(writeAs(path.join(linked, name), 'worker')), head);
   // A session with neither member keeps the rules of a run: an agent writes the file.
-  assert.equal(plain.call(writeAs(path.join(plain.home, 'inputs.json'), 'worker')), null);
+  assert.equal(plain.call(writeAs(path.join(plain.home, name), 'worker')), null);
   // Reading the file stays allowed.
-  assert.equal(review.call(bashAs(`cat ${inputs}`, REVIEWER)), null);
+  assert.equal(review.call(bashAs(`cat ${file}`, REVIEWER)), null);
+}
+
+test('a session with qory.review or qory.review_session writes no inputs.json of its home', () => {
+  keptInHome('inputs.json', INPUTS_KEPT);
+});
+
+test('a session with qory.review or qory.review_session writes no outputs.json of its home', () => {
+  keptInHome('outputs.json', OUTPUTS_KEPT);
 });
 
 const PUSH_KEPT = 'Push verification only from verification.json of the artifact folder';
