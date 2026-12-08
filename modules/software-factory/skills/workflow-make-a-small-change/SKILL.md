@@ -89,10 +89,13 @@ of each open finding.
 
 1. Run `step begin small-change make-a-small-change --inputs <inputs> --notes <file>...`, as
    "The build ledger" lists. Its files are the proposal of step 2 of "The order of the run"
-   and `<in>/open-findings.json` when it exists. With `--notes`, the script reads the notes of
-   the work item, so a new note runs the step as a new pass with that note. With "Replay
-   small-change", an earlier session made this change with the same notes and findings: skip
-   the rest of this section. Otherwise, with an open finding, do the first case of
+   and `<in>/open-findings.json` when it exists. With `--notes`, the script also keys the
+   step on the ids of the notes of the work item and records them in the row: a note after
+   the session went to a member for a finding asks for another try, as "Escalation" lists.
+   So a new note runs the step as a new pass, also a note that asks for nothing, such as a
+   thanks, while a finding is open: the developer then works on the open findings. With
+   "Replay small-change", an earlier session made this change with the same notes and
+   findings: skip the rest of this section. Otherwise, with an open finding, do the first case of
    "Escalation" before step 2.
 2. Write each path of step 2 of "The order of the run" to
    `<folder>/.notes/<agent>-files.txt`, one path per line, and run

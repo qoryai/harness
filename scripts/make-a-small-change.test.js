@@ -127,13 +127,16 @@ test('the session reads the approved proposal, starts the developer once and com
   // The commit comes before prove and freeze: on the fast track both read only commits, and
   // freeze makes none.
   inOrder(step, '`step begin small-change make-a-small-change --inputs <inputs> --notes <file>...`',
-    'With `--notes`, the script reads the notes of', 'Start the developer', 'Do "Pictures".', 'Commit the change with the two commands of "The end"',
+    'With `--notes`, the script also keys the step on the ids of the notes of the work item ' +
+    'and records them in the row: a note after the session went to a member for a finding ' +
+    'asks for another try, as "Escalation" lists.', 'So a new note runs the step as a new ' +
+    'pass, also a note that asks for nothing, such as a thanks, while a finding is open: the ' +
+    'developer then works on the open findings.', 'Start the developer', 'Do "Pictures".', 'Commit the change with the two commands of "The end"',
     '`<skill folder>/checks.cjs prove --inputs <inputs>`', '`run lint --inputs <inputs>`',
     '`run build --inputs <inputs>`', '`freeze <step> --inputs <inputs>`',
     '`step end <step> done --report <file>`');
   contains(WORKFLOW, '`<step>` is the id of the step of the build ledger that runs: ' +
     '`small-change` in "The step", and `fix:p<N>` in "A point of feedback".');
-  contains(step, 'the work item, so a new note runs the step as a new pass with that note.');
   // A point is its own step, so the step small-change no longer replays past a point.
   assert.doesNotMatch(oneLine(step), /the review of the round finds that the change does not/);
   contains(step, 'On the fast track, `freeze` makes no commit');
