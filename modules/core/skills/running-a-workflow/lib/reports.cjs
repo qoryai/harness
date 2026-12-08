@@ -233,7 +233,7 @@ const fullAgent = (agent) => (short(agent) === agent ? '' : `\nThe agent is ${ag
 
 // pointLines checks that each finding of all has one "Point:" line outside a code block,
 // which passes the rules of the text of a point, as pointText checks them, on one line.
-// reviewing-drafts (SKILL.md:108-115: "Point: one sentence that a member reads") lists them.
+// reviewing-drafts (SKILL.md:110-123: "Point: one sentence that a member reads") lists them.
 function pointLines(all, shape, agent, agents, rules) {
   const findings = [];
   const whole = fullAgent(agent);

@@ -58,7 +58,7 @@ nothing. In a stage with `shared_run: true`, each session counts from its start.
 
 With no such feedback, or on the fast track, Qory Apiary passes over the loop and counts no
 round. `triage-review` records `passed` and the sequence goes on
-(`skills/workflow-triage-review/SKILL.md:45`, `:94`), or it ends with `escalate` and its
+(`skills/workflow-triage-review/SKILL.md:50`, `:96`), or it ends with `escalate` and its
 points, as "Failures" of `running-a-workflow` lists
 (`skills/workflow-triage-review/SKILL.md:12`).
 The session records no `changes-requested`: in a loop of 1 round, that verdict or a run
