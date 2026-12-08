@@ -263,6 +263,26 @@ test('back on the fast track, a new criterion change is refused, and the same re
   passes(check(CASE));
 });
 
+// Standard sorted p2, a criterion change, then the work item switched back to the fast track,
+// which changes no criteria: feedback points prints no group for it, and the build report of
+// the fast track lists it as not built. On Standard the group is printed.
+test('back on the fast track, feedback points prints no group for a criterion change that ' +
+  'has not ended', () => {
+  const listed = (track) => run(store({ feedback: [{ data: CASE }] }), [],
+    ['feedback', 'points'], trackHome(track));
+  const fast = listed('fast-track');
+  passes(fast);
+  assert.ok(!fast.out.includes('"decision"'), fast.out);
+  assert.equal(fast.lines.at(-1), 'Open points: 1 to fix; 0 groups of criterion changes.');
+  const standard = listed('standard');
+  passes(standard);
+  assert.ok(standard.out.includes('"decision":"gd_1"'), standard.out);
+  assert.equal(standard.lines.at(-1), 'Open points: 1 to fix; 1 group of criterion changes.');
+  assert.ok(flat(WORKFLOW).includes('A criterion change that Standard sorted before a switch ' +
+    'back counts as outside the fast track too: `feedback points` prints no JSON line for it, ' +
+    'and the build report lists it as not built.'));
+});
+
 test('a draft feedback.json may have up to the size_limit of process.yaml, 1 MiB', () => {
   const text = JSON.stringify(CASE);
   const padded = (size) =>

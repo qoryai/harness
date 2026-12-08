@@ -111,20 +111,10 @@ module.exports = (lib) => {
       .questions.filter(lib.isObject) : [];
   }
 
-  // runTrack returns the member track of inputs.json in the harness home of the check of
-  // context, as homeTrack of lib/start.cjs reads it, or null with no such member. Outside a
-  // run, and for a file that it cannot read, whose fault the checks of the run report, it
-  // returns undefined: the track is unknown.
-  function runTrack(context) {
-    const io = { plugin: context.plugin, env: context.env };
-    try {
-      return starts.homeQory(io, 'check feedback') === null ? undefined
-        : starts.homeTrack(io, 'check feedback');
-    } catch (error) {
-      if (!(error instanceof lib.Missing)) throw error;
-      return undefined;
-    }
-  }
+  // runTrack returns the track of the run of the check of context, as runTrack of
+  // lib/start.cjs reads it: undefined when it is unknown.
+  const runTrack = (context) =>
+    starts.runTrack({ plugin: context.plugin, env: context.env }, 'check feedback');
 
   // members checks the members of point, named which, by its sort. A point of the sort
   // OUTSIDE_SORT is new, as added is true, only in a run on the fast track, and a new point of

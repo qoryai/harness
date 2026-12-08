@@ -213,8 +213,11 @@ module.exports = (lib) => {
   // as `decision`. A ripple point joins the group of demo-scenarios of its source. The group of
   // demo-scenarios of a source is left out while the source has a group of
   // acceptance-criteria with no waiting: after that group's version, one group of
-  // demo-scenarios has both the points of the source and the ripple points.
-  function criterionGroups(context, data = storedFeedback(context)) {
+  // demo-scenarios has both the points of the source and the ripple points. With fast, in a
+  // run on the fast track, no criterion change joins a group: the fast track changes no
+  // criteria, and its build report lists each one that has not ended as not built
+  // (outsidePoints of lib/report-build.cjs).
+  function criterionGroups(context, data = storedFeedback(context), fast = false) {
     const groups = new Map();
     const group = (source, output) => {
       const key = `${source} ${output}`;
@@ -226,7 +229,7 @@ module.exports = (lib) => {
     };
     const changes = data.points.filter((one) => one.sort === 'criterion-change');
     for (const point of changes) {
-      if (changeEnded(context, point)) continue;
+      if (fast || changeEnded(context, point)) continue;
       const { id, quote, item, change } = point;
       group(point.source, point.output).points.push({ id, quote, item, change });
     }

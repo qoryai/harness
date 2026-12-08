@@ -29,7 +29,9 @@ no acceptance criteria and no demo scenarios. There the
 triager sorts each point into a fix of the kind of `## Track` of the proposal, a question, or
 a point outside the fast track, which "A point outside the fast track" ends. It writes no
 criterion change, so `feedback points` of step 9 prints no JSON line, and the run skips
-"Criterion changes".
+"Criterion changes". A criterion change that Standard sorted before a switch back counts as
+outside the fast track too: `feedback points` prints no JSON line for it, and the build
+report lists it as not built.
 
 Give the line "Working folder: read" at each start of the feedback triager, the spec writer,
 the scenario writer, the questions writer and the reply writer, whatever its reason: the

@@ -14,7 +14,9 @@
 // then "Words of <id>: <words>" with the words of its quote that a text of the run quotes,
 // and one JSON group per source and output for the criterion changes, as criterionGroups of
 // lib/amended.cjs returns them: the groups of acceptance-criteria first, then those of
-// demo-scenarios, each oldest source first. It exits 0 also when it prints one.
+// demo-scenarios, each oldest source first. In a run on the fast track, a criterion change
+// joins no group, as runTrack of lib/start.cjs reads the track. It exits 0 also when it prints
+// one.
 //
 // feedback amended <output> --decision <id> [--same <point>]...: checks the draft of output at
 // the top of the artifact folder, acceptance-criteria.json or demo-scenarios.md, against the
@@ -28,6 +30,7 @@
 const git = require('../lib/git.cjs');
 
 module.exports = (lib) => {
+  const starts = require('../lib/start.cjs')(lib);
   const { Context, FEEDBACK_OUTPUTS, aboutPoint, amended, artifactFolder, criterionGroups,
     isObject, Missing, lists, pairingOrder, parseJson, plainLine, plural, questionsOf, sourcesOf,
     standing, storedFeedback, wordsOf, workItemNotes } = lib;
@@ -129,7 +132,8 @@ module.exports = (lib) => {
       git.head(io.cwd, io.env)).filter((step) => step.state === 'done').map((step) => step.id));
     const fixes = data.points.filter((point) => point.sort === 'fix' &&
       !done.has(`fix:${point.id}`));
-    const groups = criterionGroups(context, data);
+    const fast = starts.runTrack(io, 'feedback points') === lib.TRACK_LISTS.track;
+    const groups = criterionGroups(context, data, fast);
     return print(io, [
       ...fixes.flatMap((point) => [`Fix first: ${point.id}: ${point.change}`,
         `Words of ${point.id}: ${wordsOf(point.quote)}`]),
