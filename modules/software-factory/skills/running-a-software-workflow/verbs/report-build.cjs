@@ -265,9 +265,9 @@ module.exports = (lib) => {
   }
 
   // escalate writes the report of a session that goes to a member, and points.json with its
-  // one point, after it removed an earlier output file: qory sends no draft for this session.
-  // The report is written first, so that points.json is the newest file of the session. No
-  // case is an answer, not a failure: the first line "No case." and exit 0.
+  // one point, after it removed an earlier output file: qory sends no pull request for this
+  // session. The report is written first, so that points.json is the newest file of the
+  // session. No case is an answer, not a failure: the first line "No case." and exit 0.
   function escalate(io, inputs) {
     const { root, top, data } = gathered(io, inputs);
     const proof = proved(io, inputs, top);

@@ -975,7 +975,7 @@ function escalated(w, call, point, running = false) {
   assert.ok(text.startsWith(`# Build report: not a ${FAST} change\n\n## Checks that the ` +
     'change is '), text);
   assert.ok(text.includes(`\n## Escalation\n\n${CHOOSE}\n${point.text}\nThe run sent no ` +
-    'draft to the destination.'), text);
+    'change to the destination for review.'), text);
   assert.ok(text.includes(`\n### Why the change is not for the ${FAST}\n\n- `), text);
   return text;
 }
@@ -1017,7 +1017,7 @@ test('a changed code file is not of the kind: the session goes to a member with 
     fix: KIND_FIX(TEXT_KIND) });
   assert.ok(text.includes(RESULTS('failed', 'passed')), text);
   // qory pushed no commit of this session, so the report names no commit of the branch.
-  assert.ok(text.includes('\nThe run sent no draft to the destination.\n'), text);
+  assert.ok(text.includes('\nThe run sent no change to the destination for review.\n'), text);
   assert.match(text, /\n- .*"src\/orders\.js" matches no file pattern of that kind/);
 });
 
@@ -1034,7 +1034,7 @@ test('a changed file in a sensitive area goes to a member as that case, also bes
   const text = escalated(w, call, { text: AREA_TEXT('billing'), fix: AREA_FIX });
   assert.ok(text.includes(RESULTS('failed', 'failed')), text);
   assert.match(text, /\n- "src\/billing\/total\.js" is in the sensitive area "billing" /);
-  assert.ok(text.includes('\nThe run sent no draft to the destination.\n'), text);
+  assert.ok(text.includes('\nThe run sent no change to the destination for review.\n'), text);
 });
 
 // prefixFinding writes open-findings.json of the inputs folder of w with the finding of a review
@@ -1110,8 +1110,9 @@ test('an open finding that the change is not for the fast track goes to a member
     [2, 'failed', [], 'finding', []]);
   // The proof of round 1 passed, and qory pushed its commit: the report names it.
   assert.ok(text.includes(RESULTS('passed', 'passed')), text);
-  assert.ok(text.includes("\nThe run sent no draft to the destination. Its commits are on the " +
-    `work item's branch; the last one is ${first.commit.slice(0, 12)}.\n`), text);
+  assert.ok(text.includes('\nThe run sent no change to the destination for review. Its ' +
+    `commits are on the work item's branch; the last one is ${first.commit.slice(0, 12)}.\n`),
+  text);
   assert.ok(text.includes(`\n- Finding, src/orders.js line 1: ${PREFIX_FINDING.point}\n` +
     `- Evidence: ${PREFIX_FINDING.proof}\n`), text);
   // The session changed no file and made no commit.

@@ -3255,7 +3255,7 @@ test('build-report: the sections of the standard track, or of the fast track', (
   passes(push(fixture(), 'build-report', ['build-report.md', REPORT_FULL]), 'build-report');
   passes(push(fixture(), 'build-report', ['build-report.md', REPORT_SHORT]), 'build-report');
   // A report of the fast track that went to a member: a title, no opening, and ## Escalation
-  // with the line of what a member can pick, the line on the draft and the reason.
+  // with the line of what a member can pick, the line that the run sent no change and the reason.
   const TITLE = '# Build report: not a Fast track change';
   const CHOOSE = 'Choose one: **Switch to Standard** to start Shape or **Close** to end the ' +
     'work item, under Build; or **Run another round**, under the note, to make the change on ' +
@@ -3263,7 +3263,7 @@ test('build-report: the sections of the standard track, or of the fast track', (
   const WHY = '### Why the change is not for the Fast track';
   const ESCALATED = [`${TITLE}\n`, ...[CHECKS, 'Not run', 'Left out'].map(section),
     `## Escalation\n\n${CHOOSE}\nThe change touches billing, which is on the list of ` +
-    `sensitive areas.\nThe run sent no draft to the destination.\n\n${WHY}\n\n` +
+    `sensitive areas.\nThe run sent no change to the destination for review.\n\n${WHY}\n\n` +
     '- "src/billing/total.js" is in the sensitive area "billing".\n'].join('\n');
   const sent = (md) => check(fixture(), 'build-report', ['build-report.md', md]);
   passes(sent(ESCALATED), 'build-report');
@@ -3281,8 +3281,9 @@ test('build-report: the sections of the standard track, or of the fast track', (
   // The line names each other track of process.yaml: another name is not that line.
   lacks(ESCALATED.replace('Switch to Standard', 'Switch to Full'), 'The first line of ' +
     '## Escalation does not list what a member can pick, with each other track of process.yaml.');
-  lacks(ESCALATED.replace('The run sent no draft to the destination.\n', ''),
-    '## Escalation has no line that starts with The run sent no draft to the destination.');
+  lacks(ESCALATED.replace('The run sent no change to the destination for review.\n', ''),
+    '## Escalation has no line that starts with The run sent no change to the destination ' +
+    'for review.');
   const noWhy = `## Escalation has no heading ${WHY} with a line under it.`;
   lacks(ESCALATED.replace(`${WHY}\n`, ''), noWhy);
   lacks(ESCALATED.replace('- "src/billing/total.js" is in the sensitive area "billing".\n', ''),

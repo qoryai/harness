@@ -38,7 +38,7 @@ const REPLY_REPLACED = 'a reply that this report cannot show';
 const REPLY_TEXT = 500;
 // The line of ## Escalation that every escalation has, and the text of a line under its ###
 // heading that the check of the report refuses.
-const NO_DRAFT = 'The run sent no draft to the destination.';
+const NO_DRAFT = 'The run sent no change to the destination for review.';
 const WHY_REPLACED = 'a line that the report cannot contain; see the output of the run';
 // The most lines under the ### heading of ## Escalation.
 const WHY_LINES = 20;
@@ -490,8 +490,9 @@ module.exports = (lib) => {
   // ## Escalation is the last section.
   //
   // The title has "Fast track", the name of the track fast-track in process.yaml.
-  // shortcut: the opening has no line with the link to the draft. The link comes back only when
-  // the delivery changes: qory sends the draft after the gate, so the session cannot know it.
+  // shortcut: the opening has no line with the link to the pull request. The link comes back
+  // only when the delivery changes: qory sends the pull request after the gate, so the session
+  // cannot know it.
   // shortcut: ## Escalation names the last commit by its id, not by a link: the input file has
   // no link to a pushed commit. Replace the id when qory gives the session that link.
   function renderFast(data, kind, escalated = null, pages = []) {
@@ -511,7 +512,7 @@ module.exports = (lib) => {
       '## Not run', '',
       `- Shape: a member picked the Fast track in Explore, for a change that is ${kind}.`,
       '- The build plan and the acceptance checks: the checks of the kind replace them.',
-      "- Verify's run: a member approves the change from the draft.", '',
+      "- Verify's run: a member checks the change and approves it.", '',
       '## Left out', '',
       ...(left.length ? left : ['none']), '',
       ...(escalated ? ['## Escalation', '', chooseLine(words), escalated.text,
