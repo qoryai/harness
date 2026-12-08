@@ -6209,9 +6209,8 @@ test('process.yaml describes Build and its approval as approved', () => {
       `you connect and a build report. Qory Apiary then records the stage's approval ${approval}` +
       '. On the Fast track, one session makes the change and one short review reads it, in at ' +
       'most 2 rounds.',
-    'Build sends the change to the destination you connect, as a draft in each repository. A ' +
-      'member reviews each draft there and merges it. The stage ends when the destination has ' +
-      'the change for each repository.',
+    'Build sends the change to each repository for review. A member reviews it there and ' +
+      'merges it. The stage ends when the destination has the change for each repository.',
   ]);
   // The maintainers' doc of the process and the CHANGELOG say the same of Build's approval.
   for (const file of ['modules/software-factory/docs/process.md', 'CHANGELOG.md']) {

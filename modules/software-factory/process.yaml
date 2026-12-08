@@ -182,9 +182,8 @@ process:
     - id: st_k9kpv17xmy
       name: Release
       description: >-
-        Build sends the change to the destination you connect, as a draft in each
-        repository. A member reviews each draft there and merges it. The stage ends when
-        the destination has the change for each repository.
+        Build sends the change to each repository for review. A member reviews it there and
+        merges it. The stage ends when the destination has the change for each repository.
       inputs: []
       sequence: []
       outputs: []
