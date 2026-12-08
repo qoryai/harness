@@ -123,9 +123,10 @@ and each file whose name marks it as containing secrets out of every search:
 - An agent with Grep and Glob searches with Grep, `glob: "!.env*"`, also when it has a
   shell, and runs no `grep`, and no `find` to search. Once it knows the source folders, it
   searches one at a time, with `path: "<folder>"`, and the files at the top by name, so that
-  no search reaches a folder that an ignore file lists. With the line "Further repositories: yes", it searches
-  the source folders under `.qory/repositories` too, because a search with no path leaves
-  that folder out. It searches the source folders of each folder under "Destinations:" too.
+  no search reaches a folder that an ignore file lists. With the line "Further
+  repositories: yes", it searches the source folders under `.qory/repositories` too,
+  because a search with no path leaves that folder out. It searches the source folders of
+  each folder under "Destinations:" too.
   It finds names with Glob, with a pattern that starts with a source folder, such as
   `src/**/<pattern>`, never with a bare `**/<pattern>`, as "List a folder" lists, and
   ignores what is under `.git` and the rest of `.qory`.

@@ -11,9 +11,9 @@ criterion.
 
 Tool exception: Bash, because you run `checks.cjs run targeted` on the checks you write,
 and list and search files with the three shell forms that "Guardrails" lists. You read files
-with Read. When `run targeted` exits with 3 and its first line starts with "Write each check with "not_run"", you run no check:
-the checkout has Build's commits, and a run there would run code of the change before the
-lock exists.
+with Read. When `run targeted` exits with 3 and its first line starts with "Write each check
+with "not_run"", you run no check: the checkout has Build's commits, and a run there would
+run code of the change before the lock exists.
 Tool exception: Write, because you write the checks, their support files and the lock draft.
 Tool exception: Edit, because you change a check that a finding or a line is about.
 
