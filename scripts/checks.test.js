@@ -3739,14 +3739,17 @@ test('a claim that no reviewer can check starts no review after a writer changed
   assert.ok(running.includes('A review of that draft follows each such start, with one ' +
     'exception. After a start on claims alone, run `compare` on each draft of that output, as ' +
     '"Push only what changed" lists. When the line of each is "Same as <type> version <N>.", ' +
-    'the writer changed no draft: start no review, and keep each claim.'));
+    'the drafts are the same as their newest version: start no review of that draft, and keep ' +
+    'each claim.'));
+  // compare reads only the newest version, so the text claims no more than that.
+  assert.doesNotMatch(running, /changed no draft/);
   assert.doesNotMatch(running, /A review of that draft follows each such start\./);
   assert.match(read('core/skills/running-a-workflow/versions.cjs'),
     /`Same as \$\{\w+\} version \$\{\w+\}\.(?:\\n)?`/);
   // A clean report ends the loop also for a draft with no version, which compare cannot read.
   assert.ok(running.includes('A `clean` report ends this section for that draft when it has ' +
-    'no "Unverified:" item, or when you already started the writer of that draft with each ' +
-    'claim that it lists.'));
+    'no "Unverified:" item, or when you already started a writer with each claim that it ' +
+    'lists.'));
   // In Shape, a claim starts one follow of its workflow per run.
   assert.ok(shape.includes('Each finding is a pending item of the workflow it lists. An ' +
     '"Unverified:" claim is one too, once per run: a claim that a follow of its workflow ' +
