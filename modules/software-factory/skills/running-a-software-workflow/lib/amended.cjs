@@ -214,8 +214,9 @@ module.exports = (lib) => {
   // demo-scenarios of a source is left out while the source has a group of
   // acceptance-criteria with no waiting: after that group's version, one group of
   // demo-scenarios has both the points of the source and the ripple points. With fast, in a
-  // run on the fast track, no criterion change joins a group: the fast track changes no
-  // criteria, and its build report lists each one that has not ended as not built
+  // run on the fast track, as runTrack of lib/start.cjs reads the track, it returns no group,
+  // and no ripple point either: the fast track changes no criteria and no demo scenarios, and
+  // its build report lists each criterion change that has not ended as not built
   // (outsidePoints of lib/report-build.cjs).
   function criterionGroups(context, data = storedFeedback(context), fast = false) {
     const groups = new Map();
@@ -227,9 +228,9 @@ module.exports = (lib) => {
       }
       return groups.get(key);
     };
-    const changes = data.points.filter((one) => one.sort === 'criterion-change');
+    const changes = fast ? [] : data.points.filter((one) => one.sort === 'criterion-change');
     for (const point of changes) {
-      if (fast || changeEnded(context, point)) continue;
+      if (changeEnded(context, point)) continue;
       const { id, quote, item, change } = point;
       group(point.source, point.output).points.push({ id, quote, item, change });
     }
@@ -367,11 +368,12 @@ module.exports = (lib) => {
   // and none for an about with no item: a point on another criterion keeps it as it is.
   // shortcut: such a point ends with the push of its group, and nothing changes its criterion;
   // the check of feedback sorts a new one as a question, so replace when a run shows one.
-  function amended(context, output, decision, same) {
+  // With fast, in a run on the fast track, no group is open, as criterionGroups returns them.
+  function amended(context, output, decision, same, fast = false) {
     const file = FILES[output];
     const [noun, nouns] = WORDS[output];
     const data = storedFeedback(context);
-    const group = criterionGroups(context, data).find((one) => one.decision === decision &&
+    const group = criterionGroups(context, data, fast).find((one) => one.decision === decision &&
       one.output === output);
     if (!group) {
       return { findings: [`Give --decision a source that feedback points prints for ${output}.` +

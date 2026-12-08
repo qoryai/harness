@@ -1384,6 +1384,39 @@ test('feedback open lists a question about a scenario that only a ripple point o
       `Words of ac-5: ${wordsOf('Raise the row limit to 100.')}`]);
 });
 
+// Back on the fast track after a switch to Standard, no group of criterion changes is open,
+// as runTrack reads the track: feedback open prints no question that a group waits for,
+// feedback amended takes no group, and feedback points prints no group of ripple points.
+test('back on the fast track, feedback open and feedback amended take no group of criterion ' +
+  'changes, and no ripple prints', () => {
+  const linked = { data: edit(CRITERIA, [AC2, AC2_NEW]), decision: 'gd_1',
+    at: '2026-11-25T10:00:00Z' };
+  const onAc2 = { id: 'q1', state: 'open', about: { type: 'acceptance-criteria',
+    name: 'main', item: 'ac-2' } };
+  const waits = (more, track) => run(scenarioStore({ feedback: [{ data: CASE }],
+    questions: [{ data: { questions: [onAc2] } }], ...more }), [GD1], ['feedback', 'open'],
+  trackHome(track)).lines.filter((line) => line.startsWith('Waiting for an answer'));
+  // p2, a criterion change that has not ended, and a group of only ripple points.
+  for (const more of [{}, { 'acceptance-criteria': [{ data: CRITERIA }, linked] }]) {
+    assert.equal(waits(more, 'standard').length, 1);
+    assert.deepEqual(waits(more, 'fast-track'), []);
+  }
+  const ripples = (track) => sourcesIn(run(scenarioStore({ feedback: [{ data: CASE }],
+    'acceptance-criteria': [{ data: CRITERIA }, linked] }), [], ['feedback', 'points'],
+  trackHome(track)));
+  assert.equal(ripples('standard')[0].output, 'demo-scenarios');
+  assert.deepEqual(ripples('fast-track'), []);
+  const amendedOn = (track) => {
+    const root = store({ feedback: [{ data: CASE }] });
+    write(path.join(root, 'acceptance-criteria.json'), edit(CRITERIA, [AC2, AC2_NEW]));
+    return run(root, [], ['feedback', 'amended', 'acceptance-criteria', '--decision', 'gd_1'],
+      trackHome(track));
+  };
+  passes(amendedOn('standard'));
+  fails(amendedOn('fast-track'), 'Give --decision a source that feedback points prints for ' +
+    'acceptance-criteria.');
+});
+
 // ---- The group of an answer to a question about a criterion ---------------------------------
 
 // blocked returns the question about item that Build asks for a criterion it cannot meet,
