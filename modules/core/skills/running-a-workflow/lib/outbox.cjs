@@ -101,41 +101,49 @@ function outboxFolder(inputs) {
   return path.normalize(value);
 }
 
-// readOutputs returns { outputs, faults, setup, outbox }: each well-formed entry of
-// outputs.json beside the inputs file, a line for each part that is not, and the value of
-// qory.outbox of the inputs file. setup is { file, cause } for an inputs file that is no JSON
-// object, file 'inputs', or an outputs.json that is missing or cannot be read, file 'outputs'.
-// With no inputs file, outputs is empty: no run gave the session one.
+// readOutputs returns { outputs, setup, outbox }: each entry of outputs.json beside the inputs
+// file, and the value of qory.outbox of the inputs file. setup is { file, cause } for an inputs
+// file that is no JSON object, file 'inputs', or an outputs.json that is missing, cannot be
+// read, is no list or has a malformed entry, file 'outputs': qory writes that file, so the
+// session cannot fix it, and a session that wrote it would skip the check. The cause of an
+// outputs.json reads after "because", as FAULT_SETUP of lib/end.cjs writes it. With no inputs
+// file, outputs is empty: no run gave the session one.
 function readOutputs(inputs) {
-  const none = { outputs: [], faults: [] };
+  const none = { outputs: [] };
   if (!inputs) return none;
   const read = readInputs(inputs);
   if (read.setup) return { ...none, setup: { file: 'inputs', cause: read.setup } };
   if (!read.data) return none;
   const outbox = isObject(read.data.qory) ? read.data.qory.outbox : undefined;
   const got = readJson(path.join(path.dirname(inputs), OUTPUTS));
-  const cause = got.missing ? `There is no ${OUTPUTS} beside the inputs file.` : got.setup;
+  const cause = outputsCause(got);
   if (cause) return { ...none, setup: { file: 'outputs', cause }, outbox };
+  return { outputs: got.data, outbox };
+}
+
+// THE_FILE is how a cause of outputsCause names outputs.json.
+const THE_FILE = `The ${OUTPUTS} beside the inputs file`;
+
+// outputsCause returns why got, what readJson returned for outputs.json, is no list of
+// entries {type, required, schema}, or null. The cause names the first entry that is not.
+function outputsCause(got) {
+  if (got.missing) return `There is no ${OUTPUTS} beside the inputs file.`;
+  // readJson writes each cause of setup as "It ...".
+  if (got.setup) return `${THE_FILE}${got.setup.slice(2)}`;
   const list = got.data;
-  if (!Array.isArray(list)) {
-    return { outputs: [], faults: [`Write ${OUTPUTS} as a list.\nIt is ${jsonKind(list)}.`],
-      outbox };
+  if (!Array.isArray(list)) return `${THE_FILE} is ${jsonKind(list)}, not a list.`;
+  for (const [place, one] of list.entries()) {
+    const at = `Entry ${place + 1} of the ${OUTPUTS} beside the inputs file`;
+    if (!isObject(one)) return `${at} is ${jsonKind(one)}, not an object.`;
+    if (typeof one.type !== 'string' || !NAME.test(one.type)) {
+      return `${at} has a type that is no name of lower-case letters, digits and hyphens.`;
+    }
+    if (typeof one.required !== 'boolean') return `${at} has a required that is not true or false.`;
+    if (one.schema !== null && !isObject(one.schema)) {
+      return `${at} has a schema that is neither an object nor null.`;
+    }
   }
-  const outputs = [];
-  const faults = [];
-  list.forEach((one, place) => {
-    const at = `entry ${place + 1} of ${OUTPUTS}`;
-    if (!isObject(one)) faults.push(`Write ${at} as an object.\nIt is ${jsonKind(one)}.`);
-    else if (typeof one.type !== 'string' || !NAME.test(one.type)) {
-      faults.push(`Write the type of ${at} as lower-case letters, digits and hyphens.\n` +
-        'It is no such name.');
-    } else if (typeof one.required !== 'boolean') {
-      faults.push(`Write the required of ${at} as true or false.\nIt is another value.`);
-    } else if (one.schema !== null && !isObject(one.schema)) {
-      faults.push(`Write the schema of ${at} as an object or null.\nIt is another value.`);
-    } else outputs.push(one);
-  });
-  return { outputs, faults, outbox };
+  return null;
 }
 
 // linked returns the first of the outbox folder, its parent and the folder of the type that is
@@ -220,10 +228,6 @@ function without(schema) {
   return { names, schema: { ...schema, required } };
 }
 
-// broken returns the results of a finding of outputs.json, which has no output file to name.
-const broken = (cause, item) => [{ line: `Fix ${OUTPUTS} in the lines after this one:`,
-  point: OUTBOX_BROKEN, item }, ...cause.map((line) => ({ line, point: null }))];
-
 // fileFault returns why the file at full, below the outbox, cannot be read as an output, or
 // null. The cause is the one that holds: a link, no file, or more than OUTBOX_MAX bytes.
 function fileFault(stat) {
@@ -235,20 +239,19 @@ function fileFault(stat) {
 // outboxDrafts returns the results of the check of the outbox, as endDrafts lists them:
 // { line, point, item }, and on a finding of the setup also cause, the cause alone. io is the
 // io of end, with cwd, env, home, inputs, plugin, registry().
-// With no qory.outbox, the run has no outbox: only the form of outputs.json is checked.
+// With no qory.outbox, the run has no outbox: only the form of outputs.json is checked, and a
+// finding of it is a finding of the setup.
 function outboxDrafts(io) {
-  const { outputs, faults, setup, outbox } = readOutputs(io.inputs);
+  const { outputs, setup, outbox } = readOutputs(io.inputs);
   const env = io.env || process.env;
   if (setup) {
     return [{ line: `Fix the ${setup.file} file of the run.\n${setup.cause}`,
       point: OUTBOX_SETUP, item: setup.file, cause: setup.cause }];
   }
-  const results = faults.length ? broken(faults, 'outputs') : [];
+  const results = [];
   if (!outputs.length || outbox === undefined) return results;
   const cause = outboxCause(outbox);
-  if (cause) {
-    return [...results, { line: `${OUTBOX_FIX}\n${cause}`, point: OUTBOX_SETUP, item: 'outbox' }];
-  }
+  if (cause) return [{ line: `${OUTBOX_FIX}\n${cause}`, point: OUTBOX_SETUP, item: 'outbox' }];
   const folder = path.normalize(outbox);
   const total = limit(env);
   const clock = { total, until: Date.now() + total };

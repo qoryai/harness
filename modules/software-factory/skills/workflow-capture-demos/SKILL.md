@@ -40,7 +40,9 @@ Write nothing in the checkout. The files are:
 - `<folder>/<id>.json`, which `film record` writes, the demo evidence of the scenario;
 - `<folder>/.reports/demo-reviewer-<n>.md`, the reports that "Check each report" of
   `running-a-workflow` lists;
-- `<folder>/points.json`, only for the ends of "A setup fault" and "An outside cause".
+- `<folder>/points.json`, only for the ends of "A setup fault" and "An outside cause";
+- `<folder>/fault.json`, only for a stop of the checks script, as "Failures" of
+  `running-a-workflow` lists.
 
 Push only `demo-video`, `screenshot` and `demo-evidence`, and withdraw only those three
 types. Start no agent that is not `demo-reviewer`.
@@ -56,8 +58,10 @@ types. Start no agent that is not `demo-reviewer`.
    evidence for this commit has the class `setup`. A scenario with evidence of the class
    `product` or `script` for this commit stays as it is. With 3 and a first line that
    starts with "End the run, and film nothing: ", no version of the demo scenarios is
-   accepted yet: film nothing, withdraw nothing, and go to "The end". With any other exit
-   of 1, 2 or 3, end as "Failures" lists for the checks script.
+   accepted yet: film nothing, withdraw nothing, and go to "The end". With 2, or 3 with
+   another first line, end as "Failures" lists for the checks script. With 1, end as
+   "Points" lists, with "The run stopped at the list of demos to film, because its format
+   checks could not load."
 3. For each `<type> <id>` of "To withdraw", run
    `<qory> artifact push <type> --name <id> --withdraw`. When the push exits with 4, qory
    kept it: go on with the next. When it exits with any other status, end as

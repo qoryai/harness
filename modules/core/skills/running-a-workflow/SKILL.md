@@ -169,11 +169,15 @@ review". The cause is one of these:
 The operator of the platform, not a member, fixes such a stop. So when the input file has
 `qory.outbox`, the path of the outbox folder, write that line to `<folder>/fault.json`, in
 place of any file there, as `{"reason": "<the line>"}`: one line of 1 to 500 characters, and
-no other member. Then write no `points.json`, run no verdict command, and end the session
-with that line, also under a higher workflow, with no report to it. The end check checks the
-file and writes it to the outbox folder, and qory ends the run as a fault of the harness,
-with the reason in the run's log. With no input file or no `qory.outbox`, end as "Points"
-lists, with that line.
+no other member. Then run `<skill folder>/checks.cjs end <folder> --inputs <input file>`,
+also on a runtime with no end hook, such as OpenCode, Amp or Goose. It checks the file and
+writes it to the outbox folder, where qory reads it; when the end hook of your runtime runs
+the same check later, that check changes nothing. With 1, write the file again as its
+findings list, and run it again. With 0, write no `points.json`, run no verdict command, and
+end the session with that line, also under a higher workflow, with no report to it: qory
+ends the run as a fault of the harness, with the reason in the run's log. When that call
+exits with another status, cannot run or is refused, and with no input file or no
+`qory.outbox`, end as "Points" lists, with that line.
 
 Before the first push, push nothing and use one of these lines:
 
@@ -364,6 +368,7 @@ outside one. On Claude Code, the allow rule matches these forms:
 <skill folder>/checks.cjs begin
 <skill folder>/checks.cjs fixes
 <skill folder>/checks.cjs keep-points <name> [--back]
+<skill folder>/checks.cjs end <folder> --inputs <input file>
 ```
 
 `<type>` is the type of the files, or `points` for `points.json`, and each `<file>` is a
@@ -439,6 +444,9 @@ hook adds one `run_again` point for each kind of problem to `points.json`, runs
 writes it to the outbox folder, runs no verdict, and lets the session end. A `fault.json`
 that breaks its form is a finding: write it again, and end again. At the third failed check,
 the hook writes a fixed reason to the outbox folder, and the session ends with no verdict.
+When the hook cannot write the file to the outbox folder, such as a link, it writes the
+reason as the one `run_again` point of `points.json` and runs
+`<qory> run verdict escalate --points` itself.
 After an end through "Points", when no report or draft changed after `points.json`, the hook
 checks only `points.json` and runs `<qory> run verdict escalate --points` too, so the run gets the
 verdict even when the session recorded none. When that command fails, the session still
@@ -447,10 +455,12 @@ ends. When the session recorded a verdict other than `passed` and the folder has
 session, `points.json` is left from an earlier step: the hook checks the drafts and reports,
 and keeps none of its points. A verdict that an earlier session of the run recorded is no
 verdict of this session: in `.reports/end.json`, the hook records for each session, by the
-number in `QORY_SESSION`, the newest version of verdict that it found. A runtime with no such
-hook ends the session with no check. A module of the stack can add one more check to the end
-check, such as a check that the session recorded each change; its findings and points count
-as the others do.
+number in `QORY_SESSION`, the newest version of verdict that it found, and the bytes and time
+of a `points.json` beside a verdict `passed`, which a later session ignores while the file
+is unchanged. With `QORY_SESSION`, a lookup of the verdict that fails is a finding: end
+again. A runtime with no such hook ends the session with no check. A module of the stack
+can add one more check to the end check, such as a check that the session recorded each
+change; its findings and points count as the others do.
 
 The end check also checks each output that the stage declares, for a type of any module.
 qory lists them in `outputs.json`, beside the `inputs.json` of the session: a list with one
@@ -459,16 +469,16 @@ entry `{type, required, schema}` for each output, `[]` for none. `qory.outbox` o
 that folder and writes each output to `<outbox>/<type>/<type>.json`, such as
 `<outbox>/reply/reply.json`. The check reads those files and finds:
 
-- an `outputs.json` that is malformed: it is no list, an entry is no object, a `type` is
-  no name of lower-case letters, digits and hyphens, a `required` is not `true` or
-  `false`, or a `schema` is neither an object nor null;
 - an `inputs.json` that exists and is no JSON object ("Fix the inputs file of the run.");
   an `inputs.json` that exists beside an `outputs.json` that is missing, is a link or no
-  regular file, has more than 1 MiB, or is no JSON ("Fix the outputs file of the run.");
-  and a stage that declares an output while `qory.outbox` is present and is not an
-  absolute path ("Set qory.outbox in the inputs file ..."). The setup of the run must fix
-  these; no output file does. So with `qory.outbox` an absolute path, a missing or unreadable
-  `outputs.json` stops the run at the first check: the hook writes `<outbox>/fault.json`
+  regular file, has more than 1 MiB, is no JSON, or is malformed: it is no list, an entry
+  is no object, a `type` is no name of lower-case letters, digits and hyphens, a `required`
+  is not `true` or `false`, or a `schema` is neither an object nor null ("Fix the outputs
+  file of the run."); and a stage that declares an output while `qory.outbox` is present
+  and is not an absolute path ("Set qory.outbox in the inputs file ..."). The setup of the
+  run must fix these; no output file does, and the session writes no `outputs.json`. So
+  with `qory.outbox` an absolute path, an `outputs.json` that is missing, unreadable or
+  malformed stops the run at the first check: the hook writes `<outbox>/fault.json`
   itself, and the session ends. A `qory.outputs` in `inputs.json` counts for nothing. With
   no `inputs.json`, the check reads no `outputs.json` and finds nothing;
 - a link in the outbox folder, in the folder above it, or in the folder of the type, with
@@ -491,7 +501,7 @@ that folder and writes each output to `<outbox>/<type>/<type>.json`, such as
   prints it.
 
 A run with no `qory.outbox` has no outbox, and the check reads no output file; a malformed
-`outputs.json` is a finding there too. A missing output file is no finding, also for a
+`outputs.json` is a finding of the setup there too. A missing output file is no finding, also for a
 required output. When a `schema` is null, the type has no JSON Schema, and the check applies
 none to its file and finds no member that qory sets or fills.
 

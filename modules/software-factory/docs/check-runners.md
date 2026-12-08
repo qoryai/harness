@@ -138,7 +138,7 @@ The finding and the count:
 - Its point is `The Build session ended <n> times with changes it did not commit, so the
   suite and the review could not check them.` At the third failed end check, the run ends
   with the verdict escalate
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:28`, `:477-490`).
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:28`, `:549-562`).
 
 ## The verb revert-attempt
 
@@ -246,7 +246,7 @@ shows a placeholder line for that row and none of the items of that list
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed
 (`skills/running-a-software-workflow/verbs/report-build.cjs:169-185`,
-`modules/core/skills/running-a-workflow/lib/outbox.cjs:141-152`).
+`modules/core/skills/running-a-workflow/lib/outbox.cjs:149-160`).
 
 ## The verb matrix
 

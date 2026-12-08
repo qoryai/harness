@@ -105,11 +105,15 @@
 // `artifact pull verdict`. The verdict of the session is the newest version in the pulled
 // index.json that this run wrote. With QORY_SESSION, end records in `.reports/end.json`, under
 // verdicts, the newest version of the run that it found for the session, also after it runs
-// escalate, and counts no version at or below one that it recorded for another session. When
+// escalate, with one more pull and no second work-item show, and counts no version at or below
+// one that it recorded for another session. A lookup that fails is then a finding. When
 // the verdict of the session is other than passed, the run has ended: end only compares each
 // draft that the verdict must match, such as the track of proposal.md, with that verdict.
 // Beside a verdict passed of the session, points.json is left from an earlier step: end
-// ignores it and keeps none of its points. Else, when the folder has `points.json` and no
+// ignores it and keeps none of its points, and with QORY_SESSION records its sha256 and time
+// under left of end.json, so that a later session ignores it while it is unchanged. When the
+// outbox folder takes no fault.json of the session, end writes its reason as the one point of
+// points.json and runs escalate. Else, when the folder has `points.json` and no
 // report `<agent>-<n>.md` under `.reports/` and no draft at the top of the folder is newer
 // than it, the run ended on a failure: end checks points.json as check does, and when it
 // passes, runs
