@@ -2811,17 +2811,102 @@ test('ledger: from the plugin of Claude Code, each step adds its skill and its a
       path.join(plugin, 'skills', `workflow-${workflow}`, 'SKILL.md'),
       path.join(plugin, 'agents', `${agent}.md`)]))), id);
   }
-  // An agent of a runtime that has only agents/<agent>.toml, such as Codex, adds that file.
-  const w = work();
-  const { home, plugin } = claudeHome();
-  const toml = path.join(plugin, 'agents', 'toml-planner.toml');
-  fs.writeFileSync(toml, 'name = "toml-planner"\n');
-  fs.writeFileSync(path.join(home, 'roles.json'), JSON.stringify({ roles: [
-    { role: 'agents/planner', agent: 'toml-planner' }] }));
-  const begun = resumed(w, { plugin })('step', 'begin', 'plan', 'plan-the-build', w.inputs[0]);
-  assert.equal(begun.status, 0, begun.out);
-  assert.equal(stored(w).ledger.steps[0].inputs, sha(JSON.stringify(hashes([w.inputs[0],
-    path.join(plugin, 'skills', 'workflow-plan-the-build', 'SKILL.md'), toml]))));
+});
+
+// runtimeHome returns a harness home and a checkout apart from it, as qory composes and links
+// them for runtime, a name of a folder of qory's internal/render: <home>/skills has the skills
+// of core and software-factory, and the skills/ of each plugin folder in the home is a link to
+// it. It writes the planner build-planner where qory writes the agents of runtime, with a text
+// of that place, and returns { home, checkout, agent }, agent the path of that file or null.
+// The checkout has, as files of the target, agents/, .github/agents and .agents/agents with a
+// planner each, unless qory links that folder for runtime.
+function runtimeHome(runtime) {
+  const home = fresh(`${runtime}-home`);
+  const checkout = fresh('checkout');
+  composed.compose(home);
+  composed.linkPlugin(home);
+  const link = (target, at) => {
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    fs.symlinkSync(target, at);
+  };
+  const put = (file) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `The planner at ${path.relative(home, file)}.\n`);
+    return file;
+  };
+  // The plugin folders of runtime in the home, and the folder and the end of its agents.
+  const places = {
+    claude: [['claude', 'claude/plugin'], 'claude/agents', '.md'],
+    codex: [['codex'], 'codex/agents', '.toml'],
+    copilot: [['copilot/workspace/.github'], 'copilot/agents', '.agent.md'],
+    cursor: [['cursor/plugin'], 'cursor/agents', '.md'],
+    gemini: [['gemini'], 'gemini/agents', '.md'],
+    goose: [[], 'goose/agents', '.md'],
+    opencode: [['opencode'], 'opencode/agents', '.md'],
+  };
+  const [plugins, folder, end] = places[runtime] || [[], null, null];
+  for (const plugin of plugins) link(path.join(home, 'skills'), path.join(home, plugin, 'skills'));
+  let agent = folder && put(path.join(home, folder, `build-planner${end}`));
+  // qory writes the agents of the plugin of Claude Code and Cursor, and of the workspace of
+  // Copilot, a second time below that folder.
+  if (['claude', 'cursor'].includes(runtime)) {
+    agent = put(path.join(home, runtime, 'plugin', 'agents', 'build-planner.md'));
+  }
+  if (runtime === 'copilot') {
+    agent = put(path.join(home, plugins[0], 'agents', 'build-planner.agent.md'));
+  }
+  link(path.join(home, 'skills'), path.join(checkout, '.agents', 'skills'));
+  if (runtime === 'claude') {
+    for (const name of ['agents', 'skills']) {
+      link(path.join(home, 'claude', name), path.join(checkout, '.claude', name));
+    }
+  }
+  if (runtime === 'gemini') link(path.join(home, 'gemini'), path.join(checkout, '.gemini'));
+  if (runtime === 'goose') {
+    link(path.join(home, 'goose', 'agents'), path.join(checkout, '.agents', 'agents'));
+  }
+  for (const file of ['agents/build-planner.md', '.github/agents/build-planner.agent.md',
+    ...(runtime === 'goose' ? [] : ['.agents/agents/build-planner.md'])]) {
+    put(path.join(checkout, file));
+  }
+  return { home, checkout, agent };
+}
+
+test('ledger: step begin adds the agent file of each runtime where qory writes it', () => {
+  const SKILL_FILE = path.join(MODULES, 'software-factory/skills/workflow-plan-the-build/SKILL.md');
+  // Each row: the runtime, the plugin folder that the session starts the checks from, in the
+  // home or the checkout, and the agent file that the step adds, null for none.
+  const rows = [
+    ['claude', 'home:claude/plugin', 'home:claude/plugin/agents/build-planner.md'],
+    ['claude', 'checkout:.claude', 'home:claude/agents/build-planner.md'],
+    ['codex', 'home:codex', 'home:codex/agents/build-planner.toml'],
+    ['codex', 'checkout:.agents', 'home:codex/agents/build-planner.toml'],
+    ['copilot', 'home:copilot/workspace/.github',
+      'home:copilot/workspace/.github/agents/build-planner.agent.md'],
+    ['copilot', 'checkout:.agents', 'home:copilot/agents/build-planner.agent.md'],
+    ['cursor', 'home:cursor/plugin', 'home:cursor/plugin/agents/build-planner.md'],
+    ['cursor', 'checkout:.agents', 'home:cursor/agents/build-planner.md'],
+    ['gemini', 'checkout:.gemini', 'home:gemini/agents/build-planner.md'],
+    ['goose', 'checkout:.agents', 'home:goose/agents/build-planner.md'],
+    ['opencode', 'home:opencode', 'home:opencode/agents/build-planner.md'],
+    ['opencode', 'checkout:.agents', 'home:opencode/agents/build-planner.md'],
+    // Amp and a runtime of the AGENTS.md convention have no agents.
+    ['amp', 'checkout:.agents', null],
+    ['any', 'checkout:.agents', null],
+  ];
+  for (const [runtime, start, agent] of rows) {
+    const w = work();
+    const at = runtimeHome(runtime);
+    const place = (spec) => {
+      const [where, file] = spec.split(':');
+      return path.join(at[where], file);
+    };
+    const begun = resumed(w, { plugin: place(start) })('step', 'begin', 'plan', 'plan-the-build',
+      w.inputs[0]);
+    assert.equal(begun.status, 0, begun.out);
+    assert.equal(stored(w).ledger.steps[0].inputs, sha(JSON.stringify(hashes([w.inputs[0],
+      SKILL_FILE, ...(agent ? [place(agent)] : [])]))), `${runtime} from ${start}`);
+  }
 });
 
 test('ledger: step begin leaves out an agent with no file, and a revert adds none', () => {
@@ -2886,6 +2971,67 @@ test('ledger: a script: step takes its skill and roles from the module that decl
   assert.ok(fs.existsSync(path.join(screens, 'skills', declared.script.skill, 'SKILL.md')));
   const module = fs.readFileSync(path.join(screens, 'qory-module.yaml'), 'utf8');
   for (const role of declared.script.roles) assert.match(module, new RegExp(`^ {4}${role}: `, 'm'));
+});
+
+test('ledger: a broken step-roles.json or roles.json stops step begin with its cause', () => {
+  const w = work();
+  const { plugin, home } = ownHome([]);
+  const file = path.join(home, 'modules', 'demo-kit', 'step-roles.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const begin3 = () => {
+    const begun = resumed(w, { plugin })('step', 'begin', 'script:scenario-1',
+      'implement-changes', w.inputs[0]);
+    assert.equal(begun.status, 3, begun.out);
+    return begun.lines;
+  };
+  const fix = 'Fix step-roles.json of a module, then compose the harness with qory again.';
+  // A line of a fault ends in its file, cut when the path is long.
+  const cause = (text) => `  The step-roles.json of the module demo-kit ${text}: `;
+  for (const [write, text] of [
+    [() => fs.writeFileSync(file, '{"script":'), 'is not valid JSON'],
+    [() => fs.writeFileSync(file, '["script"]'), 'is not a JSON object'],
+    [() => fs.writeFileSync(file, `{"x": "${'a'.repeat(64 * 1024)}"}`), 'is larger than 64 KiB'],
+    [() => fs.mkdirSync(file), 'is not a regular file'],
+    [() => childProcess.execFileSync('mkfifo', [file]), 'is not a regular file'],
+  ]) {
+    fs.rmSync(file, { recursive: true, force: true });
+    write();
+    const lines = begin3();
+    assert.equal(lines[0], fix, text);
+    assert.ok(lines[1].startsWith(cause(text)), lines[1]);
+  }
+  fs.rmSync(file, { recursive: true, force: true });
+  fs.writeFileSync(file, JSON.stringify({ script: { skill: 'kit-scripts', roles: 'one' } }));
+  const entry = begin3();
+  assert.equal(entry[0], fix);
+  assert.ok(entry[1].startsWith('  The script entry of the module demo-kit lacks a skill name or ' +
+    'a list of role names: '), entry[1]);
+  fs.rmSync(file);
+  // roles.json binds the agent of each role of the step; a broken one stops the step too.
+  const roles = path.join(home, 'roles.json');
+  const compose = 'Compose the harness with qory again';
+  for (const [write, first, second] of [
+    [() => fs.writeFileSync(roles, '{"roles":'), `${compose}: roles.json is not valid JSON.`,
+      'does not parse.'],
+    [() => fs.writeFileSync(roles, '{}'), `${compose}: roles.json is not in the form qory ` +
+      'writes.', 'has no list roles.'],
+    [() => fs.writeFileSync(roles, JSON.stringify({ roles: [{ role: 'agents/planner' }] })),
+      `${compose}: a row of roles.json has no agent name.`, 'has no agent name.'],
+    [() => fs.writeFileSync(roles, JSON.stringify({ roles: [{ role: 'agents/planner',
+      agent: 'Bad.Name' }] })), 'Set the agent of planner to one whose name the harness ' +
+      'accepts.', '"Bad.Name" can\'t be used: a name has only a-z, 0-9 and -, starts with a ' +
+      'letter or digit, and has at most 64 characters.'],
+    [() => fs.mkdirSync(roles), `${compose}: roles.json cannot be read.`, 'cannot be read.'],
+  ]) {
+    fs.rmSync(roles, { recursive: true, force: true });
+    const call = resumed(w, { plugin });
+    write();
+    const begun = call('step', 'begin', 'plan', 'plan-the-build', w.inputs[0]);
+    assert.equal(begun.status, 3, begun.out);
+    assert.equal(begun.lines[0], first);
+    assert.ok(begun.lines[1].endsWith(second), begun.lines[1]);
+  }
+  fs.rmSync(roles, { recursive: true, force: true });
 });
 
 test('ledger: an input that cannot be read exits 3', () => {

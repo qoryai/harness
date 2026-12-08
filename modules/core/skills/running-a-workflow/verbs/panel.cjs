@@ -90,10 +90,15 @@ function readPaths(file) {
 // changed returns the paths that file lists, one per line, or separated by NUL when the file
 // has one: each from the top of the working folder, with a leading ./ and one / at the end of
 // a folder, such as docs/guides/, left out, each once. A line may end in CR LF.
-function changed(file) {
+const changed = (file) => listedPaths(file).paths;
+
+// listedPaths returns { paths, folders }: the paths of changed, and the set of those that a line
+// gave with one / at the end.
+function listedPaths(file) {
   const text = readPaths(file);
   const lines = text.includes('\0') ? text.split('\0') : text.split(/\r?\n/);
   const paths = [];
+  const folders = new Set();
   const seen = new Set();
   lines.forEach((line, place) => {
     if (line === '') return;
@@ -104,12 +109,30 @@ function changed(file) {
       throw new Missing('Write each line of the file of --files as a path from the top of the ' +
         'working folder.', [`Line ${place + 1} of ${file}, ${quote(line)}, is not.`]);
     }
+    if (one !== line.replace(/^(?:\.\/)+/, '')) folders.add(one);
     if (!seen.has(one)) {
       seen.add(one);
       paths.push(one);
     }
   });
-  return paths;
+  return { paths, folders };
+}
+
+// matcher returns a function that tells whether a path of the change matches patterns, the globs
+// of a member: a path matches as a file, and a folder also when a glob matches a path below
+// it, such as docs/guides for **/*.md. A folder is a path that the file of --files gave with
+// one / at the end, or a folder, no link, below top.
+function matcher(patterns, folders, top) {
+  const isFolder = (one) => {
+    if (folders.has(one)) return true;
+    try {
+      return fs.lstatSync(path.join(top, one)).isDirectory();
+    } catch {
+      return false;
+    }
+  };
+  return (one) => matchesAny(patterns, one) ||
+    (isFolder(one) && patterns.some((pattern) => pattern.matchesBelow(one)));
 }
 
 // workingTop returns the first folder from cwd upward that has a .git entry, else cwd.
@@ -215,11 +238,12 @@ function panel(io, options) {
           `${group} in ${file}.`]);
     }
   });
-  const paths = changed(path.resolve(io.cwd, options.files));
+  const { paths, folders } = listedPaths(path.resolve(io.cwd, options.files));
+  const top = workingTop(io.cwd);
   const earlier = options.previous === null ? [] : previousFindings(io, options.previous);
   const listed = rows.map((row, place) => ({
     name: names[place],
-    files: row.patterns ? paths.filter((one) => matchesAny(row.patterns, one)) : paths,
+    files: row.patterns ? paths.filter(matcher(row.patterns, folders, top)) : paths,
     open: mineOf(earlier, row.agent).filter((one) => one.state === 'open').length,
   }));
   const withInput = listed.filter((member) => member.files.length > 0 || member.open > 0);
