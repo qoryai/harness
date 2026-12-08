@@ -1365,9 +1365,8 @@ test('process.yaml has no submit step, lists pull-request as an output of Build'
 // loops are in one sequence, and the track decides which one runs. plan-the-build and
 // write-acceptance-checks have unless on the track and no other condition, because an item
 // with when and unless is refused.
-// For the same reason triage-review, which runs on new feedback and never on the fast track,
-// is the one entry of a loop of 1 round: the entry has when on the feedback, and the loop has
-// unless on the track.
+// triage-review runs on new feedback on both tracks: it is the one entry of a loop of 1
+// round, and the entry has when on the feedback, and the loop no condition on the track.
 test('process.yaml runs Build as one shared run, with one loop for each track and the gate none', () => {
   const yaml = fs.readFileSync(PROCESS, 'utf8');
   const from = yaml.indexOf('    - id: st_6ns22c4pav\n');
@@ -1386,7 +1385,6 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
     '            body:',
     '              - workflow: triage-review',
     '                when: {feedback: new}',
-    '          unless: {track: fast-track}',
     '        - workflow: plan-the-build',
     '          unless: {track: fast-track}',
     '        - workflow: write-acceptance-checks',
@@ -1430,7 +1428,7 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
     '\n      gate: {kind: person, approvers: members, tracks: [standard, fast-track]}\n');
   assert.ok(offer > 0 && offer < yaml.indexOf('\n    - id: st_6ns22c4pav\n'));
   assert.deepEqual(stageOf('Build').sequence[0], { loop: { rounds: 1, body: [
-    { workflow: 'triage-review', when: { feedback: 'new' } }] }, unless: { track: 'fast-track' } });
+    { workflow: 'triage-review', when: { feedback: 'new' } }] } });
   assert.deepEqual(stageOf('Build').sequence.slice(1, 3), ['plan-the-build',
     'write-acceptance-checks'].map((workflow) => ({ workflow, unless: { track: 'fast-track' } })));
   assert.deepEqual(stageOf('Build').sequence.slice(3).map((entry) => [Object.keys(entry),
@@ -1574,10 +1572,12 @@ test('Build on a qory stub: triage-review runs first, and only on new feedback',
     ? { verdict: 'escalate' } : buildStub()(workflow)));
   assert.deepEqual([runsOf(stopped), stopped.end, stopped.cause],
     [['triage-review 1'], 'escalated', 'escalate']);
-  // On the fast track the unless of the loop passes it over, with feedback too.
+  // On the fast track too, new feedback runs triage-review first, then the loop of the small
+  // change, which reads the points of that feedback.
   const small = fast();
   note(small);
-  assert.deepEqual(runsOf(runStage(build, small, buildStub())), SMALL(1));
+  const quick = runStage(build, small, buildStub());
+  assert.deepEqual([runsOf(quick), quick.end], [['triage-review 1', ...SMALL(1)], 'approved']);
   // A required output that no run stores runs the standard loop again, not the loop of
   // triage-review: the last loop that ran.
   const gap = shaped();

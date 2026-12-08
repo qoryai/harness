@@ -24,6 +24,13 @@ place of the last name of the folder that your runtime states for this skill. A 
 one note of a person, a comment, a reply or an answer to a question. A point is one thing
 that the person asks for in a source.
 
+The work item is on the Fast track when `track` of the input file is `fast-track`, as
+`sorting-feedback` lists. It has no acceptance criteria and no demo scenarios. There the
+triager sorts each point into a fix of the kind of `## Track` of the proposal, a question, or
+a point outside the fast track, which "A point outside the fast track" ends. It writes no
+criterion change, so `feedback points` of step 9 prints no JSON line, and the run skips
+"Criterion changes".
+
 Give the line "Working folder: read" at each start of the feedback triager, the spec writer,
 the scenario writer, the questions writer and the reply writer, whatever its reason: the
 checkout is the target also of a run whose input file has no `target`.
@@ -238,10 +245,13 @@ source.
 ## A point outside the fast track
 
 When the triager reports a line "Blocked: outside the fast track: "<words>" is not <kind>:
-<reason>", push nothing, and end as "Points" of `running-a-workflow` lists with one
-`run_again` point. Its text is "The feedback "<words>" is not <kind>: <reason>." Its `fix` is
-"Pick Switch to Standard to build this change on the Standard track, because the Fast track
-is only for <kind>."
+<reason>", for a change of another kind or of what the product does, do steps 4 to 8 of "The
+order of the run": check and push the feedback, and the questions when step 5 wrote them.
+The triager drafted `feedback.json` with each source and a point for each fix and question,
+and left the change outside the fast track out, with no point. Then run no step 9 or 10, and
+end as "Points" of `running-a-workflow` lists with one `run_again` point. Its text is "The
+feedback "<words>" is not <kind>: <reason>." Its `fix` is "Pick Switch to Standard to build
+this change on the Standard track, because the Fast track is only for <kind>."
 
 ## Failures
 

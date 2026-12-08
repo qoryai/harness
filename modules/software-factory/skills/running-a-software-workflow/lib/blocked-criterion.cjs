@@ -97,8 +97,9 @@ module.exports = (lib) => {
   }
 
   // stop returns the stop of the Blocked: lines that form matches, with the finding of such a
-  // line in the step small-change of the fast track, the newest row of the build ledger of
-  // root: the fast track has no acceptance criteria, so no question on one can end its run.
+  // line in a step of the fast track, the newest row of the build ledger of root: small-change,
+  // or a step fix:p<N> of a point of feedback after a newer row small-change than any row
+  // plan. The fast track has no acceptance criteria, so no question on one can end its run.
   // The developer reports the line of a note that asks for more than the Fast track.
   function stop(form) {
     return {
@@ -112,14 +113,20 @@ module.exports = (lib) => {
           return null;
         }
         const row = Array.isArray(rows) ? rows.at(-1) : null;
-        if (!isObject(row) || row.id !== 'small-change') return null;
+        if (!isObject(row) || !FAST_STEP.test(row.id)) return null;
+        const last = (id) => rows.findLastIndex((one) => isObject(one) && one.id === id);
+        if (last('small-change') < 0 || last('small-change') < last('plan')) return null;
         const item = LINE.exec(`Blocked: ${reason}`);
         return 'Report "Blocked: the note asks for more than the Fast track: <what it asks ' +
-          'for>".\nThe step small-change has no acceptance criteria, so no question on ' +
+          `for>".\nThe step ${row.id} has no acceptance criteria, so no question on ` +
           `${item ? item[1] : 'a criterion'} can end the run.`;
       },
     };
   }
+
+  // The steps of make-a-small-change on the fast track: the change of the proposal, and the
+  // fix of a point of feedback.
+  const FAST_STEP = /^(?:small-change|fix:p[1-9][0-9]*)$/;
 
   return { blocked, points, end, stop };
 };

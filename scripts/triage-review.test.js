@@ -726,6 +726,100 @@ test('with no acceptance criteria, as on the fast track, feedback points prints 
     [0, ['Open points: 0 to fix; 0 groups of criterion changes.']]);
 });
 
+// A fast-track item, with no acceptance criteria and no demo scenarios, gets three notes: a
+// fix within the kind of ## Track, a question, and a change of what the product does. The
+// triager sorts the first two into a fix and a question, and leaves the third out with no
+// point: the run pushes the feedback and the question, then ends with one run_again point and
+// its fix to Switch to Standard.
+test('fast track: a fix note and a question note pass, and a behaviour note ends the run after the push', () => {
+  const fast = { 'acceptance-criteria': [] };
+  const FIX_NOTE = note('gd_1', 'request_changes', 'Write Okay on the button, not OK.');
+  const ASK_NOTE = note('gd_2', 'move', 'Show Export everywhere.');
+  const okay = { id: 'p1', source: 'gd_1', quote: 'Write Okay on the button, not OK.',
+    sort: 'fix', change: 'The button reads Okay.' };
+  const data = { sources: [sourceOf('gd_1', 'note', FIX_NOTE.note),
+    sourceOf('gd_2', 'note', ASK_NOTE.note)],
+  points: [okay, { ...ASK, id: 'p2', question: 'q1' }] };
+  const question = { ...clone(Q5), id: 'q1',
+    about: { type: 'feedback', name: 'main', item: 'p2' } };
+  const BEHAVIOUR_NOTE = note('gd_3', 'move', 'Make the button send the order twice.');
+  const notes = [FIX_NOTE, ASK_NOTE, BEHAVIOUR_NOTE];
+  // feedback open prints the three notes as sources on an item with no criteria.
+  assert.deepEqual(sourcesIn(open(store(fast), notes)).map((one) => one.id),
+    ['gd_1', 'gd_2', 'gd_3']);
+  // In a run with the fix note and the question note, the fix and the question pass the
+  // check of feedback, of their question and of the push.
+  const two = [FIX_NOTE, ASK_NOTE];
+  passes(check(data, { notes: two, types: fast, questions: [question] }));
+  const root = store(fast);
+  write(path.join(root, 'feedback.json'), data);
+  write(path.join(root, 'questions.json'), { questions: [question] });
+  passes(run(root, two, ['check', 'questions', path.join(root, 'questions.json')]));
+  passes(push({ ...data, points: data.points.map((one) => ({ ...one, reply: 'The run ' +
+    'builds it.' })) }, { notes: two, types: fast }));
+  // With the behaviour note open too, the draft lists it as a source with no point: then the
+  // fix and the question pass the check and the push, and Build reads the fix.
+  fails(check(data, { notes, types: fast, questions: [question] }),
+    'Add the source gd_3 to feedback.json.');
+  const all = { sources: [...data.sources, sourceOf('gd_3', 'note', BEHAVIOUR_NOTE.note)],
+    points: data.points };
+  passes(check(all, { notes, types: fast, questions: [question] }));
+  passes(push({ ...all, points: all.points.map((one) => ({ ...one, reply: 'The run ' +
+    'builds it.' })) }, { notes, types: fast }));
+  assert.equal(sourcesIn(open(store({ ...fast, feedback: [{ data: all }] }), notes)).length, 0);
+  // The behaviour note ends the run with the run_again point of the one section for it, whose
+  // text passes the check of the text of a point with a reason on what the product does.
+  const { pointCheck, pointRules } = require(path.join(CORE, 'types/points.cjs'));
+  const found = [];
+  pointCheck({ did() {}, find: (line) => found.push(line) }, {
+    text: 'The feedback "Make the button send the order twice" is not a text that the product ' +
+      'shows: the button would then send each order twice.', action: 'run_again',
+    fix: 'Pick Switch to Standard to build this change on the Standard track, because the ' +
+      'Fast track is only for a text that the product shows.' }, 1, new Set(), new Set(),
+  pointRules(registry.loadRegistry(path.join(MODULES, 'core'))));
+  assert.deepEqual(found, []);
+  // No point is a criterion change, and a question is about a point, not a criterion.
+  fails(check(CASE, { types: fast }),
+    'Set the sort of point p2 to fix or question.');
+  // Build reads the fix as a point to fix first, and no group of criterion changes.
+  const listed = points(store({ ...fast, feedback: [{ data }] }));
+  assert.deepEqual(listed.lines, ['Fix first: p1: The button reads Okay.',
+    'Words of p1: Write Okay on the button, not OK',
+    'Open points: 1 to fix; 0 groups of criterion changes.']);
+  // The skills name the three ways, and the third ends in the one section for it.
+  const fastPart = flat(SORTING.slice(SORTING.indexOf('## The fast track'),
+    SORTING.indexOf('## Check list')));
+  for (const phrase of ['`track` of the input file is `fast-track`', '1. `question`, for a ' +
+    'point that can be read in two or more ways', '2. `fix`, for a point that is a change of ' +
+    'that kind and keeps what the product does', '3. Any other point is outside the fast ' +
+    'track: a change of another kind, or a change of what the product does']) {
+    assert.ok(fastPart.includes(phrase), phrase);
+  }
+  for (const phrase of ['`track` of the input file is `fast-track`', 'the run skips ' +
+    '"Criterion changes"', 'for a change of another kind or of what the product does, do ' +
+    'steps 4 to 8 of "The order of the run": check and push the feedback, and the questions ' +
+    'when step 5 wrote them.', 'Then run no step 9 or 10, and end as "Points" of ' +
+    '`running-a-workflow` lists with one `run_again` point.']) {
+    assert.ok(flat(WORKFLOW).includes(phrase), phrase);
+  }
+  assert.equal(flat(WORKFLOW).split('Pick Switch to Standard').length, 2);
+  // The triager judges against the one kind of ## Track of the approved proposal, as prove
+  // does, and the skills take the kinds as data: neither lists a kind of short-path.json.
+  assert.ok(fastPart.includes('read the first line of `## Track` of the newest proposal, ' +
+    '"Fast track: <kind>. <exact change>"'));
+  assert.ok(fastPart.includes('`fix`, for a point that is a change of that kind'));
+  const { kinds } = JSON.parse(fs.readFileSync(path.join(SKILL, 'short-path.json'), 'utf8'));
+  for (const kind of kinds) {
+    for (const [name, text] of [['sorting-feedback', SORTING], ['triage-review', WORKFLOW]]) {
+      assert.ok(!flat(text).includes(`\`${kind}\``) && !flat(text).includes(`"${kind}"`),
+        `${name} lists the kind ${kind}`);
+    }
+  }
+  // On the standard track the sort reads the criteria as before.
+  assert.ok(flat(SORTING).includes('Otherwise, read the newest approved `acceptance-criteria`, ' +
+    'the `spec` and the `demo-scenarios`'));
+});
+
 test('a criterion change ends with a version that counts, of a run, with the id of its source', () => {
   const ended = (...versions) => !points(store({ feedback: [{ data: CASE }],
     'acceptance-criteria': [{ data: CRITERIA }, ...versions] })).out.includes('"decision"');

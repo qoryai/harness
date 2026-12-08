@@ -314,10 +314,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Build's stage in the `process.yaml` of `software-factory` lists the workflow
   `triage-review` first, as the one entry of a loop of 1 round. The entry has
-  `when: {feedback: new}` and the loop has `unless: {track: fast-track}`, because an item of
-  a process has one condition. Qory Apiary starts the session only on new feedback, which a
-  member's note or a return by a run of Verify makes, and never on the fast track.
-  With no new feedback it passes the loop over. Before, no run started `triage-review`.
+  `when: {feedback: new}`. Qory Apiary starts the session only on new feedback, which a
+  member's note or a return by a run of Verify makes. With no new feedback it passes the
+  loop over. Before, no run started `triage-review`.
 - `implement-changes` builds each point of the feedback that `triage-review` sorts as a
   fix. After the demo scripts and before the open findings, the session runs `checks.cjs
   feedback points` and runs one step `fix:p<N>` for each line "Fix first: p<N>: <change>".
@@ -442,16 +441,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   changed a file after the run committed the change" or "a commit of the change did not
   pass the scan for keys". A red `prove`, and any other red `freeze`, go to a member as the
   entry above lists. A note of a member, such as the note of Request changes at
-  Verify's gate, runs the step again: the session runs `step begin --notes`, so a new note
-  starts a new pass, and `software-developer` changes the work to meet each note, also in
-  another file of the same kind. `prove` checks that the commits are still of the kind. A
-  note that asks for more than the kind stops the developer before any change, and the cause
-  is "your note asks for more than the Fast track allows". In the step `small-change`,
-  `checks.cjs report` fails the line of a criterion that the developer cannot meet, with
-  the line of such a note to report in its place. After the step,
-  `submission-writer` writes the text of the change, `report-build --fast` writes the short
-  build report and the outbox file, and the session checks and pushes `build-report`. It
-  records no verdict: the review session comes next.
+  Verify's gate, is sorted by `triage-review` into points of feedback, and the session
+  builds each open point as its own step `fix:p<N>`: `software-developer` meets the point,
+  also in another file of the same kind, and replies to it. With the change built and no
+  open point or finding, the session starts no agent. `prove` checks that the commits are
+  still of the kind. A point that asks for more than the kind stops the developer before
+  any change, and the cause is "your note asks for more than the Fast track allows". In the
+  steps `small-change` and `fix:p<N>`, `checks.cjs report` fails the line of a criterion
+  that the developer cannot meet, with the line of such a note to report in its place.
+  After the step, `submission-writer` writes the text of the change, `report-build --fast`
+  writes the short build report and the outbox file, and the session checks and pushes
+  `build-report`. It records no verdict: the review session comes next.
 - In `make-a-small-change`, a session with no commit since its start commit is no failed
   proof. qory writes the start commit before each session, so a later session that changes
   no file has nothing to prove, and `prove` exits 1 with "Commit the change of the fast
@@ -2446,6 +2446,20 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- On the fast track, Build sorts a member's feedback before it changes the code, as on the
+  standard track. `triage-review` runs on new feedback on both tracks, and on a fast-track
+  item the triager sorts each point by the kind of `## Track` of the proposal: a fix of that
+  kind, a question, or a change of another kind or of what the product does. Such a change
+  gets no point: the run pushes the feedback and the questions it sorted, then ends with the
+  point "Pick Switch to Standard to build this change on the Standard track, because the
+  Fast track is only for <kind>." `make-a-small-change` builds each open point of `feedback
+  points` as its own step `fix:p<N>`, as `implement-changes` does, with a reply to the
+  point, so a built point is listed no more. With the change built and no open point or
+  finding, such as after a note that sorts into no point, the session ends at once: it
+  starts no agent and pushes nothing. `review-a-small-change` passes `code-reviewer` the
+  newest feedback, and the reviewer reports a point that the change does not meet as a
+  blocking finding. Before, Build on the fast track passed the notes unsorted to one step
+  `small-change`.
 - `process.yaml` of software-factory marks the types that only agents read with `audience:
   agents`: build-plan, build-ledger, acceptance-lock, demo-script and demo-evidence. The
   other types stay for people, the default. This needs a qory and a Qory Apiary whose

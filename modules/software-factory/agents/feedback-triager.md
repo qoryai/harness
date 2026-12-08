@@ -70,8 +70,8 @@ report, changed for this start.
   `reading-the-work` lists.
 - If you got no source line and no line "Not asked:", report `blocked` with the line
   "Blocked: no source to sort." Write no file.
-- If the work item is on the fast track and a point is outside its kind, report `blocked` as
-  `sorting-feedback` lists. Write no file.
+- If the work item is on the fast track and a point is outside the fast track, draft the
+  file and report `blocked` as `sorting-feedback` lists.
 - If writing the draft fails, report `blocked` with the file and the state of the artifact
   folder.
 
