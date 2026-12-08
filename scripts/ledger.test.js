@@ -2811,17 +2811,102 @@ test('ledger: from the plugin of Claude Code, each step adds its skill and its a
       path.join(plugin, 'skills', `workflow-${workflow}`, 'SKILL.md'),
       path.join(plugin, 'agents', `${agent}.md`)]))), id);
   }
-  // An agent of a runtime that has only agents/<agent>.toml, such as Codex, adds that file.
-  const w = work();
-  const { home, plugin } = claudeHome();
-  const toml = path.join(plugin, 'agents', 'toml-planner.toml');
-  fs.writeFileSync(toml, 'name = "toml-planner"\n');
-  fs.writeFileSync(path.join(home, 'roles.json'), JSON.stringify({ roles: [
-    { role: 'agents/planner', agent: 'toml-planner' }] }));
-  const begun = resumed(w, { plugin })('step', 'begin', 'plan', 'plan-the-build', w.inputs[0]);
-  assert.equal(begun.status, 0, begun.out);
-  assert.equal(stored(w).ledger.steps[0].inputs, sha(JSON.stringify(hashes([w.inputs[0],
-    path.join(plugin, 'skills', 'workflow-plan-the-build', 'SKILL.md'), toml]))));
+});
+
+// runtimeHome returns a harness home and a checkout apart from it, as qory composes and links
+// them for runtime, a name of a folder of qory's internal/render: <home>/skills has the skills
+// of core and software-factory, and the skills/ of each plugin folder in the home is a link to
+// it. It writes the planner build-planner where qory writes the agents of runtime, with a text
+// of that place, and returns { home, checkout, agent }, agent the path of that file or null.
+// The checkout has, as files of the target, agents/, .github/agents and .agents/agents with a
+// planner each, unless qory links that folder for runtime.
+function runtimeHome(runtime) {
+  const home = fresh(`${runtime}-home`);
+  const checkout = fresh('checkout');
+  composed.compose(home);
+  composed.linkPlugin(home);
+  const link = (target, at) => {
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    fs.symlinkSync(target, at);
+  };
+  const put = (file) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `The planner at ${path.relative(home, file)}.\n`);
+    return file;
+  };
+  // The plugin folders of runtime in the home, and the folder and the end of its agents.
+  const places = {
+    claude: [['claude', 'claude/plugin'], 'claude/agents', '.md'],
+    codex: [['codex'], 'codex/agents', '.toml'],
+    copilot: [['copilot/workspace/.github'], 'copilot/agents', '.agent.md'],
+    cursor: [['cursor/plugin'], 'cursor/agents', '.md'],
+    gemini: [['gemini'], 'gemini/agents', '.md'],
+    goose: [[], 'goose/agents', '.md'],
+    opencode: [['opencode'], 'opencode/agents', '.md'],
+  };
+  const [plugins, folder, end] = places[runtime] || [[], null, null];
+  for (const plugin of plugins) link(path.join(home, 'skills'), path.join(home, plugin, 'skills'));
+  let agent = folder && put(path.join(home, folder, `build-planner${end}`));
+  // qory writes the agents of the plugin of Claude Code and Cursor, and of the workspace of
+  // Copilot, a second time below that folder.
+  if (['claude', 'cursor'].includes(runtime)) {
+    agent = put(path.join(home, runtime, 'plugin', 'agents', 'build-planner.md'));
+  }
+  if (runtime === 'copilot') {
+    agent = put(path.join(home, plugins[0], 'agents', 'build-planner.agent.md'));
+  }
+  link(path.join(home, 'skills'), path.join(checkout, '.agents', 'skills'));
+  if (runtime === 'claude') {
+    for (const name of ['agents', 'skills']) {
+      link(path.join(home, 'claude', name), path.join(checkout, '.claude', name));
+    }
+  }
+  if (runtime === 'gemini') link(path.join(home, 'gemini'), path.join(checkout, '.gemini'));
+  if (runtime === 'goose') {
+    link(path.join(home, 'goose', 'agents'), path.join(checkout, '.agents', 'agents'));
+  }
+  for (const file of ['agents/build-planner.md', '.github/agents/build-planner.agent.md',
+    ...(runtime === 'goose' ? [] : ['.agents/agents/build-planner.md'])]) {
+    put(path.join(checkout, file));
+  }
+  return { home, checkout, agent };
+}
+
+test('ledger: step begin adds the agent file of each runtime where qory writes it', () => {
+  const SKILL_FILE = path.join(MODULES, 'software-factory/skills/workflow-plan-the-build/SKILL.md');
+  // Each row: the runtime, the plugin folder that the session starts the checks from, in the
+  // home or the checkout, and the agent file that the step adds, null for none.
+  const rows = [
+    ['claude', 'home:claude/plugin', 'home:claude/plugin/agents/build-planner.md'],
+    ['claude', 'checkout:.claude', 'home:claude/agents/build-planner.md'],
+    ['codex', 'home:codex', 'home:codex/agents/build-planner.toml'],
+    ['codex', 'checkout:.agents', 'home:codex/agents/build-planner.toml'],
+    ['copilot', 'home:copilot/workspace/.github',
+      'home:copilot/workspace/.github/agents/build-planner.agent.md'],
+    ['copilot', 'checkout:.agents', 'home:copilot/agents/build-planner.agent.md'],
+    ['cursor', 'home:cursor/plugin', 'home:cursor/plugin/agents/build-planner.md'],
+    ['cursor', 'checkout:.agents', 'home:cursor/agents/build-planner.md'],
+    ['gemini', 'checkout:.gemini', 'home:gemini/agents/build-planner.md'],
+    ['goose', 'checkout:.agents', 'home:goose/agents/build-planner.md'],
+    ['opencode', 'home:opencode', 'home:opencode/agents/build-planner.md'],
+    ['opencode', 'checkout:.agents', 'home:opencode/agents/build-planner.md'],
+    // Amp and a runtime of the AGENTS.md convention have no agents.
+    ['amp', 'checkout:.agents', null],
+    ['any', 'checkout:.agents', null],
+  ];
+  for (const [runtime, start, agent] of rows) {
+    const w = work();
+    const at = runtimeHome(runtime);
+    const place = (spec) => {
+      const [where, file] = spec.split(':');
+      return path.join(at[where], file);
+    };
+    const begun = resumed(w, { plugin: place(start) })('step', 'begin', 'plan', 'plan-the-build',
+      w.inputs[0]);
+    assert.equal(begun.status, 0, begun.out);
+    assert.equal(stored(w).ledger.steps[0].inputs, sha(JSON.stringify(hashes([w.inputs[0],
+      SKILL_FILE, ...(agent ? [place(agent)] : [])]))), `${runtime} from ${start}`);
+  }
 });
 
 test('ledger: step begin leaves out an agent with no file, and a revert adds none', () => {
