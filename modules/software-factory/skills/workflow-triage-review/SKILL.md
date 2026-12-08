@@ -24,7 +24,7 @@ place of the last name of the folder that your runtime states for this skill. A 
 one note of a person, a comment, a reply or an answer to a question. A point is one thing
 that the person asks for in a source.
 
-The work item is on the Fast track when `track` of the input file is `fast-track`. It has
+The work item is on the Fast track when `track` of the input file is `fast-track`. It changes
 no acceptance criteria and no demo scenarios. There the
 triager sorts each point into a fix of the kind of `## Track` of the proposal, a question, or
 a point outside the fast track, which "A point outside the fast track" ends. It writes no

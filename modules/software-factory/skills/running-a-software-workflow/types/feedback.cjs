@@ -111,25 +111,27 @@ module.exports = (lib) => {
       .questions.filter(lib.isObject) : [];
   }
 
-  // offFast reports whether the check of context runs in a run whose member track of
-  // inputs.json in the harness home, as homeTrack of lib/start.cjs reads it, is not the fast
-  // track, also with no such member: false outside a run, and for a file that it cannot read,
-  // whose fault the checks of the run report.
-  function offFast(context) {
+  // runTrack returns the member track of inputs.json in the harness home of the check of
+  // context, as homeTrack of lib/start.cjs reads it, or null with no such member. Outside a
+  // run, and for a file that it cannot read, whose fault the checks of the run report, it
+  // returns undefined: the track is unknown.
+  function runTrack(context) {
     const io = { plugin: context.plugin, env: context.env };
     try {
-      return starts.homeQory(io, 'check feedback') !== null &&
-        starts.homeTrack(io, 'check feedback') !== lib.TRACK_LISTS.track;
+      return starts.homeQory(io, 'check feedback') === null ? undefined
+        : starts.homeTrack(io, 'check feedback');
     } catch (error) {
       if (!(error instanceof lib.Missing)) throw error;
-      return false;
+      return undefined;
     }
   }
 
   // members checks the members of point, named which, by its sort. A point of the sort
-  // OUTSIDE_SORT is new, as added is true, only in a run on the fast track, whatever criteria
-  // the work item has from an earlier switch to Standard: a point of a version before a switch
-  // to Standard stays as it is. Outside a run the track is unknown, and the check takes it.
+  // OUTSIDE_SORT is new, as added is true, only in a run on the fast track, and a new point of
+  // the sort criterion-change only in a run on another track or with no track: on the fast
+  // track, a change of a criterion is Shape's work on Standard, also when the work item has
+  // criteria from an earlier switch to Standard. A point of an earlier version stays as it is.
+  // Outside a run the track is unknown, and the check takes either sort.
   function members(run, point, which, source, added) {
     for (const key of ['output', 'item', 'question']) {
       if (point[key] !== undefined && !MEMBERS[point.sort].includes(key)) {
@@ -141,16 +143,19 @@ module.exports = (lib) => {
       run.find(`Set the item of ${which} to an id of ${point.output}, such as ` +
         `${PREFIX[point.output]}2.\nIt is ${point.item}.`);
     }
-    // The fast track has no criteria.
     const { context } = run;
-    const criteria = context.index && context.counts('acceptance-criteria').length;
-    if (added && point.sort === lib.OUTSIDE_SORT && offFast(context)) {
+    const track = added ? runTrack(context) : undefined;
+    const fast = track === lib.TRACK_LISTS.track;
+    if (added && point.sort === lib.OUTSIDE_SORT && track !== undefined && !fast) {
       run.find(`Set the sort of ${which} to fix, criterion-change or question.\nThe run is on ` +
         'the Standard track, which builds every change.');
     }
     if (point.sort === 'criterion-change') {
       if (point.output === undefined) run.find(`Add the output of ${which}: what it changes.`);
-      if (context.index && !criteria) {
+      if (fast) {
+        run.find(`Set the sort of ${which} to fix, question or outside.\nThe run is on the ` +
+          'Fast track, which changes no criteria and no demo scenarios: such a change is outside.');
+      } else if (context.index && !context.counts('acceptance-criteria').length) {
         run.find(`Set the sort of ${which} to fix, question or outside.\nThe work item has no ` +
           'acceptance criteria to change.');
       }
