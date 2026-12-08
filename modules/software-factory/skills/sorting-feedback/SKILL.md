@@ -224,6 +224,12 @@ pick the first sort that fits each point:
    agent's "Expected output" lists. In its reason, write what is not of the kind, or what
    the product would do differently.
 
+An answer that picks "Change AC-N", "Withdraw AC-N" or "Add AC-N", of a question that the
+Standard track asked, gets one `outside` point in place of the point that "A pick on a
+criterion that Build cannot meet" or "A pick on a screen change" lists. Its `quote` is the
+title. Its `change` is the request in plain words, such as "Remove the criterion that the
+reply goes out within one day": the build report lists it to the member as not built.
+
 ## Check list
 
 - Each source line that you got is in `sources`, as it is, after the sources of the newest

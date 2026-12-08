@@ -21,6 +21,11 @@
 // newest version that counts, for the group of the source id, as amended of lib/amended.cjs
 // lists. Exit 1 with a finding.
 //
+// In a run on the fast track, as runTrack of lib/start.cjs reads the track, no group of
+// criterion changes is open: feedback points prints none, feedback open prints no question
+// that one waits for, and feedback amended takes none. The fast track changes no criteria, and
+// its build report lists each criterion change that has not ended as not built.
+//
 // Each reads `work-item show` or the artifact folder that the pull wrote, and changes nothing. A
 // line of a source, a point or a group is not cut: a source has up to 20,000 characters.
 'use strict';
@@ -28,6 +33,7 @@
 const git = require('../lib/git.cjs');
 
 module.exports = (lib) => {
+  const starts = require('../lib/start.cjs')(lib);
   const { Context, FEEDBACK_OUTPUTS, aboutPoint, amended, artifactFolder, criterionGroups,
     isObject, Missing, lists, pairingOrder, parseJson, plainLine, plural, questionsOf, sourcesOf,
     standing, storedFeedback, wordsOf, workItemNotes } = lib;
@@ -72,14 +78,14 @@ module.exports = (lib) => {
   // groupQuestions returns { point, question, words } for each open question that a group of
   // criterion changes waits for and no `question` point has, such as one that a writer of the
   // group raised: point is the point of the group that the question is about, and words those
-  // of quoteOf.
+  // of quoteOf. fast is set in a run on the fast track, where no group is open.
   // shortcut: a question has no source, so when the groups of two sources match its about, it
   // is listed once, under the first group that `feedback points` prints; record the source of
   // the question when a run shows two.
-  function groupQuestions(context, data, questions, asked) {
+  function groupQuestions(context, data, questions, asked, fast) {
     const known = new Set(asked.map(({ point }) => point.question));
     const out = new Map();
-    for (const group of criterionGroups(context, data)) {
+    for (const group of criterionGroups(context, data, fast)) {
       for (const id of group.waiting || []) {
         const found = questions.find((one) => one.id === id);
         const point = found && !known.has(id) && !out.has(id) && aboutPoint(group, found);
@@ -94,7 +100,7 @@ module.exports = (lib) => {
   // shortcut: a question is found by its id alone, so a question that another workflow asks
   // under the id of a question that a crash left out counts as it; compare the about when a
   // run shows this.
-  function open(io, context) {
+  function open(io, context, rest, fast) {
     const read = workItemNotes(context);
     if (read.why !== undefined) throw new Missing(`Run feedback open again.\n${read.why}.`);
     const data = storedFeedback(context);
@@ -106,7 +112,7 @@ module.exports = (lib) => {
       .map((point) => ({ point, found: questions.find((one) => one.id === point.question) }));
     const missing = asked.filter(({ found }) => !found);
     const waiting = [...asked.filter(({ found }) => found && found.state === 'open'),
-      ...groupQuestions(context, data, questions, asked)];
+      ...groupQuestions(context, data, questions, asked, fast)];
     const highest = [...questions.map((one) => one.id), ...asked.map(({ point }) =>
       point.question)].reduce((most, id) =>
       Math.max(most, Number((/^q([0-9]+)$/.exec(id) || [])[1]) || 0), 0);
@@ -123,13 +129,13 @@ module.exports = (lib) => {
       `with no answer. The next ids are p${data.points.length + 1} and q${highest + 1}.`);
   }
 
-  function points(io, context) {
+  function points(io, context, rest, fast) {
     const data = storedFeedback(context);
     const done = new Set(standing(stored(context, 'build-ledger', 'steps'),
       git.head(io.cwd, io.env)).filter((step) => step.state === 'done').map((step) => step.id));
     const fixes = data.points.filter((point) => point.sort === 'fix' &&
       !done.has(`fix:${point.id}`));
-    const groups = criterionGroups(context, data);
+    const groups = criterionGroups(context, data, fast);
     return print(io, [
       ...fixes.flatMap((point) => [`Fix first: ${point.id}: ${point.change}`,
         `Words of ${point.id}: ${wordsOf(point.quote)}`]),
@@ -153,9 +159,9 @@ module.exports = (lib) => {
     return FEEDBACK_OUTPUTS.includes(output) && found.decision ? found : { why: USAGE };
   }
 
-  function check(io, context, rest) {
+  function check(io, context, rest, fast) {
     const { output, decision, same } = options(rest);
-    const { findings, last } = amended(context, output, decision, same);
+    const { findings, last } = amended(context, output, decision, same, fast);
     io.print(findings, last);
     return findings.length ? 1 : 0;
   }
@@ -174,7 +180,8 @@ module.exports = (lib) => {
       run: (io, what, rest) => {
         const context = new Context(artifactFolder(io), 'check', io.home);
         context.spawn = io.spawn || null;
-        return VERBS[what](io, context, rest);
+        const fast = starts.runTrack(io, `feedback ${what}`) === lib.TRACK_LISTS.track;
+        return VERBS[what](io, context, rest, fast);
       },
     },
   };

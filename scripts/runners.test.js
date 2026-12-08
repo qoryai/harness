@@ -8795,6 +8795,29 @@ test('report-build --fast: after a revert, Left out lists only the requests sort
     `${LEFT_OUT('gd_new')}\n`), reportOf(plain.dir));
 });
 
+// Back on the fast track after a switch to Standard, whose triage sorted p1 as a criterion
+// change that has not ended: the fast track changes no criteria, so Left out lists it whatever
+// last_point the revert of the switch has, and the report passes the check of its type.
+test('report-build --fast: a criterion change that has not ended is listed as not built', () => {
+  const { dir, start } = fastRepo();
+  const file = path.join(dir, '.qory/artifacts/.reports/build-ledger.json');
+  const ledger = JSON.parse(fs.readFileSync(file, 'utf8'));
+  ledger.steps.unshift({ ...ledger.steps[0], id: 'revert', kind: 'revert',
+    workflow: 'plan-the-build', commit: start, last_point: 'p1' });
+  write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
+  const ask = 'Raise the row limit of AC-2 to 100.';
+  storeVersion(dir, 'feedback', 'feedback.json', JSON.stringify({
+    sources: [{ kind: 'note', id: 'gd_1', at: T0, text: ask }],
+    points: [{ id: 'p1', source: 'gd_1', quote: ask, sort: 'criterion-change',
+      output: 'acceptance-criteria', item: 'ac-2', change: 'Raise the row limit to 100.' }] }));
+  assert.equal(bcall(dir, ['report-build', '--fast']).status, 0);
+  assert.ok(reportOf(dir).endsWith('## Left out\n\n- Not built: Raise the row limit to 100, ' +
+    'because the Fast track is only for a document.\n'), reportOf(dir));
+  const checked = call(dir, ['check', 'build-report', '--inputs',
+    path.join(dir, '.qory/in/inputs.json'), path.join(dir, '.qory/artifacts/build-report.md')]);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+});
+
 // A session that made no commit, such as after a note whose only request is outside the fast
 // track, writes build-report.md alone when the report lists a request that the newest version
 // lacks: it reads no submission.md, and writes no output file. Once that version is stored,

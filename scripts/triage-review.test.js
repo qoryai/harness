@@ -263,6 +263,26 @@ test('back on the fast track, a new criterion change is refused, and the same re
   passes(check(CASE));
 });
 
+// Standard sorted p2, a criterion change, then the work item switched back to the fast track,
+// which changes no criteria: feedback points prints no group for it, and the build report of
+// the fast track lists it as not built. On Standard the group is printed.
+test('back on the fast track, feedback points prints no group for a criterion change that ' +
+  'has not ended', () => {
+  const listed = (track) => run(store({ feedback: [{ data: CASE }] }), [],
+    ['feedback', 'points'], trackHome(track));
+  const fast = listed('fast-track');
+  passes(fast);
+  assert.ok(!fast.out.includes('"decision"'), fast.out);
+  assert.equal(fast.lines.at(-1), 'Open points: 1 to fix; 0 groups of criterion changes.');
+  const standard = listed('standard');
+  passes(standard);
+  assert.ok(standard.out.includes('"decision":"gd_1"'), standard.out);
+  assert.equal(standard.lines.at(-1), 'Open points: 1 to fix; 1 group of criterion changes.');
+  assert.ok(flat(WORKFLOW).includes('A criterion change that Standard sorted before a switch ' +
+    'back, and that has not ended, counts as outside the fast track too: `feedback points` ' +
+    'prints no JSON line for it, and the build report lists it as not built.'));
+});
+
 test('a draft feedback.json may have up to the size_limit of process.yaml, 1 MiB', () => {
   const text = JSON.stringify(CASE);
   const padded = (size) =>
@@ -1364,6 +1384,39 @@ test('feedback open lists a question about a scenario that only a ripple point o
       `Words of ac-5: ${wordsOf('Raise the row limit to 100.')}`]);
 });
 
+// Back on the fast track after a switch to Standard, no group of criterion changes is open,
+// as runTrack reads the track: feedback open prints no question that a group waits for,
+// feedback amended takes no group, and feedback points prints no group of ripple points.
+test('back on the fast track, feedback open and feedback amended take no group of criterion ' +
+  'changes, and no ripple prints', () => {
+  const linked = { data: edit(CRITERIA, [AC2, AC2_NEW]), decision: 'gd_1',
+    at: '2026-11-25T10:00:00Z' };
+  const onAc2 = { id: 'q1', state: 'open', about: { type: 'acceptance-criteria',
+    name: 'main', item: 'ac-2' } };
+  const waits = (more, track) => run(scenarioStore({ feedback: [{ data: CASE }],
+    questions: [{ data: { questions: [onAc2] } }], ...more }), [GD1], ['feedback', 'open'],
+  trackHome(track)).lines.filter((line) => line.startsWith('Waiting for an answer'));
+  // p2, a criterion change that has not ended, and a group of only ripple points.
+  for (const more of [{}, { 'acceptance-criteria': [{ data: CRITERIA }, linked] }]) {
+    assert.equal(waits(more, 'standard').length, 1);
+    assert.deepEqual(waits(more, 'fast-track'), []);
+  }
+  const ripples = (track) => sourcesIn(run(scenarioStore({ feedback: [{ data: CASE }],
+    'acceptance-criteria': [{ data: CRITERIA }, linked] }), [], ['feedback', 'points'],
+  trackHome(track)));
+  assert.equal(ripples('standard')[0].output, 'demo-scenarios');
+  assert.deepEqual(ripples('fast-track'), []);
+  const amendedOn = (track) => {
+    const root = store({ feedback: [{ data: CASE }] });
+    write(path.join(root, 'acceptance-criteria.json'), edit(CRITERIA, [AC2, AC2_NEW]));
+    return run(root, [], ['feedback', 'amended', 'acceptance-criteria', '--decision', 'gd_1'],
+      trackHome(track));
+  };
+  passes(amendedOn('standard'));
+  fails(amendedOn('fast-track'), 'Give --decision a source that feedback points prints for ' +
+    'acceptance-criteria.');
+});
+
 // ---- The group of an answer to a question about a criterion ---------------------------------
 
 // blocked returns the question about item that Build asks for a criterion it cannot meet,
@@ -1523,6 +1576,25 @@ test('the answer to a question about a criterion that Build cannot meet gets a p
   // A change of another criterion is no point of the pick.
   assert.deepEqual(linesOf(sortedAs(change, 'criterion-change', 'ac-3')),
     missing('criterion-change', 'ac-4', 'Change AC-4'));
+  // Standard asked q3, then the work item switched back to the fast track, which changes no
+  // criteria: a criterion pick needs an outside point of the answer in place of the change.
+  const fastAs = (title, sort) => {
+    const data = answered('ac-4', title);
+    data.points[2] = { id: 'p3', source: 'an_1', quote: title, sort,
+      change: 'Send the corrected reply within one day.', reply: 'The run does not build it.' };
+    return check(data, { notes: [GD1, note('an_1', 'answer', title)],
+      plugin: trackHome('fast-track'), types: { feedback: [{ data: CASE }], questions:
+        [{ data: { questions: [blocked({ option: title })] } }] } });
+  };
+  passes(fastAs(change, 'outside'));
+  passes(fastAs(withdraw, 'outside'));
+  const asFix = fastAs(change, 'fix');
+  fails(asFix, 'Add an outside point for an_1.');
+  assert.ok(asFix.lines.includes('  The member picked Change AC-4 in q3. The run is on the ' +
+    'Fast track, which changes no criteria: such a change is outside.'), asFix.out);
+  assert.deepEqual(linesOf(asFix), []);
+  // A pick of Make it met another way still needs its fix there.
+  passes(fastAs(ANOTHER, 'fix'));
   // A pick of Make it met another way keeps the criterion: a criterion change of it needs a
   // quote from the note beside the option, in which the member asks for it.
   const declined = (quote, answer) => {

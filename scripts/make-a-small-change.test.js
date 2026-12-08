@@ -116,19 +116,21 @@ test('the session reads the approved proposal, starts the developer once and com
     'agent: a note can ask only ' +
     'for a change outside the Fast track, which the build report lists as not built. ' +
     '`report-build --fast` writes that report, with no `submission.md`, only when the newest ' +
-    'feedback has a point with the sort `outside` that the newest build report lacks. ' +
+    'feedback has a point that the newest build report lacks: one with the sort `outside`, or ' +
+    'a criterion change that has not ended, which Standard sorted before a switch back. ' +
     'Otherwise its first line starts with "Commit the change of the fast track", and the ' +
     'session pushes nothing, as step 2 of "The submission" lists. Then do "The end", and take ' +
-    'none of steps 6 to 8: start no submission writer and run no other `report-build`.');
+    'none of steps 6 to 8: start no submission writer and run no `report-build` outside ' +
+    'steps 2 to 4.');
   // Step 5 ends the session: steps 6 to 8 would start the submission writer and run
   // report-build --fast a second time.
   const five = oneLine(order).split(' 5. When ')[1].split(' 6. When ')[0];
   assert.ok(five.endsWith('Then do "The end", and take none of steps 6 to 8: start no ' +
-    'submission writer and run no other `report-build`.'), five);
+    'submission writer and run no `report-build` outside steps 2 to 4.'), five);
   contains(section(WORKFLOW, 'The submission'), 'When this session made no commit and the ' +
-    'newest feedback has a point with the sort `outside` that the newest build report lacks, ' +
-    'it writes only `build-report.md`, which lists that request under `## Left out`, and ' +
-    'exits with 0.');
+    'newest feedback has a point that the newest build report lacks, with the sort `outside` ' +
+    'or a criterion change that has not ended, it writes only `build-report.md`, which lists ' +
+    'that request under `## Left out`, and exits with 0.');
   // Each open point is a step of its own, with its reply.
   const point = section(WORKFLOW, 'A point of feedback');
   contains(point, '`fix:p<N>`, with the id of the point, as `implement-changes` builds a point. ' +

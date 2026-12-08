@@ -102,7 +102,7 @@ The sessions it checks:
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:34-38`, `:106-109`).
 - These are the Build sessions of `triage-review` on both tracks, and of
   `plan-the-build`, `write-acceptance-checks` and `implement-changes` on the standard
-  track (`process.yaml:89-103`). Not checked: which other fast-track sessions match, since
+  track (`process.yaml:88-102`). Not checked: which other fast-track sessions match, since
   that depends on the members that qory writes.
 - With no `inputs.json`, in another stage, or with a stack of core alone, it finds
   nothing.
@@ -226,7 +226,7 @@ no full commit id, or when a git call that compares the files with that commit f
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
-records (`skills/running-a-software-workflow/lib/report-build.cjs:380-428`):
+records (`skills/running-a-software-workflow/lib/report-build.cjs:384-432`):
 
 - `## Summary`: `Commit: <HEAD>. Review rounds: <N>. Ready for review.`, where `<N>` is
   the highest round number.
@@ -236,12 +236,12 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:380-428`):
   `done`, or `None.`.
 - `## Review rounds`: the rounds of the previous report whose number is below the current
   round, then the current round. With no `open-findings.json`, every round of the previous
-  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:383-389`).
+  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:387-393`).
 
 A list `Left out:` in the report of a ledger row ends at the next line that starts with `#`.
 A line after its items that is no item makes the list unreadable, and `## Left out` then
 shows a placeholder line for that row and none of the items of that list
-(`skills/running-a-software-workflow/lib/report-build.cjs:207-223`, `:364-377`).
+(`skills/running-a-software-workflow/lib/report-build.cjs:207-223`, `:368-381`).
 
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed

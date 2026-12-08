@@ -826,7 +826,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   optional. Its gate has the kind `none`, so Qory Apiary records the stage's approval with
   no member after a clean review, or with the member who accepts an escalation, and Qory
   Apiary sends the pull request after that approval. `artifact_types` lists `questions` by its
-  name. The descriptions of the template, of Build and of Release say so.
+  name. The template's description says so; Build's says that Qory Apiary sends the change for
+  review when the review is clean or a member accepts an escalation; Release's says that a
+  member reviews and merges the change there.
 - Reviewers, the builder and Verify work on one list of findings of the work item, which
   Qory Apiary keeps. Each finding has an id `f<n>`. Run **Update from harness** in each
   workspace: Qory Apiary checks a pushed build ledger against the schema that it stored, and
@@ -2468,25 +2470,33 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   and the check of feedback refuses a new `outside` point in a run whose `track` in
   `inputs.json` is not `fast-track`, and a new `criterion-change` point in a run whose
   `track` is `fast-track`, also when the work item has criteria from an earlier switch to
-  Standard. `make-a-small-change` builds each open point of `feedback points` as its own
-  step `fix:p<N>`, as `implement-changes` does, with a reply to the point, so a built point
-  is listed no more. A work item can switch tracks both ways: a done row before the newest
-  done `revert` of a switch to Standard counts as not built, unless qory did not push the
-  commit of that revert. The point is open again, the step runs again with the same inputs
-  as a new pass (the replay hook of the ledger gets the rows), and step 5 of
-  `make-a-small-change`, the files of the submission, `## Left out`, the replies to findings
-  and the point of the full ledger read only the rows after the revert. The row `revert`
-  records `last_point`, the highest id of a point of the newest feedback when it began (in
-  the schema of `build-ledger` in `process.yaml` too). Back on the fast track, `## Left out`
-  lists only the `outside` points with a higher id. With the change built and no open point
-  or finding, such as after a note that sorts into no point, the session starts no agent and
-  pushes nothing. When the newest feedback has an `outside` point that the newest build
-  report lacks, such as after a note with only such a request, `report-build --fast` writes
-  the short build report alone, with no commit, no `submission.md` and no outbox file, and
-  the session pushes it and ends: it starts no submission writer and runs no other
-  `report-build`. `review-a-small-change` passes `code-reviewer` the newest feedback, and
-  the reviewer reports a point that the change does not meet as a blocking finding. Before,
-  Build on the fast track passed the notes unsorted to one step `small-change`.
+  Standard. There an answer that picks Change AC-N, Withdraw AC-N or Add AC-N, to a question
+  that Standard asked, needs an `outside` point. `make-a-small-change` builds each open
+  point of `feedback points` as its own step `fix:p<N>`, as `implement-changes` does, with a
+  reply to the point, so a built point is listed no more. A work item can switch tracks both
+  ways: a done row before the newest done `revert` of a switch to Standard counts as not
+  built, unless qory did not push the commit of that revert. The point is open again, the
+  step runs again with the same inputs as a new pass (the replay hook of the ledger gets the
+  rows), and step 5 of `make-a-small-change`, the files of the submission, `## Left out`,
+  the replies to findings and the point of the full ledger read only the rows after the
+  revert. The row `revert` records `last_point`, the highest id of a point of the newest
+  feedback when it began (in the schema of `build-ledger` in `process.yaml` too). Back on
+  the fast track, `## Left out` lists only the `outside` points with a higher id, and each
+  criterion change that Standard sorted and that has not ended, for which no group of
+  criterion changes is open: `feedback points` prints none, `feedback open` prints no
+  question that one waits for, and `feedback amended` takes none. With the change built and
+  no open point or finding, such as after a note that sorts into no point, the session
+  starts no agent and pushes nothing. When the newest feedback has such a point that the
+  newest build report lacks, such as after a note with only such a request,
+  `report-build --fast` writes the short build report alone, with no commit, no
+  `submission.md` and no outbox file, and the session pushes it and ends: it starts no
+  submission writer and runs no other `report-build`. `review-a-small-change` passes
+  `code-reviewer` the newest feedback, and the reviewer reports a point that the change does
+  not meet as a blocking finding. Before, Build on the fast track passed the notes unsorted
+  to one step `small-change`.
+- Build's description in `process.yaml` of software-factory says that Qory Apiary sends the
+  change for review when the review is clean or a member accepts an escalation, no longer that
+  the stage ends with the change sent for review: Qory Apiary sends it after the approval.
 - `process.yaml` of software-factory marks the types that only agents read with `audience:
   agents`: build-plan, build-ledger, acceptance-lock, demo-script and demo-evidence. The
   other types stay for people, the default. This needs a qory and a Qory Apiary whose

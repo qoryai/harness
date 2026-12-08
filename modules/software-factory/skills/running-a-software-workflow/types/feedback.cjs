@@ -111,20 +111,10 @@ module.exports = (lib) => {
       .questions.filter(lib.isObject) : [];
   }
 
-  // runTrack returns the member track of inputs.json in the harness home of the check of
-  // context, as homeTrack of lib/start.cjs reads it, or null with no such member. Outside a
-  // run, and for a file that it cannot read, whose fault the checks of the run report, it
-  // returns undefined: the track is unknown.
-  function runTrack(context) {
-    const io = { plugin: context.plugin, env: context.env };
-    try {
-      return starts.homeQory(io, 'check feedback') === null ? undefined
-        : starts.homeTrack(io, 'check feedback');
-    } catch (error) {
-      if (!(error instanceof lib.Missing)) throw error;
-      return undefined;
-    }
-  }
+  // runTrack returns the track of the run of the check of context, as runTrack of
+  // lib/start.cjs reads it: undefined when it is unknown.
+  const runTrack = (context) =>
+    starts.runTrack({ plugin: context.plugin, env: context.env }, 'check feedback');
 
   // members checks the members of point, named which, by its sort. A point of the sort
   // OUTSIDE_SORT is new, as added is true, only in a run on the fast track, and a new point of
@@ -264,14 +254,29 @@ module.exports = (lib) => {
   // pick only on one with an item. A pick of "Make it met another way" keeps that criterion as
   // approved, so a criterion-change of the source on it needs a quote from the note beside
   // the option, in which the member asks for the change. So does a criterion-change with no
-  // item after a pick of "Undo the screen change", which adds no criterion.
+  // item after a pick of "Undo the screen change", which adds no criterion. On the fast track,
+  // a criterion-change pick, in an answer to a question that Standard asked before a switch
+  // back, needs an OUTSIDE_SORT point of the source in its place: the fast track changes no
+  // criteria, as members finds.
   function picks(run, data, before, asks) {
+    let fast;
     for (const source of data.sources.slice(before.sources.length)) {
       const ask = asks.get(source.id);
       const pick = ask && PICKS.find((one) => one.title.test(ask.option));
       if (!pick || (pick.add ? ask.item !== undefined : typeof ask.item !== 'string')) continue;
       const fresh = data.points.slice(before.points.length)
         .filter((point) => point.source === source.id);
+      if (pick.sort === 'criterion-change') {
+        if (fast === undefined) fast = runTrack(run.context) === lib.TRACK_LISTS.track;
+        if (fast) {
+          if (!fresh.some((point) => point.sort === lib.OUTSIDE_SORT)) {
+            run.find(`Add an outside point for ${source.id}.\nThe member picked ` +
+              `${pick.title.exec(ask.option)[0]} in ${ask.id}. The run is on the Fast track, ` +
+              'which changes no criteria: such a change is outside.');
+          }
+          continue;
+        }
+      }
       // needs returns whether point is the point of the pick: a fix, a change that adds a
       // criterion, or a change on the criterion of the question.
       const needs = (point) => {

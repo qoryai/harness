@@ -27,7 +27,7 @@ const REPLACED = "an item that the report cannot contain; see the row's report i
 const UNREAD =
   "a list Left out: that the report cannot read; see the row's report in the ledger";
 // The line of ## Left out of the fast track for a point that asks for more than the kind of
-// the proposal (OUTSIDE_SORT of lib/feedback.cjs), with the request in the member's words.
+// the proposal (outsidePoints), with the request in the member's words.
 const NOT_BUILT_START = '- Not built: ';
 const OUTSIDE_LINE = (request, fast, kind) =>
   `${NOT_BUILT_START}${request}, because the ${fast} is only for ${kind}.`;
@@ -265,24 +265,28 @@ module.exports = (lib) => {
     };
   }
 
-  // outsidePoints returns the points of the newest feedback whose sort is OUTSIDE_SORT and
-  // that the fast track of now sorted, in their order: with a revert that counts in steps, as
-  // revertAt of lib/feedback.cjs finds it with head, only a point whose id is higher than
-  // last_point of that row, the highest id when it began. The fast track sorted the points
-  // before it, then the work item switched to Standard, whose Shape and criteria take the
-  // request. A row with no last_point began with no point.
+  // outsidePoints returns the points of the newest feedback that the fast track does not
+  // build, in their order. One is a point whose sort is OUTSIDE_SORT and that the fast track of
+  // now sorted: with a revert that counts in steps, as revertAt of lib/feedback.cjs finds it
+  // with head, only a point whose id is higher than last_point of that row, the highest id
+  // when it began. The fast track sorted the points before it, then the work item switched to
+  // Standard, whose Shape and criteria take the request. A row with no last_point began with
+  // no point. The other is a criterion change that has not ended, as changeEnded of
+  // lib/amended.cjs reads it, whatever its id: Standard sorted it before a switch back to the
+  // fast track, which changes no criteria.
   function outsidePoints(context, steps, head) {
     const at = lib.revertAt(steps, head);
     const since = at < 0 ? 0 : lib.pointNumber(steps[at].last_point);
     return lib.storedFeedback(context).points.filter((point) => isObject(point) &&
-      point.sort === lib.OUTSIDE_SORT && lib.pointNumber(point.id) > since);
+      ((point.sort === lib.OUTSIDE_SORT && lib.pointNumber(point.id) > since) ||
+        (point.sort === 'criterion-change' && !lib.changeEnded(context, point))));
   }
 
   // newOutside reports whether the build report of the fast track for what gather returned
   // lists more points outside the fast track than the newest version of build-report.md has
-  // lines "- Not built: ". The report lists each such point since the newest revert that
-  // counts, so it compares counts: two points with the same line count as two, and after a
-  // revert the newest report, of the Standard track, has none.
+  // lines "- Not built: ". The report lists each point that outsidePoints returns, so it
+  // compares counts: two points with the same line count as two, and after a revert the newest
+  // report, of the Standard track, has none.
   function newOutside(data) {
     const before = (data.previous || '').replace(/\r\n?/g, '\n').split('\n')
       .filter((line) => line.startsWith(NOT_BUILT_START)).length;
