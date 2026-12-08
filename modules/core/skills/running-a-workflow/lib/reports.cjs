@@ -189,7 +189,7 @@ const ITEM = /^(?:\d+[.)]|[-*+])\s/;
 // it has the last label of shape.finding, such as "Marks:", or is "- none". The lines after
 // such a heading are no finding, up to an item that starts with the first label of
 // shape.finding, such as "2. Quote:", which starts the next finding. A heading in a finding
-// that is not complete, such as a quoted line "Acceptance criteria:", or an indented heading,
+// that is not complete, such as a quoted line "Refund rules:", or an indented heading,
 // stays in the finding. "- none" is no finding.
 function findingItems(all, shape) {
   const at = all.findIndex((line) => line.text.trimEnd() === 'Findings:' && !line.fenced);
