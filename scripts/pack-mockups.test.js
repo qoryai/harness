@@ -1742,6 +1742,17 @@ test('the skill and the script state the same mark', () => {
   assert.ok(skill.includes(pack.DROPPED_MARK));
 });
 
+test('the skill changes the unpacked pages after an unpack that exits with 0', () => {
+  const skill = fs.readFileSync(path.join(path.dirname(script), 'SKILL.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  // An unpack into an empty folder also exits with 0: its pages are changed, not written anew.
+  assert.ok(skill.includes('When it exits with 0, change only the pages in `mockup-pages/` that ' +
+    "a word or a criterion's changed text concerns. With the line \"The pages are already " +
+    'unpacked.", those are the pages that `mockup-pages/` had. When the unpack exits with 1, or ' +
+    'with no such mockup, write each page anew.'));
+  assert.doesNotMatch(skill, /Otherwise, or when the unpack exits with 1/);
+});
+
 test('the pack script takes a criterion id in the one form of the software workflow', () => {
   // The pack script is in another skill folder, so it has a copy of the pattern.
   const { CRITERION_ID } = require(path.join(__dirname, '../modules/software-factory/skills/' +
