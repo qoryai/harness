@@ -2459,7 +2459,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Release's stage description in `process.yaml` of software-factory says that the change is
   handed over for review in each repository there, and a member reviews and merges it. Build's
   says that Qory Apiary sends the change to the destination as still being worked on. Before,
-  both said that Build sends the change for review.
+  both said that the change is sent for review.
 - `.github/workflows/check.yml` builds qory, and reads its contracts, at `bedd06bc`, in
   place of `d5a9b169`: a qory that writes `outputs.json`, reads `fault.json`, allows the
   check writer's listing and search forms, takes `audience` on an artifact type, takes
