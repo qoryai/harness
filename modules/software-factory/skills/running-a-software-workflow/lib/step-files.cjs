@@ -54,31 +54,54 @@ module.exports = (lib) => {
 
   // declared returns { skill, roles } of kind in the STEP_ROLES_FILE of the modules of plugin,
   // or null when no module declares kind. A file that cannot be read or breaks the form is a
-  // fault of its module.
+  // fault of its module, and the Missing names the cause.
   function declared(plugin, kind) {
     for (const { name, folder } of lib.moduleFolders(plugin)) {
       const file = path.join(folder, STEP_ROLES_FILE);
-      let data;
-      try {
-        const stat = fs.statSync(file);
-        if (!stat.isFile() || stat.size > MAX_BYTES) throw new Error('too large');
-        data = JSON.parse(fs.readFileSync(file, 'utf8'));
-      } catch (error) {
-        if (error && error.code === 'ENOENT') continue;
-        data = undefined;
-      }
-      const entry = isObject(data) ? data[kind] : undefined;
-      if (isObject(data) && entry === undefined) continue;
+      const fault = (cause) => new Missing(`Fix ${STEP_ROLES_FILE} of a module, then compose ` +
+        'the harness with qory again.', [`${cause}: ${file}.`]);
+      const data = readDeclared(file, (cause) => fault(`The ${STEP_ROLES_FILE} of the module ` +
+        `${name} ${cause}`));
+      if (data === null || !Object.hasOwn(data, kind)) continue;
+      const entry = data[kind];
       if (!isObject(entry) || typeof entry.skill !== 'string' || !NAME.test(entry.skill) ||
         !Array.isArray(entry.roles) ||
         !entry.roles.every((role) => typeof role === 'string' && NAME.test(role))) {
-        throw new Missing(`Fix ${STEP_ROLES_FILE} of a module, then compose the harness with ` +
-          'qory again.', [`The ${kind} entry of the module ${name} lacks a skill name or a ` +
-          `list of role names: ${file}.`]);
+        throw fault(`The ${kind} entry of the module ${name} lacks a skill name or a list of ` +
+          'role names');
       }
       return entry;
     }
     return null;
+  }
+
+  // readDeclared returns the object of file, a STEP_ROLES_FILE, or null when it does not
+  // exist. It throws fault(cause) for a file that is no regular file, is larger than
+  // MAX_BYTES, cannot be read, is not valid JSON or is no JSON object.
+  function readDeclared(file, fault) {
+    let stat;
+    try {
+      stat = fs.statSync(file);
+    } catch (error) {
+      if (error && error.code === 'ENOENT') return null;
+      throw fault('cannot be read');
+    }
+    if (!stat.isFile()) throw fault('is not a regular file');
+    if (stat.size > MAX_BYTES) throw fault(`is larger than ${MAX_BYTES / 1024} KiB`);
+    let text;
+    try {
+      text = fs.readFileSync(file, 'utf8');
+    } catch {
+      throw fault('cannot be read');
+    }
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw fault('is not valid JSON');
+    }
+    if (!isObject(data)) throw fault('is not a JSON object');
+    return data;
   }
 
   // stepFiles returns the SKILL.md and the agent files of the step id of workflow, in that

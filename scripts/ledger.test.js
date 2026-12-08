@@ -2888,6 +2888,67 @@ test('ledger: a script: step takes its skill and roles from the module that decl
   for (const role of declared.script.roles) assert.match(module, new RegExp(`^ {4}${role}: `, 'm'));
 });
 
+test('ledger: a broken step-roles.json or roles.json stops step begin with its cause', () => {
+  const w = work();
+  const { plugin, home } = ownHome([]);
+  const file = path.join(home, 'modules', 'demo-kit', 'step-roles.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const begin3 = () => {
+    const begun = resumed(w, { plugin })('step', 'begin', 'script:scenario-1',
+      'implement-changes', w.inputs[0]);
+    assert.equal(begun.status, 3, begun.out);
+    return begun.lines;
+  };
+  const fix = 'Fix step-roles.json of a module, then compose the harness with qory again.';
+  // A line of a fault ends in its file, cut when the path is long.
+  const cause = (text) => `  The step-roles.json of the module demo-kit ${text}: `;
+  for (const [write, text] of [
+    [() => fs.writeFileSync(file, '{"script":'), 'is not valid JSON'],
+    [() => fs.writeFileSync(file, '["script"]'), 'is not a JSON object'],
+    [() => fs.writeFileSync(file, `{"x": "${'a'.repeat(64 * 1024)}"}`), 'is larger than 64 KiB'],
+    [() => fs.mkdirSync(file), 'is not a regular file'],
+    [() => childProcess.execFileSync('mkfifo', [file]), 'is not a regular file'],
+  ]) {
+    fs.rmSync(file, { recursive: true, force: true });
+    write();
+    const lines = begin3();
+    assert.equal(lines[0], fix, text);
+    assert.ok(lines[1].startsWith(cause(text)), lines[1]);
+  }
+  fs.rmSync(file, { recursive: true, force: true });
+  fs.writeFileSync(file, JSON.stringify({ script: { skill: 'kit-scripts', roles: 'one' } }));
+  const entry = begin3();
+  assert.equal(entry[0], fix);
+  assert.ok(entry[1].startsWith('  The script entry of the module demo-kit lacks a skill name or ' +
+    'a list of role names: '), entry[1]);
+  fs.rmSync(file);
+  // roles.json binds the agent of each role of the step; a broken one stops the step too.
+  const roles = path.join(home, 'roles.json');
+  const compose = 'Compose the harness with qory again';
+  for (const [write, first, second] of [
+    [() => fs.writeFileSync(roles, '{"roles":'), `${compose}: roles.json is not valid JSON.`,
+      'does not parse.'],
+    [() => fs.writeFileSync(roles, '{}'), `${compose}: roles.json is not in the form qory ` +
+      'writes.', 'has no list roles.'],
+    [() => fs.writeFileSync(roles, JSON.stringify({ roles: [{ role: 'agents/planner' }] })),
+      `${compose}: a row of roles.json has no agent name.`, 'has no agent name.'],
+    [() => fs.writeFileSync(roles, JSON.stringify({ roles: [{ role: 'agents/planner',
+      agent: 'Bad.Name' }] })), 'Set the agent of planner to one whose name the harness ' +
+      'accepts.', '"Bad.Name" can\'t be used: a name has only a-z, 0-9 and -, starts with a ' +
+      'letter or digit, and has at most 64 characters.'],
+    [() => fs.mkdirSync(roles), `${compose}: roles.json cannot be read.`, 'cannot be read.'],
+  ]) {
+    fs.rmSync(roles, { recursive: true, force: true });
+    const call = resumed(w, { plugin });
+    write();
+    const begun = call('step', 'begin', 'plan', 'plan-the-build', w.inputs[0]);
+    assert.equal(begun.status, 3, begun.out);
+    assert.equal(begun.lines[0], first);
+    assert.ok(begun.lines[1].endsWith(second), begun.lines[1]);
+  }
+  fs.rmSync(roles, { recursive: true, force: true });
+});
+
 test('ledger: an input that cannot be read exits 3', () => {
   const w = work();
   const call = resumed(w);
