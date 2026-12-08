@@ -279,9 +279,9 @@ const OTHER = {
 const ROUND = ledger(2, [{ reviewer: 'code-reviewer', findings: [FINDING] },
   { reviewer: 'security-reviewer', findings: [OTHER] }]);
 
-test('findings open: a file with 2 findings prints 2 Fix first lines and exits 1', () => {
+test('findings open: a file with 2 findings prints 2 Fix first lines and exits 0', () => {
   const result = call(['findings', 'open', put(ROUND)]);
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, 0, result.out);
   assert.deepEqual(result.lines, [
     'Fix first: f3 (blocking, from code-reviewer, src/main.ts:12): <what is wrong in the first ' +
       'finding>',
@@ -301,7 +301,7 @@ const expectedLast = (count, blocking, non, name = /open-\d+\.json/) => {
 test('findings open: only non-blocking findings are printed too, with the round', () => {
   const file = put(ledger(5, [{ reviewer: 'code-reviewer', findings: [OTHER] }]));
   const result = call(['findings', 'open', file]);
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 0);
   assert.equal(result.lines.length, 2);
   assert.match(result.lines[1], /^Checked open-\d+\.json: round 5 has 1 open finding, 0 blocking and 1 non-blocking\./);
 });
@@ -326,7 +326,7 @@ test('findings open: the point loses control characters and stops at 500 charact
   const file = put(ledger(1, [{ reviewer: 'code-reviewer',
     findings: [{ ...FINDING, point, file: 'a\nb.js' }] }]));
   const result = call(['findings', 'open', file]);
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 0);
   assert.equal(result.lines.length, 2, result.out);
   assert.ok(/^Fix first: f3 \(blocking, from code-reviewer, a b\.js:12\): Fix the value\./
     .test(result.lines[0]));
@@ -403,7 +403,7 @@ test('findings open: 201 findings print 200, blocking first, and one line that c
   // Finding 201 is the only blocking one; the others are non-blocking.
   const file = put(many(201, (at) => ({ severity: at === 200 ? 'blocking' : 'non-blocking' })));
   const result = call(['findings', 'open', file]);
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, 0, result.out);
   assert.equal(result.lines.length, 202, result.out);
   assert.match(result.lines[0],
     /^Fix first: f201 \(blocking, from code-reviewer, src\/main\.ts:12\): Fix the point 201\./);
@@ -467,7 +467,7 @@ test('findings open: each message prints the whole escaped path, of 81 to 400 ch
       const file = path.join(path.dirname(real), 'many.json');
       fs.writeFileSync(file, JSON.stringify(many(201)));
       return file;
-    }, 1],
+    }, 0],
   };
   for (const size of [81, 120, 201, 400]) {
     const real = deepPut(size);
@@ -499,7 +499,7 @@ test('findings open: 40 findings of 5 KB each, in a file over 200 KB, print all 
   assert.ok(fs.statSync(file).size > 200 * 1024);
   assert.ok(fs.statSync(file).size < 256 * 1024);
   const result = call(['findings', 'open', file]);
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 0);
   assert.equal(result.lines.length, 41);
 });
 
@@ -515,18 +515,18 @@ test('findings open: a file over 64 MiB exits 3, and one over 256 KB is read who
   fs.appendFileSync(most, ' '.repeat(FINDINGS_BYTES - fs.statSync(most).size));
   assert.equal(fs.statSync(most).size, FINDINGS_BYTES);
   const read = call(['findings', 'open', most]);
-  assert.equal(read.status, 1, read.out);
+  assert.equal(read.status, 0, read.out);
   assert.equal(read.lines.length, 3);
   // 40 findings of 8 KB each, a file over 256 KB, print all 40.
   const large = put(many(40, () => ({ problem: 'x'.repeat(8000) })));
   assert.ok(fs.statSync(large).size > 256 * 1024);
   const all = call(['findings', 'open', large]);
-  assert.equal(all.status, 1, all.out);
+  assert.equal(all.status, 0, all.out);
   assert.equal(all.lines.length, 41);
   // A file with blank space after the JSON is read whole too.
   const padded = put(`${JSON.stringify(ROUND)}${' '.repeat(300 * 1024)}`);
   const whole = call(['findings', 'open', padded]);
-  assert.equal(whole.status, 1);
+  assert.equal(whole.status, 0);
   assert.equal(whole.lines.length, 3);
   // A file over the limit is never read whole.
   const source = fs.readFileSync(path.join(SKILLS, 'running-a-workflow', 'verbs', 'findings.cjs'), 'utf8');
@@ -677,7 +677,7 @@ test('findings open: hidden characters are removed from the printed text', () =>
   const file = put(ledger(1, [{ reviewer: 'code-reviewer', findings: [{ ...FINDING,
     point: `Fix${hidden} the value.`, file: `src/${hidden}main.ts` }] }]));
   const result = call(['findings', 'open', file]);
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 0);
   assert.equal(result.lines[0],
     'Fix first: f3 (blocking, from code-reviewer, src/main.ts:12): Fix the value.');
   assert.ok(!/[\u{E0000}-\u{E007F}\u200C\u200D\uFE00-\uFE0F\u034F\u3164\u115F\u1160\u180B-\u180D]/u.test(result.out));
@@ -1245,7 +1245,7 @@ test('findings open: only open findings print, with their source and a dispute',
     { ...FINDING, id: 'f7', stage: 'build', source: { kind: 'check', name: 'suite' },
       state: 'fixed', disputed: false, replies: [] }] });
   const result = call(['findings', 'open', file]);
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, 0, result.out);
   assert.deepEqual(result.lines.slice(0, 2), [
     'Fix first: f1 (blocking, from code-reviewer, disputed, src/main.ts:12): <what is wrong ' +
       'in the first finding>',
@@ -1261,7 +1261,7 @@ test('findings open: the five kinds of a source print with the labels of softwar
     id: `f${at + 1}`, stage: 'build', source: { kind, name }, state: 'open', disputed: false,
     replies: [] })) });
   const result = call(['findings', 'open', file]);
-  assert.equal(result.status, 1, result.out + result.err);
+  assert.equal(result.status, 0, result.out + result.err);
   assert.deepEqual(result.lines.slice(0, 5), kinds.map(([, , shown], at) =>
     `Fix first: f${at + 1} (non-blocking, from ${shown}): <what is wrong in the second finding>`));
 });
@@ -1277,7 +1277,7 @@ test('findings open: with core alone, a finding of the kind criterion exits 3', 
     'Add the module that adds source kind criterion to the harness.',
     `  ${path.basename(file)} has it in finding 1, and no module of this harness adds it.`,
     'Checked nothing: the findings could not read its input.']);
-  assert.equal(call(['findings', 'open', put(ROUND)], plugin).status, 1);
+  assert.equal(call(['findings', 'open', put(ROUND)], plugin).status, 0);
 });
 
 test('findings open: a kind over 40 characters is cut on line 1 of the fault', () => {

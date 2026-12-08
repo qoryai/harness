@@ -309,15 +309,15 @@ only when you lost its output. It reads the work item's newest verdict, which ca
 an earlier run. That verdict counts only when it is `changes-requested` and `index.json`
 lists its version with the id of the current stage, `stage.id`. Then the script prints one
 line that starts with "Fix first:" for each `run_again` point, then one line on what it
-checked, and exits with 1. Otherwise it prints no line that starts with "Fix first:" and
+checked, and exits with 0. Otherwise it prints no line that starts with "Fix first:" and
 exits with 0, 2 or 3.
 
-With 0, 2 or 3, or when `fixes` cannot run or is refused, the round goes on as your
-workflow's skill lists, with no point to fix first, and "Failures" ends no run for it: the
-check after the round finds the same problem again.
+With no line that starts with "Fix first:", or when `fixes` cannot run or is refused, the
+round goes on as your workflow's skill lists, with no point to fix first, and "Failures"
+ends no run for it: the check after the round finds the same problem again.
 
-After an exit with 1, the round fixes those points before any other work. Pass each line
-that starts with "Fix first:", quoted, ahead of the notes, wherever you pass the notes. Tell
+With a line that starts with "Fix first:", the round fixes those points before any other
+work. Pass each such line, quoted, ahead of the notes, wherever you pass the notes. Tell
 each writer that gets them to fix first each point about the drafts that it writes, and
 each reviewer to check that each such point about the drafts that it reviews is fixed.
 Under a higher workflow, run no `fixes`: the lines come with the notes, as that workflow's
@@ -544,12 +544,12 @@ this form:
 
 - At the start of the session, run `findings open <file>` on that path. It prints one line,
   `Fix first: <id> (<severity>, from <source>, <file>:<line>): <point>`, for each open
-  finding, the `blocking` ones first, and exits with 1 while there is one. `, disputed`
-  follows the source when the builder disputed the finding. With more than 200 findings, it
-  prints 200 and the line `Fix first: <n> more findings in <file>`: read the file for the
-  rest. It exits with 0 when the file has no finding, and also when the file does not exist,
-  with a line on stderr, `no open findings file at <path>`: when you expected a finding,
-  check the path that the prompt contains.
+  finding, the `blocking` ones first, and exits with 0. `, disputed` follows the source
+  when the builder disputed the finding. With more than 200 findings, it prints 200 and the
+  line `Fix first: <n> more findings in <file>`: read the file for the rest. It prints no
+  such line when the file has no finding, and also when the file does not exist, with a
+  line on stderr, `no open findings file at <path>`: when you expected a finding, check the
+  path that the prompt contains.
 - When it exits with 3, the file is a link or a folder, is not valid JSON or has a member in
   another form, or has more than 256 KB. Open the file whose path is in the first lines with
   Read, fix what the file contains, and go on as for any finding. Do not go on as if no

@@ -88,7 +88,7 @@ module.exports = {
         // A point's text may have 500 characters, so these lines are not cut to LINE.
         const { lines, last } = fixes(io);
         io.out.write([...lines, plainLine(last)].join('\n') + '\n');
-        return lines.length ? 1 : 0;
+        return 0;
       },
     },
   },

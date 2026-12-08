@@ -318,8 +318,8 @@
 // Exit status: 0 with no finding, 1 with findings, 2 for wrong arguments (usage on stderr),
 // 3 when an input is missing or unreadable, such as a file that is not valid JSON. starts
 // exits 1 when the next start would pass the limit. panel exits 1 when no member fits on
-// the disk. end exits 1 while the session must go on, and 0 when it may end. fixes exits 1
-// when it prints a point. lock exits 1 when it locks nothing, and lock --verify when a
+// the disk. end exits 1 while the session must go on, and 0 when it may end. fixes exits 0
+// also when it prints a point. lock exits 1 when it locks nothing, and lock --verify when a
 // listed file changed. step end with no flag exits 0 when it only answers, such as with the
 // report file to review: it records nothing, and its last line is "Recorded nothing.". With a
 // fault, such as an edit that no step committed, it exits 1. step and resume exit 4 when they

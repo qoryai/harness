@@ -10359,7 +10359,7 @@ const END_FAILED = 'The end check after the run failed: Write the spec\'s summar
 const CHANGES = { verdict: 'changes-requested',
   points: [{ text: END_FAILED, action: 'run_again' }], version: { id: 'av_4', number: 4 } };
 
-test('fixes prints each point run_again of a verdict changes-requested, to fix first', () => {
+test('fixes prints each point run_again of a verdict changes-requested, to fix first, and exits 0', () => {
   const long = `The end check after the run failed: ${'a'.repeat(450)}.`;
   const result = fixesWith({
     verdict: 'changes-requested',
@@ -10372,7 +10372,7 @@ test('fixes prints each point run_again of a verdict changes-requested, to fix f
     ],
     version: { id: 'av_7', number: 7 },
   });
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 0);
   assert.deepEqual(result.lines, [
     `Fix first: ${END_FAILED}`,
     'Fix first: The draft of the spec still breaks 2 format rules.',
@@ -10386,14 +10386,14 @@ test('fixes cuts a point of more than 500 characters at 500, with ... at the end
   const text = `The end check after the run failed: ${'b'.repeat(470)}.`;
   assert.ok(text.length > 500);
   const result = fixesWith({ ...CHANGES, points: [{ text, action: 'run_again' }] });
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 0);
   assert.equal(result.lines[0], `Fix first: ${text.slice(0, 497)}...`);
   assert.equal(result.lines[0].length, 'Fix first: '.length + 500);
 });
 
 test('fixes prints the points of a verdict of the current stage, and none of another stage', () => {
   const current = fixesWith(CHANGES, [['av_3', SHAPE], ['av_4', SHAPE]]);
-  assert.equal(current.status, 1);
+  assert.equal(current.status, 0);
   assert.deepEqual(current.lines.slice(0, -1), [`Fix first: ${END_FAILED}`]);
   const other = 'Checked the newest verdict of the work item: changes-requested, from no version ' +
     'of verdict in index.json with the stage of the work item, so no point comes first.';
@@ -13392,7 +13392,7 @@ test('core alone: fixes prints the points of a verdict as with every module', ()
   const qory = showing({ run: { id: 'run-2', number: 2 }, stage: { id: SHAPE }, verdict: CHANGES });
   const versions = [...Array(9)].map((_, at) => [`av_${at + 1}`, SHAPE]);
   const result = call({ cwd: tmp, plugin, env: qory.env, artifacts: [pulled(versions)] }, ['fixes']);
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, 0, result.out);
   assert.deepEqual(result.lines, [`Fix first: ${END_FAILED}`, 'Checked the newest verdict of the ' +
     'work item: changes-requested, so the round fixes 1 point first.']);
 });
