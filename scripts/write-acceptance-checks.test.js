@@ -188,8 +188,9 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
   says(explore, 'When your guardrails list the only shell forms that you run to list and ' +
     'search files, use those forms in place of each shell form of both skills.');
   says(explore, 'An agent with Glob lists with Glob, also when it has a shell, and runs no ' +
-    '`ls`; with a shell it runs `find` only to list the links, as above. An agent with no ' +
-    'shell, or whose guardrails leave out this `find`, lists no links.');
+    '`ls` but the one of step 1 of "List a folder"; with a shell it runs `find` only to list ' +
+    'the links, as above. An agent with no shell, or whose guardrails leave out this `find`, ' +
+    'lists no links.');
   // The links are listed by every agent with a shell whose guardrails allow the find, so that
   // it never reads through one. The writer's guardrails name the only command it runs.
   says(explore, 'With a shell, after the listing, list the links once in the working folder, ' +
