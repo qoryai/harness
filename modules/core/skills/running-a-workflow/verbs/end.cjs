@@ -404,8 +404,8 @@ function end(io, folder) {
   // save writes end.json with failed as the count of failed checks, verdicts, the versions of
   // seen, with that of this session from the lookup when QORY_SESSION is set, and left.
   // shortcut: only an end call records the version of a session, so on a runtime with no end
-  // hook a later session counts the verdict of an earlier one as its own; replace seen with
-  // the number of the verdict of each session when qory gives it.
+  // hook a later session counts the verdict of an earlier one as a verdict of this session;
+  // replace seen with the number of the verdict of each session when qory gives it.
   const save = (failed) => {
     if (session !== null) note();
     writeJson(counter, { failures: failed, ...(Object.keys(seen).length ? { verdicts: seen } : {}),
@@ -481,7 +481,7 @@ function end(io, folder) {
   }
   // With QORY_SESSION, a failed lookup is a finding, so that the session runs end again and
   // end.json gets the version of verdict of this session, which the next session would else
-  // count as its own.
+  // count as its verdict.
   const unread = session !== null && stored().failed
     ? { line: unreadLine(stored()), point: VERDICT_UNREAD } : null;
   let found;
