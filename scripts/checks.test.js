@@ -4889,12 +4889,33 @@ test('report: each finding of a reviewer has one Point: line that a point can co
     '   Marks: writer, no direction, no break', `   Point: ${GOOD_POINT}`, '',
     'I read every source.', '', 'changes-needed', ''].join('\n');
   passes(report(last, 'spec-reviewer'));
-  // A quoted line with a capital and a colon ends no list: only a list of the shape does.
+  // A quoted line with a capital and a colon, right after a line of a finding, ends no list:
+  // a list of the shape does, and so does a heading with no indent after a blank line.
   const colon = reviewed(GOOD_POINT, null).replace('1. Quote: "Refunds take a while."',
     '1. Quote: "Refunds take a while,\nThe spec says:\n  more"');
   assert.deepEqual(report(colon, 'spec-reviewer').lines.slice(0, -1), [
     'Add a "Point:" line to finding 2 of spec-reviewer.',
     '  The line is one sentence that a member reads when the finding is left.']);
+  // A list of sources after the findings and a blank line is no finding.
+  const sources = (text) => text.replace('\n\nchanges-needed',
+    '\n\nSources checked against the outputs:\n- spec.md, version 2\n- criteria.json\n\n' +
+    'changes-needed');
+  passes(report(sources(reviewed(GOOD_POINT)), 'spec-reviewer'));
+  passes(report(sources(reviewed().replace('Findings:\n', 'Findings:\n- none')), 'spec-reviewer'));
+  fails(report(sources(reviewed(GOOD_POINT, null)), 'spec-reviewer'),
+    /^Add a "Point:" line to finding 2 of spec-reviewer/);
+  // An indented heading after a blank line stays in its finding, with the lines after it.
+  const inner = reviewed(GOOD_POINT, null).replace(/ {3}Marks:(?![^]*Marks:)/,
+    '\n   Sources:\n   - spec.md, version 2\n   Point: The spec does not name the refund time.' +
+    '\n   Marks:');
+  passes(report(inner, 'spec-reviewer'));
+  const lib = path.join(MODULES, 'core/skills/running-a-workflow/lib');
+  const { findingItems } = require(path.join(lib, 'reports.cjs'));
+  const { lines: split } = require(path.join(lib, 'markdown.cjs'));
+  const shape = { lists: ['Findings:', 'Unverified:'], words: ['clean', 'changes-needed'] };
+  assert.deepEqual(findingItems(split(inner), shape).map((item) => item.length), [5, 7]);
+  assert.deepEqual(findingItems(split(sources(reviewed(GOOD_POINT))), shape)
+    .map((item) => item.length), [5]);
   // "- none" is no finding, and a writer's report has no Point: line.
   passes(report(reviewed().replace('Findings:\n', 'Findings:\n- none'), 'spec-reviewer'));
   passes(report(WRITER_REPORT, 'spec-writer'));
