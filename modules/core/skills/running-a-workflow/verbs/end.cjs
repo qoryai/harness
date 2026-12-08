@@ -143,7 +143,7 @@ function sessionOf(env) {
 }
 
 // seenVersions reads the member verdicts of .reports/end.json: for each session number, the
-// newest version of verdict of the run that an end call of that session saw. A file that
+// newest version of verdict of the run that an end call of that session found. A file that
 // cannot be read has none, and an entry that is not a whole number of 1 or more is left out.
 function seenVersions(file) {
   let data = null;
@@ -180,10 +180,10 @@ function newerThan(root, file, types) {
 // run's id from `<qory> work-item show`, and the writers of the versions from the index.json
 // that `<qory> artifact pull verdict` writes. seen is the newest version of verdict that this
 // run wrote, 0 for none. number is the newest such version above hidden, the newest version
-// that an earlier session saw, and null when there is none. body is the verdict.json of that
-// version, which the pull writes in verdict/main/v<number>/, or null. A body that cannot be
-// read is a failed lookup too, which has seen. io.spawn, when a caller sets it, replaces
-// spawnSync.
+// that an end call of another session found, and null when there is none. body is the
+// verdict.json of that version, which the pull writes in verdict/main/v<number>/, or null. A
+// body that cannot be read is a failed lookup too, whose result has seen as well. io.spawn,
+// when a caller sets it, replaces spawnSync.
 function storedVerdict(io, qory, hidden) {
   const run = (args) => (io.spawn || childProcess.spawnSync)(qory, args,
     { env: io.env, encoding: 'utf8', timeout: 20000 });
@@ -339,7 +339,7 @@ function end(io, folder) {
   const counter = path.join(root, '.reports', 'end.json');
   // Every session of a run has the run's id, so a verdict of the run may be one that an
   // earlier session stored. With QORY_SESSION, end counts no version of verdict at or below
-  // the newest one that an end call of another session saw, as end.json lists it. Without
+  // the newest one that an end call of another session found, as end.json lists it. Without
   // QORY_SESSION, end counts every version of the run.
   const session = sessionOf(io.env || {});
   const seen = seenVersions(counter);
