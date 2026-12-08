@@ -3011,7 +3011,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - `process.yaml` has no `submit:`. The stage Build lists `pull-request` as a required
     output. The type has `size_limit: 786432`.
   - `report-build` always writes the outbox file
-    `<outbox>/pull-request/pull-request.json`, as `{title, text, steps, draft}`. With no
+    `<outbox>/pull-request/pull-request.json`, as `{title, text, steps}`. With no
     usable `qory.outbox` in the file of `--inputs`, it writes no file and exits 3 with a fix
     line. An
     output of more than 786432 bytes, the size limit of the type, exits 3 with the fix to
@@ -3021,13 +3021,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     when the variable was set, with at most 262144 bytes. The variable, the folder and that
     limit of the output are gone. The limit of 262144 bytes of `.reports/submission.md`
     stays.
-  - `steps` is a list of `{commit, step}`, oldest first, with no upper limit. `draft` is
-    always `true`: qory sends the pull request after the gate of the stage passes, so the
-    draft opens after the review passes. Before, `report-build` wrote `true` for a stage
-    with no reviewers and `false` for one with reviewers.
-  - `process.yaml` sets `deliver: {send: after_gate}` on the type, and the schema has
-    `"const": true` for `draft`: a `pull-request` with `draft: false` is refused. The
-    schema refers to the primitives `line`, `title`, `text` and `reference` of qory's
+  - `steps` is a list of `{commit, step}`, oldest first, with no upper limit.
+  - `process.yaml` sets `deliver: {send: after_gate}` on the type. The schema refers to
+    the primitives `line`, `title`, `text` and `reference` of qory's
     `primitives.schema.json` by its `$id`, as `$ref`s under `$defs`, in the file and in
     `process.yaml`. Before, it wrote them out. The module has qory's file beside its
     schemas, and `scripts/check.sh` compares it with the file at `QORY_SOURCE`. The checks

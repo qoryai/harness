@@ -245,7 +245,7 @@ shows a placeholder line for that row and none of the items of that list
 
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed
-(`skills/running-a-software-workflow/verbs/report-build.cjs:171-187`,
+(`skills/running-a-software-workflow/verbs/report-build.cjs:171-188`,
 `modules/core/skills/running-a-workflow/lib/outbox.cjs:149-160`).
 
 ## The verb matrix
