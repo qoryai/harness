@@ -48,7 +48,7 @@ stops it.
 
 `step begin` and `step end done` list changed files with a `git status` that applies the
 `ignore` setting of each submodule, so they miss a change that the setting hides
-(`skills/running-a-software-workflow/lib/ledger.cjs:118-133`, `:189`, `:333`). `scope`
+(`skills/running-a-software-workflow/lib/ledger.cjs:118-133`, `:190`, `:349`). `scope`
 runs `git status` with `--ignore-submodules=none` and finds such a change
 (`skills/running-a-software-workflow/lib/git.cjs:180-183`).
 
@@ -226,7 +226,7 @@ no full commit id, or when a git call that compares the files with that commit f
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
-records (`skills/running-a-software-workflow/lib/report-build.cjs:383-431`):
+records (`skills/running-a-software-workflow/lib/report-build.cjs:377-425`):
 
 - `## Summary`: `Commit: <HEAD>. Review rounds: <N>. Ready for review.`, where `<N>` is
   the highest round number.
@@ -236,12 +236,12 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:383-431`):
   `done`, or `None.`.
 - `## Review rounds`: the rounds of the previous report whose number is below the current
   round, then the current round. With no `open-findings.json`, every round of the previous
-  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:386-392`).
+  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:380-386`).
 
 A list `Left out:` in the report of a ledger row ends at the next line that starts with `#`.
 A line after its items that is no item makes the list unreadable, and `## Left out` then
 shows a placeholder line for that row and none of the items of that list
-(`skills/running-a-software-workflow/lib/report-build.cjs:206-222`, `:367-380`).
+(`skills/running-a-software-workflow/lib/report-build.cjs:206-222`, `:361-374`).
 
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed

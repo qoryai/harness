@@ -2461,17 +2461,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   it, and Switch to Standard does. No step builds an `outside` point; the short build
   report lists each under `## Left out` as "Not built: <request>, because the Fast track is
   only for <kind>.". The standard report leaves it out of `## Replies`, as Shape and the
-  criteria take the request, and the check of feedback refuses a new `outside` point on a
-  work item with acceptance criteria. `make-a-small-change` builds each open point of
-  `feedback points` as its own step `fix:p<N>`, as `implement-changes` does, with a reply
-  to the point, so a built point is listed no more. A work item can switch tracks both
-  ways: a done row before the newest done `revert` of a switch to Standard counts as not
-  built, unless qory did not push the commit of that revert. The point is open again, the
-  step runs again with the same inputs as a new pass (the replay hook of the ledger gets
-  the rows), and step 5 of `make-a-small-change`, the files of the submission,
-  `## Left out`, the replies to findings and the point of the full ledger read only the
-  rows after the revert. Back on the fast track, `## Left out` lists only the `outside` points whose
-  note came after the revert. With the change built and no open point or finding, such as
+  criteria take the request, and the check of feedback refuses a new `outside` point in a
+  run whose `track` in `inputs.json` is not `fast-track`. `make-a-small-change` builds each
+  open point of `feedback points` as its own step `fix:p<N>`, as `implement-changes` does,
+  with a reply to the point, so a built point is listed no more. A work item can switch
+  tracks both ways: a done row before the newest done `revert` of a switch to Standard
+  counts as not built, unless qory did not push the commit of that revert. The point is
+  open again, the step runs again with the same inputs as a new pass (the replay hook of
+  the ledger gets the rows), and step 5 of `make-a-small-change`, the files of the
+  submission, `## Left out`, the replies to findings and the point of the full ledger read
+  only the rows after the revert. The row `revert` records `last_point`, the highest id of
+  a point of the newest feedback when it began (in the schema of `build-ledger` in
+  `process.yaml` too). Back on the fast track, `## Left out` lists only the `outside`
+  points with a higher id. With the change built and no open point or finding, such as
   after a note that sorts into no point, the session starts no agent and pushes nothing.
   When the newest feedback has an `outside` point that the newest build report lacks, such
   as after a note with only such a request, `report-build --fast` writes the short build
