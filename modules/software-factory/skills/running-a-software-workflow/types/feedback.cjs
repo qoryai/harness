@@ -109,8 +109,10 @@ module.exports = (lib) => {
       .questions.filter(lib.isObject) : [];
   }
 
-  // members checks the members of point, named which, by its sort.
-  function members(run, point, which, source) {
+  // members checks the members of point, named which, by its sort. A point of the sort
+  // OUTSIDE_SORT is new, as added is true, only on the fast track, which has no acceptance
+  // criteria: a point of a version before a switch to Standard stays as it is.
+  function members(run, point, which, source, added) {
     for (const key of ['output', 'item', 'question']) {
       if (point[key] !== undefined && !MEMBERS[point.sort].includes(key)) {
         run.find(`Remove ${key} from ${which}.\nA point of the sort ${point.sort} has none.`);
@@ -121,13 +123,18 @@ module.exports = (lib) => {
       run.find(`Set the item of ${which} to an id of ${point.output}, such as ` +
         `${PREFIX[point.output]}2.\nIt is ${point.item}.`);
     }
+    // The fast track has no criteria.
+    const { context } = run;
+    const criteria = context.index && context.counts('acceptance-criteria').length;
+    if (added && point.sort === lib.OUTSIDE_SORT && criteria) {
+      run.find(`Set the sort of ${which} to fix, criterion-change or question.\nThe work item ` +
+        'has acceptance criteria, so it is on the Standard track, which builds every change.');
+    }
     if (point.sort === 'criterion-change') {
       if (point.output === undefined) run.find(`Add the output of ${which}: what it changes.`);
-      // The fast track has no criteria.
-      const { context } = run;
-      if (context.index && !context.counts('acceptance-criteria').length) {
-        run.find(`Set the sort of ${which} to fix or question.\nThe work item has no acceptance ` +
-          'criteria to change.');
+      if (context.index && !criteria) {
+        run.find(`Set the sort of ${which} to fix, question or outside.\nThe work item has no ` +
+          'acceptance criteria to change.');
       }
       // Only a note with an id of Qory Apiary can be the decision of a version.
       if (source && source.id.startsWith('cm_')) {
@@ -191,7 +198,7 @@ module.exports = (lib) => {
           `${note ? ' or the note of its answer' : ''}.\nThe text of ${source.id}` +
           `${note ? ' and the note beside its option do' : ' does'} not contain the quote.`);
       }
-      members(run, point, which, source);
+      members(run, point, which, source, place >= before.points.length);
       if (point.question !== undefined) {
         if (asked.has(point.question)) run.find(`Give ${which} a question of no other point.`);
         asked.add(point.question);
