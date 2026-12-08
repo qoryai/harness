@@ -80,6 +80,12 @@ function inOrder(text, ...phrases) {
 test('the session reads the approved proposal, starts the developer once and commits before the checks', () => {
   assert.match(WORKFLOW, /\nThis workflow requires subagents\.\n/);
   contains(WORKFLOW, 'The developer is ${qory:agents/developer}.');
+  // The description states the two kinds of step: small-change, and fix:p<N> per point.
+  contains(WORKFLOW.split('\n')[2], 'the developer makes the exact change that the approved ' +
+    'proposal states and fixes the open findings of the work item, as the step small-change of ' +
+    'the build ledger, and meets each open point of feedback of members as a separate step ' +
+    'fix:p<N>.');
+  assert.doesNotMatch(WORKFLOW, /as the one step small-change/);
   const order = section(WORKFLOW, 'The order of the run');
   inOrder(order, 'Pull, then run `<qory> work-item show`', '`<skill folder>/checks.cjs resume` once',
     'whose `id` is its `approved_version`', '`<start>/proposal/main/v<N>/proposal.md`',
