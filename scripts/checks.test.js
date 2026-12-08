@@ -4962,7 +4962,8 @@ test('report: each finding of a reviewer has one Point: line that a point can co
   }
   // A heading with no indent between two findings drops neither: the item with the first
   // label of a finding, "2. Quote:", starts the next one.
-  const between = (text) => text.replace('\n\n2. Quote:', '\n\nSecond part:\n- a note\n\n2. Quote:');
+  const between = (text) => text.replace('\n\n2. Quote:',
+    '\n\nSecond part:\n- a note\n\n2. Quote:');
   assert.deepEqual(sizes(between(reviewed(GOOD_POINT, null))), [5, 4]);
   passes(report(between(reviewed(GOOD_POINT, GOOD_POINT)), 'spec-reviewer'));
   fails(report(between(reviewed(GOOD_POINT, null)), 'spec-reviewer'),
@@ -12440,7 +12441,8 @@ test('end-gate writes fault.json when the end check crashes, or exits 2 or 3', (
       env: { ...process.env, QORY_HARNESS_HOME: home } });
     return { run, box, file: path.join(box, 'fault.json') };
   };
-  const wrote = 'Wrote fault.json to the outbox folder, so the run stops as a fault of the harness.';
+  const wrote = 'Wrote fault.json to the outbox folder, so the run stops as a fault of the ' +
+    'harness.';
   const start = 'The run stopped at the end check, because ';
   for (const [script, status, cause] of [
     ['exports.main = () => { throw new Error(\'boom\\nsecond line\'); };\n', 4,

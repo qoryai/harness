@@ -309,7 +309,8 @@ test('outbox: with an inputs file, a missing or unreadable outputs.json is a set
     schema: { ...REPLY, description: 'x'.repeat(1024 * 1024) } }]));
   for (const one of [linked, folder, large]) {
     assert.equal(setupOf(one, 'outputs'), unread);
-    stops(one, /^the outputs\.json beside the inputs file is no regular file, or has more than 1 MiB\.$/);
+    stops(one,
+      /^the outputs\.json beside the inputs file is no regular file, or has more than 1 MiB\.$/);
   }
   const text = withOutputs('not json');
   assert.match(setupOf(text, 'outputs'),
