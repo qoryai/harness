@@ -98,16 +98,18 @@ test('the session reads the approved proposal, starts the developer once and com
   contains(order, 'Run `<skill folder>/checks.cjs feedback points`. Each line `Fix first: ' +
     'p<N>: <change>` is one point');
   contains(order, 'The script lists only a point that has no done row `fix:p<N>` in the build ' +
-    'ledger after its newest done row `revert`: an open point. The revert of a switch to the ' +
-    'other track takes back the change of each row before it.');
+    'ledger after its newest done row `revert` that qory pushed: an open point. The revert of ' +
+    'a switch to the other track takes back the change of each row before it. A done row ' +
+    '`revert` whose `commit` differs from its `base` while the head of the checkout is still ' +
+    'that `base` is one that qory did not push, and it takes back nothing.');
   contains(order, 'The fast track has no criterion change, so take no other line.');
   assert.doesNotMatch(oneLine(order), /also one that an earlier pass made/);
   // With the change built and no open point or finding, the session starts nothing: a replay,
   // a move back with no note, and a note with no point, such as a thanks. It pushes a report
   // only for a new request outside the fast track.
   contains(order, 'When `<folder>/.reports/build-ledger.json` has a row of `steps` with the ' +
-    '`id` `small-change` and the `state` `done` after its newest row `revert` with the `state` ' +
-    '`done`, and steps 3 and 4 found no open finding and no open point, the change and every ' +
+    '`id` `small-change` and the `state` `done` after its newest done row `revert` that qory ' +
+    'pushed, as step 4 lists, and steps 3 and 4 found no open finding and no open point, the change and every ' +
     'point are built. A work item can switch tracks both ways, and the revert of a switch to ' +
     'the other track takes back the change of each row before it. Start no agent and begin ' +
     'no step. Then do steps 2 to 4 of "The submission", with no agent: a note can ask only ' +
@@ -1940,8 +1942,10 @@ test('after Request changes at Verify\'s gate, the next session builds the point
     'states the whole change from the base, with its final values: the exact change of ' +
     '`## Track` as the points changed it');
   contains(fast, 'It lists the files of the `report` of every `done` row `small-change` and ' +
-    '`fix:p<N>` of the ledger after its newest `done` row `revert`, not only of the newest: a ' +
-    'revert takes back the change of each row before it.');
+    '`fix:p<N>` of the ledger after its newest `done` row `revert` that qory pushed, not only ' +
+    'of the newest: a revert takes back the change of each row before it. A `done` row ' +
+    '`revert` whose `commit` differs from its `base` while the head of the checkout is still ' +
+    'that `base` is one that qory did not push, and it takes back nothing.');
   assert.doesNotMatch(oneLine(fast), /the newest `report` of the row/);
   const { handoff, report: built } = submit(w, call);
   assert.deepEqual(JSON.parse(fs.readFileSync(handoff, 'utf8')).steps,

@@ -714,7 +714,8 @@ test('a point of feedback that is not built ends the run with changes requested 
   inOrder(ledger, '5. The points of feedback: run `<skill folder>/checks.cjs feedback points` ' +
     'once, from the working folder.',
   'Each line `Fix first: p<N>: <change>` is a point of feedback that a person gave on the ' +
-    'change and that no done row `fix:p<N>` after the newest done row `revert` builds, and the ' +
+    'change and that no done row `fix:p<N>` after the newest done row `revert` that qory ' +
+    'pushed builds, and the ' +
     'line `Words of p<N>: <words>` ' +
     'after it has the person\'s words.',
   'With 2 or 3, end as "Failures" lists for the checks script.',

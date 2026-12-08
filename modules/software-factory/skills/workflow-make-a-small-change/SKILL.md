@@ -63,22 +63,24 @@ exact change, and the checks script proves that the commits of the run are of it
    points`. Each line `Fix first: p<N>: <change>` is one point, with the id `p<N>` and the
    change to make, and the line after it, `Words of p<N>: <words>`, has the words of the
    member. The script lists only a point that has no done row `fix:p<N>` in the build
-   ledger after its newest done row `revert`: an open point. The revert of a switch to the
-   other track takes back the change of each row before it. The fast track has no criterion
-   change, so take no other line.
+   ledger after its newest done row `revert` that qory pushed: an open point. The revert of
+   a switch to the other track takes back the change of each row before it. A done row
+   `revert` whose `commit` differs from its `base` while the head of the checkout is still
+   that `base` is one that qory did not push, and it takes back nothing. The fast track has
+   no criterion change, so take no other line.
    With 2 or 3, end as "Failures" lists for the checks script. With a point, take `<F>`, the
    largest `number` of the versions of `feedback` in `<folder>/index.json` with no
    `cancelled` set to `true`: the file of the points is
    `<folder>/feedback/main/v<F>/feedback.json`.
 5. When `<folder>/.reports/build-ledger.json` has a row of `steps` with the `id`
-   `small-change` and the `state` `done` after its newest row `revert` with the `state`
-   `done`, and steps 3 and 4 found no open finding and no open point, the change and every
-   point are built. A work item can switch tracks both ways, and the revert of a switch to
-   the other track takes back the change of each row before it. Start no agent and begin no
-   step. Then do steps 2 to 4 of "The submission", with no agent: a note can ask only for a
-   change outside the Fast track, which the build report lists as not built.
-   `report-build --fast` writes that report, with no `submission.md`, only when the newest
-   feedback has a point with the sort `outside` that the newest build report lacks.
+   `small-change` and the `state` `done` after its newest done row `revert` that qory
+   pushed, as step 4 lists, and steps 3 and 4 found no open finding and no open point, the
+   change and every point are built. A work item can switch tracks both ways, and the revert
+   of a switch to the other track takes back the change of each row before it. Start no
+   agent and begin no step. Then do steps 2 to 4 of "The submission", with no agent: a note
+   can ask only for a change outside the Fast track, which the build report lists as not
+   built. `report-build --fast` writes that report, with no `submission.md`, only when the
+   newest feedback has a point with the sort `outside` that the newest build report lacks.
    Otherwise its first line starts with "Commit the change of the fast track", and the
    session pushes nothing, as step 2 of "The submission" lists.
 6. When the build ledger has no such row, or step 3 found an open finding, do "The step".
