@@ -4901,7 +4901,8 @@ test('report: each finding of a reviewer has one Point: line that a point can co
 });
 
 test('report: every reviewer that a run starts needs a Point: line in each finding', () => {
-  // shape-reviewer has a Workflow: line in each finding, and always the list "Unverified:".
+  // shape-reviewer has a Workflow: line in each finding. Each reviewer may have the list
+  // "Unverified:" with "- none", or leave it out.
   const shaped = (text) => text.replace(/   Marks:/g, '   Workflow: write-specs\n   Marks:')
     .replace('\nchanges-needed', 'Unverified:\n- none\n\nchanges-needed');
   for (const agent of ['questions-reviewer', 'proposal-reviewer', 'spec-reviewer', 'decision-reviewer',
@@ -4910,6 +4911,24 @@ test('report: every reviewer that a run starts needs a Point: line in each findi
     fails(report(withRecord(shaped(reviewed(null)), agent), agent),
       new RegExp(`^Add a "Point:" line to finding 1 of ${agent}`));
   }
+});
+
+test('report: shape-reviewer ends its report as every other reviewer does', () => {
+  const finding = ['1. Quote: "Refunds take a while."', '   Problem: Rule 15: `a while` is no number.',
+    '   Fix: The spec states the time of a refund in days.', `   Point: ${GOOD_POINT}`,
+    '   Workflow: write-specs', '   Marks: writer, no direction, no break'];
+  const read = ['What you read:', '- /tmp/qory-artifacts/spec.md', ''];
+  // A clean report has neither "Findings:" nor an empty "Unverified:".
+  passes(report([...read, 'clean', ''].join('\n'), 'shape-reviewer'));
+  passes(report([...read, 'Unverified:', '- write-specs: the refund time: no source', '',
+    'clean', ''].join('\n'), 'shape-reviewer'));
+  fails(report([...read, 'Findings:', '- none', '', 'clean', ''].join('\n'), 'shape-reviewer'),
+    /^Remove "Findings:" from the clean report\. The report of shape-reviewer ends with clean/);
+  // A report with findings leaves out "Unverified:" when it has no item.
+  passes(report([...read, 'Findings:', ...finding, '', 'changes-needed', ''].join('\n'),
+    'shape-reviewer'));
+  fails(report([...read, 'changes-needed', ''].join('\n'), 'shape-reviewer'),
+    /^Add the list "Findings:" to the report of shape-reviewer/);
 });
 
 test('report passes a finding with the fourth mark sentence', () => {

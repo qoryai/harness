@@ -86,7 +86,15 @@ Blocked: <the path or skill, and why>
 <clean, changes-needed or blocked>
 ```
 
-The last line is one word, as `reviewing-drafts` lists. Only `blocked` has the "Blocked:"
-line. Put any other line, such as a list of sources, before the last line.
+The last line is one word:
+
+- `clean`: you finished the review with no finding. Leave out "Findings:". Invent no
+  finding.
+- `changes-needed`: you finished the review, with at least one finding.
+- `blocked`: you stopped before the end of the review. Only this result has the "Blocked:"
+  line.
+
+Leave out "Unverified:" when it has no item. It does not change the last line.
+Put any other line, such as a list of sources, before the last line.
 
 Your report has at most about 2,000 tokens, counted as 8,000 bytes.
