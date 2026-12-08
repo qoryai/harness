@@ -88,8 +88,8 @@ function readPaths(file) {
 }
 
 // changed returns the paths that file lists, one per line, or separated by NUL when the file
-// has one: each from the top of the working folder, with a leading ./ left out, each once. A
-// line may end in CR LF.
+// has one: each from the top of the working folder, with a leading ./ and one / at the end of
+// a folder, such as tests/support/, left out, each once. A line may end in CR LF.
 function changed(file) {
   const text = readPaths(file);
   const lines = text.includes('\0') ? text.split('\0') : text.split(/\r?\n/);
@@ -97,7 +97,7 @@ function changed(file) {
   const seen = new Set();
   lines.forEach((line, place) => {
     if (line === '') return;
-    const one = line.replace(/^(?:\.\/)+/, '');
+    const one = line.replace(/^(?:\.\/)+/, '').replace(/(?<=[^/])\/$/, '');
     const parts = one.split('/');
     if (one.startsWith('/') || one.startsWith('"') || CONTROL.test(one) ||
       parts.some((part) => part === '' || part === '.' || part === '..')) {
