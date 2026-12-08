@@ -24,8 +24,9 @@
 // - model(io, agent): the model of a start of agent, which step end adds to each --attempt,
 //   or unknown;
 // - finish(io, { ledger, place, state, report, root, values }): at step end, { findings,
-//   members }, where report is the text of --report, or null when the call has none or it is
-//   too long, root is the artifact folder, and values has the values of flags by member;
+//   members, answer }, where report is the text of --report, or null when the call has none or
+//   it is too long, root is the artifact folder, and values has the values of flags by member.
+//   answer is true when the findings only answer the call, such as with the report to review;
 // - point(io, { ledger, root }): the point { text, action, fix } that step begin writes at
 //   the 101st row;
 // - pin(io, { inputs, artifacts }): at step begin, before any change, the io that point reads
@@ -601,9 +602,10 @@ function failedReport(io, root, file, notes) {
   return report.text;
 }
 
-// end returns { status, findings, last }: 0 when it recorded the row, 1 with findings. A
-// failed step is always recorded: a report that cannot be read or is too long is left out, with
-// a line.
+// end returns { status, findings, last }: 0 when it recorded the row, 1 with findings. A call
+// with no flag whose findings finish marks as an answer records nothing and exits 0, with the
+// last line "Recorded nothing.". A failed step is always recorded: a report that cannot be read
+// or is too long is left out, with a line.
 function end(io, id, state, options) {
   const ledger = hook(io);
   const root = artifactFolder(io);
@@ -635,6 +637,11 @@ function endLocked(io, root, ledger, { id, state, options }) {
   const finish = ledger.finish(io, { ledger: rows, place, state, report: text,
     reported: options.report !== undefined, root, values: options.values });
   const findings = [...finish.findings, ...(state === 'failed' ? [] : notes)];
+  const flagged = options.report !== undefined || options.attempts.length ||
+    options.pushed.length || Object.keys(options.values).length;
+  if (findings.length && finish.answer === true && !flagged) {
+    return { status: 0, findings, last: 'Recorded nothing.' };
+  }
   if (findings.length) {
     return { status: 1, findings, last: `Checked the step ${id}: the ledger is unchanged.` };
   }

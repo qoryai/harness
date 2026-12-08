@@ -16,9 +16,8 @@
 // escalation): an open finding of a review that the change is not for the track, unless a
 // member wrote a note after the pass that went to a member for it, and, once the step has
 // ended, a changed file in a sensitive area or any other finding of the proof. It reads no
-// submission.md,
-// writes no output file and removes an earlier one. With no cause it writes no file and
-// exits 1.
+// submission.md, writes no output file and removes an earlier one. With no cause it prints the
+// first line "No case.", writes no file, removes an earlier output file, and exits 0.
 //
 // The output file is <outbox>/pull-request/pull-request.json, as JSON
 // { title, text, steps, draft }. <outbox> is qory.outbox of the inputs.json of --inputs, an
@@ -263,21 +262,22 @@ module.exports = (lib) => {
 
   // escalate writes the report of a session that goes to a member, and points.json with its
   // one point, after it removed an earlier output file: qory sends no draft for this session.
-  // The report is written first, so that points.json is the newest file of the session.
+  // The report is written first, so that points.json is the newest file of the session. No
+  // case is an answer, not a failure: the first line "No case." and exit 0.
   function escalate(io, inputs) {
     const { root, top, data } = gathered(io, inputs);
     const proof = proved(io, inputs, top);
     const found = lib.escalation(data, proof.kind, proof, { agents: io.plugin
       ? lib.agentNames(io.plugin) : new Set(), rules: lib.pointRules(io.registry()) });
     if (!found) {
-      io.print(['End the session as the workflow lists for a change of the fast track.\n' +
-        'The proof of the kind has no finding, and no open finding of a review says that the ' +
-        'change is not for the track' + (lib.answered(data) ? ', or a member wrote a note ' +
-        'after the pass that went to a member for it.' : '.') +
+      dropOutput(io, inputs, true);
+      io.print(['No case.\nThe proof of the kind has no finding, and no open finding of a ' +
+        'review says that the change is not for the track' + (lib.answered(data)
+        ? ', or a member wrote a note after the pass that went to a member for it.' : '.') +
         (data.ledger.steps.some((row) => row.state === 'running')
           ? ' The step is running, so the proof is no case yet.' : '')],
       'Wrote no file: the run has no cause for an escalation.');
-      return 1;
+      return 0;
     }
     if (dropOutput(io, inputs) === 'failed') return 3;
     const point = { text: found.text, action: 'run_again', fix: found.fix };

@@ -1539,12 +1539,13 @@ test('ledger: step end with no flag prints the report file and records nothing',
     const before = JSON.stringify(stored(w).ledger);
     const { reported } = reviewedFile(call, id);
     const clean = fs.readFileSync(reported);
+    // The call only answers, so it exits 0 and its first line is the answer.
     const printed = (...lines) => {
       const result = call('step', 'end', id, 'done');
-      assert.equal(result.status, 1, result.out);
+      assert.equal(result.status, 0, result.out);
       assert.deepEqual(result.lines, [...lines,
         `  The report of this file is .step-reports/${reviewer}/${path.basename(reported)}.`,
-        `Checked the step ${id}: the ledger is unchanged.`]);
+        'Recorded nothing.']);
       assert.equal(JSON.stringify(stored(w).ledger), before, id);
     };
     // No report, an invalid one, a blocking one, and a passing one of an unchanged file.
@@ -1569,6 +1570,51 @@ test('ledger: step end with no flag prints the report file and records nothing',
           `Checked the step ${id}: the ledger is unchanged.`, 3]);
     }
     assert.equal(call('step', 'end', id, 'done', ...flagsOf(call, id)).status, 0, id);
+  }
+});
+
+test('ledger: step end with no flag exits 1 on an edit, a missing file or a broken lock', () => {
+  for (const [id, reviewer, name] of REVIEWED) {
+    const w = work();
+    const call = resumed(w);
+    assert.equal(call('step', 'begin', id, 'implement-changes', ...w.inputs).status, 0);
+    const before = JSON.stringify(stored(w).ledger);
+    const { file, reported } = reviewedFile(call, id);
+    const stopped = (first) => {
+      const result = call('step', 'end', id, 'done');
+      assert.equal(result.status, 1, `${id}: ${result.out}`);
+      assert.ok(result.lines.includes(first), `${id}: ${result.out}`);
+      assert.equal(result.lines.at(-1), `Checked the step ${id}: the ledger is unchanged.`);
+      assert.equal(JSON.stringify(stored(w).ledger), before, id);
+    };
+    // An edit that no step committed, beside the answer of a missing flag.
+    fs.writeFileSync(path.join(w.repo, 'README.md'), 'An edit that no step committed.\n');
+    stopped('Commit each change in the step, or undo it.');
+    git(w, 'checkout', '-q', '--', 'README.md');
+    // A missing file to review.
+    const text = fs.readFileSync(file);
+    fs.rmSync(file);
+    stopped(`Write ${name} in the artifact folder, then end the step again.`);
+    fs.writeFileSync(file, text);
+    // A lock draft that is no JSON has no file to review.
+    if (id === 'checks') {
+      fs.writeFileSync(file, '{');
+      stopped('Write acceptance-lock.json as valid JSON.');
+      fs.writeFileSync(file, text);
+    }
+    // A link at the report is a report to write again: the call only answers.
+    const away = path.join(w.repo, '..', `away-${path.basename(w.repo)}`);
+    fs.renameSync(reported, away);
+    fs.symlinkSync(away, reported);
+    const linked = call('step', 'end', id, 'done');
+    assert.equal(linked.status, 0, linked.out);
+    assert.ok(linked.lines.includes(`Start ${reviewer} on ${name}, then run step end ${id} ` +
+      'done again.'), linked.out);
+    fs.rmSync(reported);
+    fs.renameSync(away, reported);
+    const answered = call('step', 'end', id, 'done');
+    assert.equal(answered.status, 0, answered.out);
+    assert.equal(answered.lines[0], MISSING(id));
   }
 });
 
@@ -1672,7 +1718,7 @@ test('ledger: a third later review with only non-blocking findings ends the step
   const low = finding('non-blocking', 'broken rule: rule 7.');
   const { reported } = reviewedFile(call, id, { text, findings: [low] });
   const checked = call('step', 'end', id, 'done');
-  assert.equal(checked.status, 1, checked.out);
+  assert.equal(checked.status, 0, checked.out);
   assert.ok(!checked.lines.some((line) => /^(?:Start check-reviewer|Fix the blocking)/.test(line)),
     checked.out);
   const ended = call('step', 'end', id, 'done', '--script-sha256', sha(text));

@@ -276,9 +276,11 @@ module.exports = (lib) => {
     return { sha: sha256(JSON.stringify(sorted(data))), problems };
   }
 
-  // unpassed returns { findings, report, sha } of row: sha is the SHA-256 of its file, report the
-  // path of its report from root, the artifact folder, each null with no such file, and findings
-  // are those of a file with no valid report of its reviewer, or with a blocking finding.
+  // unpassed returns { findings, report, sha, answer } of row: sha is the SHA-256 of its file,
+  // report the path of its report from root, the artifact folder, each null with no such file,
+  // and findings are those of a file with no valid report of its reviewer, or with a blocking
+  // finding. answer is true when the findings only state the review to run or to fix: the file
+  // to review can be read.
   function unpassed(io, row, root) {
     // shortcut: any agent with a shell can write the report with a script, as for .reports, and
     // on Gemini CLI, Cursor and Copilot CLI any agent can; replace when qory runs these
@@ -305,7 +307,7 @@ module.exports = (lib) => {
       'report: its path has a link, or is not a regular file.' }]
       : reviewerFindings(path.join(root, report), reviewer).found
         .filter((one) => one.severity === 'blocking');
-    if (!blocking.length) return { findings: [], report, sha };
+    if (!blocking.length) return { findings: [], report, sha, answer: true };
     // A finding with no proof is the reader's: the report is missing or invalid.
     const line = blocking[0].proof === null
       ? `Start ${reviewer} on ${file}, then run step end ${row.id} done again.\n` +
@@ -313,13 +315,14 @@ module.exports = (lib) => {
       : `Fix the blocking findings on ${file}, then start ${reviewer} again.\n` +
         `${lib.plural(blocking.length, 'blocking finding')} in the report, such as: ` +
         blocking[0].point;
-    return { report, sha, findings: [`${line}\n${REPORT_LINE(report)}`] };
+    return { report, sha, answer: true, findings: [`${line}\n${REPORT_LINE(report)}`] };
   }
 
   // finish returns the commit and the reply of a done row, or the findings of edits outside the
   // step, of a list `Left out:` that leftOut cannot read, of a file its reviewer did not pass, of
   // a missing flag, of a fix of a finding or of a point with no reply, and of a fix of a point
-  // with the reply disputed. A failed row gets none of them.
+  // with the reply disputed. A failed row gets none of them. answer is true when the findings
+  // are only those of a missing flag and of the review to run or to fix.
   function finish(io, { ledger, place, state, report, reported, root, values }) {
     if (state === 'failed') return { findings: [], members: {} };
     const row = ledger.steps[place];
@@ -359,13 +362,15 @@ module.exports = (lib) => {
     } else if (reviewed(row.id) && !reported) {
       missing = `Give --report with the writer's last report to end ${row.id} as done.`;
     }
+    const faults = findings.length;
     if (missing) {
       findings.push(review.findings.length || !review.report ? missing
         : `${missing}\n${REPORT_LINE(review.report)}`);
     }
     findings.push(...review.findings);
-    return { findings, members: findings.length ? {}
-      : { commit: top, ...(answer.reply ? { reply: answer.reply } : {}) } };
+    return { findings, answer: findings.length > 0 && faults === 0 && review.answer === true,
+      members: findings.length ? {}
+        : { commit: top, ...(answer.reply ? { reply: answer.reply } : {}) } };
   }
 
   // firstSentence returns the first sentence of a criterion, with no full stop at its end, no

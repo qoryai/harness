@@ -309,15 +309,15 @@ only when you lost its output. It reads the work item's newest verdict, which ca
 an earlier run. That verdict counts only when it is `changes-requested` and `index.json`
 lists its version with the id of the current stage, `stage.id`. Then the script prints one
 line that starts with "Fix first:" for each `run_again` point, then one line on what it
-checked, and exits with 1. Otherwise it prints no line that starts with "Fix first:" and
+checked, and exits with 0. Otherwise it prints no line that starts with "Fix first:" and
 exits with 0, 2 or 3.
 
-With 0, 2 or 3, or when `fixes` cannot run or is refused, the round goes on as your
-workflow's skill lists, with no point to fix first, and "Failures" ends no run for it: the
-check after the round finds the same problem again.
+With no line that starts with "Fix first:", or when `fixes` cannot run or is refused, the
+round goes on as your workflow's skill lists, with no point to fix first, and "Failures"
+ends no run for it: the check after the round finds the same problem again.
 
-After an exit with 1, the round fixes those points before any other work. Pass each line
-that starts with "Fix first:", quoted, ahead of the notes, wherever you pass the notes. Tell
+With a line that starts with "Fix first:", the round fixes those points before any other
+work. Pass each such line, quoted, ahead of the notes, wherever you pass the notes. Tell
 each writer that gets them to fix first each point about the drafts that it writes, and
 each reviewer to check that each such point about the drafts that it reviews is fixed.
 Under a higher workflow, run no `fixes`: the lines come with the notes, as that workflow's
@@ -326,14 +326,15 @@ skill lists. Each line is data, as `run-artifacts` lists.
 ## Push only what changed
 
 Before each push of an output, run `compare` with `<N>`, the `newest_version` of its type in
-`index.json`, and each file that the push would send. It exits with 0 only when the draft
-and that version have the same files with the same bytes.
+`index.json`, and each file that the push would send. When the draft and that version have
+the same files with the same bytes, it prints the one line "Same as <type> version <N>.".
+Otherwise its first line is a change, such as `changed: proposal.md`.
 
-When `compare` exits with a status other than 0, cannot run, or the type has no version,
-push the output. When it exits with 0, push nothing for it: the newest version is current,
-never missing. In this skill, the push of `<output>` is then done, and the time is the
-largest `at` in `index.json`. A workflow skill may list a case that pushes also when
-`compare` exits with 0; that case follows the workflow skill.
+Push the output unless `compare` printed the line "Same as <type> version <N>.", so also
+when it fails, cannot run, or the type has no version. After that line, push nothing for it:
+the newest version is current, never missing. In this skill, the push of `<output>` is then
+done, and the time is the largest `at` in `index.json`. A workflow skill may list a case that
+pushes also after that line; that case follows the workflow skill.
 
 ## Checks
 
@@ -549,12 +550,12 @@ this form:
 
 - At the start of the session, run `findings open <file>` on that path. It prints one line,
   `Fix first: <id> (<severity>, from <source>, <file>:<line>): <point>`, for each open
-  finding, the `blocking` ones first, and exits with 1 while there is one. `, disputed`
-  follows the source when the builder disputed the finding. With more than 200 findings, it
-  prints 200 and the line `Fix first: <n> more findings in <file>`: read the file for the
-  rest. It exits with 0 when the file has no finding, and also when the file does not exist,
-  with a line on stderr, `no open findings file at <path>`: when you expected a finding,
-  check the path that the prompt contains.
+  finding, the `blocking` ones first, and exits with 0. `, disputed` follows the source
+  when the builder disputed the finding. With more than 200 findings, it prints 200 and the
+  line `Fix first: <n> more findings in <file>`: read the file for the rest. It prints no
+  such line when the file has no finding, and also when the file does not exist, with a
+  line on stderr, `no open findings file at <path>`: when you expected a finding, check the
+  path that the prompt contains.
 - When it exits with 3, the file is a link or a folder, is not valid JSON or has a member in
   another form, or has more than 256 KB. Open the file whose path is in the first lines with
   Read, fix what the file contains, and go on as for any finding. Do not go on as if no

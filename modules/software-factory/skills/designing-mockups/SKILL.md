@@ -26,9 +26,9 @@ type, try the newest `<N>` that it lists, then the approved one. Then:
    settles.
 5. When `index.json` lists a `mockup` and `mockup/main/v<N>/screens.json` exists, run
    `pack-mockups.cjs --unpack` on the folder `mockup/main/v<N>`, and change only the pages
-   that a word or a criterion's changed text concerns. When the unpack exits with 1
-   because `mockup-pages/` has pages already, change those pages. Otherwise, or when the
-   unpack exits with 1 for another reason, write each page anew.
+   that a word or a criterion's changed text concerns. When the unpack prints the line "The
+   pages are already unpacked.", `mockup-pages/` has pages already: change those pages.
+   Otherwise, or when the unpack exits with 1, write each page anew.
 6. Draw each screen that the spec lists as `Mockup screen:`, and each state of it that the
    spec states, and no other screen. Note each `ac-N` that a person sees there.
 

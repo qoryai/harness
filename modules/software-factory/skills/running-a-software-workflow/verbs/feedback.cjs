@@ -3,8 +3,8 @@
 // question in the newest questions that has the whole answer and any note beside its option,
 // then each point whose question is not in the newest questions and each whose question waits
 // for an answer, and each open question that a group of criterion changes waits for, with the
-// point it is about and the words of that point. Exit 1 when a note is open or a question is
-// missing. It pairs equal answers with their questions as the check of feedback does
+// point it is about and the words of that point. It exits 0 also when it prints a line. It
+// pairs equal answers with their questions as the check of feedback does
 // (pairingOrder of lib/feedback.cjs).
 //
 // feedback points: prints each point that has not ended, for the steps that build it:
@@ -12,7 +12,7 @@
 // then "Words of <id>: <words>" with the words of its quote that a text of the run quotes,
 // and one JSON group per source and output for the criterion changes, as criterionGroups of
 // lib/amended.cjs returns them: the groups of acceptance-criteria first, then those of
-// demo-scenarios, each oldest source first. Exit 1 when it prints one.
+// demo-scenarios, each oldest source first. It exits 0 also when it prints one.
 //
 // feedback amended <output> --decision <id> [--same <point>]...: checks the draft of output at
 // the top of the artifact folder, acceptance-criteria.json or demo-scenarios.md, against the
@@ -43,10 +43,10 @@ module.exports = (lib) => {
       ...(answer.note === undefined ? [] : [`Note of ${id}: ${JSON.stringify(answer.note)}`])];
   }
 
-  // print writes lines uncut, then last, and returns 1 when a line is work for the run.
-  function print(io, lines, last, work) {
+  // print writes lines uncut, then last, and returns 0: a line is an answer, not a failure.
+  function print(io, lines, last) {
     io.out.write([...lines, plainLine(last)].join('\n') + '\n');
-    return work ? 1 : 0;
+    return 0;
   }
 
   // quoteOf returns the words of the person for point of group: its quote, or, for a ripple
@@ -116,8 +116,7 @@ module.exports = (lib) => {
         : [`Waiting for an answer: ${point.id}, ${question}`, `Words of ${point.id}: ${words}`])),
     ], `Open feedback: ${plural(sources.length, 'source')}; ` +
       `${plural(missing.length, 'question')} not asked; ${plural(waiting.length, 'question')} ` +
-      `with no answer. The next ids are p${data.points.length + 1} and q${highest + 1}.`,
-    sources.length || missing.length);
+      `with no answer. The next ids are p${data.points.length + 1} and q${highest + 1}.`);
   }
 
   function points(io, context) {
@@ -132,7 +131,7 @@ module.exports = (lib) => {
         `Words of ${point.id}: ${wordsOf(point.quote)}`]),
       ...groups.map((group) => JSON.stringify(group)),
     ], `Open points: ${fixes.length} to fix; ${plural(groups.length, 'group')} of criterion ` +
-      'changes.', fixes.length || groups.length);
+      'changes.');
   }
 
   // options returns the output, the source and the points of --same of the arguments of
