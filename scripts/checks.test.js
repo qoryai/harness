@@ -4962,7 +4962,8 @@ test('report: each finding of a reviewer has one Point: line that a point can co
   }
   // A heading with no indent between two findings drops neither: the item with the first
   // label of a finding, "2. Quote:", starts the next one.
-  const between = (text) => text.replace('\n\n2. Quote:', '\n\nSecond part:\n- a note\n\n2. Quote:');
+  const between = (text) => text.replace('\n\n2. Quote:',
+    '\n\nSecond part:\n- a note\n\n2. Quote:');
   assert.deepEqual(sizes(between(reviewed(GOOD_POINT, null))), [5, 4]);
   passes(report(between(reviewed(GOOD_POINT, GOOD_POINT)), 'spec-reviewer'));
   fails(report(between(reviewed(GOOD_POINT, null)), 'spec-reviewer'),
@@ -9293,6 +9294,38 @@ test('plugin: a qory-harness-home that a module ships stops the compose and the 
   }
 });
 
+// AGENT_FILES of step-files.cjs copies where qory writes the agent files of each runtime. The
+// test composes the software stack with qory for each runtime of qory's source at QORY_SOURCE,
+// a folder of internal/render, so a folder or a file end that qory moves fails here.
+test('step files: AGENT_FILES lists where qory writes the agents of each runtime', () => {
+  const render = path.join(process.env.QORY_SOURCE || '', 'internal', 'render');
+  if (!process.env.QORY_SOURCE || !fs.existsSync(render)) {
+    throw new Error('Set QORY_SOURCE to a folder with the source of qory.\n' +
+      'The test reads the runtimes in internal/render of QORY_SOURCE, which is ' +
+      `${process.env.QORY_SOURCE || 'not set'}.`);
+  }
+  const { AGENT_FILES } = require(path.join(MODULES, 'software-factory', 'skills',
+    'running-a-software-workflow', 'lib', 'step-files.cjs'));
+  const runtimes = fs.readdirSync(render, { withFileTypes: true })
+    .filter((one) => one.isDirectory()).map((one) => one.name).sort();
+  const rows = new Map(AGENT_FILES.map((row) => [row.folder.split('/')[0], row]));
+  assert.deepEqual([...rows.keys()].filter((name) => !runtimes.includes(name)), [],
+    'AGENT_FILES has a row for a runtime that qory does not render');
+  for (const runtime of runtimes) {
+    const { checkout, home } = composedHome({ runtime });
+    const row = rows.get(runtime);
+    if (!row) {
+      assert.equal(fs.existsSync(path.join(home, runtime, 'agents')), false,
+        `${runtime} has an agents folder, and AGENT_FILES has no row for it`);
+      continue;
+    }
+    const file = path.join(home, row.folder, `software-developer${row.end}`);
+    assert.ok(fs.statSync(file, { throwIfNoEntry: false })?.isFile(), `${runtime}: no ${file}`);
+    assert.equal(fs.existsSync(path.join(checkout, '.agents', 'skills')), row.shared,
+      `${runtime}: shared is ${row.shared}`);
+  }
+});
+
 // A push check and the tool guard start from a folder of <home>/modules. The walk reads
 // nothing in a link to the source of a module, its qory-harness-home included. In a copy of
 // the module, a qory-harness-home makes the module's folder no home, and the home above must
@@ -12141,14 +12174,64 @@ test('Failures: a stop of the checks script writes fault.json in place of points
     '`{"reason": "<the line>"}`: one line of 1 to 500 characters, and no other member. Then ' +
     'run `<skill folder>/checks.cjs end <folder> --inputs <input file>`, also on a runtime with ' +
     'no end hook, such as OpenCode, Amp or Goose.'));
-  assert.ok(text.includes('With 0, write no `points.json`, run no verdict command, and end the ' +
-    'session with that line'));
-  assert.ok(text.includes('When that call exits with another status, cannot run or is ' +
-    'refused, and with no input file or no `qory.outbox`, end as "Points" lists, with that ' +
-    'line.'));
+  assert.ok(text.includes('The stop is done only when that call exits with 0 and the last ' +
+    'line that it prints contains "so the run stops" or "so it has ended". Then write no ' +
+    '`points.json`, run no verdict command, and end the session with the line of the stop'));
+  assert.ok(text.includes('When it exits with 1 and its last line starts with "Checked ' +
+    'fault.json: 1 finding", write the file again as its finding lists, and run the call once ' +
+    'more. Every other result ends as "Points" lists, with the line of the stop and no more ' +
+    'calls: a second call that does not stop the run, another status or last line, an exit ' +
+    'with 1 and no such line, which is a checks script that cannot run, a call that cannot ' +
+    'run or is refused, and no input file or no `qory.outbox`.'));
   assert.ok(text.includes('With `fault.json` of "Failures" in the folder and `qory.outbox` in ' +
     '`inputs.json`, the hook checks only that file, writes it to the outbox folder, runs no ' +
     'verdict, and lets the session end.'));
+});
+
+// The session reads only the exit status and the last line of its own end call, so the lines
+// that "Failures" quotes must be the lines that end prints: a stop that end wrote to the
+// outbox, a stop that end recorded as escalate because the outbox takes no file, a rerun after
+// that escalate, and a fault.json that breaks its form. An outbox path that is not absolute
+// gives no file to write, and end exits 0 with none of these lines.
+test('Failures: the session counts a stop only on the lines of end that stop the run', () => {
+  const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
+    'utf8').replace(/\s+/g, ' ');
+  const [, stopped, ended] =
+    /exits with 0 and the last line that it prints contains "([^"]+)" or "([^"]+)"/.exec(text);
+  const [, broken] = /exits with 1 and its last line starts with "([^"]+)"/.exec(text);
+  const isDone = (line) => line.includes(stopped) || line.includes(ended);
+  const reason = 'The run stopped at the push, because its format checks could not start.';
+  const done = faultRun(reason, { clean: true }).run();
+  assert.equal(done.status, 0);
+  assert.ok(done.lines.at(-1).includes('wrote it to the outbox'), done.lines.at(-1));
+  assert.ok(isDone(done.lines.at(-1)), done.lines.at(-1));
+  // A link in place of the outbox folder takes no fault.json: end stores one escalate, and
+  // counts as done, so the session records no second verdict. Its rerun stores none either.
+  const linked = faultRun(reason, { clean: true, qory: escalated() });
+  fs.renameSync(linked.outbox, `${linked.outbox}-real`);
+  fs.symlinkSync(`${linked.outbox}-real`, linked.outbox);
+  const stored = linked.run();
+  assert.equal(stored.status, 0);
+  assert.ok(stored.lines.at(-1).includes('cannot take the file'), stored.lines.at(-1));
+  assert.ok(isDone(stored.lines.at(-1)), stored.lines.at(-1));
+  assert.equal(verdicts(linked.args).length, 1);
+  const rerun = linked.run();
+  assert.equal(rerun.status, 0);
+  assert.ok(rerun.lines.at(-1).includes(ended), rerun.lines.at(-1));
+  assert.equal(verdicts(linked.args).length, 1);
+  const bad = faultRun('', { clean: true }).run();
+  assert.equal(bad.status, 1);
+  assert.ok(bad.stdout.trim(), 'end printed no finding');
+  assert.ok(bad.lines.at(-1).startsWith(broken), bad.lines.at(-1));
+  const relative = faultRun(reason, { clean: true });
+  composed.writeInputs(relative.inputs, { qory: { run_id: 'run-1', harness_extensions: {},
+    outbox: 'outbox' } });
+  const none = relative.run();
+  assert.equal(none.status, 0);
+  assert.ok(!isDone(none.lines.at(-1)), none.lines.at(-1));
+  assert.ok(!none.lines.at(-1).startsWith(broken), none.lines.at(-1));
+  assert.equal(fs.existsSync(path.join(relative.outbox, 'fault.json')), false);
+  assert.equal(fs.existsSync(path.join(tmp, 'outbox', 'fault.json')), false);
 });
 
 test('Failures: an exit 1 of the checks script ends as Points, with no fault.json', () => {
@@ -12440,7 +12523,8 @@ test('end-gate writes fault.json when the end check crashes, or exits 2 or 3', (
       env: { ...process.env, QORY_HARNESS_HOME: home } });
     return { run, box, file: path.join(box, 'fault.json') };
   };
-  const wrote = 'Wrote fault.json to the outbox folder, so the run stops as a fault of the harness.';
+  const wrote = 'Wrote fault.json to the outbox folder, so the run stops as a fault of the ' +
+    'harness.';
   const start = 'The run stopped at the end check, because ';
   for (const [script, status, cause] of [
     ['exports.main = () => { throw new Error(\'boom\\nsecond line\'); };\n', 4,
