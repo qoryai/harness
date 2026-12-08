@@ -441,17 +441,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   changed a file after the run committed the change" or "a commit of the change did not
   pass the scan for keys". A red `prove`, and any other red `freeze`, go to a member as the
   entry above lists. A note of a member, such as the note of Request changes at
-  Verify's gate, runs the step again: the session runs `step begin --notes`, so a new note
-  starts a new pass, and `software-developer` meets each point of feedback that
-  `triage-review` sorted from the notes, also in another file of the same kind. `prove`
-  checks that the commits are still of the kind. A point of a note that asks for more than
-  the kind stops the developer before any change, and the cause
-  is "your note asks for more than the Fast track allows". In the step `small-change`,
-  `checks.cjs report` fails the line of a criterion that the developer cannot meet, with
-  the line of such a note to report in its place. After the step,
-  `submission-writer` writes the text of the change, `report-build --fast` writes the short
-  build report and the outbox file, and the session checks and pushes `build-report`. It
-  records no verdict: the review session comes next.
+  Verify's gate, is sorted by `triage-review` into points of feedback, and the session
+  builds each open point as its own step `fix:p<N>`: `software-developer` meets the point,
+  also in another file of the same kind, and replies to it. With the change built and no
+  open point or finding, the session starts no agent. `prove` checks that the commits are
+  still of the kind. A point that asks for more than the kind stops the developer before
+  any change, and the cause is "your note asks for more than the Fast track allows". In the
+  steps `small-change` and `fix:p<N>`, `checks.cjs report` fails the line of a criterion
+  that the developer cannot meet, with the line of such a note to report in its place.
+  After the step, `submission-writer` writes the text of the change, `report-build --fast`
+  writes the short build report and the outbox file, and the session checks and pushes
+  `build-report`. It records no verdict: the review session comes next.
 - In `make-a-small-change`, a session with no commit since its start commit is no failed
   proof. qory writes the start commit before each session, so a later session that changes
   no file has nothing to prove, and `prove` exits 1 with "Commit the change of the fast

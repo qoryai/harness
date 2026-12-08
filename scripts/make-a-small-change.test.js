@@ -1921,6 +1921,10 @@ test('after Request changes at Verify\'s gate, the next session builds the point
   const { handoff, report: built } = submit(w, call);
   assert.deepEqual(JSON.parse(fs.readFileSync(handoff, 'utf8')).steps,
     [{ commit: first.commit, step: 'small-change' }, { commit, step: 'fix:p1' }]);
+  // qory's push checks the commits of the session against the kind, as for the step
+  // small-change.
+  const pushed = call('scope', '--plan', ...I(w), '--base', first.commit, '--artifacts', w.start);
+  assert.equal(pushed.status, 0, pushed.out + pushed.err);
   assert.ok(fs.readFileSync(built, 'utf8').startsWith('# Build report: Fast track\n\nThe change ' +
     `is ${TEXT_KIND}, made on commit ${commit.slice(0, 12)}.\n`));
   assert.equal(versions(w, 'build-report'), 2);
@@ -1935,8 +1939,15 @@ test('after Request changes at Verify\'s gate, the next session builds the point
   assert.equal(closed.status, 0, closed.out + closed.err);
   assert.deepEqual(closed.lines, ['Open points: 0 to fix; 0 groups of criterion changes.']);
   // So the same note again, a move back with no note, and a note that sorts into no point,
-  // such as a thanks, end the session at once: the change and the point are built.
+  // such as a thanks, end the session at once: the change and the point are built. The
+  // session starts no agent, begins no step and pushes nothing, and its end check passes.
   assert.equal(builtAll(w, []), true);
+  const stepsBefore = newest(w, 'build-ledger', 'build-ledger.json').steps.length;
+  const reportsBefore = versions(w, 'build-report');
+  const quiet = next('end', w.artifacts, '--inputs', withOutput(w));
+  assert.equal(quiet.status, 0, quiet.out + quiet.err);
+  assert.equal(newest(w, 'build-ledger', 'build-ledger.json').steps.length, stepsBefore);
+  assert.equal(versions(w, 'build-report'), reportsBefore);
   // A point of an answer is open with no new note, and is the next step.
   const answer = { kind: 'answer', id: 'an_1', at: '2026-11-30T12:00:00Z', by: 'Sam Example',
     text: 'Write "Okay!" on the button.' };
@@ -1951,6 +1962,88 @@ test('after Request changes at Verify\'s gate, the next session builds the point
     ['locales/de.json', DE('Okay!')]], 'The button reads "Okay!".');
   assert.deepEqual(newest(w, 'build-ledger', 'build-ledger.json').steps.map((row) =>
     [row.id, row.state]), [['small-change', 'done'], ['fix:p1', 'done'], ['fix:p2', 'done']]);
+});
+
+test('a point that the code already meets ends its step done with no commit, and the session pushes no report', () => {
+  const w = work();
+  passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],
+    'Change the label "Go" to "OK"');
+  writeNotes(w, [REQUEST, RETURN]);
+  sorted(w, 1, { ...OKAY, points: [{ ...OKAY.points[0], change: 'The button reads "OK".' }] });
+  const call = laterSession(w);
+  assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
+  assert.equal(call('resume').status, 0);
+  const begun = call('step', 'begin', 'fix:p1', 'make-a-small-change', ...I(w),
+    path.join(w.artifacts, 'feedback/main/v1/feedback.json'));
+  assert.match(begun.lines.at(-1), /^Run fix:p1 as pass 1: /);
+  // The developer changes no file and replies to the point.
+  const written = report(w, 'software-developer', developerReport(w, [])
+    .replace('Files:\n\n', 'Files:\n- none\n\n')
+    .replace('\n\nLeft out: none', '\nReply: fixed: The button already reads "OK".\n\n' +
+      'Left out: none'));
+  const reported = call('report', 'software-developer', written);
+  assert.equal(reported.status, 0, reported.out + reported.err);
+  // prove finds no commit of the session: "A session with no commit" ends the step done.
+  const proved = call('prove', ...I(w));
+  assert.equal(proved.status, 1, proved.out);
+  assert.equal(proved.lines[0], NO_COMMIT);
+  contains(section(WORKFLOW, 'A session with no commit'), 'In a step `fix:p<N>`, the code ' +
+    'already meets the point. Run `step end <step> done --report <file>`');
+  const ended = call('step', 'end', 'fix:p1', 'done', '--report', written, '--attempt',
+    DEVELOPER);
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  // The submission finds no commit either: the session writes no report and ends.
+  const built = call('report-build', '--fast', ...I(w));
+  assert.equal(built.status, 1, built.out);
+  assert.equal(built.lines[0], NO_COMMIT);
+  assert.equal(versions(w, 'build-report'), 1);
+  const ready = call('end', w.artifacts, '--inputs', withOutput(w));
+  assert.equal(ready.status, 0, ready.out + ready.err);
+  // The point is closed for the next session.
+  const next = laterSession(w);
+  assert.equal(qory(w, next, 'artifact', 'pull', 'build-ledger').status, 0);
+  assert.deepEqual(takePoints(w, next), []);
+});
+
+test('a point whose change is not of the kind goes to a member from its step fix:p<N>', () => {
+  const w = work();
+  passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],
+    'Change the label "Go" to "OK"');
+  writeNotes(w, [REQUEST, RETURN]);
+  sorted(w, 1, OKAY);
+  const call = laterSession(w);
+  assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
+  assert.equal(call('resume').status, 0);
+  const begun = call('step', 'begin', 'fix:p1', 'make-a-small-change', ...I(w),
+    path.join(w.artifacts, 'feedback/main/v1/feedback.json'));
+  assert.match(begun.lines.at(-1), /^Run fix:p1 as pass 1: /);
+  // The developer also changes a code file, which is no text that the product shows.
+  const files = [['locales/en.json', EN('Okay')], ['src/orders.js', "exports.label = 'Okay';\n"]];
+  for (const [name, text] of files) writeFile(w, name, text);
+  const written = report(w, 'software-developer', developerReport(w, files.map((one) => one[0]))
+    .replace('\n\nLeft out: none', '\nReply: fixed: The button reads "Okay".\n\nLeft out: none'));
+  assert.equal(call('report', 'software-developer', written).status, 0);
+  commitChange(w, 'Write "Okay"');
+  const ran = checks(w, call, 'fix:p1');
+  assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 1]]);
+  assert.equal(call('step', 'end', 'fix:p1', 'failed', '--report', written, '--attempt',
+    DEVELOPER).status, 0);
+  const text = escalated(w, call, { text: KIND_TEXT(TEXT_KIND, '1 of its changes is'),
+    fix: KIND_FIX(TEXT_KIND) });
+  assert.match(text, /\n- .*"src\/orders\.js" matches no file pattern of that kind/);
+});
+
+test('the triager report of a point outside the fast track passes its check with the draft', () => {
+  const w = work();
+  const call = session(w);
+  const written = report(w, 'feedback-triager', `What you read:\n- ${w.inputs}\n- ` +
+    `${w.proposal}\n\nFiles:\n- feedback.json\n\nPoints:\n- fix: 1\n- question: 0\n\n` +
+    'What only a person can settle:\n- none\n\nDecided:\n- none\n\nLeft out:\n- gd_3: the ' +
+    'button would then send each order twice.\n\nBlocked: outside the fast track: "Make the ' +
+    'button send the order twice" is not a text that the product shows: the button would ' +
+    'then send each order twice.\nblocked\n');
+  const reported = call('report', 'feedback-triager', written);
+  assert.equal(reported.status, 0, reported.out + reported.err);
 });
 
 test('step begin fails when work-item show fails, and when a note of a member has no id', () => {
@@ -2061,9 +2154,9 @@ test('after a replay in a later session with no commit, the submission writes no
   assert.equal(built.lines.at(-1), 'Wrote no file: the proof of the kind has 1 finding.');
   // The skill ends such a session with no report and no point.
   const text = section(WORKFLOW, 'The submission');
-  contains(text, 'When every step of the session replayed and the first line starts with ' +
-    '"Commit the change of the fast track", this session has no commit: write no report, and ' +
-    'do "The end"');
+  contains(text, 'When the first line starts with "Commit the change of the fast track", this ' +
+    'session made no commit, such as after a replay or a point that the code already met: ' +
+    'write no report, and do "The end"');
   assert.equal(fs.existsSync(path.join(call.outbox, 'pull-request')), false);
   assert.equal(versions(w, 'build-report'), 1);
   const ready = call('end', w.artifacts, '--inputs', withOutput(w));

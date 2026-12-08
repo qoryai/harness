@@ -341,11 +341,12 @@ Do this section after the last step of the session that ended done or replayed.
    exit it removes an earlier outbox file.
    - With 0, go on with step 3.
    - With exit 1 and a last line that starts with "Wrote no file: the proof", the commits
-     of the run fail the proof: start no agent. When every step of the session replayed and
-     the first line starts with "Commit the change of the fast track", this session has no
-     commit: write no report, and do "The end", with the line "The build report did not
-     change, so the run pushed no new version." Otherwise end as "A step that fails" lists, without
-     its `step end`, with the cause "the change did not pass the check of the Fast track".
+     of the run fail the proof: start no agent. When the first line starts with "Commit the
+     change of the fast track", this session made no commit, such as after a replay or a
+     point that the code already met: write no report, and do "The end", with the line
+     "The build report did not change, so the run pushed no new version." Otherwise end as
+     "A step that fails" lists, without its `step end`, with the cause "the change did not
+     pass the check of the Fast track".
    - With any other exit 1, a rule of the text broke. Start
      ${qory:agents/submission-writer} again with each line that `report-build` printed
      quoted, at most twice, check its report as step 1 lists, and run `report-build --fast`
