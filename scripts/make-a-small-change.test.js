@@ -2049,9 +2049,13 @@ test('a note whose only request is outside the fast track gets its line under Le
   assert.equal(builtAll(w, points), true);
   // Steps 2 to 4 of "The submission", with no agent: no submission writer writes its text.
   fs.rmSync(path.join(w.artifacts, '.reports', 'submission.md'));
+  // An output file of an earlier session is gone: qory sends no change of this session.
+  const earlier = path.join(call.outbox, 'pull-request', 'pull-request.json');
+  fs.mkdirSync(path.dirname(earlier), { recursive: true });
+  fs.writeFileSync(earlier, '{}\n');
   const built = call('report-build', '--fast', ...I(w));
   assert.equal(built.status, 0, built.out + built.err);
-  assert.equal(fs.existsSync(path.join(call.outbox, 'pull-request')), false);
+  assert.equal(fs.existsSync(earlier), false);
   const file = path.join(w.artifacts, 'build-report.md');
   const checked = call('check', 'build-report', ...I(w), file);
   assert.equal(checked.status, 0, checked.out + checked.err);
