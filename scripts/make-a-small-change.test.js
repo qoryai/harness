@@ -108,9 +108,9 @@ test('the session reads the approved proposal, starts the developer once and com
     '`id` `small-change` and the `state` `done` after its newest row `revert` with the `state` ' +
     '`done`, and steps 3 and 4 found no open finding and no open point, the change and every ' +
     'point are built. A work item can switch tracks both ways, and the revert of a switch to ' +
-    'the other track takes back the change of each row before it. Start no agent, begin no step, push ' +
-    'nothing, and do "The end" with the line "The build report did not change, so the run ' +
-    'pushed no new version."');
+    'the other track takes back the change of each row before it. Start no agent, begin no ' +
+    'step, push nothing, and do "The end" with the line "The build report did not change, so ' +
+    'the run pushed no new version."');
   // Each open point is a step of its own, with its reply.
   const point = section(WORKFLOW, 'A point of feedback');
   contains(point, '`fix:p<N>`, with the id of the point, as `implement-changes` builds a point. ' +
@@ -133,7 +133,8 @@ test('the session reads the approved proposal, starts the developer once and com
     'and records them in the row: a note after the session went to a member for a finding ' +
     'asks for another try, as "Escalation" lists.', 'So a new note runs the step as a new ' +
     'pass, also a note that asks for nothing, such as a thanks, while a finding is open: the ' +
-    'developer then works on the open findings.', 'Start the developer', 'Do "Pictures".', 'Commit the change with the two commands of "The end"',
+    'developer then works on the open findings.', 'Start the developer', 'Do "Pictures".',
+    'Commit the change with the two commands of "The end"',
     '`<skill folder>/checks.cjs prove --inputs <inputs>`', '`run lint --inputs <inputs>`',
     '`run build --inputs <inputs>`', '`freeze <step> --inputs <inputs>`',
     '`step end <step> done --report <file>`');
