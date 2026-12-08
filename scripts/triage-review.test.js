@@ -1807,6 +1807,19 @@ test('the answer to a question about a screen change gets one point of its pick'
   // Add AC-4: one change of the criteria that adds one, and no point on the scenarios, which
   // follow from the version of the criteria.
   passes(sortedAs(ADD_AC4, 'criterion-change'));
+  // Standard asked q3, then the work item switched back to the fast track, which changes no
+  // criteria: as for a pick of Change or Withdraw, a pick of Add AC-4 needs an outside point of
+  // the answer in place of the change.
+  const fastAs = (sort) => check({ sources: [S1, sourceOf('an_1', 'answer', ADD_AC4)],
+    points: [P1, P2, { id: 'p3', source: 'an_1', quote: ADD_AC4, sort,
+      change: 'Add the criterion of the status filter.', reply: 'The run does not build it.' }] },
+  { notes: [GD1, note('an_1', 'answer', ADD_AC4)], plugin: trackHome('fast-track'),
+    types: { feedback: [{ data: CASE }], questions: [{ data: { questions: [screen({})] } }] } });
+  passes(fastAs('outside'));
+  const asFix = fastAs('fix');
+  fails(asFix, 'Add an outside point for an_1.');
+  assert.ok(asFix.lines.includes('  The member picked Add AC-4 in q3. The run is on the Fast ' +
+    'track, which changes no criteria: such a change is outside.'), asFix.out);
   const picks = '  The member picked Add AC-4 in q3.';
   const add = ['Add a criterion-change point of acceptance-criteria with no item for an_1.',
     picks];
