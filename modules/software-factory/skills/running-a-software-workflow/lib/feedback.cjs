@@ -124,15 +124,29 @@ module.exports = (lib) => {
     return data;
   }
 
-  // revertAt returns the place of the newest done step revert in steps, the rows of a build
-  // ledger in their order, or -1: a revert restores the tree at the start of the work branch,
-  // so it takes back the work of each row before it. A work item can switch tracks both ways.
-  const revertAt = (steps) => steps.findLastIndex((row) => row.id === 'revert' &&
-    row.state === 'done');
+  // pointNumber returns the number of the id of a point, 3 for p3, or 0 for any other value.
+  const pointNumber = (id) => {
+    const found = /^p([1-9][0-9]{0,2})$/.exec(String(id));
+    return found ? Number(found[1]) : 0;
+  };
 
-  // standing returns the rows of steps after the newest done step revert. A point closes, and
-  // a step counts as built, only with a row of these.
-  const standing = (steps) => steps.slice(revertAt(steps) + 1);
+  // revertCounts reports whether row, a row of a build ledger, is a done step revert that
+  // counts, with head the commit that the checkout is on, or null: not one that made a commit
+  // while head is still at its base, the head on which it began, because qory did not push
+  // that commit, so the attempt is on the branch again. The rule reads no history, as a
+  // checkout of depth 1 has none.
+  const revertCounts = (row, head) => row.id === 'revert' && row.state === 'done' &&
+    !(row.commit !== row.base && head === row.base);
+
+  // revertAt returns the place of the newest step revert that counts in steps, the rows of a
+  // build ledger in their order, as revertCounts reads it with head, or -1: a revert restores
+  // the tree at the start of the work branch, so it takes back the work of each row before it.
+  // A work item can switch tracks both ways.
+  const revertAt = (steps, head) => steps.findLastIndex((row) => revertCounts(row, head));
+
+  // standing returns the rows of steps after the newest step revert that counts, as revertAt
+  // finds it with head. A point closes, and a step counts as built, only with a row of these.
+  const standing = (steps, head) => steps.slice(revertAt(steps, head) + 1);
 
   // readableFeedback returns the feedback that a check of questions reads: in a check, the
   // draft at the top of the artifact folder, else the newest version; null when none is
@@ -216,5 +230,6 @@ module.exports = (lib) => {
   }
 
   return { OUTSIDE_SORT, commentKey, kindOf, lists, pairingOrder, pointQuestion, questionsOf,
-    readableFeedback, revertAt, sourcesOf, standing, storedFeedback, wordsOf };
+    pointNumber, readableFeedback, revertAt, revertCounts, sourcesOf, standing, storedFeedback,
+    wordsOf };
 };

@@ -9,7 +9,8 @@
 //
 // feedback points: prints each point that has not ended, for the steps that build it:
 // "Fix first: <id>: <change>" for a fix with no done row fix:<id> in the newest build ledger
-// after its newest done row revert, as standing of lib/feedback.cjs reads it,
+// after its newest row revert that counts, as standing of lib/feedback.cjs reads it with the
+// head of the working folder,
 // then "Words of <id>: <words>" with the words of its quote that a text of the run quotes,
 // and one JSON group per source and output for the criterion changes, as criterionGroups of
 // lib/amended.cjs returns them: the groups of acceptance-criteria first, then those of
@@ -23,6 +24,8 @@
 // Each reads `work-item show` or the artifact folder that the pull wrote, and changes nothing. A
 // line of a source, a point or a group is not cut: a source has up to 20,000 characters.
 'use strict';
+
+const git = require('../lib/git.cjs');
 
 module.exports = (lib) => {
   const { Context, FEEDBACK_OUTPUTS, aboutPoint, amended, artifactFolder, criterionGroups,
@@ -122,8 +125,8 @@ module.exports = (lib) => {
 
   function points(io, context) {
     const data = storedFeedback(context);
-    const done = new Set(standing(stored(context, 'build-ledger', 'steps'))
-      .filter((step) => step.state === 'done').map((step) => step.id));
+    const done = new Set(standing(stored(context, 'build-ledger', 'steps'),
+      git.head(io.cwd, io.env)).filter((step) => step.state === 'done').map((step) => step.id));
     const fixes = data.points.filter((point) => point.sort === 'fix' &&
       !done.has(`fix:${point.id}`));
     const groups = criterionGroups(context, data);

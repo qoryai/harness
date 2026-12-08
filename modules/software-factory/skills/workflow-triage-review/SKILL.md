@@ -75,8 +75,11 @@ checkout is the target also of a run whose input file has no `target`.
    as "Check before each push" of `running-a-workflow` lists.
 6. With sources, start ${qory:agents/reply-writer} with the input file's path, the artifact
    folder, the line "Working folder: read", the run's number, the path
-   `<folder>/feedback.json`, the ids of its new points, and the ids of the questions. It
-   adds the `reply` of each new point. Then run the check of step 4 again. A finding on a
+   `<folder>/feedback.json`, the ids of its new points, and the ids of the questions. For
+   each new point with the sort `outside`, also give it the line "<id>: the Fast track does
+   not build this request. Switch to Standard, on the point that ends this run, builds it on
+   the Standard track." It adds the `reply` of each new point. Then run the check of step 4
+   again. A finding on a
    `reply` goes to the reply writer, and a finding on a question, such as "Give q5 2 to 4
    options.", to the questions writer, as "Check before each push" lists. Any other finding
    goes to the triager, as step 4 lists; when the triager adds points then, start the reply

@@ -259,44 +259,67 @@ module.exports = (lib) => {
       ledger, head, records: readRecords(context.root),
       checks: locked && Array.isArray(locked.checks) ? locked.checks.filter(isObject) : [],
       round: readRound(inputs, kinds), previous: previous ? previous.text : null,
-      machine: context.machine, points: pointRows(context, ledger.steps),
-      outside: lib.storedFeedback(context).points.filter((point) => isObject(point) &&
-        point.sort === lib.OUTSIDE_SORT),
+      machine: context.machine, points: pointRows(context, ledger.steps, head),
+      outside: outsidePoints(context, ledger.steps, head),
     };
+  }
+
+  // outsidePoints returns the points of the newest feedback whose sort is OUTSIDE_SORT and
+  // that the fast track of now sorted, in their order: with a revert that counts in steps, as
+  // revertAt of lib/feedback.cjs finds it with head, only a point whose id is higher than
+  // last_point of that row, the highest id when it began. The fast track sorted the points
+  // before it, then the work item switched to Standard, whose Shape and criteria take the
+  // request. A row with no last_point began with no point.
+  function outsidePoints(context, steps, head) {
+    const at = lib.revertAt(steps, head);
+    const since = at < 0 ? 0 : lib.pointNumber(steps[at].last_point);
+    return lib.storedFeedback(context).points.filter((point) => isObject(point) &&
+      point.sort === lib.OUTSIDE_SORT && lib.pointNumber(point.id) > since);
+  }
+
+  // newOutside reports whether the build report of the fast track for what gather returned,
+  // with kind the kind words of the proposal, has a line of outsideLines that the newest
+  // version of build-report.md lacks.
+  function newOutside(data, kind) {
+    const before = new Set((data.previous || '').replace(/\r\n?/g, '\n').split('\n'));
+    return outsideLines(data.outside || [], kind, data.machine).some((line) =>
+      !before.has(line));
   }
 
   // The word of a criterion change that ended, by its output.
   const CHANGED = { 'acceptance-criteria': 'criterion changed',
     'demo-scenarios': 'scenario changed' };
 
-  // pointRows returns the rows of ## Replies for the points of the newest feedback, in its
-  // order, each { id, words, word, text }, with words of the point's quote. A fix is fixed, with
-  // the reply of its row fix:<id> of the highest pass after the newest done revert, as standing
-  // of lib/feedback.cjs reads the rows, when that row is done, else not built. A point of the
-  // sort OUTSIDE_SORT is not built: no step builds it. A criterion change is criterion changed
-  // or scenario changed when it ended, as changeEnded of lib/amended.cjs reads it, else not
-  // changed. A question is answered when the newest
-  // questions have its question answered or decided, else not answered. Each row but fixed has
-  // the reply that the reply writer wrote for the point, else its change.
-  function pointRows(context, steps) {
+  // pointRows returns the rows of ## Replies of the standard track for the points of the newest
+  // feedback, in its order, each { id, words, word, text }, with words of the point's quote. A
+  // fix is fixed, with the reply of its row fix:<id> of the highest pass after the newest
+  // revert that counts, as standing of lib/feedback.cjs reads the rows with head, when that row
+  // is done, else not built. A point of the sort OUTSIDE_SORT has no row: only the report of
+  // the fast track that sorted it lists it, and on Standard, Shape and the criteria take the
+  // request. A criterion change is criterion changed or scenario changed when it ended, as
+  // changeEnded of lib/amended.cjs reads it, else not changed. A question is answered when the
+  // newest questions have its question answered or decided, else not answered. Each row but
+  // fixed has the reply that the reply writer wrote for the point, else its change.
+  function pointRows(context, steps, head) {
     const data = lib.storedFeedback(context);
     if (!data.points.length) return [];
     const newest = context.newest('questions', 'questions.json');
     const questions = newest ? parseJson(newest.text, `questions version ${newest.number}`,
       'questions').questions.filter(isObject) : [];
-    return data.points.filter(isObject).map((point) => {
+    const rows = lib.standing(steps, head);
+    return data.points.filter((point) => isObject(point) &&
+      point.sort !== lib.OUTSIDE_SORT).map((point) => {
       const id = point.id;
       const words = lib.wordsOf(String(point.quote || ''));
       const text = [point.reply, point.change].find((one) => typeof one === 'string' && one) ||
         '';
       if (point.sort === 'fix') {
-        const top = lib.standing(steps).filter((row) => row.id === `fix:${point.id}`)
+        const top = rows.filter((row) => row.id === `fix:${point.id}`)
           .reduce((most, row) => (!most || row.pass > most.pass ? row : most), null);
         return top && top.state === 'done' && top.reply
           ? { id, words, word: 'fixed', text: top.reply.reason }
           : { id, words, word: 'not built', text };
       }
-      if (point.sort === lib.OUTSIDE_SORT) return { id, words, word: 'not built', text };
       if (point.sort === 'criterion-change') {
         const ended = lib.changeEnded(context, point) && CHANGED[point.output];
         return { id, words, word: ended || 'not changed', text };
@@ -335,13 +358,13 @@ module.exports = (lib) => {
     });
   }
 
-  // leftLines returns the lines of ## Left out of the ledger rows after the newest done revert,
-  // as standing of lib/feedback.cjs reads them, or none of them. An item that the check of the
-  // report fails, such as a path of the machine or a link that is not https://, is replaced. A
-  // list that leftOut cannot read adds one line and the report goes on: a done row never
-  // changes, so a stop would loop.
-  function leftLines(rows, machine) {
-    return lib.standing(rows).flatMap((row) => {
+  // leftLines returns the lines of ## Left out of the ledger rows after the newest revert that
+  // counts, as standing of lib/feedback.cjs reads them with head, or none of them. An item that
+  // the check of the report fails, such as a path of the machine or a link that is not
+  // https://, is replaced. A list that leftOut cannot read adds one line and the report goes
+  // on: a done row never changes, so a stop would loop.
+  function leftLines(rows, machine, head) {
+    return lib.standing(rows, head).flatMap((row) => {
       const read = leftOut(row.report || '');
       return [...read.items
         .map((item) => cut(plainText(item), POINT_TEXT)).filter(Boolean)
@@ -379,10 +402,11 @@ module.exports = (lib) => {
       : ['None.']]);
     out.push(['Review rounds', [
       ...(rounds.length ? rounds.flatMap((one) => [one.text, '']) : ['None.', '']), CLOSING]]);
-    // A done row of a fix of a finding has the builder's reply, which qory posts. The points of
-    // feedback follow, each with the word of its end.
-    out.push(['Replies', repliesText([...rows.filter((row) => row.state === 'done' && row.reply &&
-      /^fix:f/.test(row.id)).map((row) => ({ id: row.id.replace(/^fix:/, ''),
+    // A done row of a fix of a finding after the newest revert that counts has the builder's
+    // reply, which qory posts. The points of feedback follow, each with the word of its end.
+    out.push(['Replies', repliesText([...lib.standing(rows, head).filter((row) =>
+      row.state === 'done' && row.reply && /^fix:f/.test(row.id)).map((row) => ({
+      id: row.id.replace(/^fix:/, ''),
       word: row.reply.kind, text: row.reply.reason })), ...(data.points || [])],
     data.machine)]);
     out.push(['Checks', [
@@ -396,7 +420,7 @@ module.exports = (lib) => {
     const open = rows.filter((row) => row.state !== 'done');
     out.push(['Not run', open.length
       ? open.map((row) => `- ${row.id}, pass ${row.pass}: ${row.state}`) : ['None.']]);
-    const left = leftLines(rows, data.machine);
+    const left = leftLines(rows, data.machine, head);
     out.push(['Left out', left.length ? left : ['none']]);
     return `${out.map(([title, body]) => `## ${title}\n\n${body.join('\n')}`).join('\n\n')}\n`;
   }
@@ -440,10 +464,10 @@ module.exports = (lib) => {
       `pixels wide, in ${PICTURES_PLACE}.`).filter((line) => !refused(line, machine));
   }
 
-  // outsideLines returns the lines of ## Left out of the fast track for points, the points of
-  // the newest feedback whose sort is OUTSIDE_SORT, in their order, with kind the kind words of
-  // the proposal: the change of the point without its end mark, or OUTSIDE_REPLACED when the
-  // check of the report refuses the line, with machine as the pattern of context.machine.
+  // outsideLines returns the lines of ## Left out of the fast track for points, as
+  // outsidePoints returns them, in their order, with kind the kind words of the proposal: the
+  // change of the point without its end mark, or OUTSIDE_REPLACED when the check of the report
+  // refuses the line, with machine as the pattern of context.machine.
   function outsideLines(points, kind, machine) {
     const fast = trackName(lib.TRACK_LISTS.track);
     return points.map((point) => {
@@ -471,7 +495,7 @@ module.exports = (lib) => {
   // shortcut: ## Escalation names the last commit by its id, not by a link: the input file has
   // no link to a pushed commit. Replace the id when qory gives the session that link.
   function renderFast(data, kind, escalated = null, pages = []) {
-    const left = [...leftLines(data.ledger.steps, data.machine),
+    const left = [...leftLines(data.ledger.steps, data.machine, data.head),
       ...outsideLines(data.outside || [], kind, data.machine)];
     const shots = pageLines(pages, data.machine);
     const words = escalated && escalationWords();
@@ -659,7 +683,7 @@ module.exports = (lib) => {
 
   return { BUILD_REPORT_FILE: FILE, NO_DRAFT, answered, chooseLine, escalation,
     escalationTitle,
-    gatherReport: gather, leftOut, picturedPages, readLedger, readRecords, renderFast,
+    gatherReport: gather, leftOut, newOutside, picturedPages, readLedger, readRecords, renderFast,
     renderReport: render,
     repliesText, splitReport: split, whyHeading };
 };
