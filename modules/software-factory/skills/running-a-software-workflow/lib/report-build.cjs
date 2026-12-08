@@ -325,12 +325,13 @@ module.exports = (lib) => {
     });
   }
 
-  // leftLines returns the lines of ## Left out of the ledger rows, or none of them. An item that
-  // the check of the report fails, such as a path of the machine or a link that is not
-  // https://, is replaced. A list that leftOut cannot read adds one line and the report goes
-  // on: a done row never changes, so a stop would loop.
+  // leftLines returns the lines of ## Left out of the ledger rows after the newest done revert,
+  // as standing of lib/feedback.cjs reads them, or none of them. An item that the check of the
+  // report fails, such as a path of the machine or a link that is not https://, is replaced. A
+  // list that leftOut cannot read adds one line and the report goes on: a done row never
+  // changes, so a stop would loop.
   function leftLines(rows, machine) {
-    return rows.flatMap((row) => {
+    return lib.standing(rows).flatMap((row) => {
       const read = leftOut(row.report || '');
       return [...read.items
         .map((item) => cut(plainText(item), POINT_TEXT)).filter(Boolean)

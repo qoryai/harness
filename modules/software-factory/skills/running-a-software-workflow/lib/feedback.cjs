@@ -121,13 +121,15 @@ module.exports = (lib) => {
     return data;
   }
 
-  // standing returns the rows of steps, the rows of a build ledger in their order, after the
-  // newest done step revert: a revert restores the tree at the start of the work branch, so
-  // it takes back the work of each row before it. A point closes only with a row of these.
-  function standing(steps) {
-    return steps.slice(steps.findLastIndex((row) => row.id === 'revert' && row.state === 'done')
-      + 1);
-  }
+  // revertAt returns the place of the newest done step revert in steps, the rows of a build
+  // ledger in their order, or -1: a revert restores the tree at the start of the work branch,
+  // so it takes back the work of each row before it. A work item can switch tracks both ways.
+  const revertAt = (steps) => steps.findLastIndex((row) => row.id === 'revert' &&
+    row.state === 'done');
+
+  // standing returns the rows of steps after the newest done step revert. A point closes, and
+  // a step counts as built, only with a row of these.
+  const standing = (steps) => steps.slice(revertAt(steps) + 1);
 
   // readableFeedback returns the feedback that a check of questions reads: in a check, the
   // draft at the top of the artifact folder, else the newest version; null when none is
@@ -211,5 +213,5 @@ module.exports = (lib) => {
   }
 
   return { commentKey, kindOf, lists, pairingOrder, pointQuestion, questionsOf, readableFeedback,
-    sourcesOf, standing, storedFeedback, wordsOf };
+    revertAt, sourcesOf, standing, storedFeedback, wordsOf };
 };

@@ -79,7 +79,8 @@ ledger and the records of the checks.
   from the base, with its final values: the exact change of `## Track` as the points changed
   it, such as "The button reads "Okay"" after a point that asked for "Okay" in place of "OK".
   It lists the files of the `report` of every `done` row `small-change` and `fix:p<N>` of the
-  ledger, not only of the newest.
+  ledger after its newest `done` row `revert`, not only of the newest: a revert takes back
+  the change of each row before it.
 - `## Tests` lists the checks that the records show ran, such as lint and build.
 - `## Disclosed` lists each item of `Left out:` in the `report` of the row `small-change`,
   each known limit that a record states, and each command of `## Commands` of the proposal

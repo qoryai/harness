@@ -17,7 +17,8 @@
 //   returned at resume, crashed is the rows that a session of the same run started and left
 //   running, which resume of this session marked failed, id is the id of the new row, and
 //   inputs is the argument --inputs, or undefined;
-// - replay(io, row): whether a done row with the same inputs replays;
+// - replay(io, row, steps): whether a done row with the same inputs replays, where steps is
+//   the rows of the ledger;
 // - files(io, { id, workflow }): the files of the harness that rule the step id of workflow,
 //   such as its skill and the agent files of its roles, which the session may not be allowed
 //   to read: step begin adds their hashes to the inputs after the files that the call lists;
@@ -470,7 +471,8 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes, giv
   const same = notes && top && top.state === 'done' ? highest({ steps: rows.steps.filter((row) =>
     row.state === 'done' && row.inputs === hash) }, id) : null;
   const last = same || top;
-  if (last && last.state === 'done' && last.inputs === hash && ledger.replay(io, last)) {
+  if (last && last.state === 'done' && last.inputs === hash &&
+      ledger.replay(io, last, rows.steps)) {
     if (!mark.rows.includes(key(last)) && !mark.replayed.includes(key(last)) &&
         last.replays < MAX_REPLAYS) {
       last.replays += 1;

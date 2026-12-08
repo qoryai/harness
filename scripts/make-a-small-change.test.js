@@ -105,8 +105,10 @@ test('the session reads the approved proposal, starts the developer once and com
   // With the change built and no open point or finding, the session ends at once: a replay, a
   // move back with no note, and a note with no point, such as a thanks, start nothing.
   contains(order, 'When `<folder>/.reports/build-ledger.json` has a row of `steps` with the ' +
-    '`id` `small-change` and the `state` `done`, and steps 3 and 4 found no open finding and ' +
-    'no open point, the change and every point are built. Start no agent, begin no step, push ' +
+    '`id` `small-change` and the `state` `done` after its newest row `revert` with the `state` ' +
+    '`done`, and steps 3 and 4 found no open finding and no open point, the change and every ' +
+    'point are built. A work item can switch tracks both ways, and the revert of a switch to ' +
+    'the other track takes back the change of each row before it. Start no agent, begin no step, push ' +
     'nothing, and do "The end" with the line "The build report did not change, so the run ' +
     'pushed no new version."');
   // Each open point is a step of its own, with its reply.
@@ -1928,7 +1930,8 @@ test('after Request changes at Verify\'s gate, the next session builds the point
     'states the whole change from the base, with its final values: the exact change of ' +
     '`## Track` as the points changed it');
   contains(fast, 'It lists the files of the `report` of every `done` row `small-change` and ' +
-    '`fix:p<N>` of the ledger, not only of the newest.');
+    '`fix:p<N>` of the ledger after its newest `done` row `revert`, not only of the newest: a ' +
+    'revert takes back the change of each row before it.');
   assert.doesNotMatch(oneLine(fast), /the newest `report` of the row/);
   const { handoff, report: built } = submit(w, call);
   assert.deepEqual(JSON.parse(fs.readFileSync(handoff, 'utf8')).steps,
