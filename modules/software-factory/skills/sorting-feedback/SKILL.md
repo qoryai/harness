@@ -198,15 +198,16 @@ question of Build about a screen change.
 
 The work item is on the fast track when `track` of the input file is `fast-track`. No point
 is a `criterion-change`, and no question is about a criterion: a change of the acceptance
-criteria or the demo scenarios is Shape's work on the Standard track, also when the work item
-has criteria from an earlier switch to Standard. In place of "The sort", read the first line
-of `## Track` of the approved proposal, "Fast track: <kind>. <exact change>", and the code
-that the feedback is about. The approved proposal is the version that a member approved, not a newer one: in
-`<start>/index.json`, where `<start>` is `qory.start_artifacts` of the input file, the entry
-of `artifacts` whose `type` is `proposal` has `approved_version`, the id of one of its
-`versions`. Read `<start>/proposal/main/v<N>/proposal.md`, where `<N>` is the `number` of
-that version. The kind is one of the kinds of the fast track that a member approved with the
-proposal. Then pick the first sort that fits each point:
+criteria or the demo scenarios is Shape's work on the Standard track, also when the work
+item has criteria from an earlier switch to Standard. In place of "The sort", read the first
+line of `## Track` of the approved proposal, "Fast track: <kind>. <exact change>", and the
+code that the feedback is about. The approved proposal is the version that a member
+approved, not a newer one: in `<start>/index.json`, where `<start>` is
+`qory.start_artifacts` of the input file, the entry of `artifacts` whose `type` is
+`proposal` has `approved_version`, the id of one of its `versions`. Read
+`<start>/proposal/main/v<N>/proposal.md`, where `<N>` is the `number` of that version. The
+kind is one of the kinds of the fast track that a member approved with the proposal. Then
+pick the first sort that fits each point:
 
 1. `question`, for a point that can be read in two or more ways, where a user sees a
    different result for each, or that cannot be built as written, where you can state the
