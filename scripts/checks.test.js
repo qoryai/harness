@@ -5880,7 +5880,8 @@ test('panel: a folder of the file of the change may end in one /', () => {
   assert.deepEqual(changed(file), ['tests/support', 'src/app.py']);
   const { deps, work } = panelSetup({ members: [['a-reviewer', ['tests/**']]] });
   fs.writeFileSync(path.join(work, 'files.txt'), 'tests/support/\n');
-  assert.equal(panelCall(deps, ['a-reviewer']).lines[0], 'Start: a-reviewer, 1 file of the change.');
+  assert.equal(panelCall(deps, ['a-reviewer']).lines[0],
+    'Start: a-reviewer, 1 file of the change.');
 });
 
 test('panel: a line of the file of the change may end in CR LF', () => {
