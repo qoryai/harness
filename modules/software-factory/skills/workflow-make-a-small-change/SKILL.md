@@ -74,9 +74,13 @@ exact change, and the checks script proves that the commits of the run are of it
    `small-change` and the `state` `done` after its newest row `revert` with the `state`
    `done`, and steps 3 and 4 found no open finding and no open point, the change and every
    point are built. A work item can switch tracks both ways, and the revert of a switch to
-   the other track takes back the change of each row before it. Start no agent, begin no step, push
-   nothing, and do "The end" with the line "The build report did not change, so the run
-   pushed no new version."
+   the other track takes back the change of each row before it. Start no agent and begin no
+   step. Then do steps 2 to 4 of "The submission", with no agent: a note can ask only for a
+   change outside the Fast track, which the build report lists as not built.
+   `report-build --fast` writes that report, with no `submission.md`, only when the newest
+   feedback has a point with the sort `outside` that the newest build report lacks.
+   Otherwise its first line starts with "Commit the change of the fast track", and the
+   session pushes nothing, as step 2 of "The submission" lists.
 6. When the build ledger has no such row, or step 3 found an open finding, do "The step".
 7. Do "A point of feedback" for each open point of step 4, in the order of the lines.
 8. Do "The submission", then "The end".
@@ -346,7 +350,10 @@ Do this section after the last step of the session that ended done or replayed.
    commits of the run against the kind again, and writes `build-report.md` in `<folder>`
    and the outbox file `<outbox>/pull-request/pull-request.json`, which qory pushes after
    the session. `<outbox>` is the folder in `qory.outbox` of `<inputs>`. On each non-zero
-   exit it removes an earlier outbox file.
+   exit it removes an earlier outbox file. When this session made no commit and the newest
+   feedback has a point with the sort `outside` that the newest build report lacks, it
+   writes only `build-report.md`, which lists that request under `## Left out`, and exits
+   with 0.
    - With 0, go on with step 3.
    - With exit 1 and a last line that starts with "Wrote no file: the proof", the commits
      of the run fail the proof: start no agent. When the first line starts with "Commit the

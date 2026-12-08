@@ -102,15 +102,24 @@ test('the session reads the approved proposal, starts the developer once and com
     'other track takes back the change of each row before it.');
   contains(order, 'The fast track has no criterion change, so take no other line.');
   assert.doesNotMatch(oneLine(order), /also one that an earlier pass made/);
-  // With the change built and no open point or finding, the session ends at once: a replay, a
-  // move back with no note, and a note with no point, such as a thanks, start nothing.
+  // With the change built and no open point or finding, the session starts nothing: a replay,
+  // a move back with no note, and a note with no point, such as a thanks. It pushes a report
+  // only for a new request outside the fast track.
   contains(order, 'When `<folder>/.reports/build-ledger.json` has a row of `steps` with the ' +
     '`id` `small-change` and the `state` `done` after its newest row `revert` with the `state` ' +
     '`done`, and steps 3 and 4 found no open finding and no open point, the change and every ' +
     'point are built. A work item can switch tracks both ways, and the revert of a switch to ' +
-    'the other track takes back the change of each row before it. Start no agent, begin no ' +
-    'step, push nothing, and do "The end" with the line "The build report did not change, so ' +
-    'the run pushed no new version."');
+    'the other track takes back the change of each row before it. Start no agent and begin ' +
+    'no step. Then do steps 2 to 4 of "The submission", with no agent: a note can ask only ' +
+    'for a change outside the Fast track, which the build report lists as not built. ' +
+    '`report-build --fast` writes that report, with no `submission.md`, only when the newest ' +
+    'feedback has a point with the sort `outside` that the newest build report lacks. ' +
+    'Otherwise its first line starts with "Commit the change of the fast track", and the ' +
+    'session pushes nothing, as step 2 of "The submission" lists.');
+  contains(section(WORKFLOW, 'The submission'), 'When this session made no commit and the ' +
+    'newest feedback has a point with the sort `outside` that the newest build report lacks, ' +
+    'it writes only `build-report.md`, which lists that request under `## Left out`, and ' +
+    'exits with 0.');
   // Each open point is a step of its own, with its reply.
   const point = section(WORKFLOW, 'A point of feedback');
   contains(point, '`fix:p<N>`, with the id of the point, as `implement-changes` builds a point. ' +
@@ -2006,6 +2015,48 @@ test('a point outside the fast track is not built, and the short build report li
   const { report } = submit(w, call);
   const left = fs.readFileSync(report, 'utf8').split('\n## Left out\n\n')[1];
   assert.equal(left, `${NOT_BUILT('Make the button send the order twice')}\n`);
+});
+
+// A note whose only request is outside the fast track: triage-review sorted it as a point of
+// the sort outside, and the member picked another round. The session has no point to build,
+// and pushes the short build report with the request under Left out, with no agent.
+test('a note whose only request is outside the fast track gets its line under Left out', () => {
+  const w = work();
+  passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],
+    'Change the label "Go" to "OK"');
+  const ASK = { ...REQUEST, note: 'Make the button send the order twice.' };
+  writeNotes(w, [ASK, RETURN]);
+  sorted(w, 1, { sources: [{ kind: 'note', id: ASK.id, at: ASK.at, by: 'Sam Example',
+    text: ASK.note }], points: [{ id: 'p1', source: ASK.id, quote: ASK.note, sort: 'outside',
+    change: 'Make the button send the order twice.' }] });
+  const call = laterSession(w);
+  assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
+  assert.equal(call('resume').status, 0);
+  const points = takePoints(w, call);
+  assert.deepEqual(points, []);
+  assert.equal(builtAll(w, points), true);
+  // Steps 2 to 4 of "The submission", with no agent: no submission writer writes its text.
+  fs.rmSync(path.join(w.artifacts, '.reports', 'submission.md'));
+  const built = call('report-build', '--fast', ...I(w));
+  assert.equal(built.status, 0, built.out + built.err);
+  assert.equal(fs.existsSync(path.join(call.outbox, 'pull-request')), false);
+  const file = path.join(w.artifacts, 'build-report.md');
+  const checked = call('check', 'build-report', ...I(w), file);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  assert.equal(qory(w, call, 'artifact', 'push', 'build-report', file).status, 0);
+  assert.equal(versions(w, 'build-report'), 2);
+  const left = read(file).split('\n## Left out\n\n')[1];
+  assert.equal(left, `${NOT_BUILT('Make the button send the order twice')}\n`);
+  const ready = call('end', w.artifacts, '--inputs', withOutput(w));
+  assert.equal(ready.status, 0, ready.out + ready.err);
+  // The next session with the same feedback writes no report: the newest one has the line.
+  // The pull of the stub fills the folder of a type only when the call names it.
+  const next = laterSession(w);
+  assert.equal(qory(w, next, 'artifact', 'pull', 'build-report').status, 0);
+  const again = next('report-build', '--fast', ...I(w));
+  assert.equal(again.status, 1, again.out + again.err);
+  assert.equal(again.lines[0], NO_COMMIT);
+  assert.equal(versions(w, 'build-report'), 2);
 });
 
 test('a point that the code already meets ends its step done with no commit, and the session pushes no report', () => {
