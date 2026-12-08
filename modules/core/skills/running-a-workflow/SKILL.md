@@ -93,11 +93,15 @@ Decide from the marks, and read no draft:
   question, whatever its marks: start the writer of `<output>` with it quoted, then do the
   first item of "Questions and replies". A review then reads both drafts.
 - `writer`, and a claim under "Unverified:": start the writer of that draft with it quoted.
-  A review of that draft follows each such start.
+  A review of that draft follows each such start, with one exception. After a start on
+  claims alone, run `compare` on each draft of that output, as "Push only what changed"
+  lists. When the line of each is "Same as <type> version <N>.", the writer changed no
+  draft: start no review, and keep each claim.
 
 Start a reviewer at most three times per draft, as "Count the starts" lists. A start that
-fixes only its report does not count toward the agent's start limit. A `clean` report with
-no "Unverified:" item ends this section for that draft. After the start that `starts`
+fixes only its report does not count toward the agent's start limit. A `clean` report ends
+this section for that draft when it has no "Unverified:" item, or when you already started
+the writer of that draft with each claim that it lists. After the start that `starts`
 printed as the last, start no writer on a finding or a claim of a review, except as the
 next paragraph lists, and keep each claim, so a `clean` report also ends it. A writer's
 start for a check before a push, as "Check before each push" lists, is still allowed.

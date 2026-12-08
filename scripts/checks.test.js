@@ -3722,6 +3722,31 @@ test('a word that asks for a screen the spec lacks: no second write-specs for th
   // checking-specs item 7 words the same rule for a review comment, and this test skips it.
 });
 
+// A claim that no reviewer can check, such as one on a web page, came back after each writer
+// start that changed no file, and started a writer and a review up to the start limit.
+test('a claim that no reviewer can check starts no review after a writer changed nothing', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  const running = read('core/skills/running-a-workflow/SKILL.md');
+  const shape = read('software-factory/skills/workflow-shape-a-ticket/SKILL.md');
+  // The session reads the line of compare, not its exit status.
+  assert.ok(running.includes('A review of that draft follows each such start, with one ' +
+    'exception. After a start on claims alone, run `compare` on each draft of that output, as ' +
+    '"Push only what changed" lists. When the line of each is "Same as <type> version <N>.", ' +
+    'the writer changed no draft: start no review, and keep each claim.'));
+  assert.doesNotMatch(running, /A review of that draft follows each such start\./);
+  assert.match(read('core/skills/running-a-workflow/versions.cjs'),
+    /`Same as \$\{\w+\} version \$\{\w+\}\.(?:\\n)?`/);
+  // A clean report ends the loop also for a draft with no version, which compare cannot read.
+  assert.ok(running.includes('A `clean` report ends this section for that draft when it has ' +
+    'no "Unverified:" item, or when you already started the writer of that draft with each ' +
+    'claim that it lists.'));
+  // In Shape, a claim starts one follow of its workflow per run.
+  assert.ok(shape.includes('Each finding is a pending item of the workflow it lists. An ' +
+    '"Unverified:" claim is one too, once per run: a claim that a follow of its workflow ' +
+    'already got stays open and is no pending item.'));
+  assert.doesNotMatch(shape, /Each finding and "Unverified:" claim is a pending item/);
+});
+
 // A small workflow that ends with review findings for its writers goes back to the writers
 // while it has follows left; at the limit, the run ends with the points of the stop.
 test('a stop with review findings for the writers: Shape follows the workflow again', () => {
