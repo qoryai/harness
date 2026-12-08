@@ -421,13 +421,16 @@ hook adds one `run_again` point for each kind of problem to `points.json`, runs
 `<qory> run verdict escalate --points` itself, and the session ends. After an end through
 "Points", when no report or draft changed after `points.json`, the hook checks only
 `points.json` and runs `<qory> run verdict escalate --points` too, so the run gets the
-verdict even when the session recorded none. When the run has `points.json` and a verdict
-other than `passed` already, the hook checks nothing and runs no verdict. Beside a verdict
-`passed`, `points.json` is left from an earlier step: the hook checks the drafts and
-reports, and keeps none of its points. When that command fails, the session still ends. A
-runtime with no such hook ends the session with no check. A module of the stack can add one
-more check to the end check, such as a check that the session recorded each change; its
-findings and points count as the others do.
+verdict even when the session recorded none. When that command fails, the session still
+ends. When the session recorded a verdict other than `passed` and the folder has
+`points.json`, the hook checks nothing and runs no verdict. Beside a verdict `passed` of the
+session, `points.json` is left from an earlier step: the hook checks the drafts and reports,
+and keeps none of its points. A verdict that an earlier session of the run recorded is no
+verdict of this session: in `.reports/end.json`, the hook records for each session, by the
+number in `QORY_SESSION`, the newest version of verdict that it found. A runtime with no such
+hook ends the session with no check. A module of the stack can add one more check to the end
+check, such as a check that the session recorded each change; its findings and points count
+as the others do.
 
 The end check also checks each output that the stage declares, for a type of any module.
 qory lists them in `qory.outputs` of the `inputs.json` of the session: one entry

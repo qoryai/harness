@@ -132,6 +132,34 @@ function failures(file) {
   return data.failures;
 }
 
+// SESSION is the form of QORY_SESSION, the number of the session in the run, from 1 to 999999.
+const SESSION = /^[1-9][0-9]{0,5}$/;
+
+// sessionOf returns QORY_SESSION of env, the number of this session in the run, or null when
+// it is unset or not a whole number from 1 to 999999.
+function sessionOf(env) {
+  const number = env.QORY_SESSION;
+  return typeof number === 'string' && SESSION.test(number) ? number : null;
+}
+
+// seenVersions reads the member verdicts of .reports/end.json: for each session number, the
+// newest version of verdict of the run that an end call of that session found. A file that
+// cannot be read has none, and an entry that is not a whole number of 1 or more is left out.
+function seenVersions(file) {
+  let data = null;
+  try {
+    data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return {};
+  }
+  const seen = {};
+  for (const [session, number] of Object.entries(isObject(data) && isObject(data.verdicts)
+    ? data.verdicts : {})) {
+    if (SESSION.test(session) && Number.isInteger(number) && number > 0) seen[session] = number;
+  }
+  return seen;
+}
+
 // newerThan reports whether a report <agent>-<n>.md under root/.reports, or a draft of a
 // type of types at the top of root, changed after file.
 function newerThan(root, file, types) {
@@ -148,13 +176,15 @@ function newerThan(root, file, types) {
     newer(root, (name) => types.some((def) => allowed(def, name)));
 }
 
-// storedVerdict returns { number, body } of the newest version of verdict that this run wrote,
-// null when it wrote none, or { failed } with why the lookup failed: the run's id from
-// `<qory> work-item show`, and the writers of the versions from the index.json that
-// `<qory> artifact pull verdict` writes. body is the verdict.json of that version, which the
-// pull writes in verdict/main/v<number>/; a body that cannot be read is a failed lookup too.
-// io.spawn, when a caller sets it, replaces spawnSync.
-function storedVerdict(io, qory) {
+// storedVerdict returns { seen, number, body }, or { failed } with why the lookup failed: the
+// run's id from `<qory> work-item show`, and the writers of the versions from the index.json
+// that `<qory> artifact pull verdict` writes. seen is the newest version of verdict that this
+// run wrote, 0 for none. number is the newest such version above hidden, the newest version
+// that an end call of another session found, and null when there is none. body is the
+// verdict.json of that version, which the pull writes in verdict/main/v<number>/, or null. A
+// body that cannot be read is a failed lookup too, whose result has seen as well. io.spawn,
+// when a caller sets it, replaces spawnSync.
+function storedVerdict(io, qory, hidden) {
   const run = (args) => (io.spawn || childProcess.spawnSync)(qory, args,
     { env: io.env, encoding: 'utf8', timeout: 20000 });
   const exited = (args, ran) => `qory ${args} ` +
@@ -188,24 +218,26 @@ function storedVerdict(io, qory) {
   } catch {
     return { failed: `${path.join(dir, 'index.json')} cannot be read` };
   }
-  if (!numbers.length) return null;
-  const number = Math.max(...numbers);
+  const seen = Math.max(0, ...numbers);
+  const mine = numbers.filter((one) => one > hidden);
+  if (!mine.length) return { seen, number: null, body: null };
+  const number = Math.max(...mine);
   const file = path.join(dir, 'verdict', 'main', `v${number}`, 'verdict.json');
   try {
-    return { number, body: JSON.parse(fs.readFileSync(file, 'utf8')) };
+    return { seen, number, body: JSON.parse(fs.readFileSync(file, 'utf8')) };
   } catch {
-    return { failed: `${file} cannot be read` };
+    return { failed: `${file} cannot be read`, seen };
   }
 }
 
-// verdictBody returns the body of found, what storedVerdict returned, or null when the run
+// verdictBody returns the body of found, what storedVerdict returned, or null when the session
 // recorded no verdict. A failed lookup throws Missing with the fix, which endDrafts gives as a
 // finding when a draft needs the verdict.
 function verdictBody(found) {
-  if (found && found.failed) {
+  if (found.failed) {
     throw new Missing(`Run end again: the lookup of the run's verdict failed.\n${found.failed}.`);
   }
-  return found ? found.body : null;
+  return found.body;
 }
 
 // verdict runs `<qory> run verdict escalate --points <points>` and returns a line on how it
@@ -305,18 +337,48 @@ function end(io, folder) {
   const { types, end: moduleEnd } = io.registry();
   const points = path.join(root, 'points.json');
   const counter = path.join(root, '.reports', 'end.json');
-  // An end through points.json records escalate, also for a workflow whose stack entry sets
-  // judges: false, which records no other verdict.
-  const sent = () => verdict(io, points);
-  // The verdict that this run recorded, looked up once and only when a check needs it.
+  // Every session of a run has the run's id, so a verdict of the run may be one that an
+  // earlier session stored. With QORY_SESSION, end counts no version of verdict at or below
+  // the newest one that an end call of another session found, as end.json lists it. Without
+  // QORY_SESSION, end counts every version of the run.
+  const session = sessionOf(io.env || {});
+  const seen = seenVersions(counter);
+  const hidden = session === null ? 0 : Math.max(0, ...Object.entries(seen)
+    .filter(([number]) => number !== session).map(([, version]) => version));
+  // The verdict that this session recorded, looked up once: with QORY_SESSION in each end
+  // call, else only when a check needs it.
   let lookup;
   const stored = () => {
-    if (lookup === undefined) lookup = storedVerdict(io, qoryPath());
+    if (lookup === undefined) lookup = storedVerdict(io, qoryPath(), hidden);
     return lookup;
+  };
+  // note adds to seen, for this session, the newest version of verdict of the run that the
+  // lookup found, if it found one.
+  const note = () => {
+    if (stored().seen > (seen[session] || 0)) seen[session] = stored().seen;
+  };
+  // save writes end.json with failed as the count of failed checks, and verdicts, the versions
+  // of seen, with that of this session from the lookup when QORY_SESSION is set.
+  const save = (failed) => {
+    if (session !== null) note();
+    writeJson(counter, Object.keys(seen).length ? { failures: failed, verdicts: seen }
+      : { failures: failed });
+  };
+  // An end through points.json records escalate, also for a workflow whose stack entry sets
+  // judges: false, which records no other verdict. With QORY_SESSION, end looks the verdict
+  // up again after it, and saves end.json with failed, so that seen has that version too.
+  const sent = (failed) => {
+    const line = verdict(io, points);
+    if (session !== null) {
+      note();
+      lookup = undefined;
+      save(failed);
+    }
+    return line;
   };
   const body = () => verdictBody(stored());
   let found;
-  const recorded = fs.existsSync(points) && stored() !== null && !stored().failed;
+  const recorded = fs.existsSync(points) && !stored().failed && stored().number !== null;
   // A points.json beside a stored verdict passed is left from an earlier step, such as a
   // small workflow under Shape that a later follow settled: it ends nothing, and its points
   // are no points of the run.
@@ -330,6 +392,7 @@ function end(io, folder) {
     // keep their rules.
     found = verdictDrafts(root, types, body);
     if (!found.length) {
+      if (session !== null) save(failures(counter));
       return { status: 0, findings: [], last: `Checked nothing: the run has points.json and ` +
         `stored version ${stored().number} of verdict, so it has ended.` };
     }
@@ -341,7 +404,7 @@ function end(io, folder) {
       pointResults = endPoints(root, points, io);
       if (!pointResults.length) {
         return { status: 0, findings: [], last: 'Checked points.json: the run ended with it, ' +
-          `and ${sent()}` };
+          `and ${sent(failures(counter))}` };
       }
     }
     let reportResults;
@@ -362,7 +425,7 @@ function end(io, folder) {
   }
   const findings = found.map((one) => one.line);
   const failed = findings.length ? failures(counter) + 1 : 0;
-  writeJson(counter, { failures: failed });
+  save(failed);
   const what = `Checked the drafts and reports at the end: ${plural(findings.length, 'finding')}`;
   if (!findings.length) return { status: 0, findings, last: `${what}.` };
   if (failed < END_TRIES) {
@@ -378,7 +441,7 @@ function end(io, folder) {
   return { status: 0, findings: [...left.map(leftLine), ...findings],
     last: `${what}; check ${Math.min(failed, END_TRIES)} of ` +
     `${END_TRIES}, so the run ends: ${kept.length ? 'added' : 'wrote'} ` +
-    `${plural(mine.length, 'point')} to points.json, and ${sent()}` };
+    `${plural(mine.length, 'point')} to points.json, and ${sent(failed)}` };
 }
 
 // The usage of end --offline, on two lines.
