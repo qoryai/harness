@@ -805,8 +805,15 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   assert.equal(flat(WORKFLOW).split('Pick Switch to Standard').length, 2);
   // The triager judges against the one kind of ## Track of the approved proposal, as prove
   // does, and the skills take the kinds as data: neither lists a kind of short-path.json.
-  assert.ok(fastPart.includes('read the first line of `## Track` of the newest proposal, ' +
+  assert.ok(fastPart.includes('read the first line of `## Track` of the approved proposal, ' +
     '"Fast track: <kind>. <exact change>"'));
+  // The approved version, as prove and the code reviewer read it, not a newer one.
+  assert.ok(fastPart.includes('The approved proposal is the version that a member approved, ' +
+    'not a newer one: in `<start>/index.json`, where `<start>` is `qory.start_artifacts` of ' +
+    'the input file, the entry of `artifacts` whose `type` is `proposal` has ' +
+    '`approved_version`, the id of one of its `versions`. Read ' +
+    '`<start>/proposal/main/v<N>/proposal.md`, where `<N>` is the `number` of that version.'));
+  assert.ok(!fastPart.includes('newest proposal'));
   assert.ok(fastPart.includes('`fix`, for a point that is a change of that kind'));
   const { kinds } = JSON.parse(fs.readFileSync(path.join(SKILL, 'short-path.json'), 'utf8'));
   for (const kind of kinds) {

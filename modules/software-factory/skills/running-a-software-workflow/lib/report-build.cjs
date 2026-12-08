@@ -263,11 +263,12 @@ module.exports = (lib) => {
 
   // pointRows returns the rows of ## Replies for the points of the newest feedback, in its
   // order, each { id, words, word, text }, with words of the point's quote. A fix is fixed, with
-  // the reply of its row fix:<id> of the highest pass when that row is done, else not built. A criterion change is criterion changed
-  // or scenario changed when it ended, as changeEnded of lib/amended.cjs reads it, else not
-  // changed. A question is answered when the newest questions have its question answered or
-  // decided, else not answered. Each row but fixed has the reply that the reply writer wrote
-  // for the point, else its change.
+  // the reply of its row fix:<id> of the highest pass after the newest done revert, as standing
+  // of lib/feedback.cjs reads the rows, when that row is done, else not built. A criterion
+  // change is criterion changed or scenario changed when it ended, as changeEnded of
+  // lib/amended.cjs reads it, else not changed. A question is answered when the newest
+  // questions have its question answered or decided, else not answered. Each row but fixed has
+  // the reply that the reply writer wrote for the point, else its change.
   function pointRows(context, steps) {
     const data = lib.storedFeedback(context);
     if (!data.points.length) return [];
@@ -280,7 +281,7 @@ module.exports = (lib) => {
       const text = [point.reply, point.change].find((one) => typeof one === 'string' && one) ||
         '';
       if (point.sort === 'fix') {
-        const top = steps.filter((row) => row.id === `fix:${point.id}`)
+        const top = lib.standing(steps).filter((row) => row.id === `fix:${point.id}`)
           .reduce((most, row) => (!most || row.pass > most.pass ? row : most), null);
         return top && top.state === 'done' && top.reply
           ? { id, words, word: 'fixed', text: top.reply.reason }

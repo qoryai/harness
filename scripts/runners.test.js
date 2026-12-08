@@ -8428,6 +8428,43 @@ test('report-build: ## Replies has a row for each point of feedback after the fi
   assert.equal(checked.status, 0, checked.out + checked.err);
 });
 
+// A point fixed on the fast track, then a switch to Standard: the revert of the switch takes the
+// fix back, so the Standard build report lists the point as not built, and feedback points
+// lists it again for implement-changes.
+test('report-build and feedback points: a done revert after a fix opens its point again', () => {
+  const { dir, start, ledger } = buildRepo();
+  const fast = (id, kind, extra) => ({ ...ledger.steps[0], id, kind,
+    workflow: 'make-a-small-change', base: start, commit: start, ...extra });
+  ledger.steps.unshift(fast('small-change', 'small-change'),
+    fast('fix:p1', 'fix', { reply: { kind: 'fixed', reason: 'The button reads "Okay".' } }),
+    fast('revert', 'revert', { workflow: 'plan-the-build' }));
+  write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
+  storeVersion(dir, 'build-ledger', 'build-ledger.json', JSON.stringify(ledger));
+  storeVersion(dir, 'feedback', 'feedback.json', JSON.stringify({
+    sources: [{ kind: 'note', id: 'gd_1', at: T0, text: 'Write "Okay" on the button.' }],
+    points: [{ id: 'p1', source: 'gd_1', quote: 'Write "Okay" on the button.', sort: 'fix',
+      change: 'The button reads "Okay".' }] }));
+  const points = call(dir, ['feedback', 'points']);
+  assert.equal(points.status, 0, points.out + points.err);
+  assert.deepEqual(points.lines, ['Fix first: p1: The button reads "Okay".',
+    'Words of p1: Write \'Okay\' on the button',
+    'Open points: 1 to fix; 0 groups of criterion changes.']);
+  const got = bcall(dir, ['report-build']);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.ok(reportOf(dir).includes('\n- p1, "Write \'Okay\' on the button", not built: The ' +
+    'button reads "Okay".\n'), reportOf(dir));
+  // A fix of the point after the revert closes it again.
+  ledger.steps.push({ ...ledger.steps[3], id: 'fix:p1', pass: 2, kind: 'fix',
+    reply: { kind: 'fixed', reason: 'The button reads "Okay" again.' } });
+  write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
+  storeVersion(dir, 'build-ledger', 'build-ledger.json', JSON.stringify(ledger));
+  assert.deepEqual(call(dir, ['feedback', 'points']).lines,
+    ['Open points: 0 to fix; 0 groups of criterion changes.']);
+  assert.equal(bcall(dir, ['report-build']).status, 0);
+  assert.ok(reportOf(dir).includes('\n- p1, "Write \'Okay\' on the button", fixed: The ' +
+    'button reads "Okay" again.\n'), reportOf(dir));
+});
+
 test('report-build: a change and two fixes write an output that lists the three commits', () => {
   const left = 'Built it.\n\nLeft out:\n- Export of dates: nobody reads them yet.\n- Retry: the call never fails.\n\n## Next\n\nDone.';
   const { dir, commits } = buildRepo(left);

@@ -8,7 +8,8 @@
 // (pairingOrder of lib/feedback.cjs).
 //
 // feedback points: prints each point that has not ended, for the steps that build it:
-// "Fix first: <id>: <change>" for a fix with no done row fix:<id> in the newest build ledger,
+// "Fix first: <id>: <change>" for a fix with no done row fix:<id> in the newest build ledger
+// after its newest done row revert, as standing of lib/feedback.cjs reads it,
 // then "Words of <id>: <words>" with the words of its quote that a text of the run quotes,
 // and one JSON group per source and output for the criterion changes, as criterionGroups of
 // lib/amended.cjs returns them: the groups of acceptance-criteria first, then those of
@@ -26,7 +27,7 @@
 module.exports = (lib) => {
   const { Context, FEEDBACK_OUTPUTS, aboutPoint, amended, artifactFolder, criterionGroups,
     isObject, Missing, lists, pairingOrder, parseJson, plainLine, plural, questionsOf, sourcesOf,
-    storedFeedback, wordsOf, workItemNotes } = lib;
+    standing, storedFeedback, wordsOf, workItemNotes } = lib;
 
   // stored returns the list key of the newest version of type, in its file, or none.
   function stored(context, type, key) {
@@ -121,7 +122,7 @@ module.exports = (lib) => {
 
   function points(io, context) {
     const data = storedFeedback(context);
-    const done = new Set(stored(context, 'build-ledger', 'steps')
+    const done = new Set(standing(stored(context, 'build-ledger', 'steps'))
       .filter((step) => step.state === 'done').map((step) => step.id));
     const fixes = data.points.filter((point) => point.sort === 'fix' &&
       !done.has(`fix:${point.id}`));
