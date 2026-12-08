@@ -403,9 +403,9 @@ test('a push checks the items and the questions of new points against the types 
 const sourcesIn = (result) => result.lines.filter((line) => line.startsWith('{'))
   .map((line) => JSON.parse(line));
 
-test('feedback open prints each note that no version of feedback lists, once', () => {
+test('feedback open prints each note that no version of feedback lists, once, and exits 0', () => {
   const result = open(store(), [GD1]);
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 0);
   assert.deepEqual(result.started, ['work-item show']);
   assert.deepEqual(result.lines, [JSON.stringify(S1), 'Words of gd_1: The export has no header row',
     'Open feedback: 1 source; 0 questions not asked; 0 questions with no answer. The next ids ' +
@@ -500,7 +500,7 @@ test('feedback open lists an answer to a question as a source, with the question
   'Words of an_1: The toolbar shows Export on every page', 'Question of an_1: q1'];
   // The question of p3 is not in the newest questions: a crash between the two pushes.
   const missing = open(store(types(ASKED, answered)), notes);
-  assert.equal(missing.status, 1);
+  assert.equal(missing.status, 0);
   assert.deepEqual(missing.lines, [...answerLines, 'Not asked: p3, q5', 'Open feedback: 1 ' +
     'source; 1 question not asked; 0 questions with no answer. The next ids are p4 and q6.']);
   // Sorted, the answer is open no more, and the question of p3 waits.
@@ -512,7 +512,7 @@ test('feedback open lists an answer to a question as a source, with the question
   const both = { ...Q5, state: 'answered', answer: { note: 'Both.', by: SAM, at: AT } };
   const ended = open(store(types(sorted, answered, both)), [...notes,
     note('an_2', 'answer', 'Both.')]);
-  assert.deepEqual([ended.status, ended.lines.slice(1)], [1, ['Words of an_2: Both',
+  assert.deepEqual([ended.status, ended.lines.slice(1)], [0, ['Words of an_2: Both',
     'Question of an_2: q5', 'Open feedback: 1 source; 0 questions not asked; 0 questions with ' +
       'no answer. The next ids are p4 and q6.']]);
   // A question that a run reopened and a person answered again has two answers, two notes
@@ -660,6 +660,17 @@ test('feedback open exits 3 when the notes cannot be read', () => {
   assert.match(result.out + result.err, /^Run feedback open again\./);
 });
 
+// feedback open exits 0 also with a line, so step 2 reads the lines, not the status.
+test('step 2 of the skill decides on the lines of feedback open', () => {
+  const text = flat(WORKFLOW);
+  for (const line of ['it exits with 0 also when it prints a line.',
+    '- With a JSON line or a line "Not asked:", go on.',
+    '- With none of those lines and a line "Waiting for an answer:", start no agent']) {
+    assert.ok(text.includes(line), line);
+  }
+  assert.ok(!text.includes('With 1, go on.'));
+});
+
 // ---- feedback points ---------------------------------------------------------------------------
 
 const GROUP = { decision: 'gd_1', at: AT, output: 'acceptance-criteria',
@@ -669,7 +680,7 @@ const ledger = (...steps) => [{ data: { steps } }];
 
 test('feedback points prints each point that has not ended, and one group per source and output', () => {
   const result = points(store({ feedback: [{ data: CASE }] }));
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 0);
   // The words of the point's quote follow its line, for the line of review-changes.
   assert.deepEqual(result.lines, [FIX, 'Words of p1: The export has no header row',
     JSON.stringify(GROUP), 'Open points: 1 to fix; 1 group of criterion changes.']);
@@ -707,7 +718,7 @@ test('with no acceptance criteria, as on the fast track, feedback points prints 
   const fixOnly = { sources: [S1], points: [P1] };
   const result = points(store({ 'acceptance-criteria': [], feedback: [{ data: fixOnly }] }));
   assert.deepEqual([result.status, result.lines],
-    [1, [FIX, 'Words of p1: The export has no header row',
+    [0, [FIX, 'Words of p1: The export has no header row',
       'Open points: 1 to fix; 0 groups of criterion changes.']]);
   const none = points(store({ 'acceptance-criteria': [], feedback: [{ data:
     { sources: [S1], points: [] } }] }));

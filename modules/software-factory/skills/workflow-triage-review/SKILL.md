@@ -36,16 +36,18 @@ checkout is the target also of a run whose input file has no `target`.
    line "Note of <id>: <note>" is a note that the member wrote beside the option. A
    line "Not asked: <point>, <question>" is a question that an earlier run did not push. A
    line "Waiting for an answer: <point>, <question>" is a question with no answer. Its last
-   line starts with "Open feedback:".
-   - With 0 and no line "Waiting for an answer:", when the `writer.run_id` of the newest
-     `feedback` in `index.json` is the `run.id` of `work-item show`, an earlier session of
-     this run pushed it: start no agent, and go to step 9.
-   - With 0 and no line "Waiting for an answer:", in any other case, nothing is open. Start
-     no agent, push nothing, run `<qory> run verdict passed`, and end with "The run found no
-     new feedback, so it changed nothing."
-   - With 0 and a line "Waiting for an answer:", start no agent, and do "Questions with no
-     answer".
-   - With 1, go on. The run has sources when a JSON line was printed.
+   line starts with "Open feedback:", and it exits with 0 also when it prints a line.
+   - With a JSON line or a line "Not asked:", go on. The run has sources when a JSON line
+     was printed.
+   - With none of those lines and a line "Waiting for an answer:", start no agent, and do
+     "Questions with no answer".
+   - With no JSON line, no line "Not asked:" and no line "Waiting for an answer:", when the
+     `writer.run_id` of the newest `feedback` in `index.json` is the `run.id` of
+     `work-item show`, an earlier session of this run pushed it: start no agent, and go to
+     step 9.
+   - With none of those three lines, in any other case, nothing is open. Start no agent,
+     push nothing, run `<qory> run verdict passed`, and end with "The run found no new
+     feedback, so it changed nothing."
    - With 2 or 3, end as "Failures" of `running-a-workflow` lists for the checks script.
 3. Start ${qory:agents/feedback-triager} with the input file's path, the artifact folder,
    the line "Working folder: read", the run's number, each line that step 2 printed,

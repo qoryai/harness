@@ -1430,7 +1430,9 @@ test('the session builds each fix of a member\'s feedback as a step fix:p<N>', (
   const facts = section(WORKFLOW, 'The facts of the steps');
   contains(facts, 'Run `<skill folder>/checks.cjs feedback points`. Each line `Fix first: ' +
     'p<N>: <change>` is one feedback point that Build has not built');
-  contains(facts, 'An exit with 1 means that it printed a line, and is no failure.');
+  contains(facts, 'a JSON line is a change to the criteria, which `triage-review` writes. With ' +
+    '2 or 3, end as "Failures" lists for the checks script.');
+  assert.ok(!facts.includes('An exit with 1 means'));
   contains(facts, 'the file of each feedback point is ' +
     '`<folder>/feedback/main/v<F>/feedback.json`');
   const step = section(WORKFLOW, 'A step');

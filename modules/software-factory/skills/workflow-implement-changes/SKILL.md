@@ -91,9 +91,8 @@ Read each fact with the file tool of your runtime or a read form of `run-artifac
   change, which `triage-review` sorted and stored in `feedback.json`. Run
   `<skill folder>/checks.cjs feedback points`. Each line `Fix first: p<N>: <change>` is one
   feedback point that Build has not built, with the id `p<N>` and the change to make. Take
-  no other line: a JSON line is a change to the criteria, which `triage-review` writes. An
-  exit with 1 means that it printed a line, and is no failure. With 2 or 3, end as
-  "Failures" lists for the checks script. With a feedback point, take `<F>`, the largest
+  no other line: a JSON line is a change to the criteria, which `triage-review` writes. With
+  2 or 3, end as "Failures" lists for the checks script. With a feedback point, take `<F>`, the largest
   `number` of the versions of `feedback` in `<folder>/index.json` with no `cancelled` set to
   `true`: the file of each feedback point is `<folder>/feedback/main/v<F>/feedback.json`.
 - **Findings of Verify:** for each entry of `inputs` that step 1 took, find the entry of
