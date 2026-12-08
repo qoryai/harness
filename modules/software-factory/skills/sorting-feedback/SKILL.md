@@ -52,8 +52,9 @@ out:".
 
 ## The sort
 
-Read the newest approved `acceptance-criteria`, the `spec` and the `demo-scenarios`, and the
-code that the feedback is about. Then pick the first sort that fits:
+On the fast track, sort as "The fast track" lists. Otherwise, read the newest approved
+`acceptance-criteria`, the `spec` and the `demo-scenarios`, and the code that the feedback is
+about. Then pick the first sort that fits:
 
 1. `question`, for a point of one of these kinds:
    - It can be read in two or more ways, and a user sees a different result for each.
@@ -193,11 +194,24 @@ question of Build about a screen change.
 
 ## The fast track
 
-The work item is on the fast track when `index.json` lists no version of
-`acceptance-criteria`. Then no point is a `criterion-change`. Read `## Track` of the newest
-proposal: the kind of change comes after "Fast track:". When a point is a change that is not
-of that kind, write no file, and report the line "Blocked: outside the fast track:"
-as the agent's "Expected output" lists.
+The work item is on the fast track when `track` of the input file is `fast-track`. It has no
+acceptance criteria and no demo scenarios, so no point is a `criterion-change`, and no
+question is about a criterion. In place of "The sort", read the first line of `## Track` of
+the newest proposal, "Fast track: <kind>. <exact change>", and the code that the feedback is
+about. The kind is one of the kinds of the fast track that a member approved with the
+proposal. Then pick the first sort that fits each point:
+
+1. `question`, for a point that can be read in two or more ways, where a user sees a
+   different result for each, or that cannot be built as written, where you can state the
+   cause. Ask it with the form "Readings" or "A point that cannot be built" of "The question
+   of a point", with no sentence about a criterion. The explanation of an option says what
+   the reading changes in the product.
+2. `fix`, for a point that is a change of that kind and keeps what the product does, such
+   as another wording of a text of the change.
+3. Any other point is outside the fast track: a change of another kind, or a change of what
+   the product does, such as a label that code compares. Write no file, and report the line
+   "Blocked: outside the fast track:" as the agent's "Expected output" lists. Its reason
+   names what is not of the kind, or what the product would do differently.
 
 ## Check list
 
@@ -207,6 +221,7 @@ as the agent's "Expected output" lists.
   out:".
 - Each `quote` is a part of the text of its source, or of the note of its answer, word for
   word.
-- Each `fix` stays inside the approved criteria. Each `criterion-change` has an `output`.
+- Each `fix` stays inside the approved criteria, or on the fast track, inside the kind of
+  `## Track`. Each `criterion-change` has an `output`.
 - Each `question` has an item in your list, with the words, each reading or the cause, and 2
   to 4 options.

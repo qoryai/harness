@@ -726,6 +726,51 @@ test('with no acceptance criteria, as on the fast track, feedback points prints 
     [0, ['Open points: 0 to fix; 0 groups of criterion changes.']]);
 });
 
+// A fast-track item, with no acceptance criteria and no demo scenarios, gets three notes: a
+// fix within the kind of ## Track, a question, and a change of what the product does. The
+// triager sorts the first two into a fix and a question; the third stops the run with one
+// run_again point and its fix to Switch to Standard.
+test('fast track: a fix note and a question note pass, and a behaviour note ends the run', () => {
+  const fast = { 'acceptance-criteria': [] };
+  const FIX_NOTE = note('gd_1', 'request_changes', 'Write Okay on the button, not OK.');
+  const ASK_NOTE = note('gd_2', 'move', 'Show Export everywhere.');
+  const okay = { id: 'p1', source: 'gd_1', quote: 'Write Okay on the button, not OK.',
+    sort: 'fix', change: 'The button reads Okay.' };
+  const data = { sources: [sourceOf('gd_1', 'note', FIX_NOTE.note),
+    sourceOf('gd_2', 'note', ASK_NOTE.note)],
+  points: [okay, { ...ASK, id: 'p2', question: 'q1' }] };
+  const question = { ...clone(Q5), id: 'q1',
+    about: { type: 'feedback', name: 'main', item: 'p2' } };
+  const notes = [FIX_NOTE, ASK_NOTE];
+  passes(check(data, { notes, types: fast, questions: [question] }));
+  // No point is a criterion change, and a question is about a point, not a criterion.
+  fails(check(CASE, { types: fast }),
+    'Set the sort of point p2 to fix or question.');
+  // Build reads the fix as a point to fix first, and no group of criterion changes.
+  const listed = points(store({ ...fast, feedback: [{ data }] }));
+  assert.deepEqual(listed.lines, ['Fix first: p1: The button reads Okay.',
+    'Words of p1: Write Okay on the button, not OK',
+    'Open points: 1 to fix; 0 groups of criterion changes.']);
+  // The skills name the three ways, and the third ends in the one section for it.
+  const fastPart = flat(SORTING.slice(SORTING.indexOf('## The fast track'),
+    SORTING.indexOf('## Check list')));
+  for (const phrase of ['`track` of the input file is `fast-track`', '1. `question`, for a ' +
+    'point that can be read in two or more ways', '2. `fix`, for a point that is a change of ' +
+    'that kind and keeps what the product does', '3. Any other point is outside the fast ' +
+    'track: a change of another kind, or a change of what the product does']) {
+    assert.ok(fastPart.includes(phrase), phrase);
+  }
+  for (const phrase of ['`track` of the input file is `fast-track`', 'the run skips ' +
+    '"Criterion changes"', 'for a change of another kind or of what the product does, push ' +
+    'nothing']) {
+    assert.ok(flat(WORKFLOW).includes(phrase), phrase);
+  }
+  assert.equal(flat(WORKFLOW).split('Pick Switch to Standard').length, 2);
+  // On the standard track the sort reads the criteria as before.
+  assert.ok(flat(SORTING).includes('Otherwise, read the newest approved `acceptance-criteria`, ' +
+    'the `spec` and the `demo-scenarios`'));
+});
+
 test('a criterion change ends with a version that counts, of a run, with the id of its source', () => {
   const ended = (...versions) => !points(store({ feedback: [{ data: CASE }],
     'acceptance-criteria': [{ data: CRITERIA }, ...versions] })).out.includes('"decision"');
