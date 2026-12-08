@@ -1566,7 +1566,7 @@ test('ledger: step end with no flag prints the report file and records nothing',
   }
 });
 
-test('ledger: step end with no flag exits 1 on an edit, a missing file or a linked report', () => {
+test('ledger: step end with no flag exits 1 on an edit, a missing file or a broken lock', () => {
   for (const [id, reviewer, name] of REVIEWED) {
     const w = work();
     const call = resumed(w);
@@ -1589,11 +1589,20 @@ test('ledger: step end with no flag exits 1 on an edit, a missing file or a link
     fs.rmSync(file);
     stopped(`Write ${name} in the artifact folder, then end the step again.`);
     fs.writeFileSync(file, text);
-    // A link at the report: a new review does not remove it.
+    // A lock draft that is no JSON has no file to review.
+    if (id === 'checks') {
+      fs.writeFileSync(file, '{');
+      stopped('Write acceptance-lock.json as valid JSON.');
+      fs.writeFileSync(file, text);
+    }
+    // A link at the report is a report to write again: the call only answers.
     const away = path.join(w.repo, '..', `away-${path.basename(w.repo)}`);
     fs.renameSync(reported, away);
     fs.symlinkSync(away, reported);
-    stopped(`Start ${reviewer} on ${name}, then run step end ${id} done again.`);
+    const linked = call('step', 'end', id, 'done');
+    assert.equal(linked.status, 0, linked.out);
+    assert.ok(linked.lines.includes(`Start ${reviewer} on ${name}, then run step end ${id} ` +
+      'done again.'), linked.out);
     fs.rmSync(reported);
     fs.renameSync(away, reported);
     const answered = call('step', 'end', id, 'done');

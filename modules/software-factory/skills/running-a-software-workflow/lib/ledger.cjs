@@ -278,7 +278,8 @@ module.exports = (lib) => {
   // unpassed returns { findings, report, sha, answer } of row: sha is the SHA-256 of its file,
   // report the path of its report from root, the artifact folder, each null with no such file,
   // and findings are those of a file with no valid report of its reviewer, or with a blocking
-  // finding. answer is true when the findings only state the review to run or to fix.
+  // finding. answer is true when the findings only state the review to run or to fix: the file
+  // to review can be read.
   function unpassed(io, row, root) {
     // shortcut: any agent with a shell can write the report with a script, as for .reports, and
     // on Gemini CLI, Cursor and Copilot CLI any agent can; replace when qory runs these
@@ -313,8 +314,7 @@ module.exports = (lib) => {
       : `Fix the blocking findings on ${file}, then start ${reviewer} again.\n` +
         `${lib.plural(blocking.length, 'blocking finding')} in the report, such as: ` +
         blocking[0].point;
-    // A link in the path of the report is a fault that a new review does not fix.
-    return { report, sha, answer: !linked, findings: [`${line}\n${REPORT_LINE(report)}`] };
+    return { report, sha, answer: true, findings: [`${line}\n${REPORT_LINE(report)}`] };
   }
 
   // finish returns the commit and the reply of a done row, or the findings of edits outside the
