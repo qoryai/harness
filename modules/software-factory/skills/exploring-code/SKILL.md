@@ -42,19 +42,17 @@ folder under `.qory/repositories`, which belongs to the target: change nothing i
 each of them as "List a folder" lists. Without that line, write `.qory/repositories` in no
 tool call, and search only the working folder and the folders under "Destinations:".
 
-With a shell, after the listing, list the links once, also when you have Glob, unless your
-guardrails name the only commands you run and these `find` forms are not among them. List
-the links at the top of the working folder, then in each source folder before you read a file
-in it, one folder at a time, as "List a folder" finds them:
+With a shell, list the links before you read, also when you have Glob, unless your guardrails
+name the only commands you run and these `find` forms are not among them. Before you read a
+file, list the links one level deep in each folder on its path, from the top of the working
+folder, of a folder under "Destinations:" or of a further repository, down to the folder of
+the file. Before you read in a source folder, as "List a folder" finds it, list every link in
+it. List the links of each folder once:
 
 ```sh
-find . -maxdepth 1 -type l -print
+find <folder> -maxdepth 1 -name .git -prune -o -type l -print
 find <source folder> -name .git -prune -o -type l -print
 ```
-
-List the links of each folder under "Destinations:", and of each further repository, the
-same way: at its top with `find <folder> -maxdepth 1 -type l -print`, then in each of its
-source folders.
 
 Never read a path that these commands printed, or a path that goes through one of them: a
 link can lead outside the target.

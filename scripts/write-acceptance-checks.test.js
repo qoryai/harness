@@ -193,9 +193,9 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
     'forms, lists no links.');
   // The links are listed by every agent with a shell whose guardrails allow the find, so that
   // it never reads through one. The writer's guardrails name the only command it runs.
-  says(explore, 'With a shell, after the listing, list the links once, also when you have ' +
-    'Glob, unless your guardrails name the only commands you run and these `find` forms are ' +
-    'not among them.');
+  says(explore, 'With a shell, list the links before you read, also when you have Glob, ' +
+    'unless your guardrails name the only commands you run and these `find` forms are not ' +
+    'among them.');
   says(explore, 'An agent with Grep and Glob searches with Grep, `glob: "!.env*"`, also when it ' +
     'has a shell, and runs no `grep`, and no `find` to search.');
   for (const tool of ['Bash', 'Write', 'Edit']) {
@@ -219,9 +219,14 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
     assert.doesNotMatch(form[1], / \.(?: |$)/, form[1]);
     if (!/-maxdepth 1 /.test(form[1])) assert.match(form[1], /<source folder>/, form[1]);
   }
-  for (const form of fenced(section(explore, "The target's files")).split('\n')) {
-    if (!/-maxdepth 1 /.test(form)) assert.match(form, /^find <source folder> /, form);
-  }
+  // The link forms list one level of a folder on the path, or every link of a source folder,
+  // and end as the find rule of qory's allow list for the session that writes the checks,
+  // `find * -name .git -prune -o -type l -print`.
+  assert.deepEqual(fenced(section(explore, "The target's files")).split('\n'), [
+    'find <folder> -maxdepth 1 -name .git -prune -o -type l -print',
+    'find <source folder> -name .git -prune -o -type l -print']);
+  says(section(explore, "The target's files"), 'Before you read a file, list the links one ' +
+    'level deep in each folder on its path, from the top of the working folder,');
   assert.doesNotMatch(explore, /search the whole folder/);
   says(section(writer, 'Guardrails'), 'You run no command, except ' +
     '`<skill folder>/checks.cjs run targeted <path>... --inputs <path>`');
