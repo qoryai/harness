@@ -36,6 +36,9 @@ const DOCUMENT_TYPES = ['build-plan', 'build-report'];
 // The JSON types that process.yaml defines with a json_schema: every JSON type but verification,
 // a standard type of Qory Apiary.
 const CUSTOM_JSON_TYPES = JSON_TYPES.filter((type) => type !== 'verification');
+// The custom types that only agents read: process.yaml sets audience: agents on each.
+const AGENT_TYPES = ['build-plan', 'build-ledger', 'acceptance-lock', 'demo-script',
+  'demo-evidence'];
 const C1 = '5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e';
 const C2 = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
 const H = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
@@ -645,6 +648,9 @@ test('process.yaml lists the eight custom types of Build and Verify last, with t
     assert.equal(entry.size_limit, entry.name === 'pull-request' ? 786432 : 1048576, entry.name);
     assert.equal(entry.max_files, 1, entry.name);
     assert.equal(Boolean(entry.json_schema), structured, entry.name);
+    // The types that only agents read are marked so; the others are for people, the default.
+    assert.equal(entry.audience, AGENT_TYPES.includes(entry.name) ? 'agents' : undefined,
+      entry.name);
   }
   // Qory Apiary reads a template of at most 65,536 bytes.
   assert.ok(fs.statSync(PROCESS).size <= 65536);
