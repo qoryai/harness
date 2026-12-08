@@ -2224,7 +2224,9 @@ test('the copy of destinations and the reads of their folders pass, unchanged', 
     assert.equal(guard(codex('Bash', { command })), null, command);
   }
   for (const command of [`ls -A ${folder}`, `grep -r --exclude-dir=.git -- 'hours' ${folder}`,
-    `find ${folder} -name .git -prune -o -type l -print`]) {
+    `find ${folder} -name .git -prune -o -type l -print`,
+    `find ${folder} -maxdepth 1 -name .git -prune -o -type l -print`,
+    'find . -maxdepth 1 -name .git -prune -o -type l -print']) {
     assert.equal(guard(claude('Bash', { command }, 'code-explorer')), null, command);
     assert.equal(guard(codex('Bash', { command }, 'code-explorer')), null, command);
   }
@@ -3306,7 +3308,9 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
   // Both texts send the .md reports to the file write tool, by no runtime's name for it, and
   // keep the shell for checks.cjs, which makes the folder.
   for (const text of [reportsGuard.SHELL_REASON, reportsGuard.HIDDEN_REASON]) {
-    assert.match(text, /^Name \.reports\/ in no shell command[;,] /);
+    // The first line allows the checks.cjs command that a skill gives with a .reports/ path.
+    assert.match(text, /^Name \.reports\/ only in a checks\.cjs command[;,] /);
+    assert.ok(text.split('\n')[0].length <= 100, text);
     assert.match(text, /write the \.md reports .*with your file write tool/i);
     assert.match(text, /in a shell, only checks\.cjs reaches \.reports\//i);
     assert.doesNotMatch(text, /Write tool|write_file|apply_patch|Edit tool/);

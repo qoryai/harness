@@ -3739,14 +3739,17 @@ test('a claim that no reviewer can check starts no review after a writer changed
   assert.ok(running.includes('A review of that draft follows each such start, with one ' +
     'exception. After a start on claims alone, run `compare` on each draft of that output, as ' +
     '"Push only what changed" lists. When the line of each is "Same as <type> version <N>.", ' +
-    'the writer changed no draft: start no review, and keep each claim.'));
+    'the drafts are the same as their newest version: start no review of that draft, and keep ' +
+    'each claim.'));
+  // compare reads only the newest version, so the text claims no more than that.
+  assert.doesNotMatch(running, /changed no draft/);
   assert.doesNotMatch(running, /A review of that draft follows each such start\./);
   assert.match(read('core/skills/running-a-workflow/versions.cjs'),
     /`Same as \$\{\w+\} version \$\{\w+\}\.(?:\\n)?`/);
   // A clean report ends the loop also for a draft with no version, which compare cannot read.
   assert.ok(running.includes('A `clean` report ends this section for that draft when it has ' +
-    'no "Unverified:" item, or when you already started the writer of that draft with each ' +
-    'claim that it lists.'));
+    'no "Unverified:" item, or when you already started a writer with each claim that it ' +
+    'lists.'));
   // In Shape, a claim starts one follow of its workflow per run.
   assert.ok(shape.includes('Each finding is a pending item of the workflow it lists. An ' +
     '"Unverified:" claim is one too, once per run: a claim that a follow of its workflow ' +
@@ -4944,10 +4947,34 @@ test('report: each finding of a reviewer has one Point: line that a point can co
   const lib = path.join(MODULES, 'core/skills/running-a-workflow/lib');
   const { findingItems } = require(path.join(lib, 'reports.cjs'));
   const { lines: split } = require(path.join(lib, 'markdown.cjs'));
-  const shape = { lists: ['Findings:', 'Unverified:'], words: ['clean', 'changes-needed'] };
-  assert.deepEqual(findingItems(split(inner), shape).map((item) => item.length), [5, 7]);
-  assert.deepEqual(findingItems(split(sources(reviewed(GOOD_POINT))), shape)
-    .map((item) => item.length), [5]);
+  const shape = { lists: ['Findings:', 'Unverified:'], words: ['clean', 'changes-needed'],
+    finding: ['Quote', 'Problem', 'Fix', 'Point', 'Marks'] };
+  const sizes = (text) => findingItems(split(text), shape).map((item) => item.length);
+  assert.deepEqual(sizes(inner), [5, 7]);
+  assert.deepEqual(sizes(sources(reviewed(GOOD_POINT))), [5]);
+  // A quote over a blank line and a heading with no indent stays in its finding, which has
+  // no "Marks:" line yet: a heading ends only a complete finding.
+  for (const heading of ['Acceptance criteria:', '## Refunds']) {
+    const spans = reviewed(GOOD_POINT).replace('1. Quote: "Refunds take a while."',
+      `1. Quote: "Refunds take a while.\n\n${heading}\nA refund takes at most 5 days."`);
+    assert.deepEqual(sizes(spans), [7]);
+    passes(report(spans, 'spec-reviewer'));
+  }
+  // A heading with no indent between two findings drops neither: the item with the first
+  // label of a finding, "2. Quote:", starts the next one.
+  const between = (text) => text.replace('\n\n2. Quote:', '\n\nSecond part:\n- a note\n\n2. Quote:');
+  assert.deepEqual(sizes(between(reviewed(GOOD_POINT, null))), [5, 4]);
+  passes(report(between(reviewed(GOOD_POINT, GOOD_POINT)), 'spec-reviewer'));
+  fails(report(between(reviewed(GOOD_POINT, null)), 'spec-reviewer'),
+    /^Add a "Point:" line to finding 2 of spec-reviewer/);
+  // A Markdown heading after a blank line ends the list too.
+  const marked = (text) => text.replace('\n\nchanges-needed',
+    '\n\n## Sources\n- spec.md, version 2\n\nchanges-needed');
+  assert.deepEqual(sizes(marked(reviewed(GOOD_POINT))), [5]);
+  passes(report(marked(reviewed(GOOD_POINT)), 'spec-reviewer'));
+  assert.deepEqual(report(marked(reviewed(GOOD_POINT, null)), 'spec-reviewer').lines.slice(0, -1), [
+    'Add a "Point:" line to finding 2 of spec-reviewer.',
+    '  The line is one sentence that a member reads when the finding is left.']);
   // "- none" is no finding, and a writer's report has no Point: line.
   passes(report(reviewed().replace('Findings:\n', 'Findings:\n- none'), 'spec-reviewer'));
   passes(report(WRITER_REPORT, 'spec-writer'));
@@ -11892,6 +11919,22 @@ test('end: an outputs.json that the setup left missing stops the run with fault.
   assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
   // The next end check reads that fault.json and lets the session end.
   assert.match(run().lines.at(-1), /^Checked fault\.json in the outbox: the run stopped/);
+});
+
+// checks.cjs states that only a usable outbox folder takes fault.json for a missing
+// outputs.json; with a link in its place, the run escalates as for any other finding.
+test('end: a missing outputs.json with an outbox that end cannot use writes no fault.json', () => {
+  const { outbox, args, run } = faultRun();
+  fs.rmSync(path.join(path.dirname(path.dirname(outbox)), 'outputs.json'));
+  fs.renameSync(outbox, `${outbox}-real`);
+  fs.symlinkSync(`${outbox}-real`, outbox);
+  assert.equal(run().status, 1);
+  assert.equal(fs.existsSync(`${outbox}-real/fault.json`), false);
+  assert.deepEqual(verdicts(args), []);
+  const header = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs'),
+    'utf8').replace(/\n\/\/ /g, ' ');
+  assert.ok(header.includes('An inputs file that is no JSON object, or a qory.outbox that is no ' +
+    'such folder, is a finding as any other: the run still escalates.'));
 });
 
 test('end: an agent that fails the end check three times still escalates with points', () => {

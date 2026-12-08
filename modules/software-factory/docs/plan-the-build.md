@@ -13,7 +13,7 @@ answer into the build report: `lib/report-build.cjs` and `verbs/report-build.cjs
 `skills/running-a-software-workflow/` read no such note.
 
 The answer still sets the limit for the next round: the session passes the notes to the
-planner (`skills/workflow-plan-the-build/SKILL.md:63-64`), and the planner and the check
+planner (`skills/workflow-plan-the-build/SKILL.md:62-63`), and the planner and the check
 read the newest such answer as the limit (`skills/planning-builds/SKILL.md:104-107`,
 `skills/running-a-software-workflow/lib/member-allowance.cjs:1-3`).
 

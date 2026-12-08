@@ -70,7 +70,8 @@ function readPart(file, title, what) {
 // returns the words of the last line, the list headings, the lines such as "Direction:",
 // the lists that may be left out, per last word the lists that it leaves out, the lists that
 // may not be "- none", the most characters of a list's lines, whether a finding of the shape
-// has an indented "Point:" line, and the records of records whose heading the shape has.
+// has an indented "Point:" line, the labels of the lines of its first finding in order, such
+// as Quote, then Marks, and the records of records whose heading the shape has.
 // records are those of the registry, each { heading, fields,
 // what, check(text) }, which a module adds: check returns why the report breaks the record,
 // or null, and fields, which may be left out, lists the lines of the record that check covers,
@@ -151,6 +152,14 @@ function expected(plugin, agent, folders = [plugin], records = []) {
   // the heading of: its check reports what is missing, so no other check looks for them.
   const ours = records.filter((one) => shape.includes(one.heading));
   const covered = ours.flatMap((one) => one.fields || []);
+  // The first finding is the line after "Findings:" and the indented lines after it.
+  const finding = [];
+  const start = shape.indexOf('Findings:') + 1;
+  for (let at = start; start && at < shape.length && (at === start || /^\s/.test(shape[at]));
+    at += 1) {
+    const label = FINDING_FIELD.exec(shape[at]);
+    if (label) finding.push(label[1]);
+  }
   return {
     words,
     // A record that a module adds is a heading with a code block, no list.
@@ -163,6 +172,7 @@ function expected(plugin, agent, folders = [plugin], records = []) {
     filled,
     within,
     point: shape.some((line) => /^\s+Point:/.test(line)),
+    finding,
   };
 }
 
@@ -173,19 +183,29 @@ const ITEM = /^(?:\d+[.)]|[-*+])\s/;
 // its lines of all, the lines of a report with whether each is in a code block, and with gap
 // set on a line that has a blank line before it. An item starts with a number or a list mark
 // and no indent. A code block, its fences included, and any other line stay in the current
-// item. The list ends at a list of shape.lists, such as "Unverified:", a "Blocked:" line, a
-// last word of shape.words, or a heading with no indent after a blank line, such as a list of
-// sources. A quoted line such as "The draft says:" right after a line of a finding, or an
-// indented heading inside a finding, ends no list. "- none" is no finding.
+// item. The list ends at a list of shape.lists, such as "Unverified:", a "Blocked:" line or a
+// last word of shape.words. A heading with no indent after a blank line, such as
+// "Sources checked:" or "## Sources", ends the current finding when that finding is complete:
+// it has the last label of shape.finding, such as "Marks:", or is "- none". The lines after
+// such a heading are no finding, up to an item that starts with the first label of
+// shape.finding, such as "2. Quote:", which starts the next finding. A heading in a finding
+// that is not complete, such as a quoted line "Refund rules:", or an indented heading,
+// stays in the finding. "- none" is no finding.
 function findingItems(all, shape) {
   const at = all.findIndex((line) => line.text.trimEnd() === 'Findings:' && !line.fenced);
   if (at < 0) return [];
+  const labels = shape.finding || [];
+  const label = (text) => (FINDING_FIELD.exec(text) || [])[1];
+  // With no labels in shape, each finding is complete, and no item after a heading starts one.
+  const complete = (item) => !item || !labels.length || item[0].text.trim() === '- none' ||
+    item.some((line) => !line.fenced && label(line.text) === labels[labels.length - 1]);
   const items = [];
   let gap = false;
+  let outside = false;
   for (const line of all.slice(at + 1)) {
     const text = line.text.trimEnd();
     if (line.fenced) {
-      if (items.length) items[items.length - 1].push({ ...line, gap });
+      if (items.length && !outside) items[items.length - 1].push({ ...line, gap });
       gap = false;
       continue;
     }
@@ -194,9 +214,14 @@ function findingItems(all, shape) {
       continue;
     }
     if (shape.lists.includes(text) || text.startsWith('Blocked:') ||
-      shape.words.includes(text) || text === READ_HEADING || (gap && HEADING.test(text))) break;
-    if (ITEM.test(text)) items.push([{ ...line, gap }]);
-    else if (items.length) items[items.length - 1].push({ ...line, gap });
+      shape.words.includes(text) || text === READ_HEADING) break;
+    const opens = labels.length && label(text) === labels[0];
+    if (gap && (HEADING.test(text) || /^#{1,6}\s/.test(text)) && complete(items.at(-1))) {
+      outside = true;
+    } else if (ITEM.test(text) && (!outside || opens)) {
+      outside = false;
+      items.push([{ ...line, gap }]);
+    } else if (items.length && !outside) items[items.length - 1].push({ ...line, gap });
     gap = false;
   }
   return items.filter((item) => item.length > 1 || item[0].text.trim() !== '- none');
@@ -208,7 +233,7 @@ const fullAgent = (agent) => (short(agent) === agent ? '' : `\nThe agent is ${ag
 
 // pointLines checks that each finding of all has one "Point:" line outside a code block,
 // which passes the rules of the text of a point, as pointText checks them, on one line.
-// reviewing-drafts (SKILL.md:108-115: "Point: one sentence that a member reads") lists them.
+// reviewing-drafts (SKILL.md:110-123: "Point: one sentence that a member reads") lists them.
 function pointLines(all, shape, agent, agents, rules) {
   const findings = [];
   const whole = fullAgent(agent);

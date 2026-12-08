@@ -97,16 +97,16 @@ Decide from the marks, and read no draft:
 - `writer`, and a claim under "Unverified:": start the writer of that draft with it quoted.
   A review of that draft follows each such start, with one exception. After a start on
   claims alone, run `compare` on each draft of that output, as "Push only what changed"
-  lists. When the line of each is "Same as <type> version <N>.", the writer changed no
-  draft: start no review, and keep each claim.
+  lists. When the line of each is "Same as <type> version <N>.", the drafts are the same as
+  their newest version: start no review of that draft, and keep each claim.
 
 Start a reviewer at most three times per draft, as "Count the starts" lists. A start that
 fixes only its report does not count toward the agent's start limit. A `clean` report ends
 this section for that draft when it has no "Unverified:" item, or when you already started
-the writer of that draft with each claim that it lists. After the start that `starts`
-printed as the last, start no writer on a finding or a claim of a review, except as the
-next paragraph lists, and keep each claim, so a `clean` report also ends it. A writer's
-start for a check before a push, as "Check before each push" lists, is still allowed.
+a writer with each claim that it lists. After the start that `starts` printed as the last,
+start no writer on a finding or a claim of a review, except as the next paragraph lists, and
+keep each claim, so a `clean` report also ends it. A writer's start for a check before a
+push, as "Check before each push" lists, is still allowed.
 
 A finding marked `writer`, `no direction`, `no break` and `sentence` that is left after
 the last start gets no point. When no finding left fails a push, start each writer whose
