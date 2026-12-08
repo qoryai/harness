@@ -384,4 +384,6 @@ version exists and the targeted rows of the newest version (Test files, command 
   A check to drop is the check of a criterion that is removed or no longer planned as
   `Tests`. Quote these lines when your workflow lists passing the ids to an agent.
 
-When `changes` exits with 1, 2 or 3, end as "Failures" lists for the checks script.
+When `changes` exits with 2 or 3, end as "Failures" lists for the checks script. With 1,
+end as "Points" lists, with "The run stopped at the comparison of the criteria with the
+acceptance lock, because its format checks could not load."

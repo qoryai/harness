@@ -1723,8 +1723,15 @@ test('the skill: film todo with no accepted version ends the run with nothing fi
   // Catches: every exit 3 of film todo sent to Failures, though its first line ends the run.
   assert.ok(section('The order of the run').includes('With 3 and a first line that starts ' +
     'with "End the run, and film nothing: ", no version of the demo scenarios is accepted ' +
-    'yet: film nothing, withdraw nothing, and go to "The end". With any other exit of 1, 2 ' +
-    'or 3, end as "Failures" lists for the checks script.'));
+    'yet: film nothing, withdraw nothing, and go to "The end". With 2, or 3 with another ' +
+    'first line, end as "Failures" lists for the checks script.'));
+  // film todo exits 1 only when Node cannot load the checks script: a point, no fault.json.
+  assert.ok(section('The order of the run').includes('With 1, end as "Points" lists, with ' +
+    '"The run stopped at the list of demos to film, because its format checks could not ' +
+    'load."'));
+  // The session writes fault.json too, for a stop of the checks script.
+  assert.ok(section('What the session writes').includes('`<folder>/fault.json`, only for a ' +
+    'stop of the checks script'));
   // The line starts with the step that a person takes.
   assert.ok(section('The end').includes('"Accept the demo scenarios at their gate, or answer ' +
     'the open question about them, then run another round. No demo scenario was filmed, ' +

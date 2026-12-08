@@ -12074,6 +12074,31 @@ test('Failures: a stop of the checks script writes fault.json in place of points
     'verdict, and lets the session end.'));
 });
 
+test('Failures: an exit 1 of the checks script ends as Points, with no fault.json', () => {
+  // The fault of "Failures" covers only a refusal, a script that cannot run, and exits 2 and 3.
+  const skill = (name) => fs.readFileSync(path.join(MODULES, 'software-factory', 'skills', name,
+    'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  for (const [name, text] of [
+    ['running-a-software-workflow', 'When `changes` exits with 2 or 3, end as "Failures" lists ' +
+      'for the checks script. With 1, end as "Points" lists, with "The run stopped at the ' +
+      'comparison of the criteria with the acceptance lock, because its format checks could ' +
+      'not load."'],
+    ['workflow-review-changes', 'With 1, start no member, and end as "Points" lists, with "The ' +
+      'run stopped at the start of the reviewers, because the disk has no room for their ' +
+      'copies of the working folder." With 2 or more, end as "Failures" lists for the checks ' +
+      'script.'],
+    ['workflow-verify-a-ticket', 'With 1, end as "Points" lists, with "The run stopped at the ' +
+      'matrix of the verification, because its format checks could not load." With another ' +
+      'status other than 0, end as "Failures" lists for the checks script.'],
+    ['workflow-verify-a-ticket', 'With 1, end as "Points" lists, with "The run stopped at the ' +
+      'check of the verification before its push, because the verification that the run ' +
+      'wrote breaks its format rules." With 2 or 3, end as "Failures" lists for the checks ' +
+      'script.'],
+  ]) {
+    assert.ok(skill(name).includes(text), `${name}: ${text}`);
+  }
+});
+
 test('The end: a workflow runs verdict passed, unless qory.workflow.judges is false', () => {
   const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
     'utf8').replace(/\s+/g, ' ');

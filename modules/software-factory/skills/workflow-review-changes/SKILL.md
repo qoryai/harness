@@ -186,14 +186,18 @@ each other member starts only when a path of the change matches its paths.
    demo criterion for a screen change: ` or `Check the review for screen changes: `, and
    pass those lines, unchanged, to `acceptance-reviewer` after the path of the input file
    when step 3 starts it: they are the one thing that a reviewer gets besides that path.
-   With 1 and no such line, or with 2 or 3, end as "Failures" lists for the checks script.
+   With 2 or 3, end as "Failures" lists for the checks script. With 1 and no such line,
+   end as "Points" lists, with "The run stopped at the check of the screen changes, because
+   its format checks could not load."
 3. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`,
    with `<previous>` at the end. A member with an open finding in the file of `<previous>`
    starts, also when no path of the change matches its paths. Start each member of a
    `Start:` line in turn, each in the foreground. When panel prints a line "Run panel again
    with --after <n>", run it again with that `--after` after those members returned, and
    start the members of its `Start:` lines. A member of a `Skip:` line does not start. With
-   exit 1 or more, end as "Failures" lists for the checks script.
+   1, start no member, and end as "Points" lists, with "The run stopped at the start of the
+   reviewers, because the disk has no room for their copies of the working folder." With 2
+   or more, end as "Failures" lists for the checks script.
 
 Before each start, run `notes <agent> --files <paths>` and count the start, as "Starting
 agents" and "Count the starts" of `running-a-workflow` list, with `review-changes-1-<agent>`
