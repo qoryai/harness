@@ -21,6 +21,13 @@ const { shSpawn } = require('./sh-fakes.js');
 const composed = require('./composed-home.js');
 const { moduleDirs } = require('./module-dirs.cjs');
 const { pluginHome } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/plugin.cjs'));
+// The deny texts of reports-guard.cjs for a shell command, and a pattern of the first line of
+// each, so that a test reads the text that the guard has.
+const { HIDDEN_REASON, SHELL_REASON } = require(path.join(MODULES, 'core/hooks/reports-guard.cjs'));
+const firstOf = (reason) => new RegExp(`^${reason.split('\n')[0]
+  .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\n`);
+const SHELL_FIRST = firstOf(SHELL_REASON);
+const HIDDEN_FIRST = firstOf(HIDDEN_REASON);
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'checks-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -11932,7 +11939,7 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
     'cd /tmp/qory-artifacts/.reports', `${checks} report a .reports/a-1.md; rm .reports/end.json`,
     `node /tmp/fake/running-a-workflow/checks.cjs report a .reports/a-1.md`,
     `${checks} report a $(rm .reports/end.json)`]) {
-    assert.match(denied('shell', { command }), /^Write to \.reports\/ only through checks\.cjs\.\n/,
+    assert.match(denied('shell', { command }), SHELL_FIRST,
       command);
   }
   for (const command of [`${checks} report spec-reviewer /tmp/qory-artifacts/.reports/spec-reviewer-1.md`,
@@ -11970,7 +11977,7 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
     `node ${copy}/{checks,a}.cjs report a .reports/a-1.md`,
     `node ${copy}/[a]/checks.cjs report a .reports/a-1.md`]) {
     assert.match(denied('shell', { command }),
-      /^Write to \.reports\/ only through checks\.cjs\.\n/, command);
+      SHELL_FIRST, command);
   }
   const named = `node ${copy}/checks.cjs report a .reports/a-1.md \${QORY_RUN_ID}`;
   assert.equal(denied('shell', { command: named }), null);
@@ -11983,7 +11990,7 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
   }
   for (const tail of ['"x"(e:touch x:)', '"${x:=a}"']) {
     const command = `node ${copy}/checks.cjs report a .reports/a-1.md ${tail}`;
-    assert.match(denied('shell', { command }), /^Write to \.reports\/ only through checks\.cjs\.\n/,
+    assert.match(denied('shell', { command }), SHELL_FIRST,
       tail);
   }
   // Outside a run, and for any other tool, it denies nothing.
@@ -12002,7 +12009,6 @@ test('reports-guard denies a shell command that reaches .reports through a glob,
   for (const file of ['.reports/starts.json', 'a.md', 'src/b.md']) fs.writeFileSync(path.join(cwd, file), '{}');
   const shell = (command, from = cwd) => decide({ kind: 'shell', args: { command }, env: { ...env, HOME: cwd }, script,
     cwd: from });
-  const first = /^Leave \.reports\/ to checks\.cjs, and name other files with no `\$`, backtick, eval or glob\.\n/;
   for (const [command, part] of [
     ['cat .rep*/starts.json', 'The glob .rep*/starts.json matches .reports/starts.json.'],
     ['rm .r?ports/starts.json', 'The glob .r?ports/starts.json matches .reports/starts.json.'],
@@ -12024,8 +12030,8 @@ test('reports-guard denies a shell command that reaches .reports through a glob,
     ['cat ~/.rep*/starts.json', `The glob ~/.rep*/starts.json matches ${cwd}/.reports/starts.json.`],
   ]) {
     const reason = shell(command);
-    assert.match(reason || '', first, command);
-    assert.equal(reason.slice(reason.indexOf('\n') + 1), part, command);
+    assert.ok((reason || '').startsWith(HIDDEN_REASON), command);
+    assert.equal(reason.slice(HIDDEN_REASON.length), part, command);
     assert.ok(reason.split('\n')[0].length <= 100, command);
   }
   // ~+ reads as the working folder, ~- as OLDPWD, and a glob after another ~name is denied.
@@ -12060,7 +12066,7 @@ test('reports-guard denies a shell command that reaches .reports through a glob,
   }
   // The literal check keeps its reason.
   assert.match(shell('rm .reports/starts.json'),
-    /^Write to \.reports\/ only through checks\.cjs\.\n/);
+    SHELL_FIRST);
   // zsh reads a group in a word as a glob, with | between its alternatives, and a group at the
   // end of a word can be a qualifier.
   for (const command of ['cat .(r|x)eports/starts.json', 'cat (.r|.x)eports/starts.json',
@@ -12227,22 +12233,22 @@ test('each reports-guard adapter writes the deny of its runtime', () => {
   const file = '/tmp/qory-artifacts/.reports/end.json';
   const command = `rm ${file}`;
   assert.equal(guard('gemini', { tool_name: 'write_file', tool_input: { file_path: file } }).decision, 'deny');
-  assert.match(guard('gemini', { tool_name: 'run_shell_command', tool_input: { command } }).reason, /^Write to \.reports\/ only through/);
+  assert.match(guard('gemini', { tool_name: 'run_shell_command', tool_input: { command } }).reason, SHELL_FIRST);
   assert.deepEqual(guard('gemini', { tool_name: 'read_file', tool_input: { file_path: file } }), {});
   assert.equal(guard('copilot', { toolName: 'edit', toolArgs: JSON.stringify({ path: file }) }).permissionDecision, 'deny');
   assert.equal(guard('copilot', { toolName: 'apply_patch', toolArgs: `*** Update File: ${file}\n` }).permissionDecision, 'deny');
-  assert.match(guard('copilot', { toolName: 'bash', toolArgs: JSON.stringify({ command }) }).permissionDecisionReason, /^Write to \.reports\/ only through/);
+  assert.match(guard('copilot', { toolName: 'bash', toolArgs: JSON.stringify({ command }) }).permissionDecisionReason, SHELL_FIRST);
   assert.deepEqual(guard('copilot', { toolName: 'bash', toolArgs: JSON.stringify({ command: 'ls' }) }), {});
   // write_bash types text into a running shell: each string argument counts as a command.
   for (const toolName of ['write_bash', 'write_powershell']) {
     assert.match(guard('copilot', { toolName, toolArgs: JSON.stringify({ shellId: '1', input: `${command}\n` }) })
-      .permissionDecisionReason, /^Write to \.reports\/ only through/);
+      .permissionDecisionReason, SHELL_FIRST);
     assert.deepEqual(guard('copilot', { toolName, toolArgs: JSON.stringify({ shellId: '1', input: 'ls\n' }) }), {});
   }
   assert.equal(guard('cursor', { hook_event_name: 'preToolUse', tool_name: 'Write', tool_input: { file_path: file } }).permission, 'deny');
   const shell = guard('cursor', { hook_event_name: 'beforeShellExecution', command });
   assert.equal(shell.permission, 'deny');
-  assert.match(shell.agent_message, /^Write to \.reports\/ only through/);
+  assert.match(shell.agent_message, SHELL_FIRST);
   assert.equal(guard('cursor', { hook_event_name: 'preToolUse', tool_name: 'Write', tool_input: { file_path: '/w/a.md' } }),
     null);
   // Each adapter passes the working folder of the call from its input, from which a glob expands.
@@ -12272,7 +12278,7 @@ test('each reports-guard adapter writes the deny of its runtime', () => {
   }
   for (const command of ['npm test', 'git status', 'ls src']) assert.doesNotMatch(command, matcher, command);
   assert.match(guard('cursor', { hook_event_name: 'beforeShellExecution', command: 'cat $d/.rx' }).agent_message,
-    /^Leave \.reports\/ to checks\.cjs/);
+    HIDDEN_FIRST);
   assert.equal(guard('cursor', { hook_event_name: 'beforeShellExecution', command: 'ls *.md' }), null);
   assert.equal(guard('cursor', { hook_event_name: 'beforeShellExecution', command: 'grep -n "foo$" src/b.rs' }), null);
 });
