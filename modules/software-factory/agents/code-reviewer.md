@@ -87,7 +87,7 @@ the code:
   change does not meet as a `blocking` finding whose `point` quotes the words of the member,
   such as "The change does not meet the feedback "Write Okay on the button": the button
   still reads "OK"." Its proof is a `failing input`: the file and line that the point is
-  about, and what they hold. A point that the change does not meet breaks what the work item
+  about, and the text at that line. A point that the change does not meet breaks what the work item
   asks for.
 - Confirm that each text value that the change changes in a code file is text that a person
   reads, and not a key, an address, a selector, a test id or a query. Grep the copy for the

@@ -741,8 +741,35 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   points: [okay, { ...ASK, id: 'p2', question: 'q1' }] };
   const question = { ...clone(Q5), id: 'q1',
     about: { type: 'feedback', name: 'main', item: 'p2' } };
-  const notes = [FIX_NOTE, ASK_NOTE];
-  passes(check(data, { notes, types: fast, questions: [question] }));
+  const BEHAVIOUR_NOTE = note('gd_3', 'move', 'Make the button send the order twice.');
+  const notes = [FIX_NOTE, ASK_NOTE, BEHAVIOUR_NOTE];
+  // feedback open prints the three notes as sources on an item with no criteria.
+  assert.deepEqual(sourcesIn(open(store(fast), notes)).map((one) => one.id),
+    ['gd_1', 'gd_2', 'gd_3']);
+  // In a run with the fix note and the question note, the fix and the question pass the
+  // check of feedback, of their question and of the push.
+  const two = [FIX_NOTE, ASK_NOTE];
+  passes(check(data, { notes: two, types: fast, questions: [question] }));
+  const root = store(fast);
+  write(path.join(root, 'feedback.json'), data);
+  write(path.join(root, 'questions.json'), { questions: [question] });
+  passes(run(root, two, ['check', 'questions', path.join(root, 'questions.json')]));
+  passes(push({ ...data, points: data.points.map((one) => ({ ...one, reply: 'The run ' +
+    'builds it.' })) }, { notes: two, types: fast }));
+  // With the behaviour note open too, no draft without it passes: the run pushes nothing.
+  fails(check(data, { notes, types: fast, questions: [question] }),
+    'Add the source gd_3 to feedback.json.');
+  // The behaviour note ends the run with the run_again point of the one section for it, whose
+  // text passes the check of the text of a point with a reason on what the product does.
+  const { pointCheck, pointRules } = require(path.join(CORE, 'types/points.cjs'));
+  const found = [];
+  pointCheck({ did() {}, find: (line) => found.push(line) }, {
+    text: 'The feedback "Make the button send the order twice" is not a text that the product ' +
+      'shows: the button would then send each order twice.', action: 'run_again',
+    fix: 'Pick Switch to Standard to build this change on the Standard track, because the ' +
+      'Fast track is only for a text that the product shows.' }, 1, new Set(), new Set(),
+  pointRules(registry.loadRegistry(path.join(MODULES, 'core'))));
+  assert.deepEqual(found, []);
   // No point is a criterion change, and a question is about a point, not a criterion.
   fails(check(CASE, { types: fast }),
     'Set the sort of point p2 to fix or question.');

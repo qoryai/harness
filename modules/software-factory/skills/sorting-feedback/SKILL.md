@@ -210,8 +210,8 @@ proposal. Then pick the first sort that fits each point:
    as another wording of a text of the change.
 3. Any other point is outside the fast track: a change of another kind, or a change of what
    the product does, such as a label that code compares. Write no file, and report the line
-   "Blocked: outside the fast track:" as the agent's "Expected output" lists. Its reason
-   names what is not of the kind, or what the product would do differently.
+   "Blocked: outside the fast track:" as the agent's "Expected output" lists. In its reason,
+   write what is not of the kind, or what the product would do differently.
 
 ## Check list
 
