@@ -6218,11 +6218,11 @@ test('process.yaml describes Build and its approval as approved', () => {
     'Agents plan the change and write acceptance checks that fail on the code as it is. Then ' +
       'they change the code and review it, in at most 3 rounds. Before ' +
       'each review, the full test suite runs. The stage ends with a build report. When the ' +
-      'review is clean, or a member accepts an escalation, Qory Apiary sends the change for ' +
-      'review to the destination you connect. On the Fast track, one session makes the ' +
-      'change and one short review reads it, in at most 2 rounds.',
-    'Build sends the change to each repository for review. A member reviews it there and ' +
-      'merges it. The stage ends when the destination has the change for each repository.',
+      'review is clean, or a member accepts an escalation, Qory Apiary sends the change to ' +
+      'the destination you connect, as still being worked on. On the Fast track, one session ' +
+      'makes the change and one short review reads it, in at most 2 rounds.',
+    'Here the change is handed over for review in each repository. A member reviews and ' +
+      'merges it there. The stage ends when every repository has the change.',
   ]);
   // The maintainers' doc of the process and the CHANGELOG say the same of Build's approval as
   // the template, and send the change after that approval, as Build's description has it.
