@@ -8431,7 +8431,7 @@ test('report-build: ## Replies has a row for each point of feedback after the fi
 // A point fixed on the fast track, then a switch to Standard: the revert of the switch takes the
 // fix back, so the Standard build report lists the point as not built, and feedback points
 // lists it again for implement-changes.
-test('report-build and feedback points: a done revert after a point's fix opens the point', () => {
+test('report-build and feedback points: a done revert after a fix opens its point again', () => {
   const { dir, start, ledger } = buildRepo();
   const fast = (id, kind, extra) => ({ ...ledger.steps[0], id, kind,
     workflow: 'make-a-small-change', base: start, commit: start, ...extra });
