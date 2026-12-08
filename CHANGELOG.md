@@ -2459,9 +2459,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Release's stage description in `process.yaml` of software-factory no longer says "draft":
   Build sends the change to each repository for review, and a member reviews it there and
   merges it.
-- `.github/workflows/check.yml` builds qory, and reads its contracts, at `86a40e85`, in
+- `.github/workflows/check.yml` builds qory, and reads its contracts, at `bedd06bc`, in
   place of `d5a9b169`: a qory that writes `outputs.json`, reads `fault.json`, allows the
-  check writer's listing and search forms and takes `audience` on an artifact type.
+  check writer's listing and search forms, takes `audience` on an artifact type, takes
+  `hands_over` on a stage, and stores a `pull-request` with no `draft`.
 - On the fast track, Build sorts a member's feedback before it changes the code, as on the
   standard track. `triage-review` runs on new feedback on both tracks, and on a fast-track
   item the triager sorts each point by the kind of `## Track` of the approved version of the
