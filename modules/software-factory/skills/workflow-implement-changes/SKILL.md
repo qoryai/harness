@@ -351,7 +351,9 @@ built in the next round, from the changed plan.
    ```
 
    Then run `step end plan done`, as "The build ledger" lists, with the planner's last
-   report and the version that the push stored.
+   report, the version that the push stored, and one `--attempt <agent>,planner,thinking`
+   per start of the planner in this section, the last 3 when it started more than 3 times,
+   where `<agent>` is the name of ${qory:agents/planner} without the prefix of the runtime.
 8. When a `deliverable:` or `fix:` step of this session ended done, do "The submission".
    Write no `points.json`, run no verdict command, and do no later step: `review-changes`
    runs next, and the next round builds the step.

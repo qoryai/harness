@@ -1029,7 +1029,7 @@ test('the session ends a step failed after its third red attempt, and starts no 
   const four = call('step', 'end', id, 'failed', '--report', last,
     ...[...attempts, DEVELOPER].flatMap((one) => ['--attempt', one]));
   assert.equal(four.status, 2, four.out + four.err);
-  assert.match(four.out + four.err, /Give --attempt at most 3 times, once per agent start\./);
+  assert.match(four.out + four.err, /Give --attempt at most 3 times: one per start of the step's writer, for its last 3 starts\./);
   const failed = call('step', 'end', id, 'failed', '--report', last,
     ...attempts.flatMap((one) => ['--attempt', one]));
   assert.equal(failed.status, 0, failed.out);

@@ -91,8 +91,10 @@ of a run whose input file has no `target`.
    <qory> artifact push build-plan <folder>/build-plan.md
    ```
 
-8. Run `step end plan done`, as "The build ledger" lists, with the planner's last report
-   and the version that the push stored.
+8. Run `step end plan done`, as "The build ledger" lists, with the planner's last report,
+   the version that the push stored, and one `--attempt <agent>,planner,thinking` per start
+   of the planner, the last 3 when it started more than 3 times. `<agent>` is the name of
+   ${qory:agents/planner} without the prefix of the runtime, such as `build-planner`.
 9. Do "The end".
 
 ## The revert of a Fast track attempt

@@ -237,13 +237,17 @@ with 2, 3 or 4 otherwise, end as "Failures" lists for the checks script.
      its writer and a new review, as your workflow lists for a finding marked `break`.
 4. After the step, run `checks.cjs step end <id> done`, or `failed` when the step failed.
    Add `--report <file>` with the agent's last report under `.reports`, one
-   `--attempt <agent>,<role>,<tier>` per agent start, where `<agent>` is the agent's name
-   without the prefix of the runtime, such as `software-developer` for
-   `harness:software-developer`, one
+   `--attempt <agent>,<role>,<tier>` per start of the step's writer, as your workflow writes
+   it out, where `<agent>` is the agent's name without the prefix of the runtime, such as
+   `software-developer` for `harness:software-developer`, one
    `--pushed <type>/<name>/<version>` per version the step stored, and, for a step
-   `script:`, `--script-sha256 <sha256>`. `step end` adds the model of each start: the
-   `model:` of the agent file, else the `model` of the session's `settings.json`; on Codex,
-   the `model` of `agents/<agent>.toml`, else of `config.toml`; else `unknown`. When
+   `script:`, `--script-sha256 <sha256>`. The writer is the agent that writes the step's
+   file or change, such as the planner of `plan`. A start of an explorer or a reviewer adds
+   no `--attempt`, and neither does a start that only fixes its report. `step end` takes at
+   most 3 `--attempt`: when the writer started more than 3 times, give the last 3.
+   `step end` adds the model of each start: the `model:` of the agent file, else the `model`
+   of the session's `settings.json`; on Codex, the `model` of `agents/<agent>.toml`, else of
+   `config.toml`; else `unknown`. When
    `step end done` exits with 1, the step made an edit that no commit of the step has, the
    step's file has no passing review, the report has a list `Left out:` that `report-build`
    cannot read, or the report of a fix of a finding `fix:f<n>` has no line `Reply:`. The

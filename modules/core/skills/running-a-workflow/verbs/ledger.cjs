@@ -698,7 +698,8 @@ function endOptions(ledger, rest) {
     }
   }
   if (options.attempts.length > MAX_ATTEMPTS) {
-    return { wrong: `Give --attempt at most ${MAX_ATTEMPTS} times, once per agent start.` };
+    return { wrong: `Give --attempt at most ${MAX_ATTEMPTS} times: one per start of the step's ` +
+      `writer, for its last ${MAX_ATTEMPTS} starts.` };
   }
   if (options.pushed.length > MAX_PUSHED) {
     return { wrong: `Give --pushed at most ${MAX_PUSHED} times, once per version.` };
