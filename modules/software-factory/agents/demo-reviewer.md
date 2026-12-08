@@ -92,4 +92,5 @@ Blocked: <the path or skill, and why>
 - Only `blocked` has the "Blocked:" line, and it has no step line.
 - Put any other line, such as a list of sources, before the last line.
 
-Your report has at most about 2,000 tokens, counted as 8,000 bytes.
+Your report has at most about 2,000 tokens, counted as 8,000 bytes. Aim at 6,000 bytes, such as
+80 lines of 75 characters: the check counts the bytes only after you return.

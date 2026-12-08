@@ -67,6 +67,9 @@ you need:
 - `review-comments/main/v<N>/review-comments.json`: the members' review comments, such as on
   the draft that the questions rest on, and the replies.
 
+When a search shows no text for a match, the line of that match is too long to print, as in a
+JSON file written on one line or a minified file: read that file with Read instead.
+
 ## Change only what a word concerns
 
 When you draft an artifact that has a newest version, the run copies each file of that

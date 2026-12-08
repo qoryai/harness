@@ -146,5 +146,6 @@ note:". Keep the lines of "Version note:" within 4000 characters, the limit
 of a version's note in Qory Apiary. Put any other line, such as a list of sources, before
 the last line.
 
-Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with
-one path per line, each item `- <path>` with no space in the path, does not count.
+Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with one
+path per line, each item `- <path>` with no space in the path, does not count. Aim at 6,000
+bytes, such as 80 lines of 75 characters: the check counts the bytes only after you return.

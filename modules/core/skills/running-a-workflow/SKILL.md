@@ -42,7 +42,9 @@ reviewer paths and values, never a summary or your reasoning.
 
 Pass each agent at each start the limit of its report: at most about 2,000 tokens, counted
 as 8,000 bytes. Only the list "Files:" with one path per line, each item `- <path>`, is
-left out. A longer report fails the report check, as "Check each report" lists.
+left out. A longer report fails the report check, as "Check each report" lists. Pass the aim
+too: "Aim at 6,000 bytes, such as 80 lines of 75 characters: the check counts the bytes only
+after you return."
 
 Give the writer, the questions writer and the questions reviewer `stage.id` at each start,
 as the id of the run's stage, because the first round of a stage lasts until a person

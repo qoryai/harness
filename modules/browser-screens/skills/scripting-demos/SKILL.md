@@ -14,10 +14,11 @@ of the build.
 
 `workflow-implement-changes` loads this skill when `demo check` lists a scenario with no
 demo script, or prints a fault of a script. Its words `<qory>`, `<folder>`, `<inputs>` and
-`<skill folder>/checks.cjs` mean here what they mean there. `<skill folder>/checks.cjs` is
-the checks script of `running-a-workflow`. Run each call of `preflight` and `demo run` with a
-tool timeout of at least 600 s, as "Tool timeouts" of `running-checks` states, and run no other
-command in the same call.
+`<skill folder>/checks.cjs` mean here what they mean there. `<skill folder>` is the folder
+of the skill `running-a-workflow`, not the folder of this skill: put `running-a-workflow` in
+place of the last name of the folder that your runtime states for this skill. Run each call
+of `preflight` and `demo run` with a tool timeout of at least 600 s, as "Tool timeouts" of
+`running-checks` states, and run no other command in the same call.
 
 Give the line "Working folder: read" at each start of `check-reviewer`, whatever its reason:
 the checkout is the target also of a run whose input file has no `target`.

@@ -160,14 +160,28 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
   }
   assert.match(agent('check-reviewer'), /\ntools: Read, Grep, Glob, Skill, Write\n/);
   const writer = agent('acceptance-check-writer');
-  // The writer lists, searches and reads with Glob, Grep and Read, so its shell runs only the
-  // checks script.
-  assert.match(writer, /\ntools: Read, Grep, Glob, Skill, Write, Edit, Bash\n/);
-  says(section(writer, 'Guardrails'), 'You run no `ls`, `grep` or `find`, and list no links: you ' +
-    'list, search and read with Glob, Grep and Read.');
+  // Claude Code removes Glob and Grep from an agent that also lists Bash, so the writer lists
+  // no Glob or Grep. It reads with Read and lists and searches with three shell forms, which
+  // the allow list of qory for the check-writer session matches byte for byte.
+  assert.match(writer, /\ntools: Read, Skill, Write, Edit, Bash\n/);
+  const forms = ['ls -a <folder>', "find <folder> -name '<pattern>'",
+    'grep -r -n -I --exclude-from=$QORY_HARNESS_HOME/modules/core/skills/run-artifacts/' +
+      "secret-files.txt -- '<word>' <folder>"];
+  assert.deepEqual(fenced(section(writer, 'Guardrails')).split('\n'), forms);
+  says(section(writer, 'Guardrails'), 'and these three forms, which list a folder, find files ' +
+    'by name and search files for a word. Run one plain command in each call, with a folder of ' +
+    'the target as `<folder>`:');
+  says(section(writer, 'Guardrails'), 'These three forms replace each shell form that a skill ' +
+    'you load lists to list, search or read files, such as the forms of `run-artifacts` and ' +
+    '`exploring-code`. You read files with Read, and list no links.');
+  assert.doesNotMatch(writer, /\bGlob\b|\bGrep\b|You run no `ls`/);
+  // The file that the grep form reads keeps files with secrets out of a search.
+  assert.equal(read(ROOT, 'modules/core/skills/run-artifacts/secret-files.txt'), '.env*\n');
   assert.doesNotMatch(writer, /`find`[^.]*lists the links|the `find` of `exploring-code`/);
   // exploring-code, which the writer loads, keeps the shell forms for an agent without them.
   const explore = read(SOFTWARE, 'skills/exploring-code/SKILL.md');
+  says(explore, 'When your guardrails list the only shell forms that you run to list and ' +
+    'search files, use those forms in place of each shell form of both skills.');
   says(explore, 'An agent with Glob lists with Glob, also when it has a shell, and runs no ' +
     '`ls`; with a shell it runs `find` only to list the links, as above. An agent with no ' +
     'shell, or whose guardrails leave out this `find`, lists no links.');
@@ -187,6 +201,30 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
   says(section(writer, 'Guardrails'), 'below a folder of the check scope of that row, which is ' +
     'its Check path, and each folder of its Files that is the first folder of the Check path ' +
     'or lies below it');
+});
+
+// Claude Code removes Glob and Grep from an agent that also lists Bash, unless the session is
+// started with them named: in a run, the check writer listed all three, and its Glob call
+// failed with "No such tool available".
+test('no agent lists Bash together with Glob or Grep', () => {
+  const { moduleDirs } = require('./module-dirs.cjs');
+  let agents = 0;
+  for (const { folder } of moduleDirs(path.join(ROOT, 'modules'))) {
+    const dir = path.join(folder, 'agents');
+    if (!fs.existsSync(dir)) continue;
+    for (const file of fs.readdirSync(dir).filter((name) => name.endsWith('.md'))) {
+      const line = /^tools: (.*)$/m.exec(read(dir, file));
+      assert.ok(line, `${file} has no tools key`);
+      agents += 1;
+      const tools = line[1].split(/,\s*/);
+      if (!tools.includes('Bash')) continue;
+      for (const tool of ['Glob', 'Grep']) {
+        assert.ok(!tools.includes(tool), `Remove ${tool} from the tools key of ${file}: an ` +
+          'agent with Bash gets no Glob or Grep, so it lists and searches with its shell.');
+      }
+    }
+  }
+  assert.ok(agents > 30, `${agents} agents`);
 });
 
 test('the stack names the step manifest that qory runs before the session of Verify', () => {

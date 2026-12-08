@@ -187,10 +187,12 @@ record" for `decision-record`, "mockups" for `mockup`, "demo scenarios" for
 ## The build ledger
 
 In a Build session, these steps add to "What you do" of `running-a-workflow`. Run each
-command with `<skill folder>/checks.cjs`, the checks script of `running-a-workflow`. When it
-exits 3 with a first line "Run <verb> again after the other call finishes", another call
-held the ledger: when that call has ended, run the same command again, once. When it exits
-with 2, 3 or 4 otherwise, end as "Failures" lists for the checks script.
+command with `<skill folder>/checks.cjs`. `<skill folder>` is the folder of the skill
+`running-a-workflow`, not the folder of this skill: put `running-a-workflow` in place of the
+last name of the folder that your runtime states for this skill. When the script exits 3
+with a first line "Run <verb> again after the other call finishes", another call held the
+ledger: when that call has ended, run the same command again, once. When it exits with 2, 3
+or 4 otherwise, end as "Failures" lists for the checks script.
 
 1. After the artifact pull, and before the first step, run `checks.cjs resume` once. A line
    "Run <id> again" names a step whose session stopped while it ran: that step runs again.

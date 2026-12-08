@@ -19,6 +19,10 @@ When your runtime offers no way to load a skill, read each `SKILL.md` where your
 lists it. When one of the three cannot be loaded, push nothing and end with "The run could
 not load the rules it needs, so it pushed no build plan."
 
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill: put `running-a-workflow` in place of the last name of the folder that your runtime
+states for this skill.
+
 Give the line "Working folder: read" at each start of the code explorer, the planner, the
 plan reviewer and the questions writer, whatever its reason: the checkout is the target also
 of a run whose input file has no `target`.

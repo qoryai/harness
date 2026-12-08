@@ -34,6 +34,10 @@ in a run, and in `.qory/artifacts` outside one, run
 ]
 ```
 
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill: put `running-a-workflow` in place of the last name of the folder that your runtime
+states for this skill.
+
 A turn with text and no tool call ends a headless run, so write each report in the turn of
 your next tool call.
 

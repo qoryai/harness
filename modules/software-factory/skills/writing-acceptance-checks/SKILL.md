@@ -79,7 +79,9 @@ does, and writes the exit as `failed_with`.
 ## The run on the start commit
 
 The checkout is at the start commit, with your checks added and no other change. Run each
-check with the checks script of `running-a-workflow`:
+check with the checks script of `running-a-workflow`. `<skill folder>` is the folder of the
+skill `running-a-workflow`, not the folder of this skill: put `running-a-workflow` in place of
+the last name of the folder that your runtime states for this skill.
 
 ```
 <skill folder>/checks.cjs run targeted <path> --inputs <input file>

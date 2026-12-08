@@ -6348,6 +6348,57 @@ test('report: each agent of the modules has a shape that the script reads', () =
     'verification-reviewer');
 });
 
+// A skill or agent that writes `<skill folder>/` means the folder of running-a-workflow. In a
+// run, a session that read `<skill folder>` as the folder of the skill it followed ran
+// checks.cjs from a folder that has none, and the call failed with "not found".
+test('each module file that uses <skill folder>/ says once that it is running-a-workflow', () => {
+  const sentence = '`<skill folder>` is the folder of the skill `running-a-workflow`, not the ' +
+    'folder of ';
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(file);
+      else if (entry.name.endsWith('.md')) files.push(file);
+    }
+  };
+  for (const { folder } of moduleDirs(MODULES)) {
+    for (const kind of ['agents', 'skills']) {
+      if (fs.existsSync(path.join(folder, kind))) walk(path.join(folder, kind));
+    }
+  }
+  const own = path.join(MODULES, 'core/skills/running-a-workflow') + path.sep;
+  let users = 0;
+  for (const file of [...new Set(files)]) {
+    const text = fs.readFileSync(file, 'utf8');
+    if (file.startsWith(own) || !text.includes('<skill folder>/')) continue;
+    users += 1;
+    const flat = text.replace(/\s+/g, ' ');
+    assert.equal(flat.split(sentence).length - 1, 1,
+      `${path.relative(MODULES, file)}: state once "${sentence}..."`);
+    assert.doesNotMatch(flat, /is the checks script of `running-a-workflow`/,
+      path.relative(MODULES, file));
+  }
+  assert.equal(users, 18);
+});
+
+// Grep prints no text for a match on a line that is too long: in runs, an agent searched a
+// questions.json written on one line and got only "[Omitted long matching line]".
+test('reading-the-work and reviewing-drafts read a file with Read when a search shows no text',
+  () => {
+    const rule = 'When a search shows no text for a match, the line of that match is too long ' +
+      'to print, as in a JSON file written on one line or a minified file: read that file with ' +
+      'Read instead.';
+    const flat = (file) => fs.readFileSync(path.join(MODULES, 'core/skills', file, 'SKILL.md'),
+      'utf8').replace(/\s+/g, ' ');
+    const work = flat('reading-the-work');
+    assert.ok(work.slice(work.indexOf('## The newest artifacts'),
+      work.indexOf('## Change only what a word concerns')).includes(rule), 'reading-the-work');
+    const drafts = flat('reviewing-drafts');
+    assert.ok(drafts.slice(drafts.indexOf('## The order of a review'),
+      drafts.indexOf('## Sentence rules')).includes(rule), 'reviewing-drafts');
+  });
+
 // An agent reads the size limit of its report in its file: in a run, the main session passed
 // the limit at 2 of 15 starts, and the code explorer, whose file had no number, wrote 12,934
 // bytes, then 8,381. A writer's list "Files:" does not count, as reportBytes of
@@ -6359,6 +6410,10 @@ test('report: each agent with a text report states its size limit in Expected ou
     `counted as ${(REPORT_TOKENS * 4).toLocaleString('en-US')} bytes.`;
   const files = 'The list "Files:", with one path per line, each item `- <path>` with no space ' +
     'in the path, does not count.';
+  // The agent cannot count the bytes of its report, and the check runs only after it returns:
+  // a code explorer wrote 8,364 bytes. An aim of 6,000 bytes leaves room.
+  const aim = 'Aim at 6,000 bytes, such as 80 lines of 75 characters: the check counts the bytes ' +
+    'only after you return.';
   const dirs = moduleDirs(MODULES);
   const folders = dirs.map(({ folder }) => folder);
   let agents = 0;
@@ -6374,6 +6429,8 @@ test('report: each agent with a text report states its size limit in Expected ou
       const agent = file.replace(/\.md$/, '');
       const words = output[1].replace(/\s+/g, ' ');
       assert.ok(words.includes(limit), `${agent}: add "${limit}" to ## Expected output`);
+      assert.ok(words.includes(limit) && words.indexOf(aim, words.indexOf(limit)) !== -1,
+        `${agent}: add "${aim}" after "${limit}"`);
       const listed = expected(folder, agent, folders).lists.includes('Files:');
       assert.equal(words.includes(files), listed, listed
         ? `${agent}: add "${files}" to ## Expected output, because its report has "Files:"`
@@ -6381,6 +6438,10 @@ test('report: each agent with a text report states its size limit in Expected ou
     }
   }
   assert.equal(agents, 29);
+  // The session passes the limit and the aim at each start.
+  const session = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
+    'utf8').replace(/\s+/g, ' ');
+  assert.ok(session.includes(`Pass the aim too: "${aim}"`));
 });
 
 // ---- Time and size ------------------------------------------------------------------------
