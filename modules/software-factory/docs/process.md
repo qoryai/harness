@@ -58,7 +58,7 @@ nothing. In a stage with `shared_run: true`, each session counts from its start.
 
 With no such feedback, or on the fast track, Qory Apiary passes over the loop and counts no
 round. `triage-review` records `passed` and the sequence goes on
-(`skills/workflow-triage-review/SKILL.md:44`, `:93`), or it ends with `escalate` and its
+(`skills/workflow-triage-review/SKILL.md:45`, `:94`), or it ends with `escalate` and its
 points, as "Failures" of `running-a-workflow` lists
 (`skills/workflow-triage-review/SKILL.md:12`).
 The session records no `changes-requested`: in a loop of 1 round, that verdict or a run
@@ -97,7 +97,7 @@ the work item has `demo-scenarios`, then `verify-a-ticket`, then `review-verific
 `{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:163`, `:168`). When either
 entry ends `changes-requested`, Qory Apiary returns the work item to Build, at its first
 entry. `capture-demos` ends so after a setup fault
-(`skills/workflow-capture-demos/SKILL.md:197`). Qory Apiary counts the returns of each
+(`skills/workflow-capture-demos/SKILL.md:200`). Qory Apiary counts the returns of each
 entry apart, so each returns the work item at most 2 times. At the third
 `changes-requested` of the same entry, the stage escalates with the cause `return_limit`.
 
@@ -111,7 +111,7 @@ no return for Request changes.
 The note stays open until Verify's gate has an approval after it. On the fast track, Build
 then runs the loop of the small change from round 1, and `make-a-small-change` reads the
 member's note in `notes` of `work-item show`
-(`skills/workflow-make-a-small-change/SKILL.md:56-58`).
+(`skills/workflow-make-a-small-change/SKILL.md:59-61`).
 
 ## The fast track
 
@@ -126,7 +126,7 @@ is `{track: fast-track}`.
   `when`: at most 2 rounds of `make-a-small-change` and `review-a-small-change`
   (`process.yaml:100-111`). The condition of a loop is a key of its entry, beside `loop`. A
   clean review leaves the loop. A second review with a blocking finding open ends
-  `changes-requested` (`skills/workflow-review-a-small-change/SKILL.md:87-89`), and the
+  `changes-requested` (`skills/workflow-review-a-small-change/SKILL.md:90-92`), and the
   stage ends with `round_limit`, for a member.
 - `plan-the-build`, `write-acceptance-checks` and the loop of `triage-review` have
   `unless` (`process.yaml:90-99`). A fast-track Build runs none of the three, also when the
@@ -143,7 +143,7 @@ is `{track: fast-track}`.
 - If a work item on the fast track has demo scenarios, `capture-demos` runs and films each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate
-  (`skills/workflow-capture-demos/SKILL.md:48-58`, `:242-243`).
+  (`skills/workflow-capture-demos/SKILL.md:51-61`, `:245-246`).
 
 ## Gates and approvals
 

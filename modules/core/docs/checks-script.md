@@ -40,7 +40,7 @@ but `.notes/` has no guard, so the SHA-256 shows when an agent changed a notes f
 (`preparation.TempStore` in qory).
 
 When `versions.cjs copy` fails, the writer copies the files with Read and Write
-(`modules/core/skills/reading-the-work/SKILL.md:82-84`). Such a copy can differ from the
+(`modules/core/skills/reading-the-work/SKILL.md:85-87`). Such a copy can differ from the
 version in a byte, such as a line end, so the run may then push a version with no change
 that a member sees.
 
