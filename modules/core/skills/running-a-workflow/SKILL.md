@@ -459,16 +459,16 @@ entry `{type, required, schema}` for each output, `[]` for none. `qory.outbox` o
 that folder and writes each output to `<outbox>/<type>/<type>.json`, such as
 `<outbox>/reply/reply.json`. The check reads those files and finds:
 
-- an `outputs.json` that is malformed: it is no list, an entry is no object, a `type` is
-  no name of lower-case letters, digits and hyphens, a `required` is not `true` or
-  `false`, or a `schema` is neither an object nor null;
 - an `inputs.json` that exists and is no JSON object ("Fix the inputs file of the run.");
   an `inputs.json` that exists beside an `outputs.json` that is missing, is a link or no
-  regular file, has more than 1 MiB, or is no JSON ("Fix the outputs file of the run.");
-  and a stage that declares an output while `qory.outbox` is present and is not an
-  absolute path ("Set qory.outbox in the inputs file ..."). The setup of the run must fix
-  these; no output file does. So with `qory.outbox` an absolute path, a missing or unreadable
-  `outputs.json` stops the run at the first check: the hook writes `<outbox>/fault.json`
+  regular file, has more than 1 MiB, is no JSON, or is malformed: it is no list, an entry
+  is no object, a `type` is no name of lower-case letters, digits and hyphens, a `required`
+  is not `true` or `false`, or a `schema` is neither an object nor null ("Fix the outputs
+  file of the run."); and a stage that declares an output while `qory.outbox` is present
+  and is not an absolute path ("Set qory.outbox in the inputs file ..."). The setup of the
+  run must fix these; no output file does, and the session writes no `outputs.json`. So
+  with `qory.outbox` an absolute path, an `outputs.json` that is missing, unreadable or
+  malformed stops the run at the first check: the hook writes `<outbox>/fault.json`
   itself, and the session ends. A `qory.outputs` in `inputs.json` counts for nothing. With
   no `inputs.json`, the check reads no `outputs.json` and finds nothing;
 - a link in the outbox folder, in the folder above it, or in the folder of the type, with
@@ -491,7 +491,7 @@ that folder and writes each output to `<outbox>/<type>/<type>.json`, such as
   prints it.
 
 A run with no `qory.outbox` has no outbox, and the check reads no output file; a malformed
-`outputs.json` is a finding there too. A missing output file is no finding, also for a
+`outputs.json` is a finding of the setup there too. A missing output file is no finding, also for a
 required output. When a `schema` is null, the type has no JSON Schema, and the check applies
 none to its file and finds no member that qory sets or fills.
 

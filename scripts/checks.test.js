@@ -11871,8 +11871,8 @@ test('end: a fault.json that breaks its form is a finding until the third check'
     passes(last);
     assert.match(last.lines.at(-1), /: 1 finding; check 3 of 3, so the run stops: wrote it to the outbox, and the session ends with no verdict\.$/);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')), {
-      reason: 'The run stopped on a fault of the platform, and the reason that it wrote for ' +
-        'the stop breaks its form.' });
+      reason: 'The run stopped at the end check, because the fault.json that the session ' +
+        'wrote breaks its form, so the reason of the stop is lost.' });
     assert.deepEqual(verdicts(args), []);
     assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
   }
@@ -11886,8 +11886,8 @@ test('end: an outputs.json that the setup left missing stops the run with fault.
   assert.match(result.out, /^Fix the outputs file of the run\.\n\s+There is no outputs\.json /m);
   assert.match(result.lines.at(-1), /so the run stops: wrote fault\.json in the outbox, and the session ends with no verdict\.$/);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')), {
-    reason: 'The run stopped at the end check of its outputs, because the outputs.json beside ' +
-      'its inputs file cannot be used: there is no outputs.json beside the inputs file.' });
+    reason: 'The run stopped at the end check of its outputs, because there is no ' +
+      'outputs.json beside the inputs file.' });
   assert.deepEqual(verdicts(args), []);
   assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
   // The next end check reads that fault.json and lets the session end.

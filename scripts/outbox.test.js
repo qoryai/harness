@@ -263,7 +263,8 @@ function setupOf(one, file) {
 }
 
 // stops asserts that the end check of the session one stops the run on a fault of its setup:
-// it exits 0 with the finding, and writes fault.json to the outbox with the reason of cause.
+// it exits 0 with the finding, and writes fault.json to the outbox with the reason of cause, a
+// pattern or the exact text after "because ".
 function stops(one, cause) {
   const found = end(one);
   assert.equal(found.status, 0, found.text);
@@ -271,13 +272,16 @@ function stops(one, cause) {
   assert.match(found.text, /so the run stops: wrote fault\.json in the outbox/);
   assert.doesNotMatch(found.text, /<outbox>/);
   const { reason } = JSON.parse(fs.readFileSync(path.join(one.outbox, 'fault.json'), 'utf8'));
-  assert.match(reason, /^The run stopped at the end check of its outputs, because the outputs\.json beside its inputs file cannot be used: /);
-  assert.match(reason.slice(reason.indexOf(': ') + 2), cause);
+  const start = 'The run stopped at the end check of its outputs, because ';
+  assert.ok(reason.startsWith(start), reason);
+  if (typeof cause === 'string') assert.equal(reason.slice(start.length), cause);
+  else assert.match(reason.slice(start.length), cause);
 }
 
 test('outbox: with an inputs file, a missing or unreadable outputs.json is a setup finding', () => {
   const missing = 'There is no outputs.json beside the inputs file.';
-  const unread = 'It is no regular file, or has more than 1 MiB.';
+  const unread = 'The outputs.json beside the inputs file is no regular file, or has more ' +
+    'than 1 MiB.';
   // qory.outputs left in the inputs file is no fallback, nor is an inputs file with no qory.
   const left = session(undefined, { reply: reply('A TITLE') });
   fs.writeFileSync(left.inputs, JSON.stringify({ qory: { outputs: OUT, outbox: left.outbox } }));
@@ -305,11 +309,12 @@ test('outbox: with an inputs file, a missing or unreadable outputs.json is a set
     schema: { ...REPLY, description: 'x'.repeat(1024 * 1024) } }]));
   for (const one of [linked, folder, large]) {
     assert.equal(setupOf(one, 'outputs'), unread);
-    stops(one, /^it is no regular file, or has more than 1 MiB\.$/);
+    stops(one, /^the outputs\.json beside the inputs file is no regular file, or has more than 1 MiB\.$/);
   }
   const text = withOutputs('not json');
-  assert.match(setupOf(text, 'outputs'), /^It cannot be read as JSON: /);
-  stops(text, /^it cannot be read as JSON: /);
+  assert.match(setupOf(text, 'outputs'),
+    /^The outputs\.json beside the inputs file cannot be read as JSON: /);
+  stops(text, /^the outputs\.json beside the inputs file cannot be read as JSON: /);
 });
 
 test('outbox: a setup finding with a link as the outbox folder writes no fault.json', () => {
@@ -323,37 +328,37 @@ test('outbox: a setup finding with a link as the outbox folder writes no fault.j
   assert.equal(fs.existsSync(path.join(real, 'fault.json')), false);
 });
 
-test('outbox: an outputs.json that is no list or has a malformed entry is a finding', () => {
+test('outbox: an outputs.json that is no list or has a malformed entry stops the run', () => {
+  const file = 'The outputs.json beside the inputs file';
+  const entry = 'Entry 1 of the outputs.json beside the inputs file';
   const bad = [
-    ['a string', '"reply"', /^Write outputs\.json as a list\.\n\s+It is a string\./m],
-    ['an object', '{}', /^Write outputs\.json as a list\.\n\s+It is an object\./m],
-    ['null', 'null', /^Write outputs\.json as a list\.\n\s+It is null\./m],
-    ['an entry that is text', '["reply"]', /^Write entry 1 of outputs\.json as an object\./m],
-    ['an entry that is null', '[null]', /^Write entry 1 of outputs\.json as an object\./m],
-    ['no type', JSON.stringify([{ required: true, schema: REPLY }]),
-      /^Write the type of entry 1 of outputs\.json as lower-case/m],
-    ['a type with a path', JSON.stringify([{ type: '../x', required: true, schema: REPLY }]),
-      /^Write the type of entry 1 of outputs\.json as lower-case/m],
-    ['a schema that is text', JSON.stringify([{ type: 'reply', required: true, schema: 'x' }]),
-      /^Write the schema of entry 1 of outputs\.json as an object or null\./m],
-    ['no schema', JSON.stringify([{ type: 'reply', required: true }]),
-      /^Write the schema of entry 1 of outputs\.json as an object or null\./m],
-    ['a required that is no boolean', JSON.stringify([{ type: 'reply', required: 'yes',
-      schema: REPLY }]), /^Write the required of entry 1 of outputs\.json as true or false\./m],
+    ['"reply"', `${file} is a string, not a list.`],
+    ['{}', `${file} is an object, not a list.`],
+    ['null', `${file} is null, not a list.`],
+    ['["reply"]', `${entry} is a string, not an object.`],
+    ['[null]', `${entry} is null, not an object.`],
+    [JSON.stringify([{ required: true, schema: REPLY }]),
+      `${entry} has a type that is no name of lower-case letters, digits and hyphens.`],
+    [JSON.stringify([{ type: '../x', required: true, schema: REPLY }]),
+      `${entry} has a type that is no name of lower-case letters, digits and hyphens.`],
+    [JSON.stringify([{ type: 'reply', required: true, schema: 'x' }]),
+      `${entry} has a schema that is neither an object nor null.`],
+    [JSON.stringify([{ type: 'reply', required: true }]),
+      `${entry} has a schema that is neither an object nor null.`],
+    [JSON.stringify([{ type: 'reply', required: 'yes', schema: REPLY }]),
+      `${entry} has a required that is not true or false.`],
   ];
-  for (const [name, text, pattern] of bad) {
-    const found = end(withOutputs(text));
-    assert.equal(found.status, 1, name);
-    assert.match(found.text, /^Fix outputs\.json in the lines after this one:/m, name);
-    assert.match(found.text, pattern, name);
+  for (const [text, cause] of bad) {
+    assert.equal(setupOf(withOutputs(text), 'outputs'), cause, text);
+    const one = withOutputs(text);
+    stops(one, `${cause[0].toLowerCase()}${cause.slice(1)}`);
+    assert.doesNotMatch(end(one).text, /Fix outputs\.json|Write outputs\.json/, text);
   }
-  // The well-formed entries beside a malformed one are still checked.
+  // The first malformed entry is the cause; an entry before it is no output to check.
   const mixed = session([{ type: 'reply', required: true, schema: REPLY }, 5],
     { reply: 'not json' });
-  const found = end(mixed);
-  assert.equal(found.status, 1);
-  assert.match(found.text, /^Write entry 2 of outputs\.json as an object\.\n\s+It is a number\./m);
-  assert.match(found.text, new RegExp(`^Write ${FILE} as JSON\\.`, 'm'));
+  assert.equal(setupOf(mixed, 'outputs'),
+    'Entry 2 of the outputs.json beside the inputs file is a number, not an object.');
 });
 
 test('outbox: a qory.outbox that is present must be an absolute path', () => {

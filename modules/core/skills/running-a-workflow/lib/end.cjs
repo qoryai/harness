@@ -76,15 +76,15 @@ const OUTBOX_SETUP = 'The run could not check its outputs, because its setup gav
   'inputs file, outputs file or outbox folder.';
 
 // The reason that end writes to fault.json in the outbox for an outputs.json that the setup of
-// the run left missing or unreadable, with cause, the cause as readOutputs of lib/outbox.cjs
-// gives it. The operator reads it in the log of the run.
-const FAULT_SETUP = (cause) => 'The run stopped at the end check of its outputs, because the ' +
-  `outputs.json beside its inputs file cannot be used: ${cause[0].toLowerCase()}${cause.slice(1)}`;
+// the run left missing, unreadable or malformed, with cause, the cause as readOutputs of
+// lib/outbox.cjs gives it. The operator reads it in the log of the run.
+const FAULT_SETUP = (cause) => 'The run stopped at the end check of its outputs, because ' +
+  `${cause[0].toLowerCase()}${cause.slice(1)}`;
 
 // The reason that end writes to fault.json in the outbox when the fault.json of the session
 // still broke its form at the third check.
-const FAULT_UNREAD = 'The run stopped on a fault of the platform, and the reason that it ' +
-  'wrote for the stop breaks its form.';
+const FAULT_UNREAD = 'The run stopped at the end check, because the fault.json that the ' +
+  'session wrote breaks its form, so the reason of the stop is lost.';
 
 const RECORDS_UNREAD = 'The run could not read the records of its report checks, so no ' +
   `report of an agent counts as checked, ${AGAIN} checks the reports again.`;
