@@ -124,6 +124,12 @@ module.exports = (lib) => {
     return data;
   }
 
+  // pointNumber returns the number of the id of a point, 3 for p3, or 0 for any other value.
+  const pointNumber = (id) => {
+    const found = /^p([1-9][0-9]{0,2})$/.exec(String(id));
+    return found ? Number(found[1]) : 0;
+  };
+
   // revertCounts reports whether row, a row of a build ledger, is a done step revert that
   // counts, with head the commit that the checkout is on, or null: not one that made a commit
   // while head is still at its base, the head on which it began, because qory did not push
@@ -224,5 +230,6 @@ module.exports = (lib) => {
   }
 
   return { OUTSIDE_SORT, commentKey, kindOf, lists, pairingOrder, pointQuestion, questionsOf,
-    readableFeedback, revertAt, revertCounts, sourcesOf, standing, storedFeedback, wordsOf };
+    pointNumber, readableFeedback, revertAt, revertCounts, sourcesOf, standing, storedFeedback,
+    wordsOf };
 };

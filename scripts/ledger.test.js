@@ -1108,6 +1108,8 @@ test('ledger: the step revert takes each fast-track attempt back once, and a lat
   const row = stored(w).ledger.steps.at(-1);
   assert.deepEqual([row.id, row.kind, row.state, row.base, row.commit],
     ['revert', 'revert', 'done', tried, made]);
+  // The artifact folder has no feedback, so the row has no highest id of a point.
+  assert.equal(Object.hasOwn(row, 'last_point'), false);
   // The session goes on from the revert commit, and builds on it.
   deliver(first, w, 'deliverable:d-1');
   const built = headOf(w);
@@ -1153,9 +1155,23 @@ test('ledger: after the revert of a switch, a point fixed on the fast track runs
   assert.equal(fast('step', 'end', 'fix:p1', 'done', '--report', report(fast,
     'software-developer-fix-p1', 'Reply: fixed: The button reads Okay.\ndone\n')).status, 0);
   const standard = resumed(w);
+  // The feedback in the artifact folder has two points: the revert records the highest id.
+  const index = path.join(standard.artifacts, 'index.json');
+  const pulled = JSON.parse(fs.readFileSync(index, 'utf8'));
+  pulled.artifacts.push({ type: 'feedback', name: 'main', approved_version: null,
+    newest_version: 1, versions: [{ id: 'av_feedback1', number: 1,
+      writer: { kind: 'run', run_id: 'run-0' }, files: [] }] });
+  fs.writeFileSync(index, JSON.stringify(pulled));
+  const sortedFile = path.join(standard.artifacts, 'feedback', 'main', 'v1', 'feedback.json');
+  fs.mkdirSync(path.dirname(sortedFile), { recursive: true });
+  fs.writeFileSync(sortedFile, JSON.stringify({ sources: [{ kind: 'note', id: 'gd_1', at: T,
+    text: 'Okay, and send it twice.' }], points: [{ id: 'p1', source: 'gd_1', quote: 'Okay',
+    sort: 'fix', change: 'The button reads Okay.' }, { id: 'p2', source: 'gd_1',
+    quote: 'send it twice', sort: 'outside', change: 'Send the order twice.' }] }));
   const one = revert(standard, runInputs(w, { commit: cut, tree }));
   assert.equal(one.reverted.status, 0, one.reverted.out + one.reverted.err);
   assert.equal(standard('step', 'end', 'revert', 'done').status, 0);
+  assert.equal(stored(w).ledger.steps.at(-1).last_point, 'p2');
   assert.equal(fs.existsSync(path.join(w.repo, 'point.txt')), false);
   const again = standard('step', 'begin', 'fix:p1', 'make-a-small-change', feedback);
   assert.equal(again.status, 0, again.out);

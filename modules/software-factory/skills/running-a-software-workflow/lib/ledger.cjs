@@ -207,7 +207,8 @@ module.exports = (lib) => {
     // read for a fix that needs a change to the build plan.
     const severity = FINDING_STEP.test(String(id))
       ? { severity: severityOf(io, id, inputs) } : {};
-    if (top === base) return { findings: [], members: { base, ...severity } };
+    const since = id === 'revert' ? lastPoint(io) : {};
+    if (top === base) return { findings: [], members: { base, ...severity, ...since } };
     // A failed step after the base whose commit the head follows left that commit: the session
     // goes on from the base, so the line is the command that moves the checkout back to it.
     const failed = mine.slice(newest ? newest.place + 1 : 0).reverse()
@@ -225,6 +226,17 @@ module.exports = (lib) => {
     // A step id has at most 44 characters, fix: and 40, so the first line stays within 100.
     return { findings: [`Return the checkout to ${brief(base)}, ${where}.\nThe head ` +
       `${brief(top)} has a change that no step of this session made.`], members: {} };
+  }
+
+  // lastPoint returns { last_point } for a row revert: the highest id of a point of the newest
+  // feedback in the artifact folder of io, or {} when it has none. Ids only grow, and a version
+  // keeps each point of the version before it, so a point with a higher id was sorted after
+  // the revert (outsidePoints of lib/report-build.cjs).
+  function lastPoint(io) {
+    const context = new lib.Context(lib.artifactFolder(io), 'check', io.env && io.env.HOME);
+    const ids = lib.storedFeedback(context).points.map((point) => lib.pointNumber(point.id));
+    const most = Math.max(0, ...ids);
+    return most ? { last_point: `p${most}` } : {};
   }
 
   // reviewed returns { reviewer, file } of the step id, whose file a reviewer reviews, with the

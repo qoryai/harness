@@ -8774,21 +8774,22 @@ const LEFT_OUT = (id) => `- Not built: Send each order ${id}, because the Fast t
   'for a document.';
 
 // Back on the fast track after a switch to Standard: the revert of the switch is in the ledger,
-// and only a point outside the fast track whose note came after it is listed. The one before
-// it was sorted on the earlier fast track, and Standard took its request.
+// with p1 as the highest id of a point when it began, so only a point outside the fast track
+// with a higher id is listed. p1 was sorted on the earlier fast track, and Standard took its
+// request. The times of the notes count for nothing.
 test('report-build --fast: after a revert, Left out lists only the requests sorted since', () => {
   const { dir, start } = fastRepo();
   const file = path.join(dir, '.qory/artifacts/.reports/build-ledger.json');
   const ledger = JSON.parse(fs.readFileSync(file, 'utf8'));
   ledger.steps.unshift({ ...ledger.steps[0], id: 'revert', kind: 'revert',
-    workflow: 'plan-the-build', commit: start, started_at: '2026-11-16T10:00:00Z' });
+    workflow: 'plan-the-build', commit: start, last_point: 'p1' });
   write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
-  outsideFeedback(dir, [['gd_old', T0], ['gd_new', '2026-11-17T10:00:00Z']]);
+  outsideFeedback(dir, [['gd_old', '2026-11-18T10:00:00Z'], ['gd_new', T0]]);
   assert.equal(bcall(dir, ['report-build', '--fast']).status, 0);
   assert.ok(reportOf(dir).endsWith(`## Left out\n\n${LEFT_OUT('gd_new')}\n`), reportOf(dir));
   // With no revert, both are listed.
   const plain = fastRepo();
-  outsideFeedback(plain.dir, [['gd_old', T0], ['gd_new', '2026-11-17T10:00:00Z']]);
+  outsideFeedback(plain.dir, [['gd_old', '2026-11-18T10:00:00Z'], ['gd_new', T0]]);
   assert.equal(bcall(plain.dir, ['report-build', '--fast']).status, 0);
   assert.ok(reportOf(plain.dir).endsWith(`## Left out\n\n${LEFT_OUT('gd_old')}\n` +
     `${LEFT_OUT('gd_new')}\n`), reportOf(plain.dir));

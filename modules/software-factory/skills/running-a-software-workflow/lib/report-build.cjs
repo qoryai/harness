@@ -266,21 +266,15 @@ module.exports = (lib) => {
 
   // outsidePoints returns the points of the newest feedback whose sort is OUTSIDE_SORT and
   // that the fast track of now sorted, in their order: with a revert that counts in steps, as
-  // revertAt of lib/feedback.cjs finds it with head, only a point whose source has a time
-  // after the start of that revert. The fast track sorted the points before it, then the work
-  // item switched to Standard, whose Shape and criteria take the request. A time that does not
-  // parse keeps the point.
-  // shortcut: the time of a note comes from Qory Apiary and that of the row from the machine,
-  // which a work on Standard keeps apart by far more than the drift of a clock; replace it
-  // when the revert row has the newest version of feedback.
+  // revertAt of lib/feedback.cjs finds it with head, only a point whose id is higher than
+  // last_point of that row, the highest id when it began. The fast track sorted the points
+  // before it, then the work item switched to Standard, whose Shape and criteria take the
+  // request. A row with no last_point began with no point.
   function outsidePoints(context, steps, head) {
-    const data = lib.storedFeedback(context);
     const at = lib.revertAt(steps, head);
-    const since = at < 0 ? NaN : Date.parse(steps[at].started_at);
-    const times = new Map(data.sources.filter(isObject).map((source) =>
-      [source.id, Date.parse(source.at)]));
-    return data.points.filter((point) => isObject(point) && point.sort === lib.OUTSIDE_SORT &&
-      !(times.get(point.source) <= since));
+    const since = at < 0 ? 0 : lib.pointNumber(steps[at].last_point);
+    return lib.storedFeedback(context).points.filter((point) => isObject(point) &&
+      point.sort === lib.OUTSIDE_SORT && lib.pointNumber(point.id) > since);
   }
 
   // newOutside reports whether the build report of the fast track for what gather returned,

@@ -100,6 +100,10 @@
             "non-blocking"
           ]
         },
+        "last_point": {
+          "type": "string",
+          "pattern": "^p[1-9][0-9]{0,2}$"
+        },
         "notes": {
           "type": "array",
           "maxItems": 100,
