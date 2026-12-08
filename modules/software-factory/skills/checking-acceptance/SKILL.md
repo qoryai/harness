@@ -24,7 +24,7 @@ Each value is one of "The values of the review" of `judging-findings`.
 - `previous_findings`, when it exists, as "Earlier findings" lists.
 - `build_report`, when it exists: what the session that made the change states
   that it did.
-- `outputs`, when it exists: read the `title` and the `text` of the draft pull request
+- `outputs`, when it exists: read the `title` and the `text` of the pull request
   from its member `pull-request`, which the input file contains inline. Either part can be
   absent. When `outputs` or its member `pull-request` is missing, check no text of a pull
   request and go on. shortcut: `qory.review_session.outputs` is absent until qory adds it;
@@ -91,7 +91,7 @@ report.
    breaks a `Stays:` point of the spec.
 5. A changed path that no Files cell of the build plan lists: a deliverable that is not
    built as planned.
-6. The build report and the text of the draft pull request, when they exist: a
+6. The build report and the text of the pull request, when they exist: a
    claim in them that the diff or the records of the run do not show.
 7. A criterion whose `check` is `Demo: <title>`: check its code path only. The Verify stage
    runs the demo.

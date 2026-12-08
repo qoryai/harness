@@ -146,7 +146,7 @@ With `--inputs`, `revert-attempt` first reads `qory.branch_base`, and exits 3 wh
 no full commit id and tree id, also with `--due`
 (`skills/running-a-software-workflow/lib/start.cjs:146-151`). Off the fast track, it exits
 3 when `.reports/build-ledger.json` breaks its schema
-(`skills/running-a-software-workflow/lib/report-build.cjs:73-83`). When the checkout lacks
+(`skills/running-a-software-workflow/lib/report-build.cjs:74-84`). When the checkout lacks
 the commit of `qory.branch_base`, it exits 3 with "Report to a member: the checkout lacks
 the commit where the work branch was cut."
 (`skills/running-a-software-workflow/verbs/revert-attempt.cjs:205-209`).
@@ -226,7 +226,7 @@ no full commit id, or when a git call that compares the files with that commit f
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
-records (`skills/running-a-software-workflow/lib/report-build.cjs:377-425`):
+records (`skills/running-a-software-workflow/lib/report-build.cjs:380-428`):
 
 - `## Summary`: `Commit: <HEAD>. Review rounds: <N>. Ready for review.`, where `<N>` is
   the highest round number.
@@ -236,12 +236,12 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:377-425`):
   `done`, or `None.`.
 - `## Review rounds`: the rounds of the previous report whose number is below the current
   round, then the current round. With no `open-findings.json`, every round of the previous
-  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:380-386`).
+  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:383-389`).
 
 A list `Left out:` in the report of a ledger row ends at the next line that starts with `#`.
 A line after its items that is no item makes the list unreadable, and `## Left out` then
 shows a placeholder line for that row and none of the items of that list
-(`skills/running-a-software-workflow/lib/report-build.cjs:206-222`, `:361-374`).
+(`skills/running-a-software-workflow/lib/report-build.cjs:207-223`, `:364-377`).
 
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed

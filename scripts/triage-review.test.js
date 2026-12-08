@@ -242,6 +242,27 @@ test('on the Standard track, a new point is not outside the fast track, and an o
   passes(check(data, { plugin: standard, types: { feedback: [{ data }] } }));
 });
 
+// Back on the fast track after a switch to Standard, the work item has criteria, but changing
+// them is Shape's work on Standard: a new point that changes a criterion is refused, and the
+// same request sorted as outside passes. A criterion change of an earlier version stays.
+test('back on the fast track, a new criterion change is refused, and the same request ' +
+  'outside passes', () => {
+  const fast = trackHome('fast-track');
+  const result = check(CASE, { plugin: fast });
+  fails(result, 'Set the sort of point p2 to fix, question or outside.');
+  assert.ok(result.out.includes('The run is on the Fast track, which changes no criteria and ' +
+    'no demo scenarios: such a change is outside.'), result.out);
+  const { output, item, reply, ...request } = clone(P2);
+  assert.ok(output && item && reply);
+  passes(check({ ...CASE, points: [clone(P1), { ...request, sort: 'outside' }] },
+    { plugin: fast }));
+  // On Standard the point passes, and back on the fast track a version that has it keeps it.
+  passes(check(CASE, { plugin: trackHome('standard') }));
+  passes(check(CASE, { plugin: fast, types: { feedback: [{ data: CASE }] } }));
+  // Outside a run the track is unknown, and the check takes the point.
+  passes(check(CASE));
+});
+
 test('a draft feedback.json may have up to the size_limit of process.yaml, 1 MiB', () => {
   const text = JSON.stringify(CASE);
   const padded = (size) =>
@@ -833,7 +854,8 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   for (const phrase of ['`track` of the input file is `fast-track`', '1. `question`, for a ' +
     'point that can be read in two or more ways', '2. `fix`, for a point that is a change of ' +
     'that kind and keeps what the product does', '3. `outside`, for any other point: a change ' +
-    'of another kind, or a change of what the product does', 'No step builds it, and the ' +
+    'of another kind, or a change of what the product does', 'A request that adds, changes ' +
+    'or removes a criterion or a demo scenario is `outside` too.', 'No step builds it, and the ' +
     'build report of the fast track lists its `change` as not built.']) {
     assert.ok(fastPart.includes(phrase), phrase);
   }

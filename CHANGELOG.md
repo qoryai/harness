@@ -263,7 +263,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   session takes the first of three cases: such an open finding, before any start of the
   developer and with no change to a file; a changed file in a sensitive area; a commit that
   fails the proof of the kind in `prove` or `freeze`. It runs `step end small-change
-  failed`, sends no draft, pushes the short build report with `## Escalation` at its end,
+  failed`, sends no pull request, pushes the short build report with `## Escalation` at its end,
   and ends with one `run_again` point. When a session went to a member for a finding,
   and the member then writes a note and runs another round, the developer runs again
   with the finding and the note, and `prove` and the review judge the result. With
@@ -288,8 +288,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   starts with `# Build report: not a Fast track change`. `## Escalation` has the line
   "Choose one: **Switch to Standard** to start Shape or **Close** to end the work item,
   under Build; or **Run another round**, under the note, to make the change on the Fast
-  track again.", the text of the point, "The run sent no draft to the
-  destination.", and `### Why the change is not for the Fast track` with the finding and
+  track again.", the text of the point, "The run sent no change to the
+  destination for review.", and `### Why the change is not for the Fast track` with the finding and
   its evidence, or the findings of the proof. For a finding of the review, the report also
   says "Its commits are on the work item's branch; the last one is <id>.", with the first
   12 characters of the commit. The texts have one "Switch to <name>" for each other track
@@ -306,9 +306,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   pass has a note that the newest pass with `escalated` does not have, and no pass ended
   `done` since that pass.
 - `check build-report` checks `## Escalation` of a fast-track report: the first line of the
-  report, the first line of the section, the line that starts with "The run sent no draft
-  to the destination.", and the `###` heading with a line under it. Before, any text under
-  `## Escalation` passed.
+  report, the first line of the section, the line that starts with "The run sent no change
+  to the destination for review.", and the `###` heading with a line under it. Before, any
+  text under `## Escalation` passed.
 - In `make-a-small-change`, the point for a note that asks for more than the kind has the
   `fix` "Pick Switch to Standard to build this change on the Standard track."
 
@@ -520,8 +520,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     runs neither, also after Request changes at Verify's gate.
   - Verify's inputs `spec` and `acceptance-criteria`, its entry `verify-a-ticket` and its
     output `verification` have `unless`. On a work item that passed over Shape, Verify then
-    runs no workflow and waits at its gate, where a member approves the change from the
-    draft.
+    runs no workflow and waits at its gate, where a member checks the change and approves
+    it.
   - Build's description ends with "On the Fast track, one session makes the change and one
     short review reads it, in at most 2 rounds."
 - On the fast track, `code-reviewer` reads the approved proposal, confirms that each text
@@ -824,8 +824,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   exist. Its outputs are `pull-request` and `build-report`, both required, and `questions`,
   `build-plan`, `acceptance-lock`, `build-ledger`, `demo-script` and `screenshot`, which are
   optional. Its gate has the kind `none`, so Qory Apiary records the stage's approval with
-  no member after a clean review, or with the member who accepts an escalation, and the
-  draft pull request opens after that approval. `artifact_types` lists `questions` by its
+  no member after a clean review, or with the member who accepts an escalation, and Qory
+  Apiary sends the pull request after that approval. `artifact_types` lists `questions` by its
   name. The descriptions of the template, of Build and of Release say so.
 - Reviewers, the builder and Verify work on one list of findings of the work item, which
   Qory Apiary keeps. Each finding has an id `f<n>`. Run **Update from harness** in each
@@ -1534,11 +1534,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `acceptance-reviewer` are no members of the group. The `reviewers` key of Build, which
   makes qory start the group, is not built yet.
 - `acceptance-reviewer` reads `qory.review.submission` of its `inputs.json`, when it
-  exists: the title and the description of the draft pull request, as qory stores them. A
+  exists: the title and the description of the pull request, as qory stores them. A
   claim in them that the diff or the records of the run do not show is a finding.
 - The agent `submission-writer` and the skill `writing-submissions` in `software-factory`.
   The agent writes the title and the four-part description (`## Problem`, `## Change`,
-  `## Tests`, `## Disclosed`) of the draft pull request to `.reports/submission.md`, then
+  `## Tests`, `## Disclosed`) of the pull request to `.reports/submission.md`, then
   runs `checks.cjs report-build`. No workflow of this module starts the agent.
 - The verb `checks.cjs report-build [--inputs <path>]` in `software-factory`. It writes
   `build-report.md` in the artifact folder, with the tables of the standard track rendered
@@ -1593,7 +1593,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   without --fast." unless `track` of the `inputs.json` is `fast-track` and `## Track` has a
   kind. It writes the outbox file `pull-request.json` as the standard
   form does. The report has no sentence on the review and no line with the link to the
-  draft, which qory sends after the gate.
+  pull request, which qory sends after the gate.
 - The type `submission` has the values and bounds of qory and of the change feed:
   - `base` with `commit`, and `branch` and `commit_url` when known;
   - `commits[]`, with no upper bound, each with `commit` and a `step` of 1 to 128
@@ -2454,35 +2454,38 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   check writer's listing and search forms and takes `audience` on an artifact type.
 - On the fast track, Build sorts a member's feedback before it changes the code, as on the
   standard track. `triage-review` runs on new feedback on both tracks, and on a fast-track
-  item the triager sorts each point by the kind of `## Track` of the approved version of
-  the proposal: a fix of that kind, a question, or a change of another kind or of what the
-  product does. Such a change gets a point with the new sort `outside` (in the schema of
-  `feedback` in `process.yaml` too), with the request in the member's words: the run pushes
-  the feedback and the questions it sorted, then ends with the point "Pick Switch to
-  Standard to build this change on the Standard track, because the Fast track is only for
-  <kind>." The reply writer gets a line for each such point: the Fast track does not build
-  it, and Switch to Standard does. No step builds an `outside` point; the short build
-  report lists each under `## Left out` as "Not built: <request>, because the Fast track is
-  only for <kind>.". The standard report leaves it out of `## Replies`, as Shape and the
-  criteria take the request, and the check of feedback refuses a new `outside` point in a
-  run whose `track` in `inputs.json` is not `fast-track`. `make-a-small-change` builds each
-  open point of `feedback points` as its own step `fix:p<N>`, as `implement-changes` does,
-  with a reply to the point, so a built point is listed no more. A work item can switch
-  tracks both ways: a done row before the newest done `revert` of a switch to Standard
-  counts as not built, unless qory did not push the commit of that revert. The point is
-  open again, the step runs again with the same inputs as a new pass (the replay hook of
-  the ledger gets the rows), and step 5 of `make-a-small-change`, the files of the
-  submission, `## Left out`, the replies to findings and the point of the full ledger read
-  only the rows after the revert. The row `revert` records `last_point`, the highest id of
-  a point of the newest feedback when it began (in the schema of `build-ledger` in
-  `process.yaml` too). Back on the fast track, `## Left out` lists only the `outside`
-  points with a higher id. With the change built and no open point or finding, such as
-  after a note that sorts into no point, the session starts no agent and pushes nothing.
-  When the newest feedback has an `outside` point that the newest build report lacks, such
-  as after a note with only such a request, `report-build --fast` writes the short build
-  report alone, with no commit, no `submission.md` and no outbox file, and the session
-  pushes it. `review-a-small-change` passes `code-reviewer` the newest feedback, and the
-  reviewer reports a point that the change does not meet as a blocking finding. Before,
+  item the triager sorts each point by the kind of `## Track` of the approved version of the
+  proposal: a fix of that kind, a question, or a change of another kind, of what the product
+  does, or of the criteria or the demo scenarios, which is Shape's work on Standard. Such a
+  change gets a point with the new sort `outside` (in the schema of `feedback` in
+  `process.yaml` too), with the request in the member's words: the run pushes the feedback
+  and the questions it sorted, then ends with the point "Pick Switch to Standard to build
+  this change on the Standard track, because the Fast track is only for <kind>." The reply
+  writer gets a line for each such point: the Fast track does not build it, and Switch to
+  Standard does. No step builds an `outside` point; the short build report lists each under
+  `## Left out` as "Not built: <request>, because the Fast track is only for <kind>.". The
+  standard report leaves it out of `## Replies`, as Shape and the criteria take the request,
+  and the check of feedback refuses a new `outside` point in a run whose `track` in
+  `inputs.json` is not `fast-track`, and a new `criterion-change` point in a run whose
+  `track` is `fast-track`, also when the work item has criteria from an earlier switch to
+  Standard. `make-a-small-change` builds each open point of `feedback points` as its own
+  step `fix:p<N>`, as `implement-changes` does, with a reply to the point, so a built point
+  is listed no more. A work item can switch tracks both ways: a done row before the newest
+  done `revert` of a switch to Standard counts as not built, unless qory did not push the
+  commit of that revert. The point is open again, the step runs again with the same inputs
+  as a new pass (the replay hook of the ledger gets the rows), and step 5 of
+  `make-a-small-change`, the files of the submission, `## Left out`, the replies to findings
+  and the point of the full ledger read only the rows after the revert. The row `revert`
+  records `last_point`, the highest id of a point of the newest feedback when it began (in
+  the schema of `build-ledger` in `process.yaml` too). Back on the fast track, `## Left out`
+  lists only the `outside` points with a higher id. With the change built and no open point
+  or finding, such as after a note that sorts into no point, the session starts no agent and
+  pushes nothing. When the newest feedback has an `outside` point that the newest build
+  report lacks, such as after a note with only such a request, `report-build --fast` writes
+  the short build report alone, with no commit, no `submission.md` and no outbox file, and
+  the session pushes it and ends: it starts no submission writer and runs no other
+  `report-build`. `review-a-small-change` passes `code-reviewer` the newest feedback, and
+  the reviewer reports a point that the change does not meet as a blocking finding. Before,
   Build on the fast track passed the notes unsorted to one step `small-change`.
 - `process.yaml` of software-factory marks the types that only agents read with `audience:
   agents`: build-plan, build-ledger, acceptance-lock, demo-script and demo-evidence. The

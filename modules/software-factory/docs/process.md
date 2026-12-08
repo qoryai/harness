@@ -82,7 +82,7 @@ approval with no member after a clean review, or with the member who accepts an
 escalation (`process.yaml:73-74`). A stage with an open blocking finding stays at its gate,
 a gate `none` too.
 
-The draft pull request opens after that approval: `pull-request` has
+Qory Apiary sends the pull request to the destination after that approval: `pull-request` has
 `deliver: {send: after_gate}` (`process.yaml:214`), and Qory Apiary sends such a type when
 an approval at a gate covers the version.
 
@@ -112,11 +112,11 @@ then runs `triage-review`, which sorts the note into points of feedback, and the
 small change from round 1. `make-a-small-change` reads the open points with `feedback
 points`, and builds each as a step `fix:p<N>` of the build ledger, which closes the point
 until a later revert of a switch to Standard takes the change back
-(`skills/workflow-make-a-small-change/SKILL.md:60-74`, `:142-155`). With the change built
+(`skills/workflow-make-a-small-change/SKILL.md:60-74`, `:143-156`). With the change built
 and no open point or finding, such as after a note that sorts into no point, the session
 starts no agent. It pushes nothing, unless the newest feedback has a request outside the
 fast track that the newest build report lacks: then it pushes the build report with that
-request under `## Left out` (`:75-85`).
+request under `## Left out` (`:75-86`).
 
 ## The fast track
 
@@ -144,8 +144,8 @@ is `{track: fast-track}`.
   `verify-a-ticket` and `review-verification` and the output `verification`
   (`process.yaml:141-180`). `capture-demos` has no track condition: it runs only with
   `demo-scenarios`, which Shape makes. So on a work item that skipped Shape, Verify runs no
-  workflow, fails no check of an output, and stays at its gate. A member approves the
-  change from the draft pull request.
+  workflow, fails no check of an output, and stays at its gate. A member checks the change
+  and approves it.
 - If a work item on the fast track has demo scenarios, `capture-demos` runs and films each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate

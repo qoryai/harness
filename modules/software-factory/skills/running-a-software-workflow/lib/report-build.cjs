@@ -28,8 +28,9 @@ const UNREAD =
   "a list Left out: that the report cannot read; see the row's report in the ledger";
 // The line of ## Left out of the fast track for a point that asks for more than the kind of
 // the proposal (OUTSIDE_SORT of lib/feedback.cjs), with the request in the member's words.
+const NOT_BUILT_START = '- Not built: ';
 const OUTSIDE_LINE = (request, fast, kind) =>
-  `- Not built: ${request}, because the ${fast} is only for ${kind}.`;
+  `${NOT_BUILT_START}${request}, because the ${fast} is only for ${kind}.`;
 // The request of OUTSIDE_LINE in place of words that the check of the report rejects.
 const OUTSIDE_REPLACED = 'a request that this report cannot show';
 // The text of a line of ## Replies that the check of the report rejects.
@@ -38,7 +39,7 @@ const REPLY_REPLACED = 'a reply that this report cannot show';
 const REPLY_TEXT = 500;
 // The line of ## Escalation that every escalation has, and the text of a line under its ###
 // heading that the check of the report refuses.
-const NO_DRAFT = 'The run sent no draft to the destination.';
+const NO_DRAFT = 'The run sent no change to the destination for review.';
 const WHY_REPLACED = 'a line that the report cannot contain; see the output of the run';
 // The most lines under the ### heading of ## Escalation.
 const WHY_LINES = 20;
@@ -277,13 +278,15 @@ module.exports = (lib) => {
       point.sort === lib.OUTSIDE_SORT && lib.pointNumber(point.id) > since);
   }
 
-  // newOutside reports whether the build report of the fast track for what gather returned,
-  // with kind the kind words of the proposal, has a line of outsideLines that the newest
-  // version of build-report.md lacks.
-  function newOutside(data, kind) {
-    const before = new Set((data.previous || '').replace(/\r\n?/g, '\n').split('\n'));
-    return outsideLines(data.outside || [], kind, data.machine).some((line) =>
-      !before.has(line));
+  // newOutside reports whether the build report of the fast track for what gather returned
+  // lists more points outside the fast track than the newest version of build-report.md has
+  // lines "- Not built: ". The report lists each such point since the newest revert that
+  // counts, so it compares counts: two points with the same line count as two, and after a
+  // revert the newest report, of the Standard track, has none.
+  function newOutside(data) {
+    const before = (data.previous || '').replace(/\r\n?/g, '\n').split('\n')
+      .filter((line) => line.startsWith(NOT_BUILT_START)).length;
+    return (data.outside || []).length > before;
   }
 
   // The word of a criterion change that ended, by its output.
@@ -490,8 +493,9 @@ module.exports = (lib) => {
   // ## Escalation is the last section.
   //
   // The title has "Fast track", the name of the track fast-track in process.yaml.
-  // shortcut: the opening has no line with the link to the draft. The link comes back only when
-  // the delivery changes: qory sends the draft after the gate, so the session cannot know it.
+  // shortcut: the opening has no line with the link to the pull request. The link comes back
+  // only when the delivery changes: qory sends the pull request after the gate, so the session
+  // cannot know it.
   // shortcut: ## Escalation names the last commit by its id, not by a link: the input file has
   // no link to a pushed commit. Replace the id when qory gives the session that link.
   function renderFast(data, kind, escalated = null, pages = []) {
@@ -511,7 +515,7 @@ module.exports = (lib) => {
       '## Not run', '',
       `- Shape: a member picked the Fast track in Explore, for a change that is ${kind}.`,
       '- The build plan and the acceptance checks: the checks of the kind replace them.',
-      "- Verify's run: a member approves the change from the draft.", '',
+      "- Verify's run: a member checks the change and approves it.", '',
       '## Left out', '',
       ...(left.length ? left : ['none']), '',
       ...(escalated ? ['## Escalation', '', chooseLine(words), escalated.text,

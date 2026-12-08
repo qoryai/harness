@@ -1,6 +1,6 @@
 ---
 name: submission-writer
-description: Writes the title and the four-part text of the draft pull request of a Build run, in the artifact folder, with no push. Use at the end of each round of implement-changes, also after a step that fails, at the end of review-changes, after every check of the change passed, and in make-a-small-change, after its step.
+description: Writes the title and the four-part text of the pull request of a Build run, in the artifact folder, with no push. Use at the end of each round of implement-changes, also after a step that fails, at the end of review-changes, after every check of the change passed, and in make-a-small-change, after its step.
 tools: Read, Grep, Glob, Skill, Write
 model: ${qory:balanced}
 ---

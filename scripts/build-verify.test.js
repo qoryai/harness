@@ -879,7 +879,7 @@ test('Verify runs its three workflows in one run, on outputs of the stages befor
     'mark each acceptance criterion Met or Not met. If a criterion is not met, or a demo',
     'fails in the app\'s setup, the work item returns to Build, at most 2 times for each',
     'reason. The stage changes no code. It ends with the verification and the recorded',
-    'demos. On the Fast track, no agent runs here: you check the draft and approve it.'].map((line) => `        ${line}\n`).join('');
+    'demos. On the Fast track, no agent runs here: you check and approve the change.'].map((line) => `        ${line}\n`).join('');
   // A save in Qory Apiary fails for a description of more than 500 characters.
   assert.ok(text.replace(/\s+/g, ' ').trim().length <= 500);
   const item = (required) => (type) => `        - type: ${type}\n          required: ${required}\n`;
@@ -3255,7 +3255,7 @@ test('build-report: the sections of the standard track, or of the fast track', (
   passes(push(fixture(), 'build-report', ['build-report.md', REPORT_FULL]), 'build-report');
   passes(push(fixture(), 'build-report', ['build-report.md', REPORT_SHORT]), 'build-report');
   // A report of the fast track that went to a member: a title, no opening, and ## Escalation
-  // with the line of what a member can pick, the line on the draft and the reason.
+  // with the line of what a member can pick, the line that the run sent no change and the reason.
   const TITLE = '# Build report: not a Fast track change';
   const CHOOSE = 'Choose one: **Switch to Standard** to start Shape or **Close** to end the ' +
     'work item, under Build; or **Run another round**, under the note, to make the change on ' +
@@ -3263,7 +3263,7 @@ test('build-report: the sections of the standard track, or of the fast track', (
   const WHY = '### Why the change is not for the Fast track';
   const ESCALATED = [`${TITLE}\n`, ...[CHECKS, 'Not run', 'Left out'].map(section),
     `## Escalation\n\n${CHOOSE}\nThe change touches billing, which is on the list of ` +
-    `sensitive areas.\nThe run sent no draft to the destination.\n\n${WHY}\n\n` +
+    `sensitive areas.\nThe run sent no change to the destination for review.\n\n${WHY}\n\n` +
     '- "src/billing/total.js" is in the sensitive area "billing".\n'].join('\n');
   const sent = (md) => check(fixture(), 'build-report', ['build-report.md', md]);
   passes(sent(ESCALATED), 'build-report');
@@ -3281,8 +3281,9 @@ test('build-report: the sections of the standard track, or of the fast track', (
   // The line names each other track of process.yaml: another name is not that line.
   lacks(ESCALATED.replace('Switch to Standard', 'Switch to Full'), 'The first line of ' +
     '## Escalation does not list what a member can pick, with each other track of process.yaml.');
-  lacks(ESCALATED.replace('The run sent no draft to the destination.\n', ''),
-    '## Escalation has no line that starts with The run sent no draft to the destination.');
+  lacks(ESCALATED.replace('The run sent no change to the destination for review.\n', ''),
+    '## Escalation has no line that starts with The run sent no change to the destination ' +
+    'for review.');
   const noWhy = `## Escalation has no heading ${WHY} with a line under it.`;
   lacks(ESCALATED.replace(`${WHY}\n`, ''), noWhy);
   lacks(ESCALATED.replace('- "src/billing/total.js" is in the sensitive area "billing".\n', ''),
@@ -6205,8 +6206,8 @@ test('process.yaml describes Build and its approval as approved', () => {
       'You connect: where work comes from, where changes go, and a model.',
     'Agents plan the change and write acceptance checks that fail on the code as it is. Then ' +
       'they change the code and review it, in at most 3 rounds. Before ' +
-      'each review, the full test suite runs. The stage ends with a draft at the destination ' +
-      `you connect and a build report. Qory Apiary then records the stage's approval ${approval}` +
+      'each review, the full test suite runs. The stage ends with a build report and the ' +
+      `change sent for review. Qory Apiary then records the stage's approval ${approval}` +
       '. On the Fast track, one session makes the change and one short review reads it, in at ' +
       'most 2 rounds.',
     'Build sends the change to each repository for review. A member reviews it there and ' +

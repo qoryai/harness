@@ -36,8 +36,8 @@ A point has these members, and no other:
 - `source`: the `id` of its source.
 - `quote`: the part of the source's `text` that the point is about, word for word, or, for an
   answer, the part of the note on its line "Note of <id>:".
-- `sort`: `fix`, `criterion-change` or `question`, and on the fast track `outside`, as "The
-  fast track" lists.
+- `sort`: `fix`, `criterion-change` or `question`; on the fast track `fix`, `question` or
+  `outside`, as "The fast track" lists.
 - `output` and `item`: only as "The sort" lists.
 - `change`: one sentence on one line with what changes, without an id of an item. For a
   `question`, it is the readings or the cause. For an `outside` point, it is the request in
@@ -196,16 +196,18 @@ question of Build about a screen change.
 
 ## The fast track
 
-The work item is on the fast track when `track` of the input file is `fast-track`. It has no
-acceptance criteria and no demo scenarios, so no point is a `criterion-change`, and no
-question is about a criterion. In place of "The sort", read the first line of `## Track` of
-the approved proposal, "Fast track: <kind>. <exact change>", and the code that the feedback is
-about. The approved proposal is the version that a member approved, not a newer one: in
-`<start>/index.json`, where `<start>` is `qory.start_artifacts` of the input file, the entry
-of `artifacts` whose `type` is `proposal` has `approved_version`, the id of one of its
-`versions`. Read `<start>/proposal/main/v<N>/proposal.md`, where `<N>` is the `number` of
-that version. The kind is one of the kinds of the fast track that a member approved with the
-proposal. Then pick the first sort that fits each point:
+The work item is on the fast track when `track` of the input file is `fast-track`. No point
+is a `criterion-change`, and no question is about a criterion: a change of the acceptance
+criteria or the demo scenarios is Shape's work on the Standard track, also when the work
+item has criteria from an earlier switch to Standard. In place of "The sort", read the first
+line of `## Track` of the approved proposal, "Fast track: <kind>. <exact change>", and the
+code that the feedback is about. The approved proposal is the version that a member
+approved, not a newer one: in `<start>/index.json`, where `<start>` is
+`qory.start_artifacts` of the input file, the entry of `artifacts` whose `type` is
+`proposal` has `approved_version`, the id of one of its `versions`. Read
+`<start>/proposal/main/v<N>/proposal.md`, where `<N>` is the `number` of that version. The
+kind is one of the kinds of the fast track that a member approved with the proposal. Then
+pick the first sort that fits each point:
 
 1. `question`, for a point that can be read in two or more ways, where a user sees a
    different result for each, or that cannot be built as written, where you can state the
@@ -215,7 +217,8 @@ proposal. Then pick the first sort that fits each point:
 2. `fix`, for a point that is a change of that kind and keeps what the product does, such
    as another wording of a text of the change.
 3. `outside`, for any other point: a change of another kind, or a change of what the
-   product does, such as a label that code compares. No step builds it, and the build report
+   product does, such as a label that code compares. A request that adds, changes or removes a
+   criterion or a demo scenario is `outside` too. No step builds it, and the build report
    of the fast track lists its `change` as not built. Draft the file with every source and
    the points of every sort, and report the line "Blocked: outside the fast track:" as the
    agent's "Expected output" lists. In its reason, write what is not of the kind, or what

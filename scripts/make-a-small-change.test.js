@@ -109,15 +109,22 @@ test('the session reads the approved proposal, starts the developer once and com
   // only for a new request outside the fast track.
   contains(order, 'When `<folder>/.reports/build-ledger.json` has a row of `steps` with the ' +
     '`id` `small-change` and the `state` `done` after its newest done row `revert` that qory ' +
-    'pushed, as step 4 lists, and steps 3 and 4 found no open finding and no open point, the change and every ' +
-    'point are built. A work item can switch tracks both ways, and the revert of a switch to ' +
-    'the other track takes back the change of each row before it. Start no agent and begin ' +
-    'no step. Then do steps 2 to 4 of "The submission", with no agent: a note can ask only ' +
+    'pushed, as step 4 lists, and steps 3 and 4 found no open finding and no open point, the ' +
+    'change and every point are built. A work item can switch tracks both ways, and the ' +
+    'revert of a switch to the other track takes back the change of each row before it. ' +
+    'Start no agent and begin no step. Then do steps 2 to 4 of "The submission", with no ' +
+    'agent: a note can ask only ' +
     'for a change outside the Fast track, which the build report lists as not built. ' +
     '`report-build --fast` writes that report, with no `submission.md`, only when the newest ' +
     'feedback has a point with the sort `outside` that the newest build report lacks. ' +
     'Otherwise its first line starts with "Commit the change of the fast track", and the ' +
-    'session pushes nothing, as step 2 of "The submission" lists.');
+    'session pushes nothing, as step 2 of "The submission" lists. Then do "The end", and take ' +
+    'none of steps 6 to 8: start no submission writer and run no other `report-build`.');
+  // Step 5 ends the session: steps 6 to 8 would start the submission writer and run
+  // report-build --fast a second time.
+  const five = oneLine(order).split(' 5. When ')[1].split(' 6. When ')[0];
+  assert.ok(five.endsWith('Then do "The end", and take none of steps 6 to 8: start no ' +
+    'submission writer and run no other `report-build`.'), five);
   contains(section(WORKFLOW, 'The submission'), 'When this session made no commit and the ' +
     'newest feedback has a point with the sort `outside` that the newest build report lacks, ' +
     'it writes only `build-report.md`, which lists that request under `## Left out`, and ' +
@@ -975,7 +982,7 @@ function escalated(w, call, point, running = false) {
   assert.ok(text.startsWith(`# Build report: not a ${FAST} change\n\n## Checks that the ` +
     'change is '), text);
   assert.ok(text.includes(`\n## Escalation\n\n${CHOOSE}\n${point.text}\nThe run sent no ` +
-    'draft to the destination.'), text);
+    'change to the destination for review.'), text);
   assert.ok(text.includes(`\n### Why the change is not for the ${FAST}\n\n- `), text);
   return text;
 }
@@ -1017,7 +1024,7 @@ test('a changed code file is not of the kind: the session goes to a member with 
     fix: KIND_FIX(TEXT_KIND) });
   assert.ok(text.includes(RESULTS('failed', 'passed')), text);
   // qory pushed no commit of this session, so the report names no commit of the branch.
-  assert.ok(text.includes('\nThe run sent no draft to the destination.\n'), text);
+  assert.ok(text.includes('\nThe run sent no change to the destination for review.\n'), text);
   assert.match(text, /\n- .*"src\/orders\.js" matches no file pattern of that kind/);
 });
 
@@ -1034,7 +1041,7 @@ test('a changed file in a sensitive area goes to a member as that case, also bes
   const text = escalated(w, call, { text: AREA_TEXT('billing'), fix: AREA_FIX });
   assert.ok(text.includes(RESULTS('failed', 'failed')), text);
   assert.match(text, /\n- "src\/billing\/total\.js" is in the sensitive area "billing" /);
-  assert.ok(text.includes('\nThe run sent no draft to the destination.\n'), text);
+  assert.ok(text.includes('\nThe run sent no change to the destination for review.\n'), text);
 });
 
 // prefixFinding writes open-findings.json of the inputs folder of w with the finding of a review
@@ -1110,8 +1117,9 @@ test('an open finding that the change is not for the fast track goes to a member
     [2, 'failed', [], 'finding', []]);
   // The proof of round 1 passed, and qory pushed its commit: the report names it.
   assert.ok(text.includes(RESULTS('passed', 'passed')), text);
-  assert.ok(text.includes("\nThe run sent no draft to the destination. Its commits are on the " +
-    `work item's branch; the last one is ${first.commit.slice(0, 12)}.\n`), text);
+  assert.ok(text.includes('\nThe run sent no change to the destination for review. Its ' +
+    `commits are on the work item's branch; the last one is ${first.commit.slice(0, 12)}.\n`),
+  text);
   assert.ok(text.includes(`\n- Finding, src/orders.js line 1: ${PREFIX_FINDING.point}\n` +
     `- Evidence: ${PREFIX_FINDING.proof}\n`), text);
   // The session changed no file and made no commit.
@@ -1997,6 +2005,30 @@ test('after Request changes at Verify\'s gate, the next session builds the point
 const NOT_BUILT = (request) => `- Not built: ${request}, because the Fast track is only for ` +
   `${TEXT_KIND}.`;
 
+// newOutside compares the count of points outside the fast track that the report would list
+// with the count of lines "- Not built: " in the newest build report: two points with the same
+// line count as two, and after a revert the newest report, of the Standard track, has none.
+test('newOutside counts the points outside the fast track against the lines of the newest ' +
+  'report', () => {
+  const { LIBRARY } = require(path.join(CORE, 'skills/running-a-workflow/lib/registry.cjs'));
+  const lib = { ...LIBRARY, ...require(path.join(SOFTWARE,
+    'skills/running-a-software-workflow/lib/documents.cjs'))(LIBRARY) };
+  const { newOutside } = require(path.join(SOFTWARE,
+    'skills/running-a-software-workflow/lib/report-build.cjs'))(lib);
+  const twice = { change: 'Make the button send the order twice.' };
+  const fast = (count) => `# Build report: Fast track\n\n## Left out\n\n${
+    Array(count).fill(NOT_BUILT('Make the button send the order twice')).join('\n')}\n`;
+  const standard = '## Summary\n\nCommit: abc1234. Review rounds: 1. Ready for review.\n';
+  assert.equal(newOutside({ outside: [twice], previous: null }), true);
+  assert.equal(newOutside({ outside: [twice], previous: fast(1) }), false);
+  // A second point with the same line is new.
+  assert.equal(newOutside({ outside: [twice, twice], previous: fast(1) }), true);
+  assert.equal(newOutside({ outside: [twice, twice], previous: fast(2) }), false);
+  // After a revert, the newest report is of the Standard track: one more point is new.
+  assert.equal(newOutside({ outside: [twice], previous: standard }), true);
+  assert.equal(newOutside({ outside: [], previous: fast(1) }), false);
+});
+
 test('a point outside the fast track is not built, and the short build report lists it under Left out', () => {
   const w = work();
   passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],
@@ -2041,9 +2073,13 @@ test('a note whose only request is outside the fast track gets its line under Le
   assert.equal(builtAll(w, points), true);
   // Steps 2 to 4 of "The submission", with no agent: no submission writer writes its text.
   fs.rmSync(path.join(w.artifacts, '.reports', 'submission.md'));
+  // An output file of an earlier session is gone: qory sends no change of this session.
+  const earlier = path.join(call.outbox, 'pull-request', 'pull-request.json');
+  fs.mkdirSync(path.dirname(earlier), { recursive: true });
+  fs.writeFileSync(earlier, '{}\n');
   const built = call('report-build', '--fast', ...I(w));
   assert.equal(built.status, 0, built.out + built.err);
-  assert.equal(fs.existsSync(path.join(call.outbox, 'pull-request')), false);
+  assert.equal(fs.existsSync(earlier), false);
   const file = path.join(w.artifacts, 'build-report.md');
   const checked = call('check', 'build-report', ...I(w), file);
   assert.equal(checked.status, 0, checked.out + checked.err);
