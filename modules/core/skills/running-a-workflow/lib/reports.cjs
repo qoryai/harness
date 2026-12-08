@@ -173,9 +173,10 @@ const ITEM = /^(?:\d+[.)]|[-*+])\s/;
 // its lines of all, the lines of a report with whether each is in a code block, and with gap
 // set on a line that has a blank line before it. An item starts with a number or a list mark
 // and no indent. A code block, its fences included, and any other line stay in the current
-// item. The list ends only at a list of shape.lists, such as "Unverified:", a "Blocked:" line
-// or a last word of shape.words, so a quoted line such as "The draft says:" ends no list.
-// "- none" is no finding.
+// item. The list ends at a list of shape.lists, such as "Unverified:", a "Blocked:" line, a
+// last word of shape.words, or a heading with no indent after a blank line, such as a list of
+// sources. A quoted line such as "The draft says:" right after a line of a finding, or an
+// indented heading inside a finding, ends no list. "- none" is no finding.
 function findingItems(all, shape) {
   const at = all.findIndex((line) => line.text.trimEnd() === 'Findings:' && !line.fenced);
   if (at < 0) return [];
@@ -193,7 +194,7 @@ function findingItems(all, shape) {
       continue;
     }
     if (shape.lists.includes(text) || text.startsWith('Blocked:') ||
-      shape.words.includes(text) || text === READ_HEADING) break;
+      shape.words.includes(text) || text === READ_HEADING || (gap && HEADING.test(text))) break;
     if (ITEM.test(text)) items.push([{ ...line, gap }]);
     else if (items.length) items[items.length - 1].push({ ...line, gap });
     gap = false;

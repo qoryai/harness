@@ -21,6 +21,13 @@ const { shSpawn } = require('./sh-fakes.js');
 const composed = require('./composed-home.js');
 const { moduleDirs } = require('./module-dirs.cjs');
 const { pluginHome } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/plugin.cjs'));
+// The deny texts of reports-guard.cjs for a shell command, and a pattern of the first line of
+// each, so that a test reads the text that the guard has.
+const { HIDDEN_REASON, SHELL_REASON } = require(path.join(MODULES, 'core/hooks/reports-guard.cjs'));
+const firstOf = (reason) => new RegExp(`^${reason.split('\n')[0]
+  .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\n`);
+const SHELL_FIRST = firstOf(SHELL_REASON);
+const HIDDEN_FIRST = firstOf(HIDDEN_REASON);
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'checks-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -3722,6 +3729,31 @@ test('a word that asks for a screen the spec lacks: no second write-specs for th
   // checking-specs item 7 words the same rule for a review comment, and this test skips it.
 });
 
+// A claim that no reviewer can check, such as one on a web page, came back after each writer
+// start that changed no file, and started a writer and a review up to the start limit.
+test('a claim that no reviewer can check starts no review after a writer changed nothing', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  const running = read('core/skills/running-a-workflow/SKILL.md');
+  const shape = read('software-factory/skills/workflow-shape-a-ticket/SKILL.md');
+  // The session reads the line of compare, not its exit status.
+  assert.ok(running.includes('A review of that draft follows each such start, with one ' +
+    'exception. After a start on claims alone, run `compare` on each draft of that output, as ' +
+    '"Push only what changed" lists. When the line of each is "Same as <type> version <N>.", ' +
+    'the writer changed no draft: start no review, and keep each claim.'));
+  assert.doesNotMatch(running, /A review of that draft follows each such start\./);
+  assert.match(read('core/skills/running-a-workflow/versions.cjs'),
+    /`Same as \$\{\w+\} version \$\{\w+\}\.(?:\\n)?`/);
+  // A clean report ends the loop also for a draft with no version, which compare cannot read.
+  assert.ok(running.includes('A `clean` report ends this section for that draft when it has ' +
+    'no "Unverified:" item, or when you already started the writer of that draft with each ' +
+    'claim that it lists.'));
+  // In Shape, a claim starts one follow of its workflow per run.
+  assert.ok(shape.includes('Each finding is a pending item of the workflow it lists. An ' +
+    '"Unverified:" claim is one too, once per run: a claim that a follow of its workflow ' +
+    'already got stays open and is no pending item.'));
+  assert.doesNotMatch(shape, /Each finding and "Unverified:" claim is a pending item/);
+});
+
 // A small workflow that ends with review findings for its writers goes back to the writers
 // while it has follows left; at the limit, the run ends with the points of the stop.
 test('a stop with review findings for the writers: Shape follows the workflow again', () => {
@@ -4889,19 +4921,41 @@ test('report: each finding of a reviewer has one Point: line that a point can co
     '   Marks: writer, no direction, no break', `   Point: ${GOOD_POINT}`, '',
     'I read every source.', '', 'changes-needed', ''].join('\n');
   passes(report(last, 'spec-reviewer'));
-  // A quoted line with a capital and a colon ends no list: only a list of the shape does.
+  // A quoted line with a capital and a colon, right after a line of a finding, ends no list:
+  // a list of the shape does, and so does a heading with no indent after a blank line.
   const colon = reviewed(GOOD_POINT, null).replace('1. Quote: "Refunds take a while."',
     '1. Quote: "Refunds take a while,\nThe spec says:\n  more"');
   assert.deepEqual(report(colon, 'spec-reviewer').lines.slice(0, -1), [
     'Add a "Point:" line to finding 2 of spec-reviewer.',
     '  The line is one sentence that a member reads when the finding is left.']);
+  // A list of sources after the findings and a blank line is no finding.
+  const sources = (text) => text.replace('\n\nchanges-needed',
+    '\n\nSources checked against the outputs:\n- spec.md, version 2\n- criteria.json\n\n' +
+    'changes-needed');
+  passes(report(sources(reviewed(GOOD_POINT)), 'spec-reviewer'));
+  passes(report(sources(reviewed().replace('Findings:\n', 'Findings:\n- none')), 'spec-reviewer'));
+  fails(report(sources(reviewed(GOOD_POINT, null)), 'spec-reviewer'),
+    /^Add a "Point:" line to finding 2 of spec-reviewer/);
+  // An indented heading after a blank line stays in its finding, with the lines after it.
+  const inner = reviewed(GOOD_POINT, null).replace(/ {3}Marks:(?![^]*Marks:)/,
+    '\n   Sources:\n   - spec.md, version 2\n   Point: The spec does not name the refund time.' +
+    '\n   Marks:');
+  passes(report(inner, 'spec-reviewer'));
+  const lib = path.join(MODULES, 'core/skills/running-a-workflow/lib');
+  const { findingItems } = require(path.join(lib, 'reports.cjs'));
+  const { lines: split } = require(path.join(lib, 'markdown.cjs'));
+  const shape = { lists: ['Findings:', 'Unverified:'], words: ['clean', 'changes-needed'] };
+  assert.deepEqual(findingItems(split(inner), shape).map((item) => item.length), [5, 7]);
+  assert.deepEqual(findingItems(split(sources(reviewed(GOOD_POINT))), shape)
+    .map((item) => item.length), [5]);
   // "- none" is no finding, and a writer's report has no Point: line.
   passes(report(reviewed().replace('Findings:\n', 'Findings:\n- none'), 'spec-reviewer'));
   passes(report(WRITER_REPORT, 'spec-writer'));
 });
 
 test('report: every reviewer that a run starts needs a Point: line in each finding', () => {
-  // shape-reviewer has a Workflow: line in each finding, and always the list "Unverified:".
+  // shape-reviewer has a Workflow: line in each finding. Each reviewer may have the list
+  // "Unverified:" with "- none", or leave it out.
   const shaped = (text) => text.replace(/   Marks:/g, '   Workflow: write-specs\n   Marks:')
     .replace('\nchanges-needed', 'Unverified:\n- none\n\nchanges-needed');
   for (const agent of ['questions-reviewer', 'proposal-reviewer', 'spec-reviewer', 'decision-reviewer',
@@ -4910,6 +4964,24 @@ test('report: every reviewer that a run starts needs a Point: line in each findi
     fails(report(withRecord(shaped(reviewed(null)), agent), agent),
       new RegExp(`^Add a "Point:" line to finding 1 of ${agent}`));
   }
+});
+
+test('report: shape-reviewer ends its report as every other reviewer does', () => {
+  const finding = ['1. Quote: "Refunds take a while."', '   Problem: Rule 15: `a while` is no number.',
+    '   Fix: The spec states the time of a refund in days.', `   Point: ${GOOD_POINT}`,
+    '   Workflow: write-specs', '   Marks: writer, no direction, no break'];
+  const read = ['What you read:', '- /tmp/qory-artifacts/spec.md', ''];
+  // A clean report has neither "Findings:" nor an empty "Unverified:".
+  passes(report([...read, 'clean', ''].join('\n'), 'shape-reviewer'));
+  passes(report([...read, 'Unverified:', '- write-specs: the refund time: no source', '',
+    'clean', ''].join('\n'), 'shape-reviewer'));
+  fails(report([...read, 'Findings:', '- none', '', 'clean', ''].join('\n'), 'shape-reviewer'),
+    /^Remove "Findings:" from the clean report\. The report of shape-reviewer ends with clean/);
+  // A report with findings leaves out "Unverified:" when it has no item.
+  passes(report([...read, 'Findings:', ...finding, '', 'changes-needed', ''].join('\n'),
+    'shape-reviewer'));
+  fails(report([...read, 'changes-needed', ''].join('\n'), 'shape-reviewer'),
+    /^Add the list "Findings:" to the report of shape-reviewer/);
 });
 
 test('report passes a finding with the fourth mark sentence', () => {
@@ -12100,7 +12172,7 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
     'cd /tmp/qory-artifacts/.reports', `${checks} report a .reports/a-1.md; rm .reports/end.json`,
     `node /tmp/fake/running-a-workflow/checks.cjs report a .reports/a-1.md`,
     `${checks} report a $(rm .reports/end.json)`]) {
-    assert.match(denied('shell', { command }), /^Write to \.reports\/ only through checks\.cjs\.\n/,
+    assert.match(denied('shell', { command }), SHELL_FIRST,
       command);
   }
   for (const command of [`${checks} report spec-reviewer /tmp/qory-artifacts/.reports/spec-reviewer-1.md`,
@@ -12138,7 +12210,7 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
     `node ${copy}/{checks,a}.cjs report a .reports/a-1.md`,
     `node ${copy}/[a]/checks.cjs report a .reports/a-1.md`]) {
     assert.match(denied('shell', { command }),
-      /^Write to \.reports\/ only through checks\.cjs\.\n/, command);
+      SHELL_FIRST, command);
   }
   const named = `node ${copy}/checks.cjs report a .reports/a-1.md \${QORY_RUN_ID}`;
   assert.equal(denied('shell', { command: named }), null);
@@ -12151,7 +12223,7 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
   }
   for (const tail of ['"x"(e:touch x:)', '"${x:=a}"']) {
     const command = `node ${copy}/checks.cjs report a .reports/a-1.md ${tail}`;
-    assert.match(denied('shell', { command }), /^Write to \.reports\/ only through checks\.cjs\.\n/,
+    assert.match(denied('shell', { command }), SHELL_FIRST,
       tail);
   }
   // Outside a run, and for any other tool, it denies nothing.
@@ -12170,7 +12242,6 @@ test('reports-guard denies a shell command that reaches .reports through a glob,
   for (const file of ['.reports/starts.json', 'a.md', 'src/b.md']) fs.writeFileSync(path.join(cwd, file), '{}');
   const shell = (command, from = cwd) => decide({ kind: 'shell', args: { command }, env: { ...env, HOME: cwd }, script,
     cwd: from });
-  const first = /^Leave \.reports\/ to checks\.cjs, and name other files with no `\$`, backtick, eval or glob\.\n/;
   for (const [command, part] of [
     ['cat .rep*/starts.json', 'The glob .rep*/starts.json matches .reports/starts.json.'],
     ['rm .r?ports/starts.json', 'The glob .r?ports/starts.json matches .reports/starts.json.'],
@@ -12192,8 +12263,8 @@ test('reports-guard denies a shell command that reaches .reports through a glob,
     ['cat ~/.rep*/starts.json', `The glob ~/.rep*/starts.json matches ${cwd}/.reports/starts.json.`],
   ]) {
     const reason = shell(command);
-    assert.match(reason || '', first, command);
-    assert.equal(reason.slice(reason.indexOf('\n') + 1), part, command);
+    assert.ok((reason || '').startsWith(HIDDEN_REASON), command);
+    assert.equal(reason.slice(HIDDEN_REASON.length), part, command);
     assert.ok(reason.split('\n')[0].length <= 100, command);
   }
   // ~+ reads as the working folder, ~- as OLDPWD, and a glob after another ~name is denied.
@@ -12228,7 +12299,7 @@ test('reports-guard denies a shell command that reaches .reports through a glob,
   }
   // The literal check keeps its reason.
   assert.match(shell('rm .reports/starts.json'),
-    /^Write to \.reports\/ only through checks\.cjs\.\n/);
+    SHELL_FIRST);
   // zsh reads a group in a word as a glob, with | between its alternatives, and a group at the
   // end of a word can be a qualifier.
   for (const command of ['cat .(r|x)eports/starts.json', 'cat (.r|.x)eports/starts.json',
@@ -12395,22 +12466,22 @@ test('each reports-guard adapter writes the deny of its runtime', () => {
   const file = '/tmp/qory-artifacts/.reports/end.json';
   const command = `rm ${file}`;
   assert.equal(guard('gemini', { tool_name: 'write_file', tool_input: { file_path: file } }).decision, 'deny');
-  assert.match(guard('gemini', { tool_name: 'run_shell_command', tool_input: { command } }).reason, /^Write to \.reports\/ only through/);
+  assert.match(guard('gemini', { tool_name: 'run_shell_command', tool_input: { command } }).reason, SHELL_FIRST);
   assert.deepEqual(guard('gemini', { tool_name: 'read_file', tool_input: { file_path: file } }), {});
   assert.equal(guard('copilot', { toolName: 'edit', toolArgs: JSON.stringify({ path: file }) }).permissionDecision, 'deny');
   assert.equal(guard('copilot', { toolName: 'apply_patch', toolArgs: `*** Update File: ${file}\n` }).permissionDecision, 'deny');
-  assert.match(guard('copilot', { toolName: 'bash', toolArgs: JSON.stringify({ command }) }).permissionDecisionReason, /^Write to \.reports\/ only through/);
+  assert.match(guard('copilot', { toolName: 'bash', toolArgs: JSON.stringify({ command }) }).permissionDecisionReason, SHELL_FIRST);
   assert.deepEqual(guard('copilot', { toolName: 'bash', toolArgs: JSON.stringify({ command: 'ls' }) }), {});
   // write_bash types text into a running shell: each string argument counts as a command.
   for (const toolName of ['write_bash', 'write_powershell']) {
     assert.match(guard('copilot', { toolName, toolArgs: JSON.stringify({ shellId: '1', input: `${command}\n` }) })
-      .permissionDecisionReason, /^Write to \.reports\/ only through/);
+      .permissionDecisionReason, SHELL_FIRST);
     assert.deepEqual(guard('copilot', { toolName, toolArgs: JSON.stringify({ shellId: '1', input: 'ls\n' }) }), {});
   }
   assert.equal(guard('cursor', { hook_event_name: 'preToolUse', tool_name: 'Write', tool_input: { file_path: file } }).permission, 'deny');
   const shell = guard('cursor', { hook_event_name: 'beforeShellExecution', command });
   assert.equal(shell.permission, 'deny');
-  assert.match(shell.agent_message, /^Write to \.reports\/ only through/);
+  assert.match(shell.agent_message, SHELL_FIRST);
   assert.equal(guard('cursor', { hook_event_name: 'preToolUse', tool_name: 'Write', tool_input: { file_path: '/w/a.md' } }),
     null);
   // Each adapter passes the working folder of the call from its input, from which a glob expands.
@@ -12440,7 +12511,7 @@ test('each reports-guard adapter writes the deny of its runtime', () => {
   }
   for (const command of ['npm test', 'git status', 'ls src']) assert.doesNotMatch(command, matcher, command);
   assert.match(guard('cursor', { hook_event_name: 'beforeShellExecution', command: 'cat $d/.rx' }).agent_message,
-    /^Leave \.reports\/ to checks\.cjs/);
+    HIDDEN_FIRST);
   assert.equal(guard('cursor', { hook_event_name: 'beforeShellExecution', command: 'ls *.md' }), null);
   assert.equal(guard('cursor', { hook_event_name: 'beforeShellExecution', command: 'grep -n "foo$" src/b.rs' }), null);
 });
