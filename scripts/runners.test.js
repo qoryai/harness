@@ -8818,6 +8818,25 @@ test('report-build --fast: a criterion change that has not ended is listed as no
   assert.equal(checked.status, 0, checked.out + checked.err);
 });
 
+// A criterion change that ended on Standard, before the switch back: a version of the criteria
+// that a run wrote has the source of the change as its decision. Standard built it, so Left out
+// does not list it. A version with the decision of another note does not end it.
+test('report-build --fast: a criterion change that has ended is not listed as not built', () => {
+  const { dir } = fastRepo();
+  const ask = 'Raise the row limit of AC-2 to 100.';
+  storeVersion(dir, 'feedback', 'feedback.json', JSON.stringify({
+    sources: [{ kind: 'note', id: 'gd_1', at: T0, text: ask }],
+    points: [{ id: 'p1', source: 'gd_1', quote: ask, sort: 'criterion-change',
+      output: 'acceptance-criteria', item: 'ac-2', change: 'Raise the row limit to 100.' }] }));
+  storeVersion(dir, 'acceptance-criteria', 'acceptance-criteria.json', '{}', 'gd_2');
+  assert.equal(bcall(dir, ['report-build', '--fast']).status, 0);
+  assert.ok(reportOf(dir).endsWith('## Left out\n\n- Not built: Raise the row limit to 100, ' +
+    'because the Fast track is only for a document.\n'), reportOf(dir));
+  storeVersion(dir, 'acceptance-criteria', 'acceptance-criteria.json', '{}', 'gd_1');
+  assert.equal(bcall(dir, ['report-build', '--fast']).status, 0);
+  assert.ok(reportOf(dir).endsWith('## Left out\n\nnone\n'), reportOf(dir));
+});
+
 // A session that made no commit, such as after a note whose only request is outside the fast
 // track, writes build-report.md alone when the report lists a request that the newest version
 // lacks: it reads no submission.md, and writes no output file. Once that version is stored,
