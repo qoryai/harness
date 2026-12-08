@@ -19,8 +19,8 @@ The Claude Code settings of `core` allow each script with one rule
 - `Bash($QORY_HARNESS_HOME/claude/plugin/skills/running-a-workflow/checks.cjs *)`
 
 A session under `dontAsk` is denied each command that no rule allows. No run is known to
-have matched either rule. When `versions.cjs compare` fails, the session pushes, and when
-`versions.cjs copy` fails, the writer copies the files, so a failure of the rule costs
+have matched either rule. When `versions.cjs compare` cannot run, the session pushes, and
+when `versions.cjs copy` fails, the writer copies the files, so a failure of the rule costs
 tokens, not a result. The Explore session finds the folder of `versions.cjs` from the
 folder of its workflow skill, with `running-a-workflow` in place of the last name.
 
@@ -40,7 +40,7 @@ but `.notes/` has no guard, so the SHA-256 shows when an agent changed a notes f
 (`preparation.TempStore` in qory).
 
 When `versions.cjs copy` fails, the writer copies the files with Read and Write
-(`modules/core/skills/reading-the-work/SKILL.md:82-84`). Such a copy can differ from the
+(`modules/core/skills/reading-the-work/SKILL.md:85-87`). Such a copy can differ from the
 version in a byte, such as a line end, so the run may then push a version with no change
 that a member sees.
 
@@ -50,7 +50,7 @@ push artifacts, and no call that removes one.
 ## Why trusted-checks.json marks the modules of the stack
 
 The registry loads `workflow-checks.cjs` only from a skill folder whose hash is in
-`trusted-checks.json` (`lib/registry.cjs:111-117`). That list, and no file that qory
+`trusted-checks.json` (`lib/registry.cjs:112-118`). That list, and no file that qory
 writes, decides which modules belong to the stack. These facts, read from qory at
 `0e02282`, are the reasons:
 
@@ -88,7 +88,7 @@ can change, in place of the run's lock.
   file, and `surfaces` prints the same lines with or without `screens`.
 - No skill of the harness has a step that runs `checks.cjs surfaces`.
 - The `Start:` and `Wait:` lines of `panel` keep the whole name of the member
-  (`verbs/panel.cjs:257, 268`). With a module prefix such as `harness:`, such a line can be
+  (`verbs/panel.cjs:281, 292`). With a module prefix such as `harness:`, such a line can be
   longer than the limit of 100 characters for the first line of a finding.
 - Known limit: no check compares the `--reviewers` list of `findings round` with the group
   `reviewers` (`verbs/findings.cjs:5-7`). Replace it with a check of the list against the

@@ -15,11 +15,13 @@ module.exports = (lib) => {
     questionsOf, readableFeedback, sentences, short, sourcesOf, storedFeedback,
     workItemNotes } = lib;
 
+  const starts = require('../lib/start.cjs')(lib);
+
   const FILE = 'feedback.json';
   const POINT_ID = /^p[1-9][0-9]{0,2}$/;
   const PREFIX = { 'acceptance-criteria': 'ac-', 'demo-scenarios': 'scenario-' };
   // The members that only some sorts have.
-  const MEMBERS = { fix: [], 'criterion-change': ['output', 'item'],
+  const MEMBERS = { fix: [], [lib.OUTSIDE_SORT]: [], 'criterion-change': ['output', 'item'],
     question: ['output', 'item', 'question'] };
   const MAX_SENTENCES = 3;
   // The options of the questions of Build, by their titles, and the sort of the point that a
@@ -109,8 +111,18 @@ module.exports = (lib) => {
       .questions.filter(lib.isObject) : [];
   }
 
-  // members checks the members of point, named which, by its sort.
-  function members(run, point, which, source) {
+  // runTrack returns the track of the run of the check of context, as runTrack of
+  // lib/start.cjs reads it: undefined when it is unknown.
+  const runTrack = (context) =>
+    starts.runTrack({ plugin: context.plugin, env: context.env }, 'check feedback');
+
+  // members checks the members of point, named which, by its sort. A point of the sort
+  // OUTSIDE_SORT is new, as added is true, only in a run on the fast track, and a new point of
+  // the sort criterion-change only in a run on another track or with no track: on the fast
+  // track, a change of a criterion is Shape's work on Standard, also when the work item has
+  // criteria from an earlier switch to Standard. A point of an earlier version stays as it is.
+  // Outside a run the track is unknown, and the check takes either sort.
+  function members(run, point, which, source, added) {
     for (const key of ['output', 'item', 'question']) {
       if (point[key] !== undefined && !MEMBERS[point.sort].includes(key)) {
         run.find(`Remove ${key} from ${which}.\nA point of the sort ${point.sort} has none.`);
@@ -121,13 +133,21 @@ module.exports = (lib) => {
       run.find(`Set the item of ${which} to an id of ${point.output}, such as ` +
         `${PREFIX[point.output]}2.\nIt is ${point.item}.`);
     }
+    const { context } = run;
+    const track = added ? runTrack(context) : undefined;
+    const fast = track === lib.TRACK_LISTS.track;
+    if (added && point.sort === lib.OUTSIDE_SORT && track !== undefined && !fast) {
+      run.find(`Set the sort of ${which} to fix, criterion-change or question.\nThe run is on ` +
+        'the Standard track, which builds every change.');
+    }
     if (point.sort === 'criterion-change') {
       if (point.output === undefined) run.find(`Add the output of ${which}: what it changes.`);
-      // The fast track has no criteria.
-      const { context } = run;
-      if (context.index && !context.counts('acceptance-criteria').length) {
-        run.find(`Set the sort of ${which} to fix or question.\nThe work item has no acceptance ` +
-          'criteria to change.');
+      if (fast) {
+        run.find(`Set the sort of ${which} to fix, question or outside.\nThe run is on the ` +
+          'Fast track, which changes no criteria and no demo scenarios: such a change is outside.');
+      } else if (context.index && !context.counts('acceptance-criteria').length) {
+        run.find(`Set the sort of ${which} to fix, question or outside.\nThe work item has no ` +
+          'acceptance criteria to change.');
       }
       // Only a note with an id of Qory Apiary can be the decision of a version.
       if (source && source.id.startsWith('cm_')) {
@@ -191,7 +211,7 @@ module.exports = (lib) => {
           `${note ? ' or the note of its answer' : ''}.\nThe text of ${source.id}` +
           `${note ? ' and the note beside its option do' : ' does'} not contain the quote.`);
       }
-      members(run, point, which, source);
+      members(run, point, which, source, place >= before.points.length);
       if (point.question !== undefined) {
         if (asked.has(point.question)) run.find(`Give ${which} a question of no other point.`);
         asked.add(point.question);
@@ -234,14 +254,29 @@ module.exports = (lib) => {
   // pick only on one with an item. A pick of "Make it met another way" keeps that criterion as
   // approved, so a criterion-change of the source on it needs a quote from the note beside
   // the option, in which the member asks for the change. So does a criterion-change with no
-  // item after a pick of "Undo the screen change", which adds no criterion.
+  // item after a pick of "Undo the screen change", which adds no criterion. On the fast track,
+  // a criterion-change pick, in an answer to a question that Standard asked before a switch
+  // back, needs an OUTSIDE_SORT point of the source in its place: the fast track changes no
+  // criteria, as members finds.
   function picks(run, data, before, asks) {
+    let fast;
     for (const source of data.sources.slice(before.sources.length)) {
       const ask = asks.get(source.id);
       const pick = ask && PICKS.find((one) => one.title.test(ask.option));
       if (!pick || (pick.add ? ask.item !== undefined : typeof ask.item !== 'string')) continue;
       const fresh = data.points.slice(before.points.length)
         .filter((point) => point.source === source.id);
+      if (pick.sort === 'criterion-change') {
+        if (fast === undefined) fast = runTrack(run.context) === lib.TRACK_LISTS.track;
+        if (fast) {
+          if (!fresh.some((point) => point.sort === lib.OUTSIDE_SORT)) {
+            run.find(`Add an outside point for ${source.id}.\nThe member picked ` +
+              `${pick.title.exec(ask.option)[0]} in ${ask.id}. The run is on the Fast track, ` +
+              'which changes no criteria: such a change is outside.');
+          }
+          continue;
+        }
+      }
       // needs returns whether point is the point of the pick: a fix, a change that adds a
       // criterion, or a change on the criterion of the question.
       const needs = (point) => {

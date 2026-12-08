@@ -16,6 +16,10 @@ const MODULES = path.join(__dirname, '../modules');
 const HOOKS = path.join(MODULES, 'core', 'hooks');
 const TESTDATA = path.join(MODULES, 'software-factory/testdata');
 const guardModule = require(path.join(HOOKS, 'tool-guard.cjs'));
+// The first line of each deny of reports-guard.cjs for a shell command that reaches .reports/.
+const reportsGuard = require(path.join(HOOKS, 'reports-guard.cjs'));
+const SHELL_START = reportsGuard.SHELL_REASON.split('\n')[0];
+const HIDDEN_START = reportsGuard.HIDDEN_REASON.split('\n')[0];
 const { lockedFiles, patchPaths, countsAsWrite, budget } = guardModule;
 const { shSpawn } = require('./sh-fakes.js');
 
@@ -2131,12 +2135,12 @@ test('each adapter prints the deny of its runtime', () => {
   denied(run('codex', codex('apply_patch', patch('/tmp/qory-artifacts/.reports/starts.json'),
     'default')), 'Write no file under .reports/');
   denied(run('codex', codex('Bash', { command: 'rm /tmp/qory-artifacts/.reports/end.json' })),
-    'Write to .reports/ only through checks.cjs.');
+    SHELL_START);
   // On Claude Code, decide runs reports-guard too, for each tool.
   for (const command of ['echo {} > .qory/artifacts/.reports/results.json',
     'rm -rf .qory/artifacts/.reports']) {
     denied(run('claude', claude('Bash', { command }, 'implementer')),
-      'Write to .reports/ only through checks.cjs.');
+      SHELL_START);
   }
   denied(run('claude', claude('Write', { file_path: `${RUN_FOLDER}/.reports/results.json`,
     content: '{}' }, 'implementer')), 'Write no file under .reports/');
@@ -2220,7 +2224,9 @@ test('the copy of destinations and the reads of their folders pass, unchanged', 
     assert.equal(guard(codex('Bash', { command })), null, command);
   }
   for (const command of [`ls -A ${folder}`, `grep -r --exclude-dir=.git -- 'hours' ${folder}`,
-    `find ${folder} -name .git -prune -o -type l -print`]) {
+    `find ${folder} -name .git -prune -o -type l -print`,
+    `find ${folder} -maxdepth 1 -name .git -prune -o -type l -print`,
+    'find . -maxdepth 1 -name .git -prune -o -type l -print']) {
     assert.equal(guard(claude('Bash', { command }, 'code-explorer')), null, command);
     assert.equal(guard(codex('Bash', { command }, 'code-explorer')), null, command);
   }
@@ -3296,13 +3302,23 @@ test('a ~ at the start of a word is the home folder, as the shell expands it', (
 });
 
 test('a call that reaches .reports/ is denied on Claude Code and on Codex', () => {
-  const shell = 'Write to .reports/ only through checks.cjs.';
-  const hidden = 'Leave .reports/ to checks.cjs, and name other files with no `$`, backtick, ' +
-    'eval or glob.';
+  const shell = SHELL_START;
+  const hidden = HIDDEN_START;
   const starts = (reason, start) => firstLine(reason, start);
+  // Both texts send the .md reports to the file write tool, by no runtime's name for it, and
+  // keep the shell for checks.cjs, which makes the folder.
+  for (const text of [reportsGuard.SHELL_REASON, reportsGuard.HIDDEN_REASON]) {
+    // The first line allows the checks.cjs command that a skill gives with a .reports/ path.
+    assert.match(text, /^Name \.reports\/ only in a checks\.cjs command[;,] /);
+    assert.ok(text.split('\n')[0].length <= 100, text);
+    assert.match(text, /write the \.md reports .*with your file write tool/i);
+    assert.match(text, /in a shell, only checks\.cjs reaches \.reports\//i);
+    assert.doesNotMatch(text, /Write tool|write_file|apply_patch|Edit tool/);
+  }
   for (const make of [claude, codex]) {
     for (const command of ['echo {} > .qory/artifacts/.reports/results.json',
-      'rm -rf .qory/artifacts/.reports']) {
+      'rm -rf .qory/artifacts/.reports', 'mkdir -p .qory/artifacts/.reports',
+      'mkdir -p /tmp/qory-artifacts/.reports']) {
       starts(guard(make('Bash', { command }, 'implementer')), shell);
     }
     for (const command of ['rm -rf .qory/artifacts/.rep*', 'rm .qory/artifacts/.r*/f.json',
@@ -3387,7 +3403,7 @@ test('the first line of each deny has at most 100 characters and says what to do
 
 test('a read-only command with a variable setting is opaque', () => {
   const opaque = 'Run the checks with no file path or';
-  const reports = 'Write to .reports/ only through checks.cjs.';
+  const reports = SHELL_START;
   const set = (target) => [`printf '\\x2d-pre=rm' | RIPGREP_CONFIG_PATH=/dev/stdin rg x ${target}`,
     `export RIPGREP_CONFIG_PATH=/dev/stdin; rg x ${target}`,
     `env RIPGREP_CONFIG_PATH=/dev/stdin rg x ${target}`, `declare -x R=1; rg x ${target}`,
@@ -3942,7 +3958,7 @@ test('a path is read as the disk resolves it: a `..` after a folder with a space
     args: '*** Update File: .reports/a b/../report.json\n@@\n-1\n+0\n' }), reports.WRITE_REASON);
   const shell = reports.decide({ inline: true, kind: 'shell', env: RUN, cwd: work,
     args: { command: "echo '{}' > '.reports/a b/../report.json'" } });
-  assert.ok(shell.startsWith('Write to .reports/ only through checks.cjs.'), shell);
+  assert.ok(shell.startsWith(SHELL_START), shell);
   // Paths that end up outside .reports/, or in a file that is no .json, pass.
   for (const file of ['a b/../report.json', 'src/link/note.md', '.reports/a b/../../report.json',
     '.reports/missing/../note.md', 'src/dangling.txt']) {
@@ -3976,7 +3992,7 @@ test('a disk that ignores case reads U+017F as s and U+212A as k: the guard does
   const shell = (command) => reports.decide({ inline: true, kind: 'shell', args: { command }, env: RUN,
     cwd: WORK });
   for (const command of ['rm .reportſ/end.json', 'cat ".reportſ"', 'cd x/.REPORTſ']) {
-    assert.ok(shell(command).startsWith('Write to .reports/ only through checks.cjs.'), command);
+    assert.ok(shell(command).startsWith(SHELL_START), command);
   }
   // Near misses stay open: another letter, and the folder without its slash.
   for (const file of ['.reportſ', '.reportz/end.json', '.reports/end.jsonſ',
@@ -4064,8 +4080,8 @@ test('a command with many globs is decided in under 1 second, and one over the l
   // 256 different globs are at the limit and pass; 257 are over it.
   assert.equal(shell(different(256)), null);
   for (const count of [257, 62500]) {
-    const reason = firstLine(shell(different(count)), 'Leave .reports/ to checks.cjs, and name');
-    assert.equal(reason.split('\n')[1],
+    const reason = firstLine(shell(different(count)), HIDDEN_START);
+    assert.equal(reason.split('\n')[2],
       'The command has more than 256 different globs, and the guard expands at most 256.');
   }
   // A glob that matches under .reports is found past equal words before it.
@@ -4079,13 +4095,13 @@ test('a command with many globs is decided in under 1 second, and one over the l
   const { now } = performance;
   try {
     fs.globSync = () => Array.from({ length: 60000 }, (_, at) => `f${at}`);
-    assert.equal(shell('ls a* b*').split('\n')[1],
+    assert.equal(shell('ls a* b*').split('\n')[2],
       'The globs of the command match more than 100,000 paths, and the guard reads at most 100,000.');
     assert.equal(shell('ls a*'), null);
     let clock = 0;
     performance.now = () => (clock += 400);
     fs.globSync = () => [];
-    assert.equal(shell('ls a* b* c*').split('\n')[1],
+    assert.equal(shell('ls a* b* c*').split('\n')[2],
       'The globs of the command take more than 600 ms, and the guard waits at most 600 ms.');
   } finally {
     fs.globSync = globSync;
@@ -4176,7 +4192,7 @@ test('the first word of a command is read only as a file of the size of checks.c
     const report = (file) => reports.decide({ ...run,
       args: { command: `${file} report a .reports/a-1.md` } });
     assert.equal(report(path.join(dir, 'same.cjs')), null);
-    assert.ok(report(path.join(dir, 'changed.cjs')).startsWith('Write to .reports/ only'));
+    assert.ok(report(path.join(dir, 'changed.cjs')).startsWith(SHELL_START));
   } finally {
     fs.readFileSync = readFileSync;
     fs.readSync = readSync;
@@ -4340,8 +4356,8 @@ test('a brace or a deep wildcard in one word is counted before fs.globSync runs,
     return out.reason || out.permissionDecisionReason || null;
   };
   const over = (reason, fragment) => {
-    firstLine(reason, 'Leave .reports/ to checks.cjs, and name other files with no');
-    assert.equal(reason.split('\n')[1].endsWith(fragment), true, reason);
+    firstLine(reason, HIDDEN_START);
+    assert.equal(reason.split('\n')[2].endsWith(fragment), true, reason);
   };
   const braces = 'The braces in the command make more than 4,096 patterns, and the guard expands at most 4,096.';
   for (const [command, fragment] of [['ls f{1..100000}.txt', braces],
@@ -6155,6 +6171,7 @@ const SESSION_NONE = 'Report in your text and write no file: qory.review_session
 const SESSION_SHELL = 'Run only read commands, such as cat, grep or ls: a reviewer writes its';
 const REPORTS_KEPT = 'Leave the report folder to the reviewers.';
 const INPUTS_KEPT = 'Leave inputs.json of the harness home as it is';
+const OUTPUTS_KEPT = 'Leave outputs.json of the harness home as it is';
 const HOME_KEPT = 'Leave the harness home as it is: a review runs with the guards and agents';
 // The reviewer agent on Claude Code, an agent of the harness's plugin.
 const REVIEWER = 'harness:code-reviewer';
@@ -6469,34 +6486,45 @@ test('a link, a .. path, mv, cp or ln into the report folder is denied', () => {
     REPORTS_KEPT);
 });
 
-test('a session with qory.review or qory.review_session writes no inputs.json of its home', () => {
+// keptInHome checks that a session with qory.review or qory.review_session writes no file name
+// of its home, which qory writes, and gets a deny that starts with head; a session with
+// neither member writes it.
+function keptInHome(name, head) {
   const review = sessionSetup();
   const reviewer = sessionSetup((dir) => ({ review: { report: path.join(dir, 'report.json') } }));
   const plain = sessionSetup(() => ({ run: { id: 'r-1' } }));
   for (const { home, call } of [review, reviewer]) {
-    const inputs = path.join(home, 'inputs.json');
+    const file = path.join(home, name);
     for (const type of [undefined, 'worker', REVIEWER]) {
-      firstLine(call(writeAs(inputs, type)), INPUTS_KEPT);
-      firstLine(call(codex('apply_patch', { command: add(inputs) }, type)), INPUTS_KEPT);
+      firstLine(call(writeAs(file, type)), head);
+      firstLine(call(codex('apply_patch', { command: add(file) }, type)), head);
     }
-    firstLine(call(claude('Edit', { file_path: inputs, old_string: 'a', new_string: 'b' },
-      'worker')), INPUTS_KEPT);
+    firstLine(call(claude('Edit', { file_path: file, old_string: 'a', new_string: 'b' },
+      'worker')), head);
   }
   // A shell command of the main session or an agent of a review session.
-  const inputs = path.join(review.home, 'inputs.json');
-  for (const command of [`echo '{}' > ${inputs}`, `cp ${LOCKED} ${inputs}`, `rm ${inputs}`,
-    `mv ${LOCKED} ${inputs}`, `cd ${review.home} && echo x > inputs.json`]) {
-    firstLine(review.call(bashAs(command)), INPUTS_KEPT);
-    firstLine(review.call(bashAs(command, 'worker')), INPUTS_KEPT);
+  const file = path.join(review.home, name);
+  for (const command of [`echo '{}' > ${file}`, `cp ${LOCKED} ${file}`, `rm ${file}`,
+    `mv ${LOCKED} ${file}`, `cd ${review.home} && echo x > ${name}`]) {
+    firstLine(review.call(bashAs(command)), head);
+    firstLine(review.call(bashAs(command, 'worker')), head);
   }
   // Through a link to the home.
   const linked = next('session-home-link');
   fs.symlinkSync(review.home, linked);
-  firstLine(review.call(writeAs(path.join(linked, 'inputs.json'), 'worker')), INPUTS_KEPT);
+  firstLine(review.call(writeAs(path.join(linked, name), 'worker')), head);
   // A session with neither member keeps the rules of a run: an agent writes the file.
-  assert.equal(plain.call(writeAs(path.join(plain.home, 'inputs.json'), 'worker')), null);
+  assert.equal(plain.call(writeAs(path.join(plain.home, name), 'worker')), null);
   // Reading the file stays allowed.
-  assert.equal(review.call(bashAs(`cat ${inputs}`, REVIEWER)), null);
+  assert.equal(review.call(bashAs(`cat ${file}`, REVIEWER)), null);
+}
+
+test('a session with qory.review or qory.review_session writes no inputs.json of its home', () => {
+  keptInHome('inputs.json', INPUTS_KEPT);
+});
+
+test('a session with qory.review or qory.review_session writes no outputs.json of its home', () => {
+  keptInHome('outputs.json', OUTPUTS_KEPT);
 });
 
 const PUSH_KEPT = 'Push verification only from verification.json of the artifact folder';
@@ -7297,7 +7325,7 @@ test('a copy with the source path, or a glob through a link, reaches the step re
   }
   // The same link reaches .reports of the artifact folder.
   fs.mkdirSync(path.join(artifacts, '.reports'));
-  firstLine(call(`rm -rf ${link}/.report?`), 'Leave .reports/ to checks.cjs');
+  firstLine(call(`rm -rf ${link}/.report?`), HIDDEN_START);
   // The same copies into a folder that is not above the artifact folder pass, as do copies
   // with no such option, a copy of a named file through the link, and a copy that keeps the
   // path into .qory/, which only the step reports read so.
@@ -7319,8 +7347,8 @@ test('a glob below a folder named with [ reaches the step reports and .reports',
     const escaped = above.replace(/[[\]*?\\]/g, '\\$&');
     for (const [command, reason] of [[`rm -rf ${escaped}/qory-artifacts/.step*`, STEP_KEPT],
       [`rm -rf '${above}'/qory-artifacts/.step*`, STEP_KEPT],
-      [`rm -rf ${escaped}/qory-artifacts/.report?`, 'Leave .reports/ to checks.cjs'],
-      [`rm -rf '${above}'/qory-artifacts/.report?`, 'Leave .reports/ to checks.cjs']]) {
+      [`rm -rf ${escaped}/qory-artifacts/.report?`, HIDDEN_START],
+      [`rm -rf '${above}'/qory-artifacts/.report?`, HIDDEN_START]]) {
       firstLine(call(command), reason);
     }
   }
@@ -7641,7 +7669,7 @@ test('the fs.globSync calls of a command run in a child process that the guard s
         assert.equal(ran.denied, true, `${runtime}: ${command.slice(0, 40)}`);
         assert.ok(ran.ms > 250 && ran.ms < 3500, `${runtime}: ${command.slice(0, 40)}: ${ran.ms} ms`);
         if (runtime !== 'cursor') {
-          assert.ok(ran.reason.startsWith('Leave .reports/ to checks.cjs'), ran.reason);
+          assert.ok(ran.reason.startsWith(HIDDEN_START), ran.reason);
           assert.match(ran.reason, finished);
         }
       });
@@ -7767,8 +7795,8 @@ waiting('the children of one hook process share one deadline, and a child that c
       const ranBroken = await adapterAsync(broken, runtime, 'shell', 'ls *.txt', normal, 5000);
       assert.equal(ranBroken.denied, true, runtime);
       if (runtime !== 'cursor') {
-        const [first, second] = ranBroken.reason.split('\n');
-        assert.equal(`${first}\n`, 'Leave .reports/ to checks.cjs, and name other files with no `$`, backtick, eval or glob.\n');
+        const second = ranBroken.reason.split('\n')[2];
+        assert.ok(ranBroken.reason.startsWith(reportsGuard.HIDDEN_REASON), ranBroken.reason);
         assert.match(second, /^Use a narrower glob: .* or could not run, and the guard blocks the call\.$/);
       }
     });
@@ -7876,7 +7904,7 @@ waiting('the guard denies a call when its hook process has used 8 s, also for th
   assert.equal(small.ran.error, undefined, 'the hook ran past 10 s');
   assert.match(JSON.parse(small.ran.stdout).permissionDecisionReason, time);
   assert.ok(small.ms < 9000, `${small.ms} ms`);
-  assert.match(JSON.parse(few.ran.stdout).permissionDecisionReason, /^Write to \.reports\/ only through checks\.cjs\./);
+  assert.ok(JSON.parse(few.ran.stdout).permissionDecisionReason.startsWith(SHELL_START));
   // A word of 1 MiB is decided in a fraction of a second.
   const word = `ls ${'{a,b}'.repeat((1 << 20) / 5)}`;
   const huge = await adapterAsync(home, 'copilot', 'shell', word, normal, 10000);
@@ -7980,7 +8008,7 @@ test('a hook process denies a call that takes its text past 8 MiB, whatever the 
   eight.last = 'echo x > art/.reports/x.json';
   const edge = copilot(home, eight);
   assert.equal(edge.ran.error, undefined);
-  assert.match(edge.reason, /^Write to \.reports\/ only through checks\.cjs\./);
+  assert.ok(edge.reason.startsWith(SHELL_START), edge.reason);
   // One field of 9 MiB of harmless text, with the real limit, and one command of 9 MiB for each of
   // Gemini CLI and Cursor.
   const one = copilot(home, { a: 'echo '.concat('a'.repeat(9 * MIB)) });

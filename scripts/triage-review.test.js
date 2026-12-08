@@ -16,6 +16,7 @@ const TESTDATA = path.join(MODULES, 'software-factory/testdata');
 const { main } = require(path.join(CORE, 'checks.cjs'));
 const { watch } = require('./first-line.js');
 const { shSpawn } = require('./sh-fakes.js');
+const homes = require('./composed-home.js');
 const registry = require(path.join(CORE, 'lib/registry.cjs'));
 const base = require(path.join(CORE, 'lib/base.cjs'));
 const markdown = require(path.join(CORE, 'lib/markdown.cjs'));
@@ -90,8 +91,9 @@ function call(deps, argv) {
 
 // run calls the checks script on root with a qory first on PATH whose `work-item show` prints
 // notes, or fails with notes null. The script starts that qory through /bin/sh, and started
-// lists the arguments of each such start.
-function run(root, notes, argv) {
+// lists the arguments of each such start. With plugin, the script starts from that plugin
+// folder, such as one of a harness home in a run.
+function run(root, notes, argv, plugin) {
   const bin = fresh('bin');
   write(path.join(bin, 'qory'), `#!/bin/sh\n[ "$1 $2" = "work-item show" ] || exit 9\n` +
     (notes ? `cat <<'EOF'\n${JSON.stringify({ notes })}\nEOF\n` : 'exit 5\n'));
@@ -100,7 +102,7 @@ function run(root, notes, argv) {
   process.env.PATH = `${bin}${path.delimiter}${before}`;
   const spawn = shSpawn(tmp);
   try {
-    return { ...call({ cwd: tmp, artifacts: [root], spawn }, argv),
+    return { ...call({ cwd: tmp, artifacts: [root], spawn, ...(plugin ? { plugin } : {}) }, argv),
       started: spawn.started.map(([, ...args]) => args.join(' ')) };
   } finally {
     process.env.PATH = before;
@@ -108,11 +110,20 @@ function run(root, notes, argv) {
 }
 const open = (root, notes) => run(root, notes, ['feedback', 'open']);
 const points = (root) => run(root, [], ['feedback', 'points']);
-function check(data, { notes = [GD1], types = {}, questions } = {}) {
+function check(data, { notes = [GD1], types = {}, questions, plugin } = {}) {
   const root = store(types);
   write(path.join(root, 'feedback.json'), data);
   if (questions) write(path.join(root, 'questions.json'), { questions });
-  return run(root, notes, ['check', 'feedback', path.join(root, 'feedback.json')]);
+  return run(root, notes, ['check', 'feedback', path.join(root, 'feedback.json')], plugin);
+}
+// trackHome returns the plugin folder of a harness home of a run whose inputs.json has the
+// member track, as Qory Apiary sets it, or none with track undefined.
+function trackHome(track) {
+  const home = fresh('home');
+  const plugin = homes.runHome(home);
+  const file = path.join(home, 'inputs.json');
+  write(file, { ...JSON.parse(fs.readFileSync(file, 'utf8')), track });
+  return plugin;
 }
 // push runs the push check, which has the newest version of feedback, the types of types and
 // notes.json.
@@ -204,8 +215,72 @@ test('a push that changes or drops an earlier source or point fails', () => {
 
 test('with no acceptance criteria, as on the fast track, no point is a criterion change', () => {
   const none = { 'acceptance-criteria': [] };
-  fails(check(CASE, { types: none }), 'Set the sort of point p2 to fix or question.');
+  fails(check(CASE, { types: none }), 'Set the sort of point p2 to fix, question or outside.');
   passes(check(changed((d) => { d.points.pop(); }), { types: none }));
+});
+
+// A run on the Standard track builds every change, so a new point may not be outside the fast
+// track, and a point of the sort outside that a version before a switch to Standard has stays
+// as it is. Back on the fast track, the work item still has the criteria of Standard, and a new
+// point outside the fast track passes.
+test('on the Standard track, a new point is not outside the fast track, and an old one ' +
+  'stays', () => {
+  const OUTSIDE = 'Set the sort of point p2 to fix, criterion-change or question.';
+  const outside = { id: 'p2', source: 'gd_1', quote: P1.quote, sort: 'outside',
+    change: 'Send each order twice.' };
+  const before = { sources: clone(CASE).sources, points: [clone(P1)] };
+  const data = { ...before, points: [...before.points, outside] };
+  const standard = trackHome('standard');
+  fails(check(data, { plugin: standard }), OUTSIDE);
+  fails(check(data, { plugin: standard, types: { feedback: [{ data: before }] } }), OUTSIDE);
+  fails(check(data, { plugin: trackHome(undefined) }), OUTSIDE);
+  // Back on the fast track from Standard: the work item keeps the criteria of Standard.
+  passes(check(data, { plugin: trackHome('fast-track') }));
+  // Outside a run the track is unknown, and the check takes the point.
+  passes(check(data));
+  // The fast track sorted it, then the work item switched to Standard: it stays.
+  passes(check(data, { plugin: standard, types: { feedback: [{ data }] } }));
+});
+
+// Back on the fast track after a switch to Standard, the work item has criteria, but changing
+// them is Shape's work on Standard: a new point that changes a criterion is refused, and the
+// same request sorted as outside passes. A criterion change of an earlier version stays.
+test('back on the fast track, a new criterion change is refused, and the same request ' +
+  'outside passes', () => {
+  const fast = trackHome('fast-track');
+  const result = check(CASE, { plugin: fast });
+  fails(result, 'Set the sort of point p2 to fix, question or outside.');
+  assert.ok(result.out.includes('The run is on the Fast track, which changes no criteria and ' +
+    'no demo scenarios: such a change is outside.'), result.out);
+  const { output, item, reply, ...request } = clone(P2);
+  assert.ok(output && item && reply);
+  passes(check({ ...CASE, points: [clone(P1), { ...request, sort: 'outside' }] },
+    { plugin: fast }));
+  // On Standard the point passes, and back on the fast track a version that has it keeps it.
+  passes(check(CASE, { plugin: trackHome('standard') }));
+  passes(check(CASE, { plugin: fast, types: { feedback: [{ data: CASE }] } }));
+  // Outside a run the track is unknown, and the check takes the point.
+  passes(check(CASE));
+});
+
+// Standard sorted p2, a criterion change, then the work item switched back to the fast track,
+// which changes no criteria: feedback points prints no group for it, and the build report of
+// the fast track lists it as not built. On Standard the group is printed.
+test('back on the fast track, feedback points prints no group for a criterion change that ' +
+  'has not ended', () => {
+  const listed = (track) => run(store({ feedback: [{ data: CASE }] }), [],
+    ['feedback', 'points'], trackHome(track));
+  const fast = listed('fast-track');
+  passes(fast);
+  assert.ok(!fast.out.includes('"decision"'), fast.out);
+  assert.equal(fast.lines.at(-1), 'Open points: 1 to fix; 0 groups of criterion changes.');
+  const standard = listed('standard');
+  passes(standard);
+  assert.ok(standard.out.includes('"decision":"gd_1"'), standard.out);
+  assert.equal(standard.lines.at(-1), 'Open points: 1 to fix; 1 group of criterion changes.');
+  assert.ok(flat(WORKFLOW).includes('A criterion change that Standard sorted before a switch ' +
+    'back, and that has not ended, counts as outside the fast track too: `feedback points` ' +
+    'prints no JSON line for it, and the build report lists it as not built.'));
 });
 
 test('a draft feedback.json may have up to the size_limit of process.yaml, 1 MiB', () => {
@@ -403,9 +478,9 @@ test('a push checks the items and the questions of new points against the types 
 const sourcesIn = (result) => result.lines.filter((line) => line.startsWith('{'))
   .map((line) => JSON.parse(line));
 
-test('feedback open prints each note that no version of feedback lists, once', () => {
+test('feedback open prints each note that no version of feedback lists, once, and exits 0', () => {
   const result = open(store(), [GD1]);
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 0);
   assert.deepEqual(result.started, ['work-item show']);
   assert.deepEqual(result.lines, [JSON.stringify(S1), 'Words of gd_1: The export has no header row',
     'Open feedback: 1 source; 0 questions not asked; 0 questions with no answer. The next ids ' +
@@ -500,7 +575,7 @@ test('feedback open lists an answer to a question as a source, with the question
   'Words of an_1: The toolbar shows Export on every page', 'Question of an_1: q1'];
   // The question of p3 is not in the newest questions: a crash between the two pushes.
   const missing = open(store(types(ASKED, answered)), notes);
-  assert.equal(missing.status, 1);
+  assert.equal(missing.status, 0);
   assert.deepEqual(missing.lines, [...answerLines, 'Not asked: p3, q5', 'Open feedback: 1 ' +
     'source; 1 question not asked; 0 questions with no answer. The next ids are p4 and q6.']);
   // Sorted, the answer is open no more, and the question of p3 waits.
@@ -512,7 +587,7 @@ test('feedback open lists an answer to a question as a source, with the question
   const both = { ...Q5, state: 'answered', answer: { note: 'Both.', by: SAM, at: AT } };
   const ended = open(store(types(sorted, answered, both)), [...notes,
     note('an_2', 'answer', 'Both.')]);
-  assert.deepEqual([ended.status, ended.lines.slice(1)], [1, ['Words of an_2: Both',
+  assert.deepEqual([ended.status, ended.lines.slice(1)], [0, ['Words of an_2: Both',
     'Question of an_2: q5', 'Open feedback: 1 source; 0 questions not asked; 0 questions with ' +
       'no answer. The next ids are p4 and q6.']]);
   // A question that a run reopened and a person answered again has two answers, two notes
@@ -660,6 +735,17 @@ test('feedback open exits 3 when the notes cannot be read', () => {
   assert.match(result.out + result.err, /^Run feedback open again\./);
 });
 
+// feedback open exits 0 also with a line, so step 2 reads the lines, not the status.
+test('step 2 of the skill decides on the lines of feedback open', () => {
+  const text = flat(WORKFLOW);
+  for (const line of ['it exits with 0 also when it prints a line.',
+    '- With a JSON line or a line "Not asked:", go on.',
+    '- With none of those lines and a line "Waiting for an answer:", start no agent']) {
+    assert.ok(text.includes(line), line);
+  }
+  assert.ok(!text.includes('With 1, go on.'));
+});
+
 // ---- feedback points ---------------------------------------------------------------------------
 
 const GROUP = { decision: 'gd_1', at: AT, output: 'acceptance-criteria',
@@ -669,7 +755,7 @@ const ledger = (...steps) => [{ data: { steps } }];
 
 test('feedback points prints each point that has not ended, and one group per source and output', () => {
   const result = points(store({ feedback: [{ data: CASE }] }));
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 0);
   // The words of the point's quote follow its line, for the line of review-changes.
   assert.deepEqual(result.lines, [FIX, 'Words of p1: The export has no header row',
     JSON.stringify(GROUP), 'Open points: 1 to fix; 1 group of criterion changes.']);
@@ -707,12 +793,126 @@ test('with no acceptance criteria, as on the fast track, feedback points prints 
   const fixOnly = { sources: [S1], points: [P1] };
   const result = points(store({ 'acceptance-criteria': [], feedback: [{ data: fixOnly }] }));
   assert.deepEqual([result.status, result.lines],
-    [1, [FIX, 'Words of p1: The export has no header row',
+    [0, [FIX, 'Words of p1: The export has no header row',
       'Open points: 1 to fix; 0 groups of criterion changes.']]);
   const none = points(store({ 'acceptance-criteria': [], feedback: [{ data:
     { sources: [S1], points: [] } }] }));
   assert.deepEqual([none.status, none.lines],
     [0, ['Open points: 0 to fix; 0 groups of criterion changes.']]);
+});
+
+// A fast-track item, with no acceptance criteria and no demo scenarios, gets three notes: a
+// fix within the kind of ## Track, a question, and a change of what the product does. The
+// triager sorts the first two into a fix and a question, and the third into a point outside
+// the fast track: the run pushes the feedback and the question, then ends with one run_again
+// point and its fix to Switch to Standard.
+test('fast track: a fix note and a question note pass, and a behaviour note ends the run after the push', () => {
+  const fast = { 'acceptance-criteria': [] };
+  const FIX_NOTE = note('gd_1', 'request_changes', 'Write Okay on the button, not OK.');
+  const ASK_NOTE = note('gd_2', 'move', 'Show Export everywhere.');
+  const okay = { id: 'p1', source: 'gd_1', quote: 'Write Okay on the button, not OK.',
+    sort: 'fix', change: 'The button reads Okay.' };
+  const data = { sources: [sourceOf('gd_1', 'note', FIX_NOTE.note),
+    sourceOf('gd_2', 'note', ASK_NOTE.note)],
+  points: [okay, { ...ASK, id: 'p2', question: 'q1' }] };
+  const question = { ...clone(Q5), id: 'q1',
+    about: { type: 'feedback', name: 'main', item: 'p2' } };
+  const BEHAVIOUR_NOTE = note('gd_3', 'move', 'Make the button send the order twice.');
+  const notes = [FIX_NOTE, ASK_NOTE, BEHAVIOUR_NOTE];
+  // feedback open prints the three notes as sources on an item with no criteria.
+  assert.deepEqual(sourcesIn(open(store(fast), notes)).map((one) => one.id),
+    ['gd_1', 'gd_2', 'gd_3']);
+  // In a run with the fix note and the question note, the fix and the question pass the
+  // check of feedback, of their question and of the push.
+  const two = [FIX_NOTE, ASK_NOTE];
+  passes(check(data, { notes: two, types: fast, questions: [question] }));
+  const root = store(fast);
+  write(path.join(root, 'feedback.json'), data);
+  write(path.join(root, 'questions.json'), { questions: [question] });
+  passes(run(root, two, ['check', 'questions', path.join(root, 'questions.json')]));
+  passes(push({ ...data, points: data.points.map((one) => ({ ...one, reply: 'The run ' +
+    'builds it.' })) }, { notes: two, types: fast }));
+  // With the behaviour note open too, the draft lists it as a source with a point of the sort
+  // outside, with the request in the member's words: the fix, the question and that point pass
+  // the check and the push, and Build reads only the fix.
+  fails(check(data, { notes, types: fast, questions: [question] }),
+    'Add the source gd_3 to feedback.json.');
+  const behaviour = { id: 'p3', source: 'gd_3', quote: BEHAVIOUR_NOTE.note, sort: 'outside',
+    change: 'Make the button send the order twice.' };
+  const all = { sources: [...data.sources, sourceOf('gd_3', 'note', BEHAVIOUR_NOTE.note)],
+    points: [...data.points, behaviour] };
+  passes(check(all, { notes, types: fast, questions: [question] }));
+  // The reply to the point outside says what happens to it: the Fast track does not build it,
+  // and Switch to Standard, on the point that ends the run, does.
+  const replyTo = (one) => (one.sort === 'outside' ? 'The Fast track does not build this ' +
+    'request. Pick Switch to Standard to build it on the Standard track.' : 'The run builds it.');
+  passes(push({ ...all, points: all.points.map((one) => ({ ...one, reply: replyTo(one) })) },
+    { notes, types: fast }));
+  assert.equal(sourcesIn(open(store({ ...fast, feedback: [{ data: all }] }), notes)).length, 0);
+  // The behaviour note ends the run with the run_again point of the one section for it, whose
+  // text passes the check of the text of a point with a reason on what the product does.
+  const { pointCheck, pointRules } = require(path.join(CORE, 'types/points.cjs'));
+  const found = [];
+  pointCheck({ did() {}, find: (line) => found.push(line) }, {
+    text: 'The feedback "Make the button send the order twice" is not a text that the product ' +
+      'shows: the button would then send each order twice.', action: 'run_again',
+    fix: 'Pick Switch to Standard to build this change on the Standard track, because the ' +
+      'Fast track is only for a text that the product shows.' }, 1, new Set(), new Set(),
+  pointRules(registry.loadRegistry(path.join(MODULES, 'core'))));
+  assert.deepEqual(found, []);
+  // No point is a criterion change, and a question is about a point, not a criterion.
+  fails(check(CASE, { types: fast }),
+    'Set the sort of point p2 to fix, question or outside.');
+  // Build reads the fix as a point to fix first, and no group of criterion changes.
+  const listed = points(store({ ...fast, feedback: [{ data: all }] }));
+  assert.deepEqual(listed.lines, ['Fix first: p1: The button reads Okay.',
+    'Words of p1: Write Okay on the button, not OK',
+    'Open points: 1 to fix; 0 groups of criterion changes.']);
+  // The skills name the three ways, and the third ends in the one section for it.
+  const fastPart = flat(SORTING.slice(SORTING.indexOf('## The fast track'),
+    SORTING.indexOf('## Check list')));
+  for (const phrase of ['`track` of the input file is `fast-track`', '1. `question`, for a ' +
+    'point that can be read in two or more ways', '2. `fix`, for a point that is a change of ' +
+    'that kind and keeps what the product does', '3. `outside`, for any other point: a change ' +
+    'of another kind, or a change of what the product does', 'A request that adds, changes ' +
+    'or removes a criterion or a demo scenario is `outside` too.', 'No step builds it, and the ' +
+    'build report of the fast track lists its `change` as not built.']) {
+    assert.ok(fastPart.includes(phrase), phrase);
+  }
+  for (const phrase of ['`track` of the input file is `fast-track`', 'the run skips ' +
+    '"Criterion changes"', 'for a change of another kind or of what the product does, do ' +
+    'steps 4 to 8 of "The order of the run": check and push the feedback, and the questions ' +
+    'when step 5 wrote them.', 'Then run no step 9 or 10, and end as "Points" of ' +
+    '`running-a-workflow` lists with one `run_again` point.', 'and a point with the sort ' +
+    '`outside` for the change outside the fast track. No step builds an `outside` point: the ' +
+    'build report of the fast track lists it as not built.', 'For each new point with the ' +
+    'sort `outside`, also give it the line "<id>: the Fast track does not build this request. ' +
+    'Switch to Standard, on the point that ends this run, builds it on the Standard track."']) {
+    assert.ok(flat(WORKFLOW).includes(phrase), phrase);
+  }
+  assert.equal(flat(WORKFLOW).split('Pick Switch to Standard').length, 2);
+  // The triager judges against the one kind of ## Track of the approved proposal, as prove
+  // does, and the skills take the kinds as data: neither lists a kind of short-path.json.
+  assert.ok(fastPart.includes('read the first line of `## Track` of the approved proposal, ' +
+    '"Fast track: <kind>. <exact change>"'));
+  // The approved version, as prove and the code reviewer read it, not a newer one.
+  assert.ok(fastPart.includes('The approved proposal is the version that a member approved, ' +
+    'not a newer one: in `<start>/index.json`, where `<start>` is `qory.start_artifacts` of ' +
+    'the input file, the entry of `artifacts` whose `type` is `proposal` has ' +
+    '`approved_version`, the id of one of its `versions`. Read ' +
+    '`<start>/proposal/main/v<N>/proposal.md`, where `<N>` is the `number` of that version.'));
+  assert.ok(!fastPart.includes('newest proposal'));
+  assert.ok(fastPart.includes('`fix`, for a point that is a change of that kind'));
+  const { kinds } = JSON.parse(fs.readFileSync(path.join(SKILL, 'short-path.json'), 'utf8'));
+  for (const kind of kinds) {
+    for (const [name, text] of [['sorting-feedback', SORTING], ['triage-review', WORKFLOW]]) {
+      assert.ok(!flat(text).includes(`\`${kind}\``) && !flat(text).includes(`"${kind}"`),
+        `${name} lists the kind ${kind}`);
+    }
+  }
+  // On the standard track the sort reads the criteria as before.
+  assert.ok(flat(SORTING).includes('Otherwise, read the newest approved `acceptance-criteria`, ' +
+    'the `spec` and the `demo-scenarios`'));
 });
 
 test('a criterion change ends with a version that counts, of a run, with the id of its source', () => {
@@ -1184,6 +1384,39 @@ test('feedback open lists a question about a scenario that only a ripple point o
       `Words of ac-5: ${wordsOf('Raise the row limit to 100.')}`]);
 });
 
+// Back on the fast track after a switch to Standard, no group of criterion changes is open,
+// as runTrack reads the track: feedback open prints no question that a group waits for,
+// feedback amended takes no group, and feedback points prints no group of ripple points.
+test('back on the fast track, feedback open and feedback amended take no group of criterion ' +
+  'changes, and no ripple prints', () => {
+  const linked = { data: edit(CRITERIA, [AC2, AC2_NEW]), decision: 'gd_1',
+    at: '2026-11-25T10:00:00Z' };
+  const onAc2 = { id: 'q1', state: 'open', about: { type: 'acceptance-criteria',
+    name: 'main', item: 'ac-2' } };
+  const waits = (more, track) => run(scenarioStore({ feedback: [{ data: CASE }],
+    questions: [{ data: { questions: [onAc2] } }], ...more }), [GD1], ['feedback', 'open'],
+  trackHome(track)).lines.filter((line) => line.startsWith('Waiting for an answer'));
+  // p2, a criterion change that has not ended, and a group of only ripple points.
+  for (const more of [{}, { 'acceptance-criteria': [{ data: CRITERIA }, linked] }]) {
+    assert.equal(waits(more, 'standard').length, 1);
+    assert.deepEqual(waits(more, 'fast-track'), []);
+  }
+  const ripples = (track) => sourcesIn(run(scenarioStore({ feedback: [{ data: CASE }],
+    'acceptance-criteria': [{ data: CRITERIA }, linked] }), [], ['feedback', 'points'],
+  trackHome(track)));
+  assert.equal(ripples('standard')[0].output, 'demo-scenarios');
+  assert.deepEqual(ripples('fast-track'), []);
+  const amendedOn = (track) => {
+    const root = store({ feedback: [{ data: CASE }] });
+    write(path.join(root, 'acceptance-criteria.json'), edit(CRITERIA, [AC2, AC2_NEW]));
+    return run(root, [], ['feedback', 'amended', 'acceptance-criteria', '--decision', 'gd_1'],
+      trackHome(track));
+  };
+  passes(amendedOn('standard'));
+  fails(amendedOn('fast-track'), 'Give --decision a source that feedback points prints for ' +
+    'acceptance-criteria.');
+});
+
 // ---- The group of an answer to a question about a criterion ---------------------------------
 
 // blocked returns the question about item that Build asks for a criterion it cannot meet,
@@ -1268,7 +1501,7 @@ test('the group of a question answered with Change AC-N has the wording of the n
   // On the fast track no point of the answer is a criterion change.
   fails(check(answered(), { notes: [GD1, note('an_1', 'answer', changeTitle('ac-4'))],
     types: { 'acceptance-criteria': [], questions: [{ data: { questions: [blocked({})] } }] } }),
-  'Set the sort of point p3 to fix or question.');
+  'Set the sort of point p3 to fix, question or outside.');
 });
 
 test('the group of the answer to a question changes only the criterion that the question is about', () => {
@@ -1343,6 +1576,25 @@ test('the answer to a question about a criterion that Build cannot meet gets a p
   // A change of another criterion is no point of the pick.
   assert.deepEqual(linesOf(sortedAs(change, 'criterion-change', 'ac-3')),
     missing('criterion-change', 'ac-4', 'Change AC-4'));
+  // Standard asked q3, then the work item switched back to the fast track, which changes no
+  // criteria: a criterion pick needs an outside point of the answer in place of the change.
+  const fastAs = (title, sort) => {
+    const data = answered('ac-4', title);
+    data.points[2] = { id: 'p3', source: 'an_1', quote: title, sort,
+      change: 'Send the corrected reply within one day.', reply: 'The run does not build it.' };
+    return check(data, { notes: [GD1, note('an_1', 'answer', title)],
+      plugin: trackHome('fast-track'), types: { feedback: [{ data: CASE }], questions:
+        [{ data: { questions: [blocked({ option: title })] } }] } });
+  };
+  passes(fastAs(change, 'outside'));
+  passes(fastAs(withdraw, 'outside'));
+  const asFix = fastAs(change, 'fix');
+  fails(asFix, 'Add an outside point for an_1.');
+  assert.ok(asFix.lines.includes('  The member picked Change AC-4 in q3. The run is on the ' +
+    'Fast track, which changes no criteria: such a change is outside.'), asFix.out);
+  assert.deepEqual(linesOf(asFix), []);
+  // A pick of Make it met another way still needs its fix there.
+  passes(fastAs(ANOTHER, 'fix'));
   // A pick of Make it met another way keeps the criterion: a criterion change of it needs a
   // quote from the note beside the option, in which the member asks for it.
   const declined = (quote, answer) => {
@@ -1555,6 +1807,19 @@ test('the answer to a question about a screen change gets one point of its pick'
   // Add AC-4: one change of the criteria that adds one, and no point on the scenarios, which
   // follow from the version of the criteria.
   passes(sortedAs(ADD_AC4, 'criterion-change'));
+  // Standard asked q3, then the work item switched back to the fast track, which changes no
+  // criteria: as for a pick of Change or Withdraw, a pick of Add AC-4 needs an outside point of
+  // the answer in place of the change.
+  const fastAs = (sort) => check({ sources: [S1, sourceOf('an_1', 'answer', ADD_AC4)],
+    points: [P1, P2, { id: 'p3', source: 'an_1', quote: ADD_AC4, sort,
+      change: 'Add the criterion of the status filter.', reply: 'The run does not build it.' }] },
+  { notes: [GD1, note('an_1', 'answer', ADD_AC4)], plugin: trackHome('fast-track'),
+    types: { feedback: [{ data: CASE }], questions: [{ data: { questions: [screen({})] } }] } });
+  passes(fastAs('outside'));
+  const asFix = fastAs('fix');
+  fails(asFix, 'Add an outside point for an_1.');
+  assert.ok(asFix.lines.includes('  The member picked Add AC-4 in q3. The run is on the Fast ' +
+    'track, which changes no criteria: such a change is outside.'), asFix.out);
   const picks = '  The member picked Add AC-4 in q3.';
   const add = ['Add a criterion-change point of acceptance-criteria with no item for an_1.',
     picks];

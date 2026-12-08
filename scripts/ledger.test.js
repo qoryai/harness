@@ -298,10 +298,17 @@ function store(w, ledger) {
 const pushes = (w) => (fs.existsSync(w.args) ? fs.readFileSync(w.args, 'utf8') : '')
   .split('\n').filter((line) => line.startsWith('artifact push')).length;
 
-// inputHash returns the hash of the inputs of w as step begin computes it: the SHA-256 of the
-// JSON list of the SHA-256 of each file.
+// OWN is the files of the harness that step begin adds to the files of a step deliverable: or
+// fix: of implement-changes, after them: the skill of the workflow and the agent files of the
+// developer and the debugger, which the plugin folders of PLUGIN link to this checkout.
+const OWN = ['skills/workflow-implement-changes/SKILL.md', 'agents/software-developer.md',
+  'agents/software-debugger.md'].map((one) => path.join(MODULES, 'software-factory', one));
+
+// inputHash returns the hash of the inputs of such a step of w as step begin computes it: the
+// SHA-256 of the JSON list of the SHA-256 of each file, then of each file of OWN.
 const sha = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
-const inputHash = (w) => sha(JSON.stringify(w.inputs.map((file) => sha(fs.readFileSync(file)))));
+const hashes = (files) => files.map((file) => sha(fs.readFileSync(file)));
+const inputHash = (w) => sha(JSON.stringify(hashes([...w.inputs, ...OWN])));
 
 // fullLedger returns 100 done rows on the head of w, with count escalations.
 function fullLedger(w, count = 0) {
@@ -1101,6 +1108,8 @@ test('ledger: the step revert takes each fast-track attempt back once, and a lat
   const row = stored(w).ledger.steps.at(-1);
   assert.deepEqual([row.id, row.kind, row.state, row.base, row.commit],
     ['revert', 'revert', 'done', tried, made]);
+  // The artifact folder has no feedback, so the row has no highest id of a point.
+  assert.equal(Object.hasOwn(row, 'last_point'), false);
   // The session goes on from the revert commit, and builds on it.
   deliver(first, w, 'deliverable:d-1');
   const built = headOf(w);
@@ -1127,6 +1136,91 @@ test('ledger: the step revert takes each fast-track attempt back once, and a lat
   assert.deepEqual(stored(w).ledger.steps.filter((one) => one.id === 'revert')
     .map((one) => [one.pass, one.state, one.commit]), [[1, 'done', made], [2, 'done', headOf(w)]]);
   assert.deepEqual(revert(resumed(w), runInputs(w, { commit: cut, tree })).due.lines, [REVERTED]);
+});
+
+// The fix of a point on the fast track, then a switch to Standard: the step of the point runs
+// again with the same inputs, as a new pass, because the revert took its change back. The
+// same workflow and file keep the inputs the same, so only the revert stops the replay.
+test('ledger: after the revert of a switch, a point fixed on the fast track runs again', () => {
+  const w = work();
+  const cut = headOf(w);
+  const tree = git(w, 'rev-parse', `${cut}^{tree}`);
+  attempt(w, 'attempt.txt');
+  const fast = resumed(w);
+  const feedback = path.join(fresh('feedback'), 'feedback.json');
+  fs.writeFileSync(feedback, '{"sources":[],"points":[]}\n');
+  const begun = fast('step', 'begin', 'fix:p1', 'make-a-small-change', feedback);
+  assert.match(begun.lines.at(-1), /^Run fix:p1 as pass 1: /);
+  commit(w, 'point.txt', 'The change of p1.\n');
+  assert.equal(fast('step', 'end', 'fix:p1', 'done', '--report', report(fast,
+    'software-developer-fix-p1', 'Reply: fixed: The button reads Okay.\ndone\n')).status, 0);
+  const standard = resumed(w);
+  // The feedback in the artifact folder has two points: the revert records the highest id.
+  const index = path.join(standard.artifacts, 'index.json');
+  const pulled = JSON.parse(fs.readFileSync(index, 'utf8'));
+  pulled.artifacts.push({ type: 'feedback', name: 'main', approved_version: null,
+    newest_version: 1, versions: [{ id: 'av_feedback1', number: 1,
+      writer: { kind: 'run', run_id: 'run-0' }, files: [] }] });
+  fs.writeFileSync(index, JSON.stringify(pulled));
+  const sortedFile = path.join(standard.artifacts, 'feedback', 'main', 'v1', 'feedback.json');
+  fs.mkdirSync(path.dirname(sortedFile), { recursive: true });
+  fs.writeFileSync(sortedFile, JSON.stringify({ sources: [{ kind: 'note', id: 'gd_1', at: T,
+    text: 'Okay, and send it twice.' }], points: [{ id: 'p1', source: 'gd_1', quote: 'Okay',
+    sort: 'fix', change: 'The button reads Okay.' }, { id: 'p2', source: 'gd_1',
+    quote: 'send it twice', sort: 'outside', change: 'Send the order twice.' }] }));
+  const one = revert(standard, runInputs(w, { commit: cut, tree }));
+  assert.equal(one.reverted.status, 0, one.reverted.out + one.reverted.err);
+  assert.equal(standard('step', 'end', 'revert', 'done').status, 0);
+  assert.equal(stored(w).ledger.steps.at(-1).last_point, 'p2');
+  assert.equal(fs.existsSync(path.join(w.repo, 'point.txt')), false);
+  const again = standard('step', 'begin', 'fix:p1', 'make-a-small-change', feedback);
+  assert.equal(again.status, 0, again.out);
+  assert.match(again.lines.at(-1), /^Run fix:p1 as pass 2: start its agent/);
+});
+
+// A work item that goes from the fast track to Standard and back: the revert of the switch
+// took back the steps of the fast track before it, so the next fast session runs them again
+// with the same inputs, as new passes, and a step done after the revert still replays.
+test('ledger: back on the fast track after a revert, steps before the revert run again', () => {
+  const w = work();
+  const cut = headOf(w);
+  const tree = git(w, 'rev-parse', `${cut}^{tree}`);
+  const proposal = path.join(fresh('proposal'), 'proposal.md');
+  fs.writeFileSync(proposal, 'The proposal of the round trip.\n');
+  const feedback = path.join(fresh('feedback'), 'feedback.json');
+  fs.writeFileSync(feedback, '{"sources":[],"points":[]}\n');
+  // step runs id of make-a-small-change with file, commits name, and ends it done.
+  const step = (call, id, file, name, workflow = 'make-a-small-change') => {
+    const begun = call('step', 'begin', id, workflow, file);
+    assert.equal(begun.status, 0, begun.out);
+    commit(w, name, `The change of ${name}.\n`);
+    const ended = call('step', 'end', id, 'done', '--report', report(call,
+      `software-developer-${slug(id)}-${name}`, `Reply: fixed: Changed ${name}.\ndone\n`));
+    assert.equal(ended.status, 0, ended.out);
+    return begun.lines.at(-1);
+  };
+  const fast = resumed(w);
+  step(fast, 'small-change', proposal, 'change.txt');
+  step(fast, 'fix:p1', feedback, 'point.txt');
+  const standard = resumed(w);
+  const one = revert(standard, runInputs(w, { commit: cut, tree }));
+  assert.equal(one.reverted.status, 0, one.reverted.out + one.reverted.err);
+  assert.equal(standard('step', 'end', 'revert', 'done').status, 0);
+  const second = path.join(fresh('feedback'), 'feedback.json');
+  fs.writeFileSync(second, '{"sources":[],"points":[{"id":"p2"}]}\n');
+  assert.match(step(standard, 'fix:p2', second, 'standard.txt', 'implement-changes'),
+    /^Run fix:p2 as pass 1: /);
+  // Back on the fast track: the same inputs run as new passes, and the fix of Standard stays.
+  const again = resumed(w);
+  assert.match(step(again, 'small-change', proposal, 'change-2.txt'),
+    /^Run small-change as pass 2: /);
+  assert.match(step(again, 'fix:p1', feedback, 'point-2.txt'), /^Run fix:p1 as pass 2: /);
+  const kept = again('step', 'begin', 'fix:p2', 'implement-changes', second);
+  assert.equal(kept.status, 0, kept.out);
+  assert.match(kept.lines.at(-1), /^Replay fix:p2 from pass 1: /);
+  // A later session replays the fast-track passes after the revert.
+  assert.match(resumed(w)('step', 'begin', 'small-change', 'make-a-small-change', proposal)
+    .lines.at(-1), /^Replay small-change from pass 2: /);
 });
 
 test('ledger: a done revert whose commit qory did not push is due again', () => {
@@ -1532,12 +1626,13 @@ test('ledger: step end with no flag prints the report file and records nothing',
     const before = JSON.stringify(stored(w).ledger);
     const { reported } = reviewedFile(call, id);
     const clean = fs.readFileSync(reported);
+    // The call only answers, so it exits 0 and its first line is the answer.
     const printed = (...lines) => {
       const result = call('step', 'end', id, 'done');
-      assert.equal(result.status, 1, result.out);
+      assert.equal(result.status, 0, result.out);
       assert.deepEqual(result.lines, [...lines,
         `  The report of this file is .step-reports/${reviewer}/${path.basename(reported)}.`,
-        `Checked the step ${id}: the ledger is unchanged.`]);
+        'Recorded nothing.']);
       assert.equal(JSON.stringify(stored(w).ledger), before, id);
     };
     // No report, an invalid one, a blocking one, and a passing one of an unchanged file.
@@ -1562,6 +1657,51 @@ test('ledger: step end with no flag prints the report file and records nothing',
           `Checked the step ${id}: the ledger is unchanged.`, 3]);
     }
     assert.equal(call('step', 'end', id, 'done', ...flagsOf(call, id)).status, 0, id);
+  }
+});
+
+test('ledger: step end with no flag exits 1 on an edit, a missing file or a broken lock', () => {
+  for (const [id, reviewer, name] of REVIEWED) {
+    const w = work();
+    const call = resumed(w);
+    assert.equal(call('step', 'begin', id, 'implement-changes', ...w.inputs).status, 0);
+    const before = JSON.stringify(stored(w).ledger);
+    const { file, reported } = reviewedFile(call, id);
+    const stopped = (first) => {
+      const result = call('step', 'end', id, 'done');
+      assert.equal(result.status, 1, `${id}: ${result.out}`);
+      assert.ok(result.lines.includes(first), `${id}: ${result.out}`);
+      assert.equal(result.lines.at(-1), `Checked the step ${id}: the ledger is unchanged.`);
+      assert.equal(JSON.stringify(stored(w).ledger), before, id);
+    };
+    // An edit that no step committed, beside the answer of a missing flag.
+    fs.writeFileSync(path.join(w.repo, 'README.md'), 'An edit that no step committed.\n');
+    stopped('Commit each change in the step, or undo it.');
+    git(w, 'checkout', '-q', '--', 'README.md');
+    // A missing file to review.
+    const text = fs.readFileSync(file);
+    fs.rmSync(file);
+    stopped(`Write ${name} in the artifact folder, then end the step again.`);
+    fs.writeFileSync(file, text);
+    // A lock draft that is no JSON has no file to review.
+    if (id === 'checks') {
+      fs.writeFileSync(file, '{');
+      stopped('Write acceptance-lock.json as valid JSON.');
+      fs.writeFileSync(file, text);
+    }
+    // A link at the report is a report to write again: the call only answers.
+    const away = path.join(w.repo, '..', `away-${path.basename(w.repo)}`);
+    fs.renameSync(reported, away);
+    fs.symlinkSync(away, reported);
+    const linked = call('step', 'end', id, 'done');
+    assert.equal(linked.status, 0, linked.out);
+    assert.ok(linked.lines.includes(`Start ${reviewer} on ${name}, then run step end ${id} ` +
+      'done again.'), linked.out);
+    fs.rmSync(reported);
+    fs.renameSync(away, reported);
+    const answered = call('step', 'end', id, 'done');
+    assert.equal(answered.status, 0, answered.out);
+    assert.equal(answered.lines[0], MISSING(id));
   }
 });
 
@@ -1665,7 +1805,7 @@ test('ledger: a third later review with only non-blocking findings ends the step
   const low = finding('non-blocking', 'broken rule: rule 7.');
   const { reported } = reviewedFile(call, id, { text, findings: [low] });
   const checked = call('step', 'end', id, 'done');
-  assert.equal(checked.status, 1, checked.out);
+  assert.equal(checked.status, 0, checked.out);
   assert.ok(!checked.lines.some((line) => /^(?:Start check-reviewer|Fix the blocking)/.test(line)),
     checked.out);
   const ended = call('step', 'end', id, 'done', '--script-sha256', sha(text));
@@ -2084,7 +2224,7 @@ function ended(call, w, state, id = 'deliverable:d-1', change = true) {
 }
 
 // keyOf returns the inputs of a row of w with the notes of ids, as step begin computes them.
-const keyOf = (w, ids) => sha(JSON.stringify([...w.inputs.map((file) => sha(fs.readFileSync(file))),
+const keyOf = (w, ids) => sha(JSON.stringify([...hashes([...w.inputs, ...OWN]),
   ...[...ids].sort().map((id) => `note ${id}`)]));
 
 const passOf = (result) => result.lines.at(-1).replace(/^(Replay|Run) deliverable:d-1 (from|as) pass (\d+):.*$/, '$1 $3');
@@ -2366,6 +2506,24 @@ test('ledger: the point of the full ledger names the criteria that are not built
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(doneCall.artifacts, 'points.json'),
     'utf8')), [{ text: `${LIMIT} every planned change is built.`, action: 'run_again',
     fix: POINT.fix }]);
+});
+
+// A done revert takes back the change of each row before it, so the point counts only the
+// deliverables after it: d-1 is not built, though a row before the revert built it.
+test('ledger: the point of the full ledger counts no deliverable before a revert', () => {
+  const texts = ['The cart keeps its items after a reload.', 'The page asks for an address.',
+    'Orders export as CSV.'];
+  const w = work();
+  const ledger = fullLedger(w);
+  ['d-1', 'revert', 'd-2', 'd-3'].forEach((id, n) => Object.assign(ledger.steps[n],
+    id === 'revert' ? { id, kind: 'revert', workflow: 'plan-the-build' }
+      : { id: `deliverable:${id}`, kind: 'deliverable' }));
+  store(w, ledger);
+  const call = resumed(w);
+  criteriaFiles(call, texts);
+  assert.deepEqual(begin(call, w, 'plan').lines, [FULL]);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(call.artifacts, 'points.json'), 'utf8'))[0]
+    .text, `${LIMIT} 1 of 3 criteria is not built: "The cart keeps its items after a reload".`);
 });
 
 // The check of a point refuses a file name of a run in its text, so the point leaves out a
@@ -2683,6 +2841,302 @@ test('ledger: each step call in parallel that passes is in the newest stored ver
     assert.equal(newest.steps.find((one) => one.id === run.argv[2]).replays, 0);
   }
   assert.deepEqual(fs.readdirSync(reports).filter((one) => one.includes('.lock')), []);
+});
+
+// ownHome returns the plugin folder <home>/modules/core of a new harness home with the modules
+// core and software-factory of this checkout and, before them by name, a module aa-own with a
+// copy of each file of files, a path under software-factory, so that a test can change it.
+// roles, when given, is the list roles of <home>/roles.json, as qory writes it. It returns
+// { plugin, home, own }, where own(file) is the path of the copy of file.
+function ownHome(files, roles) {
+  const home = fresh('own-home');
+  const modules = path.join(home, 'modules');
+  for (const name of ['core', 'software-factory']) {
+    fs.mkdirSync(modules, { recursive: true });
+    fs.symlinkSync(path.join(MODULES, name), path.join(modules, name));
+  }
+  const own = (file) => path.join(modules, 'aa-own', file);
+  for (const file of files) {
+    fs.mkdirSync(path.dirname(own(file)), { recursive: true });
+    fs.copyFileSync(path.join(MODULES, 'software-factory', file), own(file));
+  }
+  if (roles) fs.writeFileSync(path.join(home, 'roles.json'), JSON.stringify({ roles }));
+  return { plugin: path.join(modules, 'core'), home, own };
+}
+
+const SKILL = 'skills/workflow-implement-changes/SKILL.md';
+const DEVELOPER = 'agents/software-developer.md';
+const DEBUGGER = 'agents/software-debugger.md';
+
+test('ledger: step begin adds the skill and the agent files of the step after its files', () => {
+  const w = work();
+  const { plugin, own } = ownHome([SKILL, DEVELOPER, DEBUGGER]);
+  const listed = (call) => call('step', 'begin', 'deliverable:d-1', 'implement-changes',
+    ...w.inputs);
+  const first = resumed(w, { plugin });
+  assert.equal(listed(first).lines.at(-1),
+    'Run deliverable:d-1 as pass 1: start its agent, then run step end.');
+  // The key is the one that a session got before, when it listed the skill and the agent
+  // files itself after its files, so a row of that session replays.
+  const old = sha(JSON.stringify(hashes([...w.inputs, own(SKILL), own(DEVELOPER),
+    own(DEBUGGER)])));
+  assert.equal(stored(w).ledger.steps[0].inputs, old);
+  commit(w, 'd-1.txt', 'The change.\n');
+  assert.equal(first('step', 'end', 'deliverable:d-1', 'done').status, 0);
+  assert.match(listed(resumed(w, { plugin })).lines.at(-1), /^Replay deliverable:d-1 from pass 1/);
+  // A change to an agent file runs the step again.
+  fs.appendFileSync(own(DEBUGGER), 'One more rule.\n');
+  const changed = listed(resumed(w, { plugin }));
+  assert.equal(changed.status, 0, changed.out);
+  assert.equal(changed.lines.at(-1), 'Run deliverable:d-1 as pass 2: start its agent, then ' +
+    'run step end.');
+  assert.equal(stored(w).ledger.steps[1].inputs, sha(JSON.stringify(hashes([...w.inputs,
+    own(SKILL), own(DEVELOPER), own(DEBUGGER)]))));
+});
+
+// claudeHome returns <home>/claude/plugin of a new harness home that qory composes for Claude
+// Code: the plugin folder of a session, which has the skills and agents of core and
+// software-factory, outside the working folders.
+function claudeHome() {
+  const home = fresh('claude-home');
+  composed.compose(home);
+  return { home, plugin: composed.linkPlugin(path.join(home, 'claude', 'plugin')) };
+}
+
+test('ledger: from the plugin of Claude Code, each step adds its skill and its agent', () => {
+  for (const [id, workflow, agent] of [['plan', 'plan-the-build', 'build-planner'],
+    ['checks', 'write-acceptance-checks', 'acceptance-check-writer'],
+    ['small-change', 'make-a-small-change', 'software-developer']]) {
+    const w = work();
+    const { plugin } = claudeHome();
+    const call = resumed(w, { plugin });
+    const begun = call('step', 'begin', id, workflow, w.inputs[0]);
+    assert.equal(begun.status, 0, begun.out);
+    assert.equal(stored(w).ledger.steps[0].inputs, sha(JSON.stringify(hashes([w.inputs[0],
+      path.join(plugin, 'skills', `workflow-${workflow}`, 'SKILL.md'),
+      path.join(plugin, 'agents', `${agent}.md`)]))), id);
+  }
+});
+
+// runtimeHome returns a harness home and a checkout apart from it, as qory composes and links
+// them for runtime, a name of a folder of qory's internal/render: <home>/skills has the skills
+// of core and software-factory, and the skills/ of each plugin folder in the home is a link to
+// it. It writes the planner build-planner where qory writes the agents of runtime, with a text
+// of that place, and returns { home, checkout, agent }, agent the path of that file or null.
+// The checkout has, as files of the target, agents/, .github/agents and .agents/agents with a
+// planner each, unless qory links that folder for runtime.
+function runtimeHome(runtime) {
+  const home = fresh(`${runtime}-home`);
+  const checkout = fresh('checkout');
+  composed.compose(home);
+  composed.linkPlugin(home);
+  const link = (target, at) => {
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    fs.symlinkSync(target, at);
+  };
+  const put = (file) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `The planner at ${path.relative(home, file)}.\n`);
+    return file;
+  };
+  // The plugin folders of runtime in the home, and the folder and the end of its agents.
+  const places = {
+    claude: [['claude', 'claude/plugin'], 'claude/agents', '.md'],
+    codex: [['codex'], 'codex/agents', '.toml'],
+    copilot: [['copilot/workspace/.github'], 'copilot/agents', '.agent.md'],
+    cursor: [['cursor/plugin'], 'cursor/agents', '.md'],
+    gemini: [['gemini'], 'gemini/agents', '.md'],
+    goose: [[], 'goose/agents', '.md'],
+    opencode: [['opencode'], 'opencode/agents', '.md'],
+  };
+  const [plugins, folder, end] = places[runtime] || [[], null, null];
+  for (const plugin of plugins) link(path.join(home, 'skills'), path.join(home, plugin, 'skills'));
+  let agent = folder && put(path.join(home, folder, `build-planner${end}`));
+  // qory writes the agents of the plugin of Claude Code and Cursor, and of the workspace of
+  // Copilot, a second time below that folder.
+  if (['claude', 'cursor'].includes(runtime)) {
+    agent = put(path.join(home, runtime, 'plugin', 'agents', 'build-planner.md'));
+  }
+  if (runtime === 'copilot') {
+    agent = put(path.join(home, plugins[0], 'agents', 'build-planner.agent.md'));
+  }
+  link(path.join(home, 'skills'), path.join(checkout, '.agents', 'skills'));
+  if (runtime === 'claude') {
+    for (const name of ['agents', 'skills']) {
+      link(path.join(home, 'claude', name), path.join(checkout, '.claude', name));
+    }
+  }
+  if (runtime === 'gemini') link(path.join(home, 'gemini'), path.join(checkout, '.gemini'));
+  if (runtime === 'goose') {
+    link(path.join(home, 'goose', 'agents'), path.join(checkout, '.agents', 'agents'));
+  }
+  for (const file of ['agents/build-planner.md', '.github/agents/build-planner.agent.md',
+    ...(runtime === 'goose' ? [] : ['.agents/agents/build-planner.md'])]) {
+    put(path.join(checkout, file));
+  }
+  return { home, checkout, agent };
+}
+
+test('ledger: step begin adds the agent file of each runtime where qory writes it', () => {
+  const SKILL_FILE = path.join(MODULES, 'software-factory/skills/workflow-plan-the-build/SKILL.md');
+  // Each row: the runtime, the plugin folder that the session starts the checks from, in the
+  // home or the checkout, and the agent file that the step adds, null for none.
+  const rows = [
+    ['claude', 'home:claude/plugin', 'home:claude/plugin/agents/build-planner.md'],
+    ['claude', 'checkout:.claude', 'home:claude/agents/build-planner.md'],
+    ['codex', 'home:codex', 'home:codex/agents/build-planner.toml'],
+    ['codex', 'checkout:.agents', 'home:codex/agents/build-planner.toml'],
+    ['copilot', 'home:copilot/workspace/.github',
+      'home:copilot/workspace/.github/agents/build-planner.agent.md'],
+    ['copilot', 'checkout:.agents', 'home:copilot/agents/build-planner.agent.md'],
+    ['cursor', 'home:cursor/plugin', 'home:cursor/plugin/agents/build-planner.md'],
+    ['cursor', 'checkout:.agents', 'home:cursor/agents/build-planner.md'],
+    ['gemini', 'checkout:.gemini', 'home:gemini/agents/build-planner.md'],
+    ['goose', 'checkout:.agents', 'home:goose/agents/build-planner.md'],
+    ['opencode', 'home:opencode', 'home:opencode/agents/build-planner.md'],
+    ['opencode', 'checkout:.agents', 'home:opencode/agents/build-planner.md'],
+    // Amp and a runtime of the AGENTS.md convention have no agents.
+    ['amp', 'checkout:.agents', null],
+    ['any', 'checkout:.agents', null],
+  ];
+  for (const [runtime, start, agent] of rows) {
+    const w = work();
+    const at = runtimeHome(runtime);
+    const place = (spec) => {
+      const [where, file] = spec.split(':');
+      return path.join(at[where], file);
+    };
+    const begun = resumed(w, { plugin: place(start) })('step', 'begin', 'plan', 'plan-the-build',
+      w.inputs[0]);
+    assert.equal(begun.status, 0, begun.out);
+    assert.equal(stored(w).ledger.steps[0].inputs, sha(JSON.stringify(hashes([w.inputs[0],
+      SKILL_FILE, ...(agent ? [place(agent)] : [])]))), `${runtime} from ${start}`);
+  }
+});
+
+test('ledger: step begin leaves out an agent with no file, and a revert adds none', () => {
+  const w = work();
+  // roles.json binds the developer to an agent that has no file: the step goes on without it.
+  const { plugin, own } = ownHome([SKILL, DEBUGGER], [
+    { role: 'agents/developer', agent: 'no-such-developer' },
+    { role: 'agents/debugger', agent: 'software-debugger' }]);
+  const call = resumed(w, { plugin });
+  const begun = call('step', 'begin', 'fix:f1', 'implement-changes', ...w.inputs);
+  assert.equal(begun.status, 0, begun.out);
+  assert.equal(stored(w).ledger.steps[0].inputs,
+    sha(JSON.stringify(hashes([...w.inputs, own(SKILL), own(DEBUGGER)]))));
+  assert.equal(call('step', 'end', 'fix:f1', 'failed').status, 0);
+  // A revert starts no agent, so its key is that of its one file.
+  const reverted = call('step', 'begin', 'revert', 'plan-the-build', w.inputs[0]);
+  assert.equal(reverted.status, 0, reverted.out);
+  assert.equal(stored(w).ledger.steps[1].inputs, sha(JSON.stringify(hashes([w.inputs[0]]))));
+});
+
+test('ledger: a script: step takes its skill and roles from the module that declares them', () => {
+  const w = work();
+  const { plugin, home } = ownHome([]);
+  // A module of the home, with no name of it in software-factory, declares the kind script.
+  const kit = path.join(home, 'modules', 'demo-kit');
+  const put = (file, text) => {
+    fs.mkdirSync(path.dirname(path.join(kit, file)), { recursive: true });
+    fs.writeFileSync(path.join(kit, file), text);
+    return path.join(kit, file);
+  };
+  put('step-roles.json', JSON.stringify({ script: { skill: 'kit-scripts',
+    roles: ['scene-writer'] } }));
+  const skill = put('skills/kit-scripts/SKILL.md', 'The skill of the scripts.\n');
+  const agent = put('agents/kit-scene-writer.md', 'The scene writer.\n');
+  const roles = (list) => fs.writeFileSync(path.join(home, 'roles.json'),
+    JSON.stringify({ roles: list }));
+  const scenarios = w.inputs[0];
+  const key = (files) => sha(JSON.stringify(hashes(files)));
+  // With no agent bound to the role, the step takes the skill alone.
+  let call = resumed(w, { plugin });
+  let begun = call('step', 'begin', 'script:scenario-1', 'implement-changes', scenarios);
+  assert.equal(begun.status, 0, begun.out);
+  assert.equal(stored(w).ledger.steps[0].inputs, key([scenarios, skill]));
+  assert.equal(call('step', 'end', 'script:scenario-1', 'failed').status, 0);
+  roles([{ role: 'agents/scene-writer', agent: 'kit-scene-writer' }]);
+  call = resumed(w, { plugin });
+  begun = call('step', 'begin', 'script:scenario-1', 'implement-changes', scenarios);
+  assert.equal(begun.status, 0, begun.out);
+  assert.equal(stored(w).ledger.steps[1].inputs, key([scenarios, skill, agent]));
+  assert.equal(call('step', 'end', 'script:scenario-1', 'failed').status, 0);
+  // A file in another form is a fault of its module.
+  put('step-roles.json', JSON.stringify({ script: { skill: 'kit-scripts' } }));
+  begun = resumed(w, { plugin })('step', 'begin', 'script:scenario-1', 'implement-changes',
+    scenarios);
+  assert.equal(begun.status, 3, begun.out);
+  assert.equal(begun.lines[0], 'Fix step-roles.json of a module, then compose the harness ' +
+    'with qory again.');
+  assert.match(begun.lines[1], /^ {2}The script entry of the module demo-kit lacks a skill name or /);
+  // The module of the demo scripts of this checkout declares its skill and its role.
+  const screens = path.join(MODULES, 'browser-screens');
+  const declared = JSON.parse(fs.readFileSync(path.join(screens, 'step-roles.json'), 'utf8'));
+  assert.ok(fs.existsSync(path.join(screens, 'skills', declared.script.skill, 'SKILL.md')));
+  const module = fs.readFileSync(path.join(screens, 'qory-module.yaml'), 'utf8');
+  for (const role of declared.script.roles) assert.match(module, new RegExp(`^ {4}${role}: `, 'm'));
+});
+
+test('ledger: a broken step-roles.json or roles.json stops step begin with its cause', () => {
+  const w = work();
+  const { plugin, home } = ownHome([]);
+  const file = path.join(home, 'modules', 'demo-kit', 'step-roles.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const begin3 = () => {
+    const begun = resumed(w, { plugin })('step', 'begin', 'script:scenario-1',
+      'implement-changes', w.inputs[0]);
+    assert.equal(begun.status, 3, begun.out);
+    return begun.lines;
+  };
+  const fix = 'Fix step-roles.json of a module, then compose the harness with qory again.';
+  // A line of a fault ends in its file, cut when the path is long.
+  const cause = (text) => `  The step-roles.json of the module demo-kit ${text}: `;
+  for (const [write, text] of [
+    [() => fs.writeFileSync(file, '{"script":'), 'is not valid JSON'],
+    [() => fs.writeFileSync(file, '["script"]'), 'is not a JSON object'],
+    [() => fs.writeFileSync(file, `{"x": "${'a'.repeat(64 * 1024)}"}`), 'is larger than 64 KiB'],
+    [() => fs.mkdirSync(file), 'is not a regular file'],
+    [() => childProcess.execFileSync('mkfifo', [file]), 'is not a regular file'],
+  ]) {
+    fs.rmSync(file, { recursive: true, force: true });
+    write();
+    const lines = begin3();
+    assert.equal(lines[0], fix, text);
+    assert.ok(lines[1].startsWith(cause(text)), lines[1]);
+  }
+  fs.rmSync(file, { recursive: true, force: true });
+  fs.writeFileSync(file, JSON.stringify({ script: { skill: 'kit-scripts', roles: 'one' } }));
+  const entry = begin3();
+  assert.equal(entry[0], fix);
+  assert.ok(entry[1].startsWith('  The script entry of the module demo-kit lacks a skill name or ' +
+    'a list of role names: '), entry[1]);
+  fs.rmSync(file);
+  // roles.json binds the agent of each role of the step; a broken one stops the step too.
+  const roles = path.join(home, 'roles.json');
+  const compose = 'Compose the harness with qory again';
+  for (const [write, first, second] of [
+    [() => fs.writeFileSync(roles, '{"roles":'), `${compose}: roles.json is not valid JSON.`,
+      'does not parse.'],
+    [() => fs.writeFileSync(roles, '{}'), `${compose}: roles.json is not in the form qory ` +
+      'writes.', 'has no list roles.'],
+    [() => fs.writeFileSync(roles, JSON.stringify({ roles: [{ role: 'agents/planner' }] })),
+      `${compose}: a row of roles.json has no agent name.`, 'has no agent name.'],
+    [() => fs.writeFileSync(roles, JSON.stringify({ roles: [{ role: 'agents/planner',
+      agent: 'Bad.Name' }] })), 'Set the agent of planner to one whose name the harness ' +
+      'accepts.', '"Bad.Name" can\'t be used: a name has only a-z, 0-9 and -, starts with a ' +
+      'letter or digit, and has at most 64 characters.'],
+    [() => fs.mkdirSync(roles), `${compose}: roles.json cannot be read.`, 'cannot be read.'],
+  ]) {
+    fs.rmSync(roles, { recursive: true, force: true });
+    const call = resumed(w, { plugin });
+    write();
+    const begun = call('step', 'begin', 'plan', 'plan-the-build', w.inputs[0]);
+    assert.equal(begun.status, 3, begun.out);
+    assert.equal(begun.lines[0], first);
+    assert.ok(begun.lines[1].endsWith(second), begun.lines[1]);
+  }
+  fs.rmSync(roles, { recursive: true, force: true });
 });
 
 test('ledger: an input that cannot be read exits 3', () => {

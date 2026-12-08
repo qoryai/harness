@@ -36,6 +36,9 @@ const DOCUMENT_TYPES = ['build-plan', 'build-report'];
 // The JSON types that process.yaml defines with a json_schema: every JSON type but verification,
 // a standard type of Qory Apiary.
 const CUSTOM_JSON_TYPES = JSON_TYPES.filter((type) => type !== 'verification');
+// The custom types that only agents read: process.yaml sets audience: agents on each.
+const AGENT_TYPES = ['build-plan', 'build-ledger', 'acceptance-lock', 'demo-script',
+  'demo-evidence'];
 const C1 = '5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e';
 const C2 = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
 const H = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
@@ -645,6 +648,9 @@ test('process.yaml lists the eight custom types of Build and Verify last, with t
     assert.equal(entry.size_limit, entry.name === 'pull-request' ? 786432 : 1048576, entry.name);
     assert.equal(entry.max_files, 1, entry.name);
     assert.equal(Boolean(entry.json_schema), structured, entry.name);
+    // The types that only agents read are marked so; the others are for people, the default.
+    assert.equal(entry.audience, AGENT_TYPES.includes(entry.name) ? 'agents' : undefined,
+      entry.name);
   }
   // Qory Apiary reads a template of at most 65,536 bytes.
   assert.ok(fs.statSync(PROCESS).size <= 65536);
@@ -873,7 +879,7 @@ test('Verify runs its three workflows in one run, on outputs of the stages befor
     'mark each acceptance criterion Met or Not met. If a criterion is not met, or a demo',
     'fails in the app\'s setup, the work item returns to Build, at most 2 times for each',
     'reason. The stage changes no code. It ends with the verification and the recorded',
-    'demos. On the Fast track, no agent runs here: you check the draft and approve it.'].map((line) => `        ${line}\n`).join('');
+    'demos. On the Fast track, no agent runs here: you check and approve the change.'].map((line) => `        ${line}\n`).join('');
   // A save in Qory Apiary fails for a description of more than 500 characters.
   assert.ok(text.replace(/\s+/g, ' ').trim().length <= 500);
   const item = (required) => (type) => `        - type: ${type}\n          required: ${required}\n`;
@@ -1359,9 +1365,8 @@ test('process.yaml has no submit step, lists pull-request as an output of Build'
 // loops are in one sequence, and the track decides which one runs. plan-the-build and
 // write-acceptance-checks have unless on the track and no other condition, because an item
 // with when and unless is refused.
-// For the same reason triage-review, which runs on new feedback and never on the fast track,
-// is the one entry of a loop of 1 round: the entry has when on the feedback, and the loop has
-// unless on the track.
+// triage-review runs on new feedback on both tracks: it is the one entry of a loop of 1
+// round, and the entry has when on the feedback, and the loop no condition on the track.
 test('process.yaml runs Build as one shared run, with one loop for each track and the gate none', () => {
   const yaml = fs.readFileSync(PROCESS, 'utf8');
   const from = yaml.indexOf('    - id: st_6ns22c4pav\n');
@@ -1380,7 +1385,6 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
     '            body:',
     '              - workflow: triage-review',
     '                when: {feedback: new}',
-    '          unless: {track: fast-track}',
     '        - workflow: plan-the-build',
     '          unless: {track: fast-track}',
     '        - workflow: write-acceptance-checks',
@@ -1424,7 +1428,7 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
     '\n      gate: {kind: person, approvers: members, tracks: [standard, fast-track]}\n');
   assert.ok(offer > 0 && offer < yaml.indexOf('\n    - id: st_6ns22c4pav\n'));
   assert.deepEqual(stageOf('Build').sequence[0], { loop: { rounds: 1, body: [
-    { workflow: 'triage-review', when: { feedback: 'new' } }] }, unless: { track: 'fast-track' } });
+    { workflow: 'triage-review', when: { feedback: 'new' } }] } });
   assert.deepEqual(stageOf('Build').sequence.slice(1, 3), ['plan-the-build',
     'write-acceptance-checks'].map((workflow) => ({ workflow, unless: { track: 'fast-track' } })));
   assert.deepEqual(stageOf('Build').sequence.slice(3).map((entry) => [Object.keys(entry),
@@ -1568,10 +1572,12 @@ test('Build on a qory stub: triage-review runs first, and only on new feedback',
     ? { verdict: 'escalate' } : buildStub()(workflow)));
   assert.deepEqual([runsOf(stopped), stopped.end, stopped.cause],
     [['triage-review 1'], 'escalated', 'escalate']);
-  // On the fast track the unless of the loop passes it over, with feedback too.
+  // On the fast track too, new feedback runs triage-review first, then the loop of the small
+  // change, which reads the points of that feedback.
   const small = fast();
   note(small);
-  assert.deepEqual(runsOf(runStage(build, small, buildStub())), SMALL(1));
+  const quick = runStage(build, small, buildStub());
+  assert.deepEqual([runsOf(quick), quick.end], [['triage-review 1', ...SMALL(1)], 'approved']);
   // A required output that no run stores runs the standard loop again, not the loop of
   // triage-review: the last loop that ran.
   const gap = shaped();
@@ -3249,7 +3255,7 @@ test('build-report: the sections of the standard track, or of the fast track', (
   passes(push(fixture(), 'build-report', ['build-report.md', REPORT_FULL]), 'build-report');
   passes(push(fixture(), 'build-report', ['build-report.md', REPORT_SHORT]), 'build-report');
   // A report of the fast track that went to a member: a title, no opening, and ## Escalation
-  // with the line of what a member can pick, the line on the draft and the reason.
+  // with the line of what a member can pick, the line that the run sent no change and the reason.
   const TITLE = '# Build report: not a Fast track change';
   const CHOOSE = 'Choose one: **Switch to Standard** to start Shape or **Close** to end the ' +
     'work item, under Build; or **Run another round**, under the note, to make the change on ' +
@@ -3257,7 +3263,7 @@ test('build-report: the sections of the standard track, or of the fast track', (
   const WHY = '### Why the change is not for the Fast track';
   const ESCALATED = [`${TITLE}\n`, ...[CHECKS, 'Not run', 'Left out'].map(section),
     `## Escalation\n\n${CHOOSE}\nThe change touches billing, which is on the list of ` +
-    `sensitive areas.\nThe run sent no draft to the destination.\n\n${WHY}\n\n` +
+    `sensitive areas.\nThe run sent no change to the destination for review.\n\n${WHY}\n\n` +
     '- "src/billing/total.js" is in the sensitive area "billing".\n'].join('\n');
   const sent = (md) => check(fixture(), 'build-report', ['build-report.md', md]);
   passes(sent(ESCALATED), 'build-report');
@@ -3275,8 +3281,9 @@ test('build-report: the sections of the standard track, or of the fast track', (
   // The line names each other track of process.yaml: another name is not that line.
   lacks(ESCALATED.replace('Switch to Standard', 'Switch to Full'), 'The first line of ' +
     '## Escalation does not list what a member can pick, with each other track of process.yaml.');
-  lacks(ESCALATED.replace('The run sent no draft to the destination.\n', ''),
-    '## Escalation has no line that starts with The run sent no draft to the destination.');
+  lacks(ESCALATED.replace('The run sent no change to the destination for review.\n', ''),
+    '## Escalation has no line that starts with The run sent no change to the destination ' +
+    'for review.');
   const noWhy = `## Escalation has no heading ${WHY} with a line under it.`;
   lacks(ESCALATED.replace(`${WHY}\n`, ''), noWhy);
   lacks(ESCALATED.replace('- "src/billing/total.js" is in the sensitive area "billing".\n', ''),
@@ -6199,18 +6206,19 @@ test('process.yaml describes Build and its approval as approved', () => {
       'You connect: where work comes from, where changes go, and a model.',
     'Agents plan the change and write acceptance checks that fail on the code as it is. Then ' +
       'they change the code and review it, in at most 3 rounds. Before ' +
-      'each review, the full test suite runs. The stage ends with a draft at the destination ' +
-      `you connect and a build report. Qory Apiary then records the stage's approval ${approval}` +
-      '. On the Fast track, one session makes the change and one short review reads it, in at ' +
-      'most 2 rounds.',
-    'Build sends the change to the destination you connect, as a draft in each repository. A ' +
-      'member reviews each draft there and merges it. The stage ends when the destination has ' +
-      'the change for each repository.',
+      'each review, the full test suite runs. The stage ends with a build report. When the ' +
+      'review is clean, or a member accepts an escalation, Qory Apiary sends the change for ' +
+      'review to the destination you connect. On the Fast track, one session makes the ' +
+      'change and one short review reads it, in at most 2 rounds.',
+    'Build sends the change to each repository for review. A member reviews it there and ' +
+      'merges it. The stage ends when the destination has the change for each repository.',
   ]);
-  // The maintainers' doc of the process and the CHANGELOG say the same of Build's approval.
+  // The maintainers' doc of the process and the CHANGELOG say the same of Build's approval as
+  // the template, and send the change after that approval, as Build's description has it.
   for (const file of ['modules/software-factory/docs/process.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/\s+/g, ' ');
     assert.ok(text.includes(`records the stage's approval ${approval}`), file);
+    assert.match(text, /sends the pull request (to the destination )?after that approval/, file);
   }
 });
 

@@ -74,4 +74,4 @@ the guard allows that.
   quoted `*` stays a pattern.
 - `diff -l` starts `pr`, and `--help` starts `man`, so the guard denies both: neither option
   is in `REVIEW_OPTIONS` (`modules/core/hooks/tool-guard.cjs:3371-3391`). The cases are in
-  `SHELL_DENIED` of `scripts/tool-guard.test.js:5241` and `:5248`.
+  `SHELL_DENIED` of `scripts/tool-guard.test.js:5428` and `:5435`.

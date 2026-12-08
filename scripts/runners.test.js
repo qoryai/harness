@@ -2216,7 +2216,9 @@ test('key shapes: the point of the end check passes the check of points', () => 
 test('key shapes: a broken list is the only end finding, before the changes left', () => {
   const dir = checkout();
   fs.writeFileSync(path.join(dir, 'src/a.js'), 'exports.add = (a, b) => b + a;\n');
-  const inputs = inputsFile({ qory: { outputs: [{ type: 'pull-request' }] } });
+  const inputs = inputsFile({ qory: {} });
+  fs.writeFileSync(path.join(path.dirname(inputs), 'outputs.json'),
+    JSON.stringify([{ type: 'pull-request', required: true, schema: null }]));
   const end = (home) => workflow.end({ cwd: dir, root: harnessHome({}), failed: 0, inputs,
     plugin: pluginIn(home), env: { ...ENV } });
   // With a list that works, the change of the writable checkout is the finding.
@@ -8426,6 +8428,92 @@ test('report-build: ## Replies has a row for each point of feedback after the fi
   assert.equal(checked.status, 0, checked.out + checked.err);
 });
 
+// A point fixed on the fast track, then a switch to Standard: the revert of the switch takes the
+// fix back, so the Standard build report lists the point as not built, and feedback points
+// lists it again for implement-changes. A point fixed on Standard after the revert stays fixed
+// when the work item goes back to the fast track, which reverts nothing, and the items Left out
+// and the replies to findings of a row before the revert are gone from the report. A point
+// outside the fast track has no row on Standard, whose Shape and criteria take the request.
+test('report-build and feedback points: a done revert after a fix opens its point again', () => {
+  const { dir, start, ledger } = buildRepo();
+  const fast = (id, kind, extra) => ({ ...ledger.steps[0], id, kind,
+    workflow: 'make-a-small-change', base: start, commit: start, ...extra });
+  ledger.steps.unshift(fast('small-change', 'small-change'),
+    fast('fix:p1', 'fix', { reply: { kind: 'fixed', reason: 'The button reads "Okay".' },
+      report: 'Changed the label.\n\nLeft out:\n- Tooltip: the fast track keeps it.\n\ndone\n' }),
+    fast('fix:f9', 'fix', { reply: { kind: 'fixed', reason: 'The old fix of f9.' } }),
+    fast('revert', 'revert', { workflow: 'plan-the-build' }));
+  ledger.steps.push({ ...ledger.steps[4], id: 'fix:p2', kind: 'fix',
+    reply: { kind: 'fixed', reason: 'The total shows cents.' } });
+  write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
+  storeVersion(dir, 'build-ledger', 'build-ledger.json', JSON.stringify(ledger));
+  storeVersion(dir, 'feedback', 'feedback.json', JSON.stringify({
+    sources: [{ kind: 'note', id: 'gd_1', at: T0, text: 'Write "Okay" on the button.' }],
+    points: [{ id: 'p1', source: 'gd_1', quote: 'Write "Okay" on the button.', sort: 'fix',
+      change: 'The button reads "Okay".' }, { id: 'p2', source: 'gd_1',
+      quote: 'Show cents in the total.', sort: 'fix', change: 'The total shows cents.' },
+    { id: 'p3', source: 'gd_1', quote: 'Send each order twice.', sort: 'outside',
+      change: 'Send each order twice.' }] }));
+  const points = call(dir, ['feedback', 'points']);
+  assert.equal(points.status, 0, points.out + points.err);
+  assert.deepEqual(points.lines, ['Fix first: p1: The button reads "Okay".',
+    'Words of p1: Write \'Okay\' on the button',
+    'Open points: 1 to fix; 0 groups of criterion changes.']);
+  const got = bcall(dir, ['report-build']);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.ok(reportOf(dir).includes('\n- p1, "Write \'Okay\' on the button", not built: The ' +
+    'button reads "Okay".\n'), reportOf(dir));
+  assert.ok(reportOf(dir).includes('\n- p2, "Show cents in the total", fixed: The total shows ' +
+    'cents.\n'), reportOf(dir));
+  assert.ok(!reportOf(dir).includes('Tooltip'), reportOf(dir));
+  // Only the reply of f9, before the revert, is gone, and the point outside has no row.
+  const replies = reportOf(dir).split('## Replies\n\n')[1].split('\n\n## Checks')[0];
+  assert.deepEqual(replies.split('\n').map((line) => line.split(',')[0]),
+    ['- p1', '- p2'], replies);
+  const checked = call(dir, ['check', 'build-report', '--inputs', path.join(dir,
+    '.qory/in/inputs.json'), path.join(dir, '.qory/artifacts/build-report.md')]);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  // A fix of the point after the revert closes it again.
+  ledger.steps.push({ ...ledger.steps[4], id: 'fix:p1', pass: 2, kind: 'fix', report: undefined,
+    reply: { kind: 'fixed', reason: 'The button reads "Okay" again.' } });
+  write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
+  storeVersion(dir, 'build-ledger', 'build-ledger.json', JSON.stringify(ledger));
+  assert.deepEqual(call(dir, ['feedback', 'points']).lines,
+    ['Open points: 0 to fix; 0 groups of criterion changes.']);
+  assert.equal(bcall(dir, ['report-build']).status, 0);
+  assert.ok(reportOf(dir).includes('\n- p1, "Write \'Okay\' on the button", fixed: The ' +
+    'button reads "Okay" again.\n'), reportOf(dir));
+});
+
+// A done revert that made a commit while the head is still at its base: qory did not push that
+// commit, as revert-attempt reads it, so the revert takes nothing back. Once the head has moved
+// on from the base, the revert counts.
+test('report-build and feedback points: a revert that qory did not push takes nothing back', () => {
+  const { dir, commits, ledger } = buildRepo();
+  ledger.steps.push({ ...ledger.steps[2], id: 'fix:p1', base: commits[2], commit: commits[2],
+    reply: { kind: 'fixed', reason: 'The button reads "Okay".' } },
+  { ...ledger.steps[2], id: 'revert', kind: 'revert', workflow: 'plan-the-build',
+    base: commits[2], commit: commits[0] });
+  write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
+  storeVersion(dir, 'build-ledger', 'build-ledger.json', JSON.stringify(ledger));
+  storeVersion(dir, 'feedback', 'feedback.json', JSON.stringify({
+    sources: [{ kind: 'note', id: 'gd_1', at: T0, text: 'Write "Okay" on the button.' }],
+    points: [{ id: 'p1', source: 'gd_1', quote: 'Write "Okay" on the button.', sort: 'fix',
+      change: 'The button reads "Okay".' }] }));
+  const p1 = (word) => `\n- p1, "Write 'Okay' on the button", ${word}: The button reads ` +
+    '"Okay".\n';
+  assert.deepEqual(call(dir, ['feedback', 'points']).lines,
+    ['Open points: 0 to fix; 0 groups of criterion changes.']);
+  assert.equal(bcall(dir, ['report-build']).status, 0);
+  assert.ok(reportOf(dir).includes(p1('fixed')), reportOf(dir));
+  commitFiles(dir, 'after', { 'src/after.js': 'exports.n = 9;\n' });
+  assert.deepEqual(call(dir, ['feedback', 'points']).lines, ['Fix first: p1: The button reads ' +
+    '"Okay".', 'Words of p1: Write \'Okay\' on the button',
+  'Open points: 1 to fix; 0 groups of criterion changes.']);
+  assert.equal(bcall(dir, ['report-build']).status, 0);
+  assert.ok(reportOf(dir).includes(p1('not built')), reportOf(dir));
+});
+
 test('report-build: a change and two fixes write an output that lists the three commits', () => {
   const left = 'Built it.\n\nLeft out:\n- Export of dates: nobody reads them yet.\n- Retry: the call never fails.\n\n## Next\n\nDone.';
   const { dir, commits } = buildRepo(left);
@@ -8658,7 +8746,7 @@ test('report-build --fast: the report has the opening, the checks, Not run and L
     '## Not run', '',
     '- Shape: a member picked the Fast track in Explore, for a change that is a document.',
     '- The build plan and the acceptance checks: the checks of the kind replace them.',
-    "- Verify's run: a member approves the change from the draft.", '',
+    "- Verify's run: a member checks the change and approves it.", '',
     '## Left out', '', '- small-change: Hours in German: no file has them.', ''].join('\n'));
   // The output file is the one of the standard track, with the row's commit as its step.
   assert.deepEqual(outboxOf(dir).steps, [{ commit, step: 'small-change' }]);
@@ -8672,6 +8760,120 @@ test('report-build --fast: the report has the opening, the checks, Not run and L
   const plain = fastRepo();
   assert.equal(bcall(plain.dir, ['report-build', '--fast']).status, 0);
   assert.ok(reportOf(plain.dir).endsWith('## Left out\n\nnone\n'));
+});
+
+// The feedback of a fast-track run with a point outside the fast track for each [source,
+// time], in the artifact folder of dir.
+function outsideFeedback(dir, notes) {
+  storeVersion(dir, 'feedback', 'feedback.json', JSON.stringify({
+    sources: notes.map(([id, at]) => ({ kind: 'note', id, at, text: `Send each order ${id}.` })),
+    points: notes.map(([id], at) => ({ id: `p${at + 1}`, source: id, quote: `Send each order ` +
+      `${id}`, sort: 'outside', change: `Send each order ${id}.` })) }));
+}
+const LEFT_OUT = (id) => `- Not built: Send each order ${id}, because the Fast track is only ` +
+  'for a document.';
+
+// Back on the fast track after a switch to Standard: the revert of the switch is in the ledger,
+// with p1 as the highest id of a point when it began, so only a point outside the fast track
+// with a higher id is listed. p1 was sorted on the earlier fast track, and Standard took its
+// request. The times of the notes count for nothing.
+test('report-build --fast: after a revert, Left out lists only the requests sorted since', () => {
+  const { dir, start } = fastRepo();
+  const file = path.join(dir, '.qory/artifacts/.reports/build-ledger.json');
+  const ledger = JSON.parse(fs.readFileSync(file, 'utf8'));
+  ledger.steps.unshift({ ...ledger.steps[0], id: 'revert', kind: 'revert',
+    workflow: 'plan-the-build', commit: start, last_point: 'p1' });
+  write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
+  outsideFeedback(dir, [['gd_old', '2026-11-18T10:00:00Z'], ['gd_new', T0]]);
+  assert.equal(bcall(dir, ['report-build', '--fast']).status, 0);
+  assert.ok(reportOf(dir).endsWith(`## Left out\n\n${LEFT_OUT('gd_new')}\n`), reportOf(dir));
+  // With no revert, both are listed.
+  const plain = fastRepo();
+  outsideFeedback(plain.dir, [['gd_old', '2026-11-18T10:00:00Z'], ['gd_new', T0]]);
+  assert.equal(bcall(plain.dir, ['report-build', '--fast']).status, 0);
+  assert.ok(reportOf(plain.dir).endsWith(`## Left out\n\n${LEFT_OUT('gd_old')}\n` +
+    `${LEFT_OUT('gd_new')}\n`), reportOf(plain.dir));
+});
+
+// Back on the fast track after a switch to Standard, whose triage sorted p1 as a criterion
+// change that has not ended: the fast track changes no criteria, so Left out lists it whatever
+// last_point the revert of the switch has, and the report passes the check of its type.
+test('report-build --fast: a criterion change that has not ended is listed as not built', () => {
+  const { dir, start } = fastRepo();
+  const file = path.join(dir, '.qory/artifacts/.reports/build-ledger.json');
+  const ledger = JSON.parse(fs.readFileSync(file, 'utf8'));
+  ledger.steps.unshift({ ...ledger.steps[0], id: 'revert', kind: 'revert',
+    workflow: 'plan-the-build', commit: start, last_point: 'p1' });
+  write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
+  const ask = 'Raise the row limit of AC-2 to 100.';
+  storeVersion(dir, 'feedback', 'feedback.json', JSON.stringify({
+    sources: [{ kind: 'note', id: 'gd_1', at: T0, text: ask }],
+    points: [{ id: 'p1', source: 'gd_1', quote: ask, sort: 'criterion-change',
+      output: 'acceptance-criteria', item: 'ac-2', change: 'Raise the row limit to 100.' }] }));
+  assert.equal(bcall(dir, ['report-build', '--fast']).status, 0);
+  assert.ok(reportOf(dir).endsWith('## Left out\n\n- Not built: Raise the row limit to 100, ' +
+    'because the Fast track is only for a document.\n'), reportOf(dir));
+  const checked = call(dir, ['check', 'build-report', '--inputs',
+    path.join(dir, '.qory/in/inputs.json'), path.join(dir, '.qory/artifacts/build-report.md')]);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+});
+
+// A criterion change that ended on Standard, before the switch back: a version of the criteria
+// that a run wrote has the source of the change as its decision. Standard built it, so Left out
+// does not list it. A version with the decision of another note does not end it.
+test('report-build --fast: a criterion change that has ended is not listed as not built', () => {
+  const { dir } = fastRepo();
+  const ask = 'Raise the row limit of AC-2 to 100.';
+  storeVersion(dir, 'feedback', 'feedback.json', JSON.stringify({
+    sources: [{ kind: 'note', id: 'gd_1', at: T0, text: ask }],
+    points: [{ id: 'p1', source: 'gd_1', quote: ask, sort: 'criterion-change',
+      output: 'acceptance-criteria', item: 'ac-2', change: 'Raise the row limit to 100.' }] }));
+  storeVersion(dir, 'acceptance-criteria', 'acceptance-criteria.json', '{}', 'gd_2');
+  assert.equal(bcall(dir, ['report-build', '--fast']).status, 0);
+  assert.ok(reportOf(dir).endsWith('## Left out\n\n- Not built: Raise the row limit to 100, ' +
+    'because the Fast track is only for a document.\n'), reportOf(dir));
+  storeVersion(dir, 'acceptance-criteria', 'acceptance-criteria.json', '{}', 'gd_1');
+  assert.equal(bcall(dir, ['report-build', '--fast']).status, 0);
+  assert.ok(reportOf(dir).endsWith('## Left out\n\nnone\n'), reportOf(dir));
+});
+
+// A session that made no commit, such as after a note whose only request is outside the fast
+// track, writes build-report.md alone when the report lists a request that the newest version
+// lacks: it reads no submission.md, and writes no output file. Once that version is stored,
+// the session writes nothing.
+test('report-build --fast: with no commit, a new request outside the fast track writes the ' +
+  'report alone', () => {
+  const { dir, commit } = fastRepo();
+  const inputs = path.join(dir, '.qory/in/inputs.json');
+  const data = JSON.parse(fs.readFileSync(inputs, 'utf8'));
+  data.qory.start_commits = [{ path: dir, commit }];
+  fs.writeFileSync(inputs, JSON.stringify(data));
+  fs.rmSync(path.join(dir, '.qory/artifacts/.reports/submission.md'));
+  const NO_COMMIT = 'Commit the change of the fast track: the commits since the base change no ' +
+    'file.';
+  // With no request outside the fast track, nothing.
+  const none = bcall(dir, ['report-build', '--fast']);
+  assert.equal(none.status, 1, none.out + none.err);
+  assert.equal(none.lines[0], NO_COMMIT);
+  outsideFeedback(dir, [['gd_1', T0]]);
+  const got = bcall(dir, ['report-build', '--fast']);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.equal(got.lines.at(-1), 'Wrote build-report.md and no output file: the session made ' +
+    'no commit.');
+  assert.equal(fs.existsSync(outboxPath(dir)), false);
+  const text = reportOf(dir);
+  assert.ok(text.startsWith('# Build report: Fast track\n\nThe change is a document, made on ' +
+    `commit ${commit.slice(0, 12)}.\n`), text);
+  assert.ok(text.endsWith(`## Left out\n\n${LEFT_OUT('gd_1')}\n`), text);
+  const report = path.join(dir, '.qory/artifacts/build-report.md');
+  const checked = call(dir, ['check', 'build-report', '--inputs', inputs, report]);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  storeVersion(dir, 'build-report', 'build-report.md', text);
+  fs.rmSync(report);
+  const again = bcall(dir, ['report-build', '--fast']);
+  assert.equal(again.status, 1, again.out + again.err);
+  assert.equal(again.lines[0], NO_COMMIT);
+  assert.equal(fs.existsSync(report), false);
 });
 
 test('report-build --fast: a change that is not of the kind writes no file', () => {

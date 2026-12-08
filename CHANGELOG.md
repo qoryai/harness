@@ -263,7 +263,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   session takes the first of three cases: such an open finding, before any start of the
   developer and with no change to a file; a changed file in a sensitive area; a commit that
   fails the proof of the kind in `prove` or `freeze`. It runs `step end small-change
-  failed`, sends no draft, pushes the short build report with `## Escalation` at its end,
+  failed`, sends no pull request, pushes the short build report with `## Escalation` at its end,
   and ends with one `run_again` point. When a session went to a member for a finding,
   and the member then writes a note and runs another round, the developer runs again
   with the finding and the note, and `prove` and the review judge the result. With
@@ -288,8 +288,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   starts with `# Build report: not a Fast track change`. `## Escalation` has the line
   "Choose one: **Switch to Standard** to start Shape or **Close** to end the work item,
   under Build; or **Run another round**, under the note, to make the change on the Fast
-  track again.", the text of the point, "The run sent no draft to the
-  destination.", and `### Why the change is not for the Fast track` with the finding and
+  track again.", the text of the point, "The run sent no change to the
+  destination for review.", and `### Why the change is not for the Fast track` with the finding and
   its evidence, or the findings of the proof. For a finding of the review, the report also
   says "Its commits are on the work item's branch; the last one is <id>.", with the first
   12 characters of the commit. The texts have one "Switch to <name>" for each other track
@@ -306,18 +306,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   pass has a note that the newest pass with `escalated` does not have, and no pass ended
   `done` since that pass.
 - `check build-report` checks `## Escalation` of a fast-track report: the first line of the
-  report, the first line of the section, the line that starts with "The run sent no draft
-  to the destination.", and the `###` heading with a line under it. Before, any text under
-  `## Escalation` passed.
+  report, the first line of the section, the line that starts with "The run sent no change
+  to the destination for review.", and the `###` heading with a line under it. Before, any
+  text under `## Escalation` passed.
 - In `make-a-small-change`, the point for a note that asks for more than the kind has the
   `fix` "Pick Switch to Standard to build this change on the Standard track."
 
 - Build's stage in the `process.yaml` of `software-factory` lists the workflow
   `triage-review` first, as the one entry of a loop of 1 round. The entry has
-  `when: {feedback: new}` and the loop has `unless: {track: fast-track}`, because an item of
-  a process has one condition. Qory Apiary starts the session only on new feedback, which a
-  member's note or a return by a run of Verify makes, and never on the fast track.
-  With no new feedback it passes the loop over. Before, no run started `triage-review`.
+  `when: {feedback: new}`. Qory Apiary starts the session only on new feedback, which a
+  member's note or a return by a run of Verify makes. With no new feedback it passes the
+  loop over. Before, no run started `triage-review`.
 - `implement-changes` builds each point of the feedback that `triage-review` sorts as a
   fix. After the demo scripts and before the open findings, the session runs `checks.cjs
   feedback points` and runs one step `fix:p<N>` for each line "Fix first: p<N>: <change>".
@@ -442,16 +441,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   changed a file after the run committed the change" or "a commit of the change did not
   pass the scan for keys". A red `prove`, and any other red `freeze`, go to a member as the
   entry above lists. A note of a member, such as the note of Request changes at
-  Verify's gate, runs the step again: the session runs `step begin --notes`, so a new note
-  starts a new pass, and `software-developer` changes the work to meet each note, also in
-  another file of the same kind. `prove` checks that the commits are still of the kind. A
-  note that asks for more than the kind stops the developer before any change, and the cause
-  is "your note asks for more than the Fast track allows". In the step `small-change`,
-  `checks.cjs report` fails the line of a criterion that the developer cannot meet, with
-  the line of such a note to report in its place. After the step,
-  `submission-writer` writes the text of the change, `report-build --fast` writes the short
-  build report and the outbox file, and the session checks and pushes `build-report`. It
-  records no verdict: the review session comes next.
+  Verify's gate, is sorted by `triage-review` into points of feedback, and the session
+  builds each open point as its own step `fix:p<N>`: `software-developer` meets the point,
+  also in another file of the same kind, and replies to it. With the change built and no
+  open point or finding, the session starts no agent. `prove` checks that the commits are
+  still of the kind. A point that asks for more than the kind stops the developer before
+  any change, and the cause is "your note asks for more than the Fast track allows". In the
+  steps `small-change` and `fix:p<N>`, `checks.cjs report` fails the line of a criterion
+  that the developer cannot meet, with the line of such a note to report in its place.
+  After the step, `submission-writer` writes the text of the change, `report-build --fast`
+  writes the short build report and the outbox file, and the session checks and pushes
+  `build-report`. It records no verdict: the review session comes next.
 - In `make-a-small-change`, a session with no commit since its start commit is no failed
   proof. qory writes the start commit before each session, so a later session that changes
   no file has nothing to prove, and `prove` exits 1 with "Commit the change of the fast
@@ -520,8 +520,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     runs neither, also after Request changes at Verify's gate.
   - Verify's inputs `spec` and `acceptance-criteria`, its entry `verify-a-ticket` and its
     output `verification` have `unless`. On a work item that passed over Shape, Verify then
-    runs no workflow and waits at its gate, where a member approves the change from the
-    draft.
+    runs no workflow and waits at its gate, where a member checks the change and approves
+    it.
   - Build's description ends with "On the Fast track, one session makes the change and one
     short review reads it, in at most 2 rounds."
 - On the fast track, `code-reviewer` reads the approved proposal, confirms that each text
@@ -824,9 +824,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   exist. Its outputs are `pull-request` and `build-report`, both required, and `questions`,
   `build-plan`, `acceptance-lock`, `build-ledger`, `demo-script` and `screenshot`, which are
   optional. Its gate has the kind `none`, so Qory Apiary records the stage's approval with
-  no member after a clean review, or with the member who accepts an escalation, and the
-  draft pull request opens after that approval. `artifact_types` lists `questions` by its
-  name. The descriptions of the template, of Build and of Release say so.
+  no member after a clean review, or with the member who accepts an escalation, and Qory
+  Apiary sends the pull request after that approval. `artifact_types` lists `questions` by its
+  name. The template's description says so; Build's says that Qory Apiary sends the change for
+  review when the review is clean or a member accepts an escalation; Release's says that a
+  member reviews and merges the change there.
 - Reviewers, the builder and Verify work on one list of findings of the work item, which
   Qory Apiary keeps. Each finding has an id `f<n>`. Run **Update from harness** in each
   workspace: Qory Apiary checks a pushed build ledger against the schema that it stored, and
@@ -1534,11 +1536,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `acceptance-reviewer` are no members of the group. The `reviewers` key of Build, which
   makes qory start the group, is not built yet.
 - `acceptance-reviewer` reads `qory.review.submission` of its `inputs.json`, when it
-  exists: the title and the description of the draft pull request, as qory stores them. A
+  exists: the title and the description of the pull request, as qory stores them. A
   claim in them that the diff or the records of the run do not show is a finding.
 - The agent `submission-writer` and the skill `writing-submissions` in `software-factory`.
   The agent writes the title and the four-part description (`## Problem`, `## Change`,
-  `## Tests`, `## Disclosed`) of the draft pull request to `.reports/submission.md`, then
+  `## Tests`, `## Disclosed`) of the pull request to `.reports/submission.md`, then
   runs `checks.cjs report-build`. No workflow of this module starts the agent.
 - The verb `checks.cjs report-build [--inputs <path>]` in `software-factory`. It writes
   `build-report.md` in the artifact folder, with the tables of the standard track rendered
@@ -1593,7 +1595,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   without --fast." unless `track` of the `inputs.json` is `fast-track` and `## Track` has a
   kind. It writes the outbox file `pull-request.json` as the standard
   form does. The report has no sentence on the review and no line with the link to the
-  draft, which qory sends after the gate.
+  pull request, which qory sends after the gate.
 - The type `submission` has the values and bounds of qory and of the change feed:
   - `base` with `commit`, and `branch` and `commit_url` when known;
   - `commits[]`, with no upper bound, each with `commit` and a `step` of 1 to 128
@@ -2446,6 +2448,96 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Release's stage description in `process.yaml` of software-factory no longer says "draft":
+  Build sends the change to each repository for review, and a member reviews it there and
+  merges it.
+- `.github/workflows/check.yml` builds qory, and reads its contracts, at `86a40e85`, in
+  place of `d5a9b169`: a qory that writes `outputs.json`, reads `fault.json`, allows the
+  check writer's listing and search forms and takes `audience` on an artifact type.
+- On the fast track, Build sorts a member's feedback before it changes the code, as on the
+  standard track. `triage-review` runs on new feedback on both tracks, and on a fast-track
+  item the triager sorts each point by the kind of `## Track` of the approved version of the
+  proposal: a fix of that kind, a question, or a change of another kind, of what the product
+  does, or of the criteria or the demo scenarios, which is Shape's work on Standard. Such a
+  change gets a point with the new sort `outside` (in the schema of `feedback` in
+  `process.yaml` too), with the request in the member's words: the run pushes the feedback
+  and the questions it sorted, then ends with the point "Pick Switch to Standard to build
+  this change on the Standard track, because the Fast track is only for <kind>." The reply
+  writer gets a line for each such point: the Fast track does not build it, and Switch to
+  Standard does. No step builds an `outside` point; the short build report lists each under
+  `## Left out` as "Not built: <request>, because the Fast track is only for <kind>.". The
+  standard report leaves it out of `## Replies`, as Shape and the criteria take the request,
+  and the check of feedback refuses a new `outside` point in a run whose `track` in
+  `inputs.json` is not `fast-track`, and a new `criterion-change` point in a run whose
+  `track` is `fast-track`, also when the work item has criteria from an earlier switch to
+  Standard. There an answer that picks Change AC-N, Withdraw AC-N or Add AC-N, to a question
+  that Standard asked, needs an `outside` point. `make-a-small-change` builds each open
+  point of `feedback points` as its own step `fix:p<N>`, as `implement-changes` does, with a
+  reply to the point, so a built point is listed no more. A work item can switch tracks both
+  ways: a done row before the newest done `revert` of a switch to Standard counts as not
+  built, unless qory did not push the commit of that revert. The point is open again, the
+  step runs again with the same inputs as a new pass (the replay hook of the ledger gets the
+  rows), and step 5 of `make-a-small-change`, the files of the submission, `## Left out`,
+  the replies to findings and the point of the full ledger read only the rows after the
+  revert. The row `revert` records `last_point`, the highest id of a point of the newest
+  feedback when it began (in the schema of `build-ledger` in `process.yaml` too). Back on
+  the fast track, `## Left out` lists only the `outside` points with a higher id, and each
+  criterion change that Standard sorted and that has not ended, for which no group of
+  criterion changes is open: `feedback points` prints none, `feedback open` prints no
+  question that one waits for, and `feedback amended` takes none. With the change built and
+  no open point or finding, such as after a note that sorts into no point, the session
+  starts no agent and pushes nothing. When the newest feedback has such a point that the
+  newest build report lacks, such as after a note with only such a request,
+  `report-build --fast` writes the short build report alone, with no commit, no
+  `submission.md` and no outbox file, and the session pushes it and ends: it starts no
+  submission writer and runs no other `report-build`. `review-a-small-change` passes
+  `code-reviewer` the newest feedback, and the reviewer reports a point that the change does
+  not meet as a blocking finding. Before, Build on the fast track passed the notes unsorted
+  to one step `small-change`.
+- `process.yaml` of software-factory marks the types that only agents read with `audience:
+  agents`: build-plan, build-ledger, acceptance-lock, demo-script and demo-evidence. The
+  other types stay for people, the default. This needs a qory and a Qory Apiary whose
+  process schema has `audience`.
+- The end check reads the outputs of a stage from `outputs.json` beside `inputs.json`, no
+  longer from `qory.outputs`. Where an `inputs.json` exists, a missing or unreadable
+  `outputs.json` is a fault of the setup of the run, as the next item lists. The check of
+  uncommitted changes reads the `pull-request` output there too, and a review session may
+  not write `outputs.json` of the harness home. This needs a qory that writes `outputs.json`.
+- Two faults of the factory's machinery no longer reach the member: a checks script that
+  cannot run, is refused or exits with 2 or 3, and an `outputs.json` beside the inputs file
+  that is missing, cannot be read or is no list of outputs, when `qory.outbox` is a folder that
+  end can write to. The end check then writes `fault.json` with one reason line to the outbox,
+  in place of an `escalate` verdict, and qory ends the run as a fault of the harness. The end
+  gate writes it too when the end check itself crashes or exits 2 or 3. After writing
+  `fault.json`, the session runs `checks.cjs end` itself, so the stop reaches qory on a runtime
+  with no end hook; it counts the stop as done only when end's last line says "so the run
+  stops", "so it has ended" or "the session ends with no verdict", and not when end's own
+  escalate failed. While `fault.json` breaks its form, the session writes it again and runs end
+  again, until end's third check writes a fixed reason. A run ends with a fault or a verdict,
+  never both: end writes no `fault.json` beside `points.json` and a stored verdict of the
+  session. Neither does the end gate when `.reports/end.json` records a verdict of the session,
+  or when the artifact folder has a `points.json` of the session: one that `.reports/end.json`
+  does not mark as left from an earlier step. A `qory.outbox` that is not an absolute path
+  counts as no outbox. When the outbox folder takes no `fault.json`, end escalates with the
+  reason as the one point. An inputs file that is no JSON object, or an outbox folder that end
+  cannot use, still escalates with points, as do an agent's drafts that fail the end check 3
+  times. A test checks the agent files of each runtime that `step begin` reads against what qory
+  composes. This needs a qory that reads `fault.json`.
+- The calls that only answer exit with 0 and give the answer in their first line: `step end
+  <id> done` with no flag when it only names the report or the review (last line "Recorded
+  nothing."), `versions.cjs compare` for a change, `fixes`, `findings open`, `feedback
+  points` and `feedback open` with a line, `report-build --fast --escalate` with no case
+  ("No case.") and `pack-mockups.cjs --unpack` into existing pages. A real error keeps its
+  exit status. The skills read the line: they push unless `compare` prints "Same as <type>
+  version <N>.".
+- `step begin` adds the hashes of the workflow's `SKILL.md` and of each role's agent file
+  itself, found in the plugin folder, so the skills list only the step's data files. A
+  `script:` step takes its skill and roles from `step-roles.json` of its module. A step
+  recorded before this change may run once more.
+- The check writer lists no Glob or Grep, which Claude Code removes from an agent with Bash.
+  It lists and searches with `ls -a`, `find <folder> -name` and `grep -r` with
+  `run-artifacts/secret-files.txt`. A test refuses any agent that lists Bash with Glob or
+  Grep. This needs a qory whose check-writer allow list holds the three forms.
 - `.github/workflows/check.yml` builds qory, and reads its contracts, at `d5a9b169`, in
   place of `69bbfb6b`. Its Forager pin `9f21389843e3` has `CLAUDE_CODE_BUBBLEWRAP` and
   `IS_SANDBOX` in the denied list, as the harness copy now has them. Its push check gives
@@ -3709,6 +3801,46 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The end check counts only the verdict of the session that runs it. Every session of a run
+  has the run's id, so a `passed` from an earlier session made a later session's
+  `points.json` read as left over, and end dropped its points. With `QORY_SESSION` set, end
+  records in `.reports/end.json` the newest verdict version that each session saw, also one
+  it stored itself, and counts no version recorded for another session.
+- With `QORY_SESSION` set, a `points.json` that an earlier session left beside its `passed`
+  counts for nothing in a later session while it is unchanged, a failed verdict lookup is a
+  finding that asks to run end again, and end runs one `work-item show` per call, so it ends
+  within the end gate's time.
+- `step begin` finds each step's agent file where qory writes it for every runtime,
+  Copilot's `.agent.md` included, from one table of runtimes. From `.agents` it reads only
+  the harness home, never the checkout's folders.
+- `panel` starts a member for a folder of the change, such as `docs/guides/` or
+  `docs/guides`, when one of the member's paths can match a file below that folder.
+- A broken `step-roles.json` gives its cause: not valid JSON, not a JSON object, larger than
+  64 KiB, not a regular file, or an entry with no skill name or list of roles.
+- After a writer start on review claims alone, when the drafts are the same as their newest
+  version, no review of that draft follows and each claim stays open. In Shape, a claim
+  starts a follow of its workflow once per run. Before, a claim that no reviewer could check
+  started writer and review rounds that changed nothing, up to the limit.
+- Each skill and agent that uses `<skill folder>` states that it is the folder of
+  `running-a-workflow`, so no session runs `checks.cjs` from the folder of another skill.
+- The workflows give one `--attempt <agent>,<role>,<tier>` per start of the step's writer,
+  the last 3 when it started more often, with the tier written out.
+- exploring-code sees the top of a folder, then reads its ignore and build files, lists one
+  source folder at a time, and gives Glob no bare pattern that lists dependency folders too.
+  exploring-code and the check writer start each search, and each listing below one level,
+  at one source folder, never at `.` or at a folder that is or holds dependencies, build
+  output, `.git` or `.qory`; the check writer's three forms stay as they are. Agents read a
+  one-line JSON or minified file with Read, because a search does not print its line. Each
+  agent aims its report at 6,000 bytes; the 8,000-byte check stays.
+- The shape reviewer ends its report as the other reviewers do. In the report check, a
+  heading with no indent, or a Markdown heading such as `## Sources`, after a blank line ends
+  a finding that has its last line, such as `Marks:`, so a later list of sources is not read
+  as findings. A quote over a blank line keeps its finding, and an item such as `2. Quote:`
+  after such a heading starts the next finding.
+- `--files` lists take a folder with one trailing `/`, such as `tests/support/`.
+- A shell call that names `.reports/` is still denied, unless it is a `checks.cjs` command.
+  The message now says to name `.reports/` only in a `checks.cjs` command, and to write the
+  `.md` reports with the file write tool.
 - In Shape, review findings that the writers can fix go back to their small workflow while
   it has follows left, and no longer to the member. Before, `write-specs` ended after its
   third review with one such finding: two acceptance criteria conflicted. The run then gave

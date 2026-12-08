@@ -1,17 +1,19 @@
 // The check of the outbox, which end runs: the file <outbox>/<type>/<type>.json of each output
-// that the stage declares, against its schema in qory.outputs of the inputs file. <outbox> is
-// the folder in qory.outbox of that file. The check resolves no $ref and knows no kind of work.
+// that the stage declares, against its schema in outputs.json beside the inputs file. <outbox>
+// is the folder in qory.outbox of the inputs file. The check resolves no $ref and knows no kind
+// of work.
 'use strict';
 
 const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { Missing, NAME, isObject, jsonKind, quote, short } = require('./base.cjs');
+const { Missing, NAME, isObject, jsonKind, quote, short, writeJson } = require('./base.cjs');
 const { allowed, checkFiles } = require('./drafts.cjs');
 const { OUTBOX_BROKEN, OUTBOX_SETUP } = require('./end.cjs');
 
-// The most bytes of the inputs file, and of an output file (the largest structured type).
+// The most bytes of the inputs file and of outputs.json, and of an output file (the largest
+// structured type).
 const INPUTS_MAX = 1024 * 1024;
 const OUTBOX_MAX = 1024 * 1024;
 
@@ -50,21 +52,32 @@ try {
 const OUTBOX_FIX = 'Set qory.outbox in the inputs file to the absolute path of the outbox folder.';
 const INPUTS_FIX = 'Give --inputs the inputs.json that qory wrote for the run.';
 
+// The file beside the inputs file in which qory lists the outputs of the stage.
+const OUTPUTS = 'outputs.json';
+
+// readJson returns { data }, the JSON of the file at file, { missing: true } when it does not
+// exist, or { setup } with the cause when it is no regular file of at most INPUTS_MAX bytes or
+// no JSON. A link is no regular file.
+function readJson(file) {
+  try {
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile() || stat.size > INPUTS_MAX) {
+      return { setup: 'It is no regular file, or has more than 1 MiB.' };
+    }
+    return { data: JSON.parse(fs.readFileSync(file, 'utf8')) };
+  } catch (error) {
+    return error.code === 'ENOENT' ? { missing: true }
+      : { setup: `It cannot be read as JSON: ${short(error.message, 100)}.` };
+  }
+}
+
 // readInputs returns { data }, the JSON object of the inputs file at inputs, {} when it does
 // not exist, or { setup } with the cause when it is no regular file of at most INPUTS_MAX
 // bytes or no JSON object.
 function readInputs(inputs) {
-  let data;
-  try {
-    const stat = fs.lstatSync(inputs);
-    if (!stat.isFile() || stat.size > INPUTS_MAX) {
-      return { setup: 'It is no regular file, or has more than 1 MiB.' };
-    }
-    data = JSON.parse(fs.readFileSync(inputs, 'utf8'));
-  } catch (error) {
-    return error.code === 'ENOENT' ? {}
-      : { setup: `It cannot be read as JSON: ${short(error.message, 100)}.` };
-  }
+  const { data, missing, setup } = readJson(inputs);
+  if (missing) return {};
+  if (setup) return { setup };
   return isObject(data) ? { data } : { setup: `It is ${jsonKind(data)}, not an object.` };
 }
 
@@ -88,38 +101,49 @@ function outboxFolder(inputs) {
   return path.normalize(value);
 }
 
-// readOutputs returns { outputs, faults, setup, outbox }: each well-formed entry of qory.outputs,
-// a line for each part that is not, the cause of an inputs file that is no JSON object, and
-// the value of qory.outbox. With a missing file or list, outputs is empty.
+// readOutputs returns { outputs, setup, outbox }: each entry of outputs.json beside the inputs
+// file, and the value of qory.outbox of the inputs file. setup is { file, cause } for an inputs
+// file that is no JSON object, file 'inputs', or an outputs.json that is missing, cannot be
+// read, is no list or has a malformed entry, file 'outputs': qory writes that file, so the
+// session cannot fix it, and a session that wrote it would skip the check. The cause of an
+// outputs.json reads after "because", as FAULT_SETUP of lib/end.cjs writes it. With no inputs
+// file, outputs is empty: no run gave the session one.
 function readOutputs(inputs) {
-  const none = { outputs: [], faults: [] };
+  const none = { outputs: [] };
   if (!inputs) return none;
-  const { data, setup } = readInputs(inputs);
-  if (!data) return setup ? { ...none, setup } : none;
-  if (!isObject(data.qory) || !Object.hasOwn(data.qory, 'outputs')) {
-    return none;
+  const read = readInputs(inputs);
+  if (read.setup) return { ...none, setup: { file: 'inputs', cause: read.setup } };
+  if (!read.data) return none;
+  const outbox = isObject(read.data.qory) ? read.data.qory.outbox : undefined;
+  const got = readJson(path.join(path.dirname(inputs), OUTPUTS));
+  const cause = outputsCause(got);
+  if (cause) return { ...none, setup: { file: 'outputs', cause }, outbox };
+  return { outputs: got.data, outbox };
+}
+
+// THE_FILE is how a cause of outputsCause names outputs.json.
+const THE_FILE = `The ${OUTPUTS} beside the inputs file`;
+
+// outputsCause returns why got, what readJson returned for outputs.json, is no list of
+// entries {type, required, schema}, or null. The cause names the first entry that is not.
+function outputsCause(got) {
+  if (got.missing) return `There is no ${OUTPUTS} beside the inputs file.`;
+  // readJson writes each cause of setup as "It ...".
+  if (got.setup) return `${THE_FILE}${got.setup.slice(2)}`;
+  const list = got.data;
+  if (!Array.isArray(list)) return `${THE_FILE} is ${jsonKind(list)}, not a list.`;
+  for (const [place, one] of list.entries()) {
+    const at = `Entry ${place + 1} of the ${OUTPUTS} beside the inputs file`;
+    if (!isObject(one)) return `${at} is ${jsonKind(one)}, not an object.`;
+    if (typeof one.type !== 'string' || !NAME.test(one.type)) {
+      return `${at} has a type that is no name of lower-case letters, digits and hyphens.`;
+    }
+    if (typeof one.required !== 'boolean') return `${at} has a required that is not true or false.`;
+    if (one.schema !== null && !isObject(one.schema)) {
+      return `${at} has a schema that is neither an object nor null.`;
+    }
   }
-  const { outbox } = data.qory;
-  const list = data.qory.outputs;
-  if (!Array.isArray(list)) {
-    return { outputs: [], faults: [`Write qory.outputs as a list.\nIt is ${jsonKind(list)}.`],
-      outbox };
-  }
-  const outputs = [];
-  const faults = [];
-  list.forEach((one, place) => {
-    const at = `entry ${place + 1} of qory.outputs`;
-    if (!isObject(one)) faults.push(`Write ${at} as an object.\nIt is ${jsonKind(one)}.`);
-    else if (typeof one.type !== 'string' || !NAME.test(one.type)) {
-      faults.push(`Write the type of ${at} as lower-case letters, digits and hyphens.\n` +
-        'It is no such name.');
-    } else if (typeof one.required !== 'boolean') {
-      faults.push(`Write the required of ${at} as true or false.\nIt is another value.`);
-    } else if (one.schema !== null && !isObject(one.schema)) {
-      faults.push(`Write the schema of ${at} as an object or null.\nIt is another value.`);
-    } else outputs.push(one);
-  });
-  return { outputs, faults, outbox };
+  return null;
 }
 
 // linked returns the first of the outbox folder, its parent and the folder of the type that is
@@ -204,10 +228,6 @@ function without(schema) {
   return { names, schema: { ...schema, required } };
 }
 
-// broken returns the results of a finding of qory.outputs, which has no file to name.
-const broken = (cause, item) => [{ line: 'Fix qory.outputs in the lines after this one:',
-  point: OUTBOX_BROKEN, item }, ...cause.map((line) => ({ line, point: null }))];
-
 // fileFault returns why the file at full, below the outbox, cannot be read as an output, or
 // null. The cause is the one that holds: a link, no file, or more than OUTBOX_MAX bytes.
 function fileFault(stat) {
@@ -217,21 +237,21 @@ function fileFault(stat) {
 }
 
 // outboxDrafts returns the results of the check of the outbox, as endDrafts lists them:
-// { line, point, item }. io is the io of end, with cwd, env, home, inputs, plugin, registry().
-// With no qory.outbox, the run has no outbox: only the form of qory.outputs is checked.
+// { line, point, item }, and on a finding of the setup also cause, the cause alone. io is the
+// io of end, with cwd, env, home, inputs, plugin, registry().
+// With no qory.outbox, the run has no outbox: only the form of outputs.json is checked, and a
+// finding of it is a finding of the setup.
 function outboxDrafts(io) {
-  const { outputs, faults, setup, outbox } = readOutputs(io.inputs);
+  const { outputs, setup, outbox } = readOutputs(io.inputs);
   const env = io.env || process.env;
   if (setup) {
-    return [{ line: `Fix the inputs file of the run.\n${setup}`,
-      point: OUTBOX_SETUP, item: 'inputs' }];
+    return [{ line: `Fix the ${setup.file} file of the run.\n${setup.cause}`,
+      point: OUTBOX_SETUP, item: setup.file, cause: setup.cause }];
   }
-  const results = faults.length ? broken(faults, 'outputs') : [];
+  const results = [];
   if (!outputs.length || outbox === undefined) return results;
   const cause = outboxCause(outbox);
-  if (cause) {
-    return [...results, { line: `${OUTBOX_FIX}\n${cause}`, point: OUTBOX_SETUP, item: 'outbox' }];
-  }
+  if (cause) return [{ line: `${OUTBOX_FIX}\n${cause}`, point: OUTBOX_SETUP, item: 'outbox' }];
   const folder = path.normalize(outbox);
   const total = limit(env);
   const clock = { total, until: Date.now() + total };
@@ -304,6 +324,67 @@ function checkOutput({ io, types, type, schema, full, file, dir, clock }) {
   return lines;
 }
 
+// The file that ends the run on a fault of the platform, such as a checks script that cannot
+// run: {"reason": "<one line>"}, and no other member. The session writes it in the artifact
+// folder, and end writes it to the outbox folder, where qory reads it after the session, pushes
+// nothing and ends the run as failed by a fault of the harness.
+const FAULT = 'fault.json';
+const FAULT_MAX = 500;
+
+// faultFile returns the path of fault.json in the outbox folder of the inputs file at inputs,
+// or null when the session has no inputs file, or the file has no usable qory.outbox.
+function faultFile(inputs) {
+  try {
+    const outbox = inputs ? outboxFolder(inputs) : null;
+    return outbox ? path.join(outbox, FAULT) : null;
+  } catch (error) {
+    if (!(error instanceof Missing)) throw error;
+    return null;
+  }
+}
+
+// readFault returns null when file does not exist, { reason } when it has the form of FAULT,
+// else { cause } with why it has not.
+function readFault(file) {
+  try {
+    fs.lstatSync(file);
+  } catch (error) {
+    // A missing folder, or a file in place of one, has no fault.json.
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
+  }
+  const { data, missing, setup } = readJson(file);
+  if (missing) return null;
+  if (setup) return { cause: setup };
+  if (!isObject(data)) return { cause: `It is ${jsonKind(data)}, not an object.` };
+  const others = Object.keys(data).filter((name) => name !== 'reason');
+  if (others.length) return { cause: `It has the member ${quote(others[0])}.` };
+  const { reason } = data;
+  if (typeof reason !== 'string') return { cause: `Its reason is ${jsonKind(reason)}.` };
+  const size = [...reason].length;
+  if (size < 1 || size > FAULT_MAX) {
+    return { cause: `Its reason has ${size} characters, not 1 to ${FAULT_MAX}.` };
+  }
+  return /[\r\n\u2028\u2029]/.test(reason) ? { cause: 'Its reason has a line break.' }
+    : { reason };
+}
+
+// writeFault writes reason, cut to one line of at most FAULT_MAX characters, to file, the
+// fault.json of faultFile, and returns true, or false when the outbox folder or the folder
+// above it is a link, or the file cannot be written.
+function writeFault(file, reason) {
+  // linked with no type checks the outbox folder and the folder above it.
+  if (linked(path.dirname(file), '')) return false;
+  try {
+    writeJson(file, { reason: short(reason.replace(/\s+/g, ' ').trim(), FAULT_MAX) },
+      'the outbox folder');
+  } catch (error) {
+    if (!(error instanceof Missing)) throw error;
+    return false;
+  }
+  return true;
+}
+
 module.exports = {
-  FILL, OUTBOX_FIX, limit, linked, outboxDrafts, outboxFolder, readInputs, readOutputs,
+  FAULT, FILL, OUTBOX_FIX, faultFile, limit, linked, outboxDrafts, outboxFolder, readFault,
+  readInputs, readOutputs, writeFault,
 };

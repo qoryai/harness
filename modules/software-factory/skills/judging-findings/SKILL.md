@@ -59,7 +59,7 @@ The values:
 - `outputs`: no path. An object in the input file whose members are the outputs that the
   stage declares, keyed by type, written inline: each output in the outbox folder,
   `qory.outbox` of `inputs.json`, that passed the check of its schema. The member
-  `pull-request` has the `title` and the `text` of the draft pull request. When `outputs` is
+  `pull-request` has the `title` and the `text` of the pull request. When `outputs` is
   missing, go on: it is no reason to stop.
 - `report`: the path where you write your report. Write no other path.
 

@@ -19,7 +19,9 @@ artifact folder, and review the draft at its top.
    and the review comments. Do what the section on review of the skill you review against
    lists before you read the draft.
 2. Read the draft, then each source it cites that you can read. Open only the sources the
-   draft cites, and what the section on review of the skill you review against lists.
+   draft cites, and what the section on review of the skill you review against lists. When a
+   search shows no text for a match, the line of that match is too long to print, as in a
+   JSON file written on one line or a minified file: read that file with Read instead.
 3. Do the rest of that section. Then work through every line of the skill's check list, and
    every line of the check list of `artifact-text`. When the draft is a Markdown document,
    as the section "Markdown documents" of `artifact-text` defines it, also work through the

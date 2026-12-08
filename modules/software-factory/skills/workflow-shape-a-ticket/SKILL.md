@@ -34,6 +34,10 @@ in a run, and in `.qory/artifacts` outside one, run
 ]
 ```
 
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill: put `running-a-workflow` in place of the last name of the folder that your runtime
+states for this skill.
+
 A turn with text and no tool call ends a headless run, so write each report in the turn of
 your next tool call.
 
@@ -97,9 +101,10 @@ whatever its reason: the checkout is the target also of a run whose input file h
    newest acceptance criteria and questions, so they find what an older version no longer
    matches. Then start ${qory:agents/shape-reviewer} with the input file's path, the
    artifact folder, the run's number, the notes, the planner's newest "Not run" and every
-   line that the script printed, under "Checks:". Each finding and "Unverified:" claim is a
-   pending item of the workflow it lists. With any, do step 3 for only the workflows with a
-   pending item, then this step again.
+   line that the script printed, under "Checks:". Each finding is a pending item of the
+   workflow it lists. An "Unverified:" claim is one too, once per run: a claim that a follow
+   of its workflow already got stays open and is no pending item. With any pending item, do
+   step 3 for only the workflows with a pending item, then this step again.
 5. After `clean`, run `<qory> run verdict passed`, and end with one line that lists the
    newest version this run pushed of each type, in the form of the section "The end" of
    `running-a-workflow`, such as "The run pushed version 2 of the spec and version 1 of the

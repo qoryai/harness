@@ -22,8 +22,11 @@ When your runtime offers no way to load a skill, read each `SKILL.md` where your
 lists it. When one of the first three skills cannot be loaded, start nothing and end with
 "The run could not load the rules it needs, so the change was not verified."
 
-Each command of this skill that starts with `<skill folder>/checks.cjs` is the checks script
-of `running-a-workflow`. `<inputs>` is the path of the input file from the prompt, which
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill: put `running-a-workflow` in place of the last name of the folder that your runtime
+states for this skill.
+
+`<inputs>` is the path of the input file from the prompt, which
 ends in `/in/inputs.json`. qory writes the same bytes to `$QORY_HARNESS_HOME/inputs.json`.
 `run locked` reads only that copy in a run, and takes as `--inputs` only that file or a file
 with its bytes. `<folder>` is the artifact folder that the pull prints. `<start>`
@@ -122,10 +125,14 @@ report and no submission text. Start no agent that is not one of the two walkthr
    and its record. `failed_scenarios` of the file has each demo scenario whose newest
    evidence on the commit did not pass, with the cause, also one that no criterion rests
    on. It prints one last line, "Wrote verification.json for <commit>: <m> met,
-   <n> not met, <k> not verified." Keep the three counts. With a status other than 0, end as
-   "Failures" lists for the checks script.
+   <n> not met, <k> not verified." Keep the three counts. With 1, end as "Points" lists,
+   with "The run stopped at the matrix of the verification, because its format checks could
+   not load." With another status other than 0, end as "Failures" lists for the checks
+   script.
 7. Run `<skill folder>/checks.cjs check verification <folder>/verification.json`. A script
-   wrote the draft, so no agent can fix it: with 1, 2 or 3, end as "Failures" lists for the
+   wrote the draft, so no agent can fix it. With 1, end as "Points" lists, with "The run
+   stopped at the check of the verification before its push, because the verification that
+   the run wrote breaks its format rules." With 2 or 3, end as "Failures" lists for the
    checks script.
 8. Push the draft with `<qory> artifact push verification <folder>/verification.json`, in
    every round. This push is the one exception to "Push only what changed" of

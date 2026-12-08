@@ -61,15 +61,18 @@ test('compare is 0 for a copy with no change', () => {
   run(root, 'copy', 'proposal', '2');
   const result = run(root, 'compare', 'proposal', '2', ...top(root, 'proposal.md', 'sources.json', 'checkout.svg'));
   assert.equal(result.status, 0);
+  assert.equal(result.out, 'Same as proposal version 2.\n');
 });
 
-test('compare reports a changed, an added and a dropped file', () => {
+// A change is an answer, not a failure: compare exits 0, and its first line names the change.
+test('compare reports a changed, an added and a dropped file, and exits 0', () => {
   const root = setup('changed');
   run(root, 'copy', 'proposal', '2');
   fs.writeFileSync(path.join(root, 'proposal.md'), 'other\n');
   fs.writeFileSync(path.join(root, 'cart.svg'), '<svg/>\n');
   const result = run(root, 'compare', 'proposal', '2', ...top(root, 'proposal.md', 'sources.json', 'cart.svg'));
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 0);
+  assert.equal(result.out.split('\n')[0], 'changed: proposal.md');
   assert.match(result.out, /changed: proposal\.md/);
   assert.match(result.out, /added: cart\.svg/);
   assert.match(result.out, /dropped: checkout\.svg/);
@@ -84,9 +87,10 @@ test('compare of a mockup compares every page byte for byte', () => {
   assert.equal(run(root, 'compare', 'mockup', '1', ...files).status, 0);
   fs.writeFileSync(draft('order.html'), '<p>b</p>\n');
   const changed = run(root, 'compare', 'mockup', '1', ...files);
-  assert.equal(changed.status, 1);
+  assert.equal(changed.status, 0);
   assert.equal(changed.out, 'changed: order.html\n');
   const dropped = run(root, 'compare', 'mockup', '1', draft('screens.json'));
+  assert.equal(dropped.status, 0);
   assert.equal(dropped.out, 'dropped: order.html\n');
 });
 
@@ -132,7 +136,7 @@ test('a file whose name starts with two dots is inside the folder', () => {
   run(root, 'copy', 'proposal', '2');
   fs.writeFileSync(path.join(root, '..draft.md'), 'x');
   const result = run(root, 'compare', 'proposal', '2', ...top(root, 'proposal.md', '..draft.md'));
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 0);
   assert.match(result.out, /added: \.\.draft\.md/);
 });
 

@@ -25,10 +25,10 @@ type, try the newest `<N>` that it lists, then the approved one. Then:
 4. Read `decision-record/main/v<N>/` when `index.json` lists one, and follow what it
    settles.
 5. When `index.json` lists a `mockup` and `mockup/main/v<N>/screens.json` exists, run
-   `pack-mockups.cjs --unpack` on the folder `mockup/main/v<N>`, and change only the pages
-   that a word or a criterion's changed text concerns. When the unpack exits with 1
-   because `mockup-pages/` has pages already, change those pages. Otherwise, or when the
-   unpack exits with 1 for another reason, write each page anew.
+   `pack-mockups.cjs --unpack` on the folder `mockup/main/v<N>`. When it exits with 0, change
+   only the pages in `mockup-pages/` that a word or a criterion's changed text concerns. With
+   the line "The pages are already unpacked.", those are the pages that `mockup-pages/` had.
+   When the unpack exits with 1, or with no such mockup, write each page anew.
 6. Draw each screen that the spec lists as `Mockup screen:`, and each state of it that the
    spec states, and no other screen. Note each `ac-N` that a person sees there.
 

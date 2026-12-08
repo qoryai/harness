@@ -14,7 +14,8 @@ const { main } = require(path.join(CORE, 'skills/running-a-workflow/checks.cjs')
 const schema = require(path.join(CORE, 'skills/running-a-workflow/lib/schema.cjs'));
 const { watch } = require('./first-line.js');
 const composed = require('./composed-home.js');
-const { limit } = require(path.join(CORE, 'skills/running-a-workflow/lib/outbox.cjs'));
+const { limit, outboxDrafts } = require(path.join(CORE,
+  'skills/running-a-workflow/lib/outbox.cjs'));
 const { OUTBOX_SETUP } = require(path.join(CORE, 'skills/running-a-workflow/lib/end.cjs'));
 const { scan } = require(path.join(CORE, 'skills/running-a-workflow/lib/raw-json.cjs'));
 
@@ -26,7 +27,7 @@ test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 let folders = 0;
 
-// The schema of the type reply, as qory writes it into qory.outputs: no $ref. target is set and
+// The schema of the type reply, as qory writes it into outputs.json: no $ref. target is set and
 // the member refs is filled by qory, so the session writes neither.
 const REPLY = {
   type: 'object',
@@ -41,33 +42,36 @@ const REPLY = {
   },
 };
 
-// session makes a working folder, writes the inputs file with the given outputs (none when
-// outputs is undefined) and the outbox folder in qory.outbox, and each file of files,
-// { <type>: <text> }, into the outbox, and returns what end needs.
+// session makes a working folder, writes the inputs file with the outbox folder in
+// qory.outbox, outputs.json beside it with the given outputs (no file when outputs is
+// undefined), and each file of files, { <type>: <text> }, into the outbox, and returns what
+// end needs.
 function session(outputs, files = {}) {
   const work = path.join(tmp, `work-${++folders}`);
   fs.mkdirSync(work, { recursive: true });
   const artifacts = path.join(work, 'artifacts');
   fs.mkdirSync(artifacts);
   const inputs = path.join(work, 'inputs.json');
+  const list = path.join(work, 'outputs.json');
   const outbox = path.join(work, '.qory', 'outbox');
-  fs.writeFileSync(inputs, JSON.stringify({ qory: outputs === undefined ? { outbox }
-    : { outputs, outbox } }));
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { outbox } }));
+  if (outputs !== undefined) fs.writeFileSync(list, JSON.stringify(outputs));
   fs.mkdirSync(outbox, { recursive: true });
   for (const [type, text] of Object.entries(files)) {
     fs.mkdirSync(path.join(outbox, type), { recursive: true });
     fs.writeFileSync(path.join(outbox, type, `${type}.json`), text);
   }
-  return { work, artifacts, inputs, outbox };
+  return { work, artifacts, inputs, list, outbox };
 }
 
 // end runs the end check of the session, as the hook does, and returns the status and the lines.
 // deps replaces the plugin and adds the trusted hashes of a call.
+// With inputs undefined, end gets no --inputs.
 function end({ work, artifacts, inputs }, env = {}, deps = {}) {
   let out = '';
   let err = '';
   const first = watch();
-  const status = main(['end', artifacts, '--inputs', inputs], {
+  const status = main(['end', artifacts, ...(inputs ? ['--inputs', inputs] : [])], {
     out: { write: (text) => { out += text; } },
     err: { write: (text) => { err += text; } },
     plugin: RUN_PLUGIN,
@@ -85,10 +89,17 @@ const reply = (title = 'a title', count = 1, more = {}) => JSON.stringify(
 const OUT = [{ type: 'reply', required: true, schema: REPLY }];
 const FILE = '<outbox>/reply/reply\\.json';
 
-// with returns the session of OUT with the inputs file replaced by text.
+// withInputs returns the session of OUT with the inputs file replaced by text.
 function withInputs(text) {
   const one = session(OUT, { reply: reply() });
   fs.writeFileSync(one.inputs, text);
+  return one;
+}
+
+// withOutputs returns the session of OUT with outputs.json replaced by text.
+function withOutputs(text) {
+  const one = session(OUT, { reply: reply() });
+  fs.writeFileSync(one.list, text);
   return one;
 }
 
@@ -108,10 +119,11 @@ test('outbox: an output with no file is no finding, required or not', () => {
 });
 
 // passes checks that the end check has no finding with the member qory in the form that qory
-// writes for a run with no outbox. files are in .qory/outbox, which the check does not read.
-function passes(qory, files = {}) {
-  const one = session(undefined, files);
-  fs.writeFileSync(one.inputs, JSON.stringify({ qory: { harness_extensions: {}, ...qory,
+// writes for a run with no outbox, and outputs in outputs.json. files are in .qory/outbox,
+// which the check does not read.
+function passes(outputs, files = {}) {
+  const one = session(outputs, files);
+  fs.writeFileSync(one.inputs, JSON.stringify({ qory: { harness_extensions: {},
     start_commits: [], start_artifacts: '' } }));
   // The old variable QORY_OUTBOX is no fallback.
   const found = end(one, { QORY_OUTBOX: one.outbox });
@@ -152,26 +164,26 @@ test('outbox: a folder of the type that the check cannot enter is a finding',
     }
   });
 
-// entry is one entry of qory.outputs: schema is null for a type with no JSON Schema, and
+// entry is one entry of outputs.json: schema is null for a type with no JSON Schema, and
 // REPLY stands for the schema of a type that has one.
 const entry = (type, required, schema = null) => ({ type, required, schema });
 
 test('outbox: Explore, with a required proposal, schema null and no outbox, passes', () => {
-  passes({ outputs: [entry('proposal', true)] });
+  passes([entry('proposal', true)]);
 });
 
 test('outbox: Shape, with two required outputs and no outbox, passes', () => {
   // qory writes null for acceptance-criteria, which process.yaml lists with no json_schema.
   for (const schema of [null, REPLY]) {
-    passes({ outputs: [entry('spec', true), entry('acceptance-criteria', true, schema),
-      entry('decision-record', false), entry('mockup', false), entry('demo-scenarios', false)] });
+    passes([entry('spec', true), entry('acceptance-criteria', true, schema),
+      entry('decision-record', false), entry('mockup', false), entry('demo-scenarios', false)]);
   }
 });
 
 test('outbox: a run with no outbox reads no output, also with a file in .qory/outbox', () => {
   // A read run and a write-no-push run of Build get this form, with no qory.outbox.
   for (const files of [{}, { 'pull-request': 'not json' }]) {
-    passes({ outputs: [entry('pull-request', true, REPLY)] }, files);
+    passes([entry('pull-request', true, REPLY)], files);
   }
 });
 
@@ -222,64 +234,146 @@ test('outbox: a reply phrase in a string of a file of a module type is a finding
     /^Remove "per your note" from \/title of pull-request\.json and state the outcome\.$/m);
 });
 
-test('outbox: with no qory.outputs, an empty list or no inputs file, the check passes', () => {
-  assert.equal(end(session(undefined)).status, 0);
+test('outbox: with an empty outputs.json, no inputs file or no --inputs, the check passes', () => {
   assert.equal(end(session([])).status, 0);
-  const none = session(OUT);
-  fs.rmSync(none.inputs);
-  assert.equal(end(none).status, 0);
+  // With no inputs file, the check reads no outputs.json, present or not.
+  for (const list of [OUT, undefined]) {
+    const none = session(list);
+    fs.rmSync(none.inputs);
+    assert.equal(end(none).status, 0);
+    assert.equal(end({ ...none, inputs: undefined }).status, 0);
+  }
   // With no output declared, qory.outbox is not needed.
   const bare = session([]);
-  fs.writeFileSync(bare.inputs, '{"qory":{"outputs":[]}}');
+  fs.writeFileSync(bare.inputs, '{"qory":{}}');
   assert.equal(end(bare).status, 0);
 });
 
-test('outbox: a qory.outputs that is present and malformed is a finding', () => {
-  const bad = [
-    ['a string', '{"qory":{"outputs":"reply"}}',
-      /^Write qory\.outputs as a list\.\n\s+It is a string\./m],
-    ['an object', '{"qory":{"outputs":{}}}',
-      /^Write qory\.outputs as a list\.\n\s+It is an object\./m],
-    ['null', '{"qory":{"outputs":null}}', /^Write qory\.outputs as a list\.\n\s+It is null\./m],
-    ['an entry that is text', '{"qory":{"outputs":["reply"]}}',
-      /^Write entry 1 of qory\.outputs as an object\./m],
-    ['a type with a path', JSON.stringify({ qory: { outputs: [{ type: '../x', required: true,
-      schema: REPLY }] } }), /^Write the type of entry 1 of qory\.outputs as lower-case/m],
-    ['a schema that is text', JSON.stringify({ qory: { outputs: [{ type: 'reply',
-      required: true, schema: 'x' }] } }),
-      /^Write the schema of entry 1 of qory\.outputs as an object or null\./m],
-    ['no schema', JSON.stringify({ qory: { outputs: [{ type: 'reply', required: true }] } }),
-      /^Write the schema of entry 1 of qory\.outputs as an object or null\./m],
-    ['a required that is no boolean', JSON.stringify({ qory: { outputs: [{ type: 'reply',
-      required: 'yes', schema: REPLY }] } }),
-      /^Write the required of entry 1 of qory\.outputs as true or false\./m],
-  ];
-  for (const [name, text, pattern] of bad) {
-    const found = end(withInputs(text));
-    assert.equal(found.status, 1, name);
-    assert.match(found.text, pattern, name);
+// setupOf returns the result of the outbox check of the session one, which has only a finding
+// of the setup, and checks its line, point and item: file is inputs or outputs.
+function setupOf(one, file) {
+  const results = outboxDrafts({ inputs: one.inputs, cwd: one.work, env: process.env,
+    registry: () => assert.fail('a finding of the setup reads no type') });
+  assert.equal(results.length, 1, JSON.stringify(results));
+  const [{ line, point, item }] = results;
+  assert.equal(point, OUTBOX_SETUP);
+  assert.equal(item, file);
+  assert.equal(line.split('\n')[0], `Fix the ${file} file of the run.`);
+  return line.split('\n')[1];
+}
+
+// stops asserts that the end check of the session one stops the run on a fault of its setup:
+// it exits 0 with the finding, and writes fault.json to the outbox with the reason of cause, a
+// pattern or the exact text after "because ".
+function stops(one, cause) {
+  const found = end(one);
+  assert.equal(found.status, 0, found.text);
+  assert.match(found.text, /^Fix the outputs file of the run\.\n/m);
+  assert.match(found.text, /so the run stops: wrote fault\.json in the outbox/);
+  assert.doesNotMatch(found.text, /<outbox>/);
+  const { reason } = JSON.parse(fs.readFileSync(path.join(one.outbox, 'fault.json'), 'utf8'));
+  const start = 'The run stopped at the end check of its outputs, because ';
+  assert.ok(reason.startsWith(start), reason);
+  if (typeof cause === 'string') assert.equal(reason.slice(start.length), cause);
+  else assert.match(reason.slice(start.length), cause);
+}
+
+test('outbox: with an inputs file, a missing or unreadable outputs.json is a setup finding', () => {
+  const missing = 'There is no outputs.json beside the inputs file.';
+  const unread = 'The outputs.json beside the inputs file is no regular file, or has more ' +
+    'than 1 MiB.';
+  // qory.outputs left in the inputs file is no fallback, nor is an inputs file with no qory.
+  const left = session(undefined, { reply: reply('A TITLE') });
+  fs.writeFileSync(left.inputs, JSON.stringify({ qory: { outputs: OUT, outbox: left.outbox } }));
+  for (const one of [session(undefined), left, withInputs('{}')]) {
+    if (fs.existsSync(one.list)) fs.rmSync(one.list);
+    assert.equal(setupOf(one, 'outputs'), missing);
   }
-  // The well-formed entries beside a malformed one are still checked.
+  stops(session(undefined), /^there is no outputs\.json beside the inputs file\.$/);
+  stops(left, /^there is no outputs\.json beside the inputs file\.$/);
+  // With no qory.outbox, there is no folder for fault.json: the finding stays.
+  const bare = withInputs('{}');
+  fs.rmSync(bare.list);
+  const found = end(bare);
+  assert.equal(found.status, 1);
+  assert.match(found.text, /^Fix the outputs file of the run\.\n\s+There is no outputs\.json /m);
+  assert.equal(fs.existsSync(path.join(bare.outbox, 'fault.json')), false);
+  // A link, also to a valid list, a folder, and a file of more than 1 MiB.
+  const linked = session(OUT, { reply: reply() });
+  fs.renameSync(linked.list, path.join(linked.work, 'list.json'));
+  fs.symlinkSync(path.join(linked.work, 'list.json'), linked.list);
+  const folder = session(OUT);
+  fs.rmSync(folder.list);
+  fs.mkdirSync(folder.list);
+  const large = withOutputs(JSON.stringify([{ type: 'reply', required: true,
+    schema: { ...REPLY, description: 'x'.repeat(1024 * 1024) } }]));
+  for (const one of [linked, folder, large]) {
+    assert.equal(setupOf(one, 'outputs'), unread);
+    stops(one,
+      /^the outputs\.json beside the inputs file is no regular file, or has more than 1 MiB\.$/);
+  }
+  const text = withOutputs('not json');
+  assert.match(setupOf(text, 'outputs'),
+    /^The outputs\.json beside the inputs file cannot be read as JSON: /);
+  stops(text, /^the outputs\.json beside the inputs file cannot be read as JSON: /);
+});
+
+test('outbox: a setup finding with a link as the outbox folder writes no fault.json', () => {
+  const one = session(undefined);
+  const real = path.join(one.work, 'real-outbox');
+  fs.renameSync(one.outbox, real);
+  fs.symlinkSync(real, one.outbox);
+  const found = end(one);
+  assert.equal(found.status, 1);
+  assert.match(found.text, /^Fix the outputs file of the run\.\n/m);
+  assert.equal(fs.existsSync(path.join(real, 'fault.json')), false);
+});
+
+test('outbox: an outputs.json that is no list or has a malformed entry stops the run', () => {
+  const file = 'The outputs.json beside the inputs file';
+  const entry = 'Entry 1 of the outputs.json beside the inputs file';
+  const bad = [
+    ['"reply"', `${file} is a string, not a list.`],
+    ['{}', `${file} is an object, not a list.`],
+    ['null', `${file} is null, not a list.`],
+    ['["reply"]', `${entry} is a string, not an object.`],
+    ['[null]', `${entry} is null, not an object.`],
+    [JSON.stringify([{ required: true, schema: REPLY }]),
+      `${entry} has a type that is no name of lower-case letters, digits and hyphens.`],
+    [JSON.stringify([{ type: '../x', required: true, schema: REPLY }]),
+      `${entry} has a type that is no name of lower-case letters, digits and hyphens.`],
+    [JSON.stringify([{ type: 'reply', required: true, schema: 'x' }]),
+      `${entry} has a schema that is neither an object nor null.`],
+    [JSON.stringify([{ type: 'reply', required: true }]),
+      `${entry} has a schema that is neither an object nor null.`],
+    [JSON.stringify([{ type: 'reply', required: 'yes', schema: REPLY }]),
+      `${entry} has a required that is not true or false.`],
+  ];
+  for (const [text, cause] of bad) {
+    assert.equal(setupOf(withOutputs(text), 'outputs'), cause, text);
+    const one = withOutputs(text);
+    stops(one, `${cause[0].toLowerCase()}${cause.slice(1)}`);
+    assert.doesNotMatch(end(one).text, /Fix outputs\.json|Write outputs\.json/, text);
+  }
+  // The first malformed entry is the cause; an entry before it is no output to check.
   const mixed = session([{ type: 'reply', required: true, schema: REPLY }, 5],
     { reply: 'not json' });
-  const found = end(mixed);
-  assert.equal(found.status, 1);
-  assert.match(found.text, /^Write entry 2 of qory\.outputs as an object\.\n\s+It is a number\./m);
-  assert.match(found.text, new RegExp(`^Write ${FILE} as JSON\\.`, 'm'));
+  assert.equal(setupOf(mixed, 'outputs'),
+    'Entry 2 of the outputs.json beside the inputs file is a number, not an object.');
 });
 
 test('outbox: a qory.outbox that is present must be an absolute path', () => {
   const cause = 'qory.outbox of the inputs file is not an absolute path.';
   for (const value of ['', 'relative/outbox', 5, null]) {
     const one = session(OUT, { reply: reply() });
-    fs.writeFileSync(one.inputs, JSON.stringify({ qory: { outputs: OUT, outbox: value } }));
+    fs.writeFileSync(one.inputs, JSON.stringify({ qory: { outbox: value } }));
     // The old variable QORY_OUTBOX is no fallback.
     const found = end(one, { QORY_OUTBOX: one.outbox });
     assert.equal(found.status, 1, String(value));
     assert.match(found.text,
       /^Set qory\.outbox in the inputs file to the absolute path of the outbox folder\./m);
     assert.ok(found.text.includes(cause), String(value));
-    assert.doesNotMatch(found.text, /Fix qory\.outputs/);
+    assert.doesNotMatch(found.text, /Fix outputs\.json/);
   }
 });
 
@@ -550,18 +644,22 @@ test('shown.cjs of the software module equals shown and escaped of core', () => 
 
 test('outbox: an inputs file that is no JSON object or too large is a finding of the setup', () => {
   // The point says that the setup of the run must fix it, not that another round writes.
-  assert.match(OUTBOX_SETUP, /the setup of the run must provide them/);
-  assert.doesNotMatch(OUTBOX_SETUP, /another round/);
+  assert.equal(OUTBOX_SETUP, 'The run could not check its outputs, because its setup gave no ' +
+    'usable inputs file, outputs file or outbox folder.');
   for (const text of ['not json', '[1]', '"x"', 'null']) {
-    const found = end(withInputs(text));
+    const one = withInputs(text);
+    assert.match(setupOf(one, 'inputs'), /^It (cannot be read as JSON|is .*, not an object)/);
+    const found = end(one);
     assert.equal(found.status, 1, text);
     assert.match(found.text, /^Fix the inputs file of the run\./m, text);
   }
   const large = withInputs(`{"qory":{},"pad":"${'x'.repeat(1024 * 1024)}"}`);
+  assert.equal(setupOf(large, 'inputs'), 'It is no regular file, or has more than 1 MiB.');
   assert.equal(end(large).status, 1);
   const folder = withInputs('{}');
   fs.rmSync(folder.inputs);
   fs.mkdirSync(folder.inputs);
+  assert.equal(setupOf(folder, 'inputs'), 'It is no regular file, or has more than 1 MiB.');
   assert.equal(end(folder).status, 1);
 });
 

@@ -187,18 +187,22 @@ record" for `decision-record`, "mockups" for `mockup`, "demo scenarios" for
 ## The build ledger
 
 In a Build session, these steps add to "What you do" of `running-a-workflow`. Run each
-command with `<skill folder>/checks.cjs`, the checks script of `running-a-workflow`. When it
-exits 3 with a first line "Run <verb> again after the other call finishes", another call
-held the ledger: when that call has ended, run the same command again, once. When it exits
-with 2, 3 or 4 otherwise, end as "Failures" lists for the checks script.
+command with `<skill folder>/checks.cjs`. `<skill folder>` is the folder of the skill
+`running-a-workflow`, not the folder of this skill: put `running-a-workflow` in place of the
+last name of the folder that your runtime states for this skill. When the script exits 3
+with a first line "Run <verb> again after the other call finishes", another call held the
+ledger: when that call has ended, run the same command again, once. When it exits with 2, 3
+or 4 otherwise, end as "Failures" lists for the checks script.
 
 1. After the artifact pull, and before the first step, run `checks.cjs resume` once. A line
    "Run <id> again" names a step whose session stopped while it ran: that step runs again.
 2. Before each step, run
    `checks.cjs step begin <id> <workflow> --inputs <path> <file>...`, with the id of the
    step, such as `deliverable:d-2`, the name of your workflow, the path of the run's
-   inputs, the file that ends in `/in/inputs.json` in the prompt, and the files that your
-   workflow lists for the step: its inputs, its skill file and its role's agent file.
+   inputs, the file that ends in `/in/inputs.json` in the prompt, and the data files that
+   your workflow lists for the step. Name no skill or agent file: `step begin` adds the
+   `SKILL.md` of the step's skill and the agent file of each role of the step, so a change
+   to either runs the step again.
    - With "Replay <id>", start no agent and push nothing for the step: read the report
      above that line, and go on to the next step.
    - With "Run <id> as pass <N>", start the step's agent.
@@ -213,8 +217,10 @@ with 2, 3 or 4 otherwise, end as "Failures" lists for the checks script.
    `script:scenario-1#2`, end `done` only with a valid report of their reviewer for the file
    as it is, with no blocking finding. Run `checks.cjs step end <id> done` with no flag
    before each start of that reviewer, also when the file did not change, and after each
-   review, before you push, lock or run the file. This call exits with 1 and records
-   nothing. Do nothing on a line that these cases do not list:
+   review, before you push, lock or run the file. This call records nothing. When it only
+   answers, it exits with 0 and its last line is "Recorded nothing."; with another finding,
+   such as an edit that no step committed, it exits with 1. Read the lines that these cases
+   list with either exit, and do nothing on a line that they do not list:
    - Before a start, a line "The report of this file is <path>." has the path: give the
      reviewer `<folder>/<path>` as the report file. With no such line, end as "Failures"
      lists, unless the skill of your workflow lists the line it printed.
@@ -235,13 +241,17 @@ with 2, 3 or 4 otherwise, end as "Failures" lists for the checks script.
      its writer and a new review, as your workflow lists for a finding marked `break`.
 4. After the step, run `checks.cjs step end <id> done`, or `failed` when the step failed.
    Add `--report <file>` with the agent's last report under `.reports`, one
-   `--attempt <agent>,<role>,<tier>` per agent start, where `<agent>` is the agent's name
-   without the prefix of the runtime, such as `software-developer` for
-   `harness:software-developer`, one
+   `--attempt <agent>,<role>,<tier>` per start of the step's writer, as your workflow writes
+   it out, where `<agent>` is the agent's name without the prefix of the runtime, such as
+   `software-developer` for `harness:software-developer`, one
    `--pushed <type>/<name>/<version>` per version the step stored, and, for a step
-   `script:`, `--script-sha256 <sha256>`. `step end` adds the model of each start: the
-   `model:` of the agent file, else the `model` of the session's `settings.json`; on Codex,
-   the `model` of `agents/<agent>.toml`, else of `config.toml`; else `unknown`. When
+   `script:`, `--script-sha256 <sha256>`. The writer is the agent that writes the step's
+   file or change, such as the planner of `plan`. A start of an explorer or a reviewer adds
+   no `--attempt`, and neither does a start that only fixes its report. `step end` takes at
+   most 3 `--attempt`: when the writer started more than 3 times, give the last 3.
+   `step end` adds the model of each start: the `model:` of the agent file, else the `model`
+   of the session's `settings.json`; on Codex, the `model` of `agents/<agent>.toml`, else of
+   `config.toml`; else `unknown`. When
    `step end done` exits with 1, the step made an edit that no commit of the step has, the
    step's file has no passing review, the report has a list `Left out:` that `report-build`
    cannot read, or the report of a fix of a finding `fix:f<n>` has no line `Reply:`. The
@@ -374,4 +384,6 @@ version exists and the targeted rows of the newest version (Test files, command 
   A check to drop is the check of a criterion that is removed or no longer planned as
   `Tests`. Quote these lines when your workflow lists passing the ids to an agent.
 
-When `changes` exits with 1, 2 or 3, end as "Failures" lists for the checks script.
+When `changes` exits with 2 or 3, end as "Failures" lists for the checks script. With 1,
+end as "Points" lists, with "The run stopped at the comparison of the criteria with the
+acceptance lock, because its format checks could not load."

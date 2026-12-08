@@ -49,11 +49,10 @@ const read = (...parts) => fs.readFileSync(path.join(...parts), 'utf8');
 const skill = (name) => read(SOFTWARE, 'skills', name, 'SKILL.md');
 const agent = (name) => read(SOFTWARE, 'agents', `${name}.md`);
 const WORKFLOW = skill('workflow-implement-changes');
-const SKILL_FILE = path.join(SOFTWARE, 'skills/workflow-implement-changes/SKILL.md');
 const AGENT_FILES = ['software-developer', 'software-debugger']
   .map((name) => path.join(SOFTWARE, 'agents', `${name}.md`));
 
-// resolve returns node with each $ref resolved as qory resolves it in qory.outputs: the keywords
+// resolve returns node with each $ref resolved as qory resolves it in outputs.json: the keywords
 // beside the $ref stay, and the definition goes under allOf. It is the resolve of
 // scripts/proof.test.js.
 function resolve(node, defs) {
@@ -89,16 +88,16 @@ function submits(w) {
 }
 
 // PULL_REQUEST is the schema of the output pull-request, which Build declares as required, as
-// qory writes it in qory.outputs.
+// qory writes it in outputs.json.
 const PULL_REQUEST = resolve(WITHOUT_DEFS, DEFS);
 
-// withOutput writes a copy of the inputs of w whose qory.outputs lists pull-request as required,
-// as qory writes it for Build, and returns its path.
+// withOutput writes a copy of the inputs of w with an outputs.json that lists pull-request as
+// required, as qory writes it for Build, and returns the path of the inputs.
 function withOutput(w) {
   const inputs = path.join(fresh('in'), 'inputs.json');
   const qory = JSON.parse(read(w.inputs)).qory;
-  fs.writeFileSync(inputs, JSON.stringify({ qory: { ...qory, outputs: [{ type: 'pull-request',
-    required: true, schema: PULL_REQUEST }] } }));
+  composed.writeInputs(inputs, { qory: { ...qory, outputs: [{ type: 'pull-request',
+    required: true, schema: PULL_REQUEST }] } });
   return inputs;
 }
 
@@ -669,7 +668,7 @@ exit 9
   w.inputs = path.join(fresh('in'), 'inputs.json');
   const qory = { harness_extensions: {}, start_commits: [{ path: w.repo, commit: w.start }],
     start_artifacts: w.artifacts, workflow: { name: 'implement-changes', judges: false } };
-  fs.writeFileSync(w.inputs, JSON.stringify({ qory }));
+  composed.writeInputs(w.inputs, { qory });
   return w;
 }
 
@@ -706,6 +705,8 @@ function session(w, earlier, number) {
   // The session starts from the plugin in that home, and QORY_HARNESS_HOME is DECOY.
   const home = fresh('home');
   fs.copyFileSync(w.inputs, path.join(home, 'inputs.json'));
+  fs.copyFileSync(path.join(path.dirname(w.inputs), 'outputs.json'),
+    path.join(home, 'outputs.json'));
   env.QORY_HARNESS_HOME = DECOY;
   const call = (...argv) => {
     let out = '';
@@ -810,9 +811,8 @@ const writerReport = (files, change, leftOut = 'Left out: none', cause = '') =>
   `${files.map((one) => `- ${one}`).join('\n')}\n\nChecks:\n- run targeted: green; record r1; ` +
   `"Ran 1 test."\n\n${cause}Change: ${change}\n\n${leftOut}\n\ndone\n`;
 
-// The files of step begin: the build plan, the skill and the two agent files.
-const stepFiles = (w) => [path.join(w.artifacts, 'build-plan/main/v1/build-plan.md'),
-  SKILL_FILE, ...AGENT_FILES];
+// The files of step begin: the build plan. step begin adds the skill and the agent files.
+const stepFiles = (w) => [path.join(w.artifacts, 'build-plan/main/v1/build-plan.md')];
 
 // checksOf runs the calls that the skill lists after an agent, each separately, and returns
 // whether none is red: scope, lint, types, build, and the targeted checks of the step.
@@ -1029,7 +1029,7 @@ test('the session ends a step failed after its third red attempt, and starts no 
   const four = call('step', 'end', id, 'failed', '--report', last,
     ...[...attempts, DEVELOPER].flatMap((one) => ['--attempt', one]));
   assert.equal(four.status, 2, four.out + four.err);
-  assert.match(four.out + four.err, /Give --attempt at most 3 times, once per agent start\./);
+  assert.match(four.out + four.err, /Give --attempt at most 3 times: one per start of the step's writer, for its last 3 starts\./);
   const failed = call('step', 'end', id, 'failed', '--report', last,
     ...attempts.flatMap((one) => ['--attempt', one]));
   assert.equal(failed.status, 0, failed.out);
@@ -1076,13 +1076,13 @@ function endsWithPoint(w, call, step) {
 const COMMIT_FIX = 'Commit these changes, then end the session: the suite and the review read ' +
   'only committed work.';
 
-// buildInputs writes inputs of w for a Build write session, with qory.outputs pull-request and
-// the members of extra. It returns the path.
+// buildInputs writes inputs of w for a Build write session, with pull-request in outputs.json
+// and the members of extra, where extra.outputs replaces the list. It returns the path.
 function buildInputs(w, extra = {}) {
   const inputs = path.join(fresh('in'), 'inputs.json');
   const qory = JSON.parse(read(w.inputs)).qory;
-  fs.writeFileSync(inputs, JSON.stringify({ qory: { ...qory, outputs: [{ type: 'pull-request',
-    required: false, schema: {} }], ...extra } }));
+  composed.writeInputs(inputs, { qory: { ...qory, outputs: [{ type: 'pull-request',
+    required: false, schema: {} }], ...extra } });
   return inputs;
 }
 
@@ -1430,7 +1430,9 @@ test('the session builds each fix of a member\'s feedback as a step fix:p<N>', (
   const facts = section(WORKFLOW, 'The facts of the steps');
   contains(facts, 'Run `<skill folder>/checks.cjs feedback points`. Each line `Fix first: ' +
     'p<N>: <change>` is one feedback point that Build has not built');
-  contains(facts, 'An exit with 1 means that it printed a line, and is no failure.');
+  contains(facts, 'a JSON line is a change to the criteria, which `triage-review` writes. With ' +
+    '2 or 3, end as "Failures" lists for the checks script.');
+  assert.ok(!facts.includes('An exit with 1 means'));
   contains(facts, 'the file of each feedback point is ' +
     '`<folder>/feedback/main/v<F>/feedback.json`');
   const step = section(WORKFLOW, 'A step');
@@ -1481,7 +1483,7 @@ test('the session fixes a finding of open-findings.json in the inputs folder', (
     disputed: true, replies: [{ kind: 'disputed', reason: 'The export is empty by design.',
       round: 1 }] }] }));
   const open = call('findings', 'open', file);
-  assert.equal(open.status, 1, open.out);
+  assert.equal(open.status, 0, open.out);
   assert.equal(open.lines[0], 'Fix first: f3 (blocking, from code-reviewer, disputed, ' +
     'src/orders.cjs:2): The export has no line per order.');
   const id = 'fix:f3';
@@ -1586,9 +1588,9 @@ test('a writer\'s stop on the build plan changes the plan for the next round, wi
   assert.equal(call('report', 'software-developer', blocked).status, 0);
   assert.equal(call('step', 'end', id, 'failed', '--report', blocked, '--attempt', DEVELOPER)
     .status, 0);
-  // The step plan of this session, with the plan, the report, the skill and the planner.
+  // The step plan of this session, with the plan and the report.
   const planned = call('step', 'begin', 'plan', 'implement-changes', '--inputs', w.inputs,
-    stepFiles(w)[0], blocked, SKILL_FILE, path.join(SOFTWARE, 'agents/build-planner.md'));
+    stepFiles(w)[0], blocked);
   assert.equal(planned.status, 0, planned.out);
   assert.match(planned.lines.at(-1), /^Run plan as pass 1: start its agent/);
   // The planner adds the path to the Files of d-2; the check with --inputs compares the plan.
@@ -1651,15 +1653,14 @@ test('a writer\'s stop on the build plan changes the plan for the next round, wi
   // A second start of the step plan with the same files replays: no second plan change.
   fs.rmSync(path.join(w.repo, 'src/csv.cjs'));
   assert.match(call('step', 'begin', 'plan', 'implement-changes', '--inputs', w.inputs,
-    stepFiles(w)[0], blocked, SKILL_FILE, path.join(SOFTWARE, 'agents/build-planner.md'))
+    stepFiles(w)[0], blocked)
     .lines.at(-1), /^Replay plan/);
   // A second session of the run, as after Run another round, needs no change to the plan for
   // d-2: scope passes with the added path, and the session starts no step plan.
   const second = session(w, call, '2');
   assert.equal(second('resume').status, 0);
   const changed = path.join(w.artifacts, 'build-plan/main/v2/build-plan.md');
-  const begun = second('step', 'begin', id, 'implement-changes', '--inputs', w.inputs, changed,
-    ...stepFiles(w).slice(1));
+  const begun = second('step', 'begin', id, 'implement-changes', '--inputs', w.inputs, changed);
   assert.equal(begun.status, 0, begun.out);
   writeFile(w, 'src/csv.cjs', "'use strict';\nmodule.exports = { header: 'id' };\n");
   const again = second('scope', id, '--inputs', w.inputs);
@@ -1706,7 +1707,7 @@ test('a plan change that adds a screen file with no live Demo: ends with the scr
   assert.equal(call('step', 'end', id, 'failed', '--report', blocked, '--attempt', DEVELOPER)
     .status, 0);
   const planned = call('step', 'begin', 'plan', 'implement-changes', '--inputs', w.inputs,
-    stepFiles(w)[0], blocked, SKILL_FILE, path.join(SOFTWARE, 'agents/build-planner.md'));
+    stepFiles(w)[0], blocked);
   assert.equal(planned.status, 0, planned.out);
   const file = path.join(w.artifacts, 'build-plan.md');
   fs.writeFileSync(file, PLAN.replace('`src/orders.cjs`, `tests/header.test.cjs`',
@@ -1738,10 +1739,9 @@ test('each change to the build plan has 3 starts of the plan reviewer, named by 
   const command = commandOf('A change to the build plan',
     /`<skill folder>\/checks\.cjs (starts <run> \S+ 3)`/);
   const w = work();
-  const planner = path.join(SOFTWARE, 'agents/build-planner.md');
   const begin = (call, blocked) => {
     const begun = call('step', 'begin', 'plan', 'implement-changes', '--inputs', w.inputs,
-      stepFiles(w)[0], blocked, SKILL_FILE, planner);
+      stepFiles(w)[0], blocked);
     assert.equal(begun.status, 0, begun.out);
     return /^Run plan as pass (\d+): /.exec(begun.lines.at(-1))[1];
   };
@@ -2226,7 +2226,7 @@ test('a review-changes session whose end check fails three times records escalat
   // the name of the workflow.
   const inputs = path.join(fresh('in'), 'inputs.json');
   const qory = JSON.parse(read(w.inputs)).qory;
-  fs.writeFileSync(inputs, JSON.stringify({ qory: { ...qory, workflow: REVIEW_WORKFLOW } }));
+  composed.writeInputs(inputs, { qory: { ...qory, workflow: REVIEW_WORKFLOW } });
   escalates(w, endThrice(w, call, 'submission-writer', inputs));
 });
 
@@ -2239,8 +2239,8 @@ for (const reviewers of [true, 'reviewers']) {
     assert.equal(call('resume').status, 0);
     const inputs = path.join(fresh('in'), 'inputs.json');
     const qory = JSON.parse(read(w.inputs)).qory;
-    fs.writeFileSync(inputs, JSON.stringify({ qory: { ...qory, workflow: REVIEW_WORKFLOW,
-      stage: { reviewers } } }));
+    composed.writeInputs(inputs, { qory: { ...qory, workflow: REVIEW_WORKFLOW,
+      stage: { reviewers } } });
     escalates(w, endThrice(w, call, 'submission-writer', inputs));
   });
 }
@@ -2310,6 +2310,22 @@ test('the end check lists at most 20 changes, and fewer when the line would pass
   const line = notCommitted(call('end', w.artifacts, '--inputs', inputs));
   assert.equal(line, `  Not committed: ${long.slice(0, 2).join(', ')}, … (4 in all)`);
 });
+
+test('the end check counts a pull-request in outputs.json, and not one left in inputs.json',
+  () => {
+    const w = work();
+    const call = session(w);
+    writeFile(w, 'notes/new.txt', 'new\n');
+    assert.equal(notCommitted(call('end', w.artifacts, '--inputs', buildInputs(w))),
+      '  Not committed: notes/new.txt (1 in all)');
+    // qory.outputs in inputs.json, beside an empty outputs.json, marks no session that commits.
+    const left = buildInputs(w, { outputs: [] });
+    const data = JSON.parse(read(left));
+    data.qory.outputs = [{ type: 'pull-request', required: false, schema: {} }];
+    fs.writeFileSync(left, JSON.stringify(data));
+    const ended = call('end', w.artifacts, '--inputs', left);
+    assert.equal(ended.status, 0, ended.out + ended.err);
+  });
 
 test('the end check finds no change for a session that makes no commit, or with none left',
   () => {

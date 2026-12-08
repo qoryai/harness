@@ -1148,9 +1148,11 @@ test('unpack writes the pages back with the links removed and data-to kept', () 
   assert.match(images,
     /<div style="background:url\(data:image\/png;base64,[^"]*\)" data-to="start">Back<\/div>/);
   assert.doesNotMatch(images, /href="start\.html"/);
+  // Pages that are there already are an answer, not a failure: exit 0 and the line first.
   const twice = run(where, [`--unpack=${v1}`, `--pages=${where.pages}`]);
-  assert.equal(twice.status, 1);
-  assert.match(twice.out, /^Change the pages in .*mockup-pages, with no --unpack: it has pages/);
+  assert.equal(twice.status, 0, twice.out);
+  assert.deepEqual(twice.out.split('\n'), ['The pages are already unpacked.',
+    `Unpacked nothing: change the pages in ${fs.realpathSync(where.pages)}.`, '']);
   assert.equal(fs.readFileSync(path.join(where.pages, 'start.html'), 'utf8'), START);
   // The unpacked pages pack again to the same version.
   const before = bytesOf(where.draft);
@@ -1738,6 +1740,17 @@ for (const [name, body] of Object.entries(LARGE)) {
 test('the skill and the script state the same mark', () => {
   const skill = fs.readFileSync(path.join(path.dirname(script), 'SKILL.md'), 'utf8');
   assert.ok(skill.includes(pack.DROPPED_MARK));
+});
+
+test('the skill changes the unpacked pages after an unpack that exits with 0', () => {
+  const skill = fs.readFileSync(path.join(path.dirname(script), 'SKILL.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  // An unpack into an empty folder also exits with 0: its pages are changed, not written anew.
+  assert.ok(skill.includes('When it exits with 0, change only the pages in `mockup-pages/` that ' +
+    "a word or a criterion's changed text concerns. With the line \"The pages are already " +
+    'unpacked.", those are the pages that `mockup-pages/` had. When the unpack exits with 1, or ' +
+    'with no such mockup, write each page anew.'));
+  assert.doesNotMatch(skill, /Otherwise, or when the unpack exits with 1/);
 });
 
 test('the pack script takes a criterion id in the one form of the software workflow', () => {

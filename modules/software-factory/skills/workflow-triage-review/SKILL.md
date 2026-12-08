@@ -18,10 +18,20 @@ When your runtime offers no way to load a skill, read each `SKILL.md` where your
 lists it. When one of the three cannot be loaded, push nothing and end with "The run could
 not load the rules it needs, so it pushed no feedback."
 
-`<folder>` is the artifact folder that the pull prints. Each command that starts with
-`<skill folder>/checks.cjs` is the checks script of `running-a-workflow`. A source is one
-note of a person, a comment, a reply or an answer to a question. A point is one thing that the
-person asks for in a source.
+`<folder>` is the artifact folder that the pull prints. `<skill folder>` is the folder of
+the skill `running-a-workflow`, not the folder of this skill: put `running-a-workflow` in
+place of the last name of the folder that your runtime states for this skill. A source is
+one note of a person, a comment, a reply or an answer to a question. A point is one thing
+that the person asks for in a source.
+
+The work item is on the Fast track when `track` of the input file is `fast-track`. It changes
+no acceptance criteria and no demo scenarios. There the
+triager sorts each point into a fix of the kind of `## Track` of the proposal, a question, or
+a point outside the fast track, which "A point outside the fast track" ends. It writes no
+criterion change, so `feedback points` of step 9 prints no JSON line, and the run skips
+"Criterion changes". A criterion change that Standard sorted before a switch back, and that
+has not ended, counts as outside the fast track too: `feedback points` prints no JSON line
+for it, and the build report lists it as not built.
 
 Give the line "Working folder: read" at each start of the feedback triager, the spec writer,
 the scenario writer, the questions writer and the reply writer, whatever its reason: the
@@ -36,16 +46,18 @@ checkout is the target also of a run whose input file has no `target`.
    line "Note of <id>: <note>" is a note that the member wrote beside the option. A
    line "Not asked: <point>, <question>" is a question that an earlier run did not push. A
    line "Waiting for an answer: <point>, <question>" is a question with no answer. Its last
-   line starts with "Open feedback:".
-   - With 0 and no line "Waiting for an answer:", when the `writer.run_id` of the newest
-     `feedback` in `index.json` is the `run.id` of `work-item show`, an earlier session of
-     this run pushed it: start no agent, and go to step 9.
-   - With 0 and no line "Waiting for an answer:", in any other case, nothing is open. Start
-     no agent, push nothing, run `<qory> run verdict passed`, and end with "The run found no
-     new feedback, so it changed nothing."
-   - With 0 and a line "Waiting for an answer:", start no agent, and do "Questions with no
-     answer".
-   - With 1, go on. The run has sources when a JSON line was printed.
+   line starts with "Open feedback:", and it exits with 0 also when it prints a line.
+   - With a JSON line or a line "Not asked:", go on. The run has sources when a JSON line
+     was printed.
+   - With none of those lines and a line "Waiting for an answer:", start no agent, and do
+     "Questions with no answer".
+   - With no JSON line, no line "Not asked:" and no line "Waiting for an answer:", when the
+     `writer.run_id` of the newest `feedback` in `index.json` is the `run.id` of
+     `work-item show`, an earlier session of this run pushed it: start no agent, and go to
+     step 9.
+   - With none of those three lines, in any other case, nothing is open. Start no agent,
+     push nothing, run `<qory> run verdict passed`, and end with "The run found no new
+     feedback, so it changed nothing."
    - With 2 or 3, end as "Failures" of `running-a-workflow` lists for the checks script.
 3. Start ${qory:agents/feedback-triager} with the input file's path, the artifact folder,
    the line "Working folder: read", the run's number, each line that step 2 printed,
@@ -65,8 +77,11 @@ checkout is the target also of a run whose input file has no `target`.
    as "Check before each push" of `running-a-workflow` lists.
 6. With sources, start ${qory:agents/reply-writer} with the input file's path, the artifact
    folder, the line "Working folder: read", the run's number, the path
-   `<folder>/feedback.json`, the ids of its new points, and the ids of the questions. It
-   adds the `reply` of each new point. Then run the check of step 4 again. A finding on a
+   `<folder>/feedback.json`, the ids of its new points, and the ids of the questions. For
+   each new point with the sort `outside`, also give it the line "<id>: the Fast track does
+   not build this request. Switch to Standard, on the point that ends this run, builds it on
+   the Standard track." It adds the `reply` of each new point. Then run the check of step 4
+   again. A finding on a
    `reply` goes to the reply writer, and a finding on a question, such as "Give q5 2 to 4
    options.", to the questions writer, as "Check before each push" lists. Any other finding
    goes to the triager, as step 4 lists; when the triager adds points then, start the reply
@@ -235,10 +250,14 @@ source.
 ## A point outside the fast track
 
 When the triager reports a line "Blocked: outside the fast track: "<words>" is not <kind>:
-<reason>", push nothing, and end as "Points" of `running-a-workflow` lists with one
-`run_again` point. Its text is "The feedback "<words>" is not <kind>: <reason>." Its `fix` is
-"Pick Switch to Standard to build this change on the Standard track, because the Fast track
-is only for <kind>."
+<reason>", for a change of another kind or of what the product does, do steps 4 to 8 of "The
+order of the run": check and push the feedback, and the questions when step 5 wrote them.
+The triager drafted `feedback.json` with each source and a point for each fix and question,
+and a point with the sort `outside` for the change outside the fast track. No step builds an
+`outside` point: the build report of the fast track lists it as not built. Then run no step 9
+or 10, and end as "Points" of `running-a-workflow` lists with one `run_again` point. Its text
+is "The feedback "<words>" is not <kind>: <reason>." Its `fix` is "Pick Switch to Standard to
+build this change on the Standard track, because the Fast track is only for <kind>."
 
 ## Failures
 

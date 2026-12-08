@@ -21,8 +21,11 @@ When your runtime offers no way to load a skill, read each `SKILL.md` where your
 lists it. When one of the three cannot be loaded, start nothing and end with "The run could
 not load the rules it needs, so the review of the change did not start."
 
-Each command of this skill that starts with `<skill folder>/checks.cjs` is the checks script
-of `running-a-workflow`. `<inputs>` is the path of the input file from the prompt, which
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill: put `running-a-workflow` in place of the last name of the folder that your runtime
+states for this skill.
+
+`<inputs>` is the path of the input file from the prompt, which
 ends in `/in/inputs.json`. `<folder>` is the artifact folder that the pull prints. `<start>`
 is the folder in `qory.start_artifacts` of the input file. When `qory.start_artifacts` is
 `""`, the run pulled no artifacts at the start, and `<start>` is `<folder>`. `<reports>` is
@@ -108,10 +111,11 @@ only. Read them with no `grep`: the guards of some runtimes deny it.
 5. The points of feedback: run `<skill folder>/checks.cjs feedback points` once, from the
    working folder. It reads the pulled `<folder>`, because `<start>` has no `feedback`. Each
    line `Fix first: p<N>: <change>` is a point of feedback that a person gave on the change
-   and that no done row `fix:p<N>` builds, and the line `Words of p<N>: <words>` after it has
-   the person's words. Leave out the other lines. An exit with 1 means that it printed a
-   line, and is no failure. With 2 or 3, end as "Failures" lists for the checks script. With
-   a line `Fix first:`, read the newest feedback with the file tool of your runtime:
+   and that no done row `fix:p<N>` after the newest done row `revert` that qory pushed
+   builds, and the line `Words of p<N>: <words>` after it has the person's words. Leave out
+   the other lines.
+   With 2 or 3, end as "Failures" lists for the checks script. With a line `Fix first:`,
+   read the newest feedback with the file tool of your runtime:
    `<folder>/feedback/main/v<F>/feedback.json`, where `<F>` is the largest `number` of the
    versions of `feedback` in `<folder>/index.json` with no `cancelled` set to `true`.
 
@@ -184,14 +188,18 @@ each other member starts only when a path of the change matches its paths.
    demo criterion for a screen change: ` or `Check the review for screen changes: `, and
    pass those lines, unchanged, to `acceptance-reviewer` after the path of the input file
    when step 3 starts it: they are the one thing that a reviewer gets besides that path.
-   With 1 and no such line, or with 2 or 3, end as "Failures" lists for the checks script.
+   With 2 or 3, end as "Failures" lists for the checks script. With 1 and no such line,
+   end as "Points" lists, with "The run stopped at the check of the screen changes, because
+   its format checks could not load."
 3. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`,
    with `<previous>` at the end. A member with an open finding in the file of `<previous>`
    starts, also when no path of the change matches its paths. Start each member of a
    `Start:` line in turn, each in the foreground. When panel prints a line "Run panel again
    with --after <n>", run it again with that `--after` after those members returned, and
    start the members of its `Start:` lines. A member of a `Skip:` line does not start. With
-   exit 1 or more, end as "Failures" lists for the checks script.
+   1, start no member, and end as "Points" lists, with "The run stopped at the start of the
+   reviewers, because the disk has no room for their copies of the working folder." With 2
+   or more, end as "Failures" lists for the checks script.
 
 Before each start, run `notes <agent> --files <paths>` and count the start, as "Starting
 agents" and "Count the starts" of `running-a-workflow` list, with `review-changes-1-<agent>`

@@ -348,6 +348,19 @@ module.exports = (lib) => {
     return got && typeof got.track === 'string' ? got.track : null;
   }
 
+  // runTrack returns the member track of inputs.json of the harness home of io, as homeTrack
+  // reads it for verb, or null with no such member. Outside a run, and for a file that it
+  // cannot read, whose fault the checks of the run report, it returns undefined: the track is
+  // unknown.
+  function runTrack(io, verb) {
+    try {
+      return homeQory(io, verb) === null ? undefined : homeTrack(io, verb);
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+      return undefined;
+    }
+  }
+
   // sessionOf returns { folder, review } of inputs.json of the harness home, as stepsOf returns
   // them, or null outside a session, as homeQory reads the file for verb. A bad
   // qory.step_results throws Missing, as homeFault does.
@@ -416,8 +429,8 @@ module.exports = (lib) => {
     return { inputs: home.file, start, steps };
   }
 
-  return { readStart, startOnly, planIo, baseOf, homeInputs, homeQory, homeTrack, homeStart,
-    sessionOf, reviewOf, runId, inReview };
+  return { readStart, startOnly, planIo, baseOf, homeInputs, homeQory, homeTrack, runTrack,
+    homeStart, sessionOf, reviewOf, runId, inReview };
 };
 
 module.exports.ARTIFACTS_USAGE = ARTIFACTS_USAGE;

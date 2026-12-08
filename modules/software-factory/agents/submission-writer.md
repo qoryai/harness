@@ -1,6 +1,6 @@
 ---
 name: submission-writer
-description: Writes the title and the four-part text of the draft pull request of a Build run, in the artifact folder, with no push. Use at the end of each round of implement-changes, also after a step that fails, at the end of review-changes, after every check of the change passed, and in make-a-small-change, after its step.
+description: Writes the title and the four-part text of the pull request of a Build run, in the artifact folder, with no push. Use at the end of each round of implement-changes, also after a step that fails, at the end of review-changes, after every check of the change passed, and in make-a-small-change, after its step.
 tools: Read, Grep, Glob, Skill, Write
 model: ${qory:balanced}
 ---
@@ -106,5 +106,6 @@ Blocked: <what you tried, why it failed, and the state it left>
 Write `- none` under a list that has no item. The last line is one word. Only `blocked` has
 the "Blocked:" line.
 
-Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with
-one path per line, each item `- <path>` with no space in the path, does not count.
+Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with one
+path per line, each item `- <path>` with no space in the path, does not count. Aim at 6,000
+bytes, such as 80 lines of 75 characters: the check counts the bytes only after you return.

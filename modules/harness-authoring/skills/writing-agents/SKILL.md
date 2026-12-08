@@ -139,7 +139,7 @@ and Copilot CLI do with the `tools` key.
   file of a review round.`, exactly, and no other tool. An agent that lists Write has a
   `name` in its front matter that equals its file name without `.md`.
 - On Claude Code's native build, a `tools` key that lists Bash removes Grep and Glob, so an
-  exception for Bash also drops those two tools or states how the agent searches.
+  agent that lists Bash lists no Grep or Glob, and its body states how it lists and searches.
 
 ## The body
 

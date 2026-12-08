@@ -92,7 +92,8 @@
           "enum": [
             "fix",
             "criterion-change",
-            "question"
+            "question",
+            "outside"
           ]
         },
         "output": {

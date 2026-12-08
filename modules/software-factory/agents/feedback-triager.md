@@ -70,8 +70,8 @@ report, changed for this start.
   `reading-the-work` lists.
 - If you got no source line and no line "Not asked:", report `blocked` with the line
   "Blocked: no source to sort." Write no file.
-- If the work item is on the fast track and a point is outside its kind, report `blocked` as
-  `sorting-feedback` lists. Write no file.
+- If the work item is on the fast track and a point is outside the fast track, draft the
+  file and report `blocked` as `sorting-feedback` lists.
 - If writing the draft fails, report `blocked` with the file and the state of the artifact
   folder.
 
@@ -88,7 +88,7 @@ Files:
 - feedback.json, or none
 
 Points:
-- <fix, criterion-change or question>: <count>
+- <fix, criterion-change, question or outside>: <count>
 
 What only a person can settle:
 - Add: <the id, the question, the about, the context and the options>
@@ -108,5 +108,6 @@ Write `- none` under a list that has no item. Only `blocked` has one "Blocked:" 
 of these two forms. The last line is one word. Put any other line, such as a list of sources,
 before the last line.
 
-Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with
-one path per line, each item `- <path>` with no space in the path, does not count.
+Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with one
+path per line, each item `- <path>` with no space in the path, does not count. Aim at 6,000
+bytes, such as 80 lines of 75 characters: the check counts the bytes only after you return.

@@ -69,11 +69,10 @@ process:
       description: >-
         Agents plan the change and write acceptance checks that fail on the code as it is.
         Then they change the code and review it, in at most 3 rounds. Before each review,
-        the full test suite runs. The stage ends with a draft at the destination you connect
-        and a build report. Qory Apiary then records the stage's approval with no member
-        after a clean review, or with the member who accepts an escalation. On the Fast
-        track, one session makes the change and one short review reads it, in at most 2
-        rounds.
+        the full test suite runs. The stage ends with a build report. When the review is
+        clean, or a member accepts an escalation, Qory Apiary sends the change for review
+        to the destination you connect. On the Fast track, one session makes the change and
+        one short review reads it, in at most 2 rounds.
       shared_run: true
       inputs:
         - type: proposal
@@ -92,7 +91,6 @@ process:
             body:
               - workflow: triage-review
                 when: {feedback: new}
-          unless: {track: fast-track}
         - workflow: plan-the-build
           unless: {track: fast-track}
         - workflow: write-acceptance-checks
@@ -137,7 +135,7 @@ process:
         mark each acceptance criterion Met or Not met. If a criterion is not met, or a demo
         fails in the app's setup, the work item returns to Build, at most 2 times for each
         reason. The stage changes no code. It ends with the verification and the recorded
-        demos. On the Fast track, no agent runs here: you check the draft and approve it.
+        demos. On the Fast track, no agent runs here: you check and approve the change.
       shared_run: true
       inputs:
         - type: pull-request
@@ -183,9 +181,8 @@ process:
     - id: st_k9kpv17xmy
       name: Release
       description: >-
-        Build sends the change to the destination you connect, as a draft in each
-        repository. A member reviews each draft there and merges it. The stage ends when
-        the destination has the change for each repository.
+        Build sends the change to each repository for review. A member reviews it there and
+        merges it. The stage ends when the destination has the change for each repository.
       inputs: []
       sequence: []
       outputs: []
@@ -375,6 +372,7 @@ artifact_types:
     base_view: document
     size_limit: 1048576
     max_files: 1
+    audience: agents
   - name: build-report
     base_view: document
     size_limit: 1048576
@@ -383,6 +381,7 @@ artifact_types:
     base_view: structured
     size_limit: 1048576
     max_files: 1
+    audience: agents
     withdrawable: false
     # The same JSON Schema is in running-a-software-workflow/schemas/build-ledger.schema.json.
     json_schema:
@@ -487,6 +486,10 @@ artifact_types:
                   "blocking",
                   "non-blocking"
                 ]
+              },
+              "last_point": {
+                "type": "string",
+                "pattern": "^p[1-9][0-9]{0,2}$"
               },
               "notes": {
                 "type": "array",
@@ -703,6 +706,7 @@ artifact_types:
     base_view: structured
     size_limit: 1048576
     max_files: 1
+    audience: agents
     withdrawable: false
     # The same JSON Schema is in running-a-software-workflow/schemas/acceptance-lock.schema.json.
     json_schema:
@@ -1133,6 +1137,7 @@ artifact_types:
     base_view: structured
     size_limit: 1048576
     max_files: 1
+    audience: agents
     # The same JSON Schema is in running-a-software-workflow/schemas/demo-script.schema.json.
     json_schema:
       {
@@ -1388,6 +1393,7 @@ artifact_types:
     base_view: structured
     size_limit: 1048576
     max_files: 1
+    audience: agents
     # The same JSON Schema is in running-a-software-workflow/schemas/demo-evidence.schema.json.
     json_schema:
       {
@@ -1705,7 +1711,8 @@ artifact_types:
                 "enum": [
                   "fix",
                   "criterion-change",
-                  "question"
+                  "question",
+                  "outside"
                 ]
               },
               "output": {

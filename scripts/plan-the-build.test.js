@@ -161,7 +161,10 @@ test('each change of the plan is reviewed again, also after the last review', ()
     .replace(/\s+/g, ' ');
   for (const part of ['Run `checks.cjs step end <id> done` with no flag before each start of ' +
     'that reviewer, also when the file did not change, and after each review, before you push, ' +
-    'lock or run the file. This call exits with 1 and records nothing.',
+    'lock or run the file. This call records nothing. When it only answers, it exits with 0 ' +
+    'and its last line is "Recorded nothing."; with another finding, such as an edit that no ' +
+    'step committed, it exits with 1. Read the lines that these cases list with either exit, ' +
+    'and do nothing on a line that they do not list:',
   'Start the same reviewer again with the input it got, the path of its text report and those ' +
     'lines, and tell it to write only its report file, with the findings of that text report. ' +
     // A start that writes only the report runs no `starts`, for a demo script too.
@@ -366,6 +369,39 @@ test('exploring-code keeps the form of its Report, so checking-proposals still r
   // proposal-reviewer reads the places from "Facts:" of this report.
   assert.match(skill('checking-proposals'), /report lists under "Facts:"/);
   assert.match(skill('exploring-code'), /\n## For a build plan\n/);
+});
+
+// Glob with a bare pattern, such as `*`, matches files at any depth: in a run, the code
+// explorer listed the working folder with `*` and got 100 paths under node_modules, then the
+// note that the list stops at 100 files.
+test('exploring-code lists one source folder at a time, never with a bare pattern', () => {
+  const text = skill('exploring-code');
+  const flat = (words) => words.replace(/\s+/g, ' ');
+  assert.doesNotMatch(text, /[Pp]attern `\*`/);
+  assert.doesNotMatch(text, /pattern `\*\*\/</);
+  assert.doesNotMatch(text, /ls -A \.`/);
+  const list = flat(section(text, 'List a folder'));
+  for (const rule of ['See the names at the top of the folder, and only that level: with a ' +
+    'shell, run `ls -A <folder>`; with a tool that lists one folder, give it the folder. Then ' +
+    'read with Read the files there that show its layout: the ignore files, such as ' +
+    '`.gitignore`, and the build file, which states the build tool,',
+  'When you can list no folder, read each such file by name:',
+  'When no file names a source folder, take as source folders the folders at the top that ' +
+    'step 1 showed, apart from `.git`, `.qory`, each folder that an ignore file lists, and ' +
+    'each folder of dependencies or build output, also when no ignore file lists it.',
+  'List and search nothing in a folder that an ignore file lists:',
+  '`node_modules/`, `vendor/` or `.venv/`, and build output in `target/`, `build/` or `dist/`.',
+  'List one source folder at a time:',
+  'With Glob, give `path: "<folder>"`, or a pattern that starts with the folder, such as ' +
+    '`src/**/*.py`.',
+  'Give Glob no bare pattern, such as `*` or `**/*.ts`, on the whole working folder,',
+  'A bare pattern matches files at any depth, so it lists the dependency and build folders ' +
+    'too, and the list stops at 100 files.']) assert.ok(list.includes(rule), rule);
+  const leave = flat(section(text, 'What to leave out'));
+  assert.ok(leave.includes('Once it knows the source folders, it searches one at a time, with ' +
+    '`path: "<folder>"`, and the files at the top by name, so that no search reaches a folder ' +
+    'that an ignore file lists.'));
+  assert.ok(leave.includes('never with a bare `**/<pattern>`'));
 });
 
 test('plan-the-build has code-explorer, build-planner and plan-reviewer read the checkout', () => {
@@ -667,7 +703,7 @@ function report(w, name, text) {
 // The files of the step: any files, as the ledger tests give them.
 function stepFiles() {
   const dir = fresh('inputs');
-  return ['criteria.json', 'skill.md', 'agent.md'].map((name) => {
+  return ['criteria.json', 'spec.md'].map((name) => {
     fs.writeFileSync(path.join(dir, name), `The ${name} of the step.\n`);
     return path.join(dir, name);
   });
@@ -797,7 +833,7 @@ function planned() {
   assert.equal(call('report', 'plan-reviewer',
     report(w, 'plan-reviewer-1', 'What you read:\n- build-plan.md\n\nclean\n')).status, 0);
   const named = call('step', 'end', 'plan', 'done');
-  assert.equal(named.status, 1, named.out);
+  assert.equal(named.status, 0, named.out);
   const reviewed = path.join(w.artifacts, /The report of this file is (\S+)\./.exec(named.out)[1]);
   fs.mkdirSync(path.dirname(reviewed), { recursive: true });
   fs.writeFileSync(reviewed, JSON.stringify({ reviewer: 'plan-reviewer', findings: [] }));

@@ -1,6 +1,6 @@
 ---
 name: writing-submissions
-description: Load before you write the title and the text of the draft pull request of a Build run. Contains the file, the title, the four parts, their limits, what Disclosed contains and the check list.
+description: Load before you write the title and the text of the pull request of a Build run. Contains the file, the title, the four parts, their limits, what Disclosed contains and the check list.
 ---
 
 # Writing submissions
@@ -75,11 +75,14 @@ ledger and the records of the checks.
 - The title and `## Problem` use the words of `## Summary` of the proposal.
 - `## Change` has one item: the exact change of the first line of `## Track`, "Fast track:
   <kind>. <exact change>", in plain words, and the files that the line lists. When the
-  session also passes you notes of members, that item states the whole change from the base,
-  with its final values: the exact change of `## Track` as the notes changed it, such as
-  "The button reads "Okay"" after a note that asked for "Okay" in place of "OK". It lists
-  the files of the `report` of every `done` row `small-change` of the ledger, not only of
-  the newest.
+  session also passes you points of feedback of members, that item states the whole change
+  from the base, with its final values: the exact change of `## Track` as the points changed
+  it, such as "The button reads "Okay"" after a point that asked for "Okay" in place of "OK".
+  It lists the files of the `report` of every `done` row `small-change` and `fix:p<N>` of the
+  ledger after its newest `done` row `revert` that qory pushed, not only of the newest: a
+  revert takes back the change of each row before it. A `done` row `revert` whose `commit`
+  differs from its `base` while the head of the checkout is still that `base` is one that
+  qory did not push, and it takes back nothing.
 - `## Tests` lists the checks that the records show ran, such as lint and build.
 - `## Disclosed` lists each item of `Left out:` in the `report` of the row `small-change`,
   each known limit that a record states, and each command of `## Commands` of the proposal

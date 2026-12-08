@@ -1,6 +1,7 @@
 // findings open: the findings that the next session fixes first. qory writes the open findings
 // of every stage to open-findings.json in the inputs folder of the session. open prints one
-// line per open finding and exits 1 while there is one. It reads the file and writes nothing.
+// line per open finding, and exits 0 also when there is one. It reads the file and writes
+// nothing.
 //
 // findings round <reports> --reviewers <names> [--suite <file>] [--previous <file>]: the
 // findings that are open after the round of a review session. It reads <reports>/<name>.json
@@ -401,7 +402,7 @@ module.exports = {
         const { lines, last, absent, whole } = found;
         if (absent) io.err.write(`no open findings file at ${fullQuote(absent)}\n`);
         io.out.write([...lines, whole ? last : plainLine(last)].join('\n') + '\n');
-        return lines.length ? 1 : 0;
+        return 0;
       },
     },
   },

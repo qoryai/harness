@@ -21,6 +21,13 @@ const { shSpawn } = require('./sh-fakes.js');
 const composed = require('./composed-home.js');
 const { moduleDirs } = require('./module-dirs.cjs');
 const { pluginHome } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/plugin.cjs'));
+// The deny texts of reports-guard.cjs for a shell command, and a pattern of the first line of
+// each, so that a test reads the text that the guard has.
+const { HIDDEN_REASON, SHELL_REASON } = require(path.join(MODULES, 'core/hooks/reports-guard.cjs'));
+const firstOf = (reason) => new RegExp(`^${reason.split('\n')[0]
+  .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\n`);
+const SHELL_FIRST = firstOf(SHELL_REASON);
+const HIDDEN_FIRST = firstOf(HIDDEN_REASON);
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'checks-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -3722,6 +3729,34 @@ test('a word that asks for a screen the spec lacks: no second write-specs for th
   // checking-specs item 7 words the same rule for a review comment, and this test skips it.
 });
 
+// A claim that no reviewer can check, such as one on a web page, came back after each writer
+// start that changed no file, and started a writer and a review up to the start limit.
+test('a claim that no reviewer can check starts no review after a writer changed nothing', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  const running = read('core/skills/running-a-workflow/SKILL.md');
+  const shape = read('software-factory/skills/workflow-shape-a-ticket/SKILL.md');
+  // The session reads the line of compare, not its exit status.
+  assert.ok(running.includes('A review of that draft follows each such start, with one ' +
+    'exception. After a start on claims alone, run `compare` on each draft of that output, as ' +
+    '"Push only what changed" lists. When the line of each is "Same as <type> version <N>.", ' +
+    'the drafts are the same as their newest version: start no review of that draft, and keep ' +
+    'each claim.'));
+  // compare reads only the newest version, so the text claims no more than that.
+  assert.doesNotMatch(running, /changed no draft/);
+  assert.doesNotMatch(running, /A review of that draft follows each such start\./);
+  assert.match(read('core/skills/running-a-workflow/versions.cjs'),
+    /`Same as \$\{\w+\} version \$\{\w+\}\.(?:\\n)?`/);
+  // A clean report ends the loop also for a draft with no version, which compare cannot read.
+  assert.ok(running.includes('A `clean` report ends this section for that draft when it has ' +
+    'no "Unverified:" item, or when you already started a writer with each claim that it ' +
+    'lists.'));
+  // In Shape, a claim starts one follow of its workflow per run.
+  assert.ok(shape.includes('Each finding is a pending item of the workflow it lists. An ' +
+    '"Unverified:" claim is one too, once per run: a claim that a follow of its workflow ' +
+    'already got stays open and is no pending item.'));
+  assert.doesNotMatch(shape, /Each finding and "Unverified:" claim is a pending item/);
+});
+
 // A small workflow that ends with review findings for its writers goes back to the writers
 // while it has follows left; at the limit, the run ends with the points of the stop.
 test('a stop with review findings for the writers: Shape follows the workflow again', () => {
@@ -4889,10 +4924,56 @@ test('report: each finding of a reviewer has one Point: line that a point can co
     '   Marks: writer, no direction, no break', `   Point: ${GOOD_POINT}`, '',
     'I read every source.', '', 'changes-needed', ''].join('\n');
   passes(report(last, 'spec-reviewer'));
-  // A quoted line with a capital and a colon ends no list: only a list of the shape does.
+  // A quoted line with a capital and a colon, right after a line of a finding, ends no list:
+  // a list of the shape does, and so does a heading with no indent after a blank line.
   const colon = reviewed(GOOD_POINT, null).replace('1. Quote: "Refunds take a while."',
     '1. Quote: "Refunds take a while,\nThe spec says:\n  more"');
   assert.deepEqual(report(colon, 'spec-reviewer').lines.slice(0, -1), [
+    'Add a "Point:" line to finding 2 of spec-reviewer.',
+    '  The line is one sentence that a member reads when the finding is left.']);
+  // A list of sources after the findings and a blank line is no finding.
+  const sources = (text) => text.replace('\n\nchanges-needed',
+    '\n\nSources checked against the outputs:\n- spec.md, version 2\n- criteria.json\n\n' +
+    'changes-needed');
+  passes(report(sources(reviewed(GOOD_POINT)), 'spec-reviewer'));
+  passes(report(sources(reviewed().replace('Findings:\n', 'Findings:\n- none')), 'spec-reviewer'));
+  fails(report(sources(reviewed(GOOD_POINT, null)), 'spec-reviewer'),
+    /^Add a "Point:" line to finding 2 of spec-reviewer/);
+  // An indented heading after a blank line stays in its finding, with the lines after it.
+  const inner = reviewed(GOOD_POINT, null).replace(/ {3}Marks:(?![^]*Marks:)/,
+    '\n   Sources:\n   - spec.md, version 2\n   Point: The spec does not name the refund time.' +
+    '\n   Marks:');
+  passes(report(inner, 'spec-reviewer'));
+  const lib = path.join(MODULES, 'core/skills/running-a-workflow/lib');
+  const { findingItems } = require(path.join(lib, 'reports.cjs'));
+  const { lines: split } = require(path.join(lib, 'markdown.cjs'));
+  const shape = { lists: ['Findings:', 'Unverified:'], words: ['clean', 'changes-needed'],
+    finding: ['Quote', 'Problem', 'Fix', 'Point', 'Marks'] };
+  const sizes = (text) => findingItems(split(text), shape).map((item) => item.length);
+  assert.deepEqual(sizes(inner), [5, 7]);
+  assert.deepEqual(sizes(sources(reviewed(GOOD_POINT))), [5]);
+  // A quote over a blank line and a heading with no indent stays in its finding, which has
+  // no "Marks:" line yet: a heading ends only a complete finding.
+  for (const heading of ['Acceptance criteria:', '## Refunds']) {
+    const spans = reviewed(GOOD_POINT).replace('1. Quote: "Refunds take a while."',
+      `1. Quote: "Refunds take a while.\n\n${heading}\nA refund takes at most 5 days."`);
+    assert.deepEqual(sizes(spans), [7]);
+    passes(report(spans, 'spec-reviewer'));
+  }
+  // A heading with no indent between two findings drops neither: the item with the first
+  // label of a finding, "2. Quote:", starts the next one.
+  const between = (text) => text.replace('\n\n2. Quote:',
+    '\n\nSecond part:\n- a note\n\n2. Quote:');
+  assert.deepEqual(sizes(between(reviewed(GOOD_POINT, null))), [5, 4]);
+  passes(report(between(reviewed(GOOD_POINT, GOOD_POINT)), 'spec-reviewer'));
+  fails(report(between(reviewed(GOOD_POINT, null)), 'spec-reviewer'),
+    /^Add a "Point:" line to finding 2 of spec-reviewer/);
+  // A Markdown heading after a blank line ends the list too.
+  const marked = (text) => text.replace('\n\nchanges-needed',
+    '\n\n## Sources\n- spec.md, version 2\n\nchanges-needed');
+  assert.deepEqual(sizes(marked(reviewed(GOOD_POINT))), [5]);
+  passes(report(marked(reviewed(GOOD_POINT)), 'spec-reviewer'));
+  assert.deepEqual(report(marked(reviewed(GOOD_POINT, null)), 'spec-reviewer').lines.slice(0, -1), [
     'Add a "Point:" line to finding 2 of spec-reviewer.',
     '  The line is one sentence that a member reads when the finding is left.']);
   // "- none" is no finding, and a writer's report has no Point: line.
@@ -4901,7 +4982,8 @@ test('report: each finding of a reviewer has one Point: line that a point can co
 });
 
 test('report: every reviewer that a run starts needs a Point: line in each finding', () => {
-  // shape-reviewer has a Workflow: line in each finding, and always the list "Unverified:".
+  // shape-reviewer has a Workflow: line in each finding. Each reviewer may have the list
+  // "Unverified:" with "- none", or leave it out.
   const shaped = (text) => text.replace(/   Marks:/g, '   Workflow: write-specs\n   Marks:')
     .replace('\nchanges-needed', 'Unverified:\n- none\n\nchanges-needed');
   for (const agent of ['questions-reviewer', 'proposal-reviewer', 'spec-reviewer', 'decision-reviewer',
@@ -4910,6 +4992,24 @@ test('report: every reviewer that a run starts needs a Point: line in each findi
     fails(report(withRecord(shaped(reviewed(null)), agent), agent),
       new RegExp(`^Add a "Point:" line to finding 1 of ${agent}`));
   }
+});
+
+test('report: shape-reviewer ends its report as every other reviewer does', () => {
+  const finding = ['1. Quote: "Refunds take a while."', '   Problem: Rule 15: `a while` is no number.',
+    '   Fix: The spec states the time of a refund in days.', `   Point: ${GOOD_POINT}`,
+    '   Workflow: write-specs', '   Marks: writer, no direction, no break'];
+  const read = ['What you read:', '- /tmp/qory-artifacts/spec.md', ''];
+  // A clean report has neither "Findings:" nor an empty "Unverified:".
+  passes(report([...read, 'clean', ''].join('\n'), 'shape-reviewer'));
+  passes(report([...read, 'Unverified:', '- write-specs: the refund time: no source', '',
+    'clean', ''].join('\n'), 'shape-reviewer'));
+  fails(report([...read, 'Findings:', '- none', '', 'clean', ''].join('\n'), 'shape-reviewer'),
+    /^Remove "Findings:" from the clean report\. The report of shape-reviewer ends with clean/);
+  // A report with findings leaves out "Unverified:" when it has no item.
+  passes(report([...read, 'Findings:', ...finding, '', 'changes-needed', ''].join('\n'),
+    'shape-reviewer'));
+  fails(report([...read, 'changes-needed', ''].join('\n'), 'shape-reviewer'),
+    /^Add the list "Findings:" to the report of shape-reviewer/);
 });
 
 test('report passes a finding with the fourth mark sentence', () => {
@@ -5845,7 +5945,9 @@ test('panel: an input that is missing or does not fit exits 3', () => {
     /^Name a file that exists and can be read: the file of --files cannot be read\.$/,
     /^.*no-such-file cannot be read\.$/,
   ], '--files', 'no-such-file');
-  for (const [line, place] of [['/abs/a.py', 1], ['a/../b', 1], ['"q.txt"', 1], ['a//b', 1], ['src/a\tb', 1]]) {
+  // One / at the end of a folder counts for nothing; a second one, or a / alone, is no path.
+  for (const [line, place] of [['/abs/a.py', 1], ['a/../b', 1], ['"q.txt"', 1], ['a//b', 1],
+    ['src/a\tb', 1], ['tests//', 1], ['/', 1]]) {
     const { deps, work } = panelSetup({ members: [['a-reviewer']] });
     fs.writeFileSync(path.join(work, 'files.txt'), `${line}\n`);
     const result = expect3(deps, ['a-reviewer'], /^Write each line of the file of --files as a path from the top of the working folder\.$/);
@@ -5869,6 +5971,51 @@ test('panel: an input that is missing or does not fit exits 3', () => {
   expect3(two.deps, ['a-reviewer', 'b-reviewer'], [/^Pass --after a count of at most 2: it is 3\.$/,
     /^ {2}2 members of the group \S+ have a file of the change or an open finding\.$/],
     '--after', '3');
+});
+
+test('panel: a folder of the file of the change may end in one /', () => {
+  const { changed } = require(path.join(MODULES, 'core/skills/running-a-workflow/verbs/panel.cjs'));
+  const file = path.join(fs.mkdtempSync(path.join(tmp, 'files-')), 'files.txt');
+  fs.writeFileSync(file, 'tests/support/\n./tests/support\nsrc/app.py\n');
+  assert.deepEqual(changed(file), ['tests/support', 'src/app.py']);
+  const { deps, work } = panelSetup({ members: [['a-reviewer', ['tests/**']]] });
+  fs.writeFileSync(path.join(work, 'files.txt'), 'tests/support/\n');
+  assert.equal(panelCall(deps, ['a-reviewer']).lines[0],
+    'Start: a-reviewer, 1 file of the change.');
+});
+
+test('panel: a folder of the change matches a member whose paths can match a path below it', () => {
+  // first returns the first line of a panel of one member with paths, for the lines of the file
+  // of the change, in a working folder that has the folder tests/support.
+  const first = (paths, lines) => {
+    const { deps, work } = panelSetup({ members: [['a-reviewer', paths]] });
+    fs.mkdirSync(path.join(work, 'tests', 'support'), { recursive: true });
+    fs.writeFileSync(path.join(work, 'files.txt'), lines.map((one) => `${one}\n`).join(''));
+    return panelCall(deps, ['a-reviewer']).lines[0];
+  };
+  const start = 'Start: a-reviewer, 1 file of the change.';
+  const skip = 'Skip: a-reviewer: no file of the change matches its paths.';
+  // A folder, with or without its /, matches a glob of a file below it at any depth.
+  for (const line of ['tests/support/', 'tests/support', './tests/support/']) {
+    for (const glob of ['**/*.py', 'tests/**', 'tests/support/*.py', '**/support/**', '**']) {
+      assert.equal(first([glob], [line]), start, `${line} ${glob}`);
+    }
+  }
+  // A folder that is no longer there counts as one with its /, and as a file without it.
+  assert.equal(first(['**/*.py'], ['tests/gone/']), start);
+  assert.equal(first(['**/*.py'], ['tests/gone']), skip);
+  // No path below the folder matches a glob of the top or of another folder, and a file matches
+  // only as itself.
+  for (const glob of ['*.py', 'src/**', 'tests/*.py', 'docs/**/*.md']) {
+    assert.equal(first([glob], ['tests/support/']), skip, glob);
+  }
+  assert.equal(first(['**/*.py'], ['src/app.js']), skip);
+  // A link to a folder is no folder: git lists it as a file.
+  const { deps, work } = panelSetup({ members: [['a-reviewer', ['**/*.py']]] });
+  fs.mkdirSync(path.join(work, 'real'));
+  fs.symlinkSync(path.join(work, 'real'), path.join(work, 'linked'));
+  fs.writeFileSync(path.join(work, 'files.txt'), 'linked\n');
+  assert.equal(panelCall(deps, ['a-reviewer']).lines[0], skip);
 });
 
 test('panel: a line of the file of the change may end in CR LF', () => {
@@ -6335,6 +6482,57 @@ test('report: each agent of the modules has a shape that the script reads', () =
     'verification-reviewer');
 });
 
+// A skill or agent that writes `<skill folder>/` means the folder of running-a-workflow. In a
+// run, a session that read `<skill folder>` as the folder of the skill it followed ran
+// checks.cjs from a folder that has none, and the call failed with "not found".
+test('each module file that uses <skill folder>/ says once that it is running-a-workflow', () => {
+  const sentence = '`<skill folder>` is the folder of the skill `running-a-workflow`, not the ' +
+    'folder of ';
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(file);
+      else if (entry.name.endsWith('.md')) files.push(file);
+    }
+  };
+  for (const { folder } of moduleDirs(MODULES)) {
+    for (const kind of ['agents', 'skills']) {
+      if (fs.existsSync(path.join(folder, kind))) walk(path.join(folder, kind));
+    }
+  }
+  const own = path.join(MODULES, 'core/skills/running-a-workflow') + path.sep;
+  let users = 0;
+  for (const file of [...new Set(files)]) {
+    const text = fs.readFileSync(file, 'utf8');
+    if (file.startsWith(own) || !text.includes('<skill folder>/')) continue;
+    users += 1;
+    const flat = text.replace(/\s+/g, ' ');
+    assert.equal(flat.split(sentence).length - 1, 1,
+      `${path.relative(MODULES, file)}: state once "${sentence}..."`);
+    assert.doesNotMatch(flat, /is the checks script of `running-a-workflow`/,
+      path.relative(MODULES, file));
+  }
+  assert.equal(users, 18);
+});
+
+// Grep prints no text for a match on a line that is too long: in runs, an agent searched a
+// questions.json written on one line and got only "[Omitted long matching line]".
+test('reading-the-work and reviewing-drafts read a file with Read when a search shows no text',
+  () => {
+    const rule = 'When a search shows no text for a match, the line of that match is too long ' +
+      'to print, as in a JSON file written on one line or a minified file: read that file with ' +
+      'Read instead.';
+    const flat = (file) => fs.readFileSync(path.join(MODULES, 'core/skills', file, 'SKILL.md'),
+      'utf8').replace(/\s+/g, ' ');
+    const work = flat('reading-the-work');
+    assert.ok(work.slice(work.indexOf('## The newest artifacts'),
+      work.indexOf('## Change only what a word concerns')).includes(rule), 'reading-the-work');
+    const drafts = flat('reviewing-drafts');
+    assert.ok(drafts.slice(drafts.indexOf('## The order of a review'),
+      drafts.indexOf('## Sentence rules')).includes(rule), 'reviewing-drafts');
+  });
+
 // An agent reads the size limit of its report in its file: in a run, the main session passed
 // the limit at 2 of 15 starts, and the code explorer, whose file had no number, wrote 12,934
 // bytes, then 8,381. A writer's list "Files:" does not count, as reportBytes of
@@ -6346,6 +6544,10 @@ test('report: each agent with a text report states its size limit in Expected ou
     `counted as ${(REPORT_TOKENS * 4).toLocaleString('en-US')} bytes.`;
   const files = 'The list "Files:", with one path per line, each item `- <path>` with no space ' +
     'in the path, does not count.';
+  // The agent cannot count the bytes of its report, and the check runs only after it returns:
+  // a code explorer wrote 8,364 bytes. An aim of 6,000 bytes leaves room.
+  const aim = 'Aim at 6,000 bytes, such as 80 lines of 75 characters: the check counts the bytes ' +
+    'only after you return.';
   const dirs = moduleDirs(MODULES);
   const folders = dirs.map(({ folder }) => folder);
   let agents = 0;
@@ -6361,6 +6563,8 @@ test('report: each agent with a text report states its size limit in Expected ou
       const agent = file.replace(/\.md$/, '');
       const words = output[1].replace(/\s+/g, ' ');
       assert.ok(words.includes(limit), `${agent}: add "${limit}" to ## Expected output`);
+      assert.ok(words.includes(limit) && words.indexOf(aim, words.indexOf(limit)) !== -1,
+        `${agent}: add "${aim}" after "${limit}"`);
       const listed = expected(folder, agent, folders).lists.includes('Files:');
       assert.equal(words.includes(files), listed, listed
         ? `${agent}: add "${files}" to ## Expected output, because its report has "Files:"`
@@ -6368,6 +6572,10 @@ test('report: each agent with a text report states its size limit in Expected ou
     }
   }
   assert.equal(agents, 29);
+  // The session passes the limit and the aim at each start.
+  const session = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
+    'utf8').replace(/\s+/g, ' ');
+  assert.ok(session.includes(`Pass the aim too: "${aim}"`));
 });
 
 // ---- Time and size ------------------------------------------------------------------------
@@ -9086,6 +9294,38 @@ test('plugin: a qory-harness-home that a module ships stops the compose and the 
   }
 });
 
+// AGENT_FILES of step-files.cjs copies where qory writes the agent files of each runtime. The
+// test composes the software stack with qory for each runtime of qory's source at QORY_SOURCE,
+// a folder of internal/render, so a folder or a file end that qory moves fails here.
+test('step files: AGENT_FILES lists where qory writes the agents of each runtime', () => {
+  const render = path.join(process.env.QORY_SOURCE || '', 'internal', 'render');
+  if (!process.env.QORY_SOURCE || !fs.existsSync(render)) {
+    throw new Error('Set QORY_SOURCE to a folder with the source of qory.\n' +
+      'The test reads the runtimes in internal/render of QORY_SOURCE, which is ' +
+      `${process.env.QORY_SOURCE || 'not set'}.`);
+  }
+  const { AGENT_FILES } = require(path.join(MODULES, 'software-factory', 'skills',
+    'running-a-software-workflow', 'lib', 'step-files.cjs'));
+  const runtimes = fs.readdirSync(render, { withFileTypes: true })
+    .filter((one) => one.isDirectory()).map((one) => one.name).sort();
+  const rows = new Map(AGENT_FILES.map((row) => [row.folder.split('/')[0], row]));
+  assert.deepEqual([...rows.keys()].filter((name) => !runtimes.includes(name)), [],
+    'AGENT_FILES has a row for a runtime that qory does not render');
+  for (const runtime of runtimes) {
+    const { checkout, home } = composedHome({ runtime });
+    const row = rows.get(runtime);
+    if (!row) {
+      assert.equal(fs.existsSync(path.join(home, runtime, 'agents')), false,
+        `${runtime} has an agents folder, and AGENT_FILES has no row for it`);
+      continue;
+    }
+    const file = path.join(home, row.folder, `software-developer${row.end}`);
+    assert.ok(fs.statSync(file, { throwIfNoEntry: false })?.isFile(), `${runtime}: no ${file}`);
+    assert.equal(fs.existsSync(path.join(checkout, '.agents', 'skills')), row.shared,
+      `${runtime}: shared is ${row.shared}`);
+  }
+});
+
 // A push check and the tool guard start from a folder of <home>/modules. The walk reads
 // nothing in a link to the source of a module, its qory-harness-home included. In a copy of
 // the module, a qory-harness-home makes the module's folder no home, and the home above must
@@ -10359,7 +10599,7 @@ const END_FAILED = 'The end check after the run failed: Write the spec\'s summar
 const CHANGES = { verdict: 'changes-requested',
   points: [{ text: END_FAILED, action: 'run_again' }], version: { id: 'av_4', number: 4 } };
 
-test('fixes prints each point run_again of a verdict changes-requested, to fix first', () => {
+test('fixes prints each point run_again of a verdict changes-requested, to fix first, and exits 0', () => {
   const long = `The end check after the run failed: ${'a'.repeat(450)}.`;
   const result = fixesWith({
     verdict: 'changes-requested',
@@ -10372,7 +10612,7 @@ test('fixes prints each point run_again of a verdict changes-requested, to fix f
     ],
     version: { id: 'av_7', number: 7 },
   });
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 0);
   assert.deepEqual(result.lines, [
     `Fix first: ${END_FAILED}`,
     'Fix first: The draft of the spec still breaks 2 format rules.',
@@ -10386,14 +10626,14 @@ test('fixes cuts a point of more than 500 characters at 500, with ... at the end
   const text = `The end check after the run failed: ${'b'.repeat(470)}.`;
   assert.ok(text.length > 500);
   const result = fixesWith({ ...CHANGES, points: [{ text, action: 'run_again' }] });
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 0);
   assert.equal(result.lines[0], `Fix first: ${text.slice(0, 497)}...`);
   assert.equal(result.lines[0].length, 'Fix first: '.length + 500);
 });
 
 test('fixes prints the points of a verdict of the current stage, and none of another stage', () => {
   const current = fixesWith(CHANGES, [['av_3', SHAPE], ['av_4', SHAPE]]);
-  assert.equal(current.status, 1);
+  assert.equal(current.status, 0);
   assert.deepEqual(current.lines.slice(0, -1), [`Fix first: ${END_FAILED}`]);
   const other = 'Checked the newest verdict of the work item: changes-requested, from no version ' +
     'of verdict in index.json with the stage of the work item, so no point comes first.';
@@ -10552,9 +10792,10 @@ function started(root, counts) {
 // stub writes a qory to a new folder that records each call's arguments as a line of the
 // file args. run verdict prints one line and exits with status. work-item show prints a work
 // item of the run runId, or exits 1 when runId is null. artifact pull verdict writes index to
-// the folder store and prints that folder, or exits 1 when index is null. By default the run
-// recorded no verdict.
-function stub(status = 0, { runId = 'run_9f4n2', index = { artifacts: [] } } = {}) {
+// the folder store and prints that folder, or exits 1 when index is null. After run verdict,
+// the pull writes after in place of index, when after is set. By default the run recorded no
+// verdict.
+function stub(status = 0, { runId = 'run_9f4n2', index = { artifacts: [] }, after = null } = {}) {
   const bin = path.join(tmp, `bin-${++folders}`);
   fs.mkdirSync(bin);
   const args = path.join(bin, 'args');
@@ -10562,10 +10803,14 @@ function stub(status = 0, { runId = 'run_9f4n2', index = { artifacts: [] } } = {
   fs.mkdirSync(store);
   const show = runId ? `echo '${JSON.stringify({ run: { id: runId } })}'; exit 0` : 'exit 1';
   if (index) fs.writeFileSync(path.join(bin, 'index.json'), JSON.stringify(index));
+  if (after) fs.writeFileSync(path.join(bin, 'after.json'), JSON.stringify(after));
   const pull = index ? `cp '${path.join(bin, 'index.json')}' '${store}/index.json'; ` +
     `echo '${store}/'; exit 0` : 'exit 1';
+  const stored = after ? `cp '${path.join(bin, 'after.json')}' '${path.join(bin, 'index.json')}'`
+    : ':';
   fs.writeFileSync(path.join(bin, 'qory'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${args}'\n` +
-    `case "$*" in\n'work-item show') ${show};;\n'artifact pull verdict') ${pull};;\nesac\n` +
+    `case "$*" in\n'work-item show') ${show};;\n'artifact pull verdict') ${pull};;\n` +
+    `'run verdict'*) ${stored};;\nesac\n` +
     `echo "Recorded the verdict escalate."\nexit ${status}\n`, { mode: 0o755 });
   return { bin, args, env: { ...process.env, QORY_RUN_ID: 'run-1',
     PATH: `${bin}${path.delimiter}${process.env.PATH}` } };
@@ -11030,12 +11275,13 @@ test('end: points.json older than a report or a draft ends nothing, as under Sha
   assert.equal(verdicts(args).length, 2);
 });
 
-// verdictIndex returns an index.json with version 1 of verdict by another run, and
-// version 2 by the run runId.
-function verdictIndex(runId) {
+// verdictIndex returns an index.json with version 1 of verdict by another run, and each
+// version of numbers by the run runId: version 2 when numbers is empty.
+function verdictIndex(runId, ...numbers) {
   return { artifacts: [{ type: 'verdict', name: 'main', versions: [
     { id: 'av_1', number: 1, writer: { kind: 'run', run_id: 'run_other' } },
-    { id: 'av_2', number: 2, writer: { kind: 'run', run_id: runId } },
+    ...(numbers.length ? numbers : [2]).map((number) => ({ id: `av_${number}`, number,
+      writer: { kind: 'run', run_id: runId } })),
   ] }] };
 }
 
@@ -11196,6 +11442,222 @@ test('end: the track of the stored verdict is that of proposal.md', () => {
   assert.deepEqual(lines(end(fast(), trackStub({ verdict: 'passed', track: FAST_TRACK }))), []);
   fails(end(fast(), trackStub({ verdict: 'passed', track: { ...FAST_TRACK, reason: 'Small.' } })),
     /^Record the verdict again with --track fast-track and --track-reason "<text after Reason:>"\. The verdict has another reason than the line "Reason: " of ## Track\.$/);
+});
+
+// sessionsQory returns a stub qory whose pull has each version of verdict by this run that
+// bodies lists by number, with that body as its verdict.json. After run verdict, the pull has
+// the next version too, an escalate.
+function sessionsQory(bodies) {
+  const numbers = Object.keys(bodies).map(Number);
+  const next = Math.max(...numbers) + 1;
+  const qory = stub(0, { runId: 'run_9f4n2', index: verdictIndex('run_9f4n2', ...numbers),
+    after: verdictIndex('run_9f4n2', ...numbers, next) });
+  for (const [number, body] of Object.entries({ ...bodies, [next]: { verdict: 'escalate' } })) {
+    const dir = path.join(qory.bin, 'store', 'verdict', 'main', `v${number}`);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'verdict.json'), JSON.stringify(body));
+  }
+  return qory;
+}
+
+// inSession returns the env of qory with QORY_SESSION set to number.
+const inSession = (qory, number) => ({ ...qory.env, QORY_SESSION: number });
+const endJson = (root) =>
+  JSON.parse(fs.readFileSync(path.join(root, '.reports', 'end.json'), 'utf8'));
+const ESCALATED = /^run verdict escalate --points .*\/points\.json$/;
+// pointsMark returns the mark of points.json of root that end writes as left of end.json.
+const pointsMark = (root) => {
+  const file = path.join(root, 'points.json');
+  return { sha256: require('node:crypto').createHash('sha256').update(fs.readFileSync(file))
+    .digest('hex'), mtime: fs.statSync(file).mtimeMs };
+};
+const STOP_POINT = { text: 'The run stopped at the check of a report.', action: 'run_again' };
+
+test('end: a verdict that an earlier session stored is no verdict of this session', () => {
+  // As in a run whose session 1 stored passed as version 5, and whose session 2 ended
+  // through "Points".
+  const root = fixture();
+  started(root, {});
+  const qory = sessionsQory({ 5: { verdict: 'passed', track: STANDARD } });
+  const first = end(root, inSession(qory, '1'));
+  passes(first);
+  assert.equal(first.lines.at(-1), 'Checked the drafts and reports at the end: 0 findings.');
+  assert.deepEqual(endJson(root), { failures: 0, verdicts: { 1: 5 } });
+  older(root);
+  write(root, 'points.json', [STOP_POINT]);
+  const second = end(root, inSession(qory, '2'));
+  passes(second);
+  assert.match(second.lines.at(-1), /^Checked points\.json: the run ended with it, and qory run verdict escalate exited with 0/);
+  assert.equal(verdicts(qory.args).length, 1);
+  assert.match(verdicts(qory.args)[0], ESCALATED);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8')),
+    [STOP_POINT]);
+  // end.json has version 6, the escalate that end stored. Within the time of the end hook,
+  // the end call of session 2 ran one work-item show, and pulled once before the verdict and
+  // once after it, with the run's id of the show.
+  assert.deepEqual(endJson(root), { failures: 0, verdicts: { 1: 5, 2: 6 } });
+  assert.deepEqual(fs.readFileSync(qory.args, 'utf8').split('\n').filter(Boolean).slice(2),
+    ['work-item show', 'artifact pull verdict',
+      `run verdict escalate --points ${path.join(root, 'points.json')}`, 'artifact pull verdict']);
+  // A second end in session 2 counts version 6 as the verdict of session 2.
+  assert.equal(end(root, inSession(qory, '2')).lines.at(-1), 'Checked nothing: the run has ' +
+    'points.json and stored version 6 of verdict, so it has ended.');
+  assert.equal(verdicts(qory.args).length, 1);
+});
+
+test('end: a points.json left beside a passed of an earlier session ends no later session', () => {
+  // Session 1 stored passed as version 5, beside a points.json of an earlier step.
+  const root = fixture();
+  started(root, {});
+  write(root, 'points.json', [STOP_POINT]);
+  older(root);
+  const qory = sessionsQory({ 5: { verdict: 'passed', track: STANDARD } });
+  passes(end(root, inSession(qory, '1')));
+  const left = pointsMark(root);
+  assert.deepEqual(endJson(root), { failures: 0, verdicts: { 1: 5 }, left });
+  // Session 2 counts no version 5 and writes nothing: points.json is still left, so end checks
+  // the drafts and reports and stores no verdict.
+  for (let call = 0; call < 2; call++) {
+    const second = end(root, inSession(qory, '2'));
+    passes(second);
+    assert.equal(second.lines.at(-1), 'Checked the drafts and reports at the end: 0 findings.');
+  }
+  assert.deepEqual(verdicts(qory.args), []);
+  assert.deepEqual(endJson(root), { failures: 0, verdicts: { 1: 5, 2: 5 }, left });
+  // A points.json that session 2 writes again, with the same bytes, ends the run.
+  write(root, 'points.json', [STOP_POINT]);
+  assert.match(end(root, inSession(qory, '2')).lines.at(-1),
+    /^Checked points\.json: the run ended with it, and qory run verdict escalate exited with 0/);
+  assert.equal(verdicts(qory.args).length, 1);
+});
+
+test('end: with QORY_SESSION, a failed lookup of the verdict is a finding', () => {
+  for (const [qory, why] of [
+    [stub(0, { runId: null }), 'qory work-item show exited 1'],
+    [stub(0, { index: null }), 'qory artifact pull verdict exited 1'],
+  ]) {
+    // A run with no finding, and a proposal draft that needs the verdict: the finding is
+    // printed once.
+    const root = fixture();
+    started(root, {});
+    const result = end(root, inSession(qory, '2'));
+    assert.equal(result.status, 1, why);
+    const line = `Run end again: the lookup of the run's verdict failed.\n  ${why}.`;
+    assert.equal(result.out.split(line).length, 2, result.out);
+    assert.match(result.lines.at(-1), /: 1 finding; check 1 of 3\. /);
+    assert.equal(endJson(root).verdicts, undefined);
+    // Beside a points.json of the session, end stores no verdict until a lookup works, and at
+    // the third check it stores escalate with the points of points.json and of the lookup.
+    write(root, 'points.json', [STOP_POINT]);
+    older(root);
+    assert.equal(end(root, inSession(qory, '2')).status, 1, why);
+    assert.deepEqual(verdicts(qory.args), []);
+    const third = end(root, inSession(qory, '2'));
+    passes(third);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8')),
+      [STOP_POINT, { text: 'The run cannot read the verdict that it recorded.',
+        action: 'run_again' }]);
+    assert.equal(verdicts(qory.args).length, 1);
+  }
+});
+
+test('end: without QORY_SESSION, a verdict of the run counts as today', () => {
+  const root = fixture();
+  started(root, {});
+  const qory = sessionsQory({ 5: { verdict: 'passed', track: STANDARD } });
+  const env = { ...qory.env };
+  delete env.QORY_SESSION;
+  passes(end(root, env));
+  assert.deepEqual(endJson(root), { failures: 0 });
+  older(root);
+  write(root, 'points.json', [STOP_POINT]);
+  // Version 5 counts, so points.json is left from an earlier step, and end runs no verdict.
+  const result = end(root, env);
+  passes(result);
+  assert.equal(result.lines.at(-1), 'Checked the drafts and reports at the end: 0 findings.');
+  assert.deepEqual(verdicts(qory.args), []);
+  assert.deepEqual(endJson(root), { failures: 0 });
+  // A record of another session hides nothing either.
+  fs.writeFileSync(path.join(root, '.reports', 'end.json'),
+    JSON.stringify({ failures: 0, verdicts: { 1: 5 } }));
+  passes(end(root, env));
+  assert.deepEqual(verdicts(qory.args), []);
+  assert.deepEqual(endJson(root), { failures: 0, verdicts: { 1: 5 } });
+  // With no draft that needs the verdict, end looks nothing up, as today.
+  const spec = fixture();
+  started(spec, {});
+  fs.rmSync(path.join(spec, 'proposal.md'));
+  const none = sessionsQory({ 5: { verdict: 'passed' } });
+  const unset = { ...none.env };
+  delete unset.QORY_SESSION;
+  end(spec, unset);
+  assert.equal(fs.existsSync(none.args), false);
+  // With QORY_SESSION, end looks the verdict up to record it.
+  end(spec, inSession(none, '1'));
+  assert.deepEqual(fs.readFileSync(none.args, 'utf8').split('\n').filter(Boolean),
+    ['work-item show', 'artifact pull verdict']);
+  assert.deepEqual(endJson(spec).verdicts, { 1: 5 });
+});
+
+test('end: points.json beside a passed of this session ends nothing, with QORY_SESSION', () => {
+  const root = fixture(['spec.md', '## Background', '## Context']);
+  started(root, {});
+  write(root, 'points.json', [AGAIN_POINT]);
+  older(root);
+  fs.writeFileSync(path.join(root, '.reports', 'shape-planner-1.md'), CLEAN);
+  // Session 1 saw version 1 only; version 2, passed, is a verdict of session 2.
+  fs.writeFileSync(path.join(root, '.reports', 'end.json'),
+    JSON.stringify({ failures: 0, verdicts: { 1: 1 } }));
+  const qory = sessionsQory({ 2: { verdict: 'passed', track: STANDARD } });
+  const result = end(root, inSession(qory, '2'));
+  fails(result, /^Fix the \d+ findings? of the spec draft/);
+  assert.match(result.lines.at(-1), /; check 1 of 3\. /);
+  assert.deepEqual(verdicts(qory.args), []);
+  // left marks the points.json beside the passed by its bytes and its time.
+  const left = pointsMark(root);
+  assert.deepEqual(endJson(root), { failures: 1, verdicts: { 1: 1, 2: 2 }, left });
+  // A record of session 2 itself hides nothing: the next end of session 2 ignores points.json
+  // again.
+  fails(end(root, inSession(qory, '2')), /^Fix the \d+ findings? of the spec draft/);
+  assert.deepEqual(verdicts(qory.args), []);
+  assert.deepEqual(endJson(root), { failures: 2, verdicts: { 1: 1, 2: 2 }, left });
+});
+
+test('end: an escalate of this session ends the run at each end of that session', () => {
+  const root = fixture();
+  started(root, {});
+  write(root, 'points.json', [AGAIN_POINT]);
+  older(root);
+  fs.writeFileSync(path.join(root, '.reports', 'end.json'),
+    JSON.stringify({ failures: 0, verdicts: { 1: 4 } }));
+  const qory = sessionsQory({ 4: { verdict: 'passed', track: STANDARD },
+    5: { verdict: 'escalate' } });
+  for (let call = 0; call < 2; call++) {
+    assert.equal(end(root, inSession(qory, '2')).lines.at(-1), 'Checked nothing: the run has ' +
+      'points.json and stored version 5 of verdict, so it has ended.');
+  }
+  assert.deepEqual(verdicts(qory.args), []);
+  assert.deepEqual(endJson(root), { failures: 0, verdicts: { 1: 4, 2: 5 } });
+});
+
+test('end: points that keep-points --back returns end the run after an earlier passed', () => {
+  // As under a higher workflow: session 1 stored passed, and session 2 moves the points that
+  // it kept back to points.json.
+  const root = fixture();
+  started(root, {});
+  const qory = sessionsQory({ 5: { verdict: 'passed', track: STANDARD } });
+  passes(end(root, inSession(qory, '1')));
+  write(root, 'points.json', [STOP_POINT]);
+  const deps = { cwd: tmp, artifacts: [root] };
+  assert.equal(call(deps, ['keep-points', 'intake-1']).status, 0);
+  older(root);
+  assert.equal(call(deps, ['keep-points', 'intake-1', '--back']).status, 0);
+  const result = end(root, inSession(qory, '2'));
+  passes(result);
+  assert.match(result.lines.at(-1), /^Checked points\.json: the run ended with it, and qory run verdict escalate exited with 0/);
+  assert.equal(verdicts(qory.args).length, 1);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8')),
+    [STOP_POINT]);
 });
 
 test('end --offline: the track of the --verdict body is that of proposal.md', () => {
@@ -11391,8 +11853,9 @@ test('end: the third failed check writes points.json and records the verdict esc
 // workflowInputs returns the path of an inputs.json that qory wrote, with the member
 // qory.workflow of workflow, as given.
 function workflowInputs(workflow) {
-  const file = path.join(tmp, `inputs-${++folders}.json`);
-  fs.writeFileSync(file, JSON.stringify({ qory: { workflow, harness_extensions: {} } }));
+  const file = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
+  fs.mkdirSync(path.dirname(file));
+  composed.writeInputs(file, { qory: { workflow, harness_extensions: {} } });
   return file;
 }
 
@@ -11400,9 +11863,10 @@ test('end: a review session needs no report in .reports of the reviewers it star
   // The reviewers of a review session write to qory.review_session.reports, never to .reports.
   const root = path.join(tmp, `review-${++folders}`);
   started(root, { 'review-changes-1-code-reviewer': 1, 'review-changes-1-test-reviewer': 1 });
-  const review = path.join(tmp, `inputs-${++folders}.json`);
-  fs.writeFileSync(review, JSON.stringify({ qory: { run_id: 'run-1', harness_extensions: {},
-    review_session: { reports: path.join(tmp, 'review-reports') } } }));
+  const review = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
+  fs.mkdirSync(path.dirname(review));
+  composed.writeInputs(review, { qory: { run_id: 'run-1', harness_extensions: {},
+    review_session: { reports: path.join(tmp, 'review-reports') } } });
   const { args, env } = stub();
   const run = (inputs) => call({ cwd: tmp, plugin: RUN_PLUGIN, env },
     ['end', root, '--inputs', inputs]);
@@ -11469,6 +11933,450 @@ test('end: the third failed check runs the verdict escalate, whatever qory.workf
     ['end', root, '--inputs', workflowInputs({ judges: false })]);
   assert.equal(first.status, 1);
   assert.match(first.lines.at(-1), /At check 3, the run ends with the verdict escalate\.$/);
+});
+
+// faultRun makes a run whose spec draft breaks a rule and whose reviewers returned no reports,
+// the findings that follow when a step stops early, or with clean a run with no finding, and
+// an inputs.json with qory.outbox. With reason, the session wrote fault.json with it to the
+// artifact folder. It returns the folder, the outbox, the inputs file, the calls of the stub
+// qory, by default one that recorded no verdict, and run, which runs end with that inputs.json.
+function faultRun(reason, { clean = false, qory = stub() } = {}) {
+  const root = clean ? fixture() : fixture(['spec.md', '## Background', '## Context']);
+  started(root, clean ? {}
+    : { 'write-specs-1-spec-reviewer': 1, 'write-specs-1-questions-reviewer': 1 });
+  const inputs = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
+  const outbox = path.join(path.dirname(inputs), '.qory', 'outbox');
+  fs.mkdirSync(outbox, { recursive: true });
+  composed.writeInputs(inputs, { qory: { run_id: 'run-1', harness_extensions: {}, outbox } });
+  if (reason !== undefined) write(root, 'fault.json', { reason });
+  const { args, env } = qory;
+  const run = () => call({ cwd: tmp, plugin: RUN_PLUGIN, env }, ['end', root, '--inputs', inputs]);
+  return { root, outbox, inputs, args, run };
+}
+
+// stopsOnFault checks that end, with the fault.json of reason in the artifact folder, checks no
+// draft or report, runs no verdict, writes no points.json and writes fault.json with that reason
+// to the outbox. end runs twice: as the session runs it after it writes fault.json, also on a
+// runtime with no end hook, and as the end hook runs it later, which changes nothing.
+function stopsOnFault(reason) {
+  const { root, outbox, args, run } = faultRun(reason);
+  const result = run();
+  passes(result);
+  assert.deepEqual(result.lines, ['Checked fault.json, so the run stops: wrote it to the ' +
+    'outbox, and the session ends with no verdict.']);
+  const file = path.join(outbox, 'fault.json');
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { reason });
+  const bytes = fs.readFileSync(file);
+  const counter = path.join(root, '.reports', 'end.json');
+  const before = fs.existsSync(counter) && fs.readFileSync(counter, 'utf8');
+  const again = run();
+  passes(again);
+  assert.deepEqual(again.lines, result.lines);
+  assert.ok(fs.readFileSync(file).equals(bytes));
+  assert.equal(fs.existsSync(counter) && fs.readFileSync(counter, 'utf8'), before);
+  assert.deepEqual(verdicts(args), []);
+  assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
+}
+
+// No test here reaches a refusal of the checks script by the settings of the run: the settings
+// of Claude Code allow every call of the script (settings/claude/settings.json). Its line ends
+// the run on the path of the three tests below.
+
+test('end: a checks script that cannot run stops the run with fault.json, and no verdict', () => {
+  const { spawnSync } = require('node:child_process');
+  const ran = spawnSync(path.join(tmp, `no-script-${++folders}`, 'checks.cjs'), ['check', 'spec']);
+  assert.equal(ran.error && ran.error.code, 'ENOENT');
+  stopsOnFault('The run stopped at the check of the spec before its review, because its ' +
+    'format checks could not start: the file of the script does not exist.');
+});
+
+test('end: a checks script that exits 2 stops the run with fault.json, and no verdict', () => {
+  assert.equal(call({ cwd: tmp }, ['check', 'spec']).status, 2);
+  stopsOnFault('The run stopped at the check of the spec before its push, because its format ' +
+    'checks got arguments that they do not take.');
+});
+
+test('end: a checks script that exits 3 stops the run with fault.json, and no verdict', () => {
+  const missing = path.join(tmp, `no-draft-${++folders}`, 'spec.md');
+  assert.equal(call({ cwd: tmp }, ['check', 'spec', missing]).status, 3);
+  stopsOnFault('The run stopped at the check of the spec before its push, because its format ' +
+    'checks could not read the spec draft.');
+});
+
+test('end: with fault.json, end skips the findings that follow a stop', () => {
+  // Without fault.json, the same run has findings of its draft and its reports.
+  const before = faultRun();
+  const found = before.run();
+  assert.equal(found.status, 1);
+  fails(found, /^Fix the \d+ findings? of the spec draft in the lines after this one: /);
+  fails(found, /^Write the report of questions-reviewer, and run checks\.cjs report on it\. /);
+  // With fault.json, also beside a points.json that the session wrote before the stop, end
+  // checks neither and runs no verdict.
+  const reason = 'The run stopped at the check of the spec before its review, because its ' +
+    'format checks could not read the questions.';
+  const { root, outbox, args, run } = faultRun(reason);
+  write(root, 'points.json', [{ text: 'The run could not push its spec.', action: 'run_again' }]);
+  older(root);
+  passes(run());
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')),
+    { reason });
+  assert.deepEqual(verdicts(args), []);
+});
+
+test('end: a fault.json that breaks its form is a finding until the third check', () => {
+  for (const [text, cause] of [
+    [JSON.stringify({ reason: 'The run stopped at the push,\nbecause the store failed.' }),
+      'Its reason has a line break.'],
+    [JSON.stringify({ reason: 'x'.repeat(501) }), 'Its reason has 501 characters, not 1 to 500.'],
+    [JSON.stringify({ reason: '' }), 'Its reason has 0 characters, not 1 to 500.'],
+    [JSON.stringify({ reason: 'The run stopped.', step: 'push' }), 'It has the member "step".'],
+    [JSON.stringify(['The run stopped.']), 'It is a list, not an object.'],
+    ['not json', /^It cannot be read as JSON: /],
+  ]) {
+    const { root, outbox, args, run } = faultRun();
+    fs.writeFileSync(path.join(root, 'fault.json'), text);
+    for (const at of [1, 2]) {
+      const result = run();
+      assert.equal(result.status, 1, text);
+      fails(result, /^Write fault\.json again as \{"reason": "<one line>"\}, with no other member\./);
+      const lines = result.out.split('\n');
+      const third = lines[lines.findIndex((line) => line.startsWith('Write fault')) + 2].trim();
+      if (typeof cause === 'string') assert.equal(third, cause);
+      else assert.match(third, cause);
+      assert.match(result.lines.at(-1), new RegExp(`: 1 finding; check ${at} of 3\\. `));
+      assert.equal(fs.existsSync(path.join(outbox, 'fault.json')), false);
+    }
+    const last = run();
+    passes(last);
+    assert.match(last.lines.at(-1), /: 1 finding; check 3 of 3, so the run stops: wrote it to the outbox, and the session ends with no verdict\.$/);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')), {
+      reason: 'The run stopped at the end check, because the fault.json that the session ' +
+        'wrote breaks its form, so the reason of the stop is lost.' });
+    assert.deepEqual(verdicts(args), []);
+    assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
+  }
+});
+
+test('end: an outputs.json that the setup left missing stops the run with fault.json', () => {
+  const { root, outbox, args, run } = faultRun();
+  fs.rmSync(path.join(path.dirname(path.dirname(outbox)), 'outputs.json'));
+  const result = run();
+  passes(result);
+  assert.match(result.out, /^Fix the outputs file of the run\.\n\s+There is no outputs\.json /m);
+  assert.match(result.lines.at(-1), /so the run stops: wrote fault\.json in the outbox, and the session ends with no verdict\.$/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')), {
+    reason: 'The run stopped at the end check of its outputs, because there is no ' +
+      'outputs.json beside the inputs file.' });
+  assert.deepEqual(verdicts(args), []);
+  assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
+  // The next end check reads that fault.json and lets the session end.
+  assert.match(run().lines.at(-1), /^Checked fault\.json in the outbox: the run stopped/);
+});
+
+// checks.cjs states that only a usable outbox folder takes fault.json for a missing
+// outputs.json; with a link in its place, the run escalates as for any other finding.
+test('end: a missing outputs.json with an outbox that end cannot use writes no fault.json', () => {
+  const { outbox, args, run } = faultRun();
+  fs.rmSync(path.join(path.dirname(path.dirname(outbox)), 'outputs.json'));
+  fs.renameSync(outbox, `${outbox}-real`);
+  fs.symlinkSync(`${outbox}-real`, outbox);
+  assert.equal(run().status, 1);
+  assert.equal(fs.existsSync(`${outbox}-real/fault.json`), false);
+  assert.deepEqual(verdicts(args), []);
+  const header = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs'),
+    'utf8').replace(/\n\/\/ /g, ' ');
+  assert.ok(header.includes('An inputs file that is no JSON object, or a qory.outbox that is no ' +
+    'such folder, is a finding as any other: the run still escalates.'));
+});
+
+test('end: an agent that fails the end check three times still escalates with points', () => {
+  const { root, outbox, args, run } = faultRun();
+  assert.equal(run().status, 1);
+  assert.equal(run().status, 1);
+  const third = run();
+  passes(third);
+  assert.match(third.lines.at(-1), /; check 3 of 3, so the run ends: wrote [0-9]+ points to points\.json, and qory run verdict escalate exited with 0: Recorded/);
+  assert.deepEqual(verdicts(args), [`run verdict escalate --points ${path.join(root, 'points.json')}`]);
+  assert.equal(fs.existsSync(path.join(outbox, 'fault.json')), false);
+});
+
+test('end: with no inputs file or no outbox, a fault.json changes nothing', () => {
+  // A session outside a run gets no check.
+  const outside = faultRun('The run stopped at the push, because the store failed.');
+  assert.deepEqual(end(outside.root, RUN_ENV, PLUGIN).lines, ['Checked nothing: the session ' +
+    'runs outside a run that qory started.']);
+  // In a run with no inputs file, end finds no outbox: the third failed check escalates.
+  const { third, args, root } = endThrice(null);
+  passes(third);
+  assert.deepEqual(verdicts(args), [`run verdict escalate --points ${path.join(root, 'points.json')}`]);
+  // With an inputs file with no qory.outbox, end has no folder to write fault.json to, and
+  // checks the drafts and reports.
+  const bare = faultRun('The run stopped at the push, because the store failed.');
+  const inputs = path.join(path.dirname(path.dirname(bare.outbox)), 'inputs.json');
+  composed.writeInputs(inputs, { qory: { run_id: 'run-1', harness_extensions: {} } });
+  assert.equal(bare.run().status, 1);
+  assert.equal(fs.existsSync(path.join(bare.outbox, 'fault.json')), false);
+});
+
+// escalated returns a stub qory whose run recorded no verdict until run verdict, which stores
+// version 2, an escalate.
+function escalated() {
+  const qory = stub(0, { index: { artifacts: [] }, after: verdictIndex('run_9f4n2', 2) });
+  const dir = path.join(qory.bin, 'store', 'verdict', 'main', 'v2');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'verdict.json'), JSON.stringify({ verdict: 'escalate' }));
+  return qory;
+}
+
+test('end: when the outbox folder takes no fault.json, the run ends through points.json', () => {
+  const reason = 'The run stopped at the check of the spec before its push, because its ' +
+    'format checks could not read the stored versions of the spec.';
+  // A run with no finding: without fault.json, end lets the session end with no verdict.
+  const plain = faultRun(undefined, { clean: true });
+  passes(plain.run());
+  assert.deepEqual(verdicts(plain.args), []);
+  // A link in place of the outbox folder takes no fault.json, so the reason is the one point of
+  // points.json, and end stores escalate. The next end call stores no second verdict.
+  const linked = faultRun(reason, { clean: true, qory: escalated() });
+  fs.renameSync(linked.outbox, `${linked.outbox}-real`);
+  fs.symlinkSync(`${linked.outbox}-real`, linked.outbox);
+  const first = linked.run();
+  passes(first);
+  assert.ok(first.out.includes('Make the outbox folder writable, no link: it took ' +
+    `no fault.json for the stop on the next line.\n  ${reason}`), first.out);
+  assert.match(first.lines.at(-1), /^Checked fault\.json, so the run stops, but the outbox folder cannot take the file: wrote 1 point to points\.json, and qory run verdict escalate exited with 0: Recorded/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(linked.root, 'points.json'), 'utf8')),
+    [{ text: reason, action: 'run_again' }]);
+  assert.equal(fs.existsSync(`${linked.outbox}-real/fault.json`), false);
+  assert.deepEqual(verdicts(linked.args), [`run verdict escalate --points ${path.join(linked.root,
+    'points.json')}`]);
+  const second = linked.run();
+  passes(second);
+  assert.equal(second.lines.at(-1), 'Checked fault.json: the run has points.json and stored ' +
+    'version 2 of verdict, so it has ended.');
+  assert.equal(verdicts(linked.args).length, 1);
+  // A reason that breaks the rules for points, here with no full stop, gives a fixed point.
+  const bad = faultRun('The run stopped at the push, because the store failed', { clean: true });
+  fs.renameSync(bad.outbox, `${bad.outbox}-real`);
+  fs.symlinkSync(`${bad.outbox}-real`, bad.outbox);
+  passes(bad.run());
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(bad.root, 'points.json'), 'utf8')),
+    [{ text: require(path.join(path.dirname(SCRIPT), 'lib/end.cjs')).FAULT_POINT,
+      action: 'run_again' }]);
+  assert.equal(verdicts(bad.args).length, 1);
+});
+
+test('Failures: a stop of the checks script writes fault.json in place of points', () => {
+  const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
+    'utf8').replace(/\s+/g, ' ');
+  assert.ok(text.includes('So when `qory.outbox` of the input file is an absolute path, the ' +
+    'outbox folder, write that line to `<folder>/fault.json`, in place of any file there, as ' +
+    '`{"reason": "<the line>"}`: one line of 1 to 500 characters, and no other member. Then ' +
+    'run `<skill folder>/checks.cjs end <folder> --inputs <input file>`, also on a runtime with ' +
+    'no end hook, such as OpenCode, Amp or Goose.'));
+  assert.ok(text.includes('Then write no `points.json`, run no verdict command, and end the ' +
+    'session with the line of the stop'));
+  assert.ok(text.includes('Every other result ends as "Points" lists, with the line of the ' +
+    'stop and no more calls: another status or last line, an exit with 1 and no such line, ' +
+    'which is a checks script that cannot run, a call that cannot run or is refused, no input ' +
+    'file, and no `qory.outbox` or one that is not an absolute path.'));
+  assert.ok(text.includes('With `fault.json` of "Failures" in the folder and an absolute path ' +
+    'in `qory.outbox` of `inputs.json`, the hook checks only that file, writes it to the outbox ' +
+    'folder, runs no verdict, and lets the session end.'));
+});
+
+// failuresRule returns how a session that follows "Failures" of running-a-workflow reads the
+// exit status and the last line of its own end call: 'done', 'again' to write fault.json
+// again and run the call again, or 'points' to end as "Points" lists. It reads the phrases from
+// the skill, so the tests below check that the lines of end match them.
+function failuresRule() {
+  const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
+    'utf8').replace(/\s+/g, ' ');
+  const [, again] = /While that call exits with 1 and its last line starts with "([^"]+)"/
+    .exec(text);
+  const [, ...phrases] = new RegExp('The stop is done when a call exits with 0 and its last ' +
+    'line contains "([^"]+)", "([^"]+)" or "([^"]+)", and a line with "([^"]+)" only when it ' +
+    'also contains "([^"]+)"').exec(text);
+  const cannot = phrases[3];
+  const escalated = phrases[4];
+  const done = phrases.slice(0, 3);
+  assert.ok(text.includes(`"${again}", write the file again as its finding lists, and run the ` +
+    'call again: end stops the run at its third check.'));
+  return (result) => {
+    const last = result.lines.at(-1) || '';
+    if (result.status === 1 && last.startsWith(again)) return 'again';
+    if (result.status === 0 && done.some((phrase) => last.includes(phrase)) &&
+      (!last.includes(cannot) || last.includes(escalated))) return 'done';
+    return 'points';
+  };
+}
+
+// The session reads only the exit status and the last line of its own end call, so the lines
+// that "Failures" quotes must be the lines that end prints: a stop that end wrote to the
+// outbox, a stop that end recorded as escalate because the outbox takes no file, a rerun after
+// that escalate, and a fault.json that breaks its form.
+test('Failures: the session counts a stop only on the lines of end that stop the run', () => {
+  const rule = failuresRule();
+  const reason = 'The run stopped at the push, because its format checks could not start.';
+  const done = faultRun(reason, { clean: true }).run();
+  assert.ok(done.lines.at(-1).includes('wrote it to the outbox'), done.lines.at(-1));
+  assert.equal(rule(done), 'done', done.lines.at(-1));
+  // A link in place of the outbox folder takes no fault.json: end stores one escalate, and
+  // counts as done, so the session records no second verdict. Its rerun stores none either.
+  const linked = faultRun(reason, { clean: true, qory: escalated() });
+  fs.renameSync(linked.outbox, `${linked.outbox}-real`);
+  fs.symlinkSync(`${linked.outbox}-real`, linked.outbox);
+  const stored = linked.run();
+  assert.ok(stored.lines.at(-1).includes('cannot take the file'), stored.lines.at(-1));
+  assert.equal(rule(stored), 'done', stored.lines.at(-1));
+  assert.equal(verdicts(linked.args).length, 1);
+  const rerun = linked.run();
+  assert.equal(rule(rerun), 'done', rerun.lines.at(-1));
+  assert.equal(verdicts(linked.args).length, 1);
+  const bad = faultRun('', { clean: true }).run();
+  assert.ok(bad.stdout.trim(), 'end printed no finding');
+  assert.equal(rule(bad), 'again', bad.lines.at(-1));
+  // The exit 1 of a broken fault.json names the end with no verdict, but is no stop.
+  assert.match(bad.lines.at(-1), /the session ends with no verdict\.$/);
+  // A fault.json that end wrote to the outbox earlier, for the setup of the run, is a stop.
+  const setup = faultRun(undefined, { clean: true });
+  fs.writeFileSync(path.join(setup.outbox, 'fault.json'), JSON.stringify({ reason }));
+  const written = setup.run();
+  assert.match(written.lines.at(-1), /^Checked fault\.json in the outbox: /);
+  assert.equal(rule(written), 'done', written.lines.at(-1));
+});
+
+test('Failures: a stop whose escalate fails is no stop, so the session ends as Points', () => {
+  const rule = failuresRule();
+  const reason = 'The run stopped at the push, because its format checks could not start.';
+  const failing = faultRun(reason, { clean: true, qory: stub(1) });
+  fs.renameSync(failing.outbox, `${failing.outbox}-real`);
+  fs.symlinkSync(`${failing.outbox}-real`, failing.outbox);
+  const result = failing.run();
+  assert.equal(result.status, 0);
+  assert.match(result.lines.at(-1), /so the run stops, but the outbox folder cannot take the /);
+  assert.match(result.lines.at(-1), / run verdict escalate exited with 1: /);
+  assert.equal(rule(result), 'points', result.lines.at(-1));
+  // A line with an escalate that could not run is no stop either.
+  assert.equal(rule({ status: 0, lines: ['Checked fault.json, so the run stops, but the outbox ' +
+    'folder cannot take the file: wrote 1 point to points.json, and qory run verdict escalate ' +
+    'could not run: spawnSync qory ENOENT.'] }), 'points');
+});
+
+// With a qory.outbox that is not an absolute path, end has no outbox folder: the session ends
+// as "Points" with its one escalate and calls no end, and the end hook records no second one.
+test('Failures: a relative qory.outbox is no outbox, so the run gets one escalate', () => {
+  const rule = failuresRule();
+  const reason = 'The run stopped at the push, because its format checks could not start.';
+  const relative = faultRun(reason, { clean: true, qory: escalated() });
+  composed.writeInputs(relative.inputs, { qory: { run_id: 'run-1', harness_extensions: {},
+    outbox: 'outbox' } });
+  // Had the session run end, its line would be no stop.
+  const none = relative.run();
+  assert.equal(rule(none), 'points', none.lines.at(-1));
+  assert.equal(fs.existsSync(path.join(relative.outbox, 'fault.json')), false);
+  assert.equal(fs.existsSync(path.join(tmp, 'outbox', 'fault.json')), false);
+  // The session ends as "Points": points.json and its escalate. The end hook stores no more.
+  write(relative.root, 'points.json', [{ text: reason, action: 'run_again' }]);
+  older(relative.root);
+  const qory = path.join(path.dirname(relative.args), 'qory');
+  const { spawnSync } = require('node:child_process');
+  assert.equal(spawnSync(qory, ['run', 'verdict', 'escalate', '--points',
+    path.join(relative.root, 'points.json')]).status, 0);
+  const hook = relative.run();
+  passes(hook);
+  assert.match(hook.lines.at(-1), /, so it has ended\.$/);
+  assert.equal(verdicts(relative.args).length, 1);
+});
+
+// The session of the end through "Points" below wrote fault.json with a line break twice, and
+// stopped after the second finding, so the third end call is that of the end hook.
+test('end: a broken fault.json ends with exactly one of a fault or an escalate', () => {
+  const rule = failuresRule();
+  const broken = JSON.stringify({ reason: 'The run stopped at the push,\nbecause the store ' +
+    'failed.' });
+  const fixed = 'The run stopped at the push, because the store failed.';
+  // A session that follows "Failures" runs end again until the third check writes the fixed
+  // reason: a fault, and no verdict. The end hook after it changes nothing.
+  const follows = faultRun(undefined, { qory: escalated() });
+  fs.writeFileSync(path.join(follows.root, 'fault.json'), broken);
+  assert.equal(rule(follows.run()), 'again');
+  fs.writeFileSync(path.join(follows.root, 'fault.json'), broken);
+  assert.equal(rule(follows.run()), 'again');
+  assert.equal(rule(follows.run()), 'done');
+  passes(follows.run());
+  assert.ok(fs.existsSync(path.join(follows.outbox, 'fault.json')));
+  assert.deepEqual(verdicts(follows.args), []);
+  assert.equal(fs.existsSync(path.join(follows.root, 'points.json')), false);
+  // A session that ends as "Points" after the second finding stores escalate: the end hook
+  // then finds it, and writes no fault.json.
+  const qory = escalated();
+  const points = faultRun(undefined, { qory });
+  fs.writeFileSync(path.join(points.root, 'fault.json'), broken);
+  assert.equal(points.run().status, 1);
+  fs.writeFileSync(path.join(points.root, 'fault.json'), broken);
+  assert.equal(points.run().status, 1);
+  write(points.root, 'points.json', [{ text: fixed, action: 'run_again' }]);
+  const { spawnSync } = require('node:child_process');
+  assert.equal(spawnSync(path.join(qory.bin, 'qory'), ['run', 'verdict', 'escalate', '--points',
+    path.join(points.root, 'points.json')]).status, 0);
+  const hook = points.run();
+  passes(hook);
+  assert.deepEqual(hook.lines, ['Checked fault.json: the run has points.json and stored ' +
+    'version 2 of verdict, so it has ended.']);
+  assert.equal(fs.existsSync(path.join(points.outbox, 'fault.json')), false);
+  assert.equal(verdicts(points.args).length, 1);
+});
+
+test('end: a registry that cannot load stops no fault.json from reaching the outbox', () => {
+  const plugin = corePlugin();
+  const skill = (name) => {
+    const folder = path.join(plugin, 'skills', name);
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, 'workflow-checks.cjs'),
+      'module.exports = () => ({ end: () => [] });\n');
+    return folder;
+  };
+  // Two checks at the end stop the load of the registry, with exit 3.
+  const trusted = trusting(skill('one'), skill('two'));
+  const reason = 'The run stopped at the push, because its format checks could not start.';
+  const { root, outbox, inputs } = faultRun(reason, { clean: true });
+  const run = () => call({ cwd: tmp, plugin: inRun(plugin), trusted, env: RUN_ENV },
+    ['end', root, '--inputs', inputs]);
+  const result = run();
+  passes(result);
+  assert.match(result.lines.at(-1), /^Checked fault\.json, so the run stops: /);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')),
+    { reason });
+  // Without fault.json, the registry still stops end with exit 3.
+  fs.rmSync(path.join(root, 'fault.json'));
+  fs.rmSync(path.join(outbox, 'fault.json'));
+  assert.equal(run().status, 3);
+});
+
+test('Failures: an exit 1 of the checks script ends as Points, with no fault.json', () => {
+  // The fault of "Failures" covers only a refusal, a script that cannot run, and exits 2 and 3.
+  const skill = (name) => fs.readFileSync(path.join(MODULES, 'software-factory', 'skills', name,
+    'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  for (const [name, text] of [
+    ['running-a-software-workflow', 'When `changes` exits with 2 or 3, end as "Failures" lists ' +
+      'for the checks script. With 1, end as "Points" lists, with "The run stopped at the ' +
+      'comparison of the criteria with the acceptance lock, because its format checks could ' +
+      'not load."'],
+    ['workflow-review-changes', 'With 1, start no member, and end as "Points" lists, with "The ' +
+      'run stopped at the start of the reviewers, because the disk has no room for their ' +
+      'copies of the working folder." With 2 or more, end as "Failures" lists for the checks ' +
+      'script.'],
+    ['workflow-verify-a-ticket', 'With 1, end as "Points" lists, with "The run stopped at the ' +
+      'matrix of the verification, because its format checks could not load." With another ' +
+      'status other than 0, end as "Failures" lists for the checks script.'],
+    ['workflow-verify-a-ticket', 'With 1, end as "Points" lists, with "The run stopped at the ' +
+      'check of the verification before its push, because the verification that the run ' +
+      'wrote breaks its format rules." With 2 or 3, end as "Failures" lists for the checks ' +
+      'script.'],
+  ]) {
+    assert.ok(skill(name).includes(text), `${name}: ${text}`);
+  }
 });
 
 test('The end: a workflow runs verdict passed, unless qory.workflow.judges is false', () => {
@@ -11644,7 +12552,11 @@ test('end-gate reads the lists from inputs.json of the harness home, else the re
   const home = (text) => {
     const folder = path.join(tmp, `harness-home-${++folders}`);
     fs.mkdirSync(folder);
-    if (text !== undefined) fs.writeFileSync(path.join(folder, 'inputs.json'), text);
+    // qory writes outputs.json beside each inputs.json.
+    if (text !== undefined) {
+      fs.writeFileSync(path.join(folder, 'inputs.json'), text);
+      fs.writeFileSync(path.join(folder, 'outputs.json'), '[]');
+    }
     return folder;
   };
   const removed = JSON.stringify({ qory: { harness_extensions: factory(REMOVE_BILLING) } });
@@ -11685,7 +12597,7 @@ test('end-gate runs no check in the session of a hook\'s agent', (t) => {
   const envWith = (qory) => {
     const home = path.join(tmp, `hook-home-${++folders}`);
     fs.mkdirSync(home);
-    fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory }));
+    composed.writeInputs(path.join(home, 'inputs.json'), { qory });
     const env = { ...RUN_ENV, QORY_HARNESS_HOME: home };
     delete env.CLAUDE_PROJECT_DIR;
     return env;
@@ -11712,6 +12624,197 @@ test('end-gate runs no check in the session of a hook\'s agent', (t) => {
     assert.equal(ran.status, 0, `${name}: ${ran.stdout}${ran.stderr}`);
     assert.equal(`${ran.stdout}${ran.stderr}`, '', name);
   }
+});
+
+test('end-gate writes fault.json when the end check crashes, or exits 2 or 3', () => {
+  const { check } = require(path.join(MODULES, 'core', 'hooks', 'end-gate.cjs'));
+  const { readFault } = require(path.join(path.dirname(SCRIPT), 'lib/outbox.cjs'));
+  // gateWith runs the end gate of a home whose checks.cjs is script, none for null, with an
+  // inputs.json that has qory.outbox unless outbox is false.
+  const gateWith = (script, outbox = true) => {
+    const home = path.join(tmp, `gate-home-${++folders}`);
+    const running = path.join(home, 'modules', 'core', 'skills', 'running-a-workflow');
+    fs.mkdirSync(running, { recursive: true });
+    if (script !== null) fs.writeFileSync(path.join(running, 'checks.cjs'), script);
+    const box = path.join(home, '.qory', 'outbox');
+    fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run-1',
+      ...(outbox ? { outbox: box } : {}) } }));
+    const run = () => check({ cwd: tmp, script: path.join(home, 'hooks', 'end-gate.cjs'),
+      env: { ...process.env, QORY_HARNESS_HOME: home } });
+    return { run, box, file: path.join(box, 'fault.json') };
+  };
+  const wrote = 'Wrote fault.json to the outbox folder, so the run stops as a fault of the ' +
+    'harness.';
+  const start = 'The run stopped at the end check, because ';
+  for (const [script, status, cause] of [
+    ['exports.main = () => { throw new Error(\'boom\\nsecond line\'); };\n', 4,
+      'its script crashed with the error boom.'],
+    [null, 4, /^its script crashed with the error Cannot find module '.*checks\.cjs'/],
+    ['exports.main = () => 2;\n', 2, 'its script got arguments that it does not take.'],
+    ['exports.main = () => { console.log(\'Name a file that exists.\'); return 3; };\n', 3,
+      'its script could not read an input, and printed: Name a file that exists.'],
+    ['exports.main = () => 3;\n', 3, 'its script could not read an input.'],
+  ]) {
+    const { run, file } = gateWith(script);
+    const result = run();
+    assert.equal(result.status, status, result.text);
+    assert.equal(result.text.split('\n').at(-1), wrote);
+    const { reason } = readFault(file);
+    assert.ok(reason.startsWith(start), reason);
+    if (typeof cause === 'string') assert.equal(reason.slice(start.length), cause);
+    else assert.match(reason.slice(start.length), cause);
+    // A second failed check keeps the fault.json of the first.
+    fs.writeFileSync(file, JSON.stringify({ reason: 'The run stopped at the push, because the ' +
+      'store failed.' }));
+    assert.doesNotMatch(run().text, /Wrote fault\.json/);
+    assert.equal(readFault(file).reason, 'The run stopped at the push, because the store failed.');
+  }
+  // With no qory.outbox, a link as the outbox folder, or a check that exits 0 or 1, the gate
+  // writes no fault.json, and the text is that of the check.
+  const bare = gateWith('exports.main = () => 2;\n', false);
+  assert.deepEqual(bare.run(), { status: 2, text: '' });
+  assert.equal(fs.existsSync(bare.file), false);
+  const linked = gateWith('exports.main = () => 3;\n');
+  fs.mkdirSync(`${linked.box}-real`, { recursive: true });
+  fs.symlinkSync(`${linked.box}-real`, linked.box);
+  assert.deepEqual(linked.run(), { status: 3, text: '' });
+  assert.equal(fs.existsSync(path.join(`${linked.box}-real`, 'fault.json')), false);
+  for (const status of [0, 1]) {
+    const { run, file } = gateWith(`exports.main = () => ${status};\n`);
+    assert.deepEqual(run(), { status, text: '' });
+    assert.equal(fs.existsSync(file), false);
+  }
+});
+
+test('end-gate writes no fault.json when end.json records a verdict of the session', (t) => {
+  if (fs.existsSync('/tmp/qory-artifacts')) {
+    t.skip('/tmp/qory-artifacts exists, so a run checks that folder');
+    return;
+  }
+  const { check } = require(path.join(MODULES, 'core', 'hooks', 'end-gate.cjs'));
+  // A session that ends through "Points": end fails three checks and stores escalate, and
+  // records its version for session 2 in end.json.
+  const qory = escalated();
+  qory.env = { ...qory.env, QORY_SESSION: '2' };
+  const ended = faultRun(undefined, { qory });
+  assert.equal(ended.run().status, 1);
+  assert.equal(ended.run().status, 1);
+  assert.match(ended.run().lines.at(-1), /so the run ends: .* escalate exited with 0/);
+  assert.equal(verdicts(ended.args).length, 1);
+  const counter = fs.readFileSync(path.join(ended.root, '.reports', 'end.json'), 'utf8');
+  assert.deepEqual(JSON.parse(counter).verdicts, { 2: 2 });
+  // gate runs the end gate of session in a checkout whose end.json is text, with a checks
+  // script that exits 3, and returns whether it wrote fault.json.
+  const gate = (session, text) => {
+    const home = path.join(tmp, `gate-home-${++folders}`);
+    const running = path.join(home, 'modules', 'core', 'skills', 'running-a-workflow');
+    fs.mkdirSync(running, { recursive: true });
+    fs.writeFileSync(path.join(running, 'checks.cjs'), 'exports.main = () => 3;\n');
+    const box = path.join(home, '.qory', 'outbox');
+    fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run-1',
+      outbox: box } }));
+    const work = path.join(tmp, `gate-work-${++folders}`);
+    fs.mkdirSync(path.join(work, '.git'), { recursive: true });
+    fs.mkdirSync(path.join(work, '.qory', 'artifacts', '.reports'), { recursive: true });
+    fs.writeFileSync(path.join(work, '.qory', 'artifacts', '.reports', 'end.json'), text);
+    const env = { ...process.env, QORY_HARNESS_HOME: home, QORY_SESSION: session };
+    delete env.CLAUDE_PROJECT_DIR;
+    delete env.QORY_RUN_ID;
+    if (session === null) delete env.QORY_SESSION;
+    const result = check({ cwd: work, script: path.join(home, 'hooks', 'end-gate.cjs'), env });
+    assert.equal(result.status, 3);
+    return fs.existsSync(path.join(box, 'fault.json'));
+  };
+  assert.equal(gate('2', counter), false);
+  // Another session, a session that only saw the version of another one, no QORY_SESSION,
+  // and an end.json that cannot be read: the gate writes fault.json.
+  assert.equal(gate('3', counter), true);
+  assert.equal(gate('2', JSON.stringify({ failures: 0, verdicts: { 1: 2, 2: 2 } })), true);
+  assert.equal(gate(null, counter), true);
+  assert.equal(gate('2', '{'), true);
+});
+
+// With a checks script that cannot load, or one that exits 3 at every call, the session follows
+// "Failures": it writes fault.json, its end call is no stop, so it ends through "Points" and runs
+// escalate itself. No end call stores end.json, so only points.json shows that end.
+test('end-gate writes no fault.json after the session ended through Points itself', (t) => {
+  if (fs.existsSync('/tmp/qory-artifacts')) {
+    t.skip('/tmp/qory-artifacts exists, so a run checks that folder');
+    return;
+  }
+  const { spawnSync } = require('node:child_process');
+  const { check } = require(path.join(MODULES, 'core', 'hooks', 'end-gate.cjs'));
+  const rule = failuresRule();
+  const reason = 'The run stopped at the push, because its format checks could not start: ' +
+    'a file of the script is missing.';
+  const point = [{ text: reason, action: 'run_again' }];
+  // gateHome makes a harness home whose checks.cjs is script, with an outbox in inputs.json, and
+  // a checkout with an artifact folder. gate runs the end gate there with the status status.
+  const gateHome = (script, status) => {
+    const home = path.join(tmp, `gate-home-${++folders}`);
+    const running = path.join(home, 'modules', 'core', 'skills', 'running-a-workflow');
+    fs.mkdirSync(running, { recursive: true });
+    const checks = path.join(running, 'checks.cjs');
+    fs.writeFileSync(checks, script);
+    const box = path.join(home, '.qory', 'outbox');
+    const inputs = path.join(home, 'inputs.json');
+    fs.writeFileSync(inputs, JSON.stringify({ qory: { run_id: 'run-1', outbox: box } }));
+    const work = path.join(tmp, `gate-work-${++folders}`);
+    fs.mkdirSync(path.join(work, '.git'), { recursive: true });
+    const root = path.join(work, '.qory', 'artifacts');
+    fs.mkdirSync(path.join(root, '.reports'), { recursive: true });
+    const qory = escalated();
+    const env = { ...qory.env, QORY_HARNESS_HOME: home, QORY_SESSION: '2' };
+    delete env.CLAUDE_PROJECT_DIR;
+    delete env.QORY_RUN_ID;
+    const gate = () => {
+      const result = check({ cwd: work, script: path.join(home, 'hooks', 'end-gate.cjs'), env });
+      assert.equal(result.status, status, result.text);
+      return result;
+    };
+    const fault = () => fs.existsSync(path.join(box, 'fault.json'));
+    // points runs the steps of "Points": points.json with the line of the stop, and escalate.
+    const points = () => {
+      write(root, 'points.json', point);
+      assert.equal(spawnSync(path.join(qory.bin, 'qory'), ['run', 'verdict', 'escalate',
+        '--points', path.join(root, 'points.json')]).status, 0);
+    };
+    return { root, checks, inputs, work, env, args: qory.args, gate, fault, points };
+  };
+  for (const [script, status] of [
+    ['throw new Error("Cannot find module \'./lib/base.cjs\'");\n', 4],
+    ['exports.main = () => { console.log("Name a file that exists."); return 3; };\n' +
+      'if (require.main === module) process.exitCode = exports.main();\n', 3],
+  ]) {
+    const run = gateHome(script, status);
+    write(run.root, 'fault.json', { reason });
+    const own = spawnSync(process.execPath, [run.checks, 'end', run.root, '--inputs', run.inputs],
+      { cwd: run.work, env: run.env, encoding: 'utf8' });
+    const lines = `${own.stdout}${own.stderr}`.split('\n').filter(Boolean);
+    assert.equal(rule({ status: own.status, lines }), 'points', `${own.status} ${lines.at(-1)}`);
+    run.points();
+    assert.doesNotMatch(run.gate().text, /Wrote fault\.json/);
+    assert.equal(run.fault(), false);
+    assert.equal(verdicts(run.args).length, 1);
+    assert.equal(fs.existsSync(path.join(run.root, '.reports', 'end.json')), false);
+  }
+  // A points.json that end marks as left from an earlier session is no end of this session: the
+  // gate writes fault.json. The same bytes written again by this session are its points.json.
+  const left = gateHome('exports.main = () => 3;\n', 3);
+  write(left.root, 'points.json', point);
+  older(left.root);
+  write(left.root, path.join('.reports', 'end.json'), { failures: 0, verdicts: { 1: 5 },
+    left: pointsMark(left.root) });
+  assert.match(left.gate().text, /Wrote fault\.json/);
+  assert.equal(left.fault(), true);
+  const again = gateHome('exports.main = () => 3;\n', 3);
+  write(again.root, 'points.json', point);
+  older(again.root);
+  write(again.root, path.join('.reports', 'end.json'), { failures: 0, verdicts: { 1: 5 },
+    left: pointsMark(again.root) });
+  again.points();
+  assert.doesNotMatch(again.gate().text, /Wrote fault\.json/);
+  assert.equal(again.fault(), false);
 });
 
 test('each end-gate adapter turns the end check into what its runtime reads', (t) => {
@@ -11867,7 +12970,7 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
     'cd /tmp/qory-artifacts/.reports', `${checks} report a .reports/a-1.md; rm .reports/end.json`,
     `node /tmp/fake/running-a-workflow/checks.cjs report a .reports/a-1.md`,
     `${checks} report a $(rm .reports/end.json)`]) {
-    assert.match(denied('shell', { command }), /^Write to \.reports\/ only through checks\.cjs\.\n/,
+    assert.match(denied('shell', { command }), SHELL_FIRST,
       command);
   }
   for (const command of [`${checks} report spec-reviewer /tmp/qory-artifacts/.reports/spec-reviewer-1.md`,
@@ -11905,7 +13008,7 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
     `node ${copy}/{checks,a}.cjs report a .reports/a-1.md`,
     `node ${copy}/[a]/checks.cjs report a .reports/a-1.md`]) {
     assert.match(denied('shell', { command }),
-      /^Write to \.reports\/ only through checks\.cjs\.\n/, command);
+      SHELL_FIRST, command);
   }
   const named = `node ${copy}/checks.cjs report a .reports/a-1.md \${QORY_RUN_ID}`;
   assert.equal(denied('shell', { command: named }), null);
@@ -11918,7 +13021,7 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
   }
   for (const tail of ['"x"(e:touch x:)', '"${x:=a}"']) {
     const command = `node ${copy}/checks.cjs report a .reports/a-1.md ${tail}`;
-    assert.match(denied('shell', { command }), /^Write to \.reports\/ only through checks\.cjs\.\n/,
+    assert.match(denied('shell', { command }), SHELL_FIRST,
       tail);
   }
   // Outside a run, and for any other tool, it denies nothing.
@@ -11937,7 +13040,6 @@ test('reports-guard denies a shell command that reaches .reports through a glob,
   for (const file of ['.reports/starts.json', 'a.md', 'src/b.md']) fs.writeFileSync(path.join(cwd, file), '{}');
   const shell = (command, from = cwd) => decide({ kind: 'shell', args: { command }, env: { ...env, HOME: cwd }, script,
     cwd: from });
-  const first = /^Leave \.reports\/ to checks\.cjs, and name other files with no `\$`, backtick, eval or glob\.\n/;
   for (const [command, part] of [
     ['cat .rep*/starts.json', 'The glob .rep*/starts.json matches .reports/starts.json.'],
     ['rm .r?ports/starts.json', 'The glob .r?ports/starts.json matches .reports/starts.json.'],
@@ -11959,8 +13061,8 @@ test('reports-guard denies a shell command that reaches .reports through a glob,
     ['cat ~/.rep*/starts.json', `The glob ~/.rep*/starts.json matches ${cwd}/.reports/starts.json.`],
   ]) {
     const reason = shell(command);
-    assert.match(reason || '', first, command);
-    assert.equal(reason.slice(reason.indexOf('\n') + 1), part, command);
+    assert.ok((reason || '').startsWith(HIDDEN_REASON), command);
+    assert.equal(reason.slice(HIDDEN_REASON.length), part, command);
     assert.ok(reason.split('\n')[0].length <= 100, command);
   }
   // ~+ reads as the working folder, ~- as OLDPWD, and a glob after another ~name is denied.
@@ -11995,7 +13097,7 @@ test('reports-guard denies a shell command that reaches .reports through a glob,
   }
   // The literal check keeps its reason.
   assert.match(shell('rm .reports/starts.json'),
-    /^Write to \.reports\/ only through checks\.cjs\.\n/);
+    SHELL_FIRST);
   // zsh reads a group in a word as a glob, with | between its alternatives, and a group at the
   // end of a word can be a qualifier.
   for (const command of ['cat .(r|x)eports/starts.json', 'cat (.r|.x)eports/starts.json',
@@ -12162,22 +13264,22 @@ test('each reports-guard adapter writes the deny of its runtime', () => {
   const file = '/tmp/qory-artifacts/.reports/end.json';
   const command = `rm ${file}`;
   assert.equal(guard('gemini', { tool_name: 'write_file', tool_input: { file_path: file } }).decision, 'deny');
-  assert.match(guard('gemini', { tool_name: 'run_shell_command', tool_input: { command } }).reason, /^Write to \.reports\/ only through/);
+  assert.match(guard('gemini', { tool_name: 'run_shell_command', tool_input: { command } }).reason, SHELL_FIRST);
   assert.deepEqual(guard('gemini', { tool_name: 'read_file', tool_input: { file_path: file } }), {});
   assert.equal(guard('copilot', { toolName: 'edit', toolArgs: JSON.stringify({ path: file }) }).permissionDecision, 'deny');
   assert.equal(guard('copilot', { toolName: 'apply_patch', toolArgs: `*** Update File: ${file}\n` }).permissionDecision, 'deny');
-  assert.match(guard('copilot', { toolName: 'bash', toolArgs: JSON.stringify({ command }) }).permissionDecisionReason, /^Write to \.reports\/ only through/);
+  assert.match(guard('copilot', { toolName: 'bash', toolArgs: JSON.stringify({ command }) }).permissionDecisionReason, SHELL_FIRST);
   assert.deepEqual(guard('copilot', { toolName: 'bash', toolArgs: JSON.stringify({ command: 'ls' }) }), {});
   // write_bash types text into a running shell: each string argument counts as a command.
   for (const toolName of ['write_bash', 'write_powershell']) {
     assert.match(guard('copilot', { toolName, toolArgs: JSON.stringify({ shellId: '1', input: `${command}\n` }) })
-      .permissionDecisionReason, /^Write to \.reports\/ only through/);
+      .permissionDecisionReason, SHELL_FIRST);
     assert.deepEqual(guard('copilot', { toolName, toolArgs: JSON.stringify({ shellId: '1', input: 'ls\n' }) }), {});
   }
   assert.equal(guard('cursor', { hook_event_name: 'preToolUse', tool_name: 'Write', tool_input: { file_path: file } }).permission, 'deny');
   const shell = guard('cursor', { hook_event_name: 'beforeShellExecution', command });
   assert.equal(shell.permission, 'deny');
-  assert.match(shell.agent_message, /^Write to \.reports\/ only through/);
+  assert.match(shell.agent_message, SHELL_FIRST);
   assert.equal(guard('cursor', { hook_event_name: 'preToolUse', tool_name: 'Write', tool_input: { file_path: '/w/a.md' } }),
     null);
   // Each adapter passes the working folder of the call from its input, from which a glob expands.
@@ -12207,7 +13309,7 @@ test('each reports-guard adapter writes the deny of its runtime', () => {
   }
   for (const command of ['npm test', 'git status', 'ls src']) assert.doesNotMatch(command, matcher, command);
   assert.match(guard('cursor', { hook_event_name: 'beforeShellExecution', command: 'cat $d/.rx' }).agent_message,
-    /^Leave \.reports\/ to checks\.cjs/);
+    HIDDEN_FIRST);
   assert.equal(guard('cursor', { hook_event_name: 'beforeShellExecution', command: 'ls *.md' }), null);
   assert.equal(guard('cursor', { hook_event_name: 'beforeShellExecution', command: 'grep -n "foo$" src/b.rs' }), null);
 });
@@ -12701,6 +13803,11 @@ test('end: each point of end states what failed, why, and another round as the s
     'reviewer break their format rules, so the run could not use that work, and another round ' +
     'starts them again.');
   assert.match(end.REPORT_NONE(many), /, the agent number 4 reviewer and 7 more agents returned/);
+});
+
+test('end: the point of a setup that gave no usable outputs passes the check of points', () => {
+  const { OUTBOX_SETUP } = require(path.join(path.dirname(SCRIPT), 'lib', 'end.cjs'));
+  passes(checkPoints([{ text: OUTBOX_SETUP, action: 'run_again' }]));
 });
 
 test('end --offline: at most 20 points, with one point of end in place of its others', () => {
@@ -13392,7 +14499,7 @@ test('core alone: fixes prints the points of a verdict as with every module', ()
   const qory = showing({ run: { id: 'run-2', number: 2 }, stage: { id: SHAPE }, verdict: CHANGES });
   const versions = [...Array(9)].map((_, at) => [`av_${at + 1}`, SHAPE]);
   const result = call({ cwd: tmp, plugin, env: qory.env, artifacts: [pulled(versions)] }, ['fixes']);
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, 0, result.out);
   assert.deepEqual(result.lines, [`Fix first: ${END_FAILED}`, 'Checked the newest verdict of the ' +
     'work item: changes-requested, so the round fixes 1 point first.']);
 });
@@ -13426,11 +14533,12 @@ const LIST_CHANGES = { remove_kinds: ['a text that the product shows'],
 
 // inputsFile writes the inputs.json of a run, {"qory": {"harness_extensions":
 // {"software-factory": changes}}}, to a new file and returns its path, or writes text when
-// changes is a string.
+// changes is a string, with outputs.json [] beside it, as qory writes it.
 function inputsFile(changes) {
   const file = path.join(fs.mkdtempSync(path.join(tmp, 'in-')), 'inputs.json');
   fs.writeFileSync(file, typeof changes === 'string' ? changes
     : JSON.stringify({ qory: { harness_extensions: { 'software-factory': changes } } }));
+  fs.writeFileSync(path.join(path.dirname(file), 'outputs.json'), '[]');
   return file;
 }
 const REMOVE_BILLING = { remove_sensitive_areas: ['billing'] };

@@ -19,6 +19,10 @@ When your runtime offers no way to load a skill, read each `SKILL.md` where your
 lists it. When one of the three cannot be loaded, push nothing and end with "The run could
 not load the rules it needs, so it pushed no build plan."
 
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill: put `running-a-workflow` in place of the last name of the folder that your runtime
+states for this skill.
+
 Give the line "Working folder: read" at each start of the code explorer, the planner, the
 plan reviewer and the questions writer, whatever its reason: the checkout is the target also
 of a run whose input file has no `target`.
@@ -34,8 +38,7 @@ of a run whose input file has no `target`.
 2. Run `step begin` for the step `plan` of the workflow `plan-the-build`, as "The build
    ledger" lists. Its files are the `acceptance-criteria.json` of the target version,
    `<folder>/acceptance-criteria/main/v<T>/acceptance-criteria.json`, and, when the work
-   item has one, the `spec.md` that the pull wrote, the `SKILL.md` of this skill and the
-   agent file of ${qory:agents/planner}. `<T>` is the `target` of
+   item has one, the `spec.md` that the pull wrote. `<T>` is the `target` of
    `.qory/build/changes.json` in the working folder, which `changes` wrote: the criteria
    version that the checks script reads the build plan against. After the line "Full run:",
    that file has no `target`, and `<T>` is the largest `number` of the versions of
@@ -92,8 +95,10 @@ of a run whose input file has no `target`.
    <qory> artifact push build-plan <folder>/build-plan.md
    ```
 
-8. Run `step end plan done`, as "The build ledger" lists, with the planner's last report
-   and the version that the push stored.
+8. Run `step end plan done`, as "The build ledger" lists, with the planner's last report,
+   the version that the push stored, and one `--attempt <agent>,planner,thinking` per start
+   of the planner, the last 3 when it started more than 3 times. `<agent>` is the name of
+   ${qory:agents/planner} without the prefix of the runtime, such as `build-planner`.
 9. Do "The end".
 
 ## The revert of a Fast track attempt

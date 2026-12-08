@@ -18,7 +18,7 @@ jobs:
   check:
     name: scripts/check.sh
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       # qory's commit to build. v0.13.0, the newest release, refuses the `workflows`
       # key in stacks/software/qory-stack.yaml, the `push_checks` key in
@@ -56,15 +56,18 @@ jobs:
       # software factory under modules/software-factory/plugins/, and leaves such a module out
       # of the copy of the module above it. Its push check writes stage.json with the work
       # item's stage, which running-a-software-workflow/lib/criteria-locked.cjs reads.
+      # It writes outputs.json beside each inputs.json, reads fault.json of the outbox, allows
+      # the check writer's three listing and search forms, and takes audience on an artifact
+      # type of process.yaml.
       # Move to a release when one has them.
-      QORY_COMMIT: d5a9b169b05abf722f043d3d6c139d70271d658e
+      QORY_COMMIT: 86a40e85afa3b486b870ccbf5507d47c1c2f0141
       # qory's commit that the tests read the contract files from, such as
       # contracts/harness/v1/review-report.schema.json, and scripts/check.sh compares the
       # primitives, verification and acceptance-criteria files with. It is the commit of
       # QORY_COMMIT, on qory's main branch. The step "Fetch qory's contracts" sets
       # QORY_SOURCE to the folder of that commit.
       # scripts/findings.test.js reads this pin to name the commit in its error.
-      QORY_CONTRACTS_COMMIT: d5a9b169b05abf722f043d3d6c139d70271d658e
+      QORY_CONTRACTS_COMMIT: 86a40e85afa3b486b870ccbf5507d47c1c2f0141
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

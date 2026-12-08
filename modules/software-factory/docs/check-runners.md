@@ -40,7 +40,7 @@ commands of the rows; a session runs every other tool as before.
 
 `step begin`, `step end` and `resume` lock `.reports/build-ledger.json.lock` and
 `.reports/ledger.json.lock` of one artifact folder
-(`modules/core/skills/running-a-workflow/verbs/ledger.cjs:32-37`). Calls in two artifact
+(`modules/core/skills/running-a-workflow/verbs/ledger.cjs:37-42`). Calls in two artifact
 folders share no lock. The push check of the build ledger compares each stored row except
 its `replays` (`skills/running-a-software-workflow/types/build-ledger.cjs:158`), so a push
 from one folder can lose a `replays` count that the other folder pushed, and no check
@@ -48,7 +48,7 @@ stops it.
 
 `step begin` and `step end done` list changed files with a `git status` that applies the
 `ignore` setting of each submodule, so they miss a change that the setting hides
-(`skills/running-a-software-workflow/lib/ledger.cjs:118-133`, `:189`, `:333`). `scope`
+(`skills/running-a-software-workflow/lib/ledger.cjs:118-133`, `:190`, `:349`). `scope`
 runs `git status` with `--ignore-submodules=none` and finds such a change
 (`skills/running-a-software-workflow/lib/git.cjs:180-183`).
 
@@ -97,13 +97,13 @@ it can write has a change that no commit contains.
 
 The sessions it checks:
 
-- `qory.outputs` of `inputs.json` has an output of type `pull-request`, and `qory` has
-  none of `review`, `review_session` and `hook_session`
-  (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:34-38`).
-- On the standard track these are the Build sessions of `triage-review`,
-  `plan-the-build`, `write-acceptance-checks` and `implement-changes`
-  (`process.yaml:89-104`). Not checked: which fast-track sessions match, since that
-  depends on the members that qory writes.
+- `outputs.json`, beside `inputs.json`, has an output of type `pull-request`, and `qory` of
+  `inputs.json` has none of `review`, `review_session` and `hook_session`
+  (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:34-38`, `:106-109`).
+- These are the Build sessions of `triage-review` on both tracks, and of
+  `plan-the-build`, `write-acceptance-checks` and `implement-changes` on the standard
+  track (`process.yaml:88-102`). Not checked: which other fast-track sessions match, since
+  that depends on the members that qory writes.
 - With no `inputs.json`, in another stage, or with a stack of core alone, it finds
   nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
@@ -114,7 +114,7 @@ The changes that count:
 - It reads each entry of `qory.start_commits` with an absolute path, except a read target
   (`read_only: true`) and a folder that the session cannot write, such as the read-only
   checkout of a review. Two entries in one checkout count as one
-  (`skills/running-a-software-workflow/lib/uncommitted.cjs:40-49`, `:109-120`).
+  (`skills/running-a-software-workflow/lib/uncommitted.cjs:40-49`, `:112-123`).
 - A change is a path that `git status` lists, outside `.qory/`: a tracked, staged or
   untracked file that git does not ignore, or a submodule whose commit or files changed,
   whatever its `ignore` setting (`skills/running-a-software-workflow/lib/git.cjs:169-199`).
@@ -134,11 +134,11 @@ The finding and the count:
   `skills/running-a-software-workflow/lib/secrets.cjs:198-200`).
 - `.reports/uncommitted.json` counts the end checks that found a change. The count starts
   again at the first check after one that passed, and is at most the failed checks since
-  then (`skills/running-a-software-workflow/lib/uncommitted.cjs:123-127`).
+  then (`skills/running-a-software-workflow/lib/uncommitted.cjs:126-130`).
 - Its point is `The Build session ended <n> times with changes it did not commit, so the
   suite and the review could not check them.` At the third failed end check, the run ends
   with the verdict escalate
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:25`, `:351-353`).
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:28`, `:557-570`).
 
 ## The verb revert-attempt
 
@@ -146,10 +146,10 @@ With `--inputs`, `revert-attempt` first reads `qory.branch_base`, and exits 3 wh
 no full commit id and tree id, also with `--due`
 (`skills/running-a-software-workflow/lib/start.cjs:146-151`). Off the fast track, it exits
 3 when `.reports/build-ledger.json` breaks its schema
-(`skills/running-a-software-workflow/lib/report-build.cjs:67-77`). When the checkout lacks
+(`skills/running-a-software-workflow/lib/report-build.cjs:74-84`). When the checkout lacks
 the commit of `qory.branch_base`, it exits 3 with "Report to a member: the checkout lacks
 the commit where the work branch was cut."
-(`skills/running-a-software-workflow/verbs/revert-attempt.cjs:209-213`).
+(`skills/running-a-software-workflow/verbs/revert-attempt.cjs:205-209`).
 
 ## The proof of the fast track
 
@@ -226,7 +226,7 @@ no full commit id, or when a git call that compares the files with that commit f
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
-records (`skills/running-a-software-workflow/lib/report-build.cjs:342-389`):
+records (`skills/running-a-software-workflow/lib/report-build.cjs:384-432`):
 
 - `## Summary`: `Commit: <HEAD>. Review rounds: <N>. Ready for review.`, where `<N>` is
   the highest round number.
@@ -236,17 +236,17 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:342-389`):
   `done`, or `None.`.
 - `## Review rounds`: the rounds of the previous report whose number is below the current
   round, then the current round. With no `open-findings.json`, every round of the previous
-  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:345-351`).
+  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:387-393`).
 
 A list `Left out:` in the report of a ledger row ends at the next line that starts with `#`.
 A line after its items that is no item makes the list unreadable, and `## Left out` then
 shows a placeholder line for that row and none of the items of that list
-(`skills/running-a-software-workflow/lib/report-build.cjs:200-216`, `:327-339`).
+(`skills/running-a-software-workflow/lib/report-build.cjs:207-223`, `:368-381`).
 
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed
-(`skills/running-a-software-workflow/verbs/report-build.cjs:169-185`,
-`modules/core/skills/running-a-workflow/lib/outbox.cjs:125-136`).
+(`skills/running-a-software-workflow/verbs/report-build.cjs:173-189`,
+`modules/core/skills/running-a-workflow/lib/outbox.cjs:149-160`).
 
 ## The verb matrix
 

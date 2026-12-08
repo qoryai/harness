@@ -92,12 +92,31 @@
 // session outside a run. With no home, or an inputs.json without run_id, they exit 3.
 //
 // end takes the artifact folder as its argument, and does nothing outside a run, when the
-// harness home has no inputs.json, or when the folder does not exist. With points.json, it runs
-// `work-item show` for the run's id and `artifact pull verdict`, and when the pulled index.json
-// lists a version of verdict that this run wrote, other than passed, the run has ended: end
-// only compares each draft that the verdict must match, such as the track of proposal.md,
-// with that verdict. Beside a verdict passed, points.json is left from an earlier step: end
-// ignores it and keeps none of its points. Else, when the folder has `points.json` and no
+// harness home has no inputs.json, or when the folder does not exist. When the folder has
+// fault.json and qory.outbox of the file of --inputs is an absolute path, the session stopped
+// on a fault of the platform: end checks only that file, {"reason": "<one line of 1 to 500
+// characters>"} with no other member, writes it to the outbox folder of qory.outbox, runs no
+// verdict and exits 0. A fault.json in another form is a finding, until the third check, which
+// writes a fixed reason and exits 0. Beside points.json and a stored verdict of the session
+// other than passed, the run has ended, and end writes no fault.json. When outputs.json beside
+// the file of --inputs is missing, cannot be read or is not a list of outputs, and qory.outbox
+// is a folder that end can write to, end writes fault.json there, runs no verdict and exits 0.
+// The end gate writes it too when end itself crashes or exits 2 or 3, unless .reports/end.json
+// records a verdict of the session. An inputs file that is no JSON object, or a qory.outbox
+// that is no such folder, is a finding as any other: the run still escalates. With points.json,
+// and in every call when QORY_SESSION is set, it runs `work-item show` for the run's id and
+// `artifact pull verdict`. The verdict of the session is the newest version in the pulled
+// index.json that this run wrote. With QORY_SESSION, end records in `.reports/end.json`, under
+// verdicts, the newest version of the run that it found for the session, also after it runs
+// escalate, with one more pull and no second work-item show, and counts no version at or below
+// one that it recorded for another session. A lookup that fails is then a finding. When
+// the verdict of the session is other than passed, the run has ended: end only compares each
+// draft that the verdict must match, such as the track of proposal.md, with that verdict.
+// Beside a verdict passed of the session, points.json is left from an earlier step: end
+// ignores it and keeps none of its points, and with QORY_SESSION records its sha256 and time
+// under left of end.json, so that a later session ignores it while it is unchanged. When the
+// outbox folder takes no fault.json of the session, end writes its reason as the one point of
+// points.json and runs escalate. Else, when the folder has `points.json` and no
 // report `<agent>-<n>.md` under `.reports/` and no draft at the top of the folder is newer
 // than it, the run ended on a failure: end checks points.json as check does, and when it
 // passes, runs
@@ -318,10 +337,13 @@
 // Exit status: 0 with no finding, 1 with findings, 2 for wrong arguments (usage on stderr),
 // 3 when an input is missing or unreadable, such as a file that is not valid JSON. starts
 // exits 1 when the next start would pass the limit. panel exits 1 when no member fits on
-// the disk. end exits 1 while the session must go on, and 0 when it may end. fixes exits 1
-// when it prints a point. lock exits 1 when it locks nothing, and lock --verify when a
-// listed file changed. step and resume exit 4 when they crash, a fault of the registry
-// included, with the fix and the error on stderr, as `end --offline` does. Only end, fixes,
+// the disk. end exits 1 while the session must go on, and 0 when it may end. fixes exits 0
+// also when it prints a point. lock exits 1 when it locks nothing, and lock --verify when a
+// listed file changed. step end with no flag exits 0 when it only answers, such as with the
+// report file to review: it records nothing, and its last line is "Recorded nothing.". With a
+// fault, such as a change that no step kept, it exits 1. step and resume exit 4 when they
+// crash, a fault of the registry included, with the fix and the error on stderr, as
+// `end --offline` does. Only end, fixes,
 // lock, step and resume reach the network, through qory: lock pushes the lock, and lock
 // --verify pulls it in a run. Of the environment, the script passes PATH and the rest to
 // qory, step and resume read QORY_SESSION as the number of the session, lock and lock --verify

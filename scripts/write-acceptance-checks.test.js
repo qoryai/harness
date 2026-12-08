@@ -160,33 +160,103 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
   }
   assert.match(agent('check-reviewer'), /\ntools: Read, Grep, Glob, Skill, Write\n/);
   const writer = agent('acceptance-check-writer');
-  // The writer lists, searches and reads with Glob, Grep and Read, so its shell runs only the
-  // checks script.
-  assert.match(writer, /\ntools: Read, Grep, Glob, Skill, Write, Edit, Bash\n/);
-  says(section(writer, 'Guardrails'), 'You run no `ls`, `grep` or `find`, and list no links: you ' +
-    'list, search and read with Glob, Grep and Read.');
+  // Claude Code removes Glob and Grep from an agent that also lists Bash, so the writer lists
+  // no Glob or Grep. It reads with Read and lists and searches with three shell forms, which
+  // the allow list of qory for the check-writer session matches byte for byte.
+  assert.match(writer, /\ntools: Read, Skill, Write, Edit, Bash\n/);
+  const forms = ['ls -a <folder>', "find <folder> -name '<pattern>'",
+    'grep -r -n -I --exclude-from=$QORY_HARNESS_HOME/modules/core/skills/run-artifacts/' +
+      "secret-files.txt -- '<word>' <folder>"];
+  assert.deepEqual(fenced(section(writer, 'Guardrails')).split('\n'), forms);
+  says(section(writer, 'Guardrails'), 'and these three forms, which list a folder, find files ' +
+    'by name and search files for a word. Run one plain command in each call, with a folder of ' +
+    'the target as `<folder>`:');
+  says(section(writer, 'Guardrails'), 'These three forms replace each shell form that a skill ' +
+    'you load lists to list, search or read files, such as the forms of `run-artifacts` and ' +
+    '`exploring-code`. You read files with Read, and list no links.');
+  assert.doesNotMatch(writer, /\bGlob\b|\bGrep\b|You run no `ls`/);
+  // The file that the grep form reads keeps files with secrets out of a search.
+  assert.equal(read(ROOT, 'modules/core/skills/run-artifacts/secret-files.txt'), '.env*\n');
   assert.doesNotMatch(writer, /`find`[^.]*lists the links|the `find` of `exploring-code`/);
+  // run-artifacts gives the rules of a run; the commands are only those of "Guardrails".
+  says(writer, '${qory:skills/run-artifacts}, first: the rules of a run, because you have a ' +
+    'shell. You run only the commands that "Guardrails" lists, in place of the forms of that ' +
+    'skill.');
+  assert.doesNotMatch(writer, /the commands you may run/);
   // exploring-code, which the writer loads, keeps the shell forms for an agent without them.
   const explore = read(SOFTWARE, 'skills/exploring-code/SKILL.md');
+  says(explore, 'When your guardrails list the only shell forms that you run to list and ' +
+    'search files, use those forms in place of each shell form of both skills.');
   says(explore, 'An agent with Glob lists with Glob, also when it has a shell, and runs no ' +
-    '`ls`; with a shell it runs `find` only to list the links, as above. An agent with no ' +
-    'shell, or whose guardrails leave out this `find`, lists no links.');
+    '`ls` but the one of step 1 of "List a folder"; with a shell it runs `find` only to list ' +
+    'the links, as above. An agent with no shell, or whose guardrails leave out these `find` ' +
+    'forms, lists no links.');
   // The links are listed by every agent with a shell whose guardrails allow the find, so that
   // it never reads through one. The writer's guardrails name the only command it runs.
-  says(explore, 'With a shell, after the listing, list the links once in the working folder, ' +
-    'also when you have Glob, unless your guardrails name the only commands you run and this ' +
-    '`find` is not one of them:');
+  says(explore, 'With a shell, list the links before you read, also when you have Glob, ' +
+    'unless your guardrails name the only commands you run and these `find` forms are not ' +
+    'among them.');
   says(explore, 'An agent with Grep and Glob searches with Grep, `glob: "!.env*"`, also when it ' +
     'has a shell, and runs no `grep`, and no `find` to search.');
   for (const tool of ['Bash', 'Write', 'Edit']) {
     assert.match(writer, new RegExp(`\\nTool exception: ${tool}, because `), tool);
   }
   // The writer runs only run targeted, and writes only in the Files of its rows.
+  // Every listing and search keeps out dependencies, build output, .git and .qory, for any
+  // stack: the writer's three forms stay as qory's allow list has them, and the rule is in
+  // the guidance of both texts.
+  const rule = 'Start each search, and each listing below one level, at one source folder at ' +
+    'a time: never at `.` or at a folder that is or holds dependencies, build output, `.git` ' +
+    'or `.qory`.';
+  says(section(writer, 'Guardrails'), rule);
+  says(section(writer, 'Guardrails'), '`ls -a` lists one level, so give it `.` to see the top ' +
+    'of the working folder.');
+  says(section(explore, 'What to leave out'), rule);
+  says(section(explore, 'What to leave out'), 'This holds for every form you run on the ' +
+    'target, of any tool or skill.');
+  // No recursive form of exploring-code starts at the whole working folder.
+  for (const form of explore.matchAll(/`((?:grep -r|find) [^`]*)`/g)) {
+    assert.doesNotMatch(form[1], / \.(?: |$)/, form[1]);
+    if (!/-maxdepth 1 /.test(form[1])) assert.match(form[1], /<source folder>/, form[1]);
+  }
+  // The link forms list one level of a folder on the path, or every link of a source folder,
+  // and end as the find rule of qory's allow list for the session that writes the checks,
+  // `find * -name .git -prune -o -type l -print`.
+  assert.deepEqual(fenced(section(explore, "The target's files")).split('\n'), [
+    'find <folder> -maxdepth 1 -name .git -prune -o -type l -print',
+    'find <source folder> -name .git -prune -o -type l -print']);
+  says(section(explore, "The target's files"), 'Before you read a file, list the links one ' +
+    'level deep in each folder on its path, from the top of the working folder,');
+  assert.doesNotMatch(explore, /search the whole folder/);
   says(section(writer, 'Guardrails'), 'You run no command, except ' +
     '`<skill folder>/checks.cjs run targeted <path>... --inputs <path>`');
   says(section(writer, 'Guardrails'), 'below a folder of the check scope of that row, which is ' +
     'its Check path, and each folder of its Files that is the first folder of the Check path ' +
     'or lies below it');
+});
+
+// Claude Code removes Glob and Grep from an agent that also lists Bash, unless the session is
+// started with them named: in a run, the check writer listed all three, and its Glob call
+// failed with "No such tool available".
+test('no agent lists Bash together with Glob or Grep', () => {
+  const { moduleDirs } = require('./module-dirs.cjs');
+  let agents = 0;
+  for (const { folder } of moduleDirs(path.join(ROOT, 'modules'))) {
+    const dir = path.join(folder, 'agents');
+    if (!fs.existsSync(dir)) continue;
+    for (const file of fs.readdirSync(dir).filter((name) => name.endsWith('.md'))) {
+      const line = /^tools: (.*)$/m.exec(read(dir, file));
+      assert.ok(line, `${file} has no tools key`);
+      agents += 1;
+      const tools = line[1].split(/,\s*/);
+      if (!tools.includes('Bash')) continue;
+      for (const tool of ['Glob', 'Grep']) {
+        assert.ok(!tools.includes(tool), `Remove ${tool} from the tools key of ${file}: an ` +
+          'agent with Bash gets no Glob or Grep, so it lists and searches with its shell.');
+      }
+    }
+  }
+  assert.ok(agents > 30, `${agents} agents`);
 });
 
 test('the stack names the step manifest that qory runs before the session of Verify', () => {
@@ -437,12 +507,15 @@ exit 9
   git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Start');
   w.start = git(w.repo, w.env, 'rev-parse', 'HEAD');
   w.inputs = path.join(fresh('in'), 'inputs.json');
-  fs.writeFileSync(w.inputs, JSON.stringify({ qory: { harness_extensions: {},
-    start_commits: [{ path: w.repo, commit: w.start }], start_artifacts: w.artifacts } }));
-  // qory writes the same bytes to inputs.json of the harness home, which run locked reads in a
-  // run. The session starts from the plugin in that home; QORY_HARNESS_HOME is DECOY.
+  composed.writeInputs(w.inputs, { qory: { harness_extensions: {},
+    start_commits: [{ path: w.repo, commit: w.start }], start_artifacts: w.artifacts } });
+  // qory writes the same bytes to inputs.json and outputs.json of the harness home; run locked
+  // reads them in a run. The session starts from the plugin in that home; QORY_HARNESS_HOME is
+  // DECOY.
   w.home = fresh('harness');
   fs.copyFileSync(w.inputs, path.join(w.home, 'inputs.json'));
+  fs.copyFileSync(path.join(path.dirname(w.inputs), 'outputs.json'),
+    path.join(w.home, 'outputs.json'));
   return w;
 }
 
@@ -572,9 +645,7 @@ function begin(w, call, pass = 1) {
   const resumed = call('resume');
   assert.equal(resumed.status, 0, resumed.out);
   const files = [path.join(w.artifacts, 'acceptance-criteria/main/v1/acceptance-criteria.json'),
-    path.join(w.artifacts, 'build-plan/main/v1/build-plan.md'),
-    path.join(SOFTWARE, 'skills/workflow-write-acceptance-checks/SKILL.md'),
-    path.join(SOFTWARE, 'agents/acceptance-check-writer.md')];
+    path.join(w.artifacts, 'build-plan/main/v1/build-plan.md')];
   const begun = call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs', w.inputs,
     ...files);
   assert.equal(begun.status, 0, begun.out);
@@ -598,9 +669,11 @@ function lockChecks(w, call) {
 }
 
 // reviewFile runs the call of step end with no flag and returns its lines and the report file.
+// The call only answers, with exit 0, unless the checks are not committed yet, with exit 1.
 function reviewFile(w, call) {
   const named = call('step', 'end', 'checks', 'done');
-  assert.equal(named.status, 1, named.out);
+  assert.equal(named.status, named.lines[0] === 'Commit each change in the step, or undo it.'
+    ? 1 : 0, named.out);
   return { lines: named.lines,
     file: path.join(w.artifacts, /The report of this file is (\S+)\./.exec(named.out)[1]) };
 }
@@ -916,8 +989,8 @@ function startOf(w) {
   const start = fresh('start');
   fs.cpSync(w.store, start, { recursive: true });
   const inputs = path.join(fresh('in'), 'inputs.json');
-  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {},
-    start_commits: [{ path: w.repo, commit: w.start }], start_artifacts: start } }));
+  composed.writeInputs(inputs, { qory: { harness_extensions: {},
+    start_commits: [{ path: w.repo, commit: w.start }], start_artifacts: start } });
   return inputs;
 }
 

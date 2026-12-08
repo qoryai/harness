@@ -17,12 +17,17 @@
 //   returned at resume, crashed is the rows that a session of the same run started and left
 //   running, which resume of this session marked failed, id is the id of the new row, and
 //   inputs is the argument --inputs, or undefined;
-// - replay(io, row): whether a done row with the same inputs replays;
+// - replay(io, row, steps): whether a done row with the same inputs replays, where steps is
+//   the rows of the ledger;
+// - files(io, { id, workflow }): the files of the harness that rule the step id of workflow,
+//   such as its skill and the agent files of its roles, which the session may not be allowed
+//   to read: step begin adds their hashes to the inputs after the files that the call lists;
 // - model(io, agent): the model of a start of agent, which step end adds to each --attempt,
 //   or unknown;
 // - finish(io, { ledger, place, state, report, root, values }): at step end, { findings,
-//   members }, where report is the text of --report, or null when the call has none or it is
-//   too long, root is the artifact folder, and values has the values of flags by member;
+//   members, answer }, where report is the text of --report, or null when the call has none or
+//   it is too long, root is the artifact folder, and values has the values of flags by member.
+//   answer is true when the findings only answer the call, such as with the report to review;
 // - point(io, { ledger, root }): the point { text, action, fix } that step begin writes at
 //   the 101st row;
 // - pin(io, { inputs, artifacts }): at step begin, before any change, the io that point reads
@@ -310,10 +315,13 @@ function push(io, root, ledger, rows, verb) {
 }
 
 // inputs returns the SHA-256 of the JSON list of the SHA-256 of each file, in the order given,
+// then of each file of harnessFiles, the files of the harness that files of the hook returns,
 // then `note <id>` for each id of notes, sorted, so the order that qory prints counts for
-// nothing. Paths differ from one machine to the next, so only the bytes count. With no note,
-// the list is that of the files alone.
-function inputs(io, files, notes = []) {
+// nothing. Paths differ from one machine to the next, so only the bytes count. A file of
+// harnessFiles that cannot be read is left out, as the hook leaves out a missing one. With no
+// note, the list is that of the files alone.
+function inputs(io, files, notes = [], harnessFiles = []) {
+  const hash = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
   const hashes = files.map((file) => {
     let bytes;
     try {
@@ -322,8 +330,15 @@ function inputs(io, files, notes = []) {
       throw new Missing(`Name input files that exist and can be read.\n${quote(file)} cannot ` +
         'be read.');
     }
-    return crypto.createHash('sha256').update(bytes).digest('hex');
+    return hash(bytes);
   });
+  for (const file of harnessFiles) {
+    try {
+      hashes.push(hash(fs.readFileSync(file)));
+    } catch {
+      // Left out.
+    }
+  }
   const list = [...hashes, ...[...notes].sort().map((id) => `note ${id}`)];
   return crypto.createHash('sha256').update(JSON.stringify(list)).digest('hex');
 }
@@ -446,7 +461,8 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes, giv
     return { status: 1, findings: [], last: `End the step ${short(rows.steps[open].id, 22)}, ` +
       `row ${open + 1}, with step end, or run checks.cjs resume after a crash.` };
   }
-  const hash = inputs(io, files, notes || []);
+  const hash = inputs(io, files, notes || [], ledger.files ? ledger.files(io, { id, workflow })
+    : []);
   const top = highest(rows, id);
   // shortcut: a pass made while a note was open has no row with the inputs of the files alone,
   // so after all notes close no row matches, a new pass runs, and it fails with "the session
@@ -455,7 +471,8 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes, giv
   const same = notes && top && top.state === 'done' ? highest({ steps: rows.steps.filter((row) =>
     row.state === 'done' && row.inputs === hash) }, id) : null;
   const last = same || top;
-  if (last && last.state === 'done' && last.inputs === hash && ledger.replay(io, last)) {
+  if (last && last.state === 'done' && last.inputs === hash &&
+      ledger.replay(io, last, rows.steps)) {
     if (!mark.rows.includes(key(last)) && !mark.replayed.includes(key(last)) &&
         last.replays < MAX_REPLAYS) {
       last.replays += 1;
@@ -587,9 +604,10 @@ function failedReport(io, root, file, notes) {
   return report.text;
 }
 
-// end returns { status, findings, last }: 0 when it recorded the row, 1 with findings. A
-// failed step is always recorded: a report that cannot be read or is too long is left out, with
-// a line.
+// end returns { status, findings, last }: 0 when it recorded the row, 1 with findings. A call
+// with no flag whose findings finish marks as an answer records nothing and exits 0, with the
+// last line "Recorded nothing.". A failed step is always recorded: a report that cannot be read
+// or is too long is left out, with a line.
 function end(io, id, state, options) {
   const ledger = hook(io);
   const root = artifactFolder(io);
@@ -621,6 +639,11 @@ function endLocked(io, root, ledger, { id, state, options }) {
   const finish = ledger.finish(io, { ledger: rows, place, state, report: text,
     reported: options.report !== undefined, root, values: options.values });
   const findings = [...finish.findings, ...(state === 'failed' ? [] : notes)];
+  const flagged = options.report !== undefined || options.attempts.length ||
+    options.pushed.length || Object.keys(options.values).length;
+  if (findings.length && finish.answer === true && !flagged) {
+    return { status: 0, findings, last: 'Recorded nothing.' };
+  }
   if (findings.length) {
     return { status: 1, findings, last: `Checked the step ${id}: the ledger is unchanged.` };
   }
@@ -684,7 +707,8 @@ function endOptions(ledger, rest) {
     }
   }
   if (options.attempts.length > MAX_ATTEMPTS) {
-    return { wrong: `Give --attempt at most ${MAX_ATTEMPTS} times, once per agent start.` };
+    return { wrong: `Give --attempt at most ${MAX_ATTEMPTS} times: one per start of the step's ` +
+      `writer, for its last ${MAX_ATTEMPTS} starts.` };
   }
   if (options.pushed.length > MAX_PUSHED) {
     return { wrong: `Give --pushed at most ${MAX_PUSHED} times, once per version.` };

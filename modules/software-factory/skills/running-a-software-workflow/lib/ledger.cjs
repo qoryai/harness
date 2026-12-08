@@ -42,7 +42,7 @@ module.exports = (lib) => {
     'planned changes that are not built.';
   const FIX_ALL = 'Pick Accept as it is, or close this work item.';
   // The longest text of a point, as
-  // running-a-workflow (SKILL.md:231-242: "one line of 1 to 500 characters") lists.
+  // running-a-workflow (SKILL.md:255: "one line of 1 to 500 characters") lists.
   const POINT_TEXT = 500;
   const MORE = (m) => `and ${m} more, listed in the acceptance criteria of this work item.`;
   // A file name, which the check of a point refuses in its text: FILE_NAME of types/points.cjs.
@@ -86,6 +86,7 @@ module.exports = (lib) => {
       : 'or Reply: disputed: <why> '}to the report of ${id}.\n${cause}` };
   }
   const starts = require('./start.cjs')(lib);
+  const { stepFiles } = require('./step-files.cjs')(lib);
 
   // git runs git in the working folder of the session.
   function git(io, args) {
@@ -206,7 +207,8 @@ module.exports = (lib) => {
     // read for a fix that needs a change to the build plan.
     const severity = FINDING_STEP.test(String(id))
       ? { severity: severityOf(io, id, inputs) } : {};
-    if (top === base) return { findings: [], members: { base, ...severity } };
+    const since = id === 'revert' ? lastPoint(io) : {};
+    if (top === base) return { findings: [], members: { base, ...severity, ...since } };
     // A failed step after the base whose commit the head follows left that commit: the session
     // goes on from the base, so the line is the command that moves the checkout back to it.
     const failed = mine.slice(newest ? newest.place + 1 : 0).reverse()
@@ -224,6 +226,17 @@ module.exports = (lib) => {
     // A step id has at most 44 characters, fix: and 40, so the first line stays within 100.
     return { findings: [`Return the checkout to ${brief(base)}, ${where}.\nThe head ` +
       `${brief(top)} has a change that no step of this session made.`], members: {} };
+  }
+
+  // lastPoint returns { last_point } for a row revert: the highest id of a point of the newest
+  // feedback in the artifact folder of io, or {} when it has none. Ids only grow, and a version
+  // keeps each point of the version before it, so a point with a higher id was sorted after
+  // the revert (outsidePoints of lib/report-build.cjs).
+  function lastPoint(io) {
+    const context = new lib.Context(lib.artifactFolder(io), 'check', io.env && io.env.HOME);
+    const ids = lib.storedFeedback(context).points.map((point) => lib.pointNumber(point.id));
+    const most = Math.max(0, ...ids);
+    return most ? { last_point: `p${most}` } : {};
   }
 
   // reviewed returns { reviewer, file } of the step id, whose file a reviewer reviews, with the
@@ -275,9 +288,11 @@ module.exports = (lib) => {
     return { sha: sha256(JSON.stringify(sorted(data))), problems };
   }
 
-  // unpassed returns { findings, report, sha } of row: sha is the SHA-256 of its file, report the
-  // path of its report from root, the artifact folder, each null with no such file, and findings
-  // are those of a file with no valid report of its reviewer, or with a blocking finding.
+  // unpassed returns { findings, report, sha, answer } of row: sha is the SHA-256 of its file,
+  // report the path of its report from root, the artifact folder, each null with no such file,
+  // and findings are those of a file with no valid report of its reviewer, or with a blocking
+  // finding. answer is true when the findings only state the review to run or to fix: the file
+  // to review can be read.
   function unpassed(io, row, root) {
     // shortcut: any agent with a shell can write the report with a script, as for .reports, and
     // on Gemini CLI, Cursor and Copilot CLI any agent can; replace when qory runs these
@@ -304,7 +319,7 @@ module.exports = (lib) => {
       'report: its path has a link, or is not a regular file.' }]
       : reviewerFindings(path.join(root, report), reviewer).found
         .filter((one) => one.severity === 'blocking');
-    if (!blocking.length) return { findings: [], report, sha };
+    if (!blocking.length) return { findings: [], report, sha, answer: true };
     // A finding with no proof is the reader's: the report is missing or invalid.
     const line = blocking[0].proof === null
       ? `Start ${reviewer} on ${file}, then run step end ${row.id} done again.\n` +
@@ -312,13 +327,14 @@ module.exports = (lib) => {
       : `Fix the blocking findings on ${file}, then start ${reviewer} again.\n` +
         `${lib.plural(blocking.length, 'blocking finding')} in the report, such as: ` +
         blocking[0].point;
-    return { report, sha, findings: [`${line}\n${REPORT_LINE(report)}`] };
+    return { report, sha, answer: true, findings: [`${line}\n${REPORT_LINE(report)}`] };
   }
 
   // finish returns the commit and the reply of a done row, or the findings of edits outside the
   // step, of a list `Left out:` that leftOut cannot read, of a file its reviewer did not pass, of
   // a missing flag, of a fix of a finding or of a point with no reply, and of a fix of a point
-  // with the reply disputed. A failed row gets none of them.
+  // with the reply disputed. A failed row gets none of them. answer is true when the findings
+  // are only those of a missing flag and of the review to run or to fix.
   function finish(io, { ledger, place, state, report, reported, root, values }) {
     if (state === 'failed') return { findings: [], members: {} };
     const row = ledger.steps[place];
@@ -358,13 +374,15 @@ module.exports = (lib) => {
     } else if (reviewed(row.id) && !reported) {
       missing = `Give --report with the writer's last report to end ${row.id} as done.`;
     }
+    const faults = findings.length;
     if (missing) {
       findings.push(review.findings.length || !review.report ? missing
         : `${missing}\n${REPORT_LINE(review.report)}`);
     }
     findings.push(...review.findings);
-    return { findings, members: findings.length ? {}
-      : { commit: top, ...(answer.reply ? { reply: answer.reply } : {}) } };
+    return { findings, answer: findings.length > 0 && faults === 0 && review.answer === true,
+      members: findings.length ? {}
+        : { commit: top, ...(answer.reply ? { reply: answer.reply } : {}) } };
   }
 
   // firstSentence returns the first sentence of a criterion, with no full stop at its end, no
@@ -438,10 +456,19 @@ module.exports = (lib) => {
   // point returns the point of the 101st row. A criterion is not built when a deliverable of
   // the build plan that lists it has no done row at its highest pass, or when none lists it.
   // With no build plan or no criteria, the text and the fix count the deliverables of the
-  // ledger, the planned changes, instead, since no criterion was read. io is what pin returns,
-  // and planned reads the build plan with it.
+  // ledger, the planned changes, instead, since no criterion was read. Only the rows after the
+  // newest revert that counts, as standing of lib/feedback.cjs reads them, count: the revert
+  // took back the change of each row before it. io is what pin returns, and planned reads the
+  // build plan with it.
   function point(io, { ledger, root }) {
-    const top = (id) => ledger.steps.filter((row) => row.id === id)
+    let at = null;
+    try {
+      at = head(io);
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+    }
+    const rows = lib.standing(ledger.steps, at);
+    const top = (id) => rows.filter((row) => row.id === id)
       .reduce((best, row) => (!best || row.pass > best.pass ? row : best), null);
     const built = (id) => {
       const row = top(`deliverable:${id}`);
@@ -470,7 +497,7 @@ module.exports = (lib) => {
         ? { text: listText(open, live.length), action: 'run_again', fix: FIX_SOME }
         : { text: `${LIMIT} every criterion is built.`, action: 'run_again', fix: FIX_ALL };
     }
-    const ids = [...new Set(ledger.steps.filter((row) => row.kind === 'deliverable')
+    const ids = [...new Set(rows.filter((row) => row.kind === 'deliverable')
       .map((row) => row.id))];
     const open = ids.filter((id) => top(id).state !== 'done').length;
     if (!ids.length) {
@@ -507,7 +534,14 @@ module.exports = (lib) => {
     },
     origin,
     start,
-    replay: (io, row) => follows(io, row.commit, head(io)),
+    // A row before the newest revert that counts replays none: the revert took its change
+    // back.
+    replay: (io, row, steps) => {
+      const top = head(io);
+      return steps.indexOf(row) >= lib.revertAt(steps, top) && follows(io, row.commit, top);
+    },
+    // The skill and the agent files of a step, as lib/step-files.cjs finds them.
+    files: stepFiles,
     // The model of an agent start, as lib/models.cjs reads it from the plugin folder.
     model: (io, agent) => lib.agentModel(io.plugin, agent, io.env),
     finish,

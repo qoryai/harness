@@ -11,8 +11,9 @@ findings of the round. qory runs the full suite before the session, and sends th
 of the round after it.
 
 The work item is on the fast track. It has no build plan and no acceptance lock, and this
-session needs no row of the build ledger, so it reads none of the three. The reviewer reads the approved proposal, the
-notes of members, the diff, the result of the suite and the earlier findings.
+session needs no row of the build ledger, so it reads none of the three. The reviewer reads
+the approved proposal, the points of feedback, the diff, the result of the suite and the
+earlier findings.
 
 - ${qory:skills/run-artifacts}: before step 1, in every run.
 - ${qory:skills/running-a-workflow}: before step 1, in every run. There, `<workflow>` is
@@ -25,8 +26,11 @@ When your runtime offers no way to load a skill, read each `SKILL.md` where your
 lists it. When one of the three cannot be loaded, start nothing and end with "The run could
 not load the rules it needs, so the review of the change did not start."
 
-Each command of this skill that starts with `<skill folder>/checks.cjs` is the checks script
-of `running-a-workflow`. `<inputs>` is the path of the input file from the prompt, which
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill: put `running-a-workflow` in place of the last name of the folder that your runtime
+states for this skill.
+
+`<inputs>` is the path of the input file from the prompt, which
 ends in `/in/inputs.json`. `<folder>` is the artifact folder that the pull prints.
 `<reports>` is the report folder, `qory.review_session.reports`, and `<suite>` is the
 result of the full suite, `qory.review_session.suite_result`. `<previous>` is
@@ -48,7 +52,12 @@ not the reviewer. The tool guard lets the reviewer write only its report.
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`. Run no `resume`: the session has no step of the
-   build ledger.
+   build ledger. Then take the points of feedback: take `<F>`, the largest `number` of the
+   versions of `feedback` in `<folder>/index.json` with no `cancelled` set to `true`, and
+   read `<folder>/feedback/main/v<F>/feedback.json` with the file tool of your runtime. Each
+   entry of its `points` whose `sort` is `fix` is a point of feedback. Do not take them from
+   `feedback points`: it lists only a point that no step has built yet. With no version of
+   `feedback`, the work item has no point.
 2. When the input file has no `qory.review_session`, or `<reports>`, `<suite>`,
    `qory.review_session.diff` or `qory.start_artifacts` is missing, start nothing and end
    as "Failures" lists, with "The review of the change did not start, because the input
@@ -67,9 +76,9 @@ list, with `review-a-small-change-1-code-reviewer` as `<name>`. When `starts` ex
 start no reviewer: its missing report counts in "The round".
 
 Start the reviewer in the foreground. Pass it the path of the input file, `<inputs>`, and
-each note of a member, unchanged: "the notes" of `running-a-workflow` in the output of
-`work-item show` of step 1 of "The order of the run", each whose `note` is not blank, such
-as the note of Request changes at Verify's gate. Pass nothing else. It reads every value of
+the path `<folder>/feedback/main/v<F>/feedback.json` of step 1 of "The order of the run" when
+it has a point of feedback. Pass nothing else. The reviewer checks that the change meets each
+point. It reads every value of
 the review from `qory.review_session` of the input file, which qory writes: the commit, the
 diff, the earlier findings, `<reports>` and `<suite>`. It also reads `track` of the input
 file, and the approved proposal in the folder `qory.start_artifacts`. It writes

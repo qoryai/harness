@@ -145,7 +145,9 @@ test('the session runs screens and passes its lines to the acceptance reviewer, 
     'change: ` or `Check the review for screen changes: `, and pass those lines, unchanged, ' +
     'to `acceptance-reviewer` after the path of the input file',
     // screens exits 0 to 3, or 1 with no line when Node cannot load the checks script.
-    'With 1 and no such line, or with 2 or 3, end as "Failures" lists for the checks script.',
+    'With 2 or 3, end as "Failures" lists for the checks script. With 1 and no such line, end ' +
+    'as "Points" lists, with "The run stopped at the check of the screen changes, because its ' +
+    'format checks could not load."',
     '3. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`');
   assert.equal(WORKFLOW.match(/checks\.cjs screens/g).length, 1);
   const checking = skill('checking-acceptance');
@@ -712,7 +714,9 @@ test('a point of feedback that is not built ends the run with changes requested 
   inOrder(ledger, '5. The points of feedback: run `<skill folder>/checks.cjs feedback points` ' +
     'once, from the working folder.',
   'Each line `Fix first: p<N>: <change>` is a point of feedback that a person gave on the ' +
-    'change and that no done row `fix:p<N>` builds, and the line `Words of p<N>: <words>` ' +
+    'change and that no done row `fix:p<N>` after the newest done row `revert` that qory ' +
+    'pushed builds, and the ' +
+    'line `Words of p<N>: <words>` ' +
     'after it has the person\'s words.',
   'With 2 or 3, end as "Failures" lists for the checks script.',
   'Then decide, in this order',

@@ -18,8 +18,9 @@
 // line on stderr names a page, an address or a rule that the pack left out. A wrong argument
 // or folder, and a file that cannot be read, go to stderr.
 //
-// Exit status: 0 done, 1 findings, 2 a wrong argument or folder, 3 a file or folder that
-// exists cannot be read.
+// Exit status: 0 done, also for an unpack into a pages folder with pages, which prints the line
+// "The pages are already unpacked."; 1 findings, 2 a wrong argument or folder, 3 a file or
+// folder that exists cannot be read.
 'use strict';
 
 const fs = require('node:fs');
@@ -34,6 +35,8 @@ const DROPPED_MARK = '<!-- dropped -->';
 const PAGES_FOLDER = 'mockup-pages';
 const DRAFT_FOLDER = 'mockup-draft';
 const SCREENS = 'screens.json';
+// The answer of --unpack when the pages folder has pages: the session changes those pages.
+const PAGES_THERE = 'The pages are already unpacked.';
 const USAGE = 'Usage: pack-mockups.cjs --pages=<dir>/mockup-pages --out=<dir>/mockup-draft '
   + '--start=<screen id> | --unpack=<dir>/mockup/main/v<N> --pages=<dir>/mockup-pages '
   + '| --check=<dir>';
@@ -2809,13 +2812,15 @@ function unpackPage(text) {
   return applyEdits(text, edits).text;
 }
 
+// unpack returns the lines that it prints: the result, or, when the pages folder has pages,
+// the answer "The pages are already unpacked." and the result.
 function unpack(options, deps) {
   const root = artifactRoot(deps);
   const pagesDir = underRoot(options.pages, root, '--pages', { name: PAGES_FOLDER, create: true });
   const anew = 'Write each page anew, with no --unpack:';
   // Unpack would overwrite a changed page and undo a dropped mark.
   if (fs.readdirSync(pagesDir).some((name) => name.endsWith('.html'))) {
-    throw new Refusal(`Change the pages in ${pagesDir}, with no --unpack: it has pages already.`);
+    return [PAGES_THERE, `Unpacked nothing: change the pages in ${pagesDir}.`];
   }
   if (!fs.existsSync(path.resolve(options.unpack)) && inside(realParent(options.unpack), [root])) {
     throw new Refusal(`${anew} ${options.unpack} does not exist, so this mockup has no pages `
@@ -2881,7 +2886,7 @@ function unpack(options, deps) {
     }
   });
   for (const [id, text] of texts) fs.writeFileSync(path.join(pagesDir, `${id}.html`), text);
-  return `${pagesDir}: ${amount(texts.length, 'page')}`;
+  return [`${pagesDir}: ${amount(texts.length, 'page')}`];
 }
 
 // ---- Main -----------------------------------------------------------------------------------
@@ -2930,7 +2935,7 @@ function main(argv, deps = { artifacts: ARTIFACTS }) {
   try {
     const options = parseArguments(argv);
     if (options.unpack) {
-      results(unpack(options, deps));
+      for (const line of unpack(options, deps)) results(line);
       return 0;
     }
     if (options.check) {

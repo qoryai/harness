@@ -5,8 +5,19 @@ runtimes were checked by hand. Paths are relative to `modules/core/`.
 
 ## What the end check does not do
 
-- When `checks.cjs` crashes in the end check, the runner exits 4
-  (`hooks/end-gate.cjs:105-108`) and writes no `points.json`.
+- When `checks.cjs` crashes in the end check, the runner exits 4 and writes no
+  `points.json`. When the check crashes or exits with 2 or 3, and `inputs.json` of the
+  harness home has `qory.outbox`, the gate writes `fault.json` to the outbox folder, so that
+  qory ends the run as a fault of the harness (`hooks/end-gate.cjs`, `writeFault`). It writes
+  none when `.reports/end.json` records a verdict of the session, such as the escalate that
+  end stores at its third failed check (`endedOnVerdict`), and none when the artifact folder
+  has a `points.json` other than the one that `left` of `.reports/end.json` marks as left from
+  an earlier step (`endedOnPoints`): the session ended through "Points", also when every end
+  call failed, and the run keeps the verdict of its escalate. Two cases then end with no
+  verdict and no `fault.json`: the session's escalate failed, or the session ran no end and a
+  `points.json` that an earlier step left is not marked yet. Without `qory.outbox`, and when
+  the check cannot start, runs past 170 s or a signal ends it, the session ends with no
+  verdict and no `fault.json` too.
 - On Codex, the end check keeps no record of the agents that the session started, so an
   agent can still run when the main session ends. Codex 0.167.2 runs no stop hook for a turn
   of an agent that ends in an error or is aborted, so a record of running agents could not
@@ -32,4 +43,6 @@ runtime:
   of the working folder, which a compose with links writes.
 
 OpenCode has no hook that keeps a headless `opencode run` going, and Amp and Goose render no
-hooks. These three runtimes end with no check.
+hooks. These three runtimes end with no check. A stop on a fault still reaches the outbox
+folder there: after the session writes `fault.json`, it runs `checks.cjs end` itself, as
+"Failures" of `skills/running-a-workflow/SKILL.md` lists.

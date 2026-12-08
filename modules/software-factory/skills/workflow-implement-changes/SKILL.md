@@ -20,13 +20,13 @@ When your runtime offers no way to load a skill, read each `SKILL.md` where your
 lists it. When one of the three cannot be loaded, start nothing and end with "The run could
 not load the rules it needs, so it changed no code."
 
-Each command of this skill that starts with `<skill folder>/checks.cjs` is the checks script
-of `running-a-workflow`. `<inputs>` is the path of the input file from the prompt, which
-ends in `/in/inputs.json`, and `<in>` is the folder of that file. `<folder>` is the
-artifact folder that the pull prints, and `<start>` is the folder in
-`qory.start_artifacts` of the input file. When `qory.start_artifacts` is `""`, the run
-pulled no build plans at the start, and `<start>` is `<folder>`. Give each Bash call of
-`run` the timeout 3600000 ms, and run no other command in the same call.
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this skill:
+put `running-a-workflow` in place of the last name of the folder that your runtime states for this
+skill. `<inputs>` is the path of the input file from the prompt, which ends in `/in/inputs.json`,
+and `<in>` is the folder of that file. `<folder>` is the artifact folder that the pull prints, and
+`<start>` is the folder in `qory.start_artifacts` of the input file. When `qory.start_artifacts`
+is `""`, the run pulled no build plans at the start, and `<start>` is `<folder>`. Give each Bash
+call of `run` the timeout 3600000 ms, and run no other command in the same call.
 
 The developer is ${qory:agents/developer}, the debugger is ${qory:agents/debugger}, and
 `<agent>` is the one of the two that you start; in a report path, a `notes` call and
@@ -91,9 +91,8 @@ Read each fact with the file tool of your runtime or a read form of `run-artifac
   change, which `triage-review` sorted and stored in `feedback.json`. Run
   `<skill folder>/checks.cjs feedback points`. Each line `Fix first: p<N>: <change>` is one
   feedback point that Build has not built, with the id `p<N>` and the change to make. Take
-  no other line: a JSON line is a change to the criteria, which `triage-review` writes. An
-  exit with 1 means that it printed a line, and is no failure. With 2 or 3, end as
-  "Failures" lists for the checks script. With a feedback point, take `<F>`, the largest
+  no other line: a JSON line is a change to the criteria, which `triage-review` writes. With
+  2 or 3, end as "Failures" lists for the checks script. With a feedback point, take `<F>`, the largest
   `number` of the versions of `feedback` in `<folder>/index.json` with no `cancelled` set to
   `true`: the file of each feedback point is `<folder>/feedback/main/v<F>/feedback.json`.
 - **Findings of Verify:** for each entry of `inputs` that step 1 took, find the entry of
@@ -172,9 +171,8 @@ stay, and qory pushes them.
 ## A step
 
 1. Run `step begin <id> implement-changes --inputs <inputs> <file>...`, as "The build
-   ledger" lists. Its files are the build plan of step 2 of "The order of the run", the
-   `SKILL.md` of this skill, the agent files of the developer and the debugger, and, for a
-   fix, the file of its finding: `open-findings.json`, or the file of Verify that step 1
+   ledger" lists. Its files are the build plan of step 2 of "The order of the run" and, for
+   a fix, the file of its finding: `open-findings.json`, or the file of Verify that step 1
    took, or, for a feedback point, the `feedback.json` of "The facts of the steps". With
    "Replay <id>", go on to the next step.
 2. Do the attempts of the step, at most 3. The first and the second start the developer,
@@ -306,9 +304,8 @@ built in the next round, from the changed plan.
    and end with "The run could not change the build plan for <the step>, so <the step> is
    not built."
 3. Run `step begin plan implement-changes --inputs <inputs> <file>...`, as "The build
-   ledger" lists. Its files are the build plan of step 2 of "The order of the run", the
-   report of step 1, the `SKILL.md` of this skill and the agent file of
-   ${qory:agents/planner}. With "Run git stash push", a failed attempt of the step left a
+   ledger" lists. Its files are the build plan of step 2 of "The order of the run" and the
+   report of step 1. With "Run git stash push", a failed attempt of the step left a
    change: run that command, then the same `step begin` again.
 4. Pull again, so that the artifact folder has the rows of this session, and copy the
    newest `build-plan`, as "Copy the newest version" of `running-a-workflow` lists. Start
@@ -353,7 +350,9 @@ built in the next round, from the changed plan.
    ```
 
    Then run `step end plan done`, as "The build ledger" lists, with the planner's last
-   report and the version that the push stored.
+   report, the version that the push stored, and one `--attempt <agent>,planner,thinking`
+   per start of the planner in this section, the last 3 when it started more than 3 times,
+   where `<agent>` is the name of ${qory:agents/planner} without the prefix of the runtime.
 8. When a `deliverable:` or `fix:` step of this session ended done, do "The submission".
    Write no `points.json`, run no verdict command, and do no later step: `review-changes`
    runs next, and the next round builds the step.

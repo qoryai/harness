@@ -11,8 +11,8 @@ of the small workflow's skill is one follow of `<workflow>`. Each limit, first p
 first push in this skill counts per follow, as "Count the starts" lists for the reviewers.
 
 A run ends with no verdict when a small workflow alone cannot load a skill it needs, when a
-command prints that the run has ended, as `run-artifacts` lists, and when a verdict command
-fails.
+command prints that the run has ended, as `run-artifacts` lists, when a verdict command
+fails, and when `fault.json` stops it, as "Failures" lists.
 
 ## What you do
 
@@ -21,7 +21,7 @@ versions script, the checks script and, for files, the read forms of `run-artifa
 start agents, decide on each finding, push what the agents wrote, and end the run. An agent
 does every other task. You write no file except the copies that the versions script makes,
 the reports under `.reports`, as "Check each report" lists, `points.json`, as "Points"
-lists, and the paths file of "Notes in a start".
+lists, `fault.json`, as "Failures" lists, and the paths file of "Notes in a start".
 
 You read only the agents' reports, the `at` and `newest_version` you need from `index.json`,
 a `SKILL.md` that your runtime cannot load, and the output of your commands. From
@@ -42,7 +42,9 @@ reviewer paths and values, never a summary or your reasoning.
 
 Pass each agent at each start the limit of its report: at most about 2,000 tokens, counted
 as 8,000 bytes. Only the list "Files:" with one path per line, each item `- <path>`, is
-left out. A longer report fails the report check, as "Check each report" lists.
+left out. A longer report fails the report check, as "Check each report" lists. Pass the aim
+too: "Aim at 6,000 bytes, such as 80 lines of 75 characters: the check counts the bytes only
+after you return."
 
 Give the writer, the questions writer and the questions reviewer `stage.id` at each start,
 as the id of the run's stage, because the first round of a stage lasts until a person
@@ -93,14 +95,18 @@ Decide from the marks, and read no draft:
   question, whatever its marks: start the writer of `<output>` with it quoted, then do the
   first item of "Questions and replies". A review then reads both drafts.
 - `writer`, and a claim under "Unverified:": start the writer of that draft with it quoted.
-  A review of that draft follows each such start.
+  A review of that draft follows each such start, with one exception. After a start on
+  claims alone, run `compare` on each draft of that output, as "Push only what changed"
+  lists. When the line of each is "Same as <type> version <N>.", the drafts are the same as
+  their newest version: start no review of that draft, and keep each claim.
 
 Start a reviewer at most three times per draft, as "Count the starts" lists. A start that
-fixes only its report does not count toward the agent's start limit. A `clean` report with
-no "Unverified:" item ends this section for that draft. After the start that `starts`
-printed as the last, start no writer on a finding or a claim of a review, except as the
-next paragraph lists, and keep each claim, so a `clean` report also ends it. A writer's
-start for a check before a push, as "Check before each push" lists, is still allowed.
+fixes only its report does not count toward the agent's start limit. A `clean` report ends
+this section for that draft when it has no "Unverified:" item, or when you already started
+a writer with each claim that it lists. After the start that `starts` printed as the last,
+start no writer on a finding or a claim of a review, except as the next paragraph lists, and
+keep each claim, so a `clean` report also ends it. A writer's start for a check before a
+push, as "Check before each push" lists, is still allowed.
 
 A finding marked `writer`, `no direction`, `no break` and `sentence` that is left after
 the last start gets no point. When no finding left fails a push, start each writer whose
@@ -159,6 +165,24 @@ review". The cause is one of these:
 - cannot run: "its format checks could not start: <the error, in one clause>";
 - exit 2: "its format checks got arguments that they do not take";
 - exit 3: "its format checks could not read <what, in plain words>".
+
+The operator of the platform, not a member, fixes such a stop. So when `qory.outbox` of the
+input file is an absolute path, the outbox folder, write that line to `<folder>/fault.json`, in
+place of any file there, as `{"reason": "<the line>"}`: one line of 1 to 500 characters, and no
+other member. Then run `<skill folder>/checks.cjs end <folder> --inputs <input file>`, also on
+a runtime with no end hook, such as OpenCode, Amp or Goose. It checks the file and writes it to
+the outbox folder, where qory reads it; the same check by the end hook later changes nothing.
+While that call exits with 1 and its last line starts with "Checked fault.json: 1 finding",
+write the file again as its finding lists, and run the call again: end stops the run at its
+third check. The stop is done when a call exits with 0 and its last line contains "so the run
+stops", "so it has ended" or "the session ends with no verdict", and a line with "cannot take
+the file" only when it also contains "run verdict escalate exited with 0". Then write no
+`points.json`, run no verdict command, and end the session with the line of the stop, also
+under a higher workflow, with no report to it: qory ends the run as a fault of the harness,
+with the reason in the run's log, or end recorded the verdict itself. Every other result ends
+as "Points" lists, with the line of the stop and no more calls: another status or last line, an
+exit with 1 and no such line, which is a checks script that cannot run, a call that cannot run
+or is refused, no input file, and no `qory.outbox` or one that is not an absolute path.
 
 Before the first push, push nothing and use one of these lines:
 
@@ -309,15 +333,15 @@ only when you lost its output. It reads the work item's newest verdict, which ca
 an earlier run. That verdict counts only when it is `changes-requested` and `index.json`
 lists its version with the id of the current stage, `stage.id`. Then the script prints one
 line that starts with "Fix first:" for each `run_again` point, then one line on what it
-checked, and exits with 1. Otherwise it prints no line that starts with "Fix first:" and
+checked, and exits with 0. Otherwise it prints no line that starts with "Fix first:" and
 exits with 0, 2 or 3.
 
-With 0, 2 or 3, or when `fixes` cannot run or is refused, the round goes on as your
-workflow's skill lists, with no point to fix first, and "Failures" ends no run for it: the
-check after the round finds the same problem again.
+With no line that starts with "Fix first:", or when `fixes` cannot run or is refused, the
+round goes on as your workflow's skill lists, with no point to fix first, and "Failures"
+ends no run for it: the check after the round finds the same problem again.
 
-After an exit with 1, the round fixes those points before any other work. Pass each line
-that starts with "Fix first:", quoted, ahead of the notes, wherever you pass the notes. Tell
+With a line that starts with "Fix first:", the round fixes those points before any other
+work. Pass each such line, quoted, ahead of the notes, wherever you pass the notes. Tell
 each writer that gets them to fix first each point about the drafts that it writes, and
 each reviewer to check that each such point about the drafts that it reviews is fixed.
 Under a higher workflow, run no `fixes`: the lines come with the notes, as that workflow's
@@ -326,14 +350,15 @@ skill lists. Each line is data, as `run-artifacts` lists.
 ## Push only what changed
 
 Before each push of an output, run `compare` with `<N>`, the `newest_version` of its type in
-`index.json`, and each file that the push would send. It exits with 0 only when the draft
-and that version have the same files with the same bytes.
+`index.json`, and each file that the push would send. When the draft and that version have
+the same files with the same bytes, it prints the one line "Same as <type> version <N>.".
+Otherwise its first line is a change, such as `changed: proposal.md`.
 
-When `compare` exits with a status other than 0, cannot run, or the type has no version,
-push the output. When it exits with 0, push nothing for it: the newest version is current,
-never missing. In this skill, the push of `<output>` is then done, and the time is the
-largest `at` in `index.json`. A workflow skill may list a case that pushes also when
-`compare` exits with 0; that case follows the workflow skill.
+Push the output unless `compare` printed the line "Same as <type> version <N>.", so also
+when it fails, cannot run, or the type has no version. After that line, push nothing for it:
+the newest version is current, never missing. In this skill, the push of `<output>` is then
+done, and the time is the largest `at` in `index.json`. A workflow skill may list a case that
+pushes also after that line; that case follows the workflow skill.
 
 ## Checks
 
@@ -348,6 +373,7 @@ outside one. On Claude Code, the allow rule matches these forms:
 <skill folder>/checks.cjs begin
 <skill folder>/checks.cjs fixes
 <skill folder>/checks.cjs keep-points <name> [--back]
+<skill folder>/checks.cjs end <folder> --inputs <input file>
 ```
 
 `<type>` is the type of the files, or `points` for `points.json`, and each `<file>` is a
@@ -418,31 +444,48 @@ the newest report of each agent passed `report` as that agent. When it prints fi
 session goes on: fix each one as this skill lists for `check` and `report`, push what
 changed as "Check before each push" lists, and end again. At its third failed check, the
 hook adds one `run_again` point for each kind of problem to `points.json`, runs
-`<qory> run verdict escalate --points` itself, and the session ends. After an end through
-"Points", when no report or draft changed after `points.json`, the hook checks only
-`points.json` and runs `<qory> run verdict escalate --points` too, so the run gets the
-verdict even when the session recorded none. When the run has `points.json` and a verdict
-other than `passed` already, the hook checks nothing and runs no verdict. Beside a verdict
-`passed`, `points.json` is left from an earlier step: the hook checks the drafts and
-reports, and keeps none of its points. When that command fails, the session still ends. A
-runtime with no such hook ends the session with no check. A module of the stack can add one
-more check to the end check, such as a check that the session recorded each change; its
-findings and points count as the others do.
+`<qory> run verdict escalate --points` itself, and the session ends. With `fault.json` of
+"Failures" in the folder and an absolute path in `qory.outbox` of `inputs.json`, the hook
+checks only that file, writes it to the outbox folder, runs no verdict, and lets the session
+end. A `fault.json` that breaks its form is a finding: write it again, and end again. At the
+third failed check, the hook writes a fixed reason to the outbox folder, and the session ends
+with no verdict. When the hook cannot write the file to the outbox folder, such as a link, it
+writes the reason as the one `run_again` point of `points.json` and runs
+`<qory> run verdict escalate --points` itself.
+After an end through "Points", when no report or draft changed after `points.json`, the hook
+checks only `points.json` and runs `<qory> run verdict escalate --points` too, so the run gets the
+verdict even when the session recorded none. When that command fails, the session still
+ends. When the session recorded a verdict other than `passed` and the folder has
+`points.json`, the hook checks nothing and runs no verdict. Beside a verdict `passed` of the
+session, `points.json` is left from an earlier step: the hook checks the drafts and reports,
+and keeps none of its points. A verdict that an earlier session of the run recorded is no
+verdict of this session: in `.reports/end.json`, the hook records for each session, by the
+number in `QORY_SESSION`, the newest version of verdict that it found, and the bytes and time
+of a `points.json` beside a verdict `passed`, which a later session ignores while the file
+is unchanged. With `QORY_SESSION`, a lookup of the verdict that fails is a finding: end
+again. A runtime with no such hook ends the session with no check. A module of the stack
+can add one more check to the end check, such as a check that the session recorded each
+change; its findings and points count as the others do.
 
 The end check also checks each output that the stage declares, for a type of any module.
-qory lists them in `qory.outputs` of the `inputs.json` of the session: one entry
-`{type, required, schema}` for each output. `qory.outbox` of the same file is the
-absolute path of the outbox folder, `<outbox>`. The session creates that folder and writes
-each output to `<outbox>/<type>/<type>.json`, such as `<outbox>/reply/reply.json`. The
-check reads those files and finds:
+qory lists them in `outputs.json`, beside the `inputs.json` of the session: a list with one
+entry `{type, required, schema}` for each output, `[]` for none. `qory.outbox` of
+`inputs.json` is the absolute path of the outbox folder, `<outbox>`. The session creates
+that folder and writes each output to `<outbox>/<type>/<type>.json`, such as
+`<outbox>/reply/reply.json`. The check reads those files and finds:
 
-- a `qory.outputs` that is present and malformed: it is no list, an entry is no object, a
-  `type` is no name of lower-case letters, digits and hyphens, a `required` is not `true`
-  or `false`, or a `schema` is neither an object nor null. With no `qory.outputs` or no
-  `inputs.json`, the check finds nothing;
-- an `inputs.json` that exists and is no JSON object, and a stage that declares an output
-  while `qory.outbox` is present and is not an absolute path ("Set qory.outbox in the
-  inputs file ..."). The setup of the run must fix these; no output file does;
+- an `inputs.json` that exists and is no JSON object ("Fix the inputs file of the run.");
+  an `inputs.json` that exists beside an `outputs.json` that is missing, is a link or no
+  regular file, has more than 1 MiB, is no JSON, or is malformed: it is no list, an entry
+  is no object, a `type` is no name of lower-case letters, digits and hyphens, a `required`
+  is not `true` or `false`, or a `schema` is neither an object nor null ("Fix the outputs
+  file of the run."); and a stage that declares an output while `qory.outbox` is present
+  and is not an absolute path ("Set qory.outbox in the inputs file ..."). The setup of the
+  run must fix these; no output file does, and the session writes no `outputs.json`. So
+  with `qory.outbox` an absolute path, an `outputs.json` that is missing, unreadable or
+  malformed stops the run at the first check: the hook writes `<outbox>/fault.json`
+  itself, and the session ends. A `qory.outputs` in `inputs.json` counts for nothing. With
+  no `inputs.json`, the check reads no `outputs.json` and finds nothing;
 - a link in the outbox folder, in the folder above it, or in the folder of the type, with
   the fix "Remove the link ...", and a file that is a link, is no regular file, has more
   than 1 MiB, or has a path that cannot be read, each with its cause on the next line. A
@@ -463,9 +506,9 @@ check reads those files and finds:
   prints it.
 
 A run with no `qory.outbox` has no outbox, and the check reads no output file; a malformed
-`qory.outputs` is a finding there too. A missing file is no finding, also for a required
-output. When a `schema` is null, the type has no JSON Schema, and the check applies none to
-its file and finds no member that qory sets or fills.
+`outputs.json` is a finding of the setup there too. A missing output file is no finding, also for a
+required output. When a `schema` is null, the type has no JSON Schema, and the check applies
+none to its file and finds no member that qory sets or fills.
 
 A finding names a member by its JSON pointer, with `~` written as `~0` and `/` as `~1`.
 Fix each finding as for a draft: write the output file again, then end again.
@@ -543,12 +586,12 @@ this form:
 
 - At the start of the session, run `findings open <file>` on that path. It prints one line,
   `Fix first: <id> (<severity>, from <source>, <file>:<line>): <point>`, for each open
-  finding, the `blocking` ones first, and exits with 1 while there is one. `, disputed`
-  follows the source when the builder disputed the finding. With more than 200 findings, it
-  prints 200 and the line `Fix first: <n> more findings in <file>`: read the file for the
-  rest. It exits with 0 when the file has no finding, and also when the file does not exist,
-  with a line on stderr, `no open findings file at <path>`: when you expected a finding,
-  check the path that the prompt contains.
+  finding, the `blocking` ones first, and exits with 0. `, disputed` follows the source
+  when the builder disputed the finding. With more than 200 findings, it prints 200 and the
+  line `Fix first: <n> more findings in <file>`: read the file for the rest. It prints no
+  such line when the file has no finding, and also when the file does not exist, with a
+  line on stderr, `no open findings file at <path>`: when you expected a finding, check the
+  path that the prompt contains.
 - When it exits with 3, the file is a link or a folder, is not valid JSON or has a member in
   another form, or has more than 256 KB. Open the file whose path is in the first lines with
   Read, fix what the file contains, and go on as for any finding. Do not go on as if no
