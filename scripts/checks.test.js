@@ -11921,6 +11921,22 @@ test('end: an outputs.json that the setup left missing stops the run with fault.
   assert.match(run().lines.at(-1), /^Checked fault\.json in the outbox: the run stopped/);
 });
 
+// checks.cjs states that only a usable outbox folder takes fault.json for a missing
+// outputs.json; with a link in its place, the run escalates as for any other finding.
+test('end: a missing outputs.json with an outbox that end cannot use writes no fault.json', () => {
+  const { outbox, args, run } = faultRun();
+  fs.rmSync(path.join(path.dirname(path.dirname(outbox)), 'outputs.json'));
+  fs.renameSync(outbox, `${outbox}-real`);
+  fs.symlinkSync(`${outbox}-real`, outbox);
+  assert.equal(run().status, 1);
+  assert.equal(fs.existsSync(`${outbox}-real/fault.json`), false);
+  assert.deepEqual(verdicts(args), []);
+  const header = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs'),
+    'utf8').replace(/\n\/\/ /g, ' ');
+  assert.ok(header.includes('An inputs file that is no JSON object, or a qory.outbox that is no ' +
+    'such folder, is a finding as any other: the run still escalates.'));
+});
+
 test('end: an agent that fails the end check three times still escalates with points', () => {
   const { root, outbox, args, run } = faultRun();
   assert.equal(run().status, 1);
