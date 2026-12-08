@@ -92,12 +92,13 @@
 // session outside a run. With no home, or an inputs.json without run_id, they exit 3.
 //
 // end takes the artifact folder as its argument, and does nothing outside a run, when the
-// harness home has no inputs.json, or when the folder does not exist. When the outbox folder,
-// qory.outbox of the file of --inputs, has fault.json, the session stopped on a fault of the
+// harness home has no inputs.json, or when the folder does not exist. When the folder has
+// fault.json and the file of --inputs has qory.outbox, the session stopped on a fault of the
 // platform: end checks only that file, {"reason": "<one line of 1 to 500 characters>"} with no
-// other member, runs no verdict and exits 0. A fault.json in another form is a finding, until
-// the third check, which exits 0. When outputs.json beside that file is missing or cannot be
-// read, end writes fault.json to that folder, runs no verdict and exits 0. With points.json,
+// other member, writes it to the outbox folder of qory.outbox, runs no verdict and exits 0. A
+// fault.json in another form is a finding, until the third check, which writes a fixed reason
+// and exits 0. When outputs.json beside that file is missing or cannot be read, end writes
+// fault.json to the outbox folder, runs no verdict and exits 0. With points.json,
 // and in every call when QORY_SESSION is set, it runs `work-item show` for the run's id and
 // `artifact pull verdict`. The verdict of the session is the newest version in the pulled
 // index.json that this run wrote. With QORY_SESSION, end records in `.reports/end.json`, under

@@ -318,7 +318,7 @@ work item waits for a member, who can start the run again.
   that they do not take" for exit 2, or "its format checks could not read <what, in plain
   words>" for exit 3. This also applies after the first push: push nothing more. When the
   input file has `qory.outbox`, this line records no verdict and no `points.json`: write it
-  to `<outbox>/fault.json` and end the session, as "Failures" of `running-a-workflow` lists.
+  to `<folder>/fault.json` and end the session, as "Failures" of `running-a-workflow` lists.
 - Any other case: "<The work> did not finish, because <the cause>, so the run pushed no
   proposal." The cause is the failure in one clause: it returned no report, its report
   still broke its format rules after two fixes, a finding has a missing or unknown mark,
@@ -331,7 +331,8 @@ Each end before the first push, and the end of a refused push of the proposal, p
 proposal because of a failure. So do the end "The run could not settle its review findings,
 so it pushed no proposal." of the section "Findings", and the end of the section "A run with
 no number". Each of these ends records the verdict `escalate` with a first point: its `text`
-is the line that ends the run, and its `action` is `run_again`.
+is the line that ends the run, and its `action` is `run_again`. The line of the checks script
+with `qory.outbox` in the input file records no verdict: it goes to `fault.json`.
 
 After the end of the section "Findings", each question that the section added gets one more
 point, with the `action` `answer` and the question's id as `question`. Its `text` is the
@@ -538,8 +539,9 @@ or a script that cannot run, the section "Failures" lists the end.
   on: fix each one as this section lists, push what changed, and end again. At its third
   failed check, the hook adds one `run_again` point for each kind of problem to
   `points.json`, runs `<qory> run verdict escalate --points` itself, and the session ends.
-  With `<outbox>/fault.json`, the hook checks only that file, runs no verdict, and lets the
-  session end. After an end through `points.json`, the hook checks only `points.json` and runs
+  With `fault.json` in the folder and `qory.outbox` in the input file, the hook checks only
+  that file, writes it to the outbox folder, runs no verdict, and lets the session end. After
+  an end through `points.json`, the hook checks only `points.json` and runs
   `<qory> run verdict escalate --points` too, so the run gets the verdict even when the
   session recorded none. When the run has `points.json` and a verdict already, the hook
   checks nothing and runs no verdict. When that command fails, the session still ends. A

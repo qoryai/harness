@@ -138,7 +138,7 @@ The finding and the count:
 - Its point is `The Build session ended <n> times with changes it did not commit, so the
   suite and the review could not check them.` At the third failed end check, the run ends
   with the verdict escalate
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:27`, `:462-475`).
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:28`, `:477-490`).
 
 ## The verb revert-attempt
 

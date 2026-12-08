@@ -11641,8 +11641,8 @@ test('end: the third failed check runs the verdict escalate, whatever qory.workf
 
 // faultRun makes a run whose spec draft breaks a rule and whose reviewers returned no reports,
 // the findings that follow when a step stops early, and an inputs.json with qory.outbox. With
-// reason, the session wrote fault.json with it to the outbox. It returns the folder, the
-// outbox, the stub's calls of qory and run, which runs end with that inputs.json.
+// reason, the session wrote fault.json with it to the artifact folder. It returns the folder,
+// the outbox, the stub's calls of qory and run, which runs end with that inputs.json.
 function faultRun(reason) {
   const root = fixture(['spec.md', '## Background', '## Context']);
   started(root, { 'write-specs-1-spec-reviewer': 1, 'write-specs-1-questions-reviewer': 1 });
@@ -11650,22 +11650,21 @@ function faultRun(reason) {
   const outbox = path.join(path.dirname(inputs), '.qory', 'outbox');
   fs.mkdirSync(outbox, { recursive: true });
   composed.writeInputs(inputs, { qory: { run_id: 'run-1', harness_extensions: {}, outbox } });
-  if (reason !== undefined) {
-    fs.writeFileSync(path.join(outbox, 'fault.json'), JSON.stringify({ reason }));
-  }
+  if (reason !== undefined) write(root, 'fault.json', { reason });
   const { args, env } = stub();
   const run = () => call({ cwd: tmp, plugin: RUN_PLUGIN, env }, ['end', root, '--inputs', inputs]);
   return { root, outbox, args, run };
 }
 
-// stopsOnFault checks that end, with the fault.json of reason in the outbox, checks no draft or
-// report, runs no verdict, writes no points.json and keeps fault.json as the session wrote it.
+// stopsOnFault checks that end, with the fault.json of reason in the artifact folder, checks no
+// draft or report, runs no verdict, writes no points.json and writes fault.json with that reason
+// to the outbox.
 function stopsOnFault(reason) {
   const { root, outbox, args, run } = faultRun(reason);
   const result = run();
   passes(result);
-  assert.deepEqual(result.lines, ['Checked fault.json in the outbox: the run stopped on a ' +
-    'fault, so the session ends with no verdict.']);
+  assert.deepEqual(result.lines, ['Checked fault.json, so the run stops: wrote it to the ' +
+    'outbox, and the session ends with no verdict.']);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')),
     { reason });
   assert.deepEqual(verdicts(args), []);
@@ -11701,11 +11700,14 @@ test('end: with fault.json, end skips the findings that follow a stop', () => {
   fails(found, /^Write the report of questions-reviewer, and run checks\.cjs report on it\. /);
   // With fault.json, also beside a points.json that the session wrote before the stop, end
   // checks neither and runs no verdict.
-  const { root, args, run } = faultRun('The run stopped at the check of the spec before its ' +
-    'review, because its format checks could not read the questions.');
+  const reason = 'The run stopped at the check of the spec before its review, because its ' +
+    'format checks could not read the questions.';
+  const { root, outbox, args, run } = faultRun(reason);
   write(root, 'points.json', [{ text: 'The run could not push its spec.', action: 'run_again' }]);
   older(root);
   passes(run());
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')),
+    { reason });
   assert.deepEqual(verdicts(args), []);
 });
 
@@ -11720,20 +11722,24 @@ test('end: a fault.json that breaks its form is a finding until the third check'
     ['not json', /^It cannot be read as JSON: /],
   ]) {
     const { root, outbox, args, run } = faultRun();
-    fs.writeFileSync(path.join(outbox, 'fault.json'), text);
+    fs.writeFileSync(path.join(root, 'fault.json'), text);
     for (const at of [1, 2]) {
       const result = run();
       assert.equal(result.status, 1, text);
-      fails(result, /^Write <outbox>\/fault\.json again as \{"reason": "<one line>"\}, with no other member\./);
+      fails(result, /^Write fault\.json again as \{"reason": "<one line>"\}, with no other member\./);
       const lines = result.out.split('\n');
-      const third = lines[lines.findIndex((line) => line.startsWith('Write <outbox>')) + 2].trim();
+      const third = lines[lines.findIndex((line) => line.startsWith('Write fault')) + 2].trim();
       if (typeof cause === 'string') assert.equal(third, cause);
       else assert.match(third, cause);
       assert.match(result.lines.at(-1), new RegExp(`: 1 finding; check ${at} of 3\\. `));
+      assert.equal(fs.existsSync(path.join(outbox, 'fault.json')), false);
     }
     const last = run();
     passes(last);
-    assert.match(last.lines.at(-1), /; check 3 of 3, so the session ends with no verdict\.$/);
+    assert.match(last.lines.at(-1), /: 1 finding; check 3 of 3, so the run stops: wrote it to the outbox, and the session ends with no verdict\.$/);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')), {
+      reason: 'The run stopped on a fault of the platform, and the reason that it wrote for ' +
+        'the stop breaks its form.' });
     assert.deepEqual(verdicts(args), []);
     assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
   }
@@ -11775,25 +11781,33 @@ test('end: with no inputs file or no outbox, a fault.json changes nothing', () =
   const { third, args, root } = endThrice(null);
   passes(third);
   assert.deepEqual(verdicts(args), [`run verdict escalate --points ${path.join(root, 'points.json')}`]);
-  // An inputs file with no qory.outbox has no fault.json to read, and one in another folder
-  // counts for nothing.
+  // With an inputs file with no qory.outbox, end has no folder to write fault.json to, and
+  // checks the drafts and reports.
   const bare = faultRun('The run stopped at the push, because the store failed.');
   const inputs = path.join(path.dirname(path.dirname(bare.outbox)), 'inputs.json');
   composed.writeInputs(inputs, { qory: { run_id: 'run-1', harness_extensions: {} } });
   assert.equal(bare.run().status, 1);
+  assert.equal(fs.existsSync(path.join(bare.outbox, 'fault.json')), false);
+  // A link in place of the outbox folder takes no fault.json: end checks the run as before.
+  const linked = faultRun('The run stopped at the push, because the store failed.');
+  fs.renameSync(linked.outbox, `${linked.outbox}-real`);
+  fs.symlinkSync(`${linked.outbox}-real`, linked.outbox);
+  assert.equal(linked.run().status, 1);
+  assert.equal(fs.existsSync(`${linked.outbox}-real/fault.json`), false);
 });
 
 test('Failures: a stop of the checks script writes fault.json in place of points', () => {
   const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
     'utf8').replace(/\s+/g, ' ');
-  assert.ok(text.includes('So when the input file has `qory.outbox`, write that line to ' +
-    '`<outbox>/fault.json`, in place of any file there, as `{"reason": "<the line>"}`: one line ' +
-    'of 1 to 500 characters, and no other member. Then write no `points.json`, run no verdict ' +
-    'command, and end the session with that line'));
+  assert.ok(text.includes('So when the input file has `qory.outbox`, the path of the outbox ' +
+    'folder, write that line to `<folder>/fault.json`, in place of any file there, as ' +
+    '`{"reason": "<the line>"}`: one line of 1 to 500 characters, and no other member. Then ' +
+    'write no `points.json`, run no verdict command, and end the session with that line'));
   assert.ok(text.includes('With no input file or no `qory.outbox`, end as "Points" lists, with ' +
     'that line.'));
-  assert.ok(text.includes('With `<outbox>/fault.json` of "Failures", the hook checks only that ' +
-    'file, runs no verdict, and lets the session end.'));
+  assert.ok(text.includes('With `fault.json` of "Failures" in the folder and `qory.outbox` in ' +
+    '`inputs.json`, the hook checks only that file, writes it to the outbox folder, runs no ' +
+    'verdict, and lets the session end.'));
 });
 
 test('The end: a workflow runs verdict passed, unless qory.workflow.judges is false', () => {

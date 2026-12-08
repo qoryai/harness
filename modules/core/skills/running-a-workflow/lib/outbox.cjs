@@ -321,9 +321,10 @@ function checkOutput({ io, types, type, schema, full, file, dir, clock }) {
   return lines;
 }
 
-// The file in the outbox folder that ends the run on a fault of the platform, such as a checks
-// script that cannot run: {"reason": "<one line>"}, and no other member. qory reads it after
-// the session, pushes nothing and ends the run as failed by a fault of the harness.
+// The file that ends the run on a fault of the platform, such as a checks script that cannot
+// run: {"reason": "<one line>"}, and no other member. The session writes it in the artifact
+// folder, and end writes it to the outbox folder, where qory reads it after the session, pushes
+// nothing and ends the run as failed by a fault of the harness.
 const FAULT = 'fault.json';
 const FAULT_MAX = 500;
 
@@ -340,29 +341,28 @@ function faultFile(inputs) {
 }
 
 // readFault returns null when file does not exist, { reason } when it has the form of FAULT,
-// else { wrong } with the fix, the path and the cause, on three lines.
+// else { cause } with why it has not.
 function readFault(file) {
   try {
     fs.lstatSync(file);
   } catch (error) {
-    // No outbox folder, or a file in its place, has no fault.json.
+    // A missing folder, or a file in place of one, has no fault.json.
     if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
   }
-  const wrong = (cause) => ({ wrong: `Write <outbox>/${FAULT} again as {"reason": "<one ` +
-    `line>"}, with no other member.\n${file}\n${cause}` });
   const { data, missing, setup } = readJson(file);
   if (missing) return null;
-  if (setup) return wrong(setup);
-  if (!isObject(data)) return wrong(`It is ${jsonKind(data)}, not an object.`);
+  if (setup) return { cause: setup };
+  if (!isObject(data)) return { cause: `It is ${jsonKind(data)}, not an object.` };
   const others = Object.keys(data).filter((name) => name !== 'reason');
-  if (others.length) return wrong(`It has the member ${quote(others[0])}.`);
+  if (others.length) return { cause: `It has the member ${quote(others[0])}.` };
   const { reason } = data;
-  if (typeof reason !== 'string') return wrong(`Its reason is ${jsonKind(reason)}.`);
+  if (typeof reason !== 'string') return { cause: `Its reason is ${jsonKind(reason)}.` };
   const size = [...reason].length;
   if (size < 1 || size > FAULT_MAX) {
-    return wrong(`Its reason has ${size} characters, not 1 to ${FAULT_MAX}.`);
+    return { cause: `Its reason has ${size} characters, not 1 to ${FAULT_MAX}.` };
   }
-  return /[\r\n\u2028\u2029]/.test(reason) ? wrong('Its reason has a line break.') : { reason };
+  return /[\r\n\u2028\u2029]/.test(reason) ? { cause: 'Its reason has a line break.' }
+    : { reason };
 }
 
 // writeFault writes reason, cut to one line of at most FAULT_MAX characters, to file, the
