@@ -264,7 +264,7 @@ attempt, so run no call of the step again.
 ## Escalation
 
 A change that is not for the Fast track goes to a member, who picks the other track, another
-round or the end of the work item. The session keeps its commits, sends no draft, and ends
+round or the end of the work item. The session keeps its commits, sends no pull request, and ends
 with the short build report and one point. Do this section in place of the rest of the run
 in the first of these cases:
 

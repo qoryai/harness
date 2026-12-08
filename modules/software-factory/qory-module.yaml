@@ -43,7 +43,7 @@ description: >-
   or changes-requested; the skills checking-code, checking-tests, checking-acceptance and
   writing-submissions; the agents code-reviewer, test-reviewer and acceptance-reviewer, the
   reviewers of a change; the agent submission-writer, which writes the title and the text of
-  the draft pull request;
+  the pull request;
   the skills checking-security, checking-data-changes and checking-failure-handling; the
   agents security-reviewer, data-reviewer and failure-reviewer, which start only for a
   change in their paths; the group role reviewers, whose members are the six reviewers; the

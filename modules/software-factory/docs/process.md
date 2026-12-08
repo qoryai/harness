@@ -82,7 +82,7 @@ approval with no member after a clean review, or with the member who accepts an
 escalation (`process.yaml:73-74`). A stage with an open blocking finding stays at its gate,
 a gate `none` too.
 
-The draft pull request opens after that approval: `pull-request` has
+Qory Apiary sends the pull request to the destination after that approval: `pull-request` has
 `deliver: {send: after_gate}` (`process.yaml:214`), and Qory Apiary sends such a type when
 an approval at a gate covers the version.
 
@@ -144,8 +144,8 @@ is `{track: fast-track}`.
   `verify-a-ticket` and `review-verification` and the output `verification`
   (`process.yaml:141-180`). `capture-demos` has no track condition: it runs only with
   `demo-scenarios`, which Shape makes. So on a work item that skipped Shape, Verify runs no
-  workflow, fails no check of an output, and stays at its gate. A member approves the
-  change from the draft pull request.
+  workflow, fails no check of an output, and stays at its gate. A member checks the change
+  and approves it.
 - If a work item on the fast track has demo scenarios, `capture-demos` runs and films each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate

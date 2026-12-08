@@ -21,7 +21,8 @@ stack has this module, with `core` and `browser-screens`: write `stack: software
   which makes the change of the proposal, and [`review-a-small-change`][], its review.
 - Verify: [`capture-demos`][] films each approved demo scenario, [`verify-a-ticket`][] marks
   each criterion Met or Not met, and [`review-verification`][] starts its two reviewers.
-- Release has no workflow: a person on your team reviews and merges each draft pull request.
+- Release has no workflow: a person on your team reviews and merges each pull request that
+  Build sends.
 
 ## Other parts
 

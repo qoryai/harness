@@ -263,7 +263,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   session takes the first of three cases: such an open finding, before any start of the
   developer and with no change to a file; a changed file in a sensitive area; a commit that
   fails the proof of the kind in `prove` or `freeze`. It runs `step end small-change
-  failed`, sends no draft, pushes the short build report with `## Escalation` at its end,
+  failed`, sends no pull request, pushes the short build report with `## Escalation` at its end,
   and ends with one `run_again` point. When a session went to a member for a finding,
   and the member then writes a note and runs another round, the developer runs again
   with the finding and the note, and `prove` and the review judge the result. With
@@ -288,8 +288,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   starts with `# Build report: not a Fast track change`. `## Escalation` has the line
   "Choose one: **Switch to Standard** to start Shape or **Close** to end the work item,
   under Build; or **Run another round**, under the note, to make the change on the Fast
-  track again.", the text of the point, "The run sent no draft to the
-  destination.", and `### Why the change is not for the Fast track` with the finding and
+  track again.", the text of the point, "The run sent no change to the
+  destination for review.", and `### Why the change is not for the Fast track` with the finding and
   its evidence, or the findings of the proof. For a finding of the review, the report also
   says "Its commits are on the work item's branch; the last one is <id>.", with the first
   12 characters of the commit. The texts have one "Switch to <name>" for each other track
@@ -306,9 +306,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   pass has a note that the newest pass with `escalated` does not have, and no pass ended
   `done` since that pass.
 - `check build-report` checks `## Escalation` of a fast-track report: the first line of the
-  report, the first line of the section, the line that starts with "The run sent no draft
-  to the destination.", and the `###` heading with a line under it. Before, any text under
-  `## Escalation` passed.
+  report, the first line of the section, the line that starts with "The run sent no change
+  to the destination for review.", and the `###` heading with a line under it. Before, any
+  text under `## Escalation` passed.
 - In `make-a-small-change`, the point for a note that asks for more than the kind has the
   `fix` "Pick Switch to Standard to build this change on the Standard track."
 
@@ -824,8 +824,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   exist. Its outputs are `pull-request` and `build-report`, both required, and `questions`,
   `build-plan`, `acceptance-lock`, `build-ledger`, `demo-script` and `screenshot`, which are
   optional. Its gate has the kind `none`, so Qory Apiary records the stage's approval with
-  no member after a clean review, or with the member who accepts an escalation, and the
-  draft pull request opens after that approval. `artifact_types` lists `questions` by its
+  no member after a clean review, or with the member who accepts an escalation, and Qory
+  Apiary sends the pull request after that approval. `artifact_types` lists `questions` by its
   name. The descriptions of the template, of Build and of Release say so.
 - Reviewers, the builder and Verify work on one list of findings of the work item, which
   Qory Apiary keeps. Each finding has an id `f<n>`. Run **Update from harness** in each
@@ -1534,11 +1534,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `acceptance-reviewer` are no members of the group. The `reviewers` key of Build, which
   makes qory start the group, is not built yet.
 - `acceptance-reviewer` reads `qory.review.submission` of its `inputs.json`, when it
-  exists: the title and the description of the draft pull request, as qory stores them. A
+  exists: the title and the description of the pull request, as qory stores them. A
   claim in them that the diff or the records of the run do not show is a finding.
 - The agent `submission-writer` and the skill `writing-submissions` in `software-factory`.
   The agent writes the title and the four-part description (`## Problem`, `## Change`,
-  `## Tests`, `## Disclosed`) of the draft pull request to `.reports/submission.md`, then
+  `## Tests`, `## Disclosed`) of the pull request to `.reports/submission.md`, then
   runs `checks.cjs report-build`. No workflow of this module starts the agent.
 - The verb `checks.cjs report-build [--inputs <path>]` in `software-factory`. It writes
   `build-report.md` in the artifact folder, with the tables of the standard track rendered
@@ -1593,7 +1593,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   without --fast." unless `track` of the `inputs.json` is `fast-track` and `## Track` has a
   kind. It writes the outbox file `pull-request.json` as the standard
   form does. The report has no sentence on the review and no line with the link to the
-  draft, which qory sends after the gate.
+  pull request, which qory sends after the gate.
 - The type `submission` has the values and bounds of qory and of the change feed:
   - `base` with `commit`, and `branch` and `commit_url` when known;
   - `commits[]`, with no upper bound, each with `commit` and a `step` of 1 to 128
