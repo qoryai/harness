@@ -314,10 +314,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Build's stage in the `process.yaml` of `software-factory` lists the workflow
   `triage-review` first, as the one entry of a loop of 1 round. The entry has
-  `when: {feedback: new}` and the loop has `unless: {track: fast-track}`, because an item of
-  a process has one condition. Qory Apiary starts the session only on new feedback, which a
-  member's note or a return by a run of Verify makes, and never on the fast track.
-  With no new feedback it passes the loop over. Before, no run started `triage-review`.
+  `when: {feedback: new}`. Qory Apiary starts the session only on new feedback, which a
+  member's note or a return by a run of Verify makes. With no new feedback it passes the
+  loop over. Before, no run started `triage-review`.
 - `implement-changes` builds each point of the feedback that `triage-review` sorts as a
   fix. After the demo scripts and before the open findings, the session runs `checks.cjs
   feedback points` and runs one step `fix:p<N>` for each line "Fix first: p<N>: <change>".
@@ -2446,6 +2445,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- On the fast track, Build sorts a member's feedback before it changes the code, as on the
+  standard track. `triage-review` runs on new feedback on both tracks, and on a fast-track
+  item the triager sorts each point by the kind of `## Track` of the proposal: a fix of that
+  kind, a question, or a change of another kind or of what the product does, which ends the
+  run with the point "Pick Switch to Standard to build this change on the Standard track,
+  because the Fast track is only for <kind>." `make-a-small-change` passes the developer and
+  the submission writer the points of `feedback points` in place of the notes, and
+  `review-a-small-change` passes them to `code-reviewer`, which reports a point that the
+  change does not meet as a blocking finding. Before, Build on the fast track passed the
+  notes unsorted.
 - `process.yaml` of software-factory marks the types that only agents read with `audience:
   agents`: build-plan, build-ledger, acceptance-lock, demo-script and demo-evidence. The
   other types stay for people, the default. This needs a qory and a Qory Apiary whose
