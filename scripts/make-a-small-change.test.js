@@ -119,12 +119,13 @@ test('the session reads the approved proposal, starts the developer once and com
     'feedback has a point with the sort `outside` that the newest build report lacks. ' +
     'Otherwise its first line starts with "Commit the change of the fast track", and the ' +
     'session pushes nothing, as step 2 of "The submission" lists. Then do "The end", and take ' +
-    'none of steps 6 to 8: start no submission writer and run no other `report-build`.');
+    'none of steps 6 to 8: start no submission writer and run no `report-build` outside ' +
+    'steps 2 to 4.');
   // Step 5 ends the session: steps 6 to 8 would start the submission writer and run
   // report-build --fast a second time.
   const five = oneLine(order).split(' 5. When ')[1].split(' 6. When ')[0];
   assert.ok(five.endsWith('Then do "The end", and take none of steps 6 to 8: start no ' +
-    'submission writer and run no other `report-build`.'), five);
+    'submission writer and run no `report-build` outside steps 2 to 4.'), five);
   contains(section(WORKFLOW, 'The submission'), 'When this session made no commit and the ' +
     'newest feedback has a point with the sort `outside` that the newest build report lacks, ' +
     'it writes only `build-report.md`, which lists that request under `## Left out`, and ' +
