@@ -854,7 +854,8 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   for (const phrase of ['`track` of the input file is `fast-track`', '1. `question`, for a ' +
     'point that can be read in two or more ways', '2. `fix`, for a point that is a change of ' +
     'that kind and keeps what the product does', '3. `outside`, for any other point: a change ' +
-    'of another kind, or a change of what the product does', 'No step builds it, and the ' +
+    'of another kind, or a change of what the product does', 'A request that adds, changes ' +
+    'or removes a criterion or a demo scenario is `outside` too.', 'No step builds it, and the ' +
     'build report of the fast track lists its `change` as not built.']) {
     assert.ok(fastPart.includes(phrase), phrase);
   }
