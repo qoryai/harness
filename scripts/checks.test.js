@@ -5956,6 +5956,40 @@ test('panel: a folder of the file of the change may end in one /', () => {
     'Start: a-reviewer, 1 file of the change.');
 });
 
+test('panel: a folder of the change matches a member whose paths can match a path below it', () => {
+  // first returns the first line of a panel of one member with paths, for the lines of the file
+  // of the change, in a working folder that has the folder tests/support.
+  const first = (paths, lines) => {
+    const { deps, work } = panelSetup({ members: [['a-reviewer', paths]] });
+    fs.mkdirSync(path.join(work, 'tests', 'support'), { recursive: true });
+    fs.writeFileSync(path.join(work, 'files.txt'), lines.map((one) => `${one}\n`).join(''));
+    return panelCall(deps, ['a-reviewer']).lines[0];
+  };
+  const start = 'Start: a-reviewer, 1 file of the change.';
+  const skip = 'Skip: a-reviewer: no file of the change matches its paths.';
+  // A folder, with or without its /, matches a glob of a file below it at any depth.
+  for (const line of ['tests/support/', 'tests/support', './tests/support/']) {
+    for (const glob of ['**/*.py', 'tests/**', 'tests/support/*.py', '**/support/**', '**']) {
+      assert.equal(first([glob], [line]), start, `${line} ${glob}`);
+    }
+  }
+  // A folder that is no longer there counts as one with its /, and as a file without it.
+  assert.equal(first(['**/*.py'], ['tests/gone/']), start);
+  assert.equal(first(['**/*.py'], ['tests/gone']), skip);
+  // No path below the folder matches a glob of the top or of another folder, and a file matches
+  // only as itself.
+  for (const glob of ['*.py', 'src/**', 'tests/*.py', 'docs/**/*.md']) {
+    assert.equal(first([glob], ['tests/support/']), skip, glob);
+  }
+  assert.equal(first(['**/*.py'], ['src/app.js']), skip);
+  // A link to a folder is no folder: git lists it as a file.
+  const { deps, work } = panelSetup({ members: [['a-reviewer', ['**/*.py']]] });
+  fs.mkdirSync(path.join(work, 'real'));
+  fs.symlinkSync(path.join(work, 'real'), path.join(work, 'linked'));
+  fs.writeFileSync(path.join(work, 'files.txt'), 'linked\n');
+  assert.equal(panelCall(deps, ['a-reviewer']).lines[0], skip);
+});
+
 test('panel: a line of the file of the change may end in CR LF', () => {
   const { deps, work } = panelSetup({ members: [['a-reviewer', ['*.py']]] });
   fs.writeFileSync(path.join(work, 'files.txt'), 'a.py\r\nb.py\r\n');

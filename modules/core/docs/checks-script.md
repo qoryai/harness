@@ -88,7 +88,7 @@ can change, in place of the run's lock.
   file, and `surfaces` prints the same lines with or without `screens`.
 - No skill of the harness has a step that runs `checks.cjs surfaces`.
 - The `Start:` and `Wait:` lines of `panel` keep the whole name of the member
-  (`verbs/panel.cjs:257, 268`). With a module prefix such as `harness:`, such a line can be
+  (`verbs/panel.cjs:281, 292`). With a module prefix such as `harness:`, such a line can be
   longer than the limit of 100 characters for the first line of a finding.
 - Known limit: no check compares the `--reviewers` list of `findings round` with the group
   `reviewers` (`verbs/findings.cjs:5-7`). Replace it with a check of the list against the
