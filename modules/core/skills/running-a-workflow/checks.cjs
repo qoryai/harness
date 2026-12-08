@@ -92,11 +92,15 @@
 // session outside a run. With no home, or an inputs.json without run_id, they exit 3.
 //
 // end takes the artifact folder as its argument, and does nothing outside a run, when the
-// harness home has no inputs.json, or when the folder does not exist. With points.json, it runs
-// `work-item show` for the run's id and `artifact pull verdict`, and when the pulled index.json
-// lists a version of verdict that this run wrote, other than passed, the run has ended: end
-// only compares each draft that the verdict must match, such as the track of proposal.md,
-// with that verdict. Beside a verdict passed, points.json is left from an earlier step: end
+// harness home has no inputs.json, or when the folder does not exist. With points.json, and in
+// every call when QORY_SESSION is set, it runs `work-item show` for the run's id and
+// `artifact pull verdict`. The verdict of the session is the newest version in the pulled
+// index.json that this run wrote. With QORY_SESSION, end records in `.reports/end.json`, under
+// verdicts, the newest version of the run that it found for the session, also after it runs
+// escalate, and counts no version at or below one that it recorded for another session. When
+// the verdict of the session is other than passed, the run has ended: end only compares each
+// draft that the verdict must match, such as the track of proposal.md, with that verdict.
+// Beside a verdict passed of the session, points.json is left from an earlier step: end
 // ignores it and keeps none of its points. Else, when the folder has `points.json` and no
 // report `<agent>-<n>.md` under `.reports/` and no draft at the top of the folder is newer
 // than it, the run ended on a failure: end checks points.json as check does, and when it
