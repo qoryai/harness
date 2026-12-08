@@ -8531,8 +8531,8 @@ test('report-build: a change and two fixes write an output that lists the three 
     { commit: commits[1], step: 'fix:f1' }, { commit: commits[2], step: 'fix:f2' }]);
   const text = reportOf(dir);
   assert.ok(text.endsWith('\n') && !text.endsWith('\n\n'));
-  assert.match(text, new RegExp('^## Summary\\n\\nCommit: [0-9a-f]{40}\\. Review rounds: 0\\. ' +
-    'Ready for review\\.\\n\\n## Steps\\n\\n'));
+  assert.match(text, new RegExp('^## Summary\\n\\nCommit: [0-9a-f]{40}\\. ' +
+    'Review rounds: 0\\.\\n\\n## Steps\\n\\n'));
   // Role, Tier and Model list each agent start of a row in order, and none for a row with none.
   const steps = (ids) => ids.map(([id, at, cells]) =>
     `| ${id} | 1 | ${id.split(':')[0]} | done | ${commits[at]} | ${cells} |`).join('\n');
@@ -9024,7 +9024,7 @@ test('report-build: the latest round is rendered, and the earlier rounds are cop
     '| f3: The full suite failed. | suite | yes | none |',
     '\nThe result of the last round is in the review in Qory Apiary, not in this report.',
   ].join('\n'));
-  assert.match(text, /Review rounds: 2\. Ready/);
+  assert.match(text, /Review rounds: 2\.\n/);
   assert.match(text, /\| Returns \| 2 \|/);
   // A later session with no open-findings.json keeps every round of the previous version.
   const none = putRound(ROUND(2));

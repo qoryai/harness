@@ -228,7 +228,7 @@ no full commit id, or when a git call that compares the files with that commit f
 `report-build` writes these sections of `build-report.md` of the standard track from
 records (`skills/running-a-software-workflow/lib/report-build.cjs:384-432`):
 
-- `## Summary`: `Commit: <HEAD>. Review rounds: <N>. Ready for review.`, where `<N>` is
+- `## Summary`: `Commit: <HEAD>. Review rounds: <N>.`, where `<N>` is
   the highest round number.
 - `## Counts`: a table with `Replayed steps`, the sum of `replays` of the ledger rows;
   `Review rounds`, as in the summary; and `Returns`, the rounds with a blocking finding.

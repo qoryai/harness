@@ -395,7 +395,7 @@ module.exports = (lib) => {
     const count = rounds.reduce((most, one) => Math.max(most, one.number), 0);
     const rows = ledger.steps;
     const out = [];
-    out.push(['Summary', [`Commit: ${head}. Review rounds: ${count}. Ready for review.`]]);
+    out.push(['Summary', [`Commit: ${head}. Review rounds: ${count}.`]]);
     // Role, Tier and Model have one value per agent start of the row, in the order of the
     // starts, or none. A model that fails the check of the report, such as a link that is
     // not https://, is unknown: a done row never changes, so the check would fail each run.

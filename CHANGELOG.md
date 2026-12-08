@@ -2456,6 +2456,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Release in `process.yaml` of software-factory has `hands_over: true`, and no earlier stage
   has the key: the change is handed over for people to review from Release on. Before, no
   stage had the key. qory takes the key from commit `bedd06bc` on.
+- The build report's Summary reads "Commit: <sha>. Review rounds: <N>.": the change goes out as
+  still being worked on until Release. Before, it ended with "Ready for review.".
 - Release's stage description in `process.yaml` of software-factory says that the change is
   handed over for review in each repository there, and a member reviews and merges it. Build's
   says that Qory Apiary sends the change to the destination as still being worked on. Before,
