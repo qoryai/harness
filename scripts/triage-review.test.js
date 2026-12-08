@@ -279,8 +279,8 @@ test('back on the fast track, feedback points prints no group for a criterion ch
   assert.ok(standard.out.includes('"decision":"gd_1"'), standard.out);
   assert.equal(standard.lines.at(-1), 'Open points: 1 to fix; 1 group of criterion changes.');
   assert.ok(flat(WORKFLOW).includes('A criterion change that Standard sorted before a switch ' +
-    'back counts as outside the fast track too: `feedback points` prints no JSON line for it, ' +
-    'and the build report lists it as not built.'));
+    'back, and that has not ended, counts as outside the fast track too: `feedback points` ' +
+    'prints no JSON line for it, and the build report lists it as not built.'));
 });
 
 test('a draft feedback.json may have up to the size_limit of process.yaml, 1 MiB', () => {
