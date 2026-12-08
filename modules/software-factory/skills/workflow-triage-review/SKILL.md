@@ -248,10 +248,11 @@ When the triager reports a line "Blocked: outside the fast track: "<words>" is n
 <reason>", for a change of another kind or of what the product does, do steps 4 to 8 of "The
 order of the run": check and push the feedback, and the questions when step 5 wrote them.
 The triager drafted `feedback.json` with each source and a point for each fix and question,
-and left the change outside the fast track out, with no point. Then run no step 9 or 10, and
-end as "Points" of `running-a-workflow` lists with one `run_again` point. Its text is "The
-feedback "<words>" is not <kind>: <reason>." Its `fix` is "Pick Switch to Standard to build
-this change on the Standard track, because the Fast track is only for <kind>."
+and a point with the sort `outside` for the change outside the fast track. No step builds an
+`outside` point: the build report of the fast track lists it as not built. Then run no step 9
+or 10, and end as "Points" of `running-a-workflow` lists with one `run_again` point. Its text
+is "The feedback "<words>" is not <kind>: <reason>." Its `fix` is "Pick Switch to Standard to
+build this change on the Standard track, because the Fast track is only for <kind>."
 
 ## Failures
 

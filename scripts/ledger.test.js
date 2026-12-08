@@ -1161,6 +1161,51 @@ test('ledger: after the revert of a switch, a point fixed on the fast track runs
   assert.match(again.lines.at(-1), /^Run fix:p1 as pass 2: start its agent/);
 });
 
+// A work item that goes from the fast track to Standard and back: the revert of the switch
+// took back the steps of the fast track before it, so the next fast session runs them again
+// with the same inputs, as new passes, and a step done after the revert still replays.
+test('ledger: back on the fast track after a revert, steps before the revert run again', () => {
+  const w = work();
+  const cut = headOf(w);
+  const tree = git(w, 'rev-parse', `${cut}^{tree}`);
+  const proposal = path.join(fresh('proposal'), 'proposal.md');
+  fs.writeFileSync(proposal, 'The proposal of the round trip.\n');
+  const feedback = path.join(fresh('feedback'), 'feedback.json');
+  fs.writeFileSync(feedback, '{"sources":[],"points":[]}\n');
+  // step runs id of make-a-small-change with file, commits name, and ends it done.
+  const step = (call, id, file, name, workflow = 'make-a-small-change') => {
+    const begun = call('step', 'begin', id, workflow, file);
+    assert.equal(begun.status, 0, begun.out);
+    commit(w, name, `The change of ${name}.\n`);
+    const ended = call('step', 'end', id, 'done', '--report', report(call,
+      `software-developer-${slug(id)}-${name}`, `Reply: fixed: Changed ${name}.\ndone\n`));
+    assert.equal(ended.status, 0, ended.out);
+    return begun.lines.at(-1);
+  };
+  const fast = resumed(w);
+  step(fast, 'small-change', proposal, 'change.txt');
+  step(fast, 'fix:p1', feedback, 'point.txt');
+  const standard = resumed(w);
+  const one = revert(standard, runInputs(w, { commit: cut, tree }));
+  assert.equal(one.reverted.status, 0, one.reverted.out + one.reverted.err);
+  assert.equal(standard('step', 'end', 'revert', 'done').status, 0);
+  const second = path.join(fresh('feedback'), 'feedback.json');
+  fs.writeFileSync(second, '{"sources":[],"points":[{"id":"p2"}]}\n');
+  assert.match(step(standard, 'fix:p2', second, 'standard.txt', 'implement-changes'),
+    /^Run fix:p2 as pass 1: /);
+  // Back on the fast track: the same inputs run as new passes, and the fix of Standard stays.
+  const again = resumed(w);
+  assert.match(step(again, 'small-change', proposal, 'change-2.txt'),
+    /^Run small-change as pass 2: /);
+  assert.match(step(again, 'fix:p1', feedback, 'point-2.txt'), /^Run fix:p1 as pass 2: /);
+  const kept = again('step', 'begin', 'fix:p2', 'implement-changes', second);
+  assert.equal(kept.status, 0, kept.out);
+  assert.match(kept.lines.at(-1), /^Replay fix:p2 from pass 1: /);
+  // A later session replays the fast-track passes after the revert.
+  assert.match(resumed(w)('step', 'begin', 'small-change', 'make-a-small-change', proposal)
+    .lines.at(-1), /^Replay small-change from pass 2: /);
+});
+
 test('ledger: a done revert whose commit qory did not push is due again', () => {
   const w = work();
   const cut = headOf(w);

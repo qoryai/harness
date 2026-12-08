@@ -513,7 +513,9 @@ module.exports = (lib) => {
     },
     origin,
     start,
-    replay: (io, row) => follows(io, row.commit, head(io)),
+    // A row before the newest done revert replays none: the revert took its change back.
+    replay: (io, row, steps) => steps.indexOf(row) >= lib.revertAt(steps) &&
+      follows(io, row.commit, head(io)),
     // The skill and the agent files of a step, as lib/step-files.cjs finds them.
     files: stepFiles,
     // The model of an agent start, as lib/models.cjs reads it from the plugin folder.

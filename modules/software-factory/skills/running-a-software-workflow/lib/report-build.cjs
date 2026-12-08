@@ -26,6 +26,12 @@ const REPLACED = "an item that the report cannot contain; see the row's report i
 // The item of ## Left out for a row with a list `Left out:` that leftOut cannot read.
 const UNREAD =
   "a list Left out: that the report cannot read; see the row's report in the ledger";
+// The line of ## Left out of the fast track for a point that asks for more than the kind of
+// the proposal (OUTSIDE_SORT of lib/feedback.cjs), with the request in the member's words.
+const OUTSIDE_LINE = (request, fast, kind) =>
+  `- Not built: ${request}, because the ${fast} is only for ${kind}.`;
+// The request of OUTSIDE_LINE in place of words that the check of the report rejects.
+const OUTSIDE_REPLACED = 'a request that this report cannot show';
 // The text of a line of ## Replies that the check of the report rejects.
 const REPLY_REPLACED = 'a reply that this report cannot show';
 // The most characters of the text of a line of ## Replies.
@@ -254,6 +260,8 @@ module.exports = (lib) => {
       checks: locked && Array.isArray(locked.checks) ? locked.checks.filter(isObject) : [],
       round: readRound(inputs, kinds), previous: previous ? previous.text : null,
       machine: context.machine, points: pointRows(context, ledger.steps),
+      outside: lib.storedFeedback(context).points.filter((point) => isObject(point) &&
+        point.sort === lib.OUTSIDE_SORT),
     };
   }
 
@@ -264,9 +272,10 @@ module.exports = (lib) => {
   // pointRows returns the rows of ## Replies for the points of the newest feedback, in its
   // order, each { id, words, word, text }, with words of the point's quote. A fix is fixed, with
   // the reply of its row fix:<id> of the highest pass after the newest done revert, as standing
-  // of lib/feedback.cjs reads the rows, when that row is done, else not built. A criterion
-  // change is criterion changed or scenario changed when it ended, as changeEnded of
-  // lib/amended.cjs reads it, else not changed. A question is answered when the newest
+  // of lib/feedback.cjs reads the rows, when that row is done, else not built. A point of the
+  // sort OUTSIDE_SORT is not built: no step builds it. A criterion change is criterion changed
+  // or scenario changed when it ended, as changeEnded of lib/amended.cjs reads it, else not
+  // changed. A question is answered when the newest
   // questions have its question answered or decided, else not answered. Each row but fixed has
   // the reply that the reply writer wrote for the point, else its change.
   function pointRows(context, steps) {
@@ -287,6 +296,7 @@ module.exports = (lib) => {
           ? { id, words, word: 'fixed', text: top.reply.reason }
           : { id, words, word: 'not built', text };
       }
+      if (point.sort === lib.OUTSIDE_SORT) return { id, words, word: 'not built', text };
       if (point.sort === 'criterion-change') {
         const ended = lib.changeEnded(context, point) && CHANGED[point.output];
         return { id, words, word: ended || 'not changed', text };
@@ -325,12 +335,13 @@ module.exports = (lib) => {
     });
   }
 
-  // leftLines returns the lines of ## Left out of the ledger rows, or none of them. An item that
-  // the check of the report fails, such as a path of the machine or a link that is not
-  // https://, is replaced. A list that leftOut cannot read adds one line and the report goes
-  // on: a done row never changes, so a stop would loop.
+  // leftLines returns the lines of ## Left out of the ledger rows after the newest done revert,
+  // as standing of lib/feedback.cjs reads them, or none of them. An item that the check of the
+  // report fails, such as a path of the machine or a link that is not https://, is replaced. A
+  // list that leftOut cannot read adds one line and the report goes on: a done row never
+  // changes, so a stop would loop.
   function leftLines(rows, machine) {
-    return rows.flatMap((row) => {
+    return lib.standing(rows).flatMap((row) => {
       const read = leftOut(row.report || '');
       return [...read.items
         .map((item) => cut(plainText(item), POINT_TEXT)).filter(Boolean)
@@ -429,12 +440,27 @@ module.exports = (lib) => {
       `pixels wide, in ${PICTURES_PLACE}.`).filter((line) => !refused(line, machine));
   }
 
+  // outsideLines returns the lines of ## Left out of the fast track for points, the points of
+  // the newest feedback whose sort is OUTSIDE_SORT, in their order, with kind the kind words of
+  // the proposal: the change of the point without its end mark, or OUTSIDE_REPLACED when the
+  // check of the report refuses the line, with machine as the pattern of context.machine.
+  function outsideLines(points, kind, machine) {
+    const fast = trackName(lib.TRACK_LISTS.track);
+    return points.map((point) => {
+      const request = cut(plainText(String(point.change || '')), POINT_TEXT)
+        .replace(/[.!?\u2026]+$/, '');
+      const line = OUTSIDE_LINE(request || OUTSIDE_REPLACED, fast, kind);
+      return refused(line, machine) ? OUTSIDE_LINE(OUTSIDE_REPLACED, fast, kind) : line;
+    });
+  }
+
   // renderFast returns the text of build-report.md of the fast track for what gather returned
   // and the kind words of the change, as `a document`: an opening, then ## Checks that the
-  // change is <kind>, ## Not run and ## Left out. The caller has proved the kind, so each check
-  // passed. Its short commit id has 12 characters, as the lines of the proof print it. After
-  // the table of the checks, a line for each page of pages, what picturedPages returns, asks
-  // the member to check its pictures.
+  // change is <kind>, ## Not run and ## Left out, which lists the outsideLines after the items
+  // of the ledger rows. The caller has proved the kind, so each check passed. Its short commit
+  // id has 12 characters, as the lines of the proof print it. After the table of the checks, a
+  // line for each page of pages, what picturedPages returns, asks the member to check its
+  // pictures.
   // With escalated, what escalation returned, the report is that of a session that went to a
   // member: its title says so, it has no opening, each check has its result, and
   // ## Escalation is the last section.
@@ -445,7 +471,8 @@ module.exports = (lib) => {
   // shortcut: ## Escalation names the last commit by its id, not by a link: the input file has
   // no link to a pushed commit. Replace the id when qory gives the session that link.
   function renderFast(data, kind, escalated = null, pages = []) {
-    const left = leftLines(data.ledger.steps, data.machine);
+    const left = [...leftLines(data.ledger.steps, data.machine),
+      ...outsideLines(data.outside || [], kind, data.machine)];
     const shots = pageLines(pages, data.machine);
     const words = escalated && escalationWords();
     return [

@@ -19,7 +19,7 @@ module.exports = (lib) => {
   const POINT_ID = /^p[1-9][0-9]{0,2}$/;
   const PREFIX = { 'acceptance-criteria': 'ac-', 'demo-scenarios': 'scenario-' };
   // The members that only some sorts have.
-  const MEMBERS = { fix: [], 'criterion-change': ['output', 'item'],
+  const MEMBERS = { fix: [], [lib.OUTSIDE_SORT]: [], 'criterion-change': ['output', 'item'],
     question: ['output', 'item', 'question'] };
   const MAX_SENTENCES = 3;
   // The options of the questions of Build, by their titles, and the sort of the point that a

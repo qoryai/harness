@@ -8430,20 +8430,28 @@ test('report-build: ## Replies has a row for each point of feedback after the fi
 
 // A point fixed on the fast track, then a switch to Standard: the revert of the switch takes the
 // fix back, so the Standard build report lists the point as not built, and feedback points
-// lists it again for implement-changes.
+// lists it again for implement-changes. A point fixed on Standard after the revert stays fixed
+// when the work item goes back to the fast track, which reverts nothing, and the items Left out
+// of a row before the revert are gone from the report.
 test('report-build and feedback points: a done revert after a fix opens its point again', () => {
   const { dir, start, ledger } = buildRepo();
   const fast = (id, kind, extra) => ({ ...ledger.steps[0], id, kind,
     workflow: 'make-a-small-change', base: start, commit: start, ...extra });
   ledger.steps.unshift(fast('small-change', 'small-change'),
-    fast('fix:p1', 'fix', { reply: { kind: 'fixed', reason: 'The button reads "Okay".' } }),
+    fast('fix:p1', 'fix', { reply: { kind: 'fixed', reason: 'The button reads "Okay".' },
+      report: 'Changed the label.\n\nLeft out:\n- Tooltip: the fast track keeps it.\n\ndone\n' }),
     fast('revert', 'revert', { workflow: 'plan-the-build' }));
+  ledger.steps.push({ ...ledger.steps[3], id: 'fix:p2', kind: 'fix',
+    reply: { kind: 'fixed', reason: 'The total shows cents.' } });
   write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
   storeVersion(dir, 'build-ledger', 'build-ledger.json', JSON.stringify(ledger));
   storeVersion(dir, 'feedback', 'feedback.json', JSON.stringify({
     sources: [{ kind: 'note', id: 'gd_1', at: T0, text: 'Write "Okay" on the button.' }],
     points: [{ id: 'p1', source: 'gd_1', quote: 'Write "Okay" on the button.', sort: 'fix',
-      change: 'The button reads "Okay".' }] }));
+      change: 'The button reads "Okay".' }, { id: 'p2', source: 'gd_1',
+      quote: 'Show cents in the total.', sort: 'fix', change: 'The total shows cents.' },
+    { id: 'p3', source: 'gd_1', quote: 'Send each order twice.', sort: 'outside',
+      change: 'Send each order twice.' }] }));
   const points = call(dir, ['feedback', 'points']);
   assert.equal(points.status, 0, points.out + points.err);
   assert.deepEqual(points.lines, ['Fix first: p1: The button reads "Okay".',
@@ -8453,8 +8461,14 @@ test('report-build and feedback points: a done revert after a fix opens its poin
   assert.equal(got.status, 0, got.out + got.err);
   assert.ok(reportOf(dir).includes('\n- p1, "Write \'Okay\' on the button", not built: The ' +
     'button reads "Okay".\n'), reportOf(dir));
+  assert.ok(reportOf(dir).includes('\n- p2, "Show cents in the total", fixed: The total shows ' +
+    'cents.\n'), reportOf(dir));
+  assert.ok(!reportOf(dir).includes('Tooltip'), reportOf(dir));
+  // A point outside the fast track is not built: no step builds it.
+  assert.ok(reportOf(dir).includes('\n- p3, "Send each order twice", not built: Send each ' +
+    'order twice.\n'), reportOf(dir));
   // A fix of the point after the revert closes it again.
-  ledger.steps.push({ ...ledger.steps[3], id: 'fix:p1', pass: 2, kind: 'fix',
+  ledger.steps.push({ ...ledger.steps[3], id: 'fix:p1', pass: 2, kind: 'fix', report: undefined,
     reply: { kind: 'fixed', reason: 'The button reads "Okay" again.' } });
   write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
   storeVersion(dir, 'build-ledger', 'build-ledger.json', JSON.stringify(ledger));

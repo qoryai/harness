@@ -728,9 +728,9 @@ test('with no acceptance criteria, as on the fast track, feedback points prints 
 
 // A fast-track item, with no acceptance criteria and no demo scenarios, gets three notes: a
 // fix within the kind of ## Track, a question, and a change of what the product does. The
-// triager sorts the first two into a fix and a question, and leaves the third out with no
-// point: the run pushes the feedback and the question, then ends with one run_again point and
-// its fix to Switch to Standard.
+// triager sorts the first two into a fix and a question, and the third into a point outside
+// the fast track: the run pushes the feedback and the question, then ends with one run_again
+// point and its fix to Switch to Standard.
 test('fast track: a fix note and a question note pass, and a behaviour note ends the run after the push', () => {
   const fast = { 'acceptance-criteria': [] };
   const FIX_NOTE = note('gd_1', 'request_changes', 'Write Okay on the button, not OK.');
@@ -757,12 +757,15 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   passes(run(root, two, ['check', 'questions', path.join(root, 'questions.json')]));
   passes(push({ ...data, points: data.points.map((one) => ({ ...one, reply: 'The run ' +
     'builds it.' })) }, { notes: two, types: fast }));
-  // With the behaviour note open too, the draft lists it as a source with no point: then the
-  // fix and the question pass the check and the push, and Build reads the fix.
+  // With the behaviour note open too, the draft lists it as a source with a point of the sort
+  // outside, with the request in the member's words: the fix, the question and that point pass
+  // the check and the push, and Build reads only the fix.
   fails(check(data, { notes, types: fast, questions: [question] }),
     'Add the source gd_3 to feedback.json.');
+  const behaviour = { id: 'p3', source: 'gd_3', quote: BEHAVIOUR_NOTE.note, sort: 'outside',
+    change: 'Make the button send the order twice.' };
   const all = { sources: [...data.sources, sourceOf('gd_3', 'note', BEHAVIOUR_NOTE.note)],
-    points: data.points };
+    points: [...data.points, behaviour] };
   passes(check(all, { notes, types: fast, questions: [question] }));
   passes(push({ ...all, points: all.points.map((one) => ({ ...one, reply: 'The run ' +
     'builds it.' })) }, { notes, types: fast }));
@@ -782,7 +785,7 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   fails(check(CASE, { types: fast }),
     'Set the sort of point p2 to fix or question.');
   // Build reads the fix as a point to fix first, and no group of criterion changes.
-  const listed = points(store({ ...fast, feedback: [{ data }] }));
+  const listed = points(store({ ...fast, feedback: [{ data: all }] }));
   assert.deepEqual(listed.lines, ['Fix first: p1: The button reads Okay.',
     'Words of p1: Write Okay on the button, not OK',
     'Open points: 1 to fix; 0 groups of criterion changes.']);
@@ -791,15 +794,18 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
     SORTING.indexOf('## Check list')));
   for (const phrase of ['`track` of the input file is `fast-track`', '1. `question`, for a ' +
     'point that can be read in two or more ways', '2. `fix`, for a point that is a change of ' +
-    'that kind and keeps what the product does', '3. Any other point is outside the fast ' +
-    'track: a change of another kind, or a change of what the product does']) {
+    'that kind and keeps what the product does', '3. `outside`, for any other point: a change ' +
+    'of another kind, or a change of what the product does', 'No step builds it, and the ' +
+    'build report of the fast track lists its `change` as not built.']) {
     assert.ok(fastPart.includes(phrase), phrase);
   }
   for (const phrase of ['`track` of the input file is `fast-track`', 'the run skips ' +
     '"Criterion changes"', 'for a change of another kind or of what the product does, do ' +
     'steps 4 to 8 of "The order of the run": check and push the feedback, and the questions ' +
     'when step 5 wrote them.', 'Then run no step 9 or 10, and end as "Points" of ' +
-    '`running-a-workflow` lists with one `run_again` point.']) {
+    '`running-a-workflow` lists with one `run_again` point.', 'and a point with the sort ' +
+    '`outside` for the change outside the fast track. No step builds an `outside` point: the ' +
+    'build report of the fast track lists it as not built.']) {
     assert.ok(flat(WORKFLOW).includes(phrase), phrase);
   }
   assert.equal(flat(WORKFLOW).split('Pick Switch to Standard').length, 2);

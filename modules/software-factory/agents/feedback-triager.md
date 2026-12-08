@@ -88,7 +88,7 @@ Files:
 - feedback.json, or none
 
 Points:
-- <fix, criterion-change or question>: <count>
+- <fix, criterion-change, question or outside>: <count>
 
 What only a person can settle:
 - Add: <the id, the question, the about, the context and the options>

@@ -1,6 +1,6 @@
 ---
 name: sorting-feedback
-description: Load before you sort a person's feedback on a change into points. Contains the file feedback.json, what a source and a point are, the three sorts, the words of a person, the question of a point, the fast track, and the check list.
+description: Load before you sort a person's feedback on a change into points. Contains the file feedback.json, what a source and a point are, the sorts, the words of a person, the question of a point, the fast track, and the check list.
 ---
 
 # Sorting feedback
@@ -36,10 +36,12 @@ A point has these members, and no other:
 - `source`: the `id` of its source.
 - `quote`: the part of the source's `text` that the point is about, word for word, or, for an
   answer, the part of the note on its line "Note of <id>:".
-- `sort`: `fix`, `criterion-change` or `question`.
+- `sort`: `fix`, `criterion-change` or `question`, and on the fast track `outside`, as "The
+  fast track" lists.
 - `output` and `item`: only as "The sort" lists.
 - `change`: one sentence on one line with what changes, without an id of an item. For a
-  `question`, it is the readings or the cause.
+  `question`, it is the readings or the cause. For an `outside` point, it is the request in
+  the person's words.
 - `question`: only for a `question`, the id of its question: the next question id, and one
   more for each later point.
 
@@ -212,10 +214,10 @@ proposal. Then pick the first sort that fits each point:
    the reading changes in the product.
 2. `fix`, for a point that is a change of that kind and keeps what the product does, such
    as another wording of a text of the change.
-3. Any other point is outside the fast track: a change of another kind, or a change of what
-   the product does, such as a label that code compares. Give it no point, and list its
-   source under "Left out:" with that reason. Draft the file with every source and the
-   points of the other sorts, and report the line "Blocked: outside the fast track:" as the
+3. `outside`, for any other point: a change of another kind, or a change of what the
+   product does, such as a label that code compares. No step builds it, and the build report
+   of the fast track lists its `change` as not built. Draft the file with every source and
+   the points of every sort, and report the line "Blocked: outside the fast track:" as the
    agent's "Expected output" lists. In its reason, write what is not of the kind, or what
    the product would do differently.
 

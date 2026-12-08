@@ -71,8 +71,10 @@ exact change, and the checks script proves that the commits of the run are of it
    `cancelled` set to `true`: the file of the points is
    `<folder>/feedback/main/v<F>/feedback.json`.
 5. When `<folder>/.reports/build-ledger.json` has a row of `steps` with the `id`
-   `small-change` and the `state` `done`, and steps 3 and 4 found no open finding and no
-   open point, the change and every point are built. Start no agent, begin no step, push
+   `small-change` and the `state` `done` after its newest row `revert` with the `state`
+   `done`, and steps 3 and 4 found no open finding and no open point, the change and every
+   point are built. A work item can switch tracks both ways, and the revert of a switch to
+   the other track takes back the change of each row before it. Start no agent, begin no step, push
    nothing, and do "The end" with the line "The build report did not change, so the run
    pushed no new version."
 6. When the build ledger has no such row, or step 3 found an open finding, do "The step".
@@ -89,10 +91,13 @@ of each open finding.
 
 1. Run `step begin small-change make-a-small-change --inputs <inputs> --notes <file>...`, as
    "The build ledger" lists. Its files are the proposal of step 2 of "The order of the run"
-   and `<in>/open-findings.json` when it exists. With `--notes`, the script reads the notes of
-   the work item, so a new note runs the step as a new pass with that note. With "Replay
-   small-change", an earlier session made this change with the same notes and findings: skip
-   the rest of this section. Otherwise, with an open finding, do the first case of
+   and `<in>/open-findings.json` when it exists. With `--notes`, the script also keys the
+   step on the ids of the notes of the work item and records them in the row: a note after
+   the session went to a member for a finding asks for another try, as "Escalation" lists.
+   So a new note runs the step as a new pass, also a note that asks for nothing, such as a
+   thanks, while a finding is open: the developer then works on the open findings. With
+   "Replay small-change", an earlier session made this change with the same notes and
+   findings: skip the rest of this section. Otherwise, with an open finding, do the first case of
    "Escalation" before step 2.
 2. Write each path of step 2 of "The order of the run" to
    `<folder>/.notes/<agent>-files.txt`, one path per line, and run

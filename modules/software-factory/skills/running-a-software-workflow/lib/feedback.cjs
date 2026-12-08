@@ -8,6 +8,9 @@ module.exports = (lib) => {
   const { CONTROL_ALL, Missing, bareId, isObject, readFile, sentenceParts, sha256 } = lib;
 
   const FILE = 'feedback.json';
+  // The sort of a point of the fast track that asks for more than the kind of the proposal: no
+  // step builds it, and the build report of the fast track lists it under ## Left out.
+  const OUTSIDE_SORT = 'outside';
 
   // The ids of Qory Apiary that a note can have, and the kind of the source of each: a note of
   // a gate (gd_), of an escalation (es_) or of Run another round (rc_), each free text, and an
@@ -121,13 +124,15 @@ module.exports = (lib) => {
     return data;
   }
 
-  // standing returns the rows of steps, the rows of a build ledger in their order, after the
-  // newest done step revert: a revert restores the tree at the start of the work branch, so
-  // it takes back the work of each row before it. A point closes only with a row of these.
-  function standing(steps) {
-    return steps.slice(steps.findLastIndex((row) => row.id === 'revert' && row.state === 'done')
-      + 1);
-  }
+  // revertAt returns the place of the newest done step revert in steps, the rows of a build
+  // ledger in their order, or -1: a revert restores the tree at the start of the work branch,
+  // so it takes back the work of each row before it. A work item can switch tracks both ways.
+  const revertAt = (steps) => steps.findLastIndex((row) => row.id === 'revert' &&
+    row.state === 'done');
+
+  // standing returns the rows of steps after the newest done step revert. A point closes, and
+  // a step counts as built, only with a row of these.
+  const standing = (steps) => steps.slice(revertAt(steps) + 1);
 
   // readableFeedback returns the feedback that a check of questions reads: in a check, the
   // draft at the top of the artifact folder, else the newest version; null when none is
@@ -210,6 +215,6 @@ module.exports = (lib) => {
     return finds;
   }
 
-  return { commentKey, kindOf, lists, pairingOrder, pointQuestion, questionsOf, readableFeedback,
-    sourcesOf, standing, storedFeedback, wordsOf };
+  return { OUTSIDE_SORT, commentKey, kindOf, lists, pairingOrder, pointQuestion, questionsOf,
+    readableFeedback, revertAt, sourcesOf, standing, storedFeedback, wordsOf };
 };
