@@ -2476,10 +2476,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   outbox, in place of an `escalate` verdict, and qory ends the run as a fault of the harness.
   The end gate writes it too when the end check itself crashes or exits 2 or 3. After writing
   `fault.json`, the session runs `checks.cjs end` itself, so the stop reaches qory on a
-  runtime with no end hook. When the outbox folder takes no `fault.json`, end escalates with
-  the reason as the one point. An inputs file that is
-  no JSON object, or an outbox folder that end cannot use, still escalates with points, as
-  do an agent's drafts that fail the end check 3 times. This needs a qory that reads
+  runtime with no end hook; it counts the stop as done only when end reports that the run
+  stops, and runs end again at most once. When the outbox folder takes no `fault.json`, end
+  escalates with the reason as the one point. An inputs file that is no JSON object, or an
+  outbox folder that end cannot use, still escalates with points, as do an agent's drafts
+  that fail the end check 3 times. A test checks the agent files of each runtime that
+  `step begin` reads against what qory composes. This needs a qory that reads
   `fault.json`.
 - The calls that only answer exit with 0 and give the answer in their first line: `step end
   <id> done` with no flag when it only names the report or the review (last line "Recorded
