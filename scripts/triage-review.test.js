@@ -1523,6 +1523,25 @@ test('the answer to a question about a criterion that Build cannot meet gets a p
   // A change of another criterion is no point of the pick.
   assert.deepEqual(linesOf(sortedAs(change, 'criterion-change', 'ac-3')),
     missing('criterion-change', 'ac-4', 'Change AC-4'));
+  // Standard asked q3, then the work item switched back to the fast track, which changes no
+  // criteria: a criterion pick needs an outside point of the answer in place of the change.
+  const fastAs = (title, sort) => {
+    const data = answered('ac-4', title);
+    data.points[2] = { id: 'p3', source: 'an_1', quote: title, sort,
+      change: 'Send the corrected reply within one day.', reply: 'The run does not build it.' };
+    return check(data, { notes: [GD1, note('an_1', 'answer', title)],
+      plugin: trackHome('fast-track'), types: { feedback: [{ data: CASE }], questions:
+        [{ data: { questions: [blocked({ option: title })] } }] } });
+  };
+  passes(fastAs(change, 'outside'));
+  passes(fastAs(withdraw, 'outside'));
+  const asFix = fastAs(change, 'fix');
+  fails(asFix, 'Add an outside point for an_1.');
+  assert.ok(asFix.lines.includes('  The member picked Change AC-4 in q3. The run is on the ' +
+    'Fast track, which changes no criteria: such a change is outside.'), asFix.out);
+  assert.deepEqual(linesOf(asFix), []);
+  // A pick of Make it met another way still needs its fix there.
+  passes(fastAs(ANOTHER, 'fix'));
   // A pick of Make it met another way keeps the criterion: a criterion change of it needs a
   // quote from the note beside the option, in which the member asks for it.
   const declined = (quote, answer) => {
