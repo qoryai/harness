@@ -170,4 +170,5 @@ Write the record of the track in each report that is not `blocked`, once, at the
 its lines, right before the last line, as `checking-proposals` lists it. Put any other line,
 such as a list of sources, before that record.
 
-Your report has at most about 2,000 tokens, counted as 8,000 bytes.
+Your report has at most about 2,000 tokens, counted as 8,000 bytes. Aim at 6,000 bytes, such as
+80 lines of 75 characters: the check counts the bytes only after you return.

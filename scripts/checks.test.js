@@ -6397,6 +6397,10 @@ test('report: each agent with a text report states its size limit in Expected ou
     `counted as ${(REPORT_TOKENS * 4).toLocaleString('en-US')} bytes.`;
   const files = 'The list "Files:", with one path per line, each item `- <path>` with no space ' +
     'in the path, does not count.';
+  // The agent cannot count the bytes of its report, and the check runs only after it returns:
+  // a code explorer wrote 8,364 bytes. An aim of 6,000 bytes leaves room.
+  const aim = 'Aim at 6,000 bytes, such as 80 lines of 75 characters: the check counts the bytes ' +
+    'only after you return.';
   const dirs = moduleDirs(MODULES);
   const folders = dirs.map(({ folder }) => folder);
   let agents = 0;
@@ -6412,6 +6416,8 @@ test('report: each agent with a text report states its size limit in Expected ou
       const agent = file.replace(/\.md$/, '');
       const words = output[1].replace(/\s+/g, ' ');
       assert.ok(words.includes(limit), `${agent}: add "${limit}" to ## Expected output`);
+      assert.ok(words.includes(limit) && words.indexOf(aim, words.indexOf(limit)) !== -1,
+        `${agent}: add "${aim}" after "${limit}"`);
       const listed = expected(folder, agent, folders).lists.includes('Files:');
       assert.equal(words.includes(files), listed, listed
         ? `${agent}: add "${files}" to ## Expected output, because its report has "Files:"`
@@ -6419,6 +6425,10 @@ test('report: each agent with a text report states its size limit in Expected ou
     }
   }
   assert.equal(agents, 29);
+  // The session passes the limit and the aim at each start.
+  const session = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
+    'utf8').replace(/\s+/g, ' ');
+  assert.ok(session.includes(`Pass the aim too: "${aim}"`));
 });
 
 // ---- Time and size ------------------------------------------------------------------------

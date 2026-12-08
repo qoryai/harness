@@ -145,5 +145,6 @@ new reason. A fix of a point of feedback, a step `fix:p<N>`, has the line
 the change. A person's point has no dispute: when you cannot build it in the paths of the
 build plan, report the "Blocked:" line of a change to the build plan.
 
-Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with
-one path per line, each item `- <path>` with no space in the path, does not count.
+Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with one
+path per line, each item `- <path>` with no space in the path, does not count. Aim at 6,000
+bytes, such as 80 lines of 75 characters: the check counts the bytes only after you return.
