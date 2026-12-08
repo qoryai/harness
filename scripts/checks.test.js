@@ -12143,7 +12143,7 @@ test('Failures: a stop of the checks script writes fault.json in place of points
     'run `<skill folder>/checks.cjs end <folder> --inputs <input file>`, also on a runtime with ' +
     'no end hook, such as OpenCode, Amp or Goose.'));
   assert.ok(text.includes('The stop is done only when that call exits with 0 and the last ' +
-    'line that it prints contains "so the run stops: wrote it to the outbox". Then write no ' +
+    'line that it prints contains "so the run stops" or "so it has ended". Then write no ' +
     '`points.json`, run no verdict command, and end the session with the line of the stop'));
   assert.ok(text.includes('When it exits with 1 and its last line starts with "Checked ' +
     'fault.json: 1 finding", write the file again as its finding lists, and run the call once ' +
@@ -12158,17 +12158,35 @@ test('Failures: a stop of the checks script writes fault.json in place of points
 
 // The session reads only the exit status and the last line of its own end call, so the lines
 // that "Failures" quotes must be the lines that end prints: a stop that end wrote to the
-// outbox, and a fault.json that breaks its form. An outbox path that is not absolute gives no
-// file to write, and end exits 0 with neither line.
-test('Failures: the session counts a stop only on the line of end that wrote the outbox', () => {
+// outbox, a stop that end recorded as escalate because the outbox takes no file, a rerun after
+// that escalate, and a fault.json that breaks its form. An outbox path that is not absolute
+// gives no file to write, and end exits 0 with none of these lines.
+test('Failures: the session counts a stop only on the lines of end that stop the run', () => {
   const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
     'utf8').replace(/\s+/g, ' ');
-  const [, stopped] = /exits with 0 and the last line that it prints contains "([^"]+)"/.exec(text);
+  const [, stopped, ended] =
+    /exits with 0 and the last line that it prints contains "([^"]+)" or "([^"]+)"/.exec(text);
   const [, broken] = /exits with 1 and its last line starts with "([^"]+)"/.exec(text);
+  const isDone = (line) => line.includes(stopped) || line.includes(ended);
   const reason = 'The run stopped at the push, because its format checks could not start.';
   const done = faultRun(reason, { clean: true }).run();
   assert.equal(done.status, 0);
-  assert.ok(done.lines.at(-1).includes(stopped), done.lines.at(-1));
+  assert.ok(done.lines.at(-1).includes('wrote it to the outbox'), done.lines.at(-1));
+  assert.ok(isDone(done.lines.at(-1)), done.lines.at(-1));
+  // A link in place of the outbox folder takes no fault.json: end stores one escalate, and
+  // counts as done, so the session records no second verdict. Its rerun stores none either.
+  const linked = faultRun(reason, { clean: true, qory: escalated() });
+  fs.renameSync(linked.outbox, `${linked.outbox}-real`);
+  fs.symlinkSync(`${linked.outbox}-real`, linked.outbox);
+  const stored = linked.run();
+  assert.equal(stored.status, 0);
+  assert.ok(stored.lines.at(-1).includes('cannot take the file'), stored.lines.at(-1));
+  assert.ok(isDone(stored.lines.at(-1)), stored.lines.at(-1));
+  assert.equal(verdicts(linked.args).length, 1);
+  const rerun = linked.run();
+  assert.equal(rerun.status, 0);
+  assert.ok(rerun.lines.at(-1).includes(ended), rerun.lines.at(-1));
+  assert.equal(verdicts(linked.args).length, 1);
   const bad = faultRun('', { clean: true }).run();
   assert.equal(bad.status, 1);
   assert.ok(bad.stdout.trim(), 'end printed no finding');
@@ -12178,7 +12196,7 @@ test('Failures: the session counts a stop only on the line of end that wrote the
     outbox: 'outbox' } });
   const none = relative.run();
   assert.equal(none.status, 0);
-  assert.ok(!none.lines.at(-1).includes(stopped), none.lines.at(-1));
+  assert.ok(!isDone(none.lines.at(-1)), none.lines.at(-1));
   assert.ok(!none.lines.at(-1).startsWith(broken), none.lines.at(-1));
   assert.equal(fs.existsSync(path.join(relative.outbox, 'fault.json')), false);
   assert.equal(fs.existsSync(path.join(tmp, 'outbox', 'fault.json')), false);
