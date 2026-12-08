@@ -204,12 +204,38 @@ function writeFault(env, cause) {
   }
 }
 
+// The form of QORY_SESSION, the number of the session in the run, as end of checks.cjs reads it.
+const SESSION = /^[1-9][0-9]{0,5}$/;
+
+// endedOnVerdict reports whether .reports/end.json of the artifact folder root records a
+// verdict of this session, QORY_SESSION of env: under verdicts, a version above each one that
+// it records for another session, as end of checks.cjs counts it. The session then ended
+// through "Points", and a fault.json would end the run a second time. It reads only that file,
+// with fs, for the reason of writeFault. With no valid QORY_SESSION or no file, it returns false.
+function endedOnVerdict(root, env = process.env) {
+  const session = env.QORY_SESSION;
+  if (typeof session !== 'string' || !SESSION.test(session)) return false;
+  let verdicts;
+  try {
+    verdicts = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'end.json'), 'utf8'))
+      .verdicts;
+  } catch {
+    return false;
+  }
+  if (verdicts === null || typeof verdicts !== 'object') return false;
+  const version = (number) => (Number.isInteger(number) && number > 0 ? number : 0);
+  const mine = version(verdicts[session]);
+  return mine > 0 && Object.entries(verdicts).every(([other, number]) => other === session ||
+    !SESSION.test(other) || version(number) < mine);
+}
+
 // check runs `checks.cjs end` through RUNNER and returns { status, text }. status is that of
 // checks.cjs: 0 when the session may end, 1 while it must go on with text; CRASHED when the
 // script threw; any other number, or null when the script could not run, for another
 // failure of the check itself. Every status but 0 and 1 ends the session in each adapter.
 // For a check that crashed, or exited 2 or 3, it also writes fault.json to the outbox folder,
-// when inputs.json gives one, and adds a line on it to text.
+// when inputs.json gives one and endedOnVerdict finds no verdict of the session, and adds a
+// line on it to text.
 // In the session of a hook's agent it runs no check and returns { status: 0, text: '' }.
 function check({ cwd, script = process.argv[1], env = process.env } = {}) {
   if (hookSession(env)) return { status: 0, text: '' };
@@ -217,15 +243,16 @@ function check({ cwd, script = process.argv[1], env = process.env } = {}) {
   const checks = path.join(home, 'modules', 'core', 'skills', 'running-a-workflow', 'checks.cjs');
   const work = cwd && fs.existsSync(cwd) ? cwd : process.cwd();
   const inputs = inputsFile(env);
+  const root = folder(work, env);
   const ran = childProcess.spawnSync(process.execPath,
-    ['-e', RUNNER, checks, folder(work, env), ...(inputs ? [inputs] : [])],
+    ['-e', RUNNER, checks, root, ...(inputs ? [inputs] : [])],
     { cwd: work, env, encoding: 'utf8', timeout: 170000 });
   // On a crash the fix comes first, before any text that checks.cjs printed.
   const parts = ran.status === CRASHED ? [ran.stderr, ran.stdout] : [ran.stdout, ran.stderr];
   let text = parts.map((part) => part || '').join('').trim();
   if (ran.error) return { status: null, text: `The end check could not run: ${ran.error.message}` };
   const cause = faultCause(ran);
-  if (cause && writeFault(env, cause)) {
+  if (cause && !endedOnVerdict(root, env) && writeFault(env, cause)) {
     text = `${text}${text ? '\n' : ''}Wrote fault.json to the outbox folder, so the run stops ` +
       'as a fault of the harness.';
   }

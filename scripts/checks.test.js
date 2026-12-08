@@ -12686,6 +12686,54 @@ test('end-gate writes fault.json when the end check crashes, or exits 2 or 3', (
   }
 });
 
+test('end-gate writes no fault.json when end.json records a verdict of the session', (t) => {
+  if (fs.existsSync('/tmp/qory-artifacts')) {
+    t.skip('/tmp/qory-artifacts exists, so a run checks that folder');
+    return;
+  }
+  const { check } = require(path.join(MODULES, 'core', 'hooks', 'end-gate.cjs'));
+  // A session that ends through "Points": end fails three checks and stores escalate, and
+  // records its version for session 2 in end.json.
+  const qory = escalated();
+  qory.env = { ...qory.env, QORY_SESSION: '2' };
+  const ended = faultRun(undefined, { qory });
+  assert.equal(ended.run().status, 1);
+  assert.equal(ended.run().status, 1);
+  assert.match(ended.run().lines.at(-1), /so the run ends: .* escalate exited with 0/);
+  assert.equal(verdicts(ended.args).length, 1);
+  const counter = fs.readFileSync(path.join(ended.root, '.reports', 'end.json'), 'utf8');
+  assert.deepEqual(JSON.parse(counter).verdicts, { 2: 2 });
+  // gate runs the end gate of session in a checkout whose end.json is text, with a checks
+  // script that exits 3, and returns whether it wrote fault.json.
+  const gate = (session, text) => {
+    const home = path.join(tmp, `gate-home-${++folders}`);
+    const running = path.join(home, 'modules', 'core', 'skills', 'running-a-workflow');
+    fs.mkdirSync(running, { recursive: true });
+    fs.writeFileSync(path.join(running, 'checks.cjs'), 'exports.main = () => 3;\n');
+    const box = path.join(home, '.qory', 'outbox');
+    fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run-1',
+      outbox: box } }));
+    const work = path.join(tmp, `gate-work-${++folders}`);
+    fs.mkdirSync(path.join(work, '.git'), { recursive: true });
+    fs.mkdirSync(path.join(work, '.qory', 'artifacts', '.reports'), { recursive: true });
+    fs.writeFileSync(path.join(work, '.qory', 'artifacts', '.reports', 'end.json'), text);
+    const env = { ...process.env, QORY_HARNESS_HOME: home, QORY_SESSION: session };
+    delete env.CLAUDE_PROJECT_DIR;
+    delete env.QORY_RUN_ID;
+    if (session === null) delete env.QORY_SESSION;
+    const result = check({ cwd: work, script: path.join(home, 'hooks', 'end-gate.cjs'), env });
+    assert.equal(result.status, 3);
+    return fs.existsSync(path.join(box, 'fault.json'));
+  };
+  assert.equal(gate('2', counter), false);
+  // Another session, a session that only saw the version of another one, no QORY_SESSION,
+  // and an end.json that cannot be read: the gate writes fault.json.
+  assert.equal(gate('3', counter), true);
+  assert.equal(gate('2', JSON.stringify({ failures: 0, verdicts: { 1: 2, 2: 2 } })), true);
+  assert.equal(gate(null, counter), true);
+  assert.equal(gate('2', '{'), true);
+});
+
 test('each end-gate adapter turns the end check into what its runtime reads', (t) => {
   if (fs.existsSync('/tmp/qory-artifacts')) {
     t.skip('/tmp/qory-artifacts exists, so a run checks that folder');
