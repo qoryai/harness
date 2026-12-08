@@ -2448,9 +2448,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The end check reads the outputs of a stage from `outputs.json` beside `inputs.json`, no
   longer from `qory.outputs`. Where an `inputs.json` exists, a missing or unreadable
-  `outputs.json` stops the run as a fault of its setup. The check of uncommitted changes
-  reads the `pull-request` output there too, and a review session may not write
-  `outputs.json` of the harness home. This needs a qory that writes `outputs.json`.
+  `outputs.json` is a fault of the setup of the run, as the next item lists. The check of
+  uncommitted changes reads the `pull-request` output there too, and a review session may
+  not write `outputs.json` of the harness home. This needs a qory that writes `outputs.json`.
 - Two faults of the factory's machinery no longer reach the member: a checks script that
   cannot run, is refused or exits with 2 or 3, and an `outputs.json` beside the inputs file
   that is missing or cannot be read, when `qory.outbox` is a folder that end can write to.
