@@ -192,9 +192,9 @@ commit of the step stays on the branch.
 End as "Failures" of `running-a-workflow` lists, with its line of the case "Any other case",
 where the work is "The change" and the cause is one of these clauses:
 
-- a red `prove` or `freeze` for which step 2 of "Escalation" exits with 1, and a red
-  `report-build --fast` of "The submission": "the change did not pass the check of the Fast
-  track";
+- a red `prove` or `freeze` for which step 2 of "Escalation" prints the first line "No
+  case.", and a red `report-build --fast` of "The submission": "the change did not pass the
+  check of the Fast track";
 - a red `run lint`: "its lint check failed";
 - a red `run build`: "its build check failed";
 - a red `freeze` whose first line is "Commit the change, then freeze again.": "a check
@@ -223,14 +223,15 @@ in the first of these cases:
   for the track. Read no finding for it: after step 1 of "The step", with any open
   finding, run step 2 of this section before any agent starts. After "Replay
   small-change", run no such call, and go on with "The submission".
-  - With exit 0, a finding of the review says that the change can alter what the product
-    does. Start no agent and change no file. Run `step end small-change failed --escalated
-    finding`, then do steps 2 to 4 of this section: step 2 runs again after the `step
-    end`, so that `points.json` is the newest file.
-  - With exit 1, leave this section, and go on with step 2 of "The step" and the rest of
-    the run. No open finding says so, or a member asked for another try: the session
-    went to a member for the finding, and the member then wrote a note that this session
-    has, with no finished change since;
+  - With exit 0 and a first line other than "No case.", a finding of the review says that
+    the change can alter what the product does. Start no agent and change no file. Run
+    `step end small-change failed --escalated finding`, then do steps 2 to 4 of this
+    section: step 2 runs again after the `step end`, so that `points.json` is the newest
+    file.
+  - With the first line "No case.", leave this section, and go on with step 2 of "The
+    step" and the rest of the run. No open finding says so, or a member asked for another
+    try: the session went to a member for the finding, and the member then wrote a note
+    that this session has, with no finished change since;
 - a red `prove` of step 7 of "The step" with any other first line than "Commit the change
   of the fast track": a changed file is in a sensitive area, or the change is not of the
   kind of the proposal;
@@ -243,9 +244,9 @@ in the first of these cases:
    finds the case from the open findings and the commits, writes `build-report.md` in
    `<folder>` with `## Escalation` at its end, writes `<folder>/points.json` with the one
    point, and removes an earlier outbox file.
-   - With exit 1 after a red `prove` or `freeze`, the script found none of the three
-     cases: end as "A step that fails" lists, without its `step end`, with the cause "the
-     change did not pass the check of the Fast track".
+   - With the first line "No case." after a red `prove` or `freeze`, the script found none
+     of the three cases: end as "A step that fails" lists, without its `step end`, with the
+     cause "the change did not pass the check of the Fast track".
    - With exit 2, 3 or 4, end as "Failures" lists for the checks script, where the step is
      "the build report".
 3. Run `<skill folder>/checks.cjs check build-report --inputs <inputs>
