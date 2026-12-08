@@ -28,6 +28,7 @@
 'use strict';
 
 const childProcess = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -209,9 +210,11 @@ const SESSION = /^[1-9][0-9]{0,5}$/;
 
 // endedOnVerdict reports whether .reports/end.json of the artifact folder root records a
 // verdict of this session, QORY_SESSION of env: under verdicts, a version above each one that
-// it records for another session, as end of checks.cjs counts it. The session then ended
-// through "Points", and a fault.json would end the run a second time. It reads only that file,
-// with fs, for the reason of writeFault. With no valid QORY_SESSION or no file, it returns false.
+// it records for another session, as end of checks.cjs counts it. Only an end call writes that
+// file: its versions are the escalate that end stored, such as at its third failed check, and
+// each verdict that an end call of the session found. A fault.json would then end the run a
+// second time. It reads only that file, with fs, for the reason of writeFault. With no valid
+// QORY_SESSION or no file, it returns false.
 function endedOnVerdict(root, env = process.env) {
   const session = env.QORY_SESSION;
   if (typeof session !== 'string' || !SESSION.test(session)) return false;
@@ -229,13 +232,38 @@ function endedOnVerdict(root, env = process.env) {
     !SESSION.test(other) || version(number) < mine);
 }
 
+// endedOnPoints reports whether the artifact folder root has a points.json of this session:
+// one whose sha256 and time of last change differ from the mark of left of .reports/end.json,
+// which end writes for a points.json left from an earlier step. A file that cannot be read
+// counts as one. The session then ended through "Points" and ran escalate itself, also when
+// every end call failed before it wrote end.json. It repeats how end of checks.cjs reads left,
+// with fs and node:crypto, for the reason of writeFault.
+function endedOnPoints(root) {
+  const points = path.join(root, 'points.json');
+  if (!fs.existsSync(points)) return false;
+  let left;
+  try {
+    left = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'end.json'), 'utf8')).left;
+  } catch {
+    return true;
+  }
+  if (left === null || typeof left !== 'object' || typeof left.sha256 !== 'string' ||
+    typeof left.mtime !== 'number') return true;
+  try {
+    const sha256 = crypto.createHash('sha256').update(fs.readFileSync(points)).digest('hex');
+    return sha256 !== left.sha256 || fs.statSync(points).mtimeMs !== left.mtime;
+  } catch {
+    return true;
+  }
+}
+
 // check runs `checks.cjs end` through RUNNER and returns { status, text }. status is that of
 // checks.cjs: 0 when the session may end, 1 while it must go on with text; CRASHED when the
 // script threw; any other number, or null when the script could not run, for another
 // failure of the check itself. Every status but 0 and 1 ends the session in each adapter.
 // For a check that crashed, or exited 2 or 3, it also writes fault.json to the outbox folder,
-// when inputs.json gives one and endedOnVerdict finds no verdict of the session, and adds a
-// line on it to text.
+// when inputs.json gives one, endedOnVerdict finds no verdict of the session and endedOnPoints
+// no points.json of it, and adds a line on it to text.
 // In the session of a hook's agent it runs no check and returns { status: 0, text: '' }.
 function check({ cwd, script = process.argv[1], env = process.env } = {}) {
   if (hookSession(env)) return { status: 0, text: '' };
@@ -252,7 +280,7 @@ function check({ cwd, script = process.argv[1], env = process.env } = {}) {
   let text = parts.map((part) => part || '').join('').trim();
   if (ran.error) return { status: null, text: `The end check could not run: ${ran.error.message}` };
   const cause = faultCause(ran);
-  if (cause && !endedOnVerdict(root, env) && writeFault(env, cause)) {
+  if (cause && !endedOnVerdict(root, env) && !endedOnPoints(root) && writeFault(env, cause)) {
     text = `${text}${text ? '\n' : ''}Wrote fault.json to the outbox folder, so the run stops ` +
       'as a fault of the harness.';
   }
