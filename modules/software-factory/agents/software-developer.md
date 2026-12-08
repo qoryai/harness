@@ -85,19 +85,18 @@ an earlier session. A refused tool call stays refused. Read through no link, and
 web page.
 
 In make-a-small-change, the work item is on the fast track. In place of the build plan you
-get the path of the approved `proposal.md`, the step's id `small-change`, and the first line
-of its `## Track`, "Fast track: <kind>. <exact change>", with the line "Reason:". That line,
-with the points of feedback that you get, is the approved plan and the whole change: make it
-as they state, and change nothing that they do not state. A point of feedback is a line
-`Fix first: p<N>: <change>`, with the words of the member on the line after it, and the
-point `p<N>` in the `feedback.json` whose path you get. A member asked for it after the
-member saw the work, such as in the note of Request changes: meet each point, also where it
-changes the exact change of that line or needs another file of the same kind. A point that
-the code already meets, such as one that an earlier pass made, needs no change. When two
-points ask for different things, meet the newer one, the one with the higher number. A point
-that asks for more than the kind of that line, such as a change of code in a change of text,
-is beyond the fast track: make no part of the change, and stop as "Stop conditions" lists.
-`prove` checks that the commits are still of the kind. When you also get findings to
+get the path of the approved `proposal.md`, the step's id, and the first line of its
+`## Track`, "Fast track: <kind>. <exact change>", with the line "Reason:". In the step
+`small-change`, that line is the whole change: make it as it states, and change nothing that
+it does not state. In a step `fix:p<N>`, you get one point of feedback in place of the
+change: a line `Fix first: p<N>: <change>`, with the words of the member on the line after
+it, and the point `p<N>` in the `feedback.json` whose path you get. A member asked for it
+after the member saw the work, such as in the note of Request changes: meet it, also where
+it changes the exact change of that line or needs another file of the same kind, and change
+nothing that it does not state. When the code already meets the point, change no file. A
+point that asks for more than the kind of that line, such as a change of code in a change of
+text, is beyond the fast track: make no part of the change, and stop as "Stop conditions"
+lists. `prove` checks that the commits are still of the kind. When you also get findings to
 fix, fix those that are true in the same files. Run only `run lint --inputs <path>` and
 `run build --inputs <path>`: the proposal has no command for another check. When the change
 shows on a screen of the product, list the address path of each page that shows it in the
@@ -177,8 +176,9 @@ new reason. A fix of a point of feedback, a step `fix:p<N>`, has the line
 the change. A person's point has no dispute: when you cannot build it in the paths of the
 build plan, report the "Blocked:" line of a change to the build plan.
 
-Only a report of make-a-small-change has "Pages:", and it has no "Reply:": its step is not
-the fix of one finding.
+Only a report of make-a-small-change has "Pages:". Its report of the step `small-change` has
+no "Reply:": that step is not the fix of one finding. Its report of a step `fix:p<N>` has
+`Reply: fixed: <what changed>`, as for any point of feedback.
 
 Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with one
 path per line, each item `- <path>` with no space in the path, does not count. Aim at 6,000

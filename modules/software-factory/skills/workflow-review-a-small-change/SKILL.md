@@ -52,11 +52,12 @@ not the reviewer. The tool guard lets the reviewer write only its report.
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`. Run no `resume`: the session has no step of the
-   build ledger. Then take the points of feedback, as step 4 of "The order of the run" of
-   `workflow-make-a-small-change` lists, and write no file for them: run
-   `<skill folder>/checks.cjs feedback points`, and take each line `Fix first: p<N>:
-   <change>` with the line `Words of p<N>: <words>` after it, and `<F>`, the newest version
-   of `feedback`. With 2 or 3, end as "Failures" lists for the checks script.
+   build ledger. Then take the points of feedback: take `<F>`, the largest `number` of the
+   versions of `feedback` in `<folder>/index.json` with no `cancelled` set to `true`, and
+   read `<folder>/feedback/main/v<F>/feedback.json` with the file tool of your runtime. Each
+   entry of its `points` whose `sort` is `fix` is a point of feedback. Do not take them from
+   `feedback points`: it lists only a point that no step has built yet. With no version of
+   `feedback`, the work item has no point.
 2. When the input file has no `qory.review_session`, or `<reports>`, `<suite>`,
    `qory.review_session.diff` or `qory.start_artifacts` is missing, start nothing and end
    as "Failures" lists, with "The review of the change did not start, because the input
@@ -75,9 +76,9 @@ list, with `review-a-small-change-1-code-reviewer` as `<name>`. When `starts` ex
 start no reviewer: its missing report counts in "The round".
 
 Start the reviewer in the foreground. Pass it the path of the input file, `<inputs>`, and
-each point of feedback of step 1 of "The order of the run", as its two lines, unchanged,
-with the path `<folder>/feedback/main/v<F>/feedback.json` when there is a point. Pass
-nothing else. The reviewer checks that the change meets each point. It reads every value of
+the path `<folder>/feedback/main/v<F>/feedback.json` of step 1 of "The order of the run" when
+it has a point of feedback. Pass nothing else. The reviewer checks that the change meets each
+point. It reads every value of
 the review from `qory.review_session` of the input file, which qory writes: the commit, the
 diff, the earlier findings, `<reports>` and `<suite>`. It also reads `track` of the input
 file, and the approved proposal in the folder `qory.start_artifacts`. It writes

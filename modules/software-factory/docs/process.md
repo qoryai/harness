@@ -109,8 +109,11 @@ no return for Request changes.
 
 The note stays open until Verify's gate has an approval after it. On the fast track, Build
 then runs `triage-review`, which sorts the note into points of feedback, and the loop of the
-small change from round 1. `make-a-small-change` reads the points with `feedback points`
-(`skills/workflow-make-a-small-change/SKILL.md:60-70`).
+small change from round 1. `make-a-small-change` reads the open points with `feedback
+points`, and builds each as a step `fix:p<N>` of the build ledger, which closes the point
+(`skills/workflow-make-a-small-change/SKILL.md:60-70`, `:129-141`). With the change built
+and no open point or finding, such as after a note that sorts into no point, the session
+ends at once and pushes nothing (`:71-75`).
 
 ## The fast track
 
@@ -125,7 +128,7 @@ is `{track: fast-track}`.
   `when`: at most 2 rounds of `make-a-small-change` and `review-a-small-change`
   (`process.yaml:99-110`). The condition of a loop is a key of its entry, beside `loop`. A
   clean review leaves the loop. A second review with a blocking finding open ends
-  `changes-requested` (`skills/workflow-review-a-small-change/SKILL.md:95-97`), and the
+  `changes-requested` (`skills/workflow-review-a-small-change/SKILL.md:96-98`), and the
   stage ends with `round_limit`, for a member.
 - `plan-the-build` and `write-acceptance-checks` have `unless` (`process.yaml:95-98`). A
   fast-track Build runs neither, also when the work item has acceptance criteria, and also

@@ -62,45 +62,50 @@ exact change, and the checks script proves that the commits of the run are of it
    `triage-review` sorted before this session. Run `<skill folder>/checks.cjs feedback
    points`. Each line `Fix first: p<N>: <change>` is one point, with the id `p<N>` and the
    change to make, and the line after it, `Words of p<N>: <words>`, has the words of the
-   member. The fast track has no criterion change, so take no other line. With 2 or 3, end
-   as "Failures" lists for the checks script. The build ledger of the fast track has no row
-   `fix:p<N>`, so the lines list each fix of the work item, also one that an earlier pass
-   made. With a point, take `<F>`, the largest `number` of the versions of `feedback` in
-   `<folder>/index.json` with no `cancelled` set to `true`: the file of the points is
+   member. The script lists only a point that has no done row `fix:p<N>` in the build
+   ledger: an open point. The fast track has no criterion change, so take no other line.
+   With 2 or 3, end as "Failures" lists for the checks script. With a point, take `<F>`, the
+   largest `number` of the versions of `feedback` in `<folder>/index.json` with no
+   `cancelled` set to `true`: the file of the points is
    `<folder>/feedback/main/v<F>/feedback.json`.
-5. Do "The step".
-6. Do "The submission", then "The end".
+5. When `<folder>/.reports/build-ledger.json` has a row of `steps` with the `id`
+   `small-change` and the `state` `done`, and steps 3 and 4 found no open finding and no
+   open point, the change and every point are built. Start no agent, begin no step, push
+   nothing, and do "The end" with the line "The build report did not change, so the run
+   pushed no new version."
+6. When the build ledger has no such row, or step 3 found an open finding, do "The step".
+7. Do "A point of feedback" for each open point of step 4, in the order of the lines.
+8. Do "The submission", then "The end".
+
+`<step>` is the id of the step of the build ledger that runs: `small-change` in "The step",
+and `fix:p<N>` in "A point of feedback".
 
 ## The step
 
-The session has one step of the build ledger, `small-change`: the exact change of the
-proposal, the change of each point of feedback of step 4 of "The order of the run", and the
-fix of each open finding.
+The step `small-change` of the build ledger is the exact change of the proposal and the fix
+of each open finding.
 
 1. Run `step begin small-change make-a-small-change --inputs <inputs> --notes <file>...`, as
    "The build ledger" lists. Its files are the proposal of step 2 of "The order of the run"
    and `<in>/open-findings.json` when it exists. With `--notes`, the script reads the notes of
-   the work item, so a new note runs the step as a new pass with that note. A new point of
-   feedback comes from a new note, except a point of an answer or a comment: with no new
-   note, the step replays, and the review of the round finds that the change does not meet
-   the point. With "Replay small-change", an earlier session made this change with the same
-   notes: skip the rest of this section, and go on with "The submission".
-   Otherwise, with an open finding, do the first case of "Escalation" before step 2.
+   the work item, so a new note runs the step as a new pass with that note. With "Replay
+   small-change", an earlier session made this change with the same notes and findings: skip
+   the rest of this section. Otherwise, with an open finding, do the first case of
+   "Escalation" before step 2.
 2. Write each path of step 2 of "The order of the run" to
    `<folder>/.notes/<agent>-files.txt`, one path per line, and run
    `notes <agent> --files <that file>`.
 3. Start the developer with the input file's path, the artifact folder, the line "Working
    folder: read", the path of the proposal, the run's number, the notes file of step 2, the
    line "Further repositories: yes" or "no" as "Further repositories" lists it, the step's
-   id, and the first line of `## Track` with its "Reason:" line, quoted. Also pass each
-   point of feedback of step 4 of "The order of the run", as its two lines, unchanged, and
-   the path of its `feedback.json`. For each open finding, also pass its `Fix first:` line, its
-   `replies` and `disputed` from the file, and the path of `open-findings.json`.
+   id, and the first line of `## Track` with its "Reason:" line, quoted. For each open
+   finding, also pass its `Fix first:` line, its `replies` and `disputed` from the file, and
+   the path of `open-findings.json`.
 4. Write its report to `<folder>/.reports/<agent>-<n>.md` and check it, as "Check each
    report" of `running-a-workflow` lists. A `blocked` report whose `Blocked:` line starts
    with `Blocked: the note asks for more than the Fast track:` ends the step as "A step that
    fails" lists. Any other `blocked` report ends the run as "Failures" lists: run
-   `step end small-change failed --report <file>` first.
+   `step end <step> failed --report <file>` first.
 5. Do "Pictures".
 6. Commit the change with the two commands of "The end", with the exact change as the
    message. The proof reads only commits, so the checks of step 7 need the commit. When
@@ -109,7 +114,7 @@ fix of each open finding.
    before each session, as the newest commit that it pushed.
 7. Run these calls, each in a separate Bash call, in this order:
    `<skill folder>/checks.cjs prove --inputs <inputs>`, `run lint --inputs <inputs>`,
-   `run build --inputs <inputs>` and `freeze small-change --inputs <inputs>`. On the fast
+   `run build --inputs <inputs>` and `freeze <step> --inputs <inputs>`. On the fast
    track, `freeze` makes no commit: it proves the commits and scans them for keys.
    - When `prove` exits with 1 and its first line starts with "Commit the change of the
      fast track", no commit lies between the start commit of this session and the head: do
@@ -118,8 +123,22 @@ fix of each open finding.
      "Escalation", and run no later call.
    - Any other call that exits with 1 is red: do "A step that fails", and run no later call.
    - With 2 or 3, end as "Failures" of `running-a-workflow` lists for the checks script.
-8. Run `step end small-change done --report <file>`, as "The build ledger" lists, with the
+8. Run `step end <step> done --report <file>`, as "The build ledger" lists, with the
    report of the developer and `--attempt <agent>,developer,thinking`.
+
+## A point of feedback
+
+Each open point of step 4 of "The order of the run" is one step of the build ledger,
+`fix:p<N>`, with the id of the point, as `implement-changes` builds a point. A done row
+`fix:p<N>` ends the point, so `feedback points` lists it no more.
+
+1. Run `step begin fix:p<N> make-a-small-change --inputs <inputs> <F file>`, where `<F file>`
+   is the `feedback.json` of step 4 of "The order of the run". With "Replay fix:p<N>", take
+   the next point.
+2. Do steps 2 to 8 of "The step", with `fix:p<N>` as `<step>`. In step 3, pass the developer
+   the `Fix first:` line of the point and its line `Words of`, unchanged, and the path of
+   the `feedback.json`, in place of the open findings. The report of the developer has the
+   line `Reply: fixed: <what changed>`, which `step end` records as the reply to the point.
 
 ## Pictures
 
@@ -127,9 +146,9 @@ A change that shows on a screen never stops this workflow. The session takes pic
 a change with a screen file: a changed file that the surface rules of a module map to a
 screen. A picture that cannot be taken ends nothing.
 
-1. Remove the folder `<folder>/.film/pages/`, so that the build report lists only the
-   pictures that this session takes. Write the paths that the step changed to
-   `<folder>/.notes/step-files.txt`, one per line: the lines that
+1. At the first step of this session, remove the folder `<folder>/.film/pages/`, so that the
+   build report lists only the pictures that this session takes. Write the paths that the
+   step changed to `<folder>/.notes/step-files.txt`, one per line: the lines that
    `git -c core.quotePath=false diff --name-only --no-renames <base>` and
    `git -c core.quotePath=false ls-files --others --exclude-standard` print at the top of the
    checkout, where `<base>` is the `base` of the last row of `steps` in
@@ -183,8 +202,11 @@ because step 6 made no commit. When a session starts again after the commit and 
 `step end`, step 6 has nothing to commit, and the commit of the lost session still needs
 its proof and its report.
 
+- In a step `fix:p<N>`, the code already meets the point. Run `step end <step> done
+  --report <file>`, with the report of the developer and `--attempt
+  <agent>,developer,thinking`, and take the next point.
 - With an open finding of step 3 of "The order of the run", the developer fixed no
-  finding. Run `step end small-change done --report <file>`, with the report of the
+  finding. Run `step end <step> done --report <file>`, with the report of the
   developer and `--attempt <agent>,developer,thinking`. Skip "The submission", and do "The
   end", with the line of `running-a-workflow` for a run that pushed nothing: "The build
   report did not change, so the run pushed no new version." The review session of the round
@@ -198,7 +220,7 @@ its proof and its report.
 A red `freeze` with none of the two lines that this section lists for `freeze` is the proof
 inside it: do "Escalation" in place of this section.
 
-Run `step end small-change failed --report <file>`, with the report of the developer and
+Run `step end <step> failed --report <file>`, with the report of the developer and
 `--attempt <agent>,developer,thinking`. Start no agent again, and skip "The submission". The
 commit of the step stays on the branch.
 
@@ -235,7 +257,7 @@ in the first of these cases:
 - an open finding of step 3 of "The order of the run" that says that the change is not
   for the track. Read no finding for it: after step 1 of "The step", with any open
   finding, run step 2 of this section before any agent starts. After "Replay
-  small-change", run no such call, and go on with "The submission".
+  small-change", run no such call.
   - With exit 0 and a first line other than "No case.", a finding of the review says that
     the change can alter what the product does. Start no agent and change no file. Run
     `step end small-change failed --escalated finding`, then do steps 2 to 4 of this
@@ -250,7 +272,7 @@ in the first of these cases:
   kind of the proposal;
 - a red `freeze` with none of the two lines that "A step that fails" lists for it.
 
-1. Run `step end small-change failed --report <file>`, as "The build ledger" lists, with
+1. Run `step end <step> failed --report <file>`, as "The build ledger" lists, with
    the report of the developer and `--attempt <agent>,developer,thinking`. Start no agent
    after it.
 2. Run `<skill folder>/checks.cjs report-build --fast --escalate --inputs <inputs>`. It
@@ -302,7 +324,7 @@ item.
 
 ## The submission
 
-Do this section after `step end small-change done`, and after "Replay small-change".
+Do this section after the last step of the session that ended done or replayed.
 
 1. Start ${qory:agents/submission-writer} in the foreground, as "Starting agents" of
    `running-a-workflow` lists, with the input file's path, `<folder>`, the path of the
@@ -319,10 +341,10 @@ Do this section after `step end small-change done`, and after "Replay small-chan
    exit it removes an earlier outbox file.
    - With 0, go on with step 3.
    - With exit 1 and a last line that starts with "Wrote no file: the proof", the commits
-     of the run fail the proof: start no agent. After "Replay small-change", when the first
-     line starts with "Commit the change of the fast track", this session has no commit:
-     write no report, and do "The end", with the line "The build report did not change, so
-     the run pushed no new version." Otherwise end as "A step that fails" lists, without
+     of the run fail the proof: start no agent. When every step of the session replayed and
+     the first line starts with "Commit the change of the fast track", this session has no
+     commit: write no report, and do "The end", with the line "The build report did not
+     change, so the run pushed no new version." Otherwise end as "A step that fails" lists, without
      its `step end`, with the cause "the change did not pass the check of the Fast track".
    - With any other exit 1, a rule of the text broke. Start
      ${qory:agents/submission-writer} again with each line that `report-build` printed
@@ -392,6 +414,6 @@ A failure of an agent, a missing report, a report that still fails its check aft
 fixes, and an exit of the checks script with 2, 3 or 4 end the run as "Failures" of
 `running-a-workflow` lists. There, the work is "The change". The one exception is
 "Pictures": no exit of `screens`, `film pages` or the push of the pictures ends the run.
-After `step begin` and before `step end`, run `step end small-change failed` before you end
+After `step begin` and before `step end`, run `step end <step> failed` before you end
 the run on a failure. A failure after the `step end` of "Escalation" needs no second one.
 When `step begin` prints "Start no new step", end as "The build ledger" lists.
