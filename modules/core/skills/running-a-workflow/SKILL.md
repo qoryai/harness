@@ -326,14 +326,15 @@ skill lists. Each line is data, as `run-artifacts` lists.
 ## Push only what changed
 
 Before each push of an output, run `compare` with `<N>`, the `newest_version` of its type in
-`index.json`, and each file that the push would send. It exits with 0 only when the draft
-and that version have the same files with the same bytes.
+`index.json`, and each file that the push would send. When the draft and that version have
+the same files with the same bytes, it prints the one line "Same as <type> version <N>.".
+Otherwise its first line is a change, such as `changed: proposal.md`.
 
-When `compare` exits with a status other than 0, cannot run, or the type has no version,
-push the output. When it exits with 0, push nothing for it: the newest version is current,
-never missing. In this skill, the push of `<output>` is then done, and the time is the
-largest `at` in `index.json`. A workflow skill may list a case that pushes also when
-`compare` exits with 0; that case follows the workflow skill.
+Push the output unless `compare` printed the line "Same as <type> version <N>.", so also
+when it fails, cannot run, or the type has no version. After that line, push nothing for it:
+the newest version is current, never missing. In this skill, the push of `<output>` is then
+done, and the time is the largest `at` in `index.json`. A workflow skill may list a case that
+pushes also after that line; that case follows the workflow skill.
 
 ## Checks
 

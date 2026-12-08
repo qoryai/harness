@@ -6,11 +6,12 @@
 //   versions.cjs compare <type> <N> <file>...
 //
 // <file> is each file that the push would send. compare compares every file byte for byte,
-// also each page of a mockup.
+// also each page of a mockup. It prints one line per changed, added or dropped file, such as
+// `changed: proposal.md`, or the one line `Same as <type> version <N>.` when every file is the
+// same.
 //
-// Exit status: 0 when copy copied or compare found the same files. 1 when compare found a
-// changed, added or dropped file, or when a path is missing, outside the artifact folder,
-// or a link. 2 for wrong arguments.
+// Exit status: 0 when copy copied or compare compared, also when it found a change. 1 when a
+// path is missing, outside the artifact folder, or a link. 2 for wrong arguments.
 'use strict';
 
 const fs = require('node:fs');
@@ -133,7 +134,7 @@ function main(argv, deps = { artifacts: ARTIFACTS, out: process.stdout, err: pro
     }
     const lines = compare(root, type, number, files);
     deps.out.write(lines.length ? `${lines.join('\n')}\n` : `Same as ${type} version ${number}.\n`);
-    return lines.length ? 1 : 0;
+    return 0;
   } catch (error) {
     // The lines after the first line of a refusal are its cause, indented as checks.cjs
     // indents them.

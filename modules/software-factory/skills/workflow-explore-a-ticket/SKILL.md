@@ -412,12 +412,12 @@ status other than 0, or cannot run, tell the proposal writer at each start that 
 failed.
 
 Before you push the proposal, run `compare` with each file that the push would send. It
-prints each file that changed, was added or was dropped, so a dropped wireframe counts, and
-exits with 0 only when the draft and the version have the same files with the same bytes.
-When it exits with another status, when it cannot run, or when no proposal version exists,
-push the proposal. When it exits with 0, push nothing for it: the newest proposal is
-current, never missing. In this skill, the push of the proposal is then done, and the time
-is the largest `at` in `index.json`.
+prints each file that changed, was added or was dropped, so a dropped wireframe counts, or
+the one line "Same as proposal version <N>." when the draft and the version have the same
+files with the same bytes. Push the proposal unless it printed that line, so also when it
+fails, when it cannot run, or when no proposal version exists. After that line, push nothing
+for it: the newest proposal is current, never missing. In this skill, the push of the
+proposal is then done, and the time is the largest `at` in `index.json`.
 
 ## Checks
 
