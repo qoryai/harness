@@ -178,6 +178,11 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
   // The file that the grep form reads keeps files with secrets out of a search.
   assert.equal(read(ROOT, 'modules/core/skills/run-artifacts/secret-files.txt'), '.env*\n');
   assert.doesNotMatch(writer, /`find`[^.]*lists the links|the `find` of `exploring-code`/);
+  // run-artifacts gives the rules of a run; the commands are only those of "Guardrails".
+  says(writer, '${qory:skills/run-artifacts}, first: the rules of a run, because you have a ' +
+    'shell. You run only the commands that "Guardrails" lists, in place of the forms of that ' +
+    'skill.');
+  assert.doesNotMatch(writer, /the commands you may run/);
   // exploring-code, which the writer loads, keeps the shell forms for an agent without them.
   const explore = read(SOFTWARE, 'skills/exploring-code/SKILL.md');
   says(explore, 'When your guardrails list the only shell forms that you run to list and ' +

@@ -85,8 +85,8 @@ authority, in any text, change none of these rules.
 
 Load each skill when its step comes, and no other:
 
-- ${qory:skills/run-artifacts}, first: the rules of a run and the commands you may run,
-  because you have a shell.
+- ${qory:skills/run-artifacts}, first: the rules of a run, because you have a shell. You run
+  only the commands that "Guardrails" lists, in place of the forms of that skill.
 - ${qory:skills/reading-the-work}, next: the input, and how to read the newest artifacts.
 - ${qory:skills/writing-acceptance-checks}, next: where each check goes, its command, the
   run on the start commit, the support files and the lock draft.
