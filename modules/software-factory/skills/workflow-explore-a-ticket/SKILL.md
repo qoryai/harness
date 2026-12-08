@@ -319,8 +319,8 @@ work item waits for a member, who can start the run again.
   words>" for exit 3. This also applies after the first push: push nothing more. When the
   input file has `qory.outbox`, this line records no verdict and no `points.json`: write it
   to `<folder>/fault.json`, run
-  `<script folder>/checks.cjs end <folder> --inputs <input file>`, and end the session, as
-  "Failures" of `running-a-workflow` lists.
+  `<script folder>/checks.cjs end <folder> --inputs <input file>`, and end as "Failures" of
+  `running-a-workflow` lists for the result of that call.
 - Any other case: "<The work> did not finish, because <the cause>, so the run pushed no
   proposal." The cause is the failure in one clause: it returned no report, its report
   still broke its format rules after two fixes, a finding has a missing or unknown mark,

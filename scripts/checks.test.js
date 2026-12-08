@@ -12142,14 +12142,46 @@ test('Failures: a stop of the checks script writes fault.json in place of points
     '`{"reason": "<the line>"}`: one line of 1 to 500 characters, and no other member. Then ' +
     'run `<skill folder>/checks.cjs end <folder> --inputs <input file>`, also on a runtime with ' +
     'no end hook, such as OpenCode, Amp or Goose.'));
-  assert.ok(text.includes('With 0, write no `points.json`, run no verdict command, and end the ' +
-    'session with that line'));
-  assert.ok(text.includes('When that call exits with another status, cannot run or is ' +
-    'refused, and with no input file or no `qory.outbox`, end as "Points" lists, with that ' +
-    'line.'));
+  assert.ok(text.includes('The stop is done only when that call exits with 0 and the last ' +
+    'line that it prints contains "so the run stops: wrote it to the outbox". Then write no ' +
+    '`points.json`, run no verdict command, and end the session with the line of the stop'));
+  assert.ok(text.includes('When it exits with 1 and its last line starts with "Checked ' +
+    'fault.json: 1 finding", write the file again as its finding lists, and run the call once ' +
+    'more. Every other result ends as "Points" lists, with the line of the stop and no more ' +
+    'calls: a second call that does not stop the run, another status or last line, an exit ' +
+    'with 1 and no such line, which is a checks script that cannot run, a call that cannot ' +
+    'run or is refused, and no input file or no `qory.outbox`.'));
   assert.ok(text.includes('With `fault.json` of "Failures" in the folder and `qory.outbox` in ' +
     '`inputs.json`, the hook checks only that file, writes it to the outbox folder, runs no ' +
     'verdict, and lets the session end.'));
+});
+
+// The session reads only the exit status and the last line of its own end call, so the lines
+// that "Failures" quotes must be the lines that end prints: a stop that end wrote to the
+// outbox, and a fault.json that breaks its form. An outbox path that is not absolute gives no
+// file to write, and end exits 0 with neither line.
+test('Failures: the session counts a stop only on the line of end that wrote the outbox', () => {
+  const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
+    'utf8').replace(/\s+/g, ' ');
+  const [, stopped] = /exits with 0 and the last line that it prints contains "([^"]+)"/.exec(text);
+  const [, broken] = /exits with 1 and its last line starts with "([^"]+)"/.exec(text);
+  const reason = 'The run stopped at the push, because its format checks could not start.';
+  const done = faultRun(reason, { clean: true }).run();
+  assert.equal(done.status, 0);
+  assert.ok(done.lines.at(-1).includes(stopped), done.lines.at(-1));
+  const bad = faultRun('', { clean: true }).run();
+  assert.equal(bad.status, 1);
+  assert.ok(bad.stdout.trim(), 'end printed no finding');
+  assert.ok(bad.lines.at(-1).startsWith(broken), bad.lines.at(-1));
+  const relative = faultRun(reason, { clean: true });
+  composed.writeInputs(relative.inputs, { qory: { run_id: 'run-1', harness_extensions: {},
+    outbox: 'outbox' } });
+  const none = relative.run();
+  assert.equal(none.status, 0);
+  assert.ok(!none.lines.at(-1).includes(stopped), none.lines.at(-1));
+  assert.ok(!none.lines.at(-1).startsWith(broken), none.lines.at(-1));
+  assert.equal(fs.existsSync(path.join(relative.outbox, 'fault.json')), false);
+  assert.equal(fs.existsSync(path.join(tmp, 'outbox', 'fault.json')), false);
 });
 
 test('Failures: an exit 1 of the checks script ends as Points, with no fault.json', () => {
