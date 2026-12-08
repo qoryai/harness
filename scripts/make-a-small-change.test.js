@@ -2005,6 +2005,30 @@ test('after Request changes at Verify\'s gate, the next session builds the point
 const NOT_BUILT = (request) => `- Not built: ${request}, because the Fast track is only for ` +
   `${TEXT_KIND}.`;
 
+// newOutside compares the count of points outside the fast track that the report would list
+// with the count of lines "- Not built: " in the newest build report: two points with the same
+// line count as two, and after a revert the newest report, of the Standard track, has none.
+test('newOutside counts the points outside the fast track against the lines of the newest ' +
+  'report', () => {
+  const { LIBRARY } = require(path.join(CORE, 'skills/running-a-workflow/lib/registry.cjs'));
+  const lib = { ...LIBRARY, ...require(path.join(SOFTWARE,
+    'skills/running-a-software-workflow/lib/documents.cjs'))(LIBRARY) };
+  const { newOutside } = require(path.join(SOFTWARE,
+    'skills/running-a-software-workflow/lib/report-build.cjs'))(lib);
+  const twice = { change: 'Make the button send the order twice.' };
+  const fast = (count) => `# Build report: Fast track\n\n## Left out\n\n${
+    Array(count).fill(NOT_BUILT('Make the button send the order twice')).join('\n')}\n`;
+  const standard = '## Summary\n\nCommit: abc1234. Review rounds: 1. Ready for review.\n';
+  assert.equal(newOutside({ outside: [twice], previous: null }), true);
+  assert.equal(newOutside({ outside: [twice], previous: fast(1) }), false);
+  // A second point with the same line is new.
+  assert.equal(newOutside({ outside: [twice, twice], previous: fast(1) }), true);
+  assert.equal(newOutside({ outside: [twice, twice], previous: fast(2) }), false);
+  // After a revert, the newest report is of the Standard track: one more point is new.
+  assert.equal(newOutside({ outside: [twice], previous: standard }), true);
+  assert.equal(newOutside({ outside: [], previous: fast(1) }), false);
+});
+
 test('a point outside the fast track is not built, and the short build report lists it under Left out', () => {
   const w = work();
   passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],

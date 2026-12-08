@@ -10,8 +10,8 @@
 // run that is not on the fast track, it writes no file and removes an earlier output file.
 // When film pages took pictures in .film/pages/ of the artifact folder, the first section of
 // the report of the fast track has a line for each pictured page (lib/report-build.cjs).
-// A session of the fast track that made no commit gets no report, unless ## Left out has a
-// line for a point outside the fast track that the newest version of build-report.md lacks
+// A session of the fast track that made no commit gets no report, unless ## Left out has more
+// lines for points outside the fast track than the newest version of build-report.md has
 // (newOutside of lib/report-build.cjs): then the verb writes build-report.md alone, reads no
 // submission.md, and removes an earlier output file, because qory has no new commit to send.
 // report-build --fast --escalate writes the report of a session of the fast track that goes to
@@ -314,7 +314,7 @@ module.exports = (lib) => {
     let kind;
     if (fast) {
       const proof = proved(io, inputs, top);
-      if (proof.empty === true && lib.newOutside(data, proof.kind)) {
+      if (proof.empty === true && lib.newOutside(data)) {
         return alone(io, inputs, root, data, proof.kind);
       }
       if (proof.findings.length) {

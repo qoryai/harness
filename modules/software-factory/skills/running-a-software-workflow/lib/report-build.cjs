@@ -28,8 +28,9 @@ const UNREAD =
   "a list Left out: that the report cannot read; see the row's report in the ledger";
 // The line of ## Left out of the fast track for a point that asks for more than the kind of
 // the proposal (OUTSIDE_SORT of lib/feedback.cjs), with the request in the member's words.
+const NOT_BUILT_START = '- Not built: ';
 const OUTSIDE_LINE = (request, fast, kind) =>
-  `- Not built: ${request}, because the ${fast} is only for ${kind}.`;
+  `${NOT_BUILT_START}${request}, because the ${fast} is only for ${kind}.`;
 // The request of OUTSIDE_LINE in place of words that the check of the report rejects.
 const OUTSIDE_REPLACED = 'a request that this report cannot show';
 // The text of a line of ## Replies that the check of the report rejects.
@@ -277,13 +278,15 @@ module.exports = (lib) => {
       point.sort === lib.OUTSIDE_SORT && lib.pointNumber(point.id) > since);
   }
 
-  // newOutside reports whether the build report of the fast track for what gather returned,
-  // with kind the kind words of the proposal, has a line of outsideLines that the newest
-  // version of build-report.md lacks.
-  function newOutside(data, kind) {
-    const before = new Set((data.previous || '').replace(/\r\n?/g, '\n').split('\n'));
-    return outsideLines(data.outside || [], kind, data.machine).some((line) =>
-      !before.has(line));
+  // newOutside reports whether the build report of the fast track for what gather returned
+  // lists more points outside the fast track than the newest version of build-report.md has
+  // lines "- Not built: ". The report lists each such point since the newest revert that
+  // counts, so it compares counts: two points with the same line count as two, and after a
+  // revert the newest report, of the Standard track, has none.
+  function newOutside(data) {
+    const before = (data.previous || '').replace(/\r\n?/g, '\n').split('\n')
+      .filter((line) => line.startsWith(NOT_BUILT_START)).length;
+    return (data.outside || []).length > before;
   }
 
   // The word of a criterion change that ended, by its output.
