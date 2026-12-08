@@ -2505,18 +2505,22 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   not write `outputs.json` of the harness home. This needs a qory that writes `outputs.json`.
 - Two faults of the factory's machinery no longer reach the member: a checks script that
   cannot run, is refused or exits with 2 or 3, and an `outputs.json` beside the inputs file
-  that is missing, cannot be read or is no list of outputs, when `qory.outbox` is a folder
-  that end can write to. The end check then writes `fault.json` with one reason line to the
-  outbox, in place of an `escalate` verdict, and qory ends the run as a fault of the harness.
-  The end gate writes it too when the end check itself crashes or exits 2 or 3. After writing
-  `fault.json`, the session runs `checks.cjs end` itself, so the stop reaches qory on a
-  runtime with no end hook; it counts the stop as done only when end reports that the run
-  stops, and runs end again at most once. When the outbox folder takes no `fault.json`, end
-  escalates with the reason as the one point. An inputs file that is no JSON object, or an
-  outbox folder that end cannot use, still escalates with points, as do an agent's drafts
-  that fail the end check 3 times. A test checks the agent files of each runtime that
-  `step begin` reads against what qory composes. This needs a qory that reads
-  `fault.json`.
+  that is missing, cannot be read or is no list of outputs, when `qory.outbox` is a folder that
+  end can write to. The end check then writes `fault.json` with one reason line to the outbox,
+  in place of an `escalate` verdict, and qory ends the run as a fault of the harness. The end
+  gate writes it too when the end check itself crashes or exits 2 or 3. After writing
+  `fault.json`, the session runs `checks.cjs end` itself, so the stop reaches qory on a runtime
+  with no end hook; it counts the stop as done only when end's last line says "so the run
+  stops", "so it has ended" or "the session ends with no verdict", and not when end's own
+  escalate failed. While `fault.json` breaks its form, the session writes it again and runs end
+  again, until end's third check writes a fixed reason. A run ends with a fault or a verdict,
+  never both: end writes no `fault.json` beside `points.json` and a stored verdict of the
+  session, and neither does the end gate when `.reports/end.json` records one. A `qory.outbox`
+  that is not an absolute path counts as no outbox. When the outbox folder takes no
+  `fault.json`, end escalates with the reason as the one point. An inputs file that is no JSON
+  object, or an outbox folder that end cannot use, still escalates with points, as do an
+  agent's drafts that fail the end check 3 times. A test checks the agent files of each runtime
+  that `step begin` reads against what qory composes. This needs a qory that reads `fault.json`.
 - The calls that only answer exit with 0 and give the answer in their first line: `step end
   <id> done` with no flag when it only names the report or the review (last line "Recorded
   nothing."), `versions.cjs compare` for a change, `fixes`, `findings open`, `feedback
