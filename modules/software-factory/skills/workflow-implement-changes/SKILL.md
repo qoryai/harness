@@ -20,16 +20,13 @@ When your runtime offers no way to load a skill, read each `SKILL.md` where your
 lists it. When one of the three cannot be loaded, start nothing and end with "The run could
 not load the rules it needs, so it changed no code."
 
-`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
-skill: put `running-a-workflow` in place of the last name of the folder that your runtime
-states for this skill.
-
-`<inputs>` is the path of the input file from the prompt, which
-ends in `/in/inputs.json`, and `<in>` is the folder of that file. `<folder>` is the
-artifact folder that the pull prints, and `<start>` is the folder in
-`qory.start_artifacts` of the input file. When `qory.start_artifacts` is `""`, the run
-pulled no build plans at the start, and `<start>` is `<folder>`. Give each Bash call of
-`run` the timeout 3600000 ms, and run no other command in the same call.
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this skill:
+put `running-a-workflow` in place of the last name of the folder that your runtime states for this
+skill. `<inputs>` is the path of the input file from the prompt, which ends in `/in/inputs.json`,
+and `<in>` is the folder of that file. `<folder>` is the artifact folder that the pull prints, and
+`<start>` is the folder in `qory.start_artifacts` of the input file. When `qory.start_artifacts`
+is `""`, the run pulled no build plans at the start, and `<start>` is `<folder>`. Give each Bash
+call of `run` the timeout 3600000 ms, and run no other command in the same call.
 
 The developer is ${qory:agents/developer}, the debugger is ${qory:agents/debugger}, and
 `<agent>` is the one of the two that you start; in a report path, a `notes` call and
