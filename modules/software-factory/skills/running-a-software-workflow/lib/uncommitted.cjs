@@ -31,11 +31,11 @@ module.exports = (lib) => {
   const FIX = 'Commit these changes, then end the session: the suite and the review read only ' +
     'committed work.';
 
-  // writes reports whether the session makes commits: its qory has pull-request in outputs,
-  // and none of READERS.
-  const writes = (qory) => isObject(qory) && !READERS.some((name) => Object.hasOwn(qory, name)) &&
-    Array.isArray(qory.outputs) &&
-    qory.outputs.some((one) => isObject(one) && one.type === 'pull-request');
+  // writes reports whether the session makes commits: its qory has none of READERS, and
+  // outputs, the entries of outputs.json beside the inputs file, has the type pull-request.
+  const writes = (qory, outputs) => isObject(qory) &&
+    !READERS.some((name) => Object.hasOwn(qory, name)) &&
+    outputs.some((one) => one.type === 'pull-request');
 
   // writable reports whether the session can write folder: qory mounts the checkout of a
   // review read-only.
@@ -103,7 +103,10 @@ module.exports = (lib) => {
   function end(io) {
     if (!io.inputs) return [];
     const got = readQory(io.cwd, io.inputs, io.env);
-    if (got.problem || !writes(got.qory) || !Array.isArray(got.qory.start_commits)) return [];
+    const { outputs } = lib.readOutputs(path.resolve(io.cwd, io.inputs));
+    if (got.problem || !writes(got.qory, outputs) || !Array.isArray(got.qory.start_commits)) {
+      return [];
+    }
     const found = [];
     const seen = new Set();
     for (const one of got.qory.start_commits) {

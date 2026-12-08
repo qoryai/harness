@@ -11391,8 +11391,9 @@ test('end: the third failed check writes points.json and records the verdict esc
 // workflowInputs returns the path of an inputs.json that qory wrote, with the member
 // qory.workflow of workflow, as given.
 function workflowInputs(workflow) {
-  const file = path.join(tmp, `inputs-${++folders}.json`);
-  fs.writeFileSync(file, JSON.stringify({ qory: { workflow, harness_extensions: {} } }));
+  const file = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
+  fs.mkdirSync(path.dirname(file));
+  composed.writeInputs(file, { qory: { workflow, harness_extensions: {} } });
   return file;
 }
 
@@ -11400,9 +11401,10 @@ test('end: a review session needs no report in .reports of the reviewers it star
   // The reviewers of a review session write to qory.review_session.reports, never to .reports.
   const root = path.join(tmp, `review-${++folders}`);
   started(root, { 'review-changes-1-code-reviewer': 1, 'review-changes-1-test-reviewer': 1 });
-  const review = path.join(tmp, `inputs-${++folders}.json`);
-  fs.writeFileSync(review, JSON.stringify({ qory: { run_id: 'run-1', harness_extensions: {},
-    review_session: { reports: path.join(tmp, 'review-reports') } } }));
+  const review = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
+  fs.mkdirSync(path.dirname(review));
+  composed.writeInputs(review, { qory: { run_id: 'run-1', harness_extensions: {},
+    review_session: { reports: path.join(tmp, 'review-reports') } } });
   const { args, env } = stub();
   const run = (inputs) => call({ cwd: tmp, plugin: RUN_PLUGIN, env },
     ['end', root, '--inputs', inputs]);
@@ -13426,11 +13428,12 @@ const LIST_CHANGES = { remove_kinds: ['a text that the product shows'],
 
 // inputsFile writes the inputs.json of a run, {"qory": {"harness_extensions":
 // {"software-factory": changes}}}, to a new file and returns its path, or writes text when
-// changes is a string.
+// changes is a string, with outputs.json [] beside it, as qory writes it.
 function inputsFile(changes) {
   const file = path.join(fs.mkdtempSync(path.join(tmp, 'in-')), 'inputs.json');
   fs.writeFileSync(file, typeof changes === 'string' ? changes
     : JSON.stringify({ qory: { harness_extensions: { 'software-factory': changes } } }));
+  fs.writeFileSync(path.join(path.dirname(file), 'outputs.json'), '[]');
   return file;
 }
 const REMOVE_BILLING = { remove_sensitive_areas: ['billing'] };

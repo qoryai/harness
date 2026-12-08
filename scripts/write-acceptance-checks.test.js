@@ -437,12 +437,15 @@ exit 9
   git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Start');
   w.start = git(w.repo, w.env, 'rev-parse', 'HEAD');
   w.inputs = path.join(fresh('in'), 'inputs.json');
-  fs.writeFileSync(w.inputs, JSON.stringify({ qory: { harness_extensions: {},
-    start_commits: [{ path: w.repo, commit: w.start }], start_artifacts: w.artifacts } }));
-  // qory writes the same bytes to inputs.json of the harness home, which run locked reads in a
-  // run. The session starts from the plugin in that home; QORY_HARNESS_HOME is DECOY.
+  composed.writeInputs(w.inputs, { qory: { harness_extensions: {},
+    start_commits: [{ path: w.repo, commit: w.start }], start_artifacts: w.artifacts } });
+  // qory writes the same bytes to inputs.json and outputs.json of the harness home; run locked
+  // reads them in a run. The session starts from the plugin in that home; QORY_HARNESS_HOME is
+  // DECOY.
   w.home = fresh('harness');
   fs.copyFileSync(w.inputs, path.join(w.home, 'inputs.json'));
+  fs.copyFileSync(path.join(path.dirname(w.inputs), 'outputs.json'),
+    path.join(w.home, 'outputs.json'));
   return w;
 }
 
@@ -916,8 +919,8 @@ function startOf(w) {
   const start = fresh('start');
   fs.cpSync(w.store, start, { recursive: true });
   const inputs = path.join(fresh('in'), 'inputs.json');
-  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {},
-    start_commits: [{ path: w.repo, commit: w.start }], start_artifacts: start } }));
+  composed.writeInputs(inputs, { qory: { harness_extensions: {},
+    start_commits: [{ path: w.repo, commit: w.start }], start_artifacts: start } });
   return inputs;
 }
 

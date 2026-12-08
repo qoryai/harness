@@ -89,16 +89,17 @@ function scene(base, kind = DOCUMENT, track = fastTrack(kind)) {
   fs.writeFileSync(path.join(folder, 'proposal.md'), track);
   fs.writeFileSync(path.join(artifacts, 'index.json'), approvedIndex());
   const made = { dir, base: first, artifacts, track: FAST };
-  // inputs writes the inputs.json of a run that starts at commit, with outputs and the outbox
-  // folder outbox when given, and returns its path.
+  // inputs writes the inputs.json of a run that starts at commit, with the outbox folder
+  // outbox when given, and outputs.json beside it with outputs, [] when not given, and
+  // returns the path of the inputs.
   made.inputs = (at = first, extensions = {}, outputs = undefined, outbox = undefined) => {
     count += 1;
     const file = path.join(tmp, `inputs-${count}`, 'inputs.json');
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify({ ...(made.track === undefined ? {}
+    composed.writeInputs(file, { ...(made.track === undefined ? {}
       : { track: made.track }), qory: { harness_extensions: extensions,
       start_commits: [{ path: dir, commit: at }], start_artifacts: artifacts,
-      ...(outputs ? { outputs } : {}), ...(outbox ? { outbox } : {}) } }));
+      ...(outputs ? { outputs } : {}), ...(outbox ? { outbox } : {}) } });
     return file;
   };
   return made;
@@ -763,7 +764,7 @@ test('prove: a comment in a file of another language has no proof yet', () => {
 const NOT_DOCUMENT =
   /^Take "src\/app\.js" out of the commits since the base: it is not a document file\./;
 
-// PULL_REQUEST is the schema of the type, as qory sends it in qory.outputs: qory keeps every
+// PULL_REQUEST is the schema of the type, as qory sends it in outputs.json: qory keeps every
 // keyword beside a primitive $ref and puts the resolved definition under allOf, so a member
 // { "$ref": "#/$defs/commit", "title": "Head" } arrives as
 // { "title": "Head", "allOf": [<commit>] }.
@@ -834,7 +835,7 @@ function session(run, document = pullRequest()) {
 }
 
 // end runs the end check of the session, as the hook does: the output file in the outbox is
-// checked against the schema of qory.outputs and by the check of the module.
+// checked against the schema of outputs.json and by the check of the module.
 const end = (run, folder, outbox = outboxOf(folder)) => call(run.dir, ['end', folder,
   '--inputs', run.inputs(undefined, {}, OUTPUTS, outbox)], { artifacts: [folder],
   env: { ...ENV, QORY_RUN_ID: 'run_1' }, plugin: RUN_PLUGIN });
@@ -985,9 +986,9 @@ test('end: the output that report-build writes passes the end check', () => {
 function emptyStart(run, folder) {
   const file = path.join(tmp, `inputs-${++count}`, 'inputs.json');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ track: FAST, qory: { harness_extensions: {},
+  composed.writeInputs(file, { track: FAST, qory: { harness_extensions: {},
     start_commits: [{ path: run.dir, commit: run.base }], start_artifacts: '',
-    outputs: OUTPUTS, outbox: outboxOf(folder) } }));
+    outputs: OUTPUTS, outbox: outboxOf(folder) } });
   return file;
 }
 

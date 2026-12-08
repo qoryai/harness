@@ -540,7 +540,7 @@ exit 9
   w.inputs = path.join(w.in, 'inputs.json');
   const qory = { harness_extensions: {}, start_commits: [{ path: w.repo, commit: w.startCommit }],
     start_artifacts: w.start, workflow: { name: 'make-a-small-change', judges: false } };
-  fs.writeFileSync(w.inputs, JSON.stringify({ ...(track ? { track } : {}), qory }));
+  homes.writeInputs(w.inputs, { ...(track ? { track } : {}), qory });
   return w;
 }
 
@@ -611,8 +611,10 @@ function session(w) {
   const data = JSON.parse(read(w.inputs));
   fs.writeFileSync(w.inputs, JSON.stringify({ ...data,
     qory: { ...data.qory, outbox, run_id: run } }));
-  fs.copyFileSync(w.inputs, path.join(w.plugin ? path.dirname(w.plugin) : HOME,
-    'inputs.json'));
+  for (const name of ['inputs.json', 'outputs.json']) {
+    fs.copyFileSync(path.join(w.in, name), path.join(w.plugin ? path.dirname(w.plugin) : HOME,
+      name));
+  }
   const call = (...argv) => {
     let out = '';
     let err = '';
@@ -692,13 +694,13 @@ function report(w, name, text) {
 const DEVELOPER = 'software-developer,developer,thinking';
 const I = (w) => ['--inputs', w.inputs];
 
-// withOutput writes a copy of the inputs of w whose qory.outputs lists pull-request as required,
-// as qory writes it for Build, and returns its path.
+// withOutput writes a copy of the inputs of w with an outputs.json that lists pull-request as
+// required, as qory writes it for Build, and returns the path of the inputs.
 function withOutput(w) {
   const inputs = path.join(fresh('in'), 'inputs.json');
   const data = JSON.parse(read(w.inputs));
-  fs.writeFileSync(inputs, JSON.stringify({ ...data, qory: { ...data.qory,
-    outputs: [{ type: 'pull-request', required: true, schema: {} }] } }));
+  homes.writeInputs(inputs, { ...data, qory: { ...data.qory,
+    outputs: [{ type: 'pull-request', required: true, schema: {} }] } });
   return inputs;
 }
 

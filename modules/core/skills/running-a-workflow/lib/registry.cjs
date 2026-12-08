@@ -89,6 +89,7 @@ const LIBRARY = Object.freeze({
   outboxFolder: require('./outbox.cjs').outboxFolder,
   OUTBOX_FIX: require('./outbox.cjs').OUTBOX_FIX,
   outboxLinked: require('./outbox.cjs').linked,
+  readOutputs: require('./outbox.cjs').readOutputs,
   schema: require('./schema.cjs'),
   POINT_TEXT: require('./findings.cjs').POINT_TEXT,
   FINDINGS_BYTES: require('./findings.cjs').FINDINGS_BYTES,
