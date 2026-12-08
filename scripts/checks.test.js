@@ -12321,6 +12321,65 @@ test('end-gate runs no check in the session of a hook\'s agent', (t) => {
   }
 });
 
+test('end-gate writes fault.json when the end check crashes, or exits 2 or 3', () => {
+  const { check } = require(path.join(MODULES, 'core', 'hooks', 'end-gate.cjs'));
+  const { readFault } = require(path.join(path.dirname(SCRIPT), 'lib/outbox.cjs'));
+  // gateWith runs the end gate of a home whose checks.cjs is script, none for null, with an
+  // inputs.json that has qory.outbox unless outbox is false.
+  const gateWith = (script, outbox = true) => {
+    const home = path.join(tmp, `gate-home-${++folders}`);
+    const running = path.join(home, 'modules', 'core', 'skills', 'running-a-workflow');
+    fs.mkdirSync(running, { recursive: true });
+    if (script !== null) fs.writeFileSync(path.join(running, 'checks.cjs'), script);
+    const box = path.join(home, '.qory', 'outbox');
+    fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run-1',
+      ...(outbox ? { outbox: box } : {}) } }));
+    const run = () => check({ cwd: tmp, script: path.join(home, 'hooks', 'end-gate.cjs'),
+      env: { ...process.env, QORY_HARNESS_HOME: home } });
+    return { run, box, file: path.join(box, 'fault.json') };
+  };
+  const wrote = 'Wrote fault.json to the outbox folder, so the run stops as a fault of the harness.';
+  const start = 'The run stopped at the end check, because ';
+  for (const [script, status, cause] of [
+    ['exports.main = () => { throw new Error(\'boom\\nsecond line\'); };\n', 4,
+      'its script crashed with the error boom.'],
+    [null, 4, /^its script crashed with the error Cannot find module '.*checks\.cjs'/],
+    ['exports.main = () => 2;\n', 2, 'its script got arguments that it does not take.'],
+    ['exports.main = () => { console.log(\'Name a file that exists.\'); return 3; };\n', 3,
+      'its script could not read an input, and printed: Name a file that exists.'],
+    ['exports.main = () => 3;\n', 3, 'its script could not read an input.'],
+  ]) {
+    const { run, file } = gateWith(script);
+    const result = run();
+    assert.equal(result.status, status, result.text);
+    assert.equal(result.text.split('\n').at(-1), wrote);
+    const { reason } = readFault(file);
+    assert.ok(reason.startsWith(start), reason);
+    if (typeof cause === 'string') assert.equal(reason.slice(start.length), cause);
+    else assert.match(reason.slice(start.length), cause);
+    // A second failed check keeps the fault.json of the first.
+    fs.writeFileSync(file, JSON.stringify({ reason: 'The run stopped at the push, because the ' +
+      'store failed.' }));
+    assert.doesNotMatch(run().text, /Wrote fault\.json/);
+    assert.equal(readFault(file).reason, 'The run stopped at the push, because the store failed.');
+  }
+  // With no qory.outbox, a link as the outbox folder, or a check that exits 0 or 1, the gate
+  // writes no fault.json, and the text is that of the check.
+  const bare = gateWith('exports.main = () => 2;\n', false);
+  assert.deepEqual(bare.run(), { status: 2, text: '' });
+  assert.equal(fs.existsSync(bare.file), false);
+  const linked = gateWith('exports.main = () => 3;\n');
+  fs.mkdirSync(`${linked.box}-real`, { recursive: true });
+  fs.symlinkSync(`${linked.box}-real`, linked.box);
+  assert.deepEqual(linked.run(), { status: 3, text: '' });
+  assert.equal(fs.existsSync(path.join(`${linked.box}-real`, 'fault.json')), false);
+  for (const status of [0, 1]) {
+    const { run, file } = gateWith(`exports.main = () => ${status};\n`);
+    assert.deepEqual(run(), { status, text: '' });
+    assert.equal(fs.existsSync(file), false);
+  }
+});
+
 test('each end-gate adapter turns the end check into what its runtime reads', (t) => {
   if (fs.existsSync('/tmp/qory-artifacts')) {
     t.skip('/tmp/qory-artifacts exists, so a run checks that folder');
