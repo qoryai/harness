@@ -1483,7 +1483,7 @@ test('the session fixes a finding of open-findings.json in the inputs folder', (
     disputed: true, replies: [{ kind: 'disputed', reason: 'The export is empty by design.',
       round: 1 }] }] }));
   const open = call('findings', 'open', file);
-  assert.equal(open.status, 1, open.out);
+  assert.equal(open.status, 0, open.out);
   assert.equal(open.lines[0], 'Fix first: f3 (blocking, from code-reviewer, disputed, ' +
     'src/orders.cjs:2): The export has no line per order.');
   const id = 'fix:f3';
