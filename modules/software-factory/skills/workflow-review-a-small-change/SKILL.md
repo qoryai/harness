@@ -11,8 +11,9 @@ findings of the round. qory runs the full suite before the session, and sends th
 of the round after it.
 
 The work item is on the fast track. It has no build plan and no acceptance lock, and this
-session needs no row of the build ledger, so it reads none of the three. The reviewer reads the approved proposal, the
-notes of members, the diff, the result of the suite and the earlier findings.
+session needs no row of the build ledger, so it reads none of the three. The reviewer reads
+the approved proposal, the points of feedback, the diff, the result of the suite and the
+earlier findings.
 
 - ${qory:skills/run-artifacts}: before step 1, in every run.
 - ${qory:skills/running-a-workflow}: before step 1, in every run. There, `<workflow>` is
@@ -51,7 +52,11 @@ not the reviewer. The tool guard lets the reviewer write only its report.
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`. Run no `resume`: the session has no step of the
-   build ledger.
+   build ledger. Then take the points of feedback, as step 4 of "The order of the run" of
+   `workflow-make-a-small-change` lists, and write no file for them: run
+   `<skill folder>/checks.cjs feedback points`, and take each line `Fix first: p<N>:
+   <change>` with the line `Words of p<N>: <words>` after it, and `<F>`, the newest version
+   of `feedback`. With 2 or 3, end as "Failures" lists for the checks script.
 2. When the input file has no `qory.review_session`, or `<reports>`, `<suite>`,
    `qory.review_session.diff` or `qory.start_artifacts` is missing, start nothing and end
    as "Failures" lists, with "The review of the change did not start, because the input
@@ -70,9 +75,9 @@ list, with `review-a-small-change-1-code-reviewer` as `<name>`. When `starts` ex
 start no reviewer: its missing report counts in "The round".
 
 Start the reviewer in the foreground. Pass it the path of the input file, `<inputs>`, and
-each note of a member, unchanged: "the notes" of `running-a-workflow` in the output of
-`work-item show` of step 1 of "The order of the run", each whose `note` is not blank, such
-as the note of Request changes at Verify's gate. Pass nothing else. It reads every value of
+each point of feedback of step 1 of "The order of the run", as its two lines, unchanged,
+with the path `<folder>/feedback/main/v<F>/feedback.json` when there is a point. Pass
+nothing else. The reviewer checks that the change meets each point. It reads every value of
 the review from `qory.review_session` of the input file, which qory writes: the commit, the
 diff, the earlier findings, `<reports>` and `<suite>`. It also reads `track` of the input
 file, and the approved proposal in the folder `qory.start_artifacts`. It writes

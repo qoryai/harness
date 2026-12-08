@@ -74,13 +74,21 @@ plan and no acceptance criteria. Read that proposal first. `<start>` is
 whose `type` is `proposal` has `approved_version`, the id of one of its `versions`, and
 `<N>` is the `number` of that version. Read `<start>/proposal/main/v<N>/proposal.md`: the
 first line of its `## Track` is "Fast track: <kind>. <exact change>". You may also get
-notes of members, such as the note of Request changes at Verify's gate, which ask for a
-change after a member saw the work. `## Track` together with these notes is what the work
-item asks for: a change that follows a note is no departure from `## Track`, also where it
-changes the exact change or another file of the same kind. Of two notes that ask for
-different things, the newer one, with the later `at`, counts. Then add these two steps to
-the review of the code:
+points of feedback, each a line `Fix first: p<N>: <change>` with the words of the member on
+the line after it, and the path of the `feedback.json` that has each point `p<N>`. A member
+asked for each after the member saw the work, such as in the note of Request changes at
+Verify's gate. `## Track` together with these points is what the work item asks for: a
+change that follows a point is no departure from `## Track`, also where it changes the
+exact change or another file of the same kind. Of two points that ask for different things,
+the newer one, with the higher number, counts. Then add these three steps to the review of
+the code:
 
+- Confirm that the change meets each point of feedback that counts. Report a point that the
+  change does not meet as a `blocking` finding whose `point` quotes the words of the member,
+  such as "The change does not meet the feedback "Write Okay on the button": the button
+  still reads "OK"." Its proof is a `failing input`: the file and line that the point is
+  about, and what they hold. A point that the change does not meet breaks what the work item
+  asks for.
 - Confirm that each text value that the change changes in a code file is text that a person
   reads, and not a key, an address, a selector, a test id or a query. Grep the copy for the
   value before the change and after it: a value that code compares, looks up, sends or

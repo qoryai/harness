@@ -1,6 +1,6 @@
 ---
 name: workflow-make-a-small-change
-description: "Orchestrate the change of one ticket on the fast track in a Build run: the developer makes the exact change that the approved proposal states, or fixes the open findings of the work item and meets the notes of members, as the one step small-change of the build ledger. On a change with a screen file, the session takes pictures of the pages that show the change and pushes them, commits the change, proves the commits against the kind of the proposal, and runs lint and build with the commands of the proposal. Then the submission writer writes the text of the change, and report-build writes the short build report, which lists the pictures, and the session checks and pushes it. A check that is red ends the run with a point. A change that is not for the fast track goes to a member with the short build report and one point: it fails the proof of the kind, touches a sensitive area, or has a review finding that says so. The session records no verdict: the review session comes next. Use in a headless run of the workflow make-a-small-change."
+description: "Orchestrate the change of one ticket on the fast track in a Build run: the developer makes the exact change that the approved proposal states, or fixes the open findings of the work item and meets the points of feedback of members, as the one step small-change of the build ledger. On a change with a screen file, the session takes pictures of the pages that show the change and pushes them, commits the change, proves the commits against the kind of the proposal, and runs lint and build with the commands of the proposal. Then the submission writer writes the text of the change, and report-build writes the short build report, which lists the pictures, and the session checks and pushes it. A check that is red ends the run with a point. A change that is not for the fast track goes to a member with the short build report and one point: it fails the proof of the kind, touches a sensitive area, or has a review finding that says so. The session records no verdict: the review session comes next. Use in a headless run of the workflow make-a-small-change."
 ---
 
 # Make a small change
@@ -57,24 +57,34 @@ exact change, and the checks script proves that the commits of the run are of it
    finding of the work item. When the file does not exist, no finding is open. With an
    open finding, the first case of "Escalation" decides in step 5 whether the developer
    starts.
-4. Take the notes of the work item: "the notes" of `running-a-workflow`, each whose `note`
-   is not blank. A note of a member asks for a change after the member saw the work, such
-   as the note of Request changes at Verify's gate.
+4. Take the points of feedback: a point of feedback is a fix that a member asked for after
+   the member saw the work, such as in the note of Request changes at Verify's gate, which
+   `triage-review` sorted before this session. Run `<skill folder>/checks.cjs feedback
+   points`. Each line `Fix first: p<N>: <change>` is one point, with the id `p<N>` and the
+   change to make, and the line after it, `Words of p<N>: <words>`, has the words of the
+   member. The fast track has no criterion change, so take no other line. With 2 or 3, end
+   as "Failures" lists for the checks script. The build ledger of the fast track has no row
+   `fix:p<N>`, so the lines list each fix of the work item, also one that an earlier pass
+   made. With a point, take `<F>`, the largest `number` of the versions of `feedback` in
+   `<folder>/index.json` with no `cancelled` set to `true`: the file of the points is
+   `<folder>/feedback/main/v<F>/feedback.json`.
 5. Do "The step".
 6. Do "The submission", then "The end".
 
 ## The step
 
 The session has one step of the build ledger, `small-change`: the exact change of the
-proposal, the change that each note of step 4 of "The order of the run" asks for, and the
+proposal, the change of each point of feedback of step 4 of "The order of the run", and the
 fix of each open finding.
 
 1. Run `step begin small-change make-a-small-change --inputs <inputs> --notes <file>...`, as
    "The build ledger" lists. Its files are the proposal of step 2 of "The order of the run"
    and `<in>/open-findings.json` when it exists. With `--notes`, the script reads the notes of
-   the work item, so a new note runs the step as a new pass with that note. With "Replay
-   small-change", an earlier session made this change with the same notes: skip the rest of
-   this section, and go on with "The submission".
+   the work item, so a new note runs the step as a new pass with that note. A new point of
+   feedback comes from a new note, except a point of an answer or a comment: with no new
+   note, the step replays, and the review of the round finds that the change does not meet
+   the point. With "Replay small-change", an earlier session made this change with the same
+   notes: skip the rest of this section, and go on with "The submission".
    Otherwise, with an open finding, do the first case of "Escalation" before step 2.
 2. Write each path of step 2 of "The order of the run" to
    `<folder>/.notes/<agent>-files.txt`, one path per line, and run
@@ -82,8 +92,9 @@ fix of each open finding.
 3. Start the developer with the input file's path, the artifact folder, the line "Working
    folder: read", the path of the proposal, the run's number, the notes file of step 2, the
    line "Further repositories: yes" or "no" as "Further repositories" lists it, the step's
-   id, and the first line of `## Track` with its "Reason:" line, quoted. Also pass each note of step 4 of "The order
-   of the run", unchanged. For each open finding, also pass its `Fix first:` line, its
+   id, and the first line of `## Track` with its "Reason:" line, quoted. Also pass each
+   point of feedback of step 4 of "The order of the run", as its two lines, unchanged, and
+   the path of its `feedback.json`. For each open finding, also pass its `Fix first:` line, its
    `replies` and `disputed` from the file, and the path of `open-findings.json`.
 4. Write its report to `<folder>/.reports/<agent>-<n>.md` and check it, as "Check each
    report" of `running-a-workflow` lists. A `blocked` report whose `Blocked:` line starts
@@ -295,8 +306,8 @@ Do this section after `step end small-change done`, and after "Replay small-chan
 
 1. Start ${qory:agents/submission-writer} in the foreground, as "Starting agents" of
    `running-a-workflow` lists, with the input file's path, `<folder>`, the path of the
-   proposal of step 2 of "The order of the run", and each note of step 4 of that section,
-   unchanged. Write its report to
+   proposal of step 2 of "The order of the run", and each point of feedback of step 4 of
+   that section, as its two lines, unchanged. Write its report to
    `<folder>/.reports/submission-writer-1.md` and check it, as "Check each report" lists.
    A runtime with no tool that starts an agent, a start that fails, a report that still
    fails its check after two fixes and a report whose last word is `blocked` end the run as

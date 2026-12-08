@@ -84,9 +84,16 @@ test('the session reads the approved proposal, starts the developer once and com
   inOrder(order, 'Pull, then run `<qory> work-item show`', '`<skill folder>/checks.cjs resume` once',
     'whose `id` is its `approved_version`', '`<start>/proposal/main/v<N>/proposal.md`',
     'the first line of `## Track`', '`findings open <in>/open-findings.json`',
-    'Take the notes of the work item', 'Do "The step".', 'Do "The submission", then "The end".');
-  // The notes are those of running-a-workflow, and a new one keys a new pass of the step.
-  contains(order, '"the notes" of `running-a-workflow`, each whose `note` is not blank.');
+    'Take the points of feedback', 'Do "The step".', 'Do "The submission", then "The end".');
+  // The points are those that triage-review sorted, as feedback points prints them; the fast
+  // track has no row fix:p<N>, so each fix of the work item is listed, and the file of the
+  // lines keys a new pass of the step.
+  contains(order, 'Run `<skill folder>/checks.cjs feedback points`. Each line `Fix first: ' +
+    'p<N>: <change>` is one point');
+  contains(order, 'The fast track has no criterion change, so take no other line.');
+  contains(order, 'The build ledger of the fast track has no row `fix:p<N>`, so the lines list ' +
+    'each fix of the work item, also one that an earlier pass made.');
+  assert.doesNotMatch(oneLine(order), /"the notes" of `running-a-workflow`/);
   contains(read(CORE, 'skills/running-a-workflow/SKILL.md'), '"The notes" are the `notes` with ' +
     '`kind` `request_changes`, `move` or `escalation`');
   // The commands come from the approved proposal: the session types none.
@@ -101,6 +108,10 @@ test('the session reads the approved proposal, starts the developer once and com
     '`run build --inputs <inputs>`', '`freeze small-change --inputs <inputs>`',
     '`step end small-change done --report <file>`');
   contains(step, 'the work item, so a new note runs the step as a new pass with that note.');
+  // A point of an answer or a comment with no new note keys no new pass: the review finds it.
+  contains(step, 'A new point of feedback comes from a new note, except a point of an answer ' +
+    'or a comment: with no new note, the step replays, and the review of the round finds that ' +
+    'the change does not meet the point.');
   contains(step, 'On the fast track, `freeze` makes no commit');
   contains(step, 'Any other call that exits with 1 is red: do "A step that fails", and run no ' +
     'later call.');
@@ -325,35 +336,40 @@ test('a change that shows on a screen never stops the run, and the session takes
     `<none, or the address path of each page that shows the change, at most ${MOST_PAGES}>\\n`));
 });
 
-test('the developer takes ## Track with the notes of members as the approved plan, and ends with Left out:', () => {
+test('the developer takes ## Track with the points of feedback as the approved plan, and ends with Left out:', () => {
   const text = agent('software-developer');
   assert.match(text, /\ndescription: [^\n]*Use in implement-changes, for the first and the second change of a step, and in make-a-small-change, for the change of the fast track\.\n/);
-  // One rule in each place: the approved plan is ## Track together with the notes of members.
+  // One rule in each place: the approved plan is ## Track together with the points of
+  // feedback.
   contains(text, '${qory:skills/making-small-changes}, before you change code: the approved ' +
     'plan is build-plan.md, or in make-a-small-change `## Track` of the approved proposal ' +
-    'together with the notes of members that you get, and your report of what you left out ' +
+    'together with the points of feedback that you get, and your report of what you left out ' +
     'is the list "Left out:" of your report.');
   contains(section(text, 'Guardrails'), 'In make-a-small-change, which has no build plan, the ' +
-    'approved plan is `## Track` of the approved proposal together with the notes of members ' +
-    'that you get: change only the files that the first line of `## Track` lists in code ' +
-    'spans, and the files of the same kind that a note needs.');
-  contains(text, 'That line, with the notes of members that you get, is the approved plan and ' +
-    'the whole change: make it as they state, and change nothing that they do not state.');
+    'approved plan is `## Track` of the approved proposal together with the points of ' +
+    'feedback that you get: change only the files that the first line of `## Track` lists in ' +
+    'code spans, and the files of the same kind that a point needs.');
+  contains(text, 'That line, with the points of feedback that you get, is the approved plan ' +
+    'and the whole change: make it as they state, and change nothing that they do not state.');
   assert.doesNotMatch(oneLine(text), /the exact change in `## Track`/);
-  // A note of a member changes the work within the kind, and the newer of two notes counts.
-  contains(text, 'meet each note, also where it changes the exact change of that line or needs ' +
-    'another file of the same kind.');
-  contains(text, 'When two notes ask for different things, meet the newer one, the one with ' +
-    'the later `at`.');
+  // A point of feedback changes the work within the kind, a point that an earlier pass made
+  // needs no change, and the newer of two points counts.
+  contains(text, 'A point of feedback is a line `Fix first: p<N>: <change>`');
+  contains(text, 'meet each point, also where it changes the exact change of that line or ' +
+    'needs another file of the same kind.');
+  contains(text, 'A point that the code already meets, such as one that an earlier pass made, ' +
+    'needs no change.');
+  contains(text, 'When two points ask for different things, meet the newer one, the one with ' +
+    'the higher number.');
   contains(text, '`prove` checks that the commits are still of the kind.');
-  // A note beyond the kind stops the developer before any change, with the line that the
+  // A point beyond the kind stops the developer before any change, with the line that the
   // skill reads.
   const stop = section(text, 'Stop conditions');
-  contains(stop, 'In make-a-small-change, if a note asks for more than the kind of the first ' +
-    'line of `## Track`, change no file, and report `Blocked: the note asks for more than the ' +
-    'Fast track: <what the note asks for>`.');
+  contains(stop, 'In make-a-small-change, if a point of feedback asks for more than the kind ' +
+    'of the first line of `## Track`, change no file, and report `Blocked: the note asks for ' +
+    'more than the Fast track: <what the note asks for>`.');
   contains(stop, 'In make-a-small-change, if the change cannot be made as `## Track` and the ' +
-    'notes state it for another reason, change no file');
+    'points of feedback state it for another reason, change no file');
   assert.doesNotMatch(oneLine(stop), /neither the line nor a note lists/);
   assert.match(section(text, 'Expected output'), /\nBlocked: the note asks for more than the Fast track: <what the note asks for>\n/);
   for (const one of [section(WORKFLOW, 'The step'), section(WORKFLOW, 'A step that fails')]) {
@@ -561,20 +577,29 @@ const REQUEST = { id: 'gd_request1', kind: 'request_changes', stage_id: 'st_m1mq
 const RETURN = { id: 'gd_move1', kind: 'move', stage_id: 'st_m1mqbeywdg', by: null,
   note: null, artifact_version_id: null, at: '2026-11-30T11:00:01Z' };
 
-// takeNotes does step 4 of "The order of the run": it reads the notes of `work-item show`, and
-// returns each of "the notes" of running-a-workflow whose note is not blank.
-function takeNotes(w, call) {
-  const shown = qory(w, call, 'work-item', 'show');
-  assert.equal(shown.status, 0, shown.err);
-  return JSON.parse(shown.out).notes.filter((one) =>
-    ['request_changes', 'move', 'escalation'].includes(one.kind) &&
-    typeof one.note === 'string' && one.note.trim());
+// takePoints does step 4 of "The order of the run": it runs feedback points, and returns the
+// lines Fix first: and Words of.
+function takePoints(w, call) {
+  const got = call('feedback', 'points');
+  assert.equal(got.status, 0, got.out + got.err);
+  return got.lines.filter((line) => /^(Fix first: |Words of )p[0-9]+: /.test(line));
 }
 
 // stepBegin runs step 1 of "The step": step begin with --notes and the files that the skill lists.
 function stepBegin(w, call, more = []) {
   return call('step', 'begin', 'small-change', 'make-a-small-change', ...I(w), '--notes',
     w.proposal, ...more);
+}
+
+// sorted stores version number of feedback with points, as triage-review pushes it before the
+// session: in the store and in the artifact folder, which the pull of the stub does not fill.
+function sorted(w, number, data) {
+  for (const root of [w.store, w.artifacts]) {
+    fs.mkdirSync(path.join(root, 'feedback/main', `v${number}`), { recursive: true });
+    fs.writeFileSync(path.join(root, 'feedback/main', `v${number}`, 'feedback.json'),
+      JSON.stringify(data));
+  }
+  listVersion(path.join(w.store, 'index.json'), 'feedback', number, 'run-triage');
 }
 
 function writeFile(w, name, text) {
@@ -707,13 +732,13 @@ function withOutput(w) {
 }
 
 // begin does steps 1 to 4 of "The order of the run" and step 1 of "The step": the pull, resume,
-// the notes and step begin with the files that the skill lists. It returns the result of step
-// begin, with the notes of step 4 as notes.
+// the points of feedback and step begin with the files that the skill lists. It returns the
+// result of step begin, with the lines of the points of step 4 as points.
 function begin(w, call, more = []) {
   assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
   assert.equal(call('resume').status, 0);
-  const notes = takeNotes(w, call);
-  return { ...stepBegin(w, call, more), notes };
+  const points = takePoints(w, call);
+  return { ...stepBegin(w, call, more), points };
 }
 
 // changed does steps 3 and 4 of "The step": the developer writes each [path, text] of files and
@@ -1804,24 +1829,34 @@ test('a later session with no commit and no open finding fails its step: the ses
   assert.equal(versions(w, 'build-report'), 1);
 });
 
-test('after Request changes at Verify\'s gate, the next session runs the step as a new pass with the note', () => {
+// The point that triage-review sorts from the note of Request changes, in its first version.
+const OKAY = { sources: [{ kind: 'note', id: REQUEST.id, at: REQUEST.at, by: 'Sam Example',
+  text: REQUEST.note }], points: [{ id: 'p1', source: REQUEST.id,
+  quote: REQUEST.note, sort: 'fix', change: 'The button reads "Okay".',
+  reply: 'The run writes "Okay" on the button.' }] };
+
+test('after Request changes at Verify\'s gate, the next session runs the step as a new pass with the point', () => {
   const w = work();
   const first = passes(w, TEXT_KIND, [['locales/en.json', EN('OK')],
     ['locales/de.json', DE('OK')]], 'Change the label "Go" to "OK"');
   // A member asks for a change at Verify's gate. Qory Apiary returns the work item to Build,
-  // and the next session reads the note in `work-item show`. qory writes no open-findings.json:
-  // no review found anything.
+  // and triage-review sorts the note into a point before this session. qory writes no
+  // open-findings.json: no review found anything.
   writeNotes(w, [REQUEST, RETURN]);
+  sorted(w, 1, OKAY);
   const call = laterSession(w);
   const begun = begin(w, call);
   assert.equal(begun.status, 0, begun.out);
   assert.equal(begun.lines.at(-1), 'Run small-change as pass 2: start its agent, then run ' +
     'step end.');
-  // The move of the return has no note: the step takes the note of Request changes alone.
-  assert.deepEqual(begun.notes, [REQUEST]);
-  // The session passes the note to the developer, who meets it in the files of the kind.
-  contains(section(WORKFLOW, 'The step'), 'Also pass each note of step 4 of "The order of the ' +
-    'run", unchanged.');
+  // The session takes the point of feedback, with the words of the member, in place of the
+  // note; the new note keys the new pass.
+  assert.deepEqual(begun.points, ['Fix first: p1: The button reads "Okay".',
+    'Words of p1: Write \'Okay\' on the button, not \'OK\'']);
+  assert.deepEqual(lastRow(w).notes, [REQUEST.id]);
+  // The session passes the point to the developer, who meets it in the files of the kind.
+  contains(section(WORKFLOW, 'The step'), 'Also pass each point of feedback of step 4 of "The ' +
+    'order of the run", as its two lines, unchanged, and the path of its `feedback.json`.');
   const written = changed(w, call, [['locales/en.json', EN('Okay')],
     ['locales/de.json', DE('Okay')]]);
   const commit = commitChange(w, 'Write "Okay" on the button');
@@ -1830,13 +1865,14 @@ test('after Request changes at Verify\'s gate, the next session runs the step as
     ['run lint', 0], ['run build', 0], ['freeze small-change', 0]]);
   assert.equal(call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
     DEVELOPER).status, 0);
-  // The submission writer gets the note too, and states the change that met it.
+  // The submission writer gets the point too, and states the change that met it.
   contains(section(WORKFLOW, 'The submission'), 'the path of the proposal of step 2 of "The ' +
-    'order of the run", and each note of step 4 of that section, unchanged.');
+    'order of the run", and each point of feedback of step 4 of that section, as its two ' +
+    'lines, unchanged.');
   const fast = section(skill('writing-submissions'), 'The fast track');
-  contains(fast, 'When the session also passes you notes of members, that item states the ' +
-    'whole change from the base, with its final values: the exact change of `## Track` as ' +
-    'the notes changed it');
+  contains(fast, 'When the session also passes you points of feedback of members, that item ' +
+    'states the whole change from the base, with its final values: the exact change of ' +
+    '`## Track` as the points changed it');
   contains(fast, 'It lists the files of the `report` of every `done` row `small-change` of the ' +
     'ledger, not only of the newest.');
   assert.doesNotMatch(oneLine(fast), /the newest `report` of the row/);
@@ -1856,11 +1892,22 @@ test('after Request changes at Verify\'s gate, the next session runs the step as
   assert.match(again.lines.at(-1), /^Replay small-change from pass 2: /);
   // Verify approves, which closes the note, and a member moves the work item back to Build
   // with no note. No note is open, so the step replays the pass with no note, and the session
-  // goes on with "The submission".
+  // goes on with "The submission". The point stays in the feedback and is listed again.
   writeNotes(w, [RETURN]);
   const closed = begin(w, laterSession(w));
   assert.equal(closed.status, 0, closed.out);
   assert.match(closed.lines.at(-1), /^Replay small-change from pass 1: /);
+  assert.equal(closed.points[0], 'Fix first: p1: The button reads "Okay".');
+  // A point of an answer, with no new note, keys no new pass: the review of the round finds
+  // that the change does not meet it.
+  writeNotes(w, [REQUEST, RETURN]);
+  const answer = { kind: 'answer', id: 'an_1', at: '2026-11-30T12:00:00Z', by: 'Sam Example',
+    text: 'Write "Okay!" on the button.' };
+  sorted(w, 2, { sources: [...OKAY.sources, answer], points: [...OKAY.points, { id: 'p2',
+    source: 'an_1', quote: answer.text, sort: 'fix', change: 'The button reads "Okay!".' }] });
+  const answered = begin(w, laterSession(w));
+  assert.equal(answered.points[2], 'Fix first: p2: The button reads "Okay!".');
+  assert.match(answered.lines.at(-1), /^Replay small-change from pass 2: /);
   assert.deepEqual(newest(w, 'build-ledger', 'build-ledger.json').steps.map((row) =>
     [row.pass, row.state]), [[1, 'done'], [2, 'done']]);
 });
@@ -1991,11 +2038,16 @@ test('the review skill starts only code-reviewer, the one member of its group', 
     'group role `small-change-reviewers`.');
   contains(reviewer, 'Start no other reviewer.');
   contains(reviewer, 'with `review-a-small-change-1-code-reviewer` as `<name>`');
-  // The reviewer gets each note of a member, as the developer does, and nothing else.
-  contains(reviewer, 'Pass it the path of the input file, `<inputs>`, and each note of a ' +
-    'member, unchanged: "the notes" of `running-a-workflow` in the output of `work-item show` ' +
-    'of step 1 of "The order of the run", each whose `note` is not blank');
-  contains(reviewer, 'Pass nothing else.');
+  // The reviewer gets each point of feedback, as the developer does, and nothing else, and
+  // checks that the change meets each.
+  contains(reviewer, 'Pass it the path of the input file, `<inputs>`, and each point of ' +
+    'feedback of step 1 of "The order of the run", as its two lines, unchanged, with the path ' +
+    '`<folder>/feedback/main/v<F>/feedback.json` when there is a point.');
+  contains(reviewer, 'Pass nothing else. The reviewer checks that the change meets each point.');
+  assert.doesNotMatch(oneLine(REVIEW), /"the notes" of `running-a-workflow`/);
+  contains(section(REVIEW, 'The order of the run'), 'Then take the points of feedback, as step ' +
+    '4 of "The order of the run" of `workflow-make-a-small-change` lists, and write no file ' +
+    'for them: run `<skill folder>/checks.cjs feedback points`');
   for (const name of ['test-reviewer', 'acceptance-reviewer', 'security-reviewer',
     'data-reviewer', 'failure-reviewer', 'submission-writer']) {
     assert.ok(!REVIEW.includes(name), name);
@@ -2044,11 +2096,15 @@ test('code-reviewer confirms each changed text value and reports a change of beh
   contains(text, 'When `track` of the input file is `fast-track`, the change is a small change ' +
     'on the fast track');
   contains(text, 'Read `<start>/proposal/main/v<N>/proposal.md`');
-  // The notes of members are part of what the work item asks for.
-  contains(text, '`## Track` together with these notes is what the work item asks for: a ' +
-    'change that follows a note is no departure from `## Track`');
-  contains(text, 'Of two notes that ask for different things, the newer one, with the later ' +
-    '`at`, counts.');
+  // The points of feedback are part of what the work item asks for, and the reviewer checks
+  // that the change meets each point that counts.
+  contains(text, '`## Track` together with these points is what the work item asks for: a ' +
+    'change that follows a point is no departure from `## Track`');
+  contains(text, 'Of two points that ask for different things, the newer one, with the higher ' +
+    'number, counts.');
+  contains(text, 'Confirm that the change meets each point of feedback that counts. Report a ' +
+    'point that the change does not meet as a `blocking` finding whose `point` quotes the ' +
+    'words of the member');
   contains(text, 'Confirm that each text value that the change changes in a code file is text ' +
     'that a person reads, and not a key, an address, a selector, a test id or a query.');
   contains(text, 'Report a change that can alter what the product does as a `blocking` finding ' +
@@ -2143,6 +2199,31 @@ test('a review round runs with one reviewer on a work item with no build plan, a
   // The session records no verdict and writes nothing into the checkout.
   assert.deepEqual(logOf(w).filter((line) => line.startsWith('run verdict')), []);
   assert.equal(git(w.repo, w.env, 'status', '--porcelain'), '');
+});
+
+// The review session takes the points of feedback as the make session does, and a point that
+// the change does not meet is one blocking finding of the round, with the words of the member.
+test('a review round reads the points of feedback, and a point that is not met blocks', () => {
+  const w = reviewWork();
+  sorted(w, 1, OKAY);
+  const call = session(w);
+  assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
+  assert.deepEqual(takePoints(w, call), ['Fix first: p1: The button reads "Okay".',
+    'Words of p1: Write \'Okay\' on the button, not \'OK\'']);
+  const unmet = { severity: 'blocking', quote: "exports.label = 'OK';",
+    problem: 'The member asked for "Okay", and the label still reads "OK".',
+    fix: 'Write "Okay" as the label.',
+    proof: 'failing input: src/orders.js line 1 holds "OK", and point p1 asks for "Okay".',
+    point: 'The change does not meet the feedback "Write \'Okay\' on the button": the button ' +
+      'still reads "OK".',
+    file: 'src/orders.js', line: 1 };
+  fs.writeFileSync(path.join(w.reports, 'code-reviewer.json'), JSON.stringify({
+    reviewer: 'code-reviewer', findings: [unmet] }));
+  const found = call('findings', 'round', w.reports, '--reviewers', 'code-reviewer', '--suite',
+    w.suite);
+  assert.equal(found.status, 1, found.out + found.err);
+  assert.equal(found.lines[0],
+    `Blocking finding of code-reviewer, src/orders.js:1: ${unmet.point}`);
 });
 
 // reviewStops returns the output of film pages in a review session of the track: first with

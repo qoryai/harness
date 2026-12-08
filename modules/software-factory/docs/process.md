@@ -57,7 +57,7 @@ nothing. In a stage with `shared_run: true`, each session counts from its start.
 
 With no such feedback, Qory Apiary passes over the loop and counts no round.
 `triage-review` records `passed` and the sequence goes on
-(`skills/workflow-triage-review/SKILL.md:50`, `:96`), or it ends with `escalate` and its
+(`skills/workflow-triage-review/SKILL.md:57`, `:103`), or it ends with `escalate` and its
 points, as "Failures" of `running-a-workflow` lists
 (`skills/workflow-triage-review/SKILL.md:12`).
 The session records no `changes-requested`: in a loop of 1 round, that verdict or a run
@@ -108,9 +108,9 @@ reads the first entry with a return key, whatever the condition of that entry, a
 no return for Request changes.
 
 The note stays open until Verify's gate has an approval after it. On the fast track, Build
-then runs the loop of the small change from round 1, and `make-a-small-change` reads the
-member's note in `notes` of `work-item show`
-(`skills/workflow-make-a-small-change/SKILL.md:59-61`).
+then runs `triage-review`, which sorts the note into points of feedback, and the loop of the
+small change from round 1. `make-a-small-change` reads the points with `feedback points`
+(`skills/workflow-make-a-small-change/SKILL.md:60-70`).
 
 ## The fast track
 
@@ -125,7 +125,7 @@ is `{track: fast-track}`.
   `when`: at most 2 rounds of `make-a-small-change` and `review-a-small-change`
   (`process.yaml:99-110`). The condition of a loop is a key of its entry, beside `loop`. A
   clean review leaves the loop. A second review with a blocking finding open ends
-  `changes-requested` (`skills/workflow-review-a-small-change/SKILL.md:90-92`), and the
+  `changes-requested` (`skills/workflow-review-a-small-change/SKILL.md:95-97`), and the
   stage ends with `round_limit`, for a member.
 - `plan-the-build` and `write-acceptance-checks` have `unless` (`process.yaml:95-98`). A
   fast-track Build runs neither, also when the work item has acceptance criteria, and also
