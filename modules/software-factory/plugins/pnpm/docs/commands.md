@@ -83,10 +83,10 @@ report such a step as blocked.
 
 The module declares `egress: [registry.npmjs.org]` in `qory-module.yaml:8`. A declared host
 opens nothing: Forager reports it as `harness_hosts`, to compare with the policy of the run,
-and only the policy sets the hosts that the session reaches (`qory docs/run.md:1320-1327`). When the policy allows the
-registry, it allows it for every program of the session. Then `npx <package>`,
-`pnpm dlx <package>`, `npm install <package>` and `yarn add <package>` download packages of
-the registry inside the wall too.
+and only the policy sets the hosts that the session reaches (`qory docs/run.md:1320-1327`).
+When the policy allows the registry, it allows it for every program of the session. Then
+`npx <package>`, `pnpm dlx <package>`, `npm install <package>` and `yarn add <package>`
+download packages of the registry inside the wall too.
 
 The guard does not stop them. It compares the command word of each shell command with the
 program of each change row, `pnpm`, and the words after it with the words of the row and its
