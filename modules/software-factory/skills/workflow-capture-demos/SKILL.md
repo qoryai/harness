@@ -38,8 +38,6 @@ Write nothing in the checkout. The files are:
 
 - `<folder>/.film/<id>/`, which `film` writes: the film or the pictures, and the frames;
 - `<folder>/<id>.json`, which `film record` writes, the demo evidence of the scenario;
-- `<folder>/.reports/demo-reviewer-<n>.md`, the reports that "Check each report" of
-  `running-a-workflow` lists;
 - `<folder>/points.json`, only for the ends of "A setup fault" and "An outside cause";
 - `<folder>/fault.json`, only for a stop of the checks script, as "Failures" of
   `running-a-workflow` lists.

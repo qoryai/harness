@@ -3498,13 +3498,13 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
   const shell = SHELL_START;
   const hidden = HIDDEN_START;
   const starts = (reason, start) => firstLine(reason, start);
-  // Both texts send the .md reports to the file write tool, by no runtime's name for it, and
-  // keep the shell for checks.cjs, which makes the folder.
+  // Both texts send an agent's .md report to the file write tool, by no runtime's name for it,
+  // and keep the shell for checks.cjs, which makes the folder.
   for (const text of [reportsGuard.SHELL_REASON, reportsGuard.HIDDEN_REASON]) {
     // The first line allows the checks.cjs command that a skill gives with a .reports/ path.
     assert.match(text, /^Name \.reports\/ only in a checks\.cjs command[;,] /);
     assert.ok(text.split('\n')[0].length <= 100, text);
-    assert.match(text, /write the \.md reports .*with your file write tool/i);
+    assert.match(text, /an agent writes its \.md report (?:in \.reports\/ )?with a file write/i);
     assert.match(text, /in a shell, only checks\.cjs reaches \.reports\//i);
     assert.doesNotMatch(text, /Write tool|write_file|apply_patch|Edit tool/);
   }

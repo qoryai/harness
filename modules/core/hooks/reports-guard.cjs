@@ -347,9 +347,9 @@ const ENV_SHELL_REASON = 'Name no .env file in the command, such as .gemini/.env
 // The first line of a deny for a command whose first word is a device, a pipe or a socket; the
 // second line contains that word.
 const SPECIAL_REASON = 'Start the command with a program or a script, not a device, pipe or socket.\n';
-const SHELL_REASON = 'Name .reports/ only in a checks.cjs command; write the .md reports with ' +
-  'your file write tool.\nIn a shell, only checks.cjs reaches .reports/: it makes the folder ' +
-  'and writes the .json files there, which contain the report checks and the counts.';
+const SHELL_REASON = 'Name .reports/ only in a checks.cjs command; an agent writes its .md ' +
+  'report with a file write tool.\nIn a shell, only checks.cjs reaches .reports/: it makes ' +
+  'the folder and writes the .json files there, which contain the report checks and the counts.';
 // The deny of a call whose paths cost more than MAX_STEPS readlink calls to resolve.
 const PATH_REASON = 'Write fewer files in one call, each with a short path and no link.\n' +
   'The guard follows each `..` and each link of a path, and stopped after 16,384 steps.';
@@ -359,8 +359,8 @@ const LOOP_REASON = 'Remove the link loop from the path.\n' +
 // The first two lines of a deny for a command that reaches .reports in a way its text does
 // not show; the third line contains the part of the command that does.
 const HIDDEN_REASON = 'Name .reports/ only in a checks.cjs command, and other files with no `$`, ' +
-  'backtick, eval or glob.\nWrite the .md reports in .reports/ with your file write tool; in a ' +
-  'shell, only checks.cjs reaches .reports/.\n';
+  'backtick, eval or glob.\nAn agent writes its .md report in .reports/ with a file write tool; ' +
+  'in a shell, only checks.cjs reaches .reports/.\n';
 // A part of a shell command that builds a name when the shell runs it.
 const BUILT = /[$`]|\beval\b/;
 // A .r with no letter, digit or _ before it, as at the start of a path part: d=.rep or

@@ -143,7 +143,7 @@ run pushed <output> with review findings left."
 ## Failures
 
 These failures end the run as "Points" lists, with a line of this section: a start that
-fails, a missing report, a report that the report check still finds fault with after two
+fails, a report that the report check still finds missing or at fault after two
 fixes, as "Check each report" lists, a finding with a missing or unknown mark, and a report
 with `blocked`. A
 draft reviewer's last word is `clean` or `changes-needed`, and every other agent's is `done`. A

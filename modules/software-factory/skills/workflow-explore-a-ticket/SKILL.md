@@ -280,8 +280,8 @@ allowed.
 
 ## Failures
 
-A start that fails, a missing report, a report that the report check of the section
-"Checks" still finds fault with after two fixes, a report with `blocked`, and a finding with
+A start that fails, a report that the report check of the section "Checks" still finds
+missing or at fault after two fixes, a report with `blocked`, and a finding with
 a missing or unknown mark all end the run. A reviewer's last word is `clean` or
 `changes-needed`, and every other agent's is `done`. A finding has `person` or `writer`,
 `direction` or `no direction`, and `break` or `no break`. A fourth mark, `sentence`, comes
