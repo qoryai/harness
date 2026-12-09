@@ -65,10 +65,14 @@ The prompt contains the path of the input file, the artifact folder and the path
 with the diff of the change. Read the draft `verification.json` at the top of the artifact
 folder: its `target_version` is the verified commit, and the working folder is the checkout
 of the change at that commit. Read the diff, the list of the changed files at
-`.reports/changed-files.json` in the artifact folder, and the newest `acceptance-criteria`
-under the artifact folder. Read each file of the change that a group describes, from the
-working folder. You get no summary from another session. A refused tool call stays refused:
-do not retry it. Read through no link, and fetch no web page.
+`.reports/changed-files.json` in the artifact folder, and the acceptance criteria that the
+verification checked: `<start>/acceptance-criteria/<name>/v<N>/acceptance-criteria.json`.
+`<N>` is `criteria_version` of the draft `verification.json`. `<start>` is the folder in
+`qory.start_artifacts` of the input file, or the artifact folder when that member is `""`.
+`<name>` is the one folder of `<start>/acceptance-criteria`, or `main` when it has more.
+Read each file of the change that a group describes, from the working folder. You get no
+summary from another session. A refused tool call stays refused: do not retry it. Read
+through no link, and fetch no web page.
 
 When the prompt contains findings of the check script or of the reviewer, fix each of them in
 `walkthrough.md`, and write the file again. Round 1 is your first write, round 2 is the write
