@@ -102,14 +102,15 @@ Give each such Bash call the timeout 3600000 ms, and run no other command in the
 - A failed test that passes when it runs alone makes the run green: make the check fail
   alone too.
 
-## When the checkout has Build's commits
+## When the checkout can have Build's commits
 
 When `run targeted` exits with 3 and its first line is "Write each check with "not_run":
-"branch-commits", and run none: Verify runs each check first.", run no check again. Write
-each check as the sections above list it, and draft its entry with
-`"not_run": "branch-commits"` in place of `failed_with`. In a later round the checkout can
-have Build's commits, so a run there would run code of the change before the lock exists;
-Verify runs the check first.
+"branch-commits", and run none: Verify runs each check first.", run no check again, and
+when your start has the line "Run no check: the checkout can have Build's commits.", run
+none. Write each check as the sections above list it, and draft its entry with
+`"not_run": "branch-commits"` in place of `failed_with`. In a later round, after a step of
+Build, the checkout can have Build's commits, so a run there would run code of the change
+before the lock exists; Verify runs the check first.
 
 ## The support files
 
@@ -166,7 +167,7 @@ Write `acceptance-lock.json` at the top of the artifact folder, as JSON in this 
   locks them.
 - `checks`: one entry for each criterion planned as `Tests`, in the order of the criteria.
   `failed_with` is the exit of the last run of that check. A check that did not run, as
-  "When the checkout has Build's commits" lists, has `"not_run": "branch-commits"` and no
+  "When the checkout can have Build's commits" lists, has `"not_run": "branch-commits"` and no
   `failed_with`.
 - `support`: each support file. Leave `support` out when there is none.
 - Write no `sha256`, no `criterion_sha256`, no `/criteria/sha256` and no `repository`: the

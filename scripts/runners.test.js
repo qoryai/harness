@@ -9797,6 +9797,59 @@ test('run targeted and run locked: off the base, the workflows of branch-commits
   }
 });
 
+test('run targeted and run locked: off the base, the build ledger decides whether Build ' +
+  'ran', () => {
+  // Catches: a start commit that holds only commits of steps that are not Build's, such as the
+  // commit of the changes that a failed step checks left, taken for Build's commits, so that no
+  // check fails before the change; a row of Build, also a failed one with no commit, or a
+  // ledger that resume did not read, that lets a check run code of the change; and a stop that
+  // ends with the line of an input that could not be read.
+  const dir = lockedCheckout();
+  const head = sh(dir, 'rev-parse', 'HEAD');
+  const other = 'b'.repeat(40);
+  const qory = { workflow: { name: 'write-acceptance-checks' },
+    branch_base: { commit: other, tree: 'c'.repeat(40) },
+    start_commits: [{ path: dir, commit: head }] };
+  const run = verifyRun(dir, { steps: false });
+  fs.writeFileSync(path.join(run.home, 'inputs.json'), JSON.stringify({ qory: {
+    run_id: 'run_1', harness_extensions: {}, start_artifacts: '', ...qory } }));
+  const env = { ...run.env };
+  delete env.QORY_RUN_ID;
+  const reports = path.join(dir, '.qory/artifacts/.reports');
+  const mark = path.join(reports, 'ledger.json');
+  const ledger = path.join(reports, 'build-ledger.json');
+  const leftovers = [['plan', 'done'], ['checks', 'failed']];
+  for (const [what, rows, marked, runs] of [
+    ['leftovers of plan and checks only', leftovers, true, true],
+    ['no ledger after resume', null, true, true],
+    ['a done step of Build', [...leftovers, ['deliverable:d-1', 'done', other]], true, false],
+    ['a failed step of Build', [...leftovers, ['fix:f1', 'failed']], true, false],
+    ['a running step of Build', [['small-change', 'running']], true, false],
+    ['no mark of resume', leftovers, false, false],
+    ['a ledger that breaks its schema', [], true, false],
+  ]) {
+    fs.rmSync(reports, { recursive: true, force: true });
+    if (rows === null) fs.mkdirSync(reports, { recursive: true });
+    else if (rows.length) ledgerOf(dir, rows);
+    else write(reports, 'build-ledger.json', '{"steps":[{"id":"plan"}]}');
+    if (marked) fs.writeFileSync(mark, '{}');
+    assert.equal(fs.existsSync(ledger), rows !== null, what);
+    const targeted = call(dir, ['run', 'targeted', 'tests/ac1.test.js', ...homeInputs(env)],
+      { env });
+    const locked = call(dir, ['run', 'locked'], { env });
+    if (runs) {
+      assert.equal(targeted.status, 0, `${what}: ${targeted.out}`);
+      assert.equal(locked.status, 0, `${what}: ${locked.out}`);
+    } else {
+      const cause = offCause(head.slice(0, 12), other.slice(0, 12));
+      assert.equal(targeted.status, 3, `${what}: ${targeted.out}`);
+      assert.deepEqual(targeted.lines, [OFF_TARGETED, cause], what);
+      assert.equal(locked.status, 3, `${what}: ${locked.out}`);
+      assert.deepEqual(locked.lines, [OFF_LOCKED, cause], what);
+    }
+  }
+});
+
 test('run targeted in a review session off the base: the review session comes first', () => {
   // Catches: the stop of the rule before the stop of a review session, whose line names the
   // session that runs no command.

@@ -855,6 +855,37 @@ function offBase(w) {
   fs.copyFileSync(w.inputs, path.join(w.home, 'inputs.json'));
 }
 
+// storeLedger stores the build ledger with steps, each [id, kind, state] at the start commit of
+// w, as the version 1 that resume pulls: a done row has the start commit as its commit.
+function storeLedger(w, steps) {
+  const rows = steps.map(([id, kind, state]) => ({ id, pass: 1, kind, workflow: 'example',
+    inputs: 'a'.repeat(64), state, base: w.start, ...(state === 'done' ? { commit: w.start } : {}),
+    attempts: [], replays: 0, started_at: T, ended_at: T }));
+  version(w.store, 'build-ledger', 1, 'build-ledger.json', JSON.stringify({ steps: rows,
+    escalations: [] }));
+  listVersion(path.join(w.store, 'index.json'), 'build-ledger', 1, 'run-0',
+    path.join(w.store, 'build-ledger/main/v1/build-ledger.json'));
+}
+
+test('off the base with no step of Build in the build ledger, the writer runs each check', () => {
+  // Catches: a later attempt whose start commit holds only the changes that a failed step
+  // checks left, taken for Build's commits, so that no check fails before the change.
+  const w = work();
+  offBase(w);
+  storeLedger(w, [['plan', 'plan', 'done'], ['checks', 'checks', 'failed']]);
+  const call = session(w);
+  begin(w, call, 2);
+  const items = writeChecks(w, call);
+  const writer = report(w, 'acceptance-check-writer-1',
+    writerReport(items, ['tests/lines.check.cjs', 'tests/header.check.cjs']));
+  assert.equal(call('report', 'acceptance-check-writer', writer).status, 0);
+  const { locked } = lockChecks(w, call);
+  assert.equal(locked.status, 0, locked.out);
+  assert.deepEqual(newest(w, 'acceptance-lock', 'acceptance-lock.json').checks
+    .map((one) => [one.criterion, one.not_run, one.failed_with]),
+  [['ac-1', undefined, 1], ['ac-2', undefined, 1]]);
+});
+
 test('with Build\'s commits in the checkout, the writer runs no check and locks not_run', () => {
   // Catches: a check that runs code of Build's commits before the lock exists, and a lock or a
   // push check that takes only failed_with.
@@ -865,14 +896,20 @@ test('with Build\'s commits in the checkout, the writer runs no check and locks 
     'its first line is "Run no check on this checkout: Verify runs the locked checks first.", ' +
     'go to "The end"');
   const writing = oneLine(section(read(SOFTWARE, 'skills/writing-acceptance-checks/SKILL.md'),
-    'When the checkout has Build\'s commits'));
+    'When the checkout can have Build\'s commits'));
   says(writing, 'draft its entry with `"not_run": "branch-commits"` in place of `failed_with`');
   says(oneLine(agent('acceptance-check-writer')), '- <ac-N>: <path>; command: <command>; not ' +
-    'run: Build\'s commits present');
+    'run: Build\'s commits possible');
+  // A later start of the writer is told to run none, once a report shows the stop.
+  says(step, 'give each later start of the writer in this run the line "Run no check: the ' +
+    'checkout can have Build\'s commits."');
+  says(oneLine(agent('acceptance-check-writer')), 'or your start has the line "Run no check: ' +
+    'the checkout can have Build\'s commits.", you run no check');
   says(oneLine(CHECKING), 'A missing record and no failure on the start commit are no finding ' +
     'for such an entry.');
   const w = work();
   offBase(w);
+  storeLedger(w, [['plan', 'plan', 'done'], ['deliverable:d-1', 'deliverable', 'done']]);
   const call = session(w);
   begin(w, call);
   const items = [];
@@ -889,7 +926,7 @@ test('with Build\'s commits in the checkout, the writer runs no check and locks 
     entries.push({ criterion, path: file, command: `node check-runner.cjs ${file}`,
       not_run: 'branch-commits' });
     items.push(`- ${criterion}: ${file}; command: node check-runner.cjs ${file}; not run: ` +
-      'Build\'s commits present');
+      'Build\'s commits possible');
   }
   assert.ok(!fs.existsSync(path.join(w.artifacts, '.reports/runs')), 'a check ran');
   fs.writeFileSync(path.join(w.artifacts, 'acceptance-lock.json'), JSON.stringify({

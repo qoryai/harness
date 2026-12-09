@@ -4699,6 +4699,37 @@ test('lock: a new check has failed_with on the base, and not_run off it, under t
   assert.deepEqual(plain.lines.slice(0, 2), NEEDS_RUN);
 });
 
+test('lock: off the base with no step of Build in the build ledger, a new check needs ' +
+  'failed_with', () => {
+  // Catches: a lock that takes the commits of other steps, such as the changes that a failed
+  // step checks left, for Build's commits, so that a check reaches Verify with no run that
+  // failed before the change; and a ledger with a step of Build that loses the rule.
+  const row = (id, kind, state) => ({ id, pass: 1, kind, workflow: 'write-acceptance-checks',
+    inputs: 'a'.repeat(64), state, base: C2, attempts: [], replays: 0,
+    started_at: '2026-11-15T10:00:00Z', ended_at: '2026-11-15T10:00:00Z',
+    ...(state === 'done' ? { commit: C2 } : {}) });
+  const leftovers = [row('plan', 'plan', 'done'), row('checks', 'checks', 'failed')];
+  for (const [what, steps, draft, finding] of [
+    ['leftovers only, failed_with', leftovers, DRAFT, null],
+    ['leftovers only, not_run', leftovers, notRun(DRAFT, 'ac-4'), NEEDS_RUN],
+    ['a step of Build, failed_with',
+      [...leftovers, row('deliverable:d-1', 'deliverable', 'done')], DRAFT, NEEDS_NOT_RUN],
+  ]) {
+    const work = working();
+    const root = artifacts();
+    writeJson(path.join(root, '.reports/ledger.json'), {});
+    writeJson(path.join(root, '.reports/build-ledger.json'), { steps, escalations: [] });
+    const result = lock(root, work, draft, branchQory(work, root, { base: C2 }));
+    if (finding) {
+      exitsWith(result, 1);
+      assert.deepEqual(result.lines, [...finding, 'Locked nothing: 1 finding on the draft.'], what);
+    } else {
+      exitsWith(result, 0);
+      assert.equal(readJson(result.file).checks[0].failed_with, DRAFT.checks[0].failed_with, what);
+    }
+  }
+});
+
 test('lock: off the base, a check carried from the newest lock keeps its failed_with', () => {
   // Catches: a gate that judges every check of the draft, so that a check that ran on the
   // start commit of an earlier round loses its result, or fails the lock off the base.

@@ -63,9 +63,9 @@ while the finding is left, not what `reviewing-drafts` defines for it.
    the check failed because the outcome is missing. A green run, a failure from an error of
    the check itself, such as a syntax error or a wrong import, and a record that does not
    match the entry are findings marked `break`. An entry with `"not_run": "branch-commits"`
-   has no run and no record: the checkout has Build's commits, and Verify runs the check
-   first. Its report item has the form "not run: Build's commits present". A missing record
-   and no failure on the start commit are no finding for such an entry.
+   has no run and no record: the checkout can have Build's commits, and Verify runs the
+   check first. Its report item has the form "not run: Build's commits possible". A missing
+   record and no failure on the start commit are no finding for such an entry.
 6. The files outside the lock: the command of a check runs, or a check imports, only the
    code under test, the locked checks, the files under `support` and the files that the
    lock leaves free. The lock leaves free each file of a test tool, such as a config of the

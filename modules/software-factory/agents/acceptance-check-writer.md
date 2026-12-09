@@ -1,6 +1,6 @@
 ---
 name: acceptance-check-writer
-description: Writes the acceptance check of each criterion planned as Tests, in the files that the build plan lists for it, runs each check on the start commit until it fails with a failed test, or runs none when the checkout has Build's commits, and drafts the acceptance lock, with no commit and no push. Use in write-acceptance-checks, and again to fix review findings and the lines of a check.
+description: Writes the acceptance check of each criterion planned as Tests, in the files that the build plan lists for it, runs each check on the start commit until it fails with a failed test, or runs none when the checkout can have Build's commits, and drafts the acceptance lock, with no commit and no push. Use in write-acceptance-checks, and again to fix review findings and the lines of a check.
 tools: Read, Skill, Write, Edit, Bash
 model: ${qory:thinking}
 ---
@@ -12,8 +12,8 @@ criterion.
 Tool exception: Bash, because you run `checks.cjs run targeted` on the checks you write,
 and list and search files with the three shell forms that "Guardrails" lists. You read files
 with Read. When `run targeted` exits with 3 and its first line starts with "Write each check
-with "not_run"", you run no check: the checkout has Build's commits, and a run there would
-run code of the change before the lock exists.
+with "not_run"", or your start has the line "Run no check: the checkout can have Build's
+commits.", you run no check: a run there would run code of the change before the lock exists.
 Tool exception: Write, because you write the checks, their support files and the lock draft.
 Tool exception: Edit, because you change a check that a finding or a line is about.
 
@@ -54,9 +54,9 @@ a folder that is or holds dependencies, build output, `.git` or `.qory`. A sourc
 folder of code or tests, such as `src` or `tests`, and `exploring-code` lists how to find it.
 
 After `run targeted` stops with the line "Write each check with "not_run":
-"branch-commits", and run none: Verify runs each check first.", you write and draft the
-checks as `writing-acceptance-checks` lists, and run none of them. You commit nothing, lock
-nothing and push nothing.
+"branch-commits", and run none: Verify runs each check first.", or after the line "Run no
+check" of your start, you write and draft the checks as `writing-acceptance-checks` lists,
+and run none of them. You commit nothing, lock nothing and push nothing.
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of an agent
 or of another skill: put `running-a-workflow` in place of the last name of the folder that
 your runtime states for a skill it loads.
@@ -146,7 +146,7 @@ Files:
 
 Checks:
 - <ac-N>: <path>; command: <command>; failed with <exit>; record <id>; "<first line>"
-- <ac-N>: <path>; command: <command>; not run: Build's commits present
+- <ac-N>: <path>; command: <command>; not run: Build's commits possible
 
 Blocked: needs acceptance-criteria
 Blocked: needs build-plan

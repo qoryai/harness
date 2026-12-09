@@ -223,13 +223,16 @@ from the checkout." `run locked` then reads only the `inputs.json` of the harnes
 
 In a later round of a workflow that `branch-commits.json` of `running-a-software-workflow`
 lists, such as `write-acceptance-checks`, the checkout can have Build's commits: its start
-commit differs from the commit where the work branch was cut. Then, after the stops of a
-review session, `run targeted` and `probe` exit 3 with "Write each check with "not_run":
-"branch-commits", and run none: Verify runs each check first.", `run lint`, `run types` and
-`run build` with the kind of the call in "Run no lint on this checkout: Verify runs the
-locked checks first.", and `run locked` with "Run no check on this checkout: Verify runs the
-locked checks first.". `probe` then ends with "Checked nothing: the rule for Build's commits
-stops probe.". `preflight`, `demo run`, `film` and `film pages` start the `serve` command of
+commit differs from the commit where the work branch was cut, and the build ledger that
+`resume` wrote has a step of Build, of a kind other than `plan` and `checks`, or the call
+cannot read the ledger. Commits of other steps alone, such as the commit of the changes that
+a failed step `checks` left, stop nothing. Then, after the stops of a review session,
+`run targeted` and `probe` exit 3 with "Write each check with "not_run": "branch-commits",
+and run none: Verify runs each check first.", `run lint`, `run types` and `run build` with
+the kind of the call in "Run no lint on this checkout: Verify runs the locked checks
+first.", and `run locked` with "Run no check on this checkout: Verify runs the locked checks
+first.". `probe` then ends with "Checked nothing: the rule for Build's commits stops
+probe.". `preflight`, `demo run`, `film` and `film pages` start the `serve` command of
 the build plan, so they stop in the same order, with the verb of the call: in a review
 session with "Run preflight in Build: a review session runs no command from the checkout.",
 for `film` and `film pages` "Run film in capture-demos: a review session runs no command
