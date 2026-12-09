@@ -934,7 +934,7 @@ test('the check of the short report compares its opening and sections with the r
   // Without --inputs, the kind of the proposal is unknown: the check compares nothing.
   const bare = checked((md) => md.replace('## Left out\n\nnone', '## Left out\n\n- d-1: a text'));
   assert.equal(bare.status, 0, bare.out + bare.err);
-  assert.match(bare.err, /^The sections of the fast track were not checked: pass --inputs with /m);
+  assert.match(bare.err, /^Pass --inputs with the inputs\.json of the session: the fast-track sections were not checked\.$/m);
   assert.equal(checked((md) => md, ...I(w)).status, 0);
 });
 
