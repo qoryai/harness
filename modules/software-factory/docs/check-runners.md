@@ -158,8 +158,9 @@ The finding and the count:
 - Its point is `The Build session ended <n> times with changes it did not commit, so the
   suite and the review could not check them.` At the third failed end check, the run ends
   with the verdict escalate, or with no verdict in `triage-review` before the last round of
-  its loop, as the registry lists it under `ends_without_verdict`
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:610-629`).
+  its loop, as the registry lists it under `ends_without_verdict`. A third failed end check
+  whose findings have no point ends with no verdict in every workflow
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:615-638`).
 
 ## The verb revert-attempt
 

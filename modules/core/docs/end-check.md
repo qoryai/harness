@@ -18,6 +18,10 @@ runtimes were checked by hand. Paths are relative to `modules/core/`.
   failed, or the session ran no end and a `points.json` that an earlier step or session left
   is not marked yet. Without `qory.outbox`, and when the check cannot start, runs past 170 s
   or a signal ends it, the session ends with no verdict and no `fault.json` too.
+- At its third failed check, the end check writes no `points.json` and sends no `escalate`
+  when no finding has a point, such as a change that no question records: those findings are
+  work of the session alone, and the session ends with no verdict
+  (`skills/running-a-workflow/verbs/end.cjs`, `end`).
 - A session of a workflow that the registry lists under `ends_without_verdict` ends with no
   verdict at the third failed check, when it recorded no verdict, has no `points.json` of its
   own, and `work-item show` gives a round of the stage below its `rounds`: the end check
