@@ -20,9 +20,9 @@
 // track only when the member track of the inputs.json of --inputs is fast-track and that
 // ## Track has a kind (lib/plan.cjs). The proof reads only commits, so freeze commits nothing
 // on the fast track, and for freeze and for scope <step> an uncommitted change is a finding.
-// freeze of a deliverable with no change to commit fails when no path of its Files differs
-// from the tree of qory.branch_base, where the work branch starts: the deliverable is not
-// built (notBuilt).
+// freeze of a deliverable fails when no path of its Files differs between the tree that it
+// commits and the tree of qory.branch_base, where the work branch starts: the deliverable is
+// not built. When that check cannot run, freeze prints why before its result (notBuilt).
 // scope --plan, the call of qory's push step on a clean copy, reads only the commits.
 // With no build plan the write scope is empty, and one commit still passes on a track other
 // than the fast track: the revert of an attempt (verbs/revert-attempt.cjs). It is the only
@@ -534,32 +534,48 @@ module.exports = (lib) => {
     return scopeFast(io, given, fastTrack(io, given), verb);
   }
 
-  // notBuilt returns the finding of freeze for a deliverable whose step has no change to
-  // commit, when no path of its Files differs between tree, the tree of HEAD, and the tree of
-  // qory.branch_base, where the work branch starts: the step would mark the deliverable done,
-  // though the work branch does not change it. A deliverable that an earlier round built has
-  // its paths in that diff, so it passes. A path that a commit changed and a later one changed
-  // back counts as no change. It returns null for any other step, with no branch_base or a
-  // tree of branch_base that the checkout lacks, since the check needs that tree, and in a
-  // checkout with further repositories under .qory/repositories, or a Files path under .qory:
-  // such a path can be a file of another repository, which this tree diff does not show.
-  function notBuilt(io, found, tree) {
+  // notBuilt returns { red, line } for freeze of a deliverable step that commits tree, or null
+  // for any other step. red is true, with the finding as line, when no path of the
+  // deliverable's Files differs between tree and the tree of qory.branch_base, where the work
+  // branch starts: the step would mark the deliverable done, though the work branch does not
+  // change it. That holds for a step with no change, and for one whose change puts its Files
+  // back as they are at that tree, such as a revert of an earlier round. A deliverable that an
+  // earlier round built has its paths in that diff, so it passes. A path that a commit changed
+  // and a later one changed back counts as no change. When the check does not run, red is
+  // false and line says why: with no qory.branch_base or a tree of it that the checkout lacks,
+  // since the check needs that tree, and for a deliverable with a Files path under .qory, or
+  // with no Files path in the tree of qory.branch_base, of HEAD or tree. Such a path can be a
+  // file of a further repository, which this tree diff does not show. A deliverable with a
+  // Files path in one of those trees is checked, so a path that is in none of them, such as a
+  // file that the deliverable adds, does not stop the check.
+  function notBuilt(io, found, given, tree) {
     const id = lib.STEP.exec(found.step || '')?.[1];
+    if (!id) return null;
+    const skip = (why) => ({ red: false,
+      line: `Did not check that ${cut(id, 12)} changes its Files: ${why}.` });
     const branch = found.branchBase;
-    if (!id || !branch || found.scope.paths.some((one) => git.isQory(one))) return null;
-    let further = [];
-    try {
-      further = fs.readdirSync(path.join(found.work.top, '.qory', 'repositories'));
-    } catch {
-      further = [];
+    if (!branch) {
+      return skip(given.inputs === undefined ? 'freeze has no --inputs'
+        : 'inputs.json has no qory.branch_base');
     }
-    if (further.length || git.git(found.work.top, ['cat-file', '-e', `${branch.tree}^{tree}`],
-      { env: io.env }).status !== 0) return null;
-    const paths = treeChanges(io, found.work.top, branch.tree, tree).map((one) => one.file);
-    if (paths.some((file) => within(found.scope, file))) return null;
-    return `Make the change of ${cut(id, 20)} in its Files, or report that the build plan ` +
-      `needs a change.\nNo path of its Files differs from ${branch.commit.slice(0, 12)}, where ` +
-      'the work branch starts.';
+    const { top } = found.work;
+    if (git.git(top, ['cat-file', '-e', `${branch.tree}^{tree}`], { env: io.env }).status !== 0) {
+      return skip('the checkout lacks the tree of qory.branch_base');
+    }
+    const { paths } = found.scope;
+    if (paths.some((one) => git.isQory(one))) {
+      return skip('one of them is under .qory, which no commit has');
+    }
+    const fix = 'Freeze the step again';
+    const kept = [branch.tree, found.work.commit, tree].some((at) => git.ok(Missing, top,
+      ['ls-tree', '-r', '-z', '--name-only', '--full-tree', at, '--', ...paths], fix,
+      { env: io.env }).length);
+    if (!kept) return skip('none of them is in this repository');
+    const changed = treeChanges(io, top, branch.tree, tree).map((one) => one.file);
+    if (changed.some((file) => within(found.scope, file))) return null;
+    return { red: true, line: `Make the change of ${cut(id, 20)} in its Files, or report that ` +
+      `the build plan needs a change.\nNo path of its Files differs from ` +
+      `${branch.commit.slice(0, 12)}, where the work branch starts.` };
   }
 
   function freeze(io, given) {
@@ -641,14 +657,16 @@ module.exports = (lib) => {
           `${plural(history.count + scanned.length, 'finding')}.`);
         return 1;
       }
-      const unbuilt = change ? null : notBuilt(io, found, tree);
-      if (unbuilt) {
-        io.print([unbuilt], `Froze nothing for ${step}: it changes none of its Files.`);
+      const built = notBuilt(io, found, given, tree);
+      if (built && built.red) {
+        io.print([built.line], `Froze nothing for ${step}: it changes none of its Files.`);
         return 1;
       }
+      // The line of a check of the Files that did not run comes before the result.
+      const skipped = built ? [built.line] : [];
       if (!change) {
         // The commits passed the scope and the scan for keys; the line has at most 100 characters.
-        io.print([], `Froze no new commit for ${cut(label, 22)}: no change; ` +
+        io.print(skipped, `Froze no new commit for ${cut(label, 22)}: no change; ` +
           `${plural(history.commits, 'commit')} ${since(found.base)} passed.`);
         return 0;
       }
@@ -667,7 +685,7 @@ module.exports = (lib) => {
         'Run git status, then freeze again',
         { env: io.env, input: entries.map((one) => one.file).join('\0') });
       git.git(top, ['update-index', '-q', '--refresh'], { env: io.env });
-      io.print([], `Froze ${step} as commit ${frozen}: ${plural(found.counted.length,
+      io.print(skipped, `Froze ${step} as commit ${frozen}: ${plural(found.counted.length,
         'changed path')}.`);
       return 0;
     } finally {

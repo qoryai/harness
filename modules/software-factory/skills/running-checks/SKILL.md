@@ -516,9 +516,9 @@ rewrite the commit that adds it, then freeze again.
 With a base, from `--inputs` or `--base`, the scan reads every commit since the base, and a
 remote branch hides none of them. When the checkout has no change, `freeze` with a base
 makes no commit: it checks the commits since the base, and exits 0 when they pass. For a
-deliverable, it then also exits 1 when no path of the deliverable's Files differs from where
-the work branch starts: make the change of the deliverable, or report that the build plan
-needs a change.
+deliverable, with a change or none, `freeze` commits nothing and exits 1 when no path of the
+deliverable's Files differs from where the work branch starts: make the change of the
+deliverable, or report that the build plan needs a change.
 
 The scan catches a key that an agent commits by accident: the shapes of common keys, and
 the value of each variable whose name contains TOKEN, SECRET, KEY, PASSWORD, PASSWD or

@@ -626,6 +626,23 @@ test('the session counts a planned deliverable as built only when its newest row
     'also one with no row.');
 });
 
+test('the acceptance reviewer leaves to the tools only the cases that they check', () => {
+  // Catches: a rule that dismisses a finding of a deliverable whose Files the work branch does
+  // not change, in a case where freeze does not check it (verbs/scope.cjs notBuilt).
+  const tools = oneLine(section(skill('checking-acceptance'), 'What the tools check'));
+  says(tools, 'The run checks these with tools, so a break of them is no finding: a ' +
+    'deliverable that is not `done` in the build ledger, a changed path that no Files cell ' +
+    'lists, and the build report, which the run writes from its records and checks against ' +
+    'them.');
+  says(tools, 'A tool also checks that the work branch changes the Files of each deliverable, ' +
+    'except for a deliverable with a Files path under `.qory` or with no Files path in the ' +
+    'copy at `commit`, and in a run whose input file has no `qory.branch_base`. In those ' +
+    'cases, a deliverable whose Files the diff does not change is a finding of step 3.');
+  assert.doesNotMatch(tools, /or whose Files the work branch does not change/);
+  says(section(skill('checking-acceptance'), 'Earlier findings'), 'Close as `dismissed` each ' +
+    'earlier finding that "What the tools check" lists as no finding.');
+});
+
 test('a newest row of implement-changes that failed gives the line of the open step', () => {
   const ledger = section(WORKFLOW, 'The ledger check');
   says(ledger, 'of the rows in `steps` whose `workflow` is `implement-changes`, take the one ' +

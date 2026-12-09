@@ -71,17 +71,20 @@ the criterion that is not met: the review of the code writes the cause in the co
 When `previous_findings` exists, do "Earlier findings" of `reviewing-changes` and
 `judging-findings`. This skill narrows their rule to the findings of your role, the area of
 this review: repeat or close each of them by its id, except a finding of step 7 that stays
-open as that step lists. Close as `dismissed` each earlier finding on a rule that "What the
-tools check" lists: it is no finding. Leave the findings of each other role alone, because
-the reviewer of that area repeats or closes them, and a report that repeats or closes them
+open as that step lists. Close as `dismissed` each earlier finding that "What the tools
+check" lists as no finding. Leave the findings of each other role alone, because the
+reviewer of that area repeats or closes them, and a report that repeats or closes them
 counts as no report.
 
 ## What the tools check
 
 The run checks these with tools, so a break of them is no finding: a deliverable that is not
-`done` in the build ledger or whose Files the work branch does not change, a changed path
-that no Files cell lists, and the build report, which the run writes from its records and
-checks against them.
+`done` in the build ledger, a changed path that no Files cell lists, and the build report,
+which the run writes from its records and checks against them. A tool also checks that the
+work branch changes the Files of each deliverable, except for a deliverable with a Files
+path under `.qory` or with no Files path in the copy at `commit`, and in a run whose input
+file has no `qory.branch_base`. In those cases, a deliverable whose Files the diff does not
+change is a finding of step 3.
 
 ## Review of the acceptance
 
