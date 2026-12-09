@@ -7745,6 +7745,23 @@ test('command: runs the row of its name with plain arguments and the proxy of th
   assert.match(generate.lines.at(-1), /^Ran command generate of fake: green, 1 path changed\.$/);
 });
 
+test('command: the command runs without the variables that mark an agent', () => {
+  const skill = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
+  const agent = Object.values(JSON.parse(fs.readFileSync(path.join(skill,
+    'agent-variables.json'), 'utf8'))).flat();
+  // The row writes the names of its environment to manifest.json.
+  const command = `${process.execPath} -e "require('fs').writeFileSync('manifest.json', ` +
+    'JSON.stringify(Object.keys(process.env)))"';
+  const plugin = changeModules({ fake: [fakeRow('names', { command })] });
+  const checkout = changeCheckout();
+  const got = changeCall(plugin, checkout, ['names'],
+    { env: { ...Object.fromEntries(agent.map((name) => [name, '1'])), KEEP: 'yes' } });
+  assert.equal(got.status, 0, got.out);
+  const seen = JSON.parse(fs.readFileSync(path.join(checkout, 'manifest.json'), 'utf8'));
+  assert.deepEqual(agent.filter((name) => seen.includes(name)), []);
+  assert.ok(seen.includes('KEEP'));
+});
+
 test('command: a change outside the writes of the row is red, with the path in the fix', () => {
   const plugin = changeModules({ fake: FAKE_ROWS });
   // A tracked file outside the writes.

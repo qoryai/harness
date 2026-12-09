@@ -45,7 +45,7 @@ const { BROWSER_START_MS, Browser } = require('./browser.cjs');
 const { FILM_HEIGHT, capture, diskFault } = require('./capture.cjs');
 const { replay, signIn } = require('./replay.cjs');
 const { runKey } = require('./secrets.cjs');
-const { MARK, marker } = require('./supervise.cjs');
+const { commandEnv, marker } = require('./supervise.cjs');
 
 const POLL_MS = 250;
 const REQUEST_MS = 2000;
@@ -155,18 +155,18 @@ function openLog(file) {
 }
 
 // serveEnv returns the environment of the runner without each variable whose name runKey of
-// lib/secrets.cjs matches in credentials, such as GITHUB_TOKEN or QORY_RUN_KEY, and without
-// each variable of typed, the names that a type action of a demo script types, and with MARK
-// set to value. Any other variable passes, whatever its name, such as DATABASE_PASSWORD. In a
+// lib/secrets.cjs matches in credentials, such as GITHUB_TOKEN or QORY_RUN_KEY, without
+// each variable of typed, the names that a type action of a demo script types, and, as
+// commandEnv of lib/supervise.cjs, without the variables that mark an agent and with MARK set
+// to value. Any other variable passes, whatever its name, such as DATABASE_PASSWORD. In a
 // walled run, a secret of the run reaches the runner only as a placeholder of the gateway, so
 // a variable that passes is a variable of the workspace or a placeholder. Only the serve
 // command gets this environment: a test command of a check, which lib/supervise.cjs starts,
 // runs with the session's environment without the variables that mark an agent.
 function serveEnv(value, typed, credentials) {
   const skip = new Set(typed);
-  const env = Object.fromEntries(Object.entries(process.env)
-    .filter(([name]) => !runKey(name, credentials) && !skip.has(name)));
-  return { ...env, [MARK]: value };
+  return commandEnv(Object.fromEntries(Object.entries(process.env)
+    .filter(([name]) => !runKey(name, credentials) && !skip.has(name))), value);
 }
 
 // start runs the serve command and resolves to { started, ran, why }. typed are the names

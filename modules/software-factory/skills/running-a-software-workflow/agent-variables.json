@@ -7,6 +7,5 @@
   "copilot": ["COPILOT_ALLOW_ALL", "COPILOT_GITHUB_TOKEN", "COPILOT_MODEL"],
   "cursor": ["CURSOR_AGENT", "CURSOR_EXTENSION_HOST_ROLE", "CURSOR_TRACE_ID"],
   "gemini": ["GEMINI_CLI"],
-  "opencode": ["OPENCODE_CLIENT"],
-  "replit": ["REPL_ID"]
+  "opencode": ["OPENCODE_CLIENT"]
 }

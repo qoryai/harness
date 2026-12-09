@@ -48,13 +48,13 @@ such as `CLAUDECODE` of Claude Code, and `AI_AGENT` for any runtime. An entry ma
 name, so `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` passes. A new runtime is a new key of the
 file.
 
-A tool that acts otherwise for an agent then acts in a check as on a person's machine. For
-example, from version 16.4, Next.js can stop `next dev` and `next build` to show an upgrade
-notice when it finds such a variable.
+A tool that acts otherwise for an agent then acts in a check or a demo as on a person's
+machine. For example, from version 16.4, Next.js can stop `next dev` and `next build` to show
+an upgrade notice when it finds such a variable.
 
-The serve command of the preflight gets another environment: `serveEnv` removes the run's
-credentials and the variables that a demo script types, and keeps the variables that mark an
-agent (`skills/running-a-software-workflow/lib/preflight-run.cjs:157-170`).
+The serve command, which `preflight`, `demo` and `film` start, runs without these variables
+too. `serveEnv` also removes the run's credentials and the variables that a demo script types
+(`skills/running-a-software-workflow/lib/preflight-run.cjs:157-169`).
 
 ## The ledger steps
 

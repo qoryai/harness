@@ -873,6 +873,26 @@ test('preflight: serve gets every variable but the credentials and typed ones', 
   assert.equal(await isFree(port), true);
 });
 
+test('preflight: serve gets no variable that marks an agent', async () => {
+  const agent = Object.values(JSON.parse(fs.readFileSync(path.join(SKILL,
+    'agent-variables.json'), 'utf8'))).flat();
+  const here = checkout();
+  const port = await freePort();
+  const names = path.join(here.dir, 'names.json');
+  const spec = appSpec(here, port, port);
+  spec.serve.command = `node -e 'require("fs").writeFileSync(${JSON.stringify(names)}, ` +
+    `JSON.stringify(Object.keys(process.env)))'; ${spec.serve.command}`;
+  const ran = await runner(spec, { env: { ...Object.fromEntries(agent.map((name) => [name, '1'])),
+    CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1', APP_NOTE: 'plain' } });
+  assert.equal(ran.status, 0);
+  assert.equal(JSON.parse(ran.out).app.started, true, ran.out);
+  const given = JSON.parse(fs.readFileSync(names, 'utf8'));
+  assert.deepEqual(agent.filter((name) => given.includes(name)), []);
+  assert.ok(['APP_NOTE', 'CLAUDE_CODE_DISABLE_BACKGROUND_TASKS'].every((name) =>
+    given.includes(name)));
+  assert.equal(await isFree(port), true);
+});
+
 test('preflight: the serve command gets no variable that a step of a demo script types', async () => {
   const here = checkout();
   const port = await freePort();

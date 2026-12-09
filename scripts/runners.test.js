@@ -5206,8 +5206,8 @@ test('agent-variables.json: each runtime lists names of variables, each name onc
   assert.ok(['AI_AGENT', 'CLAUDECODE', 'CLAUDE_CODE'].every((name) => names.includes(name)));
 });
 
-test('run, run targeted and run locked: a check runs without the variables that mark an ' +
-  'agent, and with every other variable', () => {
+test('run, run targeted, run locked and probe: a check runs without the variables that mark ' +
+  'an agent, and with every other variable', () => {
   const agent = Object.values(JSON.parse(fs.readFileSync(path.join(SKILL,
     'agent-variables.json'), 'utf8'))).flat();
   // A name that starts with a listed name is another variable.
@@ -5222,7 +5222,12 @@ test('run, run targeted and run locked: a check runs without the variables that 
   write(dir, 'src/a.js', `${NAMES}exports.add = (a, b) => a + b;\n`);
   sh(dir, 'add', '-A');
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'names');
-  for (const argv of [['run', 'lint'], ['run', 'targeted'], ['run', 'locked']]) {
+  // A fault on line 2 of src/a.js, which the test of src/a.js catches.
+  write(dir, '.qory/artifacts/p.patch', ['diff --git a/src/a.js b/src/a.js', '--- a/src/a.js',
+    '+++ b/src/a.js', '@@ -2 +2 @@', '-exports.add = (a, b) => a + b;',
+    '+exports.add = (a, b) => a - b;', ''].join('\n'));
+  for (const argv of [['run', 'lint'], ['run', 'targeted'], ['run', 'locked'],
+    ['probe', '.qory/artifacts/p.patch', 'targeted', 'tests/a.test.js']]) {
     fs.rmSync(file, { force: true });
     const got = call(dir, argv, { env });
     assert.equal(got.status, 0, got.out);

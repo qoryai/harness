@@ -163,7 +163,7 @@ function main() {
   });
 }
 
-// lib/preflight-run.cjs marks the serve command with marker and MARK too.
+// lib/preflight-run.cjs marks the serve command with marker and commandEnv too.
 if (require.main === module) main();
 
-module.exports = { MARK, marker };
+module.exports = { MARK, commandEnv, marker };
