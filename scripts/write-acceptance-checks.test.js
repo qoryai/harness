@@ -1916,6 +1916,25 @@ test('run targeted in the step checks exits 1 for an unnamed failure beside a pa
   assert.equal(recordOf(w, ran).command, 'node check-runner.cjs tests');
 });
 
+// A command can give the path in a word such as --spec={path}: the word after its "=" is the
+// path of the check, so the command ran the check, and a failure with no file counts.
+test('run targeted in the step checks reads the path of a --flag={path} word', () => {
+  const w = work({ plan: PLAN.replace('`node check-runner.cjs` | `**`',
+    '`node check-runner.cjs --spec={path}` | `**`') });
+  const call = session(w);
+  begin(w, call);
+  const runner = RUNNER.replace('for (const file of process.argv.slice(2)) {',
+    "for (const file of process.argv.slice(2).map((word) => word.replace(/^--spec=/, ''))) {");
+  assert.notEqual(runner, RUNNER);
+  writeFile(w, 'check-runner.cjs', runner);
+  writeFile(w, 'tests/lines.check.cjs', CHECK_1);
+  const ran = call('run', 'targeted', 'tests/lines.check.cjs', '--inputs', w.inputs);
+  assert.equal(recordOf(w, ran).command, 'node check-runner.cjs --spec=tests/lines.check.cjs');
+  assert.equal(ran.status, 0, ran.out);
+  assert.ok(ran.lines.at(-1).endsWith('The check failed a test, as a new check must before the ' +
+    'build.'), ran.out);
+});
+
 // The "Files:" of every report of the writer in the run must list each path that changed since
 // the base of the step: step end finds a change that none lists, as a line for the writer.
 test('step end checks done finds a change that no report of the writer lists', () => {
