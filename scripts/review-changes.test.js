@@ -250,16 +250,16 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
     // index.json lists the lock and the pull lacks it: the review must not skip the checks.
     '2. `<lock>` is `<folder>/acceptance-lock/main/v<L>/acceptance-lock.json`. When it does ' +
     'not exist, is no JSON or has no whole number `criteria.version`, end as "Failures" ' +
-    'lists, with "The review of the change did not start, because the acceptance lock could ' +
-    'not be read."',
+    'lists, with "The review of the change did not start, because acceptance lock version <L> ' +
+    'could not be read."',
     // The criteria are the version that the lock proves, not the approved version of the
     // launch snapshot: a newer version can add or reword a criterion.
     '3. `<V>` is `criteria.version` of `<lock>`, and `<criteria>` is ' +
     '`<folder>/acceptance-criteria/main/v<V>/acceptance-criteria.json`. When it does not ' +
     'exist, run `<qory> artifact pull acceptance-criteria --version <V>`. When the pull exits ' +
     'with a status other than 0, or the file still does not exist, end as "Failures" lists, ' +
-    'with "The review of the change did not start, because the acceptance criteria of the ' +
-    'lock could not be read."');
+    'with "The review of the change did not start, because acceptance criteria version <V> ' +
+    'could not be read."');
   says(section(WORKFLOW, 'Failures'), 'and a lock or its criteria that cannot be read end the ' +
     'run as "Failures" of `running-a-workflow` lists.');
   says(section(WORKFLOW, 'The reviewers'), 'and `<lock>` and `<criteria>` of "The lock", which ' +

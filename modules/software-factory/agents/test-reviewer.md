@@ -60,9 +60,9 @@ Load each skill when its step comes, and no other:
   each `point`.
 
 The prompt contains the path of the input file and, in a review session, the paths of the
-acceptance lock and of its criteria when the change has a lock, as `checking-tests` lists. Read the values of the
-review, as `judging-findings` lists. You get no summary from another session. You fetch no
-web page. A refused tool call stays refused. Read through no link.
+acceptance lock and of its criteria when the change has a lock, as `checking-tests` lists.
+Read the values of the review, as `judging-findings` lists. You get no summary from another
+session. You fetch no web page. A refused tool call stays refused. Read through no link.
 
 ## Stop conditions
 
