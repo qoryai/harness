@@ -50,8 +50,9 @@ while the finding is left, not what `reviewing-drafts` defines for it.
    contains a Files entry of any row that is a file and no Check path, such as `src/` with
    `src/a.ts`; a Check path with no folder adds none. A code folder that contains its check,
    such as `src/export/` for `src/export/export.test.ts`, is in scope, and `check-reviewer`
-   reports a write there to code under test. Each other path of "Changed paths:" is a new
-   helper or fixture below a folder of the check scope of such a row. A change to code under
+   reports a write there to code under test. Each other path of "Changed paths:", but a
+   Result file of a row of `## Commands` in the build plan, is a new helper or fixture below
+   a folder of the check scope of such a row. A change to code under
    test, also one that the Files of the row list, to a file of another row, or to a file that
    exists and is no check is a finding marked `writer`, `no direction` and `break`.
 4. Each check states the outcome of its criterion as an assertion. A test of another
@@ -98,9 +99,9 @@ while the finding is left, not what `reviewing-drafts` defines for it.
     nobody asked for is a finding.
 
 Verify runs each locked check a second time, in a copy of the checkout. In the copy, each
-file that the build adds or changes in the folder of a locked file, or below it, is put back
-as on its base commit, unless it is locked or a Files cell of the build plan names it or
-holds it as a folder. Each file that a Files cell names or holds, and each file outside
+file that the build adds, changes or deletes in the folder of a locked file, or below it, is
+put back as on its base commit, unless it is locked or a Files cell of the build plan names
+it or holds it as a folder. Each file that a Files cell names or holds, and each file outside
 those folders, keeps the change of the build. So no finding rests on a put-back of such a
 file.
 
