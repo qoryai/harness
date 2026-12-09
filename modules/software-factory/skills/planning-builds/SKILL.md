@@ -65,7 +65,8 @@ deliverable.
 - **Files:** every path that the change may write, below the top of the checkout, separated
   by commas. End a folder with `/`. The scope check before the push refuses a commit with a
   path that no Files cell lists. A path that does not exist yet is a file that the change
-  creates, and the Change contains the words "new file" for it, with no path.
+  creates, unless an earlier row lists it. The Change contains the words "new file" for it,
+  or "new files" for several, with no path.
 - **Check:** one value, so a deliverable lists criteria of one check only:
   - for criteria planned as `Tests`, the path of their test file, such as
     `tests/corrected-reply.test.ts`;

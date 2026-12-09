@@ -852,7 +852,8 @@ test('the skills of the plans and of the proposal list the rule for a repository
       'in one of four forms', 'see "No full test suite"', 'For a kind other than `full` with no such command',
       '`plan: d-1` as their Source', 'Never write `none` in `full`'],
     'agents/build-planner.md': ['for a kind other than `full`', 'make `d-1` create it', 'Never write `none` in `full`'],
-    'skills/checking-build-plans/SKILL.md': ['A `full` row with `none` or no command is a finding',
+    'skills/checking-build-plans/SKILL.md': ['with the reason in Source for a kind with `none`, ' +
+      'a command for `full`',
       'is a finding unless deliverable `d-<N>` creates that command'],
     'skills/writing-proposals/SKILL.md': ['With no full test suite, write the track Standard.',
       'Never write `none` in `full`.'],

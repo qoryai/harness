@@ -51,9 +51,8 @@ document" of `reviewing-drafts`, with its parts, pictures and word limit. The re
 5. Each command is one that the explorer's report or a file shows. Read the file and line of
    each `found:` Source: a command that the line does not state, or one that no source
    shows, is a finding. A `targeted` row has Test files that match the test files of its
-   tool, and a Result file in the form of its Result format. A kind with `none` has its
-   reason in Source. A `full` row with `none` or no command is a finding. A row with the
-   Source `plan: d-<N>` is a finding unless deliverable `d-<N>` creates that command, as the
+   tool, and a Result file in the form of its Result format. A row with the Source
+   `plan: d-<N>` is a finding unless deliverable `d-<N>` creates that command, as the
    section "No full test suite" of `planning-builds` lists.
 6. The address of the line `App address:` agrees with what the report shows.
 7. A note or a line that starts with "Fix first:" that concerns the plan is applied. A
@@ -65,16 +64,18 @@ The run gives the writer each line of its checks script, so a break of a rule th
 script checks is no finding of a review, as `reviewing-drafts` lists. In `build-plan.md`,
 the script checks the three sections in order; 1 to 3 sentences in the Summary besides the
 line `App address:`; at most 7 deliverables, each with an id `d-<N>` once and a Files cell
-of paths; each Change as one sentence with no id and no path of the plan; each Criteria cell
-as `AC-<N>, "<the first sentence>"` with `; ` between criteria and the text of the
-criterion; each criterion in a row, and the criteria of a row of one kind, `Tests` or
-`Demo`; a `Tests` criterion with a test file path in Check and a `Demo` criterion with a
-scenario id; a new id for a row that differs from the row of its id in the newest version in
-its Change, Criteria, Files or Check, except a path that `implement-changes` adds to a row
-that is not built; in the session, the words "new file" in the Change of a row with a file
-in Files that does not exist; the kinds and sources of the Commands table, with no `#`, `;`
-or `&&` in a `targeted` command; the line `App address:` with a `serve` command, and only
-with one; and the characters of the text. Judge the rest of the check list.
+of paths; each Change as one sentence with no id and no path; each Criteria cell as
+`AC-<N>, "<the first sentence>"` with `; ` between criteria and the text of the criterion;
+each criterion in a row, and the criteria of a row of one kind, `Tests` or `Demo`; a `Tests`
+criterion with a test file path in Check and a `Demo` criterion with a scenario id, in the
+session the scenario that shows each of them; a new id for a row that differs from the row
+of its id in the newest version in its Change, Criteria, Files or Check, except a path that
+`implement-changes` adds to a row that is not built; in the session, the words "new file" in
+the Change once for each file of its Files that does not exist and that no earlier row
+lists, or "new files"; the kinds and sources of the Commands table, with the reason in
+Source for a kind with `none`, a command for `full`, and no `#`, `;` or `&&` in a `targeted`
+command; the line `App address:` with a `serve` command, and only with one; and the
+characters of the text. Judge the rest of the check list.
 
 - The Summary says what changes and agrees with the deliverables.
 - Each Change is in plain words. It may say "new file" for a file that the change creates.
