@@ -3,8 +3,8 @@
 
 module.exports = (lib) => {
   const {
-    blank, brief, criterionMap, headings, idHistory, isObject, lines, markdownText, parseJson, quote,
-    REMOVED, runNumber, same, sections, topSections, valueText, wordLimit,
+    blank, brief, criterionMap, headings, idHistory, isObject, lines, markdownText, parseJson,
+    quote, REMOVED, runNumber, same, sections, topSections, valueText, wordLimit,
   } = lib;
   const mermaid = require('../lib/mermaid.cjs');
 
