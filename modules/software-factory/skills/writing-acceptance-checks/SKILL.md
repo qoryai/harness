@@ -106,8 +106,8 @@ the last name of the folder that your runtime states for this skill.
 Give each such Bash call the timeout 3600000 ms, and run no other command in the same call.
 
 - A check fails right when the run prints the line "Fix the code or the test of each failed
-  test, then run targeted again." with a count of failed tests after it, and the output in
-  the log shows that an assertion of the check failed because the outcome of the criterion
+  test, then run targeted again." with a count of failed tests after it, or "Fix the failed
+  tests of one file, then run targeted again.", and the output in the log shows that an assertion of the check failed because the outcome of the criterion
   is missing. The last line of the run has the id of the record, "The output and the record
   are in .reports/runs/, as <id>.": read `.reports/runs/<id>.json` of the artifact folder,
   and its `exit` is the value of `failed_with`.
@@ -116,10 +116,11 @@ Give each such Bash call the timeout 3600000 ms, and run no other command in the
   error or a wrong import of a helper. Fix the check, and run it again.
 - A failed test that passes when it runs alone makes the run green: make the check fail
   alone too.
-- A run whose check failed a test, with no skipped test, time-out or other fault, exits with
-  0, and its last line ends with "The check failed a test, as a new check must before the
-  build." Any other run exits with 1, a green one too. Read the log of each run as the first
-  item lists: the exit does not show why a test failed.
+- A run whose check failed a test, with no skipped test, time-out or other fault, and failed
+  again when its file ran alone, exits with 0, and its last line ends with "The check failed
+  a test, as a new check must before the build." A file runs alone only when the result file
+  names the file of each failed test. Any other run exits with 1, a green one too. Read the
+  log of each run as the first item lists: the exit does not show why a test failed.
 
 `.reports/runs/` has only the records of the runs in this session. A run of an earlier
 session has no record there, and its report, such as one in the build ledger, is no evidence
@@ -191,9 +192,9 @@ Write `acceptance-lock.json` at the top of the artifact folder, as JSON in this 
   locks them.
 - `checks`: one entry for each check of each criterion planned as `Tests`, in the order of
   the criteria.
-  `failed_with` is the exit of the last run of that check. A check that did not run, as
-  "When the checkout can have Build's commits" lists, has `"not_run": "branch-commits"` and no
-  `failed_with`.
+  `failed_with` is the `exit` of the record of the last run of that check. A check that did
+  not run, as "When the checkout can have Build's commits" lists, has `"not_run":
+  "branch-commits"` and no `failed_with`.
 - `support`: each support file. Leave `support` out when there is none.
 - Write no `sha256`, no `criterion_sha256`, no `/criteria/sha256` and no `repository`: the
   lock fills each `sha256`, each `criterion_sha256` and `/criteria/sha256`.

@@ -311,12 +311,13 @@ module.exports = (lib) => {
   // failedRight reports whether one, the result of a red run targeted of one check, as
   // runner.targeted returns it, is the red run that a new check needs on the start commit:
   // the row ran its command within the limit and wrote its Result file, with 1 test or more,
-  // none skipped, 1 failed or more, and no failed file green alone. Only the log shows whether
-  // a test failed because the outcome is missing or from an error of the check: an error
-  // element of JUnit can be either, and other formats have none.
+  // none skipped, 1 failed or more, and each failed file ran again alone and stayed red. A
+  // failed test with no rerun can be in another file, or in none that the Result file names.
+  // Only the log shows whether a test failed because the outcome is missing or from an error
+  // of the check: an error element of JUnit can be either, and other formats have none.
   const failedRight = (one) => one.state === 'red' && Boolean(one.counts) &&
     !one.counts.mismatch && one.counts.tests > 0 && one.counts.failed > 0 &&
-    one.counts.skipped === 0 && !one.timedOut &&
+    one.counts.skipped === 0 && !one.timedOut && one.reruns.length > 0 &&
     one.reruns.every((again) => again.state !== 'green');
 
   // together returns the result of a run of two targeted rows or more from ran, the result of
