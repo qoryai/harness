@@ -99,9 +99,9 @@ function endReports(root, plugin, review) {
   for (const agent of [...started].sort()) {
     if (!newest.has(agent)) {
       found.push({
-        line: `Write the report of ${short(agent)}, and run checks.cjs report on it.\n` +
-          `starts.json counts a start of ${agent}, and the agent has no report. The report goes ` +
-          `to .reports/${agent}-<n>.md.`,
+        line: `Start ${short(agent)} again to write its report, and run checks.cjs report on it.` +
+          `\nstarts.json counts a start of ${agent}, and the agent wrote no report. Its report ` +
+          `goes to .reports/${agent}-<n>.md.`,
         point: REPORT_NONE,
         item: agent,
       });

@@ -562,7 +562,7 @@ function reportText(io, root, file) {
     real = fs.realpathSync(given);
   } catch (error) {
     if (error instanceof Missing) throw error;
-    throw new Missing(`Write the report first.\n${quote(file)} does not exist.`);
+    throw new Missing(`Name the report file that the agent wrote.\n${quote(file)} does not exist.`);
   }
   if (!inside(real, path.join(root, '.reports'))) {
     throw new Missing('Write the report under .reports of the artifact folder.\n' +
