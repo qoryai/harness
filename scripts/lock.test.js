@@ -605,42 +605,45 @@ function supportOf(start, files, check = CHECK_PATH) {
 // The last line of each finding on a support file that the lock leaves free.
 const FREE = '  The build may change it, and the tamper review reads its change.';
 
-test('lock holds no runner config, and no file of the start that a Files cell names', () => {
+test('lock holds no runner config, and no file of the start that a file cell names', () => {
   // Catches: a lock that holds the runner configs and the shared mocks that the checks load
   // and that the build plan lets a step change, so that the plan and the lock contradict and
-  // no build can change them; and a guard that refuses a helper that the writer added below a
-  // Files folder, or a file of the start that no Files cell names.
+  // no build can change them; a folder cell that frees each file of the start below it, so
+  // that the lock holds no shared helper; and a guard that refuses a helper or a fixture that
+  // the writer added, also one with the name of a runner config or a dependency list.
   const CONFIGS = ['vitest.config.ts', 'playwright.config.ts'];
-  const root = planWith([['d-1', ['src/reply.ts', CONFIGS[0], 'tests/mocks/', 'tests/support/',
-    CHECK_PATH], CHECK_PATH]]);
-  const { work, start } = startWith([...CONFIGS, 'tests/mocks/orders.ts', 'tests/setup/env.ts']);
+  const ADDED = ['tests/support/hours.ts', 'tests/fixtures/app/package.json'];
+  const root = planWith([['d-1', ['src/reply.ts', CONFIGS[0], 'tests/mocks/orders.ts',
+    'tests/mocks/', 'tests/support/', 'tests/setup/', CHECK_PATH], CHECK_PATH]]);
+  const { work, start } = startWith([...CONFIGS, 'package-lock.json', 'tests/mocks/orders.ts',
+    'tests/mocks/users.ts', 'tests/setup/env.ts']);
   writeJson(path.join(work, CHECK_PATH), CHECK_TEXT);
-  writeJson(path.join(work, 'tests/support/hours.ts'), 'a helper that the writer added');
-  const draft = supportOf(start, [...CONFIGS, 'tests/mocks/orders.ts', 'tests/support/hours.ts',
-    'tests/setup/env.ts']);
+  for (const file of ADDED) writeJson(path.join(work, file), 'a file that the writer added');
+  const kept = ['tests/mocks/users.ts', 'tests/setup/env.ts', ...ADDED];
+  const draft = supportOf(start, [...CONFIGS, 'package-lock.json', 'tests/mocks/orders.ts',
+    ...kept]);
   const refused = lock(root, work, draft);
   exitsWith(refused, 1);
-  const tool = (at, file) => [`Remove support file ${at} from acceptance-lock.json: a lock ` +
-    'holds no file of a test tool.', `  "${file}" is a runner config, a dependency list or a ` +
-    'lockfile, as test-tool-files.json lists them.', FREE];
-  assert.deepEqual(refused.lines, [...tool(1, CONFIGS[0]), ...tool(2, CONFIGS[1]),
-    'Remove support file 3 from acceptance-lock.json: a Files cell of the build plan names it.',
-    '  "tests/mocks/orders.ts" is on the start commit, and the Files of "d-1" have ' +
-    '"tests/mocks/".',
-    FREE, 'Locked nothing: 3 findings on the draft.']);
+  const tool = (at, file, kind) => [`Remove support file ${at} from acceptance-lock.json: a ` +
+    'lock holds no file of a test tool.', `  "${file}" is on the start commit, and is one of ` +
+    `the ${kind} that test-tool-files.json lists.`, FREE];
+  assert.deepEqual(refused.lines, [...tool(1, CONFIGS[0], 'runner configs'),
+    ...tool(2, CONFIGS[1], 'runner configs'), ...tool(3, 'package-lock.json', 'lockfiles'),
+    'Remove support file 4 from acceptance-lock.json: a Files cell of the build plan names it.',
+    '  "tests/mocks/orders.ts" is on the start commit, and the Files of "d-1" have it as a ' +
+    'file.', FREE, 'Locked nothing: 4 findings on the draft.']);
   assert.deepEqual(refused.calls, []);
-  // Without them, the lock holds the check, the writer's helper and the file of the start that
-  // no Files cell names, and no locked file of the start is in a Files cell.
-  const locked = lock(root, work, supportOf(start, ['tests/support/hours.ts',
-    'tests/setup/env.ts']));
+  // Without them, the lock holds the check, the files of the start that only a folder cell
+  // covers, and the files that the writer added, and no locked file of the start is a file
+  // cell or a file of a test tool.
+  const locked = lock(root, work, supportOf(start, kept));
   exitsWith(locked, 0);
   const readOnly = readJson(locked.file).step_manifest.steps[0].read_only.map((one) => one.path);
-  assert.deepEqual(readOnly, [CHECK_PATH, 'tests/support/hours.ts', 'tests/setup/env.ts']);
-  const cells = ['src/reply.ts', CONFIGS[0], 'tests/mocks/', 'tests/support/'];
+  assert.deepEqual(readOnly, [CHECK_PATH, ...kept]);
   const ls = childProcess.execFileSync('git', ['-C', work, 'ls-tree', '-r', '--name-only', start],
     { encoding: 'utf8' }).split('\n');
-  assert.deepEqual(readOnly.filter((file) => ls.includes(file) && cells.some((cell) =>
-    file === cell || (cell.endsWith('/') && file.startsWith(cell)))), []);
+  assert.deepEqual(readOnly.filter((file) => ls.includes(file) &&
+    [...CONFIGS, 'package-lock.json', 'tests/mocks/orders.ts'].includes(file)), []);
 });
 
 test('a check of the whole suite locks each test file but the one that a deliverable changes',
@@ -657,7 +660,7 @@ test('a check of the whole suite locks each test file but the one that a deliver
     exitsWith(refused, 1);
     assert.deepEqual(refused.lines, ['Remove support file 3 from acceptance-lock.json: a Files ' +
       'cell of the build plan names it.', `  "${CHANGED}" is on the start commit, and the Files ` +
-      `of "d-2" have "${CHANGED}".`, FREE, 'Locked nothing: 1 finding on the draft.']);
+      'of "d-2" have it as a file.', FREE, 'Locked nothing: 1 finding on the draft.']);
     // The lock holds the other test files, and the second run of Verify keeps the change of
     // the end-to-end test, a Files cell in a check folder.
     const locked = lock(root, work, supportOf(start, others, SUITE));
@@ -672,7 +675,7 @@ test('lock keeps a support file that the newest lock holds, and reads the start 
   // Catches: a refusal of a support file that keptFiles makes a relock keep, so that no
   // relock passes; and a guard that reads the start commit of the run's repository for a
   // file of a further repository.
-  const root = planWith([['d-1', ['tests/mocks/', CHECK_PATH], CHECK_PATH]]);
+  const root = planWith([['d-1', ['tests/mocks/orders.ts', CHECK_PATH], CHECK_PATH]]);
   const { work, start } = startWith(['vitest.config.ts', 'tests/mocks/orders.ts']);
   writeJson(path.join(work, CHECK_PATH), CHECK_TEXT);
   const held = supportOf(start, ['vitest.config.ts', 'tests/mocks/orders.ts']);
@@ -681,25 +684,26 @@ test('lock keeps a support file that the newest lock holds, and reads the start 
   const carried = lock(stored(root, 1, old), work, held);
   assert.ok(!carried.lines.some((line) => line.startsWith('Remove support file')), carried.out);
   // A file of a further repository counts by the start commit of that repository: a file on
-  // it is refused, and one that the writer added after it is held.
+  // it that a file cell names is refused, and one that the writer added after it is held.
   writeJson(path.join(work, WEB_FOLDER, 'mocks/web.ts'), 'start');
   const base = commitAll(path.join(work, WEB_FOLDER));
   writeJson(path.join(work, WEB_FOLDER, 'mocks/added.ts'), 'a helper that the writer added');
   const further = supportOf(start, []);
   further.support = [{ repository: WEB, path: 'mocks/web.ts' },
     { repository: WEB, path: 'mocks/added.ts' }];
-  const webRoot = planWith([['d-1', [`${WEB_FOLDER}/mocks/`, CHECK_PATH], CHECK_PATH]]);
+  const webRoot = planWith([['d-1', [`${WEB_FOLDER}/mocks/web.ts`, `${WEB_FOLDER}/mocks/added.ts`,
+    CHECK_PATH], CHECK_PATH]]);
   const result = lock(webRoot, work, further, furtherRun(webRoot, work, { [WEB]: base }));
   exitsWith(result, 1);
   assert.deepEqual(result.lines, ['Remove support file 1 from acceptance-lock.json: a Files ' +
     'cell of the build plan names it.', `  "${WEB_FOLDER}/mocks/web.ts" is on the start commit, ` +
-    `and the Files of "d-1" have "${WEB_FOLDER}/mocks/".`, FREE,
+    'and the Files of "d-1" have it as a file.', FREE,
   'Locked nothing: 1 finding on the draft.']);
   // A start commit that the checkout lacks stops the lock for a member, as does a further
   // repository with no start commit; a draft whose start commit is no commit id gets the
   // finding of the check of the draft.
-  const lacking = lock(planWith([['d-1', ['tests/mocks/', CHECK_PATH], CHECK_PATH]]), work,
-    supportOf(C1, ['tests/mocks/orders.ts']));
+  const lacking = lock(planWith([['d-1', ['tests/mocks/orders.ts', CHECK_PATH], CHECK_PATH]]),
+    work, supportOf(C1, ['tests/mocks/orders.ts']));
   exitsWith(lacking, 3);
   assert.deepEqual(lacking.lines.slice(0, 2), ['Report to a member: the lock cannot read the ' +
     'start commit of the run\'s repository.', '  The lock needs it to tell a file of the start ' +
@@ -710,7 +714,7 @@ test('lock keeps a support file that the newest lock holds, and reads the start 
   exitsWith(none, 3);
   assert.equal(none.lines[0], `Report to a member: the lock cannot read the start commit of ` +
     `"${WEB}".`);
-  const bad = lock(planWith([['d-1', ['tests/mocks/', CHECK_PATH], CHECK_PATH]]), work,
+  const bad = lock(planWith([['d-1', ['tests/mocks/orders.ts', CHECK_PATH], CHECK_PATH]]), work,
     supportOf('start', ['tests/mocks/orders.ts']));
   exitsWith(bad, 1);
   assert.ok(!bad.lines.some((line) => /^(Report to a member|Remove support file)/.test(line)),

@@ -21,11 +21,12 @@ const { FULL } = require('../lib/start.cjs');
 const WRITER_ROLE = 'check-writer';
 const WRITER = 'acceptance-check-writer';
 
-// The files of a test tool, which no lock holds: the globs of test-tool-files.json in this
-// skill's folder, each list by its name. A runner config, a dependency list or a lockfile
-// sets up the tests of every check, and the build may need to change it.
+// The files of a test tool, which no lock holds when the start commit has them: the globs of
+// test-tool-files.json in this skill's folder, each list by the name of its kind. A runner
+// config, a dependency list or a lockfile sets up the tests of every check, and the build may
+// need to change it.
 const TOOL_FILES = path.join(__dirname, '..', 'test-tool-files.json');
-const TOOL_GLOBS = Object.values(JSON.parse(fs.readFileSync(TOOL_FILES, 'utf8'))).flat();
+const TOOL_KINDS = Object.entries(JSON.parse(fs.readFileSync(TOOL_FILES, 'utf8')));
 
 module.exports = (lib) => {
   const {
@@ -852,49 +853,49 @@ module.exports = (lib) => {
   const FREE = 'The build may change it, and the tamper review reads its change.';
 
   // supportProblems returns a finding for each support file of data, a draft in the artifact
-  // folder folder, that the newest lock does not hold and that is a file of a test tool
-  // (TOOL_GLOBS), or that a Files cell of the build plan of draftPlan names and that the start
-  // commit of its repository has. Such a file is the build's to change, so the lock leaves it
-  // free and the tamper review reads its change. A helper that the writer added is not on the
-  // start commit, so the lock holds it also below a Files folder. A file that the newest lock
-  // holds is no finding: keptFiles keeps it while a check of an unchanged criterion is kept.
-  // A folder cell names each path below it. io is the io of lock.
+  // folder folder, that the newest lock does not hold, that the start commit of its repository
+  // has, and that is a file of a test tool (TOOL_KINDS) or that a file cell of the Files of
+  // the build plan of draftPlan names. Such a file is the build's to change, so the lock leaves
+  // it free and the tamper review reads its change. A folder cell frees no file: it covers the
+  // new files that a step adds. A helper or a fixture that the writer added is not on the
+  // start commit, so the lock holds it, also with the name of a file of a test tool. A file
+  // that the newest lock holds is no finding: keptFiles keeps it while a check of an
+  // unchanged criterion is kept. io is the io of lock.
   function supportProblems(data, folder, io) {
     if (!io || !isObject(data) || !Array.isArray(data.checks) ||
       !Array.isArray(data.support)) return [];
     const files = lockedFiles(data, io.env || {}, 'lock', io);
     if (!files) return [];
     const held = new Set(newestSupport(folder, io, data).map((one) => placeKey(spelled(one))));
-    const tools = lib.globs.compileGlobs(TOOL_GLOBS);
-    const free = [];
+    const kinds = TOOL_KINDS.map(([kind, globs]) => ({ kind: kind.replace(/_/g, ' '),
+      globs: lib.globs.compileGlobs(globs) }));
+    let cells;
+    // namedBy returns the first file cell of the build plan whose path is full, or undefined.
+    const namedBy = (full) => {
+      if (cells === undefined) {
+        const plan = draftPlan({ cwd: io.cwd, inputs: io.inputs === null ? undefined : io.inputs,
+          env: io.env, folder, io });
+        cells = plan ? lib.deliverablesOf(plan.text).flatMap((row) => row.paths
+          .filter((cell) => !cell.endsWith('/')).map((cell) => ({ id: row.id, cell }))) : [];
+      }
+      return cells.find(({ cell }) => path.posix.normalize(cell) === full);
+    };
     const found = [];
     files.slice(data.checks.length).forEach((file, at) => {
       if (file.problem || held.has(placeKey(spelled(file.entry)))) return;
       const rel = path.posix.normalize(file.path);
-      if (lib.globs.matchesAny(tools, rel)) {
-        found.push([`Remove support file ${at + 1} from ${FILE}: a lock holds no file of a ` +
-          'test tool.', `${short(rel, 50)} is a runner config, a dependency list or a ` +
-          `lockfile, as ${path.basename(TOOL_FILES)} lists them.`, FREE]);
-      } else {
-        free.push({ file, at, full: file.folder ? `${file.folder}/${rel}` : rel });
-      }
+      const full = file.folder ? `${file.folder}/${rel}` : rel;
+      const tool = kinds.find(({ globs }) => lib.globs.matchesAny(globs, rel));
+      const named = tool ? null : namedBy(full);
+      if (!(tool || named) || !onStart(data, file, io)) return;
+      found.push(tool
+        ? [`Remove support file ${at + 1} from ${FILE}: a lock holds no file of a test tool.`,
+          `${short(rel, 50)} is on the start commit, and is one of the ${tool.kind} that ` +
+          `${path.basename(TOOL_FILES)} lists.`, FREE]
+        : [`Remove support file ${at + 1} from ${FILE}: a Files cell of the build plan ` +
+          'names it.', `${short(full, 50)} is on the start commit, and the Files of ` +
+          `${short(named.id, 10)} have it as a file.`, FREE]);
     });
-    if (!free.length) return found;
-    const plan = draftPlan({ cwd: io.cwd, inputs: io.inputs === null ? undefined : io.inputs,
-      env: io.env, folder, io });
-    if (!plan) return found;
-    const cells = lib.deliverablesOf(plan.text).flatMap((row) => row.paths.map((cell) =>
-      ({ id: row.id, cell })));
-    const namedBy = (full) => cells.find(({ cell }) => (cell.endsWith('/')
-      ? full.startsWith(`${path.posix.normalize(cell).replace(/\/$/, '')}/`)
-      : path.posix.normalize(cell) === full));
-    for (const { file, at, full } of free) {
-      const named = namedBy(full);
-      if (!named || !onStart(data, file, io)) continue;
-      found.push([`Remove support file ${at + 1} from ${FILE}: a Files cell of the build plan ` +
-        'names it.', `${short(full, 50)} is on the start commit, and the Files of ` +
-        `${short(named.id, 10)} have ${short(named.cell, 50)}.`, FREE]);
-    }
     return found;
   }
 
