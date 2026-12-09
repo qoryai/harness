@@ -12348,8 +12348,9 @@ test('The end: the result on the Run page claims only what the records show', ()
   // A session that added a summary with "the writer", "the lock" and what a change of the
   // plan needs reached the member: the end text is the lines of its case alone.
   assert.ok(end.includes('Write only the lines that the case lists, as short as they can be, ' +
-    'and add no sentence of your own: no summary of the run, no list of findings and no ' +
-    'cause.'));
+    'and add no sentence of your own: no summary of the run and no list of findings.'));
+  // A line of a case can have a cause that the output shows, such as "<reason>".
+  assert.ok(!end.includes('and no cause'));
   assert.ok(end.includes('In a part that you write, write no word that the member cannot act ' +
     'on, such as "the writer", "the reviewer", "a start", "the lock", "escalate", the version ' +
     'of a verdict'));
