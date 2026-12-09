@@ -5759,43 +5759,28 @@ test('report: each writer lists each open review comment on its outputs under "R
     comment('c8', { artifact: 'acceptance-criteria', version: 1 }, 'closed'));
   write(root, 'review-comments.json', top);
   passes(check('spec-writer', WRITER_REPORT));
-  // A start for a change from a person's feedback reads no review comment. It runs in the run
-  // that wrote the newest feedback, so the lists of the spec writer and the scenario writer of
-  // that run are not checked. In any other run, such as a Shape run after an earlier run's
-  // feedback, they are.
-  const withFeedback = (folder, run) => {
-    const file = path.join(folder, 'index.json');
-    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const [first] = index.artifacts[0].versions;
-    index.artifacts.push({ ...index.artifacts[0], type: 'feedback', approved_version: null,
-      newest_version: 1, versions: [{ ...first, id: 'av_feed1', number: 1,
-        writer: { kind: 'run', run_id: run }, approvals: [] }] });
-    fs.writeFileSync(file, JSON.stringify(index));
-    version(folder, 'feedback', 1, 'feedback.json', { sources: [], points: [] });
-  };
-  // inRunOf checks text as a report of agent in folder, from a session in the run run-1.
-  const inRunOf = (folder, agent, text) => {
-    const file = path.join(folder, '.reports', `${agent}-${++folders}.md`);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, text);
-    return call({ cwd: tmp, artifacts: [folder], plugin: RUN_PLUGIN }, ['report', agent, file]);
-  };
-  const shape = fixture();
-  version(shape, 'review-comments', 1, 'review-comments.json', { review_comments: [
+  // A start for a change from a person's feedback reads no review comment. Its report has the
+  // list "Already so:", so the lists of the spec writer and the scenario writer are not
+  // checked then, whichever run pushed the newest feedback.
+  const again = fixture();
+  version(again, 'review-comments', 1, 'review-comments.json', { review_comments: [
     comment('c7', { artifact: 'spec', version: 1 }),
-    comment('c14', { artifact: 'demo-scenarios', version: 1 })] });
-  withFeedback(shape, 'run_earlier');
-  fails(inRunOf(shape, 'spec-writer', WRITER_REPORT), missing('c7', 'spec version 1'));
-  passes(inRunOf(shape, 'spec-writer', listed(WRITER_REPORT, 'c7')));
-  fails(inRunOf(shape, 'scenario-writer', scenarios), missing('c14', 'demo-scenarios version 1'));
-  const triage = fixture();
-  version(triage, 'review-comments', 1, 'review-comments.json', { review_comments: [
-    comment('c7', { artifact: 'spec', version: 1 }),
-    comment('c12', { artifact: 'decision-record', version: 1 })] });
-  withFeedback(triage, 'run-1');
-  passes(inRunOf(triage, 'spec-writer', WRITER_REPORT));
-  // The decision writer has no such start, so its list is checked in that run too.
-  fails(inRunOf(triage, 'decision-writer', decisions), missing('c12', 'decision-record version 1'));
+    comment('c12', { artifact: 'decision-record', version: 1 }),
+    comment('c14', { artifact: 'demo-scenarios', version: 1 }),
+    comment('c-0123456789-0123456789-01234567', { artifact: 'decision-record', version: 1 })] });
+  const inAgain = (agent, text) => reportIn(again, agent, `${agent}-${++folders}.md`, text);
+  const already = (text) => text.replace('What only a person', `${ALREADY}What only a person`);
+  fails(inAgain('spec-writer', WRITER_REPORT), missing('c7', 'spec version 1'));
+  passes(inAgain('spec-writer', already(WRITER_REPORT)));
+  fails(inAgain('scenario-writer', scenarios), missing('c14', 'demo-scenarios version 1'));
+  passes(inAgain('scenario-writer', already(scenarios)));
+  // The decision writer has no such start, so its list is checked with that list too.
+  const result = inAgain('decision-writer', already(decisions));
+  fails(result, missing('c12', 'decision-record version 1'));
+  // The first line stays within 100 characters with an id of 32 characters.
+  const long = result.lines.find((line) => line.includes('c-0123'));
+  assert.match(long, /^List review comment c-0123\S+ under "Review comments", with your decision on it\.$/);
+  assert.ok(long.length <= 100, long);
 });
 
 test('report: with more than 7 criteria, the spec writer lists the split item', () => {

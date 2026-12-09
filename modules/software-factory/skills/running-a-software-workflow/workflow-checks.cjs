@@ -105,50 +105,31 @@ const COMMENT_WRITERS = [
   { agent: 'designer', types: ['mockup'] },
 ];
 
-// feedbackRun returns the run id of the writer of the newest feedback in root, the artifact
-// folder, as index.json lists it, or null when there is none or root cannot be read. A run of
-// triage-review pushes the feedback that it sorted before it starts a writer for a change
-// from a person's feedback, so the newest feedback is its own:
-// workflow-triage-review (SKILL.md:89: "With sources, push the feedback").
-// A Shape run writes no feedback.
-function feedbackRun(lib, root) {
-  let versions;
-  try {
-    versions = new lib.Context(root, 'check', null).counts('feedback');
-  } catch (error) {
-    if (error instanceof lib.Missing) return null;
-    throw error;
-  }
-  const newest = versions.reduce((top, one) => (!top || one.number > top.number ? one : top),
-    null);
-  const writer = newest && newest.writer;
-  return writer && writer.kind === 'run' ? writer.run_id : null;
-}
-
 // commentRule returns the rule of the list "Review comments" of writer, one of
-// COMMENT_WRITERS, which the report check runs with root, the artifact folder, and run, the
-// run id: each review comment that openComments of core finds open on an output of the
-// writer's types has an item, whose id is the text before its first colon. Whether the
-// decision fits, and the round comments and the comments on other outputs whose words
-// concern the writer's outputs, stay with the reviewer. The rule checks nothing without root
-// or the list, with no version of the review comments, or, for a writer with feedback, when
-// this run wrote the newest feedback, as a run of triage-review does before such a start.
+// COMMENT_WRITERS, which the report check runs with root, the artifact folder: each review
+// comment that openComments of core finds open on an output of the writer's types has an
+// item, whose id is the text before its first colon. Whether the decision fits, and the
+// round comments and the comments on other outputs whose words concern the writer's outputs,
+// stay with the reviewer. The rule checks nothing without root or the list, with no version
+// of the review comments, or, for a writer with feedback, when the report has the list
+// "Already so:", as listOf reads it: only a start for a change from a person's feedback has
+// that list, whichever run pushed the feedback.
 function commentRule(lib, writer) {
   return {
     agent: writer.agent,
     heading: 'Review comments:',
-    check(items, root, listOf, run) {
+    check(items, root, listOf = () => null) {
       if (!root || items === null) return [];
-      if (writer.feedback && run && feedbackRun(lib, root) === run) return [];
+      if (writer.feedback && listOf('Already so:') !== null) return [];
       const open = lib.openComments(root, writer.types);
       if (!open) return [];
       const listed = new Set(items.map((item) => item.split(':')[0].replace(/`/g, '').trim()));
       return open.comments.filter((comment) => !listed.has(comment.id)).map((comment) => {
         const { artifact, version } = comment.on;
         const on = Number.isInteger(version) ? `${artifact} version ${version}` : artifact;
-        return `List review comment ${comment.id} under "Review comments", with your decision ` +
-          `on it.\n${comment.id} is open in version ${open.number} of the review comments, on ` +
-          `${on}.`;
+        const id = lib.brief(comment.id, 28);
+        return `List review comment ${id} under "Review comments", with your decision on it.\n` +
+          `${comment.id} is open in version ${open.number} of the review comments, on ${on}.`;
       });
     },
   };

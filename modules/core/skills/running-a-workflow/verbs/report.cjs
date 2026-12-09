@@ -79,7 +79,7 @@ function report(io, agent, file, returned = null) {
     ? [`Cut the report to at most ${MAX_BYTES / 1024} KB.\nThe report of ${agent} has ${size} ` +
       'bytes.']
     : reportCheck(text, agent, shape, agentNames(io.plugin), io.registry().stops,
-      io.registry(), startNotes(root, run, agent, mine), root, run);
+      io.registry(), startNotes(root, run, agent, mine), root);
   if (returned) {
     const facts = reportFacts(text, shape);
     const last = facts.last || 'none';
