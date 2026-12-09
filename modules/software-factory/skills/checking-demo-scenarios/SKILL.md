@@ -34,11 +34,12 @@ too.
    finding that quotes both clauses. Where a criterion and a mockup page differ, the
    criterion applies.
 4. Check every review comment whose words concern the scenarios, open or closed. An open one
-   is applied, asked by this run's questions, or listed in `declines.md`, and is on the
-   writer's list "Review comments". A closed one with the reply `changed` keeps the change
-   unless a later word removes it. A closed one that a fact from a higher workflow quotes
-   has its part on the scenarios applied, unless its last reply declined, answered or asked
-   about that part.
+   is applied, asked by this run's questions, or listed in `declines.md`. An open round
+   comment, or one on another output, is also on the writer's list "Review comments": the
+   check of the writer's report checks the list for the comments on the scenarios. A closed
+   one with the reply `changed` keeps the change unless a later word removes it. A closed
+   one that a fact from a higher workflow quotes has its part on the scenarios applied,
+   unless its last reply declined, answered or asked about that part.
 5. When you get the path of `declines.md`, check each fact against its source. A false fact,
    or one you could not check, is a finding marked `writer` and `break`.
 6. Check for contradictions inside the file, and with this run's questions:

@@ -55,10 +55,12 @@ Load ${qory:skills/visuals} when the record has a diagram.
    covers follows that option. A decision whose decided question a person answered follows
    the answer.
 5. Of the review comments whose words concern the record, an open one is applied, asked by
-   this run's questions or listed in `declines.md`, and is on the writer's list "Review
-   comments". A closed one with the reply `changed` keeps the change unless a later word
-   removes it. A closed one that a fact from a higher workflow quotes has its part on the
-   record applied, unless its last reply declined, answered or asked about that part.
+   this run's questions or listed in `declines.md`. An open round comment, or one on another
+   output, is also on the writer's list "Review comments": the check of the writer's report
+   checks the list for the comments on the record. A closed one with the reply `changed`
+   keeps the change unless a later word removes it. A closed one that a fact from a higher
+   workflow quotes has its part on the record applied, unless its last reply declined,
+   answered or asked about that part.
 6. When you get the path of `declines.md`, check each fact against its source. A fact that
    is false, or that you could not check, is a finding marked `writer` and `break`. With no
    path, leave any such file unread.

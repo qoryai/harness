@@ -200,7 +200,7 @@ module.exports = (lib) => {
     // writing-decisions (SKILL.md:32-48, 80-81: "Use this form, in this order"): ## Decisions only,
     // each decision with its items in order, or only its reason when removed. The no-choice line
     // alone only
-    // checking-decisions (SKILL.md:78, 102: "The spec leaves no technical choice open.") has.
+    // checking-decisions (SKILL.md:80, 104: "The spec leaves no technical choice open.") has.
     run.did('sections');
     const parts = topSections(run, 'decision-record.md', list);
     const titles = parts.map((part) => part.title);
@@ -292,7 +292,7 @@ module.exports = (lib) => {
             whole(decision.id));
         } else if (!copies.includes(id) && copied(field.value, criterion.text)) copies.push(id);
       }
-      // checking-decisions (SKILL.md:92: "copies no sentence of a criterion it cites"): "Rests
+      // checking-decisions (SKILL.md:94: "copies no sentence of a criterion it cites"): "Rests
       // on:" copies no sentence of a criterion that it cites.
       if (copies.length) {
         run.find(`Cut the criterion text from "Rests on:" of ${idOf(decision.id)}: list only ` +
@@ -301,7 +301,7 @@ module.exports = (lib) => {
     }
     // writing-decisions (SKILL.md:43: "- Question: `q6`."): "Question:" cites a question
     // of this run. That it is decided or answered, and open for an open decision, only
-    // checking-decisions (SKILL.md:93: "in the state that the decision needs") states.
+    // checking-decisions (SKILL.md:95: "in the state that the decision needs") states.
     let questions = null;
     for (const decision of all) {
       const field = decision.fields.find((candidate) => candidate.name === 'Question');
@@ -333,7 +333,7 @@ module.exports = (lib) => {
         }
         found.push(question);
       }
-      // checking-decisions (SKILL.md:93-94: "for an open decision, one"): an open decision
+      // checking-decisions (SKILL.md:94-95: "for an open decision, one"): an open decision
       // cites a question that recommends no option. Only when each cited question is there and
       // open: one that is not there may be a new question of this run. Whether the run asked
       // it stays with the reviewer.

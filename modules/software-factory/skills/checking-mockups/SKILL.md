@@ -73,9 +73,8 @@ the run is on. Judge the rest of the check list.
   element that looks clickable with no `data-to` is allowed: a click on it opens no
   screen.
 - A page that differs from a criterion has a visible line with its `ac-N` and what differs.
-- Each open review comment on the mockup is on the designer's list "Review comments". A
-  closed one that a fact from a higher workflow quotes has its part on the mockup applied,
-  unless its last reply declined, answered or asked about that part.
+- A closed review comment that a fact from a higher workflow quotes has its part on the
+  mockup applied, unless its last reply declined, answered or asked about that part.
 - Text on a screen comes from the spec, the target's files or the ticket, with no invented
   fact and no filler text.
 - Each page has the styling line it needs: none with readable styles, the exact text

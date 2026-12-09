@@ -109,6 +109,9 @@ const LIBRARY = Object.freeze({
   readRules: require('./surfaces.cjs').readRules,
   reach: require('./surfaces.cjs').reach,
   changed: require('../verbs/panel.cjs').changed,
+  // The open review comments on the outputs of some types, for the rule of a writer's list
+  // "Review comments".
+  openComments: reviewComments.openOn,
 });
 
 // The types that this skill checks: they need the words of no kind of work.

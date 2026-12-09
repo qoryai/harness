@@ -169,7 +169,7 @@ module.exports = (lib) => {
 
   // screens checks the Screen of each row of the step table of the scenario id against mockup,
   // what mockupScreens returns, as
-  // checking-demo-scenarios (SKILL.md:58: "each step's Screen is a screen id") lists.
+  // checking-demo-scenarios (SKILL.md:59: "each step's Screen is a screen id") lists.
   function screens(run, id, rows, mockup) {
     rows.forEach((row, at) => {
       const screen = (row[3] || '').replace(/`/g, '').trim();
@@ -292,7 +292,7 @@ module.exports = (lib) => {
     idHistory(run, 'demo-scenarios.md', 'scenario', all, history);
     // artifact-text (SKILL.md:14-15: "Use no image in Markdown"): no image, and
     // writing-demo-scenarios allows none. Only
-    // checking-demo-scenarios (SKILL.md:62: "the file has no image and no link") lists links: no
+    // checking-demo-scenarios (SKILL.md:63: "the file has no image and no link") lists links: no
     // link.
     markdownText(run, 'demo-scenarios.md', md, { allowLinks: false });
   }
@@ -303,7 +303,7 @@ module.exports = (lib) => {
     // writing-specs (SKILL.md:60-61: "The demo scenario with that title shows the criterion"):
     // each Demo: <title> is on the Shows: line of the one scenario with that title, and each ac-N
     // on a Shows: line is planned so. Only
-    // checking-demo-scenarios (SKILL.md:59-60: "line of the scenario with that title")
+    // checking-demo-scenarios (SKILL.md:60-61: "line of the scenario with that title")
     // states the match both ways.
     run.did('planned demos');
     const byId = criterionMap(run);

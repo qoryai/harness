@@ -5542,6 +5542,66 @@ test('report: the version note has the two lines, then one line per scenario of 
   fails(check(withNote([...head, one, two])), /^Leave out the list "Version note:": demo-scenarios\.md is not empty\. Only an empty file has a version note\.$/);
 });
 
+test('report: each writer lists each open review comment on its outputs under "Review comments"', () => {
+  const comment = (id, on, state = 'open') => ({ id, on, text: 'Say it in fewer words.',
+    by: { name: 'Sam Example' }, at: '2026-10-17T11:00:00Z', state });
+  // Version 1 of the review comments: c7 and c8 open on the spec and the criteria, c9 closed,
+  // c10 a round comment, and c11 to c13 open on the proposal, the record and the mockup. The
+  // top review-comments.json of the testdata has none of these ids.
+  const root = fixture();
+  version(root, 'review-comments', 1, 'review-comments.json', { review_comments: [
+    comment('c7', { artifact: 'spec', version: 1 }),
+    comment('c8', { artifact: 'acceptance-criteria', version: 1 }),
+    comment('c9', { artifact: 'spec', version: 1 }, 'closed'),
+    comment('c10', { run: 2 }),
+    comment('c11', { artifact: 'proposal', version: 2 }),
+    comment('c12', { artifact: 'decision-record', version: 1 }),
+    comment('c13', { artifact: 'mockup', version: 1, screen: 'orders' }),
+    comment('c14', { artifact: 'demo-scenarios', version: 1 }),
+  ] });
+  const check = (agent, text) => reportIn(root, agent, `${agent}-${++folders}.md`, text);
+  const missing = (id, on) => new RegExp(`^List review comment ${id} under "Review comments", ` +
+    `with your decision on it\\. ${id} is open in version 1 of the review comments, on ${on}\\.$`);
+  const listed = (text, ...ids) => text.replace('Review comments:\n- none',
+    `Review comments:\n${ids.map((id) => `- ${id}: declined: the ticket rules it out`).join('\n')}`);
+  fails(check('spec-writer', WRITER_REPORT), missing('c7', 'spec version 1'));
+  fails(check('spec-writer', WRITER_REPORT), missing('c8', 'acceptance-criteria version 1'));
+  fails(check('spec-writer', listed(WRITER_REPORT, 'c7')), missing('c8', 'acceptance-criteria version 1'));
+  passes(check('spec-writer', listed(WRITER_REPORT, 'c7', 'c8')));
+  // Each other writer lists the open comments on its own outputs.
+  const scenarios = WRITER_REPORT.replace('- spec.md', '- demo-scenarios.md')
+    .replace('Criteria:\n- ac-1: added', 'Scenarios:\n- scenario-1: changed; ac-1');
+  const decisions = WRITER_REPORT.replace('- spec.md', '- decision-record.md')
+    .replace('Criteria:\n- ac-1: added', 'Decisions:\n- decision-1: added');
+  const mockup = WRITER_REPORT.replace('- spec.md', '- mockup-draft/screens.json')
+    .replace('Criteria:\n- ac-1: added', 'Screens:\n- orders: changed; ac-1\n\n' +
+      'Style sources:\n- none: the target has no style sheets');
+  for (const [agent, text, id, on] of [['scenario-writer', scenarios, 'c14', 'demo-scenarios'],
+    ['decision-writer', decisions, 'c12', 'decision-record'], ['designer', mockup, 'c13', 'mockup']]) {
+    fails(check(agent, text), missing(id, `${on} version 1`));
+    passes(check(agent, listed(text, id)));
+  }
+  // A comment that the draft at the top closed is no longer open.
+  const top = JSON.parse(fs.readFileSync(path.join(root, 'review-comments.json'), 'utf8'));
+  top.review_comments.push(comment('c7', { artifact: 'spec', version: 1 }, 'closed'),
+    comment('c8', { artifact: 'acceptance-criteria', version: 1 }, 'closed'));
+  write(root, 'review-comments.json', top);
+  passes(check('spec-writer', WRITER_REPORT));
+  // A start for a change from a person's feedback reads no review comment: with feedback in the
+  // artifact folder, the scenario writer's list is not checked. The decision writer's still is.
+  write(root, 'feedback.json', '{}');
+  passes(check('scenario-writer', scenarios));
+  fails(check('decision-writer', decisions), missing('c12', 'decision-record version 1'));
+  // So does a version of the feedback, which the points of a feedback start come from.
+  const pulled = fixture();
+  version(pulled, 'review-comments', 1, 'review-comments.json',
+    { review_comments: [comment('c7', { artifact: 'spec', version: 1 })] });
+  fails(reportIn(pulled, 'spec-writer', 'spec-writer-1.md', WRITER_REPORT),
+    missing('c7', 'spec version 1'));
+  version(pulled, 'feedback', 1, 'feedback.json', { sources: [], points: [] });
+  passes(reportIn(pulled, 'spec-writer', 'spec-writer-2.md', WRITER_REPORT));
+});
+
 test('report: a file outside the reports folder exits 3', () => {
   const root = fixture();
   const result = call({ cwd: tmp, artifacts: [root] }, ['report', 'spec-writer', path.join(root, 'spec.md')]);

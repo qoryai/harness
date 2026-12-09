@@ -52,7 +52,7 @@ module.exports = (lib) => {
     return { workItem: url('work_item'), ticket: url('ticket') };
   }
 
-  // checking-specs (SKILL.md:71-72: "This spec follows the ticket."): the first sentence of the
+  // checking-specs (SKILL.md:72-73: "This spec follows the ticket."): the first sentence of the
   // background is TICKET or links to the work item. With no work_item.url in the inputs it
   // checks nothing: whether the sentence names the right version is the reviewer's.
   function background(run, list, url) {
@@ -81,7 +81,7 @@ module.exports = (lib) => {
     }
   }
 
-  // checking-specs (SKILL.md:71-74: "has it as its first point"): no Mermaid block in a part,
+  // checking-specs (SKILL.md:72-75: "has it as its first point"): no Mermaid block in a part,
   // a point "Mockup screen:" first when the part has one, and in a part ### Versions no range
   // as a version today or after. Whether a part changes a screen, and which packages
   // move, are the reviewer's.
@@ -113,7 +113,7 @@ module.exports = (lib) => {
     }
   }
 
-  // checking-specs (SKILL.md:76-77: "Waits for the answer on <the point>."): an After that
+  // checking-specs (SKILL.md:77-78: "Waits for the answer on <the point>."): an After that
   // starts with WAITS, in any part. Whether a rule waits is the reviewer's.
   function waits(run, unit, found) {
     if (!found) return;
@@ -128,7 +128,7 @@ module.exports = (lib) => {
     }
   }
 
-  // checking-specs (SKILL.md:71: "has an id of an item, such as `ac-3` or `q4`"): no id, such as
+  // checking-specs (SKILL.md:72: "has an id of an item, such as `ac-3` or `q4`"): no id, such as
   // ac-3 or q4, with no words in quotes beside it, in a cell of a rule. The rules of ### Versions
   // are packages, which may look like an id. Other ids, file names and field names are the
   // reviewer's.
@@ -145,7 +145,7 @@ module.exports = (lib) => {
     }
   }
 
-  // checking-specs (SKILL.md:77-78: "no link to `work_item.url` or `ticket.url`"): ## Sources
+  // checking-specs (SKILL.md:78-79: "no link to `work_item.url` or `ticket.url`"): ## Sources
   // links neither the work item nor the ticket. Whether a source fits is the reviewer's.
   function sources(run, list, urls) {
     const given = [['the work item', urls.workItem], ['the ticket', urls.ticket]]
