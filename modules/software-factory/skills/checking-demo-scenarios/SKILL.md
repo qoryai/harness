@@ -51,20 +51,21 @@ too.
 
 For the writer before it reports, and for a reviewer:
 
-When you review, the run gives you the lines of its checks script under "Checks:", as
-`reviewing-drafts` lists. In `demo-scenarios.md`, the script checks the one section
-`## Summary` and its 1 to 3 sentences, the heading of each scenario, each id once, one
-scenario per title, the form of each scenario or removed scenario, the line `Evidence: film`
-or `Evidence: pictures` at the end of each scenario that is not removed, at most 8 steps and
-at most 12 scenarios that are not removed. It checks that each criterion planned as
-`Demo: <title>` is on the `Shows:` line of the scenario with that title, and that each
-`ac-N` on a `Shows:` line is planned so. It checks that the ids keep the newest version's
-ids and numbers, and it checks the characters, that the file has no image and no link, and
-`.qory/repositories` and each path of the machine the run is on. It passes an empty file
-only with 0 bytes, only after a newest version that is not empty, and only when no
-criterion is planned as `Demo`. It fails a file whose scenarios are all removed when no
-criterion is planned as `Demo`. After an empty newest version, it checks the ids against
-the ids in that version's note. Judge the rest of the check list.
+The run gives the writer each line of its checks script, so a break of a rule that the
+script checks is no finding of a review, as `reviewing-drafts` lists. In
+`demo-scenarios.md`, the script checks the one section `## Summary` and its 1 to 3
+sentences, the heading of each scenario, each id once, one scenario per title, the form of
+each scenario or removed scenario, the line `Evidence: film` or `Evidence: pictures` at the
+end of each scenario that is not removed, at most 8 steps and at most 12 scenarios that are
+not removed. It checks that each criterion planned as `Demo: <title>` is on the `Shows:`
+line of the scenario with that title, and that each `ac-N` on a `Shows:` line is planned so.
+It checks that the ids keep the newest version's ids and numbers, and it checks the
+characters, that the file has no image and no link, and `.qory/repositories` and each path
+of the machine the run is on. It passes an empty file only with 0 bytes, only after a newest
+version that is not empty, and only when no criterion is planned as `Demo`. It fails a file
+whose scenarios are all removed when no criterion is planned as `Demo`. After an empty
+newest version, it checks the ids against the ids in that version's note. Judge the rest of
+the check list.
 
 - With no criterion planned as `Demo` and a newest version that is not empty, the file is
   empty, and the writer's list "Version note:" has these two lines first, word for word:

@@ -79,13 +79,14 @@ document" of `reviewing-drafts`, with its parts, pictures and word limit. The re
 
 ## Check list
 
-When you review, the run gives you the lines of its checks script under "Checks:", as
-`reviewing-drafts` lists. In `build-plan.md`, the script checks the three sections in
-order; at most 7 deliverables, each with an id `d-<N>` once and a Files cell of paths; each
-Criteria cell as `AC-<N>, "<the first sentence>"` with `; ` between criteria and the text
-of the criterion; each criterion in a row; a `Tests` criterion with a test file path in
-Check and a `Demo` criterion with a scenario id; the kinds and sources of the Commands
-table; and the characters of the text. Judge the rest of the check list.
+The run gives the writer each line of its checks script, so a break of a rule that the
+script checks is no finding of a review, as `reviewing-drafts` lists. In `build-plan.md`,
+the script checks the three sections in order; at most 7 deliverables, each with an id
+`d-<N>` once and a Files cell of paths; each Criteria cell as `AC-<N>, "<the first
+sentence>"` with `; ` between criteria and the text of the criterion; each criterion in a
+row; a `Tests` criterion with a test file path in Check and a `Demo` criterion with a
+scenario id; the kinds and sources of the Commands table; and the characters of the text.
+Judge the rest of the check list.
 
 - The Summary says what changes, in 1 to 3 sentences, and agrees with the deliverables.
 - Each Change is one sentence in plain words, with no id and no path. It may say "new file"

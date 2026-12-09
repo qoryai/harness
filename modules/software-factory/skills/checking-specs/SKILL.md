@@ -62,17 +62,17 @@ not a word of the system that runs you. `declines.md` is no part of a version.
 
 ## Check list
 
-When you review, the run gives you the lines of its checks script under "Checks:", as
-`reviewing-drafts` lists. In `spec.md`, the script checks the four sections in order, at
-least one part under `## Changes`, the table with the columns "Rule", "Today" and "After"
-that opens each part, the summary of 1 to 3 sentences, the limit of 450 words, and at most
-3 points per part. In `acceptance-criteria.json`, it checks the members against the schema
-of the type, each id as `ac-` and a number once, the summary of 1 to 3 sentences, each
-criterion that is not removed as one sentence of at most 25 words with the check
-`Demo: <title>` or `Tests`, and that the ids keep the newest version's ids and numbers. In
-both, it checks the characters, `.qory/repositories` and each path of the machine the run is
-on, and in `spec.md` each link and image. Judge
-the rest of the check list.
+The run gives the writer each line of its checks script, so a break of a rule that the
+script checks is no finding of a review, as `reviewing-drafts` lists. In `spec.md`, the
+script checks the four sections in order, at least one part under `## Changes`, the table
+with the columns "Rule", "Today" and "After" that opens each part, the summary of 1 to 3
+sentences, the limit of 450 words, and at most 3 points per part. In
+`acceptance-criteria.json`, it checks the members against the schema of the type, each id as
+`ac-` and a number once, the summary of 1 to 3 sentences, each criterion that is not removed
+as one sentence of at most 25 words with the check `Demo: <title>` or `Tests`, and that the
+ids keep the newest version's ids and numbers. In both, it checks the characters,
+`.qory/repositories` and each path of the machine the run is on, and in `spec.md` each link
+and image. Judge the rest of the check list.
 
 - The background starts with one sentence that names the proposal version, linked to
   `work_item.url` when the input file has one, or "This spec follows the ticket.", and adds
