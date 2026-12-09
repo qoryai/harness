@@ -1872,13 +1872,19 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
     '`git status --porcelain --untracked-files=all`, and `git diff --name-only --no-renames ' +
     '<start commit>`.');
   says(order, 'Run them again before each later review.');
+  // The step limit writes its counts under .qory/, which the writer never changes.
+  says(order, 'Leave out of both outputs each line of a path under `.qory/`: the harness ' +
+    'writes there.');
   says(order, 'the writer\'s newest report, unchanged, and the two outputs under "Changed ' +
-    'paths:", unchanged');
+    'paths:", with no other change');
+  says(oneLine(skill('checking-acceptance-checks')), 'run in the working folder before each ' +
+    'review, with no line of a path under `.qory/`.');
   const reviewer = agent('check-reviewer');
   assert.match(reviewer, /\ntools: Read, Grep, Glob, Skill, Write\n/);
   says(reviewer, '"Changed paths:", the output of `git status --porcelain ' +
     '--untracked-files=all` and of `git diff --name-only --no-renames <start commit>`');
-  says(reviewer, 'You run neither command');
+  says(oneLine(reviewer), 'that the run ran in the working folder, with no line of a path ' +
+    'under `.qory/`. You run neither command');
   says(reviewer, 'You write one file: the report file, at the path that the run gives you');
   says(reviewer, 'Write it as the section "The report file" of `reviewing-drafts` lists');
   says(order, '`<skill folder>/checks.cjs step end checks done` for the path of the report file');

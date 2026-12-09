@@ -126,7 +126,8 @@ run whose input file has no `target`.
 6. Run these two commands in the working folder, each in a separate Bash call: `git status
    --porcelain --untracked-files=all`, and `git diff --name-only --no-renames <start
    commit>`. `<start commit>` is the `commit` of the entry of `qory.start_commits` in the
-   input file whose `path` is the working folder. Run them again before each later review.
+   input file whose `path` is the working folder. Leave out of both outputs each line of a
+   path under `.qory/`: the harness writes there. Run them again before each later review.
    The reviewer reads files only, so it judges the changes by these lists. The first command
    lists each new file, not only its folder. Then run `<skill folder>/checks.cjs step end
    checks done` for the path of the report file, as "The build ledger" lists, also when no
@@ -141,14 +142,14 @@ run whose input file has no `target`.
    `running-a-workflow` lists, so that it gets the role notes of the checks.
    Start ${qory:agents/check-reviewer} with the input file's path, the artifact folder, the
    line "Working folder: read", the run's number, the notes, the path of the report file,
-   the writer's newest report, unchanged, and the two outputs under "Changed paths:",
-   unchanged. Give it no "Checks:": the draft has no `sha256` until `lock` fills it, so you
-   run no `check` on it. After each review, run the same call again for the report that the
-   reviewer wrote, as "The build ledger" lists, and do no step 7 or 8 while it prints a line
-   that starts with "Start check-reviewer" or "Fix the blocking findings". Decide on each
-   report as "Findings" lists. After a start of the writer for a finding, do step 5 again
-   before the next review. A finding left that fails a push ends the run with no lock, as
-   "Findings" lists.
+   the writer's newest report, unchanged, and the two outputs under "Changed paths:", with
+   no other change. Give it no "Checks:": the draft has no `sha256` until `lock` fills it,
+   so you run no `check` on it. After each review, run the same call again for the report
+   that the reviewer wrote, as "The build ledger" lists, and do no step 7 or 8 while it
+   prints a line that starts with "Start check-reviewer" or "Fix the blocking findings".
+   Decide on each report as "Findings" lists. After a start of the writer for a finding, do
+   step 5 again before the next review. A finding left that fails a push ends the run with
+   no lock, as "Findings" lists.
 7. Run `<skill folder>/checks.cjs freeze checks --inputs <inputs>`. It commits the checks
    and prints a line that starts with "Froze checks as commit <commit>:". Set `commit` in
    `<folder>/acceptance-lock.json` to that `<commit>`, and change nothing else in the file:

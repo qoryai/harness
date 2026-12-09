@@ -26,9 +26,9 @@ script reads it before the review. This document is no Markdown document of
 
 The reviewer reads files only, so the run passes the real changes under "Changed paths:":
 the output of `git status --porcelain --untracked-files=all` and of `git diff --name-only
---no-renames <start commit>`, run in the working folder before each review. A path of a `git
-status --porcelain` line is the text after its two status characters and a space, and a
-rename lists both of its paths.
+--no-renames <start commit>`, run in the working folder before each review, with no line of
+a path under `.qory/`. A path of a `git status --porcelain` line is the text after its two
+status characters and a space, and a rename lists both of its paths.
 
 In this review, the mark `break` on every finding means that the run must not push the lock
 while the finding is left, not what `reviewing-drafts` defines for it.
