@@ -1801,6 +1801,18 @@ test('scenarios: with a mockup, each step\'s Screen is a screen id of its newest
   passes(push(named, 'demo-scenarios'));
   mockup(named, 1, ['delayed-order-reply']);
   fails(push(named, 'demo-scenarios'), /^Set the Screen of step 1 of scenario-1 to a screen id of the mockup\. The Screen is "The saved reply"\./);
+  // A scenario kept unchanged from the newest version of the demo scenarios is not checked:
+  // in a change from a person's feedback, the writer may not change it.
+  const draft = fs.readFileSync(path.join(root, 'demo-scenarios.md'), 'utf8');
+  version(root, 'demo-scenarios', 1, 'demo-scenarios.md', draft);
+  passes(push(root, 'demo-scenarios'));
+  // A changed scenario is checked again; the kept scenario-1 is not. The index of the
+  // testdata counts version 1 as the newest.
+  version(root, 'demo-scenarios', 1, 'demo-scenarios.md',
+    draft.replace('closed on 25 December.', 'closed on 26 December.'));
+  exactly(push(root, 'demo-scenarios'), 'Set the Screen of step 1 of scenario-2 to a screen ' +
+    'id of the mockup.\n  The Screen is "delayed-order-reply". Version 2 of the mockup has the ' +
+    'screens reply-list.');
 });
 
 test('scenarios: each scenario ends with Evidence: film or Evidence: pictures', () => {
