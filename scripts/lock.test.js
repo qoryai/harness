@@ -698,6 +698,41 @@ test('the second run keeps a folder cell of a check folder, and a locked file in
   exitsWith(verify(stored(root, 1, readJson(locked.file)), work), 0);
 });
 
+test('a folder cell of a further repository keeps its check folders, and never its top folder',
+  () => {
+    // Catches: the folder of a further repository read as a path of the run's repository, a
+    // keep place '.', which qory refuses, and a folder cell below a check folder of a further
+    // repository kept without its repository or not at all.
+    const work = working();
+    writeJson(path.join(work, WEB_FOLDER, 'README.md'), 'start');
+    const base = commitAll(path.join(work, WEB_FOLDER));
+    // The writer adds the check and a helper at the top folder of the further repository, so
+    // that its top folder is a check folder.
+    writeJson(path.join(work, WEB_FOLDER, WEB_CHECK), CHECK_TEXT);
+    writeJson(path.join(work, WEB_FOLDER, 'web.setup.ts'), 'a helper that the writer added');
+    const data = `${WEB_FOLDER}/checks/data/`;
+    const draft = clone(DRAFT);
+    draft.checks = [{ criterion: 'ac-4', repository: WEB, path: WEB_CHECK,
+      command: `npm test -- ${WEB_CHECK}`, format: 'junit', failed_with: 1 }];
+    draft.support = [{ repository: WEB, path: 'web.setup.ts' }];
+    const root = plansUpTo(artifacts({ plan: false }), 1, [`${WEB_FOLDER}/`, data, CHECK_PATH]);
+    const whole = lock(root, work, draft, furtherRun(root, work, { [WEB]: base }));
+    exitsWith(whole, 0);
+    assert.deepEqual(readJson(whole.file).step_manifest.put_back, {
+      base: [{ repository: WEB, commit: base }],
+      folders: [{ repository: WEB, path: 'checks' }, { repository: WEB, path: '.' }],
+      keep: [{ repository: WEB, path: 'checks' }, { repository: WEB, path: 'checks/data' }],
+      steps: ['ac-4-1'] });
+    // A folder cell below a check folder alone keeps that folder, with its repository.
+    delete draft.support;
+    const below = plansUpTo(artifacts({ plan: false }), 1, [data, CHECK_PATH]);
+    const sub = lock(below, work, draft, furtherRun(below, work, { [WEB]: base }));
+    exitsWith(sub, 0);
+    assert.deepEqual(readJson(sub.file).step_manifest.put_back, {
+      base: [{ repository: WEB, commit: base }], folders: [{ repository: WEB, path: 'checks' }],
+      keep: [{ repository: WEB, path: 'checks/data' }], steps: ['ac-4-1'] });
+  });
+
 test('lock keeps a support file that the newest lock holds, and reads the start of a further ' +
   'repository', () => {
   // Catches: a refusal of a support file that keptFiles makes a relock keep, so that no
