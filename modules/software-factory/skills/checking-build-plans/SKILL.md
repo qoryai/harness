@@ -46,7 +46,7 @@ document" of `reviewing-drafts`, with its parts, pictures and word limit. The re
    files that a step adds, and the acceptance lock holds each other file of the start commit
    that a check uses. A missing path is a finding marked `writer`, `no direction` and
    `no break`. So is a folder cell with a file cell of any row below it, other than a Check
-   path, when the check writer may need to add files there, such as `tests/` beside
+   path, when the check writer may need to add files there, such as `tests/` with
    `tests/mocks/orders.ts`: the scope check gives the check writer no such folder, and
    `tests/support/` fits. The scope check before the push refuses a locked check or a
    support file of a check that no Files cell lists.
@@ -90,7 +90,8 @@ table; and the characters of the text. Judge the rest of the check list.
   for a file that the change creates.
 - Each Criteria cell quotes the criterion's first sentence, and no cell has an id alone.
 - Each Check path of a test file is in the Files of its row, and so is a folder for the new
-  helpers of its check, with no file cell below it, as the Files rule lists.
+  helpers of its check, with no file cell below it other than a Check path, as the Files
+  rule lists.
 - Each command and each Source comes from the explorer's report or from a file that you
   read.
 - The `serve` row and the `App address:` line go together.
