@@ -166,7 +166,7 @@ test('reviewing-changes repeats and closes earlier findings by id, and caps a re
   assert.deepEqual(LATER_EXAMPLE.closes.map((one) => one.state), ['fixed', 'dismissed']);
   const earlier = /## Earlier findings\n([\s\S]*?)\n## /.exec(REVIEWING)[1].replace(/\s+/g, ' ');
   for (const text of ['repeat it in `findings` with its `id`',
-    'A repeat of a closed finding opens it again.', 'the open ones and those that a run or a ' +
+    'A repeat of a finding that a run closed opens it again.', 'the open ones and those that a run or a ' +
       'person closed', 'repeat each one that a run closed and that is true again',
     'A finding whose `state` is `accepted`, or that has `closed_by` set to `person`, is never ' +
       'a finding again: a member accepted or dismissed it. Repeat it in no form, and raise no ' +
@@ -989,6 +989,32 @@ test('findings round --previous: a dismissal of an undisputed finding and a reop
     `Blocking finding f5 of code-reviewer, src/export.js:42: ${REVIEWED.point}`,
     'Checked 1 report and the suite result: 1 blocking, 0 non-blocking open findings; 1 closed.',
   ]);
+});
+
+test('findings round --previous: a repeat of a finding that a person closed leaves it closed',
+  () => {
+  // A member accepted f7 and dismissed f8; f9 was closed by a run and is true again.
+  const previous = previousFile([['f7', 'code-reviewer', 'accepted', { closed_by: 'person' }],
+    ['f8', 'code-reviewer', 'dismissed', { closed_by: 'person' }],
+    ['f9', 'code-reviewer', 'fixed']]);
+  const report = { reviewer: 'code-reviewer', findings: [{ ...REVIEWED, id: 'f7' },
+    { ...REVIEWED, id: 'f8' }, { ...REVIEWED, id: 'f9' }] };
+  assert.deepEqual(problems(report), []);
+  const { dir, suite } = sessionFolder({ 'code-reviewer': report });
+  const got = withPrevious(dir, suite, ['code-reviewer'], previous);
+  assert.equal(got.status, 1, got.out);
+  assert.deepEqual(got.lines.filter((line) => !line.startsWith('  Proof')), [
+    `Blocking finding f9 of code-reviewer, src/export.js:42: ${REVIEWED.point}`,
+    'Checked 1 report and the suite result: 1 blocking, 0 non-blocking open findings; 0 closed.',
+  ]);
+  // An accepted finding with no closed_by stays closed too, and the exit is 0.
+  const alone = previousFile([['f7', 'code-reviewer', 'accepted']]);
+  const one = sessionFolder({ 'code-reviewer': { reviewer: 'code-reviewer',
+    findings: [{ ...REVIEWED, id: 'f7' }] } });
+  const clean = withPrevious(one.dir, one.suite, ['code-reviewer'], alone);
+  assert.equal(clean.status, 0, clean.out);
+  assert.equal(clean.lines.at(-1), 'Checked 1 report and the suite result: 0 blocking, 0 ' +
+    'non-blocking open findings; 0 closed.');
 });
 
 test('findings round --previous: an id of another reviewer or repeated and closed is invalid',

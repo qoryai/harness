@@ -154,10 +154,9 @@ Read the round comments before the output comments, as `replying-to-comments` li
 Never raise again what a member accepted, as a question or as a finding. A member accepted:
 
 - a version that a member approved: in `index.json` of the artifact folder, a version with
-  an entry of `approvals` whose `automatic` is `false`, such as approved acceptance criteria
-  or a stage's result;
-- a finding whose `state` is `accepted`, in the file of `previous_findings` of a review;
-- an escalation that a member accepted: a note of `notes` in the input file with `kind`
-  `escalation` and `resolution` `accepted`;
+  an entry of `approvals` whose `automatic` is not `true`, such as an approved draft or a
+  stage's result;
+- an escalation that a member accepted: in the notes that you get when you start, a note
+  with `kind` `escalation` and `resolution` `accepted`;
 - the track of the work item, `track` of the input file, which a member chose at a gate or
   with a switch of track.

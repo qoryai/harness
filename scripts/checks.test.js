@@ -13010,9 +13010,9 @@ test('Failures: an exit 1 of the checks script ends as Points, with no fault.jso
       'script.'],
     ['workflow-verify-a-ticket', 'With 1, end as "Points" lists, with "The run stopped at the ' +
       'matrix of the verification, because its format checks could not load." With 3 and the ' +
-      'first line "Send the work item back to Build'],
-    ['workflow-verify-a-ticket', 'so the work item goes back to Build." With another status ' +
-      'other than 0, end as "Failures" lists for the checks script.'],
+      'first line "Send the work item back to Build.", the acceptance criteria changed'],
+    ['workflow-verify-a-ticket', 'version that Build used, so the change was not verified." ' +
+      'With another status other than 0, end as "Failures" lists for the checks script.'],
     ['workflow-verify-a-ticket', 'With 1, end as "Points" lists, with "The run stopped at the ' +
       'check of the verification before its push, because the verification that the run ' +
       'wrote breaks its format rules." With 2 or 3, end as "Failures" lists for the checks ' +
@@ -15998,19 +15998,26 @@ test('an agent that asks or finds never raises again what a member answered or a
   const work = core('reading-the-work');
   assert.ok(work.includes('An answer settles what it states: never ask it again'));
   // Each item that a member accepted, with where an agent that asks or finds reads it.
-  const items = ['in `index.json` of the artifact folder, a version with an entry of ' +
-    '`approvals` whose `automatic` is `false`', 'a finding whose `state` is `accepted`, in ' +
-    'the file of `previous_findings` of a review', 'a note of `notes` in the input file with ' +
-    '`kind` `escalation` and `resolution` `accepted`', '`track` of the input file'];
+  const items = ['a version with an entry of `approvals` whose `automatic` is not `true`',
+    'an escalation that a member accepted: in the notes that you get when you start, a note ' +
+      'with `kind` `escalation` and `resolution` `accepted`', '`track` of the input file'];
   assert.ok(work.includes('## What a member accepted Never raise again what a member ' +
     'accepted, as a question or as a finding.'));
+  assert.ok(work.includes('in `index.json` of the artifact folder, a version'));
   const drafts = core('reviewing-drafts');
   assert.ok(drafts.includes('## What is no finding - What a member accepted, also when you ' +
     'judge it otherwise.'));
+  assert.ok(drafts.includes('in `index.json` of the artifacts that you read, a version'));
+  // A reviewer of a change reads the one form of the rule on accepted findings.
+  assert.ok(drafts.includes('in a review of a change, a finding that a member accepted, as ' +
+    '"Earlier findings" of `reviewing-changes` lists'));
   for (const item of items) {
     assert.ok(work.includes(item), `reading-the-work: ${item}`);
     assert.ok(drafts.includes(item), `reviewing-drafts: ${item}`);
   }
+  // Only a reviewer of a change gets previous_findings, and core names no criteria.
+  assert.ok(!work.includes('previous_findings'));
+  assert.ok(!/criteri/i.test(work));
   assert.ok(!fs.readFileSync(path.join(MODULES, 'software-factory', 'skills',
     'managing-dependencies', 'SKILL.md'), 'utf8').includes('case 4'));
 });

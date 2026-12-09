@@ -1357,7 +1357,7 @@ test('matrix: newer criteria with no member\'s word send the work item back to B
   const result = matrix(wk);
   assert.equal(result.status, 3, result.out + result.err);
   assert.deepEqual(result.lines.slice(0, 2), [
-    'Send the work item back to Build, which builds on the newer criteria.',
+    'Send the work item back to Build.',
     '  The run stored version 2 after the approved version 1.']);
   assert.ok(!result.out.includes('request for changes'));
   assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
@@ -1520,12 +1520,11 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
     'each end as "Failures" lists.'));
   // Newer criteria in matrix: no agent, no push and no verdict, so the work item goes back to
   // Build, and no member is asked for a request for changes.
-  assert.ok(flat.includes('With 3 and the first line "Send the work item back to Build, which ' +
-    'builds on the newer criteria.", the acceptance criteria changed after the version that ' +
-    'Build used. Start no agent, push nothing, and run no verdict command. qory then finds no ' +
-    'verification of the commit after the review, and sends `changes-requested`. End with the ' +
-    'line "The acceptance criteria changed after the version that Build used, so the work item ' +
-    'goes back to Build."'));
+  assert.ok(flat.includes('With 3 and the first line "Send the work item back to Build.", the ' +
+    'acceptance criteria changed after the version that Build used. Start no agent, push ' +
+    'nothing, and run no verdict command. qory then finds no verification of the commit after ' +
+    'the review, and sends `changes-requested`. End with the line "The acceptance criteria ' +
+    'changed after the version that Build used, so the change was not verified."'));
   assert.ok(!flat.includes('request for changes'));
   // A locked file that differs: no agent, no push and no verdict, and the line of before.
   assert.ok(flat.includes('With 1, a locked file is missing or changed since the lock. Start ' +

@@ -3621,8 +3621,8 @@ function exactly(result, line) {
 const VERIFY_WORDS = { verification: 'the verification', walkthrough: 'the walkthrough' };
 
 // BACK is the first line of the finding of a newer criteria version in the checks of Verify:
-// the work item goes back to Build, which builds on the newer criteria.
-const BACK = 'Send the work item back to Build, which builds on the newer criteria.';
+// the work item goes back to Build.
+const BACK = 'Send the work item back to Build.';
 
 // verifyLine returns line, the finding of a newer criteria version in Build, as the check of
 // type has it: the checks of Verify send the work item back to Build, with the reason of the

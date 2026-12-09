@@ -867,9 +867,9 @@ module.exports = (lib) => {
   // store has only the newest criteria version, it cannot pull, and the run asks after the
   // check, which comes before each push. step is the action after a pull, such as "lock that
   // version". With asks false, in the checks of Verify, the first line sends the work item
-  // back to Build, which builds on the newer criteria, and the next line has the reason:
-  // Verify has no run that pushes the version that an answer picks.
-  const BACK = 'Send the work item back to Build, which builds on the newer criteria.';
+  // back to Build, and the next line has the reason: Verify has no run that pushes the version
+  // that an answer picks.
+  const BACK = 'Send the work item back to Build.';
   function askAbove(context, step, target, newest, detail = '', asks = true) {
     const why = target === approvedNumber(context, 'acceptance-criteria')
       ? `the approved version ${num(target)}` : `version ${num(target)}, which a member wrote`;

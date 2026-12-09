@@ -126,13 +126,12 @@ report and no submission text. Start no agent that is not one of the two walkthr
    on. It prints one last line, "Wrote verification.json for <commit>: <m> met,
    <n> not met, <k> not verified." Keep the three counts. With 1, end as "Points" lists,
    with "The run stopped at the matrix of the verification, because its format checks could
-   not load." With 3 and the first line "Send the work item back to Build, which builds on
-   the newer criteria.", the acceptance criteria changed after the version that Build used.
-   Start no agent, push nothing, and run no verdict command. qory then finds no verification
-   of the commit after the review, and sends `changes-requested`. End with the line "The
-   acceptance criteria changed after the version that Build used, so the work item goes
-   back to Build." With another status other than 0, end as "Failures" lists for the checks
-   script.
+   not load." With 3 and the first line "Send the work item back to Build.", the acceptance
+   criteria changed after the version that Build used. Start no agent, push nothing, and run
+   no verdict command. qory then finds no verification of the commit after the review, and
+   sends `changes-requested`. End with the line "The acceptance criteria changed after the
+   version that Build used, so the change was not verified." With another status other than
+   0, end as "Failures" lists for the checks script.
 7. Run `<skill folder>/checks.cjs check verification <folder>/verification.json`. A script
    wrote the draft, so no agent can fix it. With 1, end as "Points" lists, with "The run
    stopped at the check of the verification before its push, because the verification that
