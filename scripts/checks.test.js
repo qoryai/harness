@@ -12372,6 +12372,17 @@ test('The end: the result on the Run page claims only what the records show', ()
   assert.ok(points.includes('In a part that you write, such as the cause of a stop, use no ' +
     'word of how the run works, such as "the writer", "the reviewer", "a start", "a later ' +
     'step", "the lock" or "the verdict": a line that a skill lists keeps its words.'));
+  // A point that said what another round does claimed what a later round will do.
+  assert.ok(points.includes('In a part that you write, say nothing on what another round ' +
+    'does: a line that a skill lists keeps its words.'));
+  assert.ok(!points.includes('It may say what another round does.'));
+  // The point of a line of lock that starts with "Ask a member" said "the lock".
+  const locked = text.slice(text.indexOf('\n## Locked files\n')).replace(/\s+/g, ' ');
+  assert.ok(locked.includes('Name a version of the lock in the words of its type, as "Points" ' +
+    'lists for `<type>`, with no version number and no words such as "the lock that counts".'));
+  assert.ok(locked.includes('becomes "Write the change in a request for changes: the <type> ' +
+    'already locks X version 1."'));
+  assert.ok(!locked.includes('Call a version of the lock "the lock"'));
 });
 
 // failuresRule returns how a session that follows "Failures" of running-a-workflow reads the
