@@ -262,6 +262,9 @@ function workflowChecks(core) {
     // question of a point of feedback.
     questionRules: [acQuestion, require('./lib/screen-question.cjs')(lib),
       ...require('./lib/feedback-question.cjs')(lib)],
+    // The kinds of a record of a change (lib/change-records.cjs of core): a criterion of the
+    // acceptance criteria, and the locked check of a criterion, each about its id.
+    changeKinds: require('./change-kinds.json'),
     // The proof of the fast track, for a test that gives it the folder of the parsers, and
     // plugin, the plugin folder whose home it binds to env.
     proof: {

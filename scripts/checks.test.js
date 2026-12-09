@@ -3620,6 +3620,61 @@ test('questions: a decided question has 2 to 4 options, none recommended, and it
     /^Set answer.option of q1/);
 });
 
+// record returns a record of a change, as writing-questions "Record a change" lists it: q7,
+// decided by run 2, with what changed and why, then the undo option; change edits it.
+function record(change = (one) => one) {
+  const what = 'The export runs at night, not on each save.';
+  const why = 'A save takes 2 seconds longer with the export.';
+  return change({
+    id: 'q7', question: 'What changed from the answer "The same hours"?', about: { work_item: true },
+    options: [{ title: what, explanation: why },
+      { title: 'Undo this change', explanation: 'The work goes back to what it was before the change.' }],
+    state: 'decided', asked: { run: 2, at: '2026-10-17T12:00:00Z' },
+    decision: { option: what, reason: why, run: 2, at: '2026-10-17T12:00:00Z' }, follows: ['q1'],
+  });
+}
+
+// pushRecord pushes the testdata questions with one more question, made by record and change.
+function pushRecord(change) {
+  const root = fixture();
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+  data.questions.push(record(change));
+  write(root, 'questions.json', data);
+  return push(root, 'questions');
+}
+
+test('questions: a record of a change has the change, its reason and the undo option', () => {
+  passes(pushRecord());
+  // A record of a criterion and of a check: about the item, with its words in the question.
+  passes(pushRecord((one) => ({ ...one, follows: undefined, question: 'What changed for AC-4, "Each customer gets a corrected reply"?',
+    about: { type: 'acceptance-criteria', name: 'main', item: 'ac-4' } })));
+  fails(pushRecord((one) => ({ ...one, options: [one.options[0], { ...one.options[1], explanation: 'Undo it.' }] })),
+    /^Write option 2 of the record q7 as the undo option, with no other member\. The undo option has the title "Undo this change" and the explanation "The work goes back to what it was before the change\."\.$/);
+  fails(pushRecord((one) => ({ ...one, options: [...one.options, { title: 'Keep it', explanation: 'Nothing changes.' }] })),
+    /^Give the record q7 2 options: the change, then Undo this change\. It has 3\.$/);
+  fails(pushRecord((one) => ({ ...one, decision: { ...one.decision, reason: 'Other words.' } })),
+    /^Write the change as option 1 of the record q7, with the reason as its explanation\. The decision picks option 1/);
+  fails(pushRecord((one) => ({ ...one, question: 'What changed?' })),
+    /^Write the question of the record q7 as What changed from the answer "<words>"\?\. It is What changed\?\.$/);
+  fails(pushRecord((one) => ({ ...one, follows: ['q4'] })),
+    /^List in follows of the record q7 only the answered question it meets\. The change meets that answer another way\.$/);
+  fails(pushRecord((one) => ({ ...one, follows: undefined })),
+    /^Give the record q7 follows, or an about with an item\. follows has the id of the answered question that the change meets another way, and about the output that changed: acceptance-criteria or acceptance-lock\.$/);
+});
+
+test('questions: what a record of a change says is one short sentence each, for a member', () => {
+  const said = (what, why = 'A save takes 2 seconds longer with the export.') => pushRecord((one) => ({ ...one,
+    options: [{ title: what, explanation: why }, one.options[1]], decision: { ...one.decision, option: what, reason: why } }));
+  fails(said(`The export ${many(25)}.`), /^Cut the change in the record q7 to 25 words\. It has 27\.$/);
+  fails(said('The export runs at night. It ran on save.'), /^Write the change in the record q7 as one sentence\. It has 2\.$/);
+  fails(said('The export runs at night'), /^End the change in the record q7 with a full stop\.$/);
+  fails(said('The export in src/export.ts runs at night.'), /^Remove the file name from the change in the record q7\./);
+  fails(said('The export runs at night.', 'The answer to q3 asks for it.'), /^Remove the code from the reason of the record q7\./);
+  fails(said('The export runs at night.', 'AC-4 asks for it.'), /^Quote the words of AC-4 beside it in the reason of the record q7\.$/);
+  // A version, a time and a name with a capital are no file names.
+  passes(said('The export uses Node.js 22.1 at 1.5 seconds per save.'));
+});
+
 test('review comments: each id once, and on of an output comment names a version of index.json', () => {
   fails(push(fixture(['review-comments.json', /"version": 2$/m, '"version": 3']), 'review-comments'),
     /index.json has no proposal version 3/);

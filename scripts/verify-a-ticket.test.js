@@ -403,8 +403,9 @@ test('the example report of tamper-reviewer has a helper and a new skip mark, ea
 });
 
 test('each finding of the rule for the question about a criterion has a first line within 100', () => {
-  const lib = { blockedCriteria: () => new Map(), isObject: (v) => v !== null &&
-    typeof v === 'object' && !Array.isArray(v), short: (text) => text };
+  const lib = { blockedCriteria: () => new Map(), isChangeRecord: () => false,
+    isObject: (v) => v !== null && typeof v === 'object' && !Array.isArray(v),
+    short: (text) => text };
   const rule = require(path.join(FACTORY,
     'skills/running-a-software-workflow/lib/ac-question.cjs'))(lib);
   const who = `"${'x'.repeat(24)}"`;

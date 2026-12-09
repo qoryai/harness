@@ -50,6 +50,9 @@ const reviewComments = require('../types/review-comments.cjs');
 //   same question in the newest questions, or undefined; check returns a list of findings,
 //   each text of two lines, the fix first, or an empty list. The check reads nothing of what
 //   a rule checks;
+// - changeKinds: the kinds of a record of a change that the outputs of the module have, each
+//   { kind, type, question }, which lib/change-records.cjs reads: a record whose about is an
+//   output of type with an item, and the form of its question, with <ID> and <words>;
 // - ledger: the rules of the ledger of steps, which verbs/ledger.cjs lists. One skill at most
 //   adds them;
 // - suite: the state of the result of the full suite, which findings round reads. One skill at
@@ -82,6 +85,7 @@ const LIBRARY = Object.freeze({
   // markdown.cjs exports another plain, which replaces plain of base.cjs above.
   plainText: base.plain,
   draftFile: require('./drafts.cjs').draftFile,
+  isChangeRecord: require('./change-records.cjs').isRecord,
   lockReader: require('../verbs/lock.cjs').lockReader,
   lockCache: require('./lock-cache.cjs'),
   readOpen: require('./findings.cjs').readOpen,
@@ -274,7 +278,7 @@ function part(file) {
 function loadRegistry(pluginFolder, trusted = readTrusted()) {
   const registry = {
     types: [], stops: [], verbs: {}, records: [], ids: [], items: [], questionRules: [],
-    points: [], ledger: null, suite: null, trees: [], end: null, inputs: null,
+    changeKinds: [], points: [], ledger: null, suite: null, trees: [], end: null, inputs: null,
     finding_kinds: null, phraseFiles: [],
   };
   const kinds = [];
@@ -308,6 +312,7 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
     if (Array.isArray(added.ids)) registry.ids.push(...added.ids);
     if (Array.isArray(added.items)) registry.items.push(...added.items);
     if (Array.isArray(added.questionRules)) registry.questionRules.push(...added.questionRules);
+    if (Array.isArray(added.changeKinds)) registry.changeKinds.push(...added.changeKinds);
     if (Array.isArray(added.points)) registry.points.push(...added.points);
     if (added.finding_kinds !== undefined) kinds.push(added.finding_kinds);
     Object.assign(registry.verbs, added.verbs || {});

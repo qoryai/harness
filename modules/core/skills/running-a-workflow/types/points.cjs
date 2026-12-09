@@ -60,7 +60,7 @@ function runFiles(types = []) {
 // registryOf returns the registry of plugin, or one with no types and no ids, and only the
 // finding kinds of core, when it cannot load.
 function registryOf(plugin) {
-  const none = { types: [], ids: [], items: [], questionRules: [], points: [],
+  const none = { types: [], ids: [], items: [], questionRules: [], changeKinds: [], points: [],
     finding_kinds: require('../lib/findings.cjs').findingKinds() };
   if (!plugin) return none;
   try {

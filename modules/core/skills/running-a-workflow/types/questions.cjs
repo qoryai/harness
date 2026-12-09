@@ -11,6 +11,7 @@ const {
 const {
   MARKDOWN, bareId, characters, counted, links, sentences, words,
 } = require('../lib/markdown.cjs');
+const changeRecords = require('../lib/change-records.cjs');
 
 const qNumber = (id) => Number((/^q(\d+)$/.exec(id) || ['', 'NaN'])[1]);
 
@@ -155,10 +156,10 @@ function questionsCheck(run, files) {
   let read = null;
   const readable = () => {
     if (!read) {
-      const { types, items, questionRules } = require('./points.cjs')
+      const { types, items, questionRules, changeKinds, ids } = require('./points.cjs')
         .registryOf(run.context.plugin);
       read = { outputs: outputs(run.context, types), items: items || [],
-        rules: questionRules || [],
+        rules: questionRules || [], changeKinds: changeKinds || [], ids: ids || [],
         known: new Set(types.filter((one) => one.main).map((one) => one.type)) };
     }
     return read;
@@ -252,6 +253,12 @@ function questionsCheck(run, files) {
       return;
     }
     newQuestion(run, which, question);
+    // writing-questions ("Record a change"): a new record of a change has its two options,
+    // and what changed and why as one short sentence each, for a member.
+    if (changeRecords.isRecord(question)) {
+      const { changeKinds, ids } = readable();
+      changeRecords.check(run, which, question, list, changeKinds, ids);
+    }
     // writing-questions (SKILL.md:89-106, 147-149: "one sentence of 1 to 500 characters"):
     // in a new question, question is one sentence of 1 to 500 characters with no Markdown, context
     // 1 to 20000 characters and at most 120 words, title 1 to 200 characters, and explanation 1 to

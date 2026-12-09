@@ -1,0 +1,12 @@
+[
+  {
+    "kind": "criterion",
+    "type": "acceptance-criteria",
+    "question": "What changed for <ID>, \"<words>\"?"
+  },
+  {
+    "kind": "check",
+    "type": "acceptance-lock",
+    "question": "What changed in the check of <ID>, \"<words>\"?"
+  }
+]

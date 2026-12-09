@@ -38,7 +38,7 @@ function contextFinds(question, who, why) {
 }
 
 module.exports = (lib) => {
-  const { blockedCriteria, isObject, short } = lib;
+  const { blockedCriteria, isChangeRecord, isObject, short } = lib;
   const { homeOf } = require('./roles.cjs')(lib);
 
   // valueOf shows a value that is no id: a string quoted, else its kind.
@@ -60,6 +60,7 @@ module.exports = (lib) => {
   // title of an answer, or a new question in a check of a folder that has a Blocked: line for
   // the criterion of its about.
   function applies(question, options, info) {
+    if (isChangeRecord(question)) return false;
     if (options.some((option) => kindOf(option.title))) return true;
     const { context, earlier } = info || {};
     if (!context || context.mode !== 'check' || earlier) return false;
