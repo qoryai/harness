@@ -102,6 +102,10 @@ Give each such Bash call the timeout 3600000 ms, and run no other command in the
 - A failed test that passes when it runs alone makes the run green: make the check fail
   alone too.
 
+`.reports/runs/` has only the records of the runs in this session. A run of an earlier
+session has no record there, and its report, such as one in the build ledger, is no evidence
+of how a check ran: state no result of it.
+
 ## When the checkout can have Build's commits
 
 When `run targeted` exits with 3 and its first line is "Write each check with "not_run":

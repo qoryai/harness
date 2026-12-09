@@ -1909,6 +1909,19 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
     'src/orders.cjs');
 });
 
+// The records of an earlier session are not pushed, so the writer and the reviewer read only
+// those of this session, and take no report of an earlier session for a result.
+test('the writer and the reviewer take no report of an earlier session as evidence', () => {
+  const none = 'A run of an earlier session has no record there, and its report, such as one ' +
+    'in the build ledger, is no evidence of how a check ran';
+  says(oneLine(skill('writing-acceptance-checks')), '`.reports/runs/` has only the records of ' +
+    `the runs in this session. ${none}: state no result of it.`);
+  says(oneLine(skill('checking-acceptance-checks')), 'Only the checks script writes those ' +
+    `records, and the folder has only those of the runs in this session. ${none}.`);
+  says(oneLine(agent('check-reviewer')), 'The records of the runs of checks in this session ' +
+    `are in \`.reports/runs/\` of the artifact folder. ${none}.`);
+});
+
 // ---- The reports of the agents -------------------------------------------------------------
 
 test('report: the writer and the reviewer pass with the shapes that their agents list', () => {
