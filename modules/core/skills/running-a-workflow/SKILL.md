@@ -568,8 +568,8 @@ printed.
 
 In a run, the text you end the session with is the run's result on the Run page, whichever
 case of this skill ends the run. Write only the lines that the case lists, as short as they
-can be, and add no sentence of your own: no summary of the run, no list of findings and no
-cause. State only what the output of your commands and the agents' reports show: count no
+can be, and add no sentence of your own: no summary of the run and no list of findings.
+State only what the output of your commands and the agents' reports show: count no
 file and name no cause that they do not show. In a part that you write, write no word that
 the member cannot act on, such as "the writer", "the reviewer", "a start", "the lock",
 "escalate", the version of a verdict, or the name or state of a step as a record of the run
