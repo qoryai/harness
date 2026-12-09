@@ -244,6 +244,9 @@ function workflowChecks(core) {
       what: 'the record of the track',
       check: (text) => lib.trackRecordOf(text).error || null,
     }],
+    // The rule of the list "Version note:" of the scenario writer's report, which the report
+    // check runs with the artifact folder.
+    lists: [scenarios.noteRule],
     ids: IDS,
     // The readers of the items of a type, which the check of an about of a question reads:
     // the criterion ids of the acceptance criteria, and the point ids of the feedback.

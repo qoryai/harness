@@ -39,6 +39,10 @@ const reviewComments = require('../types/review-comments.cjs');
 //   an agent whose Expected output has the heading writes the record, and check returns why a
 //   report breaks it, or null. fields, which may be left out, lists the lines of the record,
 //   such as "Track review:", that check covers, so the report check looks for no such line;
+// - lists: the rules of the lists of a report, each { agent, heading, check(items, root) }:
+//   for a report of agent whose Expected output has the list heading, check gets the items of
+//   that list, each without its "- ", or null when the report has no such list, and root, the
+//   artifact folder, and returns a list of findings;
 // - verbs: more verbs, each { usage, args(io, what, rest), run(io, what, rest) }, and
 //   optionally crash, the fix that a crash of the verb prints before it exits 4;
 // - items: the readers of the ids of a type, each { type, form, example, read(context, name) },
@@ -273,8 +277,8 @@ function part(file) {
 // finding_kinds of the files.
 function loadRegistry(pluginFolder, trusted = readTrusted()) {
   const registry = {
-    types: [], stops: [], verbs: {}, records: [], ids: [], items: [], questionRules: [],
-    points: [], ledger: null, suite: null, trees: [], end: null, inputs: null,
+    types: [], stops: [], verbs: {}, records: [], lists: [], ids: [], items: [],
+    questionRules: [], points: [], ledger: null, suite: null, trees: [], end: null, inputs: null,
     finding_kinds: null, phraseFiles: [],
   };
   const kinds = [];
@@ -304,6 +308,7 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
     registry.types.push(...(added.types || []));
     registry.stops.push(...(added.stops || []));
     registry.records.push(...(added.records || []));
+    if (Array.isArray(added.lists)) registry.lists.push(...added.lists);
     // Only a list adds prefixes: the string 'ac' would add a and c.
     if (Array.isArray(added.ids)) registry.ids.push(...added.ids);
     if (Array.isArray(added.items)) registry.items.push(...added.items);

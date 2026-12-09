@@ -1609,6 +1609,31 @@ test('scenarios: a starting state, the step table and a Shows: line', () => {
     /^Put one line "Shows: <ac-N>, \.\.\." right after the table of scenario-2/);
 });
 
+test('scenarios: with a mockup, each step\'s Screen is a screen id of its newest version', () => {
+  // mockup writes version number of the mockup with a screens.json of the screen ids.
+  const mockup = (root, number, ids) => version(root, 'mockup', number, 'screens.json', {
+    start: ids[0],
+    screens: ids.map((id) => ({ id, title: id, file: `${id}.html`, criteria: [], links: [] })),
+  });
+  const root = fixture();
+  mockup(root, 1, ['delayed-order-reply', 'reply-list']);
+  const result = push(root, 'demo-scenarios');
+  passes(result);
+  assert.match(result.lines.at(-1), /mockup screens/);
+  // The newest version counts, and the backticks of a cell are no part of its id.
+  mockup(root, 2, ['reply-list']);
+  exactly(push(root, 'demo-scenarios'), [1, 2].map((step) => 'Set the Screen of step ' +
+    `${step} of scenario-1 to a screen id of the mockup.\n  The Screen is ` +
+    '"delayed-order-reply". Version 2 of the mockup has the screens reply-list.').join('\n') +
+    '\nSet the Screen of step 1 of scenario-2 to a screen id of the mockup.\n  The Screen is ' +
+    '"delayed-order-reply". Version 2 of the mockup has the screens reply-list.');
+  // With no mockup, as at the push, which reads only acceptance-criteria, a Screen is a name.
+  const named = fixture(['demo-scenarios.md', '`delayed-order-reply`', 'The saved reply']);
+  passes(push(named, 'demo-scenarios'));
+  mockup(named, 1, ['delayed-order-reply']);
+  fails(push(named, 'demo-scenarios'), /^Set the Screen of step 1 of scenario-1 to a screen id of the mockup\. The Screen is "The saved reply"\./);
+});
+
 test('scenarios: each scenario ends with Evidence: film or Evidence: pictures', () => {
   passes(push(fixture(), 'demo-scenarios'));
   passes(push(fixture(['demo-scenarios.md', 'Evidence: pictures', 'Evidence: film']), 'demo-scenarios'));
@@ -5187,6 +5212,43 @@ test('report: the scenario writer reports a version note only for an empty file'
   const long = withNote([...head, ...Array(40).fill(line)]);
   fails(report(long, 'scenario-writer'),
     /^Cut the lines of "Version note:" to at most 4000 characters\. The lines of "Version note:" of scenario-writer have \d+\.$/);
+});
+
+test('report: the version note has the two lines, then one line per scenario of the newest version', () => {
+  const scenarios = WRITER_REPORT.replace('- spec.md', '- demo-scenarios.md')
+    .replace('Criteria:\n- ac-1: added', 'Scenarios:\n- scenario-1: removed; none');
+  const withNote = (lines) => scenarios.replace('\ndone', ['\nVersion note:',
+    ...lines.map((line) => `- ${line}`), '', 'done'].join('\n'));
+  // The template of writing-demo-scenarios starts with the two lines that the check compares.
+  const skill = fs.readFileSync(path.join(MODULES, 'software-factory', 'skills',
+    'writing-demo-scenarios', 'SKILL.md'), 'utf8');
+  const template = /Use this template:\n\n```text\n([^\n]+)\n([^\n]+)\n/.exec(skill);
+  const head = [template[1], template[2]];
+  assert.equal(head[0], 'No demo scenario is left, so this version of the demo scenarios is empty.');
+  const one = 'scenario-1, "Read the new hours": removed, because AC-1, "The reply lists the ' +
+    'hours", is now checked by tests.';
+  const two = 'scenario-2, "Read the closed day": removed, because AC-3, "The reply states the ' +
+    'closed day", is now checked by tests.';
+  // The draft at the top of the artifact folder is empty; version 1 has scenario-1 and
+  // scenario-2.
+  const root = withScenarios();
+  write(root, 'demo-scenarios.md', '');
+  const check = (text) => reportIn(root, 'scenario-writer', `scenario-writer-${++folders}.md`,
+    text);
+  passes(check(withNote([...head, one, two])));
+  fails(check(scenarios), /^Add the list "Version note:" to the report, as writing-demo-scenarios gives it\. demo-scenarios\.md is empty, and version 1 of the demo scenarios has scenarios\.$/);
+  fails(check(withNote([head[1], head[0], one, two])), /^Write line 1 of "Version note:" word for word as writing-demo-scenarios gives it\. Line 1 is "If no/);
+  fails(check(withNote([...head, two, one])), /^Write line 3 of "Version note:" as <id>, "<title>": removed, because <the reason>\. Line 3 is the line of scenario-1, which starts "scenario-1, "Read the new hours": removed, because", then the reason\./);
+  fails(check(withNote([...head, 'scenario-1, "Read the new hours": removed, because .', two])),
+    /^Write line 3 of "Version note:" as <id>/);
+  fails(check(withNote([...head, one])), /^Add line 4 to "Version note:", for scenario-2\. The line starts "scenario-2, "Read the closed day": removed, because"\. Version 1 of the demo scenarios has 2 scenarios\.$/);
+  fails(check(withNote([...head, one, two, two])), /^Cut "Version note:" to 4 lines: two lines, then one per scenario of version 1\. The list has 5 lines\.$/);
+  fails(check(withNote([...head, one.slice(0, -1), two])), /^End line 3 of "Version note:" with a full stop\./);
+  fails(check(withNote([...head, one, two.replace('AC-3', '`AC-3`')])), /^Remove each backtick from line 4 of "Version note:"\. The note has no Markdown\.$/);
+  // A draft with scenarios has no version note, and none needs one.
+  write(root, 'demo-scenarios.md', SCENARIOS);
+  passes(check(scenarios));
+  fails(check(withNote([...head, one, two])), /^Leave out the list "Version note:": demo-scenarios\.md is not empty\. Only an empty file has a version note\.$/);
 });
 
 test('report: a file outside the reports folder exits 3', () => {
