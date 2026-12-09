@@ -126,13 +126,16 @@ function noteBody(home, name) {
 
 // choose returns the notes of index that apply to an agent with roles and to the files of
 // paths: { attached, left }. A note applies when one of its roles is one of roles and one of
-// its globs matches a path. The notes are in the order of the first path that each matches,
-// so the caller puts the files that matter most first; then of their layer, nearest first;
-// then of the index. The first MOST_NOTES attach and the rest are left out.
-function choose(index, roles, paths) {
-  const matching = index.map((note, place) => ({ note, place,
-    first: note.roles.some((role) => roles.includes(role))
-      ? paths.findIndex((one) => matchesAny(note.patterns, one)) : -1 }))
+// its globs matches a path. With ranked set, the notes are in the order of the first path
+// that each matches, as the caller of --files puts the files that matter most first; then,
+// and without ranked only, in the order of their layer, nearest first, and of the index.
+// The first MOST_NOTES attach and the rest are left out.
+function choose(index, roles, paths, ranked) {
+  const matching = index.map((note, place) => {
+    const at = note.roles.some((role) => roles.includes(role))
+      ? paths.findIndex((one) => matchesAny(note.patterns, one)) : -1;
+    return { note, place, first: ranked || at < 0 ? at : 0 };
+  })
     .filter(({ first }) => first >= 0)
     .sort((a, b) => a.first - b.first || a.note.layer - b.note.layer || a.place - b.place)
     .map(({ note }) => note);
@@ -214,7 +217,7 @@ function notes(io, agent, { file, tree = false, inputs } = {}) {
     listed = Array.isArray(found);
     paths = listed ? found : [];
   }
-  const { attached, left } = choose(index, roles, paths);
+  const { attached, left } = choose(index, roles, paths, file !== undefined);
   const bodies = attached.map((note) => noteBody(home, note.name));
   const root = artifactFolder(io);
   const run = runKey(io, root, 'notes');

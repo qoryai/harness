@@ -637,6 +637,15 @@ test('notes --tree: a lister of a module picks the role notes for its paths', ()
   const second = tree(run, DEVELOPER, at(two));
   assert.equal(second.status, 0, second.out);
   assert.match(second.lines[0], /^Role note: typescript-naming /);
+  // The order of a lister is no choice of the caller, so the notes keep the order by layer
+  // and place, as for the Python file alone.
+  const both = tree(run, DEVELOPER, at(listers('both-lister', "() => ['src/app.ts', 'a.py']")));
+  assert.deepEqual(both.lines.slice(0, 5), [
+    'Role note: python-naming (module python), layer 0.',
+    'Role note: python-tests (module python), layer 0.',
+    'Role note: typescript-naming (module typescript), layer 0.',
+    'Left out: python-imports (module python), layer 1.',
+    'Left out: python-docstrings (module python), layer 2.']);
   const empty = listers('empty-lister', '() => []', "() => ['src/app.ts']");
   assert.equal(tree(run, DEVELOPER, at(empty)).lines.at(-1),
     `No role note: no role note matches the files of ${DEVELOPER}.`);

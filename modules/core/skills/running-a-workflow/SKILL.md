@@ -653,11 +653,11 @@ script matches the files that a module lists in the working folder. It lists no 
 module lists files there. When the workflow reads the working folder only for a run with a
 target, add `--inputs <input file>` after `--tree`: the script then lists no file when the
 input file has no `target`. The script prints each role note that applies, at most 3, and
-its last line shows the path of the notes file, or that the start has no role note. It takes
-the role notes of the first path of the file first, then those of the next path, so write
-the paths that the agent works on most first. Pass the notes file's absolute path to the
-agent in the start prompt, and tell the agent to read it first. A role note is not one of
-"the notes" of the work item.
+its last line shows the path of the notes file, or that the start has no role note. With
+`--files`, it takes the role notes of the first path of the file first, then those of the
+next path, so write the paths that the agent works on most first. Pass the notes file's
+absolute path to the agent in the start prompt, and tell the agent to read it first. A role
+note is not one of "the notes" of the work item.
 
 Each agent lists the name of every role note in its notes file under "Role notes read:" in
 its report, one `- <name>` line each, directly under the heading. The report check counts
