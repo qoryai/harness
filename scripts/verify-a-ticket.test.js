@@ -667,7 +667,7 @@ test('matrix: a green locked check is met, and a demo with film or pictures name
     '0 not met, 0 not verified.');
   const doc = verification(wk);
   assert.equal(doc.target_version, wk.commit);
-  // The criteria version is the one that the approved lock 1 locks.
+  // The criteria version is the approved one of the launch snapshot.
   assert.equal(doc.criteria_version, 1);
   assert.deepEqual(rows(doc), [
     ['ac-1', 'met', 'Demo video: scenario-1'], ['ac-2', 'met', 'Demo video: scenario-1'],
@@ -1362,15 +1362,33 @@ test('matrix: it pulls the lock before a version that an answer links, by its nu
   assert.ok(pulls.some((line) => line.startsWith('acceptance-lock --version 1')), pulls.join(','));
 });
 
+// personServed adds criteria version 2, which a person stored after the approved version 1 and
+// no gate approved, and which adds ac-5. It is the target of the criteria, and not the
+// approved version that the launch snapshot has.
+function personServed(store) {
+  const dir = (...names) => path.join(store, ...names);
+  const second = JSON.parse(fs.readFileSync(dir('acceptance-criteria', 'main', 'v1',
+    'acceptance-criteria.json'), 'utf8'));
+  second.criteria.push({ id: 'ac-5', text: 'The reply has a footer.', check: 'Tests' });
+  write(dir('acceptance-criteria', 'main', 'v2', 'acceptance-criteria.json'), second);
+  const index = JSON.parse(fs.readFileSync(dir('index.json'), 'utf8'));
+  const criteria = index.artifacts.find((one) => one.type === 'acceptance-criteria');
+  criteria.versions.unshift({ id: 'av_ac2', number: 2, writer: { kind: 'person',
+    name: 'Sam Example' }, cancelled: false, stage_id: 'st_6ns22c4pav', note: null,
+  at: '2026-11-21T11:00:00Z', files: [], approvals: [] });
+  criteria.newest_version = 2;
+  write(dir('index.json'), index);
+}
+
 test('matrix: it writes the approved version of the launch snapshot, not a newer one', () => {
   // Catches: criteria_version and the rows taken from the newest version, or from the target
   // of the criteria, while qory compares the approved version of the launch snapshot.
-  const wk = work({ served: answerServed, records: [{ lock: 2,
-    checks: [check('ac-4', 'green')] }] });
+  const wk = work({ served: personServed, records: [{ checks: [check('ac-4', 'green')] }],
+    evidence: DEMO_1 });
   const index = JSON.parse(fs.readFileSync(path.join(wk.launched, 'index.json'), 'utf8'));
   const criteria = index.artifacts.find((one) => one.type === 'acceptance-criteria');
   assert.deepEqual([criteria.newest_version, criteria.approved_version], [2, 'av_ac1']);
-  const result = call(wk, ['matrix', '--version', '2']);
+  const result = matrix(wk);
   assert.equal(result.status, 0, result.out + result.err);
   const doc = verification(wk);
   assert.equal(doc.criteria_version, 1);
@@ -1379,6 +1397,14 @@ test('matrix: it writes the approved version of the launch snapshot, not a newer
   const file = path.join(wk.store, 'verification.json');
   const checked = call(wk, ['check', 'verification', file]);
   assert.equal(checked.status, 0, checked.out + checked.err);
+  // The push of step 8 passes: its store has only version 2, the newest, and no launch
+  // snapshot, so it checks no criterion of the rows.
+  // Catches: a push that asks for ac-5, so that Verify cannot push its verification.
+  const pushed = next('push');
+  fs.cpSync(wk.server, pushed, { recursive: true });
+  fs.rmSync(path.join(pushed, 'acceptance-criteria', 'main', 'v1'), { recursive: true });
+  const push = call({ ...wk, dir: pushed }, ['push', 'verification', file]);
+  assert.equal(push.status, 0, push.out + push.err);
   // A criteria_version of the newest version is refused.
   write(file, { ...doc, criteria_version: 2 });
   const newest = call(wk, ['check', 'verification', file]);
@@ -1387,6 +1413,28 @@ test('matrix: it writes the approved version of the launch snapshot, not a newer
     'verification.json to 1.'), newest.out);
   assert.ok(newest.out.includes('It is 2, and the run reads version 1 of the acceptance ' +
     'criteria.'), newest.out);
+});
+
+test('matrix: a run with no launch snapshot, or no approved criteria in it, exits 3', () => {
+  const none = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    start: { start_artifacts: '' } });
+  const got = matrix(none);
+  assert.equal(got.status, 3, got.out + got.err);
+  assert.deepEqual(got.lines.slice(0, 2), [
+    'Run matrix in a run that Qory Apiary started from the work item.',
+    '  inputs.json of the harness home names no launch snapshot, so the version of the ' +
+      'acceptance criteria that the run reads is unknown.']);
+  const unapproved = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    launch: approveIn(null) });
+  const refused = matrix(unapproved);
+  assert.equal(refused.status, 3, refused.out + refused.err);
+  assert.deepEqual(refused.lines.slice(0, 2), [
+    'Start the run again from the work item.',
+    '  The launch snapshot has no approved acceptance criteria, so the version of the ' +
+      'acceptance criteria that the run reads is unknown.']);
+  for (const wk of [none, unapproved]) {
+    assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
+  }
 });
 
 // newerServed adds criteria version 2, which a run wrote after the approved version 1 with no

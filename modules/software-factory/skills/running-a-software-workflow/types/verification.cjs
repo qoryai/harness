@@ -144,9 +144,12 @@ module.exports = (lib) => {
     }
     // criteria_version is the version that the rows are judged against, the one of the launch
     // snapshot that qory compares, or without a snapshot the version of criteriaText.
-    // shortcut: a push compares no criteria_version: its container has no launch snapshot, and
-    // the check before the push compared it. Replace it when qory mounts the snapshot there.
-    if (context.mode !== 'push') {
+    // shortcut: a push and end --offline read no launch snapshot, as their containers have
+    // none. They compare no criteria_version, and check the criteria of the rows only when
+    // criteria_version is the version that their store has; the check in the session compared
+    // both. Replace it when qory mounts the snapshot there.
+    const snapshotless = context.mode === 'push' || context.offline;
+    if (!snapshotless) {
       run.did('criteria version');
       if (data.criteria_version !== judged.number) {
         run.find(`Run matrix again, or set criteria_version of ${FILE} to ${judged.number}.\n` +
@@ -155,12 +158,14 @@ module.exports = (lib) => {
       }
     }
     const all = entries(data);
-    criteriaOnce(run, all, live);
-    // A criterion quoted in an evidence or a reason, whatever the form of the text.
-    run.did('quotes');
-    const byId = new Map(live.map((criterion) => [criterion.id, criterion]));
-    for (const entry of all) wrongQuotes(run, entry.text, byId, `${entry.where} of ${FILE}`);
-    demoForm(run, data, byId);
+    if (!snapshotless || data.criteria_version === judged.number) {
+      criteriaOnce(run, all, live);
+      // A criterion quoted in an evidence or a reason, whatever the form of the text.
+      run.did('quotes');
+      const byId = new Map(live.map((criterion) => [criterion.id, criterion]));
+      for (const entry of all) wrongQuotes(run, entry.text, byId, `${entry.where} of ${FILE}`);
+      demoForm(run, data, byId);
+    }
     aboveRecord(run, data);
     for (const entry of all) {
       characters(run, FILE, entry.where, entry.text);

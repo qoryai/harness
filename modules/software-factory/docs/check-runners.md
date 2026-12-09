@@ -282,8 +282,9 @@ row, the criteria not verified and the failed scenarios
 reads that record: the commit must equal `target_version`, and no state may be above the
 state in the record (`skills/running-a-software-workflow/types/verification.cjs:98-124`).
 It also finds a `criteria_version` other than the version of the launch snapshot, which
-qory refuses. A push compares none, as its container has no launch snapshot
-(`skills/running-a-software-workflow/types/verification.cjs:145-156`).
+qory refuses. A push and `end --offline` compare none, as their containers have no launch
+snapshot, and check the criteria of the rows only when `criteria_version` is the version
+that their store has (`skills/running-a-software-workflow/types/verification.cjs:145-168`).
 The evidence of a criterion is plain text that `matrix` builds from the records, such as
 ``Locked check `<path>` passed: exit 0, 3 tests.``, and quotes no criterion
 (`skills/running-a-software-workflow/verbs/matrix.cjs:119-132`, `:198-199`).
