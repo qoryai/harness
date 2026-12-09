@@ -44,8 +44,9 @@ of a run whose input file has no `target`.
    that file has no `target`, and `<T>` is the largest `number` of the versions of
    `acceptance-criteria` in `<folder>/index.json` with no `cancelled` set to `true`. That
    version can be above the one that `check build-plan` reads; the check then prints a
-   finding for a member, and the run pushes no plan. A newer target version has other
-   bytes, so `step begin` then runs `plan` as a new pass.
+   line for a member, which ends the run as "Criteria newer than the approved ones" of
+   `running-a-software-workflow` lists, and the run pushes no plan. A newer target version
+   has other bytes, so `step begin` then runs `plan` as a new pass.
    With "Replay plan", start no agent and push nothing: the earlier plan stands, so go to
    "The end".
 3. Copy the newest `build-plan`, as "Copy the newest version" lists, when the work item has

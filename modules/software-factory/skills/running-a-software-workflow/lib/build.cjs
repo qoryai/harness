@@ -8,8 +8,13 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { ANOTHER, TITLE } = require('./ac-question.cjs');
 const { FORMATS } = require('./result-readers.cjs');
 const { SCHEMAS } = require('./template.cjs');
+
+const dueQuestions = require('./due-questions.cjs');
+
+const { LOCK_OPTIONS, NEWER_OPTIONS } = dueQuestions;
 
 module.exports = (lib) => {
   const {
@@ -18,6 +23,8 @@ module.exports = (lib) => {
     COMMAND_COLUMNS, checkoutFiles, placeholders, plainLine, rowNumbers, sharedFile,
     testFiles, testsRule, testKinds, pathKinds,
   } = lib;
+  // The record of the questions that a check asks for (lib/due-questions.cjs).
+  const due = dueQuestions(lib);
 
   // A full commit id, as qory's branch format has it: 40 or 64 lower-case hexadecimal digits.
   const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
@@ -468,16 +475,23 @@ module.exports = (lib) => {
     }
   }
 
-  // answered returns the ids of the criteria with an answered question in the newest version
-  // of the questions, whose answer is later than since, a time in milliseconds. A question
-  // counts when its `about` is the item of the type acceptance-criteria and the name main, its
-  // `state` is answered and its `answer.at` parses as a time later than since. It reads the
-  // stored version, never a draft at the top of the artifact folder, which an agent can write.
-  // The time of an answer can be trusted: the questions store of Qory Apiary does not accept
-  // a run's write of an `answer` or its `answer.at` (a new question arrives open or decided,
-  // and an added, changed or removed `answer` of a known question fails with `answer_changed`),
-  // so only a member's answer has one, and the server sets its time.
-  function answered(context, since) {
+  // answered returns { has(id) }: whether the criterion id has an answered question in the
+  // newest version of the questions, whose answer is later than since, a time in milliseconds,
+  // and whose pick changes, withdraws or keeps that criterion. A question counts when its
+  // `about` is the type acceptance-criteria and the name main, its `state` is answered, and its
+  // `answer.at` parses as a time later than since. A question with an item counts for its item
+  // when the pick is "Change AC-N" or "Withdraw AC-N", an option with a `proposal`, or an
+  // answer with the member's own note; never "Make it met another way", which asks for a fix
+  // and keeps the criterion as approved, nor another pick with no proposal and no note.
+  // A question with no item and a pick of NEWER_OPTIONS counts for version, { entry, hashes }:
+  // entry is the entry of index.json of the version, or null for the draft of a push, and
+  // hashes its criterionHashes (newerCovers). With no version, it counts for none.
+  // It reads the stored version, never a draft at the top of the artifact folder, which an
+  // agent can write. The time of an answer can be trusted: the questions store of Qory Apiary
+  // does not accept a run's write of an `answer` or its `answer.at` (a new question arrives open
+  // or decided, and an added, changed or removed `answer` of a known question fails with
+  // `answer_changed`), so only a member's answer has one, and the server sets its time.
+  function answered(context, since, version = null) {
     const found = context.newest('questions', 'questions.json');
     let list = [];
     try {
@@ -486,16 +500,104 @@ module.exports = (lib) => {
     } catch {
       list = [];
     }
-    return new Set(list.filter((one) => one.state === 'answered' && isObject(one.answer) &&
+    const given = list.filter((one) => one.state === 'answered' && isObject(one.answer) &&
       isObject(one.about) && one.about.type === 'acceptance-criteria' &&
-      one.about.name === 'main' && timeOf(one.answer.at) > since).map((one) => one.about.item));
+      one.about.name === 'main' && timeOf(one.answer.at) > since);
+    const covers = version === null ? [] : given.filter((one) => one.about.item === undefined &&
+      NEWER_OPTIONS.includes(one.answer.option)).map((one) => newerCovers(context, one, version));
+    const ids = new Set(given.filter((one) => typeof one.about.item === 'string' && picks(one))
+      .map((one) => one.about.item));
+    return { has: (id) => ids.has(id) || covers.some((cover) => cover(id)) };
+  }
+
+  // picks returns whether the answer of question changes, withdraws or keeps the criterion of
+  // its item, as answered counts it.
+  function picks(question) {
+    const { option, note } = question.answer;
+    if (option === ANOTHER) return false;
+    if (typeof note === 'string' && note.trim() !== '') return true;
+    if (typeof option !== 'string') return false;
+    if (TITLE.test(option)) return true;
+    const options = Array.isArray(question.options) ? question.options.filter(isObject) : [];
+    const picked = options.find((one) => one.title === option);
+    return Boolean(picked) && typeof picked.proposal === 'string' && picked.proposal.trim() !== '';
+  }
+
+  // The second of a time, as the answer and the note of the answer have it.
+  const secondOf = (at) => Math.floor(timeOf(at) / 1000);
+
+  // newerCovers returns a function of an id: whether question, answered with one of
+  // NEWER_OPTIONS, counts for that criterion of version, { entry, hashes }. It counts only for
+  // the version that links the answer, a `decision` of an answer whose `decision_at` has the
+  // second of the answer, and only with the criteria that the question named:
+  // - "Use the newer criteria", for a linked version with the criteria of the newest version
+  //   stored before the answer, which the question was about. The draft of a push gets nothing
+  //   from it: the push of that version changes nothing.
+  // - "Keep the approved criteria", for a linked version and for a draft, with the criteria of
+  //   version <M> of "after the approved version <M>." in the context of the question.
+  // A store that lacks the criteria that the answer compares, such as a push store, which has
+  // the newest criteria version only, counts the ids that the **Why:** paragraph of the
+  // context names, each as AC-N, in place of the compare. The check of points.json holds the
+  // context to the version and the ids that the check of the question recorded
+  // (lib/due-questions.cjs).
+  // shortcut: with no file of version <M> and no lock that records its hashes, Keep counts the
+  // named ids, so a push can count a change of a named criterion that a check would refuse;
+  // replace it when a push store has the version that an answer names.
+  function newerCovers(context, question, version) {
+    const { entry, hashes } = version;
+    const { option, at } = question.answer;
+    const text = typeof question.context === 'string' ? question.context : '';
+    const links = entry !== null && typeof entry.decision === 'string' &&
+      ANSWER.test(entry.decision) && secondOf(entry.decision_at) === secondOf(at);
+    const none = () => false;
+    let compared = null;
+    if (option === NEWER_OPTIONS[0]) {
+      if (!links) return none;
+      const before = countedOf(context, 'acceptance-criteria').filter((one) =>
+        one.number < entry.number && timeOf(one.at) <= timeOf(at));
+      if (!before.length) return none;
+      compared = hashesOf(context, Math.max(...before.map((one) => one.number)));
+    } else {
+      if (entry !== null && !links) return none;
+      const named = /after the approved version ([1-9][0-9]*)\./.exec(text);
+      if (!named) return none;
+      compared = hashesOf(context, Number(named[1]));
+    }
+    if (compared !== null) return sameHashes(compared, hashes) ? () => true : none;
+    const why = text.split(/\n[ \t]*\n/).find((part) => part.trimStart().startsWith('**Why:**'));
+    const ids = new Set([...(why || '').matchAll(/\bAC-([1-9][0-9]*)(?![0-9])/g)]
+      .map((found) => `ac-${found[1]}`));
+    return (id) => ids.has(id);
+  }
+
+  // sameHashes returns whether two objects of criterionHashes have the same criteria.
+  const sameHashes = (a, b) => isObject(a) && isObject(b) &&
+    Object.keys(a).length === Object.keys(b).length &&
+    Object.keys(a).every((id) => b[id] === a[id]);
+
+  // hashesOf returns the criterionHashes of criteria version number: from its file in the
+  // store, else from a lock that locks it and records them, else null.
+  function hashesOf(context, number) {
+    const file = criteriaFile(context, number);
+    if (file !== null) {
+      return criterionHashes(readFile(file, `acceptance-criteria version ${number}`)
+        .replace(/\r\n?/g, '\n'));
+    }
+    for (const lock of liveLocks(context)) {
+      const doc = lockDoc(context, lock.number);
+      const recorded = doc && isObject(doc.criteria) && doc.criteria.version === number
+        ? doc.criteria[CRITERIA_HASHES] : null;
+      if (isObject(recorded) && Object.keys(recorded).length) return recorded;
+    }
+    return null;
   }
 
   // bound returns { reason, command } when the question rule does not pass the answer that
   // links version, or null when the rule passes. command is the pull that fixes a store that
   // lacks what the rule reads, in a check or end --offline, or null (a push cannot pull).
   // Every live criterion that the version changes or removes since the lock `last`, a Demo
-  // criterion too, needs an answered question about it, with an answer later than that lock.
+  // criterion too, needs an answered question about it, with an answer later than that lock
+  // whose pick changes, withdraws or keeps it, as answered reads it.
   // The lock records the hash of each live criterion of the version that it locks
   // (`criteria.sha256`), so the rule needs no older criteria text, which a push store
   // lacks: an id whose recorded hash differs from the hash in version, or that is no
@@ -556,11 +658,11 @@ module.exports = (lib) => {
         'lacks the questions, so which questions have an answer is unknown.',
       command: pulls('questions') };
     }
-    const answers = answered(context, last.time);
+    const answers = answered(context, last.time, { entry: version, hashes });
     const open = ids.filter((id) => !answers.has(id));
     if (!open.length) return null;
-    return { reason: `Version ${num(version.number)} changes ${shown(open)}, and no question ` +
-      `about ${open[0]} has an answer after ${lockWords}.`, command: null };
+    return { reason: `Version ${num(version.number)} changes ${shown(open)}, and no answer ` +
+      `after ${lockWords} changes, withdraws or keeps ${open[0]}.`, command: null };
   }
 
   // boundProblem returns the reason of bound, or null.
@@ -758,14 +860,22 @@ module.exports = (lib) => {
   // askAbove returns the line when index.json lists criteria version newest above target:
   // the push gets that version in place of the target, so a check gets the line too. No
   // person stored newest, because the target is the newest version that a person stored, or
-  // the approved version above it. step is the action after it, such as "lock that version".
-  // The first line has the action of the member alone, so that the run can pass it to a member.
-  function askAbove(context, step, target, newest, detail = '') {
+  // the approved version above it. Only a member's answer settles it, so the first line asks
+  // the run for a question, and the next line lists the criteria that newest changes, removes
+  // or adds after target (newerIds), which the question names. A check whose store lacks what
+  // that line reads gets the line to pull it in place of the question. A push has no ids: its
+  // store has only the newest criteria version, it cannot pull, and the run asks after the
+  // check, which comes before each push. step is the action after a pull, such as "lock that
+  // version". With asks false, in the checks of Verify, the first line asks a member for a
+  // request for changes, as before the question: Verify has no run that pushes the version
+  // that an answer picks.
+  function askAbove(context, step, target, newest, detail = '', asks = true) {
     const why = target === approvedNumber(context, 'acceptance-criteria')
       ? `the approved version ${num(target)}` : `version ${num(target)}, which a member wrote`;
     const entry = versionsOf(context.index, 'acceptance-criteria')
       .find((one) => one.number === newest);
     const byRun = Boolean(entry) && isObject(entry.writer) && entry.writer.kind === 'run';
+    const again = context.offline ? 'end' : 'check';
     let because = detail;
     let pull = null;
     if (entry && !byPerson(entry) && linked(entry)) {
@@ -782,15 +892,55 @@ module.exports = (lib) => {
         ? bound(context, entry, before.last) : null;
       if (lacks !== null && lacks.command !== null && lacks.reason === problem) {
         because = lacks.reason;
-        pull = `Run \`qory artifact pull ${lacks.command}\`, then ` +
-          `${context.offline ? 'end' : 'check'} again.`;
+        pull = `Run \`qory artifact pull ${lacks.command}\`, then ${again} again.`;
       }
     }
     const reason = because.replace(/\.$/, '') || (byRun
       ? `the run stored version ${num(newest)} after ${why}`
       : `no member wrote the newer criteria version ${num(newest)}`);
-    return `${pull || 'Ask a member to write the change in a request for changes.'}\n` +
-      `Then ${step}: ${reason}.`;
+    if (!asks) {
+      return `${pull || 'Ask a member to write the change in a request for changes.'}\n` +
+        `Then ${step}: ${reason}.`;
+    }
+    const ids = pull === null && context.mode !== 'push'
+      ? newerIds(context, target, newest) : null;
+    if (pull === null && ids === null && context.mode !== 'push') {
+      const lacking = criteriaFile(context, newest) === null ? newest : target;
+      pull = `Run \`qory artifact pull acceptance-criteria --version ${lacking}\`, then ` +
+        `${again} again.`;
+    }
+    if (pull !== null) return `${pull}\nThen ${step}: ${reason}.`;
+    return [`Ask a question about the newer criteria, changed after version ${num(target)}.`,
+      ...(ids === null ? [] : [`Changed: ${ids.length ? ids.join(', ') : 'none'}.`]),
+      `${reason[0].toUpperCase()}${reason.slice(1)}.`].join('\n');
+  }
+
+  // newerIds returns the ids of the criteria that criteria version newest changes, removes or
+  // adds after version target, in the order of their numbers, or null when the store lacks
+  // what it compares: the file of newest, and the file of target or the hash of each criterion
+  // that the newest lock records when it locks target, as a push store has only the newest
+  // criteria version.
+  function newerIds(context, target, newest) {
+    const hashesAt = (number) => {
+      const file = criteriaFile(context, number);
+      return file === null ? null : criterionHashes(readFile(file,
+        `acceptance-criteria version ${number}`).replace(/\r\n?/g, '\n'));
+    };
+    const after = hashesAt(newest);
+    let before = hashesAt(target);
+    if (before === null) {
+      const locks = liveLocks(context);
+      const doc = locks.length
+        ? lockDoc(context, locks.reduce((a, b) => (b.number > a.number ? b : a)).number) : null;
+      const recorded = doc && isObject(doc.criteria) && doc.criteria.version === target
+        ? doc.criteria[CRITERIA_HASHES] : null;
+      before = isObject(recorded) && Object.keys(recorded).length ? recorded : null;
+    }
+    if (before === null || after === null) return null;
+    const ids = new Set([...changedIds(before, after),
+      ...Object.keys(after).filter((id) => !Object.hasOwn(before, id))]);
+    const order = (id) => Number((/[0-9]+$/.exec(id) || [])[0]);
+    return [...ids].sort((a, b) => order(a) - order(b));
   }
 
   // noCriteria returns the line of a push of what, such as "the build plan", whose store has
@@ -816,6 +966,10 @@ module.exports = (lib) => {
   function criteriaText(run, what) {
     const { context } = run;
     run.did('criteria');
+    // The check of the build plan records the question that its line asks for, and else none
+    // (lib/due-questions.cjs).
+    const plan = what === 'the build plan';
+    if (plan) due.record(context, 'build-plan', []);
     if (!context.index) throw pullAgain(what);
     const target = criteriaTarget(context, what);
     if (target === null) {
@@ -827,7 +981,9 @@ module.exports = (lib) => {
     }
     const newest = newestCriteria(context);
     if (newest !== null && newest > target) {
-      run.find(askAbove(context, `push ${what} again`, target, newest));
+      const line = askAbove(context, `push ${what} again`, target, newest, '', plan);
+      run.find(line);
+      if (plan) due.record(context, 'build-plan', due.fromFindings([line]));
       return null;
     }
     const file = criteriaFile(context, target);
@@ -999,8 +1155,8 @@ module.exports = (lib) => {
     newestNamed, scenarioFile, sectionTitles,
     inOrder, sectionTable, commitLine, verifiedCommit, approvedNumber, approved, num, byPerson,
     versionsOf, countedOf, timeOf, linked, criterionHash, criterionHashes, CRITERIA_HASHES,
-    hashOf, changedIds, criteriaAnswered: answered, liveLocks, pullAgain, criteriaTarget,
-    criteriaReads, criteriaFile, acceptedNumber,
+    hashOf, changedIds, criteriaAnswered: answered, NEWER_OPTIONS, LOCK_OPTIONS, liveLocks,
+    pullAgain, criteriaTarget, criteriaReads, criteriaFile, acceptedNumber,
     newestCriteria, askAbove, noCriteria, linkProblem, lockDoc,
     pullCriteria, criterionList, criterionWords, wrongWords, wrongQuotes, liveIn, criteriaDiff,
     liveCriteria,

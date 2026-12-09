@@ -17,7 +17,11 @@
 // the approved version, a version that a person stored, or one that passed this check at its
 // push. A note of another kind opens nothing, an answer or a Run another round comment
 // (`rc_`) included: a review comment names no criterion. An answered question opens the
-// criterion of its about, when the answer is later than the newest approval of the criteria.
+// criterion of its about, when the answer is later than the newest approval of the criteria
+// and its pick changes, withdraws or keeps the criterion, as criteriaAnswered of lib/build.cjs
+// reads it: "Make it met another way" opens nothing. An answer "Keep the approved criteria"
+// opens a version with the criteria of the approved version that its question names, and
+// "Use the newer criteria" opens nothing: the push of the newer version changes nothing.
 'use strict';
 
 const fs = require('node:fs');
@@ -136,7 +140,8 @@ module.exports = (lib) => {
     const newest = context.history('acceptance-criteria', 'acceptance-criteria.json');
     if (!newest) return;
     const before = lib.criterionHashes(newest.text.replace(/\r\n?/g, '\n'));
-    const changed = lib.changedIds(before, lib.criterionHashes(text.replace(/\r\n?/g, '\n')));
+    const hashes = lib.criterionHashes(text.replace(/\r\n?/g, '\n'));
+    const changed = lib.changedIds(before, hashes);
     if (!changed.length) return;
     if (!push) {
       read = fromShow(context);
@@ -157,7 +162,8 @@ module.exports = (lib) => {
         'criteria a member answered.');
       return;
     }
-    const answers = lib.criteriaAnswered(context, approvedSince(context));
+    const answers = lib.criteriaAnswered(context, approvedSince(context),
+      { entry: null, hashes });
     open = open.filter((id) => !answers.has(id));
     if (!open.length) return;
     const them = open.length === 1 ? 'it' : 'them';

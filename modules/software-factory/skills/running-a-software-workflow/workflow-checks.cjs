@@ -126,6 +126,7 @@ function workflowChecks(core) {
   const blocked = require('./lib/blocked-criterion.cjs')(lib);
   Object.assign(lib, { blockedCriteria: blocked.blocked });
   const acQuestion = require('./lib/ac-question.cjs')(lib);
+  const dueQuestions = require('./lib/due-questions.cjs')(lib);
   const uncommitted = require('./lib/uncommitted.cjs')(lib).end;
   const feedback = require('./types/feedback.cjs')(lib);
   const preflight = require('./lib/preflight.cjs')(lib);
@@ -225,7 +226,8 @@ function workflowChecks(core) {
       return trackedFiles(cwd, env);
     },
     // The checks at the end of a Build session: no change outside a commit, no Blocked: line
-    // on a criterion or an answer without points.json, and in every session, no inputs.json or
+    // on a criterion or an answer and no question that a check asked for
+    // (lib/due-questions.cjs) without points.json, and in every session, no inputs.json or
     // qory.key_shapes that cannot be used, since then no scan for keys can run. With that
     // finding, the check of the changes outside a commit does not run: it shows their paths
     // only with the key shapes of the deployment.
@@ -234,12 +236,15 @@ function workflowChecks(core) {
     inputs: withIo((io) => runLists.homeProblem(io.env)),
     end: withIo((io) => {
       const keys = keyShapesEnd(io);
-      return [...(keys.length ? [] : uncommitted(io)), ...blocked.end(io), ...keys];
+      return [...(keys.length ? [] : uncommitted(io)), ...blocked.end(io),
+        ...dueQuestions.end(io), ...keys];
     }),
-    // The rule of points.json: an answer point for each criterion and each answer with a
+    // The rules of points.json: an answer point for each criterion and each answer with a
     // Blocked: line, or a run_again point of a failed push, which it checks by a pull of the
-    // questions in a run. It reads no list of the run, so it binds no home.
-    points: [(run, list, context) => blocked.points(run, list, context, acQuestion)],
+    // questions in a run, and an answer point for each question that a check asked for. They
+    // read no list of the run, so they bind no home.
+    points: [(run, list, context) => blocked.points(run, list, context, acQuestion),
+      (run, list, context) => dueQuestions.points(run, list, context, acQuestion)],
     // The record of the track at the end of a report of proposal-reviewer, which the report
     // check reads for an agent whose Expected output has the line "Track read:".
     records: [{

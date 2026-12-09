@@ -57,7 +57,7 @@ nothing. In a stage with `shared_run: true`, each session counts from its start.
 
 With no such feedback, Qory Apiary passes over the loop and counts no round.
 `triage-review` records `passed` and the sequence goes on
-(`skills/workflow-triage-review/SKILL.md:59`, `:106`), or it ends with `escalate` and its
+(`skills/workflow-triage-review/SKILL.md:59`, `:107`), or it ends with `escalate` and its
 points, as "Failures" of `running-a-workflow` lists
 (`skills/workflow-triage-review/SKILL.md:12`).
 The session records no `changes-requested`: in a loop of 1 round, that verdict or a run
@@ -70,6 +70,50 @@ again:
   the sequence again at its first entry, round 1.
 - A plain answer to a run's question starts the same workflow again as the loop's next
   round, also after the loop's 1 round.
+
+### Questions on the acceptance criteria
+
+A choice that only a member can make on the acceptance criteria is a question on the work
+item, and the run ends with `escalate`:
+
+- A locked check that must change: after a lock is stored, the build plan's new test command
+  makes a check pass or give no result, or the checks of a criterion differ from the locked
+  ones. `lock` prints one line per criterion, and the run asks one question per criterion:
+  change the criterion, make it met another way, or withdraw it
+  (`skills/workflow-write-acceptance-checks/SKILL.md`, "A locked check that must change").
+- A criterion reworded in a version that counts: its locked check stays when
+  `check-reviewer` finds that it still tests the new words, else the writer writes a new
+  check. Only words that no check can test end in the question per criterion above.
+- Criteria newer than the version that counts: a check or `lock` lists the criteria that
+  changed, also a reworded criterion whose check is the locked one, and the run asks one
+  question for the work item, before any question per criterion: use the newer criteria or keep
+  the approved ones (`skills/running-a-software-workflow/SKILL.md`, "Criteria newer than the
+  approved ones"). triage-review pushes the version that the answer picks, linked to the
+  answer: the newest version, or the approved version that the question names, again. The
+  checks of Verify ask a member for a request for changes, as before.
+- A change of the lock: a new lock keeps the locked checks and changes their commit, a file
+  that they use or the setup they run in. The run asks one question: lock again with the
+  change, or undo it (`skills/workflow-write-acceptance-checks/SKILL.md`, "A change of the
+  lock"). triage-review pushes the criteria again, linked to an answer "Lock again with the
+  change", so a new lock opens; "Undo the change" is a fix point for implement-changes. A
+  lock whose command or format differs from the build plan gets a line for the session, and a
+  lock that changes nothing a line to keep the stored lock.
+
+`check points` needs an `answer` point on each such question, and the end check stops a session
+that ends without one: the checks record the questions in `.reports/questions/`, by session
+(`skills/running-a-software-workflow/lib/due-questions.cjs`). A question on newer criteria must
+name the approved version and each changed criterion that the check recorded. A lock with no
+build plan, and a run of a kept check that cannot start, still end with a `run_again` point. A
+push whose store lacks the newest lock fails for the person who runs Qory.
+
+A linked criteria version counts after a lock only when each criterion that it changes has
+an answer after that lock that changes or withdraws it, picks an option with a proposal, or
+has the member's own note. "Make it met another way" asks for a fix, so it lets no change of
+its criterion count. An answer to the question on newer criteria counts only for the version
+linked to it, and only with the criteria that the question named
+(`skills/running-a-software-workflow/lib/build.cjs`, `answered`). In a stage whose criteria
+are locked, the push check of the criteria reads the same answers
+(`skills/running-a-software-workflow/lib/criteria-limit.cjs`).
 
 ### Outputs and the gate
 

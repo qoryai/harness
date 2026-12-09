@@ -2003,9 +2003,25 @@ test('lock refuses a locked path that is a folder', () => {
 test('lock pushes nothing when the check of the draft finds something', () => {
   const root = stored(artifacts(), 1, LOCK, { at: LOCKED });
   const result = lock(root, working(), SECOND);
-  exitsWith(result, 1, /^Ask a member to write the change in a request for changes/);
+  exitsWith(result, 1, /^Ask a question about ac-4: the build plan needs other checks of it\.$/);
   assert.match(result.lines.at(-1), /^Locked nothing: Checked acceptance-lock/);
   assert.deepEqual(result.calls, []);
+  // The check records the question, which check points and the end check read, and a check
+  // that asks for none removes the record.
+  const record = path.join(root, '.reports', 'questions', '0', 'acceptance-lock.json');
+  assert.deepEqual(readJson(record), [{ kind: 'criterion', item: 'ac-4' }]);
+  writeJson(path.join(root, 'acceptance-lock.json'), LOCK);
+  exitsWith(call({ cwd: tmp, artifacts: [root] }, ['check', 'acceptance-lock',
+    path.join(root, 'acceptance-lock.json')]), 0);
+  assert.equal(fs.existsSync(record), false);
+  // In session 2 of a run, the record is that session's.
+  writeJson(path.join(root, 'acceptance-lock.json'), SECOND);
+  const inRun = fakeQory({ run: true });
+  exitsWith(call({ cwd: tmp, artifacts: [root], env: { ...inRun.env, QORY_SESSION: '2' } },
+    ['check', 'acceptance-lock', path.join(root, 'acceptance-lock.json')]), 1);
+  assert.deepEqual(readJson(path.join(root, '.reports', 'questions', '2',
+    'acceptance-lock.json')), [{ kind: 'criterion', item: 'ac-4' }]);
+  assert.equal(fs.existsSync(record), false);
 });
 
 test('lock exits 1 with the findings of qory when the push check refuses the lock', () => {
@@ -2948,25 +2964,44 @@ test('check with no --inputs in a run reads the plan of the artifact folder', ()
   const result = call({ cwd: tmp, artifacts: [root], env: inRun.env },
     ['check', 'acceptance-lock', file]);
   exitsWith(result, 0);
-  // A command that the artifact folder's plan does not build is a second lock there.
+  // A command that the artifact folder's plan does not build is the session's to fix: lock
+  // writes each command from the plan, and no member is asked.
   relock.checks[0].command = `pnpm vitest ${CHECK_PATH}`;
   writeJson(file, relock);
   const other = call({ cwd: tmp, artifacts: [root], env: inRun.env },
     ['check', 'acceptance-lock', file]);
   exitsWith(other, 1);
-  assert.equal(other.lines[0], ASK);
+  assert.equal(other.lines[0], 'Set the command of the check of ac-4 to the command on the ' +
+    'next line, then lock again.');
 });
 
-// ASK is the first line of the finding when only a member's upload of a newer criteria version
-// opens a new lock, and THEN starts its second line.
+// LOCK_QUESTION starts the first line of a lock that changes the lock outside its checks.
+const LOCK_QUESTION = 'Ask a question about the lock: the new lock changes ';
+
+// ASK is the first line of the finding when no criterion's checks differ from those of the
+// newest lock, and only a member's decision opens a new lock, and THEN starts its second line.
 const ASK = 'Ask a member to write the change in a request for changes.';
 const THEN = '  Then lock that version';
+
+// SECOND_CHECK is the finding of a second lock whose check of ac-4 differs from the check that
+// acceptance-lock version lock has: a question about ac-4, with the path and the command of
+// the locked check.
+const secondCheck = (lock, command = `npm test -- ${CHECK_PATH}`) => [
+  'Ask a question about ac-4: the build plan needs other checks of it.',
+  `  Path: "${CHECK_PATH}"`, `  Command: ${command}`,
+  `  Result: the lock has another check of it.`];
+
+// newer returns the lines of a lock when index.json lists a criteria version above target: the
+// question about the newer criteria, the criteria that changed, and reason. A push, with
+// pushed set, has no line "Changed:": its store has only the newest criteria version.
+const newer = (target, changed, reason, pushed = false) => [
+  `Ask a question about the newer criteria, changed after version ${target}.`,
+  ...(pushed ? [] : [`  Changed: ${changed}.`]), `  ${reason}`];
 
 test('the push of a second lock for the same approval is refused', () => {
   for (const result of both(() => stored(artifacts(), 1, LOCK), SECOND)) {
     assert.equal(result.status, 1, result.out);
-    assert.deepEqual(result.lines.slice(0, -1), [ASK, `${THEN}: acceptance-lock version 1 already ` +
-      'locks criteria version 1.']);
+    assert.deepEqual(result.lines.slice(0, -1), secondCheck(1));
   }
   // The same lock again is the stored lock, not a second one.
   for (const result of both(() => stored(artifacts(), 1, LOCK), LOCK)) {
@@ -3022,14 +3057,25 @@ test('lock writes each command from the build plan; a lock new only in commands 
   const green = planAs(stored(artifacts(), 1, LOCK), exitRow(0));
   const passed = lock(green, work, clone(LOCK));
   exitsWith(passed, 1);
-  // A member decides it, as for a relock that changes more than its commands.
-  assert.deepEqual(passed.lines.slice(0, 2), ['Ask a member to write the change in a request ' +
-    'for changes.', '  In that request, change ac-4, so that its check is written again: ' +
-    `"${CHECK_PATH}" passed with the command of its targeted row, so it proves nothing.`]);
-  assert.match(passed.lines[2],
+  // A member decides it in a question about ac-4, as for a relock that changes more than its
+  // commands.
+  assert.deepEqual(passed.lines.slice(0, 4), ['Ask a question about ac-4: its locked check ' +
+    'passed with the plan\'s new command.', `  Path: "${CHECK_PATH}"`,
+  `  Command: node exit-runner.js 0 ${CHECK_PATH}`, '  Result: it passed.']);
+  assert.match(passed.lines[4],
     /^ {2}The output and the record are in \.reports\/runs\/, as \S+\.$/);
   assert.equal(passed.lines.at(-1), 'Locked nothing: 1 finding on the draft.');
   assert.deepEqual(readJson(path.join(green, 'acceptance-lock.json')), LOCK);
+  // With a new command whose run ends on a signal, the check gives no result: the same
+  // question.
+  fs.writeFileSync(path.join(work, 'kill-runner.js'), "process.kill(process.pid, 'SIGKILL');\n");
+  const killed = planAs(stored(artifacts(), 1, LOCK), PLAN.replace('`npm test --`',
+    '`node kill-runner.js`'));
+  const none = lock(killed, work, clone(LOCK));
+  exitsWith(none, 1);
+  assert.deepEqual(none.lines.slice(0, 4), ['Ask a question about ac-4: its locked check ' +
+    'gave no result with the plan\'s new command.', `  Path: "${CHECK_PATH}"`,
+  `  Command: node kill-runner.js ${CHECK_PATH}`, '  Result: it ran, and the run has no exit.']);
   // With a new command that fails with 2, the lock takes failed_with 2.
   const other = planAs(stored(artifacts(), 1, LOCK), exitRow(2));
   const two = lock(other, work, clone(LOCK));
@@ -3055,7 +3101,7 @@ test('lock writes each command from the build plan; a lock new only in commands 
   kept.checks[0].failed_with = 2;
   const same = pushed(kept, { root, plan: PLAN });
   exitsWith(same, 1);
-  assert.equal(same.lines[0], ASK);
+  assert.equal(same.lines[0], secondCheck(1)[0]);
   // In a run, lock reads the build plan of qory.start_artifacts only, not the one of the
   // artifact folder. The first lock of a work item shows it, as its check reads no command.
   const first = planAs(artifacts(), vitest);
@@ -3123,8 +3169,10 @@ test('lock asks a member when the run of a kept check whose command changed cann
   const stopped = call({ cwd: work, artifacts: [root], env: inRun.env },
     ['lock', file, '--inputs', inputs]);
   exitsWith(stopped, 1);
-  assert.deepEqual(stopped.lines, [ASK, '  In that request, change ac-4, so that its check ' +
-    `is written again: "${CHECK_PATH}" did not run with the command of its targeted row.`,
+  // A stop is a fault of the setup: the line asks a member for a request for changes, as
+  // before the questions of the lock.
+  assert.deepEqual(stopped.lines, [ASK, '  In that request, change ac-4, so that its ' +
+    `check is written again: "${CHECK_PATH}" did not run with the command of its targeted row.`,
   '  Set command_limits_minutes.targeted_checks in qory.yaml to at most 60.', '  It is 90.',
   'Locked nothing: 1 finding on the draft.']);
   assert.deepEqual(readJson(file), LOCK);
@@ -3149,8 +3197,7 @@ test('a withdrawn lock still counts before a new lock: it opens no second lock',
   const make = () => withdrawn(stored(artifacts(), 1, LOCK), 2);
   for (const result of both(make, SECOND)) {
     assert.equal(result.status, 1, result.out);
-    assert.deepEqual(result.lines.slice(0, -1), [ASK, `${THEN}: acceptance-lock version 1 already ` +
-      'locks criteria version 1.']);
+    assert.deepEqual(result.lines.slice(0, -1), secondCheck(1));
   }
   for (const result of both(make, LOCK)) assert.equal(result.status, 0, result.out);
   // qory mounts version 1, the lock before the withdrawal, in a push store. A push store that
@@ -3179,8 +3226,7 @@ test('a withdrawn lock still counts before a new lock: it opens no second lock',
   const again = () => stored(make(), 3, LOCK, { at: LATEST });
   for (const result of both(again, SECOND)) {
     assert.equal(result.status, 1, result.out);
-    assert.deepEqual(result.lines.slice(0, -1), [ASK, `${THEN}: acceptance-lock version 3 already ` +
-      'locks criteria version 1.']);
+    assert.deepEqual(result.lines.slice(0, -1), secondCheck(3));
   }
 });
 
@@ -3189,18 +3235,20 @@ test('a lock of a cancelled run does not hide the lock before it', () => {
   // The check and a push whose store has version 1 read version 1, and agree.
   const make = () => stored(stored(artifacts(), 1, LOCK), 2, LOCK,
     { cancelled: true, at: LATER });
-  const second = [ASK, `${THEN}: acceptance-lock version 1 already locks criteria version 1.`];
+  const second = secondCheck(1);
   for (const result of both(make, SECOND)) {
     assert.equal(result.status, 1, result.out);
     assert.deepEqual(result.lines.slice(0, -1), second);
   }
   for (const result of both(make, LOCK)) assert.equal(result.status, 0, result.out);
   // A push store with only version 2 cannot show the criteria version of version 1, so the
-  // push opens no lock by the approval, and cannot tell that the lock is version 1 again.
+  // push opens no lock by the approval, and cannot tell that the lock is version 1 again, nor
+  // which checks differ from it: a fault for the person who runs Qory.
   const [, pushed] = both(make, SECOND, true);
   assert.equal(pushed.status, 1, pushed.out);
-  assert.deepEqual(pushed.lines.slice(0, -1), [ASK, `${THEN}: no member wrote criteria ` +
-    'after acceptance-lock version 1, the lock that counts.']);
+  assert.deepEqual(pushed.lines.slice(0, -1), ['Push again; if it fails again, tell the person ' +
+    'who runs Qory.', '  Qory lacks acceptance-lock version 1, so the push cannot ' +
+    'tell which checks are locked.']);
   // A push store by number that also has version 1 reads version 1, as the check does.
   const root = make();
   const store = pushStore(root, true);
@@ -3725,12 +3773,18 @@ function linkedRoot({ decision = 'gd_1', decisionAt = LATEST, lockAt = LOCKED, e
 }
 
 // refused asserts that the check and the push of doc, on the folders that make returns, exit
-// with 1 and print the line of ask, then the second line, then the last line.
+// with 1 and print the question about the newer criteria, then the reason second, then the
+// last line. The check lists the changed criteria between them; a push cannot.
 function refused(make, doc, second) {
-  for (const result of both(make, doc)) {
+  both(make, doc).forEach((result, place) => {
     assert.equal(result.status, 1, result.out);
-    assert.deepEqual(result.lines.slice(0, -1), [ASK, `${THEN}: ${second}`]);
-  }
+    const lines = result.lines.slice(0, -1);
+    assert.match(lines[0],
+      /^Ask a question about the newer criteria, changed after version [0-9]+\.$/, result.out);
+    if (place === 0) assert.match(lines[1], /^ {2}Changed: .+\.$/, result.out);
+    assert.deepEqual(lines.slice(place === 0 ? 2 : 1),
+      [`  ${second[0].toUpperCase()}${second.slice(1)}`], result.out);
+  });
 }
 
 // answerRefused asserts that the check and the push of doc refuse with the second line: the
@@ -3758,15 +3812,20 @@ test('a version that a note of any free-text kind links opens a lock after the n
 test('a note that is not later than the newest lock opens no lock, and the line has both times', () => {
   const second = (note, lock) => `Version 2 is linked to a note from ${note}, and ` +
     `acceptance-lock version 1 is from ${lock}.`;
-  // The note is earlier than the lock, or at the same time.
+  // The note is earlier than the lock, or at the same time. Version 2 is older than the lock,
+  // so it is the target, and no lock of it opens: the run asks the question about the newer
+  // criteria, with the reason of the note.
   for (const note of [BEFORE_ALL, LATEST]) {
     refused(() => linkedRoot({ decisionAt: note, lockAt: LATEST }), docFor(2),
       second(note, LATEST));
   }
   // The same note after the lock that it opened: the lock of version 2 is newer than the note.
   const make = () => stored(linkedRoot(), 2, docFor(2), { at: AFTER_ALL });
-  refused(make, { ...docFor(2), checks: [{ ...docFor(2).checks[0], failed_with: 2 }] },
-    'acceptance-lock version 2 already locks criteria version 2.');
+  for (const result of both(make, { ...docFor(2), checks: [{ ...docFor(2).checks[0],
+    failed_with: 2 }] })) {
+    assert.equal(result.status, 1, result.out);
+    assert.deepEqual(result.lines.slice(0, -1), secondCheck(2), result.out);
+  }
   // A time that does not parse is refused, in the note and in the lock.
   refused(() => linkedRoot({ decisionAt: 'not a time', lockAt: LATEST }), docFor(2),
     'the run stored version 2 after the approved version 1.');
@@ -3798,7 +3857,7 @@ test('a cancelled or withdrawn version that a note links counts for nothing', ()
     for (const result of both(make, docFor(2))) {
       assert.equal(result.status, 1, result.out);
       assert.ok(result.lines[0].startsWith('Set /criteria/version of acceptance-lock.json to 1.') ||
-        result.lines[0].startsWith('Ask a member'), result.out);
+        result.lines[0].startsWith('Ask a question about the newer criteria'), result.out);
     }
   }
 });
@@ -3835,9 +3894,11 @@ function questionsVersion(root, number, questions) {
   return root;
 }
 
-// answered returns a question about the criterion item, answered at time.
+// answered returns a question about the criterion item, answered at time with the option A,
+// which has a proposal.
 const answered = (item, at, extra = {}) => ({ id: `q-${item}`, question: 'Which change?',
   about: { type: 'acceptance-criteria', name: 'main', item }, state: 'answered',
+  options: [{ title: 'A', explanation: 'The change.', proposal: 'The changed criterion.' }],
   answer: { option: 'A', by: { name: 'Sam Example' }, at }, ...extra });
 
 test('an answer that changes a criterion needs an answered question about it after the lock', () => {
@@ -3847,8 +3908,8 @@ test('an answer that changes a criterion needs an answered question about it aft
     const root = linkedRoot({ decision: 'an_1', edit });
     return questions.length ? questionsVersion(root, 1, questions) : root;
   };
-  const why = 'Version 2 changes ac-4, and no question about ac-4 has an answer after ' +
-    'acceptance-lock version 1.';
+  const why = 'Version 2 changes ac-4, and no answer after acceptance-lock ' +
+    'version 1 changes, withdraws or keeps ac-4.';
   // No question, a question about another criterion, one that is not answered, one answered
   // before the lock or at its time: the answer binds nothing.
   answerRefused(make(), doc, why);
@@ -3873,7 +3934,40 @@ test('an answer that changes a criterion needs an answered question about it aft
   writeJson(file, doc);
   const checked = call({ cwd: tmp, artifacts: [root] }, ['check', 'acceptance-lock', file]);
   assert.equal(checked.status, 1, checked.out);
-  assert.equal(checked.lines[1], `${THEN}: ${why}`);
+  assert.equal(checked.lines[2], `  ${why}`);
+});
+
+test('an answer that locks the checks again opens a lock with the change', () => {
+  // The question about a change of the lock, answered "Lock again with the change" after lock 1,
+  // and the target pushed again, linked to the answer, as triage-review does.
+  const lockAnswer = { id: 'q-lock', question: 'Lock the acceptance checks again with this ' +
+    'change?', about: { type: 'acceptance-lock', name: 'main' }, state: 'answered',
+  context: '**Why:** The acceptance checks are locked, and the new lock changes the commit of ' +
+    'the checks.', options: [{ title: 'Lock again with the change', explanation: 'The checks run ' +
+    'with the change.' }, { title: 'Undo the change', explanation: 'Build undoes the change.' }],
+  answer: { option: 'Lock again with the change', by: { name: 'Sam Example' }, at: LATEST } };
+  const make = () => questionsVersion(linkedRoot({ decision: 'an_1' }), 1, [lockAnswer]);
+  // The commit, the start commit and a file that the checks use change.
+  const commit = docFor(2);
+  commit.commit = 'c'.repeat(40);
+  answerPasses(make, commit);
+  const start = docFor(2);
+  start.start_commit = 'd'.repeat(40);
+  answerPasses(make, start);
+  // A file that the checks use keeps its bytes at its path: a changed one gets a new path,
+  // which the writer gives it when the check asks, and the new lock opens with both.
+  const support = docFor(2);
+  support.support[0].sha256 = sha('other');
+  assert.match(both(make, support)[0].lines[0], /^Give the changed support file a new path/);
+  support.support = [clone(LOCK.support[0]), { path: 'checks/check-2.config.js',
+    sha256: sha('other') }];
+  answerPasses(make, support);
+  // With no version linked to the answer, the same change is a question about the lock.
+  const without = () => stored(artifacts(), 1, docFor(1), { at: LOCKED });
+  for (const result of both(without, Object.assign(docFor(1), { commit: 'c'.repeat(40) }))) {
+    assert.equal(result.status, 1, result.out);
+    assert.equal(result.lines[0], `${LOCK_QUESTION}the commit of the checks.`, result.out);
+  }
 });
 
 test('an answer needs no question for an unchanged or an added criterion, and one for a removed one', () => {
@@ -3897,10 +3991,10 @@ test('an answer needs no question for an unchanged or an added criterion, and on
     return questions.length ? questionsVersion(made, 1, questions) : made;
   };
   // ac-2 changes from a Demo to Tests, and ac-4 is removed: both are bound.
-  answerRefused(root(), gone, 'Version 2 changes ac-2, ac-4, and no question about ac-2 has ' +
-    'an answer after acceptance-lock version 1.');
-  answerRefused(root(answered('ac-4', LATER)), gone, 'Version 2 changes ac-2, and no ' +
-    'question about ac-2 has an answer after acceptance-lock version 1.');
+  answerRefused(root(), gone, 'Version 2 changes ac-2, ac-4, and no answer after ' +
+    'acceptance-lock version 1 changes, withdraws or keeps ac-2.');
+  answerRefused(root(answered('ac-4', LATER)), gone, 'Version 2 changes ac-2, and no answer ' +
+    'after acceptance-lock version 1 changes, withdraws or keeps ac-2.');
   answerPasses(root(answered('ac-2', LATER), answered('ac-4', LATER)), gone);
 });
 
@@ -3914,11 +4008,11 @@ test('a lock without the hash record needs an answer for every criterion, and fr
       { at: LATER, decision: 'an_1', decision_at: LATEST });
     return questions.length ? questionsVersion(root, 1, questions) : root;
   };
-  answerRefused(make(), docFor(2), 'Version 2 changes ac-1, ac-2, ac-3 and more, and no ' +
-    'question about ac-1 has an answer after acceptance-lock version 1.');
+  answerRefused(make(), docFor(2), 'Version 2 changes ac-1, ac-2, ac-3 and more, and no answer ' +
+    'after acceptance-lock version 1 changes, withdraws or keeps ac-1.');
   const some = ['ac-1', 'ac-2', 'ac-3'].map((id) => answered(id, LATER));
-  answerRefused(make(...some), docFor(2), 'Version 2 changes ac-4, and no question about ac-4 ' +
-    'has an answer after acceptance-lock version 1.');
+  answerRefused(make(...some), docFor(2), 'Version 2 changes ac-4, and no answer ' +
+    'after acceptance-lock version 1 changes, withdraws or keeps ac-4.');
   answerPasses(make(...some, answered('ac-4', LATER)), docFor(2));
   // A free-text note can contain any change, and binds no criterion.
   for (const result of both(() => linkedRoot({ decision: 'gd_1', edit: REWORDED }),
@@ -3934,13 +4028,14 @@ test('a push binds a changed or removed criterion with the hashes that the lock 
     const root = linkedRoot({ decision: 'an_1', edit });
     return questions.length ? questionsVersion(root, 1, questions) : root;
   };
-  const why = 'Version 2 changes ac-2, and no question about ac-2 has an answer after ' +
-    'acceptance-lock version 1.';
+  const why = 'Version 2 changes ac-2, and no answer after acceptance-lock ' +
+    'version 1 changes, withdraws or keeps ac-2.';
   const [checked, pushed] = both(make(), docFor(2, edit));
   assert.equal(checked.status, 1, checked.out);
   assert.equal(pushed.status, 1, pushed.out);
-  assert.equal(pushed.lines[1], `${THEN}: ${why}`);
-  assert.equal(pushed.lines[0], ASK);
+  assert.equal(pushed.lines[1], `  ${why}`);
+  assert.equal(pushed.lines[0], 'Ask a question about the newer criteria, changed after ' +
+    'version 1.');
   // The lock of version 1 records the hash of each live criterion, and no text.
   assert.deepEqual(Object.keys(LOCK.criteria.sha256), ['ac-1', 'ac-2', 'ac-3', 'ac-4']);
   answerPasses(make(answered('ac-2', LATER)), docFor(2, edit));
@@ -3978,8 +4073,8 @@ test('a free-text note above the lock frees the answer after it from the questio
   // A note that is not newer than the lock frees nothing.
   const stale = () => criteriaVersion(linkedRoot({ edit: REWORDED, decisionAt: LOCKED }), 3,
     { at: AFTER_ALL, decision: 'an_1', decision_at: AFTER_ALL }, (doc) => REWORDED(doc));
-  answerRefused(stale, docFor(3, REWORDED), 'Version 3 changes ac-4, and no question about ' +
-    'ac-4 has an answer after acceptance-lock version 1.');
+  answerRefused(stale, docFor(3, REWORDED), 'Version 3 changes ac-4, and no answer ' +
+    'after acceptance-lock version 1 changes, withdraws or keeps ac-4.');
 });
 
 test('an answer binds a Demo criterion that the version rewords, removes or re-checks', () => {
@@ -3997,8 +4092,8 @@ test('an answer binds a Demo criterion that the version rewords, removes or re-c
       return questions.length ? questionsVersion(root, 1, questions) : root;
     };
     const doc = docFor(2, edit);
-    answerRefused(make(), doc, 'Version 2 changes ac-2, and no question about ac-2 has an ' +
-      'answer after acceptance-lock version 1.');
+    answerRefused(make(), doc, 'Version 2 changes ac-2, and no answer after acceptance-lock ' +
+      'version 1 changes, withdraws or keeps ac-2.');
     answerPasses(make(answered(demo, LATER)), doc);
   }
 });
@@ -4016,8 +4111,8 @@ test('an answer binds against the lock that counts, not the first lock', () => {
     return questions.length ? questionsVersion(root, 1, questions) : root;
   };
   const doc = docFor(3, both3);
-  const why = 'Version 3 changes ac-4, and no question about ac-4 has an answer after ' +
-    'acceptance-lock version 2.';
+  const why = 'Version 3 changes ac-4, and no answer after acceptance-lock ' +
+    'version 2 changes, withdraws or keeps ac-4.';
   answerRefused(make(), doc, why);
   // An answer after lock 1 but before lock 2 binds nothing for lock 2.
   answerRefused(make(answered('ac-4', LATEST)), doc, why);
@@ -4089,8 +4184,8 @@ test('a /criteria/sha256 that is empty or has a value that is no hash counts as 
       { at: LATER, decision: 'an_1', decision_at: LATEST });
     return questions.length ? questionsVersion(root, 1, questions) : root;
   };
-  const why = 'Version 2 changes ac-1, ac-2, ac-3 and more, and no question about ac-1 has an ' +
-    'answer after acceptance-lock version 1.';
+  const why = 'Version 2 changes ac-1, ac-2, ac-3 and more, and no answer ' +
+    'after acceptance-lock version 1 changes, withdraws or keeps ac-1.';
   const every = ['ac-1', 'ac-2', 'ac-3', 'ac-4'].map((id) => answered(id, LATER));
   for (const member of [{}, { ...LOCK.criteria.sha256, 'ac-4': 'not a hash' },
     { ...LOCK.criteria.sha256, 'ac-4': 7 }]) {
@@ -4100,8 +4195,8 @@ test('a /criteria/sha256 that is empty or has a value that is no hash counts as 
   // A check of a criterion that the member lacks counts as changed.
   const partial = { ...LOCK.criteria.sha256 };
   delete partial['ac-4'];
-  answerRefused(make(partial), docFor(2), 'Version 2 changes ac-4, and no question about ' +
-    'ac-4 has an answer after acceptance-lock version 1.');
+  answerRefused(make(partial), docFor(2), 'Version 2 changes ac-4, and no answer ' +
+    'after acceptance-lock version 1 changes, withdraws or keeps ac-4.');
 });
 
 test('a hash record with a key that is a name of Object or has a line break is shown quoted', () => {
@@ -4414,7 +4509,8 @@ test('a lock new only in commands passes only with all four of the relock rule',
     edit(doc);
     for (const result of both(make, doc)) {
       assert.equal(result.status, 1, `${what}: ${result.out}`);
-      assert.equal(result.lines[0], ASK, `${what}: ${result.out}`);
+      assert.equal(result.lines[0], `${LOCK_QUESTION}the setup that the checks run in.`,
+        `${what}: ${result.out}`);
     }
   }
   // Each lock is stopped by the rule that it breaks, with its first line, so that no other
@@ -4429,45 +4525,62 @@ test('a lock new only in commands passes only with all four of the relock rule',
   const version = clone(relock);
   version.criteria.version = 2;
   stopped(version, 'criteria version', 'Set /criteria/version of acceptance-lock.json to 1.');
-  // 2. A check dropped, or a check added, is no relock.
+  // 2. A check dropped, or a check added, is no relock: a member decides on the criterion of
+  // that check in a question.
+  const question = (check) => `Ask a question about ${check.criterion}: the build plan needs ` +
+    'other checks of it.';
   const dropped = clone(relock);
   dropped.checks.pop();
-  stopped(dropped, 'dropped');
+  stopped(dropped, 'dropped', question(relock.checks[1]));
   const added = clone(relock);
   added.checks.push({ ...relock.checks[1], path: 'checks/hours-2.check.ts',
     command: 'npm test -- checks/hours-2.check.ts', sha256: sha('the third check') });
-  stopped(added, 'added');
-  // 3. Any other member that differs is no relock: a hash, a support file, the commit. The
-  // exit of a check whose command changed comes from its run with the new command, so another
-  // failed_with passes; the first test holds the exit of a check whose command stays.
+  stopped(added, 'added', question(relock.checks[1]));
+  // 3. Any other member that differs is no relock: a hash, a support file, the commit. A
+  // changed hash is a question on its criterion; a member outside the checks is a question on
+  // the lock. The exit of a check whose command changed comes from its run with the new command, so
+  // another failed_with passes; the first test holds the exit of a check whose command stays.
   const exit = clone(relock);
   exit.checks[1].failed_with = 2;
   assert.deepEqual(both(make, exit).map((one) => one.status), [0, 0]);
-  for (const [what, edit] of [['sha256', (doc) => { doc.checks[0].sha256 = sha('other'); }],
-    ['support', (doc) => { doc.support[0].sha256 = sha('other'); }],
-    ['commit', (doc) => { doc.commit = 'c'.repeat(40); }]]) {
+  const hash = clone(relock);
+  hash.checks[0].sha256 = sha('other');
+  stopped(hash, 'sha256', question(relock.checks[0]));
+  for (const [what, edit, line] of [['support', (doc) => { doc.support[0].sha256 = sha('other'); },
+    'a file that the checks use.'], ['commit', (doc) => { doc.commit = 'c'.repeat(40); },
+    'the commit of the checks.']]) {
     const doc = clone(relock);
     edit(doc);
-    stopped(doc, what);
+    stopped(doc, what, `${LOCK_QUESTION}${line}`);
   }
-  // 4. A command that the plan does not build is no relock, in the check as in the push.
+  // 4. A command that the plan does not build is no relock, in the check as in the push: the
+  // session sets the command of the plan, and no member is asked.
   const foreign = clone(relock);
   foreign.checks[0].command = `npx other-runner ${foreign.checks[0].path}`;
-  const [checked, pushedToo] = both(make, foreign);
-  assert.equal(checked.status, 1, checked.out);
-  assert.ok(checked.lines.includes(ASK), checked.out);
-  assert.equal(pushedToo.status, 1, pushedToo.out);
+  const command = 'Set the command of the check of ac-4 to the command on the next line, ' +
+    'then lock again.';
+  for (const result of both(make, foreign)) {
+    assert.equal(result.status, 1, result.out);
+    assert.ok(result.lines.includes(command), result.out);
+    assert.ok(!result.lines.some((line) => line.startsWith('Ask a')), result.out);
+  }
   // With no build plan, or a plan with no targeted command, no command is built, so the check
-  // stops the lock as a second lock.
+  // stops the lock as a second lock, with the line of ASK. The first plan of the folder
+  // builds the commands, and its steps differ: a question on the lock.
   const untargeted = PLAN.replace('| targeted | `npm test --` |', '| targeted | none |');
   assert.notEqual(untargeted, PLAN);
-  for (const plan of [null, untargeted]) {
-    const root = relockRoot(old, plan);
+  const none = relockRoot(old, null);
+  fs.rmSync(path.join(none, 'build-plan'), { recursive: true });
+  const index = readJson(path.join(none, 'index.json'));
+  index.artifacts = index.artifacts.filter((one) => one.type !== 'build-plan');
+  writeJson(path.join(none, 'index.json'), index);
+  for (const [root, line] of [[none, ASK], [relockRoot(old, untargeted), ASK],
+    [relockRoot(old, null), `${LOCK_QUESTION}the setup that the checks run in.`]]) {
     const file = path.join(root, 'acceptance-lock.json');
     writeJson(file, relock);
     const result = call({ cwd: tmp, artifacts: [root] }, ['check', 'acceptance-lock', file]);
     assert.equal(result.status, 1, result.out);
-    assert.equal(result.lines[0], ASK, result.out);
+    assert.equal(result.lines[0], line, result.out);
   }
 });
 
@@ -5270,9 +5383,10 @@ test('a relock takes a new install at the push only of a composed row or the set
       ['push', 'acceptance-lock', path.join(files, 'acceptance-lock.json')]);
   };
   const passes = (result) => assert.equal(result.status, 0, result.out);
+  // A relock whose steps the check does not take is a question on the lock.
   const asks = (result) => {
     assert.equal(result.status, 1, result.out);
-    assert.equal(result.lines[0], ASK, result.out);
+    assert.equal(result.lines[0], `${LOCK_QUESTION}the setup that the checks run in.`, result.out);
   };
   // The newest lock has no install, and the relock has the pnpm row that the check computes.
   passes(check(relock));
@@ -5282,6 +5396,32 @@ test('a relock takes a new install at the push only of a composed row or the set
   npm.step_manifest.install[0].command = 'npm ci';
   asks(push(npm));
   passes(push(npm, { install_command: 'npm ci' }));
+  // An answer "Lock again with the change", with the criteria pushed again and linked to it,
+  // opens a lock with the new setup.
+  const answered = (root) => questionsVersion(criteriaVersion(root, 2, { at: LATER,
+    decision: 'an_1', decision_at: LATEST }, TWO), 1, [{ id: 'q-lock', question: 'Lock the ' +
+    'acceptance checks again with this change?', about: { type: 'acceptance-lock',
+    name: 'main' }, state: 'answered', options: [{ title: 'Lock again with the change',
+    explanation: 'The checks run with the change.' }, { title: 'Undo the change',
+    explanation: 'Build undoes the change.' }], answer: { option: 'Lock again with the change',
+    by: { name: 'Sam Example' }, at: LATEST } }]);
+  const setup = clone(npm);
+  setup.criteria.version = 2;
+  // The check of the session's folder, and the push of its store.
+  const folder = answered(relockRoot(old));
+  writeJson(path.join(folder, 'acceptance-lock.json'), setup);
+  passes(call({ cwd: work, artifacts: [folder], install: true },
+    ['check', 'acceptance-lock', path.join(folder, 'acceptance-lock.json')]));
+  // Without the answer, the check asks the question.
+  const unanswered = relockRoot(old);
+  writeJson(path.join(unanswered, 'acceptance-lock.json'), npm);
+  asks(call({ cwd: work, artifacts: [unanswered], install: true },
+    ['check', 'acceptance-lock', path.join(unanswered, 'acceptance-lock.json')]));
+  const store = pushStore(answered(relockRoot(old)));
+  const files = next('files');
+  writeJson(path.join(files, 'acceptance-lock.json'), setup);
+  passes(call({ cwd: store, artifacts: [], install: true },
+    ['push', 'acceptance-lock', path.join(files, 'acceptance-lock.json')]));
   // Minutes over the full-suite limit are not taken.
   const long = clone(relock);
   long.step_manifest.install[0].minutes = 61;
@@ -5350,7 +5490,8 @@ test('a relock keeps the install of the lock, which the check computes again', (
     edit(doc.step_manifest);
     for (const result of results(doc)) {
       assert.equal(result.status, 1, result.out);
-      assert.equal(result.lines[0], ASK, result.out);
+      assert.equal(result.lines[0], `${LOCK_QUESTION}the setup that the checks run in.`,
+        result.out);
     }
   }
 });

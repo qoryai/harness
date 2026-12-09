@@ -97,7 +97,8 @@ checkout is the target also of a run whose input file has no `target`.
    the line "Words of <id>: <words>" with the person's words, and one JSON line
    per group of criterion changes that no version has. Keep `<k>`, the number of lines that
    start with "Fix first:". With 2 or 3, end as "Failures" lists for the checks script.
-   With a JSON line, do "Criterion changes" before step 10.
+   With a line "Push version <N> again with --decision <id>", do "A version to push again"
+   first. With a JSON line, do "Criterion changes" before step 10.
 10. Run `<skill folder>/checks.cjs feedback open` again. With a line "Not asked:", end as
     "Failures" of `running-a-workflow` lists for a step after the push. With a line "Waiting
     for an answer:", or an `answer` point that "Criterion changes" kept, do "Questions with
@@ -208,6 +209,24 @@ sentence of the `item` of the group's first point that has one, as "Stops on the
 `running-a-software-workflow` reads them. With no such point, or for the demo scenarios, its
 text is "The run could not write the change to the <words> that you asked for.", with
 "acceptance criteria" or "demo scenarios" as `<words>`. The point has no `fix`.
+
+## A version to push again
+
+A line "Push version <N> again with --decision <id>" of `feedback points` is an answer that a
+version of the criteria, pushed again and linked to the answer, carries out: to the question
+about newer acceptance criteria, as "Criteria newer than the approved ones" of
+`running-a-software-workflow` lists, `<N>` is the newest version for "Use the newer criteria",
+and the approved version that the question names for "Keep the approved criteria"; to the
+question about a change of the lock, as "A change of the lock" of
+`workflow-write-acceptance-checks` lists, `<N>` is the version that counts for "Lock again with
+the change", so that a new lock opens. For each such line, run `<qory> artifact pull
+acceptance-criteria --version <N>` when the artifact folder lacks
+`<folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json`, then run `<qory> artifact
+push acceptance-criteria <folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json
+--decision <id>`. The version, unchanged, links the answer, so the version counts as the member
+picked. "Push only what changed" does not apply to this push. Then run `<qory> artifact pull`
+and `feedback points` again, and take its JSON lines, such as the demo scenarios of a changed
+Demo criterion, as "Criterion changes" lists.
 
 ## Questions with no answer
 

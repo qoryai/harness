@@ -118,6 +118,24 @@ answer whose text is the title of one of them gets one point of the sort of that
 Sort any other thing that the member asks for in the note beside the option as "The sort"
 lists.
 
+## A pick on newer criteria
+
+Build asks a question about acceptance criteria newer than the approved ones, with the options
+"Use the newer criteria" and "Keep the approved criteria". Its `about` has no `item`. An answer
+whose text is the title of one of them gets no point: the run pushes the criteria version that
+the member picked. List it under "Left out:" with "the run pushes the criteria that the member
+picked". Sort any other thing that the member asks for in the note beside the option as "The
+sort" lists.
+
+## A pick on a change of the lock
+
+Build asks a question about a change of the acceptance lock, with the options "Lock again
+with the change" and "Undo the change". Its `about` is the acceptance lock. An answer "Lock
+again with the change" gets no point: the run pushes the criteria again. List it under "Left
+out:" with "the run pushes the criteria again". An answer "Undo the change" is a `fix`: its
+`change` restores what the context of the question names as changed, so the locked checks
+hold as they were.
+
 ## A question that an earlier run did not push
 
 A line "Not asked: <point>, <question>" is a point of the newest `feedback` whose question is
@@ -192,7 +210,10 @@ Quote a criterion by its first sentence in double quotes, with no id.
 Give no option the title "Change AC-N", "Withdraw AC-N" or "Make it met another way": those
 are the options of the question of Build about a criterion that it cannot meet. Give none
 the title "Add AC-N" or "Undo the screen change" either: those are the options of the
-question of Build about a screen change.
+question of Build about a screen change. Give none the title "Use the newer criteria" or
+"Keep the approved criteria": those are the options of the question about newer criteria.
+Give none the title "Lock again with the change" or "Undo the change" either: those are the
+options of the question about a change of the lock.
 
 ## The fast track
 

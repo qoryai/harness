@@ -216,8 +216,12 @@ those criteria since the newest acceptance lock, and you write checks for the cr
   and add its entry. You may rewrite a file that the newest lock lists as the check of
   these criteria alone, at its path. A helper that another check imports keeps its path and
   its content: for a helper that must change, add a new file at a new path.
+- A criterion of "Changed:" whose check in the newest lock still tests its new words, as
+  they stand, keeps that check: copy its entry as for another criterion, and change no file
+  of it. The check reviewer judges it against the new words.
 
-Your report lists under "Checks:" the entries that you wrote.
+Your report lists under "Checks:" the entries that you wrote, and each check that you kept
+for a changed criterion as `- <id>: <path>; kept from acceptance-lock version <N>`.
 
 When you get a line of `scope` or `lock`, change only the file or the field that the line is
 about. A line that sets `/criteria/version` contains the version to write.

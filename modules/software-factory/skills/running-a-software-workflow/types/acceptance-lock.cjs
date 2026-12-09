@@ -37,6 +37,8 @@ module.exports = (lib) => {
     short, timeOf,
     versionsOf,
   } = lib;
+  // The record of the questions that a check asks for (lib/due-questions.cjs).
+  const due = require('../lib/due-questions.cjs')(lib);
   const { agentOf, homeOf } = require('../lib/roles.cjs')(lib);
   const starts = require('../lib/start.cjs')(lib);
   const { changeRefused } = require('../lib/change-commands.cjs')(lib);
@@ -62,11 +64,18 @@ module.exports = (lib) => {
   const WITHDRAWN = 'Ask a member to approve the criteria again, then lock the checks: the ' +
     'approval is withdrawn.';
 
-  // The action when no lock that a run can write passes: only a person's decision opens a new
-  // lock, such as a change that a member writes in a request for changes. The line after it
-  // starts with the next step.
+  // The action when no lock that a run can write passes, and no criterion's checks differ
+  // from those of the newest lock: only a person's decision opens a new lock, such as a change
+  // that a member writes in a request for changes. The line after it starts with the next step.
   const ASK = 'Ask a member to write the change in a request for changes.\n' +
     'Then lock that version';
+
+  // The start of the line for a criterion whose locked check must change: only a member's
+  // answer to a question about the criterion opens a new lock, and the workflow asks it
+  // (workflow-write-acceptance-checks, "A locked check that must change"). The criterion id
+  // follows, then a colon and the cause. The lines after it are the path, the command and the
+  // result, which the question has as its proof.
+  const QUESTION = 'Ask a question about';
 
   // The index is the run API's (docs/contract/run-api.md of Qory Apiary, "GET artifacts"): each
   // version has `at`, the time it was stored, and `writer`, of kind person for a person's
@@ -257,21 +266,173 @@ module.exports = (lib) => {
       why: () => why(target, all), whyOf: (number) => why(number, all) || '' };
   }
 
-  // ask returns the line for a lock when no lock of the target passes: a member writes a
-  // change in a request for changes. When the newest lock locks version already, the line has
-  // that lock. When a note links the target, the line has the reason that the note opens no
-  // lock. acceptanceLock calls it only when a lock counts: with none, a lock of the target
-  // opens, because the target is the approved version, or a version that is fresh beside no
-  // lock, so a lock at the target passes and any other lock is reachable.
-  function ask(state, version) {
-    const { newest, locks } = state;
-    if (newest.criteria === version && locks.includes(newest)) {
-      return `${ASK}: acceptance-lock version ${num(newest.number)} already locks criteria ` +
-        `version ${num(version)}.`;
+  // ask returns the findings for data, a lock of version, or of the target when version is
+  // null, when no lock of the target passes:
+  // - A push whose store lacks the newest lock gets a fault for the person who runs Qory.
+  // - When the newest lock locks another version, and a note links the target that opens no
+  //   lock, or no note gives a reason and a criterion of the target differs from the one that
+  //   the newest lock locks (criteriaMoved), the version does not count: the finding is the
+  //   question about the newer criteria of askAbove, with the reason of the note, if any.
+  // - Else each criterion whose checks in data differ from those of the newest lock
+  //   (differing) gets one finding of QUESTION, with the path and the command of its locked
+  //   check, or of the new check when the lock has none: only a member opens a new lock.
+  // - Else, when the newest lock locks version, a check whose command or format is not that
+  //   of its targeted row gets the line of commands for the session, which made the draft,
+  //   since lock writes both from the plan; then a
+  //   change of the lock outside its checks (lockChange) gets the finding of QUESTION about
+  //   the lock. With no build plan, the line of ASK stays: a later piece of work decides it.
+  // - Else the draft locks what the newest lock locks: a line for the session to keep that
+  //   lock.
+  // A version that counts opens a lock (opens), with a new check of each criterion that it
+  // changes, or the locked check when the check reviewer finds that it still tests the new
+  // words, so ask is not called for it.
+  // acceptanceLock calls it only when a lock counts: with none, a lock of the target opens,
+  // because the target is the approved version, or a version that is fresh beside no lock, so
+  // a lock at the target passes and any other lock is reachable.
+  function ask(context, state, data, version) {
+    const { newest } = state;
+    if (!isObject(newest.doc)) {
+      return ['Push again; if it fails again, tell the person who runs Qory.\nQory lacks ' +
+        `acceptance-lock version ${num(newest.number)}, so the push cannot tell which checks ` +
+        'are locked.'];
     }
-    return `${ASK}: ${state.why() || `no member wrote criteria after acceptance-lock ` +
-      `version ${num(newest.number)}, the lock that counts.`}`;
+    const same = newest.criteria === version;
+    const why = same ? '' : state.why();
+    if (!same && (why || criteriaMoved(context, newest, state.target, data))) {
+      return [askAbove(context, 'lock that version', newest.criteria, state.target, why)];
+    }
+    const differ = differing(newest.doc, data);
+    if (differ.length) return differ;
+    if (same) {
+      const plan = planRows(context, data);
+      if (!plan) {
+        return [`${ASK}: acceptance-lock version ${num(newest.number)} already locks criteria ` +
+          `version ${num(version)}.`];
+      }
+      const lines = data.checks.map((check, place) => rowLine(check, plan.rows[place]))
+        .filter(Boolean);
+      if (lines.length) return lines;
+      const change = lockChange(context, data, state, plan.plan);
+      if (change !== null) {
+        return [[`${QUESTION} the lock: the new lock changes ${change.what}.`,
+          ...(change.path === undefined ? [] : [`Path: ${short(String(change.path), 60)}`]),
+          `Result: ${change.result}.`].join('\n')];
+      }
+    }
+    return [`Keep acceptance-lock version ${num(newest.number)}: it locks these checks already.` +
+      '\nThe new lock changes no check, so push nothing more.'];
   }
+
+  // criteriaMoved reports whether a criterion of criteria version target, or of data when the
+  // store lacks that version, differs from the criteria that newest, the newest lock, records:
+  // a reworded criterion is a change, also with the same check.
+  function criteriaMoved(context, newest, target, data) {
+    const file = criteriaFile(context, target);
+    const now = file !== null ? criterionHashes(readFile(file, `acceptance-criteria version ` +
+      `${num(target)}`).replace(/\r\n?/g, '\n')) : isObject(data.criteria) && data.criteria.sha256;
+    const was = isObject(newest.doc.criteria) ? newest.doc.criteria.sha256 : null;
+    if (!isObject(now) || !isObject(was)) return true;
+    const ids = new Set([...Object.keys(now), ...Object.keys(was)]);
+    return [...ids].some((id) => now[id] !== was[id]);
+  }
+
+  // differing returns a finding of QUESTION for each criterion whose checks in data differ
+  // from those of doc, the newest lock (keeps), its hash included.
+  function differing(doc, data) {
+    const listOf = (one) => (Array.isArray(one.checks)
+      ? one.checks.filter((check) => isObject(check) && typeof check.criterion === 'string')
+      : []);
+    const of = (list, id) => list.filter((check) => check.criterion === id);
+    const [locked, drafted] = [listOf(doc), listOf(data)];
+    const ids = [...new Set([...locked, ...drafted].map((check) => check.criterion))];
+    return ids.filter((id) => {
+      const [was, is] = [of(locked, id), of(drafted, id)];
+      return was.length !== is.length ||
+        was.some((old, place) => !keeps(old, is[place]));
+    }).map((id) => {
+      const [was, is] = [of(locked, id), of(drafted, id)];
+      const result = !was.length ? 'the lock has no check of it'
+        : !is.length ? 'the new lock has no check of it' : 'the lock has another check of it';
+      return proof(`${QUESTION} ${id}: the build plan needs other checks of it.`,
+        was.length ? was[0] : is[0], `${result}.`);
+    });
+  }
+
+  // rowLine returns the line for the session for check when its command or its format is not
+  // that of got, its targeted row as checkRow of lib/plan.cjs returns it, else null.
+  function rowLine(check, got) {
+    const shown = short(check.path, 60);
+    if (check.command !== got.command) return commandLine(check, got.command, shown);
+    if (check.format === got.row.format) return null;
+    return formatLine(check, got.row.format || 'none', shown);
+  }
+
+  // commandLine and formatLine return the line of commands, in a push, for check, whose
+  // command is not command, or whose format is not format, those of its targeted row; shown
+  // is its path for the line.
+  function commandLine(check, command, shown) {
+    const [want, has] = quoteBoth(command, check.command);
+    return `Set the command of the check of ${check.criterion} to the command on the next ` +
+      `line, then lock again.\nThe command for ${shown} is ${want}, and ${FILE} has ${has}.`;
+  }
+  function formatLine(check, want, shown) {
+    return `Set the format of the check of ${check.criterion} to ${want}, then lock again.\n` +
+      `The targeted row of ${shown} has the Result format ${want}, and ${FILE} has ` +
+      `${short(String(check.format ?? 'none'), 30)}.`;
+  }
+
+  // asked finds findings in run, and records the questions that they ask for.
+  function asked(run, findings) {
+    for (const finding of findings) run.find(finding);
+    due.record(run.context, 'acceptance-lock', due.fromFindings(findings));
+  }
+
+  // planRows returns { plan, rows } for data: the build plan of the lock (lockPlan) and the
+  // targeted row of each check, as checkRow of lib/plan.cjs returns it, or null when no build
+  // plan gives a targeted command of each check.
+  function planRows(context, data) {
+    const plan = lockPlan(context);
+    if (!plan) return null;
+    const table = tableOf(plan);
+    const rows = data.checks.map((check) => lib.checkRow(table, check));
+    return rows.some((row) => !row.command) ? null : { plan, rows };
+  }
+
+  // lockChange returns { what, path, result } for data, a new lock of the criteria version
+  // that the newest lock of state locks, whose checks keep those of that lock and follow plan,
+  // its build plan: what the new lock changes, the path of a file, and what each lock has, in
+  // a member's words. It returns null when it finds no such change.
+  function lockChange(context, data, state, plan) {
+    const { doc } = state.newest;
+    const commit = (value) => (typeof value === 'string' ? value.slice(0, 7) : 'none');
+    for (const key of ['commit', 'start_commit']) {
+      if (data[key] !== doc[key]) {
+        return { what: 'the commit of the checks', result: `the lock has commit ` +
+          `${commit(doc[key])}, and the new lock has ${commit(data[key])}` };
+      }
+    }
+    const files = (one) => (Array.isArray(one.support) ? one.support.filter(isObject) : []);
+    const [was, is] = [files(doc), files(data)];
+    const find = (list, file) => list.find((one) => one.path === file.path);
+    const moved = [...was, ...is].find((file) => !isDeepStrictEqual(find(was, file),
+      find(is, file)));
+    if (moved) {
+      return { what: 'a file that the checks use', path: moved.path,
+        result: find(was, moved) ? 'the lock has another version of the file'
+          : 'the lock does not have the file' };
+    }
+    if (!sameManifest(data, doc, plan, context)) {
+      return { what: 'the setup that the checks run in',
+        result: 'the lock runs the checks in another setup' };
+    }
+    return null;
+  }
+
+  // proof returns the finding of QUESTION with first, its first line, and the lines that the
+  // question has as its proof: the path and the command of check, and result, what happened.
+  const proof = (first, check, result) => [first, `Path: ${short(String(check.path), 60)}`,
+    `Command: ${typeof check.command === 'string' ? check.command : 'none'}`,
+    `Result: ${result}`].join('\n');
 
   // targetWords returns the sentence on the target, with approved, with a person's upload or
   // with a linked note as its reason.
@@ -301,6 +462,9 @@ module.exports = (lib) => {
     // value, so they run before the schema check. Two criteria versions of one number, and a
     // lock that index.json and the store do not both have, exit 3 with the line to pull;
     // else, with no approved criteria version, UNAPPROVED is the one finding.
+    // The check records the questions that its lines ask for, and else none
+    // (lib/due-questions.cjs).
+    due.record(context, 'acceptance-lock', []);
     const target = criteriaTarget(context, 'the lock');
     const { all, same, locks } = history(context, files.get(FILE));
     const approved = approvedNumber(context, 'acceptance-criteria');
@@ -331,10 +495,10 @@ module.exports = (lib) => {
     const listed = Boolean(entry(version));
     const older = listed && highest !== null && version < highest.criteria;
     if (state.top > target) {
-      run.find(askAbove(context, 'lock that version', target, state.top,
-        state.whyOf(state.top)));
+      asked(run, [askAbove(context, 'lock that version', target, state.top,
+        state.whyOf(state.top))]);
     } else if (version === target || !reachable) {
-      run.find(ask(state, version));
+      asked(run, ask(context, state, data, version));
     } else if (!listed) {
       const cancelled = versionsOf(context.index, 'acceptance-criteria')
         .some((one) => one.number === version && one.cancelled === true);
@@ -552,17 +716,20 @@ module.exports = (lib) => {
     if (!isObject(doc) || !Array.isArray(doc.checks) || !Array.isArray(data.checks) ||
       doc.checks.length !== data.checks.length) return false;
     if (!isDeepStrictEqual(bare(doc, data), bare(data, doc))) return false;
-    const plan = context.mode === 'check' && !context.offline
-      ? draftPlan({ cwd: context.workingFolder || process.cwd(),
-        inputs: context.inputs || undefined, env: context.env,
-        folder: context.root })
-      : context.newest('build-plan', 'build-plan.md');
+    const plan = lockPlan(context);
     // With no plan, no row of a check's path, or a row with no command, no command is built,
     // so no check matches and nothing passes as a relock.
     const table = plan ? tableOf(plan) : null;
     return Boolean(table) && data.checks.every((check) => follows(table, check)) &&
       sameManifest(data, doc, plan, context);
   }
+
+  // lockPlan returns the build plan that a lock follows: in a check, that of draftPlan, else
+  // the newest in the store, or null.
+  const lockPlan = (context) => (context.mode === 'check' && !context.offline
+    ? draftPlan({ cwd: context.workingFolder || process.cwd(),
+      inputs: context.inputs || undefined, env: context.env, folder: context.root })
+    : context.newest('build-plan', 'build-plan.md'));
 
   // tests finds each check of a criterion that criteria version /criteria/version does not
   // plan as Tests. It reads that version only when it is the newest criteria version in
@@ -578,9 +745,9 @@ module.exports = (lib) => {
     if (top !== version) {
       if (top !== target) {
         // A linked version that no lock opens for gets its reason, as the note that links it.
-        run.find(askAbove(context, 'lock that version', target, top, state.whyOf(top)));
+        asked(run, [askAbove(context, 'lock that version', target, top, state.whyOf(top))]);
       } else if (!reachable) {
-        run.find(ask(state, null));
+        asked(run, ask(context, state, data, null));
       } else {
         run.find(`Set /criteria/version of ${FILE} to ${num(top)}, the newest criteria ` +
           `version.\nA push check reads only the newest version, and ${FILE} has version ` +
@@ -671,15 +838,8 @@ module.exports = (lib) => {
       } else if (!got.command) {
         run.find(`Set a command in targeted row ${got.row.row} of the build plan, then push ` +
           `it.\nThe row of ${shown} has none, so the check of ${check.criterion} cannot run.`);
-      } else if (check.command !== got.command) {
-        const [want, has] = quoteBoth(got.command, check.command);
-        run.find(`Set the command of the check of ${check.criterion} to the command on the next ` +
-          `line, then lock again.\nThe command for ${shown} is ${want}, and ${FILE} has ${has}.`);
-      } else if (check.format !== got.row.format) {
-        const want = got.row.format || 'none';
-        run.find(`Set the format of the check of ${check.criterion} to ${want}, then lock ` +
-          `again.\nThe targeted row of ${shown} has the Result format ${want}, and ${FILE} ` +
-          `has ${short(String(check.format ?? 'none'), 30)}.`);
+      } else if (rowLine(check, got)) {
+        run.find(rowLine(check, got));
       }
     });
     for (const clash of folderProblems(table, data.checks)) run.find(clash.join('\n'));
@@ -842,11 +1002,16 @@ module.exports = (lib) => {
   // and the command of each check (fillCommands), both from folder, the artifact folder of
   // the draft, and then the result of each kept check whose command changed (rerunKept). It
   // returns the findings of fillCommands and supportProblems, or else of rerunKept: with any,
-  // lock exits 1 with them and records no step manifest.
+  // lock exits 1 with them and records no step manifest. It records the questions that the
+  // findings of rerunKept ask for under the key lock, apart from those of the check of the
+  // type, which the end check runs again (lib/due-questions.cjs).
   function fillLock(data, folder, io) {
     fillCriteria(data, folder);
     const found = [...fillCommands(data, io, folder), ...supportProblems(data, folder, io)];
-    return found.length ? found : rerunKept(data, folder, io);
+    const kept = found.length ? [] : rerunKept(data, folder, io);
+    due.record({ mode: 'check', offline: false, root: folder, env: io.env }, 'lock',
+      due.fromFindings(kept));
+    return found.length ? found : kept;
   }
 
   // The last line of a finding of supportProblems.
@@ -1074,9 +1239,10 @@ module.exports = (lib) => {
   // sets failed_with to the exit of a red run. Off the base under the rule of
   // lib/branch-commits.cjs, where run targeted runs no check, it sets "not_run":
   // "branch-commits" in place of failed_with, as run targeted asks. It returns the findings:
-  // a green run, which proves nothing, and a run that did not happen, each with the line of a
-  // member, who changes the criterion or keeps the earlier command. A check with not_run
-  // keeps it: Verify runs it first.
+  // a green run, which proves nothing, and a run with no exit, each a finding of QUESTION
+  // about its criterion, which a member's answer settles, and a run that did not happen, with
+  // the line of ASK and the stop of the run: a stop is a fault of the setup, not a choice on
+  // the criterion. A check with not_run keeps it: Verify runs it first.
   function rerunKept(data, folder, io) {
     if (!io || !isObject(data) || !Array.isArray(data.checks)) return [];
     const context = new Context(folder, 'check', io.home);
@@ -1105,23 +1271,22 @@ module.exports = (lib) => {
     }
     const found = [];
     // A member decides each finding, as a relock that changes more than its commands: the
-    // writer cannot change a kept check, whose file the lock keeps.
-    const ask = (check, why, more) => [ASK.split('\n')[0], `In that request, change ` +
-      `${check.criterion}, so that its check is written again: ${short(check.path, 60)} ` +
-      `${why}.`, ...more];
+    // writer cannot change a kept check, whose file the lock keeps. The finding of QUESTION
+    // has the cause in its first line, and the proof after it.
+    const ask = (check, why, result, more) => [proof(`${QUESTION} ${check.criterion}: its ` +
+      `locked check ${why} with the plan's new command.`, check, result), ...more].join('\n');
     for (const check of changed) {
       const ran = runTargeted(io, check.path);
       if (ran.stop) {
-        found.push(ask(check, 'did not run with the command of its targeted row',
-          ran.stop.slice(0, 2)));
+        found.push([ASK.split('\n')[0], `In that request, change ${check.criterion}, so that ` +
+          `its check is written again: ${short(check.path, 60)} did not run with the command ` +
+          'of its targeted row.', ...ran.stop.slice(0, 2)].join('\n'));
       } else if (ran.state === 'green') {
-        found.push(ask(check, 'passed with the command of its targeted row, so it proves ' +
-          'nothing', [ran.line]));
+        found.push(ask(check, 'passed', 'it passed.', [ran.line]));
       } else if (ran.state === 'red' && Number.isInteger(ran.exit)) {
         check.failed_with = ran.exit;
       } else {
-        found.push(ask(check, 'ran with the command of its targeted row, and the run has no ' +
-          'exit', [ran.line]));
+        found.push(ask(check, 'gave no result', 'it ran, and the run has no exit.', [ran.line]));
       }
     }
     return found;

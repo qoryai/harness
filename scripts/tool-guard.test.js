@@ -428,6 +428,7 @@ function liftStore({ v1 = [AC1, AC4], v2 = [AC1, AC4_NEW], v2By = 'person', appr
   if (answers !== null) {
     const doc = (list) => JSON.stringify({ questions: list.map((item, at) => ({ id: `q-${at}`,
       question: 'Which change?', about: { type: 'acceptance-criteria', name: 'main', item },
+      options: [{ title: 'A', explanation: 'The change.', proposal: 'The changed criterion.' }],
       state: 'answered', answer: { option: 'A', by: { kind: 'person', user_id: 'u_1' },
         at: '2026-11-16T09:30:00Z' } })) });
     const question = (number, list, more = {}) => ({ id: `av_q${number}`, number,

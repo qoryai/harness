@@ -1270,6 +1270,7 @@ function answerServed(store) {
   write(dir('questions', 'main', 'v1', 'questions.json'), { questions: [{ id: 'q-1',
     question: 'Which change?', about: { type: 'acceptance-criteria', name: 'main',
       item: 'ac-4' }, state: 'answered',
+    options: [{ title: 'A', explanation: 'The change.', proposal: 'The changed criterion.' }],
     answer: { option: 'A', by: { name: 'Sam Example' }, at: '2026-11-21T11:30:00Z' } }] });
   const index = JSON.parse(fs.readFileSync(dir('index.json'), 'utf8'));
   const entry = (id, number, at, more = {}) => ({ id, number, writer: { kind: 'run',

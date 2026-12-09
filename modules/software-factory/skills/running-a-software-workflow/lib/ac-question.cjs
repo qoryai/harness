@@ -115,3 +115,8 @@ module.exports = (lib) => {
 };
 
 module.exports.contextFinds = contextFinds;
+// The title of the option that keeps the criterion and asks for a fix, which lib/build.cjs
+// reads in the question rule.
+module.exports.ANOTHER = ANOTHER;
+// The titles of the options that change or withdraw a criterion, which lib/build.cjs reads.
+module.exports.TITLE = TITLE;
