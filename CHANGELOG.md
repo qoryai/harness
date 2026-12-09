@@ -2448,15 +2448,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- `checks.cjs notes` takes the role notes of the first path of the files file first, then
-  of the next path, and only then orders by layer and module. The check writer's files file
-  lists the check paths first, so a check of a browser test tool gets that tool's role note.
+- `checks.cjs notes --files` takes the role notes of the first path of the file first, then
+  of the next path, and only then orders by layer and module; `--tree` keeps the order by
+  layer and module. The check writer's files file lists the check paths first, so a check
+  of a browser test tool gets that tool's role note.
 - `check-reviewer` fills the role `check-review`. The role notes of the check writer list
   it too, and the workflow runs `notes` for the reviewer with the writer's files file.
 - The check writer gives each step that a check starts a time limit, and keeps their sum
   below the limit of the targeted checks. A criterion whose steps need more is split over
-  the check paths of its rows, each with its entry; with one check path, the writer reports
-  `blocked`. `check-reviewer` reports a check over the limit as a finding.
+  the check paths of its rows, each with its entry, so that the lock keeps every check of
+  the criterion. The check list of `checking-acceptance-checks` has both rules.
 - Release's stage description in `process.yaml` of software-factory no longer says "draft":
   Build sends the change to each repository for review, and a member reviews it there and
   merges it.
