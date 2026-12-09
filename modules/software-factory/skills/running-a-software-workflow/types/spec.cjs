@@ -4,6 +4,7 @@
 
 const path = require('node:path');
 const { CRITERION_ID } = require('../lib/criterion.cjs');
+const { readInputs } = require('../lib/repository-settings.cjs');
 
 // The role of the reviewer of both types, and the agent of software-factory that fills it.
 const REVIEW_ROLE = 'spec-review';
@@ -11,15 +12,137 @@ const REVIEWER = 'spec-reviewer';
 
 module.exports = (lib) => {
   const {
-    Missing, blank, characters, firstFilled, headings, idHistory, isObject, lines, markdownText,
-    paths, plural, points, quote, readFile, same, sections, sentences, short: brief, summary,
-    table, topSections, wordLimit, words,
+    INLINE, Missing, blank, characters, firstFilled, headings, idHistory, isObject, isPoint,
+    lines, markdownText, paths, plural, points, quote, readFile, same, sections, sentenceParts,
+    sentences, short: brief, summary, table, topSections, wordLimit, words,
   } = lib;
   const { agentOf } = require('../lib/roles.cjs')(lib);
 
   const SPEC_SECTIONS = ['Summary', 'Background', 'Changes', 'Sources'];
 
   const RULE_COLUMNS = ['Rule', 'Today', 'After'];
+
+  // TICKET is the first sentence of the background of a spec that follows no proposal.
+  const TICKET = 'This spec follows the ticket.';
+  // A range in place of a version: ^4.2, ~4.2, >=4.2, <5, 4.*, 4.x, 4.2 \|\| 5.0 (a table cell
+  // escapes each |), 4.2 - 4.4, or words such as "the newest release". Any other text passes,
+  // also an empty cell, "none" or "-" of a package that the move adds or removes: whether it is
+  // a number is the reviewer's.
+  const RANGE = new RegExp('(^|\\s)[\\^~]|[<>*]|\\\\?\\|\\\\?\\||(^|\\.)[xX](\\.|$)|' +
+    '\\d\\s+-\\s+\\d|\\b(newest|latest)\\b', 'i');
+  const WAITS = 'Waits for the answer';
+  // An address in Markdown text: of a link, an autolink or a bare address, as links() of
+  // lib/markdown.cjs reads them, without a full stop or comma that ends a sentence after it.
+  const ADDRESS = /\bhttps?:\/\/[^\s<>()\]]*[^\s<>()\].,;:!?]/gi;
+  // A fence line that opens a Mermaid block, also after quote and list marks.
+  const MERMAID = /^[ \t]*(?:(?:>|[-*+]|\d{1,9}[.)])[ \t]+)*(?:`{3,}|~{3,})[ \t]*mermaid(?=\s|$)/i;
+  // alike reports whether two addresses are the same, also when one ends with a slash.
+  const alike = (a, b) => a.replace(/\/+$/, '') === b.replace(/\/+$/, '');
+
+  // inputUrls returns the addresses of the work item and of the ticket in the inputs of the
+  // run, work_item.url and ticket.url, each a text or undefined. With no inputs, or inputs that
+  // cannot be read, it returns none: the checks that read them skip.
+  function inputUrls(context) {
+    if (!context.inputs) return {};
+    const got = readInputs(context.workingFolder || process.cwd(), context.inputs, context.env);
+    const url = (member) => {
+      const value = isObject(got.data) && isObject(got.data[member]) && got.data[member].url;
+      return typeof value === 'string' && value ? value : undefined;
+    };
+    return { workItem: url('work_item'), ticket: url('ticket') };
+  }
+
+  // checking-specs (SKILL.md:70-71: "This spec follows the ticket."): the first sentence of the
+  // background is TICKET or links to the work item. With no work_item.url in the inputs it
+  // checks nothing: whether the sentence names the right version is the reviewer's.
+  function background(run, list, url) {
+    if (!url) return;
+    run.did('background');
+    const start = firstFilled(list);
+    let end = start;
+    while (end < list.length && !blank(list[end]) && !list[end].fenced) end += 1;
+    const text = list.slice(start, end).map((line) => line.text).join('\n');
+    if (text === TICKET || text.startsWith(`${TICKET} `) || text.startsWith(`${TICKET}\n`)) return;
+    // Each link becomes its text and a mark of its place, so that the first sentence, which
+    // sentenceParts reads without the addresses, shows which links it has.
+    const found = [];
+    const marked = text.replace(INLINE, (all, bang, label, space, addr) => {
+      if (bang) return all;
+      found.push(addr);
+      return `${label}\u0000${found.length - 1}\u0000`;
+    });
+    const first = sentenceParts(marked)[0] || '';
+    const linked = [...first.matchAll(/\u0000(\d+)\u0000/g)].map((mark) => found[Number(mark[1])]);
+    if (!linked.some((addr) => alike(addr, url))) {
+      run.find('Add the link to the work item to the first sentence of ## Background of spec.md.' +
+        `\nThe work item is ${quote(url)}, and the sentence ` +
+        `${linked.length ? `links to ${quote(linked[0])}` : 'has no link'}. With no proposal, ` +
+        `the sentence is ${quote(TICKET)}`);
+    }
+  }
+
+  // checking-specs (SKILL.md:71-74: "has it as its first point"): no Mermaid block in a part,
+  // a point "Mockup screen:" first when the part has one, and in a part ### Versions no range
+  // as a version today or after. Whether a part changes a screen, and which packages
+  // move, are the reviewer's.
+  function changePart(run, unit, found) {
+    const shown = brief(unit.title, 32);
+    const whole = shown === unit.title ? '' : `\nThe whole title is ${quote(unit.title)}.`;
+    if (unit.lines.some((line) => (!line.fenced || line.edge === 'open') &&
+      MERMAID.test(line.text))) {
+      run.find(`Remove the Mermaid block from the part ${quote(shown)} of spec.md.\nThe ` +
+        `table is the picture of a part in a spec.${whole}`);
+    }
+    const said = unit.lines.filter(isPoint)
+      .map((line) => line.text.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, ''));
+    if (said.some((point) => point.startsWith('Mockup screen:')) &&
+      !said[0].startsWith('Mockup screen:')) {
+      run.find(`Put the point "Mockup screen:" first in the part ${quote(shown)} of spec.md.` +
+        `\nIts first point is ${quote(brief(said[0], 40))}.${whole}`);
+    }
+    if (unit.title !== 'Versions' || !found) return;
+    for (const row of found.rows) {
+      const [name = '', today = '', after = ''] = row;
+      for (const [when, value] of [['today', today], ['after', after]]) {
+        if (when === 'after' && value.startsWith(WAITS)) continue;
+        if (RANGE.test(value.replace(/^`([^`]*)`$/, '$1'))) {
+          run.find(`Write the version ${when} of ${quote(brief(name, 28))} in spec.md as one ` +
+            `number, such as 4.2.0.\nIn ### Versions, it is ${quote(brief(value, 40))}, a range.`);
+        }
+      }
+    }
+  }
+
+  // checking-specs (SKILL.md:73-74: "Waits for the answer on <the point>."): an After that
+  // starts with WAITS, in any part. Whether a rule waits is the reviewer's.
+  function waits(run, unit, found) {
+    if (!found) return;
+    for (const row of found.rows) {
+      const after = row[2] || '';
+      if (after.startsWith(WAITS) && !/^Waits for the answer on \S.*\.$/.test(after)) {
+        const rule = row[0] || '';
+        run.find(`Write the After of ${quote(brief(rule, 20))} in spec.md as "Waits ` +
+          `for the answer on <the point>."\nIt is ${quote(brief(after, 60))}.` +
+          (brief(rule, 20) === rule ? '' : `\nThe whole rule is ${quote(rule)}.`));
+      }
+    }
+  }
+
+  // checking-specs (SKILL.md:75: "no link to `work_item.url` or `ticket.url`"): ## Sources
+  // links neither the work item nor the ticket. Whether a source fits is the reviewer's.
+  function sources(run, list, urls) {
+    const given = [['the work item', urls.workItem], ['the ticket', urls.ticket]]
+      .filter(([, url]) => url);
+    if (!given.length) return;
+    run.did('sources');
+    const listed = list.map((line) => line.text).join('\n').match(ADDRESS) || [];
+    for (const [what, url] of given) {
+      if (listed.some((addr) => alike(addr, url))) {
+        run.find(`Remove the link to ${what} from ## Sources of spec.md: Sources lists no ticket.` +
+          `\n${quote(url)} is the address of ${what} in the inputs.`);
+      }
+    }
+  }
 
   function spec(run, files) {
     const md = files.get('spec.md');
@@ -33,13 +156,17 @@ module.exports = (lib) => {
       run.find(`Give spec.md the sections ${headings(SPEC_SECTIONS)}, in this order.\nIt has ` +
         `${headings(titles)}.`);
     }
-    const changes = parts.find((part) => part.title === 'Changes');
+    const urls = inputUrls(run.context);
+    const told = parts.find((one) => one.title === 'Background');
+    if (told) background(run, told.lines, urls.workItem);
+    const changes = parts.find((one) => one.title === 'Changes');
     if (changes) {
       const units = sections(changes.lines, 3);
       if (units[0].lines.some((line) => !blank(line))) {
         run.find('Start ## Changes in spec.md with a ### part: it has text before the first part.');
       }
       if (units.length < 2) run.find('Add at least one ### part under ## Changes in spec.md.');
+      run.did('parts');
       for (const unit of units.slice(1)) {
         const found = table(unit.lines, firstFilled(unit.lines));
         if (!found || !same(found.header, RULE_COLUMNS)) {
@@ -47,8 +174,13 @@ module.exports = (lib) => {
           run.find(`Open the part ${quote(shown)} of spec.md with a Rule, Today, After table.` +
             (shown === unit.title ? '' : `\nThe whole title is ${quote(unit.title)}.`));
         }
+        const ruled = found && same(found.header, RULE_COLUMNS) ? found : null;
+        changePart(run, unit, ruled);
+        waits(run, unit, ruled);
       }
     }
+    const listed = parts.find((one) => one.title === 'Sources');
+    if (listed) sources(run, listed.lines, urls);
     summary(run, 'spec.md', md);
     wordLimit(run, 'spec.md', md, true);
     points(run, 'spec.md', list, 'Changes');

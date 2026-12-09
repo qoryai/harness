@@ -30,8 +30,8 @@ not a word of the system that runs you. `declines.md` is no part of a version.
    and needs no finding. A note that concerns them and another type counts for its part on
    them.
 2. Compare each `ac-N` with the criterion of the same id in the newest version under
-   `acceptance-criteria/main/`. A renumbered criterion, whose text moved to another id so
-   that an id now states another criterion, is a finding.
+   `acceptance-criteria/main/`. A criterion whose text moved to another id, so that an id
+   now states another criterion, is a finding.
 3. A rule with no criterion, a criterion that rests on no rule, and a criterion whose values
    differ from its rule are findings that quote both. A rule whose "After" waits for an
    answer needs no criterion. The table of a `### Versions` part is one rule, with one
@@ -43,7 +43,7 @@ not a word of the system that runs you. `declines.md` is no part of a version.
 5. With more than 7 criteria that are not removed, a missing split question or a criterion
    dropped or merged to stay at 7 is a finding, marked `writer` and `break`. The split
    question is a question in the writer's list that proposes a split into sub-items. The
-   count of criteria on the last line of "Checks:" is no finding by itself.
+   count of criteria is no finding by itself.
 6. Check each rule against its source. A file `web: src/cart.ts` is at
    `.qory/repositories/web/src/cart.ts` in the working folder. A rule on a page of the
    proposal's `sources.json` states only what the entry or the proposal states. List a rule
@@ -66,25 +66,28 @@ The run gives the writer each line of its checks script, so a break of a rule th
 script checks is no finding of a review, as `reviewing-drafts` lists. In `spec.md`, the
 script checks the four sections in order, at least one part under `## Changes`, the table
 with the columns "Rule", "Today" and "After" that opens each part, the summary of 1 to 3
-sentences, the limit of 450 words, and at most 3 points per part. In
-`acceptance-criteria.json`, it checks the members against the schema of the type, each id as
-`ac-` and a number once, the summary of 1 to 3 sentences, each criterion that is not removed
-as one sentence of at most 25 words with the check `Demo: <title>` or `Tests`, and that the
-ids keep the newest version's ids and numbers. In both, it checks the characters,
+sentences, the limit of 450 words, and at most 3 points per part. It checks that the first
+sentence of the background is "This spec follows the ticket." or links to `work_item.url`
+when the inputs have one, and that no part has a Mermaid block. It checks that a part with
+the point `Mockup screen: <screen id>` has it as its first point, that no version today or
+after in a `### Versions` part is a range, such as ^4.2 or "the newest release", and that
+each "After" that starts "Waits for the answer" is "Waits for the answer on <the point>.".
+It checks that `## Sources` has no link to `work_item.url` or `ticket.url` of the inputs.
+In `acceptance-criteria.json`, it checks the members against the schema of the type, each
+id as `ac-` and a number once, the summary of 1 to 3 sentences, each criterion that is not
+removed as one sentence of at most 25 words with the check `Demo: <title>` or `Tests`, and
+that the ids keep the newest version's ids and numbers. In both, it checks the characters,
 `.qory/repositories` and each path of the machine the run is on, and in `spec.md` each link
-and image. Judge the rest of the check list.
+and that it has no image, such as a wireframe. Judge the rest of the check list.
 
-- The background starts with one sentence that names the proposal version, linked to
-  `work_item.url` when the input file has one, or "This spec follows the ticket.", and adds
-  only facts that the run found.
-- Each part under `## Changes` has no Mermaid diagram or wireframe. A part that changes a
-  screen has `Mockup screen: <screen id>` as its first point.
+- The background starts with one sentence that names the proposal version, or "This spec
+  follows the ticket.", and adds only facts that the run found.
+- A part that changes a screen has `Mockup screen: <screen id>` as its first point.
 - No rule has an id, a file name, a field name, a technology or a plan, except a package,
   its version and a setting that a move to newer versions changes.
 - In a move to newer versions, a `### Versions` part has one row per package that moves,
-  with its version today and after as numbers. A range in place of a version, such as "the
-  newest release inside its range", is a finding. `managing-dependencies` lists which
-  packages move and the other findings of such a move.
+  with its version today and after as numbers. `managing-dependencies` lists which packages
+  move and the other findings of such a move.
 - A part that follows the recommended option of an open question has one point on what
   changes with another answer. A rule that waits for a question with no recommended option
   has the "After" "Waits for the answer on <the point>."

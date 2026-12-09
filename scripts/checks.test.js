@@ -1582,6 +1582,87 @@ test('spec: each part opens with a Rule, Today, After table', () => {
   fails(push(root, 'spec'), /^Open the part ".*" of spec\.md with a Rule, Today, After table\.$/);
 });
 
+// specInputs returns an inputs.json with the work item's and the ticket's addresses of the
+// testdata, and only the members that the checks of a spec read.
+const WORK_ITEM_URL = 'https://control.example.com/work-items/wi_3h8r5t2w9y6u4p1k';
+const TICKET_URL = 'https://helpdesk.example.com/tickets/CS-208';
+function specInputs(data = { work_item: { url: WORK_ITEM_URL }, ticket: { url: TICKET_URL } }) {
+  return inputsFile(JSON.stringify({ ...data, qory: { harness_extensions: {} } }));
+}
+function checkSpec(root, inputs) {
+  return call({ cwd: tmp, artifacts: [root] }, ['check', 'spec',
+    ...(inputs ? ['--inputs', inputs] : []), path.join(root, 'spec.md')]);
+}
+
+test('spec: the background links the proposal version to the work item, or follows the ticket', () => {
+  passes(checkSpec(fixture(), specInputs()));
+  passes(checkSpec(fixture(['spec.md', `(${WORK_ITEM_URL})`, `(${WORK_ITEM_URL}/)`]), specInputs()));
+  passes(checkSpec(fixture(['spec.md', /^This spec follows .*$/m,
+    'This spec follows the ticket. The ticket asks for the new hours.']), specInputs()));
+  const other = fixture(['spec.md', WORK_ITEM_URL, 'https://control.example.com/other']);
+  fails(checkSpec(other, specInputs()), /^Add the link to the work item to the first sentence of ## Background of spec\.md\. /);
+  // A link in the second sentence is no link of the first.
+  const later = fixture(['spec.md', /^This spec follows .*$/m,
+    `This spec follows the proposal, version 2. It is [the work item](${WORK_ITEM_URL}).`]);
+  fails(checkSpec(later, specInputs()), /^Add the link to the work item/);
+  // With no inputs, or inputs with no work item, nothing tells the address.
+  passes(checkSpec(other));
+  passes(checkSpec(other, specInputs({ ticket: { url: TICKET_URL } })));
+});
+
+test('spec: no Mermaid block in a part, and "Mockup screen:" as its first point', () => {
+  const mermaid = fixture(['spec.md', '- Stays: the rest',
+    '```mermaid\nflowchart LR\n  A --> B\n```\n\n- Stays: the rest']);
+  fails(push(mermaid, 'spec'), /^Remove the Mermaid block from the part "Saved reply for delayed orders" of spec\.md\. /);
+  passes(push(fixture(['spec.md', '- Stays: the rest', '```text\nA --> B\n```\n\n- Stays: the rest']), 'spec'));
+  const moved = fixture(['spec.md', '- Mockup screen: `delayed-order-reply`.\n- Stays: the rest',
+    '- Stays: the rest']);
+  const later = fixture(['spec.md', '- Mockup screen: `delayed-order-reply`.\n- Stays: the rest',
+    '- Stays: the rest\n- Mockup screen: `delayed-order-reply`.']);
+  fails(push(later, 'spec'), /^Put the point "Mockup screen:" first in the part "Saved reply for delayed orders" of spec\.md\. /);
+  passes(push(moved, 'spec'));
+});
+
+test('spec: each version in ### Versions is one number, and a waiting After has its form', () => {
+  const versions = (today, after) => fixture(['spec.md', '\n## Sources',
+    `\n### Versions\n\n| Rule | Today | After |\n|---|---|---|\n| Framework | ${today} | ${after} |\n` +
+    '\n## Sources']);
+  passes(push(versions('4.1.3', '4.2.0'), 'spec'));
+  passes(push(versions('v1.0rc1', '`1.0.0-rc.2`'), 'spec'));
+  passes(push(versions('4.1.3', 'Waits for the answer on the framework version.'), 'spec'));
+  // A package that the move adds or removes has no version on one side.
+  passes(push(versions('', '1.4.0'), 'spec'));
+  passes(push(versions('None', '1.4.0'), 'spec'));
+  passes(push(versions('2.0.1', '-'), 'spec'));
+  passes(push(versions('n/a', '1.0~rc1'), 'spec'));
+  // A part ### Versions of another shape, such as one on a product's own versions, gets the
+  // finding of its table only, and none on its versions.
+  const other = push(fixture(['spec.md', '\n## Sources', '\n### Versions\n\n| Release | Notes |\n' +
+    '|---|---|\n| ^4.2 | The newest release |\n\n## Sources']), 'spec');
+  exactly(other, 'Open the part "Versions" of spec.md with a Rule, Today, After table.');
+  fails(push(versions('4.1.3', '^4.2'), 'spec'),
+    /^Write the version after of "Framework" in spec\.md as one number, such as 4\.2\.0\. /);
+  fails(push(versions('4.x', '4.2.0'), 'spec'), /^Write the version today of "Framework"/);
+  fails(push(versions('>=4.1', '4.2.0'), 'spec'), /^Write the version today of "Framework"/);
+  fails(push(versions('~4.1.3', '4.2.0'), 'spec'), /^Write the version today of "Framework"/);
+  fails(push(versions('4.1.3', '4.2 \\|\\| 5.0'), 'spec'), /^Write the version after of "Framework"/);
+  fails(push(versions('4.1.3', '4.2.0 - 4.4.0'), 'spec'), /^Write the version after of "Framework"/);
+  fails(push(versions('4.1.3', 'the newest release inside its range'), 'spec'),
+    /^Write the version after of "Framework"/);
+  fails(push(fixture(['spec.md', 'Waits for the answer on the start date.',
+    'Waits for the answer to q3']), 'spec'),
+    /^Write the After of "Date from.*" in spec\.md as "Waits for the answer on <the point>\." /);
+});
+
+test('spec: ## Sources has no link to the work item or the ticket of the inputs', () => {
+  const listed = (addr) => fixture(['spec.md', 'No public page and no file.', `- [The page](${addr})`]);
+  fails(checkSpec(listed(TICKET_URL), specInputs()),
+    /^Remove the link to the ticket from ## Sources of spec\.md: Sources lists no ticket\. /);
+  fails(checkSpec(listed(`${WORK_ITEM_URL}/`), specInputs()), /^Remove the link to the work item/);
+  passes(checkSpec(listed('https://docs.example.com/hours'), specInputs()));
+  passes(checkSpec(listed(TICKET_URL)));
+});
+
 test('criteria: only the members summary and criteria, as the schema has them', () => {
   fails(push(fixture(editCriteria((data) => { data.background = 'More.'; })),
     'acceptance-criteria'), /^Remove the member "background" from acceptance-criteria\.json\. /);
@@ -3938,8 +4019,8 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
         'newer versions changes.',
       'such as a value that a decided question settles and the spec leaves out',
       'The table of a `### Versions` part is one rule, with one criterion.',
-      'A range in place of a version, such as "the newest release inside its range", is a ' +
-        'finding.',
+      'that no version today or after in a `### Versions` part is a range, such as ^4.2 or ' +
+        '"the newest release"',
     ],
     'agents/spec-writer.md': [
       'tools: Read, Grep, Glob, Skill, Write, Edit, WebFetch, WebSearch',
