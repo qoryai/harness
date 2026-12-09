@@ -1401,7 +1401,9 @@ test('ledger: step end done needs a clean checkout and a head that follows the b
     'done\n')).status, 0);
   assert.equal(begin(inSub, w, 'checks').status, 0);
   fs.writeFileSync(path.join(sub, 'new.txt'), 'An untracked file.\n');
-  const untracked = inSub('step', 'end', 'checks', 'done');
+  // The checks are frozen after their review, so only the call with --report finds the edit.
+  const untracked = inSub('step', 'end', 'checks', 'done', '--report',
+    report(inSub, 'build-planner-2', 'done\n'));
   assert.equal(untracked.status, 1, untracked.out);
   assert.match(untracked.lines[1], /such as "src\/new\.txt"\.$/);
   fs.rmSync(path.join(sub, 'new.txt'));
