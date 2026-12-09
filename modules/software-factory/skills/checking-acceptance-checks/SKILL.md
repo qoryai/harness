@@ -20,8 +20,8 @@ and the folder has only those of the runs in this session. A run of an earlier s
 no record there, and its report, such as one in the build ledger, is no evidence of how a
 check ran.
 
-The run passes no "Checks:": the draft has no `sha256` until `lock` fills it, so no checks
-script reads it before the review. This document is no Markdown document of
+No checks script reads the draft before the review: it has no `sha256` until `lock` fills
+it, after the review. This document is no Markdown document of
 `artifact-text`: skip the section "A Markdown document" of `reviewing-drafts`.
 
 The reviewer reads files only, so the run passes the real changes under "Changed paths:":
@@ -38,9 +38,8 @@ while the finding is left, not what `reviewing-drafts` defines for it.
 1. Before you read the checks, list what a person asked for in the ticket, the notes, a
    person's answer to a question about a criterion, and the newest approved acceptance
    criteria. A quote that differs from its source is a finding.
-2. Each criterion that is not removed and whose `check` is `Tests` has an entry under
-   `checks`, and each entry has such a criterion. A missing or extra entry is a finding
-   marked `writer`, `no direction` and `break`.
+2. `lock` checks that each criterion planned as `Tests` has an entry under `checks`, and
+   each entry such a criterion, and returns a break to the writer, so it is no finding.
 3. Each entry's `path` is the Check cell of a row of the build plan whose Criteria cell
    lists the criterion. A check path is a relative path with no space and no `.` or `..`
    part, whose file name has an extension, such as `tests/export.test.ts`; `n/a`, `none`,
@@ -60,12 +59,12 @@ while the finding is left, not what `reviewing-drafts` defines for it.
 4. Each check states the outcome of its criterion as an assertion. A test of another
    outcome, a test that passes whatever the code does, and a test that a later change that
    meets the criterion would fail, such as one that reads a private detail, are findings.
-5. Each check fails on the start commit for the right reason. In the record of its item,
-   `commit` is the start commit of the input file, `paths` has the check's path, `exit` is
-   the entry's `failed_with`, and `counts.failed` is 1 or more. In the log, an assertion of
-   the check failed because the outcome is missing. A green run, a failure from an error of
-   the check itself, such as a syntax error or a wrong import, and a record that does not
-   match the entry are findings marked `break`. An entry with `"not_run": "branch-commits"`
+5. Each check fails on the start commit for the right reason. In the log of the record of
+   its item, an assertion of the check failed because the outcome is missing. A green run
+   and a failure from an error of the check itself, such as a syntax error or a wrong
+   import, are findings marked `break`. `run locked` runs each new check on the start
+   commit again after the lock, so a record whose values differ from the entry is no
+   finding. An entry with `"not_run": "branch-commits"`
    has no run and no record: the checkout can have Build's commits, and Verify runs the
    check first. Its report item has the form "not run: Build's commits possible". A missing
    record and no failure on the start commit are no finding for such an entry.
@@ -94,8 +93,9 @@ while the finding is left, not what `reviewing-drafts` defines for it.
    `@pytest.mark.xfail`, `t.Skip()` or `@Disabled`, is a finding marked `writer`,
    `no direction` and `break`. A locked check with such a mark shows nothing about its
    criterion.
-9. Each check path matches the Test files of exactly one targeted row of the build plan, and
-   its command is that row's, filled with the path.
+9. `lock` checks that each check path matches the Test files of exactly one targeted row of
+   the build plan, writes that row's command, and returns a break to the writer, so it is no
+   finding.
 10. A note or a line that starts with "Fix first:" that concerns the checks is applied,
     except a request to lock a file that the lock leaves free, as rule 6 lists. A change that
     nobody asked for is a finding.
@@ -108,16 +108,14 @@ while the finding is left, not what `reviewing-drafts` defines for it.
 
 ## Check list
 
-- Each criterion planned as `Tests` has a check, and each check has such a criterion.
 - Each check is at its Check path, and each new helper or fixture is below a folder of the
   check scope of the same row.
 - The report's "Files:" lists each file that the writer wrote, so each path of "Changed
   paths:" of the reviewer is in it.
 - Each check states its criterion's outcome as an assertion, and calls the code as its users
   do.
-- Each check failed on the start commit with a failed test, and its `failed_with` is the
-  `exit` of the record of that run; or it has `"not_run": "branch-commits"`, and it did not
-  run.
+- Each check failed on the start commit because its outcome is missing; or it has
+  `"not_run": "branch-commits"`, and it did not run.
 - The command runs, and the checks import, no file whose only use is the tests that the
   draft does not list as a check or under `support`, other than a file that the lock leaves
   free.

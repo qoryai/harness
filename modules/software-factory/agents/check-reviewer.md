@@ -107,8 +107,8 @@ Report each of these as a finding marked `writer`, `no direction` and `break`:
   take the writer's "Files:" for the changes. In the review of a demo script, you get none.
 - If the newest acceptance criteria or the newest build plan cannot be read, report
   `blocked` with the path.
-- If a check, a support file or a record that the draft or the report lists cannot be read,
-  report it as a finding: you cannot show that the check is right.
+- If a support file or a record that the draft or the report lists cannot be read, report it
+  as a finding: you cannot show that the check is right.
 - If you get no path of the report file, or the write of it is denied, report `blocked` with
   "Report file: missing" or "Report file: denied".
 - If a finding needs a person's decision, report it as a finding. Do not settle it.
