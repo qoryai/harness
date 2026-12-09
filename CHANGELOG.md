@@ -2465,14 +2465,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   step for each skill that its file refers to with `${qory:skills/<name>}`, so the skills an
   agent loads leave it 12 steps to read. The largest limit is 23, for `proposal-writer`.
   The count file records the first write.
-- The tool guard and the verbs of `checks.cjs` keep the lock that counts, and the target of
-  the check writer's lift, in `.qory/build/lock-cache/cache.json` of the working folder for
-  5 minutes, keyed by the run, in place of the pulls at each write, shell call and verb.
-  `lock` removes the cache before and after its push, and `lock --verify` pulls and writes
-  the lock it read. A shell call with `qory artifact push`, or one whose program the guard
-  cannot read, holds the cache until that agent's step ends; a node, npm or other program
-  call holds nothing. A read that a push or a hold spans writes no cache. The end of a
-  session removes the cache.
+- A cache in `.qory/build/lock-cache/cache.json` of the working folder, keyed by the run,
+  keeps for 5 minutes what the tool guard and the check writer's lift read of the lock, the
+  output of `qory work-item show`, and the folder of each pulled criteria version, in place
+  of a pull at each write, shell call and verb. `run locked`, `changes` and `lock --verify`
+  pull the lock and write it to the cache. `lock` removes the cache before and after its
+  push, and a push of the ledger removes the work item. A shell call with
+  `qory artifact push` or `qory verdict`, or one whose program the guard cannot read, holds
+  the cache until that agent's step ends, with one hold for each agent; a node, npm or other
+  program call holds nothing. A read that a push or a hold spans writes no cache. A verb in a
+  folder below the working folder keeps no cache. The end of a session removes the cache. A
+  process that an agent starts can write the cache; the binding check of Verify reads the
+  lock from the server.
 - The end of `running-a-workflow` limits the session's last text, the result on the Run
   page: the lines of the case, only facts that the commands and reports show, no internal
   word, and no claim about what people or a later round will do.

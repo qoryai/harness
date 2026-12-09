@@ -9,7 +9,7 @@ that starts with `qory` is in the qory repository at commit `b49421da`.
 In Build, code under test runs inside each locked check. That code can change a locked file
 and restore it before the check ends. `run locked` hashes the file of each check and the
 support files right before that check, and every locked file after the last check
-(`skills/running-a-software-workflow/verbs/run.cjs:288-294`, `:701-704`). A hash after a
+(`skills/running-a-software-workflow/verbs/run.cjs:288-294`, `:702-705`). A hash after a
 check shows only a change that is still on disk.
 
 The only guard against such a change in this repository is the stop at the end of each
@@ -82,8 +82,21 @@ files beside the checks put back as on their base commit
   and a step container of qory in Verify. Each check runs once, with no rerun
   (`skills/running-a-software-workflow/lib/runner.cjs:402-406`), and a check whose state
   differs from the first run is a finding
-  (`skills/running-a-software-workflow/verbs/run.cjs:809-810`).
+  (`skills/running-a-software-workflow/verbs/run.cjs:810-811`).
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. A lock that records no `build_plan` fails `lock --verify` with "Lock the checks
   again: the lock records no build plan."
   (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1835-1839`).
+
+## The cache of the lock
+
+The tool guard and the check writer's lift read the lock from a cache in the working folder,
+for up to 5 minutes (`modules/core/skills/running-a-workflow/lib/lock-cache.cjs:19-22`). A
+process that an agent starts can write that cache. The cache only saves pulls: the binding
+check of Verify reads the lock from the server, so a forged cache cannot pass Verify.
+`run locked` and `changes` pull the lock too, and write it to the cache.
+
+- A bare `qory artifact push` inside a program that the guard can name, such as `node`,
+  resets no cache, and the guard reads the new lock within 5 minutes
+  (`modules/core/hooks/tool-guard.cjs:829-831`). `lock` and `lock --verify` refresh the cache
+  themselves.
