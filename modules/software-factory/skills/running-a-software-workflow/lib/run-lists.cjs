@@ -30,7 +30,7 @@
 // names and its other patterns, such as PATH, HOME and *_PROXY, are no credentials: the app
 // needs them. The list keeps its variables only from the serve command of the preflight, in
 // serveEnv of lib/preflight-run.cjs; a test command of a check, which lib/supervise.cjs
-// starts, runs with the session's environment.
+// starts, runs with the session's environment without the variables that mark an agent.
 'use strict';
 
 const fs = require('node:fs');

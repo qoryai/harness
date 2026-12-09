@@ -161,7 +161,7 @@ function openLog(file) {
 // walled run, a secret of the run reaches the runner only as a placeholder of the gateway, so
 // a variable that passes is a variable of the workspace or a placeholder. Only the serve
 // command gets this environment: a test command of a check, which lib/supervise.cjs starts,
-// runs with the session's environment.
+// runs with the session's environment without the variables that mark an agent.
 function serveEnv(value, typed, credentials) {
   const skip = new Set(typed);
   const env = Object.fromEntries(Object.entries(process.env)

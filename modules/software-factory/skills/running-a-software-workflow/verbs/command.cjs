@@ -7,8 +7,9 @@
 //       folder of the checkout, with each argument as a plain argument after the command,
 //       never as shell text. Each argument matches the pattern of the row whole and starts
 //       with no -, and a call gives at most the max of the row; a row with no arguments takes
-//       none. The command runs with the environment of the session, so it reaches the network
-//       only through the proxy of the wall, and for at most the limit of the fast checks.
+//       none. The command runs with the environment of the session, without the variables
+//       that mark an agent, as lib/supervise.cjs lists, so it reaches the network only
+//       through the proxy of the wall, and for at most the limit of the fast checks.
 //
 // Before and after the command, the verb reads each tracked file and each untracked file that
 // git does not ignore. The call fails when the command changed such a path that no glob of

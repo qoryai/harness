@@ -5193,6 +5193,45 @@ test('run: a process that leaves the group by setsid stops with the command, and
     '  1 process of the command still ran after SIGKILL, so the check is red.']);
 });
 
+// NAMES writes the names of its environment, one per line, to the file FAKE_NAMES.
+const NAMES = "require('fs').writeFileSync(process.env.FAKE_NAMES, " +
+  "Object.keys(process.env).sort().join('\\n'));\n";
+
+test('agent-variables.json: each runtime lists names of variables, each name once', () => {
+  const data = JSON.parse(fs.readFileSync(path.join(SKILL, 'agent-variables.json'), 'utf8'));
+  const names = Object.values(data).flat();
+  assert.ok(Object.values(data).every((list) => Array.isArray(list) && list.length));
+  assert.ok(names.every((name) => /^[A-Z][A-Z0-9_]*$/.test(name)), names.join(' '));
+  assert.equal(new Set(names).size, names.length);
+  assert.ok(['AI_AGENT', 'CLAUDECODE', 'CLAUDE_CODE'].every((name) => names.includes(name)));
+});
+
+test('run, run targeted and run locked: a check runs without the variables that mark an ' +
+  'agent, and with every other variable', () => {
+  const agent = Object.values(JSON.parse(fs.readFileSync(path.join(SKILL,
+    'agent-variables.json'), 'utf8'))).flat();
+  // A name that starts with a listed name is another variable.
+  const kept = { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1', GEMINI_CLI_HOME: '/tmp', KEEP: 'yes' };
+  const file = path.join(tmp, `names-${count}`);
+  const env = { ...Object.fromEntries(agent.map((name) => [name, '1'])), ...kept,
+    FAKE_NAMES: file };
+  const dir = lockedCheckout({},
+    PLAN({ lint: '| lint | `node tool/names.js` | none | none | none | x |' }));
+  write(dir, 'tool/names.js', NAMES);
+  // The code under test writes the names in each run of a test that imports it.
+  write(dir, 'src/a.js', `${NAMES}exports.add = (a, b) => a + b;\n`);
+  sh(dir, 'add', '-A');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'names');
+  for (const argv of [['run', 'lint'], ['run', 'targeted'], ['run', 'locked']]) {
+    fs.rmSync(file, { force: true });
+    const got = call(dir, argv, { env });
+    assert.equal(got.status, 0, got.out);
+    const seen = fs.readFileSync(file, 'utf8').split('\n');
+    assert.deepEqual(agent.filter((name) => seen.includes(name)), [], argv.join(' '));
+    assert.deepEqual(Object.keys(kept).filter((name) => !seen.includes(name)), [], argv.join(' '));
+  }
+});
+
 test('run: a command that exits 1 is red even with a result file of passed tests', () => {
   const dir = lockedCheckout();
   const targeted = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'exit' } });
