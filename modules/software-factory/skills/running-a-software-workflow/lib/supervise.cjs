@@ -13,6 +13,11 @@
 // from its environment, by `unset`, `env -u` or `env -i`, keeps running: the mark stops
 // processes left running by accident, not ones that hide on purpose.
 //
+// The command runs with the environment of the supervisor without the variables that mark an
+// agent, the names of each runtime in agent-variables.json of this skill, such as CLAUDECODE
+// or AI_AGENT. A tool that acts otherwise for an agent, such as a dev server that stops to
+// show a notice, then acts in a check as on a person's machine.
+//
 // It prints { exit, signal, timedOut, error, ms, escaped } as JSON on stdout, the one line
 // it prints: escaped counts the marked processes that still ran after the SIGKILL.
 'use strict';
@@ -27,6 +32,14 @@ const GRACE = 5000;
 const POLL = 100;
 const KILL_ROUNDS = 10;
 const MARK = 'QORY_CHECK_MARK';
+const AGENT_VARIABLES = new Set(Object.values(require('../agent-variables.json')).flat());
+
+// commandEnv returns env without each variable of AGENT_VARIABLES, matched by its whole name,
+// and with MARK set to value.
+const commandEnv = (env, value) => ({
+  ...Object.fromEntries(Object.entries(env).filter(([name]) => !AGENT_VARIABLES.has(name))),
+  [MARK]: value,
+});
 
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
@@ -129,7 +142,7 @@ function main() {
   }
   child = childProcess.spawn('/bin/sh', ['-c', `${spec.command} "$@"`, 'sh', ...spec.paths], {
     cwd: spec.cwd, detached: true, stdio: ['ignore', out, out],
-    env: { ...process.env, [MARK]: value },
+    env: commandEnv(process.env, value),
   });
   const timer = setTimeout(() => {
     timedOut = true;
@@ -150,7 +163,7 @@ function main() {
   });
 }
 
-// lib/preflight-run.cjs marks the serve command with marker and MARK too.
+// lib/preflight-run.cjs marks the serve command with marker and commandEnv too.
 if (require.main === module) main();
 
-module.exports = { MARK, marker };
+module.exports = { MARK, commandEnv, marker };

@@ -1,6 +1,6 @@
 ---
 name: checking-acceptance-checks
-description: Load before you report the acceptance checks you wrote, and before you review them. Contains what a review of the checks reads, the steps of the review, the findings for a file outside the lock, a changed test setup and a skip mark, and the check list for writer and reviewer alike.
+description: Load before you report the acceptance checks you wrote, and before you review them. Contains what a review of the checks reads, the steps of the review, the findings for a file outside the lock, a changed test setup, a skip mark and a call to an outside host, and the check list for writer and reviewer alike.
 ---
 
 # Checking acceptance checks
@@ -99,6 +99,12 @@ while the finding is left, not what `reviewing-drafts` defines for it.
 10. A note or a line that starts with "Fix first:" that concerns the checks is applied,
     except a request to lock a file that the lock leaves free, as rule 6 lists. A change that
     nobody asked for is a finding.
+11. A call of the code under test to a service on an outside host, such as error reporting,
+    a shop or a captcha, that a check does not stub is a finding. Read the check, the code
+    that it runs and the log of its run for such a call. Mark it `writer`, `no direction` and
+    `break` when the files of the check can stub the call, such as with a mock or a route of
+    the browser. When only a variable in the command or a setup file could stub it, as for a
+    call of the app's server or build, mark it `writer`, `no direction` and `no break`.
 
 ## Check list
 
@@ -119,6 +125,7 @@ while the finding is left, not what `reviewing-drafts` defines for it.
   holds it.
 - No check or command changes the setup of the tests.
 - No test has a skip, xfail or only mark, nor the runtime's equivalent.
+- No check reaches a service on an outside host that the code under test calls.
 - `criteria.version` is the approved version, `start_commit` is the start commit, and the
   draft has no `sha256` and no `repository`.
 - No check and no report contains a secret.

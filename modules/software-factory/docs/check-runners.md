@@ -15,7 +15,7 @@ run, as the tests of the project do, so that code gets no access that the agent 
 wall and its proxy limit the network, and the `writes` globs of the row and the verb
 `scope` limit the files.
 The verb adds no flag that turns such scripts off: it runs the `command` of the row with
-the arguments after it (`skills/running-a-software-workflow/verbs/command.cjs:108-110`). A
+the arguments after it (`skills/running-a-software-workflow/verbs/command.cjs:109-111`). A
 module that wants such a flag writes it into the `command` of its row in
 `change-commands.json`.
 
@@ -35,6 +35,26 @@ does not match these calls:
 A word of a row that follows an option counts as a run, such as `add` in
 `<program> --dir add list`, and the guard denies that call. The guard denies only the
 commands of the rows; a session runs every other tool as before.
+
+## The environment of a check
+
+The supervisor, `lib/supervise.cjs` of `running-a-software-workflow`, starts the command of
+each check, and each change command of the verb `command`, with the variables of the session
+that runs the verb, such as the `env` of `qory.yaml` and of each module. It adds
+`QORY_CHECK_MARK` and removes each variable that marks an agent
+(`skills/running-a-software-workflow/lib/supervise.cjs:35-42`, `:145`).
+`agent-variables.json` of `running-a-software-workflow` lists these variables per runtime,
+such as `CLAUDECODE` of Claude Code, and `AI_AGENT` for any runtime. An entry matches a whole
+name, so `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` passes. A new runtime is a new key of the
+file.
+
+A tool that acts otherwise for an agent then acts in a check or a demo as on a person's
+machine. For example, from version 16.4, Next.js can stop `next dev` and `next build` to show
+an upgrade notice when it finds such a variable.
+
+The serve command, which `preflight`, `demo` and `film` start, runs without these variables
+too. `serveEnv` also removes the run's credentials and the variables that a demo script types
+(`skills/running-a-software-workflow/lib/preflight-run.cjs:157-170`).
 
 ## The ledger steps
 
