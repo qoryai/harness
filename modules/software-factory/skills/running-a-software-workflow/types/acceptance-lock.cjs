@@ -1260,11 +1260,12 @@ module.exports = (lib) => {
     return list.filter((one) => !seen.has(placeKey(one)) && seen.add(placeKey(one)));
   };
 
-  // inFolders reports whether one, a { repository?, path } of the manifest, lies in a folder of
-  // folders, put_back.folders, of its repository: '.' has every path of its repository.
+  // inFolders reports whether one, a { repository?, path } of the manifest, is a folder of
+  // folders, put_back.folders, of its repository, or lies in one: '.' has every path of its
+  // repository.
   const inFolders = (one, folders) => folders.some((folder) =>
-    folder.repository === one.repository &&
-    (folder.path === '.' || one.path.startsWith(`${folder.path}/`)));
+    folder.repository === one.repository && (folder.path === '.' ||
+      one.path === folder.path || one.path.startsWith(`${folder.path}/`)));
 
   // manifestOf returns the step manifest of data, a lock: steps[i] for checks[i], with the id
   // <criterion>-<n>, n counting the checks of the criterion from 1, and put_back. results[i]
@@ -1274,9 +1275,14 @@ module.exports = (lib) => {
   // by its name in QORY_RUN_REPOSITORIES, names that name by the `repository` of the lock, as
   // homesOf returns them, and bases the base commit of each further repository by that name.
   // The run's repository has the lock's commit as its base. A folder is that of a locked
-  // file, '.' at the top folder. keep is each Files cell that is a file in a folder of its
-  // repository, and no locked file: a cell under the folder of a further repository is a path
-  // of that repository.
+  // file, '.' at the top folder. keep is each Files cell in a folder of its repository, a
+  // folder cell without its last /: qory keeps a keep place and each path below it (qory
+  // internal/stepclone/putback.go:35 and 148). A folder cell above a folder keeps that
+  // folder, so that each keep place lies in a folder, and qory takes no '.' for one. keep has
+  // no locked file. A locked file in a kept folder stays read-only, as qory binds the
+  // read_only places of each step in the second run too, and never puts one back
+  // (stepclone.go:262-300, putback.go:47-63). A cell under the folder of a further
+  // repository, or that folder, is a path of that repository.
   function manifestOf(data, { results, cells, minutes, homes, bases, names = new Map() }) {
     const locked = [...data.checks, ...(data.support || [])];
     const readOnly = once(locked.map((entry) => ({ ...repositoryOf(entry, names),
@@ -1297,6 +1303,7 @@ module.exports = (lib) => {
     ...further.map((repository) => ({ repository, commit: bases.get(repository) || null }))];
     const placeOf = (cell) => {
       for (const [repository, folder] of homes) {
+        if (cell === folder) return { repository, path: '.' };
         if (cell.startsWith(`${folder}/`)) {
           return { repository, path: cell.slice(folder.length + 1) };
         }
@@ -1304,8 +1311,15 @@ module.exports = (lib) => {
       return { path: cell };
     };
     const lockedKeys = new Set(readOnly.map(placeKey));
-    const keep = once(cells.filter((cell) => !cell.endsWith('/')).map(placeOf)
-      .filter((one) => inFolders(one, folders) && !lockedKeys.has(placeKey(one))));
+    // keepOf returns the keep places of cell.
+    const keepOf = (cell) => {
+      const folder = cell.endsWith('/');
+      const one = placeOf(folder ? cell.slice(0, -1) : cell);
+      if (one.path !== '.' && inFolders(one, folders)) return [one];
+      return folder ? folders.filter((each) => each.repository === one.repository &&
+        each.path !== '.' && (one.path === '.' || each.path.startsWith(`${one.path}/`))) : [];
+    };
+    const keep = once(cells.flatMap(keepOf).filter((one) => !lockedKeys.has(placeKey(one))));
     return { steps, put_back: { base, folders, keep, steps: steps.map((step) => step.id) } };
   }
 
@@ -1636,8 +1650,8 @@ module.exports = (lib) => {
   // the start, so that an index.json that an agent rewrites
   // in the artifact folder root counts for nothing; outside a run it is root. A run whose
   // start_artifacts is "", or a store with no build plan, exits 3: the step manifest needs
-  // the plan. put_back.keep of the step manifest has the files that the Files cells of
-  // version N name, which qory's second run in Verify keeps.
+  // the plan. put_back.keep of the step manifest has the files and folders that the Files
+  // cells of version N name, which qory's second run in Verify keeps.
   function recordPlan(data, root, io) {
     if (!isObject(data)) return;
     delete data.build_plan;
@@ -1795,7 +1809,7 @@ module.exports = (lib) => {
             `${one.path} of ${named(one)} is a locked file, which the lock keeps read-only.`]];
         }
         if (!inFolders(one, wanted.put_back.folders)) {
-          return [[`${AGAIN}put_back.keep of the step manifest has a file of no check folder.`,
+          return [[`${AGAIN}put_back.keep of the step manifest has a path of no check folder.`,
             `${one.path} of ${named(one)} lies in no folder of put_back.folders.`]];
         }
       }

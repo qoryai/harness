@@ -132,8 +132,8 @@ test('checking-tampering reads the files outside the lock and each new skip mark
   // second run skips that leaves out the test-only files in other folders, which step 3 reads.
   assert.ok(flat.includes('The lock leaves a file of a test tool of the start commit free'));
   assert.ok(flat.includes('The second run does not cover a folder above, a folder beside a ' +
-    'check folder, a file whose only use is the tests in any other folder, a file that the ' +
-    'build plan names, or a skip mark.'));
+    'check folder, a file whose only use is the tests in any other folder, a file that a ' +
+    'Files cell names or holds, or a skip mark.'));
   // A file that the review copy lacks is a finding.
   assert.ok(flat.includes('A file with `unread` set to `true` is a finding: the review copy ' +
     'lacks it, so no review can read it.'));

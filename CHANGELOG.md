@@ -542,11 +542,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   links to it could turn the check green while `lock --verify` passed. The second run
   uses a copy of the checkout in which each file of a check folder, the folder of a locked
   file with its folders below it, is as on its base commit, except the locked files and the
-  files that a Files cell names in the build-plan version that the lock records. In Verify
-  qory makes the copy and runs the checks in it before the session; the call makes the copy
-  only without step results. `lock` writes the build-plan version into the member
-  `build_plan` of the acceptance lock, `{"version": N, "sha256": "<hex>"}`, as the newest
-  build-plan version pulled and the SHA-256 of its file in `index.json`, in a run from the
+  files that a Files cell names in the build-plan version that the lock records, also each
+  file below a folder cell. In Verify qory makes the copy and runs the checks in it before
+  the session; the call makes the copy only without step results. `lock` writes the
+  build-plan version into the member `build_plan` of the acceptance lock,
+  `{"version": N, "sha256": "<hex>"}`, as the newest build-plan version pulled and the
+  SHA-256 of its file in `index.json`, in a run from the
   folder of `qory.start_artifacts`, and `lock --verify` fails on a version that the store
   does not have. The base is the
   lock's `commit`, and the start commit of a further repository. An untracked file of a

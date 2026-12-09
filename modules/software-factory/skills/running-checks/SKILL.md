@@ -180,8 +180,9 @@ the path of a locked file.
    each file of a check folder that the change adds, changes or deletes is as on its base
    commit: the lock's `commit`, or, for a further repository, its start commit in Build
    and its commit of `put_back.base` in the step manifest of the lock in Verify. The locked
-   files and each file of `put_back.keep` in the step manifest of the lock, the Files
-   cells of the build-plan version that the lock records, stay as the change has them, and
+   files and each file at or below a path of `put_back.keep` in the step manifest of the
+   lock, the Files cells of the build-plan version that the lock records, file or folder,
+   stay as the change has them, and
    an untracked file of a check folder is left out. A check whose result differs between
    the two runs, a binary file that the change adds or changes in a check folder, a file
    beside the checks that the review copy lacks (`unread`), and a `.gitattributes` or

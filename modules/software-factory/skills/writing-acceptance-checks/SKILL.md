@@ -136,8 +136,9 @@ them, and the tamper review of Verify reads their change:
 each check a second time with each other file in the folder of a check or a support file put
 back as on its base commit: the lock's commit in the run's repository, and the start commit
 of a further repository. A file that the build adds or changes there, and that no Files cell
-names, is a finding when it changes the result. The Files cells are those of the build-plan
-version that the lock records, so a file that a later plan names is put back too.
+names or holds as a folder, is a finding when it changes the result. The Files cells are those
+of the build-plan version that the lock records, so a file that a later plan names is put
+back too.
 
 ## The draft of the lock
 

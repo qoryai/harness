@@ -106,13 +106,14 @@ const planText = (number, files = PLAN_FILES) => `# Plan ${number}\n\n## Deliver
 
 // The step manifest of LOCK: one step for its check, which runs for the default limit of the
 // targeted checks, 5 minutes, and the put-back of the folder of the check and the top folder,
-// with the Files cells that are files in them and no locked file.
+// with the Files cells in them, a folder cell without its last /, and no locked file.
 LOCK.build_plan = { version: 1, sha256: sha(planText(1)) };
 LOCK.step_manifest = {
   steps: [{ id: 'ac-4-1', command: DRAFT.checks[0].command, result_file: RESULT_FILE,
     minutes: 5, read_only: [{ path: CHECK_PATH }, { path: SUPPORT_PATH }] }],
   put_back: { base: [{ commit: C2 }], folders: [{ path: 'checks' }, { path: '.' }],
-    keep: [{ path: 'src/reply.ts' }, { path: 'checks/orders.json' }], steps: ['ac-4-1'] },
+    keep: [{ path: 'src/reply.ts' }, { path: 'checks/orders.json' }, { path: 'docs' }],
+    steps: ['ac-4-1'] },
 };
 
 // SECOND is another lock of criteria version 1: its check fails with another exit status.
@@ -458,7 +459,7 @@ test('lock writes the step manifest of checks in two repositories, with the base
     put_back: {
       base: [{ commit: C2 }, { repository: WEB, commit: base }],
       folders: [{ path: 'checks' }, { repository: WEB, path: 'checks' }, { path: '.' }],
-      keep: [{ path: 'src/reply.ts' }, { path: 'checks/orders.json' },
+      keep: [{ path: 'src/reply.ts' }, { path: 'checks/orders.json' }, { path: 'docs' },
         { repository: WEB, path: 'checks/web-data.json' }],
       steps: ['ac-4-1', 'ac-4-2'],
     },
@@ -551,8 +552,9 @@ test('lock stops when the pulled artifacts lack the build plan that it records',
 });
 
 test('the folder of a check keeps its Files cells, and a file at the top folder keeps all', () => {
-  // Catches: a Files cell kept outside the folders of the locked files, a folder cell kept, a
-  // locked file kept, and a file at the top folder that does not make the top folder `.`.
+  // Catches: a Files cell kept outside the folders of the locked files, a locked file kept, a
+  // folder cell not kept, or kept with its last /, and a file at the top folder that does not
+  // make the top folder `.`.
   const draft = clone(DRAFT);
   delete draft.support;
   const only = lock(artifacts(), working(), draft);
@@ -567,8 +569,8 @@ test('the folder of a check keeps its Files cells, and a file at the top folder 
   const whole = lock(artifacts(), work, top);
   exitsWith(whole, 0);
   assert.deepEqual(readJson(whole.file).step_manifest.put_back, { base: [{ commit: C2 }],
-    folders: [{ path: '.' }], keep: PLAN_FILES.filter((one) => !one.endsWith('/'))
-      .map((one) => ({ path: one })), steps: ['ac-4-1'] });
+    folders: [{ path: '.' }], keep: PLAN_FILES.map((one) => ({ path: one.replace(/\/$/, '') })),
+    steps: ['ac-4-1'] });
 });
 
 // planWith returns a new artifact folder whose build-plan version 1 has one deliverable of
@@ -669,6 +671,27 @@ test('a check of the whole suite locks each test file but the one that a deliver
     assert.deepEqual(steps[0].read_only.map((one) => one.path), [SUITE, ...others]);
     assert.deepEqual(putBack.keep, [{ path: CHANGED }]);
   });
+
+test('the second run keeps a folder cell of a check folder, and a locked file in it stays ' +
+  'read-only', () => {
+  // Catches: a step's change below a folder cell in a check folder put back, so that a check
+  // of the whole suite gives a false finding; a folder cell above a check folder that keeps
+  // nothing, or keeps a path outside the check folders; and a locked file in a kept folder
+  // that loses its read-only place.
+  const SUITE = 'checks/suite.check.ts';
+  const HELPER = 'src/reply.test.ts';
+  const DEEP = 'lib/hours/hours.test.ts';
+  const root = planWith([['d-1', [SUITE], SUITE], ['d-2', ['src/', 'lib/'], 'n/a']]);
+  const { work, start } = startWith(['src/reply.ts', 'lib/hours/hours.ts']);
+  for (const file of [SUITE, HELPER, DEEP]) writeJson(path.join(work, file), CHECK_TEXT);
+  const locked = lock(root, work, supportOf(start, [HELPER, DEEP], SUITE));
+  exitsWith(locked, 0);
+  const { steps, put_back: putBack } = readJson(locked.file).step_manifest;
+  assert.deepEqual(steps[0].read_only.map((one) => one.path), [SUITE, HELPER, DEEP]);
+  assert.deepEqual(putBack.folders, [{ path: 'checks' }, { path: 'src' }, { path: 'lib/hours' }]);
+  assert.deepEqual(putBack.keep, [{ path: 'src' }, { path: 'lib/hours' }]);
+  exitsWith(verify(stored(root, 1, readJson(locked.file)), work), 0);
+});
 
 test('lock keeps a support file that the newest lock holds, and reads the start of a further ' +
   'repository', () => {
@@ -919,7 +942,7 @@ test('run locked in Verify reads the step manifest that lock writes', () => {
   assert.deepEqual(doc.step_manifest.steps.map((one) => [one.id, one.minutes]),
     [['ac-4-1', 12], ['ac-4-2', 12]]);
   assert.deepEqual(doc.step_manifest.put_back.keep, [{ path: 'src/reply.ts' },
-    { path: 'checks/orders.json' }]);
+    { path: 'checks/orders.json' }, { path: 'docs' }]);
   stored(root, 1, doc);
   // The change edits a kept file and adds a file that the second run puts back.
   writeJson(path.join(work, 'checks/orders.json'), '{"changed": true}\n');
@@ -2144,8 +2167,7 @@ test('lock --verify fails on a step manifest that the lock and its build plan do
   const kept = clone(LOCK);
   kept.step_manifest.put_back.keep.pop();
   fails(kept, ['Lock the checks again: the step manifest differs from the lock.',
-    '  /put_back/keep/1 is null, and the lock and build-plan version 1 give {"path":"checks/' +
-    'orders.json"}.']);
+    '  /put_back/keep/2 is null, and the lock and build-plan version 1 give {"path":"docs"}.']);
   const based = clone(LOCK);
   based.step_manifest.put_back.base[0].commit = C1;
   fails(based, ['Lock the checks again: the base of the run\'s repository is not the lock\'s ' +
@@ -2288,6 +2310,9 @@ test('lock --verify takes the Result file and keep from the lock where its plan 
   assert.equal(outside.status, 1, outside.out);
   assert.equal(outside.lines[1], '  src/other.ts of example-org/shop lies in no folder of ' +
     'put_back.folders.');
+  // A kept folder that is a check folder lies in put_back.folders.
+  further.step_manifest.put_back.keep = [{ repository: 'example-org/shop', path: 'checks' }];
+  exitsWith(verify(stored(bare(), 1, further), work), 0);
   // Catches: the rule of one Result file for every step. Two steps with two Result files, one
   // per targeted row, pass without the plan.
   const two = clone(written);
@@ -2610,7 +2635,8 @@ test('lock --verify in a run exits 3 when the pull fails, and needs the SHA-256 
 // ---- The push check of acceptance-lock, with a cancelled run's lock -----------------------
 
 // PLAN is a build plan whose targeted command, a space and the path of a check, is the command
-// of that check in LOCK. Its one Files cell is a folder, so a step manifest keeps no file.
+// of that check in LOCK. Its one Files cell is the folder docs/, which a step manifest keeps
+// when a locked file is at the top folder.
 const PLAN = ['## Deliverables', '', '| Id | Change | Criteria | Files | Check |',
   '|---|---|---|---|---|', `| d-1 | Reply with the hours | ac-4 | \`docs/\` | ${CHECK_PATH} |`, '',
   '## Commands', '',
@@ -4297,8 +4323,9 @@ test('a criterion that did not change keeps all of its checks, as a whole list',
 });
 
 // manifestFor returns the step manifest that lock records for doc, a lock of the run's
-// repository, with PLAN, whose Result file is out/junit.xml and which has no Files cells: a
-// step of 5 minutes for each check, and the put-back of the folder of each locked file.
+// repository, with PLAN, whose Result file is out/junit.xml and whose one Files cell is docs/:
+// a step of 5 minutes for each check, and the put-back of the folder of each locked file,
+// which keeps docs when a locked file is at the top folder.
 function manifestFor(doc) {
   const once = (list) => [...new Map(list.map((one) => [one.path, one])).values()];
   const locked = [...doc.checks, ...(doc.support || [])];
@@ -4309,8 +4336,9 @@ function manifestFor(doc) {
     return { id: `${check.criterion}-${counts.get(check.criterion)}`, command: check.command,
       result_file: 'out/junit.xml', minutes: 5, read_only: readOnly };
   });
-  return { steps, put_back: { base: [{ commit: doc.commit }],
-    folders: once(locked.map((one) => ({ path: path.posix.dirname(one.path) }))), keep: [],
+  const folders = once(locked.map((one) => ({ path: path.posix.dirname(one.path) })));
+  return { steps, put_back: { base: [{ commit: doc.commit }], folders,
+    keep: folders.some((one) => one.path === '.') ? [{ path: 'docs' }] : [],
     steps: steps.map((step) => step.id) } };
 }
 

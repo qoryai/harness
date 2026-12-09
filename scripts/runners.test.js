@@ -5826,17 +5826,19 @@ test('run locked --second-run: takes no criterion and runs only beside run locke
 });
 
 test('run locked --second-run: a file beside the checks that put_back.keep lists stays', () => {
-  // Catches: the exemption of a kept file dropped, which puts back the code under test.
-  const { dir } = againCheckout({ keep: [{ path: 'checks/login.js' }, { path: 'checks' }],
+  // Catches: the exemption of a kept file dropped, which puts back the code under test; and a
+  // folder of put_back.keep that keeps no file below it, or keeps a file that only starts
+  // with its name, unlike qory.
+  const { dir } = againCheckout({ keep: [{ path: 'checks/login.js' }, { path: 'checks/data' }],
     more: { 'checks/login.js': 'exports.ok = false;\n',
       'checks/login.test.js': LOGIN_CHECK.replace('../src/login.js', './login.js') } });
   commitFiles(dir, 'fix', { 'checks/login.js': 'exports.ok = true;\n',
-    'checks/notes.txt': 'x\n' });
+    'checks/notes.txt': 'x\n', 'checks/data/orders.txt': 'x\n', 'checks/data.txt': 'x\n' });
   const got = twice(dir);
   assert.equal(got.status, 0, got.out);
-  // A folder in put_back.keep keeps nothing: checks/notes.txt is put back.
   assert.deepEqual(folders(dir)[0].files.map((one) => [one.path, one.put_back]),
-    [['checks/login.js', false], ['checks/notes.txt', true]]);
+    [['checks/data.txt', true], ['checks/data/orders.txt', false], ['checks/login.js', false],
+      ['checks/notes.txt', true]]);
   assert.match(got.lines.at(-1), /: 1 same, 0 different\.$/);
 });
 

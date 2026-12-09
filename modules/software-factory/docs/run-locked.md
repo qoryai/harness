@@ -38,7 +38,7 @@ In Verify, qory hashes the `read_only` places of each step before and after the 
 binds them read-only in the step container (`qory cmd/steprun.go:186-194`,
 `qory internal/stepclone/stepclone.go:1-7`). The step manifest of the lock lists every
 locked file as a `read_only` place
-(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1280-1287`). A file beside
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1286-1293`). A file beside
 the checks that is not locked has neither a hash nor a read-only bind: a check can change
 it and restore it, and no hash or review shows the change.
 
@@ -65,20 +65,21 @@ the change.
 - A config of the test runner or a dependency list sets up the tests of every check. In a
   check folder, the second run puts such a file back, as any other file that no file cell
   names. Elsewhere, only the tamper review reads its change.
-- The second run keeps only a file that a Files cell names as a file. A file that the build
-  changes below a folder cell, in a check folder, is put back as on its base commit. A
-  locked check that needs that change then gives another result in the second run, which
-  is a false finding. Name such a file as a file in the Files of its row.
+- The second run keeps, as the change has them, each file that a Files cell names and each
+  file below a folder cell
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1278-1285`). Any other file
+  that the build changes in a check folder is put back as on its base commit. A locked check
+  that needs that change gives another result in the second run, which is a finding.
 
 ## Costs of the second run
 
 `run locked --second-run` runs every locked check again in a copy of the checkout, with the
 files beside the checks put back as on their base commit
-(`skills/running-a-software-workflow/lib/second-run.cjs:1-18`).
+(`skills/running-a-software-workflow/lib/second-run.cjs:1-19`).
 
 - A flaky check, or a check whose result depends on its absolute path, can give a false
   finding. The copy is in another folder: a new `qory-second-run-*` folder of the system's
-  temporary folder in Build (`skills/running-a-software-workflow/lib/second-run.cjs:614`),
+  temporary folder in Build (`skills/running-a-software-workflow/lib/second-run.cjs:618`),
   and a step container of qory in Verify. Each check runs once, with no rerun
   (`skills/running-a-software-workflow/lib/runner.cjs:402-406`), and a check whose state
   differs from the first run is a finding
@@ -86,4 +87,4 @@ files beside the checks put back as on their base commit
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. A lock that records no `build_plan` fails `lock --verify` with "Lock the checks
   again: the lock records no build plan."
-  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1835-1839`).
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1849-1853`).
