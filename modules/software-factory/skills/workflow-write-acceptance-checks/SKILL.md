@@ -97,10 +97,10 @@ run whose input file has no `target`.
 4. Write the check paths of step 2, then its other Files, to
    `<folder>/.notes/acceptance-check-writer-files.txt`, one path per line, and run `notes`
    for the writer with `--files` and `--ranked`, as "Notes in a start" of
-   `running-a-workflow` lists: the role notes of the checks come first. Start
-   ${qory:agents/check-writer} with the input file's path, the artifact folder, the line
-   "Working folder: read", the run's number, the notes, the "Further repositories" line, the
-   paths of the checks, and any finding or line to fix. It writes the checks and their
+   `running-a-workflow` lists: the role notes of the checks come first.
+   Start ${qory:agents/check-writer} with the input file's path, the artifact folder, the
+   line "Working folder: read", the run's number, the notes, the "Further repositories" line,
+   the paths of the checks, and any finding or line to fix. It writes the checks and their
    support files in the working folder, runs each check on the start commit, and drafts
    `acceptance-lock.json` at the top of the artifact folder. When `run targeted` stops with
    the line "Write each check with "not_run": "branch-commits", and run none: Verify runs
