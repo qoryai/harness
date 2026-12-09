@@ -92,8 +92,9 @@ a change from a person's feedback. Judge the rest of the check list.
 - A part that changes a screen has `Mockup screen: <screen id>` as its first point.
 - No part has a wireframe drawn in text, such as boxes of characters in a code block.
 - No rule has an id that the script does not find, such as one beside its words in quotes, a
-  file name with no folder or one that starts with `/`, a field name, a technology or a
-  plan, except a package, its version and a setting that a move to newer versions changes.
+  file name with no folder or one that starts with `/`, a path with no extension, such as
+  `src/Makefile`, a folder, such as `src/replies/`, a field name, a technology or a plan,
+  except a package, its version and a setting that a move to newer versions changes.
 - In a move to newer versions, a `### Versions` part has one row per package that moves,
   with its version today and after as numbers. `managing-dependencies` lists which packages
   move and the other findings of such a move.

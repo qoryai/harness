@@ -194,16 +194,19 @@ module.exports = (lib) => {
   // filePath returns the first word of text that is the path of a file, or null: a word with a
   // / whose last part is a name with a letter, then an extension, a . and a run of letters and
   // digits with a letter, as src/cart.ts or web: src/cart.ts has. A word runs up to a space, a
-  // quote or a bracket, without a backtick around it or a mark that ends a sentence after it.
+  // quote or a bracket, without a backtick around it, a mark that ends a sentence after it, or
+  // a line or a range of lines at its end, as src/cart.ts:12 or src/cart.ts:12-14 has.
   // These are no such path: a route, which starts with /; an address, also one with no scheme
   // whose first part is a host such as docs.example.com; a version such as 4.x, as RANGE reads
   // it, or 2.0x; and short forms of single letters, such as a.m./p.m. or U.S./U.K. A file name
   // with no / passes: it cannot be told from a name such as Node.js without a list of
-  // extensions, so it stays with the reviewer.
+  // extensions, so it stays with the reviewer. So do a path with no extension, such as
+  // src/Makefile, and a folder, such as src/replies/.
   function filePath(text) {
     const shown = plain(text).replace(/\b(?:https?|ftp|file):\/\/\S*/gi, ' ');
     for (const match of shown.matchAll(/[^\s"'\u201c\u201d()[\]<>]+/g)) {
-      const word = match[0].replace(/^`+/, '').replace(/[`.,;:!?]+$/, '');
+      const word = match[0].replace(/^`+/, '').replace(/[`.,;:!?]+$/, '')
+        .replace(/:\d+(?:-\d+)?$/, '');
       if (!word.includes('/') || word.startsWith('/')) continue;
       if (/^[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+\//u.test(word)) continue;
       const name = word.slice(word.lastIndexOf('/') + 1);

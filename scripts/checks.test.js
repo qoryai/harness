@@ -1823,6 +1823,10 @@ test('spec: no rule has the path of a file with a folder', () => {
   fails(push(ruled('`replies/delayed-order.md`'), 'spec'),
     /^Remove the path "replies\/delayed-order\.md" from the rule ".*" of spec\.md\. A member reads the rule: write in words what the file holds or does\. The whole rule is "Support hours in the reply"\.$/);
   fails(push(ruled('web: src/cart.ts.'), 'spec'), /^Remove the path "src\/cart\.ts" from the rule /);
+  // A line or a range of lines after the path does not hide it.
+  for (const cell of ['src/cart.ts:12', 'web: src/cart.ts:12-14.', '`src/cart.ts:12`']) {
+    fails(push(ruled(cell), 'spec'), /^Remove the path "src\/cart\.ts" from the rule /);
+  }
   fails(push(fixture(['spec.md', `| ${rule} |`, '| Hours in config/.env |']), 'spec'),
     /^Remove the path "config\/\.env" from the rule "Hours in config\/\.env" of spec\.md\. [^.]*\.$/);
   // A route, an address, a version, short forms, words with a / and a name with no folder
@@ -1830,9 +1834,14 @@ test('spec: no rule has the path of a file with a folder', () => {
   for (const cell of ['/help/hours.html', '[the hours](https://docs.example.com/help/hours.html)',
     'https://docs.example.com/a/b.html', 'docs.example.com/help/hours.html', '18.x/20.x',
     'v1/v2.x', '1.5x/2.0x', '24/7.5h', 'and/or 8.5 hours', '8 a.m./8 p.m.', 'a.m./p.m.', 'U.S./U.K.',
-    'hours.md']) {
+    'hours.md', 'from 9:00/17:30', 'src/Makefile', '`src/replies/`']) {
     passes(push(ruled(cell), 'spec'));
   }
+  // The reviewer has the paths that the script does not find.
+  assert.ok(fs.readFileSync(path.join(MODULES, 'software-factory/skills/checking-specs',
+    'SKILL.md'), 'utf8').replace(/\s+/g, ' ').includes('a file name with no folder ' +
+    'or one that starts with `/`, a path with no extension, such as `src/Makefile`, a folder, ' +
+    'such as `src/replies/`, a field name'));
   // The rules of ### Versions are packages.
   passes(push(fixture(['spec.md', '\n## Sources', '\n### Versions\n\n| Rule | Today | After |\n' +
     '|---|---|---|\n| example/charts.js | 4.1.3 | 4.2.0 |\n\n## Sources']), 'spec'));
