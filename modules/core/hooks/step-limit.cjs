@@ -1,6 +1,8 @@
 // The step limit of an agent that writes files, which the adapters of tool-guard.cjs run in
-// a run, when QORY_RUN_ID is set. After LIMIT steps in a row that write no file and push no
-// artifact, the guard denies each call of the agent except a write, until a step writes. A
+// a run, when QORY_RUN_ID is set. After the limit of the agent, steps in a row that write no
+// file and push no artifact, the guard denies each call of the agent except a write, until a
+// step writes. The limit is LIMIT, plus one step for each skill that the agent's file tells it
+// to load, as limitOf reads it, so that the loads of those skills leave LIMIT steps to read. A
 // step is one model step: one answer of the model with its calls, however many run at once.
 // A step writes when one of its calls writes a file below the working folder outside .qory/,
 // or in the artifact folder (.qory/artifacts or /tmp/qory-artifacts), or pushes an
@@ -19,7 +21,7 @@
 // .qory/build/ and, when it holds the counts, to that folder, so only this file's code
 // changes the count. A
 // count file that exists but cannot be read,
-// or that writable reports cannot be written, counts as LIMIT, and so does a missing count
+// or that writable reports cannot be written, counts as the limit, and so does a missing count
 // file of an agent with the marker file <session_id>--<agent_id>.seen, which save writes
 // beside the count. A new agent, with
 // neither file, starts at 0. Only the event at the end of a step changes the count, and
@@ -47,10 +49,16 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-// The steps in a row that write nothing, after which the guard denies all but a write.
+// The steps in a row that write nothing, after which the guard denies all but a write, before
+// the steps of the skills that limitOf adds.
 const LIMIT = 12;
-const REASON = `Write your output now: ${LIMIT} steps in a row wrote nothing.\n` +
+// reasonOf returns the deny of an agent that reached limit, its limit.
+const reasonOf = (limit) => `Write your output now: ${limit} steps in a row wrote nothing.\n` +
   'A write or `qory artifact push` resets the count; until then every other call is denied.';
+const REASON = reasonOf(LIMIT);
+// A reference to a skill in the file of an agent, `${qory:skills/<name>}`, as the module
+// source has it: qory links or copies each module of the home from its source.
+const SKILL_REFERENCE = /\$\{qory:skills\/([a-z0-9][a-z0-9-]*)\}/g;
 // The first line of the deny when the count cannot be written, so that it cannot go up.
 const UNWRITABLE = 'Report to a member: the step limit cannot write the step count of this ' +
   'agent.\nThe count folder is ';
@@ -64,6 +72,9 @@ const PLUGIN = 'harness:';
 // The folder of the counts, below the working folder, in the folder that the guard keeps
 // agents from writing.
 const STEPS = path.join('.qory', 'build', 'steps');
+// The folder of the cache of the lock of each session, below the working folder, as cacheOf
+// returns its files.
+const LOCK_CACHE = path.join('.qory', 'build', 'lock-cache');
 
 // safe returns text as a part of a file name.
 const safe = (text) => String(text).replace(/[^A-Za-z0-9_.-]/g, '_');
@@ -143,11 +154,18 @@ function readOnly(home, agentType, runtime, root) {
     !(one === 'Write' && STEP_REVIEWERS.has(name)));
 }
 
-// agentFront returns the front matter of the file of the agent name under
-// <home>/modules/*/agents/, in the first module in name order that has the file, or null: for
-// no home, a name that is no agent name, no file, no front matter, or a file that an agent
-// could change, as guarded reads it.
+// agentFront returns the front matter of the file of the agent name, as agentText finds the
+// file, or null with no file or no front matter.
 function agentFront(home, name, root) {
+  const text = agentText(home, name, root);
+  const front = text === null ? null : /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+  return front ? front[1] : null;
+}
+
+// agentText returns the text of the file of the agent name under <home>/modules/*/agents/, in
+// the first module in name order that has the file, or null: for no home, a name that is no
+// agent name, no file, or a file that an agent could change, as guarded reads it.
+function agentText(home, name, root) {
   if (typeof home !== 'string' || home === '') return null;
   if (typeof name !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) return null;
   let modules;
@@ -164,11 +182,23 @@ function agentFront(home, name, root) {
     } catch {
       continue;
     }
-    if (!guarded(home, file, root)) return null;
-    const front = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text);
-    return front ? front[1] : null;
+    return guarded(home, file, root) ? text : null;
   }
   return null;
+}
+
+// limitOf returns the limit of the agent of agentType: LIMIT, plus the number of skills that
+// its file refers to, each name once, as agentText finds the file. On Claude Code, only an
+// agent of the harness's plugin has a file of the harness, as readOnly reads it; on another
+// runtime, the name with no prefix. With no such file, the limit is LIMIT.
+function limitOf(home, agentType, runtime, root) {
+  if (typeof agentType !== 'string' || agentType === '') return LIMIT;
+  let name = agentType;
+  if (name.startsWith(PLUGIN)) name = name.slice(PLUGIN.length);
+  else if (runtime === 'claude') return LIMIT;
+  const text = agentText(home, name, root);
+  if (text === null) return LIMIT;
+  return LIMIT + new Set([...text.matchAll(SKILL_REFERENCE)].map((one) => one[1])).size;
 }
 
 // writesOf returns the files that the `writes` key of the file of the agent name lists, as
@@ -252,22 +282,22 @@ function counted({ input, env, root, runtime }) {
 }
 
 // count returns the steps in a row that wrote nothing, from the count file of files: 0 when
-// the agent is new, with no count file and no marker file, and LIMIT when the count file is
-// missing for an agent with a marker, cannot be read or has no count, so that a lost or
-// broken file limits the agent.
-function count(files) {
+// the agent is new, with no count file and no marker file, and limit, the limit of the agent,
+// when the count file is missing for an agent with a marker, cannot be read or has no count,
+// so that a lost or broken file limits the agent.
+function count(files, limit) {
   let text;
   try {
     text = fs.readFileSync(files.count, 'utf8');
   } catch (error) {
     if (error && error.code === 'ENOENT' && !fs.existsSync(files.seen)) return 0;
-    return LIMIT;
+    return limit;
   }
   try {
     const value = JSON.parse(text).steps;
-    return Number.isInteger(value) && value >= 0 ? value : LIMIT;
+    return Number.isInteger(value) && value >= 0 ? value : limit;
   } catch {
-    return LIMIT;
+    return limit;
   }
 }
 
@@ -299,9 +329,13 @@ function writable(files) {
   }
 }
 
+// limitOfArgs returns the limit of the agent of the hook input of args, as limitOf reads it.
+const limitOfArgs = ({ input, env, root, runtime }) => limitOf(env.QORY_HARNESS_HOME,
+  input.agent_type, runtime, root);
+
 // limited returns, for a call that writes nothing, UNWRITABLE when the count of the agent of
-// input cannot be written, so that it cannot go up, and REASON when the agent reached LIMIT;
-// else null. write reports whether the call writes.
+// input cannot be written, so that it cannot go up, and the deny of reasonOf when the agent
+// reached its limit; else null. write reports whether the call writes.
 function limited(args, write) {
   const files = counted(args);
   if (!files || write) return null;
@@ -309,7 +343,8 @@ function limited(args, write) {
     return `${UNWRITABLE}${path.dirname(files.count)}; until it can be written, each call ` +
       'that writes nothing is denied.';
   }
-  return count(files) >= LIMIT ? REASON : null;
+  const limit = limitOfArgs(args);
+  return count(files, limit) >= limit ? reasonOf(limit) : null;
 }
 
 // endStep sets the count of the agent of input at the end of a step: 0 when wrote, else one
@@ -318,7 +353,7 @@ function limited(args, write) {
 function endStep(args, wrote) {
   const files = counted(args);
   if (!files) return null;
-  const steps = wrote ? 0 : count(files) + 1;
+  const steps = wrote ? 0 : count(files, limitOfArgs(args)) + 1;
   try {
     save(files, steps);
   } catch (error) {
@@ -422,8 +457,27 @@ function rootOf(runtime, env, start = process.cwd()) {
   }
 }
 
-// clear removes the counts of session_id in the working folder root.
+// cacheOf returns { cache, hold }, the files of the cache of the lock that tool-guard.cjs
+// keeps for session, below the working folder root in .qory/build/, which the guard keeps
+// every call from writing, or null with no session. They lie outside the folder of the
+// counts, so that they never move the counts of the session to another folder.
+function cacheOf(root, session) {
+  if (typeof session !== 'string' || session === '') return null;
+  const base = path.join(root, LOCK_CACHE, safe(session));
+  return { cache: `${base}.json`, hold: `${base}.hold` };
+}
+
+// clear removes the counts of session_id in the working folder root, and the cache of the
+// lock of the session.
 function clear(root, session) {
+  const cached = cacheOf(root, session);
+  for (const file of cached ? [cached.cache, cached.hold] : []) {
+    try {
+      fs.rmSync(file, { force: true });
+    } catch {
+      // A folder that cannot be written keeps no cache: the guard reads none from there.
+    }
+  }
   const dir = folderOf(root, session);
   const prefix = `${safe(session || 'session')}--`;
   let entries;
@@ -437,6 +491,6 @@ function clear(root, session) {
   }
 }
 
-module.exports = { LIMIT, REASON, UNWRITABLE, STEP_REVIEWERS, readOnly, writesOf, limited, endStep,
-  stepWithoutCalls, appendCall, takeCalls, appendDenied, takeDenied, clear, folderOf, spareOf,
-  rootOf, homeBelow };
+module.exports = { LIMIT, REASON, UNWRITABLE, STEP_REVIEWERS, readOnly, limitOf, reasonOf,
+  writesOf, limited, endStep, stepWithoutCalls, appendCall, takeCalls, appendDenied, takeDenied,
+  clear, cacheOf, folderOf, spareOf, rootOf, homeBelow };

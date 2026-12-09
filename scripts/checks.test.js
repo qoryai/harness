@@ -12185,6 +12185,20 @@ test('Failures: a stop of the checks script writes fault.json in place of points
     'folder, runs no verdict, and lets the session end.'));
 });
 
+test('The end: the result on the Run page claims only what the records show', () => {
+  const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
+    'utf8');
+  const end = text.slice(text.indexOf('\n## The end\n'), text.indexOf('\n## Open findings'))
+    .replace(/\s+/g, ' ');
+  assert.ok(end.includes('In a run, the text you end the session with is the run\'s result ' +
+    'on the Run page, whichever case of this skill ends the run.'));
+  assert.ok(end.includes('State only what the output of your commands and the agents\' ' +
+    'reports show: count no file and name no cause that they do not show.'));
+  assert.ok(end.includes('such as the version of a verdict, or the name or state of a step as ' +
+    'a record of the run lists it: name a step in plain words, as "Points" lists.'));
+  assert.ok(end.includes('Write no claim about what people or a later round will do.'));
+});
+
 // failuresRule returns how a session that follows "Failures" of running-a-workflow reads the
 // exit status and the last line of its own end call: 'done', 'again' to write fault.json
 // again and run the call again, or 'points' to end as "Points" lists. It reads the phrases from

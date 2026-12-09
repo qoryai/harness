@@ -44,7 +44,7 @@ A change to a locked file still fails Verify's `lock --verify --version <N>`.
 
 qory links each module of the home to its source, so in a linked compose the file that the
 step limit and the `writes` key read is the file of the module source
-(`hooks/step-limit.cjs:139-145`). A session that runs with no wall can write that file by
+(`hooks/step-limit.cjs:147-153`). A session that runs with no wall can write that file by
 its real path, as its user can. A walled run, or a run that hides the harness, copies the
 modules into the home, where the guard keeps them.
 

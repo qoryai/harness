@@ -2458,6 +2458,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   below the limit of the targeted checks. A criterion whose steps need more is split over
   the check paths of its rows, each with its entry, so that the lock keeps every check of
   the criterion. The check list of `checking-acceptance-checks` has both rules.
+- The step limit of an agent is 12 steps with no write, plus one step for each skill that
+  its file refers to with `${qory:skills/<name>}`, so the skills an agent loads leave it
+  12 steps to read. The largest limit is 23, for `proposal-writer`.
+- The tool guard keeps the lock it read for the session in
+  `.qory/build/lock-cache/<session>.json` for 5 minutes, in place of a pull of the lock at
+  each write and shell call. A call that may push removes the cache until that agent's step
+  ends. The end of the session removes it.
+- The end of `running-a-workflow` limits the session's last text, the result on the Run
+  page: the lines of the case, only facts that the commands and reports show, no internal
+  word, and no claim about what people or a later round will do.
 - Release's stage description in `process.yaml` of software-factory no longer says "draft":
   Build sends the change to each repository for review, and a member reviews it there and
   merges it.

@@ -2360,8 +2360,10 @@ test('on Claude Code, the calls of one step count once, and a push resets the co
 });
 
 test('on Codex, an agent that wrote nothing in 12 steps may only write', () => {
-  const { root, hook } = stepRun();
-  const who = codexAgent('spec-writer');
+  const { root, home, hook } = stepRun();
+  // A name with no file of the harness has the limit of 12 steps.
+  const who = codexAgent('helper');
+  assert.equal(steps.limitOf(home, 'helper', 'codex', root), steps.LIMIT);
   const read = { tool_name: 'Bash', tool_input: { command: 'cat src/a.ts' } };
   const write = { tool_name: 'apply_patch', tool_input: patch('src/a.ts') };
   for (let step = 1; step <= steps.LIMIT; step += 1) {
@@ -2380,6 +2382,57 @@ test('on Codex, an agent that wrote nothing in 12 steps may only write', () => {
   assert.equal(hook('codex', { ...who, hook_event_name: 'PreModelRequest' }), null);
   assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 0 });
   assert.equal(fs.existsSync(file.replace(/\.json$/, '.calls')), false);
+});
+
+test('the limit adds one step for each skill that the agent\'s file refers to', () => {
+  const home = harnessHome();
+  // The writer of the checks refers to 5 skills with ${qory:skills/<name>}, each once.
+  const text = fs.readFileSync(path.join(MODULES, 'software-factory', 'agents',
+    'acceptance-check-writer.md'), 'utf8');
+  const names = new Set([...text.matchAll(/\$\{qory:skills\/([a-z0-9-]+)\}/g)]
+    .map((one) => one[1]));
+  assert.equal(names.size, 5);
+  assert.equal(steps.limitOf(home, 'harness:acceptance-check-writer', 'claude'),
+    steps.LIMIT + 5);
+  assert.equal(steps.limitOf(home, 'acceptance-check-writer', 'codex'), steps.LIMIT + 5);
+  // On Claude Code, a bare name can be an agent of the project, and an agent with no file of
+  // the harness has no skill to load: both keep 12 steps.
+  assert.equal(steps.limitOf(home, 'acceptance-check-writer', 'claude'), steps.LIMIT);
+  assert.equal(steps.limitOf(home, 'harness:helper', 'claude'), steps.LIMIT);
+  assert.equal(steps.limitOf(home, 'harness:../spec-writer', 'claude'), steps.LIMIT);
+  assert.equal(steps.limitOf(undefined, 'harness:spec-writer', 'claude'), steps.LIMIT);
+  assert.equal(steps.limitOf(home, undefined, 'claude'), steps.LIMIT);
+  // A skill that the file refers to twice adds one step.
+  const twice = next('twice-home');
+  fs.mkdirSync(path.join(twice, 'modules', 'sample', 'agents'), { recursive: true });
+  fs.writeFileSync(path.join(twice, 'modules', 'sample', 'agents', 'sample-writer.md'),
+    '---\nname: sample-writer\ntools: Read, Write\n---\n\nLoad ${qory:skills/a-skill}, ' +
+    'then ${qory:skills/b-skill}; load ${qory:skills/a-skill} again before you report.\n');
+  assert.equal(steps.limitOf(twice, 'harness:sample-writer', 'claude'), steps.LIMIT + 2);
+});
+
+test('on Claude Code, an agent told to load skills reads for 12 steps after the loads', () => {
+  const { root, home, hook } = stepRun();
+  const who = { ...claudeAgent('harness:acceptance-check-writer'), agent_id: 'c1' };
+  const limit = steps.limitOf(home, 'harness:acceptance-check-writer', 'claude', root);
+  assert.equal(limit, steps.LIMIT + 5);
+  const load = (skill) => ({ tool_name: 'Skill', tool_input: { skill: `harness:${skill}` },
+    tool_use_id: `t-${skill}` });
+  for (const skill of ['run-artifacts', 'reading-the-work', 'writing-acceptance-checks',
+    'checking-acceptance-checks', 'exploring-code']) {
+    assert.equal(claudeStep(hook, who, [load(skill)]), null, skill);
+  }
+  for (let step = 1; step <= steps.LIMIT; step += 1) {
+    assert.equal(claudeStep(hook, who, [READ]), null, `step ${step}`);
+  }
+  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }),
+    `Write your output now: ${limit} steps in a row wrote nothing.`);
+  // A write resets the count, and a lost count file limits the agent at its limit.
+  assert.equal(claudeStep(hook, who, [WRITE]), null);
+  const file = path.join(root, '.qory', 'build', 'steps', 's-1--c1.json');
+  fs.writeFileSync(file, 'not json');
+  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }),
+    `Write your output now: ${limit} steps in a row wrote nothing.`);
 });
 
 test('on Claude Code, a bare name of a read-only agent is limited', () => {
@@ -2445,13 +2498,16 @@ test('a hook that ends while it reads the calls of a step still counts the step'
 
 test('on Codex, an agent whose file lists only read tools is limited, as apply_patch writes',
   () => {
-    const { hook } = stepRun();
+    const { root, home, hook } = stepRun();
     const ls = { tool_name: 'Bash', tool_input: { command: 'ls' } };
     const who = codexAgent('spec-reviewer');
-    for (let step = 1; step <= steps.LIMIT; step += 1) {
+    // The limit counts one more step for each skill that the reviewer's file refers to.
+    const limit = steps.limitOf(home, 'spec-reviewer', 'codex', root);
+    assert.ok(limit > steps.LIMIT);
+    for (let step = 1; step <= limit; step += 1) {
       assert.equal(codexStep(hook, who, [ls]), null);
     }
-    firstLine(codexStep(hook, who, [ls]), LIMITED);
+    firstLine(codexStep(hook, who, [ls]), steps.reasonOf(limit).split('\n')[0]);
   });
 
 test('a harness home below the working folder cannot be written, and its links exempt no one',
@@ -2570,6 +2626,108 @@ test('a file tool that writes through a link of a home below the working folder 
       'spec-reviewer.md'), content: 'x' }, 'implementer')), null);
   });
 
+// cacheRun returns a run whose qory pulls from the folder from, a copy of the testdata with no
+// lock, and logs each pull: hook(runtime, input) as stepRun has it, pulls() the number of pulls
+// so far, the write of the check by an agent, and lock(), which adds version 1 of the lock of
+// server to from, as a push of another session would.
+function cacheRun() {
+  const root = next('cache');
+  fs.mkdirSync(path.join(root, path.dirname(CHECK_PATH)), { recursive: true });
+  fs.writeFileSync(path.join(root, CHECK_PATH), CHECK_TEXT);
+  const home = harnessHome();
+  const from = next('cache-server');
+  fs.cpSync(TESTDATA, from, { recursive: true });
+  const log = path.join(next('cache-log'), 'pulls');
+  fs.mkdirSync(path.dirname(log));
+  const env = { ...fakeQory(from, 0, { log }), QORY_HARNESS_HOME: home, CLAUDE_PROJECT_DIR: root };
+  const hook = (runtime, input) => {
+    const ran = childProcess.spawnSync(process.execPath,
+      [path.join(home, 'hooks', `tool-guard-${runtime}.cjs`)],
+      { input: JSON.stringify({ cwd: root, ...input }), env, cwd: root, encoding: 'utf8' });
+    assert.equal(ran.status, 0, ran.stderr);
+    return ran.stdout === '' ? null : JSON.parse(ran.stdout).hookSpecificOutput
+      .permissionDecisionReason;
+  };
+  const pulls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n')
+    .filter(Boolean).length : 0);
+  const write = { tool_name: 'Write', tool_input: { file_path: path.join(root, CHECK_PATH),
+    content: CHECK_TEXT }, tool_use_id: 't-write' };
+  const lock = () => fs.cpSync(server(), from, { recursive: true });
+  return { root, hook, pulls, write, lock, cache: (session) => steps.cacheOf(root, session) };
+}
+
+test('the guard reads the lock once per session, and again while a push may run', () => {
+  const { root, hook, pulls, write, lock, cache } = cacheRun();
+  const who = { session_id: 's-1', agent_id: 'w1', agent_type: 'implementer' };
+  const pre = (input, call) => hook('claude', { ...input, hook_event_name: 'PreToolUse', ...call });
+  assert.equal(pre(who, write), null);
+  assert.equal(pulls(), 1);
+  assert.equal(pre(who, write), null);
+  assert.equal(pre({ session_id: 's-1' }, { tool_name: 'Bash', tool_input: { command: 'ls' } }),
+    null);
+  assert.equal(pulls(), 1);
+  // The cache lies in .qory/build/, outside the folder of the counts.
+  assert.equal(cache('s-1').cache, path.join(root, '.qory', 'build', 'lock-cache', 's-1.json'));
+  assert.deepEqual(JSON.parse(fs.readFileSync(cache('s-1').cache, 'utf8')).lock,
+    { version: null });
+  // Another session reads the lock itself.
+  assert.equal(pre({ ...who, session_id: 's-2' }, write), null);
+  assert.equal(pulls(), 2);
+  // A lock that another session pushes counts after the cache's time.
+  lock();
+  assert.equal(pre(who, write), null);
+  const old = JSON.parse(fs.readFileSync(cache('s-2').cache, 'utf8'));
+  fs.writeFileSync(cache('s-2').cache, JSON.stringify({ ...old, at: 1 }));
+  firstLine(pre({ ...who, session_id: 's-2' }, write), LOCKED_START);
+  // A push of the session holds the cache: the write in its step reads the new lock.
+  const push = { tool_name: 'Bash', tool_input: { command: '/qory/qory artifact push ' +
+    'acceptance-lock /tmp/qory-artifacts/acceptance-lock.json' }, tool_use_id: 't-push' };
+  pre(who, push);
+  assert.equal(fs.existsSync(cache('s-1').cache), false);
+  assert.deepEqual(JSON.parse(fs.readFileSync(cache('s-1').hold, 'utf8')), { agent: 'w1' });
+  const before = pulls();
+  firstLine(pre(who, write), LOCKED_START);
+  firstLine(pre(who, write), LOCKED_START);
+  assert.ok(pulls() >= before + 2);
+  assert.equal(fs.existsSync(cache('s-1').cache), false);
+  // Only the end of the step of the agent that pushed releases the hold.
+  hook('claude', { session_id: 's-1', hook_event_name: 'PostToolBatch', tool_calls: [] });
+  assert.equal(fs.existsSync(cache('s-1').hold), true);
+  hook('claude', { ...who, hook_event_name: 'PostToolBatch',
+    tool_calls: [{ ...push, tool_response: 'ok' }, { ...write, tool_response: 'ok' }] });
+  assert.equal(fs.existsSync(cache('s-1').hold), false);
+  firstLine(pre(who, write), LOCKED_START);
+  assert.equal(JSON.parse(fs.readFileSync(cache('s-1').cache, 'utf8')).lock.number, 1);
+  // The end of the session removes the cache.
+  steps.clear(root, 's-1');
+  assert.equal(fs.existsSync(cache('s-1').cache), false);
+});
+
+test('a call that may push holds the cache of the lock, on Codex too', () => {
+  const { hook, pulls, write, cache } = cacheRun();
+  const who = codexAgent('implementer');
+  const session = who.session_id;
+  const shell = (command) => ({ tool_name: 'Bash', tool_input: { command } });
+  assert.equal(codexStep(hook, who, [write]), null);
+  assert.equal(pulls(), 1);
+  // Reads and a checks.cjs call other than lock push nothing; a command that the guard cannot
+  // read may push.
+  for (const command of ['ls', "grep -rn 'x' src"]) {
+    hook('codex', { ...who, hook_event_name: 'PreToolUse', permission_mode: 'bypassPermissions',
+      ...shell(command) });
+    assert.equal(fs.existsSync(cache(session).hold), false, command);
+  }
+  for (const command of ['node scripts/release.js', "Q=/qory/qory; $Q artifact pu''sh x y",
+    '/qory/qory artifact push spec /tmp/qory-artifacts/spec.md']) {
+    hook('codex', { ...who, hook_event_name: 'PreToolUse', permission_mode: 'bypassPermissions',
+      ...shell(command) });
+    assert.equal(fs.existsSync(cache(session).hold), true, command);
+    // The next model request of the agent ends the step and releases the hold.
+    assert.equal(hook('codex', { ...who, hook_event_name: 'PreModelRequest' }), null);
+    assert.equal(fs.existsSync(cache(session).hold), false, command);
+  }
+});
+
 test('in a linked compose, the step limit and the writes key read the agent file of the source',
   () => {
     const { root, env, hook } = stepRun();
@@ -2583,8 +2741,11 @@ test('in a linked compose, the step limit and the writes key read the agent file
     for (let step = 1; step <= steps.LIMIT; step += 1) claudeStep(hook, reviewer, [READ]);
     assert.equal(hook('claude', { ...reviewer, hook_event_name: 'PreToolUse', ...READ }), null);
     const writer = { ...claudeAgent('harness:spec-writer'), agent_id: 'b1' };
-    for (let step = 1; step <= steps.LIMIT; step += 1) claudeStep(hook, writer, [READ]);
-    firstLine(hook('claude', { ...writer, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
+    const limit = steps.limitOf(home, 'harness:spec-writer', 'claude', root);
+    assert.ok(limit > steps.LIMIT);
+    for (let step = 1; step <= limit; step += 1) claudeStep(hook, writer, [READ]);
+    firstLine(hook('claude', { ...writer, hook_event_name: 'PreToolUse', ...READ }),
+      steps.reasonOf(limit).split('\n')[0]);
     // walkthrough-writer writes only the file of its writes key.
     assert.deepEqual(steps.writesOf(home, 'walkthrough-writer', root), ['walkthrough.md']);
     const runFolder = next('linked-artifacts');
@@ -2657,8 +2818,9 @@ test('at the limit, a write that the guard denies does not reset the count', () 
   assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: steps.LIMIT + 1 });
   assert.equal(fs.existsSync(file.replace(/\.json$/, '.denied')), false);
   firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
-  // Codex: the line of the denied apply_patch is no write.
-  const agent = codexAgent('spec-writer');
+  // Codex: the line of the denied apply_patch is no write. The agent has no file of the
+  // harness, so its limit is 12 steps.
+  const agent = codexAgent('implementer');
   const ls = { tool_name: 'Bash', tool_input: { command: 'ls' } };
   for (let step = 1; step <= steps.LIMIT; step += 1) codexStep(hook, agent, [ls]);
   assert.equal(hook('codex', { ...agent, hook_event_name: 'PreModelRequest' }), null);
@@ -2839,8 +3001,10 @@ test('a writer at the limit writes its draft in the artifact folder, and the cou
     place), true);
   assert.equal(countsAsWrite('Bash', { command: 'echo x > /tmp/elsewhere.md' }, place), false);
   const who = claudeAgent('harness:spec-writer');
-  for (let step = 1; step <= steps.LIMIT; step += 1) claudeStep(hook, who, [READ]);
-  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
+  const limit = steps.limitOf(env.QORY_HARNESS_HOME, who.agent_type, 'claude', root);
+  for (let step = 1; step <= limit; step += 1) claudeStep(hook, who, [READ]);
+  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }),
+    steps.reasonOf(limit).split('\n')[0]);
   const draft = { tool_name: 'Write', tool_input: { file_path: path.join(artifacts, 'spec.md'),
     content: '# Spec' }, tool_use_id: 't7' };
   assert.equal(claudeStep(hook, who, [draft]), null);
@@ -2892,7 +3056,7 @@ test('on Codex, the count of an agent stays in the folder of the hook', () => {
 });
 
 test('an artifact folder that is a link is no artifact folder', () => {
-  const { root, hook } = stepRun();
+  const { root, home, hook } = stepRun();
   fs.mkdirSync(path.join(root, '.qory'));
   // The link points to a folder above the file of the write.
   fs.symlinkSync(tmp, path.join(root, '.qory', 'artifacts'));
@@ -2905,10 +3069,11 @@ test('an artifact folder that is a link is no artifact folder', () => {
     `and ${path.join(root, '.qory', 'artifacts')} is a link; this call writes ${outside}.`);
   // A write outside the working folder does not reset the count of an agent.
   const who = claudeAgent('harness:spec-writer');
-  for (let step = 1; step <= steps.LIMIT; step += 1) claudeStep(hook, who, [READ]);
+  const limit = steps.limitOf(home, who.agent_type, 'claude', root);
+  for (let step = 1; step <= limit; step += 1) claudeStep(hook, who, [READ]);
   const write = { tool_name: 'Write', tool_input: { file_path: outside, content: 'x' },
     tool_use_id: 't7' };
-  firstLine(claudeStep(hook, who, [write]), LIMITED);
+  firstLine(claudeStep(hook, who, [write]), steps.reasonOf(limit).split('\n')[0]);
 });
 
 test('a path after cd, git -C or env -C is read from that folder', () => {
@@ -3033,7 +3198,8 @@ test('in a working folder that cannot be written, the counts go to a folder outs
     assert.equal(spare, steps.spareOf(root));
     assert.equal(path.dirname(spare), fs.realpathSync(temp));
     assert.ok(fs.existsSync(path.join(spare, 's-1--a380cc41002eba5f8.json')));
-    assert.equal(fs.existsSync(path.join(root, '.qory')), false);
+    // The cache of the lock, from the calls before the chmod, moves no count into root.
+    assert.equal(fs.existsSync(path.join(root, '.qory', 'build', 'steps')), false);
     // No agent writes there.
     const kept = 'Leave the folder of the step counts as it is: the step limit keeps them ' +
       'there.';
