@@ -173,4 +173,6 @@ criterion` ends the run as "A blocked criterion" of `running-a-software-workflow
 starts with `needs a change to the answer of` as "A blocked answer" lists there, another one
 that starts with `needs` ends it as "Stops on the spec" lists there, and any other "Blocked:" line
 ends it as "Failures" lists. After `step begin` and before you end the run on a failure, run `step
-end plan failed`. When `step begin` prints "Start no new step", end as "The build ledger" lists.
+end plan failed`. When the planner's newest report lists a change under "Changed:", do "A change
+an agent made" of `running-a-software-workflow` before `step end plan done`. When `step begin`
+prints "Start no new step", end as "The build ledger" lists.

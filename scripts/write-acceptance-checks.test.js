@@ -2270,10 +2270,11 @@ test('blocked answer: a Blocked: line of acceptance-check-writer on an answer en
     'the spec"'), failures);
   const writer = agent('acceptance-check-writer');
   assert.ok(writer.replace(/\s+/g, ' ').includes('If a check cannot follow a member\'s ' +
-    'answer in the newest questions, report `Blocked: needs a change to the answer of ' +
-    '<question id>: <the change>`'));
-  assert.ok(writer.includes('\nBlocked: needs a change to the answer of <question id>: <the ' +
-    'change>\n'));
+    'answer in the newest questions as given, meet its intent another way, and list the ' +
+    'change under "Changed:". Only when no way exists, report `Blocked: needs a change to the ' +
+    'answer of <question id>: <what blocks it>`'));
+  assert.ok(writer.includes('\nBlocked: needs a change to the answer of <question id>: <what ' +
+    'blocks it>\n'));
   assert.ok(writer.replace(/\s+/g, ' ').includes('in one of these eight forms'));
   const blocked = report(w, 'acceptance-check-writer-1', 'What you read:\n- a\n\nFiles:\n' +
     '- none\n\nBlocked: needs a change to the answer of q2: the test runner of the repository ' +

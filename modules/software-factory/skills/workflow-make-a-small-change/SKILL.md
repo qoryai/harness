@@ -124,7 +124,9 @@ of each open finding.
    answer of` ends the run as "A blocked answer" of `running-a-software-workflow` lists:
    its step 1 is `step end <step> failed --report <file>`, and the run skips "Pictures" and
    "The submission". Any other `blocked` report ends the run as "Failures" lists: run
-   `step end <step> failed --report <file>` first.
+   `step end <step> failed --report <file>` first. When the report lists a change under
+   "Changed:", do "A change an agent made" of `running-a-software-workflow` before `step end
+   <step> done`.
 5. Do "Pictures".
 6. Commit the change with the two commands of "The end", with the exact change as the
    message. The proof reads only commits, so the checks of step 7 need the commit. When

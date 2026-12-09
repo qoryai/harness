@@ -410,4 +410,6 @@ starts with `needs a change to the answer of` as "A blocked answer" lists there,
 that starts with `needs` ends it as "Stops on the spec" lists there, and any other "Blocked:" line
 ends it as "Failures" lists. After `step begin` and before `step end checks done`, run `step end
 checks failed` before you end the run on a failure or a finding. When `step begin` prints "Start no
-new step", end as "The build ledger" lists.
+new step", end as "The build ledger" lists. When the writer's newest report lists a change under
+"Changed:", do "A change an agent made" of `running-a-software-workflow` before `step end checks
+done`.

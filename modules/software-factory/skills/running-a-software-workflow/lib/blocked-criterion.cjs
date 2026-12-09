@@ -2,12 +2,16 @@
 // meet as approved: the report of the agent has the line "Blocked: needs a change to
 // criterion <ac-N>: <the change>". Each such criterion needs one question with the three
 // answers that lib/ac-question.cjs checks, and an `answer` point on it. A member's answer that
-// such an agent cannot follow: the line "Blocked: needs a change to the answer of <question
-// id>: <the change>". The run reopens that question, and it needs an `answer` point on it. The
-// rule of points.json checks each point, and the check at the end finds a session that ends
-// with such a line and no points.json. When the push of the questions failed, a `run_again`
-// point that names it takes the place of the answer point: the writer's newest report lists the
-// question, and a fresh pull of the questions shows that Qory Apiary does not have it.
+// such an agent cannot follow, nor meet another way: the line "Blocked: needs a change to the
+// answer of <question id>: <what blocks it>". The run asks one new question whose follows
+// lists that question, and it needs an `answer` point on it. The rule of points.json checks
+// each point, and the check at the end finds a session that ends with such a line and no
+// points.json. When the push of the questions failed, a `run_again` point takes the place of
+// the answer point: the writer's newest report lists the question, and a fresh pull of the
+// questions shows that Qory Apiary does not have it. A change that such an agent made, to meet
+// a criterion or an answer another way, is an item of its list "Changed:", and the check at
+// the end finds each one that no record of a change in the questions has
+// (running-a-software-workflow, "A change an agent made").
 'use strict';
 
 const childProcess = require('node:child_process');
@@ -24,17 +28,24 @@ const REPORT = /^([a-z0-9][a-z0-9-]*)-([0-9]{1,9})\.md$/;
 const LINE = /^Blocked: needs a change to criterion `?(ac-[1-9][0-9]*)`?(?![\w`-])/m;
 // The line of an answer, with the question id of the points of core (types/points.cjs).
 const ANSWER = /^Blocked: needs a change to the answer of `?([a-z0-9-]{1,32})`?: \S/m;
-// The report of the questions writer, and the items of its lists "Added:" and "Withdrawn or
-// reopened:" (agents/questions-writer.md of core, "Expected output").
+// The report of the questions writer, and the items of its list "Added:"
+// (agents/questions-writer.md of core, "Expected output"), with the ids of follows at the end.
 const WRITER = /^questions-writer-([0-9]{1,9})\.md$/;
 const ITEM = /^- `?([a-z0-9-]{1,32})`?: (.*)$/;
+const FOLLOWS = /; follows: ([a-z0-9, -]+)$/;
+// An item of the list "Changed:" of an agent's report: the id of a criterion or of a question,
+// what changed and why (running-a-software-workflow, "A change an agent made").
+const CHANGE = /^- `?([a-z0-9-]{1,32})`?: (.+?) Why: (.+)$/;
 // The text of the run_again point of a failed push, as running-a-software-workflow lists it
-// ("A blocked criterion" step 3, "A blocked answer" step 4). The point quotes the criterion
-// beside its id, as the rule of a point of core asks.
+// ("A blocked criterion" step 3). The point quotes the criterion beside its id, as the rule of
+// a point of core asks. For a blocked answer, the point keeps the text of its answer point
+// ("A blocked answer" step 4), as "Points" of running-a-workflow lists.
 const askAbout = (item) => (text) =>
   text.startsWith(`The question about ${item.toUpperCase()}, "`) &&
   text.endsWith('", was not sent.');
-const ASK_AGAIN = (text) => /^The question about ".+" was not sent again\.$/.test(text);
+const BLOCKED_ANSWER = (text) => text.startsWith('The build cannot follow the answer "');
+// The option of a record of a change (lib/change-records.cjs of core).
+const UNDO = 'Undo this change';
 // The most milliseconds of the pull of the questions: the end hook counts it in its time
 // (verbs/end.cjs of core).
 const PULL_MS = 5000;
@@ -44,13 +55,24 @@ module.exports = (lib) => {
   const { agentOf, homeOf } = require('./roles.cjs')(lib);
 
   // blocked returns each criterion of a Blocked: line in the newest report of the agent of
-  // each role of ROLES in root, as roles.json of home binds it, with the name of that report,
-  // in the order of ROLES: a later start of the agent that meets the criterion ends its line.
-  // With no home, the agents of the roles are not known, so the newest report of every agent
-  // counts, in the order of the names: no bind can hide a line from the check. With form
-  // ANSWER, it returns the question ids of the lines on an answer.
+  // each role, as newestReports reads them, with the name of that report: a later start of the
+  // agent that meets the criterion ends its line. With form ANSWER, it returns the question
+  // ids of the lines on an answer.
   function blocked(root, home, form = LINE) {
     const out = new Map();
+    for (const { name, text } of newestReports(root, home)) {
+      const found = form.exec(text);
+      if (found && !out.has(found[1])) out.set(found[1], name);
+    }
+    return out;
+  }
+
+  // newestReports returns { name, text } of the newest report of the agent of each role of
+  // ROLES in root, as roles.json of home binds it, in the order of ROLES. With no home, the
+  // agents of the roles are not known, so the newest report of every agent counts, in the
+  // order of the names: no bind can hide a line from the check.
+  function newestReports(root, home) {
+    const out = [];
     let names;
     try {
       names = fs.readdirSync(path.join(root, '.reports'));
@@ -70,23 +92,79 @@ module.exports = (lib) => {
     for (const agent of wanted || [...newest.keys()].sort()) {
       if (!newest.has(agent)) continue;
       const { name } = newest.get(agent);
-      let text;
       try {
-        text = fs.readFileSync(path.join(root, '.reports', name), 'utf8');
+        out.push({ name, text: fs.readFileSync(path.join(root, '.reports', name), 'utf8') });
       } catch {
         continue;
       }
-      const found = form.exec(text);
-      if (found && !out.has(found[1])) out.set(found[1], name);
     }
     return out;
   }
 
-  // answered reports whether question has a member's answer that the run can ask about again:
-  // it is answered, or a reopen moved its answer to history.
+  // changes returns each item of the list "Changed:" in the newest report of the agent of each
+  // role, as newestReports reads them: { id, name }, with name the report.
+  function changes(root, home) {
+    const out = [];
+    for (const { name, text } of newestReports(root, home)) {
+      const lines = text.replace(/\r\n?/g, '\n').split('\n');
+      let at = lines.findIndex((line) => line.trim() === 'Changed:');
+      while (at >= 0 && ++at < lines.length && lines[at].trim()) {
+        const item = CHANGE.exec(lines[at].trim());
+        if (item) out.push({ id: item[1], name });
+      }
+    }
+    return out;
+  }
+
+  // records returns the questions of root that are records of a change: decided, with the
+  // option UNDO. It reads questions.json at the top of root, the draft that the run pushes,
+  // else the newest version in the store.
+  function records(root) {
+    let text = null;
+    try {
+      text = fs.readFileSync(path.join(root, 'questions.json'), 'utf8');
+    } catch {
+      try {
+        const folder = path.join(root, 'questions', 'main');
+        const newest = fs.readdirSync(folder).map((one) => /^v([0-9]{1,9})$/.exec(one))
+          .filter(Boolean).sort((a, b) => Number(b[1]) - Number(a[1]))[0];
+        if (newest) {
+          text = fs.readFileSync(path.join(folder, newest[0], 'questions.json'), 'utf8');
+        }
+      } catch {
+        text = null;
+      }
+    }
+    try {
+      const data = JSON.parse(text || '{}');
+      return (Array.isArray(data.questions) ? data.questions : []).filter((one) => isObject(one) &&
+        one.state === 'decided' && Array.isArray(one.options) &&
+        one.options.some((option) => isObject(option) && option.title === UNDO));
+    } catch {
+      return [];
+    }
+  }
+
+  // covers reports whether record is the record of the change of id: a record that follows the
+  // question id, or whose about.item is the criterion id.
+  const covers = (record, id) => (Array.isArray(record.follows) && record.follows.includes(id)) ||
+    (isObject(record.about) && record.about.item === id);
+
+  // answered reports whether question has a member's answer that a new question can follow:
+  // it is answered, or an earlier reopen moved its answer to history.
   const answered = (question) => isObject(question) && (question.state === 'answered' ||
     (question.state === 'open' && Array.isArray(question.history) &&
       question.history.length > 0));
+
+  // follows reports whether question is open and lists id in its follows.
+  const follows = (question, id) => isObject(question) && question.state === 'open' &&
+    Array.isArray(question.follows) && question.follows.includes(id);
+
+  // followed returns the ids of follows at the end of rest, an item of the list "Added:".
+  const followed = (rest) => {
+    const found = FOLLOWS.exec(rest);
+    return found ? found[1].split(/,\s*/).map((one) => one.trim()) : [];
+  };
 
   // asks reports whether question asks about item with the three answers: rule, the rule of
   // lib/ac-question.cjs, finds nothing in it.
@@ -95,8 +173,8 @@ module.exports = (lib) => {
     question.about.type === 'acceptance-criteria' && question.about.item === item &&
     rule.check(question, question.id, { context }).length === 0;
 
-  // writerLists returns the items of list, "Added:" or "Withdrawn or reopened:", in the newest
-  // report of the questions writer in root: a Map of question id to the rest of its line.
+  // writerLists returns the items of list, such as "Added:", in the newest report of the
+  // questions writer in root: a Map of question id to the rest of its line.
   function writerLists(root, list) {
     const out = new Map();
     let newest = null;
@@ -146,13 +224,13 @@ module.exports = (lib) => {
 
   // points checks list, the points of points.json in a check of context: each blocked criterion
   // needs an answer point on an open question that asks about it, and each blocked answer an
-  // answer point on its question, which the check of core finds open, when that question is
+  // answer point on an open question that follows its question, when that question is
   // answered, or open with an answer in its history. A line on any other id needs none: the
-  // run ends it as a failure. A run_again point that names a failed push takes the place of
-  // the answer point only when the writer's newest report lists the question, and Qory Apiary
-  // does not have it: for a criterion, no open question that asks about it; for an answer,
-  // the question still answered. Otherwise the session skipped the question, or Qory Apiary
-  // has it, and the answer point is still needed.
+  // run ends it as a failure. A run_again point of a failed push takes the place of the answer
+  // point only when the writer's newest report lists the question under "Added:", and Qory
+  // Apiary does not have it: for a criterion, no open question that asks about it; for an
+  // answer, no question with the id of one that the writer added and that follows it. Otherwise the session skipped the question, or
+  // Qory Apiary has it, and the answer point is still needed.
   function points(run, list, context, rule) {
     const home = homeOf(context.plugin);
     const found = blocked(context.root, home);
@@ -178,31 +256,51 @@ module.exports = (lib) => {
       if (!failed) run.find(missing(item, name));
     }
     if (answers.size) run.did('blocked answers');
-    const reopened = answers.size ? writerLists(context.root, 'Withdrawn or reopened:')
-      : new Map();
+    const listed = answers.size && !added.size ? writerLists(context.root, 'Added:') : added;
     for (const [id, name] of answers) {
-      if (!answered(questions.get(id)) || pointed((question) => question === id)) continue;
-      const failed = again(ASK_AGAIN) && reopened.get(id) === 'reopened' && apiary() !== null &&
-        apiary().some((question) => question.id === id && question.state === 'answered');
-      if (!failed) run.find(missing(id, name));
+      if (!answered(questions.get(id)) ||
+        pointed((question) => follows(questions.get(question), id))) continue;
+      const asked = [...listed].filter(([, rest]) => followed(rest).includes(id))
+        .map(([added]) => added);
+      const failed = again(BLOCKED_ANSWER) && asked.length > 0 && apiary() !== null &&
+        !apiary().some((question) => asked.includes(question.id));
+      if (!failed) {
+        run.find(`Add an answer point for a new question that follows ${id}.
+${name} has a ` +
+          'Blocked: line for it.');
+      }
     }
   }
 
-  // end returns a result of the check at the end for each blocked criterion of root when the
-  // session has no points.json: it ends with the questions and the points.
+  // end returns a result of the check at the end for each change of the list "Changed:" that
+  // no record of a change in the questions of root has, and, when the session has no
+  // points.json, for each blocked criterion and answer: it ends with the questions and the
+  // points.
+  // shortcut: a record of an earlier change of the same criterion or answer counts too, since
+  // a record has no round; replace it when a check can tell the session of a record.
   function end(io) {
-    if (fs.existsSync(path.join(io.root, 'points.json'))) return [];
     const home = homeOf(io.plugin);
+    const unrecorded = changes(io.root, home);
+    const kept = unrecorded.length ? records(io.root) : [];
+    const missed = unrecorded.filter(({ id }) => !kept.some((one) => covers(one, id)))
+      .map(({ id, name }) => ({
+        line: `Record the change of ${id} in the questions.
+${name} lists it under Changed:, ` +
+          'and no record of a change in the questions has it.',
+        point: 'The run changed what you approved or answered and did not record the change.',
+      }));
+    if (fs.existsSync(path.join(io.root, 'points.json'))) return missed;
     const result = (point) => ([item, name]) => ({
       line: `Add an answer point for ${item}.\n${name} has a Blocked: line for it, and the ` +
         'session has no points.json.',
       point,
     });
     return [
+      ...missed,
       ...[...blocked(io.root, home)].map(result('The run stopped on a criterion that cannot ' +
         'be met as approved and asked no question about it.')),
-      ...[...blocked(io.root, home, ANSWER)].map(result('The run didn\'t ask again about an ' +
-        'answer the build can\'t follow.')),
+      ...[...blocked(io.root, home, ANSWER)].map(result('The run stopped on an answer the ' +
+        'build can\'t follow and didn\'t ask what to do.')),
     ];
   }
 

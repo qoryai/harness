@@ -416,17 +416,20 @@ criterion for a screen change: `, or the path of the writer's "Blocked:" line.
 
 ## A criterion that a writer cannot meet, or an answer it cannot follow
 
-A developer or the debugger reports `Blocked: needs a change to criterion <ac-N>: <the
-change>` when the step cannot meet that criterion as a member approved it, and `Blocked:
-needs a change to the answer of <question id>: <the change>` when the step cannot follow a
-member's answer to that question. The writer changed no file. Run `step end <id> failed
---report <file>`, with that report and one `--attempt` per start of an attempt of the step,
-then end as "A blocked criterion" of `running-a-software-workflow` lists, or, for an answer,
-as "A blocked answer" lists there. Do no later step, and skip "The submission". When a step
-kept a screen file inside the Files, as "A screen file with no demo" lists, the start of
-`questions-writer` also has the item of step 1 of "A screen change with no demo" of
-`running-a-software-workflow`, with each such path, and its point of step 2 comes after the
-points of the criteria or the answer.
+When the newest report of a developer or the debugger lists a change under "Changed:", do "A
+change an agent made" of `running-a-software-workflow` before `step end <id> done`.
+
+A developer or the debugger reports `Blocked: needs a change to criterion <ac-N>: <the change>`
+when the step cannot meet that criterion as a member approved it, nor another way, and
+`Blocked: needs a change to the answer of <question id>: <what blocks it>` when the step cannot
+follow a member's answer to that question, nor meet its intent another way. The writer changed
+no file. Run `step end <id> failed --report <file>`, with that report and one `--attempt` per
+start of an attempt of the step, then end as "A blocked criterion" of
+`running-a-software-workflow` lists, or, for an answer, as "A blocked answer" lists there. Do
+no later step, and skip "The submission". When a step kept a screen file inside the Files, as
+"A screen file with no demo" lists, the start of `questions-writer` also has the item of step 1
+of "A screen change with no demo" of `running-a-software-workflow`, with each such path, and
+its point of step 2 comes after the points of the criteria or the answer.
 
 ## The submission
 

@@ -2135,8 +2135,12 @@ test('a writer\'s line on a screen file, a criterion or an answer ends the step 
     '2 and 3 of "Outside the Files".');
   const criterion = section(WORKFLOW,
     'A criterion that a writer cannot meet, or an answer it cannot follow');
-  contains(criterion, 'and `Blocked: needs a change to the answer of <question id>: <the ' +
-    'change>` when the step cannot follow a member\'s answer to that question.');
+  contains(criterion, 'and `Blocked: needs a change to the answer of <question id>: <what ' +
+    'blocks it>` when the step cannot follow a member\'s answer to that question, nor meet ' +
+    'its intent another way.');
+  contains(criterion, 'When the newest report of a developer or the debugger lists a change ' +
+    'under "Changed:", do "A change an agent made" of `running-a-software-workflow` before ' +
+    '`step end <id> done`.');
   contains(criterion, 'then end as "A blocked criterion" of `running-a-software-workflow` ' +
     'lists, or, for an answer, as "A blocked answer" lists there. Do no later step, and skip ' +
     '"The submission".');
@@ -2152,18 +2156,22 @@ test('a writer\'s line on a screen file, a criterion or an answer ends the step 
     // The condition is for a step of implement-changes only: the fast track, whose step is
     // small-change, has no criteria to ask about.
     contains(section(text, 'Stop conditions'), 'In a step `deliverable:<id>` or `fix:<id>`, if ' +
-      'the step cannot meet a criterion as a member approved it, change no file, and report ' +
-      '`Blocked: needs a change to criterion <ac-N>: <the change>`');
+      'the step cannot meet a criterion as a member approved it, meet it another way that ' +
+      'does what it asks, and list the change under "Changed:". Only when no way exists, ' +
+      'change no file, and report `Blocked: needs a change to criterion <ac-N>: <the change>`');
     assert.match(section(text, 'Expected output'),
       /\nBlocked: needs a change to criterion <ac-N>: <the change>\n/);
-    // The line of an answer is for either track: a step of the Fast track asks again too.
+    // The line of an answer is for either track: a step of the Fast track asks too.
     contains(section(text, 'Stop conditions'), '- If the step cannot follow a member\'s answer ' +
-      'in the newest questions, change no file, and report `Blocked: needs a change to the ' +
-      'answer of <question id>: <the change>`, with the id of the question, such as `q4`. ' +
-      '`<the change>` is the fact that stops the work, such as "the export service writes ' +
-      'JSON only".');
+      'in the newest questions as given, meet its intent another way, and list the change ' +
+      'under "Changed:". Only when no way exists, change no file, and report `Blocked: needs ' +
+      'a change to the answer of <question id>: <what blocks it>`, with the id of the ' +
+      'question, such as `q4`. `<what blocks it>` is the fact that stops the work, such as ' +
+      '"the export service writes JSON only".');
     assert.match(section(text, 'Expected output'),
-      /\nBlocked: needs a change to the answer of <question id>: <the change>\n/);
+      /\nBlocked: needs a change to the answer of <question id>: <what blocks it>\n/);
+    assert.match(section(text, 'Expected output'),
+      /\nChanged:\n- <ac-N or question id>: <what changed> Why: <why>\n/);
   }
   contains(section(skill('running-a-software-workflow'), 'A blocked answer'), 'a "Blocked:" ' +
     'line of the agent of `planner`, `check-writer`, `developer` or `debugger`');
