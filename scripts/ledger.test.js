@@ -2230,7 +2230,7 @@ const keyOf = (w, ids) => sha(JSON.stringify([...hashes([...w.inputs, ...OWN]),
 
 const passOf = (result) => result.lines.at(-1).replace(/^(Replay|Run) deliverable:d-1 (from|as) pass (\d+):.*$/, '$1 $3');
 
-test('ledger: in a run, the notes of the work item come from the cache until a push', () => {
+test('ledger: step begin reads the notes past the cache, and a push drops the work item', () => {
   const lib = path.join(MODULES, 'core/skills/running-a-workflow/lib');
   const lockCache = require(path.join(lib, 'lock-cache.cjs'));
   const { workItemShow } = require(path.join(lib, 'base.cjs'));
@@ -2245,10 +2245,11 @@ test('ledger: in a run, the notes of the work item come from the cache until a p
   assert.deepEqual(ids(), ['gd_1']);
   openNotes(w, [noteOf('gd_2')]);
   assert.deepEqual(ids(), ['gd_1']);
-  // step begin keys the step on the notes that the cache keeps; its push of the ledger changes
-  // the work item, so it drops them, and the next read shows the new notes.
+  // step begin reads the notes from qory, past the entry of the cache, which a process of an
+  // agent can forge; its push of the ledger changes the work item, so it drops the entry, and
+  // the next read shows the new notes.
   assert.equal(passOf(noted(call, w)), 'Run 1');
-  assert.equal(stored(w).ledger.steps[0].inputs, keyOf(w, ['gd_1']));
+  assert.equal(stored(w).ledger.steps[0].inputs, keyOf(w, ['gd_2']));
   assert.deepEqual(ids(), ['gd_2']);
   // A folder below the working folder keeps no cache.
   const sub = path.join(w.repo, 'src');

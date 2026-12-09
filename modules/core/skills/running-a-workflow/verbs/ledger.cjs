@@ -353,11 +353,11 @@ function inputs(io, files, notes = [], harnessFiles = []) {
 // noteIds returns the id of each note of `<qory> work-item show` that a person wrote with a
 // text that is not blank: "the notes" of the skill running-a-workflow. Qory Apiary lists only
 // the open notes, and qory prints them. It throws the lines to run when the command fails, as
-// qory does for the ledger, or when such a note has no id. In a run, it reads the work item
-// through the cache of lib/lock-cache.cjs.
+// qory does for the ledger, or when such a note has no id. It reads the work item from qory
+// each time, never from the cache of lib/lock-cache.cjs, which a process of an agent can write.
 function noteIds(io) {
   const program = io.qory || qoryPath();
-  const { ran, item } = lockCache.workItem(io, 'step begin', () => workItemShow(program, io.env));
+  const { ran, item } = workItemShow(program, io.env);
   // The name of the program, not its path, so that the line keeps room for the cause.
   const command = `${path.basename(program)} work-item show`;
   const head = 'Start no agent: step begin could not read the notes of the work item.\n';

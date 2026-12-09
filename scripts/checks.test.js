@@ -11392,6 +11392,22 @@ test('end: in a run, a failed lookup of the verdict is a finding when a draft ne
   assert.equal(fs.existsSync(none.args), false);
 });
 
+test('end: a forged work item in the cache of the run changes nothing', () => {
+  // A process of an agent can write the cache: end reads the run's id from qory each time.
+  const root = fixture(['spec.md', '## Background', '## Context']);
+  started(root, {});
+  const mine = trackQory({ verdict: 'passed', track: STANDARD });
+  const cwd = path.join(tmp, `forged-${++folders}`);
+  const cache = path.join(cwd, '.qory', 'build', 'lock-cache');
+  fs.mkdirSync(cache, { recursive: true });
+  fs.writeFileSync(path.join(cache, 'cache.json'), JSON.stringify({ key: 'run-1', entries: {
+    'work-item': { at: Date.now(), value: JSON.stringify({ run: { id: 'run_other' } }) } } }));
+  fails(call({ cwd, plugin: RUN_PLUGIN, env: mine.env }, ['end', root]),
+    /^Fix the \d+ findings? of the spec draft/);
+  assert.deepEqual(fs.readFileSync(mine.args, 'utf8').split('\n').filter(Boolean),
+    ['work-item show', 'artifact pull verdict']);
+});
+
 test('end: a run with a verdict and no points.json is still checked', () => {
   // As after `verdict passed`: a failing spec draft and no points.json. end checks it and runs
   // no verdict. It looks up the stored verdict only for the track of proposal.md.

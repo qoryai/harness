@@ -16,10 +16,11 @@
 // when gen is the text that it found before its pull and no hold counts. invalidate sets gen
 // first and removes cache.json under the same lock, so that no read writes an old lock after it.
 //
-// shortcut: the guard, what a type reads from pulls, and the reads of the work item take what
-// cache.json keeps, which a process that an agent starts can write, as the guard denies only
-// the agent's own writes there; a verb whose result binds the build pulls the lock. Replace it
-// when the cache lies where only the harness can write.
+// shortcut: the guard, what a type reads from pulls, and the reads of the work item of fixes
+// and of the checks of a type take what cache.json keeps, which a process that an agent starts
+// can write, as the guard denies only the agent's own writes there; a verb whose result binds
+// the build, end and step begin read past it. Replace it when the cache lies where only the
+// harness can write.
 'use strict';
 
 const crypto = require('node:crypto');

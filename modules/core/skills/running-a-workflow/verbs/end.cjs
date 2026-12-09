@@ -9,7 +9,6 @@ const {
   Missing, Run, isObject, parseJson, plural, qoryPath, readFile, sha256, short, workItemShow,
   writeJson,
 } = require('../lib/base.cjs');
-const lockCache = require('../lib/lock-cache.cjs');
 const { Context } = require('../lib/context.cjs');
 const { allowed, checkFiles } = require('../lib/drafts.cjs');
 const {
@@ -212,8 +211,8 @@ function newerThan(root, file, types) {
 // newest version that an end call of another session found, and null when there is none. body
 // is the verdict.json of that version, which the pull writes in verdict/main/v<number>/, or
 // null. A body that cannot be read is a failed lookup too, whose result has id and seen as
-// well. io.spawn, when a caller sets it, replaces spawnSync. In a run, it reads the work item
-// through the cache of lib/lock-cache.cjs.
+// well. io.spawn, when a caller sets it, replaces spawnSync. It reads the work item from qory
+// each time, never from the cache of lib/lock-cache.cjs, which a process of an agent can write.
 function storedVerdict(io, qory, hidden, known = null) {
   const run = (args) => (io.spawn || childProcess.spawnSync)(qory, args,
     { env: io.env, encoding: 'utf8', timeout: 20000 });
@@ -221,8 +220,7 @@ function storedVerdict(io, qory, hidden, known = null) {
     (ran.error ? `could not run: ${ran.error.message}` : `exited ${ran.status}`);
   let id = known;
   if (!id) {
-    const { ran: show, item } = lockCache.workItem(io, 'end',
-      () => workItemShow(qory, io.env, io.spawn));
+    const { ran: show, item } = workItemShow(qory, io.env, io.spawn);
     if (show.error || show.status !== 0) return { failed: exited('work-item show', show) };
     id = isObject(item) && isObject(item.run) ? item.run.id : null;
     if (typeof id !== 'string' || !id) {
