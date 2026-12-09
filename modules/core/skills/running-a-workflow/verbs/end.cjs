@@ -176,7 +176,7 @@ function markOf(file) {
 }
 
 // leftMark reads the member left of .reports/end.json: the mark of a points.json that an end
-// call found beside a verdict passed of its session, or null.
+// call found beside a verdict passed or changes-requested of its session, or null.
 function leftMark(file) {
   try {
     const { left } = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -384,9 +384,10 @@ function end(io, folder) {
   const seen = seenVersions(counter);
   const hidden = session === null ? 0 : Math.max(0, ...Object.entries(seen)
     .filter(([number]) => number !== session).map(([, version]) => version));
-  // With QORY_SESSION, a points.json that an end call found beside a verdict passed of its
-  // session, as left of end.json marks it, is left from an earlier step while it has that
-  // mark: it is no points.json of a later session, which no longer counts that verdict.
+  // With QORY_SESSION, a points.json that an end call found beside a verdict passed or
+  // changes-requested of its session, as left of end.json marks it, is left from an earlier
+  // step while it has that mark: it is no points.json of a later session, which no longer
+  // counts that verdict.
   let left = leftMark(counter);
   const mark = left && markOf(points);
   const hasPoints = fs.existsSync(points) &&
@@ -413,8 +414,9 @@ function end(io, folder) {
     writeJson(counter, { failures: failed, ...(Object.keys(seen).length ? { verdicts: seen } : {}),
       ...(left ? { left } : {}) });
   };
-  // An end through points.json records escalate, also for a workflow whose stack entry sets
-  // judges: false, which records no other verdict. With QORY_SESSION, end pulls the verdict
+  // An end through points.json that the session did not record records escalate, also for a
+  // workflow whose stack entry sets judges: false, which records no other verdict: end cannot
+  // tell whether the run goes round, so a member decides. With QORY_SESSION, end pulls the verdict
   // again after it, with the run's id of the first lookup, and saves end.json with failed, so
   // that seen has that version too. So one end call runs at most one work-item show and two
   // pulls, besides the verdict, within the time of the end hook. When the first lookup found
@@ -494,9 +496,14 @@ function end(io, folder) {
   const recorded = fs.existsSync(points) && !stored().failed && stored().number !== null;
   // A points.json beside a stored verdict passed is left from an earlier step, such as a
   // small workflow under Shape that a later follow settled: it ends nothing, and its points
-  // are no points of the run. end.json marks it, for the end calls of later sessions.
+  // are no points of the run. end.json marks it, for the end calls of later sessions. It marks
+  // a points.json beside a stored verdict changes-requested of the session too: the next round
+  // of a loop runs as a later session of the same run, and that session must not end through
+  // the points of this one.
   const passed = recorded && isObject(stored().body) && stored().body.verdict === 'passed';
-  if (passed && session !== null) left = markOf(points);
+  const again = recorded && isObject(stored().body) &&
+    stored().body.verdict === 'changes-requested';
+  if ((passed || again) && session !== null) left = markOf(points);
   if (recorded && !passed) {
     // A run with points.json and a stored verdict other than passed has ended through
     // "Points", such as Shape after a small workflow's points.json. Only the drafts that the

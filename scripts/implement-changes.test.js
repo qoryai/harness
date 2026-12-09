@@ -223,7 +223,9 @@ test('the session starts only the developer, the debugger, the planner, the plan
     'Each point of `points` in the verdict is one finding',
     'Otherwise write no `points.json`, run no verdict command, and do no later step.',
     'Write no `points.json`, run no verdict command, and do no later step: `review-changes` ' +
-      'runs next, and the next round builds the step.'];
+      'runs next, and the next round builds the step.',
+    'Its verdict is `changes-requested`: the starts of the step ran out, and the next round ' +
+      'builds it again.'];
   for (const one of sentences) contains(WORKFLOW, one);
   assert.equal(line.match(/verdict/gi).length, sentences.length, 'a new sentence on a verdict');
   contains(section(WORKFLOW, 'The end'), 'then "The end" of `running-a-workflow`');
@@ -1053,20 +1055,25 @@ const D2_RED = [['src/orders.cjs', LINES], ['tests/header.test.cjs', HEADER_TEST
 
 // endsWithPoint checks the end of a session whose step failed and that ran no step end done:
 // points.json has one run_again point, the line after "End with" of "A step that fails" for
-// the step, the end check passes on its first try, escalate runs once, and no pull-request
-// output exists.
+// the step, the session records changes-requested with it, as "Points" of running-a-workflow
+// lists for a run that goes round, and no pull-request output exists. qory takes only
+// run_again points on changes-requested. The end check of a session that recorded its verdict
+// is a test of checks.test.js.
 function endsWithPoint(w, call, step) {
-  const line = /End with "(The run stopped, because [^"]+)"/.exec(oneLine(section(WORKFLOW,
-    'A step that fails')))[1];
+  const failed = oneLine(section(WORKFLOW, 'A step that fails'));
+  const line = /End with "(The run stopped, because [^"]+)"/.exec(failed)[1];
+  contains(failed, 'Its verdict is `changes-requested`: the starts of the step ran out, and ' +
+    'the next round builds it again.');
+  contains(oneLine(WORKFLOW), 'The run goes round, as "Points" there lists: the end of "A ' +
+    'step that fails" with no commit is an end where the starts of an agent ran out.');
   const points = path.join(w.artifacts, 'points.json');
   fs.writeFileSync(points, JSON.stringify([{ text: line.replace('<the step>', step),
     action: 'run_again' }]));
   assert.equal(call('check', 'points', points).status, 0);
-  const ended = call('end', w.artifacts, '--inputs', withOutput(w));
-  assert.equal(ended.status, 0, ended.out + ended.err);
-  assert.match(ended.out + ended.err, /^Checked points\.json: the run ended with it, and /m);
+  assert.equal(qory(w, call, 'run', 'verdict', 'changes-requested', '--points', points).status,
+    0);
   assert.deepEqual(logOf(w).filter((one) => one.startsWith('run verdict')),
-    [`run verdict escalate --points ${points}`]);
+    [`run verdict changes-requested --points ${points}`]);
   assert.deepEqual(JSON.parse(read(points)), [{ text: 'The run stopped, because the checks ' +
     `still fail after 3 changes to ${step}.`, action: 'run_again' }]);
   assert.equal(fs.existsSync(path.join(call.outbox, 'pull-request')), false);

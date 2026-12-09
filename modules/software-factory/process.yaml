@@ -87,7 +87,7 @@ process:
           required: false
       sequence:
         - loop:
-            rounds: 1
+            rounds: 3
             body:
               - workflow: triage-review
                 when: {feedback: new}

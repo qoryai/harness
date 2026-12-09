@@ -118,7 +118,9 @@
 // draft that the verdict must match, such as the track of proposal.md, with that verdict.
 // Beside a verdict passed of the session, points.json is left from an earlier step: end
 // ignores it and keeps none of its points, and with QORY_SESSION records its sha256 and time
-// under left of end.json, so that a later session ignores it while it is unchanged. When the
+// under left of end.json, so that a later session ignores it while it is unchanged. It records
+// them beside a verdict changes-requested of the session too, after which the next round of a
+// loop runs as a later session of the run. When the
 // outbox folder takes no fault.json of the session, end writes its reason as the one point of
 // points.json and runs escalate. Else, when the folder has `points.json` and no
 // report `<agent>-<n>.md` under `.reports/` and no draft at the top of the folder is newer

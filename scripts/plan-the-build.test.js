@@ -1311,7 +1311,7 @@ test('a plan of 8 deliverables ends escalate: no plan is pushed, a question and 
   // The section ends as "Points" lists, and "Points" lists the verdict that this call runs.
   assert.match(section(MORE, 'More than 7 deliverables'), /Then end as "Points" lists\./);
   assert.match(read(CORE, 'skills/running-a-workflow/SKILL.md'),
-    /`<qory> run verdict escalate --points <folder>\/points\.json`/);
+    /`<qory> run verdict <verdict> --points <folder>\/points\.json`/);
   assert.equal(qory(w, call, 'run', 'verdict', 'escalate', '--points', points).status, 0);
   const log = logOf(w);
   assert.equal(log.at(-1), `run verdict escalate --points ${points}`);

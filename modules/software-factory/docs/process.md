@@ -33,9 +33,8 @@ list (see "Gates and approvals").
 
 The sequence (`process.yaml:88-109`):
 
-1. A loop of 1 round with the one entry `triage-review`, which has
-   `when: {feedback: new}`, on both tracks. The loop has 1 round because the entry runs
-   once.
+1. A loop of at most 3 rounds with the one entry `triage-review`, which has
+   `when: {feedback: new}`, on both tracks.
 2. `plan-the-build`, then `write-acceptance-checks`, each with
    `unless: {track: fast-track}` and no `when`. On the standard track, Qory Apiary skips
    neither.
@@ -60,8 +59,11 @@ With no such feedback, Qory Apiary passes over the loop and counts no round.
 (`skills/workflow-triage-review/SKILL.md:59`, `:108`), or it ends with `escalate` and its
 points, as "Failures" of `running-a-workflow` lists
 (`skills/workflow-triage-review/SKILL.md:12`).
-The session records no `changes-requested`: in a loop of 1 round, that verdict or a run
-with no verdict ends the stage at once with `round_limit`, for a member.
+The session records no `changes-requested`, also when the starts of an agent run out: that
+verdict handles the feedback, so in the next round the entry's condition holds it back, Qory
+Apiary passes the loop over, and the sequence goes on with the feedback unsorted. A run with
+no verdict handles nothing, so the entry runs again in the next round, and after the third
+round the stage ends with `round_limit`, for a member.
 
 Open questions keep the stage in the state `waiting_answers`. The answers start the stage
 again:
@@ -69,7 +71,7 @@ again:
 - Answers that resolve an open escalation, or that come with a comment or a reply, start
   the sequence again at its first entry, round 1.
 - A plain answer to a run's question starts the same workflow again as the loop's next
-  round, also after the loop's 1 round.
+  round, also after the loop's last round.
 
 ### Outputs and the gate
 

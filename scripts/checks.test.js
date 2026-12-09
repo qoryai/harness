@@ -11669,6 +11669,52 @@ test('end: a points.json left beside a passed of an earlier session ends no late
   assert.equal(verdicts(qory.args).length, 1);
 });
 
+// A round of a loop that ends changes-requested through "Points": Qory Apiary runs the next
+// round as a later session of the same run, in the same artifact folder.
+test('end: a points.json beside a changes-requested of an earlier session ends no later session', () => {
+  const root = fixture();
+  started(root, {});
+  write(root, 'points.json', [STOP_POINT]);
+  older(root);
+  const qory = sessionsQory({ 5: { verdict: 'changes-requested', points: [STOP_POINT],
+    track: STANDARD } });
+  // Session 1 recorded the verdict itself: end checks nothing, sends nothing, and marks the
+  // file, also at a second end of the same session.
+  const ended = 'Checked nothing: the run has points.json and stored version 5 of verdict, so ' +
+    'it has ended.';
+  for (let call = 0; call < 2; call++) {
+    const first = end(root, inSession(qory, '1'));
+    passes(first);
+    assert.equal(first.lines.at(-1), ended);
+  }
+  const left = pointsMark(root);
+  assert.deepEqual(endJson(root), { failures: 0, verdicts: { 1: 5 }, left });
+  // Session 2, such as a review session or the next round, ends with no verdict and with no
+  // report or draft newer than points.json: end checks the drafts and reports, and sends none
+  // of the points of session 1.
+  const second = end(root, inSession(qory, '2'));
+  passes(second);
+  assert.equal(second.lines.at(-1), 'Checked the drafts and reports at the end: 0 findings.');
+  assert.deepEqual(verdicts(qory.args), []);
+  // At the third failed check of session 2, its points are its own.
+  const later = fixture(['spec.md', '## Background', '## Context']);
+  started(later, {});
+  write(later, 'points.json', [STOP_POINT]);
+  older(later);
+  passes(end(later, inSession(qory, '1')));
+  for (const at of [1, 2]) {
+    assert.match(end(later, inSession(qory, '2')).lines.at(-1),
+      new RegExp(`; check ${at} of 3\\. `));
+  }
+  const third = end(later, inSession(qory, '2'));
+  passes(third);
+  assert.match(third.lines.at(-1), /, so the run ends: wrote 1 point to points\.json, and /);
+  const points = JSON.parse(fs.readFileSync(path.join(later, 'points.json'), 'utf8'));
+  assert.equal(points.length, 1);
+  assert.notEqual(points[0].text, STOP_POINT.text);
+  assert.equal(verdicts(qory.args).length, 1);
+});
+
 test('end: with QORY_SESSION, a failed lookup of the verdict is a finding', () => {
   for (const [qory, why] of [
     [stub(0, { runId: null }), 'qory work-item show exited 1'],
@@ -12538,8 +12584,34 @@ test('The end: a workflow runs verdict passed, unless qory.workflow.judges is fa
     '`<qory> run verdict passed`, with questions open or not. When `qory.workflow.judges` of ' +
     '`inputs.json`, the inputs file whose path the prompt contains, is `false`, run no verdict ' +
     'command: the stack\'s entry of the workflow sets `judges: false`, and a later workflow of ' +
-    'the stage judges the change. A case of "Points" still runs its `escalate` there.'));
+    'the stage judges the change. A case of "Points" still records its verdict there.'));
   assert.doesNotMatch(text, /stage\.reviewers|stage that has reviewers/);
+});
+
+// A run whose starts ran out goes round only where its workflow sits in a loop of Qory Apiary,
+// which its skill states, and only with run_again points: qory refuses an answer point on
+// changes-requested, and a member decides an answer point.
+test('Points: changes-requested only for a run that goes round, after its starts ran out', () => {
+  const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
+    'utf8').replace(/\s+/g, ' ');
+  for (const words of [
+    'record one of these verdicts, also when its workflow records no other verdict, as "The ' +
+      'end" lists:',
+    '- `changes-requested` when every point is `run_again`, the skill of your workflow states ' +
+      'that its run goes round, and the starts of an agent ran out: a finding left after the ' +
+      'last start of a reviewer that fails a push, as "Findings" lists, a draft that still ' +
+      'fails `check` when "Check before each push" allows its writer no more starts, or an end ' +
+      'that the skill of your workflow names as one.',
+    '- `escalate` in every other case, such as an `answer` point: a member decides.',
+    'Run `<qory> run verdict <verdict> --points <folder>/points.json`, and end with the text ' +
+      'of the first point',
+    'Only the first of these two ends can go round, as "Points" lists: after the second, the ' +
+      'pushed <output> stands, so a member decides on the findings left.',
+    'It runs `escalate` also where "Points" lists `changes-requested`: it cannot tell that ' +
+      'case apart, and a member decides.']) {
+    assert.ok(text.includes(words), words);
+  }
+  assert.doesNotMatch(text, /run verdict escalate --points <folder>/);
 });
 
 test('end: an end.json that cannot be read counts as the last check', () => {
