@@ -6,9 +6,10 @@
 // step is one model step: one answer of the model with its calls, however many run at once.
 // A step writes when one of its calls writes a file below the working folder outside .qory/,
 // or in the artifact folder (.qory/artifacts or /tmp/qory-artifacts), or pushes an
-// artifact, as countsAsWrite of tool-guard.cjs reads it. The main session,
-// whose input has no agent_id, and a read-only agent on Claude Code are exempt: their stop is
-// the time limit and the end check. A read-only agent is one whose file
+// artifact, as countsAsWrite of tool-guard.cjs reads it. A write of report files alone,
+// <agent>-<n>.md in .reports of the artifact folder, counts as no write, and passes the limit.
+// The main session, whose input has no agent_id, and a read-only agent on Claude Code are
+// exempt: their stop is the time limit and the end check. A read-only agent is one whose file
 // $QORY_HARNESS_HOME/modules/<module>/agents/<name>.md has a `tools` key that lists tools,
 // none of them in WRITING, or Write alone when tool-guard.cjs lets the agent write only its
 // reports, as reportOnly reads it; readOnly reads the name from agent_type. On Codex, every

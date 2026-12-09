@@ -23,7 +23,8 @@ and `node -e 0` took 27.4 ms.
   The end check then finds a report that changed after its check, or a newest report with
   no check.
 - The report check reads the report file, not the text that the agent returns. The agent
-  writes the text that it returns, but no check compares the two.
+  writes the text that it returns, and the session compares only the last word and the
+  count of findings, which it passes to `checks.cjs report --returned`.
 - When the agent wrote no report file, the main session writes the report that the agent
   returned, on every runtime, and the report check cannot tell who wrote the file. The
   guard denies the main session only a write over a report file that exists.
@@ -57,7 +58,7 @@ A change to a locked file still fails Verify's `lock --verify --version <N>`.
 
 qory links each module of the home to its source, so in a linked compose the file that the
 step limit and the `writes` key read is the file of the module source
-(`hooks/step-limit.cjs:229-231`). A session that runs with no wall can write that file by
+(`hooks/step-limit.cjs:230-232`). A session that runs with no wall can write that file by
 its real path, as its user can. A walled run, or a run that hides the harness, copies the
 modules into the home, where the guard keeps them.
 

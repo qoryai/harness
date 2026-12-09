@@ -2283,7 +2283,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   such as `must-1` that stay fixed across versions, and required lines on screens and
   technical choices. Alone, the run ends with a verdict: `passed` after its pushes, with
   questions open or not, or `escalate` with its points on a failure, such as a finding left,
-  a `blocked` report, a failed start or a missing report. It ends with none when a skill it
+  a `blocked` report or a failed start. It ends with none when a skill it
   needs cannot be loaded, when a command prints that the run has ended, and when a verdict
   command fails. Under a higher workflow, it returns a report. "Changed" replaces this spec
   format with the Shape plan's, and adds `acceptance-criteria`.
@@ -2458,10 +2458,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   write for the step limit, so it gives an agent no new steps, and it passes the limit.
 - `checks.cjs report` on a report file in `.reports` that does not exist tells the session
   to write the report that the agent returned to the file and to run `report` again, and
-  records no check, in place of exit 3, which ended the run. A report that passes gets the
-  last word and the count of findings of its file on the last line, and the session
-  compares them with the report that the agent returned: when they differ, the report
-  fails its check and gets the same two fixes as any other.
+  records no check, in place of exit 3, which ended the run. With `--returned <last word>
+  <count>`, the values of the report that the agent returned, a file that differs in either
+  fails the check and counts with its fixes.
 - "Failures" of the workflow skills and `writing-skills` no longer end a run on a missing
   report: only a report that still fails its check after two fixes ends it.
 - `writing-specs` states the step limit as 12 steps plus one for each skill that the agent
