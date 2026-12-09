@@ -138,9 +138,11 @@ unchanged: the reviewer wrote it for the member, and the report check passed it.
 A finding marked `break`, or one that quotes a line of "Checks:", fails a push: push no
 <output>, and end with "The run could not settle its review findings, so it pushed no
 <output>." With any other finding left that gets a point, do the pushes, and end with "The
-run pushed <output> with review findings left." Only the first of these two ends can go
-round, as "Points" lists: after the second, the pushed <output> stands, so a member decides
-on the findings left.
+run pushed <output> with review findings left." The first of these two ends can go round,
+as "Points" lists. The second goes round only when the skill of your workflow names it as an
+end that goes round, and states how the next round does the work again from the pushed
+<output>, with these points as its lines "Fix first:". Otherwise the pushed <output> stands,
+so a member decides on the findings left.
 
 ## Failures
 

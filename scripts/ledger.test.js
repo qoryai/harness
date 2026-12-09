@@ -739,6 +739,33 @@ test('ledger: the next round runs a failed step as a new pass, whose reviewer ha
   }
 });
 
+// plan-the-build pushes its plan with review findings left, records the step plan as failed
+// with that version, and ends changes-requested. The next round, a later session of the same
+// run, then runs plan as a new pass from the pushed plan: a done row with the same inputs would
+// replay, and the round would pass with the findings unfixed.
+test('ledger: a plan pushed with findings left is redone in the next round, not replayed', () => {
+  for (const state of ['failed', 'done']) {
+    const w = work();
+    const first = resumed(w, { number: '1' });
+    first('step', 'begin', 'plan', 'plan-the-build', ...w.inputs);
+    reviewedFile(first, 'plan', { findings: [] });
+    const planner = report(first, 'build-planner-1', 'The plan.\n\ndone\n');
+    const ended = first('step', 'end', 'plan', state, '--report', planner,
+      '--attempt', 'build-planner,planner,thinking', '--pushed', 'build-plan/main/1');
+    assert.equal(ended.status, 0, ended.out);
+    const row = stored(w).ledger.steps[0];
+    assert.deepEqual([row.state, row.pushed],
+      [state, [{ type: 'build-plan', name: 'main', version: 1 }]]);
+    const next = session(w, { artifacts: first.artifacts, run: first.run, number: '2' });
+    assert.equal(next('resume').status, 0);
+    const begun = next('step', 'begin', 'plan', 'plan-the-build', ...w.inputs).lines.at(-1);
+    assert.equal(begun, state === 'failed'
+      ? 'Run plan as pass 2: start its agent, then run step end.'
+      : 'Replay plan from pass 1: start no agent and push nothing again; its report is above.',
+    state);
+  }
+});
+
 test('ledger: a crash restart takes the next pass', () => {
   const w = work();
   const call = resumed(w);

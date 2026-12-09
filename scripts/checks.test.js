@@ -12608,8 +12608,13 @@ test('Points: changes-requested only for a run that goes round, after its starts
     '- `escalate` in every other case, such as an `answer` point: a member decides.',
     'Run `<qory> run verdict <verdict> --points <folder>/points.json`, and end with the text ' +
       'of the first point',
-    'Only the first of these two ends can go round, as "Points" lists: after the second, the ' +
-      'pushed <output> stands, so a member decides on the findings left.',
+    // The end after a push goes round only where the workflow's skill names how the next
+    // round does the work again; else the pushed <output> stands for a member.
+    'The first of these two ends can go round, as "Points" lists. The second goes round only ' +
+      'when the skill of your workflow names it as an end that goes round, and states how the ' +
+      'next round does the work again from the pushed <output>, with these points as its lines ' +
+      '"Fix first:". Otherwise the pushed <output> stands, so a member decides on the findings ' +
+      'left.',
     'It runs `escalate` also where "Points" lists `changes-requested`: it cannot tell that ' +
       'case apart, and a member decides.']) {
     assert.ok(text.includes(words), words);

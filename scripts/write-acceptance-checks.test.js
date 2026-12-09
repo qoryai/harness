@@ -108,6 +108,10 @@ test('the skill starts the writer, the reviewer and, for a wrong check, question
     'ran out: step 5 when `scope` still exits with 1 after the writer\'s two starts, step 8 ' +
     'when `lock` exits with 1 and no start of the reviewer is left, and the end of "The build ' +
     'ledger" of `running-a-software-workflow` when no start of the check reviewer is left.');
+  // After the lock, a member decides on the findings left: only a member opens a new lock.
+  says(section(WORKFLOW, 'Failures'), 'The end "The run pushed acceptance lock with review ' +
+    'findings left." of "Findings" of `running-a-workflow` does not go round: after the lock, ' +
+    'only a member opens a new lock.');
 });
 
 test('the skill reads the criteria, and ends with run_again for a Tests criterion, no path', () => {

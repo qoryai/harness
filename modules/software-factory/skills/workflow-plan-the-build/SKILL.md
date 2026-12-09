@@ -102,7 +102,9 @@ of a run whose input file has no `target`.
 8. Run `step end plan done`, as "The build ledger" lists, with the planner's last report,
    the version that the push stored, and one `--attempt <agent>,planner,thinking` per start
    of the planner, the last 3 when it started more than 3 times. `<agent>` is the name of
-   ${qory:agents/planner} without the prefix of the runtime, such as `build-planner`.
+   ${qory:agents/planner} without the prefix of the runtime, such as `build-planner`. When
+   findings are left that get a point, run `step end plan failed` with the same flags
+   instead, as "Failures" lists.
 9. Do "The end".
 
 ## The revert of a Fast track attempt
@@ -182,3 +184,10 @@ there, the end of "The build ledger" of `running-a-software-workflow` when no st
 reviewer is left is an end where the starts of an agent ran out. Before an end on a finding left
 that fails a push, run `step end plan failed` too, so that the next round runs the step as a new
 pass.
+
+The end "The run pushed build plan with review findings left." of "Findings" of
+`running-a-workflow` goes round too. Step 8 then records `plan` as failed, with the version that
+the push stored, so the next round runs `plan` as a new pass and does not replay it. That round
+copies the pushed plan in step 3, and `fixes` prints each point of the findings left as a line
+"Fix first:", which the planner fixes and the plan reviewer checks, as "Points to fix first" of
+`running-a-workflow` lists.

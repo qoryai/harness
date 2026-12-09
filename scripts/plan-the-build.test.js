@@ -197,6 +197,17 @@ test('each change of the plan is reviewed again, also after the last review', ()
     '`running-a-software-workflow` when no start of the plan reviewer is left is an end where ' +
     'the starts of an agent ran out. Before an end on a finding left that fails a push, run ' +
     '`step end plan failed` too, so that the next round runs the step as a new pass.'));
+  // The plan pushed with review findings left goes round too: the step is recorded as failed,
+  // so the next round plans again from the pushed plan with the points as "Fix first:" lines
+  // (scripts/ledger.test.js runs the ledger part).
+  assert.ok(failures.includes('The end "The run pushed build plan with review findings left." ' +
+    'of "Findings" of `running-a-workflow` goes round too. Step 8 then records `plan` as failed, ' +
+    'with the version that the push stored, so the next round runs `plan` as a new pass and ' +
+    'does not replay it. That round copies the pushed plan in step 3, and `fixes` prints each ' +
+    'point of the findings left as a line "Fix first:", which the planner fixes and the plan ' +
+    'reviewer checks, as "Points to fix first" of `running-a-workflow` lists.'));
+  assert.ok(order.includes('When findings are left that get a point, run `step end plan ' +
+    'failed` with the same flags instead, as "Failures" lists.'));
   assert.ok(skill('workflow-implement-changes').replace(/\s+/g, ' ').includes('`<n>` is the ' +
     'pass that `step begin` printed in step 3, such as 2 for "Run plan as pass 2", so each ' +
     'change to the plan has 3 starts.'));

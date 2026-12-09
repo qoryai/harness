@@ -41,6 +41,10 @@ The sequence (`process.yaml:88-115`):
    agent ran out, with only `run_again` points, ends `changes-requested`, which runs the
    entry again as the loop's next round; after the third round the stage ends with
    `round_limit`, for a member. A run with no verdict runs the entry again too.
+   `plan-the-build` also goes round after it pushed its plan with review findings left: it
+   records the step `plan` as failed, so the next round plans again from the pushed plan,
+   with the findings' points as its lines "Fix first:". `write-acceptance-checks` escalates
+   after it locked checks with review findings left: only a member opens a new lock.
 3. A loop of at most 3 rounds of `implement-changes` and `review-changes`.
 
 ### The feedback entry
