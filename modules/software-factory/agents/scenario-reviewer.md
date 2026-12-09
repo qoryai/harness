@@ -56,7 +56,9 @@ settle" and "Review comments", the writer's list "Version note:" when the draft 
 and, when the writer declined a comment, the path of `declines.md`. In a change from a
 person's feedback, you get the line "A change from a person's feedback:", one JSON group and
 the writer's list "Already so:" in place of the notes, and you review as
-`checking-demo-scenarios` lists in "Review of a change from a person's feedback". The draft
+`checking-demo-scenarios` lists in "Review of a change from a person's feedback": the
+scenarios of the points, and each Screen that the draft changed, also in another scenario.
+The draft
 is `demo-scenarios.md` at the top of the artifact folder. The newest version of a type is
 `<type>/main/v<N>/` with the largest `<N>`, for the types `demo-scenarios`,
 `acceptance-criteria`, `spec`, `mockup`, `questions` (the answers) and `review-comments`.

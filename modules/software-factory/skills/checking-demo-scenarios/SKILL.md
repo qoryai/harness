@@ -92,4 +92,8 @@ judge only the scenarios of its points:
    states is a finding.
 2. Each point on the writer's list "Already so:" is met by the newest version as it is, in
    the words that the list quotes. One that is not is a finding.
-3. Judge no other scenario, and leave the summary out of the review.
+3. The writer may set a Screen that is no screen of the mockup to a screen id of the mockup,
+   also in another scenario. Compare each Screen of the draft with the newest version. A
+   changed Screen that is not the screen where the viewer sees what its step states, as the
+   mockup shows that screen, is a finding.
+4. Judge nothing else of another scenario, and leave the summary out of the review.

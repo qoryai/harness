@@ -2106,6 +2106,12 @@ test('the skill writes each group as one linked version that feedback amended an
     assert.ok(flat(read(`software-factory/agents/${agent}.md`)).includes('"A change from a ' +
       'person\'s feedback:"'), agent);
   }
+  // The scenario reviewer judges each Screen that the feedback writer changed.
+  assert.ok(flat(read('software-factory/skills/checking-demo-scenarios/SKILL.md')).includes(
+    'A changed Screen that is not the screen where the viewer sees what its step states, ' +
+    'as the mockup shows that screen, is a finding. 4. Judge nothing else of another scenario'));
+  assert.ok(flat(read('software-factory/agents/scenario-reviewer.md')).includes(
+    'and each Screen that the draft changed, also in another scenario.'));
   // The wording of a Change pick: the triager sorts it, the writer writes it, the reviewer
   // compares it, and the group of an answer changes only its question's criterion.
   assert.ok(flat(WORKFLOW).includes('- `wording`: only for a group of the acceptance criteria'));
