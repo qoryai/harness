@@ -3620,22 +3620,20 @@ function exactly(result, line) {
 // VERIFY_WORDS are the words of the types that the checks of Verify read.
 const VERIFY_WORDS = { verification: 'the verification', walkthrough: 'the walkthrough' };
 
+// BACK is the first line of the finding of a newer criteria version in the checks of Verify:
+// the work item goes back to Build, which builds on the newer criteria.
+const BACK = 'Send the work item back to Build, which builds on the newer criteria.';
+
 // verifyLine returns line, the finding of a newer criteria version in Build, as the check of
-// type has it: the checks of Verify ask a member for a request for changes, as before the
-// question, with the reason of the last line, and the pull of a criteria version that the
-// question names is no line of theirs.
+// type has it: the checks of Verify send the work item back to Build, with the reason of the
+// last line, and the pull of a criteria version that the question names is no line of theirs.
 function verifyLine(type, line) {
-  const what = VERIFY_WORDS[type];
-  if (!what) return line;
+  if (!VERIFY_WORDS[type]) return line;
   const lines = line.split('\n');
-  if (line.startsWith(NEWER_START)) {
-    const reason = lines.at(-1).replace(/\.$/, '');
-    const lower = /^(The run stored|No member wrote) /.test(reason)
-      ? `${reason[0].toLowerCase()}${reason.slice(1)}` : reason;
-    return `${REQUEST}\nThen push ${what} again: ${lower}.`;
-  }
+  if (line.startsWith(NEWER_START)) return `${BACK}\n${lines.at(-1)}`;
   if (line.startsWith('Run `qory artifact pull acceptance-criteria --version ')) {
-    return [REQUEST, ...lines.slice(1)].join('\n');
+    const reason = lines[1].replace(/^Then [^:]*: /, '');
+    return `${BACK}\n${reason[0].toUpperCase()}${reason.slice(1)}`;
   }
   return line;
 }
@@ -5701,7 +5699,7 @@ test('build-plan: a check records the question on newer criteria, and the checks
   fs.writeFileSync(record(again, 'build-plan'), '[{"kind":"newer"}]');
   passes(check(again, 'build-plan', planFile(PLAN)), 'build-plan');
   assert.equal(fs.existsSync(record(again, 'build-plan')), false);
-  // Verify asks a member for a request for changes, and records nothing.
+  // Verify sends the work item back to Build, and records nothing.
   for (const [type, file] of READERS.slice(1)) {
     const folder = make();
     exactly(check(folder, type, file), askMounted(1, 2));

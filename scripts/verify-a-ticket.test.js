@@ -1335,6 +1335,34 @@ test('matrix: it pulls the lock before a version that an answer links, by its nu
   assert.ok(pulls.some((line) => line.startsWith('acceptance-lock --version 1')), pulls.join(','));
 });
 
+// newerServed adds criteria version 2, which a run wrote after the approved version 1 with no
+// member's word: Verify sends the work item back to Build.
+function newerServed(store) {
+  const dir = (...names) => path.join(store, ...names);
+  const second = JSON.parse(fs.readFileSync(dir('acceptance-criteria', 'main', 'v1',
+    'acceptance-criteria.json'), 'utf8'));
+  second.criteria.find((one) => one.id === 'ac-4').text += ' Within a day.';
+  write(dir('acceptance-criteria', 'main', 'v2', 'acceptance-criteria.json'), second);
+  const index = JSON.parse(fs.readFileSync(dir('index.json'), 'utf8'));
+  const criteria = index.artifacts.find((one) => one.type === 'acceptance-criteria');
+  criteria.versions.unshift({ id: 'av_ac2', number: 2, writer: { kind: 'run',
+    run_id: 'run_7c3k1' }, cancelled: false, stage_id: 'st_6ns22c4pav', note: null,
+  at: '2026-11-21T11:00:00Z', files: [], approvals: [] });
+  criteria.newest_version = 2;
+  write(dir('index.json'), index);
+}
+
+test('matrix: newer criteria with no member\'s word send the work item back to Build', () => {
+  const wk = work({ served: newerServed, records: [{ checks: [check('ac-4', 'green')] }] });
+  const result = matrix(wk);
+  assert.equal(result.status, 3, result.out + result.err);
+  assert.deepEqual(result.lines.slice(0, 2), [
+    'Send the work item back to Build, which builds on the newer criteria.',
+    '  The run stored version 2 after the approved version 1.']);
+  assert.ok(!result.out.includes('request for changes'));
+  assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
+});
+
 test('matrix: it refuses a lock version that is not the approved one', () => {
   const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
   const other = call(wk, ['matrix', '--version', '2']);
@@ -1488,7 +1516,17 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
   assert.ok(flat.includes('Push the matrix whatever its states: the reviewers of ' +
     '`review-verification` read the pushed version'));
   assert.ok(flat.includes('A run that ends before this step pushes nothing: each `run_again` ' +
-    'end, the end of step 4 for a lock that differs and each end as "Failures" lists.'));
+    'end, the end of step 4 for a lock that differs, the end of step 6 for newer criteria and ' +
+    'each end as "Failures" lists.'));
+  // Newer criteria in matrix: no agent, no push and no verdict, so the work item goes back to
+  // Build, and no member is asked for a request for changes.
+  assert.ok(flat.includes('With 3 and the first line "Send the work item back to Build, which ' +
+    'builds on the newer criteria.", the acceptance criteria changed after the version that ' +
+    'Build used. Start no agent, push nothing, and run no verdict command. qory then finds no ' +
+    'verification of the commit after the review, and sends `changes-requested`. End with the ' +
+    'line "The acceptance criteria changed after the version that Build used, so the work item ' +
+    'goes back to Build."'));
+  assert.ok(!flat.includes('request for changes'));
   // A locked file that differs: no agent, no push and no verdict, and the line of before.
   assert.ok(flat.includes('With 1, a locked file is missing or changed since the lock. Start ' +
     'no agent, push nothing, and run no verdict command. qory then finds no verification of ' +

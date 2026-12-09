@@ -866,9 +866,10 @@ module.exports = (lib) => {
   // that line reads gets the line to pull it in place of the question. A push has no ids: its
   // store has only the newest criteria version, it cannot pull, and the run asks after the
   // check, which comes before each push. step is the action after a pull, such as "lock that
-  // version". With asks false, in the checks of Verify, the first line asks a member for a
-  // request for changes, as before the question: Verify has no run that pushes the version
-  // that an answer picks.
+  // version". With asks false, in the checks of Verify, the first line sends the work item
+  // back to Build, which builds on the newer criteria, and the next line has the reason:
+  // Verify has no run that pushes the version that an answer picks.
+  const BACK = 'Send the work item back to Build, which builds on the newer criteria.';
   function askAbove(context, step, target, newest, detail = '', asks = true) {
     const why = target === approvedNumber(context, 'acceptance-criteria')
       ? `the approved version ${num(target)}` : `version ${num(target)}, which a member wrote`;
@@ -899,8 +900,8 @@ module.exports = (lib) => {
       ? `the run stored version ${num(newest)} after ${why}`
       : `no member wrote the newer criteria version ${num(newest)}`);
     if (!asks) {
-      return `${pull || 'Ask a member to write the change in a request for changes.'}\n` +
-        `Then ${step}: ${reason}.`;
+      return pull === null ? `${BACK}\n${reason[0].toUpperCase()}${reason.slice(1)}.`
+        : `${pull}\nThen ${step}: ${reason}.`;
     }
     const ids = pull === null && context.mode !== 'push'
       ? newerIds(context, target, newest) : null;
