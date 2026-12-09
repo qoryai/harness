@@ -22,10 +22,11 @@
 // reads it: "Make it met another way" opens nothing. An answer "Keep the approved criteria"
 // opens a version with the criteria of the approved version that its question names, and
 // "Use the newer criteria" opens nothing: the push of the newer version changes nothing. A
-// record of a change of a kind with opens in change-kinds.json (lib/change-records.cjs of
-// core) opens the criterion of its about, when the run decided it after the newest approval,
-// and it is not withdrawn nor answered with its second option: the version that the record
-// links counts as ticked (1220, the criteria half).
+// record of a change of a kind with opens in the data of the registry, such as the criterion
+// of change-kinds.json (lib/change-records.cjs of core), opens the criterion of its about,
+// when the run decided it after the newest approval, and it is not withdrawn nor answered
+// with its second option: the version that the record links counts as ticked (1220, the
+// criteria half).
 // shortcut: a record opens its criterion for every push until the next approval, as an
 // answer does; replace it when a push names the record that links it.
 'use strict';
@@ -35,8 +36,8 @@ const path = require('node:path');
 
 const { CRITERION_ID } = require('./criterion.cjs');
 const { criteriaLocked } = require('./criteria-locked.cjs');
-// The kinds of a record of a change of this module whose record opens its criterion.
-const OPENS = require('../change-kinds.json').filter((kind) => kind.opens === true);
+// The kinds of a record of a change of this module, for a check with no registry.
+const OWN_KINDS = require('../change-kinds.json');
 
 // The kinds of note whose `criteria` are ticks.
 const TICKING = ['request_changes', 'move', 'escalation'];
@@ -109,12 +110,14 @@ module.exports = (lib) => {
     return times.length ? Math.max(...times) : Infinity;
   }
 
-  // recordedSince returns the criteria of the records of a change of a kind of OPENS in the
+  // recordedSince returns the criteria of the records of a change of a kind with opens in the
   // newest questions, decided after since, the time of the newest approval. A withdrawn record,
   // and one that a member answered with its second option, open nothing, as in the end check
   // of lib/blocked-criterion.cjs.
   function recordedSince(context, since) {
-    const opens = (one) => OPENS.find((kind) => kind.kind === one.decision.changed);
+    const opening = lib.changeKindsOf(context.plugin, OWN_KINDS)
+      .filter((kind) => kind.opens === true);
+    const opens = (one) => opening.find((kind) => kind.kind === one.decision.changed);
     const found = context.newest('questions', 'questions.json');
     try {
       const data = JSON.parse(found ? found.text : '{}');

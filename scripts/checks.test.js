@@ -3838,6 +3838,16 @@ test('registry: a kind of a change whose name breaks the form of qory stops the 
     assert.equal(result.status, 3, result.out);
     assert.match(result.out, /^Rename the kind \S+ of a change in notes\.\n  A kind is a to z, then at most 31 of a to z, 0 to 9 and _\.$/m);
   }
+  // A name that core or an earlier kind has would never be used: kindOf takes the first.
+  const kind = (name) => ({ kind: name, type: 'notes', question: 'What changed in <ID>, "<words>"?' });
+  for (const kinds of [[kind('answer')], [kind('reworded_note'), kind('reworded_note')]]) {
+    const { plugin, trusted } = kindPlugin(kinds);
+    const root = fixture();
+    const result = call({ cwd: tmp, artifacts: [root], plugin, trusted },
+      ['check', 'questions', path.join(root, 'questions.json')]);
+    assert.equal(result.status, 3, result.out);
+    assert.match(result.out, new RegExp(`^Rename the kind ${kinds[0].kind} of a change in notes\\.\\n  Core or another skill already has a kind of that name\\.$`, 'm'));
+  }
 });
 
 test('questions: a record of a criterion already met states the fixed words of its kind', () => {

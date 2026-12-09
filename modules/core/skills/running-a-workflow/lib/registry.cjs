@@ -56,7 +56,9 @@ const reviewComments = require('../types/review-comments.cjs');
 //   a record, a to z, then at most 31 of a to z, 0 to 9 and _ (KIND_NAME), about an item of an
 //   output of type, and the form of its question, with <ID> and <words>. A kind may also have
 //   second, its own second option { title, explanation }, change and why, its fixed words, and
-//   other members that the checks of its module read. A name of another form stops the check;
+//   other members that the checks of modules read, such as opens. A name of another form, or
+//   one that core or another skill has, stops the check. changeKindsOf of the library gives
+//   the checks every kind, so a kind that one module adds also counts in another;
 // - ledger: the rules of the ledger of steps, which verbs/ledger.cjs lists. One skill at most
 //   adds them;
 // - suite: the state of the result of the full suite, which findings round reads. One skill at
@@ -91,6 +93,7 @@ const LIBRARY = Object.freeze({
   draftFile: require('./drafts.cjs').draftFile,
   isChangeRecord: changeRecords.isRecord,
   changeSecond: changeRecords.secondOf,
+  changeKindsOf,
   lockReader: require('../verbs/lock.cjs').lockReader,
   lockCache: require('./lock-cache.cjs'),
   readOpen: require('./findings.cjs').readOpen,
@@ -241,6 +244,21 @@ function skillsFolders(pluginFolder) {
   return folders.map((folder) => path.join(folder, 'skills'));
 }
 
+// changeKindsOf returns the kinds of a record of a change that the registry of pluginFolder
+// has, the kinds of core first, so that a check of a module also reads the kinds that another
+// module adds. With no plugin folder, or a registry that cannot load, it returns the kinds of
+// core and own, the kinds of the module that asks.
+function changeKindsOf(pluginFolder, own = []) {
+  if (pluginFolder) {
+    try {
+      return [...changeRecords.DATA.kinds, ...loadRegistry(pluginFolder).changeKinds];
+    } catch {
+      // The kinds of core and own below.
+    }
+  }
+  return [...changeRecords.DATA.kinds, ...own];
+}
+
 // part returns what the file workflow-checks.cjs adds. A file that throws, that exports no
 // function, or whose function returns no object is a fault of the harness, not of the
 // input: the Error names the file, and the verbs report it as a crash.
@@ -320,13 +338,20 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
     if (Array.isArray(added.changeKinds)) {
       for (const one of added.changeKinds) {
         const name = base.isObject(one) ? one.kind : undefined;
-        if (typeof name === 'string' && changeRecords.KIND_NAME.test(name)) continue;
         const skill = base.short(base.plainLine(path.basename(path.dirname(file))), 33);
         const shown = typeof name === 'string' ? base.short(base.plainLine(name), 40) : 'none';
-        throw new base.Missing(`Rename the kind ${shown} of a change in ${skill}.\nA kind is ` +
-          'a to z, then at most 31 of a to z, 0 to 9 and _.');
+        if (typeof name !== 'string' || !changeRecords.KIND_NAME.test(name)) {
+          throw new base.Missing(`Rename the kind ${shown} of a change in ${skill}.\nA kind is ` +
+            'a to z, then at most 31 of a to z, 0 to 9 and _.');
+        }
+        // A second kind of one name would never be used: kindOf takes the first.
+        if ([...changeRecords.DATA.kinds, ...registry.changeKinds].some((kind) =>
+          kind.kind === name)) {
+          throw new base.Missing(`Rename the kind ${shown} of a change in ${skill}.\nCore or ` +
+            'another skill already has a kind of that name.');
+        }
+        registry.changeKinds.push(one);
       }
-      registry.changeKinds.push(...added.changeKinds);
     }
     if (Array.isArray(added.points)) registry.points.push(...added.points);
     if (added.finding_kinds !== undefined) kinds.push(added.finding_kinds);

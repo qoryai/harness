@@ -37,8 +37,8 @@ const FOLLOWS = /; follows: ([a-z0-9, -]+)$/;
 // question (running-a-software-workflow, "A change an agent made"). What changed and why may
 // go on in the lines below it, so the id alone counts.
 const CHANGE = /^- `?([a-z0-9-]{1,32})`?:/i;
-// The kinds of a record of a change of this module, beside the kind of an answer of core.
-const KINDS = require('../change-kinds.json');
+// The kinds of a record of a change of this module, for an end check with no registry.
+const OWN_KINDS = require('../change-kinds.json');
 // The text of the run_again point of a failed push: the text of its answer point, as
 // "Points" of running-a-workflow lists, for a blocked criterion ("A blocked criterion" step
 // 3), which quotes the criterion beside its id, and for a blocked answer ("A blocked answer"
@@ -122,9 +122,10 @@ module.exports = (lib) => {
   }
 
   // records returns the questions of root that are records of a change, in any state, as
-  // lib/change-records.cjs of core tells them. It reads questions.json at the top of root,
-  // the draft that the run pushes, else the newest version in the store.
-  function records(root) {
+  // lib/change-records.cjs of core tells them by kinds, the kinds of the registry. It reads
+  // questions.json at the top of root, the draft that the run pushes, else the newest version
+  // in the store.
+  function records(root, kinds) {
     let text = null;
     try {
       text = fs.readFileSync(path.join(root, 'questions.json'), 'utf8');
@@ -143,7 +144,7 @@ module.exports = (lib) => {
     try {
       const data = JSON.parse(text || '{}');
       return (Array.isArray(data.questions) ? data.questions : [])
-        .filter((one) => lib.isChangeRecord(one, KINDS));
+        .filter((one) => lib.isChangeRecord(one, kinds));
     } catch {
       return [];
     }
@@ -153,13 +154,13 @@ module.exports = (lib) => {
   // follows the question id, or whose about.item is the criterion id. A withdrawn record
   // covers no change. A record that a member answered with its second option, such as "Undo
   // this change", covers only a change of a report written before that answer: a later
-  // report that lists the change again made it again.
-  const covers = (record, change) => {
+  // report that lists the change again made it again. kinds are the kinds of the registry.
+  const covers = (record, change, kinds) => {
     if (record.state === 'withdrawn') return false;
     const own = (Array.isArray(record.follows) && record.follows.includes(change.id)) ||
       (isObject(record.about) && record.about.item === change.id);
     if (!own || record.state !== 'answered' || !isObject(record.answer)) return own;
-    const kind = KINDS.find((one) => isObject(record.decision) &&
+    const kind = kinds.find((one) => isObject(record.decision) &&
       one.kind === record.decision.changed);
     if (record.answer.option !== lib.changeSecond(kind).title) return true;
     const answeredAt = Date.parse(record.answer.at);
@@ -298,8 +299,9 @@ module.exports = (lib) => {
   function end(io) {
     const home = homeOf(io.plugin);
     const unrecorded = changes(io.root, home);
-    const kept = unrecorded.length ? records(io.root) : [];
-    const missed = unrecorded.filter((change) => !kept.some((one) => covers(one, change)))
+    const kinds = unrecorded.length ? lib.changeKindsOf(io.plugin, OWN_KINDS) : [];
+    const kept = unrecorded.length ? records(io.root, kinds) : [];
+    const missed = unrecorded.filter((change) => !kept.some((one) => covers(one, change, kinds)))
       .map(({ id, name }) => ({
         line: `Record the change of ${id} in the questions.\n${name} lists it under ` +
           'Changed:, and no record of a change in the questions has it.',

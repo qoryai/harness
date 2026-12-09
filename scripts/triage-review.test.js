@@ -80,7 +80,7 @@ function call(deps, argv) {
   let out = '';
   let err = '';
   const first = watch();
-  const status = main(argv, {
+  const status = (deps.main || main)(argv, {
     out: { write: (chunk) => { out += chunk; } },
     err: { write: (chunk) => { err += chunk; } },
     plugin: path.join(MODULES, 'core'), firstLine: first.firstLine, ...deps,
@@ -93,7 +93,7 @@ function call(deps, argv) {
 // notes, or fails with notes null. The script starts that qory through /bin/sh, and started
 // lists the arguments of each such start. With plugin, the script starts from that plugin
 // folder, such as one of a harness home in a run.
-function run(root, notes, argv, plugin) {
+function run(root, notes, argv, plugin, own) {
   const bin = fresh('bin');
   write(path.join(bin, 'qory'), `#!/bin/sh\n[ "$1 $2" = "work-item show" ] || exit 9\n` +
     (notes ? `cat <<'EOF'\n${JSON.stringify({ notes })}\nEOF\n` : 'exit 5\n'));
@@ -102,7 +102,8 @@ function run(root, notes, argv, plugin) {
   process.env.PATH = `${bin}${path.delimiter}${before}`;
   const spawn = shSpawn(tmp);
   try {
-    return { ...call({ cwd: tmp, artifacts: [root], spawn, ...(plugin ? { plugin } : {}) }, argv),
+    return { ...call({ cwd: tmp, artifacts: [root], spawn, ...(plugin ? { plugin } : {}),
+      ...(own ? { main: own } : {}) }, argv),
       started: spawn.started.map(([, ...args]) => args.join(' ')) };
   } finally {
     process.env.PATH = before;
@@ -110,11 +111,11 @@ function run(root, notes, argv, plugin) {
 }
 const open = (root, notes) => run(root, notes, ['feedback', 'open']);
 const points = (root) => run(root, [], ['feedback', 'points']);
-function check(data, { notes = [GD1], types = {}, questions, plugin } = {}) {
+function check(data, { notes = [GD1], types = {}, questions, plugin, own } = {}) {
   const root = store(types);
   write(path.join(root, 'feedback.json'), data);
   if (questions) write(path.join(root, 'questions.json'), { questions });
-  return run(root, notes, ['check', 'feedback', path.join(root, 'feedback.json')], plugin);
+  return run(root, notes, ['check', 'feedback', path.join(root, 'feedback.json')], plugin, own);
 }
 // trackHome returns the plugin folder of a harness home of a run whose inputs.json has the
 // member track, as Qory Apiary sets it, or none with track undefined.
@@ -2000,6 +2001,46 @@ test('the second option of a record of a change gets one fix point', () => {
     assert.ok(sortedAs('criterion-change', question).lines.includes('Add a fix point for ' +
       'an_1.'), question.answer.option);
   }
+});
+
+// kindHome returns the plugin of a harness home with core, software-factory and a skill notes
+// that adds, as data alone, the kinds of a change of its change-kinds.json, kinds, and main,
+// the script of its core. Core is a copy whose trusted list has the hash of notes, as a stack
+// ships it, since the checks read the kinds from the registry of that list.
+function kindHome(kinds) {
+  const home = fresh('kind-home');
+  const plugin = path.join(home, 'claude', 'plugin');
+  fs.cpSync(CORE, path.join(plugin, 'skills', 'running-a-workflow'), { recursive: true });
+  homes.linkPlugin(plugin);
+  homes.compose(home);
+  const skill = path.join(plugin, 'skills', 'notes');
+  write(path.join(skill, 'change-kinds.json'), kinds);
+  write(path.join(skill, 'workflow-checks.cjs'),
+    "module.exports = () => ({ changeKinds: require('./change-kinds.json') });\n");
+  const list = path.join(plugin, 'skills', 'running-a-workflow', 'trusted-checks.json');
+  write(list, { ...JSON.parse(fs.readFileSync(list, 'utf8')),
+    sha256: [...registry.readTrusted(), registry.treeHash(skill)] });
+  return { plugin, own: require(path.join(plugin, 'skills', 'running-a-workflow',
+    'checks.cjs')).main };
+}
+
+test('the second option of a kind of a change that another module adds gets one fix point', () => {
+  const second = { title: 'Keep the note as it was', explanation: 'Write in the note what to keep.' };
+  const { plugin, own } = kindHome([{ kind: 'reworded_note', type: 'notes',
+    question: 'What changed in <ID>, "<words>"?', second }]);
+  const what = 'The reply names the shop.';
+  const why = 'Each office has its own shop.';
+  const question = { id: 'q3', question: 'What changed in N-2, "The reply names the office"?',
+    about: { type: 'notes', name: 'main', item: 'n-2' },
+    options: [{ title: what, explanation: why }, { ...second }],
+    state: 'answered', asked: { run: 2, at: AT },
+    decision: { option: what, reason: why, changed: 'reworded_note' },
+    answer: { option: second.title, by: SAM, at: AT } };
+  const sortedAs = (sort) => check(picked(second.title, sort), { plugin, own,
+    notes: [GD1, note('an_1', 'answer', second.title)],
+    types: { questions: [{ data: { questions: [question] } }] } });
+  passes(sortedAs('fix'));
+  assert.ok(sortedAs('criterion-change').lines.includes('Add a fix point for an_1.'));
 });
 
 // pushed adds to root a version of the acceptance criteria with text, from a run, with the

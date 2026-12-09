@@ -34,7 +34,8 @@ module.exports = (lib) => {
   // criteria again (newerPushes of verbs/feedback.cjs). The second option of a record of a
   // change (lib/change-records.cjs of core), with or without an item, is a fix: "Undo this
   // change" undoes the change, and "It isn't met yet" of a criterion already met builds what
-  // the note says is missing.
+  // the note says is missing. picksOf adds them from the kinds of the registry, so the second
+  // option of a kind that another module adds is a fix too.
   const PICKS = [
     { title: /^Change AC-[1-9][0-9]*(?![0-9])/, sort: 'criterion-change' },
     { title: /^Make it met another way$/, sort: 'fix' },
@@ -42,11 +43,20 @@ module.exports = (lib) => {
     { title: /^Add AC-[1-9][0-9]*(?=:)/, sort: 'criterion-change', add: true },
     { title: /^Undo the screen change$/, sort: 'fix', add: true },
     { title: /^Undo the change$/, sort: 'fix', add: true },
-    ...[undefined, ...require('../change-kinds.json')].map((kind) => lib.changeSecond(kind).title)
-      .filter((title, at, all) => all.indexOf(title) === at)
-      .map((title) => ({ title: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`),
-        sort: 'fix', any: true })),
   ];
+  // The kinds of a record of a change of this module, for a check with no registry.
+  const OWN_KINDS = require('../change-kinds.json');
+
+  // picksOf returns PICKS and the second option of each kind of a record of a change that the
+  // registry of context has.
+  function picksOf(context) {
+    const titles = [undefined, ...lib.changeKindsOf(context.plugin, OWN_KINDS)]
+      .map((kind) => lib.changeSecond(kind).title)
+      .filter((title, at, all) => all.indexOf(title) === at);
+    return [...PICKS, ...titles.map((title) => ({
+      title: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), sort: 'fix',
+      any: true }))];
+  }
 
   // kept finds each entry of the list key of before, the newest version, that data changes or
   // lacks.
@@ -257,7 +267,7 @@ module.exports = (lib) => {
     questions(run, data, old);
   }
 
-  // picks finds each new source of an answer in which the member picked an option of PICKS
+  // picks finds each new source of an answer in which the member picked an option of picksOf
   // with no point of the sort that the pick needs: for a criterion-change, on the criterion of
   // the question, or, for a pick of add, one of the acceptance criteria with no item, which
   // adds the criterion. A pick of add counts only on a question with no item, and any other
@@ -270,9 +280,11 @@ module.exports = (lib) => {
   // criteria, as members finds.
   function picks(run, data, before, asks) {
     let fast;
+    let all = null;
     for (const source of data.sources.slice(before.sources.length)) {
       const ask = asks.get(source.id);
-      const pick = ask && PICKS.find((one) => one.title.test(ask.option));
+      if (ask && !all) all = picksOf(run.context);
+      const pick = ask && all.find((one) => one.title.test(ask.option));
       if (!pick || (!pick.any &&
         (pick.add ? ask.item !== undefined : typeof ask.item !== 'string'))) continue;
       const fresh = data.points.slice(before.points.length)
