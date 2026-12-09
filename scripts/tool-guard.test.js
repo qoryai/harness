@@ -2360,8 +2360,10 @@ test('on Claude Code, the calls of one step count once, and a push resets the co
 });
 
 test('on Codex, an agent that wrote nothing in 12 steps may only write', () => {
-  const { root, hook } = stepRun();
-  const who = codexAgent('spec-writer');
+  const { root, home, hook } = stepRun();
+  // A name with no file of the harness has the limit of 12 steps.
+  const who = codexAgent('helper');
+  assert.equal(steps.limitOf(home, 'helper', 'codex', root), steps.LIMIT);
   const read = { tool_name: 'Bash', tool_input: { command: 'cat src/a.ts' } };
   const write = { tool_name: 'apply_patch', tool_input: patch('src/a.ts') };
   for (let step = 1; step <= steps.LIMIT; step += 1) {
@@ -2380,6 +2382,57 @@ test('on Codex, an agent that wrote nothing in 12 steps may only write', () => {
   assert.equal(hook('codex', { ...who, hook_event_name: 'PreModelRequest' }), null);
   assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 0 });
   assert.equal(fs.existsSync(file.replace(/\.json$/, '.calls')), false);
+});
+
+test('the limit adds one step for each skill that the agent\'s file refers to', () => {
+  const home = harnessHome();
+  // The writer of the checks refers to 5 skills with ${qory:skills/<name>}, each once.
+  const text = fs.readFileSync(path.join(MODULES, 'software-factory', 'agents',
+    'acceptance-check-writer.md'), 'utf8');
+  const names = new Set([...text.matchAll(/\$\{qory:skills\/([a-z0-9-]+)\}/g)]
+    .map((one) => one[1]));
+  assert.equal(names.size, 5);
+  assert.equal(steps.limitOf(home, 'harness:acceptance-check-writer', 'claude'),
+    steps.LIMIT + 5);
+  assert.equal(steps.limitOf(home, 'acceptance-check-writer', 'codex'), steps.LIMIT + 5);
+  // On Claude Code, a bare name can be an agent of the project, and an agent with no file of
+  // the harness has no skill to load: both keep 12 steps.
+  assert.equal(steps.limitOf(home, 'acceptance-check-writer', 'claude'), steps.LIMIT);
+  assert.equal(steps.limitOf(home, 'harness:helper', 'claude'), steps.LIMIT);
+  assert.equal(steps.limitOf(home, 'harness:../spec-writer', 'claude'), steps.LIMIT);
+  assert.equal(steps.limitOf(undefined, 'harness:spec-writer', 'claude'), steps.LIMIT);
+  assert.equal(steps.limitOf(home, undefined, 'claude'), steps.LIMIT);
+  // A skill that the file refers to twice adds one step.
+  const twice = next('twice-home');
+  fs.mkdirSync(path.join(twice, 'modules', 'sample', 'agents'), { recursive: true });
+  fs.writeFileSync(path.join(twice, 'modules', 'sample', 'agents', 'sample-writer.md'),
+    '---\nname: sample-writer\ntools: Read, Write\n---\n\nLoad ${qory:skills/a-skill}, ' +
+    'then ${qory:skills/b-skill}; load ${qory:skills/a-skill} again before you report.\n');
+  assert.equal(steps.limitOf(twice, 'harness:sample-writer', 'claude'), steps.LIMIT + 2);
+});
+
+test('on Claude Code, an agent told to load skills reads for 12 steps after the loads', () => {
+  const { root, home, hook } = stepRun();
+  const who = { ...claudeAgent('harness:acceptance-check-writer'), agent_id: 'c1' };
+  const limit = steps.limitOf(home, 'harness:acceptance-check-writer', 'claude', root);
+  assert.equal(limit, steps.LIMIT + 5);
+  const load = (skill) => ({ tool_name: 'Skill', tool_input: { skill: `harness:${skill}` },
+    tool_use_id: `t-${skill}` });
+  for (const skill of ['run-artifacts', 'reading-the-work', 'writing-acceptance-checks',
+    'checking-acceptance-checks', 'exploring-code']) {
+    assert.equal(claudeStep(hook, who, [load(skill)]), null, skill);
+  }
+  for (let step = 1; step <= steps.LIMIT; step += 1) {
+    assert.equal(claudeStep(hook, who, [READ]), null, `step ${step}`);
+  }
+  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }),
+    `Write your output now: ${limit} steps in a row wrote nothing.`);
+  // A write resets the count, and a lost count file limits the agent at its limit.
+  assert.equal(claudeStep(hook, who, [WRITE]), null);
+  const file = path.join(root, '.qory', 'build', 'steps', 's-1--c1.json');
+  fs.writeFileSync(file, 'not json');
+  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }),
+    `Write your output now: ${limit} steps in a row wrote nothing.`);
 });
 
 test('on Claude Code, a bare name of a read-only agent is limited', () => {
@@ -2445,13 +2498,16 @@ test('a hook that ends while it reads the calls of a step still counts the step'
 
 test('on Codex, an agent whose file lists only read tools is limited, as apply_patch writes',
   () => {
-    const { hook } = stepRun();
+    const { root, home, hook } = stepRun();
     const ls = { tool_name: 'Bash', tool_input: { command: 'ls' } };
     const who = codexAgent('spec-reviewer');
-    for (let step = 1; step <= steps.LIMIT; step += 1) {
+    // The limit counts one more step for each skill that the reviewer's file refers to.
+    const limit = steps.limitOf(home, 'spec-reviewer', 'codex', root);
+    assert.ok(limit > steps.LIMIT);
+    for (let step = 1; step <= limit; step += 1) {
       assert.equal(codexStep(hook, who, [ls]), null);
     }
-    firstLine(codexStep(hook, who, [ls]), LIMITED);
+    firstLine(codexStep(hook, who, [ls]), steps.reasonOf(limit).split('\n')[0]);
   });
 
 test('a harness home below the working folder cannot be written, and its links exempt no one',
@@ -2583,8 +2639,11 @@ test('in a linked compose, the step limit and the writes key read the agent file
     for (let step = 1; step <= steps.LIMIT; step += 1) claudeStep(hook, reviewer, [READ]);
     assert.equal(hook('claude', { ...reviewer, hook_event_name: 'PreToolUse', ...READ }), null);
     const writer = { ...claudeAgent('harness:spec-writer'), agent_id: 'b1' };
-    for (let step = 1; step <= steps.LIMIT; step += 1) claudeStep(hook, writer, [READ]);
-    firstLine(hook('claude', { ...writer, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
+    const limit = steps.limitOf(home, 'harness:spec-writer', 'claude', root);
+    assert.ok(limit > steps.LIMIT);
+    for (let step = 1; step <= limit; step += 1) claudeStep(hook, writer, [READ]);
+    firstLine(hook('claude', { ...writer, hook_event_name: 'PreToolUse', ...READ }),
+      steps.reasonOf(limit).split('\n')[0]);
     // walkthrough-writer writes only the file of its writes key.
     assert.deepEqual(steps.writesOf(home, 'walkthrough-writer', root), ['walkthrough.md']);
     const runFolder = next('linked-artifacts');
