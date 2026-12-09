@@ -444,11 +444,15 @@ function reportCheck(text, agent, shape, agents = new Set(), stops = [], registr
     }
   }
   // The rules of the lists of a report that a module adds: each gets the items of its list,
-  // or null when the report has no such list, and root, the artifact folder.
+  // or null when the report has no such list, root, the artifact folder, and listOf, which
+  // returns the items of another list of the report in the same way.
+  const listOf = (heading) => {
+    const at = headingAt(all, heading);
+    return at < 0 ? null : listItems(list, at);
+  };
   for (const rule of registry.lists || []) {
     if (rule.agent !== agent || !shape.lists.includes(rule.heading)) continue;
-    const at = headingAt(all, rule.heading);
-    findings.push(...rule.check(at < 0 ? null : listItems(list, at), root));
+    findings.push(...rule.check(listOf(rule.heading), root, listOf));
   }
   for (const field of shape.fields) {
     if (!list.some((line) => line.startsWith(field))) {

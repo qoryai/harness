@@ -2,6 +2,7 @@
 // criteria are acceptance-criteria.json, in the acceptance criteria format of qory's contract.
 'use strict';
 
+const fs = require('node:fs');
 const path = require('node:path');
 const { CRITERION_ID } = require('../lib/criterion.cjs');
 const { readInputs } = require('../lib/repository-settings.cjs');
@@ -13,8 +14,9 @@ const REVIEWER = 'spec-reviewer';
 module.exports = (lib) => {
   const {
     INLINE, Missing, bareId, blank, characters, firstFilled, headings, idHistory, isObject,
-    isPoint, lines, markdownText, paths, pictures, plural, points, quote, readFile, same, sections,
-    sentenceParts, sentences, short: brief, summary, table, topSections, wordLimit, words,
+    isPoint, lineList, lines, markdownText, paths, pictures, plain, plural, points, quote,
+    readFile, same, sections, sentenceParts, sentences, short: brief, summary, table,
+    topSections, wordLimit, withoutCode, words,
   } = lib;
   const { agentOf } = require('../lib/roles.cjs')(lib);
 
@@ -25,11 +27,13 @@ module.exports = (lib) => {
   // TICKET is the first sentence of the background of a spec that follows no proposal.
   const TICKET = 'This spec follows the ticket.';
   // A range in place of a version: ^4.2, ~4.2, >=4.2, <5, 4.*, 4.x, 4.2 \|\| 5.0 (a table cell
-  // escapes each |), 4.2 - 4.4, or words such as "the newest release". Any other text passes,
-  // also an empty cell, "none" or "-" of a package that the move adds or removes: whether it is
-  // a number is the reviewer's.
+  // escapes each |), 4.2 - 4.4, 4.2+ (not the build mark of 1.0.0+build.5), or words such as
+  // "the newest release", "4.2 or later", "at least 4.2" or "the next major". Any other text
+  // passes, also an empty cell, "none" or "-" of a package that the move adds or removes:
+  // whether it is a number is the reviewer's.
   const RANGE = new RegExp('(^|\\s)[\\^~]|[<>*]|\\\\?\\|\\\\?\\||(^|\\.)[xX](\\.|$)|' +
-    '\\d\\s+-\\s+\\d|\\b(newest|latest)\\b', 'i');
+    '\\d\\s+-\\s+\\d|\\d\\+(?![\\w.-])|\\b(newest|latest|at (least|most)|' +
+    '(or|and) (later|newer|higher|above|up)|next (major|minor|patch|release|version))\\b', 'i');
   const WAITS = 'Waits for the answer';
   // An address in Markdown text: of a link, an autolink or a bare address, as links() of
   // lib/markdown.cjs reads them, without a full stop or comma that ends a sentence after it.
@@ -38,6 +42,25 @@ module.exports = (lib) => {
   const MERMAID = /^[ \t]*(?:(?:>|[-*+]|\d{1,9}[.)])[ \t]+)*(?:`{3,}|~{3,})[ \t]*mermaid(?=\s|$)/i;
   // alike reports whether two addresses are the same, also when one ends with a slash.
   const alike = (a, b) => a.replace(/\/+$/, '') === b.replace(/\/+$/, '');
+  // The definition of a reference link, [label]: address, as links() of lib/markdown.cjs reads
+  // it, and a label as Markdown compares it: without case and with each run of spaces as one.
+  const DEFINITION = /^\s{0,3}\[([^\]]+)\]:\s*<?(\S+?)>?(?:\s|$)/;
+  const labelOf = (text) => text.trim().replace(/\s+/g, ' ').toLowerCase();
+  // A use of a reference link: [text][label], [text][] or [label] alone.
+  const REFERENCE = /\[([^[\]]+)\]\[([^[\]]*)\]|\[([^[\]]+)\](?![[(:])/g;
+  // An autolink, <scheme:address>, as links() reads it.
+  const AUTOLINK = /<([a-z][a-z0-9+.-]*:[^<>\s]*)>/gi;
+
+  // definitions returns the address of each reference link that list, the lines of spec.md,
+  // defines outside code, by its label as labelOf writes it. The first definition counts.
+  function definitions(list) {
+    const out = new Map();
+    for (const line of list) {
+      const found = line.fenced ? null : DEFINITION.exec(line.text);
+      if (found && !out.has(labelOf(found[1]))) out.set(labelOf(found[1]), found[2]);
+    }
+    return out;
+  }
 
   // inputUrls returns the addresses of the work item and of the ticket in the inputs of the
   // run, work_item.url and ticket.url, each a text or undefined. With no inputs, or inputs that
@@ -52,10 +75,12 @@ module.exports = (lib) => {
     return { workItem: url('work_item'), ticket: url('ticket') };
   }
 
-  // checking-specs (SKILL.md:72-73: "This spec follows the ticket."): the first sentence of the
-  // background is TICKET or links to the work item. With no work_item.url in the inputs it
-  // checks nothing: whether the sentence names the right version is the reviewer's.
-  function background(run, list, url) {
+  // checking-specs (SKILL.md:71-72: "This spec follows the ticket."): the first sentence of the
+  // background is TICKET or links to the work item: by an inline link, an autolink, a bare
+  // address, or a reference link whose label defined has, the map that definitions returns.
+  // With no work_item.url in the inputs it checks nothing: whether the sentence names the right
+  // version is the reviewer's.
+  function background(run, list, url, defined) {
     if (!url) return;
     run.did('background');
     const start = firstFilled(list);
@@ -63,16 +88,25 @@ module.exports = (lib) => {
     while (end < list.length && !blank(list[end]) && !list[end].fenced) end += 1;
     const text = list.slice(start, end).map((line) => line.text).join('\n');
     if (text === TICKET || text.startsWith(`${TICKET} `) || text.startsWith(`${TICKET}\n`)) return;
-    // Each link becomes its text and a mark of its place, so that the first sentence, which
-    // sentenceParts reads without the addresses, shows which links it has.
+    // Each link outside code becomes a mark of its place, without its text, so that the first
+    // sentence shows which links it has, and a full stop in the text of a link, as in "v. 2",
+    // ends no sentence.
     const found = [];
-    const marked = text.replace(INLINE, (all, bang, label, space, addr) => {
-      if (bang) return all;
+    const mark = (addr) => {
       found.push(addr);
-      return `${label}\u0000${found.length - 1}\u0000`;
-    });
+      return `\u0000${found.length - 1}\u0000`;
+    };
+    const marked = withoutCode(text)
+      .replace(INLINE, (all, bang, label, space, addr) => (bang ? all : mark(addr)))
+      .replace(REFERENCE, (all, label, ref, alone) => {
+        const key = labelOf(alone || ref || label);
+        return defined.has(key) ? mark(defined.get(key)) : all;
+      })
+      .replace(AUTOLINK, (all, addr) => mark(addr))
+      .replace(ADDRESS, (addr) => mark(addr));
     const first = sentenceParts(marked)[0] || '';
-    const linked = [...first.matchAll(/\u0000(\d+)\u0000/g)].map((mark) => found[Number(mark[1])]);
+    const linked = [...first.matchAll(/\u0000(\d+)\u0000/g)]
+      .map((place) => found[Number(place[1])]);
     if (!linked.some((addr) => alike(addr, url))) {
       run.find('Add the link to the work item to the first sentence of ## Background of spec.md.' +
         `\nThe work item is ${quote(url)}, and the sentence ` +
@@ -128,7 +162,7 @@ module.exports = (lib) => {
     }
   }
 
-  // checking-specs (SKILL.md:72: "has an id of an item, such as `ac-3` or `q4`"): no id, such as
+  // checking-specs (SKILL.md:70: "has an id of an item, such as `ac-3` or `q4`"): no id, such as
   // ac-3 or q4, with no words in quotes beside it, in a cell of a rule. The rules of ### Versions
   // are packages, which may look like an id. Other ids, file names and field names are the
   // reviewer's.
@@ -145,7 +179,49 @@ module.exports = (lib) => {
     }
   }
 
-  // checking-specs (SKILL.md:78-79: "no link to `work_item.url` or `ticket.url`"): ## Sources
+  // filePath returns the first word of text that is the path of a file, or null: a word with a
+  // / whose last part is a name with a letter, then an extension, a . and a run of letters and
+  // digits with a letter, as src/cart.ts or web: src/cart.ts has. A word runs up to a space, a
+  // quote or a bracket, without a backtick around it or a mark that ends a sentence after it.
+  // These are no such path: a route, which starts with /; an address, also one with no scheme
+  // whose first part is a host such as docs.example.com; a version such as 4.x, as RANGE reads
+  // it, or 2.0x; and short forms of single letters, such as a.m./p.m. or U.S./U.K. A file name
+  // with no / passes: it cannot be told from a name such as Node.js without a list of
+  // extensions, so it stays with the reviewer.
+  function filePath(text) {
+    const shown = plain(text).replace(/\b(?:https?|ftp|file):\/\/\S*/gi, ' ');
+    for (const match of shown.matchAll(/[^\s"'\u201c\u201d()[\]<>]+/g)) {
+      const word = match[0].replace(/^`+/, '').replace(/[`.,;:!?]+$/, '');
+      if (!word.includes('/') || word.startsWith('/')) continue;
+      if (/^[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+\//u.test(word)) continue;
+      const name = word.slice(word.lastIndexOf('/') + 1);
+      if (/^(?:\p{L}\.)+\p{L}$/u.test(name) || /\.[xX]$/.test(name)) continue;
+      const dot = name.lastIndexOf('.');
+      const stem = name.slice(0, Math.max(dot, 0));
+      if ((dot === 0 || /\p{L}/u.test(stem)) &&
+        /^\.[\p{L}\p{N}]*\p{L}[\p{L}\p{N}]*$/u.test(name.slice(dot))) return word;
+    }
+    return null;
+  }
+
+  // checking-specs (SKILL.md:91-93: "a file name"): no path of a file, as filePath reads it,
+  // in a cell of a rule. The rules of ### Versions are packages, whose names may have a /.
+  // A file name with no folder stays with the reviewer.
+  function ruleFiles(run, unit, found) {
+    if (!found || unit.title === 'Versions') return;
+    run.did('files in rules');
+    for (const row of found.rows) {
+      const named = row.map(filePath).find(Boolean);
+      if (!named) continue;
+      const rule = row[0] || '';
+      const shown = brief(rule, 20);
+      run.find(`Remove the path ${quote(brief(named, 32))} from the rule ${quote(shown)} of ` +
+        'spec.md.\nA member reads the rule: write in words what the file holds or does.' +
+        (shown === rule ? '' : `\nThe whole rule is ${quote(rule)}.`));
+    }
+  }
+
+  // checking-specs (SKILL.md:77-78: "no link to `work_item.url` or `ticket.url`"): ## Sources
   // links neither the work item nor the ticket. Whether a source fits is the reviewer's.
   function sources(run, list, urls) {
     const given = [['the work item', urls.workItem], ['the ticket', urls.ticket]]
@@ -175,7 +251,7 @@ module.exports = (lib) => {
     }
     const urls = inputUrls(run.context);
     const told = parts.find((one) => one.title === 'Background');
-    if (told) background(run, told.lines, urls.workItem);
+    if (told) background(run, told.lines, urls.workItem, definitions(list));
     const changes = parts.find((one) => one.title === 'Changes');
     if (changes) {
       const units = sections(changes.lines, 3);
@@ -195,6 +271,7 @@ module.exports = (lib) => {
         changePart(run, unit, ruled);
         waits(run, unit, ruled);
         ruleIds(run, unit, ruled);
+        ruleFiles(run, unit, ruled);
       }
     }
     const listed = parts.find((one) => one.title === 'Sources');
@@ -206,7 +283,16 @@ module.exports = (lib) => {
     // columns Today and After per part. The table that opens the part, and no Mermaid block or
     // image, have their own findings.
     pictures(run, 'spec.md', list, 'Changes', { diagrams: false, place: false });
-    markdownText(run, 'spec.md', md);
+    // checking-specs (SKILL.md:82-84: "no `![`, `<img` or `<svg`"): no image, as the decision
+    // record refuses it, also in code, and no inline SVG, also in an SVG code block. A
+    // wireframe drawn in text stays with the reviewer.
+    markdownText(run, 'spec.md', md, { everyImage: true });
+    lineList(md).forEach((line, index) => {
+      if (!/<svg/i.test(line)) return;
+      const shown = [...line.slice(0, 160)].slice(0, 40).join('');
+      run.find(`Remove \`<svg\` from spec.md, also inside code.\nLine ${index + 1} is ` +
+        `${quote(shown)}.\nThe table is the picture of a part in a spec.`);
+    });
   }
 
   const FILE = 'acceptance-criteria.json';
@@ -306,11 +392,40 @@ module.exports = (lib) => {
     // ticked or answered (lib/criteria-limit.cjs, loaded after this file).
     lib.criteriaLimit(run, files.get(FILE));
     // writing-specs (SKILL.md:66-69: "**At most 7 criteria** that are not removed"): more than 7
-    // criteria needs a question that the reviewer judges, so the count goes on the last line and is
-    // no finding.
+    // criteria needs the split item of the writer's report, which splitItems checks, so the
+    // count goes on the last line and is no finding.
     const kept = all.filter((criterion) => !criterion.removed).length;
     run.note = `${plural(kept, 'criterion', 'criteria')} that ${kept === 1 ? 'is' : 'are'} ` +
       'not removed';
+  }
+
+  // The start of the split item of the spec writer's list "What only a person can settle".
+  const SPLIT = 'Add: Split the work item:';
+  const SETTLE = '"What only a person can settle:"';
+
+  // splitItems checks items, the lines of the spec writer's list "What only a person can
+  // settle", or null for no such list, against the draft acceptance-criteria.json in root, the
+  // artifact folder, as
+  // writing-specs (SKILL.md:66-69: "Add: Split the work item:") lists: with more than 7
+  // criteria that are not removed, one item starts with SPLIT and has text after it. A change
+  // from a person's feedback, whose report has the list "Already so:", as listOf reads it, asks
+  // no split. It checks nothing when root has no draft or the draft cannot be read: the check
+  // of the draft reports that. Whether the sub-items fit stays with the reviewer.
+  function splitItems(items, root, listOf = () => null) {
+    if (!root || items === null || listOf('Already so:') !== null) return [];
+    let text;
+    try {
+      text = fs.readFileSync(path.join(root, FILE), 'utf8');
+    } catch (error) {
+      if (error.code) return [];
+      throw error;
+    }
+    const kept = criteria(text).filter((criterion) => !criterion.removed).length;
+    if (kept <= 7 || items.some((item) => item.startsWith(SPLIT) &&
+      item.slice(SPLIT.length).trim())) return [];
+    return [`List "${SPLIT} <the sub-items>" under ${SETTLE}.\n` +
+      `${FILE} has ${kept} criteria that are not removed, and a work item has at most 7.\n` +
+      'A change from a person\'s feedback has the list "Already so:" and no split item.'];
   }
 
   // criterionMap returns the newest acceptance criteria by id, and none when the criteria have
@@ -382,7 +497,15 @@ module.exports = (lib) => {
       check: acceptanceCriteria,
     },
   ];
-  return { criteria, criterionMap, items, types };
+  return {
+    criteria,
+    criterionMap,
+    items,
+    types,
+    // The rule of the split item of the spec writer's list "What only a person can settle".
+    splitRule: { agent: 'spec-writer', heading: 'What only a person can settle:',
+      check: splitItems },
+  };
 };
 
 // The role, for the test that lib/roles.cjs checks the name of its agent.

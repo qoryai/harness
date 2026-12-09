@@ -286,11 +286,15 @@ function workflowChecks(core) {
       what: 'the record of the track',
       check: (text) => lib.trackRecordOf(text).error || null,
     }],
-    // The rule of the list "Version note:" of the scenario writer's report, and the rule of
-    // the list "Review comments" of each writer of COMMENT_WRITERS, which the report check
-    // runs with the artifact folder.
-    lists: [scenarios.noteRule,
-      ...COMMENT_WRITERS.map((writer) => commentRule(lib.openComments, writer))],
+    // The rules of the lists of a report, which the report check runs with the artifact folder:
+    // the list "Version note:" of the scenario writer, the split item of the list "What only a
+    // person can settle" of the spec writer, and the list "Review comments" of each writer of
+    // COMMENT_WRITERS.
+    lists: [
+      scenarios.noteRule,
+      spec.splitRule,
+      ...COMMENT_WRITERS.map((writer) => commentRule(lib.openComments, writer)),
+    ],
     ids: IDS,
     // The readers of the items of a type, which the check of an about of a question reads:
     // the criterion ids of the acceptance criteria, and the point ids of the feedback.

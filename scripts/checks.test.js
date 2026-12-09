@@ -1687,6 +1687,28 @@ test('spec: the background links the proposal version to the work item, or follo
   passes(checkSpec(other, specInputs({ ticket: { url: TICKET_URL } })));
 });
 
+test('spec: the background links the work item by a reference link, an autolink or a bare address', () => {
+  const first = /^This spec follows .*$/m;
+  const linked = (sentence) => fixture(['spec.md', first, sentence]);
+  // A full stop in the text of a link ends no sentence.
+  passes(checkSpec(linked(`This spec follows [the proposal, v. 2](${WORK_ITEM_URL}). It adds no more.`),
+    specInputs()));
+  passes(checkSpec(linked(`This spec follows [the proposal, v. 2][wi].\n\n[wi]: ${WORK_ITEM_URL}`),
+    specInputs()));
+  passes(checkSpec(linked(`This spec follows [the proposal][].\n\n[The  Proposal]: <${WORK_ITEM_URL}>`),
+    specInputs()));
+  passes(checkSpec(linked(`This spec follows the proposal, version 2, <${WORK_ITEM_URL}>.`), specInputs()));
+  passes(checkSpec(linked(`This spec follows the proposal, version 2, at ${WORK_ITEM_URL}.`), specInputs()));
+  // A reference with no definition, and a link in code, are no link.
+  fails(checkSpec(linked('This spec follows [the proposal, v. 2][wi].'), specInputs()),
+    /^Add the link to the work item to the first sentence of ## Background of spec\.md\. .* has no link\./);
+  fails(checkSpec(linked(`This spec follows the proposal, version 2, \`${WORK_ITEM_URL}\`.`), specInputs()),
+    /^Add the link to the work item/);
+  // A bare address in the second sentence is no link of the first.
+  fails(checkSpec(linked(`This spec follows the proposal, v. 2. It is at ${WORK_ITEM_URL}.`), specInputs()),
+    /^Add the link to the work item/);
+});
+
 test('spec: no Mermaid block in a part, and "Mockup screen:" as its first point', () => {
   const mermaid = fixture(['spec.md', '- Stays: the rest',
     '```mermaid\nflowchart LR\n  A --> B\n```\n\n- Stays: the rest']);
@@ -1698,6 +1720,23 @@ test('spec: no Mermaid block in a part, and "Mockup screen:" as its first point'
     '- Stays: the rest\n- Mockup screen: `delayed-order-reply`.']);
   fails(push(later, 'spec'), /^Put the point "Mockup screen:" first in the part "Saved reply for delayed orders" of spec\.md\. /);
   passes(push(moved, 'spec'));
+});
+
+test('spec: no image and no SVG, also inside code; a wireframe drawn in text stays with the reviewer', () => {
+  const part = (text) => fixture(['spec.md', '- Stays: the rest', `${text}\n\n- Stays: the rest`]);
+  // one asserts the finding as the only one.
+  const one = (result, pattern) => {
+    fails(result, pattern);
+    assert.equal(result.findings.length, 2, result.out);
+  };
+  one(push(part('<img src="https://docs.example.com/reply.png">'), 'spec'),
+    /^Remove `!\[` and `<img` from spec\.md, also inside code\. Line \d+ is "<img src=/);
+  one(push(part('`![Reply](reply.png)`'), 'spec'), /^Remove `!\[` and `<img` from spec\.md, also inside code\. /);
+  for (const svg of ['<svg viewBox="0 0 10 10"><rect width="4" height="4"/></svg>',
+    '```svg\n<SVG viewBox="0 0 10 10">\n</SVG>\n```', '```html\n<svg></svg>\n```']) {
+    one(push(part(svg), 'spec'), /^Remove `<svg` from spec\.md, also inside code\. Line \d+ is "<svg.*"\. The table is the picture of a part in a spec\.$/i);
+  }
+  passes(push(part('```text\n+--------+\n| Hours  |\n+--------+\n```'), 'spec'));
 });
 
 test('spec: each version in ### Versions is one number, and a waiting After has its form', () => {
@@ -1726,6 +1765,11 @@ test('spec: each version in ### Versions is one number, and a waiting After has 
   fails(push(versions('4.1.3', '4.2.0 - 4.4.0'), 'spec'), /^Write the version after of "Framework"/);
   fails(push(versions('4.1.3', 'the newest release inside its range'), 'spec'),
     /^Write the version after of "Framework"/);
+  for (const range of ['4.2+', '4.2.0 or later', 'at least 4.2', 'the next major', '4.2 and up']) {
+    fails(push(versions('4.1.3', range), 'spec'), /^Write the version after of "Framework"/);
+  }
+  // The build mark of a version is no range.
+  passes(push(versions('1.0.0+build.4', '1.0.0+build.5'), 'spec'));
   fails(push(fixture(['spec.md', 'Waits for the answer on the start date.',
     'Waits for the answer to q3']), 'spec'),
     /^Write the After of "Date from.*" in spec\.md as "Waits for the answer on <the point>\." /);
@@ -1740,6 +1784,27 @@ test('spec: no rule has the id of an item with no words in quotes beside it', ()
   passes(push(fixture(['spec.md', `| ${rule} |`,
     `| ${rule} of ac-2, "The reply lists the hours" |`]), 'spec'));
   passes(push(fixture(['spec.md', `| ${rule} |`, `| ${rule} in UTF-8 and Q4 |`]), 'spec'));
+});
+
+test('spec: no rule has the path of a file with a folder', () => {
+  const rule = 'Support hours in the reply';
+  const ruled = (cell) => fixture(['spec.md', '| 9:00 to 17:00 |', `| ${cell} |`]);
+  fails(push(ruled('`replies/delayed-order.md`'), 'spec'),
+    /^Remove the path "replies\/delayed-order\.md" from the rule ".*" of spec\.md\. A member reads the rule: write in words what the file holds or does\. The whole rule is "Support hours in the reply"\.$/);
+  fails(push(ruled('web: src/cart.ts.'), 'spec'), /^Remove the path "src\/cart\.ts" from the rule /);
+  fails(push(fixture(['spec.md', `| ${rule} |`, '| Hours in config/.env |']), 'spec'),
+    /^Remove the path "config\/\.env" from the rule "Hours in config\/\.env" of spec\.md\. [^.]*\.$/);
+  // A route, an address, a version, short forms, words with a / and a name with no folder
+  // pass: a route and a name with no folder stay with the reviewer.
+  for (const cell of ['/help/hours.html', '[the hours](https://docs.example.com/help/hours.html)',
+    'https://docs.example.com/a/b.html', 'docs.example.com/help/hours.html', '18.x/20.x',
+    'v1/v2.x', '1.5x/2.0x', '24/7.5h', 'and/or 8.5 hours', '8 a.m./8 p.m.', 'a.m./p.m.', 'U.S./U.K.',
+    'hours.md']) {
+    passes(push(ruled(cell), 'spec'));
+  }
+  // The rules of ### Versions are packages.
+  passes(push(fixture(['spec.md', '\n## Sources', '\n### Versions\n\n| Rule | Today | After |\n' +
+    '|---|---|---|\n| example/charts.js | 4.1.3 | 4.2.0 |\n\n## Sources']), 'spec'));
 });
 
 test('spec: ## Sources has no link to the work item or the ticket of the inputs', () => {
@@ -4170,8 +4235,8 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
         'newer versions changes.',
       'such as a value that a decided question settles and the spec leaves out',
       'The table of a `### Versions` part is one rule, with one criterion.',
-      'that no version today or after in a `### Versions` part is a range, such as ^4.2 or ' +
-        '"the newest release"',
+      'that no version today or after in a `### Versions` part is a range, such as ^4.2, 4.2+, ' +
+        '"at least 4.2" or "the newest release"',
     ],
     'agents/spec-writer.md': [
       'tools: Read, Grep, Glob, Skill, Write, Edit, WebFetch, WebSearch',
@@ -4628,8 +4693,9 @@ test('each link is an absolute https:// address with a plain host', () => {
 });
 
 test('an image only where the skill allows it', () => {
+  // A spec allows none, also inside code, as a decision record.
   fails(push(fixture(['spec.md', '- Mockup screen:', '![Reply](reply.svg)\n\n- Mockup screen:']), 'spec'),
-    /^Remove the image "reply.svg" from spec.md/);
+    /^Remove `!\[` and `<img` from spec\.md, also inside code\. /);
   const root = fixture();
   fails(push(root, 'proposal', ['proposal.md', 'sources.json']),
     /^Remove the image "delayed-order-reply.svg" from proposal.md/);
@@ -5663,6 +5729,29 @@ test('report: each writer lists each open review comment on its outputs under "R
     missing('c7', 'spec version 1'));
   version(pulled, 'feedback', 1, 'feedback.json', { sources: [], points: [] });
   passes(reportIn(pulled, 'spec-writer', 'spec-writer-2.md', WRITER_REPORT));
+});
+
+test('report: with more than 7 criteria, the spec writer lists the split item', () => {
+  const root = fixture(editCriteria((data) => {
+    data.criteria.push(...[5, 6, 7, 8].map((n) => row(`ac-${n}`, 'The reply states the hours.')));
+  }));
+  const check = (text) => reportIn(root, 'spec-writer', `spec-writer-${++folders}.md`, text);
+  const split = WRITER_REPORT.replace('What only a person can settle:\n- none',
+    'What only a person can settle:\n- Add: Split the work item: hours, with ac-1 to ac-4; ' +
+    'old replies, with ac-5 to ac-8');
+  passes(check(split));
+  fails(check(WRITER_REPORT), /^List "Add: Split the work item: <the sub-items>" under "What only a person can settle:"\. acceptance-criteria\.json has 8 criteria that are not removed, and a work item has at most 7\. A change from a person's feedback has the list "Already so:" and no split item\.$/);
+  fails(check(WRITER_REPORT.replace('What only a person can settle:\n- none',
+    'What only a person can settle:\n- Add: Split the work item:')), /^List "Add: Split the work item:/);
+  // A change from a person's feedback, whose report has "Already so:", asks no split.
+  passes(check(WRITER_REPORT.replace('Criteria:', 'Already so:\n- none\n\nCriteria:')));
+  // With 7 criteria that are not removed, or with no draft, no item is needed.
+  write(root, CRITERIA, criteriaText({ summary: 'The hours.', criteria: [
+    ...[1, 2, 3, 4, 5, 6, 7].map((n) => row(`ac-${n}`, 'The reply states the hours.')),
+    row('ac-8', 'The reply states the hours.', 'Tests', 'Merged into ac-1.')] }));
+  passes(check(WRITER_REPORT));
+  fs.rmSync(path.join(root, CRITERIA));
+  passes(check(WRITER_REPORT));
 });
 
 test('report: a file outside the reports folder exits 3', () => {
@@ -10333,7 +10422,7 @@ test('a link title in single quotes or parentheses is no part of the address', (
   for (const title of ["'Work item'", '(Work item)', '"Work item"']) {
     passes(push(fixture(['spec.md', 'https://control.example.com/work-items/wi_3h8r5t2w9y6u4p1k', `https://control.example.com/work-items/wi_3h8r5t2w9y6u4p1k ${title}`]), 'spec'));
     fails(push(fixture(['spec.md', '- Mockup screen:', `![Reply](reply.svg ${title})\n\n- Mockup screen:`]), 'spec'),
-      /^Remove the image "reply.svg" from spec.md/);
+      /^Remove `!\[` and `<img` from spec\.md, also inside code\. /);
   }
 });
 

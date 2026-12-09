@@ -64,9 +64,10 @@ plain text, and `criteria`, a list of at least one criterion. Each criterion has
   longer applies keeps its id, its `text` and its `check`, and gets
   `"removed": {"reason": "<the reason>"}`. Its number is never reused.
 - **At most 7 criteria** that are not removed. Never drop or merge a criterion to stay under
-  the limit. With more, write them all, and list a question that proposes to split the work
-  item into sub-items, with the criteria of each: you ask a split and never decide it. Ask
-  it in every round while the criteria are more than 7, also when it follows from no answer.
+  the limit. With more, write them all, and list under "What only a person can settle" the
+  item `Add: Split the work item: <the sub-items, each with its criteria>`: you ask a split
+  and never decide it. List it in every round while the criteria are more than 7, also when
+  it follows from no answer.
 
 ## Questions
 
@@ -114,7 +115,7 @@ group is the whole input of this start: read no other note, source or review com
   only a person can settle", with your proposed wording.
 - When the newest version already meets a point, change nothing for it, and list it under
   "Already so:" with the words of the criterion that meet it.
-- Ask no split question for this start, also with more than 7 criteria.
+- List no split item for this start, also with more than 7 criteria.
 
 ## A screen that a person asks for
 
