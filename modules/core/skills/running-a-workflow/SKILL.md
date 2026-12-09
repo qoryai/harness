@@ -143,8 +143,8 @@ run pushed <output> with review findings left."
 ## Failures
 
 These failures end the run as "Points" lists, with a line of this section: a start that
-fails, a report that the report check still finds missing or at fault after two
-fixes, as "Check each report" lists, a finding with a missing or unknown mark, and a report
+fails, a report that the report check still finds fault with after two fixes, as
+"Check each report" lists, a finding with a missing or unknown mark, and a report
 with `blocked`. A
 draft reviewer's last word is `clean` or `changes-needed`, and every other agent's is `done`. A
 finding has `person` or `writer`, `direction` or `no direction`, and `break` or `no break`.
@@ -421,8 +421,9 @@ finding names as missing. Then run `check` again, and push only when it exits wi
 Each agent writes its report to `<folder>/.reports/<agent>-<n>.md`, where `<agent>` is the
 agent's name without the prefix of the runtime, such as `questions-writer` for
 `harness:questions-writer`, and `<n>` counts that agent's reports in this run from 1. After
-the agent returns, when that file does not exist, write the report that it returned there,
-whole and unchanged. Then run `checks.cjs report <agent> <that file>`.
+the agent returns, run `checks.cjs report <agent> <that file>`. When its last line ends with
+"then run report again.", write the report that the agent returned to that file, whole and
+unchanged, and run `report` on it again.
 It checks the size, the last word, each list that the agent's "Expected output" requires,
 that a "Blocked:" line that starts with `needs` is one that "Failures" or another skill of
 your workflow lists, and each finding's `Point:` line of a reviewer. The size is at most
@@ -430,14 +431,16 @@ about 2,000 tokens, counted as 8,000 bytes. Only the list "Files:" with one path
 each item `- <path>`, is left out. A report above 256 KB gets only the finding on its size.
 The last word is the last line that is only one of the agent's last words, with no indent,
 and with a blank line or the end of the report after it. A line in a code block is no last
-word.
+word. With 0, the last line gives the last word of the file and the count of its findings.
+When either differs from the report that the agent returned, the file is not that report:
+the start failed, as "Failures" lists.
 
 With 1, fix the report: when the script's last line ends with "fix 1 of 2." or "fix 2 of
-2.", start the same agent again with the input it got, the path of its report and every
-line that the script printed. Tell it to change no draft and to return its report again
+2.", start the same agent again with the input it got, the path of the report that failed
+and every line that the script printed. Tell it to change no draft and to return its report again
 with only those findings fixed. That start does not count toward the agent's start limit.
 Run no `starts` before it: `report` allows at most 2 fixes in a row. Give it the next
-`<agent>-<n>.md` as the path of its report, and check that file. When the last line starts
+`<agent>-<n>.md` as the path of its new report, and check that file. When the last line starts
 its fix part with "Start no fix", the start failed, as "Failures" lists.
 
 ## The end check

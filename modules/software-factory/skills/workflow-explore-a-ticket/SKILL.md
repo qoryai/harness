@@ -281,8 +281,8 @@ allowed.
 ## Failures
 
 A start that fails, a report that the report check of the section "Checks" still finds
-missing or at fault after two fixes, a report with `blocked`, and a finding with
-a missing or unknown mark all end the run. A reviewer's last word is `clean` or
+fault with after two fixes, a report with `blocked`, and a finding with a missing or
+unknown mark all end the run. A reviewer's last word is `clean` or
 `changes-needed`, and every other agent's is `done`. A finding has `person` or `writer`,
 `direction` or `no direction`, and `break` or `no break`. A fourth mark, `sentence`, comes
 only with `writer`, `no direction` and `no break`: a finding marked `sentence` with any
@@ -526,20 +526,24 @@ or a script that cannot run, the section "Failures" lists the end.
   exits with 1 after the agent's second start, push nothing more, and end as the section
   "Failures" lists for the step.
 - Each agent writes its report to `<folder>/.reports/<agent>-<n>.md`, where `<agent>` is
-  the agent's name and `<n>` counts that agent's reports in this run from 1. When that file
-  does not exist after the agent returns, write the report that it returned there, whole and
-  unchanged. Then run `checks.cjs report <agent> <that file>`.
+  the agent's name and `<n>` counts that agent's reports in this run from 1. After the
+  agent returns, run `checks.cjs report <agent> <that file>`. When its last line ends with
+  "then run report again.", write the report that the agent returned to that file, whole
+  and unchanged, and run `report` on it again.
   It checks the last word, each list that the agent's "Expected output" requires, and that
   a "Blocked:" line that starts with `needs` is one that `running-a-workflow` or
   `running-a-software-workflow` lists. The last word is the last line that is only one of
   the agent's last words, with no indent, and with a blank line or the end of the report
-  after it. A line in a code block is no last word.
+  after it. A line in a code block is no last word. With 0, the last line gives the last
+  word of the file and the count of its findings. When either differs from the report that
+  the agent returned, the file is not that report: the start failed, as the section
+  "Failures" lists.
 - With 1, fix the report: when the script's last line ends with "fix 1 of 2." or "fix 2 of
-  2.", start the same agent again with the input it got, the path of its report and every
-  line that the script printed. Tell it to change no draft and to return its report again
-  with only those findings fixed. That start does not count toward the agent's start
-  limit. Run no `starts` before it: `report` allows at most 2 fixes in a row. Give it the
-  next `<agent>-<n>.md` as the path of its report, and check that file. When the last line
+  2.", start the same agent again with the input it got, the path of the report that failed
+  and every line that the script printed. Tell it to change no draft and to return its
+  report again with only those findings fixed. That start does not count toward the agent's
+  start limit. Run no `starts` before it: `report` allows at most 2 fixes in a row. Give it
+  the next `<agent>-<n>.md` as the path of its new report, and check that file. When the last line
   starts its fix part with "Start no fix", the start failed, as the section "Failures" lists.
 - When you end the session, a hook of the runtime runs `checks.cjs end` on the artifact
   folder. It checks each draft at the top of the folder as `check` does, and that the

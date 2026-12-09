@@ -9,11 +9,12 @@ const {
 } = require('../lib/base.cjs');
 const { markPassed, runKey, startNotes } = require('../lib/notes.cjs');
 const { agentNames } = require('../lib/plugin.cjs');
-const { REPORT_FIXES, expected, record, reportCheck } = require('../lib/reports.cjs');
+const {
+  REPORT_FIXES, expected, record, reportCheck, reportFacts,
+} = require('../lib/reports.cjs');
 
-// absent returns { real, root } for file, a report file that does not exist, in .reports of
-// an artifact folder of io: real is its path through the real path of the artifact folder, and
-// root is that folder. It throws Missing for any other file that does not exist.
+// absent throws Missing for file, which does not exist, unless it is a report file in .reports
+// of an artifact folder of io, and that .reports is no link.
 function absent(io, file) {
   const reports = path.dirname(path.resolve(io.cwd, file));
   let up;
@@ -35,32 +36,28 @@ function absent(io, file) {
     throw new Missing(`Name a report file under .reports of the artifact folder.\n${file} ` +
       'does not exist.');
   }
-  return { real: path.join(root, '.reports', path.basename(file)), root };
 }
 
-// unwritten records a failed check of the report file of agent at real in root, which the
-// agent did not write, and prints the finding and whether to start the agent again.
-function unwritten(io, agent, file, real, root) {
-  fs.mkdirSync(path.dirname(real), { recursive: true });
-  const failed = record(io, root, agent, real, '', false);
-  const next = failed > REPORT_FIXES
-    ? ` Start no fix: the report of ${agent} failed ${failed} checks in a row.`
-    : ` Start ${agent} again with these findings to fix its report: fix ${failed} of ` +
-      `${REPORT_FIXES}.`;
-  io.print([`Write your report to its file, whole, as you return it.\n${agent} returned, and ` +
-    `${file}, the file of its report, does not exist.`], `Checked the report of ${agent}: its file; 1 finding.${next}`);
+// unwritten prints, for file, a report file of agent that does not exist, that the session
+// writes the report that the agent returned to it and runs report again. It records no check,
+// so it counts as no fix. The last line has no path, so that no cut removes its end.
+function unwritten(io, agent, file) {
+  io.print([`Write the report that ${agent} returned to its file, whole and unchanged.\n` +
+    `${file} does not exist.`], `Checked the report of ${agent}: no file. Write the report ` +
+    'that it returned, then run report again.');
   return 1;
 }
 
 // report checks the report file of agent, by the agent or the session, records the result, and
-// prints the findings and whether to start the agent again to fix the report.
+// prints the findings and whether to start the agent again to fix the report, or, for a report
+// that passes, the last word and the count of findings of the file.
 function report(io, agent, file) {
   let real;
   try {
     real = fs.realpathSync(file);
   } catch {
-    const missing = absent(io, file);
-    return unwritten(io, agent, file, missing.real, missing.root);
+    absent(io, file);
+    return unwritten(io, agent, file);
   }
   const root = folderOf(io, real);
   if (!inside(real, path.join(root, '.reports'))) {
@@ -91,6 +88,14 @@ function report(io, agent, file) {
   } else if (failed) {
     next = ` Start ${agent} again with these findings to fix its report: fix ${failed} of ` +
       `${REPORT_FIXES}.`;
+  }
+  // A report that passes gets the last word and the count of findings of its file, for the
+  // session to compare with the report that the agent returned. A failed report gets none, so
+  // that its last line keeps the fix at its end.
+  if (!findings.length) {
+    const facts = reportFacts(text, shape);
+    next = ` The file ends with ${facts.last || 'no last word'} and lists ` +
+      `${plural(facts.findings, 'finding')}.`;
   }
   io.print(findings, `Checked the report of ${agent}: ${checked}; ` +
     `${plural(findings.length, 'finding')}.${next}`);

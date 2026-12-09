@@ -4881,8 +4881,13 @@ const GOOD_POINT = 'The spec does not state how long a refund takes.';
 test('report: each finding of a reviewer has one Point: line that a point can copy', () => {
   const result = report(reviewed(GOOD_POINT), 'spec-reviewer');
   passes(result);
+  // The last line gives the last word and the count of findings of the file, for the session
+  // to compare with the report that the agent returned.
   assert.equal(result.lines.at(-1), 'Checked the report of spec-reviewer: size, last word, ' +
-    'lists, Blocked: line and Point: lines; 0 findings.');
+    'lists, Blocked: line and Point: lines; 0 findings. The file ends with changes-needed and ' +
+    'lists 1 finding.');
+  assert.match(report(CLEAN, 'spec-reviewer').lines.at(-1),
+    /; 0 findings\. The file ends with clean and lists 0 findings\.$/);
   fails(report(reviewed(null), 'spec-reviewer'), new RegExp('^Add a "Point:" line to finding 1 ' +
     'of spec-reviewer\\. The line is one sentence that a member reads when the finding is left\\.$'));
   fails(report(reviewed(GOOD_POINT, null), 'spec-reviewer'), /^Add a "Point:" line to finding 2 of spec-reviewer/);
@@ -10853,7 +10858,8 @@ test('report: records each result, and asks for at most 2 fixes in a row', () =>
     /Start no fix: the report of spec-reviewer failed 3 checks in a row\.$/);
   const pass = reportIn(root, 'spec-reviewer', 'spec-reviewer-4.md', CLEAN);
   passes(pass);
-  assert.match(pass.lines.at(-1), /; 0 findings\.$/);
+  assert.match(pass.lines.at(-1),
+    /; 0 findings\. The file ends with clean and lists 0 findings\.$/);
   // A pass ends the row: the next failure asks for fix 1 again.
   assert.match(reportIn(root, 'spec-reviewer', 'spec-reviewer-5.md', broken).lines.at(-1), /fix 1 of 2\.$/);
   const stored = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'results.json'), 'utf8'));
@@ -10868,39 +10874,49 @@ test('report: records each result, and asks for at most 2 fixes in a row', () =>
     require('node:crypto').createHash('sha256').update(CLEAN).digest('hex'));
 });
 
-test('report: a report file that the agent did not write asks for a fix of the report', () => {
-  const root = path.join(tmp, `results-${++folders}`);
-  fs.mkdirSync(root);
-  const check = (file) => call({ cwd: tmp, artifacts: [root], plugin: PLUGIN },
-    ['report', 'harness:spec-reviewer', file]);
-  // With no .reports folder yet, and with one: each counts as a failed check.
-  const first = check(path.join(root, '.reports', 'spec-reviewer-1.md'));
-  fails(first, /^Write your report to its file, whole, as you return it\. spec-reviewer returned, and .*spec-reviewer-1\.md, the file of its report, does not exist\.$/);
-  assert.match(first.lines.at(-1), /^Checked the report of spec-reviewer: its file; 1 finding\. Start spec-reviewer again with these findings to fix its report: fix 1 of 2\.$/);
-  assert.match(check(path.join(root, '.reports', 'spec-reviewer-2.md')).lines.at(-1), /fix 2 of 2\.$/);
-  // The agent writes the next file, which passes, and the end check finds no missing report.
-  passes(reportIn(root, 'spec-reviewer', 'spec-reviewer-3.md', CLEAN));
-  const stored = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'results.json'), 'utf8'));
-  assert.deepEqual(stored.reports.map((one) => [one.file, one.passed]), [
-    ['spec-reviewer-1.md', false], ['spec-reviewer-2.md', false], ['spec-reviewer-3.md', true]]);
-  assert.doesNotMatch(end(root).out, /spec-reviewer/);
-  // A file that does not exist outside .reports of the artifact folder exits 3.
-  const other = path.join(tmp, `results-${++folders}`, '.reports');
-  fs.mkdirSync(other, { recursive: true });
-  for (const file of [path.join(root, 'spec-reviewer-4.md'), path.join(other, 'spec-reviewer-1.md'),
-    path.join(root, 'sub', '.reports', 'spec-reviewer-1.md')]) {
-    const result = check(file);
-    assert.equal(result.status, 3, file);
-    assert.match(result.lines[0], /^Name a report file under \.reports of the artifact folder\./);
-  }
-  // A .reports folder that is a link to another folder exits 3 too.
-  const linked = path.join(tmp, `results-${++folders}`);
-  fs.mkdirSync(linked);
-  fs.symlinkSync(other, path.join(linked, '.reports'));
-  const result = call({ cwd: tmp, artifacts: [linked], plugin: PLUGIN },
-    ['report', 'spec-reviewer', path.join(linked, '.reports', 'spec-reviewer-1.md')]);
-  assert.equal(result.status, 3);
-});
+test('report: on a report file that does not exist, the session writes the returned report',
+  () => {
+    const root = path.join(tmp, `results-${++folders}`);
+    fs.mkdirSync(root);
+    const check = (file) => call({ cwd: tmp, artifacts: [root], plugin: PLUGIN },
+      ['report', 'harness:spec-reviewer', file]);
+    // With no .reports folder yet, and with one: each prints the copy line and records nothing.
+    const file = path.join(root, '.reports', 'spec-reviewer-1.md');
+    for (let at = 1; at <= 3; at += 1) {
+      const first = check(file);
+      assert.equal(first.status, 1);
+      assert.deepEqual(first.lines, ['Write the report that spec-reviewer returned to its ' +
+        'file, whole and unchanged.', `  ${file} does not exist.`, 'Checked the report of ' +
+        'spec-reviewer: no file. Write the report that it returned, then run report again.']);
+      assert.equal(fs.existsSync(path.join(root, '.reports', 'results.json')), false);
+      if (at === 2) fs.mkdirSync(path.join(root, '.reports'));
+    }
+    // The session writes the report, which passes as the first check of the agent.
+    fs.writeFileSync(file, CLEAN);
+    const copied = check(file);
+    passes(copied);
+    assert.match(copied.lines.at(-1), / The file ends with clean and lists 0 findings\.$/);
+    const stored = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'results.json'), 'utf8'));
+    assert.deepEqual(stored.reports.map((one) => [one.file, one.passed]),
+      [['spec-reviewer-1.md', true]]);
+    assert.doesNotMatch(end(root).out, /spec-reviewer/);
+    // A file that does not exist outside .reports of the artifact folder exits 3.
+    const other = path.join(tmp, `results-${++folders}`, '.reports');
+    fs.mkdirSync(other, { recursive: true });
+    for (const one of [path.join(root, 'spec-reviewer-4.md'),
+      path.join(other, 'spec-reviewer-1.md'), path.join(root, 'sub', '.reports', 'x-1.md')]) {
+      const result = check(one);
+      assert.equal(result.status, 3, one);
+      assert.match(result.lines[0], /^Name a report file under \.reports of the artifact folder\./);
+    }
+    // A .reports folder that is a link to another folder exits 3 too.
+    const linked = path.join(tmp, `results-${++folders}`);
+    fs.mkdirSync(linked);
+    fs.symlinkSync(other, path.join(linked, '.reports'));
+    const result = call({ cwd: tmp, artifacts: [linked], plugin: PLUGIN },
+      ['report', 'spec-reviewer', path.join(linked, '.reports', 'spec-reviewer-1.md')]);
+    assert.equal(result.status, 3);
+  });
 
 test('report: the agent writes its report file, or the session copies the report it returned',
   () => {
@@ -10913,10 +10929,15 @@ test('report: the agent writes its report file, or the session copies the report
       'software-factory/skills/workflow-explore-a-ticket/SKILL.md']) {
       const skill = text(file);
       assert.ok(skill.includes(line), file);
-      assert.match(skill, /when that file does not exist,? (after the agent returns, )?write/i,
-        file);
-      assert.ok(skill.includes('write the report that it returned there, whole and unchanged. ' +
-        'Then run `checks.cjs report <agent> <that file>`'), file);
+      // The session runs report first, and writes the report only on report's word.
+      assert.ok(skill.includes('run `checks.cjs report <agent> <that file>`. When its last ' +
+        'line ends with "then run report again.", write the report that the agent returned ' +
+        'to that file, whole and unchanged, and run `report` on it again.'), file);
+      // It compares what report read in the file with the report that the agent returned.
+      assert.ok(skill.includes('With 0, the last line gives the last word of the file and the ' +
+        'count of its findings. When either differs from the report that the agent returned, ' +
+        'the file is not that report: the start failed'), file);
+      assert.doesNotMatch(skill, /missing or at fault|when that file does not exist/i, file);
       assert.ok(skill.includes('and a report that its agent did not write, as'), file);
       assert.doesNotMatch(skill, /You write no report|Claude Code and Codex/, file);
     }
