@@ -354,8 +354,8 @@ function lastWord(text, shape) {
 }
 
 // reportFacts returns the last word of text, as lastWord reads it, '' for none, and the count
-// of its findings, as findingItems reads them, for the session to compare with the report
-// that the agent returned.
+// of its findings, as findingItems reads them, which report compares with the values of
+// --returned, those of the report that the agent returned.
 function reportFacts(text, shape) {
   const { all, last } = lastWord(text, shape);
   return { last, findings: findingItems(all, shape).length };

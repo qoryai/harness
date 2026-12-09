@@ -527,19 +527,16 @@ or a script that cannot run, the section "Failures" lists the end.
   "Failures" lists for the step.
 - Each agent writes its report to `<folder>/.reports/<agent>-<n>.md`, where `<agent>` is
   the agent's name and `<n>` counts that agent's reports in this run from 1. After the
-  agent returns, run `checks.cjs report <agent> <that file>`. When its last line ends with
-  "then run report again.", write the report that the agent returned to that file, whole
-  and unchanged, and run `report` on it again.
+  agent returns, run `checks.cjs report <agent> <that file> --returned <last word> <count>`,
+  with the last word of the report that the agent returned, or `none`, and the count of its
+  findings. When its last line ends with "then run report again.", write the report that
+  the agent returned to that file, whole and unchanged, and run `report` on it again.
   It checks the last word, each list that the agent's "Expected output" requires, and that
   a "Blocked:" line that starts with `needs` is one that `running-a-workflow` or
   `running-a-software-workflow` lists. The last word is the last line that is only one of
   the agent's last words, with no indent, and with a blank line or the end of the report
-  after it. A line in a code block is no last word. With 0, the last line gives the last
-  word of the file and the count of its findings. When either differs from the report that
-  the agent returned, the report fails its check: fix it as the next item lists, with the
-  line "Your report file differs from the report that you returned." in place of the
-  script's lines. Count that fix with the fixes that `report` counts: a report that still
-  fails after two fixes in a row ends the start as failed, as the section "Failures" lists.
+  after it. A line in a code block is no last word. A file whose last word or count of
+  findings differs from those of `--returned` fails the check, as any other finding.
 - With 1, fix the report: when the script's last line ends with "fix 1 of 2." or "fix 2 of
   2.", start the same agent again with the input it got, the path of the report that failed
   and every line that the script printed. Tell it to change no draft and to return its

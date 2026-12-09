@@ -6,7 +6,8 @@
 //                                                         before each push
 //   checks.cjs push <type> [--inputs <file>] [--clone <folder>] <file>...
 //                                         the form that `qory artifact push` runs
-//   checks.cjs report <agent> <file>     after an agent returns, on its report
+//   checks.cjs report <agent> <file> [--returned <last word> <count>]
+//                                        after an agent returns, on its report
 //   checks.cjs starts <run> <name> <limit>   before an agent starts
 //   checks.cjs starts <run> <reviewer> --subject <subject>
 //                                           before a reviewer starts on a subject
@@ -62,7 +63,9 @@
 // levels above the path that started this script, a link included. The report's last word is its
 // last line that is only one of the words that Expected output lists, with no indent, and with a
 // blank line or the end of the report after it. Lines after it are no finding, and report checks
-// them with the rest of the report. When a finding of the shape has a "Point:" line, report checks
+// them with the rest of the report. With --returned, the last word and the count of findings of
+// the file are those of the report that the agent returned, else that is a finding. When a
+// finding of the shape has a "Point:" line, report checks
 // that each finding under "Findings:" has one, on one line, by the rules of the text of a point,
 // because the session copies it into points.json. starts keeps its count per run in `<artifact
 // folder>/.reports/starts.json`: <run> is the run id, and `local` when the session has none,
