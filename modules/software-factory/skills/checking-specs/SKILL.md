@@ -72,7 +72,8 @@ words, and at most 3 points per part. It checks that no rule of a part other tha
 it, or a file name with a folder, such as `src/cart.ts`. It checks that the first sentence
 of the background is "This spec follows the ticket." or links to `work_item.url` when the
 inputs have one, and that no part has a Mermaid block. It checks that a part with the point
-`Mockup screen: <screen id>` has it as its first point, that no version today or after in a
+`Mockup screen: <screen id>` has it as its first point, with exactly one screen id and no
+other word, that no version today or after in a
 `### Versions` part is a range, such as ^4.2, 4.2+, "at least 4.2" or "the newest release",
 and that each "After" that starts "Waits for the answer" is
 "Waits for the answer on <the point>.". It checks that `## Sources` has no link to

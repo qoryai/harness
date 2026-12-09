@@ -115,10 +115,15 @@ module.exports = (lib) => {
     }
   }
 
+  // A point "Mockup screen: <screen id>", as pack-mockups.cjs of designing-mockups reads it
+  // (SPEC_SCREEN and SCREEN_ID): one screen id, which may have backticks and a full stop after
+  // it, and no other word.
+  const SCREEN_POINT = /^Mockup screen:[ \t]*(`?)[a-z0-9][a-z0-9-]{0,31}\1\.?$/;
+
   // checking-specs (SKILL.md:73-76: "has it as its first point"): no Mermaid block in a part,
-  // a point "Mockup screen:" first when the part has one, and in a part ### Versions no range
-  // as a version today or after. Whether a part changes a screen, and which packages
-  // move, are the reviewer's.
+  // a point "Mockup screen:" first when the part has one, with exactly one screen id, and in a
+  // part ### Versions no range as a version today or after. Whether a part changes a screen,
+  // and which packages move, are the reviewer's.
   function changePart(run, unit, found) {
     const shown = brief(unit.title, 32);
     const whole = shown === unit.title ? '' : `\nThe whole title is ${quote(unit.title)}.`;
@@ -133,6 +138,13 @@ module.exports = (lib) => {
       !said[0].startsWith('Mockup screen:')) {
       run.find(`Put the point "Mockup screen:" first in the part ${quote(shown)} of spec.md.` +
         `\nIts first point is ${quote(brief(said[0], 40))}.${whole}`);
+    }
+    for (const point of said.filter((one) => one.startsWith('Mockup screen:'))) {
+      if (SCREEN_POINT.test(point.trim())) continue;
+      run.find(`Write one screen id after "Mockup screen:" in the part ${quote(shown)}.\n` +
+        `The point of spec.md is ${quote(brief(point, 60))}.\nWrite it as "Mockup screen: ` +
+        '`<screen id>`.", with an id of at most 32 lower-case letters, digits and hyphens, ' +
+        `and no other word.${whole}`);
     }
     if (unit.title !== 'Versions' || !found) return;
     for (const row of found.rows) {

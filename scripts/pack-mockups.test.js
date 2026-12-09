@@ -1285,7 +1285,7 @@ test('each data-criteria id is a criterion of the newest acceptance criteria', (
   }, { 'acceptance-criteria/v2/acceptance-criteria.json': { cancelled: true } });
   const failed = run(where, packArgs(where));
   assert.equal(failed.status, 1, failed.out);
-  const fix = 'List in data-criteria only criteria that are not removed: start.html line 2';
+  const fix = 'List only live criteria in data-criteria: start.html line 2';
   assert.ok(failed.out.includes(`${fix}, "ac-2".`), failed.out);
   assert.ok(failed.out.includes(`${fix}, "ac-9".`), failed.out);
   assert.match(failed.out, /Packed nothing: 2 findings\./);
@@ -1310,7 +1310,7 @@ test('with no index.json, the newest criteria are in the highest version folder'
   file(2, 'ac-1');
   const failed = run(where, packArgs(where));
   assert.equal(failed.status, 1, failed.out);
-  assert.match(failed.out, /^List in data-criteria only criteria that are not removed: start\.html line 2, "ac-9"\.$/m);
+  assert.match(failed.out, /^List only live criteria in data-criteria: start\.html line 2, "ac-9"\.$/m);
   file(10, 'ac-1', 'ac-9');
   assert.equal(run(where, packArgs(where)).status, 0);
   // An index.json that lists no acceptance criteria also leaves the folders to count.
@@ -1322,7 +1322,7 @@ test('with no index.json, the newest criteria are in the highest version folder'
 test('each screen of a point "Mockup screen:" of the newest spec has a page', () => {
   const spec = (...ids) => ['## Changes', '', '### Reply', '',
     ...ids.map((id) => `- Mockup screen: \`${id}\`.`), '', '```', '- Mockup screen: `in-code`',
-    '```', '', '- Mockup screen: Not an id', ''].join('\n');
+    '- Mockup screen: Not an id', '```', ''].join('\n');
   const where = fixture('spec-screens', { 'start.html': DETAIL });
   withVersions(where, {
     'spec/v1/spec.md': spec('start', 'export-replies'),
@@ -1330,19 +1330,86 @@ test('each screen of a point "Mockup screen:" of the newest spec has a page', ()
   }, { 'spec/v2/spec.md': { cancelled: true } });
   const failed = run(where, packArgs(where));
   assert.equal(failed.status, 1, failed.out);
-  assert.equal(failed.out, 'Add a page for this screen of the newest spec: spec/main/v1/spec.md, '
+  assert.equal(failed.out, 'Add a page for this screen of the spec: spec/main/v1/spec.md, '
     + '"export-replies".\nPacked nothing: 1 finding.\n');
   write(path.join(where.pages, 'export-replies.html'), DETAIL);
   write(path.join(where.pages, 'start.html'),
     DETAIL.replace('data-to="start"', 'data-to="export-replies"'));
   const passed = run(where, packArgs(where));
   assert.equal(passed.status, 0, passed.out);
+  // The line of a screen id of 32 characters has at most 100 characters.
+  const long = 'a'.repeat(32);
+  withVersions(where, { 'spec/v3/spec.md': spec('start', 'export-replies', long) });
+  const [line] = run(where, packArgs(where)).out.split('\n');
+  assert.equal(line, `Add a page for this screen of the spec: spec/main/v3/spec.md, "${long}".`);
+  assert.ok(line.length <= 100, line);
+  withVersions(where, { 'spec/v1/spec.md': spec('start', 'export-replies') });
   // A dropped page is no page of its screen.
   write(path.join(where.pages, 'export-replies.html'), `<!-- dropped -->\n${DETAIL}`);
-  assert.match(run(where, packArgs(where)).out, /^Add a page for this screen of the newest spec/m);
+  assert.match(run(where, packArgs(where)).out, /^Add a page for this screen of the spec/m);
   // With no spec, the pack checks no screen of it.
   const none = fixture('spec-screens-none', { 'start.html': DETAIL });
   assert.equal(run(none, packArgs(none)).status, 0);
+});
+
+
+test('a point "Mockup screen:" of the newest spec has exactly one screen id', () => {
+  const where = fixture('spec-points', { 'start.html': DETAIL });
+  const spec = (point) => ['## Changes', '', '### Reply', '', point, '- Stays: the rest', '']
+    .join('\n');
+  const packed = (point) => {
+    withVersions(where, { 'spec/v1/spec.md': spec(point) });
+    return run(where, packArgs(where));
+  };
+  // The id may have backticks and a full stop, and any list marker.
+  for (const point of ['- Mockup screen: `start`.', '- Mockup screen: start', '* Mockup screen:start.',
+    '1. Mockup screen: `start`']) {
+    assert.equal(packed(point).status, 0, point);
+  }
+  // Words after the id, two ids, no id, a name that is no id and an id of 33 characters.
+  for (const [point, shown] of [
+    ['- Mockup screen: `start`, the list.', 'Mockup screen: `start`, the list.'],
+    ['- Mockup screen: `start` `other`', 'Mockup screen: `start` `other`'],
+    ['- Mockup screen: start other', 'Mockup screen: start other'],
+    ['- Mockup screen:', 'Mockup screen:'],
+    ['- Mockup screen: ``.', 'Mockup screen: ``.'],
+    ['- Mockup screen: Start', 'Mockup screen: Start'],
+    ['- Mockup screen: `start.', 'Mockup screen: `start.'],
+    [`- Mockup screen: ${'a'.repeat(33)}`, `Mockup screen: ${'a'.repeat(33)}`],
+  ]) {
+    const failed = packed(point);
+    assert.equal(failed.status, 1, point);
+    assert.equal(failed.out, 'Stop with "Blocked: needs spec": this point of the spec has not '
+      + `exactly one screen id: spec/main/v1/spec.md, "${shown}".\nPacked nothing: 1 finding.\n`);
+  }
+  // The designer stops on that line, because only the spec writer changes the spec.
+  const designer = fs.readFileSync(path.join(__dirname, '..', 'modules', 'software-factory',
+    'agents', 'designer.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(designer.includes('If `pack-mockups.cjs` prints a line that starts with `Stop with '
+    + '"Blocked: needs spec"`, because a `Mockup screen:` point of the spec has not exactly one '
+    + 'screen id: `Blocked: needs spec`.'));
+});
+
+test('an index.json that lists no version of the spec that counts, or that cannot be read, '
+  + 'gives no spec to check', () => {
+  const spec = ['## Changes', '', '### Reply', '', '- Mockup screen: `export-replies`.', '']
+    .join('\n');
+  // The one version of the spec is of a cancelled run: the folder v1 is no newest version.
+  const cancelled = fixture('spec-cancelled', { 'start.html': DETAIL });
+  withVersions(cancelled, { 'spec/v1/spec.md': spec }, { 'spec/v1/spec.md': { cancelled: true } });
+  assert.equal(run(cancelled, packArgs(cancelled)).status, 0);
+  // The same spec in a version that counts has a screen with no page.
+  const counted = fixture('spec-counted', { 'start.html': DETAIL });
+  withVersions(counted, { 'spec/v1/spec.md': spec });
+  assert.equal(run(counted, packArgs(counted)).status, 1);
+  // An index.json that is no file cannot be read: the highest folder is not the newest then.
+  const unread = fixture('spec-unread', { 'start.html': DETAIL });
+  write(path.join(unread.artifacts, 'spec', 'main', 'v1', 'spec.md'), spec);
+  fs.mkdirSync(path.join(unread.artifacts, 'index.json'));
+  assert.equal(run(unread, packArgs(unread)).status, 0);
+  // With no index.json, the highest folder is the newest version.
+  fs.rmdirSync(path.join(unread.artifacts, 'index.json'));
+  assert.equal(run(unread, packArgs(unread)).status, 1);
 });
 
 test('a page has no path of the machine the run is on, but a checkout address', () => {

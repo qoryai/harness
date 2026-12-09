@@ -1722,6 +1722,37 @@ test('spec: no Mermaid block in a part, and "Mockup screen:" as its first point'
   passes(push(moved, 'spec'));
 });
 
+test('spec: a point "Mockup screen:" has exactly one screen id and no other word', () => {
+  const point = (text) => fixture(['spec.md', '- Mockup screen: `delayed-order-reply`.', text]);
+  // The id may have backticks and a full stop after it, as the pack script reads it.
+  for (const text of ['- Mockup screen: `delayed-order-reply`', '- Mockup screen: delayed-order-reply.',
+    '- Mockup screen:delayed-order-reply', `- Mockup screen: \`${'a'.repeat(32)}\`.`]) {
+    passes(push(point(text), 'spec'));
+  }
+  // Words after the id, two ids, no id, a name that is no id and an id of 33 characters.
+  const listed = push(point('- Mockup screen: `delayed-order-reply`, the list.'), 'spec');
+  assert.equal(listed.status, 1, listed.out);
+  // Each part with the point has the finding.
+  assert.deepEqual(listed.lines.slice(0, 3), ['Write one screen id after "Mockup screen:" in the ' +
+    'part "Saved reply for delayed orders".',
+  '  The point of spec.md is "Mockup screen: `delayed-order-reply`, the list.".',
+  '  Write it as "Mockup screen: `<screen id>`.", with an id of at most 32 lower-case letters, ' +
+    'digits and hyphens, and no other word.']);
+  for (const text of ['- Mockup screen: `delayed-order-reply` `orders`',
+    '- Mockup screen: delayed-order-reply orders', '- Mockup screen:', '- Mockup screen: ``.',
+    '- Mockup screen: Delayed order reply', '- Mockup screen: `delayed-order-reply.',
+    `- Mockup screen: ${'a'.repeat(33)}`]) {
+    fails(push(point(text), 'spec'), /^Write one screen id after "Mockup screen:" in the part "Saved reply for delayed orders"\. /);
+  }
+  // The first line has at most 100 characters with a title of 32 characters or more.
+  const long = fixture(['spec.md', '### Saved reply for delayed orders',
+    `### ${'Saved reply for delayed orders '.repeat(2).trim()}`],
+  ['spec.md', '- Mockup screen: `delayed-order-reply`.', '- Mockup screen: two ids']);
+  const [first] = push(long, 'spec').lines;
+  assert.match(first, /^Write one screen id after "Mockup screen:" in the part "Saved reply.+"\.$/);
+  assert.ok(first.length <= 100, first);
+});
+
 test('spec: no image and no SVG, also inside code; a wireframe drawn in text stays with the reviewer', () => {
   const part = (text) => fixture(['spec.md', '- Stays: the rest', `${text}\n\n- Stays: the rest`]);
   // one asserts the finding as the only one.

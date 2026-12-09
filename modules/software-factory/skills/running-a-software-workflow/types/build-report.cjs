@@ -121,8 +121,8 @@ module.exports = (lib) => {
     if (context.mode !== 'check' || context.offline || !context.workingFolder) return;
     const kind = fastKind(context);
     if (!kind) {
-      run.tell('Pass --inputs with the inputs.json of the session: the fast-track sections ' +
-        'were not checked.');
+      run.tell('Pass --inputs with the inputs.json of a fast-track session: the fast-track ' +
+        'sections were not checked.');
       return;
     }
     // renderFast reads no round, so the rounds of open-findings.json are not read.

@@ -62,8 +62,8 @@ of each page, its `<title>`, and each `data-to` with its label. It checks at mos
 screens, each screen id of at most 32 characters, `screens.json` with one screen per page,
 and that each screen can be reached from the start screen. It checks that each `ac-N` in
 `data-criteria` is there once and is a criterion of the newest acceptance criteria that is
-not removed, that each screen that the newest spec lists as `Mockup screen:` has a page, and
-that no page has a script, a link to a secret file or a path of the machine the run is on.
+not removed, that each point `Mockup screen:` of the newest spec has exactly one screen id
+and no other word, that each such screen has a page, and that no page has a script, a link to a secret file or a path of the machine the run is on.
 Judge the rest of the check list.
 
 - Each state that the spec states has a screen.

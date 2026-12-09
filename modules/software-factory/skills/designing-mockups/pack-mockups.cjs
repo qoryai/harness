@@ -15,9 +15,9 @@
 //
 // A pack also checks what Qory Apiary does not: no page has a path of the machine the run is
 // on, each id in data-criteria is a criterion of the newest acceptance criteria of the
-// artifact folder that is not removed, and each screen id of a point "Mockup screen:" of the
-// newest spec has a page. It skips each of the last two checks when its file is missing or
-// unusable.
+// artifact folder that is not removed, each point "Mockup screen:" of the newest spec has
+// exactly one screen id, and each such screen has a page. It skips the checks of the criteria
+// and of the spec when their file is missing or unusable.
 //
 // Output: one finding per line on stdout, each starting with the fix, at most 200
 // characters, then one result line, such as `Packed nothing: 2 findings.`. Each `Dropped:`
@@ -2489,7 +2489,7 @@ function packPage(page, ctx, report) {
     } else if (criteria.includes(criterion)) {
       find(marks.start, 'List each ac-<N> once in data-criteria', criterion);
     } else if (ctx.criteria && !ctx.criteria.has(criterion)) {
-      find(marks.start, 'List in data-criteria only criteria that are not removed', criterion);
+      find(marks.start, 'List only live criteria in data-criteria', criterion);
     } else {
       criteria.push(criterion);
     }
@@ -2917,18 +2917,21 @@ function criteriaIds(folder, root) {
 }
 
 // A point "Mockup screen: <screen id>" of a spec, as writing-specs writes it, such as
-// "- Mockup screen: `export-replies`.". Its id may have backticks and a full stop after it.
-const SPEC_SCREEN = new RegExp('^ {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \\t]+Mockup screen:[ \\t]*'
-  + '`?([^`\\s]*)`?\\.?[ \\t]*$');
+// "- Mockup screen: `export-replies`.": SPEC_POINT finds the point, and SPEC_SCREEN its one
+// id, which may have backticks and a full stop after it. The check of the spec
+// (types/spec.cjs of running-a-software-workflow, SCREEN_POINT) refuses any other form.
+const SPEC_POINT = /^ {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \t]+(Mockup screen:.*)$/;
+const SPEC_SCREEN = /^Mockup screen:[ \t]*(`?)([^`\s]*?)\1\.?[ \t]*$/;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 
-// specScreens returns { ids, place }: the screen ids of the points "Mockup screen:" of the
-// newest spec, outside code blocks, each once, and the place of spec.md, or null with no spec
-// to read. A point whose id is no screen id is left to the review of the spec.
+// specScreens returns { ids, wrong, place }: the screen ids of the points "Mockup screen:" of
+// the newest spec, outside code blocks, each once, the points that do not have exactly one
+// screen id, and the place of spec.md, or null with no spec to read.
 function specScreens(folder, root) {
   const file = newestFile(folder, root, 'spec', 'spec.md');
   if (!file) return null;
   const ids = [];
+  const wrong = [];
   let fence = null;
   for (const line of file.text.split(/\r\n?|\n/)) {
     const mark = FENCE.exec(line);
@@ -2937,11 +2940,14 @@ function specScreens(folder, root) {
     } else if (mark) {
       fence = mark[1];
     } else {
-      const point = SPEC_SCREEN.exec(line);
-      if (point && SCREEN_ID.test(point[1]) && !ids.includes(point[1])) ids.push(point[1]);
+      const point = SPEC_POINT.exec(line);
+      if (!point) continue;
+      const screen = SPEC_SCREEN.exec(point[1]);
+      if (!screen || !SCREEN_ID.test(screen[2])) wrong.push(point[1].trim());
+      else if (!ids.includes(screen[2])) ids.push(screen[2]);
     }
   }
-  return { ids, place: file.place };
+  return { ids, wrong, place: file.place };
 }
 
 function pack(options, deps) {
@@ -2979,9 +2985,13 @@ function pack(options, deps) {
     }
   }
   const spec = specScreens(folder, root);
+  // Only the spec writer changes the spec, so the designer stops on such a point.
+  for (const point of spec ? spec.wrong : []) {
+    collect(findings, () => finding('Stop with "Blocked: needs spec": this point of the spec '
+      + 'has not exactly one screen id', spec.place, point));
+  }
   for (const id of spec ? spec.ids.filter((one) => !ids.has(one)) : []) {
-    collect(findings, () => finding('Add a page for this screen of the newest spec', spec.place,
-      id));
+    collect(findings, () => finding('Add a page for this screen of the spec', spec.place, id));
   }
   if (findings.length) return { findings };
   const screens = {

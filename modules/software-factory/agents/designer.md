@@ -82,6 +82,9 @@ Report `blocked`, and draw no stand-in for a page or a picture:
 - If a skill cannot be loaded: with its name and the files you wrote.
 - If the input file cannot be read or is not a JSON object: as `reading-the-work` lists.
 - With no spec or no acceptance criteria: `Blocked: needs spec`.
+- If `pack-mockups.cjs` prints a line that starts with `Stop with "Blocked: needs spec"`,
+  because a `Mockup screen:` point of the spec has not exactly one screen id:
+  `Blocked: needs spec`.
 - If a person's word on a screen differs from a criterion:
   `Blocked: needs a change to criterion <ac-N>: <the change>`. `<the change>` is the
   change to the spec, in one clause in plain words that a member can act on, such as "the
