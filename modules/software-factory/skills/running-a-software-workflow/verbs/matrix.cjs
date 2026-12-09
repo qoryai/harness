@@ -216,6 +216,20 @@ module.exports = (lib) => {
     }
   }
 
+  // relocked reports whether lock version number, of index.json of locks, replaces the
+  // approved version with no approval of its own, as relocks of the type acceptance-lock
+  // reports it.
+  function relocked(io, locks, approved, number) {
+    const artifact = locks.index ? locks.index.artifacts.find((one) =>
+      one.type === 'acceptance-lock' && (one.name || 'main') === 'main') : null;
+    const at = (wanted) => (artifact ? artifact.versions.find((one) => one.number === wanted)
+      : null);
+    const [older, newer] = [at(approved), at(number)];
+    const def = lib.lockReader.lockType(io);
+    return Boolean(older && newer && newer.cancelled !== true &&
+      typeof def.lock.relocks === 'function' && def.lock.relocks(io, locks, older, newer));
+  }
+
   function run(io, version) {
     const runId = starts.runId(io, 'matrix');
     if (!runId) {
@@ -260,9 +274,11 @@ module.exports = (lib) => {
     const live = liveCriteria(probe, 'the verification');
     if (!live) throw new Missing(finds[0]);
     const number = Number(version);
-    // The lock that Verify checks is the approved one, as lock --verify checks.
+    // The lock that Verify checks is the approved one, or a newer lock of its criteria version
+    // that the run made again by itself, as lock --verify checks (relocks of the type
+    // acceptance-lock).
     const approved = approvedNumber(context, 'acceptance-lock');
-    if (approved !== number) {
+    if (approved !== number && !relocked(io, locks, approved, number)) {
       throw new Missing('Pass --version the approved acceptance-lock version.',
         [approved === null ? 'acceptance-lock has no approved version.'
           : `Version ${approved} is the approved one, not ${number}.`]);

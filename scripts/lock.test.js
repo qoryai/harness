@@ -1085,7 +1085,7 @@ test('lock --verify in Verify reads the lock version that source.json names', ()
   draft.commit = base;
   const doc = readJson(lock(root, work, draft, homeRun(root)).file);
   stored(root, 1, doc);
-  // A relock of the same criteria version, which a member approved.
+  // A relock of the same criteria version, which counts with no approval of its own.
   stored(root, 2, { ...doc, start_commit: C1 });
   const { qory, steps } = verifyOf(root, work);
   const source = (number) => writeJson(path.join(steps, 'source.json'), {
@@ -1105,21 +1105,22 @@ test('lock --verify in Verify reads the lock version that source.json names', ()
   exitsWith(given, 3);
   assert.equal(given.lines[0], 'Report to a member: qory ran acceptance-lock version 1, and ' +
     'lock --verify was given version 2.');
-  const unapproved = verify(root, work, ['--version', '1'], qory);
-  exitsWith(unapproved, 3);
-  assert.equal(unapproved.lines[0], 'Pass --version 2 once acceptance-lock version 2 is approved.');
-  // The two lines that Verify step 4 reads when qory ran version 2, newer than the approved
-  // version 1.
+  // qory ran the approved version 1, and the newer relock of the same criteria version needs
+  // no approval: the session verifies what qory ran.
   const approve = (number) => indexed(root, (index) => {
     index.artifacts.find((one) => one.type === 'acceptance-lock').approved_version =
       `av_acceptance-lock${number}`;
   });
   approve(1);
+  const ran = verify(root, work, ['--version', '1'], qory);
+  exitsWith(ran, 0);
+  assert.equal(ran.lines.at(-1), older.lines.at(-1));
+  // qory ran the relock, version 2, with version 1 approved: it counts with no approval.
   source(2);
-  const newer = verify(root, work, ['--version', '2'], qory);
-  exitsWith(newer, 3);
-  assert.deepEqual(newer.lines.slice(0, 2), ['Pass --version the approved acceptance-lock ' +
-    'version.', '  Version 1 is the approved one, not 2.']);
+  const relocked = verify(root, work, ['--version', '2'], qory);
+  exitsWith(relocked, 0);
+  assert.equal(relocked.lines.at(-1), 'Verified acceptance-lock version 2: 2 locked files, ' +
+    '0 findings.');
   approve(2);
   // qory may list no build plan in the index.json of Verify: the manifest is taken as written.
   source(2);
@@ -1141,6 +1142,16 @@ test('lock --verify in Verify reads the lock version that source.json names', ()
   assert.equal(outside.status, 1, outside.out);
   assert.equal(outside.lines[0], 'Lock the checks again: the store has no build-plan version ' +
     '1, which the lock records.');
+  // The two lines that Verify step 4 reads when qory ran version 3, of a newer criteria
+  // version than the approved version 1.
+  writeJson(inputs, { qory: { ...rest, step_results: unused } });
+  stored(root, 3, { ...doc, criteria: { ...doc.criteria, version: 2 } });
+  approve(1);
+  source(3);
+  const newer = verify(root, work, ['--version', '3'], qory);
+  exitsWith(newer, 3);
+  assert.deepEqual(newer.lines.slice(0, 2), ['Pass --version the approved acceptance-lock ' +
+    'version.', '  Version 1 is the approved one, not 3.']);
 });
 
 test('lock stops on a step manifest that breaks a rule of qory', () => {
@@ -3550,8 +3561,11 @@ test('a version of a named type that a cancelled run wrote is no newest version'
 
 // ---- lock --verify: the version, the second pull and the stored lock -----------------------
 
+// NEWER is a lock of criteria version 2, which a member approves before it counts.
+const NEWER = { ...LOCK, criteria: { ...LOCK.criteria, version: 2 } };
+
 test('lock --verify refuses a --version older than the newest lock that counts', () => {
-  const root = stored(stored(artifacts(), 1, LOCK), 2, LOCK, { at: LATER });
+  const root = stored(stored(artifacts(), 1, LOCK), 2, NEWER, { at: LATER });
   const result = verify(root, working(), ['--version', '1']);
   assert.equal(result.status, 3, result.out);
   assert.deepEqual(result.lines.slice(0, 2),
@@ -3559,8 +3573,51 @@ test('lock --verify refuses a --version older than the newest lock that counts',
   exitsWith(verify(root, working(), ['--version', '2']), 0);
 });
 
+test('lock --verify takes a newer lock of the same criteria version with no approval', () => {
+  // Catches: a lock that the run of write-acceptance-checks made again by itself, of the
+  // criteria version of the approved lock, that Verify sends to a member, and one of another
+  // criteria version, or with a stored file of another SHA-256, that it takes.
+  const again = { ...LOCK, start_commit: C1 };
+  const root = stored(stored(artifacts(), 1, LOCK), 2, again, { at: LATER });
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-lock').approved_version =
+      'av_acceptance-lock1';
+  });
+  const older = verify(root, working(), ['--version', '1']);
+  exitsWith(older, 0);
+  assert.equal(older.lines.at(-1), 'Verified acceptance-lock version 2: 2 locked files, ' +
+    '0 findings.');
+  const newest = verify(root, working(), ['--version', '2']);
+  exitsWith(newest, 0);
+  assert.equal(newest.lines.at(-1), older.lines.at(-1));
+  // A third lock of criteria version 2 still needs its approval.
+  stored(root, 3, NEWER, { at: LATEST });
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-lock').approved_version =
+      'av_acceptance-lock1';
+  });
+  const other = verify(root, working(), ['--version', '1']);
+  exitsWith(other, 3);
+  assert.deepEqual(other.lines.slice(0, 2),
+    ['Pass --version 3 once acceptance-lock version 3 is approved.', '  Version 1 is older.']);
+  const unapproved = verify(root, working(), ['--version', '3']);
+  exitsWith(unapproved, 3);
+  assert.deepEqual(unapproved.lines.slice(0, 2),
+    [PASS_VERSION, '  Version 1 is the approved one, not 3.']);
+  // A stored lock whose file has another SHA-256 than index.json lists locks nothing.
+  const broken = stored(stored(artifacts(), 1, LOCK), 2, again, { at: LATER });
+  indexed(broken, (index) => {
+    const lock = index.artifacts.find((one) => one.type === 'acceptance-lock');
+    lock.approved_version = 'av_acceptance-lock1';
+    lock.versions.find((one) => one.number === 2).files[0].sha256 = 'f'.repeat(64);
+  });
+  const differs = verify(broken, working(), ['--version', '1']);
+  exitsWith(differs, 3);
+  assert.equal(differs.lines[0], 'Pass --version 2 once acceptance-lock version 2 is approved.');
+});
+
 test('lock --verify refuses a --version that is not the approved one', () => {
-  const root = stored(stored(artifacts(), 1, LOCK), 2, LOCK, { at: LATER });
+  const root = stored(stored(artifacts(), 1, LOCK), 2, NEWER, { at: LATER });
   indexed(root, (index) => {
     index.artifacts.find((one) => one.type === 'acceptance-lock').approved_version = null;
   });

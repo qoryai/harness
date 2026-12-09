@@ -73,7 +73,9 @@ report and no submission text. Start no agent that is not one of the two walkthr
    number from 1, end as "Failures"
    lists, with "The change was not verified, because the step results name no lock
    version." This is the verify that binds: it checks the SHA-256 of version
-   `<V>`, and that it is the approved version.
+   `<V>`, and that it is the approved version, or a newer lock of the criteria version of
+   the approved one: write-acceptance-checks made that lock again by itself, and it needs no
+   approval.
    - With 0, go on.
    - With 1, a locked file is missing or changed since the lock. Start no agent, push
      nothing, and run no verdict command. qory then finds no verification of the commit
@@ -88,12 +90,12 @@ report and no submission text. Start no agent that is not one of the two walkthr
      path or a repository, use "The stored acceptance lock differs from its record, so the
      change was not verified."
    - With 3 and the first line "Pass --version <M> once acceptance-lock version <M> is
-     approved.", where `<M>` is not `<N>`, or with 3 and the first two lines "Pass
-     --version the approved acceptance-lock version." and "Version <N> is the approved
-     one, not <M>.", a newer lock version that is not approved exists. Start nothing and
-     end as "Points" lists, with one `run_again` point. Its text is "Acceptance lock
-     version <M> is newer than the approved version <N>, so the change was not verified."
-     and its `fix` is "Approve acceptance lock version <M>, then run Verify again."
+     approved.", where `<M>` is not `<N>`, or with 3 and the first two lines "Pass --version
+     the approved acceptance-lock version." and "Version <N> is the approved one, not <M>.",
+     a newer lock version of other criteria that is not approved exists. Start nothing and
+     end as "Points" lists, with one `run_again` point. Its text is "Acceptance lock version
+     <M> is newer than the approved version <N>, so the change was not verified." and its
+     `fix` is "Approve acceptance lock version <M>, then run Verify again."
    - With 2, 4, or 3 with other lines, end as "Failures" lists for the checks script. With
      "Pass --version <N> once acceptance-lock version <N> is approved.", qory ran a version
      older than the approved one.
@@ -119,7 +121,7 @@ report and no submission text. Start no agent that is not one of the two walkthr
      `matrix` reads every record of the second run, and a check whose result differs between
      the two runs in any of them makes its criterion not met. With 2, 3 or 4, end as
      "Failures" lists for the checks script.
-6. Run `<skill folder>/checks.cjs matrix --version <N>` once. It pulls the criteria, the
+6. Run `<skill folder>/checks.cjs matrix --version <V>` once. It pulls the criteria, the
    demo evidence and the build ledger from the run, and writes `<folder>/verification.json`
    and its record. `failed_scenarios` of the file has each demo scenario whose newest
    evidence on the commit did not pass, with the cause, also one that no criterion rests

@@ -2174,6 +2174,54 @@ module.exports = (lib) => {
       'wrote and that was not cancelled.']];
   }
 
+  // relocks reports whether newer, an entry of index.json of the lock in context, locks the
+  // same criteria version as older, an earlier entry: a lock that the run of
+  // write-acceptance-checks made again by itself (selfRelock), which counts with no approval
+  // of its own, so lock --verify takes it in place of older (counted of the core lock). qory
+  // lets only that workflow push a lock (qory cmd/withheld.go:60-86), so the index needs no
+  // writer of a version, and qory runs the newest lock of the approved criteria version. A
+  // lock of another criteria version still needs its approval. Each document is read from the
+  // folder of context, or else pulled with io, and must have the SHA-256 that index.json lists:
+  // a document that cannot be read so locks nothing.
+  function relocks(io, context, older, newer) {
+    if (!isObject(older) || !isObject(newer) || !Number.isInteger(older.number) ||
+      !Number.isInteger(newer.number) || newer.number <= older.number) return false;
+    const criteriaOf = (version) => {
+      const listed = Array.isArray(version.files) ? version.files.find((one) =>
+        isObject(one) && one.filename === FILE) : null;
+      if (!listed || typeof listed.sha256 !== 'string') return null;
+      const at = (folder) => path.join(folder, 'acceptance-lock', 'main', `v${version.number}`,
+        FILE);
+      let file = at(context.root);
+      const matches = (where) => {
+        try {
+          const bytes = fs.readFileSync(where);
+          return crypto.createHash('sha256').update(bytes).digest('hex') ===
+            listed.sha256.toLowerCase() ? bytes : null;
+        } catch {
+          return null;
+        }
+      };
+      let bytes = !fs.existsSync(file) || fs.lstatSync(file).isSymbolicLink() ? null
+        : matches(file);
+      if (bytes === null && starts.runId(io, 'lock --verify')) {
+        file = at(lockReader.pull(io, 'acceptance-lock', version.number, 'verify'));
+        bytes = fs.existsSync(file) && !fs.lstatSync(file).isSymbolicLink() ? matches(file)
+          : null;
+      }
+      if (bytes === null) return null;
+      try {
+        const doc = JSON.parse(bytes.toString('utf8'));
+        return isObject(doc) && isObject(doc.criteria) && Number.isInteger(doc.criteria.version)
+          ? doc.criteria.version : null;
+      } catch {
+        return null;
+      }
+    };
+    const was = criteriaOf(older);
+    return was !== null && was === criteriaOf(newer);
+  }
+
   // pinnedSource returns { version, sha256 } of the lock that qory ran before a session whose
   // $QORY_HARNESS_HOME/inputs.json has qory.step_results, as Verify's has, from source.json of
   // those results, else null. qory picks that version by the pin rule of the process; the
@@ -2322,7 +2370,7 @@ module.exports = (lib) => {
     reviewer: null,
     check: acceptanceLock,
     lock: { files: lockedFiles, folder: lockFolder, record: recordPlan, verify: verifyPlan,
-      fill: fillLock, gate, writable, refused, source: pinnedSource },
+      fill: fillLock, gate, writable, refused, source: pinnedSource, relocks },
     // The step manifest of a lock and the test of its rules, which the tests call alone.
     manifest: { of: manifestOf, problem: manifestProblem },
   };
