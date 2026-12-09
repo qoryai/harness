@@ -854,13 +854,13 @@ module.exports = (lib) => {
 
   // supportProblems returns a finding for each support file of data, a draft in the artifact
   // folder folder, that the newest lock does not hold, that the start commit of its repository
-  // has, and that is a file of a test tool (TOOL_KINDS) or that a file cell of the Files of
-  // the build plan of draftPlan names. Such a file is the build's to change, so the lock leaves
-  // it free and the tamper review reads its change. A folder cell frees no file: it covers the
-  // new files that a step adds. A helper or a fixture that the writer added is not on the
-  // start commit, so the lock holds it, also with the name of a file of a test tool. A file
-  // that the newest lock holds is no finding: keptFiles keeps it while a check of an
-  // unchanged criterion is kept. io is the io of lock.
+  // has, and that is a file of a test tool (TOOL_KINDS), or that a file cell of the Files of
+  // the build plan of draftPlan names or a folder cell holds. Such a file is the build's to
+  // change, so the lock leaves it free and the tamper review reads its change. A helper or a
+  // fixture that the writer added is not on the start commit, so the lock holds it, also in
+  // a folder cell or with the name of a file of a test tool. A file that the newest lock holds
+  // is no finding: keptFiles keeps it while a check of an unchanged criterion is kept. io is
+  // the io of lock.
   function supportProblems(data, folder, io) {
     if (!io || !isObject(data) || !Array.isArray(data.checks) ||
       !Array.isArray(data.support)) return [];
@@ -870,15 +870,17 @@ module.exports = (lib) => {
     const kinds = TOOL_KINDS.map(([kind, globs]) => ({ kind: kind.replace(/_/g, ' '),
       globs: lib.globs.compileGlobs(globs) }));
     let cells;
-    // namedBy returns the first file cell of the build plan whose path is full, or undefined.
+    // namedBy returns the first file cell of the build plan whose path is full, or else the
+    // first folder cell that holds full, or undefined.
     const namedBy = (full) => {
       if (cells === undefined) {
         const plan = draftPlan({ cwd: io.cwd, inputs: io.inputs === null ? undefined : io.inputs,
           env: io.env, folder, io });
         cells = plan ? lib.deliverablesOf(plan.text).flatMap((row) => row.paths
-          .filter((cell) => !cell.endsWith('/')).map((cell) => ({ id: row.id, cell }))) : [];
+          .map((cell) => ({ id: row.id, cell: path.posix.normalize(cell) }))) : [];
       }
-      return cells.find(({ cell }) => path.posix.normalize(cell) === full);
+      return cells.find(({ cell }) => cell === full) ||
+        cells.find(({ cell }) => cell.endsWith('/') && full.startsWith(cell));
     };
     const found = [];
     files.slice(data.checks.length).forEach((file, at) => {
@@ -892,9 +894,13 @@ module.exports = (lib) => {
         ? [`Remove support file ${at + 1} from ${FILE}: a lock holds no file of a test tool.`,
           `${short(rel, 50)} is on the start commit, and is one of the ${tool.kind} that ` +
           `${path.basename(TOOL_FILES)} lists.`, FREE]
-        : [`Remove support file ${at + 1} from ${FILE}: a Files cell of the build plan ` +
-          'names it.', `${short(full, 50)} is on the start commit, and the Files of ` +
-          `${short(named.id, 10)} have it as a file.`, FREE]);
+        : named.cell.endsWith('/')
+          ? [`Remove support file ${at + 1} from ${FILE}: a Files cell of the build plan ` +
+            'holds it.', `${short(full, 50)} is on the start commit, and the Files of ` +
+            `${short(named.id, 10)} have its folder ${short(named.cell, 30)}.`, FREE]
+          : [`Remove support file ${at + 1} from ${FILE}: a Files cell of the build plan ` +
+            'names it.', `${short(full, 50)} is on the start commit, and the Files of ` +
+            `${short(named.id, 10)} have it as a file.`, FREE]);
     });
     return found;
   }
