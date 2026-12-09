@@ -78,7 +78,7 @@ writes, decides which modules belong to the stack. These facts, read from qory a
 In a copy of a module, a file `qory-harness-home` at the top of its folder stops the checks
 that start there, unless the file contains the path of the home (`lib/plugin.cjs:49-54`).
 In a copy of `core`, the tool guard then finds no home and reads the lock as outside a run
-(`modules/core/hooks/tool-guard.cjs:745-746`): from the working folder, which the session
+(`modules/core/hooks/tool-guard.cjs:753-754`): from the working folder, which the session
 can change, in place of the run's lock.
 
 ## What no check covers

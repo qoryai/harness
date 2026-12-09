@@ -2448,6 +2448,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Each agent writes its report to `.reports/<agent>-<n>.md` itself, at the path that the
+  session passes at each start, and the session writes no copy of it. The tool guard lets
+  an agent write its own report file, and denies report files to the main session and to
+  other agents. The read-only agents list Write with `writes: []`, so the guard keeps them
+  to that one file, and the step limit still counts none of their steps.
+- `checks.cjs report` on a report file that does not exist records a failed check and asks
+  to start the agent again, in place of exit 3, which ended the run.
+- `writing-specs` states the step limit as 12 steps plus one for each skill that the agent
+  file loads.
 - `checks.cjs notes --files` takes the role notes of the first path of the file first, then
   of the next path, and only then orders by layer and module; `--tree` keeps the order by
   layer and module. The check writer's files file lists the check paths first, so a check
