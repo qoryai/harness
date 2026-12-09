@@ -139,7 +139,7 @@ The finding and the count:
   suite and the review could not check them.` At the third failed end check, the run ends
   with the verdict escalate, or with no verdict in `triage-review` before the last round of
   its loop, as the registry lists it under `ends_without_verdict`
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:608-627`).
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:609-628`).
 
 ## The verb revert-attempt
 

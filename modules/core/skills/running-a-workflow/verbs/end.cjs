@@ -602,8 +602,9 @@ function end(io, folder) {
   // check in a round of its loop before the last: end writes no points.json and sends nothing,
   // so the loop of the stage runs the workflow again, as the next round. A points.json of the
   // session is work for a member, so the session still escalates with it. So does the last
-  // round, and a stage with no round or a failed lookup, so that a member sees what blocks.
-  const quiet = !(hasPoints && !passed) && endsWithoutVerdict(io) && !stored().failed &&
+  // round, and a stage with no round or a failed lookup, so that a member sees what blocks:
+  // a failed lookup has no number.
+  const quiet = !(hasPoints && !passed) && endsWithoutVerdict(io) &&
     stored().number === null && beforeLastRound(stored().stage);
   if (failed < END_TRIES) {
     return { status: 1, findings, last: `${what}; check ${failed} of ${END_TRIES}. Fix them, ` +
