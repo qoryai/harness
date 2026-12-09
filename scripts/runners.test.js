@@ -4431,6 +4431,21 @@ test('freeze: a deliverable with no change and none of its Files changed since q
   fs.mkdirSync(path.join(dir, '.qory', 'repositories', 'api'), { recursive: true });
   const further = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(back)]);
   assert.equal(further.status, 1, further.out);
+  // With src/a.js in the further repository api too, the path of the Files may be the file
+  // of that repository, as check build-plan reads it: the check does not run, also when the
+  // work branch changes no file of this repository.
+  write(dir, '.qory/repositories/api/src/a.js', 'exports.add = (a, b) => a + b;\n');
+  const listed = { env: { QORY_RUN_REPOSITORIES: 'web, api' } };
+  const there = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(back)], listed);
+  assert.equal(there.status, 0, there.out);
+  assert.equal(there.lines[0], 'Did not check that d-1 changes its Files: one of them is in a ' +
+    'further repository.');
+  // The first entry is this repository, and a repository that the run does not list is none.
+  for (const names of ['api', 'web, docs', '']) {
+    const env = { QORY_RUN_REPOSITORIES: names };
+    assert.equal(call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(back)], { env })
+      .status, 1, names);
+  }
 });
 
 test('freeze: the check that a deliverable changes its Files says why it did not run', () => {
@@ -4466,6 +4481,37 @@ test('freeze: the check that a deliverable changes its Files says why it did not
   assert.equal(added.status, 0, added.out);
   assert.deepEqual(added.lines.length, 1, added.out);
   assert.match(added.lines[0], /^Froze deliverable:d-2 as commit [0-9a-f]{40}: 1 changed path\.$/);
+  // The line of a check that did not run also comes before the result of a step with a change.
+  write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
+  const changed = call(dir, ['freeze', 'deliverable:d-3', '--inputs', based]);
+  assert.equal(changed.status, 0, changed.out);
+  assert.equal(changed.lines.length, 2, changed.out);
+  assert.equal(changed.lines[0], 'Did not check that d-3 changes its Files: one of them is ' +
+    'under .qory, which no commit has.');
+  assert.match(changed.lines[1], /^Froze deliverable:d-3 as commit [0-9a-f]{40}: /);
+});
+
+test('freeze: a Files path in the tree of the base or of HEAD alone makes the check run', () => {
+  // d-1 has src/a.js, which the base has, and d-2 only docs/, which the base does not have.
+  const dir = checkout(PLAN().replace('`qory.yaml`, `hooks/`', '`docs/`'));
+  const cut = sh(dir, 'rev-parse', 'HEAD');
+  const tree = sh(dir, 'rev-parse', 'HEAD^{tree}');
+  const inputs = (commit) => inputsFile({ qory: { harness_extensions: {},
+    start_commits: [{ path: dir, commit }], branch_base: { commit: cut, tree } } });
+  // An earlier round removed src/a.js and added docs/x.md: only the tree of the base has a
+  // Files path of d-1. The check runs and passes, with no line that it did not run.
+  sh(dir, 'rm', '-q', 'src/a.js');
+  const round = commitFiles(dir, 'round 1', { 'docs/x.md': 'The sum.\n' });
+  const removed = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(round)]);
+  assert.equal(removed.status, 0, removed.out);
+  assert.equal(removed.lines.length, 1, removed.out);
+  // This step removes docs/x.md again: only the tree of HEAD has a Files path of d-2. The
+  // check runs, and the work branch changes no file of d-2.
+  fs.rmSync(path.join(dir, 'docs/x.md'));
+  const undone = call(dir, ['freeze', 'deliverable:d-2', '--inputs', inputs(round)]);
+  assert.equal(undone.status, 1, undone.out);
+  assert.equal(undone.lines.at(-1), 'Froze nothing for deliverable:d-2: it changes none of its ' +
+    'Files.');
 });
 
 test('the push step runs with only node and git: no hook, file system monitor or GIT_ variable runs', () => {

@@ -617,10 +617,16 @@ test('the acceptance reviewer leaves to the tools only the cases that they check
     'deliverable that is not `done` in the build ledger, a changed path that no Files cell ' +
     'lists, and the build report, which the run writes from its records and checks against ' +
     'them.');
+  // The tool checks a deliverable at its freeze only, so a later fix: step can undo it.
   says(tools, 'A tool also checks that the work branch changes the Files of each deliverable, ' +
-    'except for a deliverable with a Files path under `.qory` or with no Files path in the ' +
-    'copy at `commit`, and in a run whose input file has no `qory.branch_base`. In those ' +
-    'cases, a deliverable whose Files the diff does not change is a finding of step 3.');
+    'only when it freezes the step of that deliverable: a later `fix:` step that undoes the ' +
+    'change is a finding of step 3.');
+  // Each case in which notBuilt prints "Did not check that <id> changes its Files".
+  says(tools, 'The tool does not check a deliverable with a Files path under `.qory` or in a ' +
+    'further repository, or with no Files path in the copy at `commit`. It checks none in a ' +
+    'run whose input file has no `qory.branch_base`, or whose checkout lacks the tree of ' +
+    '`qory.branch_base`. In those cases, a deliverable whose Files the diff does not change ' +
+    'is a finding of step 3.');
   assert.doesNotMatch(tools, /or whose Files the work branch does not change/);
   says(section(skill('checking-acceptance'), 'Earlier findings'), 'Close as `dismissed` each ' +
     'earlier finding that "What the tools check" lists as no finding.');

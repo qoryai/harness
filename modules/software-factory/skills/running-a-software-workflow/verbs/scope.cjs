@@ -543,11 +543,15 @@ module.exports = (lib) => {
   // earlier round built has its paths in that diff, so it passes. A path that a commit changed
   // and a later one changed back counts as no change. When the check does not run, red is
   // false and line says why: with no qory.branch_base or a tree of it that the checkout lacks,
-  // since the check needs that tree, and for a deliverable with a Files path under .qory, or
-  // with no Files path in the tree of qory.branch_base, of HEAD or tree. Such a path can be a
-  // file of a further repository, which this tree diff does not show. A deliverable with a
-  // Files path in one of those trees is checked, so a path that is in none of them, such as a
-  // file that the deliverable adds, does not stop the check.
+  // since the check needs that tree, and for a deliverable with a Files path under .qory, with
+  // a Files path that exists in a further repository, or with no Files path in the tree of
+  // qory.branch_base, of HEAD or tree. Such a path can be a file of a further repository,
+  // which this tree diff does not show. The further repositories are those of
+  // QORY_RUN_REPOSITORIES after its first entry, each under .qory/repositories, and a Files
+  // path may be relative to one of them, also when this repository has the same path:
+  // check build-plan reads the Files that way. Any other deliverable with a Files path in one
+  // of those trees is checked, so a path that is in none of them, such as a file that the
+  // deliverable adds, does not stop the check.
   function notBuilt(io, found, given, tree) {
     const id = lib.STEP.exec(found.step || '')?.[1];
     if (!id) return null;
@@ -565,6 +569,12 @@ module.exports = (lib) => {
     const { paths } = found.scope;
     if (paths.some((one) => git.isQory(one))) {
       return skip('one of them is under .qory, which no commit has');
+    }
+    const further = String(io.env.QORY_RUN_REPOSITORIES || '').split(',')
+      .map((one) => one.trim()).filter(Boolean).slice(1)
+      .map((one) => path.join(top, '.qory', 'repositories', one));
+    if (paths.some((one) => further.some((folder) => fs.existsSync(path.join(folder, one))))) {
+      return skip('one of them is in a further repository');
     }
     const fix = 'Freeze the step again';
     const kept = [branch.tree, found.work.commit, tree].some((at) => git.ok(Missing, top,
