@@ -2451,6 +2451,36 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- An agent never asks again about what a person answered or accepted. A point that
+  conflicts with an answer is no longer a reason to ask.
+- Agents that ask or review never raise again what a member accepted: approved versions,
+  accepted findings, accepted escalations and the work item's track. `findings round`
+  leaves a finding closed when a report repeats one that a person closed.
+- Verify sends the work item back to Build when the acceptance criteria are newer than the
+  version that Build used, in place of asking a member for a request for changes.
+  - `matrix` exits 3 with the first line "Send the work item back to Build." The session
+    of `verify-a-ticket` then starts no agent, pushes nothing, writes no `points.json` and
+    ends with "Not verified: the acceptance criteria changed."
+  - The stage then has no verification of the commit. In the review session,
+    `verification-reviewer` writes a report with no finding, and qory raises one finding
+    for the missing verification and sends `changes-requested`. A verification of an
+    earlier commit, which qory gives the review session of a later round, counts as none.
+- A verification states the version of the acceptance criteria that it checked, in the
+  required member `criteria_version`, a whole number from 1. qory compares it with the
+  version that the run reads, and counts a verification of another version as none.
+  `schemas/verification.schema.json` is qory's file, byte for byte.
+  - `matrix` judges the rows against the version that the acceptance lock that qory ran
+    locks, `criteria.version` of that lock, and writes its number. It reads the lock and
+    the criteria from the launch snapshot, the folder in `qory.start_artifacts`, where
+    that version must be the approved one. A run with no launch snapshot, or with one
+    that `matrix` cannot read, exits 3. Before, `matrix` judged the rows against the
+    criteria in the artifact folder, which can have a newer version.
+  - `check verification` compares `criteria_version` with that version, and `check
+    walkthrough` checks `## Criteria` against it. A push and `end --offline` read no
+    launch snapshot: they compare no `criteria_version`, and check the criteria of the
+    rows, or `## Criteria`, only when the verification has the version of their store.
+  - The walkthrough writer and reviewer read the criteria of the version in
+    `criteria_version`, from the launch snapshot.
 - Each agent that can write files writes its report to `.reports/<agent>-<n>.md` itself,
   at the path that the session passes at each start. When the agent wrote no such file,
   the session writes the report that the agent returned there, as before. The tool guard
