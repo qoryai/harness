@@ -13,6 +13,11 @@
 // with a secret name. The checkout is the nearest folder from the working folder upwards
 // with a .git entry; outside a checkout, each {{checkout}} address is a finding.
 //
+// A pack also checks what Qory Apiary does not: no page has a path of the machine the run is
+// on, and each id in data-criteria is a criterion of the newest acceptance criteria of the
+// artifact folder that is not removed. It skips the last check when that file is missing or
+// unusable.
+//
 // Output: one finding per line on stdout, each starting with the fix, at most 200
 // characters, then one result line, such as `Packed nothing: 2 findings.`. Each `Dropped:`
 // line on stderr names a page, an address or a rule that the pack left out. A wrong argument
@@ -2241,6 +2246,13 @@ function packPage(page, ctx, report) {
     report(() => finding(error.message, where(error.at), error.value));
     return result;
   }
+  // Only in the page that the designer wrote: a sheet of the target that the pack puts in is
+  // no text of the designer.
+  const machinePath = machinePathOf(source, ctx.machine, tree.elements);
+  if (machinePath) {
+    report(() => finding('Remove the path of the machine the run is on', where(machinePath.at),
+      machinePath.found));
+  }
   const edits = [];
   const handled = [];
   const find = (offset, fix, value) => report(() => finding(fix, where(offset), value));
@@ -2475,6 +2487,9 @@ function packPage(page, ctx, report) {
       find(marks.start, 'List only ac-<N> in data-criteria', criterion);
     } else if (criteria.includes(criterion)) {
       find(marks.start, 'List each ac-<N> once in data-criteria', criterion);
+    } else if (ctx.criteria && !ctx.criteria.has(criterion)) {
+      find(marks.start, 'List in data-criteria only criteria of the newest acceptance criteria '
+        + 'that are not removed', criterion);
     } else {
       criteria.push(criterion);
     }
@@ -2720,9 +2735,154 @@ function artifactRoot(deps) {
   }
 }
 
+// ---- The criteria and the paths of the machine ---------------------------------------
+
+// machinePattern finds a path of the machine the run is on, with home the home folder of the
+// user. The pack script is in another skill folder, so it has a copy of machinePattern of
+// running-a-workflow (lib/markdown.cjs), which a test compares with this one.
+function machinePattern(home) {
+  const folder = typeof home === 'string' && path.isAbsolute(home)
+    ? path.posix.normalize(home).replace(/\/+$/, '') : '';
+  const parts = folder.split('/').filter(Boolean).length;
+  const own = parts >= 2 || folder === '/root'
+    ? `|${folder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/` : '';
+  return new RegExp(
+    `(^|[\\s\`'"(<[=:])((?:/private)?/tmp/qory-(?:artifacts|destinations)(?![\\w.-])|/qory/` +
+      '|/workspace/|~/' +
+      `|/Users/|/home/agent/${own}|(?:/private)?/var/folders/)` +
+      `|(^|[\\s\`'"(<[=:/])\\.qory/`,
+    'g',
+  );
+}
+
+const MACHINE_PATH_END = /[^\s`'"<>)\]]*/y;
+
+// The route exemption of machinePaths of running-a-workflow (lib/markdown.cjs), copied for the
+// same reason: a test compares ROUTE and machineRoutes with routes there.
+const ROUTE = /^(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS) \/\S*$/;
+
+// machineRoutes returns the path of each link address of text, and each of its leading parts
+// that ends before a /: for https://shop.example.com/home/orders, /home/orders and /home.
+function machineRoutes(text) {
+  const out = new Set();
+  for (const addr of text.match(/\bhttps?:\/\/[^\s<>()`'"\]]*/gi) || []) {
+    // A longer address breaks the link rule anyway, and its parts would take long to list.
+    if (addr.length > 2048) continue;
+    const after = addr.replace(/^https?:\/\/[^/?#]*/i, '').split(/[?#]/)[0].replace(/\/+$/, '');
+    for (let end = after.indexOf('/', 1); end > 0; end = after.indexOf('/', end + 1)) {
+      out.add(after.slice(0, end));
+    }
+    out.add(after);
+  }
+  return out;
+}
+
+// machinePathOf returns the offset and the text of the first path of the machine in the page
+// that the designer wrote, or null. As in a Markdown text, a path inside a <code> element is no
+// such path when the element is a method and the path, such as GET /home/orders, or a link
+// address of the page has the path. An address {{checkout}}/.qory/repositories/<name>/<path> is
+// no such path either, because the pack puts its file into the page.
+function machinePathOf(text, pattern, elements) {
+  const machines = new RegExp(pattern.source, pattern.flags);
+  const isCode = (el) => el.ns === 'html' && el.lname === 'code' && el.endStart !== undefined;
+  const codes = elements.filter(isCode);
+  // codeAt returns the <code> element around offset, or undefined. Of the last one that starts
+  // before offset, only an ancestor can contain offset when the element itself does not.
+  const codeAt = (offset) => {
+    let low = 0;
+    let high = codes.length - 1;
+    while (low <= high) {
+      const mid = (low + high) >> 1;
+      if (codes[mid].tagEnd <= offset) low = mid + 1;
+      else high = mid - 1;
+    }
+    for (let el = codes[high]; el && el.kind === 'element'; el = el.parent) {
+      if (isCode(el) && el.tagEnd <= offset && offset < el.endStart) return el;
+    }
+    return undefined;
+  };
+  let shown = null;
+  // The end of a tag comes before text, as a space does in Markdown: <p>/workspace/x</p>.
+  const spaced = text.replace(/>/g, ' ');
+  for (let machine = machines.exec(spaced); machine; machine = machines.exec(spaced)) {
+    const start = machine.index + (machine[1] === undefined ? machine[3] : machine[1]).length;
+    if (text.slice(start - CHECKOUT_PATH.length, start) === CHECKOUT_PATH) continue;
+    MACHINE_PATH_END.lastIndex = start;
+    const found = MACHINE_PATH_END.exec(text)[0];
+    const code = codeAt(start);
+    if (code) {
+      shown = shown || machineRoutes(text);
+      const inner = trimWs(textOf(code).text);
+      if (ROUTE.test(inner)
+        || shown.has(found.replace(/[.,;:]+$/, '').replace(/\/+$/, ''))) continue;
+    }
+    return { at: start, found };
+  }
+  return null;
+}
+
+// inputText returns the text of file, a plain file under root of at most a page's limit, or
+// null when it is missing or cannot be used: a check that needs it is then skipped.
+function inputText(file, root) {
+  try {
+    if (!inside(file, [root]) || !isPlainFile(file)) return null;
+    const bytes = readPage(file);
+    return bytes.length > MAX_PAGE_BYTES ? null : utf8(bytes).replace(/^\uFEFF/, '');
+  } catch {
+    return null;
+  }
+}
+
+// newestFile returns { text, place } of file in the newest version of type in the artifact
+// folder, or null. As the checks of running-a-workflow find it (lib/context.cjs), the newest
+// version is the version of main in index.json with the largest number that no cancelled run
+// wrote, and none when it is a withdrawal.
+function newestFile(folder, root, type, file) {
+  const indexText = inputText(path.join(folder, 'index.json'), root);
+  if (indexText === null) return null;
+  let index;
+  try {
+    index = JSON.parse(indexText);
+  } catch {
+    return null;
+  }
+  if (!isObject(index) || !Array.isArray(index.artifacts)) return null;
+  let newest = null;
+  for (const artifact of index.artifacts) {
+    if (!isObject(artifact) || artifact.type !== type || (artifact.name || 'main') !== 'main'
+      || !Array.isArray(artifact.versions)) continue;
+    for (const version of artifact.versions) {
+      if (!isObject(version) || !Number.isInteger(version.number) || version.number < 1
+        || version.cancelled === true) continue;
+      if (!newest || version.number > newest.number) newest = version;
+    }
+  }
+  if (!newest || newest.withdrawn === true) return null;
+  const place = `${type}/main/v${newest.number}/${file}`;
+  const text = inputText(path.join(folder, place), root);
+  return text === null ? null : { text, place };
+}
+
+// criteriaIds returns the ids of the criteria of the newest acceptance criteria that are not
+// removed, or null when there are none to read, so that the pack checks no id.
+function criteriaIds(folder, root) {
+  const file = newestFile(folder, root, 'acceptance-criteria', 'acceptance-criteria.json');
+  if (!file) return null;
+  let data;
+  try {
+    data = JSON.parse(file.text);
+  } catch {
+    return null;
+  }
+  if (!isObject(data) || !Array.isArray(data.criteria)
+    || !data.criteria.every((one) => isObject(one) && typeof one.id === 'string')) return null;
+  return new Set(data.criteria.filter((one) => one.removed === undefined).map((one) => one.id));
+}
+
 function pack(options, deps) {
   const root = artifactRoot(deps);
-  const checkout = checkoutOf(deps.cwd || process.cwd(), deps.home || homeFolder(deps));
+  const home = deps.home || homeFolder(deps);
+  const checkout = checkoutOf(deps.cwd || process.cwd(), home);
   // First of all, because a refusal must leave no page of an earlier pack to push.
   const out = underRoot(options.out, root, '--out', { name: DRAFT_FOLDER, create: true });
   clearOutput(out);
@@ -2733,8 +2893,11 @@ function pack(options, deps) {
     throw new ArgumentError(`Set --start to one of: ${[...ids].join(' ')}.`);
   }
   const findings = [];
+  // The artifact folder of the run, which has the pages folder in it.
+  const folder = path.dirname(pagesDir);
   const ctx = {
     checkout, roots: checkout ? [checkout, root] : [root], ids,
+    criteria: criteriaIds(folder, root), machine: machinePattern(home),
     dropped: (text) => deps.errors(`Dropped: ${cut(text, LINE)}`),
   };
   const packed = pages.map((page) => packPage(page, ctx, (make) => collect(findings, make)));
@@ -2979,6 +3142,6 @@ if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
 module.exports = {
   CONTROL_ALL, DROPPED_MARK, MAX_PAGE_BYTES, MAX_PAGE_SHEETS, TOKEN, checkPage, checkVersion,
-  cssRefusals, cssTokens, decodeRefs, lineWriter, main, parseHtml, readPage, srcsetUrls,
-  unpackPage,
+  ROUTE, cssRefusals, cssTokens, decodeRefs, lineWriter, machinePattern, machineRoutes, main,
+  parseHtml, readPage, srcsetUrls, unpackPage,
 };

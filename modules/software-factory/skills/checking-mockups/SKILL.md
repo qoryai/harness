@@ -31,9 +31,8 @@ part of a version.
    that needs it, such as the rules of a loaded sheet: it has its sheets and pictures
    inside, so search it, such as with Grep, and read only the lines you check.
 3. Compare each screen with each `ac-N` in its `data-criteria`, as the newest acceptance
-   criteria state it. Where they differ, the criterion applies. Beside the check list, an
-   id that the criteria lack is a finding, and so is a draft that follows a person's word
-   against a criterion: that word needs
+   criteria state it. Where they differ, the criterion applies. Beside the check list, a
+   draft that follows a person's word against a criterion is a finding: that word needs
    `Blocked: needs a change to criterion <ac-N>: <the change>`.
 4. Follow each `data-to` from the start screen. A way through the screens other than the
    spec's, and a state of the spec with no screen, are findings. The pack script proves
@@ -56,6 +55,16 @@ part of a version.
 
 ## Check list
 
+The designer packs the pages with the pack script, which refuses pages that break its rules,
+so a break of a rule that the pack script checks is no finding of a review, as
+`reviewing-drafts` lists. The pack script checks the elements, attributes, addresses and CSS
+of each page, its `<title>`, and each `data-to` with its label. It checks at most nine
+screens, each screen id of at most 32 characters, `screens.json` with one screen per page,
+and that each screen can be reached from the start screen. It checks that each `ac-N` in
+`data-criteria` is there once and is a criterion of the newest acceptance criteria that is
+not removed, and that no page has a script, a link to a secret file or a path of the machine
+the run is on. Judge the rest of the check list.
+
 - Each screen that the newest spec lists as `Mockup screen:` has at least one page, and
   each state that the spec states has a screen.
 - Each page lists the `ac-N` it shows in `data-criteria`, and each criterion that a person
@@ -73,9 +82,3 @@ part of a version.
   "Styling derived from sources, not from a build" with styles that exist only after a
   build, and the reason with no readable styles.
 - The page adds a rule for each class that the target's sheets lack.
-- No page has a script, a link to a secret file, or a path of the machine the run is on.
-- At most nine screens, and each state counts as one.
-- Each screen id has at most 32 characters.
-- `mockup-draft/screens.json` has one screen per page in `mockup-pages/`, with the page's
-  `<title>`, its `data-criteria` and its `data-to` links. A page whose first line is
-  `<!-- dropped -->` has no screen.
