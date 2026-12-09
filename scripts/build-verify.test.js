@@ -1565,9 +1565,10 @@ test('Build on a qory stub: triage-review runs first, and only on new feedback',
   assert.ok(skill.includes('## Feedback that cannot be sorted Push nothing more.'));
   // The last round, and a round that is unknown, escalate with a point for the member.
   assert.ok(skill.includes('In the last round of the loop, when `stage.round` of step 1 is ' +
-    '`stage.rounds`, and also when either is null or step 1 got no work item, end as "Points" of ' +
-    '`running-a-workflow` lists, with one `run_again` point: "The feedback couldn\'t be sorted: ' +
-    '<why>."'));
+    '`stage.rounds` or more, and also when either is null or step 1 got no work item, end as ' +
+    '"Points" of `running-a-workflow` lists, with one `run_again` point. From step 4, its text ' +
+    'is "The feedback could not be sorted." From step 5, its text is "The feedback could not ' +
+    'be sorted: <why>." `<why>` is what in the feedback is unclear'));
   assert.ok(skill.includes('Its verdict is `escalate`, so the member sees what still blocks.'));
   assert.ok(skill.includes('1. Pull, then run `<qory> work-item show`. Also take its ' +
     '`stage.round` and `stage.rounds`, for "Feedback that cannot be sorted".'));
@@ -1638,10 +1639,8 @@ test('Build on a qory stub: triage-review runs first, and only on new feedback',
   // escalates with its point, so the stage escalates on that point, not on round_limit.
   const unsorted = shaped();
   note(unsorted);
-  let round = 0;
-  const lastRound = runStage(build, unsorted, (workflow) => {
+  const lastRound = runStage(build, unsorted, (workflow, round) => {
     if (workflow !== 'triage-review') return buildStub()(workflow);
-    round += 1;
     return round < 3 ? {} : { verdict: 'escalate' };
   });
   assert.deepEqual([runsOf(lastRound), lastRound.end, lastRound.cause],

@@ -11586,12 +11586,12 @@ test('end: the track of the stored verdict is that of proposal.md', () => {
 
 // sessionsQory returns a stub qory whose pull has each version of verdict by this run that
 // bodies lists by number, with that body as its verdict.json. After run verdict, the pull has
-// the next version too, an escalate.
-function sessionsQory(bodies) {
+// the next version too, an escalate. work-item show prints stage, when it is set.
+function sessionsQory(bodies, stage = undefined) {
   const numbers = Object.keys(bodies).map(Number);
   const next = Math.max(...numbers) + 1;
   const qory = stub(0, { runId: 'run_9f4n2', index: verdictIndex('run_9f4n2', ...numbers),
-    after: verdictIndex('run_9f4n2', ...numbers, next) });
+    after: verdictIndex('run_9f4n2', ...numbers, next), stage });
   for (const [number, body] of Object.entries({ ...bodies, [next]: { verdict: 'escalate' } })) {
     const dir = path.join(qory.bin, 'store', 'verdict', 'main', `v${number}`);
     fs.mkdirSync(dir, { recursive: true });
@@ -11774,10 +11774,10 @@ test('end: a listed workflow ends with no verdict at the third failed check', ()
   assert.match(next.lines.at(-1), /; check 1 of 3\. /);
   assert.equal(endJson(root).session, '2');
   // A session that recorded a verdict, or whose lookup of the verdict failed, escalates at
-  // check 3, as before.
+  // check 3, as before, also in a round before the last.
   for (const [qoryOf, label] of [
-    [() => sessionsQory({ 1: { verdict: 'passed' } }), 'a recorded verdict'],
-    [() => stub(0, { index: null }), 'a failed lookup'],
+    [() => sessionsQory({ 1: { verdict: 'passed' } }, ROUND_2), 'a recorded verdict'],
+    [() => stub(0, { index: null, stage: ROUND_2 }), 'a failed lookup'],
   ]) {
     const recorded = folder(null);
     const own = qoryOf();
@@ -11815,11 +11815,12 @@ test('end: a listed workflow ends with no verdict at the third failed check', ()
   assert.match(escalated.lines.at(-1), /, so the run ends: wrote 1 point to points\.json, and /);
   assert.equal(verdicts(other.args).length, 1);
   assert.match(verdicts(other.args)[0], ESCALATED);
-  // Rounds 1 and 2 of 3 end with no verdict. Round 3 of 3, the last, escalates, and so do a
-  // stage with no round, as outside a loop, and a work item with no stage, so that a member
-  // sees what blocks.
+  // Rounds 1 and 2 of 3 end with no verdict. Round 3 of 3, the last, escalates, and so do
+  // round 4 of 3, after Run another round at the limit, a round 0, a stage with no round, as
+  // outside a loop, and a work item with no stage, so that a member sees what blocks.
   for (const [stage, quiet] of [[{ round: 1, rounds: 3 }, true], [ROUND_2, true],
-    [{ round: 3, rounds: 3 }, false], [{ round: null, rounds: null }, false], [undefined, false]]) {
+    [{ round: 3, rounds: 3 }, false], [{ round: 4, rounds: 3 }, false],
+    [{ round: 0, rounds: 3 }, false], [{ round: null, rounds: null }, false], [undefined, false]]) {
     const label = JSON.stringify(stage) || 'no stage';
     const looped = folder(null);
     const own = stub(0, { stage });

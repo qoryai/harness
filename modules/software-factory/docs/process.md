@@ -85,11 +85,13 @@ failed end check, the end check then sends no `escalate` either, because the reg
 checks script lists `triage-review` under `ends_without_verdict`
 (`skills/running-a-software-workflow/workflow-checks.cjs`). Only the harness reads that
 list. A run with no verdict handles nothing, so the entry runs again in the next round. In
-the last round, when `stage.round` of `work-item show` is `stage.rounds`, and when either is
-null or the work item cannot be read, the session ends with `escalate` and one point, "The
-feedback couldn't be sorted: <why>.", so the member sees what still blocks. The end check
-escalates there too. Qory Apiary takes points only with a verdict: a run with no verdict in
-the last round would leave the member only the point of `round_limit`.
+the last round, when `stage.round` of `work-item show` is `stage.rounds` or more, as after
+Run another round at the limit, and when either is null or the work item cannot be read, the
+session ends with `escalate` and one point, so the member sees what still blocks: "The
+feedback could not be sorted." when `feedback.json` fails, and "The feedback could not be
+sorted: <why>." when `questions.json` fails, with what in the feedback is unclear. The end
+check escalates there too. Qory Apiary takes points only with a verdict: a run with no
+verdict in the last round would leave the member only the point of `round_limit`.
 
 Open questions keep the stage in the state `waiting_answers`. The answers start the stage
 again:

@@ -247,12 +247,13 @@ the words that follow in the context:
 
 Push nothing more. `<words>` is the text after "Words of <id>: " of the first source.
 
-In the last round of the loop, when `stage.round` of step 1 is `stage.rounds`, and also when
-either is null or step 1 got no work item, end as "Points" of `running-a-workflow` lists, with
-one `run_again` point: "The feedback couldn't be sorted: <why>." `<why>` is what still
-blocks the sort, in one clause, with the words of the feedback, such as "it does not say
-which of the two lists "<words>" means". Name no file, check, agent or run. Its verdict is
-`escalate`, so the member sees what still blocks.
+In the last round of the loop, when `stage.round` of step 1 is `stage.rounds` or more, and
+also when either is null or step 1 got no work item, end as "Points" of `running-a-workflow`
+lists, with one `run_again` point. From step 4, its text is "The feedback could not be
+sorted." From step 5, its text is "The feedback could not be sorted: <why>." `<why>` is what
+in the feedback is unclear, in one clause, with the words of the feedback, such as "it does
+not say which of the two lists "<words>" means". Name no file, check, agent or run. Its
+verdict is `escalate`, so the member sees what still blocks.
 
 In an earlier round, write no `points.json`, run no `<qory> run verdict` command, and end
 with "The run could not sort the feedback "<words>"." A verdict `changes-requested` would
