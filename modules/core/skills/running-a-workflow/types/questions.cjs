@@ -16,10 +16,9 @@ const {
 const qNumber = (id) => Number((/^q(\d+)$/.exec(id) || ['', 'NaN'])[1]);
 
 // runNumber returns the run's number, `run.number` of `qory work-item show`, which it reads
-// through the cache of lib/lock-cache.cjs, as lib/criteria-limit.cjs of software-factory reads
-// the work item. Only a check inside the wall of a run reads it: a push, end --offline and a
-// check outside a run get null, and so does a work item that cannot be read or that has no
-// whole number of 1 or more there.
+// through the cache of lib/lock-cache.cjs, as other checks read the work item. Only a check
+// inside the wall of a run reads it: a push, end --offline and a check outside a run get null,
+// and so does a work item that cannot be read or that has no whole number of 1 or more there.
 function runNumber(context) {
   if (context.mode !== 'check' || context.offline || !(context.walled || walled)()) return null;
   const { item } = lockCache.workItem(lockCache.ioOf(context), 'check',
