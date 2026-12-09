@@ -3802,8 +3802,7 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
     'person must answer it.'));
   assert.ok(stop.includes('- A stop with a point that starts with "The run left out": the ' +
     'writers cannot get the points that the run left out.'));
-  assert.ok(running.includes('"The run left out <m> more points, which its output on the Run ' +
-    'page lists'));
+  assert.ok(running.includes('"The run left out <m> more points."'));
   // A failure ends with a line of "Failures", never with a line of "Findings", so its
   // run_again point routes nowhere and goes after "Stop:".
   const failure = 'The run could not push its <output>.';
@@ -11213,8 +11212,7 @@ test('end: a points.json that breaks its rules is a finding, and its third check
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8')), [
     answer,
     AGAIN_POINT,
-    { text: 'The run left out 1 point that broke the rules for points, which its output on ' +
-      'the Run page lists, and another round writes it again.', action: 'run_again' },
+    { text: 'The run left out 1 point that broke the rules for points.', action: 'run_again' },
   ]);
   // The points pass now, so the next end records the verdict with them.
   older(root);
@@ -11266,7 +11264,7 @@ test('end: points.json older than a report or a draft ends nothing, as under Sha
     /; check 3 of 3, so the run ends: added 1 point to points\.json, and qory run verdict/);
   const points = JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8'));
   assert.deepEqual(points[0], AGAIN_POINT);
-  assert.match(points[1].text, /^The draft of the spec breaks \d+ format rules?, which the output of the run on the Run page lists, and another round starts the writer of the spec again to fix (?:it|them)\.$/);
+  assert.match(points[1].text, /^The draft of the spec breaks \d+ format rules?\.$/);
   assert.equal(verdicts(args).length, 1);
   // Nothing after points.json: the run ended there.
   older(root);
@@ -11684,8 +11682,7 @@ test('end: at most 20 points, with one point of end in place of its others', () 
   assert.equal(points.length, 20);
   // The two points of end are left out: the last point counts them, and the output lists them
   // first.
-  assert.deepEqual(points.at(-1), { text: 'The run left out 2 more points, which its output ' +
-    'on the Run page lists, and another round starts the workflow again to fix them.',
+  assert.deepEqual(points.at(-1), { text: 'The run left out 2 more points.',
     action: 'run_again' });
   const left = result.lines.filter((line) => line === 'Fix the problem of the point on the next ' +
     'line, which points.json left out.');
@@ -11839,10 +11836,9 @@ test('end: the third failed check writes points.json and records the verdict esc
   const points = JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8'));
   // One point per kind of problem: two agents with no report make one point that names both.
   assert.deepEqual(points.map((point) => point.action), ['run_again', 'run_again']);
-  assert.match(points[0].text, /^The draft of the spec breaks \d+ format rules?, which the output of the run on the Run page lists, and another round starts the writer of the spec again to fix (?:it|them)\.$/);
+  assert.match(points[0].text, /^The draft of the spec breaks \d+ format rules?\.$/);
   assert.deepEqual(points.slice(1).map((point) => point.text), [
-    'The decision reviewer and the questions reviewer returned no reports, so the run has none ' +
-      'of their work, and another round starts them again.']);
+    'The decision reviewer and the questions reviewer returned no reports.']);
   // Each point of end passes the check of a point, and names its step.
   passes(check(root, 'points', path.join(root, 'points.json')));
   assert.deepEqual(verdicts(args), [`run verdict escalate --points ${path.join(root, 'points.json')}`]);
@@ -13325,13 +13321,10 @@ const OFFLINE_SCRIPT = path.join(OFFLINE_PLUGIN, 'skills', 'running-a-workflow',
 // The reviewers of the drafts that differ from the store in the testdata.
 const REVIEWED = ['proposal-reviewer', 'spec-reviewer', 'decision-reviewer', 'scenario-reviewer'];
 // REVIEW_NONE returns the point of end --offline for a draft with no report of its reviewer.
-const REVIEW_NONE = (draft, reviewer) => `The draft of the ${draft} has no review, because ` +
-  `the ${reviewer.replace(/-/g, ' ')} returned no report, and another round starts the ` +
-  `${reviewer.replace(/-/g, ' ')} again.`;
+const REVIEW_NONE = (draft) => `The draft of the ${draft} has no review.`;
 // REPORT_BROKEN returns the point of end on a report that breaks its format rules.
 const REPORT_BROKEN = (agent) => `The report of the ${agent.replace(/-/g, ' ')} breaks its ` +
-  `format rules, so the run could not use that work, and another round starts the ` +
-  `${agent.replace(/-/g, ' ')} again.`;
+  'format rules.';
 // The id of the run that end --offline checks, which no version of the testdata has.
 const THIS_RUN = 'run_this1';
 // The types whose base, the newest version that no run of --run or --continues wrote, differs
@@ -13443,7 +13436,7 @@ test('end --offline: a finding fails at once, with exit 1 and points.json in --o
   assert.deepEqual(outFiles(run), ['points.json']);
   const points = outPoints(run);
   assert.equal(points.length, 1);
-  assert.match(points[0].text, /^The draft of the spec breaks \d+ format rules?, which the output of the run on the Run page lists, and another round starts the writer of the spec again to fix (?:it|them)\.$/);
+  assert.match(points[0].text, /^The draft of the spec breaks \d+ format rules?\.$/);
   assert.equal(points[0].action, 'run_again');
   passes(call({ cwd: tmp, artifacts: [run.out] }, ['check', 'points', path.join(run.out, 'points.json')]));
   assert.equal(fs.existsSync(path.join(run.artifacts, 'points.json')), false);
@@ -13557,7 +13550,7 @@ test('end --offline: a draft with no report of its reviewer, or with a link, is 
   const first = offline(run);
   fails(first, /^Start spec-reviewer on the spec draft\. The folder has no report of spec-reviewer\. Its report goes to \.reports\/spec-reviewer-<n>\.md\.$/);
   assert.equal(first.findings.length, 2, first.out);
-  assert.deepEqual(outPoints(run), [{ text: REVIEW_NONE('spec', 'spec-reviewer'),
+  assert.deepEqual(outPoints(run), [{ text: REVIEW_NONE('spec'),
     action: 'run_again' }]);
   // A link to a file with the bytes of the stored version is still a draft, and a finding.
   const two = offlineRun();
@@ -13580,7 +13573,7 @@ test('end --offline: two drafts of one reviewer name the reviewer once', () => {
   fails(offline(run), /^Start spec-reviewer on the spec draft/);
   const points = outPoints(run);
   assert.equal(points.length, 1, JSON.stringify(points));
-  assert.match(points[0].text, /^The drafts of the (?:spec and the acceptance criteria|acceptance criteria and the spec) have no review, because the spec reviewer returned no report, and another round starts the spec reviewer again\.$/);
+  assert.match(points[0].text, /^The drafts of the (?:spec and the acceptance criteria|acceptance criteria and the spec) have no review\.$/);
 });
 
 // boundHome returns a harness home as harnessHome makes it, with roles.json of rows, each
@@ -13776,32 +13769,30 @@ test('end --offline: takes changes-requested, passed and no verdict alike', () =
   }
 });
 
-test('end: each point of end states what failed, why, and another round as the step', () => {
+test('end: each point of end names the fault alone, with nothing on another round', () => {
   const end = require(path.join(path.dirname(SCRIPT), 'lib', 'end.cjs'));
   const one = ['questions-writer'];
   const two = ['scenario-writer', 'proposal-reviewer'];
   // Twelve agents: the first 5 by name, the others counted, within 500 characters.
   const many = Array.from({ length: 12 }, (_, at) => `agent-number-${at}-reviewer`);
-  const reviews = [{ draft: 'spec', reviewer: 'spec-reviewer' },
-    { draft: 'proposal', reviewer: 'proposal-reviewer' }];
-  const texts = [end.END_POINT(1), end.END_POINT(5), end.RECORDS_UNREAD,
+  const texts = [end.END_POINT(1), end.END_POINT(5), end.RECORDS_UNREAD, end.FAULT_POINT,
     ...[one, two, many].flatMap((agents) => [end.REPORT_BROKEN(agents), end.REPORT_NONE(agents),
       end.REPORT_UNCHECKED(agents), end.REPORT_CHANGED(agents)]),
-    end.REVIEW_NONE(reviews.slice(0, 1)), end.REVIEW_NONE(reviews), end.DRAFT_BROKEN('spec', 1),
-    end.DRAFT_BROKEN('spec', 3), end.POINTS_BROKEN(1), end.POINTS_BROKEN(4),
+    end.REVIEW_NONE(['spec']), end.REVIEW_NONE(['spec', 'proposal']), end.DRAFT_BROKEN('spec', 1),
+    end.DRAFT_BROKEN('spec', 3), end.OUTBOX_BROKEN(['release-notes']),
+    end.OUTBOX_BROKEN(['release-notes', 'summary']), end.POINTS_BROKEN(1), end.POINTS_BROKEN(4),
     end.POINTS_BROKEN(null)];
   for (const text of texts) {
     // One sentence of at most 500 characters, with no hyphenated agent name: the check of a
     // point passes it.
     passes(checkPoints([{ text, action: 'run_again' }]));
-    assert.match(text, /, and another round [^,]+\.$/, text);
+    assert.doesNotMatch(text, /another round|again|Run page/, text);
     assert.doesNotMatch(text, /\b[a-z]+-(?:writer|reviewer|explorer)\b/, text);
   }
-  assert.equal(end.REPORT_NONE(['scenario-writer']), 'The scenario writer returned no report, ' +
-    'so the run has none of its work, and another round starts the scenario writer again.');
+  assert.equal(end.REPORT_NONE(['scenario-writer']), 'The scenario writer returned no report.');
   assert.equal(end.REPORT_BROKEN(two), 'The reports of the scenario writer and the proposal ' +
-    'reviewer break their format rules, so the run could not use that work, and another round ' +
-    'starts them again.');
+    'reviewer break their format rules.');
+  assert.equal(end.DRAFT_BROKEN('spec', 18), 'The draft of the spec breaks 18 format rules.');
   assert.match(end.REPORT_NONE(many), /, the agent number 4 reviewer and 7 more agents returned/);
 });
 
@@ -13812,9 +13803,7 @@ test('end: the point of a setup that gave no usable outputs passes the check of 
 
 test('end --offline: at most 20 points, with one point of end in place of its others', () => {
   const found = Array.from({ length: 25 }, (_, at) => ({ line: `l${at}`, point: `Point ${at}.` }));
-  const end = (left) => `The run left out ${left} more ${left === 1 ? 'point' : 'points'}, ` +
-    'which its output on the Run page lists, and another round starts the workflow again to ' +
-    `fix ${left === 1 ? 'it' : 'them'}.`;
+  const end = (left) => `The run left out ${left} more ${left === 1 ? 'point' : 'points'}.`;
   const again = (text) => ({ text, action: 'run_again' });
   const all = endList([], found);
   assert.deepEqual(all.list, [...found.slice(0, 19).map((one) => again(one.point)), again(end(6))]);
@@ -13905,7 +13894,7 @@ test('end --offline: each changed type needs the report of its reviewer, and no 
       `.reports/${reviewers[type]}-<n>.md.`], type);
     const words = { 'acceptance-criteria': 'acceptance criteria',
       'decision-record': 'technical decision record', 'demo-scenarios': 'demo scenarios' };
-    assert.deepEqual(outPoints(run), [{ text: REVIEW_NONE(words[type] || type, reviewers[type]),
+    assert.deepEqual(outPoints(run), [{ text: REVIEW_NONE(words[type] || type),
       action: 'run_again' }], type);
     // With the report of its reviewer, the run passes.
     fs.writeFileSync(path.join(run.artifacts, '.reports', `${reviewers[type]}-1.md`),
@@ -14491,7 +14480,7 @@ test('core alone: end and end --offline check only questions and review-comments
   const changed = offlineRun({ changed: ['questions'] });
   fails(call(deps, changed.args), /questions-reviewer/);
   assert.deepEqual(outPoints(changed).map((point) => point.text),
-    [REVIEW_NONE('questions', 'questions-reviewer')]);
+    [REVIEW_NONE('questions')]);
 });
 
 test('core alone: fixes prints the points of a verdict as with every module', () => {

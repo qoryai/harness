@@ -146,7 +146,7 @@ function offlineReports(root, folders, home, needed, registry, run) {
       line: `Start ${short(reviewer)} on the ${type} draft.\nThe folder has no report of ` +
         `${reviewer}. Its report goes to .reports/${reviewer}-<n>.md.`,
       point: REVIEW_NONE,
-      item: { draft: words || type, reviewer },
+      item: words || type,
     });
   }
   return found;

@@ -209,8 +209,8 @@ stopped before it pushed its questions or replies, and the <output> did not chan
 
 A point contains what the run needs from a member: one sentence on what is wrong or missing,
 and its action. Qory Apiary shows the step for the action: it links an `answer` point to its
-question, and offers another round for a `run_again` point. So a text gives no instruction,
-such as "Run another round.", and no question number. It may say what another round does.
+question, and offers another round for a `run_again` point. So a text names the fault alone,
+with no instruction, such as "Run another round.", and no question number.
 
 Each line that ends the run as this section lists, in this skill or in the skill of the
 workflow you follow, is the text of one `run_again` point, except a line marked `answer`. A
@@ -273,17 +273,15 @@ Each point has these members, and no other:
 
 With more than 20 points, keep 19: the `answer` points first, each with its `question`,
 then the `run_again` points, each group in its order. Add as the last point a `run_again`
-point: "The run left out <m> more points, which its output on the Run page lists, and
-another round starts the workflow again to fix them." Then run
+point: "The run left out <m> more points." Then run
 `<skill folder>/checks.cjs check points <folder>/points.json`. With 1, copy the `Point:`
 line or the fixed line again, and check again, at most twice. When `check` still exits with
 1, write `points.json` again: remove each point that a finding names, keep the others as
 they are, each `answer` point with its `question`, and add as the last point a `run_again`
-point: "The run left out <m> points that broke the rules for points, which its output on the
-Run page lists, and another round writes them again." For one point left out, write "1 more
-point", "1 point", "fix it" and "writes it again". When the list still fails `check`, write
-only that last point, with every point counted. The end check writes these two points in the
-same words.
+point: "The run left out <m> points that broke the rules for points." For one point left
+out, write "1 more point" and "1 point". When the list still fails `check`, write only that
+last point, with every point counted. The end check writes these two points in the same
+words.
 
 Before you end, write the text of each point left out in your output, one per line, so that
 the member reads it on the Run page. A question whose point is left out is still pushed, and
