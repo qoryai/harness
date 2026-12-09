@@ -1928,6 +1928,30 @@ test('the writer and the reviewer take no report of an earlier session as eviden
     `are in \`.reports/runs/\` of the artifact folder. ${none}.`);
 });
 
+// A locked check runs with the limit of the targeted checks in Verify, after the build, so the
+// writer fits the steps of a check in it and splits a criterion's steps over its checks.
+test('the writer keeps the steps of a check within the limit, and each check of a criterion', () => {
+  const { KEY, DEFAULTS } = require(path.join(SOFTWARE,
+    'skills/running-a-software-workflow/lib/limits.cjs'));
+  const time = oneLine(section(skill('writing-acceptance-checks'), 'The time of a check'));
+  says(time, `\`${KEY}.targeted_checks\` of \`qory.harness_extensions.software-factory\` in ` +
+    `the input file, or ${DEFAULTS.targeted_checks} minutes when it is not set.`);
+  says(time, 'keep the sum of these time limits below the limit of the check.');
+  says(time, 'split them over the checks of the criterion: the check paths of the rows whose ' +
+    'Criteria cell lists it. Each of these checks has its entry under `checks`, with the ' +
+    'criterion, and the draft keeps all of them');
+  says(time, 'When the criterion has one check path and its steps need more time, report ' +
+    '`blocked` with the steps and their time limits.');
+  says(oneLine(agent('acceptance-check-writer')), 'If the steps of a criterion with one check ' +
+    'path need more time than the limit of a check');
+  const checking = oneLine(skill('checking-acceptance-checks'));
+  says(checking, 'A check over that limit, a step with no time limit, and a Tests criterion ' +
+    'with a row whose check path has no entry of that criterion are findings marked `writer`, ' +
+    '`no direction` and `break`');
+  says(checking, 'The time limits of the steps of each check add up to less than the limit ' +
+    'of the targeted checks');
+});
+
 // notes takes the role notes of the first paths first, so the checks come first in the file.
 test('the writer and the reviewer get the role notes of the check paths first', () => {
   const order = oneLine(section(WORKFLOW, 'The order of the run'));

@@ -1,6 +1,6 @@
 ---
 name: checking-acceptance-checks
-description: Load before you report the acceptance checks you wrote, and before you review them. Contains what a review of the checks reads, the steps of the review, the findings for a file outside the lock, a changed test setup and a skip mark, and the check list for writer and reviewer alike.
+description: Load before you report the acceptance checks you wrote, and before you review them. Contains what a review of the checks reads, the steps of the review, the findings for a file outside the lock, a changed test setup, a skip mark and a check over its time limit, and the check list for writer and reviewer alike.
 ---
 
 # Checking acceptance checks
@@ -97,6 +97,13 @@ while the finding is left, not what `reviewing-drafts` defines for it.
 10. A note or a line that starts with "Fix first:" that concerns the checks is applied,
     except a request to lock a file that the lock leaves free, as rule 6 lists. A change that
     nobody asked for is a finding.
+11. The time of a check: the steps that a check starts, such as a build, a server start or a
+    run of a test suite, each have a time limit, and their sum stays below the limit of the
+    targeted checks, as "The time of a check" of `writing-acceptance-checks` lists. A check
+    over that limit, a step with no time limit, and a Tests criterion with a row whose check
+    path has no entry of that criterion are findings marked `writer`, `no direction` and
+    `break`: Verify stops the check at the limit, and the lock binds every check of a
+    criterion.
 
 ## Check list
 
@@ -115,6 +122,8 @@ while the finding is left, not what `reviewing-drafts` defines for it.
   free.
 - `support` has no file that the lock leaves free, unless the newest lock holds it.
 - No check or command changes the setup of the tests.
+- The time limits of the steps of each check add up to less than the limit of the targeted
+  checks, and each check path of a row that lists a Tests criterion has an entry of it.
 - No test has a skip, xfail or only mark, nor the runtime's equivalent.
 - `criteria.version` is the approved version, `start_commit` is the start commit, and the
   draft has no `sha256` and no `repository`.

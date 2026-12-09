@@ -1,6 +1,6 @@
 ---
 name: writing-acceptance-checks
-description: Load before you write the acceptance checks of a build. Contains where each check goes, what a check tests, its command, the run on the start commit and what counts as failing there, the checks that do not run when the checkout can have Build's commits, the support files, the marks that no check has, and the draft of the acceptance lock.
+description: Load before you write the acceptance checks of a build. Contains where each check goes, what a check tests, its command, its time, the run on the start commit and what counts as failing there, the checks that do not run when the checkout can have Build's commits, the support files, the marks that no check has, and the draft of the acceptance lock.
 ---
 
 # Writing acceptance checks
@@ -75,6 +75,22 @@ file, or in separate folders. `lock` writes the command and the `format` of each
 again from its row, so a copied check takes the command of a newer plan. When that command
 differs from the one of the newest lock, `lock` runs the check with it, as `run targeted`
 does, and writes the exit as `failed_with`.
+
+## The time of a check
+
+A check runs within the limit of the targeted checks, on the start commit and in Verify,
+after the build: `command_limits_minutes.targeted_checks` of
+`qory.harness_extensions.software-factory` in the input file, or 5 minutes when it is not
+set. The checks script stops the command at the limit, and the check is red. Give each step
+that a check starts, such as a build, a server start or a run of a test suite, a time limit,
+and keep the sum of these time limits below the limit of the check. A step that fails fast
+on the start commit still takes its full time in Verify.
+
+When the steps of a criterion need more time, split them over the checks of the criterion:
+the check paths of the rows whose Criteria cell lists it. Each of these checks has its entry
+under `checks`, with the criterion, and the draft keeps all of them: the lock binds the
+build to every check of a criterion. When the criterion has one check path and its steps
+need more time, report `blocked` with the steps and their time limits.
 
 ## The run on the start commit
 
