@@ -1085,6 +1085,23 @@ test('with no criterion changed since the lock, the skill ends before any plan s
   const record = JSON.parse(fs.readFileSync(path.join(w.repo, '.qory', 'build', 'changes.json'),
     'utf8'));
   assert.equal(record.mode, 'none');
+  // An open finding beside inputs.json of the harness home, such as one of Verify, names the
+  // check of ac-2, which did not change: the run writes that check again, reviews it, locks it
+  // and runs it on the start commit, as in change mode.
+  const open = path.join(w.home, 'open-findings.json');
+  fs.writeFileSync(open, JSON.stringify({ findings: [{ point: 'The check of AC-2 passes ' +
+    'without the change.' }] }));
+  try {
+    const caused = call('changes');
+    assert.equal(caused.status, 0, caused.out + caused.err);
+    assert.deepEqual(caused.lines, ['Causes of the run: ac-2.', 'Checks to write: ac-2.',
+      'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.']);
+    const again = JSON.parse(fs.readFileSync(path.join(w.repo, '.qory', 'build',
+      'changes.json'), 'utf8'));
+    assert.deepEqual([again.mode, again.caused, again.tests], ['changes', ['ac-2'], ['ac-2']]);
+  } finally {
+    fs.rmSync(open, { force: true });
+  }
 });
 
 test('in change mode, the skill passes the writer the changed Tests criteria only and runs only their checks', () => {

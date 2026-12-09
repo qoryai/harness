@@ -162,6 +162,6 @@ module.exports = (lib) => {
     return folder !== null && fs.existsSync(path.join(folder, 'input.json'));
   };
 
-  return { record, causes, recordInput, checking, idsIn };
+  return { record, causes, recordInput, checking, idsIn, openIds, pointIds };
 };
 Object.assign(module.exports, { FOLDER });
