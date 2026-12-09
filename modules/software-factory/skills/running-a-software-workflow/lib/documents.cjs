@@ -16,7 +16,7 @@ module.exports = (lib) => {
   // writing-decisions (SKILL.md:55-56: "A file of a further repository is the folder's name") state
   // only the form of a file of a further repository, and only
   // checking-specs (SKILL.md:73-74: "each path of the machine the run is on") and
-  // checking-decisions (SKILL.md:97: "each path of the machine the run is on") list paths.
+  // checking-decisions (SKILL.md:96-97: "each path of the machine the run is on") list paths.
   function paths(run, file, where, text) {
     run.did('paths');
     const at = where ? `${where} of ${file}` : file;

@@ -16,7 +16,7 @@ const { pointRules, pointText } = require('../types/points.cjs');
 const FINDING_FIELD = /^\s*(?:\d+[.)]\s+)?([A-Z][A-Za-z]*):(?:\s|$)/;
 
 // The "Blocked:" line that
-// running-a-workflow (SKILL.md:196-198: "One that starts with `needs <type>`") lists by its
+// running-a-workflow (SKILL.md:195-197: "One that starts with `needs <type>`") lists by its
 // start. A module adds the lines of its skills as the stops of its workflow-checks.cjs. Any
 // other Blocked: line that starts with "needs" matches none of them.
 const NEEDS = [/^needs (?!a\b)[a-z0-9-]+\.?$/];
@@ -233,7 +233,7 @@ const fullAgent = (agent) => (short(agent) === agent ? '' : `\nThe agent is ${ag
 
 // pointLines checks that each finding of all has one "Point:" line outside a code block,
 // which passes the rules of the text of a point, as pointText checks them, on one line.
-// reviewing-drafts (SKILL.md:110-123: "Point: one sentence that a member reads") lists them.
+// reviewing-drafts (SKILL.md:107-120: "Point: one sentence that a member reads") lists them.
 function pointLines(all, shape, agent, agents, rules) {
   const findings = [];
   const whole = fullAgent(agent);
