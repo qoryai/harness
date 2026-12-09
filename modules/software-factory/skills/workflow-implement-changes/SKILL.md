@@ -336,13 +336,12 @@ built in the next round, from the changed plan.
    the starts" of `running-a-workflow` lists. `<n>` is the pass that `step begin` printed in
    step 3, such as 2 for "Run plan as pass 2", so each change to the plan has 3 starts.
    Start it with the input file's path, the artifact folder, the run's number, the notes,
-   the line "Working folder: read", the "Blocked:" line and the report of step 4,
-   unchanged, the path of the report file, and the lines under "Checks:" that "Check before
-   each review" lists. After each review, run the same call again for the report that the
-   reviewer wrote, as "The build ledger" lists, and do no step 7 while it prints a line that
-   starts with "Start plan-reviewer" or "Fix the blocking findings". Decide on each report
-   as "Findings" of `running-a-workflow` lists. After each start of the planner, do steps 5
-   and 6 again.
+   the line "Working folder: read", the "Blocked:" line and the report of step 4, unchanged,
+   and the path of the report file, after the check that "Check before each review" lists.
+   After each review, run the same call again for the report that the reviewer wrote, as
+   "The build ledger" lists, and do no step 7 while it prints a line that starts with "Start
+   plan-reviewer" or "Fix the blocking findings". Decide on each report as "Findings" of
+   `running-a-workflow` lists. After each start of the planner, do steps 5 and 6 again.
 7. Push the build plan, as "Check before each push" lists:
 
    ```

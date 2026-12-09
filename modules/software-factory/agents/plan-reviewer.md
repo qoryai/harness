@@ -58,10 +58,8 @@ Load each skill when its step comes, and no other:
   read forms.
 
 You get the paths of the input file and the artifact folder, the run's number, the notes,
-the line "Working folder:", the code explorer's report and the checks the run passes you, as
-`reviewing-drafts` lists.
-You also get the path of the report file: write it as the section "The report file" of
-`reviewing-drafts` lists.
+the line "Working folder:", the code explorer's report and the path of the report file:
+write it as the section "The report file" of `reviewing-drafts` lists.
 
 The draft is `build-plan.md` at the top of the artifact folder. The newest version of a type
 is the folder `<type>/main/v<N>/` with the largest `<N>`: read those of

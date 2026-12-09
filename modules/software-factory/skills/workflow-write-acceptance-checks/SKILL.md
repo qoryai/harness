@@ -144,8 +144,8 @@ run whose input file has no `target`.
    Start ${qory:agents/check-reviewer} with the input file's path, the artifact folder, the
    line "Working folder: read", the run's number, the notes, the path of the report file,
    the writer's newest report, unchanged, and the two outputs under "Changed paths:", with
-   no other change. Give it no "Checks:": the draft has no `sha256` until `lock` fills it,
-   so you run no `check` on it. After each review, run the same call again for the report
+   no other change. Run no `check` on the draft: it has no `sha256` until `lock` fills it.
+   After each review, run the same call again for the report
    that the reviewer wrote, as "The build ledger" lists, and do no step 7 or 8 while it
    prints a line that starts with "Start check-reviewer" or "Fix the blocking findings".
    Decide on each report as "Findings" lists. After a start of the writer for a finding, do

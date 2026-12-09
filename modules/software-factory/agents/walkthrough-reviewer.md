@@ -62,9 +62,9 @@ Load each skill when its step comes, and no other:
   read forms.
 
 You get the paths of the input file and the artifact folder, the path of the file with the
-diff of the change, and the checks the run passes you, as `reviewing-drafts` lists. The
-verified commit is `target_version` of the draft `verification.json` at the top of the
-artifact folder, and the working folder is the checkout of the change at that commit.
+diff of the change. The verified commit is `target_version` of the draft `verification.json`
+at the top of the artifact folder, and the working folder is the checkout of the change at
+that commit.
 
 The draft is `walkthrough.md` at the top of the artifact folder. Read the list of the changed
 files at `.reports/changed-files.json` in the artifact folder, the draft `verification.json`
