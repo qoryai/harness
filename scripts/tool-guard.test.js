@@ -2818,8 +2818,9 @@ test('at the limit, a write that the guard denies does not reset the count', () 
   assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: steps.LIMIT + 1 });
   assert.equal(fs.existsSync(file.replace(/\.json$/, '.denied')), false);
   firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
-  // Codex: the line of the denied apply_patch is no write.
-  const agent = codexAgent('spec-writer');
+  // Codex: the line of the denied apply_patch is no write. The agent has no file of the
+  // harness, so its limit is 12 steps.
+  const agent = codexAgent('implementer');
   const ls = { tool_name: 'Bash', tool_input: { command: 'ls' } };
   for (let step = 1; step <= steps.LIMIT; step += 1) codexStep(hook, agent, [ls]);
   assert.equal(hook('codex', { ...agent, hook_event_name: 'PreModelRequest' }), null);
@@ -3000,8 +3001,10 @@ test('a writer at the limit writes its draft in the artifact folder, and the cou
     place), true);
   assert.equal(countsAsWrite('Bash', { command: 'echo x > /tmp/elsewhere.md' }, place), false);
   const who = claudeAgent('harness:spec-writer');
-  for (let step = 1; step <= steps.LIMIT; step += 1) claudeStep(hook, who, [READ]);
-  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
+  const limit = steps.limitOf(env.QORY_HARNESS_HOME, who.agent_type, 'claude', root);
+  for (let step = 1; step <= limit; step += 1) claudeStep(hook, who, [READ]);
+  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }),
+    steps.reasonOf(limit).split('\n')[0]);
   const draft = { tool_name: 'Write', tool_input: { file_path: path.join(artifacts, 'spec.md'),
     content: '# Spec' }, tool_use_id: 't7' };
   assert.equal(claudeStep(hook, who, [draft]), null);
@@ -3053,7 +3056,7 @@ test('on Codex, the count of an agent stays in the folder of the hook', () => {
 });
 
 test('an artifact folder that is a link is no artifact folder', () => {
-  const { root, hook } = stepRun();
+  const { root, home, hook } = stepRun();
   fs.mkdirSync(path.join(root, '.qory'));
   // The link points to a folder above the file of the write.
   fs.symlinkSync(tmp, path.join(root, '.qory', 'artifacts'));
@@ -3066,10 +3069,11 @@ test('an artifact folder that is a link is no artifact folder', () => {
     `and ${path.join(root, '.qory', 'artifacts')} is a link; this call writes ${outside}.`);
   // A write outside the working folder does not reset the count of an agent.
   const who = claudeAgent('harness:spec-writer');
-  for (let step = 1; step <= steps.LIMIT; step += 1) claudeStep(hook, who, [READ]);
+  const limit = steps.limitOf(home, who.agent_type, 'claude', root);
+  for (let step = 1; step <= limit; step += 1) claudeStep(hook, who, [READ]);
   const write = { tool_name: 'Write', tool_input: { file_path: outside, content: 'x' },
     tool_use_id: 't7' };
-  firstLine(claudeStep(hook, who, [write]), LIMITED);
+  firstLine(claudeStep(hook, who, [write]), steps.reasonOf(limit).split('\n')[0]);
 });
 
 test('a path after cd, git -C or env -C is read from that folder', () => {
@@ -3194,7 +3198,8 @@ test('in a working folder that cannot be written, the counts go to a folder outs
     assert.equal(spare, steps.spareOf(root));
     assert.equal(path.dirname(spare), fs.realpathSync(temp));
     assert.ok(fs.existsSync(path.join(spare, 's-1--a380cc41002eba5f8.json')));
-    assert.equal(fs.existsSync(path.join(root, '.qory')), false);
+    // The cache of the lock, from the calls before the chmod, moves no count into root.
+    assert.equal(fs.existsSync(path.join(root, '.qory', 'build', 'steps')), false);
     // No agent writes there.
     const kept = 'Leave the folder of the step counts as it is: the step limit keeps them ' +
       'there.';
