@@ -551,7 +551,7 @@ changes it did not commit, so the suite and the review could not check them."
 
 ## Failures
 
-A failure of an agent, a missing report, a report that still fails its check after two
+A failure of an agent, a report that the report check still finds fault with after two
 fixes, and an exit of the checks script with 2, 3 or 4 end the run as "Failures" of
 `running-a-workflow` lists. There, the work is "The change of the step". After
 `step begin` and before `step end`, run `step end <id> failed` before you end the run on a

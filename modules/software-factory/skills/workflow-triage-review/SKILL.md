@@ -261,6 +261,6 @@ build this change on the Standard track, because the Fast track is only for <kin
 
 ## Failures
 
-A failure of an agent, a missing report, and any other "Blocked:" line end the run as
-"Failures" of `running-a-workflow` lists. When a push fails after the feedback is stored, the
-next run of this workflow finds the question as "Not asked:".
+A failure of an agent, a report that the report check still finds fault with after two fixes, and
+any other "Blocked:" line end the run as "Failures" of `running-a-workflow` lists. When a push fails
+after the feedback is stored, the next run of this workflow finds the question as "Not asked:".

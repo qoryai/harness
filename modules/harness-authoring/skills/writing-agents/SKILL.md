@@ -136,11 +136,10 @@ and Copilot CLI do with the `tools` key.
   body, outside a code fence, that states the exception and its reason:
   `Tool exception: Bash, because <reason>`. Write needs no such line with `writes: []`.
 - List no Agent, NotebookEdit or MultiEdit. A `*-reviewer` agent, `code-explorer` or
-  `shape-planner` lists only Read, Grep, Glob and Skill, and Write with `writes: []`. A
-  `*-reviewer` agent also lists Write when the body has the line `Tool exception: Write,
-  because it writes the one report file of a review round.`, exactly, and no other tool. An
-  agent that lists Write has a `name` in its front matter that equals its file name without
-  `.md`.
+  `shape-planner` lists only Read, Grep, Glob, Skill and Write. Its Write needs the line
+  `writes: []`, or, in a `*-reviewer` agent, the body line `Tool exception: Write, because
+  it writes the one report file of a review round.`, exactly. An agent that lists Write has
+  a `name` in its front matter that equals its file name without `.md`.
 - On Claude Code's native build, a `tools` key that lists Bash removes Grep and Glob, so an
   agent that lists Bash lists no Grep or Glob, and its body states how it lists and searches.
 

@@ -431,7 +431,7 @@ suite and the review read only committed work.`, then `Not committed:` with the 
 
 ## Failures
 
-A failure of an agent, a missing report, a report that still fails its check after two
+A failure of an agent, a report that the report check still finds fault with after two
 fixes, and an exit of the checks script with 2, 3 or 4 end the run as "Failures" of
 `running-a-workflow` lists. There, the work is "The change". The one exception is
 "Pictures": no exit of `screens`, `film pages` or the push of the pictures ends the run.
