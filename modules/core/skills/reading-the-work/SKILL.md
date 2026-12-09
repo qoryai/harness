@@ -1,6 +1,6 @@
 ---
 name: reading-the-work
-description: Load first in an agent that reads the input file of a run or writes a draft for it, except a reviewer. Contains the members of the input file, the newest version of each artifact, how to change only what a word concerns, how to read an answer and a review comment, and when a question is needed in each round.
+description: Load first in an agent that reads the input file of a run or writes a draft for it, except a reviewer. Contains the members of the input file, the newest version of each artifact, how to change only what a word concerns, how to read an answer and a review comment, when a question is needed in each round, and what a member accepted, which is never raised again.
 ---
 
 # Reading the work
@@ -148,3 +148,16 @@ Read the round comments before the output comments, as `replying-to-comments` li
   read contradicts it. An answer that states limits and gives the choice back, such as "Keep
   the current PostgreSQL. What do you recommend for the report tables?", settles only those
   limits: choose inside them, as the rule "Decide or ask" of `writing-questions` lists.
+
+## What a member accepted
+
+Never raise again what a member accepted, as a question or as a finding. A member accepted:
+
+- a version that a member approved: in `index.json` of the artifact folder, a version with
+  an entry of `approvals` whose `automatic` is `false`, such as approved acceptance criteria
+  or a stage's result;
+- a finding whose `state` is `accepted`, in the file of `previous_findings` of a review;
+- an escalation that a member accepted: a note of `notes` in the input file with `kind`
+  `escalation` and `resolution` `accepted`;
+- the track of the work item, `track` of the input file, which a member chose at a gate or
+  with a switch of track.

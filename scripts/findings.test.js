@@ -166,8 +166,11 @@ test('reviewing-changes repeats and closes earlier findings by id, and caps a re
   assert.deepEqual(LATER_EXAMPLE.closes.map((one) => one.state), ['fixed', 'dismissed']);
   const earlier = /## Earlier findings\n([\s\S]*?)\n## /.exec(REVIEWING)[1].replace(/\s+/g, ' ');
   for (const text of ['repeat it in `findings` with its `id`',
-    'A repeat of a closed finding opens it again. The file lists only findings that a run ' +
-      'closed, never one that a person closed.', 'close it in `closes` as `fixed`',
+    'A repeat of a closed finding opens it again.', 'the open ones and those that a run or a ' +
+      'person closed', 'repeat each one that a run closed and that is true again',
+    'A finding whose `state` is `accepted`, or that has `closed_by` set to `person`, is never ' +
+      'a finding again: a member accepted or dismissed it. Repeat it in no form, and raise no ' +
+      'new finding on its problem.', 'close it in `closes` as `fixed`',
     'close it in `closes` as `dismissed`', 'You may dismiss a finding of yours that nobody ' +
       'disputed.', 'A finding of yours that your report neither repeats nor closes stays open.',
     'check it against the frozen state, and never take it as proof',
@@ -175,6 +178,7 @@ test('reviewing-changes repeats and closes earlier findings by id, and caps a re
       'id']) {
     assert.ok(earlier.includes(text), text);
   }
+  assert.ok(!earlier.includes('never one that a person closed'));
   // The core definition of blocking, in words of any kind of work.
   assert.ok(REVIEWING.replace(/\s+/g, ' ').includes('the finding breaks what the work item ' +
     'asks for, loses data, opens a security hole, such as an exposed secret, or fails a ' +

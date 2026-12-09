@@ -51,9 +51,8 @@ names can have separate releases.
   `writing-questions` lists. Never ask about it, in an open or a decided question, and never
   offer an option, an alternative or a row of the table "Alternative" and "Why not" that
   keeps it at its old version.
-- When a person's word keeps a coupled package back, follow that word. Ask about it only as
-  case 4 of "Decide or ask" lists, when that word conflicts with another answer or the
-  ticket, and never ask again about a point that a person answered.
+- When a person's word keeps a coupled package back, follow that word, and never ask again
+  about a point that a person answered.
 
 ## Explore
 
