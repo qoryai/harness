@@ -2122,7 +2122,7 @@ test('ledger: a script step records its hash and its push, and no long report', 
   const gone = call('step', 'end', 'plan', 'failed', '--report',
     path.join(call.artifacts, '.reports', 'none.md'));
   assert.equal(gone.status, 0, gone.out);
-  assert.equal(gone.lines[0], 'Write the report first.');
+  assert.equal(gone.lines[0], 'Name the report file that the agent wrote.');
   assert.match(gone.lines[1], /^ {2}".*" does not exist\.$/);
   assert.equal(stored(w).ledger.steps[2].state, 'failed');
 });
@@ -2138,7 +2138,7 @@ test('ledger: --report takes only a file under .reports, and no link', () => {
   const cases = [
     [outside, 'Write the report under .reports of the artifact folder.', /^ {2}".*" is not there\./],
     [link, 'Name the report file, not a link to it.', /^ {2}".*" is a link\./],
-    [path.join(call.artifacts, '.reports', 'none.md'), 'Write the report first.',
+    [path.join(call.artifacts, '.reports', 'none.md'), 'Name the report file that the agent wrote.',
       /^ {2}".*" does not exist\./],
   ];
   for (const [file, first, second] of cases) {

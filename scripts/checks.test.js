@@ -5246,7 +5246,7 @@ test('starts and report take an agent with the prefix of the runtime, and keep t
   assert.deepEqual(counts.counts['run-1'],
     { 'software-developer': 1, 'write-specs-1-spec-reviewer': 2 });
   // end asks for the report of the bare agent, and report records it under that name.
-  fails(end(root), /^Write the report of spec-reviewer, and run checks\.cjs report on it\. /);
+  fails(end(root), /^Start spec-reviewer again to write its report, and run checks\.cjs report on it\. /);
   passes(reportIn(root, 'harness:spec-reviewer', 'spec-reviewer-1.md', CLEAN));
   assert.doesNotMatch(end(root).out, /spec-reviewer/);
   // The skills name the agent without the prefix, in the file name of a report too.
@@ -10868,6 +10868,128 @@ test('report: records each result, and asks for at most 2 fixes in a row', () =>
     require('node:crypto').createHash('sha256').update(CLEAN).digest('hex'));
 });
 
+test('report: on a report file that does not exist, the session writes the returned report',
+  () => {
+    const root = path.join(tmp, `results-${++folders}`);
+    fs.mkdirSync(root);
+    const check = (file) => call({ cwd: tmp, artifacts: [root], plugin: PLUGIN },
+      ['report', 'harness:spec-reviewer', file]);
+    // With no .reports folder yet, and with one: each prints the copy line and records nothing.
+    const file = path.join(root, '.reports', 'spec-reviewer-1.md');
+    for (let at = 1; at <= 3; at += 1) {
+      const first = check(file);
+      assert.equal(first.status, 1);
+      assert.deepEqual(first.lines, ['Write the report that spec-reviewer returned to its ' +
+        'file, whole and unchanged.', `  ${file} does not exist.`, 'Checked the report of ' +
+        'spec-reviewer: no file. Write the report that it returned, then run report again.']);
+      assert.equal(fs.existsSync(path.join(root, '.reports', 'results.json')), false);
+      if (at === 2) fs.mkdirSync(path.join(root, '.reports'));
+    }
+    // The session writes the report, which passes as the first check of the agent.
+    fs.writeFileSync(file, CLEAN);
+    const copied = check(file);
+    passes(copied);
+    const stored = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'results.json'), 'utf8'));
+    assert.deepEqual(stored.reports.map((one) => [one.file, one.passed]),
+      [['spec-reviewer-1.md', true]]);
+    assert.doesNotMatch(end(root).out, /spec-reviewer/);
+    // A file that does not exist outside .reports of the artifact folder exits 3.
+    const other = path.join(tmp, `results-${++folders}`, '.reports');
+    fs.mkdirSync(other, { recursive: true });
+    for (const one of [path.join(root, 'spec-reviewer-4.md'),
+      path.join(other, 'spec-reviewer-1.md'), path.join(root, 'sub', '.reports', 'x-1.md')]) {
+      const result = check(one);
+      assert.equal(result.status, 3, one);
+      assert.match(result.lines[0], /^Name a report file under \.reports of the artifact folder\./);
+    }
+    // A .reports folder that is a link to another folder exits 3 too.
+    const linked = path.join(tmp, `results-${++folders}`);
+    fs.mkdirSync(linked);
+    fs.symlinkSync(other, path.join(linked, '.reports'));
+    const result = call({ cwd: tmp, artifacts: [linked], plugin: PLUGIN },
+      ['report', 'spec-reviewer', path.join(linked, '.reports', 'spec-reviewer-1.md')]);
+    assert.equal(result.status, 3);
+  });
+
+test('report: the agent writes its report file, or the session copies the report it returned',
+  () => {
+    const text = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+    const line = '"When a tool of yours writes files, write the report that you return, whole ' +
+      'and unchanged, as a new file at <path> before you return, also when you stop as ' +
+      'blocked. Your agent file may say to write no file: this report file is the one ' +
+      'exception."';
+    for (const file of ['core/skills/running-a-workflow/SKILL.md',
+      'software-factory/skills/workflow-explore-a-ticket/SKILL.md']) {
+      const skill = text(file);
+      assert.ok(skill.includes(line), file);
+      // The session runs report first, with the last word and the count of findings of the
+      // returned report, and writes the report only on report's word.
+      assert.ok(skill.includes('run `checks.cjs report <agent> <that file> --returned <last ' +
+        'word> <count>`, with the last word of the report that the agent returned, or `none`, ' +
+        'and the count of its findings. When its last line ends with "then run report again.", ' +
+        'write the report that the agent returned to that file, whole and unchanged, and run ' +
+        '`report` on it again.'), file);
+      // report compares the file with those values, so the session compares nothing.
+      assert.ok(skill.includes('A file whose last word or count of findings differs from those ' +
+        'of `--returned` fails the check, as any other finding.'), file);
+      assert.doesNotMatch(skill, /the file is not that report|Your report file differs/, file);
+      assert.doesNotMatch(skill, /missing or at fault|when that file does not exist/i, file);
+      assert.ok(skill.includes('and a report that its agent did not write, as'), file);
+      assert.doesNotMatch(skill, /You write no report|Claude Code and Codex/, file);
+    }
+    for (const file of ['software-factory/skills/workflow-make-a-small-change/SKILL.md',
+      'software-factory/skills/workflow-implement-changes/SKILL.md',
+      'software-factory/skills/workflow-capture-demos/SKILL.md',
+      'browser-screens/skills/scripting-demos/SKILL.md']) {
+      assert.doesNotMatch(text(file), /Write its (text )?report to/, file);
+    }
+    // The report check reads the file the same way, whoever wrote it: the agent wrote the
+    // first, and for the second the agent wrote none, so the session wrote the report that the
+    // agent returned.
+    const root = path.join(tmp, `results-${++folders}`);
+    passes(reportIn(root, 'spec-reviewer', 'spec-reviewer-1.md', CLEAN));
+    const copy = path.join(root, '.reports', 'spec-reviewer-2.md');
+    assert.equal(fs.existsSync(copy), false);
+    passes(reportIn(root, 'spec-reviewer', 'spec-reviewer-2.md', CLEAN));
+    const stored = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'results.json'), 'utf8'));
+    assert.deepEqual(stored.reports.map((one) => [one.file, one.passed]),
+      [['spec-reviewer-1.md', true], ['spec-reviewer-2.md', true]]);
+  });
+
+test('report: --returned compares the file with the returned report, as a fix of the report',
+  () => {
+    const root = path.join(tmp, `results-${++folders}`);
+    const broken = 'What you read:\n- a\n\nDone.\n';
+    const check = (name, text, last, count) => {
+      const file = path.join(root, '.reports', name);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, text);
+      return call({ cwd: tmp, artifacts: [root], plugin: PLUGIN },
+        ['report', 'spec-reviewer', file, '--returned', last, count]);
+    };
+    // The file and the returned report match: the check passes.
+    passes(check('spec-reviewer-1.md', reviewed(GOOD_POINT), 'changes-needed', '1'));
+    passes(check('spec-reviewer-2.md', CLEAN, 'clean', '0'));
+    // A difference in the last word or the count is a finding, counted with the fixes.
+    const word = check('spec-reviewer-3.md', CLEAN, 'changes-needed', '0');
+    fails(word, new RegExp('^Write the report that you return to its file, whole and ' +
+      'unchanged\\. The file of spec-reviewer ends with clean and lists 0 findings; the report ' +
+      'that it returned ends with changes-needed and lists 0 findings\\.$'));
+    assert.match(word.lines.at(-1), /fix 1 of 2\.$/);
+    // Faults of the file and differences alternate, and stop after two fixes.
+    assert.match(check('spec-reviewer-4.md', broken, 'clean', '0').lines.at(-1), /fix 2 of 2\.$/);
+    const third = check('spec-reviewer-5.md', reviewed(GOOD_POINT), 'changes-needed', '2');
+    fails(third, /lists 1 finding; the report that it returned ends with changes-needed and/);
+    assert.match(third.lines.at(-1),
+      /Start no fix: the report of spec-reviewer failed 3 checks in a row\.$/);
+    // A missing last word is none, and the values must have their form.
+    passes(check('spec-reviewer-6.md', CLEAN, 'clean', '0'));
+    fails(check('spec-reviewer-7.md', 'What you read:\n- a\n', 'none', '0'), /^End the report/);
+    for (const [last, count] of [['Clean', '0'], ['clean', '-1'], ['clean', '01'], ['', '0']]) {
+      assert.equal(check('spec-reviewer-8.md', CLEAN, last, count).status, 2, `${last} ${count}`);
+    }
+  });
+
 test('report: a check of unchanged bytes adds no entry and counts no fix', () => {
   const root = path.join(tmp, `results-${++folders}`);
   const broken = 'What you read:\n- a\n\nDone.\n';
@@ -11832,7 +11954,7 @@ test('end: each report finding', () => {
   fails(result, /^Run checks\.cjs report on \.reports\/shape-reviewer-1\.md\. No check of \.reports\/shape-reviewer-1\.md as the report of shape-reviewer/);
   fails(result, /^Start decision-writer again to fix the report that failed its check\. \.reports\/decision-writer-1\.md failed its report check\. Give decision-writer the findings of that check\.$/);
   fails(result, /^Run checks\.cjs report on \.reports\/spec-reviewer-1\.md again\. The report of spec-reviewer changed/);
-  fails(result, /^Write the report of questions-reviewer, and run checks\.cjs report on it\. starts\.json counts a start of questions-reviewer, and the agent has no report\. The report goes to \.reports\/questions-reviewer-<n>\.md\.$/);
+  fails(result, /^Start questions-reviewer again to write its report, and run checks\.cjs report on it\. starts\.json counts a start of questions-reviewer, and the agent wrote no report\. Its report goes to \.reports\/questions-reviewer-<n>\.md\.$/);
   assert.match(result.lines.at(-1), /: 5 findings; check 1 of 3\. Fix them, then end again\./);
 });
 
@@ -11889,7 +12011,7 @@ test('end: a review session needs no report in .reports of the reviewers it star
   passes(run(review));
   // Outside a review session, the same starts need their reports.
   fails(run(workflowInputs({})),
-    /^Write the report of code-reviewer, and run checks\.cjs report on it\. /);
+    /^Start code-reviewer again to write its report, and run checks\.cjs report on it\. /);
   assert.deepEqual(verdicts(args), []);
 });
 
@@ -12025,7 +12147,7 @@ test('end: with fault.json, end skips the findings that follow a stop', () => {
   const found = before.run();
   assert.equal(found.status, 1);
   fails(found, /^Fix the \d+ findings? of the spec draft in the lines after this one: /);
-  fails(found, /^Write the report of questions-reviewer, and run checks\.cjs report on it\. /);
+  fails(found, /^Start questions-reviewer again to write its report, and run checks\.cjs report on it\. /);
   // With fault.json, also beside a points.json that the session wrote before the stop, end
   // checks neither and runs no verdict.
   const reason = 'The run stopped at the check of the spec before its review, because its ' +

@@ -16,7 +16,7 @@ const { pointRules, pointText } = require('../types/points.cjs');
 const FINDING_FIELD = /^\s*(?:\d+[.)]\s+)?([A-Z][A-Za-z]*):(?:\s|$)/;
 
 // The "Blocked:" line that
-// running-a-workflow (SKILL.md:193-195: "One that starts with `needs <type>`") lists by its
+// running-a-workflow (SKILL.md:196-198: "One that starts with `needs <type>`") lists by its
 // start. A module adds the lines of its skills as the stops of its workflow-checks.cjs. Any
 // other Blocked: line that starts with "needs" matches none of them.
 const NEEDS = [/^needs (?!a\b)[a-z0-9-]+\.?$/];
@@ -340,6 +340,27 @@ function sizeLine(text, agent, shape) {
     `${most.toLocaleString('en-US')} bytes.\nThe report of ${agent} has ${size} bytes${files}.`;
 }
 
+// lastWord returns the lines of text, all with whether each is in a code block and list as
+// text, with no blank line at the end, and the index end and the text last of its last word:
+// the last line that is one of shape.words, with no indent, not in a code block, and with a
+// blank line or the end of the report after it; -1 and '' when it has none.
+function lastWord(text, shape) {
+  const all = lines(text);
+  while (all.length && !all[all.length - 1].text.trim()) all.pop();
+  const list = all.map((line) => line.text.trimEnd());
+  const end = list.findLastIndex((line, at) => shape.words.includes(line) && !all[at].fenced &&
+    !(list[at + 1] || '').trim());
+  return { all, list, end, last: end >= 0 ? list[end] : '' };
+}
+
+// reportFacts returns the last word of text, as lastWord reads it, '' for none, and the count
+// of its findings, as findingItems reads them, which report compares with the values of
+// --returned, those of the report that the agent returned.
+function reportFacts(text, shape) {
+  const { all, last } = lastWord(text, shape);
+  return { last, findings: findingItems(all, shape).length };
+}
+
 // reportCheck checks the report text of agent against shape, what expected returns. A report
 // with more bytes than REPORT_TOKENS allows, as sizeLine counts them, is a finding. The
 // last word is the last line that is only one of shape.words, with no indent, and with a
@@ -358,12 +379,7 @@ function reportCheck(text, agent, shape, agents = new Set(), stops = [], registr
   notes = { names: [], changed: [] }, root = null) {
   const size = sizeLine(text, agent, shape);
   const findings = size ? [size] : [];
-  const all = lines(text);
-  while (all.length && !all[all.length - 1].text.trim()) all.pop();
-  const list = all.map((line) => line.text.trimEnd());
-  const end = list.findLastIndex((line, at) => shape.words.includes(line) && !all[at].fenced &&
-    !(list[at + 1] || '').trim());
-  const last = end >= 0 ? list[end] : '';
+  const { all, list, end, last } = lastWord(text, shape);
   if (end < 0) {
     const at = list.length - 1;
     const final = at >= 0 ? list[at] : '';
@@ -492,5 +508,6 @@ function record(io, root, agent, file, text, passed) {
 }
 
 module.exports = {
-  expected, findingItems, reportCheck, REPORT_FIXES, REPORT_TOKENS, results, record,
+  expected, findingItems, reportCheck, reportFacts, REPORT_FIXES, REPORT_TOKENS, results,
+  record,
 };

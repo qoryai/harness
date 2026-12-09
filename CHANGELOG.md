@@ -2285,7 +2285,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   such as `must-1` that stay fixed across versions, and required lines on screens and
   technical choices. Alone, the run ends with a verdict: `passed` after its pushes, with
   questions open or not, or `escalate` with its points on a failure, such as a finding left,
-  a `blocked` report, a failed start or a missing report. It ends with none when a skill it
+  a `blocked` report or a failed start. It ends with none when a skill it
   needs cannot be loaded, when a command prints that the run has ended, and when a verdict
   command fails. Under a higher workflow, it returns a report. "Changed" replaces this spec
   format with the Shape plan's, and adds `acceptance-criteria`.
@@ -2450,6 +2450,23 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Each agent that can write files writes its report to `.reports/<agent>-<n>.md` itself,
+  at the path that the session passes at each start. When the agent wrote no such file,
+  the session writes the report that the agent returned there, as before. The tool guard
+  lets an agent write its own report file, denies report files to other agents, and lets
+  the main session write only a report file that does not exist. The read-only agents
+  list Write with `writes: []`, so the guard keeps them to that one file. On Claude Code,
+  the step limit still counts none of their steps. A write of a report file counts as no
+  write for the step limit, so it gives an agent no new steps, and it passes the limit.
+- `checks.cjs report` on a report file in `.reports` that does not exist tells the session
+  to write the report that the agent returned to the file and to run `report` again, and
+  records no check, in place of exit 3, which ended the run. With `--returned <last word>
+  <count>`, the values of the report that the agent returned, a file that differs in either
+  fails the check and counts with its fixes.
+- "Failures" of the workflow skills and `writing-skills` no longer end a run on a missing
+  report: only a report that still fails its check after two fixes ends it.
+- `writing-specs` states the step limit as 12 steps plus, until the first write, one for
+  each skill that the agent file loads.
 - `checks.cjs notes --files <file> --ranked` takes the role notes of the first path of the
   file first, then of the next path, and only then orders by layer and module; every other
   start keeps the order by layer and module. The check writer and `check-reviewer` start
@@ -2464,7 +2481,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The step limit of an agent is 12 steps with no write, plus, until its first write, one
   step for each skill that its file refers to with `${qory:skills/<name>}`, so the skills an
   agent loads leave it 12 steps to read. The largest limit is 23, for `proposal-writer`.
-  The count file records the first write.
+  The count file records the first write. A write of a report file is no first write.
 - A cache in `.qory/build/lock-cache/cache.json` of the working folder, keyed by the run,
   keeps reads for 5 minutes in place of a pull at each write, shell call and verb.
   `run locked`, `changes`, `lock --verify`, `end` and `step begin` read past it, and the

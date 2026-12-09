@@ -7,13 +7,15 @@
 // one answer of the model with its calls, however many run at once.
 // A step writes when one of its calls writes a file below the working folder outside .qory/,
 // or in the artifact folder (.qory/artifacts or /tmp/qory-artifacts), or pushes an
-// artifact, as countsAsWrite of tool-guard.cjs reads it. The main session,
-// whose input has no agent_id, and a read-only agent on Claude Code are exempt: their stop is
-// the time limit and the end check. A read-only agent is one whose file
+// artifact, as countsAsWrite of tool-guard.cjs reads it. A write of report files alone,
+// <agent>-<n>.md in .reports of the artifact folder, counts as no write, and passes the limit:
+// it neither resets the count nor ends the skill steps of the first write.
+// The main session, whose input has no agent_id, and a read-only agent on Claude Code are
+// exempt: their stop is the time limit and the end check. A read-only agent is one whose file
 // $QORY_HARNESS_HOME/modules/<module>/agents/<name>.md has a `tools` key that lists tools,
-// none of them in WRITING, or Write alone for an agent of STEP_REVIEWERS, which writes one
-// report; readOnly reads the name from agent_type. On Codex, every agent counts, because
-// apply_patch writes in every role.
+// none of them in WRITING, or Write alone when tool-guard.cjs lets the agent write only its
+// reports, as reportOnly reads it; readOnly reads the name from agent_type. On Codex, every
+// agent counts, because apply_patch writes in every role.
 //
 // The count of an agent is in <root>/.qory/build/steps/<session_id>--<agent_id>.json, where
 // root is the working folder of the run. When root cannot be written at the first count of
@@ -66,7 +68,7 @@ const UNWRITABLE = 'Report to a member: the step limit cannot write the step cou
 // The tools whose presence in an agent's `tools` key make it an agent that may write.
 const WRITING = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Bash', 'apply_patch']);
 // The agents that review the file of a step inside a session: tool-guard.cjs lets each of them
-// write one file, its report, so Write in their `tools` key leaves them read-only agents.
+// write its reports only, so Write in their `tools` key leaves them read-only agents.
 const STEP_REVIEWERS = new Set(['check-reviewer', 'plan-reviewer']);
 // The prefix of an agent of the harness's Claude Code plugin in agent_type.
 const PLUGIN = 'harness:';
@@ -133,7 +135,7 @@ function filesOf(root, input) {
 }
 
 // readOnly reports whether the agent of agent_type has a `tools` key that lists tools, none
-// of them in WRITING but the Write of an agent of STEP_REVIEWERS, in its file under
+// of them in WRITING but the Write of an agent that reportOnly passes, in its file under
 // <home>/modules/*/agents/, where home is the composed harness. Only on Claude Code, where
 // agent_type is PLUGIN and the name: a bare name can also be an agent of the project, so it
 // may write. On Codex, every role can run apply_patch, whatever its file lists, so no agent
@@ -149,7 +151,17 @@ function readOnly(home, agentType, runtime, root) {
   const front = agentFront(home, name, root);
   const tools = front && listOf(front, 'tools');
   return Boolean(tools && tools.length) && !tools.some((one) => WRITING.has(one) &&
-    !(one === 'Write' && STEP_REVIEWERS.has(name)));
+    !(one === 'Write' && reportOnly(home, name, root)));
+}
+
+// reportOnly reports whether tool-guard.cjs lets the agent name write only its reports, the
+// scope of the guard and not the tools that it lists: an agent of STEP_REVIEWERS, or an agent
+// whose `writes` key lists no file, as writesOf reads it. Each agent may also write its report
+// file in .reports of the artifact folder, as ownReport of tool-guard.cjs reads it.
+function reportOnly(home, name, root) {
+  if (STEP_REVIEWERS.has(name)) return true;
+  const files = writesOf(home, name, root);
+  return Array.isArray(files) && files.length === 0;
 }
 
 // agentFront returns the front matter of the file of the agent name, as agentText finds the
@@ -490,6 +502,6 @@ function clear(root, session, script = process.argv[1]) {
   }
 }
 
-module.exports = { LIMIT, REASON, UNWRITABLE, STEP_REVIEWERS, readOnly, limitOf, reasonOf,
-  writesOf, limited, endStep, stepWithoutCalls, appendCall, takeCalls, appendDenied, takeDenied,
-  clear, folderOf, spareOf, rootOf, homeBelow };
+module.exports = { LIMIT, REASON, UNWRITABLE, STEP_REVIEWERS, readOnly, reportOnly, limitOf,
+  reasonOf, writesOf, limited, endStep, stepWithoutCalls, appendCall, takeCalls, appendDenied,
+  takeDenied, clear, folderOf, spareOf, rootOf, homeBelow };

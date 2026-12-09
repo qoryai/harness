@@ -117,7 +117,7 @@ of each open finding.
    id, and the first line of `## Track` with its "Reason:" line, quoted. For each open
    finding, also pass its `Fix first:` line, its `replies` and `disputed` from the file, and
    the path of `open-findings.json`.
-4. Write its report to `<folder>/.reports/<agent>-<n>.md` and check it, as "Check each
+4. Check its report, `<folder>/.reports/<agent>-<n>.md`, written as "Check each
    report" of `running-a-workflow` lists. A `blocked` report whose `Blocked:` line starts
    with `Blocked: the note asks for more than the Fast track:` ends the step as "A step that
    fails" lists. Any other `blocked` report ends the run as "Failures" lists: run
@@ -346,8 +346,8 @@ Do this section after the last step of the session that ended done or replayed.
 1. Start ${qory:agents/submission-writer} in the foreground, as "Starting agents" of
    `running-a-workflow` lists, with the input file's path, `<folder>`, the path of the
    proposal of step 2 of "The order of the run", and each point of feedback of step 4 of
-   that section, as its two lines, unchanged. Write its report to
-   `<folder>/.reports/submission-writer-1.md` and check it, as "Check each report" lists.
+   that section, as its two lines, unchanged. Check its report,
+   `<folder>/.reports/submission-writer-1.md`, as "Check each report" lists.
    A runtime with no tool that starts an agent, a start that fails, a report that still
    fails its check after two fixes and a report whose last word is `blocked` end the run as
    "Failures" of `running-a-workflow` lists.
@@ -431,7 +431,7 @@ suite and the review read only committed work.`, then `Not committed:` with the 
 
 ## Failures
 
-A failure of an agent, a missing report, a report that still fails its check after two
+A failure of an agent, a report that the report check still finds fault with after two
 fixes, and an exit of the checks script with 2, 3 or 4 end the run as "Failures" of
 `running-a-workflow` lists. There, the work is "The change". The one exception is
 "Pictures": no exit of `screens`, `film pages` or the push of the pictures ends the run.

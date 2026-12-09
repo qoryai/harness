@@ -35,6 +35,16 @@
 //   as a disk that ignores case does, and a shell command, other than one of read-only commands
 //   and checks.cjs alone, whose text or a word of it has that folder, that writes in the folder
 //   of the artifact folder, or that can write there with a word that reaches it;
+// - outside the sessions of qory.review, qory.review_session and qory.hook_session, a write of
+//   a report file, <artifacts>/.reports/<agent>-<n>.md, as the call names it or after links,
+//   but two: a Write or an apply_patch of reportPatch's form by an agent of its own report
+//   file, with the agent's name as reportName reads it, as ownReport reads the call, and such a
+//   write by the main session of a report file that does not exist, its copy of a report that
+//   the agent returned and did not write, as reportCopy reads the call. The agent's write
+//   passes the writes key, the rule of STEP_REVIEWERS and the deny of the write tools to an
+//   agent whose type ends in -reviewer. So no agent writes the report of another, the main
+//   session writes no report over the file of its agent, and the report check of checks.cjs
+//   reads the bytes that the agent wrote, or the session's copy where the agent wrote none;
 // - in the session of a hook's agent, when inputs.json has the member qory.hook_session, the
 //   rules of a reviewer session, with qory.hook_session.report as the one path that the main
 //   session writes. These rules apply in place of those of qory.review and
@@ -2447,7 +2457,8 @@ function multiRedirect(command, cwd) {
 // for its command, after a cd, pushd, popd, -C or env -C, and counts as no write when that
 // folder is unknown. A path with a wildcard counts as its folder before the first part with
 // a wildcard. A call that needs more work than a budget allows, to deadline, a time in ms,
-// counts as no write.
+// counts as no write. A write of report files alone, as reportWrite reads it, counts as no
+// write, so that an agent gets no new steps from its report.
 function countsAsWrite(name, input, place, deadline) {
   const spend = budget(deadline);
   setHome(process.env.HOME);
@@ -2463,6 +2474,7 @@ function countsAsWrite(name, input, place, deadline) {
 // countWrite returns the answer of countsAsWrite, and spends a unit of spend for each path.
 function countWrite(name, input, { cwd, root, artifacts }, spend) {
   const args = input !== null && typeof input === 'object' ? input : {};
+  if (reportWrite(name, args, { cwd, root, artifacts })) return false;
   const nocase = caseless(root);
   const fold = (full) => (nocase ? foldCase(full) : full);
   const qory = fold(path.join(root, '.qory'));
@@ -2641,8 +2653,20 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const reviewer = agent && /-reviewer$/.test(String(input.agent_type));
   const artifacts = artifactFolder(root, env, runFolder);
   const kept = keptFiles(env, session, nocase, root, artifacts);
+  // An agent writes its report file past the limits of its type, as ownReport reads the call.
+  // The sessions of a review and of a reviewer have their rules for reports instead.
+  const reporting = call.kind === 'write' && !session && !reviewing;
+  const own = agent && reporting && ownReport({ call, input, env, runtime, cwd, artifacts, fold });
+  // The main session copies a report that its agent returned and did not write.
+  const copy = !agent && reporting && reportCopy({ call, input, cwd, artifacts, fold });
+  // No other call writes a report file, so the report check reads the bytes of its agent. A
+  // path as written counts too, so a link at the place of a report file is no way around.
+  const reported = reporting && !own && !copy ? reportFileOf([...paths,
+    ...call.paths.map((one) => path.resolve(joined(cwd, one)))], [artifacts,
+    path.join(root, '.qory', 'artifacts')], fold) : null;
+  if (reported) return `${agent ? REPORT_KEPT : REPORT_COPY}The call writes ${reported}.`;
   // An agent whose file has a writes key writes those files of the artifact folder only.
-  const scope = agent ? scopeOf(input, runtime, env, root) : null;
+  const scope = agent && !own ? scopeOf(input, runtime, env, root) : null;
   if (scope !== null) {
     const refused = scopedDeny({ call, scope, artifacts, walked, reads, fold });
     if (refused !== null) return refused;
@@ -2733,6 +2757,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const unsure = walked.find((one) => one.unsure);
   if (unsure) return `${UNSURE}The call writes ${unsure.real}.`;
   const shielded = keptWrite(kept, paths);
+  if (own) return shielded ? shielded.reason : null;
   // In a review session an agent whose type ends in -reviewer writes its report only, and
   // no other call writes in the report folder.
   if (session && reviewer) {
@@ -3431,14 +3456,22 @@ const SCOPED_SHELL = (files) => {
     `files under writes with Write or apply_patch.\nThe writes key lists ${files}, ${after}`;
 };
 
+// The denies of an agent whose writes key lists no file, which writes only its report file.
+const REPORT_ONLY = 'Write only your report file, .reports/<your name>-<n>.md, with your file ' +
+  'write tool.\nThe writes key of this agent lists no file, so it writes only its report. ';
+const REPORT_SHELL = 'Run only read commands, such as cat or ls, and write your report file ' +
+  'with your file write tool.\nThe writes key of this agent lists no file, so it writes only ' +
+  'its report, and the guard does not read the files that a shell command writes. ';
+
 // scopedDeny returns the deny of call by an agent whose writes key lists scope, or null: a
 // shell call passes when it only reads, as reads tells, and a write passes when each of its
 // paths, walked, is a file of scope in artifacts, the artifact folder, through no link and
 // no .., and a regular file with one link when it exists. fold compares the paths.
 function scopedDeny({ call, scope, artifacts, walked, reads, fold }) {
-  const files = scope.length ? scope.join(', ') : 'no file';
+  const files = scope.length ? scope.join(', ') : null;
   if (call.kind === 'shell') {
-    return reads ? null : `${SCOPED_SHELL(files)}The command is ${reviewShown(call.command)}.`;
+    return reads ? null : `${files ? SCOPED_SHELL(files) : REPORT_SHELL}The command is ` +
+      `${reviewShown(call.command)}.`;
   }
   const wanted = artifacts ? scope.map((one) => fold(path.join(artifacts, one))) : [];
   const out = walked.length === 0 ? { real: 'no path' } : walked.find((one) => {
@@ -3446,7 +3479,8 @@ function scopedDeny({ call, scope, artifacts, walked, reads, fold }) {
     const stat = disk.lstat(one.real);
     return Boolean(stat) && !(stat.isFile() && stat.nlink === 1);
   });
-  return out === undefined ? null : `${SCOPED(files)}The call writes ${out.real}.`;
+  return out === undefined ? null : `${files ? SCOPED(files) : REPORT_ONLY}The call writes ` +
+    `${out.real}.`;
 }
 // The denies of a hook session, as those of a reviewer for the member HOOK of inputs.json.
 const HOOK = `qory.${HOOK_SESSION}`;
@@ -4236,6 +4270,73 @@ function stepReport({ call, input, env, runtime, start, runFolder }) {
   return !stat || (stat.isFile() && stat.nlink === 1);
 }
 
+// The report file of an agent in .reports of the artifact folder, <agent>-<n>.md, as
+// REPORT_FILE of running-a-workflow's lib/end.cjs reads it: the end check and the report check
+// read this file.
+const AGENT_REPORT = /^([a-z0-9][a-z0-9-]*)-([0-9]{1,9})\.md$/;
+const REPORT_KEPT = 'Write only your own report file, .reports/<your name>-<n>.md, with your ' +
+  'file write tool.\nOnly its agent writes a report file, with Write or with an apply_patch ' +
+  'that adds it; other agents write none. ';
+const REPORT_COPY = 'Check the report file that the agent wrote, and write no copy over it.\n' +
+  'The main session writes a report file only when it does not exist, with Write or with an ' +
+  'apply_patch that adds it. ';
+
+// ownReport reports whether call is the write of the report file of its agent:
+// <artifacts>/.reports/<name>-<n>.md, with name as reportName reads it, by a Write with one
+// path or an apply_patch of reportPatch's form, through no link, where the file, when it
+// exists, is a regular file with one link. fold compares the paths.
+function ownReport({ call, input, env, runtime, cwd, artifacts, fold }) {
+  const name = reportName(input.agent_type, runtime, env.QORY_HARNESS_HOME);
+  const given = reportPath(call, input, cwd);
+  if (name === null || given === null || !artifacts) return false;
+  const match = AGENT_REPORT.exec(path.basename(given));
+  if (!match || match[1] !== name) return false;
+  const above = walkPath(path.dirname(given));
+  if (above.unsure || fold(above.real) !== fold(path.join(artifacts, '.reports'))) return false;
+  const stat = disk.lstat(path.join(above.real, path.basename(given)));
+  return !stat || (stat.isFile() && stat.nlink === 1);
+}
+
+// reportCopy reports whether call, of the main session, writes a report file that does not
+// exist: <artifacts>/.reports/<agent>-<n>.md by a Write with one path or an apply_patch of
+// reportPatch's form, through no link. fold compares the paths.
+function reportCopy({ call, input, cwd, artifacts, fold }) {
+  const given = reportPath(call, input, cwd);
+  if (given === null || !artifacts || !AGENT_REPORT.test(path.basename(given))) return false;
+  const above = walkPath(path.dirname(given));
+  if (above.unsure || fold(above.real) !== fold(path.join(artifacts, '.reports'))) return false;
+  return !disk.lstat(path.join(above.real, path.basename(given)));
+}
+
+// reportWrite reports whether a call of a write tool or apply_patch writes report files alone:
+// each path, read through its links, a new file through the deepest folder above it that
+// exists, is AGENT_REPORT in .reports of artifacts, the artifact folder. cwd is the folder of
+// the call, and root the working folder, whose disk may ignore case.
+function reportWrite(name, input, { cwd, root, artifacts }) {
+  const args = input !== null && typeof input === 'object' ? input : {};
+  let given = [];
+  if (Object.hasOwn(WRITE_TOOLS, name)) {
+    given = WRITE_TOOLS[name].map((key) => args[key]).filter((one) => typeof one === 'string' &&
+      one !== '');
+  } else if (name === 'apply_patch') given = patchPaths(String(args.command || ''));
+  if (!given.length || !artifacts) return false;
+  const fold = caseless(root) ? foldCase : (full) => full;
+  const reports = fold(path.join(real(artifacts), '.reports'));
+  return given.every((one) => {
+    const full = real(joined(cwd, one));
+    return fold(path.dirname(full)) === reports && AGENT_REPORT.test(foldCase(path.basename(full)));
+  });
+}
+
+// reportFileOf returns the first of paths, the paths that a call writes, real or as written,
+// that is a report file of an agent, AGENT_REPORT in .reports of a folder of dirs, or null.
+// fold compares the folders, and the name is read as a disk that ignores case reads it.
+function reportFileOf(paths, dirs, fold) {
+  const folders = dirs.filter(Boolean).map((dir) => fold(path.join(dir, '.reports')));
+  return paths.find((full) => folders.includes(fold(path.dirname(full))) &&
+    AGENT_REPORT.test(foldCase(path.basename(full)))) || null;
+}
+
 // sessionReport reports whether call writes exactly <reports>/<name>.json: a Write with one
 // path, or an apply_patch of the form of reportPatch. The path in the call has no ..
 // part; the folders above its last part are read through their links, as walkPath reads
@@ -4370,9 +4471,11 @@ function run({ runtime, before } = {}) {
   let reason;
   try {
     const deadline = Date.now() + TIME_LIMIT;
-    const write = countsAsWrite(input.tool_name, input.tool_input,
-      placeOf(input, args.root, env), deadline);
-    reason = steps.limited(args, write) || (before && before(input)) ||
+    const place = placeOf(input, args.root, env);
+    const write = countsAsWrite(input.tool_name, input.tool_input, place, deadline);
+    // A write of a report file passes the limit, and still counts as no write.
+    const report = !write && reportWrite(input.tool_name, input.tool_input, place);
+    reason = steps.limited(args, write || report) || (before && before(input)) ||
       decide({ input, env, script, root: args.root, deadline, runtime });
     // A denied call wrote nothing: on Codex its line has write false, and on Claude Code
     // PostToolBatch counts no write of a call whose id is in the denied file. A count

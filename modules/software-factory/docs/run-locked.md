@@ -98,5 +98,5 @@ check of Verify reads the lock from the server, so a forged cache cannot pass Ve
 
 - A bare `qory artifact push` inside a program that the guard can name, such as `node`,
   resets no cache, and the guard reads the new lock within 5 minutes
-  (`modules/core/hooks/tool-guard.cjs:829-831`). `lock` and `lock --verify` refresh the cache
+  (`modules/core/hooks/tool-guard.cjs:839-841`). `lock` and `lock --verify` refresh the cache
   themselves.

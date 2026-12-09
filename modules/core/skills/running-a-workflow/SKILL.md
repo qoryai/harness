@@ -20,8 +20,8 @@ You run only `<qory>` commands, the commands that another skill of your workflow
 versions script, the checks script and, for files, the read forms of `run-artifacts`. You
 start agents, decide on each finding, push what the agents wrote, and end the run. An agent
 does every other task. You write no file except the copies that the versions script makes,
-the reports under `.reports`, as "Check each report" lists, `points.json`, as "Points"
-lists, `fault.json`, as "Failures" lists, and the paths file of "Notes in a start".
+`points.json`, as "Points" lists, `fault.json`, as "Failures" lists, the paths file of
+"Notes in a start", and a report that its agent did not write, as "Check each report" lists.
 
 You read only the agents' reports, the `at` and `newest_version` you need from `index.json`,
 a `SKILL.md` that your runtime cannot load, and the output of your commands. From
@@ -44,7 +44,10 @@ Pass each agent at each start the limit of its report: at most about 2,000 token
 as 8,000 bytes. Only the list "Files:" with one path per line, each item `- <path>`, is
 left out. A longer report fails the report check, as "Check each report" lists. Pass the aim
 too: "Aim at 6,000 bytes, such as 80 lines of 75 characters: the check counts the bytes only
-after you return."
+after you return." Pass each agent at each start the path of its report file, as "Check each
+report" lists, with this line: "When a tool of yours writes files, write the report that you
+return, whole and unchanged, as a new file at <path> before you return, also when you stop as
+blocked. Your agent file may say to write no file: this report file is the one exception."
 
 Give the writer, the questions writer and the questions reviewer `stage.id` at each start,
 as the id of the run's stage, because the first round of a stage lasts until a person
@@ -140,8 +143,8 @@ run pushed <output> with review findings left."
 ## Failures
 
 These failures end the run as "Points" lists, with a line of this section: a start that
-fails, a missing report, a report that the report check still finds fault with after two
-fixes, as "Check each report" lists, a finding with a missing or unknown mark, and a report
+fails, a report that the report check still finds fault with after two fixes, as
+"Check each report" lists, a finding with a missing or unknown mark, and a report
 with `blocked`. A
 draft reviewer's last word is `clean` or `changes-needed`, and every other agent's is `done`. A
 finding has `person` or `writer`, `direction` or `no direction`, and `break` or `no break`.
@@ -369,7 +372,7 @@ outside one. On Claude Code, the allow rule matches these forms:
 ```
 <skill folder>/checks.cjs check <type> <file>...
 <skill folder>/checks.cjs check <type> --inputs <input file> <file>...
-<skill folder>/checks.cjs report <agent> <file>
+<skill folder>/checks.cjs report <agent> <file> --returned <last word> <count>
 <skill folder>/checks.cjs starts <run> <name> <limit>
 <skill folder>/checks.cjs begin
 <skill folder>/checks.cjs fixes
@@ -415,11 +418,13 @@ finding names as missing. Then run `check` again, and push only when it exits wi
 
 ## Check each report
 
-After each agent returns, write its report, unchanged, to
-`<folder>/.reports/<agent>-<n>.md`, where `<agent>` is the agent's name without the prefix
-of the runtime, such as `questions-writer` for `harness:questions-writer`, and `<n>`
-counts that agent's reports in this run from 1. Then run
-`checks.cjs report <agent> <that file>`.
+Each agent writes its report to `<folder>/.reports/<agent>-<n>.md`, where `<agent>` is the
+agent's name without the prefix of the runtime, such as `questions-writer` for
+`harness:questions-writer`, and `<n>` counts that agent's reports in this run from 1. After
+the agent returns, run `checks.cjs report <agent> <that file> --returned <last word> <count>`,
+with the last word of the report that the agent returned, or `none`, and the count of its
+findings. When its last line ends with "then run report again.", write the report that the
+agent returned to that file, whole and unchanged, and run `report` on it again.
 It checks the size, the last word, each list that the agent's "Expected output" requires,
 that a "Blocked:" line that starts with `needs` is one that "Failures" or another skill of
 your workflow lists, and each finding's `Point:` line of a reviewer. The size is at most
@@ -427,15 +432,16 @@ about 2,000 tokens, counted as 8,000 bytes. Only the list "Files:" with one path
 each item `- <path>`, is left out. A report above 256 KB gets only the finding on its size.
 The last word is the last line that is only one of the agent's last words, with no indent,
 and with a blank line or the end of the report after it. A line in a code block is no last
-word.
+word. A file whose last word or count of findings differs from those of `--returned` fails
+the check, as any other finding.
 
 With 1, fix the report: when the script's last line ends with "fix 1 of 2." or "fix 2 of
-2.", start the same agent again with the input it got, the path of its report and every
-line that the script printed. Tell it to change no draft and to return its report again
+2.", start the same agent again with the input it got, the path of the report that failed
+and every line that the script printed. Tell it to change no draft and to return its report again
 with only those findings fixed. That start does not count toward the agent's start limit.
-Run no `starts` before it: `report` allows at most 2 fixes in a row. Write the new report to
-the next `<agent>-<n>.md`, and check it. When the last line starts its fix part with "Start
-no fix", the start failed, as "Failures" lists.
+Run no `starts` before it: `report` allows at most 2 fixes in a row. Give it the next
+`<agent>-<n>.md` as the path of its new report, and check that file. When the last line starts
+its fix part with "Start no fix", the start failed, as "Failures" lists.
 
 ## The end check
 
