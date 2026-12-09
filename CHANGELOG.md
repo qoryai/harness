@@ -2462,6 +2462,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   Build: "Agents plan, make and review the change. It is sent as work in progress." Release:
   "The change is handed over for review." Before, both said that the change is sent for review,
   and Build's described its rounds and the Fast track.
+- Each point that the end check writes for a member names the fault alone, and so does the
+  point of a full build ledger: none says what another round does, or why the run could not
+  use the work. `running-a-workflow` sets the same rule for every point text. Examples, before
+  and after:
+  - "The draft of the spec breaks 18 format rules, which the output of the run on the Run page
+    lists, and another round starts the writer of the spec again to fix them." is now "The
+    draft of the spec breaks 18 format rules."
+  - "The scenario writer returned no report, so the run has none of its work, and another round
+    starts the scenario writer again." is now "The scenario writer returned no report."
+  - "The run left out 3 more points, which its output on the Run page lists, and another round
+    starts the workflow again to fix them." is now "The run left out 3 more points."
 - `.github/workflows/check.yml` builds qory, and reads its contracts, at `bedd06bc`, in
   place of `d5a9b169`: a qory that writes `outputs.json`, reads `fault.json`, allows the
   check writer's listing and search forms, takes `audience` on an artifact type, takes
