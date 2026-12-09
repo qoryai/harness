@@ -5060,6 +5060,141 @@ test('walkthrough: in a run, ## Criteria is of the version that matrix judges', 
     ['check', 'walkthrough', file]), 'walkthrough');
 });
 
+// personVersion2 adds to root version 2 of the acceptance criteria, which a person stored
+// after the approved version 1 and which adds ac-5: the target of the criteria. It returns
+// root.
+function personVersion2(root) {
+  listed(root, 'acceptance-criteria', 2, 'av_ac2', { writer: PERSON, at: LATER });
+  version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', criteriaDoc(
+    (list) => list.push({ id: 'ac-5', text: 'The reply has a footer.', check: 'Tests' })));
+  return root;
+}
+
+// judged lists verification version number of root in its index.json, stored by an earlier
+// run, with VERIFICATION at the criteria version criteria as its file. It returns root.
+function judged(root, number, criteria) {
+  listed(root, 'verification', number, `av_ver${number}`);
+  version(root, 'verification', 'main', number, 'verification.json',
+    verified((doc) => { doc.criteria_version = criteria; }));
+  return root;
+}
+
+// runHome returns the plugin folder of a new harness home whose inputs.json has qory, the
+// members of a run besides run_id.
+function runHome(qory = {}) {
+  const home = path.join(tmp, `home-${++folders}`);
+  fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
+  for (const name of ['core', 'software-factory']) {
+    fs.symlinkSync(path.join(MODULES, name), path.join(home, 'modules', name));
+  }
+  fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run_1',
+    harness_extensions: {}, start_commits: [], ...qory } }));
+  return path.join(home, 'modules', 'core');
+}
+
+// unread returns the members of qory for a launch snapshot that launchCriteria cannot read:
+// a folder with no index.json, and step results with no source.json.
+function unread() {
+  const empty = path.join(tmp, `empty-${++folders}`);
+  fs.mkdirSync(empty);
+  return { start_artifacts: empty, step_results: empty };
+}
+
+// offline runs end --offline of the run run_this1 on files, [name, value] pairs written to
+// the top of a new copy of the artifact folder, with the .reports folder of root. The store
+// has index.json of root with only the artifacts of acceptance-criteria and verification, and
+// each version of them. It returns the result with drafts, the lines of each finding joined.
+function offline(root, files, deps = {}) {
+  const artifacts = path.join(tmp, `copy-${++folders}`);
+  const store = path.join(tmp, `store-${++folders}`);
+  const out = path.join(tmp, `out-${++folders}`);
+  for (const dir of [artifacts, store, out]) fs.mkdirSync(dir);
+  fs.cpSync(path.join(root, '.reports'), path.join(artifacts, '.reports'), { recursive: true });
+  for (const [name, value] of files) write(artifacts, name, value);
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  const types = ['acceptance-criteria', 'verification'];
+  index.artifacts = index.artifacts.filter((one) => types.includes(one.type));
+  write(store, 'index.json', index);
+  for (const type of types) {
+    fs.cpSync(path.join(root, type), path.join(store, type), { recursive: true });
+  }
+  write(tmp, `verdict-${folders}.json`, { verdict: 'passed' });
+  return call({ cwd: tmp, env: { HOME: '/tmp' }, home: '/tmp', ...deps }, ['end', '--offline',
+    '--artifacts', artifacts, '--store', store, '--verdict',
+    path.join(tmp, `verdict-${folders}.json`), '--out', out, '--run', 'run_this1']);
+}
+
+// hasLine reports whether a line or a finding of result matches pattern.
+const hasLine = (result, pattern) => [...result.lines, ...result.findings]
+  .some((line) => pattern.test(line));
+
+test('walkthrough: a push and end --offline check ## Criteria only for the version that ' +
+  'the newest verification judged', () => {
+  // Catches: a push or an end check that asks for the rows of a version that a person stored
+  // after matrix judged, so that Verify cannot push its walkthrough.
+  const AC5 = /^Add the row AC-5 to ## Criteria of walkthrough\.md\./;
+  const older = personVersion2(judged(withList(), 1, 1));
+  passes(push(older, 'walkthrough', walkthroughFile(WALKTHROUGH)), 'walkthrough');
+  const ended = offline(older, [walkthroughFile(WALKTHROUGH)]);
+  assert.equal(ended.status, 0, ended.out);
+  // The newest verification judged version 2, so both ask for the row of ac-5.
+  const same = judged(personVersion2(judged(withList(), 1, 1)), 2, 2);
+  fails(push(same, 'walkthrough', walkthroughFile(WALKTHROUGH)), AC5);
+  const asked = offline(same, [walkthroughFile(WALKTHROUGH)]);
+  assert.ok(hasLine(asked, AC5), asked.out);
+});
+
+test('verification: end --offline compares no criteria_version', () => {
+  // The store has version 2, which a person stored after matrix judged version 1.
+  // Catches: an end check after the session that refuses the verification of the run.
+  const root = personVersion2(withList());
+  const doc = verified();
+  const record = { commit: doc.target_version, lock: 1, matrix: doc.matrix.map(
+    ({ criterion, state }) => ({ criterion, state })), not_verified: doc.not_verified.map(
+    (one) => one.criterion) };
+  write(root, '.reports/matrix-record.json', record);
+  const SET = /set criteria_version of verification\.json/;
+  const ended = offline(root, [verificationFile(doc)]);
+  assert.ok(!hasLine(ended, SET), ended.out);
+  assert.equal(ended.status, 0, ended.out);
+  // It checks the rows when the file has the version of the store: ac-5 has no row.
+  const second = offline(root, [verificationFile({ ...doc, criteria_version: 2 })]);
+  assert.equal(second.status, 1, second.out);
+  assert.ok(hasLine(second, /^Add ac-5 to matrix or to not_verified of verification\.json\./),
+    second.out);
+  // The check in the session compares it.
+  fails(checkBare(root, 'verification', verificationFile(doc)), SET);
+});
+
+test('verification and walkthrough: a push and end --offline read no launch snapshot', () => {
+  // Their containers have none. The harness home here has one that launchCriteria cannot
+  // read, so a read of it stops the check with exit 3.
+  // Catches: a push or an end check that reads qory.start_artifacts of a home that has it.
+  const plugin = runHome(unread());
+  const plain = runHome();
+  for (const [type, file] of [['verification', verificationFile(VERIFICATION)],
+    ['walkthrough', walkthroughFile(WALKTHROUGH)]]) {
+    const root = judged(withList(), 1, 1);
+    const store = pushStore(root, type);
+    const folder = path.join(tmp, `files-${++folders}`);
+    fs.mkdirSync(folder);
+    write(folder, file[0], file[1]);
+    passes(call({ cwd: store, artifacts: [], plugin }, ['push', type,
+      path.join(folder, file[0])]), type);
+    const ended = offline(root, [file], { plugin });
+    const without = offline(root, [file], { plugin: plain });
+    assert.deepEqual(ended.lines, without.lines, ended.out);
+    assert.equal(ended.status, 0, ended.out);
+    // The check in the session reads it.
+    write(root, file[0], file[1]);
+    const checked = call({ cwd: tmp, artifacts: [root], plugin },
+      ['check', type, path.join(root, file[0])]);
+    assert.equal(checked.status, 3, checked.out);
+    assert.equal(checked.lines[0], 'Report to a member: the step results lack source.json, ' +
+      'the lock that qory ran.');
+  }
+});
+
 test('walkthrough: the title and one header line with the start of the verified commit', () => {
   fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
     '# Walkthrough: New support hours\n', ''))),

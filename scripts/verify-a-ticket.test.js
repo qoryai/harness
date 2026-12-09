@@ -1478,6 +1478,90 @@ test('matrix: a run with no launch snapshot, no approved criteria in it, or anot
   }
 });
 
+// inSnapshot returns a launch of work() that changes index.json of the launch snapshot by
+// change, a function of the parsed file and of its entry of the acceptance criteria.
+const inSnapshot = (change) => (folder) => {
+  const file = path.join(folder, 'index.json');
+  const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+  change(index, index.artifacts.find((one) => one.type === 'acceptance-criteria'));
+  write(file, index);
+};
+
+// criteriaIn returns the path of the file of version 1 of the acceptance criteria named name
+// in the launch snapshot folder.
+const criteriaIn = (folder, name = 'main') => path.join(folder, 'acceptance-criteria', name,
+  'v1', 'acceptance-criteria.json');
+
+test('matrix: a launch snapshot that it cannot read exits 3 with the cause', () => {
+  // Each case is one guard of launchCriteria (lib/build.cjs): without it, matrix stops with
+  // another line, or judges against a version that qory does not read.
+  const green = { records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 };
+  const AGAIN = 'Start the run again from the work item.';
+  const UNKNOWN = ', so the version of the acceptance criteria that the run reads is unknown.';
+  const NONE = `  The launch snapshot has no approved acceptance criteria${UNKNOWN}`;
+  const NO_VERSION = '  The launch snapshot has no approved version of the acceptance ' +
+    `criteria${UNKNOWN}`;
+  // A withdrawal as a version: the newest version of the artifact, or the approved one.
+  const withdrawal = (id, number) => ({ id, number, withdrawn: true, cancelled: false,
+    writer: { kind: 'person', name: 'Sam Example' }, at: '2026-11-21T12:00:00Z', files: [],
+    approvals: [] });
+  // An escaping name, with the file of the version at the place that the name leads to.
+  const named = (name, file) => (folder) => {
+    inSnapshot((index, criteria) => { criteria.name = name; })(folder);
+    fs.mkdirSync(path.dirname(file(folder)), { recursive: true });
+    fs.copyFileSync(criteriaIn(folder), file(folder));
+  };
+  for (const [why, options, lines] of [
+    ['a relative qory.start_artifacts', { start: { start_artifacts: 'start' } },
+      [AGAIN, `  qory.start_artifacts in inputs.json is not an absolute path${UNKNOWN}`]],
+    ['a lock with no criteria.version', { lock: { criteria: {} } },
+      ['Report to a member: acceptance-lock version 1, which qory ran, names no criteria ' +
+        'version.', '  Its criteria.version is no whole number from 1.']],
+    ['no index.json', { launch: (folder) => fs.rmSync(path.join(folder, 'index.json')) },
+      [AGAIN, `  The launch snapshot has no index.json${UNKNOWN}`]],
+    // Version 1 is approved, and the newest version withdraws the criteria.
+    ['withdrawn criteria', { launch: inSnapshot((index, criteria) => {
+      criteria.versions.unshift(withdrawal('av_ac2', 2));
+    }) }, [AGAIN, NONE]],
+    // The approved version is a withdrawal, and a later version is none.
+    ['an approved version that is a withdrawal', { launch: inSnapshot((index, criteria) => {
+      const first = criteria.versions.find((one) => one.number === 1);
+      criteria.versions.unshift({ ...first, id: 'av_ac2', number: 2 });
+      Object.assign(first, { withdrawn: true });
+    }) }, [AGAIN, NO_VERSION]],
+    ['two approved criteria and none named main', { launch: inSnapshot((index, criteria) => {
+      criteria.name = 'first';
+      index.artifacts.push({ ...criteria, name: 'second' });
+    }) }, [AGAIN, '  The launch snapshot has 2 approved acceptance criteria, and none is named ' +
+      `main${UNKNOWN}`]],
+    ['a name with a folder in it', { launch: named('../acceptance-criteria/main',
+      (folder) => criteriaIn(folder)) }, [AGAIN, NO_VERSION]],
+    ['the name ..', { launch: named('..', (folder) => path.join(folder, 'v1',
+      'acceptance-criteria.json')) }, [AGAIN, NO_VERSION]],
+    ['no file of the approved version', { launch: (folder) => fs.rmSync(criteriaIn(folder)) },
+      [AGAIN, `  The launch snapshot has no file of acceptance criteria version 1${UNKNOWN}`]],
+  ]) {
+    const wk = work({ ...green, ...options });
+    const got = matrix(wk);
+    assert.equal(got.status, 3, `${why}: ${got.out}${got.err}`);
+    assert.deepEqual(got.lines.slice(0, 2), lines, why);
+    assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')), why);
+  }
+});
+
+test('matrix: of two approved criteria in the launch snapshot, it reads the one named main', () => {
+  // Catches: a snapshot with a second artifact of the type refused, while qory reads main.
+  // The other artifact is approved at another version, which the lock does not lock.
+  const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    launch: inSnapshot((index, criteria) => {
+      index.artifacts.unshift({ ...criteria, name: 'other', approved_version: 'av_other2',
+        versions: [{ ...criteria.versions[0], id: 'av_other2', number: 2 }] });
+    }) });
+  const got = matrix(wk);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.equal(verification(wk).criteria_version, 1);
+});
+
 // newerServed adds criteria version 2, which a run wrote after the approved version 1 with no
 // member's word: Verify sends the work item back to Build.
 function newerServed(store) {
