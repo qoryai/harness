@@ -17,7 +17,8 @@
 // results is not verified. A record of a second run is never a first record. A
 // criterion with a demo check reads the newest demo-evidence of the scenario with that
 // title. failed_scenarios has each scenario whose newest demo-evidence on that commit did not
-// pass, with the cause, also one that no criterion rests on. The criteria, the
+// pass, with the cause, also one that no criterion rests on. criteria_version is the criteria
+// version that the approved lock locks. The criteria, the
 // demo-evidence and the build ledger are pulled from the run API, as lock --verify pulls the
 // lock, because an agent can change the local store. A pull of the criteria or of the
 // demo-evidence that fails stops matrix, so that no failed scenario is left out; a ledger that
@@ -267,6 +268,14 @@ module.exports = (lib) => {
         [approved === null ? 'acceptance-lock has no approved version.'
           : `Version ${approved} is the approved one, not ${number}.`]);
     }
+    // The criteria version of the file is the one that the approved lock locks.
+    const locked = lockDoc(locks, number);
+    const criteriaVersion = isObject(locked) && isObject(locked.criteria)
+      ? locked.criteria.version : null;
+    if (!Number.isInteger(criteriaVersion) || criteriaVersion < 1) {
+      throw new Missing(`Run \`qory artifact pull acceptance-lock --version ${number}\`, then ` +
+        'matrix again.', [`acceptance-lock version ${number} has no criteria version.`]);
+    }
     // The demo evidence is pulled once, for a criterion with a demo check and for the failed
     // scenarios, before matrix writes a file.
     let demos;
@@ -315,8 +324,8 @@ module.exports = (lib) => {
       else notVerified.push({ criterion: criterion.id, reason: got.reason });
     }
     const failed = failedScenarios(evidence(), commit);
-    writeJson(path.join(root, FILE), { target_version: commit, matrix, not_verified: notVerified,
-      failed_scenarios: failed,
+    writeJson(path.join(root, FILE), { target_version: commit, criteria_version: criteriaVersion,
+      matrix, not_verified: notVerified, failed_scenarios: failed,
       model_families: families(pulled('build-ledger', false), io.plugin, io.env) });
     writeJson(path.join(root, MATRIX_RECORD), { commit, lock: number,
       matrix: matrix.map(({ criterion, state }) => ({ criterion, state })),

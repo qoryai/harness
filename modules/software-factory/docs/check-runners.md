@@ -270,12 +270,17 @@ folder of the type is a link. A link above those three folders is followed
 
 ## The verb matrix
 
-`matrix` sets `target_version` of `verification.json` to the commit of HEAD. It writes
+`matrix` sets `target_version` of `verification.json` to the commit of HEAD, and
+`criteria_version` to the criteria version that the approved lock locks
+(`skills/running-a-software-workflow/verbs/matrix.cjs:271-277`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state of each matrix
 row, the criteria not verified and the failed scenarios
-(`skills/running-a-software-workflow/verbs/matrix.cjs:318-324`). `check verification`
+(`skills/running-a-software-workflow/verbs/matrix.cjs:327-333`). `check verification`
 reads that record: the commit must equal `target_version`, and no state may be above the
-state in the record (`skills/running-a-software-workflow/types/verification.cjs:97-123`).
+state in the record (`skills/running-a-software-workflow/types/verification.cjs:98-124`).
+It also finds a `criteria_version` that is not the newest version of the acceptance
+criteria, which qory refuses
+(`skills/running-a-software-workflow/types/verification.cjs:142-150`).
 The evidence of a criterion is plain text that `matrix` builds from the records, such as
 ``Locked check `<path>` passed: exit 0, 3 tests.``, and quotes no criterion
-(`skills/running-a-software-workflow/verbs/matrix.cjs:115-128`, `:194-195`).
+(`skills/running-a-software-workflow/verbs/matrix.cjs:116-129`, `:195-196`).

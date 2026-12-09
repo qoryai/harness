@@ -121,10 +121,11 @@ report and no submission text. Start no agent that is not one of the two walkthr
      "Failures" lists for the checks script.
 6. Run `<skill folder>/checks.cjs matrix --version <N>` once. It pulls the criteria, the
    demo evidence and the build ledger from the run, and writes `<folder>/verification.json`
-   and its record. `failed_scenarios` of the file has each demo scenario whose newest
-   evidence on the commit did not pass, with the cause, also one that no criterion rests
-   on. It prints one last line, "Wrote verification.json for <commit>: <m> met,
-   <n> not met, <k> not verified." Keep the three counts. With 1, end as "Points" lists,
+   and its record. `criteria_version` of the file is the criteria version that lock `<N>`
+   locks. `failed_scenarios` of the file has each demo scenario whose newest evidence on the
+   commit did not pass, with the cause, also one that no criterion rests on. It prints one
+   last line, "Wrote verification.json for <commit>: <m> met, <n> not met, <k> not
+   verified." Keep the three counts. With 1, end as "Points" lists,
    with "The run stopped at the matrix of the verification, because its format checks could
    not load." With 3 and the first line "Send the work item back to Build.", the acceptance
    criteria changed after the version that Build used. Start no agent, push nothing, and run

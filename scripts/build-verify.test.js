@@ -183,6 +183,7 @@ const REPORT_SHORT = [OPENING, ...[CHECKS, 'Not run', 'Left out'].map(section)].
 // VERIFICATION is a verification of C2: ac-3 is not verified, each other criterion is met.
 const VERIFICATION = {
   target_version: C2,
+  criteria_version: 1,
   matrix: [
     { criterion: 'ac-1', state: 'met', evidence: 'Demo video: scenario-1' },
     { criterion: 'ac-2', state: 'met', evidence: 'Demo video: scenario-1' },
@@ -285,6 +286,10 @@ const MORE_SAMPLES = {
       { why: 'a criterion id in upper case',
         doc: verified((doc) => { doc.matrix[0].criterion = 'AC-1'; }) },
       { why: 'no target_version', doc: verified((doc) => { delete doc.target_version; }) },
+      { why: 'no criteria_version', doc: verified((doc) => { delete doc.criteria_version; }) },
+      { why: 'a criteria_version of 0', doc: verified((doc) => { doc.criteria_version = 0; }) },
+      { why: 'a criteria_version as text',
+        doc: verified((doc) => { doc.criteria_version = '1'; }) },
       { why: 'a target_version with a space',
         doc: verified((doc) => { doc.target_version = 'main branch'; }) },
       { why: 'an empty reason', doc: verified((doc) => { doc.not_verified[0].reason = ''; }) },
@@ -526,16 +531,36 @@ function pushStore(root, type) {
 function push(root, type, ...files) {
   const folder = path.join(tmp, `files-${++folders}`);
   fs.mkdirSync(folder);
-  for (const [name, value] of files) write(folder, name, value);
+  for (const [name, value] of atNewest(root, files)) write(folder, name, value);
   const result = call({ cwd: pushStore(root, type), artifacts: [] },
     ['push', type, ...files.map(([name]) => path.join(folder, name))]);
   return { ...result, pushed: true, type };
+}
+
+// atNewest returns files with the criteria_version of a verification.json that has the one of
+// VERIFICATION set to the newest criteria version in index.json of root that no cancelled run
+// wrote: a sample checks the newest criteria, whichever version a fixture adds. A test of
+// another criteria_version sets one that differs from VERIFICATION's.
+function atNewest(root, files) {
+  return files.map(([name, value]) => {
+    if (name !== 'verification.json' || !value || typeof value !== 'object' ||
+      Buffer.isBuffer(value) || value.criteria_version !== VERIFICATION.criteria_version) {
+      return [name, value];
+    }
+    const file = path.join(root, 'index.json');
+    const index = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+    const entry = index && index.artifacts.find((one) => one.type === 'acceptance-criteria');
+    const numbers = entry ? entry.versions.filter((one) => !one.cancelled)
+      .map((one) => one.number) : [];
+    return [name, numbers.length ? { ...value, criteria_version: Math.max(...numbers) } : value];
+  });
 }
 
 // check runs the check form, with root as the artifact folder. For a verification it first
 // writes a record of matrix that equals the file, unless root has one, so that the rule of the
 // record finds nothing; checkBare leaves the record as it is.
 function check(root, type, ...files) {
+  files = atNewest(root, files);
   for (const [name, value] of files) write(root, name, value);
   const record = path.join(root, '.reports', 'matrix-record.json');
   const given = files.find(([name]) => name === 'verification.json');
@@ -4663,8 +4688,8 @@ test('verification: the members and values of its schema', () => {
       exactly(mode(fixture(), 'verification', verificationFile(verified(change))), line);
     }
   };
-  for (const member of ['target_version', 'matrix', 'not_verified', 'failed_scenarios',
-    'model_families']) {
+  for (const member of ['target_version', 'criteria_version', 'matrix', 'not_verified',
+    'failed_scenarios', 'model_families']) {
     schemaLine((doc) => { delete doc[member]; }, `Add the member ${member} to verification.json.`);
   }
   schemaLine((doc) => { doc.matrix[0].state = 'Met'; }, 'Set /matrix/0/state of ' +
@@ -4739,6 +4764,16 @@ test('verification: target_version is the full id of the verified commit', () =>
         `verification.json to the verified commit's full id.\nIt is "${value}", and a full id ` +
         'is 40 or 64 lower-case hexadecimal digits.');
     }
+  }
+});
+
+test('verification: criteria_version is the newest version of the acceptance criteria', () => {
+  // The fixture's newest criteria version is 1, which qory requires of a verification.
+  const doc = verified((one) => { one.criteria_version = 2; });
+  for (const mode of [push, check]) {
+    exactly(mode(fixture(), 'verification', verificationFile(doc)), 'Run matrix again, or set ' +
+      'criteria_version of verification.json to 1.\nIt is 2, and 1 is the newest version of ' +
+      'the acceptance criteria.');
   }
 });
 

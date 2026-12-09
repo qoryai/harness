@@ -1,6 +1,7 @@
 // The check of the type verification: verification.json, against
 // schemas/verification.schema.json, the verification format of qory's contract, and the rules
-// that the schema cannot state: target_version is a full commit id, each live criterion of
+// that the schema cannot state: target_version is a full commit id, criteria_version is the
+// newest version of the acceptance criteria, which qory requires, each live criterion of
 // the criteria version that criteriaTarget of lib/build.cjs returns is in matrix or in
 // not_verified, once, the evidence of a met criterion with a demo check names its scenario,
 // and, in a check, no state is above the record that the verb matrix wrote, and each failed
@@ -11,8 +12,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 module.exports = (lib) => {
-  const { COMMIT, MATRIX_RECORD, characters, isObject, jsonFile, liveCriteria, paths,
-    short, wrongQuotes } = lib;
+  const { COMMIT, MATRIX_RECORD, characters, isObject, jsonFile, liveCriteria, newestCriteria,
+    paths, short, wrongQuotes } = lib;
 
   const FILE = 'verification.json';
 
@@ -137,6 +138,15 @@ module.exports = (lib) => {
       run.find(`Set target_version of ${FILE} to the verified commit's full id.\nIt is ` +
         `${short(data.target_version, 80)}, and a full id is 40 or 64 lower-case hexadecimal ` +
         'digits.');
+    }
+    // The criteria read above are the newest that count, or the check has stopped with the line
+    // that sends the work item back to Build.
+    run.did('criteria version');
+    const newest = newestCriteria(run.context);
+    if (newest !== null && data.criteria_version !== newest) {
+      run.find(`Run matrix again, or set criteria_version of ${FILE} to ${newest}.\nIt is ` +
+        `${data.criteria_version}, and ${newest} is the newest version of the acceptance ` +
+        'criteria.');
     }
     const all = entries(data);
     criteriaOnce(run, all, live);
