@@ -40,10 +40,11 @@ const reviewComments = require('../types/review-comments.cjs');
 //   report breaks it, or null. fields, which may be left out, lists the lines of the record,
 //   such as "Track review:", that check covers, so the report check looks for no such line;
 // - lists: the rules of the lists of a report, each { agent, heading, check(items, root,
-//   listOf) }: for a report of agent whose Expected output has the list heading, check gets the
-//   items of that list, each without its "- ", or null when the report has no such list, root,
-//   the artifact folder, and listOf(heading), which returns the items of another list of the
-//   report in the same way, and returns a list of findings;
+//   listOf, run) }: for a report of agent whose Expected output has the list heading, check
+//   gets the items of that list, each without its "- ", or null when the report has no such
+//   list, root, the artifact folder, listOf(heading), which returns the items of another list
+//   of the report in the same way, and run, the run id of the harness home or the key of a
+//   session outside a run, as runKey of lib/notes.cjs reads it, and returns a list of findings;
 // - verbs: more verbs, each { usage, args(io, what, rest), run(io, what, rest) }, and
 //   optionally crash, the fix that a crash of the verb prints before it exits 4;
 // - items: the readers of the ids of a type, each { type, form, example, read(context, name) },

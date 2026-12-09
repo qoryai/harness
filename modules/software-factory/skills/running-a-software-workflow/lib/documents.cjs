@@ -15,7 +15,7 @@ module.exports = (lib) => {
   // writing-specs (SKILL.md:36-37: "a file of a further repository the folder's name") and
   // writing-decisions (SKILL.md:55-56: "A file of a further repository is the folder's name") state
   // only the form of a file of a further repository, and only
-  // checking-specs (SKILL.md:82-83: "each path of the machine the run is on") and
+  // checking-specs (SKILL.md:83-84: "each path of the machine the run is on") and
   // checking-decisions (SKILL.md:97-98: "each path of the machine the run is on") list paths.
   function paths(run, file, where, text) {
     run.did('paths');

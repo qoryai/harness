@@ -49,7 +49,8 @@ not a word of the system that runs you. `declines.md` is no part of a version.
 7. Of the review comments whose words concern the spec or the criteria, an open one is
    applied, asked by this run's questions or listed in `declines.md`. An open round comment,
    or one on another output, is also on the writer's list "Review comments": the check of
-   the writer's report checks the list for the comments on the spec and the criteria. A
+   the writer's report checks the list for the comments on the spec and the criteria. In a
+   change from a person's feedback, the writer reads no review comment and lists none. A
    closed one with the reply `changed` keeps the change unless a later word removes it. A
    closed one that a fact from a higher workflow quotes has its part on the spec or the
    criteria applied, unless its last reply declined, answered or asked about that part.

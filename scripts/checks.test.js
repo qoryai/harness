@@ -5716,19 +5716,43 @@ test('report: each writer lists each open review comment on its outputs under "R
     comment('c8', { artifact: 'acceptance-criteria', version: 1 }, 'closed'));
   write(root, 'review-comments.json', top);
   passes(check('spec-writer', WRITER_REPORT));
-  // A start for a change from a person's feedback reads no review comment: with feedback in the
-  // artifact folder, the scenario writer's list is not checked. The decision writer's still is.
-  write(root, 'feedback.json', '{}');
-  passes(check('scenario-writer', scenarios));
-  fails(check('decision-writer', decisions), missing('c12', 'decision-record version 1'));
-  // So does a version of the feedback, which the points of a feedback start come from.
-  const pulled = fixture();
-  version(pulled, 'review-comments', 1, 'review-comments.json',
-    { review_comments: [comment('c7', { artifact: 'spec', version: 1 })] });
-  fails(reportIn(pulled, 'spec-writer', 'spec-writer-1.md', WRITER_REPORT),
-    missing('c7', 'spec version 1'));
-  version(pulled, 'feedback', 1, 'feedback.json', { sources: [], points: [] });
-  passes(reportIn(pulled, 'spec-writer', 'spec-writer-2.md', WRITER_REPORT));
+  // A start for a change from a person's feedback reads no review comment. It runs in the run
+  // that wrote the newest feedback, so the lists of the spec writer and the scenario writer of
+  // that run are not checked. In any other run, such as a Shape run after an earlier run's
+  // feedback, they are.
+  const withFeedback = (folder, run) => {
+    const file = path.join(folder, 'index.json');
+    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const [first] = index.artifacts[0].versions;
+    index.artifacts.push({ ...index.artifacts[0], type: 'feedback', approved_version: null,
+      newest_version: 1, versions: [{ ...first, id: 'av_feed1', number: 1,
+        writer: { kind: 'run', run_id: run }, approvals: [] }] });
+    fs.writeFileSync(file, JSON.stringify(index));
+    version(folder, 'feedback', 1, 'feedback.json', { sources: [], points: [] });
+  };
+  // inRunOf checks text as a report of agent in folder, from a session in the run run-1.
+  const inRunOf = (folder, agent, text) => {
+    const file = path.join(folder, '.reports', `${agent}-${++folders}.md`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+    return call({ cwd: tmp, artifacts: [folder], plugin: RUN_PLUGIN }, ['report', agent, file]);
+  };
+  const shape = fixture();
+  version(shape, 'review-comments', 1, 'review-comments.json', { review_comments: [
+    comment('c7', { artifact: 'spec', version: 1 }),
+    comment('c14', { artifact: 'demo-scenarios', version: 1 })] });
+  withFeedback(shape, 'run_earlier');
+  fails(inRunOf(shape, 'spec-writer', WRITER_REPORT), missing('c7', 'spec version 1'));
+  passes(inRunOf(shape, 'spec-writer', listed(WRITER_REPORT, 'c7')));
+  fails(inRunOf(shape, 'scenario-writer', scenarios), missing('c14', 'demo-scenarios version 1'));
+  const triage = fixture();
+  version(triage, 'review-comments', 1, 'review-comments.json', { review_comments: [
+    comment('c7', { artifact: 'spec', version: 1 }),
+    comment('c12', { artifact: 'decision-record', version: 1 })] });
+  withFeedback(triage, 'run-1');
+  passes(inRunOf(triage, 'spec-writer', WRITER_REPORT));
+  // The decision writer has no such start, so its list is checked in that run too.
+  fails(inRunOf(triage, 'decision-writer', decisions), missing('c12', 'decision-record version 1'));
 });
 
 test('report: with more than 7 criteria, the spec writer lists the split item', () => {

@@ -382,9 +382,9 @@ function reportFacts(text, shape) {
 // the registry of the plugin. A report that is not blocked lists each name of notes.names,
 // the role notes of the starts of agent that count for the report, under "Role notes read:",
 // and the notes file of those starts has not changed, as notesLines checks. The rules of
-// registry.lists check the lists of agent.
+// registry.lists check the lists of agent, with run, the key of the run of the report.
 function reportCheck(text, agent, shape, agents = new Set(), stops = [], registry = {},
-  notes = { names: [], changed: [] }, root = null) {
+  notes = { names: [], changed: [] }, root = null, run = null) {
   const size = sizeLine(text, agent, shape);
   const findings = size ? [size] : [];
   const { all, list, end, last } = lastWord(text, shape);
@@ -444,15 +444,15 @@ function reportCheck(text, agent, shape, agents = new Set(), stops = [], registr
     }
   }
   // The rules of the lists of a report that a module adds: each gets the items of its list,
-  // or null when the report has no such list, root, the artifact folder, and listOf, which
-  // returns the items of another list of the report in the same way.
+  // or null when the report has no such list, root, the artifact folder, listOf, which
+  // returns the items of another list of the report in the same way, and run.
   const listOf = (heading) => {
     const at = headingAt(all, heading);
     return at < 0 ? null : listItems(list, at);
   };
   for (const rule of registry.lists || []) {
     if (rule.agent !== agent || !shape.lists.includes(rule.heading)) continue;
-    findings.push(...rule.check(listOf(rule.heading), root, listOf));
+    findings.push(...rule.check(listOf(rule.heading), root, listOf, run));
   }
   for (const field of shape.fields) {
     if (!list.some((line) => line.startsWith(field))) {

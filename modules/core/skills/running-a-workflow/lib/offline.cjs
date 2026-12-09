@@ -122,7 +122,7 @@ function offlineReports(root, folders, home, needed, registry, run) {
         lines = reportCheck(text, agent,
           expected(folders[0], agent, folders, registry.records), agents, registry.stops,
           registry, startNotes(root, run, agent, { file: name, sha256: sha256(text) },
-            true), root);
+            true), root, run);
       }
     } catch (error) {
       if (!(error instanceof Missing)) throw error;
