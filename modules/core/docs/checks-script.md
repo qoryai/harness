@@ -50,7 +50,7 @@ push artifacts, and no call that removes one.
 ## Why trusted-checks.json marks the modules of the stack
 
 The registry loads `workflow-checks.cjs` only from a skill folder whose hash is in
-`trusted-checks.json` (`lib/registry.cjs:118-124`). That list, and no file that qory
+`trusted-checks.json` (`lib/registry.cjs:123-129`). That list, and no file that qory
 writes, decides which modules belong to the stack. These facts, read from qory at
 `0e02282`, are the reasons:
 
