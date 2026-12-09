@@ -12,10 +12,10 @@ runtimes were checked by hand. Paths are relative to `modules/core/`.
   none when `.reports/end.json` records a verdict of the session, such as the escalate that
   end stores at its third failed check (`endedOnVerdict`), and none when the artifact folder
   has a `points.json` other than the one that `left` of `.reports/end.json` marks as left from
-  an earlier step (`endedOnPoints`): the session ended through "Points", also when every end
-  call failed, and the run keeps the verdict of its escalate. Two cases then end with no
-  verdict and no `fault.json`: the session's escalate failed, or the session ran no end and a
-  `points.json` that an earlier step left is not marked yet. Without `qory.outbox`, and when
+  an earlier step or session (`endedOnPoints`): the session ended through "Points", also when
+  every end call failed, and the run keeps the verdict that it recorded. Two cases then end
+  with no verdict and no `fault.json`: the session's verdict command failed, or the session
+  ran no end and a `points.json` that an earlier step or session left is not marked yet. Without `qory.outbox`, and when
   the check cannot start, runs past 170 s or a signal ends it, the session ends with no
   verdict and no `fault.json` too.
 - On Codex, the end check keeps no record of the agents that the session started, so an
