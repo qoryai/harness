@@ -37,10 +37,11 @@ module.exports = (lib) => {
   const COLUMNS = ['Criterion', 'Changes', 'Evidence'];
   // A claim ends with its source: a path and line, such as `src/export.ts:12` or
   // `src/export.ts:12-18`, as its last word, or a row of the matrix, such as "matrix row AC-2".
+  // A source may stand in parentheses, with a full stop after it, as in "(matrix row AC-2).".
   // Both patterns start at a fixed place, so a long claim takes time in proportion to its
   // length.
-  const PATH_LINE = /^\(?`?[^\s`]+:[1-9][0-9]*(?:-[1-9][0-9]*)?`?[.)]?$/;
-  const MATRIX_ROW = /(?:^|\s)\(?matrix row ac-[1-9][0-9]*[.)]?$/i;
+  const PATH_LINE = /^\(?`?[^\s`]+:[1-9][0-9]*(?:-[1-9][0-9]*)?`?\)?\.?$/;
+  const MATRIX_ROW = /(?:^|\s)\(?matrix row ac-[1-9][0-9]*\)?\.?$/i;
   const sourced = (claim) => PATH_LINE.test(claim.split(/\s/).pop()) || MATRIX_ROW.test(claim);
   // The bullets of ## What and why, one of each. The claims of Problem, Approach and Shortcoming
   // need a source. "Not chosen" has none: no line of code shows a way that was not taken.
@@ -54,11 +55,12 @@ module.exports = (lib) => {
   const STATUS_WORDS = { A: ['new'], M: ['changed'], D: ['deleted'], R: ['moved', 'changed'] };
   const ALL_WORDS = ['new', 'changed', 'deleted', 'moved'];
   // The end of a file line that is meant as its source: a last word that is a code span with no
-  // space whose text before its first colon has a slash or a dot, such as `src/export.ts:L12`,
-  // or "matrix row" and one word that starts with ac or a digit. Such a source has the form of
+  // space whose text before its first colon has a slash or a dot, and a digit or an L after
+  // that colon, such as `src/export.ts:L12`, so that `app.config:timeout` is no source, or
+  // "matrix row" and one word that starts with ac or a digit. Such a source has the form of
   // sourced. A line with no such end has no finding here: whether it needs a source, and
   // whether the source shows the change, is the reviewer's.
-  const SOURCE_END = /^\(?`[^\s`:]*[/.][^\s`:]*:[^\s`]*`[.)]?$/;
+  const SOURCE_END = /^\(?`[^\s`:]*[/.][^\s`:]*:[0-9L][^\s`]*`\)?\.?$/;
   const MATRIX_END = /(?:^|\s)\(?matrix row\s+(?:ac|[0-9])\S*$/i;
 
   // text returns the trimmed lines of list that are not blank and not in a code block.

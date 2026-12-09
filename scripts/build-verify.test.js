@@ -2325,6 +2325,7 @@ test('build-plan: a Change is one sentence with no id and no path', () => {
   // its sentence.
   for (const text of ["Change the member's reply. Keep the reply's hours.",
     "Change the members' reply. Keep the users' hours.",
+    "Change the 'reply. Keep the member's hours.",
     'Show the hours until 8 p.m. The reply follows.']) {
     exactly(push(fixture(), 'build-plan', planFile(change(text))), 'Write the Change of d-1 in ' +
       'build-plan.md as one sentence: it has 2.');
@@ -5355,21 +5356,24 @@ test('walkthrough: a source at the end of a file line is a path:line or a matrix
   const end = '`replies/delayed-order.md:3`';
   const ending = (text) => doneWith((md) => md.replace(end, text));
   for (const text of ['`replies/delayed-order.md:L3`', '`replies/delayed-order.md:0`',
-    '`replies/delayed-order.md:3-`', '(matrix row 2)', 'matrix row AC']) {
+    '`replies/delayed-order.md:3-`', '(`replies/delayed-order.md:L3`).', '(matrix row 2)',
+    'matrix row AC']) {
     for (const mode of [check, push]) {
       fails(mode(withList(), 'walkthrough', ending(text)),
         /^End the line of "replies\/delayed-order\.md" in walkthrough\.md with a path:line or a matrix row\. The line is /);
     }
   }
   for (const text of ['`replies/delayed-order.md:3-4`', '`replies/delayed-order.md:3`.',
-    '(matrix row AC-1)', 'matrix row AC-1.']) {
+    '(matrix row AC-1)', 'matrix row AC-1.', '(matrix row AC-1).',
+    '(`replies/delayed-order.md:3`).']) {
     passes(check(withList(), 'walkthrough', ending(text)), 'walkthrough');
   }
   // A line with no source, or one that ends with a code span with no colon, has no finding:
   // whether it needs a source is the reviewer's.
   passes(check(withList(), 'walkthrough', ending('')), 'walkthrough');
   for (const text of ['`HOURS`', 'returns `:ok`.', 'moves it to `Billing::Export`',
-    'links `https://help.example.com/hours`', 'adds a matrix row', 'sorts matrix row cells']) {
+    'links `https://help.example.com/hours`', 'adds a matrix row', 'sorts matrix row cells',
+    'sets `app.config:timeout`', 'sets `app.config:timeout`.']) {
     passes(check(withList(), 'walkthrough', ending(text)), 'walkthrough');
   }
 });
