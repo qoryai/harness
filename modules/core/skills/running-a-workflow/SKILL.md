@@ -569,11 +569,11 @@ In a run, the text you end the session with is the run's result on the Run page,
 case of this skill ends the run. Write only the lines that the case lists, as short as they
 can be, and add no sentence of your own: no summary of the run, no list of findings and no
 cause. State only what the output of your commands and the agents' reports show: count no
-file and name no cause that they do not show. Write no word that the member cannot act on,
-such as "the writer", "the reviewer", "a start", "the lock", "escalate", the version of a
-verdict, or the name or state of a step as a record of the run lists it: name a step in
-plain words, as "Points" lists. Write no claim about what people, a later round or a change
-needs or will do.
+file and name no cause that they do not show. In a part that you write, write no word that
+the member cannot act on, such as "the writer", "the reviewer", "a start", "the lock",
+"escalate", the version of a verdict, or the name or state of a step as a record of the run
+lists it: name a step in plain words, as "Points" lists. A line that a skill lists keeps its
+words. Write no claim about what people, a later round or a change needs or will do.
 
 Under a higher workflow, record no verdict. Return to that workflow's skill a report of at
 most 150 words: what you pushed, what changed, and any line that ended the run. Report an

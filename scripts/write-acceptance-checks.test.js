@@ -1678,8 +1678,9 @@ test('check-reviewer refuses a command or check that uses a file outside the loc
     '1. Quote: "require(\'./helpers/orders.cjs\')"\n' +
     '   Problem: The check of AC-1 imports a helper that the lock does not list under support.\n' +
     '   Fix: The draft lists the helper under support.\n' +
-    '   Point: The acceptance check of the line count reads a helper file that the lock does not ' +
-    'protect.\n   Marks: writer, no direction, break\n\nchanges-needed\n';
+    '   Point: The acceptance checks leave out a helper file that the check of the line count ' +
+    'reads, so the build can change that file.\n   Marks: writer, no direction, break\n\n' +
+    'changes-needed\n';
   const result = call('report', 'check-reviewer', report(w, 'check-reviewer-1', finding));
   assert.equal(result.status, 0, result.out);
 });
@@ -2013,9 +2014,9 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
   // A later start of the writer lists only its files, and "Changed paths:" has each change
   // since the start commit, so the reviewer reads the "Files:" of every report of the writer.
   says(order, 'the writer\'s newest report, unchanged, under "Writer reports:" the path of ' +
-    'each report file of the writer in this run, ' +
-    '`<folder>/.reports/acceptance-check-writer-<n>.md`, and the two outputs under "Changed ' +
-    'paths:", with no other change');
+    'each report file of the writer in this run, `<folder>/.reports/<agent>-<n>.md`, where ' +
+    '`<agent>` is as step 9 lists it, and the two outputs under "Changed paths:", with no ' +
+    'other change');
   says(oneLine(skill('checking-acceptance-checks')), 'run in the working folder before each ' +
     'review, with no line of a path under `.qory/`.');
   const reviewer = agent('check-reviewer');
@@ -2047,10 +2048,10 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
     'writer in this run');
   // Verify's second run keeps each file of a Files cell (acceptance-lock.cjs, manifestOf):
   // the reviewer gets the rule, so no finding rests on a put-back of such a file.
-  says(checking, 'In the copy, each file in the folder of a locked file that the build adds or ' +
-    'changes is put back as on its base commit, unless a Files cell of the build plan names ' +
-    'it or holds it as a folder. Each file that a Files cell names or holds, and each file ' +
-    'outside the folders of the locked files, keeps the change of the build.');
+  says(checking, 'In the copy, each file that the build adds or changes in the folder of a ' +
+    'locked file, or below it, is put back as on its base commit, unless it is locked or a ' +
+    'Files cell of the build plan names it or holds it as a folder. Each file that a Files ' +
+    'cell names or holds, and each file outside those folders, keeps the change of the build.');
   says(checking, 'is a finding marked `writer`, `no direction` and `break`');
   // What break means in this review.
   says(checking, 'In this review, the mark `break` on every finding means that the run must ' +

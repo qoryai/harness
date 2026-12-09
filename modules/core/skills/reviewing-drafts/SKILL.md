@@ -109,8 +109,8 @@ Each finding contains:
 - Fix: what must hold, stated so that the run can check it. Propose no replacement text.
 - Point: one sentence that a member reads when the run ends with the finding left: what the
   draft still lacks or gets wrong, or what only a person can settle, such as "The draft does
-  not state which customers see the new price." The run copies it, unchanged, as the text of
-  the finding's point. Write it by the section "Sentence rules" of `simple-communication`,
+  not state which customers see the new price." The run copies it as the text of the
+  finding's point. Write it by the section "Sentence rules" of `simple-communication`,
   on one line of at most 500 characters, as plain text that ends with a full stop. The
   member knows the work item and its outputs, not how the run works. Name each output and
   each step of the run in plain words, such as "the questions" or "the review of the

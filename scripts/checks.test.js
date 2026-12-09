@@ -12350,8 +12350,12 @@ test('The end: the result on the Run page claims only what the records show', ()
   assert.ok(end.includes('Write only the lines that the case lists, as short as they can be, ' +
     'and add no sentence of your own: no summary of the run, no list of findings and no ' +
     'cause.'));
-  assert.ok(end.includes('Write no word that the member cannot act on, such as "the writer", ' +
-    '"the reviewer", "a start", "the lock", "escalate", the version of a verdict'));
+  assert.ok(end.includes('In a part that you write, write no word that the member cannot act ' +
+    'on, such as "the writer", "the reviewer", "a start", "the lock", "escalate", the version ' +
+    'of a verdict'));
+  // A fixed line of a skill, such as "The <agent> did not start on <runtime>, which starts no
+  // agents.", keeps its words.
+  assert.ok(end.includes('A line that a skill lists keeps its words.'));
   assert.ok(end.includes('Write no claim about what people, a later round or a change needs ' +
     'or will do.'));
   // A reviewer's Point: line becomes the text of a point, so it gets the same rule.

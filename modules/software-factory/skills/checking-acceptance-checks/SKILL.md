@@ -104,10 +104,11 @@ while the finding is left, not what `reviewing-drafts` defines for it.
     nobody asked for is a finding.
 
 Verify runs each locked check a second time, in a copy of the checkout. In the copy, each
-file in the folder of a locked file that the build adds or changes is put back as on its base
-commit, unless a Files cell of the build plan names it or holds it as a folder. Each file
-that a Files cell names or holds, and each file outside the folders of the locked files,
-keeps the change of the build. So no finding rests on a put-back of such a file.
+file that the build adds or changes in the folder of a locked file, or below it, is put back
+as on its base commit, unless it is locked or a Files cell of the build plan names it or
+holds it as a folder. Each file that a Files cell names or holds, and each file outside
+those folders, keeps the change of the build. So no finding rests on a put-back of such a
+file.
 
 ## Check list
 
