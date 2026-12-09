@@ -27,8 +27,8 @@ as a file, not through its folder, stays as the change has it: a cell of the `bu
 version that `build_plan` of the lock records, not of a newer plan. `run locked
 --second-run` judges those results, and a check whose result differs between the two runs
 is a finding that reaches Build through the matrix. The second run does not cover a folder
-above, a folder beside a check folder, a file that the build plan names, or a skip mark.
-This review reads those.
+above, a folder beside a check folder, a file whose only use is the tests in any other
+folder, a file that the build plan names, or a skip mark. This review reads those.
 
 ## What the review reads
 
@@ -119,9 +119,9 @@ another area is left out: its reviewer writes it.
    lockfile; when it lies below a folder of `folders_above` other than `.`, such as a mocks
    or a support folder beside a check folder; or when its only use is the tests, in any
    other folder, such as a `helpers` folder at the top folder beside the folder of the
-   checks. The lock leaves a file of a test tool free, and `files` lists none of the other
-   two kinds. Such a file is a finding when its change can change the result of a locked
-   check.
+   checks. The lock leaves a file of a test tool of the start commit free, and `files` lists
+   none of the other two kinds. Such a file is a finding when its change can change the
+   result of a locked check.
 4. For each other changed path that the lock does not list, find out whether a locked check
    uses it. A locked command runs it, or a locked file, or a file that one of those imports
    or loads, reads it. Trace the command and the imports with Grep in the copy, and in the

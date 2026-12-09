@@ -90,10 +90,10 @@ fixture or another support file of the tests that exists, list that file as a fi
 such as `tests/mocks/orders.ts`, not only its folder, and put the folder for new helpers
 beside it, such as `tests/support/`, not above it, such as `tests/`. The acceptance lock
 holds each helper or fixture of the start commit that a check uses and that no file cell
-names, also below a folder cell, so no step can change it. The lock holds no file that a
-file cell names, and no file of a test tool, such as a config of the test runner, a
-dependency list or a lockfile, whatever the Files list. A step may change such a file, and
-the tamper review of Verify reads the change.
+names, also below a folder cell, so no step can change it. The lock holds no file of the
+start commit that a file cell names or that is a file of a test tool, such as a config of
+the test runner, a dependency list or a lockfile, whatever the Files list. A step may change
+such a file, and the tamper review of Verify reads the change.
 
 ## A change to the build plan
 
