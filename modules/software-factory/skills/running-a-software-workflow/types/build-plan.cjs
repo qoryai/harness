@@ -343,8 +343,12 @@ module.exports = (lib) => {
   }
 
   // The words of a Change whose full stop ends a sentence only before a capital letter, as in
-  // "the hours, the labels, etc. in the reply".
-  const CHANGE_SENTENCES = { unlessCapital: new Set(['etc']) };
+  // "the hours, the labels, etc. in the reply" or "from 8 a.m. to 8 p.m. on each day".
+  const CHANGE_SENTENCES = { unlessCapital: new Set(['etc', 'a.m', 'p.m', 'vs', 'approx']) };
+  // A text in quotes of a Change: in double quotes, or in single quotes that start a word and
+  // end one, so that the apostrophe of "the member's reply" opens no text.
+  const QUOTED = new RegExp('"[^"\\n]*"|\u201c[^\u201d\\n]*\u201d|(?<![\\p{L}\\p{N}])' +
+    "(?:'[^'\\n]*'|\u2018[^\u2019\\n]*\u2019)(?![\\p{L}\\p{N}])", 'gu');
 
   // pathWord returns word with no backtick, quote or bracket around it, no mark that ends a
   // sentence after it, no 's after it and no line number, such as :4 or :4-9, after it.
@@ -359,8 +363,9 @@ module.exports = (lib) => {
   }
 
   // changeCells finds a Change of a row of own, the rows that written returns, that is not one
-  // sentence, or that has an id of the plan or a path: a member reads it. A text in double
-  // quotes counts as one word, so that a full stop in it ends no sentence. A path counts as one
+  // sentence, or that has an id of the plan or a path: a member reads it. A text in quotes,
+  // as QUOTED reads it, counts as one word, so that a full stop in it ends no sentence. A path
+  // counts as one
   // word, as pathWord reads it. A word is a path when a Files cell has it with a / or a ., when
   // it is the name of a file of a Files cell and has a ., and when it has a / and its last part
   // has an extension, a . with a letter after it. Whether the Change is in plain words stays
@@ -375,8 +380,7 @@ module.exports = (lib) => {
     rows.forEach((row, place) => {
       if (!own.has(row)) return;
       const { name, more } = nameOf(row.id, place);
-      const count = sentences(row.change.replace(/"[^"\n]*"|\u201c[^\u201d\n]*\u201d/g, 'quote'),
-        CHANGE_SENTENCES);
+      const count = sentences(row.change.replace(QUOTED, 'quote'), CHANGE_SENTENCES);
       if (count !== 1) {
         run.find(`Write the Change of ${name} in ${FILE} as one sentence: it has ${count}.` +
           more);

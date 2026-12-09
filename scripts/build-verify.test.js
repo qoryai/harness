@@ -2311,8 +2311,24 @@ test('build-plan: a Change is one sentence with no id and no path', () => {
   'Change the hours and/or the days in the saved reply.']) {
     passes(push(fixture(), 'build-plan', planFile(change(text))), 'build-plan');
   }
+  // So do a time of day, vs. and approx. before a word that is not capitalized, and a full
+  // stop in a text in single quotes.
+  for (const text of ['Show the hours from 8 a.m. to 8 p.m. in the saved reply.',
+    'Show the weekend hours vs. the weekday hours in the saved reply.',
+    'Show approx. two hours as the wait in the saved reply.',
+    "Answer 'Go.' in the saved reply.", 'Answer \u2018Go. Now.\u2019 in the saved reply.']) {
+    passes(push(fixture(), 'build-plan', planFile(change(text))), 'build-plan');
+  }
   exactly(push(fixture(), 'build-plan', planFile(change('Change the hours, the days, etc. ' +
     'The reply follows.'))), 'Write the Change of d-1 in build-plan.md as one sentence: it has 2.');
+  // An apostrophe opens no text in quotes, and a time of day before a capital letter ends
+  // its sentence.
+  for (const text of ["Change the member's reply. Keep the reply's hours.",
+    "Change the members' reply. Keep the users' hours.",
+    'Show the hours until 8 p.m. The reply follows.']) {
+    exactly(push(fixture(), 'build-plan', planFile(change(text))), 'Write the Change of d-1 in ' +
+      'build-plan.md as one sentence: it has 2.');
+  }
   // A path with a line number or 's after it, and a path with a / and an extension that no
   // Files cell has, are paths too.
   for (const [text, named] of [['Change the hours at delayed-order.md:4.', 'delayed-order.md'],
