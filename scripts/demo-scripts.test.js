@@ -445,11 +445,12 @@ test('a composed harness has a row in roles.json for each role of one agent', ()
     'agents/spec-author': 'spec-writer from provides software-factory',
     'agents/planner': 'build-planner from provides software-factory',
     'agents/check-writer': 'acceptance-check-writer from provides software-factory',
+    'agents/check-review': 'check-reviewer from provides software-factory',
     'agents/developer': 'software-developer from base',
     'agents/debugger': 'software-debugger from base',
     'agents/demo-author': 'browser-demo-author from provides browser-screens',
   });
-  assert.equal(rows.length, 10);
+  assert.equal(rows.length, 11);
 });
 
 // A workflow starts the agent of a role under dontAsk, so each agent that a row of roles.json
@@ -503,6 +504,7 @@ test('a composed harness takes the stack\'s agents, or the one that a module pro
     'agents/spec-author': 'spec-writer from provides software-factory',
     'agents/planner': 'build-planner from provides software-factory',
     'agents/check-writer': 'acceptance-check-writer from provides software-factory',
+    'agents/check-review': 'check-reviewer from provides software-factory',
     'agents/developer': 'software-developer from base',
     'agents/debugger': 'software-debugger from base',
     'agents/demo-author': 'browser-demo-author from provides browser-screens',

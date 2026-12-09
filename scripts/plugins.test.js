@@ -210,7 +210,7 @@ test('a compose with the nine modules has 7 reviewers and 12 role notes', () => 
     '**/middleware.ts', '**/next.config.*', '**/env.ts']);
   const notes = readJson(path.join(home(), 'role-notes.json')).notes;
   const roles = (...names) => names.map((name) => `agents/${name}`);
-  const all = roles('developer', 'debugger', 'check-writer', 'reviewers');
+  const all = roles('developer', 'debugger', 'check-writer', 'check-review', 'reviewers');
   // The writers and the reviewer of a proposal and the writer of a spec get the notes on the
   // packages that move together.
   const drafts = roles('proposal-author', 'proposal-review', 'spec-author');

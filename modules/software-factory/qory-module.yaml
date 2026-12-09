@@ -37,7 +37,8 @@ description: >-
   plan-reviewer; the workflow-write-acceptance-checks skill, which orchestrates one ticket's
   acceptance checks and their lock; the skills writing-acceptance-checks and
   checking-acceptance-checks; the agents acceptance-check-writer, which fills the role
-  check-writer, and check-reviewer; the workflow-review-changes skill, the review session of
+  check-writer, and check-reviewer, which fills the role check-review; the
+  workflow-review-changes skill, the review session of
   one ticket's Build run, which starts the reviewers as its agents and prints the findings
   that are open after the round, while qory posts their reports and sends the verdict, passed
   or changes-requested; the skills checking-code, checking-tests, checking-acceptance and
@@ -91,7 +92,9 @@ provides:
     proposal-review: proposal-reviewer
     spec-author: spec-writer
     planner: build-planner
+    # The reviewer of the checks fills a role, so that it gets the role notes of the writer.
     check-writer: acceptance-check-writer
+    check-review: check-reviewer
     # code-reviewer, test-reviewer and acceptance-reviewer have no paths key, so each counts
     # for every change. shortcut: the paths of the other three match path names and case,
     # read no file and cannot leave one out, so a text file in a listed folder starts a

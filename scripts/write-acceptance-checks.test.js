@@ -1923,13 +1923,18 @@ test('the writer and the reviewer take no report of an earlier session as eviden
 });
 
 // notes takes the role notes of the first paths first, so the checks come first in the file.
-test('the files of the writer list the check paths first, for their role notes', () => {
+test('the writer and the reviewer get the role notes of the check paths first', () => {
   const order = oneLine(section(WORKFLOW, 'The order of the run'));
   says(order, 'Write the check paths of step 2, then its other Files, to ' +
     '`<folder>/.notes/acceptance-check-writer-files.txt`');
   says(order, 'the role notes of the checks come first.');
   says(order, 'Write to `acceptance-check-writer-files.txt` only the check paths, then the ' +
     'Files, of the rows that list a criterion of "Checks to write:".');
+  // The reviewer fills a role that the role notes of the checks list, and gets them.
+  says(order, 'Run `notes` for the reviewer with `--files ' +
+    '<folder>/.notes/acceptance-check-writer-files.txt`, as "Notes in a start" of ' +
+    '`running-a-workflow` lists, so that it gets the role notes of the checks.');
+  assert.match(read(SOFTWARE, 'qory-module.yaml'), /\n {4}check-review: check-reviewer\n/);
 });
 
 // ---- The reports of the agents -------------------------------------------------------------

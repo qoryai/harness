@@ -136,6 +136,9 @@ run whose input file has no `target`.
    listed file, such as "Write acceptance-lock.json as valid JSON." or `Write
    "tests/orders.check.cjs", then end the step again.`, do with it as step 8 lists for a
    line of `lock`.
+   Run `notes` for the reviewer with `--files
+   <folder>/.notes/acceptance-check-writer-files.txt`, as "Notes in a start" of
+   `running-a-workflow` lists, so that it gets the role notes of the checks.
    Start ${qory:agents/check-reviewer} with the input file's path, the artifact folder, the
    line "Working folder: read", the run's number, the notes, the path of the report file,
    the writer's newest report, unchanged, and the two outputs under "Changed paths:",
