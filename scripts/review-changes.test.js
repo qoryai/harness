@@ -237,9 +237,9 @@ test('the session runs screens and passes its lines to the acceptance reviewer, 
 
 test('the session passes the acceptance lock to the test reviewer, which judges each changed ' +
   'test file against the locked checks', () => {
-  // The session takes the lock as implement-changes does, from the pulled folder: Build's
-  // launch snapshot has the approved version of a type that is no plan type, so it has no
-  // lock that Build wrote. A withdrawal is no lock.
+  // The session takes the lock from the pulled folder, as implement-changes does, and also
+  // leaves out a withdrawal, which is no lock. Build's launch snapshot has only the approved
+  // version of a type that is no plan type, so it has no lock that Build wrote.
   const reviewers = section(WORKFLOW, 'The reviewers');
   inOrder(reviewers, '`<lock>` is the acceptance lock of the change: `test-reviewer` judges ' +
     'the changes to the tests against its checks.',
@@ -265,7 +265,7 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
     'neither the diff nor the copy has its files.',
     'Read `<start>/acceptance-criteria/<name>/v<N>/acceptance-criteria.json`.',
     'The criterion of a locked check is the entry of `criteria` whose `id` is the check\'s ' +
-    '`criterion`.',
+    '`criterion`. Leave out a check whose criterion has no such entry, or one with `removed`',
     'When your prompt has the path of the lock, and the lock or the acceptance criteria ' +
     'cannot be read, stop and write no file.');
   const reviewer = agent('test-reviewer');

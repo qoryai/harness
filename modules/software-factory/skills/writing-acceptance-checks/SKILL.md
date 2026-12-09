@@ -141,7 +141,7 @@ holds: a folder cell covers every file in it. The lock keeps its SHA-256, so no 
 can change it. Code under test is no support file: the build changes it.
 
 Leave two kinds of file of the start commit out of `support`, because the build may change
-them, and the tamper review of Verify reads their change:
+them, and Build's review and the tamper review of Verify read their change:
 
 - A file of a test tool: a config of the test runner, a dependency list such as
   `package.json`, or a lockfile such as `pnpm-lock.yaml`, whether or not a Files cell names

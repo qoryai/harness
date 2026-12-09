@@ -48,7 +48,7 @@ In Build, `review-changes` passes `test-reviewer` the path of the newest accepta
 counts (`skills/workflow-review-changes/SKILL.md:210-218`). The review takes each helper,
 fixture, setup file and config of the test runner that the change adds, changes or deletes
 and that a locked check runs or reads. It judges whether the check still proves its
-criterion (`skills/checking-tests/SKILL.md:28-53`, `:94-105`). A dependency list or a
+criterion (`skills/checking-tests/SKILL.md:28-56`, `:97-108`). A dependency list or a
 lockfile is no test file there. The review reads the diff and the copy of the run's
 repository only, so it judges no check of a further repository.
 

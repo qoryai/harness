@@ -27,7 +27,8 @@ Each value is one of "The values of the review" of `judging-findings`.
 
 The review also reads the acceptance lock and the acceptance criteria, when the session of
 `review-changes` passes the path of the lock in your prompt, after the path of the input
-file. That path is the one thing that you read from your prompt besides the input file.
+file. That path is the one thing that you read from your prompt besides the path of the
+input file.
 With no such path, no check is locked, and step 7 has nothing to judge.
 
 - The lock: each entry of `checks` in it is a locked check, written before the change to
@@ -44,7 +45,9 @@ With no such path, no check is locked, and step 7 has nothing to judge.
   else the one entry left. `<N>` is its `newest_version`, and `<name>` is its `name`, or
   `main` when the `name` is missing or empty. Read
   `<start>/acceptance-criteria/<name>/v<N>/acceptance-criteria.json`. The criterion of a
-  locked check is the entry of `criteria` whose `id` is the check's `criterion`.
+  locked check is the entry of `criteria` whose `id` is the check's `criterion`. Leave out a
+  check whose criterion has no such entry, or one with `removed`: the change has no
+  criterion for it to prove.
 
 When your prompt has the path of the lock, and the lock or the acceptance criteria cannot be
 read, stop and write no file. They cannot be read when `qory.start_artifacts` is missing, a
