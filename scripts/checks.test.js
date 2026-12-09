@@ -7810,8 +7810,7 @@ test('a draft that still fails its check after two writer starts starts no revie
     'questions. The questions reviewer starts only on questions whose `check` exits with 0'));
   assert.ok(explore.split('## Failures')[1].split('## ')[0].includes('The questions still ' +
     'fail their check before a review after the questions writer\'s second start, as the ' +
-    'section "Checks" lists: "The run could not make its questions pass their checks, so it ' +
-    'pushed no proposal."'));
+    'section "Checks" lists: "No proposal: the questions could not be written."'));
   const shape = read('software-factory/skills/workflow-shape-a-ticket/SKILL.md');
   assert.ok(shape.includes('With such an item, start no `shape-reviewer`: do step 3 for only ' +
     'the workflows with a pending item, then this step again. When no `check` printed a line, ' +

@@ -313,8 +313,7 @@ work item waits for a member, who can start the run again.
   writer's second start, as the section "Checks" lists: "The run could not make its proposal
   pass its checks, so it pushed no proposal."
 - The questions still fail their check before a review after the questions writer's second
-  start, as the section "Checks" lists: "The run could not make its questions pass their
-  checks, so it pushed no proposal."
+  start, as the section "Checks" lists: "No proposal: the questions could not be written."
 - The checks script exits with 2 or 3, cannot run or is refused: "The run stopped at <the
   step>, because <the cause>." The step is the step of this skill that ran the script, in
   plain words, such as "the check of the proposal before its review". The cause is "the
