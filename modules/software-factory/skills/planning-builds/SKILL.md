@@ -92,7 +92,8 @@ or fixture of the start commit that a check uses and that no Files cell names or
 no step can change it. The lock holds no file of the start commit that a Files cell names
 or holds, or that is a file of a test tool, such as a config of the test runner, a
 dependency list or a lockfile, whatever the Files list, unless the newest lock holds it. A
-step may change such a file, and the tamper review of Verify reads the change.
+step may change such a file, and Build's review and the tamper review of Verify read the
+change.
 
 ## A change to the build plan
 

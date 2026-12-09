@@ -64,7 +64,7 @@ not a reviewer. The tool guard lets a reviewer write only `<reports>/<agent>.jso
      with the first line that `built` printed, the point.
    - With 2 or 3, end as "Failures" lists for the checks script.
 4. Do "The ledger check".
-5. Do "The reviewers", then "The round".
+5. Do "The lock", then "The reviewers", then "The round".
 
 Run no `lock --verify` in this session: the verb reads the checkout of the work with git,
 and the session has a copy of the commit with no git folder.
@@ -151,6 +151,23 @@ Then decide, in this order, and go no further when a case ends the run:
   the words of each point to their first 8 words and "...", then leave out the last item
   and end with "and <m> more", where `<m>` counts the items left out.
 
+## The lock
+
+`test-reviewer` judges the changes to the tests against the checks of the acceptance lock and
+the criteria that the lock proves. Read the files with the file tool of your runtime.
+
+1. Take `<L>`, the largest `number` of the versions of `acceptance-lock` in
+   `<folder>/index.json` with no `cancelled` and no `withdrawn` set to `true`. With no such
+   version, no check is locked: there is no `<lock>` and no `<criteria>`, and you are done.
+2. `<lock>` is `<folder>/acceptance-lock/main/v<L>/acceptance-lock.json`. When it does not
+   exist, is no JSON or has no whole number `criteria.version`, end as "Failures" lists,
+   with "The review didn't start: the locked checks couldn't be read."
+3. `<V>` is `criteria.version` of `<lock>`, and `<criteria>` is
+   `<folder>/acceptance-criteria/main/v<V>/acceptance-criteria.json`. When it does not
+   exist, run `<qory> artifact pull acceptance-criteria --version <V>`. When the pull exits
+   with a status other than 0, or the file still does not exist, end as "Failures" lists,
+   with "The review didn't start: the acceptance criteria couldn't be read."
+
 ## The reviewers
 
 The reviewers are the members of the group role `reviewers`. ${qory:agents/code-reviewer},
@@ -187,7 +204,8 @@ each other member starts only when a path of the change matches its paths.
    judges them from the diff. With 0 or 1, keep each line that starts with `needs a
    demo criterion for a screen change: ` or `Check the review for screen changes: `, and
    pass those lines, unchanged, to `acceptance-reviewer` after the path of the input file
-   when step 3 starts it: they are the one thing that a reviewer gets besides that path.
+   when step 3 starts it: they are the one thing that `acceptance-reviewer` gets besides
+   that path.
    With 2 or 3, end as "Failures" lists for the checks script. With 1 and no such line,
    end as "Points" lists, with "The run stopped at the check of the screen changes, because
    its format checks could not load."
@@ -207,7 +225,9 @@ as `<name>`. When `starts` exits with 1, start no reviewer for that name: its mi
 counts in "The round".
 
 Pass each reviewer the path of the input file, `<inputs>`, and nothing else, except the
-lines of step 2, which `acceptance-reviewer` gets after that path. Each reviewer
+lines of step 2, which `acceptance-reviewer` gets after that path, and `<lock>` and
+`<criteria>` of "The lock", which `test-reviewer` gets after that path, in that order, when
+they exist. Each reviewer
 reads every value of the review from `qory.review_session` of the input file, which qory
 writes: the commit, the diff, the earlier findings, `<reports>` and `<suite>`. It writes
 `<reports>/<agent>.json`, such as `<reports>/code-reviewer.json`. Read no report of a
@@ -240,7 +260,8 @@ the same lines, and the run ends with no verdict.
 ## Failures
 
 A checks script exit of 2, 3 or 4, a skill that does not load, an input file with no review
-session, a diff that cannot be read and a build plan that cannot be read end the run as
-"Failures" of `running-a-workflow` lists. For a build plan that cannot be read, use "The
-review of the change did not start, because the build plan could not be read." The session
-runs no ledger step, so it runs no `step begin` and no `step end`.
+session, a diff that cannot be read, a build plan that cannot be read, and a lock or its
+criteria that cannot be read end the run as "Failures" of `running-a-workflow` lists. For a
+build plan that cannot be read, use "The review of the change did not start, because the
+build plan could not be read." The session runs no ledger step, so it runs no `step begin`
+and no `step end`.
