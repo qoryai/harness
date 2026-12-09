@@ -151,6 +151,12 @@ An agent whose front matter has a `writes` key, such as `writes: walkthrough.md`
 `walkthrough-writer`, writes only the files that the key lists, each a path below the
 artifact folder of the run. The tool guard denies the agent a write of any other file.
 
+Each agent writes its report to the file `.reports/<agent>-<n>.md` of the artifact folder
+whose path the session gives it at each start. On Claude Code and Codex, the tool guard
+lets only that agent write the file. A read-only agent, such as `spec-reviewer` or
+`code-explorer`, lists Write in its `tools` key and has `writes: []`, so its report file is
+the one file that it writes. The step limit counts no step of such an agent.
+
 ## References to other entries
 
 When a document starts or loads another composed entry, write a reference:

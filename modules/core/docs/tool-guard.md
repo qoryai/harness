@@ -12,8 +12,15 @@ and `node -e 0` took 27.4 ms.
 
 ## What the guard does not cover
 
-- On Gemini CLI, Cursor and Copilot CLI, no guard protects `.step-reports`, so any agent can
-  write a report there.
+- On Gemini CLI, Cursor and Copilot CLI, no guard protects `.step-reports` or the report
+  files `.reports/<agent>-<n>.md`, so the session and any agent can write a report there.
+  qory writes no `tools` key into an agent file for Gemini CLI and Cursor. On Copilot CLI,
+  an agent that lists Write for its report file, such as `spec-reviewer`, can write any file.
+- An agent can write its report file again after the report check, or write the file of
+  another start, such as `spec-reviewer-1.md` in place of `spec-reviewer-2.md`. The end
+  check then finds a report that changed after its check, or a newest report with no check.
+- The report check reads the report file, not the text that the agent returns. The agent
+  writes the text that it returns, but no check compares the two.
 - A tool of an MCP server that writes files passes without a check. Verify's
   `lock --verify --version <N>` still keeps the lock for its writes.
 - No guard records which agent wrote a report, on any runtime. A report needs no such

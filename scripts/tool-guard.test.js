@@ -2326,6 +2326,33 @@ test('the step limit leaves out a reviewer of a step on Claude Code, with its on
   // Write alone does not exempt another reviewer, such as one of a change.
   write('code-reviewer', 'Read, Grep, Glob, Skill, Write');
   assert.equal(limited('harness:code-reviewer', 'claude'), steps.REASON);
+  // The scope of the guard exempts it: a writes key that lists no file leaves the agent its
+  // report file only, and one that lists a file does not.
+  const scoped = (writes) => fs.writeFileSync(path.join(agents, 'code-explorer.md'),
+    '---\nname: code-explorer\ndescription: An agent of the tests.\n' +
+    `tools: Read, Grep, Glob, Skill, Write\n${writes}---\n\nText.\n`);
+  for (const writes of ['writes: []\n', 'writes:\n']) {
+    scoped(writes);
+    assert.equal(limited('harness:code-explorer', 'claude'), null, writes);
+    assert.equal(steps.reportOnly(home, 'code-explorer'), true, writes);
+  }
+  scoped('writes: notes.md\n');
+  assert.equal(limited('harness:code-explorer', 'claude'), steps.REASON);
+  assert.equal(steps.reportOnly(home, 'code-explorer'), false);
+  // Each read-only agent of this repository that lists Write.
+  let checked = 0;
+  for (const module of ['core', 'harness-authoring', 'software-factory']) {
+    for (const file of fs.readdirSync(path.join(MODULES, module, 'agents'))) {
+      const text = fs.readFileSync(path.join(MODULES, module, 'agents', file), 'utf8');
+      if (!/\nwrites: \[\]\n/.test(text)) continue;
+      const name = file.replace(/\.md$/, '');
+      fs.writeFileSync(path.join(agents, file), text);
+      assert.equal(limited(`harness:${name}`, 'claude'), null, name);
+      assert.match(text, /\ntools: .*\bWrite\b/, name);
+      checked += 1;
+    }
+  }
+  assert.equal(checked, 12);
 });
 
 test('on Claude Code, an agent that wrote nothing in 12 steps may only write', () => {
@@ -7326,8 +7353,12 @@ test('a reviewer of a step writes only its report, named by a SHA-256', () => {
       path.join(reports, STEP_FILE), path.join(reports, 'spec-reviewer', STEP_FILE),
       path.join(reports, other, STEP_FILE), path.join(WORK, STEP_DIR, name, STEP_FILE),
       `${dir}/../${name}/${STEP_FILE}`, path.join(runFolder, 'build-plan.md'),
-      path.join(WORK, 'src/reply.ts'), path.join(runFolder, '.reports', `${name}-1.md`)]) {
+      path.join(WORK, 'src/reply.ts')]) {
       for (const input of both(target)) firstLine(call(input), STEP_ONLY);
+    }
+    // Its text report, as every agent writes its report file.
+    for (const input of both(path.join(runFolder, '.reports', `${name}-1.md`))) {
+      assert.equal(call(input), null);
     }
     firstLine(call(writeAs(path.join(runFolder, '.reports', name, STEP_FILE), type)),
       'Write no file under .reports/');
@@ -7354,6 +7385,97 @@ test('a reviewer of a step writes only its report, named by a SHA-256', () => {
     fs.rmSync(dir);
   }
 });
+
+// The first line of the deny of a write of a report file that is not the agent's own.
+const REPORT_KEPT = 'Write only your own report file, .reports/<your name>-<n>.md, with Write.';
+// The first line of the deny of another write of an agent whose writes key lists no file.
+const REPORT_ONLY = 'Write only your report file, .reports/<your name>-<n>.md, with Write.';
+
+// reportSetup returns stepSetup with the agent file of a read-only agent, code-explorer, whose
+// writes key lists no file, and a Codex role file of it and of a writer.
+function reportSetup() {
+  const setup = stepSetup();
+  const agents = path.join(setup.home, 'modules', 'extra', 'agents');
+  fs.mkdirSync(agents, { recursive: true });
+  fs.writeFileSync(path.join(agents, 'code-explorer.md'), '---\nname: code-explorer\n' +
+    'description: An agent of the tests.\ntools: Read, Grep, Glob, Skill, Write\nwrites: []\n' +
+    '---\n\nText.\n');
+  for (const name of ['code-explorer', 'questions-writer']) {
+    fs.writeFileSync(path.join(setup.home, 'codex', 'agents', `${name}.toml`),
+      `name = "${name}"\n`);
+  }
+  return setup;
+}
+
+test('each agent writes its own report file in .reports, and no other call writes one', () => {
+  const { runFolder, call } = reportSetup();
+  const reports = path.join(runFolder, '.reports');
+  // A reviewer, an agent whose writes key lists no file, and a writer.
+  for (const name of ['spec-reviewer', 'code-explorer', 'questions-writer']) {
+    const type = `harness:${name}`;
+    const file = path.join(reports, `${name}-1.md`);
+    const both = (target) => [writeAs(target, type), codex('apply_patch',
+      { command: add(target) }, name)];
+    for (const input of both(file)) assert.equal(call(input), null, name);
+    // A report that exists is written again, also by a relative path, and the next report.
+    fs.mkdirSync(reports, { recursive: true });
+    fs.writeFileSync(file, 'clean\n');
+    for (const input of both(file)) assert.equal(call(input), null, name);
+    assert.equal(call({ ...writeAs(`${name}-1.md`, type), cwd: reports }), null, name);
+    for (const input of both(path.join(reports, `${name}-12.md`))) {
+      assert.equal(call(input), null, name);
+    }
+    // The report of another agent, an edit of its own, and a path through a .. part.
+    for (const target of [path.join(reports, 'shape-reviewer-1.md'),
+      path.join(reports, `x${name}-1.md`), path.join(reports, `${name.toUpperCase()}-1.md`)]) {
+      for (const input of both(target)) firstLine(call(input), REPORT_KEPT);
+    }
+    firstLine(call(claude('Edit', { file_path: file, old_string: 'c', new_string: 'd' }, type)),
+      REPORT_KEPT);
+    assert.equal(typeof call(writeAs(`${runFolder}/.notes/../.reports/${name}-2.md`, type)),
+      'string');
+    // A report with a second link, and a report that is a link.
+    const linked = path.join(reports, `${name}-3.md`);
+    fs.linkSync(file, linked);
+    for (const input of both(linked)) assert.equal(typeof call(input), 'string', name);
+    const away = path.join(next('report-away'));
+    fs.writeFileSync(away, '');
+    fs.symlinkSync(away, path.join(reports, `${name}-4.md`));
+    assert.equal(typeof call(writeAs(path.join(reports, `${name}-4.md`), type)), 'string');
+  }
+  // Every other file stays as the rules of the agent's type have it.
+  assert.equal(typeof call(writeAs(path.join(runFolder, 'notes.md'), 'harness:spec-reviewer')),
+    'string');
+  for (const file of [path.join(runFolder, 'notes.md'), path.join(WORK, 'src', 'reply.ts')]) {
+    firstLine(call(writeAs(file, 'harness:code-explorer')), REPORT_ONLY);
+  }
+  firstLine(call(bashAs('touch notes.md', 'harness:code-explorer')),
+    'Run only read commands, such as cat or ls, and write your report file with Write.');
+  assert.equal(call(writeAs(path.join(runFolder, 'questions.json'), 'harness:questions-writer')),
+    null);
+  // The main session, an agent of the working folder with that name, and an agent with no
+  // name write no report file.
+  const file = path.join(reports, 'spec-reviewer-5.md');
+  for (const input of [claude('Write', { file_path: file, content: 'clean\n' }),
+    codex('apply_patch', { command: add(file) }), writeAs(file, 'spec-reviewer'),
+    writeAs(file, 'harness:Spec-Reviewer')]) {
+    firstLine(call(input), REPORT_KEPT);
+  }
+  // A shell command reaches .reports/ only as the checks script.
+  firstLine(call(bashAs(`echo clean > ${file}`, 'harness:spec-reviewer')), 'Name .reports/');
+});
+
+test('no reviewer writes a report file of .reports in a review session or a reviewer session',
+  () => {
+    for (const qory of [(dirs) => ({ review_session: { reports: dirs } }),
+      (dirs) => ({ review: { report: path.join(dirs, 'x.json') } })]) {
+      const { runFolder, call } = sessionSetup(qory);
+      const file = path.join(runFolder, '.reports', 'spec-reviewer-1.md');
+      assert.equal(typeof call(writeAs(file, 'harness:spec-reviewer')), 'string');
+      assert.equal(typeof call(codex('apply_patch', { command: add(file) }, 'spec-reviewer')),
+        'string');
+    }
+  });
 
 test('no other call writes in .step-reports of the artifact folder', () => {
   const { runFolder, call } = stepSetup();

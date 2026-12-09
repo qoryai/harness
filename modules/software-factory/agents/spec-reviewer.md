@@ -1,7 +1,8 @@
 ---
 name: spec-reviewer
 description: Reviews a drafted spec and its acceptance criteria, read-only, and reports findings as text. Use after a writer drafts them, before the run pushes them.
-tools: Read, Grep, Glob, Skill
+tools: Read, Grep, Glob, Skill, Write
+writes: []
 model: ${qory:thinking}
 ---
 

@@ -1,7 +1,8 @@
 ---
 name: decision-reviewer
 description: Reviews a drafted decision record, read-only, and reports findings as text. Use after a writer drafts a record, before the run pushes it.
-tools: Read, Grep, Glob, Skill
+tools: Read, Grep, Glob, Skill, Write
+writes: []
 model: ${qory:thinking}
 ---
 

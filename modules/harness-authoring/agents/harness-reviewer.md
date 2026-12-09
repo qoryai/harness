@@ -1,7 +1,8 @@
 ---
 name: harness-reviewer
 description: Reviews a change to a harness's agents and skills, read-only, for what a script cannot judge and, in a repository with no scripts/check.sh, also for what that script would check, and reports located findings as text. Use after a change to an agent or a skill.
-tools: Read, Grep, Glob, Skill
+tools: Read, Grep, Glob, Skill, Write
+writes: []
 model: ${qory:thinking}
 ---
 
@@ -75,7 +76,8 @@ script finds. In a repository with no such script, also judge what it would chec
 - the required sections of an agent;
 - a `tools` key, each exception for Bash, Edit, Write, WebFetch or WebSearch, no Agent,
   NotebookEdit or MultiEdit, and only Read, Grep, Glob and Skill in a `*-reviewer` agent,
-  `code-explorer` or `shape-planner`;
+  `code-explorer` or `shape-planner`, and Write with the line `writes: []` in its front
+  matter, which needs no exception;
 - a `model` key only as the tier that `docs/modules.md` of the harness repository, section
   "Agents", lists for the agent, and never a model id; no `model` key for an agent that the
   table does not list;

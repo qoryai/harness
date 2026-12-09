@@ -1,7 +1,8 @@
 ---
 name: demo-reviewer
 description: Reviews the frames of one filmed demo scenario against the expected result of each step, read-only, and sorts each failed step into product, script or setup. Use in capture-demos, once for each scenario, after film frames.
-tools: Read, Grep, Glob, Skill
+tools: Read, Grep, Glob, Skill, Write
+writes: []
 model: ${qory:balanced}
 ---
 

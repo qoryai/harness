@@ -35,6 +35,14 @@
 //   as a disk that ignores case does, and a shell command, other than one of read-only commands
 //   and checks.cjs alone, whose text or a word of it has that folder, that writes in the folder
 //   of the artifact folder, or that can write there with a word that reaches it;
+// - outside the sessions of qory.review, qory.review_session and qory.hook_session, a write of
+//   a report file, <artifacts>/.reports/<agent>-<n>.md, as the call names it or after links,
+//   but one: a Write or an apply_patch of reportPatch's form by an agent of its own report
+//   file, with the agent's name as reportName reads it, as ownReport reads the call. That
+//   write passes the writes key, the rule of STEP_REVIEWERS and the deny of the write tools to
+//   an agent whose type ends in -reviewer. So the main session writes no report and no agent
+//   writes the report of another, and the report check of checks.cjs reads the bytes that the
+//   agent wrote;
 // - in the session of a hook's agent, when inputs.json has the member qory.hook_session, the
 //   rules of a reviewer session, with qory.hook_session.report as the one path that the main
 //   session writes. These rules apply in place of those of qory.review and
@@ -2665,8 +2673,18 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const reviewer = agent && /-reviewer$/.test(String(input.agent_type));
   const artifacts = artifactFolder(root, env, runFolder);
   const kept = keptFiles(env, session, nocase, root, artifacts);
+  // An agent writes its report file past the limits of its type, as ownReport reads the call.
+  // The sessions of a review and of a reviewer have their rules for reports instead.
+  const reporting = call.kind === 'write' && !session && !reviewing;
+  const own = agent && reporting && ownReport({ call, input, env, runtime, cwd, artifacts, fold });
+  // No other call writes a report file, so the report check reads the bytes of its agent. A
+  // path as written counts too, so a link at the place of a report file is no way around.
+  const reported = reporting && !own ? reportFileOf([...paths,
+    ...call.paths.map((one) => path.resolve(joined(cwd, one)))], [artifacts,
+    path.join(root, '.qory', 'artifacts')], fold) : null;
+  if (reported) return `${REPORT_KEPT}The call writes ${reported}.`;
   // An agent whose file has a writes key writes those files of the artifact folder only.
-  const scope = agent ? scopeOf(input, runtime, env, root) : null;
+  const scope = agent && !own ? scopeOf(input, runtime, env, root) : null;
   if (scope !== null) {
     const refused = scopedDeny({ call, scope, artifacts, walked, reads, fold });
     if (refused !== null) return refused;
@@ -2757,6 +2775,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const unsure = walked.find((one) => one.unsure);
   if (unsure) return `${UNSURE}The call writes ${unsure.real}.`;
   const shielded = keptWrite(kept, paths);
+  if (own) return shielded ? shielded.reason : null;
   // In a review session an agent whose type ends in -reviewer writes its report only, and
   // no other call writes in the report folder.
   if (session && reviewer) {
@@ -3455,14 +3474,22 @@ const SCOPED_SHELL = (files) => {
     `files under writes with Write or apply_patch.\nThe writes key lists ${files}, ${after}`;
 };
 
+// The denies of an agent whose writes key lists no file, which writes only its report file.
+const REPORT_ONLY = 'Write only your report file, .reports/<your name>-<n>.md, with Write.\n' +
+  'The writes key of the file of this agent lists no file, so it writes only its report. ';
+const REPORT_SHELL = 'Run only read commands, such as cat or ls, and write your report file ' +
+  'with Write.\nThe writes key of the file of this agent lists no file, so it writes only ' +
+  'its report, and the guard does not read the files that a shell command writes. ';
+
 // scopedDeny returns the deny of call by an agent whose writes key lists scope, or null: a
 // shell call passes when it only reads, as reads tells, and a write passes when each of its
 // paths, walked, is a file of scope in artifacts, the artifact folder, through no link and
 // no .., and a regular file with one link when it exists. fold compares the paths.
 function scopedDeny({ call, scope, artifacts, walked, reads, fold }) {
-  const files = scope.length ? scope.join(', ') : 'no file';
+  const files = scope.length ? scope.join(', ') : null;
   if (call.kind === 'shell') {
-    return reads ? null : `${SCOPED_SHELL(files)}The command is ${reviewShown(call.command)}.`;
+    return reads ? null : `${files ? SCOPED_SHELL(files) : REPORT_SHELL}The command is ` +
+      `${reviewShown(call.command)}.`;
   }
   const wanted = artifacts ? scope.map((one) => fold(path.join(artifacts, one))) : [];
   const out = walked.length === 0 ? { real: 'no path' } : walked.find((one) => {
@@ -3470,7 +3497,8 @@ function scopedDeny({ call, scope, artifacts, walked, reads, fold }) {
     const stat = disk.lstat(one.real);
     return Boolean(stat) && !(stat.isFile() && stat.nlink === 1);
   });
-  return out === undefined ? null : `${SCOPED(files)}The call writes ${out.real}.`;
+  return out === undefined ? null : `${files ? SCOPED(files) : REPORT_ONLY}The call writes ` +
+    `${out.real}.`;
 }
 // The denies of a hook session, as those of a reviewer for the member HOOK of inputs.json.
 const HOOK = `qory.${HOOK_SESSION}`;
@@ -4258,6 +4286,39 @@ function stepReport({ call, input, env, runtime, start, runFolder }) {
   if (above.unsure || above.real !== path.join(artifacts, STEP_REPORTS, name)) return false;
   const stat = disk.lstat(path.join(above.real, path.basename(given)));
   return !stat || (stat.isFile() && stat.nlink === 1);
+}
+
+// The report file of an agent in .reports of the artifact folder, <agent>-<n>.md, as
+// REPORT_FILE of running-a-workflow's lib/end.cjs reads it: the end check and the report check
+// read this file.
+const AGENT_REPORT = /^([a-z0-9][a-z0-9-]*)-([0-9]{1,9})\.md$/;
+const REPORT_KEPT = 'Write only your own report file, .reports/<your name>-<n>.md, with Write.\n' +
+  'Only its agent writes a report file, with Write or with an apply_patch that adds it; the ' +
+  'main session and other agents write none. ';
+
+// ownReport reports whether call is the write of the report file of its agent:
+// <artifacts>/.reports/<name>-<n>.md, with name as reportName reads it, by a Write with one
+// path or an apply_patch of reportPatch's form, through no link, where the file, when it
+// exists, is a regular file with one link. fold compares the paths.
+function ownReport({ call, input, env, runtime, cwd, artifacts, fold }) {
+  const name = reportName(input.agent_type, runtime, env.QORY_HARNESS_HOME);
+  const given = reportPath(call, input, cwd);
+  if (name === null || given === null || !artifacts) return false;
+  const match = AGENT_REPORT.exec(path.basename(given));
+  if (!match || match[1] !== name) return false;
+  const above = walkPath(path.dirname(given));
+  if (above.unsure || fold(above.real) !== fold(path.join(artifacts, '.reports'))) return false;
+  const stat = disk.lstat(path.join(above.real, path.basename(given)));
+  return !stat || (stat.isFile() && stat.nlink === 1);
+}
+
+// reportFileOf returns the first of paths, the paths that a call writes, real or as written,
+// that is a report file of an agent, AGENT_REPORT in .reports of a folder of dirs, or null.
+// fold compares the folders, and the name is read as a disk that ignores case reads it.
+function reportFileOf(paths, dirs, fold) {
+  const folders = dirs.filter(Boolean).map((dir) => fold(path.join(dir, '.reports')));
+  return paths.find((full) => folders.includes(fold(path.dirname(full))) &&
+    AGENT_REPORT.test(foldCase(path.basename(full)))) || null;
 }
 
 // sessionReport reports whether call writes exactly <reports>/<name>.json: a Write with one
