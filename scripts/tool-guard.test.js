@@ -2529,6 +2529,58 @@ test('on Codex, the steps of the skills count only until the agent\'s first writ
   firstLine(codexStep(hook, who, [ls]), LIMITED);
 });
 
+test('a write of the report file keeps the steps of the skills, and a write ends them', () => {
+  const { root, home, hook } = stepRun();
+  // The role file of Codex names the agent, as reportName reads it.
+  fs.mkdirSync(path.join(home, 'codex', 'agents'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'codex', 'agents', 'acceptance-check-writer.toml'),
+    'name = "acceptance-check-writer"\n');
+  const limit = steps.limitOf(home, 'acceptance-check-writer', 'codex', root);
+  assert.equal(limit, steps.LIMIT + 5);
+  const reportFile = path.join(root, '.qory', 'artifacts', '.reports',
+    'acceptance-check-writer-1.md');
+  const stepsDir = path.join(root, '.qory', 'build', 'steps');
+  const counted = (name) => JSON.parse(fs.readFileSync(path.join(stepsDir, name), 'utf8'));
+  // Claude Code: each step adds the report file, and the agent still reads for all its steps.
+  const claude = claudeAgent('harness:acceptance-check-writer');
+  const report = { tool_name: 'Write', tool_input: { file_path: reportFile, content: 'x' },
+    tool_use_id: 't-report' };
+  for (let step = 1; step <= limit; step += 1) {
+    assert.equal(claudeStep(hook, claude, [READ, report]), null, `step ${step}`);
+  }
+  assert.deepEqual(counted('s-1--a380cc41002eba5f8.json'), { steps: limit });
+  firstLine(hook('claude', { ...claude, hook_event_name: 'PreToolUse', ...READ }),
+    `Write your output now: ${limit} steps in a row wrote nothing.`);
+  // A write of another file is the first write: the limit is LIMIT from then on.
+  assert.equal(claudeStep(hook, claude, [WRITE]), null);
+  assert.deepEqual(counted('s-1--a380cc41002eba5f8.json'), { steps: 0, wrote: true });
+  for (let step = 1; step <= steps.LIMIT; step += 1) {
+    assert.equal(claudeStep(hook, claude, [READ, report]), null, `step ${step} after the write`);
+  }
+  firstLine(hook('claude', { ...claude, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
+  // Codex: the same with apply_patch.
+  const codex = codexAgent('acceptance-check-writer');
+  const ls = { tool_name: 'Bash', tool_input: { command: 'ls' } };
+  const patched = { tool_name: 'apply_patch', tool_input: patch(reportFile) };
+  for (let step = 1; step <= limit; step += 1) {
+    assert.equal(codexStep(hook, codex, [ls, patched]), null, `step ${step}`);
+  }
+  assert.equal(hook('codex', { ...codex, hook_event_name: 'PreModelRequest' }), null);
+  assert.deepEqual(counted('01a1df95-ebfe--01a1df95-0000.json'), { steps: limit });
+  firstLine(hook('codex', { ...codex, hook_event_name: 'PreToolUse', ...ls }),
+    `Write your output now: ${limit} steps in a row wrote nothing.`);
+  const write = { tool_name: 'apply_patch', tool_input: patch('src/a.ts') };
+  assert.equal(hook('codex', { ...codex, hook_event_name: 'PreToolUse', ...write }), null);
+  assert.equal(hook('codex', { ...codex, hook_event_name: 'PreModelRequest' }), null);
+  assert.deepEqual(counted('01a1df95-ebfe--01a1df95-0000.json'), { steps: 0, wrote: true });
+  // The request above began step 1, which the first request of codexStep ends with no call.
+  for (let step = 2; step <= steps.LIMIT; step += 1) {
+    assert.equal(codexStep(hook, codex, [ls, patched]), null, `step ${step} after the write`);
+  }
+  assert.equal(hook('codex', { ...codex, hook_event_name: 'PreModelRequest' }), null);
+  firstLine(hook('codex', { ...codex, hook_event_name: 'PreToolUse', ...ls }), LIMITED);
+});
+
 test('on Claude Code, a bare name of a read-only agent is limited', () => {
   const { hook } = stepRun();
   const who = claudeAgent('spec-reviewer');
