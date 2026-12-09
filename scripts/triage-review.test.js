@@ -2038,6 +2038,9 @@ test('the skill writes each group as one linked version that feedback amended an
       '`--same <id>` for each point on the writer\'s list "Already so:"',
     'Start the writer at most twice for these findings.',
     'with `triage-review-<n>-<reviewer>-<decision>` as `<name>`',
+    // A format fix can undo the change that the person asked for, so amended checks it again.
+    'After each start of the writer for a line of `check`, do step 4 again, then run `check` ' +
+      'again.',
     '`<qory> artifact push <output> <folder>/<file> --decision <decision>`, also when the file ' +
       'has the same bytes as the newest version.',
     'the line "A change from a person\'s feedback:" and the group\'s JSON line after it, ' +
