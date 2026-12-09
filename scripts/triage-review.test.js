@@ -1168,6 +1168,15 @@ test('feedback amended lets a draft fix a Screen that is no screen of the mockup
     'demo-scenarios'), restore);
   fails(amended(root(['reply-page']), edit(fixed, ['closed on 25 December.',
     'closed on 26 December.']), 'demo-scenarios'), restore);
+  // A line more at the end of another scenario is no fix of a Screen.
+  fails(amended(root(['reply-page']), `${changedOne}\nA note.\n`, 'demo-scenarios'), restore);
+  // A scenario whose point is marked already so may have its Screen fixed too, and no more.
+  const every = 'on weekends and public holidays too. | `delayed-order-reply` |';
+  const same = edit(SCENARIOS, [every, 'on weekends and public holidays too. | `reply-page` |']);
+  passes(amended(root(['reply-page']), same, 'demo-scenarios', '--same', 'p2'));
+  fails(amended(root(['reply-page']), edit(same, ['on weekends and', 'at weekends and']),
+    'demo-scenarios', '--same', 'p2'), 'Restore scenario-1 in demo-scenarios.md, or remove ' +
+    '--same p2.');
   // With no mockup, a Screen is a name, and stays.
   fails(amended(root(), fixed, 'demo-scenarios'), restore);
 });

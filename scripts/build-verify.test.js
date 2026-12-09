@@ -2548,6 +2548,35 @@ test('build-plan: in the session, the scenario of a row shows each of its criter
   const bare = fixture();
   fs.rmSync(path.join(bare, 'demo-scenarios'), { recursive: true });
   passes(check(bare, 'build-plan', planFile(other)), 'build-plan');
+  // stored returns a fixture whose newest demo scenarios have from replaced by to.
+  const stored = (from, to) => {
+    const root = fixture();
+    const file = path.join(root, 'demo-scenarios', 'main', 'v1', 'demo-scenarios.md');
+    const md = fs.readFileSync(file, 'utf8');
+    assert.notEqual(md.replace(from, to), md, String(from));
+    fs.writeFileSync(file, md.replace(from, to));
+    return root;
+  };
+  // The scenario of a criterion lists it on Shows:, whatever its title, or else has the title
+  // that the criterion plans.
+  exactly(check(stored('### scenario-2: Read the closed day', '### scenario-2: Read the day'),
+    'build-plan', planFile(other)), line('d-3', 'scenario-1'));
+  exactly(check(stored('Shows: ac-3', 'Shows: ac-9'), 'build-plan', planFile(other)),
+    line('d-3', 'scenario-1'));
+  // A removed scenario shows no criterion: the check of the scenarios has that finding.
+  const removed = stored(/### scenario-2: Read the closed day[^]*$/,
+    '### scenario-2: Read the closed day\n\nRemoved, because the reply has no closed day.\n');
+  passes(check(removed, 'build-plan', planFile(other)), 'build-plan');
+  // A criterion planned as Tests has no scenario, also when one lists it on Shows:.
+  const tests = check(stored('Shows: ac-3', 'Shows: ac-3, ac-4'), 'build-plan',
+    planFile(PLAN.replace(`${CR2} |`, `${CR2}; ${CR4} |`)));
+  assert.equal(tests.status, 1, tests.out);
+  assert.doesNotMatch(tests.out, /Set the Check of/);
+  // A row that the newest build plan has with the same cells is not checked again.
+  const kept = fixture();
+  version(kept, 'build-plan', 'main', 1, 'build-plan.md', other);
+  listed(kept, 'build-plan', 1, 'av_bp1');
+  passes(check(kept, 'build-plan', planFile(other)), 'build-plan');
 });
 
 test('build-plan: each kind of command once, its source, and serve for a Demo criterion', () => {
