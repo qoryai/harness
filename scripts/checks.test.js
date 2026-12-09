@@ -4071,6 +4071,47 @@ test('decision record: Question: cites a decided or answered question of this ru
   fails(push(fixture(['decision-record.md', '`q6`', '`q4`']), 'decision-record'), /q4 is open/);
 });
 
+// openCiting returns a fixture whose decision-1 is open and cites the questions of cited.
+const openCiting = (cited) => fixture(
+  ['decision-record.md', '- Decision: The hours stay in the text of the reply.',
+    '- Decision: open until the questions are answered.'],
+  ['decision-record.md', '`q6`', cited],
+  ['decision-record.md', /^- Cost:.*\n?/m, ''],
+);
+
+test('decision record: an open decision cites a question with no recommended option', () => {
+  // q4 is open and recommends an option; q3 is open with no option.
+  exactly(push(openCiting('`q4`'), 'decision-record'), 'Write decision-1 as its question ' +
+    'recommends, or cite a question with no recommended option.\n  decision-1 is open, and q4 ' +
+    'recommends an option.');
+  fails(push(openCiting('`q4`, `q5`'), 'decision-record'), /^Write decision-1 as its question recommends, .* q4, q5 recommend an option\.$/);
+  passes(push(openCiting('`q3`'), 'decision-record'));
+  passes(push(openCiting('`q3`, `q4`'), 'decision-record'));
+  // A question that the newest questions do not have may be a new question of this run.
+  passes(push(openCiting('`q4`, `q9`'), 'decision-record'));
+});
+
+test('decision record: "Rests on:" copies no sentence of a criterion it cites', () => {
+  const copy = (line) => fixture(['decision-record.md', '- Rests on: `ac-1`, `ac-2`, `ac-3`.',
+    `- Rests on: ${line}`]);
+  const FIX = /^Cut the criterion text from "Rests on:" of decision-1: list only the ac-N\. The line copies the text of ac-3\.$/;
+  fails(push(copy('`ac-3`: the reply states that support is closed on 25 December.'),
+    'decision-record'), FIX);
+  // Case and white space do not count, nor does the end of the sentence.
+  fails(push(copy('`ac-3` (The reply states that SUPPORT is\n  closed on 25 December)'),
+    'decision-record'), FIX);
+  // A few words of a criterion, or a sentence of a criterion it does not cite, stand.
+  passes(push(copy('`ac-3`, closed on 25 December.'), 'decision-record'));
+  passes(push(copy('`ac-1`: the reply states that support is closed on 25 December.'),
+    'decision-record'));
+});
+
+test('decision record: a file is its path, not a link', () => {
+  fails(push(fixture(['decision-record.md', '- Today: The ticket has no target.',
+    '- Today: [The reply](src/reply.ts) has the hours.']), 'decision-record'),
+    /^Fix the link "src\/reply\.ts": write an absolute https:\/\/ address\./);
+});
+
 test('scenarios: planned demos and Shows: lines match both ways', () => {
   fails(push(fixture([CRITERIA, 'Demo: Read the closed day', 'Demo: Read the open day']),
     'demo-scenarios'),
@@ -8286,7 +8327,7 @@ test('decision record: "no criterion yet." only on an open decision', () => {
   const open = fixture(
     ['decision-record.md', '- Decision: The hours stay in the text of the reply.', '- Decision: open until the questions are answered.'],
     ['decision-record.md', '- Rests on: `ac-1`, `ac-2`, `ac-3`.', '- Rests on: no criterion yet.'],
-    ['decision-record.md', '`q6`', '`q4`'],
+    ['decision-record.md', '`q6`', '`q3`'],
     ['decision-record.md', /^- Cost:.*\n?/m, ''],
   );
   passes(push(open, 'decision-record'));

@@ -3,8 +3,8 @@
 
 module.exports = (lib) => {
   const {
-    blank, brief, criterionMap, headings, idHistory, lines, markdownText, quote, REMOVED, same,
-    sections, topSections, wordLimit,
+    blank, brief, criterionMap, headings, idHistory, isObject, lines, markdownText, quote, REMOVED,
+    same, sections, topSections, wordLimit,
   } = lib;
   const mermaid = require('../lib/mermaid.cjs');
 
@@ -174,13 +174,33 @@ module.exports = (lib) => {
     if (decision.off && fix !== fenceFix(id)) run.find(fenceFix(id) + whole(decision.id));
   }
 
+  // A sentence of a criterion that "Rests on:" may not contain: one of at least this many words.
+  // A shorter one may stand in a line by chance; a paraphrase stays with the reviewer.
+  const COPY_WORDS = 4;
+
+  // flat returns text in lower case, with each run of white space as one space.
+  const flat = (text) => text.toLowerCase().replace(/\s+/g, ' ').trim();
+
+  // copied returns the first sentence of text, the text of a criterion, that line contains, as
+  // flat compares them, or null. A sentence ends at ".", "!" or "?" before white space, and
+  // the mark is left out.
+  function copied(line, text) {
+    const sentences = flat(text).split(/(?<=[.!?]) /).map((one) => one.replace(/[.!?]+$/, ''));
+    return sentences.find((one) => one.split(' ').length >= COPY_WORDS &&
+      flat(line).includes(one)) || null;
+  }
+
+  // recommends reports whether an option of question has recommended: true.
+  const recommends = (question) => Array.isArray(question.options) &&
+    question.options.some((option) => isObject(option) && option.recommended === true);
+
   function decisionRecord(run, files) {
     const md = files.get('decision-record.md');
     const list = lines(md);
     // writing-decisions (SKILL.md:32-48, 80-81: "Use this form, in this order"): ## Decisions only,
     // each decision with its items in order, or only its reason when removed. The no-choice line
     // alone only
-    // checking-decisions (SKILL.md:78, 100: "The spec leaves no technical choice open.") has.
+    // checking-decisions (SKILL.md:78, 102: "The spec leaves no technical choice open.") has.
     run.did('sections');
     const parts = topSections(run, 'decision-record.md', list);
     const titles = parts.map((part) => part.title);
@@ -263,19 +283,25 @@ module.exports = (lib) => {
       if (cited.length && !byId) {
         byId = criterionMap(run);
       }
+      const copies = [];
       for (const id of cited) {
         const criterion = byId.get(id);
         if (!criterion || criterion.removed) {
           run.find(`Cite on "Rests on:" of ${idOf(decision.id)} only criteria that exist and are ` +
             `not removed.\n${id} is ${criterion ? 'removed' : 'not in the newest criteria'}.` +
             whole(decision.id));
-        }
+        } else if (!copies.includes(id) && copied(field.value, criterion.text)) copies.push(id);
+      }
+      // checking-decisions (SKILL.md:92: "copies no sentence of a criterion it cites"): "Rests
+      // on:" copies no sentence of a criterion that it cites.
+      if (copies.length) {
+        run.find(`Cut the criterion text from "Rests on:" of ${idOf(decision.id)}: list only ` +
+          `the ac-N.\nThe line copies the text of ${copies.join(', ')}.${whole(decision.id)}`);
       }
     }
     // writing-decisions (SKILL.md:43: "- Question: `q6`."): "Question:" cites a question
     // of this run. That it is decided or answered, and open for an open decision, only
-    // checking-decisions (SKILL.md:52-53: "needs a question with no recommended option")
-    // states.
+    // checking-decisions (SKILL.md:93: "in the state that the decision needs") states.
     let questions = null;
     for (const decision of all) {
       const field = decision.fields.find((candidate) => candidate.name === 'Question');
@@ -290,6 +316,8 @@ module.exports = (lib) => {
         questions = new Map(run.context.questions().map((question) => [question.id, question]));
       }
       const states = decision.open ? ['open'] : ['decided', 'answered'];
+      // found has the question of each cited id, undefined when it is not there.
+      const found = [];
       for (const id of cited) {
         const question = questions.get(id);
         // A push reads only the newest questions, which do not have this run's new questions
@@ -303,6 +331,19 @@ module.exports = (lib) => {
           run.find(`Cite on "Question:" of ${idOf(decision.id)} a question that is ` +
             `${states.join(' or ')}.\n${id} is ${question.state}.${whole(decision.id)}`);
         }
+        found.push(question);
+      }
+      // checking-decisions (SKILL.md:93-94: "for an open decision, one"): an open decision
+      // cites a question that recommends no option. Only when each cited question is there and
+      // open: one that is not there may be a new question of this run. Whether the run asked
+      // it stays with the reviewer.
+      if (decision.open && found.length &&
+        found.every((question) => question && question.state === 'open') &&
+        found.every(recommends)) {
+        run.find(`Write ${idOf(decision.id)} as its question recommends, or cite a question ` +
+          `with no recommended option.\n${decision.id} is open, and ` +
+          `${[...new Set(cited)].join(', ')} ${new Set(cited).size === 1 ? 'recommends'
+            : 'recommend'} an option.`);
       }
     }
     const previous = run.context.history('decision-record', 'decision-record.md');
