@@ -174,7 +174,8 @@ When the Commands table has a `serve` row with a command, the Summary has one li
 a code block that starts with `App address: ` and ends with the address of the app
 after `serve` runs, as an `http` or `https` address in backticks. Take the
 address from the explorer's report or from a file that it lists. The Commands table keeps
-its six columns: the address is only in the Summary.
+its six columns: the address is only in the Summary. With no such row, the Summary has no
+such line.
 
 ## An example
 
@@ -192,7 +193,7 @@ App address: `http://localhost:3000/`
 |---|---|---|---|---|
 | d-1 | Change the hours in the saved reply. | AC-1, "The saved reply for delayed orders lists the support hours as 8:00 to 20:00"; AC-2, "The reply states that the hours apply every day, on weekends and public holidays too" | `replies/delayed-order.md` | scenario-1 |
 | d-2 | State the closed day in the saved reply. | AC-3, "The reply states that support is closed on 25 December" | `replies/delayed-order.md` | scenario-2 |
-| d-3 | Send a corrected reply to each customer who got the old hours. | AC-4, "Each customer who got the reply with the old hours receives a corrected reply that lists the new hours" | `jobs/corrected-reply.ts`, `tests/` | `tests/corrected-reply.test.ts` |
+| d-3 | Send a corrected reply to each customer who got the old hours, from a job in a new file. | AC-4, "Each customer who got the reply with the old hours receives a corrected reply that lists the new hours" | `jobs/corrected-reply.ts`, `tests/` | `tests/corrected-reply.test.ts` |
 
 ## Commands
 

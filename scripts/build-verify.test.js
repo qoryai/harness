@@ -2258,6 +2258,73 @@ test('build-plan: only a plan of implement-changes keeps the version before it, 
   fails(planPush(fixture(), PLAN), /^Leave the first build plan to plan-the-build\./);
 });
 
+test('build-plan: a row that differs from the row of its id in the newest version has a new id',
+  () => {
+  const PLANNER = { name: 'plan-the-build', judges: true };
+  const line = (differ) => 'Give d-2 of build-plan.md a new id above d-2: it differs from ' +
+    'version 1.\nBuild builds each id once, so it would not build the changed row. Its ' +
+    `${differ}.`;
+  const reply = PLAN.replace('Send a corrected reply', 'Send a new reply');
+  const both = reply.replace('`jobs/corrected-reply.ts` |', '`jobs/new-reply.ts` |');
+  for (const [md, differ] of [[reply, 'Change differs'], [both, 'Change and Files differ'],
+    [PLAN.replace('`tests/corrected-reply.test.ts` |', '`tests/reply.test.ts` |'),
+      'Check differs']]) {
+    exactly(planPush(planned(), md, PLANNER), line(differ));
+    exactly(planCheck(planned(), md, PLANNER), line(differ));
+    exactly(push(planned(), 'build-plan', planFile(md)), line(differ));
+  }
+  // A new id, a row that keeps its cells, and space at the end of a cell pass.
+  passes(planPush(planned(), reply.replace('| d-2 |', '| d-3 |'), PLANNER), 'build-plan');
+  passes(planPush(planned(), PLAN.replace('| d-2 | Send', '| d-2 |  Send'), PLANNER),
+    'build-plan');
+  // With no version of the build plan, no row has an earlier form.
+  passes(push(fixture(), 'build-plan', planFile(reply)), 'build-plan');
+});
+
+test('build-plan: a Change is one sentence with no id and no path', () => {
+  const change = (text) => PLAN.replace('Change the hours in the saved reply.', text);
+  const words = '\nA member reads the Change: say in words what changes, and write "new ' +
+    'file" for a file that the change creates.';
+  for (const [text, finding] of [
+    ['Change the hours. State the day.', 'Write the Change of d-1 in build-plan.md as one ' +
+      'sentence: it has 2.'],
+    ['Change the hours for AC-1.', `Remove the id AC-1 from the Change of d-1 in build-plan.md.${
+      words}`],
+    ['Change the hours in `replies/delayed-order.md`.', 'Remove the path ' +
+      `"replies/delayed-order.md" from the Change of d-1 in build-plan.md.${words}`],
+    ['Change the hours in delayed-order.md.', 'Remove the path "delayed-order.md" from the ' +
+      `Change of d-1 in build-plan.md.${words}`],
+  ]) {
+    exactly(push(fixture(), 'build-plan', planFile(change(text))), finding);
+  }
+  // An abbreviation ends no sentence, and a word that is no path of the plan is plain text.
+  passes(push(fixture(), 'build-plan', planFile(change('Change the hours, e.g. the weekend ' +
+    'hours, in the saved reply of replies.'))), 'build-plan');
+  // A row that keeps its id and its cells from the newest version gets no such finding, as a
+  // change to it needs a new id; implement-changes may add a path to it.
+  const kept = change('Change the hours for AC-1.');
+  const root = planned();
+  version(root, 'build-plan', 'main', 2, 'build-plan.md', kept);
+  listed(root, 'build-plan', 2, 'av_bp2');
+  passes(push(root, 'build-plan', planFile(kept)), 'build-plan');
+  passes(planPush(root, kept.replace('`jobs/corrected-reply.ts` |',
+    '`jobs/corrected-reply.ts`, `jobs/labels.ts` |')), 'build-plan');
+  exactly(push(root, 'build-plan', planFile(kept.replace('| d-1 |', '| d-3 |'))),
+    `Remove the id AC-1 from the Change of d-3 in build-plan.md.${words}`);
+});
+
+test('build-plan: the Summary has 1 to 3 sentences, with no count of the App address', () => {
+  const summary = (text) => PLAN.replace('The new support hours go into the saved reply in ' +
+    'two deliverables.', text);
+  passes(push(fixture(), 'build-plan', planFile(summary('One. Two. Three.'))), 'build-plan');
+  exactly(push(fixture(), 'build-plan', planFile(summary('One. Two. Three. Four.'))),
+    'Write ## Summary of build-plan.md in 1 to 3 sentences: it has 4.\nThe line App address ' +
+    'does not count.');
+  exactly(push(fixture(), 'build-plan', planFile(summary(''))),
+    'Write ## Summary of build-plan.md in 1 to 3 sentences: it has 0.\nThe line App address ' +
+    'does not count.');
+});
+
 test('build-plan: its three sections in order', () => {
   const md = PLAN.replace('## Commands', '## Steps');
   fails(push(fixture(), 'build-plan', planFile(md)),
@@ -2436,6 +2503,15 @@ test('build-plan: each kind of command once, its source, and serve for a Demo cr
     /^Write in Source why lint has no command in build-plan.md\.$/);
 });
 
+test('build-plan: a deliverable lists criteria of one kind of check', () => {
+  // AC-1 to AC-3 are planned as Demo, with two titles that one scenario shows, and AC-4 as
+  // Tests: a row with both kinds has no one Check.
+  exactly(push(fixture(), 'build-plan', planFile(PLAN.replace(`${CR3} |`, `${CR3}; ${CR4} |`))),
+    'Split d-1 of build-plan.md into one deliverable per check of its criteria.\nIts Check ' +
+    'has one value, and it plans AC-1 as Demo and AC-4 as Tests.');
+  passes(push(fixture(), 'build-plan', planFile(PLAN)), 'build-plan');
+});
+
 test('build-plan: a plan with a serve row has the address of the app in its Summary', () => {
   const ADDRESS = 'App address: `http://localhost:3000/`';
   for (const value of ['`https://shop.example.com:8443/sign-in`', '`http://[::1]:3000/`']) {
@@ -2468,9 +2544,30 @@ test('build-plan: a plan with a serve row has the address of the app in its Summ
     .replace(/\| serve .*\n/, '')));
   assert.ok(!noServe.lines.some((line) => /App address/.test(line)), noServe.out);
   // A serve row with the command none starts no app, so it needs no address either.
+  const SERVE_NONE = '| serve | none | none | none | none | The job has no screen. |\n';
   const noCommand = push(fixture(), 'build-plan', planFile(PLAN.replace(`${ADDRESS}\n`, '')
-    .replace(/\| serve .*\n/, '| serve | none | none | none | none | The job has no screen. |\n')));
+    .replace(/\| serve .*\n/, SERVE_NONE)));
   assert.ok(!noCommand.lines.some((line) => /App address/.test(line)), noCommand.out);
+  // An address with no serve row that has a command is a finding.
+  for (const run of [push, check]) {
+    exactly(run(fixture(), 'build-plan', planFile(PLAN.replace(/\| serve .*\n/, SERVE_NONE))),
+      'Remove the line App address from ## Summary of build-plan.md.\nNo serve row of ## ' +
+      'Commands has a command, so the preflight opens no app.');
+  }
+});
+
+test('build-plan: a targeted command has no #, ; or &&', () => {
+  // The run adds the paths of the test files to the command.
+  for (const [command, has] of [['npm test -- # all', '#'], ['npm run build; npm test --', ';'],
+    ['npm ci && npm test --', '&&'], ['a; b && c # d', '; && #']]) {
+    exactly(push(fixture(), 'build-plan', planFile(PLAN.replace('| targeted | `npm test --` |',
+      `| targeted | \`${command}\` |`))), 'Remove #, ; and && from the targeted command in ' +
+      'build-plan.md.\nThe run adds the paths of the test files to the command, and the ' +
+      `command has ${has}.`);
+  }
+  // Another kind gets no paths.
+  passes(push(fixture(), 'build-plan', planFile(PLAN.replace('| full | `npm test` |',
+    '| full | `npm ci && npm test` |'))), 'build-plan');
 });
 
 test('build-plan: a row for each of targeted, lint, types, build and full', () => {
@@ -2514,17 +2611,22 @@ function softwareLibrary() {
   return lib;
 }
 
-// checkoutOf returns a new checkout whose index has each file of names.
-function checkoutOf(names) {
+// The files of the Files cells of PLAN, which the check of a session finds in its checkout.
+const PLAN_FILES = ['replies/delayed-order.md', 'jobs/corrected-reply.ts'];
+
+// checkoutOf returns a new checkout whose index has each file of names, and of PLAN_FILES
+// unless plain is set.
+function checkoutOf(names, plain = false) {
   const { execFileSync } = require('node:child_process');
   const folder = path.join(tmp, `plan-checkout-${++folders}`);
   fs.mkdirSync(folder);
   execFileSync('git', ['init', '-q'], { cwd: folder });
-  for (const name of names) {
+  const all = plain ? names : [...new Set([...names, ...PLAN_FILES])];
+  for (const name of all) {
     fs.mkdirSync(path.dirname(path.join(folder, name)), { recursive: true });
     fs.writeFileSync(path.join(folder, name), '{}\n');
   }
-  execFileSync('git', ['add', '--', ...names], { cwd: folder });
+  if (all.length) execFileSync('git', ['add', '--', ...all], { cwd: folder });
   return folder;
 }
 
@@ -2566,6 +2668,43 @@ test('build-plan: a targeted row per test tool, and no tracked file of two rows'
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('| serve |',
     '| types | none | none | none | none | No types. |\n| serve |'))),
   /^Give the kind types one row in ## Commands of build-plan.md\.$/);
+});
+
+test('build-plan: a file of Files that does not exist needs "new file" in its Change', () => {
+  // In the session's checkout, a file that is not there and a Change with no "new file" is a
+  // finding; the words in the Change, a new folder and the Check path are none.
+  const missing = checkIn(checkoutOf(['replies/delayed-order.md'], true), PLAN);
+  exactly(missing, 'Write "new file" in the Change of d-2 of build-plan.md, or fix its Files.\n' +
+    '"jobs/corrected-reply.ts" of its Files does not exist in the checkout, and the Change has ' +
+    'no words "new file".');
+  passes(checkIn(checkoutOf(['replies/delayed-order.md'], true), PLAN.replace(
+    'to each customer.', 'to each customer, in a new file.')), 'build-plan');
+  const wider = PLAN.replace('`jobs/corrected-reply.ts` |',
+    '`jobs/corrected-reply.ts`, `tests/support/`, `tests/corrected-reply.test.ts` |');
+  passes(checkIn(checkoutOf([]), wider), 'build-plan');
+  // Two missing files of one row give one finding.
+  fails(checkIn(checkoutOf([], true), PLAN.replace('`replies/delayed-order.md` |',
+    '`replies/delayed-order.md`, `replies/labels.md` |')),
+  /^ {2}"replies\/delayed-order\.md" and 1 other file of its Files do not exist in the checkout/);
+  // A file of a further repository counts by its path in that repository, and with further
+  // repositories but no list of them, nothing is checked.
+  const further = checkoutOf(['replies/delayed-order.md'], true);
+  fs.mkdirSync(path.join(further, '.qory/repositories/acme/jobs/jobs'), { recursive: true });
+  fs.writeFileSync(path.join(further, '.qory/repositories/acme/jobs/jobs/corrected-reply.ts'),
+    '');
+  const listed = (env) => {
+    const root = fixture();
+    write(root, 'build-plan.md', PLAN);
+    return call({ cwd: further, artifacts: [root], env }, ['check', 'build-plan',
+      path.join(root, 'build-plan.md')]);
+  };
+  passes(listed({ ...process.env, QORY_RUN_REPOSITORIES: 'acme/shop,acme/jobs' }), 'build-plan');
+  passes(listed({ ...process.env, QORY_RUN_REPOSITORIES: '' }), 'build-plan');
+  fails(listed({ ...process.env, QORY_RUN_REPOSITORIES: 'acme/shop,acme/other' }),
+    /^Write "new file" in the Change of d-2 of build-plan\.md/);
+  // A push check, and a check outside a checkout, read no working folder.
+  passes(push(fixture(), 'build-plan', planFile(PLAN)), 'build-plan');
+  passes(check(fixture(), 'build-plan', planFile(PLAN)), 'build-plan');
 });
 
 // The commands verb prints a targeted line for each module whose test files a checkout has
@@ -2881,7 +3020,7 @@ test('build-plan: the columns of both tables', () => {
 test('build-plan: one table in each section that the check reads', () => {
   // 7 deliverables in the first table, then a second table with d-8.
   const seven = Array.from({ length: 7 }, (_, place) =>
-    `| d-${place + 1} | Change part ${place + 1}. | ${ALL} | \`a.ts\` | ` +
+    `| d-${place + 1} | Change part ${place + 1}. | ${place ? CR4 : [CR1, CR2, CR3].join('; ')} | \`a.ts\` | ` +
     `${place ? '`tests/a.test.ts`' : 'scenario-1'} |`);
   const second = '\n| Id | Change | Criteria | Files | Check |\n|---|---|---|---|---|\n' +
     `| d-8 | Change part 8. | ${CR1} | \`b.ts\` | \`tests/b.test.ts\` |\n`;

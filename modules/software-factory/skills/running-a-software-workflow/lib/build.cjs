@@ -181,7 +181,8 @@ module.exports = (lib) => {
   // table. A Source of the form "module: <name>" names a module that offers the command, as
   // moduleSource of lib/check-commands.cjs reads it. Each row has Test files, a
   // Result file, a Result format and placeholders as rowCells reads them. In a check with a
-  // checkout, no tracked file matches the Test files of two rows of one kind.
+  // checkout, no tracked file matches the Test files of two rows of one kind. A row of a kind
+  // with several rows has no #, ; or && in its command.
   function commandsTable(run, part, { file, kinds, required, noSuite, steps }) {
     const found = sectionTable(run, file, part, COMMAND_COLUMNS);
     if (!found) return null;
@@ -220,6 +221,13 @@ module.exports = (lib) => {
         continue;
       }
       given.add(name);
+      // The run adds the paths of the test files to a command of several rows, at {path} or
+      // {folder} or at its end, so a # or a second command would leave them out.
+      const operators = several ? [...new Set(plain(command).match(/#|;|&&/g) || [])] : [];
+      if (operators.length) {
+        run.find(`Remove #, ; and && from the ${name} command in ${file}.\nThe run adds the ` +
+          `paths of the test files to the command, and the command has ${operators.join(' ')}.`);
+      }
       if (several && globs) {
         if (!tested.has(name)) tested.set(name, []);
         tested.get(name).push({ number: at + 1, globs });
