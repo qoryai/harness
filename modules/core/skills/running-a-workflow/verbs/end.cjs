@@ -119,10 +119,14 @@ function reviewSession(inputs) {
   return isObject(data) && isObject(data.qory) && isObject(data.qory.review_session);
 }
 
-// failures reads how many checks of end failed so far, from .reports/end.json. A file that
-// cannot be read, or a count that is not a whole number of 0 or more, counts as all checks
-// but the last, so that the next failed check ends the run.
-function failures(file) {
+// failures reads how many checks of end failed so far in this session, from
+// .reports/end.json. A file that cannot be read, or a count that is not a whole number of 0
+// or more, counts as all checks but the last, so that the next failed check ends the run.
+// With session, QORY_SESSION, a count that the file does not record for that session, as its
+// member session, is the count of another session: the sessions of a run share the artifact
+// folder, and a session that ended with changes-requested or with no verdict leaves its
+// count, so this session starts from 0.
+function failures(file, session = null) {
   if (!fs.existsSync(file)) return 0;
   let data = null;
   try {
@@ -133,6 +137,7 @@ function failures(file) {
   if (!isObject(data) || !Number.isInteger(data.failures) || data.failures < 0) {
     return END_TRIES - 1;
   }
+  if (session !== null && data.session !== session) return 0;
   return data.failures;
 }
 
@@ -423,15 +428,16 @@ function end(io, folder) {
   const note = () => {
     if (stored().seen > (seen[session] || 0)) seen[session] = stored().seen;
   };
-  // save writes end.json with failed as the count of failed checks, verdicts, the versions of
-  // seen, with that of this session from the lookup when QORY_SESSION is set, and left.
+  // save writes end.json with failed as the count of failed checks of this session, session
+  // when QORY_SESSION is set, verdicts, the versions of seen, with that of this session from
+  // the lookup when QORY_SESSION is set, and left.
   // shortcut: only an end call records the version of a session, so on a runtime with no end
   // hook a later session counts the verdict of an earlier one as a verdict of this session;
   // replace seen with the number of the verdict of each session when qory gives it.
   const save = (failed) => {
     if (session !== null) note();
-    writeJson(counter, { failures: failed, ...(Object.keys(seen).length ? { verdicts: seen } : {}),
-      ...(left ? { left } : {}) });
+    writeJson(counter, { failures: failed, ...(session !== null ? { session } : {}),
+      ...(Object.keys(seen).length ? { verdicts: seen } : {}), ...(left ? { left } : {}) });
   };
   // An end through points.json that the session did not record records escalate, also for a
   // workflow whose stack entry sets judges: false, which records no other verdict: end cannot
@@ -468,7 +474,7 @@ function end(io, folder) {
     // fault.json now would end it twice. An end call after a link took no fault.json finds the
     // escalate that it stored here too.
     if (fs.existsSync(points) && ended()) {
-      if (session !== null) save(failures(counter));
+      if (session !== null) save(failures(counter, session));
       return { status: 0, findings: [], last: 'Checked fault.json: the run has points.json and ' +
         `stored version ${stored().number} of verdict, so it has ended.` };
     }
@@ -476,7 +482,7 @@ function end(io, folder) {
     let findings = [];
     let checked = 'Checked fault.json';
     if (!reason) {
-      const failed = failures(counter) + 1;
+      const failed = failures(counter, session) + 1;
       save(failed);
       findings = [`Write fault.json again as {"reason": "<one line>"}, with no other member.\n` +
         `${path.join(root, FAULT)}\n${stop.cause}`];
@@ -497,7 +503,7 @@ function end(io, folder) {
     return { status: 0, findings: [...findings, 'Make the outbox folder writable, no link: it ' +
       `took no fault.json for the stop on the next line.\n${reason}`],
       last: `${checked}, so the run stops, but the outbox folder cannot take the file: wrote 1 ` +
-        `point to points.json, and ${sent(failures(counter))}` };
+        `point to points.json, and ${sent(failures(counter, session))}` };
   }
   // A fault.json that end wrote to the outbox at an earlier check, for the setup of the run.
   const written = fault && readFault(fault);
@@ -531,7 +537,7 @@ function end(io, folder) {
     // keep their rules.
     found = verdictDrafts(root, types, body);
     if (!found.length) {
-      if (session !== null) save(failures(counter));
+      if (session !== null) save(failures(counter, session));
       return { status: 0, findings: [], last: `Checked nothing: the run has points.json and ` +
         `stored version ${stored().number} of verdict, so it has ended.` };
     }
@@ -543,7 +549,7 @@ function end(io, folder) {
       pointResults = endPoints(root, points, io);
       if (!pointResults.length) {
         return { status: 0, findings: [], last: 'Checked points.json: the run ended with it, ' +
-          `and ${sent(failures(counter))}` };
+          `and ${sent(failures(counter, session))}` };
       }
     }
     // A finding of the setup of the run, which the session cannot fix, stops the run with
@@ -569,12 +575,12 @@ function end(io, folder) {
       place: { workingFolder: path.resolve(io.cwd), inputs: io.inputs, env: io.env,
         phraseFiles: io.registry().phraseFiles }, verdict: body }),
     ...reportResults, ...outboxResults,
-    ...(moduleEnd ? moduleEnd({ ...io, root, failed: failures(counter) }) : [])];
+    ...(moduleEnd ? moduleEnd({ ...io, root, failed: failures(counter, session) }) : [])];
   }
   // A draft that the verdict must match gives the finding of a failed lookup already.
   if (unread && !found.some((one) => one.point === VERDICT_UNREAD)) found.push(unread);
   const findings = found.map((one) => one.line);
-  const failed = findings.length ? failures(counter) + 1 : 0;
+  const failed = findings.length ? failures(counter, session) + 1 : 0;
   save(failed);
   const what = `Checked the drafts and reports at the end: ${plural(findings.length, 'finding')}`;
   if (!findings.length) return { status: 0, findings, last: `${what}.` };

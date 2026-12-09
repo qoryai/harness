@@ -470,8 +470,8 @@ the newest report of each agent passed `report` as that agent. When it prints fi
 session goes on: fix each one as this skill lists for `check` and `report`, push what
 changed as "Check before each push" lists, and end again. At its third failed check, the
 hook adds one `run_again` point for each kind of problem to `points.json`, runs
-`<qory> run verdict escalate --points` itself, and the session ends. For a workflow whose
-skill lists an end with no verdict, when the session recorded no verdict and wrote no
+`<qory> run verdict escalate --points` itself, and the session ends. For a workflow that its
+module lists under `ends_without_verdict`, when the session recorded no verdict and wrote no
 `points.json`, the hook writes no `points.json` at that check and runs no verdict, so the
 loop of the stage runs the workflow again. With `fault.json` of
 "Failures" in the folder and an absolute path in `qory.outbox` of `inputs.json`, the hook
