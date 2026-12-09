@@ -42,14 +42,15 @@ shows what the state says.
   findings" of `reviewing-changes` lists. The member is missing when the stage has no
   finding of a reviewer, open or closed by a run.
 
-The verification cannot be read when `qory.review_session` has no `verification`, or when
-its file does not exist, is a link, or is no JSON. A file of `<start>` cannot be read when
-`<start>/index.json` or its file does not exist or cannot be read, when no entry is left,
-when `newest_version` is null, when more than one entry is left and none has the name
-`main`, or when `<name>` is no folder name. A folder name has only letters, digits, `.`, `_`
-and `-`, and is not `.` or `..`. When the verification, `qory.start_artifacts`, one of the
-two files of `<start>`, or the `demo-evidence` of a scenario that a row names cannot be
-read, stop and write no file.
+With no `verification` in `qory.review_session`, Verify stored none: write the report with
+an empty `findings` list and read nothing else, since qory raises a finding for that.
+The verification cannot be read when its file does not exist, is a link, or is no JSON. A
+file of `<start>` cannot be read when `<start>/index.json` or its file does not exist or
+cannot be read, when no entry is left, when `newest_version` is null, when more than one
+entry is left and none has the name `main`, or when `<name>` is no folder name. A folder
+name has only letters, digits, `.`, `_` and `-`, and is not `.` or `..`. When the
+verification, `qory.start_artifacts`, one of the two files of `<start>`, or the
+`demo-evidence` of a scenario that a row names cannot be read, stop and write no file.
 
 ## Lowering a state
 

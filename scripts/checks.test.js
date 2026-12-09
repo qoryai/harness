@@ -13011,8 +13011,9 @@ test('Failures: an exit 1 of the checks script ends as Points, with no fault.jso
     ['workflow-verify-a-ticket', 'With 1, end as "Points" lists, with "The run stopped at the ' +
       'matrix of the verification, because its format checks could not load." With 3 and the ' +
       'first line "Send the work item back to Build.", the acceptance criteria changed'],
-    ['workflow-verify-a-ticket', 'version that Build used, so the change was not verified." ' +
-      'With another status other than 0, end as "Failures" lists for the checks script.'],
+    ['workflow-verify-a-ticket', 'Write no `points.json`. End with the line "Not verified: ' +
+      'the acceptance criteria changed." With another status other than 0, end as "Failures" ' +
+      'lists for the checks script.'],
     ['workflow-verify-a-ticket', 'With 1, end as "Points" lists, with "The run stopped at the ' +
       'check of the verification before its push, because the verification that the run ' +
       'wrote breaks its format rules." With 2 or 3, end as "Failures" lists for the checks ' +

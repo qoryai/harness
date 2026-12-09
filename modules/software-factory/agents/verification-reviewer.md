@@ -85,7 +85,7 @@ because your session ended with no report.
 - The copy of the change or the file of the diff cannot be read, or `previous_findings` is
   set and its file cannot be read.
 - The write of the report is denied.
-- `verification` is missing from `qory.review_session` or its file cannot be read,
+- The file of `verification` of `qory.review_session` cannot be read,
   `qory.start_artifacts` is missing from the input file, or the newest version of the
   acceptance criteria, the acceptance lock or the `demo-evidence` of a scenario that a row
   names cannot be read, as "What the review reads" of `judging-criteria` lists: without
@@ -93,6 +93,9 @@ because your session ended with no report.
 
 These cases are no reason to stop:
 
+- With no `verification` in `qory.review_session`, Verify stored none, and qory raises a
+  finding for that. Write the report with an empty `findings` list, and read nothing
+  else.
 - With no `previous_findings` in `qory.review_session`, the stage has no earlier finding of
   a reviewer: go on. The same holds when its file has no finding of your role. Judge the
   matrix from the files alone.

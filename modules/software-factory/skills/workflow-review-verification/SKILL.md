@@ -56,8 +56,8 @@ not one of the two reviewers. The tool guard lets a reviewer write only
 3. Do "The reviewers", then "The round".
 
 The member `qory.review_session.verification` is missing when the session of
-`verify-a-ticket` pushed no verification, such as after a locked file that differs. Go on:
-`verification-reviewer` then writes no report, which is one blocking finding of the round,
+`verify-a-ticket` pushed no verification, such as after a locked file that differs or newer
+acceptance criteria. Go on: `verification-reviewer` then writes a report with no finding,
 and qory raises the finding "Verify stored no verification for this commit."
 
 ## The reviewers
@@ -89,7 +89,8 @@ a line per finding, with its proof on the next line. Each earlier finding of a r
 that its report neither repeats nor closes stays open.
 
 - With 0, run no verdict, and end with "The review of the verification found no blocking
-  finding."
+  finding." When `qory.review_session.verification` is missing, end with "No verification
+  to review." instead.
 - With 1, run no verdict, and end with the last line of `findings round`.
 - With 2 or 3, end as "Failures" lists for the checks script.
 
