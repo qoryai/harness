@@ -118,10 +118,10 @@ Give each such Bash call the timeout 3600000 ms, and run no other command in the
   alone too.
 - A run whose check failed a test, with no skipped test, time-out or other fault, and no
   failed test in another file that the result file names, exits with 0, and its last line
-  ends with "The check failed a test, as a new check must before the build." When the result
-  file names the file of each failed test, that file must also fail when it runs alone. Any
-  other run exits with 1, a green one too. Read the log of each run as the first item lists:
-  the exit does not show why a test failed.
+  ends with "The check failed a test, as a new check must before the build." A failed test
+  whose file the result file does not name counts only when a word of the command is the path
+  of the check. Any other run exits with 1, a green one too. Read the log of each run as the
+  first item lists: the exit does not show why a test failed.
 
 `.reports/runs/` has only the records of the runs in this session. A run of an earlier
 session has no record there, and its report, such as one in the build ledger, is no evidence

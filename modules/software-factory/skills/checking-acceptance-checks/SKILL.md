@@ -52,9 +52,9 @@ while the finding is left, not what `reviewing-drafts` defines for it.
    such as `src/export/` for `src/export/export.test.ts`, is in scope, and `check-reviewer`
    reports a write there to code under test. Each other path of "Changed paths:", but a
    Result file of a row of `## Commands` in the build plan, is a new helper or fixture below
-   a folder of the check scope of such a row. A change to code under
-   test, also one that the Files of the row list, to a file of another row, or to a file that
-   exists and is no check is a finding marked `writer`, `no direction` and `break`.
+   a folder of the check scope of such a row. A change to code under test, also one that the
+   Files of the row list, to a file of another row, or to a file that exists and is no check
+   is a finding marked `writer`, `no direction` and `break`.
 4. Each check states the outcome of its criterion as an assertion. A test of another
    outcome, a test that passes whatever the code does, and a test that a later change that
    meets the criterion would fail, such as one that reads a private detail, are findings.

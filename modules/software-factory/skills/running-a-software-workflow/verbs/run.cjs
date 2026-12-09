@@ -239,7 +239,8 @@ module.exports = (lib) => {
         allowed, minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc }));
       result = several ? together(ran) : ran[0];
       const inStep = paths.length === 1 && onStart(start, work) && checksRunning(io);
-      designed = inStep && result.state === 'red' && failedRight(ran[0], paths[0], work.top);
+      designed = inStep && result.state === 'red' && failedRight(ran[0], paths[0], work.top,
+        groups[0].command);
       mustFail = inStep && result.state === 'green';
       if (several) extra.groups = groups.map((one, at) => group(one, ran[at]));
     } else {
@@ -309,22 +310,23 @@ module.exports = (lib) => {
   }
 
   // failedRight reports whether one, the result of a red run targeted of check, a path from
-  // top, the top of the checkout, as runner.targeted returns it, is the red run that a new
-  // check needs on the start commit: the row ran its command within the limit and wrote its
-  // Result file, with 1 test or more, none skipped, 1 failed or more, and no failed test in a
-  // file that the Result file names and that is not check. Many runners name no file of a
-  // test, and then no file runs again alone. When the Result file names the file of each
-  // failed test, that file ran again alone and stayed red.
+  // top, the top of the checkout, with command, the command as filled, as runner.targeted
+  // returns it, is the red run that a new check needs on the start commit: the row ran its
+  // command within the limit and wrote its Result file, with 1 test or more, none skipped, 1
+  // failed or more, and no failed test in a file that the Result file names and that is not
+  // check. Many runners name no file of a test: a failed test with no file counts only when a
+  // word of command is check, so that the command ran that file alone. A failed file that the
+  // Result file names ran again alone, and a green rerun made the run green.
   // Only the log shows whether a test failed because the outcome is missing or from an error
   // of the check: an error element of JUnit can be either, and other formats have none.
-  function failedRight(one, check, top) {
+  function failedRight(one, check, top, command) {
     if (one.state !== 'red' || !one.counts || one.counts.mismatch || one.counts.tests === 0 ||
       one.counts.failed === 0 || one.counts.skipped > 0 || one.timedOut) return false;
-    const named = one.counts.failures.filter((test) => test.file !== null);
     const own = path.normalize(check);
+    const named = one.counts.failures.filter((test) => test.file !== null);
     if (named.some((test) => runner.relative(top, test.file) !== own)) return false;
-    if (named.length < one.counts.failures.length) return true;
-    return one.reruns.length > 0 && one.reruns.every((again) => again.state !== 'green');
+    return named.length === one.counts.failures.length || (command || '').split(/\s+/)
+      .some((word) => path.normalize(word.replace(/^[^=]*=/, '')) === own);
   }
 
   // together returns the result of a run of two targeted rows or more from ran, the result of
