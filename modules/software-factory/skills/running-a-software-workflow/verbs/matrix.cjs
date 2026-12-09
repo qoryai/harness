@@ -17,17 +17,20 @@
 // results is not verified. A record of a second run is never a first record. A
 // criterion with a demo check reads the newest demo-evidence of the scenario with that
 // title. failed_scenarios has each scenario whose newest demo-evidence on that commit did not
-// pass, with the cause, also one that no criterion rests on. criteria_version is the number
-// of the criteria version that the rows are judged against. The criteria, the
-// demo-evidence and the build ledger are pulled from the run API, as lock --verify pulls the
-// lock, because an agent can change the local store. A pull of the criteria or of the
-// demo-evidence that fails stops matrix, so that no failed scenario is left out; a ledger that
-// cannot be pulled gives the family unknown. The records of `run locked` are read from the
-// artifact folder, where the guard denies an agent's write. The model families are those of
-// the models in Build's ledger, and of the Verify reviewers: the model: line of their agent
-// files, else the model of the settings.json in the plugin folder or beside it, else unknown;
-// on Codex, the model of their agents/<agent>.toml, else of config.toml; as lib/models.cjs
-// reads them.
+// pass, with the cause, also one that no criterion rests on. The rows are judged against the
+// approved version of the acceptance criteria in the run's launch snapshot, the folder of
+// qory.start_artifacts of $QORY_HARNESS_HOME/inputs.json, and criteria_version is its number:
+// the version that qory compares (launchCriteria of lib/build.cjs). A run with no launch
+// snapshot exits 3. The criteria, the demo-evidence and the build ledger are pulled from the
+// run API, as lock --verify pulls the lock, because an agent can change the local store: the
+// criteria for the stop that sends the work item back to Build for newer criteria. A pull of
+// the criteria or of the demo-evidence that fails stops matrix, so that no failed scenario is
+// left out; a ledger that cannot be pulled gives the family unknown. The records of `run
+// locked` are read from the artifact folder, where the guard denies an agent's write. The
+// model families are those of the models in Build's ledger, and of the Verify reviewers: the
+// model: line of their agent files, else the model of the settings.json in the plugin folder
+// or beside it, else unknown; on Codex, the model of their agents/<agent>.toml, else of
+// config.toml; as lib/models.cjs reads them.
 // It exits 3 outside a run, where nothing can be pulled: with no qory.run_id in inputs.json of
 // the harness home, whatever QORY_RUN_ID is. A record counts only with that run ID.
 'use strict';
@@ -239,8 +242,9 @@ module.exports = (lib) => {
         return null;
       }
     };
-    // The target of the criteria reads the locks and the answered questions beside the
-    // criteria, so they are pulled too; a pull of the lock that fails exits 3. A plain pull
+    // The stop for newer criteria reads the target of the criteria, which reads the locks and
+    // the answered questions beside the criteria, so they are pulled too; a pull of the lock
+    // that fails exits 3. A plain pull
     // fetches one version of the lock (the approved one, or the newest), so each other live
     // lock of index.json that the store lacks is pulled by its number: the target compares an
     // answer with the lock before the version.
@@ -258,7 +262,7 @@ module.exports = (lib) => {
     const context = pulled('acceptance-criteria', true);
     const finds = [];
     const probe = { context, did() {}, find: (line) => finds.push(line) };
-    const judged = criteriaVersion(probe, 'the verification');
+    const judged = criteriaVersion(probe, 'the verification', io, 'matrix', true);
     if (!judged) throw new Missing(finds[0]);
     const { live } = judged;
     const number = Number(version);

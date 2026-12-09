@@ -1,19 +1,19 @@
 // The check of the type verification: verification.json, against
 // schemas/verification.schema.json, the verification format of qory's contract, and the rules
 // that the schema cannot state: target_version is a full commit id, criteria_version is the
-// newest version of the acceptance criteria, which qory requires, each live criterion of
-// the criteria version that criteriaTarget of lib/build.cjs returns is in matrix or in
-// not_verified, once, the evidence of a met criterion with a demo check names its scenario,
-// and, in a check, no state is above the record that the verb matrix wrote, and each failed
-// scenario of that record is in failed_scenarios.
+// approved version of the acceptance criteria in the run's launch snapshot, which qory
+// requires, each live criterion of that version is in matrix or in not_verified, once
+// (criteriaVersion of lib/build.cjs), the evidence of a met criterion with a demo check names
+// its scenario, and, in a check, no state is above the record that the verb matrix wrote, and
+// each failed scenario of that record is in failed_scenarios.
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
 
 module.exports = (lib) => {
-  const { COMMIT, MATRIX_RECORD, characters, isObject, jsonFile, liveCriteria, newestCriteria,
-    paths, short, wrongQuotes } = lib;
+  const { COMMIT, MATRIX_RECORD, characters, criteriaVersion, isObject, jsonFile, paths, short,
+    wrongQuotes } = lib;
 
   const FILE = 'verification.json';
 
@@ -127,8 +127,11 @@ module.exports = (lib) => {
   // verification reads the criteria first: a finding of that read is the one finding, so that
   // the line for a member comes before any finding of the format.
   function verification(run, files) {
-    const live = liveCriteria(run, 'the verification');
-    if (!live) return;
+    const { context } = run;
+    const judged = criteriaVersion(run, 'the verification',
+      { plugin: context.plugin, env: context.env || process.env }, 'check verification');
+    if (!judged) return;
+    const { live } = judged;
     const data = jsonFile(run, 'verification', FILE, files.get(FILE));
     if (!data) return;
     // The contract's grammar of target_version fits a version of any target; the target of a
@@ -139,14 +142,17 @@ module.exports = (lib) => {
         `${short(data.target_version, 80)}, and a full id is 40 or 64 lower-case hexadecimal ` +
         'digits.');
     }
-    // The criteria read above are the newest that count, or the check has stopped with the line
-    // that sends the work item back to Build.
-    run.did('criteria version');
-    const newest = newestCriteria(run.context);
-    if (newest !== null && data.criteria_version !== newest) {
-      run.find(`Run matrix again, or set criteria_version of ${FILE} to ${newest}.\nIt is ` +
-        `${data.criteria_version}, and ${newest} is the newest version of the acceptance ` +
-        'criteria.');
+    // criteria_version is the version that the rows are judged against, the one of the launch
+    // snapshot that qory compares, or without a snapshot the version of criteriaText.
+    // shortcut: a push compares no criteria_version: its container has no launch snapshot, and
+    // the check before the push compared it. Replace it when qory mounts the snapshot there.
+    if (context.mode !== 'push') {
+      run.did('criteria version');
+      if (data.criteria_version !== judged.number) {
+        run.find(`Run matrix again, or set criteria_version of ${FILE} to ${judged.number}.\n` +
+          `It is ${data.criteria_version}, and the run reads version ${judged.number} of the ` +
+          'acceptance criteria.');
+      }
     }
     const all = entries(data);
     criteriaOnce(run, all, live);

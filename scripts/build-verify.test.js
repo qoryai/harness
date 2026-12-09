@@ -4767,22 +4767,22 @@ test('verification: target_version is the full id of the verified commit', () =>
   }
 });
 
-test('verification: criteria_version is the newest version of the acceptance criteria', () => {
-  // The fixture's newest criteria version is 1, which qory requires of a verification.
+test('verification: criteria_version is the version of the criteria that the run reads', () => {
+  // With no launch snapshot, the check reads the target of the criteria, here version 1.
   const doc = verified((one) => { one.criteria_version = 2; });
-  for (const mode of [push, check]) {
-    exactly(mode(fixture(), 'verification', verificationFile(doc)), 'Run matrix again, or set ' +
-      'criteria_version of verification.json to 1.\nIt is 2, and 1 is the newest version of ' +
-      'the acceptance criteria.');
-  }
-  // A person stored version 2, the newest, and the file states the older version 1: qory
-  // counts no such verification. The file is text, so that atNewest keeps its version.
+  exactly(check(fixture(), 'verification', verificationFile(doc)), 'Run matrix again, or set ' +
+    'criteria_version of verification.json to 1.\nIt is 2, and the run reads version 1 of the ' +
+    'acceptance criteria.');
+  // A person stored version 2, the target, and the file states the older version 1. The file
+  // is text, so that atNewest keeps its version.
   const older = JSON.stringify(verified((one) => { one.not_verified = []; }));
-  for (const mode of [push, check]) {
-    exactly(mode(withoutAc3(), 'verification', verificationFile(older)), 'Run matrix again, or ' +
-      'set criteria_version of verification.json to 2.\nIt is 1, and 2 is the newest version ' +
-      'of the acceptance criteria.');
-  }
+  exactly(check(withoutAc3(), 'verification', verificationFile(older)), 'Run matrix again, or ' +
+    'set criteria_version of verification.json to 2.\nIt is 1, and the run reads version 2 of ' +
+    'the acceptance criteria.');
+  // A push compares no criteria_version: its container has no launch snapshot, and the check
+  // before the push compared it.
+  passes(push(fixture(), 'verification', verificationFile(doc)), 'verification');
+  passes(push(withoutAc3(), 'verification', verificationFile(older)), 'verification');
 });
 
 // evidence returns VERIFICATION with text after the demo form as the evidence of ac-2, whose

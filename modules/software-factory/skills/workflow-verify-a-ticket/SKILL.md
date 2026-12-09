@@ -121,8 +121,9 @@ report and no submission text. Start no agent that is not one of the two walkthr
      "Failures" lists for the checks script.
 6. Run `<skill folder>/checks.cjs matrix --version <N>` once. It pulls the criteria, the
    demo evidence and the build ledger from the run, and writes `<folder>/verification.json`
-   and its record. `criteria_version` of the file is the number of the criteria version that
-   the rows are judged against. `failed_scenarios` of the file has each demo scenario whose
+   and its record. It judges the rows against the approved version of the acceptance
+   criteria in `<start>/index.json`, and `criteria_version` of the file is its number.
+   `failed_scenarios` of the file has each demo scenario whose
    newest evidence on the commit did not pass, with the cause, also one that no criterion
    rests on. It prints one last line, "Wrote verification.json for <commit>: <m> met, <n>
    not met, <k> not verified." Keep the three counts. With 1, end as "Points" lists, with

@@ -490,11 +490,13 @@ const check = (criterion, state, extra = {}) => ({ criterion, path: `tests/${cri
 const LOCKED_SHA = 'c'.repeat(64);
 const REPOSITORIES = 'example-org/shop,example-org/web';
 
-// work returns { dir, store, server, bin, commit, plugin, home }: a checkout with one commit,
+// work returns { dir, store, server, bin, commit, plugin, home, steps, launched }: a checkout
+// with one commit,
 // the local store of the run with the approved criteria of the testdata, a copy of it that
 // stands for the run API, with acceptance-lock version 1 of the commit, a folder with a fake
 // qory whose pull prints that copy, a plugin folder, and a harness home whose inputs.json has
-// the commit as the start of the checkout and no start_artifacts. Each option adds one part:
+// the commit as the start of the checkout and, as qory.start_artifacts, the launch snapshot:
+// another copy of that store, which launch changes when given. Each option adds one part:
 // records, ledger, evidence, and the layout of the plugin folder. forge changes the local
 // store after the copy, as an agent can, and down lists the types that the fake qory cannot
 // pull. lock changes the fields of the lock, and start the members of qory in inputs.json;
@@ -507,7 +509,7 @@ const REPOSITORIES = 'example-org/shop,example-org/web';
 // results false leaves the folder empty. Its source.json describes lock version 1, with the
 // members of source changed, or is missing when source is null.
 function work({ records = [], ledger = null, evidence = {}, plugin = layout(), forge = null,
-  down = [], second = {}, lock = {}, start = {}, home = true, served = null,
+  down = [], second = {}, lock = {}, start = {}, home = true, served = null, launch = null,
   lean = false, results = true, source = {} } = {}) {
   const dir = next('work');
   fs.mkdirSync(dir, { recursive: true });
@@ -546,17 +548,20 @@ function work({ records = [], ledger = null, evidence = {}, plugin = layout(), f
       file: 'acceptance-lock.json',
       sha256: crypto.createHash('sha256').update(lockText).digest('hex'), ...source });
   }
-  if (home) {
-    write(path.join(harness, 'inputs.json'), { qory: { run_id: 'run_1', harness_extensions: {},
-      start_commits: [{ path: dir, commit }], start_artifacts: '', step_results: steps,
-      ...start } });
-  }
   if (ledger) write(path.join(store, 'build-ledger', 'main', 'v1', 'build-ledger.json'), ledger);
   for (const [scenario, doc] of Object.entries(evidence)) {
     write(path.join(store, 'demo-evidence', scenario, 'v1', `${scenario}.json`), {
       scenario, commit, planned: 'film', evidence: 'film', verdict: 'passed', steps: [], ...doc });
   }
   if (served) served(store);
+  const launched = next('start');
+  fs.cpSync(store, launched, { recursive: true });
+  if (launch) launch(launched);
+  if (home) {
+    write(path.join(harness, 'inputs.json'), { qory: { run_id: 'run_1', harness_extensions: {},
+      start_commits: [{ path: dir, commit }], start_artifacts: launched, step_results: steps,
+      ...start } });
+  }
   const server = next('server');
   fs.cpSync(store, server, { recursive: true });
   // With lean, qory serves one folder, and a pull of acceptance-lock with no --version leaves
@@ -597,7 +602,7 @@ exit 1
   for (const record of full) proveSteps(steps, record, results);
   full.forEach((record, at) => write(path.join(store, '.reports', 'runs',
     `2026-11-21T10-00-0${at}-1-aaaaaa.json`), record));
-  return { dir, store, server, bin, commit, plugin, home: harness, steps };
+  return { dir, store, server, bin, commit, plugin, home: harness, steps, launched };
 }
 
 // proveSteps writes to steps, the step results, a result.json for each check of record that
@@ -961,7 +966,7 @@ test('matrix: a second run whose base differs from the base of the lock is not v
     const { commit } = wk;
     write(path.join(wk.home, 'inputs.json'), { qory: { run_id: 'run_1', harness_extensions: {},
       start_commits: [{ path: wk.dir, commit }, { path: path.join(wk.dir, further),
-        commit: 'c'.repeat(40) }], start_artifacts: '', step_results: wk.steps } });
+        commit: 'c'.repeat(40) }], start_artifacts: wk.launched, step_results: wk.steps } });
     // The record of the second run, the newest, read base for the further repository.
     const runs = path.join(wk.store, '.reports', 'runs');
     const name = fs.readdirSync(runs).sort().pop();
@@ -1292,8 +1297,17 @@ function answerServed(store) {
   write(dir('index.json'), index);
 }
 
+// approveIn returns a launch of work() that sets approved_version of the acceptance criteria in
+// the launch snapshot to id, as Qory Apiary serves the newest linked version there.
+const approveIn = (id) => (folder) => {
+  const file = path.join(folder, 'index.json');
+  const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+  index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = id;
+  write(file, index);
+};
+
 test('matrix: it pulls the lock, so a version that lock 2 locks is the criteria of the matrix', () => {
-  const wk = work({ served: answerServed, records: [{ lock: 2,
+  const wk = work({ served: answerServed, launch: approveIn('av_ac2'), records: [{ lock: 2,
     checks: [check('ac-4', 'green')] }] });
   const result = call(wk, ['matrix', '--version', '2']);
   assert.equal(result.status, 0, result.out + result.err);
@@ -1304,7 +1318,8 @@ test('matrix: it pulls the lock, so a version that lock 2 locks is the criteria 
   assert.ok(pulls.some((line) => line.startsWith('acceptance-lock')) &&
     pulls.some((line) => line.startsWith('questions')), pulls.join(','));
   // A lock that cannot be pulled exits 3, as a criteria pull does.
-  const down = work({ served: answerServed, down: ['acceptance-lock'] });
+  const down = work({ served: answerServed, launch: approveIn('av_ac2'),
+    down: ['acceptance-lock'] });
   const failed = call(down, ['matrix', '--version', '2']);
   assert.equal(failed.status, 3, failed.out + failed.err);
   assert.match(failed.lines[0], /^Run `qory artifact pull acceptance-lock`, then matrix again\./);
@@ -1328,14 +1343,15 @@ function laterServed(store) {
 }
 
 test('matrix: it pulls the lock before a version that an answer links, by its number', () => {
-  const wk = work({ served: laterServed, lean: true,
+  const wk = work({ served: laterServed, launch: approveIn('av_ac3'), lean: true,
     records: [{ lock: 2, checks: [check('ac-4', 'green')] }] });
   const result = call(wk, ['matrix', '--version', '2']);
   assert.equal(result.status, 0, result.out + result.err);
-  // Version 3 is the target, because lock 1 binds its answer, so ac-6 is a criterion.
+  // Version 3 is the target, because lock 1 binds its answer, and the approved version of the
+  // launch snapshot, so ac-6 is a criterion.
   assert.ok(verification(wk).not_verified.some((one) => one.criterion === 'ac-6'));
-  // Lock 2 locks criteria version 2, and the rows are judged against version 3, the newest:
-  // matrix writes 3, and the check of the file passes.
+  // Lock 2 locks criteria version 2, and the rows are judged against version 3: matrix writes
+  // 3, and the check of the file passes.
   const lock = JSON.parse(fs.readFileSync(path.join(wk.store, 'acceptance-lock', 'main', 'v2',
     'acceptance-lock.json'), 'utf8'));
   assert.equal(lock.criteria.version, 2);
@@ -1344,6 +1360,33 @@ test('matrix: it pulls the lock before a version that an answer links, by its nu
   assert.equal(checked.status, 0, checked.out + checked.err);
   const pulls = fs.readFileSync(`${wk.bin}.pulls`, 'utf8').split('\n').filter(Boolean);
   assert.ok(pulls.some((line) => line.startsWith('acceptance-lock --version 1')), pulls.join(','));
+});
+
+test('matrix: it writes the approved version of the launch snapshot, not a newer one', () => {
+  // Catches: criteria_version and the rows taken from the newest version, or from the target
+  // of the criteria, while qory compares the approved version of the launch snapshot.
+  const wk = work({ served: answerServed, records: [{ lock: 2,
+    checks: [check('ac-4', 'green')] }] });
+  const index = JSON.parse(fs.readFileSync(path.join(wk.launched, 'index.json'), 'utf8'));
+  const criteria = index.artifacts.find((one) => one.type === 'acceptance-criteria');
+  assert.deepEqual([criteria.newest_version, criteria.approved_version], [2, 'av_ac1']);
+  const result = call(wk, ['matrix', '--version', '2']);
+  assert.equal(result.status, 0, result.out + result.err);
+  const doc = verification(wk);
+  assert.equal(doc.criteria_version, 1);
+  // ac-5 is a criterion of version 2 only, so no row has it.
+  assert.ok(![...doc.matrix, ...doc.not_verified].some((one) => one.criterion === 'ac-5'));
+  const file = path.join(wk.store, 'verification.json');
+  const checked = call(wk, ['check', 'verification', file]);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  // A criteria_version of the newest version is refused.
+  write(file, { ...doc, criteria_version: 2 });
+  const newest = call(wk, ['check', 'verification', file]);
+  assert.equal(newest.status, 1, newest.out + newest.err);
+  assert.ok(newest.out.includes('Run matrix again, or set criteria_version of ' +
+    'verification.json to 1.'), newest.out);
+  assert.ok(newest.out.includes('It is 2, and the run reads version 1 of the acceptance ' +
+    'criteria.'), newest.out);
 });
 
 // newerServed adds criteria version 2, which a run wrote after the approved version 1 with no
@@ -1519,6 +1562,9 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
     'With 2, 4, or 3 with other lines, end as "Failures" lists for the checks script.']) {
     assert.ok(flat.includes(text), text);
   }
+  // The rows and criteria_version are of the version that qory compares.
+  assert.ok(flat.includes('It judges the rows against the approved version of the acceptance ' +
+    'criteria in `<start>/index.json`, and `criteria_version` of the file is its number.'));
   // The session reads no demo evidence: matrix writes each failed scenario into the file.
   assert.ok(!flat.includes('demo-evidence/'));
   assert.ok(flat.includes('`failed_scenarios` of the file has each demo scenario whose newest ' +
