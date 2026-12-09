@@ -956,7 +956,7 @@ module.exports = (lib) => {
   // leaves a commit that the ledger lacks, so a commit of qory on it is no writer's; replace
   // it when the ledger records the head at the end of a failed step.
   // shortcut: a step begin that is refused writes no row (core running-a-workflow
-  // verbs/ledger.cjs:495-498), so a Build session that edits on the commit of a checks row
+  // verbs/ledger.cjs:503-506), so a Build session that edits on the commit of a checks row
   // and is refused leaves commits of qory whose files count as the writer's; replace it
   // when qory marks the session of each such commit.
   // shortcut: a session can edit .reports/build-ledger.json, as rows of verbs/ledger.cjs

@@ -2485,9 +2485,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   The count file records the first write. A write of a report file is no first write.
 - A cache in `.qory/build/lock-cache/cache.json` of the working folder, keyed by the run,
   keeps reads for 5 minutes in place of a pull at each write, shell call and verb.
-  `run locked`, `changes`, `lock --verify`, `end` and `step begin` read past it, and the
-  first three write the lock they pulled to it. `lock` removes the cache before and after
-  its push, and a push of the ledger removes the work item. A shell call with
+  `run locked`, `changes`, `lock --verify`, `end`'s verdict lookup and `step begin` read
+  past it, and the first three write the lock they pulled to it. `lock` removes the cache
+  before and after its push, and a push of the ledger removes the work item. A shell call with
   `qory artifact push` or `qory run verdict`, or one whose program the guard cannot read,
   holds the cache until that agent's step ends, with one hold for each agent; a node, npm or
   other program call holds nothing. A read that a push or a hold spans writes no cache. A
