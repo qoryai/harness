@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 module.exports = (lib) => {
-  const { isObject, plainLine, qoryPath } = lib;
+  const { isObject, lockCache, plainLine, qoryPath } = lib;
 
   // At most this many deliverables, unless a member's answer allows more.
   const MAX_DELIVERABLES = 7;
@@ -100,20 +100,25 @@ module.exports = (lib) => {
   }
 
   // fromShow returns notes[] of `<qory> work-item show`, or { why }. context.spawn, when set,
-  // replaces spawnSync.
+  // replaces spawnSync. In a run, it reads the work item through the cache of
+  // lib/lock-cache.cjs of core.
   function fromShow(context) {
     const qory = qoryPath();
-    const show = (context.spawn || childProcess.spawnSync)(qory, ['work-item', 'show'],
-      { env: process.env, encoding: 'utf8', timeout: 20000, maxBuffer: NOTES_BYTES });
+    const read = () => {
+      const ran = (context.spawn || childProcess.spawnSync)(qory, ['work-item', 'show'],
+        { env: process.env, encoding: 'utf8', timeout: 20000, maxBuffer: NOTES_BYTES });
+      let item = null;
+      try {
+        item = ran.error || ran.status !== 0 ? null : JSON.parse(ran.stdout);
+      } catch {
+        item = null;
+      }
+      return { ran, item };
+    };
+    const { ran: show, item } = lockCache.workItem(lockCache.ioOf(context), 'check', read);
     if (show.error) return { why: `${qory} work-item show could not run: ${show.error.message}` };
     if (show.signal) return { why: `${qory} work-item show stopped with ${show.signal}` };
     if (show.status !== 0) return { why: `${qory} work-item show exited with ${show.status}` };
-    let item;
-    try {
-      item = JSON.parse(show.stdout);
-    } catch {
-      item = null;
-    }
     if (!isObject(item)) return { why: `${qory} work-item show printed no JSON object` };
     if (!Array.isArray(item.notes)) return { why: `${qory} work-item show printed no list notes` };
     return { notes: item.notes };

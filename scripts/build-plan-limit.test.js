@@ -21,7 +21,8 @@ const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
 const { shSpawn } = require('./sh-fakes.js');
 const base = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/base.cjs'));
-const allowance = require(path.join(SKILL, 'lib/member-allowance.cjs'))(base);
+const lockCache = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/lock-cache.cjs'));
+const allowance = require(path.join(SKILL, 'lib/member-allowance.cjs'))({ ...base, lockCache });
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'build-plan-limit-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
