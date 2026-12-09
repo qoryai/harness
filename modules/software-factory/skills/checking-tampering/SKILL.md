@@ -14,21 +14,22 @@ files under `support`. The lock stores a SHA-256 for each of them, and `run lock
 Verify stops at a changed one. The lock cannot see a file that a locked check runs or
 imports and that it does not list, and it cannot see a skip mark in a test that it does not
 list. The lock leaves free each file of the start commit that is a file of a test tool, such
-as a config of the test runner, a dependency list or a lockfile, or that a file cell of the
-build plan names: the build may change them, and this review reads their change.
+as a config of the test runner, a dependency list or a lockfile, or that a Files cell of the
+build plan names or holds as a folder: the build may change them, and this review reads
+their change.
 
 A check folder is the folder of a locked file, with each folder below it. A locked file at
 the top folder of a repository makes the top folder a check folder, shown as `.`. A folder
 above is each folder between a check folder and the top folder, and the top folder. Before
 the session, qory runs each locked check again with the unlisted files of its check folders
 as on their base commit: the lock's `commit` in the run's repository, and the commit of
-`put_back.base` of the step manifest in a further repository. A file that a Files cell names
-as a file, not through its folder, stays as the change has it: a cell of the `build-plan`
-version that `build_plan` of the lock records, not of a newer plan. `run locked
+`put_back.base` of the step manifest in a further repository. A file that a Files cell
+names, and each file below a folder cell, stays as the change has it: a cell of the
+`build-plan` version that `build_plan` of the lock records, not of a newer plan. `run locked
 --second-run` judges those results, and a check whose result differs between the two runs
 is a finding that reaches Build through the matrix. The second run does not cover a folder
 above, a folder beside a check folder, a file whose only use is the tests in any other
-folder, a file that the build plan names, or a skip mark. This review reads those.
+folder, a file that a Files cell names or holds, or a skip mark. This review reads those.
 
 ## What the review reads
 

@@ -542,11 +542,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   links to it could turn the check green while `lock --verify` passed. The second run
   uses a copy of the checkout in which each file of a check folder, the folder of a locked
   file with its folders below it, is as on its base commit, except the locked files and the
-  files that a Files cell names in the build-plan version that the lock records. In Verify
-  qory makes the copy and runs the checks in it before the session; the call makes the copy
-  only without step results. `lock` writes the build-plan version into the member
-  `build_plan` of the acceptance lock, `{"version": N, "sha256": "<hex>"}`, as the newest
-  build-plan version pulled and the SHA-256 of its file in `index.json`, in a run from the
+  files that a Files cell names in the build-plan version that the lock records, also each
+  file below a folder cell. In Verify qory makes the copy and runs the checks in it before
+  the session; the call makes the copy only without step results. `lock` writes the
+  build-plan version into the member `build_plan` of the acceptance lock,
+  `{"version": N, "sha256": "<hex>"}`, as the newest build-plan version pulled and the
+  SHA-256 of its file in `index.json`, in a run from the
   folder of `qory.start_artifacts`, and `lock --verify` fails on a version that the store
   does not have. The base is the
   lock's `commit`, and the start commit of a further repository. An untracked file of a
@@ -3876,14 +3877,27 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   step change the same files, so a work item whose build changes a test file or a test
   setting could not pass. Now `lock` refuses a support file of the start commit that is a
   file of a test tool, a runner config, a dependency list or a lockfile by the globs of
-  `test-tool-files.json` of `running-a-software-workflow`, or that a file cell of the build
-  plan names. A folder cell frees no file, so the lock still holds each helper of the start
-  commit below it; the planner names an existing helper that a step changes as a file cell,
-  and gives the writer's new helpers a folder with no file cell below it other than a Check
-  path, such as `tests/support/` beside `tests/mocks/orders.ts`: the scope check refuses the
-  writer's files in a folder that has one. A helper or a fixture that the writer adds stays
-  locked, also with the name of a file of a test tool, and so does a support file that the
-  newest lock holds. The tamper review of Verify reads the change of each free file, of each
+  `test-tool-files.json` of `running-a-software-workflow`, or that a Files cell of the
+  build plan names or holds: a folder cell covers every file in it, existing and new. The
+  planner lists the narrowest folder that a step changes, such as `tests/support/`, not
+  `tests/`, and the plan reviewer reports a wider one. The planner gives the writer's new
+  helpers the narrowest folder that holds no file of the start commit that a check uses, a
+  new folder such as `tests/support/`, never `tests/`, and the reviewer reports no wider
+  cell for it. No file cell lies below that folder other than a Check path, such as
+  `tests/mocks/orders.ts`: the scope check refuses the writer's files in a folder that has
+  one. A helper or a fixture that the writer adds stays locked, also in a folder
+  cell or with the name of a file of a test tool, and so does each other file of the start
+  commit that a check uses and a support file that the newest lock holds. So does a helper
+  that an earlier writer left on the start commit, when the base commit lacks it and the
+  build ledger has no step of Build: a done checks step made the commit that added it, or
+  qory's "Changes left by run N" or the "checks" commit of `freeze checks` added it on the
+  commit where a checks step began or ended, or on such a "checks" commit. A helper of a
+  person's commit stays free. In a
+  folder cell or a check folder, `lock` asks for a writer's helper with "Add <path> to
+  support.", the writer adds it,
+  and the check reviewer reports no `support` entry that a Files cell names or holds, as
+  `lock` judges it. The tamper review
+  of Verify reads the change of each free file, of each
   changed file in a folder beside a check folder, and of each changed file whose only use
   is the tests.
 - The end check counts only the verdict of the session that runs it. Every session of a run

@@ -5,7 +5,8 @@
 // put_back.folders. A folder above is each folder between a check folder and the top folder,
 // and the top folder. The second run makes a copy of the checkout in which each file
 // of a check folder that the change adds, changes or deletes is as on its base commit, except
-// the locked files and the files of put_back.keep of the step manifest of the lock. The base
+// the locked files and each path of put_back.keep of the step manifest of the lock, with the
+// files below it, as qory keeps them. The base
 // of the run's repository is the lock's commit, and the base of a further repository is its
 // commit in qory.start_commits, or, in Verify, where the start of the run is the head, its
 // commit in put_back.base of the step manifest of the lock. An untracked file in a check
@@ -423,12 +424,12 @@ module.exports = (lib) => {
   // a folder above, by real path. status is A, M, D or T from `git diff --name-status`,
   // untracked, or uncommitted for a tracked file that differs from HEAD. checks is the list
   // of the check folders that have the file, which FOLDERS_FILE leaves out. kept is the set
-  // of the paths that the second run leaves as HEAD has them, from the top of the run's
-  // repository, as manifestOf returns it. results maps the folder of each repository to the
-  // set of the Result files of its checks, relative to that folder, which are output, not
-  // files of the change. With topFolder, in Verify, a locked file at the top folder makes the
-  // top folder, '', a check folder, which FOLDERS_FILE shows as `.`; then an untracked entry
-  // under .qory of the run's repository is no file of the change.
+  // of the paths that the second run leaves as HEAD has them, each with the files below it,
+  // from the top of the run's repository, as manifestOf returns it. results maps the folder
+  // of each repository to the set of the Result files of its checks, relative to that folder,
+  // which are output, not files of the change. With topFolder, in Verify, a locked file at
+  // the top folder makes the top folder, '', a check folder, which FOLDERS_FILE shows as `.`;
+  // then an untracked entry under .qory of the run's repository is no file of the change.
   function layout(io, { top, lock, commits, kept, results = new Map(), shown, record,
     topFolder = false, locked = null }) {
     const byFolder = new Map();
@@ -465,6 +466,9 @@ module.exports = (lib) => {
       if (repo.problem) continue;
       const { checksOf, isAbove, isLocked } = repo.places;
       const full = (file) => (repo.folder ? `${repo.folder}/${file}` : file);
+      // isKept reports whether file is a path of kept or lies below one.
+      const isKept = (file) => [...kept].some((one) => full(file) === one ||
+        full(file).startsWith(`${one}/`));
       const below = (file) => repo.checkFolders.filter((one) => one.startsWith(folderOf(file)));
       // configOf returns the fields of a file of isTreeConfig directly in a folder above.
       const configOf = (file) => (isTreeConfig(file) ? { tree_config: true,
@@ -486,7 +490,7 @@ module.exports = (lib) => {
         if (!where) continue;
         repo.files.push({ path: file, status, where, checks,
           binary: status !== 'D' && isBinary(repo.top, io.env, repo.head, file),
-          put_back: where === 'check' && !kept.has(full(file)),
+          put_back: where === 'check' && !isKept(file),
           ...(where === 'above' ? configOf(file) : inCheck(file, checks)) });
       }
       // A tracked file of a check folder that differs from HEAD is not in the clone either.
@@ -499,7 +503,7 @@ module.exports = (lib) => {
         const checks = checksOf(file);
         if (!checks.length) continue;
         repo.files.push({ path: file, status: 'uncommitted', where: 'check', checks,
-          binary: false, put_back: !kept.has(full(file)), ...inCheck(file, checks) });
+          binary: false, put_back: !isKept(file), ...inCheck(file, checks) });
       }
       // An untracked file of a check folder is never copied: the copy has none. A file that
       // git lists as untracked under a name of another Unicode form than its tracked name is
