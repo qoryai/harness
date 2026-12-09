@@ -5121,6 +5121,12 @@ test('points: core alone checks only question ids, and a module gives the other 
   assert.equal(bareId('The run could not meet AC-3 as approved.'), null);
   assert.equal(bareId('The run could not meet AC-3 as approved.', { prefixes: ['ac'] }), 'AC-3');
   assert.equal(bareId('The answer to q3 is missing.'), 'q3');
+  // A prefix of one letter is an id in lower case only: D-1 is also a day, and D-4821 a number.
+  for (const text of ['Ship on D-1 of the launch.', 'The order D-4821 is late.', 'Due in Q3.']) {
+    assert.equal(bareId(text, { prefixes: ['ac', 'd'] }), null, text);
+  }
+  assert.equal(bareId('Build d-1 first.', { prefixes: ['ac', 'd'] }), 'd-1');
+  assert.equal(bareId('Meet Ac-3 first.', { prefixes: ['ac', 'd'] }), 'Ac-3');
   // A plugin with only the skills of core passes the id of a software factory.
   const core = path.join(tmp, 'core-only');
   fs.cpSync(path.join(MODULES, 'core', 'skills'), path.join(core, 'skills'), { recursive: true });

@@ -233,8 +233,8 @@ most 3 points per part, at most 1 picture per part at its start or under its lin
 `## Sources` has only list items or only the line "No public page and no file.", that
 `## Sources` and `sources.json` list the same pages and files, that each page there is a
 link, and that no `file` ref has a `..` part. It checks that no line of the summary, the
-background or the proposed solution, outside a code block, has an id of an item, such as
-`ac-3` or `q4`, with no words in quotes beside it. In `sources.json`, it checks the members
+background or the proposed solution, outside a fenced code block, has an id of an item, such
+as `ac-3` or `q4`, with no words in quotes beside it. In `sources.json`, it checks the members
 of each entry and their lengths. It checks the characters of each file,
 `.qory/repositories`, `/tmp/qory-destinations` and each path of the machine the run is on.
 In `targets.json`, it checks the form, the count, each id against `destinations` and each

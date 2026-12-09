@@ -638,8 +638,8 @@ module.exports = (lib) => {
   }
 
   // itemIds finds each line of the summary, the background and the proposed solution of
-  // proposal.md, outside a code block, with an id of an item, such as ac-3 or q4, and no words
-  // in quotes beside it, as bareId reads it, as
+  // proposal.md, outside a fenced code block, with an id of an item, such as ac-3 or q4, and
+  // no words in quotes beside it, as bareId reads it, as
   // artifact-text (SKILL.md:38-41: "or an id such as `q4` or `c2`") lists. A code block may
   // hold existing text of the target. Field names and commands in prose are the reviewer's.
   function itemIds(run, list) {

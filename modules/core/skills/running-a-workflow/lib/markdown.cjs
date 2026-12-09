@@ -695,10 +695,11 @@ function characters(run, file, where, text, { oneLine = false } = {}) {
 
 // The ids of items: the id of a question, such as q4, which core writes, in lower case, since
 // Q1 is also a quarter of a year; and each prefix that a module gives, then a hyphen and a
-// number, in either case, such as step-2 for the prefix step. A name such as UTF-8, GPT-4 or
-// top-10 is no id unless a module gives its prefix, and neither is a match with a file
-// extension after it, such as step-1.md. idPatterns returns the pattern of a match in text
-// and of a whole id, for the prefixes, each of letters.
+// number, in either case, such as step-2 for the prefix step. A prefix of one letter counts in
+// lower case only, as q does: D-1 is also the day before a date, and D-4821 a number of an
+// order. A name such as UTF-8, GPT-4 or top-10 is no id unless a module gives its prefix, and
+// neither is a match with a file extension after it, such as step-1.md. idPatterns returns
+// the pattern of a match in text and of a whole id, for the prefixes, each of letters.
 const PATTERNS = new Map();
 function idPatterns(prefixes) {
   const key = [...prefixes].sort().join('|');
@@ -749,7 +750,7 @@ function bareId(text, { prefixes = [], questions = true } = {}) {
   for (const match of shown.matchAll(item)) {
     const id = match[1];
     const question = /^q[0-9]+$/i.test(id);
-    if (question && (id.startsWith('Q') || !questions)) continue;
+    if (/^\p{Lu}(?:-|[0-9])/u.test(id) || (question && !questions)) continue;
     let start = match.index + match[0].length - id.length;
     let end = match.index + match[0].length;
     // The matches come in order, so the paths before this id stay behind.
