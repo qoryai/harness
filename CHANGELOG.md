@@ -2455,9 +2455,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `check-reviewer` fills the role `check-review`. The role notes of the check writer list
   it too, and the workflow runs `notes` for the reviewer with the writer's files file.
 - The check writer gives each step that a check starts a time limit, and keeps their sum
-  below the limit of the targeted checks. A criterion whose steps need more is split over
-  the check paths of its rows, each with its entry, so that the lock keeps every check of
-  the criterion. The check list of `checking-acceptance-checks` has both rules.
+  below the limit of the targeted checks. When a criterion's steps need more and the plan
+  has several check paths for it, the writer splits them over checks at these paths, each
+  with its entry. The check list of `checking-acceptance-checks` has no rule on the time.
 - The step limit of an agent is 12 steps with no write, plus one step for each skill that
   its file refers to with `${qory:skills/<name>}`, so the skills an agent loads leave it
   12 steps to read. The largest limit is 23, for `proposal-writer`.

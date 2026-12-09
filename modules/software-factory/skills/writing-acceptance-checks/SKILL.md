@@ -86,10 +86,10 @@ that a check starts, such as a build, a server start or a run of a test suite, a
 and keep the sum of these time limits below the limit of the check. A step that fails fast
 on the start commit still takes its full time in Verify.
 
-When the steps of a criterion need more time, split them over the checks of the criterion:
-the check paths of the rows whose Criteria cell lists it. Each of these checks has its entry
-under `checks`, with the criterion, and the draft keeps all of them: the lock binds the
-build to every check of a criterion.
+When the steps of a criterion need more time and the plan has more than one check path for
+it, the paths of the rows whose Criteria cell lists it, split the steps over checks at these
+paths. Each of these checks has its entry under `checks`, with the criterion. One check may
+cover a criterion that has several check paths.
 
 ## The run on the start commit
 

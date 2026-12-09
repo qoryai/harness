@@ -1929,22 +1929,26 @@ test('the writer and the reviewer take no report of an earlier session as eviden
 });
 
 // A locked check runs with the limit of the targeted checks in Verify, after the build, so the
-// writer fits the steps of a check in it and splits a criterion's steps over its checks.
-test('the writer fits the steps of a check in the limit, with an entry for each check', () => {
+// writer fits the steps of a check in it and splits a criterion's steps over the check paths
+// that the plan has. A criterion with one path over the limit needs a change of the plan,
+// which the writer cannot make, so the check list has no rule on the time.
+test('the writer fits the steps of a check in the limit, over the paths of the plan', () => {
   const { KEY, DEFAULTS } = require(path.join(SOFTWARE,
     'skills/running-a-software-workflow/lib/limits.cjs'));
   const time = oneLine(section(skill('writing-acceptance-checks'), 'The time of a check'));
   says(time, `\`${KEY}.targeted_checks\` of \`qory.harness_extensions.software-factory\` in ` +
     `the input file, or ${DEFAULTS.targeted_checks} minutes when it is not set.`);
   says(time, 'keep the sum of these time limits below the limit of the check.');
-  says(time, 'split them over the checks of the criterion: the check paths of the rows whose ' +
-    'Criteria cell lists it. Each of these checks has its entry under `checks`, with the ' +
-    'criterion, and the draft keeps all of them');
+  says(time, 'When the steps of a criterion need more time and the plan has more than one ' +
+    'check path for it, the paths of the rows whose Criteria cell lists it, split the steps ' +
+    'over checks at these paths. Each of these checks has its entry under `checks`, with the ' +
+    'criterion. One check may cover a criterion that has several check paths.');
   says(oneLine(skill('writing-acceptance-checks')), '`checks`: one entry for each check of ' +
     'each criterion planned as `Tests`, in the order of the criteria.');
-  says(oneLine(skill('checking-acceptance-checks')), 'The time limits of the steps of each ' +
-    'check add up to less than the limit of the targeted checks, and each check path of a row ' +
-    'that lists a Tests criterion has an entry of it.');
+  const list = oneLine(section(skill('checking-acceptance-checks'), 'Check list'));
+  says(list, 'Each criterion planned as `Tests` has a check, and each check has such a ' +
+    'criterion.');
+  assert.doesNotMatch(list, /time limit|has an entry of it/);
 });
 
 // notes takes the role notes of the first paths first, so the checks come first in the file.

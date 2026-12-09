@@ -115,8 +115,6 @@ while the finding is left, not what `reviewing-drafts` defines for it.
   free.
 - `support` has no file that the lock leaves free, unless the newest lock holds it.
 - No check or command changes the setup of the tests.
-- The time limits of the steps of each check add up to less than the limit of the targeted
-  checks, and each check path of a row that lists a Tests criterion has an entry of it.
 - No test has a skip, xfail or only mark, nor the runtime's equivalent.
 - `criteria.version` is the approved version, `start_commit` is the start commit, and the
   draft has no `sha256` and no `repository`.
