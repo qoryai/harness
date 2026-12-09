@@ -72,6 +72,11 @@ const reviewComments = require('../types/review-comments.cjs');
 //   round of its loop before the last: the end check then writes no points.json and sends no
 //   escalate, and the loop runs the workflow again. Only the harness reads it: qory and Qory
 //   Apiary see only that the run has no verdict;
+// - unfinished: an object from the name of a workflow to its line of what the workflow could
+//   not finish, one sentence for a member, such as "The summary could not be written." At
+//   the third failed end check, when no finding has a point and the stage is in the last round
+//   of its loop, the end check escalates with that line as its one point. A workflow with no
+//   line ends with no verdict there. A value that is no text, or an empty one, adds no line;
 // - inputs(io): the fix and the cause, as a list of lines, of an inputs.json of the harness
 //   home of io that the skill cannot read, or null. runId of lib/run-id.cjs prints them before
 //   its other reasons, so that every verb has the same lines for that file. One skill at
@@ -280,7 +285,7 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
   const registry = {
     types: [], stops: [], verbs: {}, records: [], ids: [], items: [], questionRules: [],
     points: [], ledger: null, suite: null, trees: [], end: null, inputs: null,
-    finding_kinds: null, phraseFiles: [], ends_without_verdict: [],
+    finding_kinds: null, phraseFiles: [], ends_without_verdict: [], unfinished: {},
   };
   const kinds = [];
   const seen = new Set();
@@ -317,6 +322,10 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
     if (Array.isArray(added.ends_without_verdict)) {
       registry.ends_without_verdict.push(...added.ends_without_verdict
         .filter((name) => typeof name === 'string' && name));
+    }
+    for (const [name, line] of Object.entries(base.isObject(added.unfinished)
+      ? added.unfinished : {})) {
+      if (typeof line === 'string' && line) registry.unfinished[name] = line;
     }
     if (added.finding_kinds !== undefined) kinds.push(added.finding_kinds);
     Object.assign(registry.verbs, added.verbs || {});

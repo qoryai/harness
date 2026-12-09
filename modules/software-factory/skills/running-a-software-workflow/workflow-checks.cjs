@@ -218,6 +218,27 @@ function workflowChecks(core) {
     // loop over with the feedback unsorted. When a draft still fails its check at the end, it
     // ends with no verdict, and the loop runs it again.
     ends_without_verdict: ['triage-review'],
+    // What each workflow could not finish, in one line for a member. When the third failed end
+    // check has no point for a member in the last round of the loop, the run escalates with
+    // this line as its one point. triage-review writes the same line itself in that round.
+    unfinished: {
+      'explore-a-ticket': 'The proposal could not be written.',
+      'write-specs': 'The spec could not be written.',
+      'write-technical-decisions': 'The technical decisions could not be written.',
+      'make-mockups': 'The mockup could not be made.',
+      'write-demo-scenarios': 'The demo scenarios could not be written.',
+      'shape-a-ticket': 'The Shape stage could not be finished.',
+      'triage-review': 'The feedback could not be sorted.',
+      'plan-the-build': 'The plan could not be finished.',
+      'write-acceptance-checks': 'The acceptance checks could not be written.',
+      'implement-changes': 'The change could not be built.',
+      'review-changes': 'The change could not be reviewed.',
+      'make-a-small-change': 'The change could not be made.',
+      'review-a-small-change': 'The change could not be reviewed.',
+      'verify-a-ticket': 'The change could not be verified.',
+      'review-verification': 'The verification could not be reviewed.',
+      'capture-demos': 'The demos could not be filmed.',
+    },
     // The rules of the ledger, which the verbs step and resume of core call with io first, but
     // check, which takes the rows.
     ledger: wrapped(ledger, Object.keys(ledger).filter((name) => name !== 'check'), withIo),

@@ -22,6 +22,12 @@ runtimes were checked by hand. Paths are relative to `modules/core/`.
   when no finding has a point, such as a change that no question records: those findings are
   work of the session alone, and the session ends with no verdict
   (`skills/running-a-workflow/verbs/end.cjs`, `end`).
+- In the last round of the loop of the stage, when `work-item show` gives a round of the
+  stage at or above its `rounds`, that end escalates in place of no verdict, with one point:
+  the line that the registry has under `unfinished` for the workflow of the session
+  (`lastRound`, `unfinishedLine`). A module writes one line per workflow, for the member who
+  reads it. With no line for the workflow, or a round or `rounds` that is null or cannot be
+  read, the session ends with no verdict.
 - A session of a workflow that the registry lists under `ends_without_verdict` ends with no
   verdict at the third failed check, when it recorded no verdict, has no `points.json` of its
   own, and `work-item show` gives a round of the stage below its `rounds`: the end check

@@ -160,7 +160,11 @@ The finding and the count:
   with the verdict escalate, or with no verdict in `triage-review` before the last round of
   its loop, as the registry lists it under `ends_without_verdict`. A third failed end check
   whose findings have no point ends with no verdict in every workflow
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:615-638`).
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:639-679`). In the last round
+  of the loop, it escalates with one point in place of no verdict: the line of the workflow
+  under `unfinished` of the registry, such as "The plan could not be finished." for
+  `plan-the-build`. Each workflow of the stack has one line
+  (`skills/running-a-software-workflow/workflow-checks.cjs:224-241`).
 
 ## The verb revert-attempt
 

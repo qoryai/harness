@@ -12371,9 +12371,10 @@ function noPointPlugin(workflow, more = '') {
     trusted: trusting(path.join(plugin, 'skills', 'notes')) };
 }
 
-// noPointEnd runs end on root as the session of qory, with the plugin of noPointPlugin.
-const noPointEnd = (root, qory, placed) =>
-  call({ cwd: tmp, env: inSession(qory, '1'), ...placed }, ['end', root]);
+// noPointEnd runs end on root as session 1 of qory, or with no QORY_SESSION when session is
+// false, with the plugin of noPointPlugin.
+const noPointEnd = (root, qory, placed, session = true) =>
+  call({ cwd: tmp, env: session ? inSession(qory, '1') : qory.env, ...placed }, ['end', root]);
 
 // A finding with no point is work of the session alone, and no member reads it. With no other
 // finding, the third failed check lists its line for the session, writes no points.json and
@@ -12421,6 +12422,105 @@ test('end: with no point to write, the third failed check ends with no verdict',
     [{ text: NO_POINT_OTHER, action: 'run_again' }]);
   assert.equal(verdicts(qory.args).length, 1, third.out);
   assert.match(verdicts(qory.args)[0], ESCALATED);
+});
+
+// In the last round of the loop of the stage, or a round after it, no next round follows: with
+// no point to write, the third failed check escalates with one point, the line that the
+// registry has under unfinished for the workflow of the session. In an earlier round, with
+// no round or limit that end can read, and for a workflow with no line, the session ends with
+// no verdict.
+test('end: with no point in the last round, the run escalates with one line', () => {
+  const { loadRegistry } = require(path.join(path.dirname(SCRIPT), 'lib', 'registry.cjs'));
+  const LINE = 'The notes could not be written.';
+  const UNFINISHED = `unfinished: { 'write-notes': ${JSON.stringify(LINE)}, empty: '', bad: 7 },`;
+  // ends runs end three times and returns the first and the last result.
+  const ends = (root, qory, placed, session = true) => {
+    const first = noPointEnd(root, qory, placed, session);
+    assert.equal(first.status, 1, first.out);
+    noPointEnd(root, qory, placed, session);
+    return { first, third: noPointEnd(root, qory, placed, session) };
+  };
+  const escalates = (workflow, options, label, pointed = false) => {
+    const placed = noPointPlugin(workflow, UNFINISHED);
+    const root = fixture();
+    if (pointed) write(root, 'pointed', '');
+    const qory = stub(0, options);
+    const { first, third } = ends(root, qory, placed);
+    assert.match(first.lines.at(-1), /At check 3, the run ends with the verdict escalate\.$/,
+      label);
+    assert.equal(third.status, 0, third.out);
+    assert.ok(third.lines.includes(NO_POINT_LINE), third.out);
+    assert.match(third.lines.at(-1),
+      /; check 3 of 3, so the run ends: wrote 1 point to points\.json, and /, label);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8')),
+      [{ text: pointed ? NO_POINT_OTHER : LINE, action: 'run_again' }], label);
+    assert.equal(verdicts(qory.args).length, 1, label);
+    assert.match(verdicts(qory.args)[0], ESCALATED, label);
+    // The point passes the check of points.json, and a later end call sends no second point.
+    passes(call({ cwd: tmp, artifacts: [root], plugin: PLUGIN },
+      ['check', 'points', path.join(root, 'points.json')]));
+  };
+  const silent = (workflow, options, label, session = true) => {
+    const placed = noPointPlugin(workflow, UNFINISHED);
+    const root = fixture();
+    const qory = stub(0, options);
+    const { first, third } = ends(root, qory, placed, session);
+    assert.match(first.lines.at(-1), /At check 3, the run ends with no verdict\.$/, label);
+    assert.equal(third.status, 0, third.out);
+    assert.match(third.lines.at(-1), /; check 3 of 3, so the session ends with no verdict\.$/,
+      label);
+    assert.equal(fs.existsSync(path.join(root, 'points.json')), false, label);
+    assert.deepEqual(verdicts(qory.args), [], label);
+  };
+  // The last round, and a round past the limit, as after Run another round at the limit.
+  escalates('write-notes', { stage: { round: 3, rounds: 3 } }, 'round 3 of 3');
+  escalates('write-notes', { stage: { round: 4, rounds: 3 } }, 'round 4 of 3');
+  escalates('write-notes', { stage: { round: 1, rounds: 1 } }, 'round 1 of 1');
+  // A finding with a point goes alone, without the line.
+  escalates('write-notes', { stage: { round: 3, rounds: 3 } }, 'a pointed finding', true);
+  // An earlier round, and a round or a limit that end cannot read.
+  for (const [stage, label] of [[{ round: 2, rounds: 3 }, 'round 2 of 3'],
+    [{ round: null, rounds: null }, 'no round'], [{ round: 3, rounds: null }, 'no limit'],
+    [{ round: null, rounds: 3 }, 'a limit and no round'], [{ round: 0, rounds: 0 }, 'round 0 of 0'],
+    [{ round: '3', rounds: '3' }, 'a round as text'], [{ round: 3.5, rounds: 3 }, 'round 3.5'],
+    [undefined, 'no stage']]) {
+    silent('write-notes', { stage }, label);
+  }
+  // A work item that qory cannot show gives no round. With QORY_SESSION, a failed lookup is a
+  // finding with a point, so only a call with none gets here.
+  silent('write-notes', { runId: null }, 'no work item', false);
+  // With no QORY_SESSION too, the last round escalates, also when only the pull of the
+  // verdict failed: the work item gave the round.
+  for (const options of [{}, { index: null }]) {
+    const bare = noPointPlugin('write-notes', UNFINISHED);
+    const once = stub(0, { ...options, stage: { round: 3, rounds: 3 } });
+    const last = ends(fixture(), once, bare, false).third;
+    assert.match(last.lines.at(-1), /, so the run ends: wrote 1 point to points\.json, and /);
+    assert.equal(verdicts(once.args).length, 1);
+  }
+  // A workflow with no line, or with a line that is empty or no text.
+  for (const workflow of ['read-notes', 'empty', 'bad']) {
+    silent(workflow, { stage: { round: 3, rounds: 3 } }, workflow);
+  }
+  // The registry keeps only the lines that are text.
+  const { plugin, trusted } = noPointPlugin('write-notes', UNFINISHED);
+  assert.deepEqual(loadRegistry(plugin, trusted).unfinished, { 'write-notes': LINE });
+  // The software factory has a line for each workflow of its stack: one sentence of under 8
+  // words, "The <thing> could not be <done>.", which passes the check of a point.
+  const stack = fs.readFileSync(path.join(__dirname, '..', 'stacks', 'software',
+    'qory-stack.yaml'), 'utf8');
+  const block = /^workflows:\n([\s\S]*?)(?=^\S)/m.exec(stack)[1];
+  const workflows = [...block.matchAll(/^ {2}([a-z-]+): /gm)].map((match) => match[1]);
+  assert.equal(workflows.length, 16, workflows.join(' '));
+  const lines = loadRegistry(PLUGIN_FOLDER).unfinished;
+  assert.deepEqual(Object.keys(lines).sort(), [...workflows].sort());
+  for (const [workflow, line] of Object.entries(lines)) {
+    assert.match(line, /^The [A-Za-z ]+ could not be [a-z]+\.$/, workflow);
+    assert.ok(line.split(' ').length < 8, `${workflow}: ${line}`);
+  }
+  assert.equal(lines['triage-review'], 'The feedback could not be sorted.');
+  passes(checkPoints([...new Set(Object.values(lines))]
+    .map((text) => ({ text, action: 'run_again' }))));
 });
 
 // The sessions of a run share the artifact folder: a session that ended with changes-requested

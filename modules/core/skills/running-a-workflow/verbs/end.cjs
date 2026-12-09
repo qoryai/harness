@@ -200,23 +200,54 @@ function beforeLastRound(stage) {
     stage.round >= 1 && stage.round < stage.rounds;
 }
 
-// endsWithoutVerdict reports whether the registry of io lists the workflow of the session,
-// qory.workflow.name of inputs.json in the harness home of io.plugin, where runId reads the
-// run, under ends_without_verdict: at the third failed check, its session ends with no verdict
-// in place of escalate. A registry or an inputs.json that cannot be read lists none.
-function endsWithoutVerdict(io) {
-  let names;
-  try {
-    names = io.registry().ends_without_verdict;
-  } catch (error) {
-    if (!(error instanceof Missing)) throw error;
-    return false;
-  }
+// lastRound reports whether stage, as storedVerdict returns it, is in the last round of its
+// loop, or in a round after it: round and rounds are whole numbers, rounds is 1 or more, and
+// round is rounds or more. A stage that is null, or whose round or rounds is null, as outside
+// a loop, is in no such round.
+function lastRound(stage) {
+  return isObject(stage) && Number.isInteger(stage.round) && Number.isInteger(stage.rounds) &&
+    stage.rounds >= 1 && stage.round >= stage.rounds;
+}
+
+// workflowOf returns the workflow of the session, qory.workflow.name of inputs.json in the
+// harness home of io.plugin, where runId reads the run, or null when the file has none or
+// cannot be read.
+function workflowOf(io) {
   const home = io.plugin ? pluginHome(io.plugin) : null;
   const { data } = home ? readInputs(path.join(home, 'inputs.json')) : {};
   const workflow = isObject(data) && isObject(data.qory) && isObject(data.qory.workflow)
     ? data.qory.workflow.name : null;
-  return Array.isArray(names) && typeof workflow === 'string' && names.includes(workflow);
+  return typeof workflow === 'string' ? workflow : null;
+}
+
+// listed returns the member name of the registry of io, or null when the registry cannot be
+// read.
+function listed(io, name) {
+  try {
+    return io.registry()[name];
+  } catch (error) {
+    if (!(error instanceof Missing)) throw error;
+    return null;
+  }
+}
+
+// endsWithoutVerdict reports whether the registry of io lists the workflow of the session
+// under ends_without_verdict: at the third failed check, its session ends with no verdict in
+// place of escalate. A registry or an inputs.json that cannot be read lists none.
+function endsWithoutVerdict(io) {
+  const names = listed(io, 'ends_without_verdict');
+  const workflow = workflowOf(io);
+  return Array.isArray(names) && workflow !== null && names.includes(workflow);
+}
+
+// unfinishedLine returns the line that the registry of io has under unfinished for the
+// workflow of the session, or null when it has none: what the workflow could not finish, as
+// its module words it for a member. A registry or an inputs.json that cannot be read has none.
+function unfinishedLine(io) {
+  const lines = listed(io, 'unfinished');
+  const workflow = workflowOf(io);
+  return isObject(lines) && workflow !== null && Object.hasOwn(lines, workflow)
+    ? lines[workflow] : null;
 }
 
 // newerThan reports whether a report <agent>-<n>.md under root/.reports, or a draft of a
@@ -612,8 +643,13 @@ function end(io, folder) {
   // work of the session alone, and no member reads them. An escalate needs a point, so with
   // no point to write, the third failed check writes no points.json and sends nothing: the
   // session ends with no verdict.
+  // In the last round of the loop of the stage, or a round after it, no next round follows, so
+  // the run then escalates with one point: the line that the module has for the workflow, of
+  // what it could not finish. With no such line, or a stage with no round, as outside a loop
+  // or when qory showed no work item, the session ends with no verdict there too.
+  const lastLine = () => (lastRound(stored().stage) ? unfinishedLine(io) : null);
   if (failed < END_TRIES) {
-    const silent = !own && !found.some((one) => one.point);
+    const silent = !own && !found.some((one) => one.point) && !lastLine();
     return { status: 1, findings, last: `${what}; check ${failed} of ${END_TRIES}. Fix them, ` +
       `then end again. At check ${END_TRIES}, the run ends with ` +
       `${quiet || silent ? 'no verdict' : 'the verdict escalate'}.` };
@@ -627,8 +663,13 @@ function end(io, folder) {
   // not those of a points.json beside a verdict passed, or left from one.
   const { kept, mine, list, left: out } = endList(own ? keptPoints(root, points, io) : [], found);
   if (!list.length) {
-    return { status: 0, findings, last: `${what}; check ${Math.min(failed, END_TRIES)} of ` +
-      `${END_TRIES}, so the session ends with no verdict.` };
+    const line = lastLine();
+    if (!line) {
+      return { status: 0, findings, last: `${what}; check ${Math.min(failed, END_TRIES)} of ` +
+        `${END_TRIES}, so the session ends with no verdict.` };
+    }
+    list.push({ text: line, action: 'run_again' });
+    mine.push(line);
   }
   writeJson(points, list);
   // The points left out come first, so that the limit of lines in the output keeps them.

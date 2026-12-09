@@ -478,10 +478,14 @@ changed as "Check before each push" lists, and end again. At its third failed ch
 hook adds one `run_again` point for each kind of problem to `points.json`, runs
 `<qory> run verdict escalate --points` itself, and the session ends. When no finding has a
 point, since each is your work alone, the hook writes no `points.json` then and runs no
-verdict, and the session ends with no verdict. For a workflow that its module lists under
-`ends_without_verdict`, when the session recorded no verdict and wrote no `points.json`, in
-a round of its loop before the last, the hook writes no `points.json` at that check and
-runs no verdict, so the loop runs the workflow again. With `fault.json` of
+verdict, and the session ends with no verdict.
+In the last round of the loop of the stage, the hook escalates then with one point: the line
+that the module of your workflow has for what the workflow could not finish. With no such
+line, and when it cannot read the round and its limit, the session ends with no verdict.
+For a workflow that its module lists under `ends_without_verdict`, when the session
+recorded no verdict and wrote no `points.json`, in a round of its loop before the last, the
+hook writes no `points.json` at that check and runs no verdict, so the loop runs the
+workflow again. With `fault.json` of
 "Failures" in the folder and an absolute path in `qory.outbox` of `inputs.json`, the hook
 checks only that file, writes it to the outbox folder, runs no verdict, and lets the session
 end. A `fault.json` that breaks its form is a finding: write it again, and end again. At the

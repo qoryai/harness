@@ -93,6 +93,12 @@ sorted: <why>." when `questions.json` fails, with what in the feedback is unclea
 check escalates there too. Qory Apiary takes points only with a verdict: a run with no
 verdict in the last round would leave the member only the point of `round_limit`.
 
+In every workflow, a third failed end check whose findings have no point for a member ends
+with no verdict, and the loop runs the next round. In the last round, the end check escalates
+with one point, the line of the workflow of what it could not finish, such as "The plan
+could not be finished." (`skills/running-a-software-workflow/workflow-checks.cjs`,
+`unfinished`). When the round and its limit cannot be read, that end has no verdict.
+
 Open questions keep the stage in the state `waiting_answers`. The answers start the stage
 again:
 
