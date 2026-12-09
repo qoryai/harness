@@ -2,8 +2,9 @@
 // a run, when QORY_RUN_ID is set. After the limit of the agent, steps in a row that write no
 // file and push no artifact, the guard denies each call of the agent except a write, until a
 // step writes. Until the agent's first write, the limit is LIMIT plus one step for each skill
-// that the agent's file tells it to load, as limitOf reads it, so that the loads of those skills
-// leave LIMIT steps to read; after it, the limit is LIMIT. A step is one model step: one answer of the model with its calls, however many run at once.
+// that the agent's file tells it to load, as limitOf reads it, so that the loads of those
+// skills leave LIMIT steps to read; after it, the limit is LIMIT. A step is one model step:
+// one answer of the model with its calls, however many run at once.
 // A step writes when one of its calls writes a file below the working folder outside .qory/,
 // or in the artifact folder (.qory/artifacts or /tmp/qory-artifacts), or pushes an
 // artifact, as countsAsWrite of tool-guard.cjs reads it. The main session,
@@ -188,9 +189,9 @@ function agentText(home, name, root) {
 }
 
 // limitOf returns the limit of the agent of agentType before its first write: LIMIT, plus the
-// number of skills that its file refers to, each name once, as agentText finds the file. On Claude Code, only an
-// agent of the harness's plugin has a file of the harness, as readOnly reads it; on another
-// runtime, the name with no prefix. With no such file, the limit is LIMIT.
+// number of skills that its file refers to, each name once, as agentText finds the file. On
+// Claude Code, only an agent of the harness's plugin has a file of the harness, as readOnly
+// reads it; on another runtime, the name with no prefix. With no such file, the limit is LIMIT.
 function limitOf(home, agentType, runtime, root) {
   if (typeof agentType !== 'string' || agentType === '') return LIMIT;
   let name = agentType;
