@@ -18,6 +18,10 @@ runtimes were checked by hand. Paths are relative to `modules/core/`.
   `points.json` that an earlier step left is not marked yet. Without `qory.outbox`, and when
   the check cannot start, runs past 170 s or a signal ends it, the session ends with no
   verdict and no `fault.json` too.
+- At its third failed check, the end check writes no `points.json` and sends no `escalate`
+  when no finding has a point, such as a change that no question records: those findings are
+  work of the session alone, and the session ends with no verdict
+  (`skills/running-a-workflow/verbs/end.cjs`, `end`).
 - On Codex, the end check keeps no record of the agents that the session started, so an
   agent can still run when the main session ends. Codex 0.167.2 runs no stop hook for a turn
   of an agent that ends in an error or is aborted, so a record of running agents could not

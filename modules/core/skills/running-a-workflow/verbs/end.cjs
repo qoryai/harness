@@ -553,14 +553,24 @@ function end(io, folder) {
   save(failed);
   const what = `Checked the drafts and reports at the end: ${plural(findings.length, 'finding')}`;
   if (!findings.length) return { status: 0, findings, last: `${what}.` };
+  // Findings with no point, such as a change that a module's check found with no record, are
+  // work of the session alone, and no member reads them. An escalate needs a point, so with
+  // no point to write, the third failed check writes no points.json and sends nothing: the
+  // session ends with no verdict.
+  const own = hasPoints && !passed;
   if (failed < END_TRIES) {
+    const silent = !own && !found.some((one) => one.point);
     return { status: 1, findings, last: `${what}; check ${failed} of ${END_TRIES}. Fix them, ` +
-      `then end again. At check ${END_TRIES}, the run ends with the verdict escalate.` };
+      `then end again. At check ${END_TRIES}, the run ends with ` +
+      `${silent ? 'no verdict' : 'the verdict escalate'}.` };
   }
   // The points of a points.json of the run stay, each that passes the check of a point, but
   // not those of a points.json beside a verdict passed, or left from one.
-  const { kept, mine, list, left: out } = endList(
-    hasPoints && !passed ? keptPoints(root, points, io) : [], found);
+  const { kept, mine, list, left: out } = endList(own ? keptPoints(root, points, io) : [], found);
+  if (!list.length) {
+    return { status: 0, findings, last: `${what}; check ${Math.min(failed, END_TRIES)} of ` +
+      `${END_TRIES}, so the session ends with no verdict.` };
+  }
   writeJson(points, list);
   // The points left out come first, so that the limit of lines in the output keeps them.
   return { status: 0, findings: [...out.map(leftLine), ...findings],

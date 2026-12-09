@@ -6628,7 +6628,7 @@ test('a record of a changed criterion after the approval opens that criterion', 
     question: 'What changed for AC-2, "The reply lists the opening hours"?',
     about: { type: 'acceptance-criteria', name: 'main', item: 'ac-2' },
     options: [{ title: what, explanation: why },
-      { title: 'Undo this change', explanation: 'The run reworks this change.' }],
+      { title: 'Undo this change', explanation: 'Sends this back to be redone.' }],
     state: 'decided', asked: { run: 3, at },
     decision: { option: what, reason: why, changed, run: 3, at }, ...more }] });
   version(root, 'questions', 'main', 1, 'questions.json', questions('2026-10-18T12:00:00Z'));

@@ -292,7 +292,10 @@ module.exports = (lib) => {
   // end returns a result of the check at the end for each change of the list "Changed:" that
   // no record of a change in the questions of root has, and, when the session has no
   // points.json, for each blocked criterion and answer: it ends with the questions and the
-  // points.
+  // points. A change with no record is work of the session alone (1220.3): its result has a
+  // line for the session, which records the change and ends again, and no point, so no
+  // points.json that end writes has it. At the third failed check, end escalates with the
+  // points of the other results, and with no point at all the session ends with no verdict.
   // shortcut: a record of an earlier change of the same criterion or answer counts too, since
   // a record has no round, unless a member undid it after the report; replace it when a check
   // can tell the session of a record.
@@ -305,8 +308,7 @@ module.exports = (lib) => {
       .map(({ id, name }) => ({
         line: `Record the change of ${id} in the questions.\n${name} lists it under ` +
           'Changed:, and no record of a change in the questions has it.',
-        point: 'The run changed approved work or an answer and did not list the change in ' +
-          'Decisions.',
+        point: null,
       }));
     if (fs.existsSync(path.join(io.root, 'points.json'))) return missed;
     const result = (point) => ([item, name]) => ({

@@ -371,7 +371,8 @@ each change, so that the member sees it in the work item's decisions:
 stops a session whose agents list a change in any report that no record in the questions
 covers: one whose `follows` lists the question, or whose `about.item` is the criterion. A
 withdrawn record covers nothing, and one whose second option a member picked covers only a
-change listed before that answer.
+change listed before that answer. With such a finding, record the change as step 1 lists,
+then run `end` again: the finding gives no point.
 
 ## A blocked answer
 

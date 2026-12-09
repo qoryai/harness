@@ -1,7 +1,7 @@
 {
   "undo": {
     "title": "Undo this change",
-    "explanation": "The run reworks this change from what was approved or answered."
+    "explanation": "Sends this back to be redone from what was approved or answered."
   },
   "words": 25,
   "kinds": [

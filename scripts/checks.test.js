@@ -9437,15 +9437,44 @@ test('a change an agent made: the end check finds each change with no record in 
     // A record that follows q1 covers q1, and one about ac-4 covers ac-4.
     const both = run([record(), record((one) => ({ ...onCriterion('criterion')(one), id: 'q8' }))]);
     assert.ok(!both.lines.includes(line('q1')) && !both.lines.includes(line('ac-4')), both.out);
-    // The point of the third end check, for the member.
-    const third = answerRun({ report: 'software-developer-1.md', text: CHANGED, ask: false,
-      points: null });
-    started(third, {});
-    fs.writeFileSync(path.join(third, '.reports', 'end.json'), JSON.stringify({ failures: 2 }));
-    const ended = end(third, stub().env);
-    assert.ok(JSON.parse(fs.readFileSync(path.join(third, 'points.json'), 'utf8')).some((point) =>
-      point.text === 'The run changed approved work or an answer and did not list the change ' +
-        'in Decisions.'), ended.out);
+    // A change with no record is work of the session alone (1220.3): no member reads it. With
+    // no other finding, the third end check lists its line for the session, writes no
+    // points.json and sends no verdict.
+    const third = (checked) => {
+      const root = answerRun({ report: checked ? null : 'software-developer-1.md', text: CHANGED,
+        ask: false, points: null });
+      if (checked) {
+        passes(reportIn(root, 'acceptance-check-writer', 'acceptance-check-writer-1.md',
+          CHANGED.replace('Changed:', 'Files:\n- checks/reply.test.js\n\nChanged:')));
+      }
+      started(root, {});
+      const first = end(root, stub().env);
+      fs.writeFileSync(path.join(root, '.reports', 'end.json'), JSON.stringify({ failures: 2 }));
+      const qory = stub();
+      return { root, qory, first, ended: end(root, qory.env) };
+    };
+    const alone = third(true);
+    assert.match(alone.first.lines.at(-1),
+      /: 2 findings; check 1 of 3\. .* At check 3, the run ends with no verdict\.$/,
+      alone.first.out);
+    assert.equal(alone.ended.status, 0, alone.ended.out);
+    assert.ok(alone.ended.lines.includes(line('q1')), alone.ended.out);
+    assert.match(alone.ended.lines.at(-1),
+      /: 2 findings; check 3 of 3, so the session ends with no verdict\.$/, alone.ended.out);
+    assert.ok(!fs.existsSync(path.join(alone.root, 'points.json')));
+    assert.deepEqual(verdicts(alone.qory.args), []);
+    // With a finding that has a point, here a report with no check, the run escalates with
+    // that point alone.
+    const mixed = third(false);
+    assert.match(mixed.first.lines.at(-1), /At check 3, the run ends with the verdict escalate\.$/,
+      mixed.first.out);
+    assert.equal(mixed.ended.status, 0, mixed.ended.out);
+    assert.ok(mixed.ended.lines.includes(line('q1')), mixed.ended.out);
+    const texts = JSON.parse(fs.readFileSync(path.join(mixed.root, 'points.json'), 'utf8'))
+      .map((point) => point.text);
+    assert.equal(texts.length, 1, texts.join('\n'));
+    assert.ok(!/Decisions|record of a change|Changed:/.test(texts[0]), texts[0]);
+    assert.equal(verdicts(mixed.qory.args).length, 1, mixed.ended.out);
     // A withdrawn record covers nothing.
     const withdrawn = run([record((one) => ({ ...one, state: 'withdrawn' }))]);
     assert.ok(withdrawn.lines.includes(line('q1')), withdrawn.out);

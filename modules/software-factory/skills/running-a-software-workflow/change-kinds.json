@@ -15,7 +15,7 @@
     "type": "acceptance-criteria",
     "question": "Was <ID>, \"<words>\", already met?",
     "change": "<ID>, \"<words>\", was already met.",
-    "why": "The product already does what it asks, so the work changes nothing for it.",
+    "why": "The product already does this.",
     "second": {
       "title": "It isn't met yet",
       "explanation": "Write in the note what is missing."
