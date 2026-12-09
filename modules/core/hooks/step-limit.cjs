@@ -466,13 +466,14 @@ function rootOf(runtime, env, start = process.cwd()) {
 }
 
 // clear removes the counts of session_id in the working folder root, and invalidates the
-// cache of the lock in root, as lib/lock-cache.cjs of the harness home of script, the hook's
-// path, does, so that the next session pulls the lock. It keeps the hold file, which an agent
-// that still runs, as on Codex, may hold.
+// cache of the lock in root, when its folder exists, as lib/lock-cache.cjs of the harness home
+// of script, the hook's path, does, so that the next session pulls the lock. It keeps the hold
+// file, which an agent that still runs, as on Codex, may hold.
 function clear(root, session, script = process.argv[1]) {
   try {
-    require(path.join(path.resolve(path.dirname(script), '..'), 'modules', 'core', 'skills',
-      'running-a-workflow', 'lib', 'lock-cache.cjs')).invalidate(root);
+    const cache = require(path.join(path.resolve(path.dirname(script), '..'), 'modules', 'core',
+      'skills', 'running-a-workflow', 'lib', 'lock-cache.cjs'));
+    if (fs.existsSync(cache.filesOf(root).dir)) cache.invalidate(root);
   } catch {
     // A home with no cache code, or a folder that cannot be written, keeps no cache.
   }
