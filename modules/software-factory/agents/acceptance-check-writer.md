@@ -124,11 +124,9 @@ the lines are about, and repeat the lists of your newest report, changed for thi
 - If `index.json` lists no approved version of the acceptance criteria, report `blocked`
   with the line "Blocked: the acceptance criteria have no approved version." Write no file.
 - If a test cannot check a criterion as it is written, write a check that shows what it asks
-  another way, and list the change under "Changed:". Only when no way exists, report
+  another way, and list the change under "Changed:". Only when no way exists, or when the
+  start commit already meets the criterion, so that no check of it fails there, report
   `Blocked: needs a change to criterion <ac-N>: <the change>`.
-- If the code of the start commit already does what a criterion asks, so that no check of it
-  fails there, keep its check as it tests the criterion, and list `- <ac-N>: Already met.`
-  under "Changed:". Ask no one about it.
 - If a check cannot follow a member's answer in the newest questions as given, meet its intent
   another way, and list the change under "Changed:". Only when no way exists, report
   `Blocked: needs a change to the answer of <question id>: <what blocks it>`, with the id of
@@ -181,9 +179,8 @@ than as given, as `- <id>: <what changed> Why: <why>`, with the criterion id, su
 or the question id, such as `q4`. What changed and why are one sentence each, of at most 25
 words, for a member: no file name and no id of a question, such as `- q4: The export writes
 JSON, not CSV. Why: The export service writes JSON only.` The run records each item for the
-member, who can pick another way in the decisions. A criterion that the start commit
-already meets is the item `- <ac-N>: Already met.` alone. Leave out "Changed:" when you met
-each one as given and none is already met.
+member, who can pick another way in the decisions. Leave out "Changed:" when you met each
+one as given.
 
 Only `blocked` has one "Blocked:" line, in one of these eight forms. The last line is one
 word. Put any other line, such as a list of sources, before the last line.

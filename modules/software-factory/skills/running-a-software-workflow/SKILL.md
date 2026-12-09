@@ -356,8 +356,8 @@ met.` The run records each change, so that the member sees it in the work item's
    - A criterion that the planner, the developer or the debugger met another way: `<kind>`
      is `criterion`.
    - A criterion whose check the check writer wrote another way: `<kind>` is `check`.
-   - A criterion that the check writer lists as already met: `<kind>` is `already_met`, and
-     "Record:" and "Why:" are the `change` and the `why` of the kind, as they are.
+   - A criterion listed as `- <ac-N>: Already met.`: `<kind>` is `already_met`, and "Record:"
+     and "Why:" are the `change` and the `why` of the kind, as they are.
    - For each kind of a criterion: `<about>` is `{"type": "acceptance-criteria", "name":
      "main", "item": "<ac-N>"}`, and the line "Follows:" is left out.
    - For an answer: `<kind>` is `answer`, `<about>` is the `about` of the question in the
