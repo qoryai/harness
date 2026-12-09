@@ -124,16 +124,16 @@ file: this report file is the one exception."
    first start, the last lists are `none`. The questions change when either newest list is
    not `none`.
 5. Review, as a required step: the proposal in every run, and the questions whenever they
-   change. First run the checks of the proposal before a review, as the section "Checks"
-   lists: the proposal reviewer starts only on a proposal that passes them. Start
-   ${qory:agents/proposal-reviewer}, and ${qory:agents/questions-reviewer} when the
-   questions changed. Give each the paths of the input file and the artifact folder, where
-   the draft files are, the run's number and any message that the pull fetched nothing, and
-   never a summary or your reasoning. Give only the proposal reviewer the code explorer's
-   report, unchanged, as step 3 gives it to the proposal writer, the `Extensions:` line
-   that the section "Checks" lists, and the path of `declines.md`, when the writer's
-   report lists that file. Run `notes` before the start of the proposal reviewer, as the
-   section "Checks" lists.
+   change. First run the checks of the proposal before a review, and the check of the
+   questions when they changed, as the section "Checks" lists: each reviewer starts only on
+   a draft that passes them. Start ${qory:agents/proposal-reviewer}, and
+   ${qory:agents/questions-reviewer} when the questions changed. Give each the paths of the
+   input file and the artifact folder, where the draft files are, the run's number and any
+   message that the pull fetched nothing, and never a summary or your reasoning. Give only
+   the proposal reviewer the code explorer's report, unchanged, as step 3 gives it to the
+   proposal writer, the `Extensions:` line that the section "Checks" lists, and the path of
+   `declines.md`, when the writer's report lists that file. Run `notes` before the start of
+   the proposal reviewer, as the section "Checks" lists.
 6. Decide on each finding, as the section "Findings" lists.
 7. Push the proposal, with every wireframe that the writer's report lists, only when one of
    those files changed, as the section "Copy and compare the proposal" lists. Never push
@@ -312,6 +312,9 @@ work item waits for a member, who can start the run again.
 - The proposal still fails the checks of the proposal before a review after the proposal
   writer's second start, as the section "Checks" lists: "The run could not make its proposal
   pass its checks, so it pushed no proposal."
+- The questions still fail their check before a review after the questions writer's second
+  start, as the section "Checks" lists: "The run could not make its questions pass their
+  checks, so it pushed no proposal."
 - The checks script exits with 2 or 3, cannot run or is refused: "The run stopped at <the
   step>, because <the cause>." The step is the step of this skill that ran the script, in
   plain words, such as "the check of the proposal before its review". The cause is "the
@@ -510,9 +513,11 @@ or a script that cannot run, the section "Failures" lists the end.
   ```
 
   After a `check` that exits with 1, start the questions writer again with every finding
-  line that the script printed, as for the proposal, at most 2 times before each review,
-  and run `check` again. Then start the reviewer, also when `check` still exits with 1, and
-  give it no line of the script: the check before the push runs again.
+  line that the script printed, as for the proposal, at most 2 times before each review, and
+  run `check` again. When `check` still exits with 1 after the writer's second start, start
+  no reviewer, and end as the section "Failures" lists for the check of the questions. The
+  questions reviewer starts only on questions whose `check` exits with 0, and gets no line
+  of that `check`.
 
 - Before each push, after `compare`, run `check` with the type and each file that the push
   sends. When the prompt gives an input file, run

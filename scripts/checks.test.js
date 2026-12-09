@@ -7555,6 +7555,37 @@ test('the check before a push runs as core writes it, --inputs right after the t
   assert.equal(got.status, 0, got.out);
 });
 
+// A draft that still fails its check after the writer's second start never reaches a reviewer:
+// the run pushes nothing and ends as the check before a push does.
+test('a draft that still fails its check after two writer starts starts no reviewer', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  const running = read('core/skills/running-a-workflow/SKILL.md');
+  assert.ok(running.includes('When it exits with 0, start the reviewer, and pass it no line of ' +
+    'the script. When it still exits with 1 after the agent\'s second start, start no ' +
+    'reviewer, push nothing more, and end as "Check before each push" lists for that case.'));
+  assert.ok(running.includes('When `check` still exits with 1 after the agent\'s second start, ' +
+    'push nothing more, and end as "Failures" lists for a later step, or, before the push of ' +
+    '`<output>`, with "The draft of the <output> still breaks its format rules, so the run ' +
+    'pushed no <output>."'));
+  const explore = read('software-factory/skills/workflow-explore-a-ticket/SKILL.md');
+  assert.ok(explore.includes('When `check` still exits with 1 after the writer\'s second ' +
+    'start, start no reviewer, and end as the section "Failures" lists for the check of the ' +
+    'questions. The questions reviewer starts only on questions whose `check` exits with 0'));
+  assert.ok(explore.split('## Failures')[1].split('## ')[0].includes('The questions still ' +
+    'fail their check before a review after the questions writer\'s second start, as the ' +
+    'section "Checks" lists: "The run could not make its questions pass their checks, so it ' +
+    'pushed no proposal."'));
+  const shape = read('software-factory/skills/workflow-shape-a-ticket/SKILL.md');
+  assert.ok(shape.includes('With such an item, start no `shape-reviewer`: do step 3 for only ' +
+    'the workflows with a pending item, then this step again. When no `check` printed a line, ' +
+    'start ${qory:agents/shape-reviewer}'));
+  assert.ok(shape.includes('For a line of a `check`, start no `shape-reviewer` and push ' +
+    'nothing more before that end.'));
+  for (const [name, text] of [['running', running], ['explore', explore]]) {
+    assert.doesNotMatch(text, /also when `check` still exits with 1|still with 1 after/, name);
+  }
+});
+
 test('commands: the kinds of a row are the keys of check_commands in qory.yaml', () => {
   const skill = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
   const read = (file) => JSON.parse(fs.readFileSync(path.join(skill, file), 'utf8'));

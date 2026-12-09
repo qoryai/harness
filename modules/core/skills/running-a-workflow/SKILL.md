@@ -395,12 +395,13 @@ with the file's type: `questions` with `questions.json`, and each type and file 
 skill of your workflow lists, each at the top of the artifact folder. A draft of a type with
 no checks gets no `check`.
 
-A line that the script prints is an error for the agent that wrote the file, never a
-finding of a review. After a `check` that exits with 1, start that agent with each finding
-quoted, at most twice before this review. Tell the agent to change only the lines that the
-findings quote or name, and to add a section that a finding names as missing. Then run
-`check` again. When it exits with 0, or still with 1 after the agent's second start, start
-the reviewer, and pass it no line of the script: the check before the push runs again.
+A line that the script prints is an error for the agent that wrote the file, never a finding
+of a review. After a `check` that exits with 1, start that agent with each finding quoted,
+at most twice before this review. Tell the agent to change only the lines that the findings
+quote or name, and to add a section that a finding names as missing. Then run `check` again.
+When it exits with 0, start the reviewer, and pass it no line of the script. When it still
+exits with 1 after the agent's second start, start no reviewer, push nothing more, and end
+as "Check before each push" lists for that case.
 
 ## Check before each push
 
