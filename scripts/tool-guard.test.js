@@ -2411,6 +2411,36 @@ test('on Codex, an agent that wrote nothing in 12 steps may only write', () => {
   assert.equal(fs.existsSync(file.replace(/\.json$/, '.calls')), false);
 });
 
+test('on Codex, a write of the report file passes the limit and gives no new steps', () => {
+  const { root, home, hook } = stepRun();
+  // The role file of Codex names the agent, as reportName reads it.
+  fs.mkdirSync(path.join(home, 'codex', 'agents'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'codex', 'agents', 'helper.toml'), 'name = "helper"\n');
+  const who = codexAgent('helper');
+  const read = { tool_name: 'Bash', tool_input: { command: 'cat src/a.ts' } };
+  const report = (n) => ({ tool_name: 'apply_patch',
+    tool_input: patch(path.join(root, '.qory', 'artifacts', '.reports', `helper-${n}.md`)) });
+  const file = path.join(root, '.qory', 'build', 'steps',
+    '01a1df95-ebfe--01a1df95-0000.json');
+  // A report before the limit counts as a step that writes nothing.
+  assert.equal(codexStep(hook, who, [read, report(1)]), null);
+  assert.equal(hook('codex', { ...who, hook_event_name: 'PreModelRequest' }), null);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 1 });
+  // The request above began step 2, which the first request of codexStep ends with no call.
+  for (let step = 3; step <= steps.LIMIT; step += 1) {
+    assert.equal(codexStep(hook, who, [read]), null, `step ${step}`);
+  }
+  assert.equal(hook('codex', { ...who, hook_event_name: 'PreModelRequest' }), null);
+  // At the limit, each step may add the report file again, and a read is still denied.
+  for (let step = 1; step <= 2; step += 1) {
+    firstLine(hook('codex', { ...who, hook_event_name: 'PreToolUse', ...read }), LIMITED);
+    assert.equal(hook('codex', { ...who, hook_event_name: 'PreToolUse', ...report(1) }), null);
+    assert.equal(hook('codex', { ...who, hook_event_name: 'PreModelRequest' }), null);
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: steps.LIMIT + step });
+  }
+  firstLine(hook('codex', { ...who, hook_event_name: 'PreToolUse', ...read }), LIMITED);
+});
+
 test('the limit adds one step for each skill that the agent\'s file refers to', () => {
   const home = harnessHome();
   // The writer of the checks refers to 5 skills with ${qory:skills/<name>}, each once.
@@ -7387,11 +7417,13 @@ test('a reviewer of a step writes only its report, named by a SHA-256', () => {
 });
 
 // The first line of the deny of a write of a report file that is not the agent's own.
-const REPORT_KEPT = 'Write only your own report file, .reports/<your name>-<n>.md, with Write.';
+const REPORT_KEPT = 'Write only your own report file, .reports/<your name>-<n>.md, with your ' +
+  'file write tool.';
 // The first line of the deny of a write of the main session over a report file.
 const REPORT_COPY = 'Check the report file that the agent wrote, and write no copy over it.';
 // The first line of the deny of another write of an agent whose writes key lists no file.
-const REPORT_ONLY = 'Write only your report file, .reports/<your name>-<n>.md, with Write.';
+const REPORT_ONLY = 'Write only your report file, .reports/<your name>-<n>.md, with your file ' +
+  'write tool.';
 
 // reportSetup returns stepSetup with the agent file of a read-only agent, code-explorer, whose
 // writes key lists no file, and a Codex role file of it and of a writer.
@@ -7452,7 +7484,8 @@ test('each agent writes its own report file, the session copies one that it did 
     firstLine(call(writeAs(file, 'harness:code-explorer')), REPORT_ONLY);
   }
   firstLine(call(bashAs('touch notes.md', 'harness:code-explorer')),
-    'Run only read commands, such as cat or ls, and write your report file with Write.');
+    'Run only read commands, such as cat or ls, and write your report file with your file ' +
+    'write tool.');
   assert.equal(call(writeAs(path.join(runFolder, 'questions.json'), 'harness:questions-writer')),
     null);
   // An agent of the working folder with that name, and an agent with no name, write no
