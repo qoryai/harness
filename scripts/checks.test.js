@@ -11839,7 +11839,7 @@ test('end: the third failed check writes points.json and records the verdict esc
   assert.match(points[0].text, /^The draft of the spec breaks \d+ format rules?\.$/);
   assert.deepEqual(points.slice(1).map((point) => point.text), [
     'The decision reviewer and the questions reviewer returned no reports.']);
-  // Each point of end passes the check of a point, and names its step.
+  // Each point of end passes the check of a point.
   passes(check(root, 'points', path.join(root, 'points.json')));
   assert.deepEqual(verdicts(args), [`run verdict escalate --points ${path.join(root, 'points.json')}`]);
   // The run ended through points.json, so the next check runs the verdict again.

@@ -280,7 +280,7 @@ function endDrafts(root, home, types, {
 }
 
 // leftLine returns the line of the output of end for the text of a point that endList left
-// out, the line that END_POINT links to.
+// out, which END_POINT counts.
 const leftLine = (text) => 'Fix the problem of the point on the next line, which points.json ' +
   `left out.\n${text}`;
 
