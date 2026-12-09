@@ -1638,12 +1638,13 @@ test('ledger: step end with no flag prints the report file and records nothing',
     // No report, an invalid one, a blocking one, and a passing one of an unchanged file.
     const start = `Start ${reviewer} on ${name}, then run step end ${id} done again.`;
     fs.rmSync(reported);
-    printed(MISSING(id), start, `  Reviewer ${reviewer} wrote no report.`);
+    // Before the review passes, the call only asks for the path: no line on a missing flag.
+    printed(start, `  Reviewer ${reviewer} wrote no report.`);
     fs.writeFileSync(reported, 'clean');
-    printed(MISSING(id), start, `  Reviewer ${reviewer} wrote a report that is not one JSON ` +
+    printed(start, `  Reviewer ${reviewer} wrote a report that is not one JSON ` +
       'object: it is no JSON.');
     reviewedFile(call, id, { findings: [finding('blocking', 'failing input: "Export."')] });
-    printed(MISSING(id), `Fix the blocking findings on ${name}, then start ${reviewer} again.`,
+    printed(`Fix the blocking findings on ${name}, then start ${reviewer} again.`,
       '  1 blocking finding in the report, such as: The plan leaves out the export.');
     fs.writeFileSync(reported, clean);
     printed(MISSING(id));

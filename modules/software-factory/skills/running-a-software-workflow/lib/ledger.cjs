@@ -375,9 +375,10 @@ module.exports = (lib) => {
       missing = `Give --report with the writer's last report to end ${row.id} as done.`;
     }
     const faults = findings.length;
-    if (missing) {
-      findings.push(review.findings.length || !review.report ? missing
-        : `${missing}\n${REPORT_LINE(review.report)}`);
+    // While the review is not clear, the call only asks for the path of the report, which the
+    // line of the review has, so the flag to end the step is not missing yet.
+    if (missing && !review.findings.length) {
+      findings.push(review.report ? `${missing}\n${REPORT_LINE(review.report)}` : missing);
     }
     findings.push(...review.findings);
     return { findings, answer: findings.length > 0 && faults === 0 && review.answer === true,
