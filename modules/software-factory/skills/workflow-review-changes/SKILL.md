@@ -187,7 +187,8 @@ each other member starts only when a path of the change matches its paths.
    judges them from the diff. With 0 or 1, keep each line that starts with `needs a
    demo criterion for a screen change: ` or `Check the review for screen changes: `, and
    pass those lines, unchanged, to `acceptance-reviewer` after the path of the input file
-   when step 3 starts it: they are the one thing that a reviewer gets besides that path.
+   when step 3 starts it: they are the one thing that `acceptance-reviewer` gets besides
+   that path.
    With 2 or 3, end as "Failures" lists for the checks script. With 1 and no such line,
    end as "Points" lists, with "The run stopped at the check of the screen changes, because
    its format checks could not load."
@@ -206,8 +207,15 @@ agents" and "Count the starts" of `running-a-workflow` list, with `review-change
 as `<name>`. When `starts` exits with 1, start no reviewer for that name: its missing report
 counts in "The round".
 
+`<lock>` is the acceptance lock of the change: `test-reviewer` judges the changes to the tests
+against its checks. Take `<L>`, the largest `number` of the versions of `acceptance-lock` in
+`<folder>/index.json` with no `cancelled` and no `withdrawn` set to `true`. `<lock>` is
+`<folder>/acceptance-lock/main/v<L>/acceptance-lock.json` when that file exists. With no such
+version or file, there is no `<lock>`.
+
 Pass each reviewer the path of the input file, `<inputs>`, and nothing else, except the
-lines of step 2, which `acceptance-reviewer` gets after that path. Each reviewer
+lines of step 2, which `acceptance-reviewer` gets after that path, and `<lock>`, which
+`test-reviewer` gets after that path when it exists. Each reviewer
 reads every value of the review from `qory.review_session` of the input file, which qory
 writes: the commit, the diff, the earlier findings, `<reports>` and `<suite>`. It writes
 `<reports>/<agent>.json`, such as `<reports>/code-reviewer.json`. Read no report of a

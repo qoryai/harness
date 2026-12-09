@@ -83,7 +83,8 @@ test('the skill starts the members of the group reviewers that panel starts, in 
     'Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`',
     'Start each member of a `Start:` line in turn');
   says(reviewers, 'Pass each reviewer the path of the input file, `<inputs>`, and nothing ' +
-    'else, except the lines of step 2, which `acceptance-reviewer` gets after that path.');
+    'else, except the lines of step 2, which `acceptance-reviewer` gets after that path, and ' +
+    '`<lock>`, which `test-reviewer` gets after that path when it exists.');
   says(reviewers, 'reads every value of the review from `qory.review_session` of the input file');
   says(reviewers, 'Read no report of a reviewer, start no reviewer again, and fix no report');
 });
@@ -144,6 +145,7 @@ test('the session runs screens and passes its lines to the acceptance reviewer, 
     'With 0 or 1, keep each line that starts with `needs a demo criterion for a screen ' +
     'change: ` or `Check the review for screen changes: `, and pass those lines, unchanged, ' +
     'to `acceptance-reviewer` after the path of the input file',
+    'they are the one thing that `acceptance-reviewer` gets besides that path.',
     // screens exits 0 to 3, or 1 with no line when Node cannot load the checks script.
     'With 2 or 3, end as "Failures" lists for the checks script. With 1 and no such line, end ' +
     'as "Points" lists, with "The run stopped at the check of the screen changes, because its ' +
@@ -196,7 +198,7 @@ test('the session runs screens and passes its lines to the acceptance reviewer, 
     'except a finding of step 8 that stays open as that step lists.');
   const judging = skill('judging-findings');
   says(judging, 'the session passes none, except the lines that step 8 of ' +
-    '`checking-acceptance` lists for the review of the acceptance.');
+    '`checking-acceptance` lists for the review of the acceptance, and the path');
   says(judging, 'The one exception is the `failing check` of step 8 of `checking-acceptance`, ' +
     'which cites a line of the prompt.');
   says(steps, 'The session of `review-changes` copies lines of `checks.cjs screens` into your ' +
@@ -231,6 +233,74 @@ test('the session runs screens and passes its lines to the acceptance reviewer, 
   assert.equal(round.status, 1, round.out + round.err);
   assert.ok(round.out.includes(`plan no demo for: ${file}.`), round.out);
   assert.doesNotMatch(round.out, /wrote no valid report|has a proof/);
+});
+
+test('the session passes the acceptance lock to the test reviewer, which judges each changed ' +
+  'test file against the locked checks', () => {
+  // The session takes the lock as implement-changes does, from the pulled folder: Build's
+  // launch snapshot has the approved version of a type that is no plan type, so it has no
+  // lock that Build wrote. A withdrawal is no lock.
+  const reviewers = section(WORKFLOW, 'The reviewers');
+  inOrder(reviewers, '`<lock>` is the acceptance lock of the change: `test-reviewer` judges ' +
+    'the changes to the tests against its checks.',
+    'Take `<L>`, the largest `number` of the versions of `acceptance-lock` in ' +
+    '`<folder>/index.json` with no `cancelled` and no `withdrawn` set to `true`.',
+    '`<lock>` is `<folder>/acceptance-lock/main/v<L>/acceptance-lock.json` when that file ' +
+    'exists. With no such version or file, there is no `<lock>`.',
+    'Pass each reviewer the path of the input file');
+  assert.doesNotMatch(WORKFLOW, /<start>\/acceptance-lock/);
+  // judging-findings names the one more value of the prompt.
+  says(skill('judging-findings'), 'the session passes none, except the lines that step 8 of ' +
+    '`checking-acceptance` lists for the review of the acceptance, and the path of the ' +
+    'acceptance lock that `checking-tests` lists for the review of the tests.');
+  // The reviewer reads the lock from its prompt, and the criteria as the acceptance reviewer
+  // reads them; a lock that it cannot read is no report, so a blocking finding of the round.
+  const checking = skill('checking-tests');
+  const reads = section(checking, 'What the review reads');
+  inOrder(reads, 'The review also reads the acceptance lock and the acceptance criteria, when ' +
+    'the session of `review-changes` passes the path of the lock in your prompt, after the ' +
+    'path of the input file.',
+    'With no such path, no check is locked, and step 7 has nothing to judge.',
+    'Leave out an entry with `repository`: it is a check of a further repository, and ' +
+    'neither the diff nor the copy has its files.',
+    'Read `<start>/acceptance-criteria/<name>/v<N>/acceptance-criteria.json`.',
+    'The criterion of a locked check is the entry of `criteria` whose `id` is the check\'s ' +
+    '`criterion`.',
+    'When your prompt has the path of the lock, and the lock or the acceptance criteria ' +
+    'cannot be read, stop and write no file.');
+  const reviewer = agent('test-reviewer');
+  says(reviewer, 'The prompt contains the path of the input file and, in a review session, ' +
+    'the path of the acceptance lock when the change has one, as `checking-tests` lists.');
+  says(section(reviewer, 'Stop conditions'), 'The prompt has the path of the acceptance lock, ' +
+    'and the lock or the acceptance criteria cannot be read, as `checking-tests` lists.');
+  says(reviewer.split('\n').find((line) => line.startsWith('description: ')), 'and on a ' +
+    'change after which a locked acceptance check no longer proves its criterion.');
+  // The area: helpers, runner configs and setup files count; dependency lists and lockfiles
+  // go to the review of the code.
+  const area = section(checking, 'The area');
+  says(area, 'a config of the test runner, a setup file, a helper or a fixture that a test uses.');
+  says(area, 'A dependency list or a lockfile is no test file: the review of the code reads it.');
+  says(area, 'a change after which a locked check no longer proves its criterion.');
+  // The step judges the goal: does the check still prove its criterion. No bookkeeping.
+  const steps = section(checking, 'Review of the tests');
+  inOrder(steps, '6. The test setup', '7. The locked checks: for each locked check, find each ' +
+    'file that the change adds, changes or deletes and that the check runs or reads',
+    'judge whether the check still proves its criterion: it fails on code that does not meet ' +
+    'the `text` of the criterion, and passes on code that meets it.',
+    'The `fix` changes that helper, fixture, setup file or config, never the check file.',
+    'An entry, hash or version of the lock is no finding: the run checks them.', '8. The suite');
+  assert.doesNotMatch(checking, /warns early|the one that binds/);
+  const [blocking, rest] = oneLine(section(checking, 'Blocking in this area'))
+    .split('- `non-blocking`: ');
+  says(blocking, 'Also `blocking`: a change of step 7 after which a locked check passes on ' +
+    'code that does not meet its criterion, or no longer runs, with a `failing input`');
+  says(rest, 'and a change of step 7 that no such input shows.');
+  says(section(checking, 'Check list'), 'Each locked check that runs or reads a file of the ' +
+    'change is judged against its criterion.');
+  // The docs of the locked checks say what Build's test review reads.
+  const doc = read(SOFTWARE, 'docs/run-locked.md');
+  says(section(doc, 'What test-reviewer reads in Build'), 'In Build, `review-changes` passes ' +
+    '`test-reviewer` the path of the newest acceptance lock that counts');
 });
 
 test('each reviewer reads qory.review, or qory.review_session in a review session', () => {
