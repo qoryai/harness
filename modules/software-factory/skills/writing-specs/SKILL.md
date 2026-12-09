@@ -65,9 +65,11 @@ plain text, and `criteria`, a list of at least one criterion. Each criterion has
   `"removed": {"reason": "<the reason>"}`. Its number is never reused.
 - **At most 7 criteria** that are not removed. Never drop or merge a criterion to stay under
   the limit. With more, write them all, and list under "What only a person can settle" the
-  item `Add: Split the work item: <the sub-items, each with its criteria>`: you ask a split
-  and never decide it. List it in every round while the criteria are more than 7, also when
-  it follows from no answer.
+  item `Add: Split the work item: <the sub-items, each with its criteria>. Option: Keep all
+  <n> criteria in this work item.`, on one line, with the number of those criteria as `<n>`:
+  you ask a split and never decide it. List it in every round while the criteria are more
+  than 7, also when it follows from no answer. Once a person answered "Keep all <n> criteria
+  in this work item." for at least that number, the split is settled: list no such item.
 
 ## Questions
 

@@ -85,7 +85,8 @@ numbers. In both, it checks the characters, `.qory/repositories` and each path o
 machine the run is on, and in `spec.md` each link and that it has no `![`, `<img` or `<svg`,
 also inside code. In the writer's report, it checks the item "Add: Split the work item:"
 under "What only a person can settle" while more than 7 criteria are not removed, except in
-a change from a person's feedback. Judge the rest of the check list.
+a change from a person's feedback, and except after a person answered "Keep all <n> criteria
+in this work item." for at least that number. Judge the rest of the check list.
 
 - The background starts with one sentence that names the proposal version, or "This spec
   follows the ticket.", and adds only facts that the run found.

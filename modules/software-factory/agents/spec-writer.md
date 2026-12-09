@@ -123,7 +123,7 @@ Already so:
 
 What only a person can settle:
 - Add: <what to ask, with its source>
-- Add: Split the work item: <the sub-items, each with its criteria>
+- Add: Split the work item: <the sub-items>. Option: Keep all <n> criteria in this work item.
 - Reopen <question id>: <what contradicts its answer, with its source>
 
 Decided:

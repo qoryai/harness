@@ -5839,13 +5839,71 @@ test('report: with more than 7 criteria, the spec writer lists the split item', 
     data.criteria.push(...[5, 6, 7, 8].map((n) => row(`ac-${n}`, 'The reply states the hours.')));
   }));
   const check = (text) => reportIn(root, 'spec-writer', `spec-writer-${++folders}.md`, text);
+  const keep = (n) => `Keep all ${n} criteria in this work item.`;
   const split = WRITER_REPORT.replace('What only a person can settle:\n- none',
     'What only a person can settle:\n- Add: Split the work item: hours, with ac-1 to ac-4; ' +
-    'old replies, with ac-5 to ac-8');
+    `old replies, with ac-5 to ac-8. Option: ${keep(8)}`);
   passes(check(split));
-  fails(check(WRITER_REPORT), /^List "Add: Split the work item: <the sub-items>" under "What only a person can settle:"\. acceptance-criteria\.json has 8 criteria that are not removed, and a work item has at most 7\. A change from a person's feedback has the list "Already so:" and no split item\.$/);
-  fails(check(WRITER_REPORT.replace('What only a person can settle:\n- none',
-    'What only a person can settle:\n- Add: Split the work item:')), /^List "Add: Split the work item:/);
+  const finding = ['List "Add: Split the work item: <the sub-items>" under "What only a ' +
+    'person can settle:".',
+  '  acceptance-criteria.json has 8 criteria that are not removed, and a work item has at ' +
+    'most 7.',
+  `  End the item with "Option: ${keep(8)}", the answer that keeps one work item.`,
+  '  A change from a person\'s feedback has the list "Already so:" and no split item.'];
+  const asked = (result) => {
+    assert.equal(result.status, 1, result.out);
+    assert.deepEqual(result.lines.slice(0, 4), finding);
+    assert.ok(finding[0].length <= 100, finding[0]);
+  };
+  asked(check(WRITER_REPORT));
+  // The item has its sub-items and ends with the option for the number of criteria.
+  for (const item of ['', ' hours, with ac-1 to ac-4', ` Option: ${keep(8)}`,
+    ` hours, with ac-1 to ac-4. Option: ${keep(7)}`,
+    ` hours, with ac-1 to ac-4. Option: ${keep(8)} Or not.`]) {
+    asked(check(WRITER_REPORT.replace('What only a person can settle:\n- none',
+      `What only a person can settle:\n- Add: Split the work item:${item}`)));
+  }
+  // A person who answered the option for at least that number settled the split.
+  const SPLIT_Q = { id: 'q1', question: 'Do you want to split the work item?',
+    about: { work_item: true }, context: 'The spec has 8 criteria.',
+    options: [{ title: 'Split it in two.', explanation: 'Two work items.' },
+      { title: keep(8), explanation: 'One work item.' }],
+    asked: { run: 1, at: '2026-11-25T09:00:00Z' } };
+  const answer = (option) => ({ option, by: { name: 'Sam Example' },
+    at: '2026-11-25T10:00:00Z' });
+  const withQuestions = (...versions) => {
+    const store = fixture(editCriteria((data) => {
+      data.criteria.push(...[5, 6, 7, 8].map((n) => row(`ac-${n}`, 'The reply states the hours.')));
+    }));
+    versions.forEach((question, place) => version(store, 'questions', place + 1,
+      'questions.json', { questions: [{ ...SPLIT_Q, ...question }] }));
+    return reportIn(store, 'spec-writer', `spec-writer-${++folders}.md`, WRITER_REPORT);
+  };
+  const kept = { state: 'answered', answer: answer(keep(8)) };
+  passes(withQuestions(kept));
+  passes(withQuestions({ state: 'answered', answer: answer(keep(9)),
+    options: [{ title: keep(9), explanation: 'One work item.' }] }));
+  // Another answer, a lower number, an open or reopened question, and an answer that only
+  // an older version has, settle nothing.
+  asked(withQuestions({ state: 'answered', answer: answer('Split it in two.') }));
+  asked(withQuestions({ state: 'answered', answer: answer(keep(7)),
+    options: [{ title: keep(7), explanation: 'One work item.' }] }));
+  asked(withQuestions({ state: 'open' }));
+  asked(withQuestions({ state: 'open', answer: answer(keep(8)) }));
+  asked(withQuestions(kept, { state: 'open', history: [{ ...answer(keep(8)),
+    reopened: { run: 2, at: '2026-11-26T09:00:00Z' } }] }));
+  // The title of the option is the one that the writer's skill and agent give.
+  const { KEEP_ALL } = require(path.join(MODULES, 'software-factory/skills/' +
+    'running-a-software-workflow/types/spec.cjs'))({ ...require(path.join(path.dirname(SCRIPT),
+    'lib', 'base.cjs')) });
+  assert.equal(KEEP_ALL, keep('<n>'));
+  for (const [file, items] of [['skills/writing-specs/SKILL.md', ', each with its criteria'],
+    ['agents/spec-writer.md', '']]) {
+    const text = fs.readFileSync(path.join(MODULES, 'software-factory', file), 'utf8')
+      .replace(/\s+/g, ' ');
+    assert.ok(text.includes(`Add: Split the work item: <the sub-items${items}>. Option: ` +
+      KEEP_ALL), file);
+  }
   // A change from a person's feedback, whose report has "Already so:", asks no split.
   passes(check(WRITER_REPORT.replace('Criteria:', 'Already so:\n- none\n\nCriteria:')));
   // With 7 criteria that are not removed, or with no draft, no item is needed.

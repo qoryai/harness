@@ -216,7 +216,7 @@ module.exports = (lib) => {
     return null;
   }
 
-  // checking-specs (SKILL.md:93-95: "a file name"): no path of a file, as filePath reads it,
+  // checking-specs (SKILL.md:95-97: "a file name"): no path of a file, as filePath reads it,
   // in a cell of a rule. The rules of ### Versions are packages, whose names may have a /.
   // A file name with no folder stays with the reviewer.
   function ruleFiles(run, unit, found) {
@@ -411,15 +411,49 @@ module.exports = (lib) => {
       'not removed';
   }
 
-  // The start of the split item of the spec writer's list "What only a person can settle".
+  // The start of the split item of the spec writer's list "What only a person can settle", and
+  // the title of the option that keeps the work item whole, with the number of criteria in
+  // place of <n>. A test checks that writing-specs has both.
   const SPLIT = 'Add: Split the work item:';
   const SETTLE = '"What only a person can settle:"';
+  const KEEP_ALL = 'Keep all <n> criteria in this work item.';
+  const keepAll = (count) => KEEP_ALL.replace('<n>', count);
+  const KEPT_ALL = new RegExp(`^${KEEP_ALL.replace('.', '\\.').replace('<n>', '([1-9][0-9]*)')}$`);
+
+  // allowed returns the most criteria that a person allowed for the work item in root, the
+  // artifact folder: the highest <n> of an answered question of the newest questions version
+  // whose answer is the option KEEP_ALL, or 0 with no such answer or no questions that can be
+  // read.
+  function allowed(root) {
+    let newest;
+    try {
+      newest = new lib.Context(root, 'check', null).newest('questions', 'questions.json');
+    } catch (error) {
+      if (error instanceof Missing || error.code) return 0;
+      throw error;
+    }
+    let data;
+    try {
+      data = newest ? JSON.parse(newest.text) : null;
+    } catch {
+      return 0;
+    }
+    const all = isObject(data) && Array.isArray(data.questions) ? data.questions : [];
+    return Math.max(0, ...all.map((question) => {
+      const kept = isObject(question) && question.state === 'answered' &&
+        isObject(question.answer) && typeof question.answer.option === 'string' &&
+        KEPT_ALL.exec(question.answer.option);
+      return kept ? Number(kept[1]) : 0;
+    }));
+  }
 
   // splitItems checks items, the lines of the spec writer's list "What only a person can
   // settle", or null for no such list, against the draft acceptance-criteria.json in root, the
   // artifact folder, as
-  // writing-specs (SKILL.md:66-69: "Add: Split the work item:") lists: with more than 7
-  // criteria that are not removed, one item starts with SPLIT and has text after it. A change
+  // writing-specs (SKILL.md:66-72: "Add: Split the work item:") lists: with more than 7
+  // criteria that are not removed, one item starts with SPLIT, has text after it and ends with
+  // the option KEEP_ALL for that number of criteria. A person who answered that option for at
+  // least that number settled the split, as allowed reads it, and no item is asked. A change
   // from a person's feedback, whose report has the list "Already so:", as listOf reads it, asks
   // no split. It checks nothing when root has no draft or the draft cannot be read: the check
   // of the draft reports that. Whether the sub-items fit stays with the reviewer.
@@ -433,10 +467,12 @@ module.exports = (lib) => {
       throw error;
     }
     const kept = criteria(text).filter((criterion) => !criterion.removed).length;
-    if (kept <= 7 || items.some((item) => item.startsWith(SPLIT) &&
-      item.slice(SPLIT.length).trim())) return [];
+    const option = `Option: ${keepAll(kept)}`;
+    if (kept <= 7 || items.some((item) => item.startsWith(SPLIT) && item.endsWith(option) &&
+      item.slice(SPLIT.length, -option.length).trim()) || allowed(root) >= kept) return [];
     return [`List "${SPLIT} <the sub-items>" under ${SETTLE}.\n` +
       `${FILE} has ${kept} criteria that are not removed, and a work item has at most 7.\n` +
+      `End the item with "${option}", the answer that keeps one work item.\n` +
       'A change from a person\'s feedback has the list "Already so:" and no split item.'];
   }
 
@@ -517,6 +553,8 @@ module.exports = (lib) => {
     // The rule of the split item of the spec writer's list "What only a person can settle".
     splitRule: { agent: 'spec-writer', heading: 'What only a person can settle:',
       check: splitItems },
+    // The title of the option that keeps more than 7 criteria in one work item.
+    KEEP_ALL,
   };
 };
 
