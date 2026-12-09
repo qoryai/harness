@@ -860,7 +860,8 @@ module.exports = (lib) => {
   // fixture that the writer added is not on the start commit, or is one that leftOver finds,
   // so the lock holds it, also in a folder cell or with the name of a file of a test tool. A
   // file that the newest lock holds is no finding: keptFiles keeps it while a check of an
-  // unchanged criterion is kept. io is the io of lock.
+  // unchanged criterion is kept. Each file that leftOvers finds is a finding too. io is the
+  // io of lock.
   function supportProblems(data, folder, io) {
     if (!io || !isObject(data) || !Array.isArray(data.checks) ||
       !Array.isArray(data.support)) return [];
@@ -875,18 +876,20 @@ module.exports = (lib) => {
     const kinds = TOOL_KINDS.map(([kind, globs]) => ({ kind: kind.replace(/_/g, ' '),
       globs: lib.globs.compileGlobs(globs) }));
     let cells;
-    // namedBy returns the first file cell of the build plan whose path is full, or else the
-    // first folder cell that holds full, or undefined.
-    const namedBy = (full) => {
+    // cellsOf returns the Files cells of the build plan, each with the id of its row.
+    const cellsOf = () => {
       if (cells === undefined) {
         const plan = draftPlan({ cwd: io.cwd, inputs: io.inputs === null ? undefined : io.inputs,
           env: io.env, folder, io });
         cells = plan ? lib.deliverablesOf(plan.text).flatMap((row) => row.paths
           .map((cell) => ({ id: row.id, cell: path.posix.normalize(cell) }))) : [];
       }
-      return cells.find(({ cell }) => cell === full) ||
-        cells.find(({ cell }) => cell.endsWith('/') && full.startsWith(cell));
+      return cells;
     };
+    // namedBy returns the first file cell of the build plan whose path is full, or else the
+    // first folder cell that holds full, or undefined.
+    const namedBy = (full) => cellsOf().find(({ cell }) => cell === full) ||
+      cellsOf().find(({ cell }) => cell.endsWith('/') && full.startsWith(cell));
     const found = [];
     files.slice(data.checks.length).forEach((file, at) => {
       if (file.problem || held.has(placeKey(spelled(file.entry)))) return;
@@ -907,7 +910,33 @@ module.exports = (lib) => {
             'names it.', `${short(full, 50)} is on the start commit, and the Files of ` +
             `${short(named.id, 10)} have it as a file.`, FREE]);
     });
-    return found;
+    if (state === undefined) state = branches.branchState(io, 'lock');
+    return [...found, ...leftOvers(data, io, state, cellsOf, kinds)];
+  }
+
+  // leftOvers returns a finding for each file of the start commit of data, a draft, that
+  // leftOver would find, in a folder cell of cellsOf or in the folder of a check of the run's
+  // repository, other than a check or a file of a test tool by kinds, that the support of
+  // data lacks: a check may use it, and without the lock a step may change it. state is the
+  // state of branchState. A base or a start commit that git cannot compare gives none.
+  function leftOvers(data, io, state, cellsOf, kinds) {
+    if (!state || !state.onBase || state.start === state.base ||
+      typeof data.start_commit !== 'string' || !FULL.test(data.start_commit)) return [];
+    const ran = git.git(fs.realpathSync(io.cwd), ['diff', '--name-only', '-z', '--no-renames',
+      '--diff-filter=A', state.base, data.start_commit, '--'], { env: io.env, raw: true });
+    if (ran.error || ran.status !== 0) return [];
+    const ours = (entries) => entries.filter((one) => isObject(one) &&
+      one.repository === undefined && typeof one.path === 'string')
+      .map((one) => path.posix.normalize(one.path));
+    const checks = ours(data.checks);
+    const listed = new Set([...checks, ...ours(data.support)]);
+    const folders = checks.map((one) => path.posix.dirname(one));
+    const inside = (rel) => folders.some((one) => one === '.' || rel.startsWith(`${one}/`)) ||
+      cellsOf().some(({ cell }) => cell.endsWith('/') && rel.startsWith(cell));
+    return checkCommands.listed(ran.stdout).filter((rel) => !listed.has(rel) && inside(rel) &&
+      !kinds.some(({ globs }) => lib.globs.matchesAny(globs, rel)))
+      .map((rel) => [`Add ${short(rel, 70)} to support.`, 'An earlier writer left it on the ' +
+        'start commit: the base commit lacks it, and no step of Build ran.']);
   }
 
   // leftOver reports whether file, an entry of lockedFiles on the start commit of the run's

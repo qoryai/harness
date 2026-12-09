@@ -4805,18 +4805,23 @@ test('lock: off the base with no step of Build in the build ledger, a new check 
 test('lock holds a helper that an earlier writer left in a folder cell, with no step of Build',
   () => {
     // Catches: a helper that the writer of an earlier round left on the start commit, in the
-    // commit of the changes that its failed step left, freed by a folder cell, so that only
-    // the tamper review sees a change to it; and a lock that takes Build's new files for a
-    // writer's when the build ledger has a step of Build.
+    // commit of the changes that its failed step left, freed by a folder cell or left out of
+    // support, so that only the tamper review sees a change to it; and a lock that takes
+    // Build's new files for a writer's when the build ledger has a step of Build.
     const row = (id, kind) => ({ id, pass: 1, kind, workflow: 'write-acceptance-checks',
       inputs: 'a'.repeat(64), state: 'failed', base: C2, attempts: [], replays: 0,
       started_at: '2026-11-15T10:00:00Z', ended_at: '2026-11-15T10:00:00Z' });
     const LEFT = 'tests/support/hours.ts';
     const ON_BASE = 'tests/mocks/orders.ts';
     const leftovers = [row('checks', 'checks')];
+    // Left beside the check, and two that lock asks for in no case: a file of a test tool,
+    // and a file outside the Files cells and the check folders.
+    const BESIDE = 'checks/hours.json';
     const run = (steps, files) => {
       const { work, start: base } = startWith([ON_BASE]);
-      writeJson(path.join(work, LEFT), 'a helper that an earlier writer left');
+      for (const file of [LEFT, BESIDE, 'tests/support/vitest.config.ts', 'src/hours.ts']) {
+        writeJson(path.join(work, file), 'a file that an earlier writer left');
+      }
       const start = commitAll(work);
       writeJson(path.join(work, CHECK_PATH), CHECK_TEXT);
       const root = planWith([['d-1', ['tests/mocks/', 'tests/support/', CHECK_PATH],
@@ -4825,16 +4830,24 @@ test('lock holds a helper that an earlier writer left in a folder cell, with no 
       writeJson(path.join(root, '.reports/build-ledger.json'), { steps, escalations: [] });
       return lock(root, work, supportOf(start, files), branchQory(work, root, { base, start }));
     };
-    const held = run(leftovers, [LEFT]);
+    // The first lock with no support asks for the helpers; the second, with them, holds them.
+    const add = (file) => [`Add "${file}" to support.`, '  An earlier writer left it on the ' +
+      'start commit: the base commit lacks it, and no step of Build ran.'];
+    const asked = run(leftovers, []);
+    exitsWith(asked, 1);
+    assert.deepEqual(asked.lines, [...add(BESIDE), ...add(LEFT),
+      'Locked nothing: 2 findings on the draft.']);
+    assert.deepEqual(asked.calls, []);
+    const held = run(leftovers, [LEFT, BESIDE]);
     exitsWith(held, 0);
     assert.deepEqual(readJson(held.file).step_manifest.steps[0].read_only.map((one) => one.path),
-      [CHECK_PATH, LEFT]);
+      [CHECK_PATH, LEFT, BESIDE]);
     // A file of the base in a folder cell stays free, and so does each file of the start with
     // a step of Build in the ledger.
     const finding = (at, file, folder) => [`Remove support file ${at} from acceptance-lock.json: ` +
       'a Files cell of the build plan holds it.', `  "${file}" is on the start commit, and the ` +
       `Files of "d-1" have its folder "${folder}".`, FREE];
-    const base = run(leftovers, [ON_BASE]);
+    const base = run(leftovers, [ON_BASE, LEFT, BESIDE]);
     exitsWith(base, 1);
     assert.deepEqual(base.lines, [...finding(1, ON_BASE, 'tests/mocks/'),
       'Locked nothing: 1 finding on the draft.']);

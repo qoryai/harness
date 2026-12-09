@@ -1551,6 +1551,8 @@ test('check-reviewer refuses a command or check that uses a file outside the loc
   says(support, 'List under `support` each one that you add, also in a folder cell, and each ' +
     'one of the start commit that no Files cell of the build plan names or holds');
   says(support, '`lock` refuses a support file of either kind, unless the newest lock holds it.');
+  // Catches: a writer that leaves out a helper that an earlier writer left, which lock asks for.
+  says(support, 'When lock names a file to add to support, add it.');
   // A note that asks to lock a free file is not applied: lock refuses it, so a round would loop.
   says(text, '10. A note or a line that starts with "Fix first:" that concerns the checks is ' +
     'applied, except a request to lock a file that the lock leaves free, as rule 6 lists.');
