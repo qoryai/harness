@@ -78,18 +78,22 @@ deliverable.
 The checks of the criteria planned as `Tests` are written and committed before the
 deliverables are built, and the scope check before the push refuses every path that no
 Files cell lists. So each Check path of a test file is also in the Files of the same row.
-When tests of that area use a helper or a fixture, the Files also list the folder with
-it, such as `tests/`, so that the new helper files of a check fit under Files too. The code
-explorer's report shows where the tests of that area live and which helpers they use.
+When tests of that area use a helper or a fixture, the Files also list a folder for the new
+helpers and fixtures of the check: the folder of the Check path, or a helper folder below its
+first folder, such as `tests/support/` for `tests/checks/export.test.ts`. No file cell of any
+row lies below that folder, other than a Check path: the scope check gives the check writer
+no folder with such a file below it. The code explorer's report shows where the tests of
+that area live and which helpers they use.
 
 A folder cell covers only the new files that a step adds. When a step changes a helper, a
 fixture or another support file of the tests that exists, list that file as a file cell,
-such as `tests/mocks/orders.ts`, not only its folder. The acceptance lock holds each helper
-or fixture of the start commit that a check uses and that no file cell names, also below a
-folder cell, so no step can change it. The lock holds no file that a file cell names, and no
-file of a test tool, such as a config of the test runner, a dependency list or a lockfile,
-whatever the Files list. A step may change such a file, and the tamper review of Verify reads
-the change.
+such as `tests/mocks/orders.ts`, not only its folder, and put the folder for new helpers
+beside it, such as `tests/support/`, not above it, such as `tests/`. The acceptance lock
+holds each helper or fixture of the start commit that a check uses and that no file cell
+names, also below a folder cell, so no step can change it. The lock holds no file that a
+file cell names, and no file of a test tool, such as a config of the test runner, a
+dependency list or a lockfile, whatever the Files list. A step may change such a file, and
+the tamper review of Verify reads the change.
 
 ## A change to the build plan
 
