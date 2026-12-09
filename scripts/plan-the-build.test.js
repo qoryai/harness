@@ -189,6 +189,14 @@ test('each change of the plan is reviewed again, also after the last review', ()
     'of `running-a-workflow` lists. `<n>` is the pass that `step begin` printed in step 2, such ' +
     'as 2 for "Run plan as pass 2", so each pass of the step has 3 starts: the next round runs ' +
     'a step that did not end done as a new pass.'));
+  // The run goes round when the starts of the plan reviewer ran out, and fails its step first,
+  // so the next round runs it as a new pass.
+  const failures = section(skill('workflow-plan-the-build'), 'Failures').replace(/\s+/g, ' ');
+  assert.ok(failures.includes('The run goes round, as "Points" of `running-a-workflow` lists. ' +
+    'Besides the ends that it names there, the end of "The build ledger" of ' +
+    '`running-a-software-workflow` when no start of the plan reviewer is left is an end where ' +
+    'the starts of an agent ran out. Before an end on a finding left that fails a push, run ' +
+    '`step end plan failed` too, so that the next round runs the step as a new pass.'));
   assert.ok(skill('workflow-implement-changes').replace(/\s+/g, ' ').includes('`<n>` is the ' +
     'pass that `step begin` printed in step 3, such as 2 for "Run plan as pass 2", so each ' +
     'change to the plan has 3 starts.'));

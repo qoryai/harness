@@ -102,6 +102,12 @@ test('the skill starts the writer, the reviewer and, for a wrong check, question
     'as "Count the starts" of `running-a-workflow` lists. `<n>` is the pass that `step begin` ' +
     'printed in step 3, such as 2 for "Run checks as pass 2", so each pass of the step has 3 ' +
     'starts: the next round runs a step that did not end done as a new pass.');
+  // The run goes round when the starts of an agent ran out, at the ends that the skill names.
+  says(section(WORKFLOW, 'Failures'), 'The run goes round, as "Points" of `running-a-workflow` ' +
+    'lists. Besides the ends that it names there, these are ends where the starts of an agent ' +
+    'ran out: step 5 when `scope` still exits with 1 after the writer\'s two starts, step 8 ' +
+    'when `lock` exits with 1 and no start of the reviewer is left, and the end of "The build ' +
+    'ledger" of `running-a-software-workflow` when no start of the check reviewer is left.');
 });
 
 test('the skill reads the criteria, and ends with run_again for a Tests criterion, no path', () => {

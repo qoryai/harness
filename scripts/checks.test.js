@@ -12602,6 +12602,9 @@ test('Points: changes-requested only for a run that goes round, after its starts
       'last start of a reviewer that fails a push, as "Findings" lists, a draft that still ' +
       'fails `check` when "Check before each push" allows its writer no more starts, or an end ' +
       'that the skill of your workflow names as one.',
+    // A check or lock line for a member never goes round: only a member can do that work.
+    'A line of the checks script that starts with "Ask a member" is work for a member: an ' +
+      'end with such a line is none of these.',
     '- `escalate` in every other case, such as an `answer` point: a member decides.',
     'Run `<qory> run verdict <verdict> --points <folder>/points.json`, and end with the text ' +
       'of the first point',
