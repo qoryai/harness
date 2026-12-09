@@ -20,7 +20,7 @@ const { offline, offlineArgs } = require('../lib/offline.cjs');
 const {
   FAULT, faultFile, outboxDrafts, readFault, readInputs, writeFault,
 } = require('../lib/outbox.cjs');
-const { agentNames } = require('../lib/plugin.cjs');
+const { agentNames, pluginHome } = require('../lib/plugin.cjs');
 const { results } = require('../lib/reports.cjs');
 const { runId } = require('../lib/run-id.cjs');
 const { openQuestions, pointCheck, pointRules, pointsType } = require('../types/points.cjs');
@@ -176,14 +176,49 @@ function markOf(file) {
 }
 
 // leftMark reads the member left of .reports/end.json: the mark of a points.json that an end
-// call found beside a verdict passed or changes-requested of its session, or null.
+// call found beside a verdict passed or changes-requested of its session, or null. A mark of a
+// points.json that a session ended on with no verdict, as endsWithoutVerdict lists, also has
+// the session, and hides that file only from the end calls of the later sessions.
 function leftMark(file) {
   try {
     const { left } = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return isObject(left) && typeof left.sha256 === 'string' && typeof left.mtime === 'number'
-      ? { sha256: left.sha256, mtime: left.mtime } : null;
+    if (!isObject(left) || typeof left.sha256 !== 'string' || typeof left.mtime !== 'number') {
+      return null;
+    }
+    return { sha256: left.sha256, mtime: left.mtime,
+      ...(typeof left.session === 'string' ? { session: left.session } : {}) };
   } catch {
     return null;
+  }
+}
+
+// endsWithoutVerdict reports whether the registry of io lists the workflow of the session,
+// qory.workflow.name of inputs.json in the harness home of io.plugin, where runId reads the
+// run, as one whose session may end through points.json with no verdict. A registry or an
+// inputs.json that cannot be read lists none.
+function endsWithoutVerdict(io) {
+  let names;
+  try {
+    names = io.registry().ends_without_verdict;
+  } catch (error) {
+    if (!(error instanceof Missing)) throw error;
+    return false;
+  }
+  const home = io.plugin ? pluginHome(io.plugin) : null;
+  const { data } = home ? readInputs(path.join(home, 'inputs.json')) : {};
+  const workflow = isObject(data) && isObject(data.qory) && isObject(data.qory.workflow)
+    ? data.qory.workflow.name : null;
+  return Array.isArray(names) && typeof workflow === 'string' && names.includes(workflow);
+}
+
+// everyRunAgain reports whether points.json file is a list whose every point is run_again.
+function everyRunAgain(file) {
+  try {
+    const list = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return Array.isArray(list) && list.length > 0 &&
+      list.every((point) => isObject(point) && point.action === 'run_again');
+  } catch {
+    return false;
   }
 }
 
@@ -391,7 +426,8 @@ function end(io, folder) {
   let left = leftMark(counter);
   const mark = left && markOf(points);
   const hasPoints = fs.existsSync(points) &&
-    !(mark && mark.sha256 === left.sha256 && mark.mtime === left.mtime);
+    !(mark && mark.sha256 === left.sha256 && mark.mtime === left.mtime &&
+      left.session !== session);
   // The verdict that this session recorded, looked up once: with QORY_SESSION in each end
   // call, else only when a check needs it.
   let lookup;
@@ -522,6 +558,18 @@ function end(io, folder) {
       // The run ended with points.json: a file that breaks its rules is a finding, so that the
       // session fixes it before qory refuses it.
       pointResults = endPoints(root, points, io);
+      // A workflow that the registry lists ends with no verdict when every point is run_again,
+      // and its drafts are not checked: the loop of the stage runs it again, which sorts the
+      // same sources, and a draft that failed its check stays unpushed. With QORY_SESSION, the
+      // mark of the file hides it from the later sessions of the run.
+      if (!pointResults.length && everyRunAgain(points) && endsWithoutVerdict(io)) {
+        if (session !== null) {
+          left = { ...markOf(points), session };
+          save(failures(counter));
+        }
+        return { status: 0, findings: [], last: 'Checked points.json: the run ended with it, ' +
+          'and records no verdict, so the next round of its loop runs it again.' };
+      }
       if (!pointResults.length) {
         return { status: 0, findings: [], last: 'Checked points.json: the run ended with it, ' +
           `and ${sent(failures(counter))}` };

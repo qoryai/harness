@@ -210,7 +210,8 @@ sentence of the `item` of the group's first point that has one, as "Stops on the
 `running-a-software-workflow` reads them. With no such point, or for the demo scenarios, its
 text is "The run could not write the change to the <words> that you asked for.", with
 "acceptance criteria" or "demo scenarios" as `<words>`. Its `fix` is "Run Build again.":
-another start of the writer and the reviewer can write the change.
+another start of the writer and the reviewer can write the change. With no `answer` point,
+this is an end with no verdict, as "No verdict when only agent work is left" lists.
 
 ## Questions with no answer
 
@@ -245,7 +246,7 @@ the words that follow in the context:
 
 End as "Points" of `running-a-workflow` lists with one `run_again` point: "The run could not
 sort the feedback "<words>"." `<words>` is the text after "Words of <id>: " of the first
-source.
+source. This is an end with no verdict, as "No verdict when only agent work is left" lists.
 
 ## A point outside the fast track
 
@@ -258,6 +259,18 @@ and a point with the sort `outside` for the change outside the fast track. No st
 or 10, and end as "Points" of `running-a-workflow` lists with one `run_again` point. Its text
 is "The feedback "<words>" is not <kind>: <reason>." Its `fix` is "Pick Switch to Standard to
 build this change on the Standard track, because the Fast track is only for <kind>."
+
+## No verdict when only agent work is left
+
+This workflow runs in a loop whose entry starts only on feedback that no run handled. A
+verdict `changes-requested` would handle that feedback, so Qory Apiary would pass the loop
+over with the feedback unsorted. So when only agent work is left, the run ends with no
+verdict, as "Points" of `running-a-workflow` lists for such an end: run no
+`<qory> run verdict` command. The end check finds the workflow in its list of workflows that
+may end so, and records no verdict, so the loop runs this workflow again, up to its limit of
+rounds.
+An end with an `answer` point is work for a person: record `escalate` there, as "Points"
+lists.
 
 ## Failures
 

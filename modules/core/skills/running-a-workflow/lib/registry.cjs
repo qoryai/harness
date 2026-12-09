@@ -67,6 +67,10 @@ const reviewComments = require('../types/review-comments.cjs');
 // - end(io): more results of the end check, each { line, point, item } as lib/end.cjs lists
 //   them, where io is the io of end with root, the artifact folder, and failed, the count of
 //   the failed checks before this one. One skill at most adds it;
+// - ends_without_verdict: the names of the workflows whose session may end through
+//   points.json with no verdict when every point is run_again: the end check then runs no
+//   verdict, and the loop of the stage runs the workflow again. Only the harness reads it:
+//   qory and Qory Apiary read the run's verdict, or that it has none;
 // - inputs(io): the fix and the cause, as a list of lines, of an inputs.json of the harness
 //   home of io that the skill cannot read, or null. runId of lib/run-id.cjs prints them before
 //   its other reasons, so that every verb has the same lines for that file. One skill at
@@ -275,7 +279,7 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
   const registry = {
     types: [], stops: [], verbs: {}, records: [], ids: [], items: [], questionRules: [],
     points: [], ledger: null, suite: null, trees: [], end: null, inputs: null,
-    finding_kinds: null, phraseFiles: [],
+    finding_kinds: null, phraseFiles: [], ends_without_verdict: [],
   };
   const kinds = [];
   const seen = new Set();
@@ -309,6 +313,10 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
     if (Array.isArray(added.items)) registry.items.push(...added.items);
     if (Array.isArray(added.questionRules)) registry.questionRules.push(...added.questionRules);
     if (Array.isArray(added.points)) registry.points.push(...added.points);
+    if (Array.isArray(added.ends_without_verdict)) {
+      registry.ends_without_verdict.push(...added.ends_without_verdict
+        .filter((name) => typeof name === 'string' && name));
+    }
     if (added.finding_kinds !== undefined) kinds.push(added.finding_kinds);
     Object.assign(registry.verbs, added.verbs || {});
     if (added.ledger && registry.ledger) {

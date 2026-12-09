@@ -234,11 +234,13 @@ function endedOnVerdict(root, env = process.env) {
 
 // endedOnPoints reports whether the artifact folder root has a points.json of this session:
 // one whose sha256 and time of last change differ from the mark of left of .reports/end.json,
-// which end writes for a points.json left from an earlier step or session. A file that cannot
-// be read counts as one. The session then ended through "Points" and ran its verdict itself,
-// also when every end call failed before it wrote end.json. It repeats how end of checks.cjs
-// reads left, with fs and node:crypto, for the reason of writeFault.
-function endedOnPoints(root) {
+// which end writes for a points.json left from an earlier step or session, or one that a mark
+// with this session, QORY_SESSION of env, marks: the session ended on it with no verdict. A
+// file that cannot be read counts as one. The session then ended through "Points", and ran
+// its verdict itself or none, also when every end call failed before it wrote end.json. It
+// repeats how end of checks.cjs reads left, with fs and node:crypto, for the reason of
+// writeFault.
+function endedOnPoints(root, env = process.env) {
   const points = path.join(root, 'points.json');
   if (!fs.existsSync(points)) return false;
   let left;
@@ -249,6 +251,7 @@ function endedOnPoints(root) {
   }
   if (left === null || typeof left !== 'object' || typeof left.sha256 !== 'string' ||
     typeof left.mtime !== 'number') return true;
+  if (typeof left.session === 'string' && left.session === env.QORY_SESSION) return true;
   try {
     const sha256 = crypto.createHash('sha256').update(fs.readFileSync(points)).digest('hex');
     return sha256 !== left.sha256 || fs.statSync(points).mtimeMs !== left.mtime;
@@ -280,7 +283,7 @@ function check({ cwd, script = process.argv[1], env = process.env } = {}) {
   let text = parts.map((part) => part || '').join('').trim();
   if (ran.error) return { status: null, text: `The end check could not run: ${ran.error.message}` };
   const cause = faultCause(ran);
-  if (cause && !endedOnVerdict(root, env) && !endedOnPoints(root) && writeFault(env, cause)) {
+  if (cause && !endedOnVerdict(root, env) && !endedOnPoints(root, env) && writeFault(env, cause)) {
     text = `${text}${text ? '\n' : ''}Wrote fault.json to the outbox folder, so the run stops ` +
       'as a fault of the harness.';
   }
@@ -288,4 +291,4 @@ function check({ cwd, script = process.argv[1], env = process.env } = {}) {
 }
 
 module.exports = { readInput, base, folder, inputsFile, qoryInputs, HOOK_SESSION, hookSession,
-  check };
+  check, endedOnPoints };

@@ -1557,7 +1557,27 @@ test('Build on a qory stub: triage-review runs first, and only on new feedback',
   assert.deepEqual([names(answered), answered.end], [['triage-review', ...REST], 'approved']);
   assert.deepEqual(names(runStage(build, asked, buildStub())), REST);
   // No verdict handles nothing, so the entry runs in each round, and the stage escalates with
-  // the round limit after the third, with no later entry.
+  // the round limit after the third, with no later entry. triage-review ends so when it cannot
+  // finish its sort and only agent work is left: the end check runs no verdict for it.
+  const skill = fs.readFileSync(path.join(MODULES,
+    'software-factory/skills/workflow-triage-review/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(skill.includes('So when only agent work is left, the run ends with no verdict, as ' +
+    '"Points" of `running-a-workflow` lists for such an end: run no `<qory> run verdict` ' +
+    'command.'));
+  assert.ok(skill.includes('An end with an `answer` point is work for a person: record ' +
+    '`escalate` there'));
+  assert.doesNotMatch(skill, /run verdict changes-requested|goes round/);
+  // A round with no verdict, then a round that sorts the feedback: the loop goes on after it.
+  const again = shaped();
+  note(again);
+  let tries = 0;
+  const second = runStage(build, again, (workflow) => {
+    if (workflow !== 'triage-review') return buildStub()(workflow);
+    tries += 1;
+    return tries < 2 ? {} : buildStub()(workflow);
+  });
+  assert.deepEqual([runsOf(second), second.end], [['triage-review 1', 'triage-review 2',
+    ...PLANS(1), ...ROUND(1)], 'approved']);
   const silent = shaped();
   note(silent);
   const over = runStage(build, silent, (workflow) => (workflow === 'triage-review' ? {}
@@ -1567,16 +1587,13 @@ test('Build on a qory stub: triage-review runs first, and only on new feedback',
   assert.deepEqual(names(runStage(build, silent, buildStub())), ['triage-review', ...REST]);
   // changes-requested handles the feedback, so in round 2 the condition holds the entry back,
   // the loop is passed over, and the sequence goes on with the feedback unsorted. So
-  // triage-review never ends changes-requested: it escalates when its starts run out.
+  // triage-review never ends changes-requested: it ends with no verdict, as above.
   const handled = shaped();
   note(handled);
   const lost = runStage(build, handled, (workflow) => (workflow === 'triage-review'
     ? { verdict: 'changes-requested' } : buildStub()(workflow)));
   assert.deepEqual([runsOf(lost), lost.end], [['triage-review 1', ...PLANS(1), ...ROUND(1)],
     'approved']);
-  assert.doesNotMatch(fs.readFileSync(path.join(MODULES,
-    'software-factory/skills/workflow-triage-review/SKILL.md'), 'utf8'),
-  /goes round|changes-requested/);
   // A note that arrives while the run sorts the feedback is not handled by that run: it came
   // after the run started, so the next entry into Build runs triage-review again.
   const late = shaped();

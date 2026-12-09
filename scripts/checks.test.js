@@ -11715,6 +11715,68 @@ test('end: a points.json beside a changes-requested of an earlier session ends n
   assert.equal(verdicts(qory.args).length, 1);
 });
 
+// A session of a workflow that the registry lists under ends_without_verdict, triage-review,
+// ends through a points.json whose every point is run_again with no verdict, so that the loop
+// of its stage runs it again: end checks no draft and runs no verdict. With an answer point, or
+// for a workflow that the registry does not list, end sends escalate as before.
+test('end: a listed workflow ends with no verdict, and others escalate', () => {
+  const gate = require(path.join(MODULES, 'core', 'hooks', 'end-gate.cjs'));
+  const { loadRegistry } = require(path.join(path.dirname(SCRIPT), 'lib', 'registry.cjs'));
+  const homeOf = (name) => {
+    const home = path.join(tmp, `no-verdict-${++folders}`);
+    composed.runHome(home, { run_id: 'run-1', workflow: { name, judges: true } });
+    return composed.pluginAt(home, PLUGIN_FOLDER);
+  };
+  // A spec draft that fails its check, and points.json written after it.
+  const folder = (points) => {
+    const root = fixture(['spec.md', '## Background', '## Context']);
+    started(root, {});
+    older(root);
+    write(root, 'points.json', points);
+    return root;
+  };
+  const triage = homeOf('triage-review');
+  const NO_VERDICT = 'Checked points.json: the run ended with it, and records no verdict, so ' +
+    'the next round of its loop runs it again.';
+  const root = folder([STOP_POINT]);
+  const qory = stub();
+  // Session 1 ends with no verdict, also at a second end call, and checks no draft.
+  for (let call = 0; call < 2; call++) {
+    const ended = end(root, inSession(qory, '1'), triage);
+    passes(ended);
+    assert.equal(ended.lines.at(-1), NO_VERDICT);
+  }
+  assert.deepEqual(verdicts(qory.args), []);
+  assert.deepEqual(endJson(root).left, { ...pointsMark(root), session: '1' });
+  // The end gate counts that file as the end of session 1, and as left in session 2.
+  assert.equal(gate.endedOnPoints(root, { QORY_SESSION: '1' }), true);
+  assert.equal(gate.endedOnPoints(root, { QORY_SESSION: '2' }), false);
+  // Session 2, the next round, does not end through the points of session 1: end checks the
+  // drafts, and the spec draft fails.
+  fails(end(root, inSession(qory, '2'), triage), /^Fix the \d+ findings? of the spec draft/);
+  assert.deepEqual(verdicts(qory.args), []);
+  // Without QORY_SESSION, end ends with no verdict too, and marks nothing.
+  const bare = folder([STOP_POINT]);
+  const once = stub();
+  passes(end(bare, once.env, triage));
+  assert.deepEqual(verdicts(once.args), []);
+  assert.equal(fs.existsSync(path.join(bare, '.reports', 'end.json')), false);
+  // An answer point is work for a person: end sends escalate.
+  const asked = folder([STOP_POINT, ANSWER]);
+  const person = stub();
+  passes(end(asked, inSession(person, '1'), triage));
+  assert.equal(verdicts(person.args).length, 1);
+  assert.match(verdicts(person.args)[0], ESCALATED);
+  // A workflow that the registry does not list escalates, as before.
+  const plan = folder([STOP_POINT]);
+  const other = stub();
+  passes(end(plan, inSession(other, '1'), homeOf('plan-the-build')));
+  assert.equal(verdicts(other.args).length, 1);
+  assert.match(verdicts(other.args)[0], ESCALATED);
+  // The registry of the software factory lists triage-review alone.
+  assert.deepEqual(loadRegistry(PLUGIN_FOLDER).ends_without_verdict, ['triage-review']);
+});
+
 test('end: with QORY_SESSION, a failed lookup of the verdict is a finding', () => {
   for (const [qory, why] of [
     [stub(0, { runId: null }), 'qory work-item show exited 1'],
@@ -12597,6 +12659,12 @@ test('Points: changes-requested only for a run that goes round, after its starts
   for (const words of [
     'record one of these verdicts, also when its workflow records no other verdict, as "The ' +
       'end" lists:',
+    // An end with no verdict, which the end check allows to the workflows that the registry
+    // lists, triage-review alone.
+    'When the skill of your workflow lists an end with no verdict, and every point is ' +
+      '`run_again`, run no verdict command there: write `points.json` after every draft, check ' +
+      'it as above, and end. The end check then records no verdict, also when a draft fails its ' +
+      'check, and the loop of the stage runs the workflow again.',
     // A finding marked person goes to a member also when its point is run_again, such as
     // when the questions push failed: the marks decide, not the actions of the points.
     '- `changes-requested` when every point is `run_again`, no finding left is marked ' +
