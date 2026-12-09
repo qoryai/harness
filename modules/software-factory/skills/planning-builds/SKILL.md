@@ -79,14 +79,17 @@ The checks of the criteria planned as `Tests` are written and committed before t
 deliverables are built, and the scope check before the push refuses every path that no
 Files cell lists. So each Check path of a test file is also in the Files of the same row.
 When tests of that area use a helper or a fixture, the Files also list the folder with
-it, such as `tests/`, so that the helper files of a check fit under Files too. The code
+it, such as `tests/`, so that the new helper files of a check fit under Files too. The code
 explorer's report shows where the tests of that area live and which helpers they use.
 
-The acceptance lock holds no file of the start commit that a Files cell names, also through
-its folder, and no file of a test tool, such as a config of the test runner, a dependency
-list or a lockfile. A step may change such a file, and the tamper review of Verify reads the
-change. The lock holds each other helper or fixture that a check uses, so no step can
-change it.
+A folder cell covers only the new files that a step adds. When a step changes a helper, a
+fixture or another support file of the tests that exists, list that file as a file cell,
+such as `tests/mocks/orders.ts`, not only its folder. The acceptance lock holds each helper
+or fixture of the start commit that a check uses and that no file cell names, also below a
+folder cell, so no step can change it. The lock holds no file that a file cell names, and no
+file of a test tool, such as a config of the test runner, a dependency list or a lockfile,
+whatever the Files list. A step may change such a file, and the tamper review of Verify reads
+the change.
 
 ## A change to the build plan
 

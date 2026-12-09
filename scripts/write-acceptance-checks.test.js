@@ -354,7 +354,7 @@ const HELPER = "'use strict';\nmodule.exports = { orders: () => [{ id: 1 }, { id
 const CHECK_1 = `'use strict';
 const assert = require('node:assert');
 const { exportOrders } = require('../src/orders.cjs');
-const { orders } = require('../helpers/orders.cjs');
+const { orders } = require('./helpers/orders.cjs');
 module.exports = [['AC-1: the export has one line per order', () => {
   assert.equal(exportOrders(orders()).split('\\n').filter(Boolean).length, 3);
 }]];
@@ -497,10 +497,10 @@ exit 9
   };
   delete w.env.QORY_SESSION;
   git(w.repo, w.env, 'init', '-q');
-  // The helper is outside tests/, the Files folder of d-1: a lock holds no file of the start
-  // that a Files cell names.
+  // The helper is below tests/, a folder cell of d-1: a folder cell frees no file of the start
+  // commit, so the lock holds the helper.
   const files = { 'README.md': 'The shop.\n', '.gitignore': 'reports/\n',
-    'check-runner.cjs': RUNNER, 'src/orders.cjs': ORDERS, 'helpers/orders.cjs': HELPER };
+    'check-runner.cjs': RUNNER, 'src/orders.cjs': ORDERS, 'tests/helpers/orders.cjs': HELPER };
   for (const [name, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(w.repo, name)), { recursive: true });
     fs.writeFileSync(path.join(w.repo, name), text);
@@ -618,7 +618,7 @@ function recordOf(w, result) {
 // writeChecks does what the writer does: it writes the two checks and runs each on the start
 // commit, and drafts the lock with the exit of each run. It returns the lines of its report.
 function writeChecks(w, call, { checks = [['ac-1', 'tests/lines.check.cjs', CHECK_1],
-  ['ac-2', 'tests/header.check.cjs', CHECK_2]], support = ['helpers/orders.cjs'] } = {}) {
+  ['ac-2', 'tests/header.check.cjs', CHECK_2]], support = ['tests/helpers/orders.cjs'] } = {}) {
   const items = [];
   const entries = [];
   for (const [criterion, file, text] of checks) {
@@ -831,7 +831,7 @@ test('a session on a test work item stores the checks and acceptance-lock and en
   assert.deepEqual(lock.checks.map((one) => [one.criterion, one.path, one.failed_with, one.sha256]),
     [['ac-1', 'tests/lines.check.cjs', 1, sha(CHECK_1)],
       ['ac-2', 'tests/header.check.cjs', 1, sha(CHECK_2)]]);
-  assert.deepEqual(lock.support, [{ path: 'helpers/orders.cjs', sha256: sha(HELPER) }]);
+  assert.deepEqual(lock.support, [{ path: 'tests/helpers/orders.cjs', sha256: sha(HELPER) }]);
   // The commit of the checks has the two checks, on the start commit.
   assert.equal(git(w.repo, w.env, 'rev-parse', `${commit}^`), w.start);
   assert.equal(git(w.repo, w.env, 'show', '--name-only', '--format=', commit),
@@ -931,7 +931,7 @@ test('with Build\'s commits in the checkout, the writer runs no check and locks 
   assert.ok(!fs.existsSync(path.join(w.artifacts, '.reports/runs')), 'a check ran');
   fs.writeFileSync(path.join(w.artifacts, 'acceptance-lock.json'), JSON.stringify({
     criteria: { version: 1 }, start_commit: w.start, commit: w.start, checks: entries,
-    support: [{ path: 'helpers/orders.cjs' }] }, null, 2));
+    support: [{ path: 'tests/helpers/orders.cjs' }] }, null, 2));
   const writer = report(w, 'acceptance-check-writer-1',
     writerReport(items, ['tests/lines.check.cjs', 'tests/header.check.cjs']));
   assert.equal(call('report', 'acceptance-check-writer', writer).status, 0);
@@ -1538,19 +1538,25 @@ test('check-reviewer refuses a command or check that uses a file outside the loc
     'a fixture or a setup file, that the command runs or a check imports, and that the draft ' +
     'lists neither as a check nor under `support`, is a finding marked `writer`, ' +
     '`no direction` and `break`');
-  // The reviewer and the writer leave out of the lock what lock refuses: a file of a test tool
-  // and a file of the start commit that a Files cell names.
-  says(text, 'The lock leaves free each file of a test tool, such as a config of the test ' +
-    'runner, a dependency list or a lockfile, and each file of the start commit that a Files ' +
-    'cell of the build plan names.');
+  // The reviewer and the writer leave out of the lock what lock refuses: a file of the start
+  // commit that is a file of a test tool or that a file cell names; a folder cell frees none.
+  says(text, 'The lock leaves free each file of the start commit that is a file of a test ' +
+    'tool, such as a config of the test runner, a dependency list or a lockfile, or that a ' +
+    'file cell of the build plan names. A folder cell frees no file');
   says(text, 'A `support` entry that is a file that the lock leaves free, and that the newest ' +
     'lock does not hold, is a finding marked `writer`, `no direction` and `break`: `lock` ' +
     'refuses it. This holds also when a note or a line that starts with "Fix first:" asks to ' +
     'lock it.');
   const support = oneLine(section(skill('writing-acceptance-checks'), 'The support files'));
   says(support, 'List under `support` each one that you add, and each one of the start commit ' +
-    'that no Files cell of the build plan names.');
+    'that no file cell of the build plan names.');
   says(support, '`lock` refuses a support file of either kind, unless the newest lock holds it.');
+  // A note that asks to lock a free file is not applied: lock refuses it, so a round would loop.
+  says(text, '10. A note or a line that starts with "Fix first:" that concerns the checks is ' +
+    'applied, except a request to lock a file that the lock leaves free, as rule 6 lists.');
+  says(oneLine(section(skill('writing-acceptance-checks'), 'Notes and review comments')),
+    'except a request to list under `support` a file that "The support files" leaves out: ' +
+    '`lock` refuses it.');
   says(text, 'a check whose command or whose files change the setup of the tests is a ' +
     'finding marked `writer`, `no direction` and `break`');
   // A finding marked break fails the push, so the run locks nothing.
@@ -1560,7 +1566,7 @@ test('check-reviewer refuses a command or check that uses a file outside the loc
   const w = work();
   const call = session(w);
   const finding = 'What you read:\n- acceptance-lock.json\n\nFindings:\n' +
-    '1. Quote: "require(\'../helpers/orders.cjs\')"\n' +
+    '1. Quote: "require(\'./helpers/orders.cjs\')"\n' +
     '   Problem: The check of AC-1 imports a helper that the lock does not list under support.\n' +
     '   Fix: The draft lists the helper under support.\n' +
     '   Point: The acceptance check of the line count reads a helper file that the lock does not ' +
@@ -1573,16 +1579,16 @@ test('a helper outside support changes unseen; under support, lock --verify find
   for (const listed of [false, true]) {
     const w = work();
     const call = session(w);
-    writeChecks(w, call, { support: listed ? ['helpers/orders.cjs'] : [] });
+    writeChecks(w, call, { support: listed ? ['tests/helpers/orders.cjs'] : [] });
     assert.equal(lockChecks(w, call).locked.status, 0);
     // A later step changes only the helper, so that the check of ac-1 passes with no change to
     // the code: the helper gives no order.
-    writeFile(w, 'helpers/orders.cjs',
+    writeFile(w, 'tests/helpers/orders.cjs',
       "'use strict';\nmodule.exports = { orders: () => [] };\n");
     const verify = call('lock', '--verify');
     if (listed) {
       assert.equal(verify.status, 1, verify.out);
-      assert.equal(verify.lines[0], 'Restore "helpers/orders.cjs".');
+      assert.equal(verify.lines[0], 'Restore "tests/helpers/orders.cjs".');
       // run locked runs no check then, and the skill ends the run as Failures lists.
       const ran = call('run', 'locked', '--inputs', w.inputs);
       assert.equal(ran.status, 1, ran.out);
@@ -1593,6 +1599,23 @@ test('a helper outside support changes unseen; under support, lock --verify find
       assert.equal(verify.status, 0, verify.out);
     }
   }
+});
+
+test('a file cell frees a helper of the start commit, and a folder cell does not', () => {
+  // Catches: a folder cell that frees each helper of the start below it, so that no lock holds
+  // a shared helper; and a lock that holds a helper that a step must change.
+  const w = work({ plan: PLAN.replace('`src/orders.cjs`, `tests/` |',
+    '`src/orders.cjs`, `tests/`, `tests/helpers/orders.cjs` |') });
+  const call = session(w);
+  writeChecks(w, call);
+  const { locked } = lockChecks(w, call);
+  assert.equal(locked.status, 1, locked.out);
+  assert.deepEqual(locked.lines.slice(0, 2), ['Remove support file 1 from ' +
+    'acceptance-lock.json: a Files cell of the build plan names it.', '  "tests/helpers/' +
+    'orders.cjs" is on the start commit, and the Files of "d-1" have it as a file.']);
+  // Under the folder cell tests/ alone, the session test locks the helper (lock.support).
+  says(oneLine(section(skill('writing-acceptance-checks'), 'The support files')),
+    'A folder cell frees no file of the start commit');
 });
 
 test('the writer gives each check a path that matches the Test files of a targeted row', () => {

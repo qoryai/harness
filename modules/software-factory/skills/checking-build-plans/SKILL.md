@@ -40,9 +40,12 @@ document" of `reviewing-drafts`, with its parts, pictures and word limit. The re
    that the blocked step does not need is a finding.
 5. The Files rule: each Check path of a test file is also in the Files of the same row,
    and so is the folder of the helpers and fixtures that tests there use, when the report
-   shows some. A missing path is a finding marked `writer`, `no direction` and `no break`.
-   The scope check before the push refuses a locked check or a support file of a check that
-   no Files cell lists.
+   shows some. A step whose Change changes a helper, a fixture or another support file of
+   the tests that exists lists that file as a file cell: a folder cell covers only the new
+   files that a step adds, and the acceptance lock holds each other file of the start commit
+   that a check uses. A missing path is a finding marked `writer`, `no direction` and
+   `no break`. The scope check before the push refuses a locked check or a support file of a
+   check that no Files cell lists.
 6. Each command is one that the explorer's report or a file shows. Read the file and line of
    each `found:` Source: a command that the line does not state, or one that no source
    shows, is a finding. A `targeted` row has no `#`, `;` or `&&`, Test files that match the

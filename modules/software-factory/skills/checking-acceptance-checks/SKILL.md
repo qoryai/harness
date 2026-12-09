@@ -68,10 +68,10 @@ while the finding is left, not what `reviewing-drafts` defines for it.
    record and no failure on the start commit are no finding for such an entry.
 6. The files outside the lock: the command of a check runs, or a check imports, only the
    code under test, the locked checks, the files under `support` and the files that the
-   lock leaves free. The lock leaves free each file of a test tool, such as a config of the
-   test runner, a dependency list or a lockfile, and each file of the start commit that a
-   Files cell of the build plan names. A folder cell names each file below it, and a file
-   that "Changed paths:" lists as new is no file of the start commit. Another file of the
+   lock leaves free. The lock leaves free each file of the start commit that is a file of a
+   test tool, such as a config of the test runner, a dependency list or a lockfile, or that a
+   file cell of the build plan names. A folder cell frees no file, and a file that "Changed
+   paths:" lists as new is no file of the start commit. Another file of the
    repository whose only use is the tests, such as a helper, a fixture or a setup file, that
    the command runs or a check imports, and that the draft lists neither as a check nor
    under `support`, is a finding marked `writer`, `no direction` and `break`: a later step
@@ -91,8 +91,9 @@ while the finding is left, not what `reviewing-drafts` defines for it.
    criterion.
 9. Each check path matches the Test files of exactly one targeted row of the build plan, and
    its command is that row's, filled with the path.
-10. A note or a line that starts with "Fix first:" that concerns the checks is applied. A
-    change that nobody asked for is a finding.
+10. A note or a line that starts with "Fix first:" that concerns the checks is applied,
+    except a request to lock a file that the lock leaves free, as rule 6 lists. A change that
+    nobody asked for is a finding.
 
 ## Check list
 
