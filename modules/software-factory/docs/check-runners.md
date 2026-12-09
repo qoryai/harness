@@ -68,7 +68,7 @@ stops it.
 
 `step begin` and `step end done` list changed files with a `git status` that applies the
 `ignore` setting of each submodule, so they miss a change that the setting hides
-(`skills/running-a-software-workflow/lib/ledger.cjs:114-129`, `:188`, `:347`). `scope`
+(`skills/running-a-software-workflow/lib/ledger.cjs:114-129`, `:188`, `:350`). `scope`
 runs `git status` with `--ignore-submodules=none` and finds such a change
 (`skills/running-a-software-workflow/lib/git.cjs:180-183`).
 
@@ -273,7 +273,7 @@ folder of the type is a link. A link above those three folders is followed
 `matrix` sets `target_version` of `verification.json` to the commit of HEAD. It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state of each matrix
 row, the criteria not verified and the failed scenarios
-(`skills/running-a-software-workflow/verbs/matrix.cjs:318-324`). `check verification`
+(`skills/running-a-software-workflow/verbs/matrix.cjs:334-340`). `check verification`
 reads that record: the commit must equal `target_version`, and no state may be above the
 state in the record (`skills/running-a-software-workflow/types/verification.cjs:97-123`).
 The evidence of a criterion is plain text that `matrix` builds from the records, such as
