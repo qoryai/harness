@@ -76,9 +76,11 @@ while the finding is left, not what `reviewing-drafts` defines for it.
    the command runs or a check imports, and that the draft lists neither as a check nor
    under `support`, is a finding marked `writer`, `no direction` and `break`: a later step
    could change that file and turn the locked check green with no change to the code. A
-   `support` entry that is a file that the lock leaves free, and that the newest lock does
-   not hold, is a finding marked `writer`, `no direction` and `break`: `lock` refuses it.
-   This holds also when a note or a line that starts with "Fix first:" asks to lock it.
+   `support` entry that is a file of a test tool of the start commit, and that the newest
+   lock does not hold, is a finding marked `writer`, `no direction` and `break`: `lock`
+   refuses it. This holds also when a note or a line that starts with "Fix first:" asks to
+   lock it. A `support` entry that a Files cell names or holds is no finding: `lock` refuses
+   it unless an earlier writer left it, and asks for such a file.
 7. The test setup: a check whose command or whose files change the setup of the tests is a
    finding marked `writer`, `no direction` and `break`. Such a change is a flag or a
    variable in the command that the targeted row of the check's path lacks, a check
@@ -110,7 +112,8 @@ while the finding is left, not what `reviewing-drafts` defines for it.
 - The command runs, and the checks import, no file whose only use is the tests that the
   draft does not list as a check or under `support`, other than a file that the lock leaves
   free.
-- `support` has no file that the lock leaves free, unless the newest lock holds it.
+- `support` has no file of a test tool that the lock leaves free, unless the newest lock
+  holds it.
 - No check or command changes the setup of the tests.
 - No test has a skip, xfail or only mark, nor the runtime's equivalent.
 - `criteria.version` is the approved version, `start_commit` is the start commit, and the

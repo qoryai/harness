@@ -1543,10 +1543,16 @@ test('check-reviewer refuses a command or check that uses a file outside the loc
   says(text, 'The lock leaves free each file of the start commit that is a file of a test ' +
     'tool, such as a config of the test runner, a dependency list or a lockfile, or that a ' +
     'Files cell of the build plan names or holds as a folder.');
-  says(text, 'A `support` entry that is a file that the lock leaves free, and that the newest ' +
-    'lock does not hold, is a finding marked `writer`, `no direction` and `break`: `lock` ' +
-    'refuses it. This holds also when a note or a line that starts with "Fix first:" asks to ' +
-    'lock it.');
+  says(text, 'A `support` entry that is a file of a test tool of the start commit, and that ' +
+    'the newest lock does not hold, is a finding marked `writer`, `no direction` and `break`: ' +
+    '`lock` refuses it. This holds also when a note or a line that starts with "Fix first:" ' +
+    'asks to lock it.');
+  // Catches: a reviewer that flags a helper that an earlier writer left in a folder cell,
+  // which lock asks the writer to add, so that the writer and the reviewer loop.
+  says(text, 'A `support` entry that a Files cell names or holds is no finding: `lock` refuses ' +
+    'it unless an earlier writer left it, and asks for such a file.');
+  says(oneLine(CHECKING), '`support` has no file of a test tool that the lock leaves free, ' +
+    'unless the newest lock holds it.');
   const support = oneLine(section(skill('writing-acceptance-checks'), 'The support files'));
   says(support, 'List under `support` each one that you add, also in a folder cell, and each ' +
     'one of the start commit that no Files cell of the build plan names or holds');

@@ -3830,8 +3830,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   commit that a check uses and a support file that the newest lock holds. So does a helper
   that an earlier writer left on the start commit, in the commit "Changes left by run N",
   when the base commit lacks it and the build ledger has no step of Build: in a folder cell
-  or a check folder, `lock` asks for it with "Add <path> to support.", and the writer adds
-  it. The tamper review
+  or a check folder, `lock` asks for it with "Add <path> to support.", the writer adds it,
+  and the check reviewer reports no `support` entry that a Files cell names or holds, as
+  `lock` judges it. The tamper review
   of Verify reads the change of each free file, of each
   changed file in a folder beside a check folder, and of each changed file whose only use
   is the tests.
