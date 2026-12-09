@@ -1497,10 +1497,22 @@ const CHECKING = skill('checking-acceptance-checks');
 
 test('check-reviewer refuses a command or check that uses a file outside the lock', () => {
   const text = oneLine(section(CHECKING, 'Review of the checks'));
-  says(text, 'A file of the repository whose only use is the tests, such as a helper, a ' +
-    'fixture, a setup file or a config of the test runner, that the command runs or a check ' +
-    'imports, and that the draft lists neither as a check nor under `support`, is a finding ' +
-    'marked `writer`, `no direction` and `break`');
+  says(text, 'Another file of the repository whose only use is the tests, such as a helper, ' +
+    'a fixture or a setup file, that the command runs or a check imports, and that the draft ' +
+    'lists neither as a check nor under `support`, is a finding marked `writer`, ' +
+    '`no direction` and `break`');
+  // The reviewer and the writer leave out of the lock what lock refuses: a file of a test tool
+  // and a file of the start commit that a Files cell names.
+  says(text, 'The lock leaves free each file of a test tool, such as a config of the test ' +
+    'runner, a dependency list or a lockfile, and each file of the start commit that a Files ' +
+    'cell of the build plan names.');
+  says(text, 'A `support` entry that is a file that the lock leaves free, and that the newest ' +
+    'lock does not hold, is a finding marked `writer`, `no direction` and `break`: `lock` ' +
+    'refuses it.');
+  const support = oneLine(section(skill('writing-acceptance-checks'), 'The support files'));
+  says(support, 'List under `support` each one that you add, and each one of the start commit ' +
+    'that no Files cell of the build plan names.');
+  says(support, '`lock` refuses a support file of either kind, unless the newest lock holds it.');
   says(text, 'a check whose command or whose files change the setup of the tests is a ' +
     'finding marked `writer`, `no direction` and `break`');
   // A finding marked break fails the push, so the run locks nothing.

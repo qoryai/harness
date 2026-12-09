@@ -82,6 +82,12 @@ When tests of that area use a helper or a fixture, the Files also list the folde
 it, such as `tests/`, so that the helper files of a check fit under Files too. The code
 explorer's report shows where the tests of that area live and which helpers they use.
 
+The acceptance lock holds no file of the start commit that a Files cell names, also through
+its folder, and no file of a test tool, such as a config of the test runner, a dependency
+list or a lockfile. A step may change such a file, and the tamper review of Verify reads the
+change. The lock holds each other helper or fixture that a check uses, so no step can
+change it.
+
 ## A change to the build plan
 
 `implement-changes` starts you when a developer or the debugger reported

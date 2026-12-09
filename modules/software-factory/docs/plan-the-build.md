@@ -14,7 +14,7 @@ answer into the build report: `lib/report-build.cjs` and `verbs/report-build.cjs
 
 The answer still sets the limit for the next round: the session passes the notes to the
 planner (`skills/workflow-plan-the-build/SKILL.md:62-63`), and the planner and the check
-read the newest such answer as the limit (`skills/planning-builds/SKILL.md:104-107`,
+read the newest such answer as the limit (`skills/planning-builds/SKILL.md:110-113`,
 `skills/running-a-software-workflow/lib/member-allowance.cjs:1-3`).
 
 The session ends the ledger step `plan` as `failed`

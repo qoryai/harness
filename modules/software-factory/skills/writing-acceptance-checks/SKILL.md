@@ -114,10 +114,24 @@ Verify runs the check first.
 ## The support files
 
 A support file is a file of the repository, other than a check, that the command runs or a
-check imports and whose only use is the tests: a helper, a fixture, a setup file, a config
-of the test runner, or a script that the command starts. List each one under `support`, a
-new one or one that exists. The lock keeps its SHA-256, so no later step can change it. Code
-under test is no support file: the build changes it. Verify runs each check a second time
+check imports and whose only use is the tests: a helper, a fixture, a setup file, or a
+script that the command starts. List under `support` each one that you add, and each one of
+the start commit that no Files cell of the build plan names. A folder cell names each file
+below it. The lock keeps its SHA-256, so no later step can change it. Code under test is no
+support file: the build changes it.
+
+Leave two kinds of file out of `support`, because the build may change them, and the
+tamper review of Verify reads their change:
+
+- A file of a test tool: a config of the test runner, a dependency list such as
+  `package.json`, or a lockfile such as `pnpm-lock.yaml`, whether or not a Files cell names
+  it. `test-tool-files.json` of `running-a-software-workflow` lists their names. A file of
+  the same kind for another tool is one too.
+- A file of the start commit that a Files cell names, such as `tests/mocks/orders.ts` when a
+  Files cell lists `tests/mocks/`.
+
+`lock` refuses a support file of either kind, unless the newest lock holds it. Verify runs
+each check a second time
 with each other file in the folder of a check or a support file put back as on its base
 commit: the lock's commit in the run's repository, and the start commit of a further
 repository. A file that the build adds or changes there, and that no Files cell names, is a

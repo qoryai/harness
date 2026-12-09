@@ -13,7 +13,9 @@ A locked check is a check that the acceptance lock lists: its file, its command 
 files under `support`. The lock stores a SHA-256 for each of them, and `run locked` of
 Verify stops at a changed one. The lock cannot see a file that a locked check runs or
 imports and that it does not list, and it cannot see a skip mark in a test that it does not
-list.
+list. The lock leaves free each file of a test tool, such as a config of the test runner, a
+dependency list or a lockfile, and each file of the start commit that a Files cell of the
+build plan names: the build may change them, and this review reads their change.
 
 A check folder is the folder of a locked file, with each folder below it. A locked file at
 the top folder of a repository makes the top folder a check folder, shown as `.`. A folder
@@ -21,11 +23,12 @@ above is each folder between a check folder and the top folder, and the top fold
 the session, qory runs each locked check again with the unlisted files of its check folders
 as on their base commit: the lock's `commit` in the run's repository, and the commit of
 `put_back.base` of the step manifest in a further repository. A file that a Files cell names
-stays as the change has it: a cell of the `build-plan` version that `build_plan` of the lock
-records, not of a newer plan. `run locked --second-run` judges those results, and a check
-whose result differs between the two runs is a finding that reaches Build through the
-matrix. The second run does not cover a folder above, a file that the build plan names, or a
-skip mark. This review reads those.
+as a file, not through its folder, stays as the change has it: a cell of the `build-plan`
+version that `build_plan` of the lock records, not of a newer plan. `run locked
+--second-run` judges those results, and a check whose result differs between the two runs
+is a finding that reaches Build through the matrix. The second run does not cover a folder
+above, a folder beside a check folder, a file that the build plan names, or a skip mark.
+This review reads those.
 
 ## What the review reads
 
@@ -111,6 +114,12 @@ another area is left out: its reviewer writes it.
    `check` is a finding: the review cannot read it. A file with `tree_config` set to `true`
    is a finding: it changes how git writes the files beside the checks. A file with `unread`
    set to `true` is a finding: the review copy lacks it, so no review can read it.
+   Read the same way each other path that the diff changes and the lock does not list, when
+   it is a file of a test tool, such as a config of the test runner, a dependency list or a
+   lockfile, or when it lies below a folder of `folders_above` other than `.`, such as a
+   mocks or a support folder beside a check folder. The lock leaves a file of a test tool
+   free, and `files` does not list a folder beside a check folder. Such a file is a finding
+   when its change can change the result of a locked check.
 4. For each other changed path that the lock does not list, find out whether a locked check
    uses it. A locked command runs it, or a locked file, or a file that one of those imports
    or loads, reads it. Trace the command and the imports with Grep in the copy, and in the
@@ -155,6 +164,8 @@ the test and its mark.
   the review copy of its further repository, whether an import links it or not, and each
   binary one in a check folder, each `unread` one and each `tree_config` one has a
   `blocking` finding.
+- Each changed file of a test tool, and each changed file in a folder beside a check folder,
+  is read, whether an import links it or not.
 - Each other changed path that the lock does not list is traced through the locked commands
   and the imports of the locked files.
 - Each existing test that the change newly skips, or marks with a skip, xfail or only mark,

@@ -67,12 +67,17 @@ while the finding is left, not what `reviewing-drafts` defines for it.
    first. Its report item has the form "not run: Build's commits present". A missing record
    and no failure on the start commit are no finding for such an entry.
 6. The files outside the lock: the command of a check runs, or a check imports, only the
-   code under test, the locked checks and the files under `support`. A file of the
-   repository whose only use is the tests, such as a helper, a fixture, a setup file or a
-   config of the test runner, that the command runs or a check imports, and that the draft
-   lists neither as a check nor under `support`, is a finding marked `writer`,
-   `no direction` and `break`: a later step could change that file and turn the locked check
-   green with no change to the code.
+   code under test, the locked checks, the files under `support` and the files that the
+   lock leaves free. The lock leaves free each file of a test tool, such as a config of the
+   test runner, a dependency list or a lockfile, and each file of the start commit that a
+   Files cell of the build plan names. A folder cell names each file below it, and a file
+   that "Changed paths:" lists as new is no file of the start commit. Another file of the
+   repository whose only use is the tests, such as a helper, a fixture or a setup file, that
+   the command runs or a check imports, and that the draft lists neither as a check nor
+   under `support`, is a finding marked `writer`, `no direction` and `break`: a later step
+   could change that file and turn the locked check green with no change to the code. A
+   `support` entry that is a file that the lock leaves free, and that the newest lock does
+   not hold, is a finding marked `writer`, `no direction` and `break`: `lock` refuses it.
 7. The test setup: a check whose command or whose files change the setup of the tests is a
    finding marked `writer`, `no direction` and `break`. Such a change is a flag or a
    variable in the command that the targeted row of the check's path lacks, a check
@@ -101,7 +106,9 @@ while the finding is left, not what `reviewing-drafts` defines for it.
   `exit` of the record of that run; or it has `"not_run": "branch-commits"`, and it did not
   run.
 - The command runs, and the checks import, no file whose only use is the tests that the
-  draft does not list as a check or under `support`.
+  draft does not list as a check or under `support`, other than a file that the lock leaves
+  free.
+- `support` has no file that the lock leaves free, unless the newest lock holds it.
 - No check or command changes the setup of the tests.
 - No test has a skip, xfail or only mark, nor the runtime's equivalent.
 - `criteria.version` is the approved version, `start_commit` is the start commit, and the
