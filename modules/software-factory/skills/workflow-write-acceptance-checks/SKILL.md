@@ -125,11 +125,14 @@ run whose input file has no `target`.
    or at a path that the tool guard lifts. A check of an unchanged criterion changes only
    when a cause of the run names that criterion: an open finding of the work item, a
    `run_again` point of its newest verdict, or a line of `lock` or `run locked` of this run.
-   The tool guard lifts its file for the writer alone, and `lock` refuses any other change of
-   a locked check. A changed criterion whose locked check still tests its new words keeps
-   that check, and the check reviewer judges it against them: when it does not, the writer
-   writes a new check. Only new words that no check can test as they stand end in a question,
-   as "A blocked criterion" of `running-a-software-workflow` lists. Write to
+   A cause makes the check a candidate: the writer may keep it, listed as `- <id>: kept:
+   <why>`, and the check reviewer judges the why. The finding or the point stays open either
+   way: Build's developer gets it as a fix, and a kept check closes none. The tool guard
+   lifts its file for the writer alone, and `lock` refuses any other change of a locked
+   check. A changed criterion whose locked check still tests its new words keeps that check,
+   and the check reviewer judges it against them: when it does not, the writer writes a new
+   check. Only new words that no check can test as they stand end in a question, as "A
+   blocked criterion" of `running-a-software-workflow` lists. Write to
    `acceptance-check-writer-files.txt` only the check paths, then the Files, of the rows that
    list a criterion of "Checks to write:".
 5. Run `<skill folder>/checks.cjs scope checks --inputs <inputs>`. When it exits with 1,
@@ -145,23 +148,26 @@ run whose input file has no `target`.
    checks done` for the path of the report file, as "The build ledger" lists, also when no
    file changed. The SHA-256 in the path covers the draft, but for `commit`, each `sha256`,
    each `command` and each `format`, which `lock` writes, and the files that it lists, so
-   any other edit of them needs a new review. When it prints a line on the draft or on a
-   listed file, such as "Write acceptance-lock.json as valid JSON." or `Write
-   "tests/orders.check.cjs", then end the step again.`, do with it as step 8 lists for a
-   line of `lock`.
+   any other edit of them needs a new review. It also covers the session and each cause of
+   the run that names a criterion of the draft, so a kept check of a cause needs a review of
+   this session, and a new one after `run locked` records a cause. When it prints a line
+   on the draft or on a listed file, such as "Write acceptance-lock.json as valid JSON." or
+   `Write "tests/orders.check.cjs", then end the step again.`, do with it as step 8 lists
+   for a line of `lock`.
    Run `notes` for the reviewer with `--files
    <folder>/.notes/acceptance-check-writer-files.txt --ranked`, as "Notes in a start" of
    `running-a-workflow` lists, so that it gets the role notes of the checks first.
    Start ${qory:agents/check-reviewer} with the input file's path, the artifact folder, the
-   line "Working folder: read", the run's number, the notes, the path of the report file,
-   the writer's newest report, unchanged, and the two outputs under "Changed paths:", with
-   no other change. Give it no "Checks:": the draft has no `sha256` until `lock` fills it,
-   so you run no `check` on it. After each review, run the same call again for the report
-   that the reviewer wrote, as "The build ledger" lists, and do no step 7 or 8 while it
-   prints a line that starts with "Start check-reviewer" or "Fix the blocking findings".
+   line "Working folder: read", the run's number, the notes, the path of the report file, the
+   writer's newest report, unchanged, the two outputs under "Changed paths:", and in change
+   mode the line "Causes of the run:" and the "Fix first:" lines of `changes` under it,
+   quoted, with no other change. Give it no "Checks:": the draft has no `sha256` until `lock`
+   fills it, so you run no `check` on it. After each review, run the same call again for the
+   report that the reviewer wrote, as "The build ledger" lists, and do no step 7 or 8 while
+   it prints a line that starts with "Start check-reviewer" or "Fix the blocking findings".
    Decide on each report as "Findings" lists. After a start of the writer for a finding, do
-   step 5 again before the next review. A finding left that fails a push ends the run with
-   no lock, as "Findings" lists.
+   step 5 again before the next review. A finding left that fails a push ends the run with no
+   lock, as "Findings" lists.
 7. Run `<skill folder>/checks.cjs freeze checks --inputs <inputs>`. It commits the checks
    and prints a line that starts with "Froze checks as commit <commit>:". Set `commit` in
    `<folder>/acceptance-lock.json` to that `<commit>`, and change nothing else in the file:
@@ -173,9 +179,10 @@ run whose input file has no `target`.
    command and the format of each check from the targeted row of its path. Its last line has
    the number of the version that the push stored. A lock of the criteria version that the
    newest lock locks passes as a new lock of that version: the run locks its checks again by
-   itself. A lock that changes a check needs the check review of the draft first: a line
-   that starts with "Start check-reviewer" or "Fix the blocking findings" sends the run to
-   step 6, and starts no writer. When it exits with 1 otherwise, do as "Locked files" lists:
+   itself. A lock that changes a check, or that keeps the check of a cause of the run, needs
+   the check review of the draft first: a line that starts with "Start check-reviewer" or
+   "Fix the blocking findings" sends the run to step 6, and starts no writer. When it exits
+   with 1 otherwise, do as "Locked files" lists:
    give the writer every line that does not start with "Ask a member", "Ask a question",
    "Push again", "Fix the setup" or "Keep acceptance-lock version", at most twice, then do
    steps 5 to 8 again. With no start
@@ -235,7 +242,9 @@ run".
    `<skill folder>/checks.cjs run locked <criterion>... --inputs <inputs>` once more, with
    the criterion of each wrong check. A check that is wrong in this second run too was
    judged wrong 2 times: do "A locked check that does not fail" for each such check. When
-   each is right in the second run, go to step 10.
+   each is right in the second run, go to step 10: `run locked` recorded the criterion of
+   the first run as a cause, so `step end` there asks for a review of the draft first. Do
+   step 6 for it.
 
 ## A locked check that does not fail
 
@@ -246,15 +255,21 @@ criterion as a cause of the run, so the writer may write the check again.
 1. Start the writer with each such check: its path, the lines that both runs printed for it,
    quoted, and the line "Write the check of <id> again: it did not fail on the start
    commit." Start the writer for a check at most twice in this section.
-2. A check that the writer's report lists as kept, as `- <id>: <path>; kept from
-   acceptance-lock version <N>`, tests its criterion, and the code of the start commit
-   already does what the criterion asks. This is where the run knows that the criterion is
-   already met. The check stays locked as it is: ask no one about it.
+2. A check that the writer's report lists as `- <id>: kept: the start commit already meets
+   <id>: <what it checked>` is the writer's claim that the check tests its criterion, and
+   that the code of the start commit already does what the criterion asks. Before the run
+   goes on, do step 6 of "The order of the run" for the writer's report: the check reviewer
+   judges each such claim. `step end checks done` prints a new path of the report, as `run
+   locked` recorded the criterion as a cause, and does not end the step before that review
+   is clean. A finding on a claim sends the check back to the writer, as step 1 lists,
+   within its two starts; with no start of the writer or the reviewer left, end as
+   "Failures" lists. Once the review is clean, the criterion is already met: this is where
+   the run knows it. The check stays locked as it is: ask no one about it.
 3. When the writer wrote a check again, do steps 5 to 8 of "The order of the run" again,
    then "The run on the start commit" with the criteria of the checks that it wrote again.
    When such a check is still wrong after the second start of the writer, end as
-   "Failures" lists. When every such check is kept or right, go to step 10 of "The order of
-   the run".
+   "Failures" lists. When every such check is right, or kept with a clean review of its
+   claim, go to step 10 of "The order of the run".
 
 ## No criterion changed
 

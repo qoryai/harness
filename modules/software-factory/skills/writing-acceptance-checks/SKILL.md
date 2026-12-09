@@ -205,10 +205,10 @@ Write `acceptance-lock.json` at the top of the artifact folder, as JSON in this 
 
 ## The draft in change mode
 
-When you get the lines "Changed:", "Added:", "Removed:" or "Checks to drop:", a member changed
-those criteria since the newest acceptance lock, and you write checks for the criteria of
-"Checks to write:" only. Start the draft from the newest lock in
-`<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`:
+When you get the lines "Changed:", "Added:", "Removed:", "Causes of the run:" or "Checks to
+drop:", a member changed those criteria since the newest acceptance lock, or a finding or a
+point names them, and you write checks for the criteria of "Checks to write:" only. Start
+the draft from the newest lock in `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`:
 
 - Set `criteria.version`, `start_commit` and `commit` as the draft above lists them.
 - Copy the `checks` entry of each other criterion, with its `criterion`, `path`, `command`,
@@ -216,22 +216,36 @@ those criteria since the newest acceptance lock, and you write checks for the cr
   each one whose command changed. Copy each
   `support` entry that one of these checks still needs, with its `path`.
 - Leave out the `checks` entry of each criterion on "Checks to drop:".
-- For each criterion of "Checks to write:", write the check as the sections above list it,
-  and add its entry. You may rewrite a file that the newest lock lists as the check of
-  these criteria alone, at its path. A helper that another check imports keeps its path and
-  its content: for a helper that must change, add a new file at a new path.
+- For each criterion of "Checks to write:" whose check you do not keep, as the items after
+  this one list, write the check as the sections above list it, and add its entry. You may
+  rewrite a file that the newest lock lists as the check of these criteria alone, at its
+  path. A helper that another check imports keeps its path and its content: for a helper
+  that must change, add a new file at a new path.
 - A criterion of "Changed:" whose check in the newest lock still tests its new words, as
   they stand, keeps that check: copy its entry as for another criterion, and change no file
   of it. The check reviewer judges it against the new words.
-- A line "Write the check of <ac-N> again: <cause>", a finding or a line that starts with
-  "Fix first:" can name the check of a criterion that did not change. Write that check
-  again, at its path or at a new one, so that it fails on the start commit, and give its
-  entry the new values. Change no other check: the tool guard lifts only the files of the
-  criteria that such a line names, and `lock` refuses any other change of a locked check.
+- A line "Write the check of <ac-N> again: <cause>" can name the check of a criterion that
+  did not change. Write that check again, at its path or at a new one, so that it fails on
+  the start commit, and give its entry the new values.
+- A "Fix first:" line under "Causes of the run:" names the check of a criterion that did not
+  change, through a finding or a point. That check may need to change, or the code may: a
+  finding such as "AC-4 is not met" is often about the code. When the check still tests
+  what its criterion asks, keep it: copy its entry, change no file of it, and list it as
+  kept for a cause, with why it is right. Otherwise write it again, as for the line above.
+  Either way the finding or the point stays open: Build's developer fixes the code for it,
+  and a kept check closes none.
+- Change no other check: the tool guard lifts only the files of the criteria that such a
+  line names, and `lock` refuses any other change of a locked check.
 
-Your report lists under "Checks:" the entries that you wrote, and each check that you kept
-for a changed criterion, or for a criterion that the start commit already meets, as
-`- <id>: <path>; kept from acceptance-lock version <N>`.
+Your report lists under "Checks:" the entries that you wrote, and each check that you kept,
+in one of these forms:
+
+- for a changed criterion: `- <id>: <path>; kept from acceptance-lock version <N>`;
+- for a cause of the run: `- <id>: kept: <why the check is right>`;
+- for a check that did not fail on the start commit: `- <id>: kept: the start commit
+  already meets <id>: <what you checked in its code>`.
+
+The check reviewer judges each kept check and its why.
 
 When you get a line of `scope` or `lock`, change only the file or the field that the line is
 about. A line that sets `/criteria/version` contains the version to write.
@@ -240,4 +254,5 @@ about. A line that sets `/criteria/version` contains the version to write.
 
 Apply each note and each line that starts with "Fix first:" that concerns the checks, except
 a request to list under `support` a file that "The support files" leaves out: `lock` refuses
-it. A note that concerns only another output is no word on the checks.
+it. A "Fix first:" line of a cause whose check you keep needs no change of it, as "The draft
+in change mode" lists. A note that concerns only another output is no word on the checks.

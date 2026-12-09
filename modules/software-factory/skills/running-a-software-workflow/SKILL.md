@@ -233,9 +233,10 @@ or 4 otherwise, end as "Failures" lists for the checks script.
      since that review; a review of a changed file counts as the skill of your workflow
      lists. The reviewed content changed when the path in the line "The report of this file
      is <path>." differs from the path that the call before the start printed. For `checks`,
-     the reviewed content also includes the files that the lock lists. Then run the call
-     again. When the line is still there after two such starts, run `step end <id> failed`,
-     and end as "Failures" lists.
+     the reviewed content also includes the files that the lock lists, and the session and
+     the causes of the run that name a criterion of the draft. Then run the call again. When
+     the line is still there after two such starts, run `step end <id> failed`, and end as
+     "Failures" lists.
    - After a review, a line that starts with "Fix the blocking findings" means that the
      report file has a blocking finding: push, lock and run nothing. The file needs a fix of
      its writer and a new review, as your workflow lists for a finding marked `break`.
@@ -474,9 +475,9 @@ version exists and the targeted rows of the newest version (Test files, command 
   "Causes of the run: ac-1.", "Checks to write: ac-1, ac-2, ac-5.", "Checks to drop: ac-3."
   and "Commands to lock again: ac-1.", each only when it has an id. A cause of the run is an
   open finding or a `run_again` point of a request for changes that names the check of a
-  criterion that did not change: its check is to write again, also when no criterion
-  changed. Under "Causes of the run:", each such finding or point has its line, as "Fix
-  first: <finding or point>".
+  criterion that did not change: the writer writes its check again or keeps it, and the
+  check reviewer judges which, also when no criterion changed. Under "Causes of the run:",
+  each such finding or point has its line, as "Fix first: <finding or point>".
   A check to drop is the check of a criterion that is removed or no longer planned as
   `Tests`. Quote these lines when your workflow lists passing the ids to an agent.
 

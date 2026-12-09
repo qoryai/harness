@@ -92,9 +92,15 @@ item, and the run ends with `escalate`:
   `check-reviewer` finds that it still tests the new words, else the writer writes a new
   check.
 - A criterion that the start commit already meets: its locked check passes there. The check
-  writer makes sure that the check tests the criterion and keeps it, and the run goes on
-  with no question (`skills/workflow-write-acceptance-checks/SKILL.md`, "A locked check that
-  does not fail").
+  writer makes sure that the check tests the criterion and keeps it, and `check-reviewer`
+  judges that claim: `step end checks done` needs its clean report. Then the run goes on with
+  no question
+  (`skills/workflow-write-acceptance-checks/SKILL.md`, "A locked check that does not fail").
+- A cause of the run, such as a finding of Verify that names a criterion, makes its locked
+  check a candidate: the writer writes it again, or keeps it when it still tests the
+  criterion, and `check-reviewer` judges why: `lock` needs its clean report of the session.
+  The finding stays open for Build either way
+  (`skills/writing-acceptance-checks/SKILL.md`, "The draft in change mode").
 - Criteria newer than the version that counts: a check or `lock` lists the criteria that
   changed, also a reworded criterion whose check is the locked one, and the run asks one
   question for the work item: use the newer criteria or keep

@@ -770,8 +770,8 @@ test('a changed criterion keeps its locked check while the check still tests its
   for (const [text, line] of [[WORKFLOW, 'A changed criterion whose locked check still tests ' +
     'its new words keeps that check, and the check reviewer judges it against them: when it ' +
     'does not, the writer writes a new check.'],
-  [skill('writing-acceptance-checks'), 'as `- <id>: <path>; kept from acceptance-lock ' +
-    'version <N>`'],
+  [skill('writing-acceptance-checks'), 'for a changed criterion: `- <id>: <path>; kept from ' +
+    'acceptance-lock version <N>`'],
   [skill('checking-acceptance-checks'), 'Judge it against the criterion\'s new words: when it ' +
     'does not test them as they stand, that is a finding marked `writer`, `no direction` and ' +
     '`break`, and the writer writes a new check of the criterion.']]) {
@@ -1092,19 +1092,24 @@ test('with no criterion changed since the lock, the skill ends before any plan s
   // cut to 200 characters, as each printed line is; a finding that names no criterion gives
   // none.
   const open = path.join(w.home, 'open-findings.json');
-  fs.writeFileSync(open, JSON.stringify({ findings: [{ id: 'f7', severity: 'blocking',
-    source: { kind: 'reviewer', name: 'code-reviewer' }, file: 'tests/ac-2.test.js', line: 4,
-    point: 'The check of AC-2 passes\nwithout the change.', problem: 'It checks nothing.',
-    fix: 'Check the reply.' }, { id: 'f8', severity: 'non-blocking',
-    source: { kind: 'reviewer', name: 'code-reviewer' }, point: 'The page is slow.' },
-  { id: 'f9', severity: 'non-blocking', point: `AC-2 ${'x'.repeat(600)}` }] }));
+  // As qory writes it: each open finding of a review, with its source, state and replies.
+  const finding = (fields) => ({ stage: 'build', source: { kind: 'reviewer',
+    name: 'code-reviewer' }, state: 'open', disputed: false, replies: [],
+  quote: 'the check', problem: 'It checks nothing.', fix: 'Check the reply.',
+  proof: 'failing input: an empty reply.', ...fields });
+  fs.writeFileSync(open, JSON.stringify({ round: 1, findings: [finding({ id: 'f7',
+    severity: 'blocking', file: 'tests/ac-2.test.js', line: 4,
+    point: 'The check of AC-2 passes\nwithout the change.' }), finding({ id: 'f8',
+    severity: 'non-blocking', point: 'The page is slow.' }), finding({ id: 'f9',
+    severity: 'non-blocking', point: `AC-2 ${'x'.repeat(600)}` })] }));
   try {
     const caused = call('changes');
     assert.equal(caused.status, 0, caused.out + caused.err);
     assert.deepEqual(caused.lines, ['Causes of the run: ac-2.',
       'Fix first: f7 (blocking, from code-reviewer, tests/ac-2.test.js:4): The check of AC-2 ' +
         'passes without the change.',
-      `Fix first: f9 (non-blocking): AC-2 ${'x'.repeat(600)}`.slice(0, 197) + '...',
+      `Fix first: f9 (non-blocking, from code-reviewer): AC-2 ${'x'.repeat(600)}`.slice(0, 197) +
+        '...',
       'Checks to write: ac-2.',
       'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.']);
     const again = JSON.parse(fs.readFileSync(path.join(w.repo, '.qory', 'build',
@@ -1113,6 +1118,188 @@ test('with no criterion changed since the lock, the skill ends before any plan s
   } finally {
     fs.rmSync(open, { force: true });
   }
+  for (const [text, line] of [[skill('writing-acceptance-checks'), 'Either way the finding or ' +
+    'the point stays open: Build\'s developer fixes the code for it, and a kept check closes ' +
+    'none.'],
+  [WORKFLOW, 'A cause makes the check a candidate: the writer may keep it, listed as `- <id>: ' +
+    'kept: <why>`, and the check reviewer judges the why. The finding or the point stays open ' +
+    'either way: Build\'s developer gets it as a fix, and a kept check closes none.'],
+  [skill('checking-acceptance-checks'), 'The why holds when the check tests what the ' +
+    'criterion asks, and the finding or point is about the code, not about the check.'],
+  [agent('acceptance-check-writer'), 'A kept check closes no finding and answers no point.']]) {
+    says(oneLine(text), line);
+  }
+  // Build's developer gets each open finding as a fix step, those of Verify included.
+  says(oneLine(skill('workflow-implement-changes')), 'then each finding as the step ' +
+    '`fix:<id>`');
+});
+
+// CLEAN is a report of check-reviewer with no finding, and wrongCheck one with a blocking
+// finding on quote.
+const CLEAN = JSON.stringify({ reviewer: 'check-reviewer', findings: [] });
+const wrongCheck = (quote) => JSON.stringify({ reviewer: 'check-reviewer', findings: [{
+  severity: 'blocking', quote, problem: 'The check asserts nothing of the header.',
+  fix: 'Assert the header line.', proof: 'failing input: an export with no header line ' +
+    'passes the check.', point: 'The check of ac-2 does not test its criterion.' }] });
+
+test('a kept check of a cause needs a review of the session, and its finding stays open', () => {
+  // Catches: a kept check of a cause that no reviewer judged, a review of an earlier session
+  // that counts for it, and a kept check that closes the finding that made it a candidate.
+  const w = work();
+  const first = session(w);
+  begin(w, first);
+  writeChecks(w, first);
+  assert.equal(lockChecks(w, first).locked.status, 0);
+  const earlier = reviewFile(w, first).file;
+  assert.equal(fs.readFileSync(earlier, 'utf8'), CLEAN);
+  // A later session of write-acceptance-checks, with the clean review of the first session
+  // in its artifact folder. A finding of Verify, which qory writes beside inputs.json, names
+  // ac-2: "AC-2 is not met" is about the code, and the check of ac-2 is right.
+  const next = { ...w, artifacts: fresh('artifacts') };
+  fs.cpSync(w.store, next.artifacts, { recursive: true });
+  fs.cpSync(path.join(w.artifacts, '.step-reports'), path.join(next.artifacts, '.step-reports'),
+    { recursive: true });
+  next.inputs = startOf(w);
+  const finding = { id: 'f7', stage: 'verify', severity: 'blocking', state: 'open',
+    source: { kind: 'reviewer', name: 'acceptance-verifier' }, disputed: false, replies: [],
+    quote: 'the export', point: 'AC-2 is not met.', problem: 'The export has no header line.',
+    fix: 'Write the header line.', proof: 'failing input: an export of 1 order.' };
+  const opens = [path.dirname(next.inputs), w.home].map((folder) =>
+    path.join(folder, 'open-findings.json'));
+  const round = JSON.stringify({ round: 1, findings: [finding] });
+  for (const file of opens) fs.writeFileSync(file, round);
+  try {
+    const call = session(next);
+    begin(next, call, 2);
+    // step begin records ac-2 as a cause of the run, and changes lists it as a check to write.
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(next.artifacts, '.reports',
+      'rewrites', call.run, '0', 'input.json'), 'utf8')), ['ac-2']);
+    const line = 'Fix first: f7 (blocking, from acceptance-verifier): AC-2 is not met.';
+    assert.deepEqual(call('changes').lines, ['Causes of the run: ac-2.', line,
+      'Checks to write: ac-2.',
+      'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.']);
+    // The writer keeps the check of ac-2, and its report passes with the kept form.
+    const kept = report(next, 'acceptance-check-writer-1', 'What you read:\n- a\n\nFiles:\n' +
+      '- acceptance-lock.json\n\nChecks:\n- ac-2: kept: the check asserts the header line, and ' +
+      'the finding is about the export\n\ndone\n');
+    assert.equal(call('report', 'acceptance-check-writer', kept).status, 0);
+    const draft = path.join(next.artifacts, 'acceptance-lock.json');
+    fs.copyFileSync(path.join(next.artifacts, 'acceptance-lock', 'main', 'v1',
+      'acceptance-lock.json'), draft);
+    // lock asks for the review of this session: the report of the first session, of the same
+    // draft, is at another path.
+    const lock = () => call('lock', draft, '--inputs', next.inputs);
+    const asked = lock();
+    assert.equal(asked.status, 1, asked.out);
+    assert.equal(asked.lines[0], 'Start check-reviewer on acceptance-lock.json, then lock ' +
+      'again.');
+    const judged = path.join(next.artifacts,
+      /The report of this file is (\S+)\./.exec(asked.out)[1]);
+    assert.notEqual(path.basename(judged), path.basename(earlier));
+    assert.ok(fs.existsSync(path.join(path.dirname(judged), path.basename(earlier))));
+    // A why that does not hold sends the check back to the writer.
+    fs.writeFileSync(judged, wrongCheck('ac-2: kept: the check asserts the header line'));
+    assert.equal(lock().lines[0], 'Fix the blocking findings on acceptance-lock.json, then ' +
+      'start check-reviewer again.');
+    // A why that holds: lock goes on with the check of ac-2 as lock 1 has it, and the finding
+    // stays open for Build's developer.
+    fs.writeFileSync(judged, CLEAN);
+    const stays = lock();
+    assert.equal(stays.status, 0, stays.out);
+    const shaOf = (number) => JSON.parse(read(w.store, `acceptance-lock/main/v${number}`,
+      'acceptance-lock.json')).checks.find((one) => one.criterion === 'ac-2').sha256;
+    assert.equal(shaOf(locks(w)), shaOf(1));
+    for (const file of opens) {
+      assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).findings, [finding]);
+    }
+    const left = call('findings', 'open', opens[1]);
+    assert.equal(left.status, 0, left.out);
+    assert.ok(left.lines.includes(line), left.out);
+    // The next session has the finding still open, and needs a review of that session: the
+    // clean report of this one is at another path.
+    const later = session(next);
+    begin(next, later, 3);
+    const again = later('lock', draft, '--inputs', next.inputs);
+    assert.equal(again.lines[0], 'Start check-reviewer on acceptance-lock.json, then lock ' +
+      'again.', again.out);
+    assert.notEqual(path.join(next.artifacts,
+      /The report of this file is (\S+)\./.exec(again.out)[1]), judged);
+  } finally {
+    for (const file of opens) fs.rmSync(file, { force: true });
+  }
+  for (const [text, said] of [[skill('writing-acceptance-checks'), 'Either way the finding or ' +
+    'the point stays open: Build\'s developer fixes the code for it, and a kept check closes ' +
+    'none.'],
+  [WORKFLOW, 'A cause makes the check a candidate: the writer may keep it, listed as `- <id>: ' +
+    'kept: <why>`, and the check reviewer judges the why. The finding or the point stays open ' +
+    'either way: Build\'s developer gets it as a fix, and a kept check closes none.'],
+  [WORKFLOW, 'A lock that changes a check, or that keeps the check of a cause of the run, ' +
+    'needs the check review of the draft first'],
+  [skill('checking-acceptance-checks'), 'The why holds when the check tests what the ' +
+    'criterion asks, and the finding or point is about the code, not about the check.'],
+  [skill('checking-acceptance-checks'), 'A why that does not hold is a finding marked ' +
+    '`writer`, `no direction` and `break`: the writer writes the check again.'],
+  [agent('acceptance-check-writer'), 'A kept check closes no finding and answers no point.']]) {
+    says(oneLine(text), said);
+  }
+  // Build's developer gets each open finding as a fix step, those of Verify included.
+  says(oneLine(skill('workflow-implement-changes')), 'then each finding as the step ' +
+    '`fix:<id>`');
+});
+
+test('a claim that the start commit meets a criterion needs a review before the step ends', () => {
+  // Catches: a kept check that the run takes on the writer's word, with the review from
+  // before the run on the start commit.
+  const GREEN = `'use strict';\nconst assert = require('node:assert');\n` +
+    "module.exports = [['AC-2: the export starts with a header line', () => {\n" +
+    '  assert.ok(true);\n}]];\n';
+  const w = work();
+  const call = session(w);
+  begin(w, call);
+  writeChecks(w, call, { checks: [['ac-1', 'tests/lines.check.cjs', CHECK_1]] });
+  writeFile(w, 'tests/header.check.cjs', GREEN);
+  const file = path.join(w.artifacts, 'acceptance-lock.json');
+  const draft = JSON.parse(fs.readFileSync(file, 'utf8'));
+  draft.checks.push({ criterion: 'ac-2', path: 'tests/header.check.cjs',
+    command: 'node check-runner.cjs tests/header.check.cjs', failed_with: 1 });
+  fs.writeFileSync(file, JSON.stringify(draft));
+  assert.equal(lockChecks(w, call).locked.status, 0);
+  // The review of the draft is clean, and the step could end.
+  const before = reviewFile(w, call);
+  assert.deepEqual(before.lines.filter((line) => /^(?:Start|Fix) /.test(line)), []);
+  // The check of ac-2 is green in both runs on the start commit: run locked records ac-2.
+  for (const ids of [[], ['ac-2']]) call('run', 'locked', ...ids, '--inputs', w.inputs);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(w.artifacts, '.reports', 'rewrites',
+    call.run, '0', 'run-locked.json'), 'utf8')), ['ac-2']);
+  // The writer keeps the check and claims that the start commit meets ac-2.
+  const kept = report(w, 'acceptance-check-writer-2', 'What you read:\n- a\n\nFiles:\n' +
+    '- acceptance-lock.json\n\nChecks:\n- ac-2: kept: the start commit already meets ac-2: the ' +
+    'export writes the header line\n\ndone\n');
+  assert.equal(call('report', 'acceptance-check-writer', kept).status, 0);
+  // The draft has the same bytes, and the review of it from before the run does not count.
+  const end = () => call('step', 'end', 'checks', 'done', '--report', kept, '--pushed',
+    'acceptance-lock/main/1');
+  const asked = reviewFile(w, call);
+  assert.notEqual(asked.file, before.file);
+  assert.equal(asked.lines[0], 'Start check-reviewer on acceptance-lock.json, then run step ' +
+    'end checks done again.');
+  assert.equal(end().status, 1);
+  // A wrong claim holds the step, and goes back to the writer.
+  fs.writeFileSync(asked.file, wrongCheck('kept: the start commit already meets ac-2'));
+  assert.equal(reviewFile(w, call).lines[0], 'Fix the blocking findings on ' +
+    'acceptance-lock.json, then start check-reviewer again.');
+  assert.equal(end().status, 1);
+  // A claim that holds: the step ends, and no question is due.
+  fs.writeFileSync(asked.file, CLEAN);
+  const ended = end();
+  assert.equal(ended.status, 0, ended.out);
+  assert.ok(!fs.existsSync(path.join(w.artifacts, '.reports', 'questions')));
+  says(oneLine(QUESTION), '`step end checks done` prints a new path of the report, as `run ' +
+    'locked` recorded the criterion as a cause, and does not end the step before that review ' +
+    'is clean.');
+  says(oneLine(section(WORKFLOW, 'The order of the run')), 'It also covers the session and ' +
+    'each cause of the run that names a criterion of the draft, so a kept check of a cause ' +
+    'needs a review of this session, and a new one after `run locked` records a cause.');
 });
 
 test('in change mode, the skill passes the writer the changed Tests criteria only and runs only their checks', () => {
@@ -1721,21 +1908,34 @@ test('a check judged wrong 2 times goes back to the writer, and a met criterion 
   assert.ok(rerun.lines.includes('Fix the code until the locked check of ac-2 passes.'),
     rerun.out);
   // When the writer finds that the check tests ac-2 and that the start commit already meets
-  // it, the writer keeps the check, and the run goes on with no question.
-  says(oneLine(QUESTION), 'A check that the writer\'s report lists as kept, as `- <id>: ' +
-    '<path>; kept from acceptance-lock version <N>`, tests its criterion, and the code of the ' +
-    'start commit already does what the criterion asks. This is where the run knows that the ' +
-    'criterion is already met. The check stays locked as it is: ask no one about it.');
-  says(oneLine(agent('acceptance-check-writer')), 'If it does, and the code of the start ' +
-    'commit already does what the criterion asks, change no file of it, and list it under ' +
-    '"Checks:" as kept');
-  assert.ok(!agent('acceptance-check-writer').includes('the start commit meets'));
+  // it, the writer keeps the check and claims so, check-reviewer judges the claim, and the run
+  // goes on with no question once the review is clean.
+  says(oneLine(QUESTION), 'Before the run goes on, do step 6 of "The order of the run" for ' +
+    'the writer\'s report: the check reviewer judges each such claim.');
+  says(oneLine(QUESTION), 'A finding on a claim ' +
+    'sends the check back to the writer, as step 1 lists, within its two starts; with no ' +
+    'start of the writer or the reviewer left, end as "Failures" lists. Once the review is ' +
+    'clean, the criterion is already met: this is where the run knows it.');
+  says(oneLine(agent('acceptance-check-writer')), 'list it as `- <ac-N>: kept: the start ' +
+    'commit already meets <ac-N>: <what you checked in its code>`');
+  says(oneLine(skill('checking-acceptance-checks')), 'The claim holds when the check tests ' +
+    'what the criterion asks, and the code of the start commit already does it');
+  assert.ok(!agent('acceptance-check-writer').includes('Blocked: the start commit meets'));
   const kept = report(w, 'acceptance-check-writer-2', 'What you read:\n- a\n\nFiles:\n' +
     '- acceptance-lock.json\n\nChecks:\n- ac-1: tests/lines.check.cjs; kept from ' +
-    'acceptance-lock version 2\n- ac-2: tests/header.check.cjs; kept from acceptance-lock ' +
-    'version 2\n\ndone\n');
+    'acceptance-lock version 2\n- ac-2: kept: the start commit already meets ac-2: the export ' +
+    'writes the header line\n\ndone\n');
   const reported = call('report', 'acceptance-check-writer', kept);
   assert.equal(reported.status, 0, reported.out);
+  // A finding of the reviewer on the claim holds the step until its report is clean.
+  const { file: judged } = reviewFile(w, call);
+  fs.writeFileSync(judged, wrongCheck('kept: the start commit already meets ac-2'));
+  assert.equal(reviewFile(w, call).lines[0], 'Fix the blocking findings on ' +
+    'acceptance-lock.json, then start check-reviewer again.');
+  const held = call('step', 'end', 'checks', 'done', '--report', kept, '--pushed',
+    'acceptance-lock/main/2');
+  assert.equal(held.status, 1, held.out);
+  fs.writeFileSync(judged, CLEAN);
   // The lock is stored, so the step ends done with the writer's last report, and no question
   // is due.
   const ended = call('step', 'end', 'checks', 'done', '--report', kept, '--pushed',
@@ -2105,8 +2305,9 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
   // The step limit writes its counts under .qory/, which the writer never changes.
   says(order, 'Leave out of both outputs each line of a path under `.qory/`: the harness ' +
     'writes there.');
-  says(order, 'the writer\'s newest report, unchanged, and the two outputs under "Changed ' +
-    'paths:", with no other change');
+  says(order, 'the writer\'s newest report, unchanged, the two outputs under "Changed ' +
+    'paths:", and in change mode the line "Causes of the run:" and the "Fix first:" lines of ' +
+    '`changes` under it, quoted, with no other change');
   says(oneLine(skill('checking-acceptance-checks')), 'run in the working folder before each ' +
     'review, with no line of a path under `.qory/`.');
   const reviewer = agent('check-reviewer');
@@ -2208,6 +2409,12 @@ test('report: the writer and the reviewer pass with the shapes that their agents
     'test, then run targeted again."';
   const written = writerReport([item], ['tests/lines.check.cjs']);
   assert.equal(run('acceptance-check-writer', written).status, 0);
+  // The three kept forms pass too.
+  const keeps = writerReport([item, '- ac-2: tests/header.check.cjs; kept from acceptance-lock ' +
+    'version 1', '- ac-3: kept: the check asserts the total, and the finding is about the code',
+  '- ac-4: kept: the start commit already meets ac-4: the export writes the header line'],
+  ['tests/lines.check.cjs']);
+  assert.equal(run('acceptance-check-writer', keeps).status, 0);
   for (const line of ['Blocked: needs a change to criterion ac-2: The start commit already ' +
     'meets it.', 'Blocked: needs build-plan',
   'Blocked: no folder of the check scope covers tests/fixtures/orders.json, which the check ' +

@@ -286,12 +286,36 @@ module.exports = (lib) => {
     return { sha: sha256(JSON.stringify(sorted(data))), problems };
   }
 
+  // reviewSha returns the SHA-256 in the path of the report of the check review of text, a
+  // draft of the lock with the lockSha sha, in the artifact folder root: sha, or, when a cause
+  // of the run of the session (lib/rewrites.cjs) names a criterion of a check of the draft, the
+  // SHA-256 of sha, the run, the session and those criteria. A check of a cause that the
+  // writer keeps changes no byte of the draft, so the review of an earlier session, or of
+  // this session before `run locked` recorded the cause, does not count for it.
+  // shortcut: a cause that the session already has gives no new path, so the review of a
+  // check that the writer wrote again and then keeps, after a second run that did not fail,
+  // is asked only by the workflow skill; replace it when the review reads the writer's report.
+  function reviewSha(io, root, sha, text) {
+    const session = rewrites.sessionOf(io.env);
+    let data = null;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      // lockSha reports a text that is no JSON.
+    }
+    if (session === null || !isObject(data) || !Array.isArray(data.checks)) return sha;
+    const causes = rewrites.causes(root, io.env);
+    const named = [...new Set(data.checks.filter(isObject).map((check) => check.criterion)
+      .filter((id) => typeof id === 'string' && causes.has(id.toLowerCase())))].sort();
+    return named.length ? sha256(`${sha}\n${session}\n${named.join(',')}`) : sha;
+  }
+
   // unpassed returns { findings, report, sha, answer } of row: sha is the SHA-256 of its file,
   // report the path of its report from root, the artifact folder, each null with no such file,
   // and findings are those of a file with no valid report of its reviewer, or with a blocking
-  // finding. answer is true when the findings only state the review to run or to fix: the file
-  // to review can be read. lock passes text, the draft that it locks, in place of the file, and
-  // again, the command to run again.
+  // finding. The report of a lock is at the path of reviewSha. answer is true when the findings
+  // only state the review to run or to fix: the file to review can be read. lock passes
+  // text, the draft that it locks, in place of the file, and again, the command to run again.
   function unpassed(io, row, root, { text = null, again = `run step end ${row.id} done again` }
     = {}) {
     // shortcut: any agent with a shell can write the report with a script, as for .reports, and
@@ -313,7 +337,8 @@ module.exports = (lib) => {
       return { report: null, sha: null,
         findings: problems.map((one) => [].concat(one).join('\n')) };
     }
-    const report = `.step-reports/${reviewer}/${sha}.json`;
+    const key = row.kind === 'checks' ? reviewSha(io, root, sha, bytes.toString('utf8')) : sha;
+    const report = `.step-reports/${reviewer}/${key}.json`;
     // reviewerFindings reads the last part of the path only, so place reads the folders.
     const linked = lib.lockReader.place(root, { path: report }).problem;
     const blocking = linked ? [{ proof: null, point: `Reviewer ${reviewer} wrote no valid ` +

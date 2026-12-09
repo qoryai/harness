@@ -22,7 +22,9 @@
 //   a session of the step checks, never one of Build, where a green check is the goal.
 // The record of input is written also with no criterion, so that it marks such a session.
 // A later record of the same key adds its criteria: a cause stays for the session, also after
-// the writer wrote the check again and a later run no longer names its criterion. An agent
+// the writer wrote the check again and a later run no longer names its criterion. The writer
+// may keep the check of a cause as it is: the check review then judges why, and its report
+// counts only for the session and its causes (reviewSha of lib/ledger.cjs). An agent
 // cannot write .reports/**.json (the tool guard of the core checks), and qory writes
 // open-findings.json read-only.
 // shortcut: a criterion counts when a text of a finding or a point has its id, such as ac-4 or
@@ -51,6 +53,13 @@ function folderOf(root, env) {
   if (typeof run !== 'string' || !RUN.test(run)) return null;
   return path.join(root, FOLDER, run, typeof number === 'string' && SESSION.test(number) ? number
     : '0');
+}
+
+// sessionOf returns "<run>/<session>" of env, the last two folders of folderOf, or null with no
+// QORY_RUN_ID that names a folder.
+function sessionOf(env) {
+  const folder = folderOf('', env);
+  return folder === null ? null : path.relative(FOLDER, folder).split(path.sep).join('/');
 }
 
 // idsIn returns the criterion ids that texts have, in lower case, each once.
@@ -187,6 +196,6 @@ module.exports = (lib) => {
   };
 
   return { record, causes, recordInput, checking, idsIn, openIds, pointIds, openCauses,
-    pointCauses };
+    pointCauses, sessionOf };
 };
 Object.assign(module.exports, { FOLDER });

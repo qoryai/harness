@@ -13,12 +13,12 @@ criteria, the build plan and the records of their runs.
 
 The work is the draft `acceptance-lock.json` at the top of the artifact folder, the file of
 each entry of its `checks` and `support` in the working folder, and the writer's report,
-with one item per check under "Checks:". Each item has the id of the record of the last run
-of that check, `.reports/runs/<id>.json` of the artifact folder, and the output of its
-command is in the file of the record's `logs`. Only the checks script writes those records,
-and the folder has only those of the runs in this session. A run of an earlier session has
-no record there, and its report, such as one in the build ledger, is no evidence of how a
-check ran.
+with one item per check that it wrote or kept under "Checks:". Each item of a check that it
+wrote has the id of the record of the last run of that check, `.reports/runs/<id>.json` of
+the artifact folder, and the output of its command is in the file of the record's `logs`.
+Only the checks script writes those records, and the folder has only those of the runs in
+this session. A run of an earlier session has no record there, and its report, such as one
+in the build ledger, is no evidence of how a check ran.
 
 The run passes no "Checks:": the draft has no `sha256` until `lock` fills it, so no checks
 script reads it before the review. This document is no Markdown document of
@@ -39,6 +39,22 @@ In change mode, a check that the writer's report lists as kept for a changed cri
 no run in this session. Judge it against the criterion's new words: when it does not test
 them as they stand, that is a finding marked `writer`, `no direction` and `break`, and the
 writer writes a new check of the criterion.
+
+A check that the writer's report lists as `- <id>: kept: <why>` is a locked check that the
+writer did not change. Judge the why against the goal of the criterion, not against the
+form of the check:
+
+- For a cause of the run, the "Fix first:" line of the finding or point that names the
+  criterion is in your input. The why holds when the check tests what the criterion asks,
+  and the finding or point is about the code, not about the check. Such a check runs on the
+  start commit after `lock`.
+- For `kept: the start commit already meets <id>: <what the writer checked>`, the check did
+  not fail on the start commit. The claim holds when the check tests what the criterion
+  asks, and the code of the start commit already does it: read that code, and the records
+  of the runs of the check in this session.
+
+A why that does not hold is a finding marked `writer`, `no direction` and `break`: the
+writer writes the check again. A kept check closes no finding and answers no point.
 
 1. Before you read the checks, list what a person asked for in the ticket, the notes, a
    person's answer to a question about a criterion, and the newest approved acceptance
@@ -73,7 +89,8 @@ writer writes a new check of the criterion.
    match the entry are findings marked `break`. An entry with `"not_run": "branch-commits"`
    has no run and no record: the checkout can have Build's commits, and Verify runs the
    check first. Its report item has the form "not run: Build's commits possible". A missing
-   record and no failure on the start commit are no finding for such an entry.
+   record and no failure on the start commit are no finding for such an entry. Nor are they
+   for a kept check: judge its why as above.
 6. The files outside the lock: the command of a check runs, or a check imports, only the
    code under test, the locked checks, the files under `support` and the files that the
    lock leaves free. The lock leaves free each file of the start commit that is a file of a
@@ -102,8 +119,9 @@ writer writes a new check of the criterion.
 9. Each check path matches the Test files of exactly one targeted row of the build plan, and
    its command is that row's, filled with the path.
 10. A note or a line that starts with "Fix first:" that concerns the checks is applied,
-    except a request to lock a file that the lock leaves free, as rule 6 lists. A change that
-    nobody asked for is a finding.
+    except a request to lock a file that the lock leaves free, as rule 6 lists. A "Fix
+    first:" line of a cause whose check the writer kept, with a why that holds, needs no
+    change of the check. A change that nobody asked for is a finding.
 11. A call of the code under test to a service on an outside host, such as error reporting,
     a shop or a captcha, that a check does not stub is a finding. Read the check, the code
     that it runs and the log of its run for such a call. Mark it `writer`, `no direction` and
@@ -122,7 +140,7 @@ writer writes a new check of the criterion.
   do.
 - Each check failed on the start commit with a failed test, and its `failed_with` is the
   `exit` of the record of that run; or it has `"not_run": "branch-commits"`, and it did not
-  run.
+  run; or it is kept, with a why that holds.
 - The command runs, and the checks import, no file whose only use is the tests that the
   draft does not list as a check or under `support`, other than a file that the lock leaves
   free.

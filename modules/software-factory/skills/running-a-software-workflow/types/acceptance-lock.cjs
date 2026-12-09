@@ -949,7 +949,9 @@ module.exports = (lib) => {
   // for the draft, as step end checks done reads it (lib/ledger.cjs, unpassed), must have no
   // blocking finding. The push holds no kept check (keptFiles), so the review judges each
   // changed check before any push. A lock that changes only commands, the commit or the step
-  // manifest keeps every check and needs no review. io is the io of lock.
+  // manifest keeps every check and needs no review, unless a cause of the run of the session
+  // (lib/rewrites.cjs) names a criterion of the draft: the writer may keep the check of a
+  // cause, and the review judges why. io is the io of lock.
   function unreviewed(data, folder, io) {
     if (!io || !isObject(data) || !Array.isArray(data.checks)) return [];
     const context = new Context(folder, 'check', io.home);
@@ -965,8 +967,9 @@ module.exports = (lib) => {
         if (!(error instanceof Missing)) throw error;
       }
     }
-    if (data.checks.every((check) => isObject(check) && before.some((old) =>
-      old.criterion === check.criterion && keeps(old, check)))) return [];
+    const causes = rewrites.causes(folder, io.env);
+    if (data.checks.every((check) => isObject(check) && !causes.has(check.criterion) &&
+      before.some((old) => old.criterion === check.criterion && keeps(old, check)))) return [];
     return ledger.unpassed(io, { id: 'checks', kind: 'checks' }, folder,
       { text: JSON.stringify(data), again: 'lock again' }).findings;
   }

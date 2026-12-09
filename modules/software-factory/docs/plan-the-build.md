@@ -36,7 +36,7 @@ When the planner, the check writer, the developer or the debugger cannot follow 
 it reports `Blocked: needs a change to the answer of <question id>: <the change>`, on the
 Standard track and on the Fast track. The run reopens that question, adds the reason and
 the earlier answer to its context, and ends with an `answer` point on it and `escalate`
-(`skills/running-a-software-workflow/SKILL.md:321-363`). The checks script refuses
+(`skills/running-a-software-workflow/SKILL.md:322-364`). The checks script refuses
 `points.json` without that point while the question is answered or reopened. It takes a
 `run_again` point in its place only when the questions writer's newest report lists the
 reopen and a fresh `qory artifact pull questions` shows the question still answered: the
