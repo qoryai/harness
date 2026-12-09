@@ -135,10 +135,9 @@ finding:
 The text of each such point is the finding's `Point:` line without its label, copied
 unchanged: the reviewer wrote it for the member, and the report check passed it.
 
-A finding marked `break`, or one that quotes a line of "Checks:", fails a push: push no
-<output>, and end with "The run could not settle its review findings, so it pushed no
-<output>." With any other finding left that gets a point, do the pushes, and end with "The
-run pushed <output> with review findings left."
+A finding marked `break` fails a push: push no <output>, and end with "The run could not
+settle its review findings, so it pushed no <output>." With any other finding left that gets
+a point, do the pushes, and end with "The run pushed <output> with review findings left."
 
 ## Failures
 
@@ -393,9 +392,15 @@ under its `.qory` folder.
 
 Before each start of a reviewer, run `check` on each draft file that the reviewer reviews,
 with the file's type: `questions` with `questions.json`, and each type and file that another
-skill of your workflow lists, each at the top of the artifact folder. Pass the reviewer
-every line that the script printed, under "Checks:". A draft of a type with no checks gets
-no `check`, and its reviewer gets no "Checks:".
+skill of your workflow lists, each at the top of the artifact folder. A draft of a type with
+no checks gets no `check`.
+
+A line that the script prints is an error for the agent that wrote the file, never a
+finding of a review. After a `check` that exits with 1, start that agent with each finding
+quoted, at most twice before this review. Tell the agent to change only the lines that the
+findings quote or name, and to add a section that a finding names as missing. Then run
+`check` again. When it exits with 0, or still with 1 after the agent's second start, start
+the reviewer, and pass it no line of the script: the check before the push runs again.
 
 ## Check before each push
 

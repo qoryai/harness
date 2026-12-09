@@ -70,13 +70,10 @@ and skip the lines of this list on the replaced rules. Check that:
 
 ## Checks
 
-The checks the run passes you are lines under "Checks:", which a script printed. Each line
-but the last is a finding marked `writer` and `no break`, with the line as its quote, its
-problem and its fix. Mark it `no direction`, unless the skill you review against marks the
-rule that the line breaks `direction`. The last line states what the script checked: judge
-only the rest of each check list. When the run passes you no "Checks:", also check each
-rule that the skill you review against lists as checked by the script, such as the
-sections, the limits and the ids, then the rest of each check list.
+A script checks each rule that the skill you review against lists as checked by the script,
+such as the sections, the limits and the ids. The run gives the script's lines to the writer
+before your review, so a break of such a rule is no finding: judge only the rest of each
+check list.
 
 ## The person's words
 
@@ -215,13 +212,12 @@ The file is one JSON object: `reviewer` is your agent's name, and `findings` has
 for each finding of your text report, and is empty with none. Report at most 100 findings,
 the blocking ones first. An item has these members and no other:
 
-- `severity`: `blocking` for a finding marked `break` and for one that quotes a line of
-  "Checks:", because each keeps the draft from passing. Every other finding is
-  `non-blocking`.
+- `severity`: `blocking` for a finding marked `break`, because it keeps the draft from
+  passing. Every other finding is `non-blocking`.
 - `quote`, `problem`, `fix` and `point`: the texts of the finding. The first three have at
   most 2,000 characters each.
 - `proof`: one text of at most 1,000 characters. For a `blocking` finding, it starts with
-  `failing check: ` and the line of "Checks:", or with `failing input: ` and the words that
+  `failing check: ` and the check that fails, or with `failing input: ` and the words that
   the draft breaks. For a `non-blocking` finding, it starts with `broken rule: ` and the
   rule.
 

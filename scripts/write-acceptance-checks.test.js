@@ -1668,8 +1668,8 @@ test('check-reviewer refuses a command or check that uses a file outside the loc
   says(text, 'a check whose command or whose files change the setup of the tests is a ' +
     'finding marked `writer`, `no direction` and `break`');
   // A finding marked break fails the push, so the run locks nothing.
-  says(read(CORE, 'skills/running-a-workflow/SKILL.md'), 'A finding marked `break`, or one ' +
-    'that quotes a line of "Checks:", fails a push: push no <output>');
+  says(read(CORE, 'skills/running-a-workflow/SKILL.md'), 'A finding marked `break` fails a ' +
+    'push: push no <output>');
   // The report with such a finding passes the report check as check-reviewer.
   const w = work();
   const call = session(w);
