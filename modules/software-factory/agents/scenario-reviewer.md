@@ -2,8 +2,8 @@
 name: scenario-reviewer
 description: Reviews drafted demo scenarios, read-only, and reports findings as text. Use after a writer drafts them, before the run pushes them.
 tools: Read, Grep, Glob, Skill, Write
-writes: []
 model: ${qory:thinking}
+writes: []
 ---
 
 You review the demo scenarios that a run drafted.

@@ -280,10 +280,11 @@ const FACTORY = path.join(MODULES, 'software-factory');
 const read = (...parts) => fs.readFileSync(path.join(FACTORY, ...parts), 'utf8');
 
 test('the agents of the walkthrough have their tier, tools, guardrails and stops', () => {
-  // The writer lists the one file that it writes, which the tool guard holds it to.
+  // The writer lists the one file that it writes, which the tool guard holds it to, and the
+  // reviewer lists none: it writes only its report file.
   const cases = {
     'walkthrough-writer': ['balanced', 'Read, Grep, Glob, Skill, Write', 'writes: walkthrough.md'],
-    'walkthrough-reviewer': ['thinking', 'Read, Grep, Glob, Skill', null] };
+    'walkthrough-reviewer': ['thinking', 'Read, Grep, Glob, Skill, Write', 'writes: \\[\\]'] };
   for (const [name, [tier, tools, writes]] of Object.entries(cases)) {
     const text = read('agents', `${name}.md`);
     assert.match(text, new RegExp(`^---\\nname: ${name}\\n`));
