@@ -16,7 +16,8 @@
 //                                           the run with them
 //   checks.cjs panel --names <names> --files <file> [--group <group>] [--after <count>]
 //                                           before the members of a group start
-//   checks.cjs notes <agent> [--files <file> | --tree [--inputs <file>]]   before an agent starts
+//   checks.cjs notes <agent> [--files <file> [--ranked] | --tree [--inputs <file>]]
+//                                           before an agent starts
 //   checks.cjs surfaces --files <file>       for the files of a change, the surfaces they reach
 //   checks.cjs fixes                         once per run, after `work-item show`
 //   checks.cjs destinations --inputs <file> <id>...   before a session reads destinations

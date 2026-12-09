@@ -126,9 +126,9 @@ function noteBody(home, name) {
 
 // choose returns the notes of index that apply to an agent with roles and to the files of
 // paths: { attached, left }. A note applies when one of its roles is one of roles and one of
-// its globs matches a path. With ranked set, the notes are in the order of the first path
-// that each matches, as the caller of --files puts the files that matter most first; then,
-// and without ranked only, in the order of their layer, nearest first, and of the index.
+// its globs matches a path. With ranked set, as --ranked sets it, the notes are in the order
+// of the first path that each matches, as the caller puts the files that matter most first;
+// then, and without ranked only, in the order of their layer, nearest first, and of the index.
 // The first MOST_NOTES attach and the rest are left out.
 function choose(index, roles, paths, ranked) {
   const matching = index.map((note, place) => {
@@ -191,8 +191,9 @@ function notesFile(agent, attached, left, bodies) {
 // does. inputs is read for target alone, so with
 // no inputs the call reads the working folder. The listers run in the order of the registry,
 // and only when a role note lists a role of agent; the first that returns a list sets the
-// files, and a lister that returns no list passes the files on to the next.
-function notes(io, agent, { file, tree = false, inputs } = {}) {
+// files, and a lister that returns no list passes the files on to the next. With ranked set,
+// the notes are in the order of the paths of file, as choose reads it.
+function notes(io, agent, { file, ranked = false, tree = false, inputs } = {}) {
   let target = null;
   if (tree) target = inputs === undefined || hasTarget(path.resolve(io.cwd, inputs));
   const files = file !== undefined || target === true;
@@ -217,7 +218,7 @@ function notes(io, agent, { file, tree = false, inputs } = {}) {
     listed = Array.isArray(found);
     paths = listed ? found : [];
   }
-  const { attached, left } = choose(index, roles, paths, file !== undefined);
+  const { attached, left } = choose(index, roles, paths, ranked);
   const bodies = attached.map((note) => noteBody(home, note.name));
   const root = artifactFolder(io);
   const run = runKey(io, root, 'notes');
@@ -286,7 +287,7 @@ function writeText(target, text) {
 module.exports = {
   verbs: {
     notes: {
-      usage: ['notes <agent> [--files <file> | --tree [--inputs <file>]]'],
+      usage: ['notes <agent> [--files <file> [--ranked] | --tree [--inputs <file>]]'],
       args(io, what, rest) {
         if (!STARTED.test(what || '')) {
           return 'Give an agent as <agent> or <prefix>:<agent>.\nThe argument is ' +
@@ -297,16 +298,18 @@ module.exports = {
           !rest[at].startsWith('--');
         const tree = rest[0] === '--tree' && (rest.length === 1 ||
           (rest.length === 3 && file('--inputs', 2)));
-        if ((rest.length !== 2 || !file('--files', 1)) && !tree) {
-          return 'Give notes the agent, and --files <file>, --tree, --tree --inputs <file> or ' +
-            `nothing.\nThe arguments are ${quote(rest.join(' '))}.`;
+        const files = file('--files', 1) && (rest.length === 2 ||
+          (rest.length === 3 && rest[2] === '--ranked'));
+        if (!files && !tree) {
+          return 'Give notes the agent, and --files <file> [--ranked], --tree [--inputs <file>] ' +
+            `or nothing.\nThe arguments are ${quote(rest.join(' '))}.`;
         }
         return null;
       },
       run(io, what, rest) {
         const agent = STARTED.exec(what)[1];
         if (rest[0] === '--tree') return notes(io, agent, { tree: true, inputs: rest[2] });
-        return notes(io, agent, { file: rest[1] });
+        return notes(io, agent, { file: rest[1], ranked: rest[2] === '--ranked' });
       },
     },
   },

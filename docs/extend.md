@@ -119,13 +119,12 @@ harness:
 ```
 
 Use the same `<commit>` in each line. List the most specific module first, such as `nextjs`
-before `react` and `typescript`: an agent gets at most 3 role notes at a start. When the
-workflow lists the files of the work, the notes of the first file come first, such as a
-check that the check writer writes, then those of the next file. The notes of one file, and
-those of a start with no list, such as an explorer's, are in the order of `role-notes.json`
-of the harness home, which qory writes: the modules of your repository before those of the
-base stack, then in the order that your `qory.yaml` lists them, then by the name of the
-note. For example, with `nextjs`, `react`, `typescript` and `vitest` in that order, a
+before `react` and `typescript`: an agent gets at most 3 role notes at a start, in the
+order of `role-notes.json` of the harness home, which qory writes: the modules of your
+repository before those of the base stack, then in the order that your `qory.yaml` lists
+them, then by the name of the note. The check writer and the check reviewer are the
+exception: the notes of the checks come first, then those of the other files of their work,
+each in that order. For example, with `nextjs`, `react`, `typescript` and `vitest` in that order, a
 developer start for `app/orders/page.test.tsx` gets `nextjs-code`, `react-components` and
 `typescript-code`, and lists `vitest-tests` as left out. The role `reviewers` is a group,
 so its notes reach each reviewer that a change starts.

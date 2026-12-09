@@ -2448,10 +2448,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- `checks.cjs notes --files` takes the role notes of the first path of the file first, then
-  of the next path, and only then orders by layer and module; `--tree` keeps the order by
-  layer and module. The check writer's files file lists the check paths first, so a check
-  of a browser test tool gets that tool's role note.
+- `checks.cjs notes --files <file> --ranked` takes the role notes of the first path of the
+  file first, then of the next path, and only then orders by layer and module; every other
+  start keeps the order by layer and module. The check writer and `check-reviewer` start
+  with `--ranked` and the check paths first, so a check of a browser test tool gets that
+  tool's role note.
 - `check-reviewer` fills the role `check-review`. The role notes of the check writer list
   it too, and the workflow runs `notes` for the reviewer with the writer's files file.
 - The check writer gives each step that a check starts a time limit, and keeps their sum

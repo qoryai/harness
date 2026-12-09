@@ -266,11 +266,13 @@ function call(argv, { cwd = composed(), walled = false, more = {},
 }
 
 // picked returns the role notes that agent gets for file, a path or a list of paths, and the
-// count left out. With artifacts, the start is recorded in that artifact folder.
-function picked(agent, file, artifacts) {
+// count left out. With artifacts, the start is recorded in that artifact folder. With ranked,
+// the call passes --ranked, as the workflow of the checks does.
+function picked(agent, file, artifacts, ranked = false) {
   const list = path.join(tmp, `files-${++runs}.txt`);
   fs.writeFileSync(list, [].concat(file).map((one) => `${one}\n`).join(''));
-  const result = call(['notes', agent, '--files', list], artifacts ? { artifacts } : {});
+  const result = call(['notes', agent, '--files', list, ...(ranked ? ['--ranked'] : [])],
+    artifacts ? { artifacts } : {});
   assert.equal(result.status, 0, result.out + result.err);
   const names = result.lines.map((line) => /^Role note: ([a-z0-9-]+) /.exec(line))
     .filter(Boolean).map((match) => match[1]);
@@ -310,21 +312,29 @@ test('sample files get the role notes of their tools', () => {
   }
 });
 
-// The workflow lists the check paths first, so the check writer and check-reviewer get the note
-// of the check's test tool, also when the code files after it match more notes.
+// The workflow lists the check paths first and passes --ranked, so the check writer and
+// check-reviewer get the note of the check's test tool, also when the code files after it
+// match more notes.
 test('the check writer and check-reviewer get the note of the test tool of a check', () => {
   const files = ['tests/e2e/orders.spec.ts', 'app/orders/page.tsx', 'app/orders/actions.ts'];
   for (const agent of ['acceptance-check-writer', 'check-reviewer']) {
-    assert.deepEqual(picked(agent, files),
+    assert.deepEqual(picked(agent, files, undefined, true),
       [['playwright-tests', 'typescript-code', 'nextjs-code'], 1], agent);
   }
   // With the code files first, the note of the test tool is the one left out.
-  assert.deepEqual(picked('acceptance-check-writer', [...files.slice(1), files[0]]),
-    [['nextjs-code', 'react-components', 'typescript-code'], 1]);
+  assert.deepEqual(picked('acceptance-check-writer', [...files.slice(1), files[0]], undefined,
+    true), [['nextjs-code', 'react-components', 'typescript-code'], 1]);
+  // The start of a developer or a reviewer of a change passes no --ranked, so the order of its
+  // files does not matter: it keeps the notes in the order of the stack, react among them.
+  for (const agent of ['software-developer', 'nextjs-reviewer']) {
+    const [first, left] = picked(agent, files);
+    assert.ok(first.includes('react-components'), `${agent}: ${first}`);
+    assert.deepEqual(picked(agent, [...files.slice(1), files[0]]), [first, left], agent);
+  }
   // The report of check-reviewer passes the report check with the notes listed, and fails
   // without them.
   const artifacts = path.join(tmp, `artifacts-${++runs}`);
-  picked('check-reviewer', files, artifacts);
+  picked('check-reviewer', files, artifacts, true);
   const report = (name, list) => {
     const file = path.join(artifacts, '.reports', name);
     fs.writeFileSync(file, ['What you read:', '- tests/e2e/orders.spec.ts', '', ...list,

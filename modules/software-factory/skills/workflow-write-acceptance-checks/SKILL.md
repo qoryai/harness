@@ -96,20 +96,21 @@ run whose input file has no `target`.
    push nothing: the checks are locked, so go to "The end".
 4. Write the check paths of step 2, then its other Files, to
    `<folder>/.notes/acceptance-check-writer-files.txt`, one path per line, and run `notes`
-   for the writer with `--files`, as "Notes in a start" of `running-a-workflow` lists: the
-   role notes of the checks come first. Start ${qory:agents/check-writer} with the
-   input file's path, the artifact folder, the line "Working folder: read", the run's
-   number, the notes, the "Further repositories" line, the paths of the checks, and any
-   finding or line to fix. It writes the checks and their support files in the working
-   folder, runs each check on the start commit, and drafts `acceptance-lock.json` at the top
-   of the artifact folder. When `run targeted` stops with the line "Write each check with
-   "not_run": "branch-commits", and run none: Verify runs each check first.", the writer
-   writes the checks and drafts each new one with `"not_run": "branch-commits"`, with no
-   run: the build ledger has a step of Build, or the run cannot read the ledger, so the
-   checkout can have Build's commits, and a run there would run code of the change before
-   the lock exists. Once a writer's report has an item "not run: Build's commits possible",
-   give each later start of the writer in this run the line "Run no check: the checkout can
-   have Build's commits." in place of any line that asks it to run the checks.
+   for the writer with `--files` and `--ranked`, as "Notes in a start" of
+   `running-a-workflow` lists: the role notes of the checks come first. Start
+   ${qory:agents/check-writer} with the input file's path, the artifact folder, the line
+   "Working folder: read", the run's number, the notes, the "Further repositories" line, the
+   paths of the checks, and any finding or line to fix. It writes the checks and their
+   support files in the working folder, runs each check on the start commit, and drafts
+   `acceptance-lock.json` at the top of the artifact folder. When `run targeted` stops with
+   the line "Write each check with "not_run": "branch-commits", and run none: Verify runs
+   each check first.", the writer writes the checks and drafts each new one with `"not_run":
+   "branch-commits"`, with no run: the build ledger has a step of Build, or the run cannot
+   read the ledger, so the checkout can have Build's commits, and a run there would run code
+   of the change before the lock exists. Once a writer's report has an item "not run:
+   Build's commits possible", give each later start of the writer in this run the line "Run
+   no check: the checkout can have Build's commits." in place of any line that asks it to
+   run the checks.
 
    In change mode, give the writer only the criteria of "Checks to write:" and the check
    paths of their rows, and the lines "Changed:", "Added:", "Removed:" and "Checks to
@@ -138,8 +139,8 @@ run whose input file has no `target`.
    "tests/orders.check.cjs", then end the step again.`, do with it as step 8 lists for a
    line of `lock`.
    Run `notes` for the reviewer with `--files
-   <folder>/.notes/acceptance-check-writer-files.txt`, as "Notes in a start" of
-   `running-a-workflow` lists, so that it gets the role notes of the checks.
+   <folder>/.notes/acceptance-check-writer-files.txt --ranked`, as "Notes in a start" of
+   `running-a-workflow` lists, so that it gets the role notes of the checks first.
    Start ${qory:agents/check-reviewer} with the input file's path, the artifact folder, the
    line "Working folder: read", the run's number, the notes, the path of the report file,
    the writer's newest report, unchanged, and the two outputs under "Changed paths:", with
