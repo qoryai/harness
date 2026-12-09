@@ -1661,7 +1661,7 @@ test('ledger: step end with no flag prints the report file and records nothing',
   }
 });
 
-test('ledger: step end with no flag exits 1 on an edit, a missing file or a broken lock', () => {
+test('ledger: step end with no flag exits 1 on an edit outside checks, a missing file or a broken lock', () => {
   for (const [id, reviewer, name] of REVIEWED) {
     const w = work();
     const call = resumed(w);
@@ -1675,9 +1675,22 @@ test('ledger: step end with no flag exits 1 on an edit, a missing file or a brok
       assert.equal(result.lines.at(-1), `Checked the step ${id}: the ledger is unchanged.`);
       assert.equal(JSON.stringify(stored(w).ledger), before, id);
     };
-    // An edit that no step committed, beside the answer of a missing flag.
+    // An edit that no step committed, beside the answer of a missing flag. The checks are
+    // frozen after their review, so for checks the call only answers, and the call with
+    // --report finds the edit.
     fs.writeFileSync(path.join(w.repo, 'README.md'), 'An edit that no step committed.\n');
-    stopped('Commit each change in the step, or undo it.');
+    if (id === 'checks') {
+      const asked = call('step', 'end', id, 'done');
+      assert.equal(asked.status, 0, asked.out);
+      assert.deepEqual([asked.lines[0], asked.lines.at(-1)], [MISSING(id), 'Recorded nothing.']);
+      assert.ok(!asked.lines.includes('Commit each change in the step, or undo it.'), asked.out);
+      const ending = call('step', 'end', id, 'done', ...flagsOf(call, id));
+      assert.equal(ending.status, 1, ending.out);
+      assert.equal(ending.lines[0], 'Commit each change in the step, or undo it.');
+      assert.equal(JSON.stringify(stored(w).ledger), before, id);
+    } else {
+      stopped('Commit each change in the step, or undo it.');
+    }
     git(w, 'checkout', '-q', '--', 'README.md');
     // A missing file to review.
     const text = fs.readFileSync(file);

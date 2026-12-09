@@ -333,8 +333,9 @@ module.exports = (lib) => {
   // finish returns the commit and the reply of a done row, or the findings of edits outside the
   // step, of a list `Left out:` that leftOut cannot read, of a file its reviewer did not pass, of
   // a missing flag, of a fix of a finding or of a point with no reply, and of a fix of a point
-  // with the reply disputed. A failed row gets none of them. answer is true when the findings
-  // are only those of a missing flag and of the review to run or to fix.
+  // with the reply disputed. A failed row gets none of them, and a call of the checks step with
+  // no --report no finding of an edit. answer is true when the findings are only those of a
+  // missing flag and of the review to run or to fix.
   function finish(io, { ledger, place, state, report, reported, root, values }) {
     if (state === 'failed') return { findings: [], members: {} };
     const row = ledger.steps[place];
@@ -346,7 +347,10 @@ module.exports = (lib) => {
     const answer = FINDING_STEP.test(row.id) || POINT_STEP.test(row.id)
       ? reply(row.id, report ?? null, reported) : {};
     if (answer.finding) findings.push(answer.finding);
-    const files = changed(io);
+    // A call of the checks step with no --report records nothing, and the checks are frozen
+    // after their review (workflow-write-acceptance-checks, SKILL.md:154-159), so an edit
+    // that no step committed is no finding of it: the call with --report checks the edits.
+    const files = row.kind === 'checks' && !reported ? [] : changed(io);
     if (files.length) {
       const differ = files.length === 1 ? 'file of the checkout differs'
         : 'files of the checkout differ';

@@ -163,8 +163,9 @@ test('each change of the plan is reviewed again, also after the last review', ()
     'that reviewer, also when the file did not change, and after each review, before you push, ' +
     'lock or run the file. This call records nothing. When it only answers, it exits with 0 ' +
     'and its last line is "Recorded nothing."; with another finding, such as an edit that no ' +
-    'step committed, it exits with 1. Read the lines that these cases list with either exit, ' +
-    'and do nothing on a line that they do not list:',
+    'step committed, it exits with 1. For `checks`, such an edit is no finding of this call: ' +
+    '`freeze` commits the checks after their review. Read the lines that these cases list with ' +
+    'either exit, and do nothing on a line that they do not list:',
   'Start the same reviewer again with the input it got, the path of its text report and those ' +
     'lines, and tell it to write only its report file, with the findings of that text report. ' +
     // A start that writes only the report runs no `starts`, for a demo script too.
