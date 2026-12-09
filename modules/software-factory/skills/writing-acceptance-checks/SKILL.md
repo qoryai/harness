@@ -116,10 +116,10 @@ before the lock exists; Verify runs the check first.
 
 A support file is a file of the repository, other than a check, that the command runs or a
 check imports and whose only use is the tests: a helper, a fixture, a setup file, or a
-script that the command starts. List under `support` each one that you add, and each one of
-the start commit that no file cell of the build plan names. A folder cell frees no file of
-the start commit: it covers only the new files that a step adds. The lock keeps its SHA-256,
-so no later step can change it. Code under test is no support file: the build changes it.
+script that the command starts. List under `support` each one that you add, also in a
+folder cell, and each one of the start commit that no Files cell of the build plan names or
+holds: a folder cell covers every file in it. The lock keeps its SHA-256, so no later step
+can change it. Code under test is no support file: the build changes it.
 
 Leave two kinds of file of the start commit out of `support`, because the build may change
 them, and the tamper review of Verify reads their change:
@@ -129,16 +129,16 @@ them, and the tamper review of Verify reads their change:
   it. `test-tool-files.json` of `running-a-software-workflow` lists their names. A file of
   the same kind for another tool is one too. A fixture that you add with such a name, such
   as `tests/fixtures/app/package.json`, is a support file.
-- A file that a file cell names, such as `tests/mocks/orders.ts` when a Files cell is
-  `tests/mocks/orders.ts`. A Files cell `tests/mocks/` frees no file.
+- A file that a Files cell names or holds, such as `tests/mocks/orders.ts` when a Files cell
+  is `tests/mocks/orders.ts` or `tests/mocks/`.
 
 `lock` refuses a support file of either kind, unless the newest lock holds it. Verify runs
 each check a second time with each other file in the folder of a check or a support file put
 back as on its base commit: the lock's commit in the run's repository, and the start commit
 of a further repository. A file that the build adds or changes there, and that no Files cell
-names or holds as a folder, is a finding when it changes the result. The Files cells are those
-of the build-plan version that the lock records, so a file that a later plan names is put
-back too.
+names or holds as a folder, is a finding when it changes the result. The Files cells are
+those of the build-plan version that the lock records, so a file that a later plan names is
+put back too.
 
 ## The draft of the lock
 

@@ -473,18 +473,22 @@ test('planning-builds states the form of the Criteria cell, the Files rule and t
   assert.match(skill('checking-build-plans'), /The Files rule: each Check path of a test file is also in the Files/);
   // Catches: a helper folder above a file cell, such as tests/ with tests/mocks/orders.ts,
   // which the scope check of the step checks refuses to the check writer (lib/plan.cjs
-  // checkScope); and a lock rule that frees a file the writer adds.
+  // checkScope); a lock rule that frees a file the writer adds; and a folder cell wider than
+  // its step needs, which frees each file of the start in it.
   const flat = (words) => words.replace(/\s+/g, ' ');
   for (const sentence of ['the Files also list a folder for the new helpers and fixtures of ' +
     'the check: the first folder of the Check path, or a folder below it,',
-  'put the folder for new helpers beside it, such as `tests/support/`, not above it, such as ' +
-    '`tests/`.', 'The lock holds no file of the start commit that a file cell names or that ' +
-    'is a file of a test tool', 'a lockfile, whatever the Files list, unless the newest lock ' +
-    'holds it.']) {
+  'A folder cell covers every file in it, existing and new. List the narrowest folder that a ' +
+    'step changes, such as `tests/support/`, not `tests/`.', 'The lock holds no file of the ' +
+    'start commit that a Files cell names or holds, or that is a file of a test tool',
+  'a lockfile, whatever the Files list, unless the newest lock holds it.']) {
     assert.ok(flat(text).includes(sentence), sentence);
   }
   assert.ok(flat(skill('checking-build-plans')).includes('the first folder of the Check path, ' +
     'or a folder below it.'));
+  assert.ok(flat(skill('checking-build-plans')).includes('So is a folder cell wider than the ' +
+    'Change of its step needs, such as `tests/` when the step changes only files in ' +
+    '`tests/support/`.'));
   assert.ok(flat(skill('checking-build-plans')).includes('So is a folder cell with a file cell ' +
     'of any row below it, other than a Check path, when the check writer may need to add ' +
     'files there'));

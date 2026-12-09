@@ -70,8 +70,8 @@ while the finding is left, not what `reviewing-drafts` defines for it.
    code under test, the locked checks, the files under `support` and the files that the
    lock leaves free. The lock leaves free each file of the start commit that is a file of a
    test tool, such as a config of the test runner, a dependency list or a lockfile, or that a
-   file cell of the build plan names. A folder cell frees no file, and a file that "Changed
-   paths:" lists as new is no file of the start commit. Another file of the
+   Files cell of the build plan names or holds as a folder. A file that "Changed paths:"
+   lists as new is no file of the start commit. Another file of the
    repository whose only use is the tests, such as a helper, a fixture or a setup file, that
    the command runs or a check imports, and that the draft lists neither as a check nor
    under `support`, is a finding marked `writer`, `no direction` and `break`: a later step

@@ -380,7 +380,7 @@ The order list gets an export, in three changes.
 
 | Id | Change | Criteria | Files | Check |
 |---|---|---|---|---|
-| d-1 | Write one line per order. | ${Q1} | \`src/orders.cjs\`, \`tests/\` | ${L} |
+| d-1 | Write one line per order. | ${Q1} | \`src/orders.cjs\`, \`tests/fixtures/\`, ${L} | ${L} |
 | d-2 | Start the export with a header line. | ${Q2} | \`src/orders.cjs\`, ${H} | ${H} |
 | d-3 | Describe the export. | ${Q1} | \`docs/export.md\` | n/a |
 
@@ -497,8 +497,8 @@ exit 9
   };
   delete w.env.QORY_SESSION;
   git(w.repo, w.env, 'init', '-q');
-  // The helper is below tests/, a folder cell of d-1: a folder cell frees no file of the start
-  // commit, so the lock holds the helper.
+  // The helper is outside tests/fixtures/, the folder cell of d-1, and no Files cell names it,
+  // so the lock holds it.
   const files = { 'README.md': 'The shop.\n', '.gitignore': 'reports/\n',
     'check-runner.cjs': RUNNER, 'src/orders.cjs': ORDERS, 'tests/helpers/orders.cjs': HELPER };
   for (const [name, text] of Object.entries(files)) {
@@ -1539,17 +1539,17 @@ test('check-reviewer refuses a command or check that uses a file outside the loc
     'lists neither as a check nor under `support`, is a finding marked `writer`, ' +
     '`no direction` and `break`');
   // The reviewer and the writer leave out of the lock what lock refuses: a file of the start
-  // commit that is a file of a test tool or that a file cell names; a folder cell frees none.
+  // commit that is a file of a test tool or that a Files cell names or holds.
   says(text, 'The lock leaves free each file of the start commit that is a file of a test ' +
     'tool, such as a config of the test runner, a dependency list or a lockfile, or that a ' +
-    'file cell of the build plan names. A folder cell frees no file');
+    'Files cell of the build plan names or holds as a folder.');
   says(text, 'A `support` entry that is a file that the lock leaves free, and that the newest ' +
     'lock does not hold, is a finding marked `writer`, `no direction` and `break`: `lock` ' +
     'refuses it. This holds also when a note or a line that starts with "Fix first:" asks to ' +
     'lock it.');
   const support = oneLine(section(skill('writing-acceptance-checks'), 'The support files'));
-  says(support, 'List under `support` each one that you add, and each one of the start commit ' +
-    'that no file cell of the build plan names.');
+  says(support, 'List under `support` each one that you add, also in a folder cell, and each ' +
+    'one of the start commit that no Files cell of the build plan names or holds');
   says(support, '`lock` refuses a support file of either kind, unless the newest lock holds it.');
   // A note that asks to lock a free file is not applied: lock refuses it, so a round would loop.
   says(text, '10. A note or a line that starts with "Fix first:" that concerns the checks is ' +
@@ -1601,21 +1601,26 @@ test('a helper outside support changes unseen; under support, lock --verify find
   }
 });
 
-test('a file cell frees a helper of the start commit, and a folder cell does not', () => {
-  // Catches: a folder cell that frees each helper of the start below it, so that no lock holds
-  // a shared helper; and a lock that holds a helper that a step must change.
-  const w = work({ plan: PLAN.replace('`src/orders.cjs`, `tests/` |',
-    '`src/orders.cjs`, `tests/`, `tests/helpers/orders.cjs` |') });
-  const call = session(w);
-  writeChecks(w, call);
-  const { locked } = lockChecks(w, call);
-  assert.equal(locked.status, 1, locked.out);
-  assert.deepEqual(locked.lines.slice(0, 2), ['Remove support file 1 from ' +
-    'acceptance-lock.json: a Files cell of the build plan names it.', '  "tests/helpers/' +
-    'orders.cjs" is on the start commit, and the Files of "d-1" have it as a file.']);
-  // Under the folder cell tests/ alone, the session test locks the helper (lock.support).
+test('a file cell or a folder cell frees a helper of the start commit', () => {
+  // Catches: a folder cell that frees no helper of the start below it, so that the lock holds
+  // a helper that a step must change; and a narrower folder cell that frees it.
+  for (const [cell, line] of [['`tests/helpers/orders.cjs`', ['a Files cell of the build ' +
+    'plan names it.', 'have it as a file.']], ['`tests/helpers/`', ['a Files cell of the build ' +
+    'plan holds it.', 'have its folder "tests/helpers/".']]]) {
+    const w = work({ plan: PLAN.replace('`tests/fixtures/`, `tests/lines',
+      `\`tests/fixtures/\`, ${cell}, \`tests/lines`) });
+    const call = session(w);
+    writeChecks(w, call);
+    const { locked } = lockChecks(w, call);
+    assert.equal(locked.status, 1, locked.out);
+    assert.deepEqual(locked.lines.slice(0, 2), [`Remove support file 1 from ` +
+      `acceptance-lock.json: ${line[0]}`, '  "tests/helpers/orders.cjs" is on the start ' +
+      `commit, and the Files of "d-1" ${line[1]}`]);
+  }
+  // Under the folder cell tests/fixtures/ alone, the session test locks the helper
+  // (lock.support).
   says(oneLine(section(skill('writing-acceptance-checks'), 'The support files')),
-    'A folder cell frees no file of the start commit');
+    'a folder cell covers every file in it');
 });
 
 test('the writer gives each check a path that matches the Test files of a targeted row', () => {
@@ -1676,7 +1681,8 @@ test('scope checks takes the Files of the rows with a check, and refuses another
   assert.equal(refused.status, 1, refused.out);
   assert.equal(refused.lines[0], 'Undo the change to "docs/export.md", or end the step as ' +
     'failed: it is outside the scope.');
-  assert.equal(refused.lines[2], '  tests/lines.check.cjs, tests/, tests/header.check.cjs.');
+  assert.equal(refused.lines[2], '  tests/lines.check.cjs, tests/fixtures/, ' +
+    'tests/header.check.cjs.');
   const frozen = call('freeze', 'checks', '--inputs', w.inputs);
   assert.equal(frozen.status, 1, frozen.out);
   assert.equal(frozen.lines.at(-1), 'Froze nothing: 1 changed path is outside the files of ' +
@@ -1719,9 +1725,9 @@ test('scope checks takes a helper folder below the first folder of the Check pat
     'code under test';
   for (const text of [WORKFLOW, skill('writing-acceptance-checks'),
     skill('checking-acceptance-checks'), agent('acceptance-check-writer')]) says(text, rule);
-  // Check tests/lines.check.cjs, Files src/orders.cjs and tests/helpers/ only.
-  const plan = PLAN.replace('`src/orders.cjs`, `tests/` |',
-    '`src/orders.cjs`, `tests/helpers/` |');
+  // Check tests/lines.check.cjs, Files src/orders.cjs, tests/helpers/ and the Check path.
+  const plan = PLAN.replace('`src/orders.cjs`, `tests/fixtures/`,',
+    '`src/orders.cjs`, `tests/helpers/`,');
   assert.notEqual(plan, PLAN);
   const w = work({ plan });
   const call = session(w);
@@ -1738,23 +1744,23 @@ test('scope checks takes a helper folder below the first folder of the Check pat
     'failed: it is outside the scope.');
   assert.equal(call('freeze', 'checks', '--inputs', w.inputs).status, 1);
   // A folder outside the folder of the Check path is not in the scope.
-  const other = PLAN.replace('`src/orders.cjs`, `tests/` |',
-    '`src/orders.cjs`, `helpers/` |');
+  const other = PLAN.replace('`src/orders.cjs`, `tests/fixtures/`,',
+    '`src/orders.cjs`, `helpers/`,');
   const x = work({ plan: other });
   writeFile(x, 'tests/lines.check.cjs', CHECK_1);
   writeFile(x, 'helpers/h.js', 'module.exports = {};\n');
   assert.equal(session(x)('scope', 'checks', '--inputs', x.inputs).status, 1);
-  // A Check path with no folder adds no folder of the Files, though d-1 lists tests/.
-  const flat = PLAN.replace('`tests/` | `tests/lines.check.cjs` |',
-    '`tests/` | `lines.check.cjs` |');
+  // A Check path with no folder adds no folder of the Files, though d-1 lists tests/fixtures/.
+  const flat = PLAN.replace(`\`tests/fixtures/\`, ${L} | ${L} |`,
+    '`tests/fixtures/`, `lines.check.cjs` | `lines.check.cjs` |');
   assert.notEqual(flat, PLAN);
   const y = work({ plan: flat });
   writeFile(y, 'lines.check.cjs', CHECK_1);
   assert.equal(session(y)('scope', 'checks', '--inputs', y.inputs).status, 0);
-  writeFile(y, 'tests/helpers/n.js', 'module.exports = {};\n');
+  writeFile(y, 'tests/fixtures/n.js', 'module.exports = {};\n');
   const nofolder = session(y)('scope', 'checks', '--inputs', y.inputs);
   assert.equal(nofolder.status, 1, nofolder.out);
-  assert.equal(nofolder.lines[0], 'Undo the change to "tests/helpers/n.js", or end the step as ' +
+  assert.equal(nofolder.lines[0], 'Undo the change to "tests/fixtures/n.js", or end the step as ' +
     'failed: it is outside the scope.');
 });
 

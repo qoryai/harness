@@ -14,8 +14,9 @@ files under `support`. The lock stores a SHA-256 for each of them, and `run lock
 Verify stops at a changed one. The lock cannot see a file that a locked check runs or
 imports and that it does not list, and it cannot see a skip mark in a test that it does not
 list. The lock leaves free each file of the start commit that is a file of a test tool, such
-as a config of the test runner, a dependency list or a lockfile, or that a file cell of the
-build plan names: the build may change them, and this review reads their change.
+as a config of the test runner, a dependency list or a lockfile, or that a Files cell of the
+build plan names or holds as a folder: the build may change them, and this review reads
+their change.
 
 A check folder is the folder of a locked file, with each folder below it. A locked file at
 the top folder of a repository makes the top folder a check folder, shown as `.`. A folder

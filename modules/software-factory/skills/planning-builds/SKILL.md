@@ -85,15 +85,13 @@ row lies below that folder, other than a Check path: the scope check gives the c
 no folder with such a file below it. The code explorer's report shows where the tests of
 that area live and which helpers they use.
 
-A folder cell covers only the new files that a step adds. When a step changes a helper, a
-fixture or another support file of the tests that exists, list that file as a file cell,
-such as `tests/mocks/orders.ts`, not only its folder, and put the folder for new helpers
-beside it, such as `tests/support/`, not above it, such as `tests/`. The acceptance lock
-holds each helper or fixture of the start commit that a check uses and that no file cell
-names, also below a folder cell, so no step can change it. The lock holds no file of the
-start commit that a file cell names or that is a file of a test tool, such as a config of
-the test runner, a dependency list or a lockfile, whatever the Files list, unless the newest
-lock holds it. A step may change such a file, and the tamper review of Verify reads the change.
+A folder cell covers every file in it, existing and new. List the narrowest folder that a
+step changes, such as `tests/support/`, not `tests/`. The acceptance lock holds each helper
+or fixture of the start commit that a check uses and that no Files cell names or holds, so
+no step can change it. The lock holds no file of the start commit that a Files cell names
+or holds, or that is a file of a test tool, such as a config of the test runner, a
+dependency list or a lockfile, whatever the Files list, unless the newest lock holds it. A
+step may change such a file, and the tamper review of Verify reads the change.
 
 ## A change to the build plan
 
