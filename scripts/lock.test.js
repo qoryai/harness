@@ -3563,6 +3563,8 @@ test('a version of a named type that a cancelled run wrote is no newest version'
 
 // NEWER is a lock of criteria version 2, which a member approves before it counts.
 const NEWER = { ...LOCK, criteria: { ...LOCK.criteria, version: 2 } };
+// RELOCKER is the writer of a lock that a run of write-acceptance-checks pushed.
+const RELOCKER = { kind: 'run', run_id: 'run_7c3k1', workflow: 'write-acceptance-checks' };
 
 test('lock --verify refuses a --version older than the newest lock that counts', () => {
   const root = stored(stored(artifacts(), 1, LOCK), 2, NEWER, { at: LATER });
@@ -3576,9 +3578,10 @@ test('lock --verify refuses a --version older than the newest lock that counts',
 test('lock --verify takes a newer lock of the same criteria version with no approval', () => {
   // Catches: a lock that the run of write-acceptance-checks made again by itself, of the
   // criteria version of the approved lock, that Verify sends to a member, and one of another
-  // criteria version, or with a stored file of another SHA-256, that it takes.
+  // criteria version, with a stored file of another SHA-256, or of another writer, that it
+  // takes.
   const again = { ...LOCK, start_commit: C1 };
-  const root = stored(stored(artifacts(), 1, LOCK), 2, again, { at: LATER });
+  const root = stored(stored(artifacts(), 1, LOCK), 2, again, { at: LATER, writer: RELOCKER });
   indexed(root, (index) => {
     index.artifacts.find((one) => one.type === 'acceptance-lock').approved_version =
       'av_acceptance-lock1';
@@ -3591,7 +3594,7 @@ test('lock --verify takes a newer lock of the same criteria version with no appr
   exitsWith(newest, 0);
   assert.equal(newest.lines.at(-1), older.lines.at(-1));
   // A third lock of criteria version 2 still needs its approval.
-  stored(root, 3, NEWER, { at: LATEST });
+  stored(root, 3, NEWER, { at: LATEST, writer: RELOCKER });
   indexed(root, (index) => {
     index.artifacts.find((one) => one.type === 'acceptance-lock').approved_version =
       'av_acceptance-lock1';
@@ -3605,7 +3608,7 @@ test('lock --verify takes a newer lock of the same criteria version with no appr
   assert.deepEqual(unapproved.lines.slice(0, 2),
     [PASS_VERSION, '  Version 1 is the approved one, not 3.']);
   // A stored lock whose file has another SHA-256 than index.json lists locks nothing.
-  const broken = stored(stored(artifacts(), 1, LOCK), 2, again, { at: LATER });
+  const broken = stored(stored(artifacts(), 1, LOCK), 2, again, { at: LATER, writer: RELOCKER });
   indexed(broken, (index) => {
     const lock = index.artifacts.find((one) => one.type === 'acceptance-lock');
     lock.approved_version = 'av_acceptance-lock1';
@@ -3614,6 +3617,20 @@ test('lock --verify takes a newer lock of the same criteria version with no appr
   const differs = verify(broken, working(), ['--version', '1']);
   exitsWith(differs, 3);
   assert.equal(differs.lines[0], 'Pass --version 2 once acceptance-lock version 2 is approved.');
+  // A lock of the same criteria version that a person stored, or that a run of another
+  // workflow or with no workflow wrote, is no lock that the run made again: qory runs none.
+  for (const writer of [PERSON, { kind: 'run', run_id: 'run_7c3k1' },
+    { ...RELOCKER, workflow: 'implement-changes' }]) {
+    const by = stored(stored(artifacts(), 1, LOCK), 2, again, { at: LATER, writer });
+    indexed(by, (index) => {
+      index.artifacts.find((one) => one.type === 'acceptance-lock').approved_version =
+        'av_acceptance-lock1';
+    });
+    const refused = verify(by, working(), ['--version', '1']);
+    exitsWith(refused, 3);
+    assert.equal(refused.lines[0], 'Pass --version 2 once acceptance-lock version 2 is approved.',
+      JSON.stringify(writer));
+  }
 });
 
 test('lock --verify refuses a --version that is not the approved one', () => {

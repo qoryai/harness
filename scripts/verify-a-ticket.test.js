@@ -1350,7 +1350,8 @@ function relockServed(store) {
   const index = JSON.parse(fs.readFileSync(dir('index.json'), 'utf8'));
   const lock = index.artifacts.find((one) => one.type === 'acceptance-lock');
   lock.versions.unshift({ ...lock.versions[0], id: 'av_lock2', number: 2,
-    at: '2026-11-21T12:00:00Z', files: [{ filename: 'acceptance-lock.json',
+    at: '2026-11-21T12:00:00Z', writer: { kind: 'run', run_id: 'run_7c3k1',
+      workflow: 'write-acceptance-checks' }, files: [{ filename: 'acceptance-lock.json',
       sha256: crypto.createHash('sha256').update(again).digest('hex') }] });
   lock.newest_version = 2;
   write(dir('index.json'), index);
@@ -1379,6 +1380,27 @@ test('matrix: it takes a newer lock of the approved criteria version with no app
       .digest('hex') });
   assert.equal(call(wk, ['matrix', '--version', '2']).status, 0);
   assert.ok(verification(wk).not_verified.some((one) => one.criterion === 'ac-4'));
+});
+
+test('matrix: a newer lock of the approved criteria version by a person needs its approval', () => {
+  // Catches: a lock that a person stored, taken as one that the run made again, which qory
+  // never runs.
+  const byPerson = (store) => {
+    relockServed(store);
+    const file = path.join(store, 'index.json');
+    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+    index.artifacts.find((one) => one.type === 'acceptance-lock').versions[0].writer =
+      { kind: 'person', name: 'Sam Example' };
+    write(file, index);
+  };
+  const wk = work({ served: byPerson, records: [{ lock: 2,
+    checks: [check('ac-4', 'green')] }], second: { lock: 2 } });
+  const result = call(wk, ['matrix', '--version', '2']);
+  assert.equal(result.status, 3, result.out + result.err);
+  assert.deepEqual(result.lines.slice(0, 2), [
+    'Pass --version the approved acceptance-lock version.',
+    '  Version 1 is the approved one, not 2.']);
+  assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
 });
 
 test('matrix: it refuses a lock version that is not the approved one', () => {

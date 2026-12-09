@@ -21,6 +21,9 @@ const { FULL } = require('../lib/start.cjs');
 // software-factory that fills it.
 const WRITER_ROLE = 'check-writer';
 const WRITER = 'acceptance-check-writer';
+// PUSHED_BY is the workflow whose runs push the lock: pushed_by of the lock's before_session in
+// stacks/software/qory-stack.yaml.
+const PUSHED_BY = 'write-acceptance-checks';
 
 // The files of a test tool, which no lock holds when the start commit has them: the globs of
 // test-tool-files.json in this skill's folder, each list by the name of its kind. A runner
@@ -2175,17 +2178,20 @@ module.exports = (lib) => {
   }
 
   // relocks reports whether newer, an entry of index.json of the lock in context, locks the
-  // same criteria version as older, an earlier entry: a lock that the run of
-  // write-acceptance-checks made again by itself (selfRelock), which counts with no approval
-  // of its own, so lock --verify takes it in place of older (counted of the core lock). qory
-  // lets only that workflow push a lock (qory cmd/withheld.go:60-86), so the index needs no
-  // writer of a version, and qory runs the newest lock of the approved criteria version. A
-  // lock of another criteria version still needs its approval. Each document is read from the
-  // folder of context, or else pulled with io, and must have the SHA-256 that index.json lists:
-  // a document that cannot be read so locks nothing.
+  // same criteria version as older, an earlier entry, and a run of write-acceptance-checks
+  // wrote it: a lock that the run made again by itself (selfRelock), which counts with no
+  // approval of its own, so lock --verify takes it in place of older (counted of the core
+  // lock). qory runs the newest such lock of the approved criteria version, and only a version
+  // whose writer is a run of the workflow that pushed_by of the stack names (qory
+  // cmd/steplock.go, pinnedLock). A lock that a person stored, or a lock of another criteria
+  // version, still needs its approval. Each document is read from the folder of context, or
+  // else pulled with io, and must have the SHA-256 that index.json lists: a document that
+  // cannot be read so locks nothing.
   function relocks(io, context, older, newer) {
     if (!isObject(older) || !isObject(newer) || !Number.isInteger(older.number) ||
       !Number.isInteger(newer.number) || newer.number <= older.number) return false;
+    if (!isObject(newer.writer) || newer.writer.kind !== 'run' ||
+      newer.writer.workflow !== PUSHED_BY) return false;
     const criteriaOf = (version) => {
       const listed = Array.isArray(version.files) ? version.files.find((one) =>
         isObject(one) && one.filename === FILE) : null;
