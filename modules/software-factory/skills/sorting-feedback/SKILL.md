@@ -121,12 +121,19 @@ lists.
 ## A pick on a record of a change
 
 A run records a change that it made to what a member approved or answered as a decided
-question with two options: the change, and "Undo this change". A member can pick either one
-at a gate. An answer "Undo this change" gets one `fix` point that undoes the change that the
-first option states, with the title as its `quote`. An answer with the title of the first
-option keeps the change and gets no point: list it under "Left out:" with "the member kept
-the change". Sort any other thing that the member asks for in the note beside the option as
-"The sort" lists.
+question with two options: the change, which the run chose, and a second option, which the
+run's data gives for the kind of the change in `decision.changed`. A member can pick either
+one at a gate:
+
+- The second option gets one `fix` point, with the title as its `quote`, or the note on the
+  line "Note of <id>:" when it has one. For a change of the kind `already_met`, the point
+  builds what the note says is missing from the criterion; for any other kind, it undoes the
+  change that the first option states.
+- The first option keeps the change and gets no point: list it under "Left out:" with "the
+  member kept the change".
+
+Sort any other thing that the member asks for in the note beside the option as "The sort"
+lists.
 
 ## A pick on newer criteria
 
@@ -222,7 +229,7 @@ are the options of the question of Build about a criterion that it cannot meet. 
 the title "Add AC-N" or "Undo the screen change" either: those are the options of the
 question of Build about a screen change. Give none the title "Use the newer criteria" or
 "Keep the approved criteria": those are the options of the question about newer criteria.
-Give none the title "Undo this change": that is the option of a record of a change.
+Give none the title of the second option of a record of a change.
 Give none the title "Lock again with the change" or "Undo the change" either: those are the
 options of the question about a change of the lock.
 

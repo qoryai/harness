@@ -31,8 +31,10 @@ module.exports = (lib) => {
   // lib/screen-question.cjs checks, has none (add): a change that adds a criterion, with no
   // item, or a fix. The question about a change of the acceptance lock has none: "Undo the
   // change" is a fix, and "Lock again with the change" needs no point, since the run pushes the
-  // criteria again (newerPushes of verbs/feedback.cjs). The undo option of a record of a change
-  // (lib/change-records.cjs of core), with or without an item, is a fix that undoes the change.
+  // criteria again (newerPushes of verbs/feedback.cjs). The second option of a record of a
+  // change (lib/change-records.cjs of core), with or without an item, is a fix: "Undo this
+  // change" undoes the change, and "It isn't met yet" of a criterion already met builds what
+  // the note says is missing.
   const PICKS = [
     { title: /^Change AC-[1-9][0-9]*(?![0-9])/, sort: 'criterion-change' },
     { title: /^Make it met another way$/, sort: 'fix' },
@@ -40,8 +42,10 @@ module.exports = (lib) => {
     { title: /^Add AC-[1-9][0-9]*(?=:)/, sort: 'criterion-change', add: true },
     { title: /^Undo the screen change$/, sort: 'fix', add: true },
     { title: /^Undo the change$/, sort: 'fix', add: true },
-    { title: new RegExp(`^${lib.changeUndo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`),
-      sort: 'fix', any: true },
+    ...[undefined, ...require('../change-kinds.json')].map((kind) => lib.changeSecond(kind).title)
+      .filter((title, at, all) => all.indexOf(title) === at)
+      .map((title) => ({ title: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`),
+        sort: 'fix', any: true })),
   ];
 
   // kept finds each entry of the list key of before, the newest version, that data changes or

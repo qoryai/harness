@@ -140,17 +140,20 @@ Members read each `question`, each `context`, and each option's `title` and `exp
 
 ## Record a change
 
-A run records each change that it makes to what a person approved, answered or accepted, such
-as a changed item of an approved output or an answer met another way. The person sees the
-record in the work item's decisions and can undo the change there. You get each change as an
+A run records each change that it makes to what a person approved or answered, such as a
+changed item of an approved output or an answer met another way. The person sees the record
+in the work item's decisions, and can pick its second option there. You get each change as an
 item of your list "Decided" in this form:
 
 ```text
 Record: <what changed>
 Why: <why>
+Changed: <the kind of the change>
 About: <the about of the question>
 Question: <the question>
 Follows: <the id of the answered question>
+Second: <the title of the second option>
+Second why: <the explanation of the second option>
 ```
 
 The line "Follows:" comes only for an answer met another way. Add each item as a decided
@@ -159,15 +162,17 @@ question, as **Decide** lists, with these members:
 - `question` and `about`: the lines "Question:" and "About:", as they are.
 - `follows`: the id of the line "Follows:" alone, or none with no such line.
 - `options`, exactly two: the change, with the line "Record:" as its `title` and the line
-  "Why:" as its `explanation`; then the title "Undo this change" with the explanation "The
-  work goes back to what it was before the change."
-- `decision`: `option`, the line "Record:"; `reason`, the line "Why:".
+  "Why:" as its `explanation`; then the line "Second:" as the `title` and the line "Second
+  why:" as the `explanation`.
+- `decision`: `option`, the line "Record:"; `reason`, the line "Why:"; `changed`, the line
+  "Changed:".
 
 What changed and why are one sentence each, of at most 25 words, for the person who reads the
 decisions: no file name, no id of a question or a note, and the words of an item in quotes
-beside its id. Such as "The reply lists the hours of each office, not one set of hours." and
-"The offices open at different times." The check of the questions finds each break of this
-form: then fix the sentence, keep what it states, and change no other member.
+beside its id, except the item that the question is about. Such as "The reply lists the
+hours of each office, not one set of hours." and "The offices open at different times." The
+check of the questions finds each break of this form: then fix the sentence, keep what it
+states, and change no other member. Only a record has `changed` in its `decision`.
 
 ## Options
 

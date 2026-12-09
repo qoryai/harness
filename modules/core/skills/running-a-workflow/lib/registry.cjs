@@ -51,9 +51,10 @@ const reviewComments = require('../types/review-comments.cjs');
 //   each text of two lines, the fix first, or an empty list. The check reads nothing of what
 //   a rule checks;
 // - changeKinds: the kinds of a record of a change that the outputs of the module have, each
-//   { kind, type, question }, which lib/change-records.cjs reads: a record whose about is an
-//   output of type with an item, and the form of its question, with <ID> and <words>. A kind
-//   with fixed words also has change and why, the change and its reason;
+//   { kind, type, question }, which lib/change-records.cjs reads: kind, the decision.changed of
+//   a record, about an item of an output of type, and the form of its question, with <ID> and
+//   <words>. A kind may also have second, its own second option { title, explanation }, and
+//   change and why, its fixed words;
 // - ledger: the rules of the ledger of steps, which verbs/ledger.cjs lists. One skill at most
 //   adds them;
 // - suite: the state of the result of the full suite, which findings round reads. One skill at
@@ -87,7 +88,7 @@ const LIBRARY = Object.freeze({
   plainText: base.plain,
   draftFile: require('./drafts.cjs').draftFile,
   isChangeRecord: require('./change-records.cjs').isRecord,
-  changeUndo: require('./change-records.cjs').DATA.undo.title,
+  changeSecond: require('./change-records.cjs').secondOf,
   lockReader: require('../verbs/lock.cjs').lockReader,
   lockCache: require('./lock-cache.cjs'),
   readOpen: require('./findings.cjs').readOpen,

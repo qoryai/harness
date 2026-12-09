@@ -324,43 +324,55 @@ open question about the criterion.
 In a Build workflow, the agent of `planner`, `check-writer`, `developer` or `debugger` meets a
 criterion or a member's answer another way when it cannot meet it as given, and lists each
 such change in its report under "Changed:", as `- <id>: <what changed> Why: <why>`, where
-`<id>` is a criterion id, such as `ac-3`, or a question id, such as `q4`. The run records
-each change, so that the member sees it in the work item's decisions:
+`<id>` is a criterion id, such as `ac-3`, or a question id, such as `q4`. The check writer
+lists a criterion that the code of the start commit already meets as `- <ac-N>: Already
+met.` The run records each change, so that the member sees it in the work item's decisions:
 
 1. Before `step end` of the step that ran the agent, start `questions-writer` as "Questions
    and replies" of `running-a-workflow` lists, with the line "Working folder: read", the
-   newest list "Decided" and one more item for each change of the agent's newest report, in
-   this form, as "Record a change" of `writing-questions` lists it:
+   newest list "Decided" and one more item for each change of the agent's reports in this
+   session that the newest questions have no record of, in this form, as "Record a change"
+   of `writing-questions` lists it:
 
    ```text
    Record: <what changed>
    Why: <why>
+   Changed: <kind>
    About: <about>
    Question: <question>
    Follows: <question id>
+   Second: <title>
+   Second why: <explanation>
    ```
 
-   - For a criterion: `<about>` is `{"type": "acceptance-criteria", "name": "main", "item":
-     "<ac-N>"}`, `<question>` is `What changed for <AC-N>, "<first sentence>"?`, and the line
-     "Follows:" is left out. `<first sentence>` is the first sentence of the criterion in the
-     newest acceptance criteria, without its full stop, as "Stops on the spec" reads it.
-   - For an answer: `<about>` is the `about` of the question in the newest `questions`,
-     `<question>` is `What changed from the answer "<answer>"?`, and `<question id>` is its
-     id. `<answer>` is the `option` of the answer; with no `option`, the first sentence of its
-     `note` without its full stop: with more than 20 words, its first 20 words and "...".
-   - For a criterion that the start commit already meets: the run asks no one, and records
-     it as a criterion with fixed words. "Record:" and "Why:" are the `change` and the `why`
-     of the kind `met` in `change-kinds.json` in the folder of this skill, as they are, with
-     `<ID>` the criterion id in upper case and `<words>` its first sentence, as in the
-     question, such as `AC-3, "The export runs at night", was already met.`
+   The words of each kind are data: `change-kinds.json` in the folder of this skill has each
+   kind of a criterion, and `change-records.json` in the folder of `running-a-workflow` has
+   the kind of an answer and the second option of a kind that has none of its own.
+   `<question>` is the `question` of the kind, with `<ID>` the criterion id in upper case and
+   `<words>` the first sentence of the criterion in the newest acceptance criteria, without
+   its full stop, as "Stops on the spec" reads it, or, for an answer, the answer. `<title>`
+   and `<explanation>` are the `second` of the kind, else the `undo` of
+   `change-records.json`.
+   - A criterion that the planner, the developer or the debugger met another way: `<kind>`
+     is `criterion`.
+   - A criterion whose check the check writer wrote another way: `<kind>` is `check`.
+   - A criterion that the check writer lists as already met: `<kind>` is `already_met`, and
+     "Record:" and "Why:" are the `change` and the `why` of the kind, as they are.
+   - For each kind of a criterion: `<about>` is `{"type": "acceptance-criteria", "name":
+     "main", "item": "<ac-N>"}`, and the line "Follows:" is left out.
+   - For an answer: `<kind>` is `answer`, `<about>` is the `about` of the question in the
+     newest `questions`, and `<question id>` is its id. `<answer>` is the `option` of the
+     answer; with no `option`, the first sentence of its `note` without its full stop: with
+     more than 20 words, its first 20 words and "...".
 2. Take the time and push the questions as "Questions and replies" lists, then run `step
    end`. With a finding of `check questions` on a record, start the agent again with the
    finding quoted, and tell it to change nothing but its list "Changed:".
 
-`check questions` refuses a record of a change whose words break its form, and other words for
-a criterion already met. The end check stops a session whose agent's newest report lists a
-change that no record in the questions has: a decided question with the option "Undo this
-change", whose `follows` lists the question, or whose `about.item` is the criterion.
+`check questions` refuses a record of a change whose form breaks its kind. The end check
+stops a session whose agents list a change in any report that no record in the questions
+covers: one whose `follows` lists the question, or whose `about.item` is the criterion. A
+withdrawn record covers nothing, and one whose second option a member picked covers only a
+change listed before that answer.
 
 ## A blocked answer
 

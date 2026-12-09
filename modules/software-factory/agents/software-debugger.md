@@ -148,7 +148,8 @@ than as given, as `- <id>: <what changed> Why: <why>`, with the criterion id, su
 or the question id, such as `q4`. What changed and why are one sentence each, of at most 25
 words, for a member: no file name and no id of a question, such as `- q4: The export writes
 JSON, not CSV. Why: The export service writes JSON only.` The run records each item for the
-member, who can undo the change. Leave out "Changed:" when you met each one as given.
+member, who can pick another way in the decisions. Leave out "Changed:" when you met each one
+as given.
 
 Only a fix of a finding has "Reply:", one line that qory posts to the finding as your reply:
 `Reply: fixed: <what changed>` when you changed the code for it, or

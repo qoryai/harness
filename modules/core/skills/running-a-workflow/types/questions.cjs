@@ -64,7 +64,7 @@ function outputs(context, types) {
 // option that has a proposal has an output as about: with an item, the proposal is the new
 // wording of that entry, and with none, the wording of a new entry of the output:
 // writing-questions (SKILL.md:97-105: "the wording of a new entry"), and
-// writing-questions (SKILL.md:216-217, 223: "with a `proposal` in a question about the work").
+// writing-questions (SKILL.md:221-222, 228: "with a `proposal` in a question about the work").
 // For an output, each rule that a module registered for the type of the output, in
 // registry.questionRules, then checks the question, with the context and earlier.
 function aboutCheck(run, which, question, earlier, readable) {
@@ -95,7 +95,8 @@ function aboutCheck(run, which, question, earlier, readable) {
       'work item.');
     return;
   }
-  if (output) {
+  // A record of a change meets no rule of a module: lib/change-records.cjs checks it.
+  if (output && !changeRecords.isRecord(question, readable().changeKinds)) {
     for (const rule of readable().rules.filter((one) => one.type === about.type)) {
       for (const text of rule.check(question, who, { context: run.context, earlier })) {
         run.find(text);
@@ -255,7 +256,7 @@ function questionsCheck(run, files) {
     newQuestion(run, which, question);
     // writing-questions ("Record a change"): a new record of a change has its two options,
     // and what changed and why as one short sentence each, for a member.
-    if (changeRecords.isRecord(question)) {
+    if (changeRecords.isRecord(question, readable().changeKinds)) {
       const { changeKinds, ids } = readable();
       changeRecords.check(run, which, question, list, changeKinds, ids);
     }
@@ -322,7 +323,10 @@ function questionsCheck(run, files) {
       if (typeof text === 'string' && !prefixes) {
         prefixes = require('./points.cjs').registryOf(run.context.plugin).ids;
       }
-      const id = typeof text === 'string' ? bareId(text, { prefixes }) : null;
+      // A record of a change quotes its item in its question, so its texts may name it bare.
+      const except = typeof text === 'string' && isObject(question.about) &&
+        changeRecords.isRecord(question, readable().changeKinds) ? question.about.item : undefined;
+      const id = typeof text === 'string' ? bareId(text, { prefixes, except }) : null;
       if (id) {
         run.find(`Quote the words of ${short(id, 24)} beside it in ${what}.\nThe id ${id} is in ` +
           `${what} of ${which}.`);
@@ -393,8 +397,8 @@ function sameJson(a, b) {
 }
 
 // newQuestion checks the state of a question that the newest questions do not have:
-// writing-questions (SKILL.md:201-202: "adds an `open` question with a `decision`") and
-// writing-questions (SKILL.md:203-204: "adds a decided question whose `decision.run` is not"):
+// writing-questions (SKILL.md:206-207: "adds an `open` question with a `decision`") and
+// writing-questions (SKILL.md:208-209: "adds a decided question whose `decision.run` is not"):
 // open with no decision, or decided with a decision by the run that asked it. A decided
 // question with no decision has its finding in questionsCheck.
 function newQuestion(run, which, question) {
@@ -422,8 +426,8 @@ function newQuestion(run, which, question) {
 function keptQuestion(run, which, earlier, question, number) {
   run.did('kept questions');
   const was = `questions version ${number}`;
-  // writing-questions (SKILL.md:203-204: "or sets an existing question to `decided`") and
-  // writing-questions (SKILL.md:205: "removes, changes or adds a `decision`"): no question that
+  // writing-questions (SKILL.md:208-209: "or sets an existing question to `decided`") and
+  // writing-questions (SKILL.md:210: "removes, changes or adds a `decision`"): no question that
   // exists becomes decided, and its decision stays as it is, or absent.
   if (question.state === 'decided' && earlier.state !== 'decided') {
     run.find(`Keep the state of ${short(which, 24)}, and decide in a new question.\n${was} has ` +
@@ -435,7 +439,7 @@ function keptQuestion(run, which, earlier, question, number) {
     else if (!('decision' in earlier)) what = `${was} has no decision of ${which}.`;
     run.find(`Keep the decision of ${short(which, 24)} as ${was} has it.\n${what}`);
   }
-  // writing-questions (SKILL.md:195-196: "or that has a `decision`, in any state"): a question
+  // writing-questions (SKILL.md:200-201: "or that has a `decision`, in any state"): a question
   // with a decision keeps its question and options.
   if ('decision' in earlier) {
     for (const key of ['question', 'options']) {

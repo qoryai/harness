@@ -740,8 +740,9 @@ const QUOTED_BEFORE = /["\u201c]([^"\u201c\u201d]*)["\u201d]\s*[,:(]?\s*`?$/;
 // null. The words in quotes come right after the id or right before it, and contain a
 // letter. Quotes around the id alone, as in "AC-3", are no words. A link address and a web
 // address count as no text. prefixes are the prefixes of ids that the modules give, as
-// idPatterns reads them. With questions false, the id of a question counts as no id.
-function bareId(text, { prefixes = [], questions = true } = {}) {
+// idPatterns reads them. With questions false, the id of a question counts as no id, and
+// except, an id, counts as no id in any case.
+function bareId(text, { prefixes = [], questions = true, except } = {}) {
   const { item, whole } = idPatterns(prefixes);
   const shown = plain(text).replace(/\b(?:https?|ftp|file):\/\/\S*/gi, ' ');
   const inPaths = paths(shown, whole);
@@ -750,6 +751,7 @@ function bareId(text, { prefixes = [], questions = true } = {}) {
     const id = match[1];
     const question = /^q[0-9]+$/i.test(id);
     if (question && (id.startsWith('Q') || !questions)) continue;
+    if (typeof except === 'string' && id.toLowerCase() === except.toLowerCase()) continue;
     let start = match.index + match[0].length - id.length;
     let end = match.index + match[0].length;
     // The matches come in order, so the paths before this id stay behind.

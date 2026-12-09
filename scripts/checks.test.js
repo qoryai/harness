@@ -3620,19 +3620,35 @@ test('questions: a decided question has 2 to 4 options, none recommended, and it
     /^Set answer.option of q1/);
 });
 
+// The data of the records of a change: the undo option and the kind of an answer of core, and
+// the kinds of a criterion of software-factory.
+const CHANGE_DATA = require(path.join(MODULES, 'core/skills/running-a-workflow/change-records.json'));
+const CHANGE_KINDS = require(path.join(MODULES,
+  'software-factory/skills/running-a-software-workflow/change-kinds.json'));
+const UNDO = CHANGE_DATA.undo;
+const escapeText = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 // record returns a record of a change, as writing-questions "Record a change" lists it: q7,
-// decided by run 2, with what changed and why, then the undo option; change edits it.
+// decided by run 2, an answer met another way, with what changed and why, then the undo
+// option; change edits it.
 function record(change = (one) => one) {
   const what = 'The export runs at night, not on each save.';
   const why = 'A save takes 2 seconds longer with the export.';
   return change({
     id: 'q7', question: 'What changed from the answer "The same hours"?', about: { work_item: true },
-    options: [{ title: what, explanation: why },
-      { title: 'Undo this change', explanation: 'The work goes back to what it was before the change.' }],
+    options: [{ title: what, explanation: why }, { ...UNDO }],
     state: 'decided', asked: { run: 2, at: '2026-10-17T12:00:00Z' },
-    decision: { option: what, reason: why, run: 2, at: '2026-10-17T12:00:00Z' }, follows: ['q1'],
+    decision: { option: what, reason: why, changed: 'answer', run: 2, at: '2026-10-17T12:00:00Z' },
+    follows: ['q1'],
   });
 }
+
+// onCriterion turns a record into one of kind about ac-4, with question as its question.
+const AC4_WORDS = 'Each customer gets a corrected reply';
+const onCriterion = (kind, question = `What changed for AC-4, "${AC4_WORDS}"?`) => (one) => ({
+  ...one, follows: undefined, question,
+  about: { type: 'acceptance-criteria', name: 'main', item: 'ac-4' },
+  decision: { ...one.decision, changed: kind } });
 
 // pushRecord pushes the testdata questions with one more question, made by record and change.
 function pushRecord(change) {
@@ -3643,59 +3659,143 @@ function pushRecord(change) {
   return push(root, 'questions');
 }
 
-test('questions: a record of a change has the change, its reason and the undo option', () => {
+test('questions: a record of a change has its kind, the change, its reason and the undo option', () => {
   passes(pushRecord());
   // A record of a criterion and of a check: about the item, with its words in the question.
-  passes(pushRecord((one) => ({ ...one, follows: undefined, question: 'What changed for AC-4, "Each customer gets a corrected reply"?',
-    about: { type: 'acceptance-criteria', name: 'main', item: 'ac-4' } })));
+  passes(pushRecord(onCriterion('criterion')));
+  passes(pushRecord(onCriterion('check', `What changed in the check of AC-4, "${AC4_WORDS}"?`)));
+  // The kind names its form: a check record asks about the check.
+  fails(pushRecord(onCriterion('check')),
+    /^Write the question of the record q7 as What changed in the check of AC-4, "<words>"\? It is /);
+  // Each record has its kind, and only a record has one.
+  const kinds = 'answer, criterion, check, already_met';
+  fails(pushRecord((one) => ({ ...one, decision: { ...one.decision, changed: undefined } })),
+    new RegExp(`^Set decision\\.changed of the record q7 to the kind of its change\\. It is missing, and the kinds are ${kinds}\\.$`));
+  fails(pushRecord((one) => ({ ...one, decision: { ...one.decision, changed: 'reword' } })),
+    /^Set decision\.changed of the record q7 to the kind of its change\. It is "reword"/);
+  fails(pushRecord((one) => ({ ...one, options: [one.options[0], { title: 'Keep it', explanation: 'Nothing changes.' }] })),
+    /^Write option 2 of the record q7 as its second option, with no other member\./);
+  // A decided question with a kind and no second option is a record that breaks its form.
+  fails(pushRecord((one) => ({ ...one, options: [one.options[0]] })),
+    /^Give the record q7 2 options: the change, then Undo this change\. It has 1\.$/);
   fails(pushRecord((one) => ({ ...one, options: [one.options[0], { ...one.options[1], explanation: 'Undo it.' }] })),
-    /^Write option 2 of the record q7 as the undo option, with no other member\. The undo option has the title "Undo this change" and the explanation "The work goes back to what it was before the change\."\.$/);
-  fails(pushRecord((one) => ({ ...one, options: [...one.options, { title: 'Keep it', explanation: 'Nothing changes.' }] })),
-    /^Give the record q7 2 options: the change, then Undo this change\. It has 3\.$/);
+    new RegExp(`^Write option 2 of the record q7 as its second option, with no other member\\. It has the title "${escapeText(UNDO.title)}" and the explanation "${escapeText(UNDO.explanation)}"\\.$`));
   fails(pushRecord((one) => ({ ...one, decision: { ...one.decision, reason: 'Other words.' } })),
     /^Write the change as option 1 of the record q7, with the reason as its explanation\. The decision picks option 1/);
   fails(pushRecord((one) => ({ ...one, question: 'What changed?' })),
-    /^Write the question of the record q7 as What changed from the answer "<words>"\?\. It is What changed\?\.$/);
+    /^Write the question of the record q7 as What changed from the answer "<words>"\? It is What changed\?\.$/);
   fails(pushRecord((one) => ({ ...one, follows: ['q4'] })),
-    /^List in follows of the record q7 only the answered question it meets\. The change meets that answer another way\.$/);
-  fails(pushRecord((one) => ({ ...one, follows: undefined })),
-    /^Give the record q7 follows, or an about with an item\. follows has the id of the answered question that the change meets another way, and about the output that changed: acceptance-criteria or acceptance-lock\.$/);
+    /^List in follows of the record q7 only the answered question it meets\. A change of the kind answer meets that answer another way\.$/);
+  fails(pushRecord((one) => ({ ...one, about: { type: 'acceptance-criteria', name: 'main' }, follows: undefined,
+    decision: { ...one.decision, changed: 'criterion' } })),
+    /^Set about of the record q7 to an item of acceptance-criteria\. A change of the kind criterion is about the item that changed\.$/);
+  // The words of an answer or a criterion may have double quotes.
+  const quoted = 'The button reads "Save"';
+  passes(pushRecord(onCriterion('criterion', `What changed for AC-4, "${quoted}"?`)));
+  passes(pushRecord((one) => ({ ...one, question: `What changed from the answer "${quoted}"?` })));
+});
+
+test('questions: a record of a change meets no question rule of a module', () => {
+  // An answer about a point of feedback is met another way: the record has the about of the
+  // answered question, and the rule of a question of a point does not read it.
+  const root = fixture();
+  version(root, 'feedback', 1, 'feedback.json', { sources: [{ id: 'an_01', kind: 'answer',
+    text: 'The same hours' }], points: [{ id: 'p1', source: 'an_01', quote: 'The same hours',
+    sort: 'question', change: 'It can mean the hours of today or of the week.',
+    question: 'q1' }] });
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+  data.questions.push(record((one) => ({ ...one,
+    about: { type: 'feedback', name: 'main', item: 'p1' } })));
+  write(root, 'questions.json', data);
+  passes(push(root, 'questions'));
 });
 
 test('questions: what a record of a change says is one short sentence each, for a member', () => {
-  const said = (what, why = 'A save takes 2 seconds longer with the export.') => pushRecord((one) => ({ ...one,
-    options: [{ title: what, explanation: why }, one.options[1]], decision: { ...one.decision, option: what, reason: why } }));
+  const said = (what, why = 'A save takes 2 seconds longer with the export.', kind = (one) => one) =>
+    pushRecord((one) => ({ ...kind(one), options: [{ title: what, explanation: why }, one.options[1]],
+      decision: { ...kind(one).decision, option: what, reason: why } }));
   fails(said(`The export ${many(25)}.`), /^Cut the change in the record q7 to 25 words\. It has 27\.$/);
   fails(said('The export runs at night. It ran on save.'), /^Write the change in the record q7 as one sentence\. It has 2\.$/);
   fails(said('The export runs at night'), /^End the change in the record q7 with a full stop\.$/);
   fails(said('The export in src/export.ts runs at night.'), /^Remove the file name from the change in the record q7\./);
+  fails(said('The export of app/orders/page runs at night.'), /^Remove the file name from the change in the record q7\./);
   fails(said('The export runs at night.', 'The answer to q3 asks for it.'), /^Remove the code from the reason of the record q7\./);
   fails(said('The export runs at night.', 'AC-4 asks for it.'), /^Quote the words of AC-4 beside it in the reason of the record q7\.$/);
-  // A version, a time and a name with a capital are no file names.
+  // A version, a time, a name with a capital, a unit, a short form, a web domain and a word
+  // with an underscore are no file names and no codes.
   passes(said('The export uses Node.js 22.1 at 1.5 seconds per save.'));
+  passes(said('The export runs 24/7 at 90 km/h, i.e. as CSV/JSON on example.com.'));
+  passes(said('The export keeps is_active as it was.'));
+  // A record of a criterion names its own criterion bare: its question quotes the words.
+  passes(said('AC-4 now says "within 2 seconds", not "at once".',
+    'The service answers in about 1 second.', onCriterion('criterion')));
+  fails(said('AC-3 now says "within 2 seconds".', 'The service answers in about 1 second.',
+    onCriterion('criterion')), /^Quote the words of AC-3 beside it in the change in the record q7\.$/);
+});
+
+// Each kind of a record of a change passes qory's questions schema, read from the folder
+// QORY_SOURCE as the report schema is: the schema has decision.changed from qory 1d0e1747 on.
+test('questions: a record of each kind passes the questions schema of qory', () => {
+  const file = path.join(process.env.QORY_SOURCE || '',
+    'contracts/harness/v1/questions.schema.json');
+  if (!process.env.QORY_SOURCE || !fs.existsSync(file)) {
+    throw new Error('Set QORY_SOURCE to a folder with qory\'s contracts at 1d0e1747 or later.\n' +
+      `The test reads ${file}.`);
+  }
+  // lib/schema.cjs reads no keyword such as contains, which this schema has, so the test reads
+  // the members of the question, the decision, the option and the about of the schema: each
+  // member is a property, each required one is there, and each enum holds the value.
+  const defs = JSON.parse(fs.readFileSync(file, 'utf8')).$defs;
+  const members = (value, def, where) => {
+    const out = [];
+    const props = def.properties || {};
+    for (const key of Object.keys(value)) {
+      if (def.additionalProperties === false && !(key in props)) out.push(`${where}.${key}`);
+      const own = props[key];
+      if (own && Array.isArray(own.enum) && !own.enum.includes(value[key])) {
+        out.push(`${where}.${key} = ${value[key]}`);
+      }
+    }
+    for (const key of def.required || []) if (!(key in value)) out.push(`${where} needs ${key}`);
+    return out;
+  };
+  const errors = (one) => [...members(one, defs.question, 'question'),
+    ...members(one.decision, defs.decision, 'decision'),
+    ...one.options.flatMap((option, at) => members(option, defs.option, `option ${at + 1}`))];
+  assert.ok(defs.decision.properties.changed, 'qory\'s schema has decision.changed');
+  const records = [record(), record(onCriterion('criterion')), record(onCriterion('check',
+    `What changed in the check of AC-4, "${AC4_WORDS}"?`))];
+  const met = CHANGE_KINDS.find((one) => one.kind === 'already_met');
+  const words = (text) => text.replace('<ID>', 'AC-4').replace('<words>', AC4_WORDS);
+  records.push(record((one) => ({ ...onCriterion('already_met', words(met.question))(one),
+    options: [{ title: words(met.change), explanation: met.why }, { ...met.second }],
+    decision: { ...one.decision, changed: 'already_met', option: words(met.change),
+      reason: met.why } })));
+  for (const one of records) {
+    assert.deepEqual(errors(JSON.parse(JSON.stringify(one))), [], one.decision.changed);
+  }
+  assert.deepEqual(defs.decision.properties.changed.enum.sort(),
+    ['answer', ...CHANGE_KINDS.map((one) => one.kind)].sort());
 });
 
 test('questions: a record of a criterion already met states the fixed words of its kind', () => {
-  const kinds = require(path.join(MODULES,
-    'software-factory/skills/running-a-software-workflow/change-kinds.json'));
-  const met = kinds.find((one) => one.kind === 'met');
-  const words = 'Each customer gets a corrected reply';
-  const what = met.change.replace('<ID>', 'AC-4').replace('<words>', words);
-  assert.equal(what, `AC-4, "${words}", was already met.`);
-  const metRecord = (option, why) => pushRecord((one) => ({ ...one, follows: undefined,
-    question: `What changed for AC-4, "${words}"?`,
-    about: { type: 'acceptance-criteria', name: 'main', item: 'ac-4' },
-    options: [{ title: option, explanation: why }, one.options[1]],
-    decision: { ...one.decision, option, reason: why } }));
-  // The fixed words pass.
+  const met = CHANGE_KINDS.find((one) => one.kind === 'already_met');
+  const what = met.change.replace('<ID>', 'AC-4').replace('<words>', AC4_WORDS);
+  const question = met.question.replace('<ID>', 'AC-4').replace('<words>', AC4_WORDS);
+  const metRecord = (option, why, second = met.second) => pushRecord((one) => ({
+    ...onCriterion('already_met', question)(one),
+    options: [{ title: option, explanation: why }, { ...second }],
+    decision: { ...one.decision, changed: 'already_met', option, reason: why } }));
+  // The fixed words pass, with the second option of the kind.
   passes(metRecord(what, met.why));
-  // Another reason for the fixed change fails with the fixed reason.
-  const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // The undo option of core is not its second option.
+  fails(metRecord(what, met.why, UNDO), new RegExp('^Write option 2 of the record q7 as its ' +
+    `second option, with no other member\\. It has the title "${escapeText(met.second.title)}"`));
+  // Another reason, or other words, break the fixed words.
   fails(metRecord(what, 'The code did it already.'), new RegExp('^Write the fixed reason of ' +
-    `its change in the record q7\\. It is "${escaped(met.why)}"$`));
-  // Other words are a change of the criterion, which the rules of a sentence check.
+    `the record q7\\. It is "${escapeText(met.why)}"$`));
   fails(metRecord('AC-4 was met before.', met.why),
-    /^Quote the words of AC-4 beside it in the change in the record q7\.$/);
+    /^Write the change of the record q7 in the fixed words of already_met\./);
 });
 
 test('review comments: each id once, and on of an output comment names a version of index.json', () => {

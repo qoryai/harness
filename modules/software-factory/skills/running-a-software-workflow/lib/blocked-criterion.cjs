@@ -36,7 +36,9 @@ const FOLLOWS = /; follows: ([a-z0-9, -]+)$/;
 // An item of the list "Changed:" of an agent's report, with the id of a criterion or of a
 // question (running-a-software-workflow, "A change an agent made"). What changed and why may
 // go on in the lines below it, so the id alone counts.
-const CHANGE = /^- `?([a-z0-9-]{1,32})`?:/;
+const CHANGE = /^- `?([a-z0-9-]{1,32})`?:/i;
+// The kinds of a record of a change of this module, beside the kind of an answer of core.
+const KINDS = require('../change-kinds.json');
 // The text of the run_again point of a failed push: the text of its answer point, as
 // "Points" of running-a-workflow lists, for a blocked criterion ("A blocked criterion" step
 // 3), which quotes the criterion beside its id, and for a blocked answer ("A blocked answer"
@@ -114,9 +116,9 @@ module.exports = (lib) => {
     return out;
   }
 
-  // records returns the questions of root that are records of a change: with the undo option
-  // of core, in any state, since a member may have answered one since. It reads questions.json at the top of root, the draft that the run pushes,
-  // else the newest version in the store.
+  // records returns the questions of root that are records of a change, in any state, as
+  // lib/change-records.cjs of core tells them. It reads questions.json at the top of root,
+  // the draft that the run pushes, else the newest version in the store.
   function records(root) {
     let text = null;
     try {
@@ -135,9 +137,8 @@ module.exports = (lib) => {
     }
     try {
       const data = JSON.parse(text || '{}');
-      return (Array.isArray(data.questions) ? data.questions : []).filter((one) => isObject(one) &&
-        Array.isArray(one.options) &&
-        one.options.some((option) => isObject(option) && option.title === lib.changeUndo));
+      return (Array.isArray(data.questions) ? data.questions : [])
+        .filter((one) => lib.isChangeRecord(one, KINDS));
     } catch {
       return [];
     }
