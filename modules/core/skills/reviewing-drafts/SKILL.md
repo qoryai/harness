@@ -164,9 +164,8 @@ report tables to a separate database. The finding is:
 ## What is no finding
 
 - What a member accepted, also when you judge it otherwise. A member accepted:
-  - a version that a member approved, and each part of it that the draft keeps unchanged:
-    in `index.json` of the artifact folder, a version with an entry of `approvals` whose
-    `automatic` is `false`;
+  - a version that a member approved: in `index.json` of the artifact folder, a version with
+    an entry of `approvals` whose `automatic` is `false`;
   - a finding whose `state` is `accepted`, in the file of `previous_findings` of a review;
   - an escalation that a member accepted: a note of `notes` in the input file with `kind`
     `escalation` and `resolution` `accepted`;
