@@ -2626,6 +2626,108 @@ test('a file tool that writes through a link of a home below the working folder 
       'spec-reviewer.md'), content: 'x' }, 'implementer')), null);
   });
 
+// cacheRun returns a run whose qory pulls from the folder from, a copy of the testdata with no
+// lock, and logs each pull: hook(runtime, input) as stepRun has it, pulls() the number of pulls
+// so far, the write of the check by an agent, and lock(), which adds version 1 of the lock of
+// server to from, as a push of another session would.
+function cacheRun() {
+  const root = next('cache');
+  fs.mkdirSync(path.join(root, path.dirname(CHECK_PATH)), { recursive: true });
+  fs.writeFileSync(path.join(root, CHECK_PATH), CHECK_TEXT);
+  const home = harnessHome();
+  const from = next('cache-server');
+  fs.cpSync(TESTDATA, from, { recursive: true });
+  const log = path.join(next('cache-log'), 'pulls');
+  fs.mkdirSync(path.dirname(log));
+  const env = { ...fakeQory(from, 0, { log }), QORY_HARNESS_HOME: home, CLAUDE_PROJECT_DIR: root };
+  const hook = (runtime, input) => {
+    const ran = childProcess.spawnSync(process.execPath,
+      [path.join(home, 'hooks', `tool-guard-${runtime}.cjs`)],
+      { input: JSON.stringify({ cwd: root, ...input }), env, cwd: root, encoding: 'utf8' });
+    assert.equal(ran.status, 0, ran.stderr);
+    return ran.stdout === '' ? null : JSON.parse(ran.stdout).hookSpecificOutput
+      .permissionDecisionReason;
+  };
+  const pulls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n')
+    .filter(Boolean).length : 0);
+  const write = { tool_name: 'Write', tool_input: { file_path: path.join(root, CHECK_PATH),
+    content: CHECK_TEXT }, tool_use_id: 't-write' };
+  const lock = () => fs.cpSync(server(), from, { recursive: true });
+  return { root, hook, pulls, write, lock, cache: (session) => steps.cacheOf(root, session) };
+}
+
+test('the guard reads the lock once per session, and again while a push may run', () => {
+  const { root, hook, pulls, write, lock, cache } = cacheRun();
+  const who = { session_id: 's-1', agent_id: 'w1', agent_type: 'implementer' };
+  const pre = (input, call) => hook('claude', { ...input, hook_event_name: 'PreToolUse', ...call });
+  assert.equal(pre(who, write), null);
+  assert.equal(pulls(), 1);
+  assert.equal(pre(who, write), null);
+  assert.equal(pre({ session_id: 's-1' }, { tool_name: 'Bash', tool_input: { command: 'ls' } }),
+    null);
+  assert.equal(pulls(), 1);
+  // The cache lies in .qory/build/, outside the folder of the counts.
+  assert.equal(cache('s-1').cache, path.join(root, '.qory', 'build', 'lock-cache', 's-1.json'));
+  assert.deepEqual(JSON.parse(fs.readFileSync(cache('s-1').cache, 'utf8')).lock,
+    { version: null });
+  // Another session reads the lock itself.
+  assert.equal(pre({ ...who, session_id: 's-2' }, write), null);
+  assert.equal(pulls(), 2);
+  // A lock that another session pushes counts after the cache's time.
+  lock();
+  assert.equal(pre(who, write), null);
+  const old = JSON.parse(fs.readFileSync(cache('s-2').cache, 'utf8'));
+  fs.writeFileSync(cache('s-2').cache, JSON.stringify({ ...old, at: 1 }));
+  firstLine(pre({ ...who, session_id: 's-2' }, write), LOCKED_START);
+  // A push of the session holds the cache: the write in its step reads the new lock.
+  const push = { tool_name: 'Bash', tool_input: { command: '/qory/qory artifact push ' +
+    'acceptance-lock /tmp/qory-artifacts/acceptance-lock.json' }, tool_use_id: 't-push' };
+  pre(who, push);
+  assert.equal(fs.existsSync(cache('s-1').cache), false);
+  assert.deepEqual(JSON.parse(fs.readFileSync(cache('s-1').hold, 'utf8')), { agent: 'w1' });
+  const before = pulls();
+  firstLine(pre(who, write), LOCKED_START);
+  firstLine(pre(who, write), LOCKED_START);
+  assert.ok(pulls() >= before + 2);
+  assert.equal(fs.existsSync(cache('s-1').cache), false);
+  // Only the end of the step of the agent that pushed releases the hold.
+  hook('claude', { session_id: 's-1', hook_event_name: 'PostToolBatch', tool_calls: [] });
+  assert.equal(fs.existsSync(cache('s-1').hold), true);
+  hook('claude', { ...who, hook_event_name: 'PostToolBatch',
+    tool_calls: [{ ...push, tool_response: 'ok' }, { ...write, tool_response: 'ok' }] });
+  assert.equal(fs.existsSync(cache('s-1').hold), false);
+  firstLine(pre(who, write), LOCKED_START);
+  assert.equal(JSON.parse(fs.readFileSync(cache('s-1').cache, 'utf8')).lock.number, 1);
+  // The end of the session removes the cache.
+  steps.clear(root, 's-1');
+  assert.equal(fs.existsSync(cache('s-1').cache), false);
+});
+
+test('a call that may push holds the cache of the lock, on Codex too', () => {
+  const { hook, pulls, write, cache } = cacheRun();
+  const who = codexAgent('implementer');
+  const session = who.session_id;
+  const shell = (command) => ({ tool_name: 'Bash', tool_input: { command } });
+  assert.equal(codexStep(hook, who, [write]), null);
+  assert.equal(pulls(), 1);
+  // Reads and a checks.cjs call other than lock push nothing; a command that the guard cannot
+  // read may push.
+  for (const command of ['ls', "grep -rn 'x' src"]) {
+    hook('codex', { ...who, hook_event_name: 'PreToolUse', permission_mode: 'bypassPermissions',
+      ...shell(command) });
+    assert.equal(fs.existsSync(cache(session).hold), false, command);
+  }
+  for (const command of ['node scripts/release.js', "Q=/qory/qory; $Q artifact pu''sh x y",
+    '/qory/qory artifact push spec /tmp/qory-artifacts/spec.md']) {
+    hook('codex', { ...who, hook_event_name: 'PreToolUse', permission_mode: 'bypassPermissions',
+      ...shell(command) });
+    assert.equal(fs.existsSync(cache(session).hold), true, command);
+    // The next model request of the agent ends the step and releases the hold.
+    assert.equal(hook('codex', { ...who, hook_event_name: 'PreModelRequest' }), null);
+    assert.equal(fs.existsSync(cache(session).hold), false, command);
+  }
+});
+
 test('in a linked compose, the step limit and the writes key read the agent file of the source',
   () => {
     const { root, env, hook } = stepRun();
