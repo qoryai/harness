@@ -47,6 +47,12 @@ module.exports = (lib) => {
   const BULLET = /^- (Problem|Approach|Not chosen|Shortcoming): \S/;
   const LABELS = ['Problem', 'Approach', 'Not chosen', 'Shortcoming'];
   const CLAIM = /^- (Problem|Approach|Shortcoming): /;
+  // The text in parentheses right after the path of a file line, such as "(new)", and the words
+  // that each status of the record allows, the first one in a finding. A rename with a change
+  // is moved and changed.
+  const WORD = /^- `[^`]+` \(([^)]*)\)/;
+  const STATUS_WORDS = { A: ['new'], M: ['changed'], D: ['deleted'], R: ['moved', 'changed'] };
+  const ALL_WORDS = ['new', 'changed', 'deleted', 'moved'];
 
   // text returns the trimmed lines of list that are not blank and not in a code block.
   const text = (list) => list.filter((line) => !line.fenced).map((line) => line.text.trim())
@@ -160,7 +166,8 @@ module.exports = (lib) => {
     }
   }
 
-  // group checks one group of ## Changes, and returns the paths of its file lines.
+  // group checks one group of ## Changes, and returns its file lines, each { path, word }, with
+  // the text in parentheses in lower case, or null when the line has none.
   function group(run, part, name) {
     const files = [];
     const prose = [];
@@ -174,11 +181,16 @@ module.exports = (lib) => {
       }
       const file = /^- `([^`]+)`/.exec(trimmed);
       if (file && !/^\s/.test(line.text)) {
-        files.push(file[1]);
+        const word = WORD.exec(trimmed);
+        files.push({ path: file[1], word: word ? word[1].toLowerCase() : null });
+        if (word && !ALL_WORDS.includes(word[1].toLowerCase())) {
+          run.find(`Write new, changed, deleted or moved after ${quote(brief(file[1], 34))} in ` +
+            `${FILE}.\nThe text in parentheses is (${brief(word[1], 40)}).`);
+        }
         open = true;
       } else if (/^\s+\S/.test(line.text) && open) {
         run.find(`Put each file of ${name} of ${FILE} on one line.\nThe line after ` +
-          `${quote(brief(files.at(-1), 40))} goes on: ${short(trimmed, 60)}.`);
+          `${quote(brief(files.at(-1).path, 40))} goes on: ${short(trimmed, 60)}.`);
       } else if (/^[-*+]\s/.test(trimmed)) {
         run.find(`Start each file line of ${name} with its path in ` +
           `backticks.\nThe line is ${short(trimmed, 60)}.`);
@@ -194,12 +206,14 @@ module.exports = (lib) => {
     return files;
   }
 
-  // changes checks ## Changes, and returns { groups, listed, diagrams }: the number of numbered
-  // groups, for each path the titles of the groups that list it, and the number of blocks.
+  // changes checks ## Changes, and returns { groups, listed, words, diagrams }: the number of
+  // numbered groups, for each path the titles of the groups that list it and the word of its
+  // line, and the number of blocks.
   function changes(run, part) {
     run.did('groups');
     const found = sections(part.lines, 3);
     const listed = new Map();
+    const marks = new Map();
     let numbered = 0;
     let diagrams = 0;
     if (found[0].lines.some((line) => !blank(line))) {
@@ -217,7 +231,8 @@ module.exports = (lib) => {
       }
       if (match) numbered += 1;
       for (const file of group(run, one, name)) {
-        listed.set(file, [...(listed.get(file) || []), one.title]);
+        listed.set(file.path, [...(listed.get(file.path) || []), one.title]);
+        marks.set(file.path, file.word);
       }
       for (const block of blocks(one.lines)) {
         // A block that is no Mermaid diagram is a finding of diagram(), and no diagram.
@@ -232,7 +247,7 @@ module.exports = (lib) => {
     if (numbered > MAX_GROUPS) {
       run.find(`Cut ## Changes of ${FILE} to ${MAX_GROUPS} groups: it has ${numbered}.`);
     }
-    return { groups: numbered, listed, diagrams };
+    return { groups: numbered, listed, words: marks, diagrams };
   }
 
   // strays finds a block outside ## Changes, and the diagrams of the file over the limit.
@@ -366,8 +381,9 @@ module.exports = (lib) => {
   }
 
   // fileList checks that each changed file of the record is in exactly one group, and no other
-  // file is, with the moved and generated files under Other changes, and that a change under
-  // SHORT_CHANGE lines has one group.
+  // file is, with the moved and generated files under Other changes, that the word of each file
+  // line fits the status of the file, and that a change under SHORT_CHANGE lines has one group.
+  // What the line says changed is left to the reviewer.
   function fileList(run, record, found) {
     run.did('file list');
     for (const one of record.files) {
@@ -382,6 +398,17 @@ module.exports = (lib) => {
         groups[0] !== OTHER) {
         run.find(`Put ${name} under ### ${OTHER} of ${FILE}.\nIt is ` +
           `${one.generated ? 'generated' : 'moved with no change'}.`);
+      }
+      // A word that is none of the four is a finding of group(), and a status that the record
+      // does not know is no finding.
+      const word = found.words.get(one.path);
+      const whole = one.status === 'R' && one.similarity === 100;
+      const allowed = whole ? ['moved']
+        : Object.hasOwn(STATUS_WORDS, one.status) && STATUS_WORDS[one.status];
+      if (groups.length === 1 && allowed && ALL_WORDS.includes(word) && !allowed.includes(word)) {
+        run.find(`Write (${allowed[0]}) after ${quote(brief(one.path, 40))} in ${FILE}.\n` +
+          `The line has (${word}), and ${CHANGED} lists the file as ${allowed[0]}` +
+          `${whole ? ' with no change' : ''}.`);
       }
     }
     const known = new Set(record.files.map((one) => one.path));

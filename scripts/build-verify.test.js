@@ -4877,9 +4877,10 @@ function exampleFolder() {
   fs.mkdirSync(path.join(folder, '.reports'), { recursive: true });
   write(folder, '.reports/changed-files.json', { base: C1, head: EXAMPLE_COMMIT,
     changed_lines: 212,
-    files: ['lib/invoices/export.ex', 'test/invoices/export_test.exs',
-      'lib/web/invoice_controller.ex', 'lib/web/invoices_page.ex', 'priv/gettext/default.pot']
-      .map((name) => fileOf(name)) });
+    files: [...['lib/invoices/export.ex', 'test/invoices/export_test.exs']
+      .map((name) => fileOf(name, { status: 'A' })),
+    ...['lib/web/invoice_controller.ex', 'lib/web/invoices_page.ex', 'priv/gettext/default.pot']
+      .map((name) => fileOf(name))] });
   return folder;
 }
 
@@ -5067,6 +5068,60 @@ test('walkthrough: each changed file is in one group, and no other file is', () 
     '### Other changes\n- `logo.png`: new.\n- `old/file.ts`: deleted.'))), 'walkthrough');
   fails(check(more, 'walkthrough', walkthroughFile(WALKTHROUGH)),
     /^Add "logo\.png" to a group of ## Changes of walkthrough\.md\.$/);
+});
+
+test('walkthrough: the word in parentheses of a file line fits the change', () => {
+  const line = '- `replies/delayed-order.md` (changed):';
+  const word = (text) => doneWith((md) => md.replace(line, line.replace('(changed)', text)));
+  for (const mode of [check, push]) {
+    fails(mode(withList(), 'walkthrough', word('(new)')),
+      /^Write \(changed\) after "replies\/delayed-order\.md" in walkthrough\.md\. The line has \(new\), and \.reports\/changed-files\.json lists the file as changed\.$/);
+    fails(mode(withList(), 'walkthrough', word('(added)')),
+      /^Write new, changed, deleted or moved after "replies\/delayed-order\.md" in walkthrough\.md\. The text in parentheses is \(added\)\.$/);
+  }
+  passes(check(withList(), 'walkthrough', word('(Changed)')), 'walkthrough');
+  // Only one of the four words stands in the parentheses, whatever follows them.
+  for (const text of ['(new file)', '(changed, moved)', '()']) {
+    fails(check(withList(), 'walkthrough', word(text)),
+      /^Write new, changed, deleted or moved after "replies\/delayed-order\.md" in walkthrough\.md\./);
+  }
+  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
+    '`replies/delayed-order.md` (changed): the hours and the closed day.', '`replies/delayed-order.md` (new).'))),
+  /^Write \(changed\) after "replies\/delayed-order\.md" in walkthrough\.md\./);
+  passes(check(withList(), 'walkthrough', doneWith((md) => md.replace(
+    '`replies/delayed-order.md` (changed): the hours and the closed day.', '`replies/delayed-order.md` (changed).'))),
+  'walkthrough');
+  // A long path is cut, so that the first line keeps to 100 characters.
+  const long = `src/${'deep/'.repeat(14)}reply.md`;
+  const far = withList((doc) => { doc.files[0].path = long; });
+  const at = (text) => doneWith((md) => md.replace(line, line.replace('(changed)', text))
+    .replaceAll('replies/delayed-order.md', long));
+  fails(check(far, 'walkthrough', at('(new)')), /^Write \(changed\) after "src\/deep\/.*\.\.\..*reply\.md" in /);
+  fails(check(far, 'walkthrough', at('(added)')),
+    /^Write new, changed, deleted or moved after "src\/deep\/.*\.\.\..*reply\.md" in /);
+  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
+    '- `jobs/corrected-reply.ts` (new):', '- `jobs/corrected-reply.ts` (changed):'))),
+  /^Write \(new\) after "jobs\/corrected-reply\.ts" in walkthrough\.md\. The line has \(changed\), and \.reports\/changed-files\.json lists the file as new\.$/);
+  // A deleted file is deleted, and a moved file with a change is moved or changed.
+  const more = (similarity) => withList((doc) => {
+    doc.files.push(fileOf('old/file.ts', { status: 'D', added: 0, deleted: 9 }),
+      fileOf('new/place.ts', { status: 'R', old_path: 'old/place.ts', similarity }));
+  });
+  const lines = (gone, moved) => doneWith((md) => md.replace('### Other changes',
+    `### Other changes\n- \`old/file.ts\` (${gone}): gone.\n- \`new/place.ts\` (${moved}): moved.`));
+  for (const moved of ['moved', 'changed']) {
+    passes(check(more(97), 'walkthrough', lines('deleted', moved)), 'walkthrough');
+  }
+  passes(check(more(100), 'walkthrough', lines('deleted', 'moved')), 'walkthrough');
+  fails(check(more(100), 'walkthrough', lines('deleted', 'changed')),
+    /^Write \(moved\) after "new\/place\.ts" in walkthrough\.md\. The line has \(changed\), and \.reports\/changed-files\.json lists the file as moved with no change\.$/);
+  fails(check(more(97), 'walkthrough', lines('changed', 'moved')),
+    /^Write \(deleted\) after "old\/file\.ts" in walkthrough\.md\. The line has \(changed\), and \.reports\/changed-files\.json lists the file as deleted\.$/);
+  // With no list of changed files, a push checks the four words only.
+  const none = inVerify();
+  fs.rmSync(path.join(none, '.reports', 'changed-files.json'));
+  passes(push(none, 'walkthrough', word('(new)')), 'walkthrough');
+  fails(push(none, 'walkthrough', word('(added)')), /^Write new, changed, deleted or moved after "replies\/delayed-order\.md" in /);
 });
 
 test('walkthrough: a moved or generated file is under Other changes', () => {
