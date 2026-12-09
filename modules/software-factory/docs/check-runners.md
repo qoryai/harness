@@ -107,7 +107,7 @@ The sessions it checks:
 - With no `inputs.json`, in another stage, or with a stack of core alone, it finds
   nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:227-238`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:228-241`).
 
 The changes that count:
 

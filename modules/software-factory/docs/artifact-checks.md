@@ -17,7 +17,7 @@ version in `index.json`, the check compares the script with no scenario
 `skills/running-a-software-workflow/types/demo-script.cjs`:
 
 - the schema of the script (`:77`, and
-  `skills/running-a-software-workflow/lib/build.cjs:50-56`);
+  `skills/running-a-software-workflow/lib/build.cjs:57-63`);
 - the file name, which must match the scenario (`:80-83`);
 - the waits (`:84-85`);
 - the build ledger (`:91-92`).
