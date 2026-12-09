@@ -170,9 +170,12 @@ run whose input file has no `target`.
    command and the format of each check from the targeted row of its path. Its last line has
    the number of the version that the push stored. A lock of the criteria version that the
    newest lock locks passes as a new lock of that version: the run locks its checks again by
-   itself. When it exits with 1, do as "Locked files" lists: give the writer every line that
-   does not start with "Ask a member", "Ask a question", "Push again", "Fix the setup" or
-   "Keep acceptance-lock version", at most twice, then do steps 5 to 8 again. With no start
+   itself. A lock that changes a check needs the check review of the draft first: a line
+   that starts with "Start check-reviewer" or "Fix the blocking findings" sends the run to
+   step 6, and starts no writer. When it exits with 1 otherwise, do as "Locked files" lists:
+   give the writer every line that does not start with "Ask a member", "Ask a question",
+   "Push again", "Fix the setup" or "Keep acceptance-lock version", at most twice, then do
+   steps 5 to 8 again. With no start
    of the reviewer left, start no writer, and end as "Failures" lists. A line that starts
    with "Write the check of <criterion> again" is about a kept check that proves nothing with
    the build plan's new command: the writer writes that check again, and `lock` lets the

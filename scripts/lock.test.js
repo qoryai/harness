@@ -3074,9 +3074,11 @@ const MANIFEST = 'Lock the draft again with checks.cjs lock: its step_manifest i
 
 // keptRefused runs the check and the push of doc on make: the check refuses it with lines and
 // the last line, and the push has no finding on the kept check.
-// shortcut: the push check cannot read the causes of the run, which are records of the
-// session, so it lets a changed check of an unchanged criterion through (keptFiles of
-// types/acceptance-lock.cjs); lock checks the draft first.
+// The push check does not hold kept checks: it cannot read the causes of the run, which are
+// records of the session, so it lets a changed check of an unchanged criterion through
+// (keptFiles of types/acceptance-lock.cjs). qory lets only a session of
+// write-acceptance-checks push a lock (qory cmd/withheld.go:60-86), and there lock checks the
+// draft first and needs its check review.
 function keptRefused(make, doc, lines) {
   const [checked, pushedOne] = both(make, doc);
   assert.equal(checked.status, 1, checked.out);

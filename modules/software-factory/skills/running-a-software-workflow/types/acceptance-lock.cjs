@@ -818,10 +818,11 @@ module.exports = (lib) => {
   // (lib/rewrites.cjs), and a locked support file keeps its hash, so a changed support file
   // gets a new path. The lock pushed again is the newest lock, and a push whose store lacks
   // the newest lock gets a finding: the check fails closed.
-  // shortcut: a push has no record of the run's cause, so it lets a changed check of a
-  // criterion that did not change through; in a run, only lock pushes the lock, and lock
-  // checks the draft against the records first (qory's rules of the session that writes the
-  // locked checks). Replace it when the lock or the push has the cause.
+  // A push does not hold kept checks: it has no record of the run's cause, so it lets a
+  // changed check of a criterion that did not change through. qory lets only a session of
+  // write-acceptance-checks push a lock (qory cmd/withheld.go:60-86), and there lock checks
+  // the draft against the records first and needs the check review of each changed check
+  // (unreviewed).
   // shortcut: a lock links no support file to a criterion, so every support file of the newest
   // lock stays listed while the new lock keeps a check of an unchanged criterion; replace it
   // when a lock links a support file to its criteria.
