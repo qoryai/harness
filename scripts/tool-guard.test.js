@@ -7388,6 +7388,8 @@ test('a reviewer of a step writes only its report, named by a SHA-256', () => {
 
 // The first line of the deny of a write of a report file that is not the agent's own.
 const REPORT_KEPT = 'Write only your own report file, .reports/<your name>-<n>.md, with Write.';
+// The first line of the deny of a write of the main session over a report file.
+const REPORT_COPY = 'Check the report file that the agent wrote, and write no copy over it.';
 // The first line of the deny of another write of an agent whose writes key lists no file.
 const REPORT_ONLY = 'Write only your report file, .reports/<your name>-<n>.md, with Write.';
 
@@ -7407,7 +7409,7 @@ function reportSetup() {
   return setup;
 }
 
-test('each agent writes its own report file in .reports, and no other call writes one', () => {
+test('each agent writes its own report file, the session copies one that it did not write', () => {
   const { runFolder, call } = reportSetup();
   const reports = path.join(runFolder, '.reports');
   // A reviewer, an agent whose writes key lists no file, and a writer.
@@ -7453,13 +7455,25 @@ test('each agent writes its own report file in .reports, and no other call write
     'Run only read commands, such as cat or ls, and write your report file with Write.');
   assert.equal(call(writeAs(path.join(runFolder, 'questions.json'), 'harness:questions-writer')),
     null);
-  // The main session, an agent of the working folder with that name, and an agent with no
-  // name write no report file.
+  // An agent of the working folder with that name, and an agent with no name, write no
+  // report file.
   const file = path.join(reports, 'spec-reviewer-5.md');
-  for (const input of [claude('Write', { file_path: file, content: 'clean\n' }),
-    codex('apply_patch', { command: add(file) }), writeAs(file, 'spec-reviewer'),
-    writeAs(file, 'harness:Spec-Reviewer')]) {
+  for (const input of [writeAs(file, 'spec-reviewer'), writeAs(file, 'harness:Spec-Reviewer')]) {
     firstLine(call(input), REPORT_KEPT);
+  }
+  // The main session copies a report that its agent did not write, and writes none over the
+  // file of the agent, none with Edit, and none through a link.
+  const session = (target) => [claude('Write', { file_path: target, content: 'clean\n' }),
+    codex('apply_patch', { command: add(target) })];
+  for (const input of session(file)) assert.equal(call(input), null);
+  for (const input of session(path.join(reports, 'spec-reviewer-1.md'))) {
+    firstLine(call(input), REPORT_COPY);
+  }
+  firstLine(call(claude('Edit', { file_path: path.join(reports, 'spec-reviewer-6.md'),
+    old_string: 'c', new_string: 'd' })), REPORT_COPY);
+  fs.symlinkSync(path.join(next('report-copy')), path.join(reports, 'spec-reviewer-7.md'));
+  for (const input of session(path.join(reports, 'spec-reviewer-7.md'))) {
+    firstLine(call(input), REPORT_COPY);
   }
   // A shell command reaches .reports/ only as the checks script.
   firstLine(call(bashAs(`echo clean > ${file}`, 'harness:spec-reviewer')), 'Name .reports/');

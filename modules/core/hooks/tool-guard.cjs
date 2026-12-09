@@ -37,12 +37,14 @@
 //   of the artifact folder, or that can write there with a word that reaches it;
 // - outside the sessions of qory.review, qory.review_session and qory.hook_session, a write of
 //   a report file, <artifacts>/.reports/<agent>-<n>.md, as the call names it or after links,
-//   but one: a Write or an apply_patch of reportPatch's form by an agent of its own report
-//   file, with the agent's name as reportName reads it, as ownReport reads the call. That
-//   write passes the writes key, the rule of STEP_REVIEWERS and the deny of the write tools to
-//   an agent whose type ends in -reviewer. So the main session writes no report and no agent
-//   writes the report of another, and the report check of checks.cjs reads the bytes that the
-//   agent wrote;
+//   but two: a Write or an apply_patch of reportPatch's form by an agent of its own report
+//   file, with the agent's name as reportName reads it, as ownReport reads the call, and such a
+//   write by the main session of a report file that does not exist, its copy of a report that
+//   the agent returned and did not write, as reportCopy reads the call. The agent's write
+//   passes the writes key, the rule of STEP_REVIEWERS and the deny of the write tools to an
+//   agent whose type ends in -reviewer. So no agent writes the report of another, the main
+//   session writes no report over the file of its agent, and the report check of checks.cjs
+//   reads the bytes that the agent wrote, or the session's copy where the agent wrote none;
 // - in the session of a hook's agent, when inputs.json has the member qory.hook_session, the
 //   rules of a reviewer session, with qory.hook_session.report as the one path that the main
 //   session writes. These rules apply in place of those of qory.review and
@@ -2677,12 +2679,14 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   // The sessions of a review and of a reviewer have their rules for reports instead.
   const reporting = call.kind === 'write' && !session && !reviewing;
   const own = agent && reporting && ownReport({ call, input, env, runtime, cwd, artifacts, fold });
+  // The main session copies a report that its agent returned and did not write.
+  const copy = !agent && reporting && reportCopy({ call, input, cwd, artifacts, fold });
   // No other call writes a report file, so the report check reads the bytes of its agent. A
   // path as written counts too, so a link at the place of a report file is no way around.
-  const reported = reporting && !own ? reportFileOf([...paths,
+  const reported = reporting && !own && !copy ? reportFileOf([...paths,
     ...call.paths.map((one) => path.resolve(joined(cwd, one)))], [artifacts,
     path.join(root, '.qory', 'artifacts')], fold) : null;
-  if (reported) return `${REPORT_KEPT}The call writes ${reported}.`;
+  if (reported) return `${agent ? REPORT_KEPT : REPORT_COPY}The call writes ${reported}.`;
   // An agent whose file has a writes key writes those files of the artifact folder only.
   const scope = agent && !own ? scopeOf(input, runtime, env, root) : null;
   if (scope !== null) {
@@ -4293,8 +4297,11 @@ function stepReport({ call, input, env, runtime, start, runFolder }) {
 // read this file.
 const AGENT_REPORT = /^([a-z0-9][a-z0-9-]*)-([0-9]{1,9})\.md$/;
 const REPORT_KEPT = 'Write only your own report file, .reports/<your name>-<n>.md, with Write.\n' +
-  'Only its agent writes a report file, with Write or with an apply_patch that adds it; the ' +
-  'main session and other agents write none. ';
+  'Only its agent writes a report file, with Write or with an apply_patch that adds it; other ' +
+  'agents write none. ';
+const REPORT_COPY = 'Check the report file that the agent wrote, and write no copy over it.\n' +
+  'The main session writes a report file only when it does not exist, with Write or with an ' +
+  'apply_patch that adds it. ';
 
 // ownReport reports whether call is the write of the report file of its agent:
 // <artifacts>/.reports/<name>-<n>.md, with name as reportName reads it, by a Write with one
@@ -4310,6 +4317,17 @@ function ownReport({ call, input, env, runtime, cwd, artifacts, fold }) {
   if (above.unsure || fold(above.real) !== fold(path.join(artifacts, '.reports'))) return false;
   const stat = disk.lstat(path.join(above.real, path.basename(given)));
   return !stat || (stat.isFile() && stat.nlink === 1);
+}
+
+// reportCopy reports whether call, of the main session, writes a report file that does not
+// exist: <artifacts>/.reports/<agent>-<n>.md by a Write with one path or an apply_patch of
+// reportPatch's form, through no link. fold compares the paths.
+function reportCopy({ call, input, cwd, artifacts, fold }) {
+  const given = reportPath(call, input, cwd);
+  if (given === null || !artifacts || !AGENT_REPORT.test(path.basename(given))) return false;
+  const above = walkPath(path.dirname(given));
+  if (above.unsure || fold(above.real) !== fold(path.join(artifacts, '.reports'))) return false;
+  return !disk.lstat(path.join(above.real, path.basename(given)));
 }
 
 // reportFileOf returns the first of paths, the paths that a call writes, real or as written,
