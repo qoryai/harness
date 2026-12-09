@@ -3295,7 +3295,7 @@ test('ledger: step begin of the checks records the criteria of the open findings
   const w = work();
   const call = resumed(w);
   const open = path.join(pluginHome(PLUGIN), 'open-findings.json');
-  const record = path.join(call.artifacts, '.reports', 'rewrites', '0', 'input.json');
+  const record = path.join(call.artifacts, '.reports', 'rewrites', call.run, '0', 'input.json');
   try {
     // qory writes the open findings beside inputs.json; a finding of Verify names AC-4, and a
     // review finding ac-2 in its fix.
@@ -3308,7 +3308,8 @@ test('ledger: step begin of the checks records the criteria of the open findings
     assert.equal(fs.existsSync(record), false);
     const session = resumed(w);
     assert.equal(session('step', 'begin', 'checks', 'implement-changes', ...w.inputs).status, 0);
-    const caused = path.join(session.artifacts, '.reports', 'rewrites', '0', 'input.json');
+    const caused = path.join(session.artifacts, '.reports', 'rewrites', session.run, '0',
+      'input.json');
     assert.deepEqual(JSON.parse(fs.readFileSync(caused, 'utf8')), ['ac-2', 'ac-4']);
   } finally {
     fs.rmSync(open, { force: true });
@@ -3331,23 +3332,43 @@ test('ledger: the causes of a run add up, and read the run_again points of a req
   const root = fresh('causes');
   const index = (stage) => fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify({
     artifacts: [{ type: 'verdict', versions: [{ id: 'av_v2', stage_id: stage }] }] }));
+  const env = { QORY_RUN_ID: 'run-a' };
   // The verdict of another stage is no cause.
   index('st_verify');
-  rewrites.recordInput({ env: {} }, root, null);
-  assert.deepEqual([...rewrites.causes(root, {})], []);
+  rewrites.recordInput({ env }, root, null);
+  assert.deepEqual([...rewrites.causes(root, env)], []);
   index('st_build');
-  rewrites.recordInput({ env: {} }, root, null);
-  assert.deepEqual([...rewrites.causes(root, {})], ['ac-3']);
+  // A verdict that is not changes-requested is no cause, though its point is run_again.
+  item.verdict.verdict = 'passed';
+  rewrites.recordInput({ env }, root, null);
+  assert.deepEqual([...rewrites.causes(root, env)], []);
+  item.verdict.verdict = 'changes-requested';
+  rewrites.recordInput({ env }, root, null);
+  assert.deepEqual([...rewrites.causes(root, env)], ['ac-3']);
+  assert.equal(rewrites.checking(root, env), true);
   // A later record adds its criteria and keeps the ones before; an empty one keeps them all.
-  rewrites.record(root, {}, 'input', ['ac-1']);
-  rewrites.record(root, {}, 'input', []);
-  rewrites.record(root, {}, 'lock', ['AC-7']);
-  assert.deepEqual([...rewrites.causes(root, {})].sort(), ['ac-1', 'ac-3', 'ac-7']);
-  // A record binds only its session; outside the wall of a run, no verdict is read.
-  assert.deepEqual([...rewrites.causes(root, { QORY_SESSION: '2' })], []);
+  rewrites.record(root, env, 'input', ['ac-1']);
+  rewrites.record(root, env, 'input', []);
+  rewrites.record(root, env, 'lock', ['AC-7']);
+  assert.deepEqual([...rewrites.causes(root, env)].sort(), ['ac-1', 'ac-3', 'ac-7']);
+  // A record binds only its run and its session: qory numbers the sessions of each run from
+  // 1, and the artifact folder of a later run can hold the records of an earlier one.
+  assert.deepEqual([...rewrites.causes(root, { ...env, QORY_SESSION: '2' })], []);
+  const later = { QORY_RUN_ID: 'run-b' };
+  assert.deepEqual([...rewrites.causes(root, later)], []);
+  assert.equal(rewrites.checking(root, later), false);
+  // With no run id, or one that names no folder, no cause is recorded and none counts.
+  for (const none of [{}, { QORY_RUN_ID: '' }, { QORY_RUN_ID: '../run-a' }]) {
+    rewrites.recordInput({ env: none }, root, null);
+    rewrites.record(root, none, 'lock', ['ac-9']);
+    assert.deepEqual([...rewrites.causes(root, none)], []);
+    assert.equal(rewrites.checking(root, none), false);
+  }
+  assert.deepEqual(fs.readdirSync(path.join(root, '.reports', 'rewrites')), ['run-a']);
+  // Outside the wall of a run, no verdict is read.
   const unwalled = require(path.join(MODULES,
     'software-factory/skills/running-a-software-workflow/lib/rewrites.cjs'))({ ...fake,
     walled: () => false });
-  unwalled.recordInput({ env: { QORY_SESSION: '3' } }, root, null);
-  assert.deepEqual([...unwalled.causes(root, { QORY_SESSION: '3' })], []);
+  unwalled.recordInput({ env: { ...env, QORY_SESSION: '3' } }, root, null);
+  assert.deepEqual([...unwalled.causes(root, { ...env, QORY_SESSION: '3' })], []);
 });

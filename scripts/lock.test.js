@@ -273,7 +273,23 @@ exit 9
 // locks here is no commit of their checkout, and the install row of pnpm makes the lock list
 // the files of that commit. deps.install may also be a list of [name, folder] of more modules,
 // which the home links for this call only.
+// REVIEW is the first line of lock for a draft that changes a check with no clear report of
+// check-reviewer.
+const REVIEW = 'Start check-reviewer on acceptance-lock.json, then lock again.';
+
+// call runs the checks script with argv and deps. A lock that asks for the check review gets
+// a clear report of check-reviewer and runs again, as a session does after its review, unless
+// deps.review is false.
 function call(deps, argv) {
+  const first = callOnce(deps, argv);
+  if (argv[0] !== 'lock' || deps.review === false || first.lines[0] !== REVIEW) return first;
+  const report = /The report of this file is (\S+)\./.exec(first.out);
+  const root = deps.artifacts ? deps.artifacts[0] : path.dirname(argv[1]);
+  writeJson(path.join(root, report[1]), { reviewer: 'check-reviewer', findings: [] });
+  return callOnce(deps, argv);
+}
+
+function callOnce(deps, argv) {
   let out = '';
   let err = '';
   const first = watch();
@@ -314,12 +330,13 @@ function call(deps, argv) {
 // lock writes draft to the artifact folder root and runs lock on it in the working folder work.
 // In a run, lock gets --inputs with the inputs.json of the harness home, as the skill gives it.
 // With install, the home has the module pnpm, and the modules of a list, as call says.
-function lock(root, work, draft, qory = fakeQory(), install = false) {
+// With review false, no report of check-reviewer is written for it (call).
+function lock(root, work, draft, qory = fakeQory(), install = false, review = true) {
   const file = path.join(root, 'acceptance-lock.json');
   writeJson(file, draft);
   const home = qory.env.QORY_HARNESS_HOME && path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json');
   const inputs = home && fs.existsSync(home) ? ['--inputs', home] : [];
-  const result = call({ cwd: work, artifacts: [root], env: qory.env, install },
+  const result = call({ cwd: work, artifacts: [root], env: qory.env, install, review },
     ['lock', file, ...inputs]);
   return { ...result, file, calls: qory.calls() };
 }
@@ -348,6 +365,52 @@ test('lock fills the SHA-256 of each listed file, checks the draft and pushes it
   assert.equal(result.lines.at(-1),
     'Locked 2 files in acceptance-lock: Stored acceptance-lock version 1.');
 });
+
+test('lock pushes a changed check only with a clear report of check-reviewer for the draft', () => {
+  // Catches: a lock that pushes a new or changed check that no review judged, as after a
+  // crash before the review, or a session that locks before the review ends; and a report of
+  // another draft, or with a blocking finding, taken as clear.
+  const root = artifacts();
+  const work = working();
+  const none = lock(root, work, DRAFT, fakeQory(), false, false);
+  exitsWith(none, 1);
+  assert.equal(none.lines[0], REVIEW);
+  const at = /The report of this file is (\S+)\./.exec(none.out)[1];
+  assert.match(at, /^\.step-reports\/check-reviewer\/[0-9a-f]{64}\.json$/);
+  assert.equal(none.lines.at(-1), 'Locked nothing: 1 finding on the draft.');
+  // Nothing is pushed, so a session that ends here leaves no lock that no review judged.
+  assert.deepEqual(none.calls, []);
+  assert.deepEqual(readJson(none.file), DRAFT);
+  const blocking = { severity: 'blocking', quote: 'The check.', problem: 'It checks nothing.',
+    fix: 'It checks the reply.', proof: 'failing input: "order-12".',
+    point: 'The check passes without the change.' };
+  writeJson(path.join(root, at), { reviewer: 'check-reviewer', findings: [blocking] });
+  const refused = lock(root, work, DRAFT, fakeQory(), false, false);
+  exitsWith(refused, 1);
+  assert.deepEqual(refused.lines.slice(0, 3), ['Fix the blocking findings on ' +
+    'acceptance-lock.json, then start check-reviewer again.', '  1 blocking finding in the ' +
+    'report, such as: The check passes without the change.',
+  `  The report of this file is ${at}.`]);
+  assert.deepEqual(refused.calls, []);
+  // A report of another draft does not count.
+  const other = clone(DRAFT);
+  other.checks[0].failed_with = 2;
+  writeJson(path.join(root, at), { reviewer: 'check-reviewer', findings: [] });
+  const changed = lock(root, work, other, fakeQory(), false, false);
+  exitsWith(changed, 1);
+  assert.equal(changed.lines[0], REVIEW);
+  const passed = lock(root, work, DRAFT, fakeQory(), false, false);
+  exitsWith(passed, 0);
+  assert.deepEqual(passed.calls, [`artifact push acceptance-lock ${passed.file}`]);
+});
+
+// runQory returns fakeQory with QORY_RUN_ID set and no run in the harness home: the run id
+// that keys the records of the causes of a run (lib/rewrites.cjs).
+function runQory() {
+  const qory = fakeQory();
+  qory.env.QORY_RUN_ID = 'run-1';
+  return qory;
+}
 
 // plansUpTo adds the build-plan versions after the newest one of root up to newest to its
 // index.json, with the file of each and its SHA-256, so that newest is the version that a pull
@@ -2026,13 +2089,13 @@ test('lock refuses a locked check that a session before the run changed at the s
   };
   const caused = () => {
     const root = stored(artifacts(), 1, LOCK, { at: LOCKED });
-    writeJson(path.join(root, '.reports', 'rewrites', '0', 'input.json'), ['ac-4']);
+    writeJson(path.join(root, '.reports', 'rewrites', 'run-1', '0', 'input.json'), ['ac-4']);
     return root;
   };
   const restore = `Restore "${CHECK_PATH}" as acceptance-lock version 1 locks it.`;
   const changed = working();
   const result = lock(caused(), changed, { ...clone(DRAFT),
-    start_commit: startAt(changed, 'changed before the run') });
+    start_commit: startAt(changed, 'changed before the run') }, runQory());
   exitsWith(result, 1);
   assert.deepEqual(result.lines.slice(0, 2), [restore, '  The start commit has other bytes of ' +
     'the check of ac-4: a session before this run changed it, and only the writer of the ' +
@@ -2042,7 +2105,7 @@ test('lock refuses a locked check that a session before the run changed at the s
   const same = working();
   const start = startAt(same, CHECK_TEXT);
   writeJson(path.join(same, CHECK_PATH), 'written again by the writer');
-  const written = lock(caused(), same, { ...clone(DRAFT), start_commit: start });
+  const written = lock(caused(), same, { ...clone(DRAFT), start_commit: start }, runQory());
   assert.ok(!written.lines.includes(restore), written.out);
 });
 
@@ -3076,13 +3139,14 @@ test('lock writes each command from the build plan; a lock new only in commands 
   const records = (folder) => fs.readdirSync(path.join(folder, '.reports', 'runs'))
     .filter((name) => name.endsWith('.json')).map((name) => readJson(path.join(folder,
       '.reports', 'runs', name)));
-  const result = lock(root, work, clone(LOCK));
+  // A lock new only in commands keeps each check, so it needs no check review.
+  const result = lock(root, work, clone(LOCK), fakeQory(), false, false);
   exitsWith(result, 0);
   assert.deepEqual(records(root).map((one) => [one.kind, one.paths, one.state, one.exit]),
     [['targeted', [CHECK_PATH], 'red', 1]]);
   // With a new command that passes, the check proves nothing, and lock writes nothing.
   const green = planAs(stored(artifacts(), 1, LOCK), exitRow(0));
-  const passed = lock(green, work, clone(LOCK));
+  const passed = lock(green, work, clone(LOCK), runQory());
   exitsWith(passed, 1);
   // The writer writes the check again: the line names ac-4, and lock records ac-4 as a
   // cause of the run, which lets the change of its check through.
@@ -3093,7 +3157,7 @@ test('lock writes each command from the build plan; a lock new only in commands 
     /^ {2}The output and the record are in \.reports\/runs\/, as \S+\.$/);
   assert.equal(passed.lines.at(-1), 'Locked nothing: 1 finding on the draft.');
   assert.deepEqual(readJson(path.join(green, 'acceptance-lock.json')), LOCK);
-  const cause = path.join(green, '.reports', 'rewrites', '0', 'lock.json');
+  const cause = path.join(green, '.reports', 'rewrites', 'run-1', '0', 'lock.json');
   assert.deepEqual(readJson(cause), ['ac-4']);
   // With a new command whose run ends on a signal, the check gives no result: the same
   // line.
@@ -4345,11 +4409,16 @@ test('a new lock keeps the check of each criterion that did not change', () => {
     assert.ok(!push.lines.some((line) => line.startsWith('Restore check')), push.out);
     // A cause of the run that names ac-2, a record of the session, lets the change through.
     const root = twoRoot(REWORDED);
-    writeJson(path.join(root, '.reports', 'rewrites', '0', 'run-locked.json'), ['ac-2']);
+    writeJson(path.join(root, '.reports', 'rewrites', 'run-1', '0', 'run-locked.json'),
+      ['ac-2']);
     const file = path.join(root, 'acceptance-lock.json');
     writeJson(file, doc);
-    const caused = call({ cwd: tmp, artifacts: [root] }, ['check', 'acceptance-lock', file]);
+    const checked = (run) => call({ cwd: tmp, artifacts: [root],
+      env: { ...process.env, QORY_RUN_ID: run } }, ['check', 'acceptance-lock', file]);
+    const caused = checked('run-1');
     assert.ok(!caused.lines.some((line) => line.startsWith('Restore check')), caused.out);
+    // The record of an earlier run, with the same session number, lets nothing through.
+    assert.ok(checked('run-2').lines.some((line) => line.startsWith('Restore check')));
   }
   // The command is left out: a kept check with the command of a newer build plan passes, and
   // the push holds each command to the plan, with no finding on the kept check.

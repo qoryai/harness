@@ -667,7 +667,21 @@ function lockChecks(w, call) {
   const draft = JSON.parse(fs.readFileSync(file, 'utf8'));
   draft.commit = commit[1];
   fs.writeFileSync(file, JSON.stringify(draft, null, 2));
-  return { commit: commit[1], locked: call('lock', file, '--inputs', w.inputs) };
+  return { commit: commit[1], locked: reviewedLock(w, call, file) };
+}
+
+// reviewedLock runs lock on file. A lock that asks for the check review gets a clear report of
+// check-reviewer and runs again, as a session does after step 6 of the skill.
+function reviewedLock(w, call, file) {
+  const locked = call('lock', file, '--inputs', w.inputs);
+  if (locked.lines[0] !== 'Start check-reviewer on acceptance-lock.json, then lock again.') {
+    return locked;
+  }
+  const at = /The report of this file is (\S+)\./.exec(locked.out)[1];
+  fs.mkdirSync(path.dirname(path.join(w.artifacts, at)), { recursive: true });
+  fs.writeFileSync(path.join(w.artifacts, at),
+    JSON.stringify({ reviewer: 'check-reviewer', findings: [] }));
+  return call('lock', file, '--inputs', w.inputs);
 }
 
 // reviewFile runs the call of step end with no flag and returns its lines and the report file.
@@ -854,7 +868,7 @@ test('a check path of no targeted row is a lock finding with exit 1, and the wri
     assert.ok(!fs.existsSync(path.join(w.store, 'acceptance-lock')));
     // The writer gets the lines; with the row fixed, the same draft locks.
     fs.writeFileSync(planFile, PLAN);
-    const again = call('lock', draft, '--inputs', w.inputs);
+    const again = reviewedLock(w, call, draft);
     assert.equal(again.status, 0, again.out);
     assert.deepEqual(fs.readdirSync(path.join(w.store, 'acceptance-lock', 'main')), ['v1']);
   });
@@ -1426,7 +1440,8 @@ function relockSession(next, call, edit = () => {}) {
   assert.equal(guarded(next, call, 'Write', { file_path: draft, content }), null);
   fs.writeFileSync(draft, content);
   assert.equal(shell(`${SCRIPT} lock ${draft} --inputs ${next.inputs}`), null);
-  const locked = call('lock', draft, '--inputs', next.inputs);
+  // A changed check needs the check review first; keptFiles then judges it.
+  const locked = reviewedLock({ artifacts: next.artifacts, inputs: next.inputs }, call, draft);
   if (locked.status === 0) {
     assert.equal(shell('qory run verdict passed'), null);
     assert.equal(qory(next, call, 'run', 'verdict', 'passed').status, 0);
@@ -1529,7 +1544,7 @@ test('a relock whose check passes with its new command goes back to the writer',
   const other = call('run', 'locked', 'ac-1', '--inputs', next.inputs);
   assert.ok(!other.lines.includes('Fix the code until the locked check of ac-1 passes.'),
     other.out);
-  assert.equal(fs.existsSync(path.join(next.artifacts, '.reports', 'rewrites', '0',
+  assert.equal(fs.existsSync(path.join(next.artifacts, '.reports', 'rewrites', call.run, '0',
     'run-locked.json')), false);
   assert.equal(locked.status, 1, locked.out);
   assert.deepEqual(locked.lines.slice(0, 3), ['Write the check of ac-1 again: its locked check ' +
@@ -1538,7 +1553,7 @@ test('a relock whose check passes with its new command goes back to the writer',
   assert.equal(locks(w), 1);
   assert.ok(!logOf(w).includes('run verdict passed'), logOf(w));
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(next.artifacts, '.reports', 'rewrites',
-    '0', 'lock.json'), 'utf8')), ['ac-1', 'ac-2']);
+    call.run, '0', 'lock.json'), 'utf8')), ['ac-1', 'ac-2']);
   const order = oneLine(section(WORKFLOW, 'Commands to lock again'));
   says(order, 'A line that starts with "Write the check of <criterion> again" sends the run to ' +
     'step 2 of "The order of the run"');
@@ -1666,7 +1681,8 @@ test('a check judged wrong 2 times goes back to the writer, and a met criterion 
   assert.equal(second.status, 0, second.out);
   assert.match(second.lines.at(-1), /: 1 green, 0 red\.$/);
   // run locked records ac-2, and not ac-1, whose check failed right, as a cause of the run.
-  const causes = path.join(w.artifacts, '.reports', 'rewrites', '0', 'run-locked.json');
+  const causes = path.join(w.artifacts, '.reports', 'rewrites', call.run, '0',
+    'run-locked.json');
   assert.deepEqual(JSON.parse(fs.readFileSync(causes, 'utf8')), ['ac-2']);
   says(oneLine(QUESTION), 'Start the writer with each such check: its path, the lines that ' +
     'both runs printed for it, quoted, and the line "Write the check of <id> again: it did ' +

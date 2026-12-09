@@ -290,15 +290,18 @@ module.exports = (lib) => {
   // report the path of its report from root, the artifact folder, each null with no such file,
   // and findings are those of a file with no valid report of its reviewer, or with a blocking
   // finding. answer is true when the findings only state the review to run or to fix: the file
-  // to review can be read.
-  function unpassed(io, row, root) {
+  // to review can be read. lock passes text, the draft that it locks, in place of the file, and
+  // again, the command to run again.
+  function unpassed(io, row, root, { text = null, again = `run step end ${row.id} done again` }
+    = {}) {
     // shortcut: any agent with a shell can write the report with a script, as for .reports, and
     // on Gemini CLI, Cursor and Copilot CLI any agent can; replace when qory runs these
     // reviewers as sessions.
     const found = reviewed(row.id);
     if (!found) return { findings: [], report: null, sha: null };
     const { reviewer, file } = found;
-    const bytes = lib.lockReader.fileBytes(root, file, MAX_BYTES);
+    const bytes = text !== null ? Buffer.from(text)
+      : lib.lockReader.fileBytes(root, file, MAX_BYTES);
     if (bytes === null) {
       return { report: null, sha: null, findings: [`Write ${file} in the artifact folder, then ` +
         `end the step again.\n${path.join(root, file)} is missing, is a link, or is not a ` +
@@ -320,7 +323,7 @@ module.exports = (lib) => {
     if (!blocking.length) return { findings: [], report, sha, answer: true };
     // A finding with no proof is the reader's: the report is missing or invalid.
     const line = blocking[0].proof === null
-      ? `Start ${reviewer} on ${file}, then run step end ${row.id} done again.\n` +
+      ? `Start ${reviewer} on ${file}, then ${again}.\n` +
         blocking[0].point
       : `Fix the blocking findings on ${file}, then start ${reviewer} again.\n` +
         `${lib.plural(blocking.length, 'blocking finding')} in the report, such as: ` +
@@ -543,6 +546,8 @@ module.exports = (lib) => {
     model: (io, agent) => lib.agentModel(io.plugin, agent, io.env),
     finish,
     point,
+    // The review of a file of a step, which lock of types/acceptance-lock.cjs reads too.
+    unpassed,
     // The build plan of the point: from the folder of --artifacts, or of qory.start_artifacts
     // in the inputs.json of --inputs, as lib/start.cjs reads it.
     pin: (io, { inputs, artifacts }) => {

@@ -42,6 +42,7 @@ module.exports = (lib) => {
   const due = require('../lib/due-questions.cjs')(lib);
   // The run's cause: the criteria whose locked checks the writer may write again.
   const rewrites = require('../lib/rewrites.cjs')(lib);
+  const ledger = require('../lib/ledger.cjs')(lib);
   const { agentOf, homeOf } = require('../lib/roles.cjs')(lib);
   const starts = require('../lib/start.cjs')(lib);
   const { changeRefused } = require('../lib/change-commands.cjs')(lib);
@@ -920,19 +921,50 @@ module.exports = (lib) => {
   // fillLock fills a draft of the lock for lock <file>: the criterion hashes (fillCriteria),
   // and the command of each check (fillCommands), both from folder, the artifact folder of
   // the draft, and then the result of each kept check whose command changed (rerunKept). It
-  // returns the findings of fillCommands and supportProblems, or else of rerunKept, or else
-  // of rewritten: with any, lock exits 1 with them and records no step manifest. It records
+  // returns the findings of fillCommands and supportProblems, or else of unreviewed, or else
+  // of rerunKept, or else of rewritten: with any, lock exits 1 with them and records no step
+  // manifest. It records
   // the criterion of each line of rerunKept for the writer as a cause of the run under the key
   // lock (lib/rewrites.cjs), so that the writer may write that check again.
   function fillLock(data, folder, io) {
     fillCriteria(data, folder);
     const found = [...fillCommands(data, io, folder), ...supportProblems(data, folder, io)];
     if (found.length) return found;
+    const review = unreviewed(data, folder, io);
+    if (review.length) return review;
     const kept = rerunKept(data, folder, io);
     rewrites.record(folder, io.env, 'lock', kept.map((one) =>
       new RegExp(`^${REWRITE} (ac-[1-9][0-9]*) `).exec(one)).filter(Boolean)
       .map((one) => one[1]));
     return kept.length ? kept : rewritten(data, folder, io);
+  }
+
+  // unreviewed returns the findings of the check review of data, a draft that fillCommands
+  // filled in the artifact folder folder, when a check of data does not keep the check of its
+  // criterion in the newest lock (keeps), a new check included: the report of check-reviewer
+  // for the draft, as step end checks done reads it (lib/ledger.cjs, unpassed), must have no
+  // blocking finding. The push holds no kept check (keptFiles), so the review judges each
+  // changed check before any push. A lock that changes only commands, the commit or the step
+  // manifest keeps every check and needs no review. io is the io of lock.
+  function unreviewed(data, folder, io) {
+    if (!io || !isObject(data) || !Array.isArray(data.checks)) return [];
+    const context = new Context(folder, 'check', io.home);
+    let before = [];
+    if (context.index) {
+      try {
+        const last = newestOf(history(context, JSON.stringify(data)).all);
+        if (last && isObject(last.doc) && Array.isArray(last.doc.checks)) {
+          before = last.doc.checks.filter(isObject);
+        }
+      } catch (error) {
+        // The check of the draft reports a store that lacks a lock.
+        if (!(error instanceof Missing)) throw error;
+      }
+    }
+    if (data.checks.every((check) => isObject(check) && before.some((old) =>
+      old.criterion === check.criterion && keeps(old, check)))) return [];
+    return ledger.unpassed(io, { id: 'checks', kind: 'checks' }, folder,
+      { text: JSON.stringify(data), again: 'lock again' }).findings;
   }
 
   // rewritten returns a finding for each check of a criterion that did not change, that a

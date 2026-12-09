@@ -1,8 +1,14 @@
 // The run's cause: the criteria whose locked checks the check writer may write again in a run
 // of write-acceptance-checks, though the criteria did not change. keptFiles and writable of
 // types/acceptance-lock.cjs read them; a reworded criterion counts there by its hash. Tools
-// record them in .reports/rewrites/<session>/<key>.json of the artifact folder, where session
-// is the number in QORY_SESSION, or 0 with none, as lib/due-questions.cjs keys its records:
+// record them in .reports/rewrites/<run>/<session>/<key>.json of the artifact folder, where run
+// is QORY_RUN_ID and session the number in QORY_SESSION, or 0 with none, as
+// lib/due-questions.cjs keys its records. qory numbers the sessions of each run from 1, and the
+// artifact folder can outlive a run, so a record binds only its run and its session. With no
+// QORY_RUN_ID, the session is in no run of qory: no tool records a cause, and none counts. An
+// agent can set either variable on its command, and so name the causes of another session of
+// the artifact folder; lock still needs the check review of each changed check (unreviewed
+// of types/acceptance-lock.cjs). The keys:
 // - input, at step begin of the step checks (lib/ledger.cjs, start): each criterion that an
 //   open finding of open-findings.json names, which qory writes beside the inputs.json of
 //   --inputs (a finding of Verify, or of a review of Build), and each criterion that a
@@ -15,9 +21,8 @@
 //   locked of the session (verbs/run.cjs), only in a session that recorded its input causes:
 //   a session of the step checks, never one of Build, where a green check is the goal.
 // The record of input is written also with no criterion, so that it marks such a session.
-// A record binds only its session, and a later record of the same key adds its criteria: a
-// cause stays for the session, also after the writer wrote the check again and a later run no
-// longer names its criterion. An agent
+// A later record of the same key adds its criteria: a cause stays for the session, also after
+// the writer wrote the check again and a later run no longer names its criterion. An agent
 // cannot write .reports/**.json (the tool guard of the core checks), and qory writes
 // open-findings.json read-only.
 // shortcut: a criterion counts when a text of a finding or a point has its id, such as ac-4 or
@@ -36,10 +41,15 @@ const ID = /(?<![\w-])ac-[1-9][0-9]*(?![\w-])/gi;
 // The file of the open findings that qory writes beside inputs.json.
 const OPEN = 'open-findings.json';
 
-// folderOf returns the folder of the records of the session of env under root.
+// A run id that names a folder.
+const RUN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+
+// folderOf returns the folder of the records of the run and the session of env under root, or
+// null with no QORY_RUN_ID that names a folder.
 function folderOf(root, env) {
-  const number = (env || process.env).QORY_SESSION;
-  return path.join(root, FOLDER, typeof number === 'string' && SESSION.test(number) ? number
+  const { QORY_RUN_ID: run, QORY_SESSION: number } = env || process.env;
+  if (typeof run !== 'string' || !RUN.test(run)) return null;
+  return path.join(root, FOLDER, run, typeof number === 'string' && SESSION.test(number) ? number
     : '0');
 }
 
@@ -55,8 +65,9 @@ module.exports = (lib) => {
   // A record that cannot be read counts as empty; with no ids, record writes nothing, unless
   // always is set.
   function record(root, env, key, ids, always = false) {
-    if (!ids.length && !always) return;
-    const file = path.join(folderOf(root, env), `${key}.json`);
+    const folder = folderOf(root, env);
+    if (folder === null || (!ids.length && !always)) return;
+    const file = path.join(folder, `${key}.json`);
     let before = [];
     try {
       const list = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -71,6 +82,7 @@ module.exports = (lib) => {
   // causes returns the set of the criteria of every record of the session of env in root.
   function causes(root, env) {
     const folder = folderOf(root, env);
+    if (folder === null) return new Set();
     let names;
     try {
       names = fs.readdirSync(folder).filter((name) => name.endsWith('.json'));
@@ -145,7 +157,10 @@ module.exports = (lib) => {
 
   // checking reports whether the session of env recorded its input causes in root: a session
   // of the step checks.
-  const checking = (root, env) => fs.existsSync(path.join(folderOf(root, env), 'input.json'));
+  const checking = (root, env) => {
+    const folder = folderOf(root, env);
+    return folder !== null && fs.existsSync(path.join(folder, 'input.json'));
+  };
 
   return { record, causes, recordInput, checking, idsIn };
 };

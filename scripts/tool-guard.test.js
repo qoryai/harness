@@ -588,15 +588,17 @@ test('the guard lifts the check of an unchanged criterion that a cause of the ru
     isObject: (value) => value !== null && typeof value === 'object' && !Array.isArray(value),
     writeJson: (file, data) => fs.writeFileSync(file, JSON.stringify(data)) });
   const caused = liftCase({ v2: [AC1, AC4] });
-  rewrites.record(caused.store, {}, 'run-locked', ['ac-4']);
+  rewrites.record(caused.store, { QORY_RUN_ID: RUN.QORY_RUN_ID }, 'run-locked', ['ac-4']);
   assert.equal(caused.call(writeOf(caused.a)), null);
   // The check of ac-1, which no cause names, stays locked, and so does ac-4 for any other agent
   // and for the main session.
   firstLine(caused.call(writeOf(caused.b)), LOCKED_START);
   firstLine(caused.call(writeOf(caused.a, 'harness:implementer')), LOCKED_START);
   firstLine(caused.call(writeOf(caused.a, null)), LOCKED_START);
-  // A record of another session binds no session.
+  // A record of another session, or of another run with the same session number, binds no
+  // session.
   firstLine(caused.call(writeOf(caused.a), 'claude', { QORY_SESSION: '2' }), LOCKED_START);
+  firstLine(caused.call(writeOf(caused.a), 'claude', { QORY_RUN_ID: 'run-2' }), LOCKED_START);
 });
 
 test('the guard keeps a path locked when another check or a support file is there', () => {
