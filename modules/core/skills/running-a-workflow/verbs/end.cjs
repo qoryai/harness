@@ -176,17 +176,12 @@ function markOf(file) {
 }
 
 // leftMark reads the member left of .reports/end.json: the mark of a points.json that an end
-// call found beside a verdict passed or changes-requested of its session, or null. A mark of a
-// points.json that a session ended on with no verdict, as endsWithoutVerdict lists, also has
-// the session, and hides that file only from the end calls of the later sessions.
+// call found beside a verdict passed or changes-requested of its session, or null.
 function leftMark(file) {
   try {
     const { left } = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (!isObject(left) || typeof left.sha256 !== 'string' || typeof left.mtime !== 'number') {
-      return null;
-    }
-    return { sha256: left.sha256, mtime: left.mtime,
-      ...(typeof left.session === 'string' ? { session: left.session } : {}) };
+    return isObject(left) && typeof left.sha256 === 'string' && typeof left.mtime === 'number'
+      ? { sha256: left.sha256, mtime: left.mtime } : null;
   } catch {
     return null;
   }
@@ -194,8 +189,8 @@ function leftMark(file) {
 
 // endsWithoutVerdict reports whether the registry of io lists the workflow of the session,
 // qory.workflow.name of inputs.json in the harness home of io.plugin, where runId reads the
-// run, as one whose session may end through points.json with no verdict. A registry or an
-// inputs.json that cannot be read lists none.
+// run, under ends_without_verdict: at the third failed check, its session ends with no verdict
+// in place of escalate. A registry or an inputs.json that cannot be read lists none.
 function endsWithoutVerdict(io) {
   let names;
   try {
@@ -209,17 +204,6 @@ function endsWithoutVerdict(io) {
   const workflow = isObject(data) && isObject(data.qory) && isObject(data.qory.workflow)
     ? data.qory.workflow.name : null;
   return Array.isArray(names) && typeof workflow === 'string' && names.includes(workflow);
-}
-
-// everyRunAgain reports whether points.json file is a list whose every point is run_again.
-function everyRunAgain(file) {
-  try {
-    const list = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return Array.isArray(list) && list.length > 0 &&
-      list.every((point) => isObject(point) && point.action === 'run_again');
-  } catch {
-    return false;
-  }
 }
 
 // newerThan reports whether a report <agent>-<n>.md under root/.reports, or a draft of a
@@ -426,8 +410,7 @@ function end(io, folder) {
   let left = leftMark(counter);
   const mark = left && markOf(points);
   const hasPoints = fs.existsSync(points) &&
-    !(mark && mark.sha256 === left.sha256 && mark.mtime === left.mtime &&
-      left.session !== session);
+    !(mark && mark.sha256 === left.sha256 && mark.mtime === left.mtime);
   // The verdict that this session recorded, looked up once: with QORY_SESSION in each end
   // call, else only when a check needs it.
   let lookup;
@@ -558,18 +541,6 @@ function end(io, folder) {
       // The run ended with points.json: a file that breaks its rules is a finding, so that the
       // session fixes it before qory refuses it.
       pointResults = endPoints(root, points, io);
-      // A workflow that the registry lists ends with no verdict when every point is run_again,
-      // and its drafts are not checked: the loop of the stage runs it again, which sorts the
-      // same sources, and a draft that failed its check stays unpushed. With QORY_SESSION, the
-      // mark of the file hides it from the later sessions of the run.
-      if (!pointResults.length && everyRunAgain(points) && endsWithoutVerdict(io)) {
-        if (session !== null) {
-          left = { ...markOf(points), session };
-          save(failures(counter));
-        }
-        return { status: 0, findings: [], last: 'Checked points.json: the run ended with it, ' +
-          'and records no verdict, so the next round of its loop runs it again.' };
-      }
       if (!pointResults.length) {
         return { status: 0, findings: [], last: 'Checked points.json: the run ended with it, ' +
           `and ${sent(failures(counter))}` };
@@ -607,9 +578,21 @@ function end(io, folder) {
   save(failed);
   const what = `Checked the drafts and reports at the end: ${plural(findings.length, 'finding')}`;
   if (!findings.length) return { status: 0, findings, last: `${what}.` };
+  // A workflow that the registry lists under ends_without_verdict, whose session recorded no
+  // verdict and wrote no points.json of its own, ends with no verdict at the third failed
+  // check: end writes no points.json and sends nothing, so the loop of the stage runs the
+  // workflow again, as the next round. A points.json of the session is work for a member, so
+  // the session still escalates with it.
+  const quiet = !(hasPoints && !passed) && endsWithoutVerdict(io);
   if (failed < END_TRIES) {
     return { status: 1, findings, last: `${what}; check ${failed} of ${END_TRIES}. Fix them, ` +
-      `then end again. At check ${END_TRIES}, the run ends with the verdict escalate.` };
+      `then end again. At check ${END_TRIES}, the run ends with ` +
+      `${quiet ? 'no verdict' : 'the verdict escalate'}.` };
+  }
+  if (quiet && !stored().failed && stored().number === null) {
+    return { status: 0, findings, last: `${what}; check ${Math.min(failed, END_TRIES)} of ` +
+      `${END_TRIES}, so the run ends with no verdict, and the next round of its loop runs it ` +
+      'again.' };
   }
   // The points of a points.json of the run stay, each that passes the check of a point, but
   // not those of a points.json beside a verdict passed, or left from one.

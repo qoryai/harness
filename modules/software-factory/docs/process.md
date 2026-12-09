@@ -70,22 +70,23 @@ nothing. In a stage with `shared_run: true`, each session counts from its start.
 
 With no such feedback, Qory Apiary passes over the loop and counts no round.
 `triage-review` records `passed` and the sequence goes on
-(`skills/workflow-triage-review/SKILL.md:59`, `:108`), or it ends with `escalate` and its
-points, as "Failures" of `running-a-workflow` lists
+(`skills/workflow-triage-review/SKILL.md:59`, `:109`), or it ends with `escalate` and its
+points for a member, as "Failures" of `running-a-workflow` lists
 (`skills/workflow-triage-review/SKILL.md:12`).
 The session records no `changes-requested`, also when the starts of an agent run out: that
 verdict handles the feedback, so in the next round the entry's condition holds it back, Qory
-Apiary passes the loop over, and the sequence goes on with the feedback unsorted. When it
-cannot finish its sort and only agent work is left, it writes `points.json` and ends with no
-verdict (`skills/workflow-triage-review/SKILL.md`, "No verdict when only agent work is
-left"). The end check allows that end only for a workflow that the registry of the checks
-script lists under `ends_without_verdict`
-(`skills/running-a-software-workflow/workflow-checks.cjs`): only the harness reads that
-list, and Qory Apiary needs no part of it. A run with no verdict handles nothing, so the
-entry runs again in the next round, and after the third round the stage ends with
-`round_limit`, for a member. Until Qory Apiary adds the points of a run with no verdict to
-the point of `round_limit`, the member sees no point of `triage-review` there. A point for a
-person, an `answer` point, still ends the run with `escalate`.
+Apiary passes the loop over, and the sequence goes on with the feedback unsorted. Feedback
+that only a member can clear up, because it is unclear, contradictory or outside the work,
+still ends with `escalate` and its points. When the run's own drafts, `feedback.json` or
+`questions.json`, still fail their checks after the starts of their agents, the session
+writes no `points.json` and records no verdict (`skills/workflow-triage-review/SKILL.md`,
+"Feedback that cannot be sorted"). At the third failed end check, the end check then sends
+no `escalate` either, because the registry of the checks script lists `triage-review` under
+`ends_without_verdict` (`skills/running-a-software-workflow/workflow-checks.cjs`). Only the
+harness reads that list. A run with no verdict handles nothing, so the entry runs again in
+the next round, and after the third round the stage ends with `round_limit`, for a member.
+Qory Apiary takes points only with a verdict, so at `round_limit` the member sees no point
+of `triage-review`.
 
 Open questions keep the stage in the state `waiting_answers`. The answers start the stage
 again:

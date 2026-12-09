@@ -107,7 +107,7 @@ The sessions it checks:
 - With no `inputs.json`, in another stage, or with a stack of core alone, it finds
   nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:223-233`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:228-238`).
 
 The changes that count:
 
@@ -137,8 +137,9 @@ The finding and the count:
   then (`skills/running-a-software-workflow/lib/uncommitted.cjs:126-130`).
 - Its point is `The Build session ended <n> times with changes it did not commit, so the
   suite and the review could not check them.` At the third failed end check, the run ends
-  with the verdict escalate
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:562-575`).
+  with the verdict escalate, or with no verdict in `triage-review`, which the registry lists
+  under `ends_without_verdict`
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:587-606`).
 
 ## The verb revert-attempt
 

@@ -297,11 +297,8 @@ Before you end, write the text of each point left out in your output, one per li
 the member reads it on the Run page. A question whose point is left out is still pushed, and
 the member answers it with the other questions.
 
-When the skill of your workflow lists an end with no verdict, and every point is
-`run_again`, run no verdict command there: write `points.json` after every draft, check it as
-above, and end. The end check then records no verdict, also when a draft fails its check, and
-the loop of the stage runs the workflow again. Otherwise, when the run is alone, record one of
-these verdicts, also when its workflow records no other verdict, as "The end" lists:
+When the run is alone, record one of these verdicts, also when its workflow records no
+other verdict, as "The end" lists:
 
 - `changes-requested` when every point is `run_again`, no finding left is marked `person`,
   the skill of your workflow states that its run goes round, and the starts of an agent ran
@@ -473,7 +470,10 @@ the newest report of each agent passed `report` as that agent. When it prints fi
 session goes on: fix each one as this skill lists for `check` and `report`, push what
 changed as "Check before each push" lists, and end again. At its third failed check, the
 hook adds one `run_again` point for each kind of problem to `points.json`, runs
-`<qory> run verdict escalate --points` itself, and the session ends. With `fault.json` of
+`<qory> run verdict escalate --points` itself, and the session ends. For a workflow whose
+skill lists an end with no verdict, when the session recorded no verdict and wrote no
+`points.json`, the hook writes no `points.json` at that check and runs no verdict, so the
+loop of the stage runs the workflow again. With `fault.json` of
 "Failures" in the folder and an absolute path in `qory.outbox` of `inputs.json`, the hook
 checks only that file, writes it to the outbox folder, runs no verdict, and lets the session
 end. A `fault.json` that breaks its form is a finding: write it again, and end again. At the
