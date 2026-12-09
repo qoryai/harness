@@ -21,6 +21,12 @@ const { FULL } = require('../lib/start.cjs');
 const WRITER_ROLE = 'check-writer';
 const WRITER = 'acceptance-check-writer';
 
+// The files of a test tool, which no lock holds: the globs of test-tool-files.json in this
+// skill's folder, each list by its name. A runner config, a dependency list or a lockfile
+// sets up the tests of every check, and the build may need to change it.
+const TOOL_FILES = path.join(__dirname, '..', 'test-tool-files.json');
+const TOOL_GLOBS = Object.values(JSON.parse(fs.readFileSync(TOOL_FILES, 'utf8'))).flat();
+
 module.exports = (lib) => {
   const {
     Context, Missing, approvedNumber, artifactFolder, askAbove, byPerson, criteria, criteriaFile,
@@ -834,12 +840,104 @@ module.exports = (lib) => {
   // fillLock fills a draft of the lock for lock <file>: the criterion hashes (fillCriteria),
   // and the command of each check (fillCommands), both from folder, the artifact folder of
   // the draft, and then the result of each kept check whose command changed (rerunKept). It
-  // returns the findings of fillCommands, or else of rerunKept: with any, lock exits 1 with
-  // them and records no step manifest.
+  // returns the findings of fillCommands and supportProblems, or else of rerunKept: with any,
+  // lock exits 1 with them and records no step manifest.
   function fillLock(data, folder, io) {
     fillCriteria(data, folder);
-    const found = fillCommands(data, io, folder);
+    const found = [...fillCommands(data, io, folder), ...supportProblems(data, folder, io)];
     return found.length ? found : rerunKept(data, folder, io);
+  }
+
+  // The last line of a finding of supportProblems.
+  const FREE = 'The build may change it, and the tamper review reads its change.';
+
+  // supportProblems returns a finding for each support file of data, a draft in the artifact
+  // folder folder, that the newest lock does not hold and that is a file of a test tool
+  // (TOOL_GLOBS), or that a Files cell of the build plan of draftPlan names and that the start
+  // commit of its repository has. Such a file is the build's to change, so the lock leaves it
+  // free and the tamper review reads its change. A helper that the writer added is not on the
+  // start commit, so the lock holds it also below a Files folder. A file that the newest lock
+  // holds is no finding: keptFiles keeps it while a check of an unchanged criterion is kept.
+  // A folder cell names each path below it. io is the io of lock.
+  function supportProblems(data, folder, io) {
+    if (!io || !isObject(data) || !Array.isArray(data.checks) ||
+      !Array.isArray(data.support)) return [];
+    const files = lockedFiles(data, io.env || {}, 'lock', io);
+    if (!files) return [];
+    const held = new Set(newestSupport(folder, io, data).map((one) => placeKey(spelled(one))));
+    const tools = lib.globs.compileGlobs(TOOL_GLOBS);
+    const free = [];
+    const found = [];
+    files.slice(data.checks.length).forEach((file, at) => {
+      if (file.problem || held.has(placeKey(spelled(file.entry)))) return;
+      const rel = path.posix.normalize(file.path);
+      if (lib.globs.matchesAny(tools, rel)) {
+        found.push([`Remove support file ${at + 1} from ${FILE}: a lock holds no file of a ` +
+          'test tool.', `${short(rel, 50)} is a runner config, a dependency list or a ` +
+          `lockfile, as ${path.basename(TOOL_FILES)} lists them.`, FREE]);
+      } else {
+        free.push({ file, at, full: file.folder ? `${file.folder}/${rel}` : rel });
+      }
+    });
+    if (!free.length) return found;
+    const plan = draftPlan({ cwd: io.cwd, inputs: io.inputs === null ? undefined : io.inputs,
+      env: io.env, folder, io });
+    if (!plan) return found;
+    const cells = lib.deliverablesOf(plan.text).flatMap((row) => row.paths.map((cell) =>
+      ({ id: row.id, cell })));
+    const namedBy = (full) => cells.find(({ cell }) => (cell.endsWith('/')
+      ? full.startsWith(`${path.posix.normalize(cell).replace(/\/$/, '')}/`)
+      : path.posix.normalize(cell) === full));
+    for (const { file, at, full } of free) {
+      const named = namedBy(full);
+      if (!named || !onStart(data, file, io)) continue;
+      found.push([`Remove support file ${at + 1} from ${FILE}: a Files cell of the build plan ` +
+        'names it.', `${short(full, 50)} is on the start commit, and the Files of ` +
+        `${short(named.id, 10)} have ${short(named.cell, 50)}.`, FREE]);
+    }
+    return found;
+  }
+
+  // newestSupport returns the support files of the newest lock that the artifact folder
+  // folder lists, or [] for none, as rerunKept reads that lock. data is the draft.
+  function newestSupport(folder, io, data) {
+    const context = new Context(folder, 'check', io.home);
+    if (!context.index) return [];
+    let last;
+    try {
+      last = newestOf(history(context, JSON.stringify(data)).all);
+    } catch (error) {
+      // The check of the draft reports a store that lacks a lock.
+      if (error instanceof Missing) return [];
+      throw error;
+    }
+    return last && isObject(last.doc) && Array.isArray(last.doc.support)
+      ? last.doc.support.filter(isObject) : [];
+  }
+
+  // onStart reports whether the start commit of the repository of file, an entry of
+  // lockedFiles for data, has the file: start_commit of data in the run's repository, and its
+  // commit in qory.start_commits of the lock's --inputs in a further repository. A start
+  // commit that the checkout lacks, and a further repository with no single start commit,
+  // exit 3: the lock cannot tell a file of the start from a helper that the writer added.
+  function onStart(data, file, io) {
+    const top = fs.realpathSync(io.cwd);
+    const home = file.folder ? path.join(top, file.folder) : top;
+    let commit = data.start_commit;
+    if (file.folder) {
+      const start = starts.readStart(io.cwd, io.inputs === null ? undefined : io.inputs, io.env);
+      const at = realOf(top, file.folder);
+      const found = [...new Set((start.commits || []).filter((one) =>
+        realOf(one.path, '') === at).map((one) => one.commit))];
+      commit = found.length === 1 ? found[0] : null;
+    }
+    if (typeof commit !== 'string' || git.resolve(home, io.env, commit) === null) {
+      throw new Missing('Report to a member: the lock cannot read the start commit of ' +
+        `${file.folder ? short(file.folder, 40) : 'the run\'s repository'}.`, ['The lock needs ' +
+        'it to tell a file of the start from a helper that the writer added.']);
+    }
+    return git.git(home, ['cat-file', '-e', `${commit}:${path.posix.normalize(file.path)}`],
+      { env: io.env }).status === 0;
   }
 
   // rerunKept runs each check of data, a draft whose commands fillCommands filled, in the
