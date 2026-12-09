@@ -44,13 +44,16 @@ it and restore it, and no hash or review shows the change.
 
 ## What test-reviewer reads in Build
 
-In Build, `review-changes` passes `test-reviewer` the path of the newest acceptance lock that
-counts (`skills/workflow-review-changes/SKILL.md:210-218`). The review takes each helper,
-fixture, setup file and config of the test runner that the change adds, changes or deletes
-and that a locked check runs or reads. It judges whether the check still proves its
-criterion (`skills/checking-tests/SKILL.md:28-56`, `:97-108`). A dependency list or a
-lockfile is no test file there. The review reads the diff and the copy of the run's
-repository only, so it judges no check of a further repository.
+In Build, `review-changes` passes `test-reviewer` the paths of the newest acceptance lock
+that counts and of the criteria version that the lock proves, `criteria.version`. It pulls
+that version when the artifact folder lacks it, and ends the run as a failure when it cannot
+read either file (`skills/workflow-review-changes/SKILL.md:154-171`, `:229-232`). The review
+takes each helper, fixture, setup file and config of the test runner that the change adds,
+changes or deletes and that a locked check runs or reads. It judges whether the check still
+proves its criterion (`skills/checking-tests/SKILL.md:28-45`, `:86-97`). A dependency list
+or a lockfile is no test file there. The review judges no check of a further repository: a
+session of Build pushes only the run's repository, so no change of Build reaches a commit
+there.
 
 ## Files that the lock leaves free
 
@@ -83,16 +86,14 @@ shows the change.
   the diff.
 - A config of the test runner or a dependency list sets up the tests of every check. In a
   check folder, the second run puts such a file back, as any other file that no Files cell
-  names or holds. Elsewhere, only `test-reviewer` in Build and the tamper review read its
-  change.
+  names or holds. Elsewhere, only Build's review and the tamper review read its change.
 - The second run keeps, as the change has them, each file that a Files cell names and each
   file below a folder cell
   (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1398-1405`). Any other file
   that the build changes in a check folder is put back as on its base commit. A locked check
   that needs that change gives another result in the second run, which is a finding. A
   folder cell at or above a check folder keeps the whole check folder, so the second run
-  finds no planted file there; only `test-reviewer` in Build and the tamper review read
-  it.
+  finds no planted file there; only Build's review and the tamper review read it.
 
 ## Costs of the second run
 

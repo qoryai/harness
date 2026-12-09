@@ -59,8 +59,8 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/simple-communication}, before you write a finding: the sentence rules of
   each `point`.
 
-The prompt contains the path of the input file and, in a review session, the path of the
-acceptance lock when the change has one, as `checking-tests` lists. Read the values of the
+The prompt contains the path of the input file and, in a review session, the paths of the
+acceptance lock and of its criteria when the change has a lock, as `checking-tests` lists. Read the values of the
 review, as `judging-findings` lists. You get no summary from another session. You fetch no
 web page. A refused tool call stays refused. Read through no link.
 
@@ -76,8 +76,8 @@ because you wrote no report.
   `commit` or the file at `diff` cannot be read. In a review session, also `reports` is
   missing from `qory.review_session`.
 - `previous_findings` is given, and the file at its path cannot be read.
-- The prompt has the path of the acceptance lock, and the lock or the acceptance criteria
-  cannot be read, as `checking-tests` lists.
+- The prompt has the path of the acceptance lock, and the path of its criteria is missing,
+  or the lock or the criteria cannot be read, as `checking-tests` lists.
 - The write of the report is denied.
 
 These cases are no reason to stop:

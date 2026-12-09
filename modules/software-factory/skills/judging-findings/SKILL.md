@@ -34,8 +34,9 @@ with Read.
   `report` is `<reports>/<your agent name>.json`, where `<reports>` is
   `qory.review_session.reports`, such as `<reports>/code-reviewer.json`. Read no value of
   the review from your prompt: the session passes none, except the lines that step 8 of
-  `checking-acceptance` lists for the review of the acceptance, and the path of the
-  acceptance lock that `checking-tests` lists for the review of the tests.
+  `checking-acceptance` lists for the review of the acceptance, and the paths of the
+  acceptance lock and of its criteria that `checking-tests` lists for the review of the
+  tests.
 
 The values:
 

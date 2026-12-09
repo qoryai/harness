@@ -25,35 +25,24 @@ Each value is one of "The values of the review" of `judging-findings`.
 - `previous_findings`, when it exists, as "Earlier findings" lists.
 - `build_report`, when it exists. A claim in it is no proof. Judge the tests.
 
-The review also reads the acceptance lock and the acceptance criteria, when the session of
-`review-changes` passes the path of the lock in your prompt, after the path of the input
-file. That path is the one thing that you read from your prompt besides the path of the
-input file.
-With no such path, no check is locked, and step 7 has nothing to judge.
+The review also reads the acceptance lock and the acceptance criteria that the lock proves,
+when the session of `review-changes` passes their two paths in your prompt, after the path
+of the input file: first the lock, then the criteria. These two paths are the one thing that
+you read from your prompt besides the path of the input file. With no such path, no check
+is locked, and step 7 has nothing to judge.
 
 - The lock: each entry of `checks` in it is a locked check, written before the change to
   prove one acceptance criterion. The entry has `criterion`, the id of that criterion, such
-  as `ac-2`, `path`, the check file, and `command`, which runs the check. Leave out an
-  entry with `repository`: it is a check of a further repository, and neither the diff nor
-  the copy has its files.
-- The acceptance criteria: `<start>` is `qory.start_artifacts` of the input file; when it
-  is `""`, `<start>` is `/tmp/qory-artifacts`, the artifact folder of the run. Read
-  `<start>/index.json`. Of its entries of `artifacts` with the `type`
-  `acceptance-criteria`, leave out each withdrawn one: an entry whose version with the
-  largest `number` in `versions`, of those with no `cancelled` set to `true`, has
-  `withdrawn` set to `true`. Take the entry left whose `name` is `main`, missing or empty,
-  else the one entry left. `<N>` is its `newest_version`, and `<name>` is its `name`, or
-  `main` when the `name` is missing or empty. Read
-  `<start>/acceptance-criteria/<name>/v<N>/acceptance-criteria.json`. The criterion of a
-  locked check is the entry of `criteria` whose `id` is the check's `criterion`. Leave out a
-  check whose criterion has no such entry, or one with `removed`: the change has no
-  criterion for it to prove.
+  as `ac-2`, `path`, the check file, and `command`, which runs the check. Leave out an entry
+  with `repository`, a check of a further repository: a session of Build pushes only the
+  run's repository, so no change of Build reaches a commit there.
+- The acceptance criteria: the version `criteria.version` of the lock, which the session
+  pulled for this review. The criterion of a locked check is the entry of `criteria` whose
+  `id` is the check's `criterion`. Leave out a check whose criterion has no such entry, or
+  one with `removed`: the change has no criterion for it to prove.
 
-When your prompt has the path of the lock, and the lock or the acceptance criteria cannot be
-read, stop and write no file. They cannot be read when `qory.start_artifacts` is missing, a
-file does not exist or is no JSON, no entry is left, `newest_version` is null, more than one
-entry is left and none has the name `main`, or `<name>` is no folder name. A folder name has
-only letters, digits, `.`, `_` and `-`, and is not `.` or `..`.
+When your prompt has the path of the lock, and the path of the criteria is missing, or the
+lock or the criteria do not exist or are no JSON, stop and write no file.
 
 ## The area
 

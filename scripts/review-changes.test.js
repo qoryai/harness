@@ -84,7 +84,8 @@ test('the skill starts the members of the group reviewers that panel starts, in 
     'Start each member of a `Start:` line in turn');
   says(reviewers, 'Pass each reviewer the path of the input file, `<inputs>`, and nothing ' +
     'else, except the lines of step 2, which `acceptance-reviewer` gets after that path, and ' +
-    '`<lock>`, which `test-reviewer` gets after that path when it exists.');
+    '`<lock>` and `<criteria>` of "The lock", which `test-reviewer` gets after that path, in ' +
+    'that order, when they exist.');
   says(reviewers, 'reads every value of the review from `qory.review_session` of the input file');
   says(reviewers, 'Read no report of a reviewer, start no reviewer again, and fix no report');
 });
@@ -240,39 +241,59 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
   // The session takes the lock from the pulled folder, as implement-changes does, and also
   // leaves out a withdrawal, which is no lock. Build's launch snapshot has only the approved
   // version of a type that is no plan type, so it has no lock that Build wrote.
-  const reviewers = section(WORKFLOW, 'The reviewers');
-  inOrder(reviewers, '`<lock>` is the acceptance lock of the change: `test-reviewer` judges ' +
-    'the changes to the tests against its checks.',
-    'Take `<L>`, the largest `number` of the versions of `acceptance-lock` in ' +
-    '`<folder>/index.json` with no `cancelled` and no `withdrawn` set to `true`.',
-    '`<lock>` is `<folder>/acceptance-lock/main/v<L>/acceptance-lock.json` when that file ' +
-    'exists. With no such version or file, there is no `<lock>`.',
-    'Pass each reviewer the path of the input file');
-  assert.doesNotMatch(WORKFLOW, /<start>\/acceptance-lock/);
-  // judging-findings names the one more value of the prompt.
+  inOrder(WORKFLOW, '5. Do "The lock", then "The reviewers", then "The round".',
+    '## The lock', '## The reviewers');
+  const lock = section(WORKFLOW, 'The lock');
+  inOrder(lock, '1. Take `<L>`, the largest `number` of the versions of `acceptance-lock` in ' +
+    '`<folder>/index.json` with no `cancelled` and no `withdrawn` set to `true`. With no such ' +
+    'version, no check is locked: there is no `<lock>` and no `<criteria>`, and you are done.',
+    // index.json lists the lock and the pull lacks it: the review must not skip the checks.
+    '2. `<lock>` is `<folder>/acceptance-lock/main/v<L>/acceptance-lock.json`. When it does ' +
+    'not exist, is no JSON or has no whole number `criteria.version`, end as "Failures" ' +
+    'lists, with "The review of the change did not start, because the acceptance lock could ' +
+    'not be read."',
+    // The criteria are the version that the lock proves, not the approved version of the
+    // launch snapshot: a newer version can add or reword a criterion.
+    '3. `<V>` is `criteria.version` of `<lock>`, and `<criteria>` is ' +
+    '`<folder>/acceptance-criteria/main/v<V>/acceptance-criteria.json`. When it does not ' +
+    'exist, run `<qory> artifact pull acceptance-criteria --version <V>`. When the pull exits ' +
+    'with a status other than 0, or the file still does not exist, end as "Failures" lists, ' +
+    'with "The review of the change did not start, because the acceptance criteria of the ' +
+    'lock could not be read."');
+  says(section(WORKFLOW, 'Failures'), 'and a lock or its criteria that cannot be read end the ' +
+    'run as "Failures" of `running-a-workflow` lists.');
+  says(section(WORKFLOW, 'The reviewers'), 'and `<lock>` and `<criteria>` of "The lock", which ' +
+    '`test-reviewer` gets after that path, in that order, when they exist.');
+  assert.doesNotMatch(WORKFLOW, /<start>\/acceptance-(lock|criteria)/);
+  // judging-findings names the two more values of the prompt.
   says(skill('judging-findings'), 'the session passes none, except the lines that step 8 of ' +
-    '`checking-acceptance` lists for the review of the acceptance, and the path of the ' +
-    'acceptance lock that `checking-tests` lists for the review of the tests.');
-  // The reviewer reads the lock from its prompt, and the criteria as the acceptance reviewer
-  // reads them; a lock that it cannot read is no report, so a blocking finding of the round.
+    '`checking-acceptance` lists for the review of the acceptance, and the paths of the ' +
+    'acceptance lock and of its criteria that `checking-tests` lists for the review of the ' +
+    'tests.');
+  // The reviewer reads both files from its prompt, never the criteria of the launch snapshot;
+  // a file that it cannot read is no report, so a blocking finding of the round.
   const checking = skill('checking-tests');
   const reads = section(checking, 'What the review reads');
-  inOrder(reads, 'The review also reads the acceptance lock and the acceptance criteria, when ' +
-    'the session of `review-changes` passes the path of the lock in your prompt, after the ' +
-    'path of the input file.',
+  inOrder(reads, 'The review also reads the acceptance lock and the acceptance criteria that ' +
+    'the lock proves, when the session of `review-changes` passes their two paths in your ' +
+    'prompt, after the path of the input file: first the lock, then the criteria.',
     'With no such path, no check is locked, and step 7 has nothing to judge.',
-    'Leave out an entry with `repository`: it is a check of a further repository, and ' +
-    'neither the diff nor the copy has its files.',
-    'Read `<start>/acceptance-criteria/<name>/v<N>/acceptance-criteria.json`.',
+    'Leave out an entry with `repository`, a check of a further repository: a session of ' +
+    'Build pushes only the run\'s repository, so no change of Build reaches a commit there.',
+    'The acceptance criteria: the version `criteria.version` of the lock, which the session ' +
+    'pulled for this review.',
     'The criterion of a locked check is the entry of `criteria` whose `id` is the check\'s ' +
     '`criterion`. Leave out a check whose criterion has no such entry, or one with `removed`',
-    'When your prompt has the path of the lock, and the lock or the acceptance criteria ' +
-    'cannot be read, stop and write no file.');
+    'When your prompt has the path of the lock, and the path of the criteria is missing, or ' +
+    'the lock or the criteria do not exist or are no JSON, stop and write no file.');
+  assert.doesNotMatch(reads, /<start>|start_artifacts|newest_version|approved_version/);
   const reviewer = agent('test-reviewer');
   says(reviewer, 'The prompt contains the path of the input file and, in a review session, ' +
-    'the path of the acceptance lock when the change has one, as `checking-tests` lists.');
+    'the paths of the acceptance lock and of its criteria when the change has a lock, as ' +
+    '`checking-tests` lists.');
   says(section(reviewer, 'Stop conditions'), 'The prompt has the path of the acceptance lock, ' +
-    'and the lock or the acceptance criteria cannot be read, as `checking-tests` lists.');
+    'and the path of its criteria is missing, or the lock or the criteria cannot be read, as ' +
+    '`checking-tests` lists.');
   says(reviewer.split('\n').find((line) => line.startsWith('description: ')), 'and on a ' +
     'change after which a locked acceptance check no longer proves its criterion.');
   // The area: helpers, runner configs and setup files count; dependency lists and lockfiles
@@ -299,8 +320,16 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
     'change is judged against its criterion.');
   // The docs of the locked checks say what Build's test review reads.
   const doc = read(SOFTWARE, 'docs/run-locked.md');
-  says(section(doc, 'What test-reviewer reads in Build'), 'In Build, `review-changes` passes ' +
-    '`test-reviewer` the path of the newest acceptance lock that counts');
+  const build = section(doc, 'What test-reviewer reads in Build');
+  says(build, 'In Build, `review-changes` passes `test-reviewer` the paths of the newest ' +
+    'acceptance lock that counts and of the criteria version that the lock proves, ' +
+    '`criteria.version`.');
+  says(build, 'a session of Build pushes only the run\'s repository, so no change of Build ' +
+    'reaches a commit there.');
+  // A dependency list goes to the code review, so the doc names Build's review, not one
+  // reviewer.
+  assert.doesNotMatch(doc, /only `test-reviewer` in Build/);
+  assert.equal(doc.match(/only Build's review and the tamper review read/g).length, 2);
 });
 
 test('each reviewer reads qory.review, or qory.review_session in a review session', () => {
@@ -1136,7 +1165,7 @@ test('the session runs built before the ledger check, and starts no reviewer on 
   'With 1, that session built nothing: `built` recorded `changes-requested` with one point, or ' +
     'printed that `qory run verdict` failed. Start no reviewer, run no verdict, and end with ' +
     'the first line that `built` printed, the point.',
-  '4. Do "The ledger check".', '5. Do "The reviewers", then "The round".');
+  '4. Do "The ledger check".', '5. Do "The lock", then "The reviewers", then "The round".');
   // The session has a copy of the commit with no git folder, so no step runs lock --verify.
   assert.doesNotMatch(order, /checks\.cjs lock/);
 });
