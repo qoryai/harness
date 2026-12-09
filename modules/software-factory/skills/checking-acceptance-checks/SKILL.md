@@ -55,13 +55,11 @@ writer writes a new check of the criterion.
    contains a Files entry of any row that is a file and no Check path, such as `src/` with
    `src/a.ts`; a Check path with no folder adds none. A code folder that contains its check,
    such as `src/export/` for `src/export/export.test.ts`, is in scope, and `check-reviewer`
-   reports a write there to code under test. Each other file that the writer's report lists
-   under "Files:", but `acceptance-lock.json`, is a new helper or fixture below a folder of
-   the check scope of such a row. A change to code under test, also one that the Files of
-   the row list, to a file of another row, or to a file that exists and is no check is a
-   finding marked `writer`, `no direction` and `break`. So is each path of "Changed paths:"
-   that the writer's "Files:" does not list, except a path under `.qory/` and a Result file
-   of a row of `## Commands` in the build plan: the report lacks a change that exists.
+   reports a write there to code under test. Each other path of "Changed paths:", but a
+   Result file of a row of `## Commands` in the build plan, is a new helper or fixture below
+   a folder of the check scope of such a row. A change to code under test, also one that the
+   Files of the row list, to a file of another row, or to a file that exists and is no check
+   is a finding marked `writer`, `no direction` and `break`.
 4. Each check states the outcome of its criterion as an assertion. A test of another
    outcome, a test that passes whatever the code does, and a test that a later change that
    meets the criterion would fail, such as one that reads a private detail, are findings.
@@ -111,13 +109,18 @@ writer writes a new check of the criterion.
     the browser. When only a variable in the command or a setup file could stub it, as for a
     call of the app's server or build, mark it `writer`, `no direction` and `no break`.
 
+Verify runs each locked check a second time, in a copy of the checkout. In the copy, each
+file that the build adds, changes or deletes in the folder of a locked file, or below it, is
+put back as on its base commit, unless it is locked or a Files cell of the build plan names
+it or holds it as a folder. Each file that a Files cell names or holds, and each file outside
+those folders, keeps the change of the build. So no finding rests on a put-back of such a
+file.
+
 ## Check list
 
 - Each criterion planned as `Tests` has a check, and each check has such a criterion.
 - Each check is at its Check path, and each new helper or fixture is below a folder of the
   check scope of the same row.
-- The report's "Files:" lists each file that the writer wrote, so each path of "Changed
-  paths:" of the reviewer is in it.
 - Each check states its criterion's outcome as an assertion, and calls the code as its users
   do.
 - Each check failed on the start commit with a failed test, and its `failed_with` is the

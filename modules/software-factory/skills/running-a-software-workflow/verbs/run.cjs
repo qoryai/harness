@@ -24,6 +24,7 @@
 // session and before any command runs.
 'use strict';
 
+const fs = require('node:fs');
 const path = require('node:path');
 
 const git = require('../lib/git.cjs');
@@ -183,11 +184,11 @@ module.exports = (lib) => {
       at: new Date().toISOString(),
     };
     // done writes the record with the entries of findings in one list, and prints each
-    // finding as one text.
-    const done = (state, findings, last, extra = {}) => {
+    // finding as one text. It returns exit: 1 for a red state, unless the caller gives 0.
+    const done = (state, findings, last, extra = {}, exit = state === 'red' ? 1 : 0) => {
       record.write({ ...base, ...extra, state, reasons: findings.flat() });
       io.print([...findings.map(whole), record.line], last);
-      return state === 'red' ? 1 : 0;
+      return exit;
     };
     const where = `on ${short(work.commit)}${changed.length ? ' with uncommitted changes' : ''}`;
     if (work.excluded) {
@@ -211,6 +212,9 @@ module.exports = (lib) => {
     const minutes = limit.minutes[KINDS[kind]];
     const extra = { limit_minutes: minutes, limit_source: limit.source };
     let result;
+    // In the step checks, a run of one new check on the start commit must fail a test.
+    let designed = false;
+    let mustFail = false;
     if (kind === 'targeted') {
       const files = groups.map((one) => one.row.resultFile &&
         runner.relative(work.top, one.row.resultFile));
@@ -234,6 +238,10 @@ module.exports = (lib) => {
         logOf: several ? (run) => record.log(`${at + 1}-${run}`) : record.log, env: io.env,
         allowed, minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc }));
       result = several ? together(ran) : ran[0];
+      const inStep = paths.length === 1 && onStart(start, work) && checksRunning(io);
+      designed = inStep && result.state === 'red' && failedRight(ran[0], paths[0], work.top,
+        groups[0].command);
+      mustFail = inStep && result.state === 'green';
       if (several) extra.groups = groups.map((one, at) => group(one, ran[at]));
     } else {
       result = runner.fast({ cwd: work.top, kind, command: row.command, minutes,
@@ -252,8 +260,12 @@ module.exports = (lib) => {
       counts ? `, ${plural(counts.tests, 'test')}` : '',
       flaky.length ? `, ${plural(alone.length, 'file')} green only alone` : '',
     ].join('');
+    // A red run that the checks step needs exits 0, so that the runtime records no failed call,
+    // and a green one there exits 1.
+    const as = designed ? ' The check failed a test, as a new check must before the build.'
+      : mustFail ? ' A new check must fail a test before the build.' : '';
     return done(result.state, [...result.findings, ...flaky],
-      `Ran ${kind} ${where}: ${result.state}${told}.`, {
+      `Ran ${kind} ${where}: ${result.state}${told}.${as}`, {
       ...extra,
       exit: result.result.exit,
       signal: result.result.signal,
@@ -262,7 +274,59 @@ module.exports = (lib) => {
       counts: counts && { tests: counts.tests, failed: counts.failed, skipped: counts.skipped },
       reruns: result.reruns,
       logs: result.logs.map((log) => log.split('/').pop()),
-    });
+    }, designed ? 0 : mustFail ? 1 : undefined);
+  }
+
+  // checksRunning reports whether the build ledger of the session of io has a running row of
+  // the step checks, in which the acceptance check writer runs each new check on the start
+  // commit, where it must fail. A ledger that cannot be read has none.
+  // shortcut: a session can edit .reports/build-ledger.json, so a forged row changes the exit
+  // of a red run; the record and the output stay red. Replace it when run reads the stored
+  // ledger.
+  function checksRunning(io) {
+    try {
+      const ledger = lib.readLedger(lib.artifactFolder(io));
+      return Boolean(ledger) && ledger.steps.some((row) => row.kind === 'checks' &&
+        row.state === 'running');
+    } catch (error) {
+      if (error instanceof Missing) return false;
+      throw error;
+    }
+  }
+
+  // onStart reports whether HEAD of the checkout work is the start commit that start, the
+  // read of --inputs, lists for it.
+  function onStart(start, work) {
+    const real = (one) => {
+      try {
+        return fs.realpathSync(one);
+      } catch {
+        return null;
+      }
+    };
+    const top = real(work.top);
+    return Boolean(start && start.commits && top) && start.commits.some((one) =>
+      real(one.path) === top && one.commit === work.commit);
+  }
+
+  // failedRight reports whether one, the result of a red run targeted of check, a path from
+  // top, the top of the checkout, with command, the command as filled, as runner.targeted
+  // returns it, is the red run that a new check needs on the start commit: the row ran its
+  // command within the limit and wrote its Result file, with 1 test or more, none skipped, 1
+  // failed or more, and no failed test in a file that the Result file names and that is not
+  // check. Many runners name no file of a test: a failed test with no file counts only when a
+  // word of command is check, so that the command ran that file alone. A failed file that the
+  // Result file names ran again alone, and a green rerun made the run green.
+  // Only the log shows whether a test failed because the outcome is missing or from an error
+  // of the check: an error element of JUnit can be either, and other formats have none.
+  function failedRight(one, check, top, command) {
+    if (one.state !== 'red' || !one.counts || one.counts.mismatch || one.counts.tests === 0 ||
+      one.counts.failed === 0 || one.counts.skipped > 0 || one.timedOut) return false;
+    const own = path.normalize(check);
+    const named = one.counts.failures.filter((test) => test.file !== null);
+    if (named.some((test) => runner.relative(top, test.file) !== own)) return false;
+    return named.length === one.counts.failures.length || (command || '').split(/\s+/)
+      .some((word) => path.normalize(word.replace(/^[^=]*=/, '')) === own);
   }
 
   // together returns the result of a run of two targeted rows or more from ran, the result of

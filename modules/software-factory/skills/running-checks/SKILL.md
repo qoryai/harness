@@ -119,8 +119,14 @@ commit id, 40 or 64 lower-case hexadecimal digits. Each verb prints each finding
 with its fix, at times with a second line with the reason, then one line that states what it
 did. It exits with 0 when the check passed, with 1 when it is red or found something, with 2
 for wrong arguments, and with 3 when an input is missing, such as a build plan that the
-session did not pull. `probe` also exits with 4, in
-the section "Diff and probe".
+session did not pull. `probe` also exits with 4, in the section "Diff and probe". While the
+step `checks` of the build ledger runs, a `run targeted` of one path on the start commit
+exits with 0 when its check failed a test, with no skipped test, time-out or other fault,
+and no failed test in another file that the result file names. A failed test whose file the
+result file does not name counts only when a word of the command is the path of the check.
+A failed test in another file, or a green run, exits with 1: a new check must fail before
+the build. With 0, the last line ends with "The check failed a test, as a new check must
+before the build."
 
 ## When each check runs
 

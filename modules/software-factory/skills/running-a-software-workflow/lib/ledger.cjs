@@ -37,7 +37,7 @@ module.exports = (lib) => {
   // the buttons of the escalation are the steps for the person.
   const LIMIT = 'The build is at its limit of 100 steps, and';
   // The longest text of a point, as
-  // running-a-workflow (SKILL.md:259: "one line of 1 to 500 characters") lists.
+  // running-a-workflow (SKILL.md:261: "one line of 1 to 500 characters") lists.
   const POINT_TEXT = 500;
   const MORE = (m) => `and ${m} more, listed in the acceptance criteria of this work item.`;
   // A file name, which the check of a point refuses in its text: FILE_NAME of types/points.cjs.
@@ -82,6 +82,7 @@ module.exports = (lib) => {
   }
   const starts = require('./start.cjs')(lib);
   const { stepFiles } = require('./step-files.cjs')(lib);
+  const { agentOf, homeOf } = require('./roles.cjs')(lib);
 
   // git runs git in the working folder of the session.
   function git(io, args) {
@@ -127,6 +128,94 @@ module.exports = (lib) => {
       if (file !== '.qory' && !file.startsWith('.qory/')) files.push(file);
     }
     return files;
+  }
+
+  // listedFiles returns the paths of the list "Files:" of text, a report: the lines directly
+  // under the first line outside a code block that is only "Files:", each "- <path>", up to
+  // the first other line, with no code marks around a path, as the report writes it.
+  function listedFiles(text) {
+    const lines = text.replace(/\r\n?/g, '\n').split('\n');
+    let fenced = false;
+    let at = -1;
+    for (const [place, line] of lines.entries()) {
+      if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+      else if (!fenced && line.trim() === 'Files:') {
+        at = place;
+        break;
+      }
+    }
+    const files = [];
+    for (let place = at + 1; at >= 0 && place < lines.length; place += 1) {
+      const item = /^\s*- `?([^`\s]+)`?\s*$/.exec(lines[place]);
+      if (!item) break;
+      files.push(item[1]);
+    }
+    return files;
+  }
+
+  // realOf returns the real path of file, an absolute path, through its nearest folder that
+  // exists, since a listed file can be deleted.
+  function realOf(file) {
+    try {
+      return fs.realpathSync(file);
+    } catch {
+      const parent = path.dirname(file);
+      return parent === file ? file : path.join(realOf(parent), path.basename(file));
+    }
+  }
+
+  // unlisted returns the line of each path that changed in the checkout since base, the base
+  // of the row of the step checks, that no list "Files:" of a report of the writer of checks
+  // in root lists, or null. A report of the writer is .reports/<agent>-<n>.md of root, with
+  // the agent of the role check-writer as roles.json binds it, and each start of the writer
+  // lists only the files of that start, so every report counts. A listed path is from the
+  // working folder, or absolute, and git's paths are from the top of the checkout, so each
+  // listed path and each Result file counts by its path from the top, as changesOf of
+  // lib/plan.cjs reads a Result file. A path under .qory/, which the harness writes, and a
+  // Result file of the build plan, the output of a check, count as none. The writer gets the
+  // line from workflow-write-acceptance-checks (SKILL.md:141-145: "Undo each change that no").
+  function unlisted(io, base, root) {
+    const diff = git(io, ['diff', '--name-only', '--no-renames', '-z', base]);
+    const shown = git(io, ['rev-parse', '--show-toplevel']);
+    if (diff.status !== 0 || shown.status !== 0 || !shown.stdout.trim()) return null;
+    const top = realOf(shown.stdout.trim());
+    const cwd = realOf(path.resolve(io.cwd));
+    // fromTop returns file, absolute or from the folder from, as a path from the top.
+    const fromTop = (file, from) => path.relative(top, realOf(path.resolve(from, file)));
+    let results = [];
+    try {
+      results = Object.values(lib.readPlan(io, { none: true }).commands).flat()
+        .map((row) => row.resultFile).filter(Boolean).map((file) => fromTop(file, top));
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+    }
+    const paths = [...new Set([...changed(io), ...diff.stdout.split('\0').filter(Boolean)])]
+      .filter((file) => file !== '.qory' && !file.startsWith('.qory/') &&
+        !results.includes(path.normalize(file)));
+    if (!paths.length) return null;
+    const agent = agentOf(homeOf(io.plugin), 'check-writer', 'acceptance-check-writer');
+    const name = (one) => one.startsWith(`${agent}-`) &&
+      /^[0-9]{1,9}\.md$/.test(one.slice(agent.length + 1));
+    let names = [];
+    try {
+      names = fs.readdirSync(path.join(root, '.reports')).filter(name);
+    } catch {
+      names = [];
+    }
+    const listed = new Set(names.flatMap((one) => {
+      try {
+        return listedFiles(fs.readFileSync(path.join(root, '.reports', one), 'utf8'))
+          .map((file) => fromTop(file, cwd));
+      } catch {
+        return [];
+      }
+    }));
+    const missing = paths.filter((file) => !listed.has(path.normalize(file)));
+    if (!missing.length) return null;
+    const are = missing.length === 1 ? 'is' : 'are';
+    return 'Undo each change that no report of the writer lists under "Files:", or list it ' +
+      `there.\n${lib.plural(missing.length, 'changed path')} ${are} in no such list, such as ` +
+      `${quote(missing[0])}.`;
   }
 
   // newestCommit returns the newest row of rows with a commit, and its place, or null.
@@ -327,9 +416,11 @@ module.exports = (lib) => {
 
   // finish returns the commit and the reply of a done row, or the findings of edits outside the
   // step, of a list `Left out:` that leftOut cannot read, of a file its reviewer did not pass, of
-  // a missing flag, of a fix of a finding or of a point with no reply, and of a fix of a point
-  // with the reply disputed. A failed row gets none of them. answer is true when the findings
-  // are only those of a missing flag and of the review to run or to fix.
+  // a missing flag, of a fix of a finding or of a point with no reply, of a fix of a point
+  // with the reply disputed, and in the checks step of a change that no report of the writer
+  // lists (unlisted). A failed row gets none of them, and a call of the checks step with
+  // no --report no finding of an edit. answer is true when the findings are only those of a
+  // missing flag and of the review to run or to fix.
   function finish(io, { ledger, place, state, report, reported, root, values }) {
     if (state === 'failed') return { findings: [], members: {} };
     const row = ledger.steps[place];
@@ -341,12 +432,19 @@ module.exports = (lib) => {
     const answer = FINDING_STEP.test(row.id) || POINT_STEP.test(row.id)
       ? reply(row.id, report ?? null, reported) : {};
     if (answer.finding) findings.push(answer.finding);
-    const files = changed(io);
+    // A call of the checks step with no --report records nothing, and the checks are frozen
+    // after their review (workflow-write-acceptance-checks, SKILL.md:159-164), so an edit
+    // that no step committed is no finding of it: the call with --report checks the edits.
+    const files = row.kind === 'checks' && !reported ? [] : changed(io);
     if (files.length) {
       const differ = files.length === 1 ? 'file of the checkout differs'
         : 'files of the checkout differ';
       findings.push(`Commit each change in the step, or undo it.\n${files.length} ${differ} ` +
         `from ${brief(top)}, such as ${quote(files[0])}.`);
+    }
+    if (row.kind === 'checks') {
+      const line = unlisted(io, row.base, root);
+      if (line) findings.push(line);
     }
     if (!follows(io, row.base, top)) {
       findings.push(`Check out a commit that follows ${brief(row.base)}, the base of the step.` +

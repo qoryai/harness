@@ -343,16 +343,18 @@ where "Failures" of `running-a-workflow` ends the run as "Points" lists.
 
 After the end of the section "Findings", each question that the section added gets one more
 point, with the `action` `answer` and the question's id as `question`. Its `text` is the
-finding's `Point:` line without its label, copied unchanged, such as "The proposal does not
-state which customers see the new price." Push the questions before the verdict: the time is
-the largest `at` in `index.json`. Start the questions writer with the artifact folder, the
-time and the lists of its newest report, then push them as step 7 lists. When the run has no
-number, `index.json` has no `at`, "Added:" lists no id for the finding, or the push of the
-questions fails, write that point with `run_again` and no `question`.
+finding's `Point:` line without its label, with each indented line that continues it joined
+by one space, and otherwise unchanged, such as "The proposal does not state which customers
+see the new price." Push the questions before the verdict: the time is the largest `at` in
+`index.json`. Start the questions writer with the artifact folder, the time and the lists of
+its newest report, then push them as step 7 lists. When the run has no number, `index.json`
+has no `at`, "Added:" lists no id for the finding, or the push of the questions fails, write
+that point with `run_again` and no `question`.
 
 Each `text` is one sentence on one line of 1 to 500 characters of plain text, with no file
-name, question id, agent name, or Quote, Problem, Fix, Point or Marks label. It states what
-is wrong or missing and no step: Qory Apiary shows the step for the action. Write
+name, question id, agent name, or Quote, Problem, Fix, Point or Marks label, and with no word
+of how the run works, as `text` in "Points" of `running-a-workflow` lists. It states what is
+wrong or missing and no step: Qory Apiary shows the step for the action. Write
 `points.json` at the top of the artifact folder, in place of any that exists, and never push
 it. With no artifact folder, write it in `/tmp/qory-artifacts` in a run, and in
 `.qory/artifacts` outside one. The file is a JSON list of these points, the first point

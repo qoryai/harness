@@ -132,8 +132,9 @@ finding:
 - A finding marked `writer` gets a `run_again` point, also when it is marked `direction`:
   the mark `direction` sends no finding to a person.
 
-The text of each such point is the finding's `Point:` line without its label, copied
-unchanged: the reviewer wrote it for the member, and the report check passed it.
+The text of each such point is the finding's `Point:` line without its label, with each
+indented line that continues it joined to it by one space, and otherwise unchanged: the
+reviewer wrote it for the member, and the report check passed it so joined.
 
 A finding marked `break`, or one that quotes a line of "Checks:", fails a push: push no
 <output>, and end with "The run could not settle its review findings, so it pushed no
@@ -214,7 +215,8 @@ stopped before it pushed its questions or replies, and the <output> did not chan
 A point contains what the run needs from a member: one sentence on what is wrong or missing,
 and its action. Qory Apiary shows the step for the action: it links an `answer` point to its
 question, and offers another round for a `run_again` point. So a text gives no instruction,
-such as "Run another round.", and no question number. It may say what another round does.
+such as "Run another round.", and no question number. In a part that you write, say nothing
+on what another round does: a line that a skill lists keeps its words.
 
 Each line that ends the run as this section lists, in this skill or in the skill of the
 workflow you follow, is the text of one `run_again` point, except a line marked `answer`. A
@@ -259,13 +261,15 @@ Each point has these members, and no other:
 - `text`: one sentence on one line of 1 to 500 characters, plain text with no Markdown, that
   ends with a full stop: what is wrong or missing, and no step for the member. Name each
   output and each step of the run in plain words, such as "the proposal" or "the review of
-  the proposal". Write no question id, agent name or name of a file that the run writes,
-  and no Quote, Problem, Fix, Point or Marks label: the words of a finding stay in the
-  reports of the run. In place of the name of a file of the run, write what the file
-  contains. Beside the id of an item, such as `step-2`, write the item's words in quotes,
-  such as `step-2, "Send the refund"`, or write only its words: an id alone means nothing
-  to the member. The path of a file that the member must change in the target, such as
-  `config/hours.yaml`, may stay.
+  the proposal". In a part that you write, such as the cause of a stop, use no word of how
+  the run works, such as "the writer", "the reviewer", "a start", "a later step", "the lock"
+  or "the verdict": a line that a skill lists keeps its words. Write no question id, agent
+  name or name of a file that the run writes, and no Quote, Problem, Fix, Point or Marks
+  label: the words of a finding stay in the reports of the run. In place of the name of a
+  file of the run, write what the file contains. Beside the id of an item, such as
+  `step-2`, write the item's words in quotes, such as `step-2, "Send the refund"`, or write
+  only its words: an id alone means nothing to the member. The path of a file that the
+  member must change in the target, such as `config/hours.yaml`, may stay.
 - `action`: `answer` when the member answers a question, and `run_again` when another
   round can fix what is wrong.
 - `question`: only with `answer`, the id of an open question in `questions.json` at the top
@@ -427,9 +431,11 @@ findings. When its last line ends with "then run report again.", write the repor
 agent returned to that file, whole and unchanged, and run `report` on it again.
 It checks the size, the last word, each list that the agent's "Expected output" requires,
 that a "Blocked:" line that starts with `needs` is one that "Failures" or another skill of
-your workflow lists, and each finding's `Point:` line of a reviewer. The size is at most
-about 2,000 tokens, counted as 8,000 bytes. Only the list "Files:" with one path per line,
-each item `- <path>`, is left out. A report above 256 KB gets only the finding on its size.
+your workflow lists, and each finding's `Point:` line of a reviewer. It joins a `Point:` line
+that wraps onto indented lines, with no blank line between them, into one line, and checks
+that line. The size is at most about 2,000 tokens, counted as 8,000 bytes. Only the list
+"Files:" with one path per line, each item `- <path>`, is left out. A report above 256 KB
+gets only the finding on its size.
 The last word is the last line that is only one of the agent's last words, with no indent,
 and with a blank line or the end of the report after it. A line in a code block is no last
 word. A file whose last word or count of findings differs from those of `--returned` fails
@@ -561,12 +567,14 @@ pushed no new version." Outside a run, end with the line that the push of `<outp
 printed.
 
 In a run, the text you end the session with is the run's result on the Run page, whichever
-case of this skill ends the run. Write the lines that the case lists, as short as they can
-be. State only what the output of your commands and the agents' reports show: count no file
-and name no cause that they do not show. Write no word that the member cannot act on, such as
-the version of a verdict, or the name or state of a step as a record of the run lists it:
-name a step in plain words, as "Points" lists. Write no claim about what people or a later
-round will do.
+case of this skill ends the run. Write only the lines that the case lists, as short as they
+can be, and add no sentence of your own: no summary of the run and no list of findings.
+State only what the output of your commands and the agents' reports show: count no
+file and name no cause that they do not show. In a part that you write, write no word that
+the member cannot act on, such as "the writer", "the reviewer", "a start", "the lock",
+"escalate", the version of a verdict, or the name or state of a step as a record of the run
+lists it: name a step in plain words, as "Points" lists. A line that a skill lists keeps its
+words. Write no claim about what people, a later round or a change needs or will do.
 
 Under a higher workflow, record no verdict. Return to that workflow's skill a report of at
 most 150 words: what you pushed, what changed, and any line that ended the run. Report an
@@ -640,9 +648,13 @@ workflow lists. On Claude Code, the allow rule matches these forms:
   nothing more, and end the run as "Points" lists, with one `run_again` point. Write its
   text for the member from that line and the indented lines after it, in plain words:
   first the action, addressed to the member, then the reason, after a colon or on a later
-  line. Leave out the step after "then" or "Then": the run takes it. Call a version of the
-  lock "the lock", and keep each other version number. "Ask a member to approve X, then lock
-  the checks: no version is approved." becomes "Approve X: no version is approved."
+  line. Leave out the step after "then" or "Then": the run takes it. Name a version of the
+  lock in the words of its type, as "Points" lists for `<type>`, with no version number and
+  no words such as "the lock that counts". Keep each other version number. "Ask a member to
+  approve X, then lock the checks: no version is approved." becomes "Approve X: no version
+  is approved." "Ask a member to write the change in a request for changes." with the line
+  "Then lock that version: <type> version 1 already locks X version 1." becomes "Write the
+  change in a request for changes: the <type> already locks X version 1."
 - When a line of `lock` starts with "Ask a question", only a member's answer opens a new
   lock. Push nothing more, and end the run as the skill of your workflow lists for that line.
 - Run `lock --verify` from the working folder. It exits with 0 when every locked

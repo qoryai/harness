@@ -1395,7 +1395,9 @@ test('ledger: step end done needs a clean checkout and a head that follows the b
     'done\n')).status, 0);
   assert.equal(begin(inSub, w, 'checks').status, 0);
   fs.writeFileSync(path.join(sub, 'new.txt'), 'An untracked file.\n');
-  const untracked = inSub('step', 'end', 'checks', 'done');
+  // The checks are frozen after their review, so only the call with --report finds the edit.
+  const untracked = inSub('step', 'end', 'checks', 'done', '--report',
+    report(inSub, 'build-planner-2', 'done\n'));
   assert.equal(untracked.status, 1, untracked.out);
   assert.match(untracked.lines[1], /such as "src\/new\.txt"\.$/);
   fs.rmSync(path.join(sub, 'new.txt'));
@@ -1529,6 +1531,10 @@ test('ledger: the report of the checks is named by the lock and its files, not b
   const w = work();
   const call = resumed(w);
   assert.equal(call('step', 'begin', 'checks', 'implement-changes', ...w.inputs).status, 0);
+  // The writer's report lists both files, so step end finds no unlisted change.
+  const writer = path.join(call.artifacts, '.reports', 'acceptance-check-writer-1.md');
+  fs.mkdirSync(path.dirname(writer), { recursive: true });
+  fs.writeFileSync(writer, 'Files:\n- tests/orders.check.cjs\n- tests/orders.cjs\n\ndone\n');
   // The check and its support file, committed, as freeze does before the last step end.
   const check = path.join(w.repo, 'tests', 'orders.check.cjs');
   const support = path.join(w.repo, 'tests', 'orders.cjs');
@@ -1655,7 +1661,7 @@ test('ledger: step end with no flag prints the report file and records nothing',
   }
 });
 
-test('ledger: step end with no flag exits 1 on an edit, a missing file or a broken lock', () => {
+test('ledger: step end with no flag exits 1 on an edit outside checks, a missing file or a broken lock', () => {
   for (const [id, reviewer, name] of REVIEWED) {
     const w = work();
     const call = resumed(w);
@@ -1669,9 +1675,29 @@ test('ledger: step end with no flag exits 1 on an edit, a missing file or a brok
       assert.equal(result.lines.at(-1), `Checked the step ${id}: the ledger is unchanged.`);
       assert.equal(JSON.stringify(stored(w).ledger), before, id);
     };
-    // An edit that no step committed, beside the answer of a missing flag.
+    // An edit that no step committed, beside the answer of a missing flag. The checks are
+    // frozen after their review, so for checks the call only answers, and the call with
+    // --report finds the edit. An edit that no report of the writer lists is a line for the
+    // writer in both calls.
     fs.writeFileSync(path.join(w.repo, 'README.md'), 'An edit that no step committed.\n');
-    stopped('Commit each change in the step, or undo it.');
+    if (id === 'checks') {
+      const unlisted = call('step', 'end', id, 'done');
+      assert.equal(unlisted.status, 1, unlisted.out);
+      assert.deepEqual(unlisted.lines.slice(0, 2), ['Undo each change that no report of the ' +
+        'writer lists under "Files:", or list it there.', '  1 changed path is in no such ' +
+        'list, such as "README.md".']);
+      report(call, 'acceptance-check-writer-1', 'Files:\n- README.md\n\ndone\n');
+      const asked = call('step', 'end', id, 'done');
+      assert.equal(asked.status, 0, asked.out);
+      assert.deepEqual([asked.lines[0], asked.lines.at(-1)], [MISSING(id), 'Recorded nothing.']);
+      assert.ok(!asked.lines.includes('Commit each change in the step, or undo it.'), asked.out);
+      const ending = call('step', 'end', id, 'done', ...flagsOf(call, id));
+      assert.equal(ending.status, 1, ending.out);
+      assert.equal(ending.lines[0], 'Commit each change in the step, or undo it.');
+      assert.equal(JSON.stringify(stored(w).ledger), before, id);
+    } else {
+      stopped('Commit each change in the step, or undo it.');
+    }
     git(w, 'checkout', '-q', '--', 'README.md');
     // A missing file to review.
     const text = fs.readFileSync(file);

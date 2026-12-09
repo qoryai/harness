@@ -4907,9 +4907,20 @@ test('report: each finding of a reviewer has one Point: line that a point can co
   // Two Point: lines, and a Point: line that wraps onto a second line.
   const twice = reviewed(GOOD_POINT).replace('   Marks:', `   Point: ${GOOD_POINT}\n   Marks:`);
   fails(report(twice, 'spec-reviewer'), /^Give finding 1 of spec-reviewer one "Point:" line: it has 2\.$/);
-  const wrapped = reviewed('The spec does not state how long').replace('   Marks:', '     a refund takes.\n   Marks:');
-  fails(report(wrapped, 'spec-reviewer'),
+  // A wrap onto indented lines is joined with one space, and the joined text is checked.
+  const wrap = (point, more) => reviewed(point).replace('   Marks:', `${more}\n   Marks:`);
+  passes(report(wrap('The spec does not state how long', '     a refund takes\n     in days.'),
+    'spec-reviewer'));
+  fails(report(wrap('The spec does not state', '     how long. A refund takes.'), 'spec-reviewer'),
+    /^Write the "Point:" line of finding 1 as one sentence on what is wrong or missing\. The text has 2 sentences\./);
+  fails(report(wrap(`The spec ${'x'.repeat(300)}`, `     ${'y'.repeat(300)}.`), 'spec-reviewer'),
+    /^Write the "Point:" line of finding 1 as text of 1 to 500 characters\. The "Point:" line of finding 1 has 611 characters\./);
+  // A wrap with no indent, or an indented line after a blank line, is not joined.
+  fails(report(wrap('The spec does not state how long', 'a refund takes.'), 'spec-reviewer'),
     /^Write the "Point:" line of finding 1 of spec-reviewer on one line\. The line after it is "a refund takes\."\.$/);
+  fails(report(wrap('The spec does not state how long', '     a refund takes\n\n     in days.'),
+    'spec-reviewer'),
+  /^Write the "Point:" line of finding 1 of spec-reviewer on one line\. The line after it is "\s*in days\."\.$/);
   // A code block at column 0 inside a quote stays in its finding, and the list goes on to
   // the next finding, which has no Point: line.
   const fenced = reviewed(GOOD_POINT, null).replace('1. Quote: "Refunds take a while."',
@@ -12822,9 +12833,47 @@ test('The end: the result on the Run page claims only what the records show', ()
     'on the Run page, whichever case of this skill ends the run.'));
   assert.ok(end.includes('State only what the output of your commands and the agents\' ' +
     'reports show: count no file and name no cause that they do not show.'));
-  assert.ok(end.includes('such as the version of a verdict, or the name or state of a step as ' +
+  assert.ok(end.includes('the version of a verdict, or the name or state of a step as ' +
     'a record of the run lists it: name a step in plain words, as "Points" lists.'));
-  assert.ok(end.includes('Write no claim about what people or a later round will do.'));
+  // A session that added a summary with "the writer", "the lock" and what a change of the
+  // plan needs reached the member: the end text is the lines of its case alone.
+  assert.ok(end.includes('Write only the lines that the case lists, as short as they can be, ' +
+    'and add no sentence of your own: no summary of the run and no list of findings.'));
+  // A line of a case can have a cause that the output shows, such as "<reason>".
+  assert.ok(!end.includes('and no cause'));
+  assert.ok(end.includes('In a part that you write, write no word that the member cannot act ' +
+    'on, such as "the writer", "the reviewer", "a start", "the lock", "escalate", the version ' +
+    'of a verdict'));
+  // A fixed line of a skill, such as "The <agent> did not start on <runtime>, which starts no
+  // agents.", keeps its words.
+  assert.ok(end.includes('A line that a skill lists keeps its words.'));
+  assert.ok(end.includes('Write no claim about what people, a later round or a change needs ' +
+    'or will do.'));
+  // A reviewer's Point: line becomes the text of a point, so it gets the same rule.
+  const drafts = fs.readFileSync(path.join(MODULES, 'core/skills/reviewing-drafts/SKILL.md'),
+    'utf8').replace(/\s+/g, ' ');
+  assert.ok(drafts.includes('The member knows the work item and its outputs, not how the run ' +
+    'works. Name each output and each step of the run in plain words, such as "the questions" ' +
+    'or "the review of the questions", and never by a word of how the run works, such as "the ' +
+    'writer", "the reviewer", "a report", "a start", "a later step", "the lock" or "the ' +
+    'verdict". Claim nothing about what another round, a person or a change needs or will do: ' +
+    'state what the draft lacks or gets wrong.'));
+  const points = text.slice(text.indexOf('\n## Points\n'), text.indexOf('\n## The versions'))
+    .replace(/\s+/g, ' ');
+  assert.ok(points.includes('In a part that you write, such as the cause of a stop, use no ' +
+    'word of how the run works, such as "the writer", "the reviewer", "a start", "a later ' +
+    'step", "the lock" or "the verdict": a line that a skill lists keeps its words.'));
+  // A point that said what another round does claimed what a later round will do.
+  assert.ok(points.includes('In a part that you write, say nothing on what another round ' +
+    'does: a line that a skill lists keeps its words.'));
+  assert.ok(!points.includes('It may say what another round does.'));
+  // The point of a line of lock that starts with "Ask a member" said "the lock".
+  const locked = text.slice(text.indexOf('\n## Locked files\n')).replace(/\s+/g, ' ');
+  assert.ok(locked.includes('Name a version of the lock in the words of its type, as "Points" ' +
+    'lists for `<type>`, with no version number and no words such as "the lock that counts".'));
+  assert.ok(locked.includes('becomes "Write the change in a request for changes: the <type> ' +
+    'already locks X version 1."'));
+  assert.ok(!locked.includes('Call a version of the lock "the lock"'));
 });
 
 // failuresRule returns how a session that follows "Failures" of running-a-workflow reads the

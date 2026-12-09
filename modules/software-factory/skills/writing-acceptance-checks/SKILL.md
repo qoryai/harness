@@ -1,6 +1,6 @@
 ---
 name: writing-acceptance-checks
-description: Load before you write the acceptance checks of a build. Contains where each check goes, what a check tests, its command, its time, the run on the start commit and what counts as failing there, the checks that do not run when the checkout can have Build's commits, the support files, the marks that no check has, and the draft of the acceptance lock.
+description: Load before you write the acceptance checks of a build. Contains where each check goes, what a check tests, its command, its time, the run on the start commit and what counts as failing there, the checks that do not run when the checkout can have Build's commits, the support files, the marks that no check has, the draft of the acceptance lock, and the names of the files of test tools.
 ---
 
 # Writing acceptance checks
@@ -109,17 +109,23 @@ the last name of the folder that your runtime states for this skill.
 `<path>` is the Check path, and `<input file>` is the path of the input file that you got.
 Give each such Bash call the timeout 3600000 ms, and run no other command in the same call.
 
-- A check fails right when the run prints the line "Fix the code or the test of each failed
-  test, then run targeted again." with a count of failed tests after it, and the output in
-  the log shows that an assertion of the check failed because the outcome of the criterion
-  is missing. The last line of the run has the id of the record, "The output and the record
-  are in .reports/runs/, as <id>.": read `.reports/runs/<id>.json` of the artifact folder,
-  and its `exit` is the value of `failed_with`.
+- A check fails right when the run prints the line "Fix the code or the test of each failed test,
+  then run targeted again." with a count of failed tests after it, or "Fix the failed tests of one
+  file, then run targeted again.", and the output in the log shows that an assertion of the check
+  failed because the outcome of the criterion is missing. The last line of the run has the id of the
+  record, "The output and the record are in .reports/runs/, as <id>.": read
+  `.reports/runs/<id>.json` of the artifact folder, and its `exit` is the value of `failed_with`.
 - Every other result is wrong: a green run, a missing tool, zero tests, a skipped test, no
   result file, a time-out, or a failure that an error of the check causes, such as a syntax
   error or a wrong import of a helper. Fix the check, and run it again.
 - A failed test that passes when it runs alone makes the run green: make the check fail
   alone too.
+- A run whose check failed a test, with no skipped test, time-out or other fault, and no
+  failed test in another file that the result file names, exits with 0, and its last line
+  ends with "The check failed a test, as a new check must before the build." A failed test
+  whose file the result file does not name counts only when a word of the command is the path
+  of the check. Any other run exits with 1, a green one too. Read the log of each run as the
+  first item lists: the exit does not show why a test failed.
 
 `.reports/runs/` has only the records of the runs in this session. A run of an earlier
 session has no record there, and its report, such as one in the build ledger, is no evidence
@@ -149,8 +155,8 @@ them, and Build's review and the tamper review of Verify read their change:
 
 - A file of a test tool: a config of the test runner, a dependency list such as
   `package.json`, or a lockfile such as `pnpm-lock.yaml`, whether or not a Files cell names
-  it. `test-tool-files.json` of `running-a-software-workflow` lists their names. A file of
-  the same kind for another tool is one too. A fixture that you add with such a name, such
+  it. "Names of test tool files" lists their names. A file of the same kind for another tool
+  is one too. A fixture that you add with such a name, such
   as `tests/fixtures/app/package.json`, is a support file.
 - A file that a Files cell names or holds, such as `tests/mocks/orders.ts` when a Files cell
   is `tests/mocks/orders.ts` or `tests/mocks/`.
@@ -191,9 +197,9 @@ Write `acceptance-lock.json` at the top of the artifact folder, as JSON in this 
   locks them.
 - `checks`: one entry for each check of each criterion planned as `Tests`, in the order of
   the criteria.
-  `failed_with` is the exit of the last run of that check. A check that did not run, as
-  "When the checkout can have Build's commits" lists, has `"not_run": "branch-commits"` and no
-  `failed_with`.
+  `failed_with` is the `exit` of the record of the last run of that check. A check that did
+  not run, as "When the checkout can have Build's commits" lists, has `"not_run":
+  "branch-commits"` and no `failed_with`.
 - `support`: each support file. Leave `support` out when there is none.
 - Write no `sha256`, no `criterion_sha256`, no `/criteria/sha256` and no `repository`: the
   lock fills each `sha256`, each `criterion_sha256` and `/criteria/sha256`.
@@ -235,3 +241,21 @@ about. A line that sets `/criteria/version` contains the version to write.
 Apply each note and each line that starts with "Fix first:" that concerns the checks, except
 a request to list under `support` a file that "The support files" leaves out: `lock` refuses
 it. A note that concerns only another output is no word on the checks.
+
+## Names of test tool files
+
+`lock` counts a file of the start commit whose name matches one of these names, in any folder,
+as a file of a test tool. A `*` stands for any text in the name.
+
+- Runner configs: `vitest.config.*`, `vitest.workspace.*`, `vite.config.*`, `jest.config.*`,
+  `playwright.config.*`, `playwright-ct.config.*`, `cypress.config.*`, `cypress.json`,
+  `.mocharc*`, `karma.conf.*`, `ava.config.*`, `jasmine.json`, `wdio.conf.*`, `pytest.ini`,
+  `tox.ini`, `setup.cfg`, `phpunit.xml`, `phpunit.xml.dist`, `.rspec`.
+- Dependency lists: `package.json`, `pyproject.toml`, `requirements*.txt`, `Pipfile`,
+  `setup.py`, `go.mod`, `Cargo.toml`, `Gemfile`, `*.gemspec`, `composer.json`, `pom.xml`,
+  `build.gradle`, `build.gradle.kts`, `settings.gradle`, `settings.gradle.kts`, `mix.exs`,
+  `deno.json`, `deno.jsonc`, `*.csproj`, `pubspec.yaml`.
+- Lockfiles: `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`,
+  `bun.lock`, `bun.lockb`, `deno.lock`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `go.sum`,
+  `Cargo.lock`, `Gemfile.lock`, `composer.lock`, `mix.lock`, `gradle.lockfile`,
+  `pubspec.lock`, `packages.lock.json`.

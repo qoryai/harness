@@ -431,9 +431,11 @@ function git(repo, env, ...argv) {
 // work returns a new checkout with the runner, the code and a helper in its start commit, an
 // artifact folder and a store with the approved version 1 of criteria and version 1 of the
 // build plan, and a qory stub.
-function work({ criteria = criteriaJson(), plan = PLAN } = {}) {
+function work({ criteria = criteriaJson(), plan: given = PLAN } = {}) {
   const w = { repo: fresh('repo'), artifacts: fresh('artifacts'), store: fresh('store'),
     bin: fresh('bin') };
+  // A plan can be a function of w, for a path in the checkout.
+  const plan = typeof given === 'function' ? given(w) : given;
   const index = { version: 1, artifacts: [{ type: 'acceptance-criteria', name: 'main',
     stage_id: 'st_1', approved_version: 'av_ac1', newest_version: 1, changed_after_approval: false,
     versions: [{ id: 'av_ac1', number: 1, writer: { kind: 'run', run_id: 'run_0' }, at: T,
@@ -617,6 +619,13 @@ function recordOf(w, result) {
 
 // writeChecks does what the writer does: it writes the two checks and runs each on the start
 // commit, and drafts the lock with the exit of each run. It returns the lines of its report.
+// checksRunning reports whether the build ledger of w has a running row of the step checks.
+function checksRunning(w) {
+  const file = path.join(w.artifacts, '.reports', 'build-ledger.json');
+  return fs.existsSync(file) && JSON.parse(fs.readFileSync(file, 'utf8')).steps
+    .some((row) => row.kind === 'checks' && row.state === 'running');
+}
+
 function writeChecks(w, call, { checks = [['ac-1', 'tests/lines.check.cjs', CHECK_1],
   ['ac-2', 'tests/header.check.cjs', CHECK_2]], support = ['tests/helpers/orders.cjs'] } = {}) {
   const items = [];
@@ -624,8 +633,10 @@ function writeChecks(w, call, { checks = [['ac-1', 'tests/lines.check.cjs', CHEC
   for (const [criterion, file, text] of checks) {
     writeFile(w, file, text);
     const ran = call('run', 'targeted', file, '--inputs', w.inputs);
-    assert.equal(ran.status, 1, ran.out);
+    // In the step checks, a check that failed a test exits 0, else 1.
+    assert.equal(ran.status, checksRunning(w) ? 0 : 1, ran.out);
     const record = recordOf(w, ran);
+    assert.equal(record.state, 'red');
     entries.push({ criterion, path: file, command: `node check-runner.cjs ${file}`,
       failed_with: record.exit });
     items.push(`- ${criterion}: ${file}; command: node check-runner.cjs ${file}; failed with ` +
@@ -671,11 +682,12 @@ function lockChecks(w, call) {
 }
 
 // reviewFile runs the call of step end with no flag and returns its lines and the report file.
-// The call only answers, with exit 0, unless the checks are not committed yet, with exit 1.
+// The call only answers, with exit 0, also while the checks are not committed yet: freeze
+// commits them after the review.
 function reviewFile(w, call) {
   const named = call('step', 'end', 'checks', 'done');
-  assert.equal(named.status, named.lines[0] === 'Commit each change in the step, or undo it.'
-    ? 1 : 0, named.out);
+  assert.equal(named.status, 0, named.out);
+  assert.ok(!named.lines.includes('Commit each change in the step, or undo it.'), named.out);
   return { lines: named.lines,
     file: path.join(w.artifacts, /The report of this file is (\S+)\./.exec(named.out)[1]) };
 }
@@ -1765,10 +1777,31 @@ test('check-reviewer refuses a command or check that uses a file outside the loc
     '1. Quote: "require(\'./helpers/orders.cjs\')"\n' +
     '   Problem: The check of AC-1 imports a helper that the lock does not list under support.\n' +
     '   Fix: The draft lists the helper under support.\n' +
-    '   Point: The acceptance check of the line count reads a helper file that the lock does not ' +
-    'protect.\n   Marks: writer, no direction, break\n\nchanges-needed\n';
+    '   Point: The acceptance checks leave out a helper file that the check of the line count ' +
+    'reads, so the build can change that file.\n   Marks: writer, no direction, break\n\n' +
+    'changes-needed\n';
   const result = call('report', 'check-reviewer', report(w, 'check-reviewer-1', finding));
   assert.equal(result.status, 0, result.out);
+});
+
+// The writer can read no file in the folder of the plugin, so its skill lists the names of
+// the files of a test tool. The list of lock is the source: the skill lists each of its globs
+// without "**/", by kind, in its order, and no other name.
+test('the writer skill lists the names of test tool files that lock uses', () => {
+  const writing = skill('writing-acceptance-checks');
+  assert.ok(!writing.includes('test-tool-files.json'), 'the writer cannot read that file');
+  const kinds = JSON.parse(read(SOFTWARE, 'skills/running-a-software-workflow',
+    'test-tool-files.json'));
+  const listed = section(writing, 'Names of test tool files').split('\n')
+    .reduce((items, line) => {
+      if (line.startsWith('- ')) items.push(line.slice(2));
+      else if (/^ {2}\S/.test(line) && items.length) items[items.length - 1] += ` ${line.trim()}`;
+      return items;
+    }, []);
+  assert.deepEqual(listed, Object.entries(kinds).map(([kind, globs]) =>
+    `${kind[0].toUpperCase()}${kind.slice(1).replace(/_/g, ' ')}: ` +
+    `${globs.map((one) => `\`${one.replace(/^\*\*\//, '')}\``).join(', ')}.`));
+  says(section(writing, 'The support files'), '"Names of test tool files" lists their names.');
 });
 
 test('a helper outside support changes unseen; under support, lock --verify finds it', () => {
@@ -1858,6 +1891,247 @@ test('check-reviewer reports a skip, xfail or only mark, and a skipped test is r
     '   Point: The acceptance check of the line count skips its test, so it shows nothing.\n' +
     '   Marks: writer, no direction, break\n\nchanges-needed\n';
   assert.equal(call('report', 'check-reviewer', report(w, 'check-reviewer-1', finding)).status, 0);
+});
+
+// A red run that the step checks needs exits 0, so that the runtime records no failed tool
+// call; every other red run, and the same run outside that step or off the start commit, exits
+// 1. The record and the output stay red.
+test('run targeted in the step checks exits 0 only when its check failed a test', () => {
+  const DESIGNED = 'The check failed a test, as a new check must before the build.';
+  const red = (ran, status) => {
+    assert.equal(ran.status, status, ran.out);
+    assert.match(ran.lines.at(-1), /: red[,.]/, ran.out);
+    assert.equal(ran.lines.at(-1).endsWith(DESIGNED), status === 0, ran.out);
+    assert.equal(recordOf(w, ran).state, 'red');
+  };
+  const targeted = (...paths) => call('run', 'targeted', ...paths, '--inputs', w.inputs);
+  // FILED names the file of each test, so a failed file runs again alone.
+  const FILED = RUNNER.replace(/classname="' \+ file \+ '"/g,
+    'classname="\' + file + \'" file="\' + file + \'"');
+  assert.notEqual(FILED, RUNNER);
+  const w = work();
+  const call = session(w);
+  begin(w, call);
+  writeFile(w, 'tests/lines.check.cjs', CHECK_1);
+  writeFile(w, 'tests/header.check.cjs', CHECK_2);
+  // RUNNER names no file of a test, as many runners do: nothing runs again alone, and a
+  // failed test of the check exits 0.
+  const unnamed = targeted('tests/lines.check.cjs');
+  red(unnamed, 0);
+  assert.equal(unnamed.lines[0], 'Fix the code or the test of each failed test, then run ' +
+    'targeted again.');
+  // FILED names the check as the file of its failed test: the check fails alone too.
+  writeFile(w, 'check-runner.cjs', FILED);
+  const ran = targeted('tests/lines.check.cjs');
+  red(ran, 0);
+  assert.equal(ran.lines[0], 'Fix the failed tests of one file, then run targeted again.');
+  says(oneLine(skill('writing-acceptance-checks')), 'or "Fix the failed tests of one file, then ' +
+    'run targeted again.", and the output in the log shows');
+  says(oneLine(skill('writing-acceptance-checks')), 'and no failed test in another file that ' +
+    'the result file names, exits with 0');
+  says(oneLine(skill('running-checks')), 'and no failed test in another file that the result ' +
+    'file names. A failed test whose file the result file does not name counts only when a ' +
+    'word of the command is the path of the check. A failed test in another file, or a green ' +
+    'run, exits with 1');
+  says(oneLine(skill('writing-acceptance-checks')), 'A failed test whose file the result file ' +
+    'does not name counts only when a word of the command is the path of the check.');
+  // Two paths exit 1: the writer runs one check per call.
+  red(targeted('tests/lines.check.cjs', 'tests/header.check.cjs'), 1);
+  // A failed test in another file that the result file names exits 1, with or without a file
+  // of the check's own tests.
+  writeFile(w, 'tests/header.check.cjs', "module.exports = [['AC-2 passes', () => {}]];\n");
+  writeFile(w, 'check-runner.cjs', FILED.replace("fs.mkdirSync('reports'",
+    "failed += 1;\ncases.push('<testcase classname=\"tests/other.cjs\" name=\"other\" " +
+    "file=\"tests/other.cjs\"><failure message=\"x\"/></testcase>');\nfs.mkdirSync('reports'"));
+  red(targeted('tests/header.check.cjs'), 1);
+  writeFile(w, 'check-runner.cjs', RUNNER.replace("fs.mkdirSync('reports'",
+    "failed += 1;\ncases.push('<testcase classname=\"tests/other.cjs\" name=\"other\" " +
+    "file=\"tests/other.cjs\"><failure message=\"x\"/></testcase>');\nfs.mkdirSync('reports'"));
+  red(targeted('tests/lines.check.cjs'), 1);
+  // A skipped test, zero tests, a check that passes, and no result file exit 1.
+  writeFile(w, 'tests/header.check.cjs', "module.exports = [['skip AC-2', () => {}],\n" +
+    "  ['AC-2 fails', () => { throw new Error('missing'); }]];\n");
+  writeFile(w, 'check-runner.cjs', FILED.replace("'\"/>');",
+    "'\"' + (name.includes('skip') ? '><skipped/></testcase>' : '/>'));"));
+  red(targeted('tests/header.check.cjs'), 1);
+  writeFile(w, 'check-runner.cjs', FILED);
+  writeFile(w, 'tests/header.check.cjs', 'module.exports = [];\n');
+  red(targeted('tests/header.check.cjs'), 1);
+  writeFile(w, 'tests/header.check.cjs', "module.exports = [['AC-2 passes', () => {}]];\n");
+  const green = targeted('tests/header.check.cjs');
+  assert.equal(green.status, 1, green.out);
+  assert.match(green.lines.at(-1), /: green, 1 test\. A new check must fail a test before the /);
+  assert.equal(recordOf(w, green).state, 'green');
+  writeFile(w, 'check-runner.cjs', "'use strict';\nprocess.exit(1);\n");
+  red(targeted('tests/lines.check.cjs'), 1);
+  writeFile(w, 'check-runner.cjs', FILED);
+  // Off the start commit, the same red check exits 1.
+  git(w.repo, w.env, 'add', '-A');
+  git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Later');
+  red(targeted('tests/lines.check.cjs'), 1);
+  git(w.repo, w.env, 'reset', '-q', '--soft', w.start);
+  red(targeted('tests/lines.check.cjs'), 0);
+  // With no running row of the step checks, as after the step ends, it exits 1, and a green
+  // check exits 0.
+  assert.equal(call('step', 'end', 'checks', 'failed').status, 0);
+  red(targeted('tests/lines.check.cjs'), 1);
+  writeFile(w, 'tests/header.check.cjs', "module.exports = [['AC-2 passes', () => {}]];\n");
+  const after = targeted('tests/header.check.cjs');
+  assert.equal(after.status, 0, after.out);
+  assert.match(after.lines.at(-1), /: green, 1 test\.$/);
+});
+
+// A failed test with no file in the result file is the check's only when the command ran the
+// check's path: a command of {folder} runs more than the check.
+test('run targeted in the step checks exits 1 for an unnamed failure beside a passing one', () => {
+  const w = work({ plan: PLAN.replace('`node check-runner.cjs` | `**`',
+    '`node check-runner.cjs {folder}` | `**`') });
+  const call = session(w);
+  begin(w, call);
+  writeFile(w, 'tests/header.check.cjs', "module.exports = [['AC-2 passes', () => {}]];\n");
+  // The runner of the folder: the check passes, and a test of another file, with no file
+  // attribute, fails.
+  writeFile(w, 'check-runner.cjs', "'use strict';\nconst fs = require('node:fs');\n" +
+    "fs.mkdirSync('reports', { recursive: true });\n" +
+    "fs.writeFileSync('reports/junit.xml', '<testsuite tests=\"2\" failures=\"1\">' +\n" +
+    "  '<testcase classname=\"tests/header.check.cjs\" name=\"AC-2 passes\"/>' +\n" +
+    "  '<testcase classname=\"tests/other.cjs\" name=\"other\"><failure message=\"x\"/>' +\n" +
+    "  '</testcase></testsuite>');\nprocess.exit(1);\n");
+  const ran = call('run', 'targeted', 'tests/header.check.cjs', '--inputs', w.inputs);
+  assert.equal(ran.status, 1, ran.out);
+  assert.match(ran.lines.at(-1), /on [0-9a-f]{12} with uncommitted changes: red, 2 tests\.$/,
+    ran.out);
+  assert.equal(recordOf(w, ran).command, 'node check-runner.cjs tests');
+});
+
+// A command can give the path in a word such as --spec={path}: the word after its "=" is the
+// path of the check, so the command ran the check, and a failure with no file counts.
+test('run targeted in the step checks reads the path of a --flag={path} word', () => {
+  const w = work({ plan: PLAN.replace('`node check-runner.cjs` | `**`',
+    '`node check-runner.cjs --spec={path}` | `**`') });
+  const call = session(w);
+  begin(w, call);
+  const runner = RUNNER.replace('for (const file of process.argv.slice(2)) {',
+    "for (const file of process.argv.slice(2).map((word) => word.replace(/^--spec=/, ''))) {");
+  assert.notEqual(runner, RUNNER);
+  writeFile(w, 'check-runner.cjs', runner);
+  writeFile(w, 'tests/lines.check.cjs', CHECK_1);
+  const ran = call('run', 'targeted', 'tests/lines.check.cjs', '--inputs', w.inputs);
+  assert.equal(recordOf(w, ran).command, 'node check-runner.cjs --spec=tests/lines.check.cjs');
+  assert.equal(ran.status, 0, ran.out);
+  assert.ok(ran.lines.at(-1).endsWith('The check failed a test, as a new check must before the ' +
+    'build.'), ran.out);
+});
+
+// The "Files:" of every report of the writer in the run must list each path that changed since
+// the base of the step: step end finds a change that none lists, as a line for the writer.
+test('step end checks done finds a change that no report of the writer lists', () => {
+  const UNDO = 'Undo each change that no report of the writer lists under "Files:", or list ' +
+    'it there.';
+  const w = work();
+  const call = session(w);
+  begin(w, call);
+  const items = writeChecks(w, call);
+  const ask = () => call('step', 'end', 'checks', 'done');
+  // No report yet: each check is unlisted.
+  let ran = ask();
+  assert.equal(ran.status, 1, ran.out);
+  assert.equal(ran.lines[0], UNDO);
+  assert.equal(ran.lines[1], '  2 changed paths are in no such list, such as ' +
+    '"tests/header.check.cjs".');
+  // The first start lists one check, and a second start the other, with code marks: the union
+  // counts.
+  report(w, 'acceptance-check-writer-1', writerReport(items, ['tests/lines.check.cjs']));
+  ran = ask();
+  assert.equal(ran.lines[1], '  1 changed path is in no such list, such as ' +
+    '"tests/header.check.cjs".');
+  report(w, 'acceptance-check-writer-2', writerReport(items, ['`tests/header.check.cjs`']));
+  assert.ok(!ask().lines.includes(UNDO));
+  // A change to a tracked file that no report lists.
+  writeFile(w, 'src/orders.cjs', `${ORDERS}// changed\n`);
+  ran = ask();
+  assert.equal(ran.status, 1, ran.out);
+  assert.equal(ran.lines[1], '  1 changed path is in no such list, such as "src/orders.cjs".');
+  writeFile(w, 'src/orders.cjs', ORDERS);
+  assert.ok(!ask().lines.includes(UNDO));
+  // A report of another agent counts for nothing.
+  report(w, 'software-developer-1', writerReport(items, ['tests/extra.check.cjs']));
+  writeFile(w, 'tests/extra.check.cjs', CHECK_2);
+  assert.equal(ask().lines[1], '  1 changed path is in no such list, such as ' +
+    '"tests/extra.check.cjs".');
+});
+
+// A writer can list a path from the working folder, or absolute, and git lists each from the
+// top of the checkout. A Result file that git does not ignore, a file under .qory/ that git
+// tracks, and the reports of the agent that roles.json binds to the role check-writer count.
+test('step end checks done reads listed paths from the top, and leaves out results', () => {
+  const UNDO = 'Undo each change that no report of the writer lists under "Files:", or list ' +
+    'it there.';
+  const results = 'out/junit.xml';
+  const w = work({ plan: PLAN.replace(/reports\/junit\.xml/g, results) });
+  const call = session(w);
+  begin(w, call);
+  const ask = () => call('step', 'end', 'checks', 'done');
+  writeFile(w, 'tests/lines.check.cjs', CHECK_1);
+  writeFile(w, 'tests/new/header.check.cjs', CHECK_2);
+  // Absolute paths: one through a link to the checkout, one through its real path, and a
+  // deleted file through the link, which has no real path of its own.
+  const link = path.join(path.dirname(w.repo), `link-${path.basename(w.repo)}`);
+  fs.symlinkSync(w.repo, link);
+  fs.rmSync(path.join(w.repo, 'README.md'));
+  report(w, 'acceptance-check-writer-1', writerReport([], [
+    path.join(link, 'tests', 'lines.check.cjs'),
+    path.join(fs.realpathSync(w.repo), 'tests', 'new', 'header.check.cjs'),
+    path.join(link, 'README.md')]));
+  let ran = ask();
+  assert.ok(!ran.lines.includes(UNDO), ran.out);
+  // The Result file of the plan, untracked and not ignored, is the output of a check.
+  writeFile(w, results, '<testsuite tests="0"/>');
+  assert.match(git(w.repo, w.env, 'status', '--porcelain', '--untracked-files=all'),
+    /^\?\? out\/junit\.xml$/m);
+  ran = ask();
+  assert.ok(!ran.lines.includes(UNDO), ran.out);
+  // A file under .qory/ that git tracks shows only in the diff from the base.
+  writeFile(w, '.qory/kept.txt', 'kept\n');
+  git(w.repo, w.env, 'add', '-f', '.qory/kept.txt', 'tests');
+  git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Checks');
+  assert.match(git(w.repo, w.env, 'diff', '--name-only', w.start), /^\.qory\/kept\.txt$/m);
+  ran = ask();
+  assert.ok(!ran.lines.includes(UNDO), ran.out);
+  // roles.json binds the role to another agent: only its reports count.
+  fs.writeFileSync(path.join(w.home, 'roles.json'), JSON.stringify({ roles: [
+    { role: 'agents/check-writer', agent: 'orders-check-writer' }] }));
+  ran = ask();
+  assert.equal(ran.lines[0], UNDO, ran.out);
+  report(w, 'orders-check-writer-1', writerReport([], ['tests/lines.check.cjs',
+    'tests/new/header.check.cjs', 'README.md']));
+  ran = ask();
+  assert.ok(!ran.lines.includes(UNDO), ran.out);
+});
+
+// A session in a folder below the top: a listed path is from that folder. An absolute Result
+// file is the output of a check too.
+test('step end checks done reads listed paths from a working folder below the top', () => {
+  const UNDO = 'Undo each change that no report of the writer lists under "Files:", or list ' +
+    'it there.';
+  const w = work({ plan: (one) => PLAN.replace(/reports\/junit\.xml/g,
+    path.join(fs.realpathSync(one.repo), 'out', 'junit.xml')) });
+  fs.mkdirSync(path.join(w.repo, 'tests'), { recursive: true });
+  const call = session(w, { cwd: path.join(w.repo, 'tests') });
+  begin(w, call);
+  const ask = () => call('step', 'end', 'checks', 'done');
+  writeFile(w, 'tests/lines.check.cjs', CHECK_1);
+  report(w, 'acceptance-check-writer-1', writerReport([], ['lines.check.cjs']));
+  let ran = ask();
+  assert.ok(!ran.lines.includes(UNDO), ran.out);
+  writeFile(w, 'out/junit.xml', '<testsuite tests="0"/>');
+  ran = ask();
+  assert.ok(!ran.lines.includes(UNDO), ran.out);
+  // The same name at the top is another file.
+  writeFile(w, 'lines.check.cjs', CHECK_1);
+  ran = ask();
+  assert.deepEqual(ran.lines.slice(0, 2), [UNDO, '  1 changed path is in no such list, such ' +
+    'as "lines.check.cjs".'], ran.out);
 });
 
 // ---- The scope of the step checks ----------------------------------------------------------
@@ -2077,8 +2351,11 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
   // The step limit writes its counts under .qory/, which the writer never changes.
   says(order, 'Leave out of both outputs each line of a path under `.qory/`: the harness ' +
     'writes there.');
+  // step end checks the "Files:" of the writer's reports, so the reviewer gets none but the
+  // newest report.
   says(order, 'the writer\'s newest report, unchanged, and the two outputs under "Changed ' +
     'paths:", with no other change');
+  assert.ok(!WORKFLOW.includes('Writer reports:'));
   says(oneLine(skill('checking-acceptance-checks')), 'run in the working folder before each ' +
     'review, with no line of a path under `.qory/`.');
   const reviewer = agent('check-reviewer');
@@ -2087,6 +2364,8 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
     '--untracked-files=all` and of `git diff --name-only --no-renames <start commit>`');
   says(oneLine(reviewer), 'that the run ran in the working folder, with no line of a path ' +
     'under `.qory/`. You run neither command');
+  says(oneLine(reviewer), 'You run neither command: use that list for the changes. The draft');
+  assert.ok(!reviewer.includes('Writer reports:'));
   says(reviewer, 'You write one file: the report file, at the path that the run gives you');
   says(reviewer, 'Write it as the section "The report file" of `reviewing-drafts` lists');
   says(order, '`<skill folder>/checks.cjs step end checks done` for the path of the report file');
@@ -2094,14 +2373,28 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
     'for `commit`, each `sha256`, each `command` and each `format`, which `lock` writes, and ' +
     'the files that it lists, so any other edit of them needs a new review.');
   says(order, 'a line on the draft or on a listed file, such as "Write acceptance-lock.json as ' +
-    'valid JSON." or `Write "tests/orders.check.cjs", then end the step again.`');
+    'valid JSON." or `Write "tests/orders.check.cjs", then end the step again.`, or the line ' +
+    '"Undo each change that no report of the writer lists under "Files:", or list it there.", ' +
+    'do with it as step 8 lists for a line of `lock`.');
   says(order, 'After each review, run the same call again for the report that the reviewer ' +
     'wrote, as "The build ledger" lists, and do no step 7 or 8 while it prints a line that ' +
     'starts with "Start check-reviewer" or "Fix the blocking findings".');
   says(order, 'With no start of the reviewer left, start no writer');
   const checking = oneLine(skill('checking-acceptance-checks'));
-  says(checking, 'So is each path of "Changed paths:" that the writer\'s "Files:" does not ' +
-    'list');
+  // The comparison of the changes with the "Files:" of the writer's reports is step end's.
+  says(checking, 'Each other path of "Changed paths:", but a Result file of a row of ' +
+    '`## Commands` in the build plan, is a new helper or fixture below a folder of the check ' +
+    'scope of such a row.');
+  assert.ok(!checking.includes('Writer reports:'));
+  assert.ok(!checking.includes('"Files:"'));
+  // Verify's second run keeps each file of a Files cell (acceptance-lock.cjs, manifestOf):
+  // the reviewer gets the rule, so no finding rests on a put-back of such a file.
+  // A deleted file is put back too (lib/second-run.cjs).
+  says(checking, 'In the copy, each file that the build adds, changes or deletes in the ' +
+    'folder of a locked file, or below it, is put back as on its base commit, unless it is ' +
+    'locked or a Files cell of the build plan names it or holds it as a folder. Each file that ' +
+    'a Files cell names or holds, and each file outside those folders, keeps the change of ' +
+    'the build.');
   says(checking, 'is a finding marked `writer`, `no direction` and `break`');
   // What break means in this review.
   says(checking, 'In this review, the mark `break` on every finding means that the run must ' +

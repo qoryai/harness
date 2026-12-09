@@ -219,8 +219,9 @@ or 4 otherwise, end as "Failures" lists for the checks script.
    before each start of that reviewer, also when the file did not change, and after each
    review, before you push, lock or run the file. This call records nothing. When it only
    answers, it exits with 0 and its last line is "Recorded nothing."; with another finding,
-   such as an edit that no step committed, it exits with 1. Read the lines that these cases
-   list with either exit, and do nothing on a line that they do not list:
+   such as an edit that no step committed, it exits with 1. For `checks`, such an edit is no
+   finding of this call: `freeze` commits the checks after their review. Read the lines that
+   these cases list with either exit, and do nothing on a line that they do not list:
    - Before a start, a line "The report of this file is <path>." has the path: give the
      reviewer `<folder>/<path>` as the report file. With no such line, end as "Failures"
      lists, unless the skill of your workflow lists the line it printed.
