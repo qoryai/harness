@@ -377,10 +377,20 @@ module.exports = (lib) => {
   // leftOutRule is the rule of the list "Left out:" of the triager's report, which the report
   // check runs with root, the artifact folder. A new source is a source of the draft
   // feedback.json that the newest version lacks. Each new source that no point cites is an
-  // item, whose id is the text before its first colon, and each item is such a source:
-  // sorting-feedback (SKILL.md:51-53: "gets no point: list it under"). Whether a source asks for
-  // nothing stays with the triager. The rule checks nothing without root, the list or the
-  // draft, or when it cannot read the draft or the newest version.
+  // item, and each item is such a source:
+  // sorting-feedback (SKILL.md:51-53: "gets no point: list it under"). The id of an item is
+  // the source id at its start, as SOURCE_ID reads it, with no backtick and no asterisk, so
+  // that "gd_2 (a thank-you): ..." and "**gd_2**: ..." are gd_2. An item with no source id at
+  // its start has its text before the first colon, cut to 32 characters, as its id. Whether
+  // a source asks for nothing stays with the triager. The rule checks nothing without root,
+  // the list or the draft, or when it cannot read the draft or the newest version.
+  // SOURCE_ID is the pattern of source_id of feedback.schema.json, at the start of a text.
+  const SOURCE_ID = /^(?:(?:gd|es|an|rc)_[0-9a-z]{1,32}|cm_[0-9a-f]{16})/;
+  const itemId = (item) => {
+    const text = item.replace(/[`*]/g, '').trim();
+    const found = SOURCE_ID.exec(text);
+    return found ? found[0] : lib.brief(text.split(':')[0].trim(), 32);
+  };
   const leftOutRule = {
     agent: 'feedback-triager',
     heading: 'Left out:',
@@ -404,8 +414,7 @@ module.exports = (lib) => {
       for (const point of data.points) {
         if (!cites.has(point.source)) cites.set(point.source, point.id);
       }
-      const named = items.filter((item) => !/^none\b/.test(item))
-        .map((item) => item.split(':')[0].replace(/`/g, '').trim());
+      const named = items.filter((item) => !/^none\b/.test(item)).map(itemId);
       const findings = [];
       for (const id of fresh) {
         if (!cites.has(id) && !named.includes(id)) {
@@ -416,10 +425,10 @@ module.exports = (lib) => {
       for (const id of new Set(named)) {
         if (!fresh.has(id)) {
           findings.push(`Remove ${id} from "Left out:": it is no new source of ${FILE}.\n` +
-            '"Left out:" names only the new sources that no point cites.');
+            '"Left out:" lists only the new sources that no point cites.');
         } else if (cites.has(id)) {
           findings.push(`Remove ${id} from "Left out:": point ${cites.get(id)} cites it.\n` +
-            '"Left out:" names only the new sources that no point cites.');
+            '"Left out:" lists only the new sources that no point cites.');
         }
       }
       return findings;
