@@ -659,8 +659,8 @@ this form:
 
 ## Locked files
 
-A workflow can lock files, such as the checks that judge the work against its approved criteria,
-so that they stay unchanged. Lock and verify them only at the steps that a skill of your
+A workflow can lock files, such as the checks that judge the work against what a member
+approved, so that they stay unchanged. Lock and verify them only at the steps that a skill of your
 workflow lists. On Claude Code, the allow rule matches these forms:
 
 ```

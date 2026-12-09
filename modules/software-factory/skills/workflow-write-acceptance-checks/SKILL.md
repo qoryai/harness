@@ -302,7 +302,7 @@ and "Result: ".
    Source: the line of lock.
    ```
 
-   Use these texts as written, and set `recommended` as `writing-questions` lists.
+   Use these texts as written. The questions writer chooses the `recommended` option.
    - `<id>` and `<criterion>` are as "A locked check that does not fail" lists them.
    - `<why>` follows `<cause>`. For "its locked check passed with the plan's new command":
      "The locked check of <criterion>, passes with the build plan's new test command, so it
@@ -354,7 +354,7 @@ line "Result: " comes last.
    Source: the line of lock.
    ```
 
-   Use these texts as written, and set `recommended` as `writing-questions` lists.
+   Use these texts as written. The questions writer chooses the `recommended` option.
    `<change>` is `<what>`, and for "a file that the checks use" it is "the file `<path>`
    that the checks use", with the path of the line "Path: ", without its quotes. `<result>`
    is the rest of the line "Result: ", with a capital first letter.
