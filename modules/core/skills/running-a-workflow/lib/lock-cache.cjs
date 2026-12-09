@@ -13,6 +13,10 @@
 // A read writes its entry under the lock of cache.json, as withLock of base.cjs takes it, only
 // when gen is the text that it found before its pull and no hold counts. invalidate sets gen
 // first and removes cache.json under the same lock, so that no read writes an old lock after it.
+//
+// shortcut: the verbs take the lock from cache.json, which a process that an agent starts can
+// write, as the guard denies only the agent's own writes there; before, each verb pulled.
+// Replace it when the cache lies where only the harness can write.
 'use strict';
 
 const crypto = require('node:crypto');

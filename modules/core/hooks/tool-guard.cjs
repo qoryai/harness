@@ -824,6 +824,9 @@ const agentOf = (input) => (typeof input.agent_id === 'string' ? input.agent_id 
 // `qory artifact push`, or that hidden finds. A versions.cjs call alone pushes nothing. A
 // program that the guard can name runs its own code, and a verb of checks.cjs that it starts
 // and that pushes or verifies the lock sets the cache itself, as lock.cjs does.
+// shortcut: a `qory artifact push` of the lock inside a program that the guard can name, not
+// through checks.cjs lock, holds nothing, and the guard reads the new lock within CACHE_MS of
+// lib/lock-cache.cjs; replace it when qory tells the cache of each push.
 function pushing(command, env, script, cwd) {
   if (reportsGuard.runsChecks(command, env, script)) {
     return (checksVerb(command, env, script) || [])[0] === 'lock';

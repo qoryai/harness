@@ -1267,6 +1267,11 @@ test('a lock pushed through a node call refuses the next write to a locked file'
   assert.ok(pulls() > before);
   const after = write();
   assert.ok(after && after.startsWith(lockedStart), after);
+  // A verb of the checks script reads the lock through the same cache: changes pulls no lock.
+  const kept = pulls();
+  const changes = call('changes');
+  assert.equal(changes.status, 0, changes.out + changes.err);
+  assert.equal(pulls(), kept);
 });
 
 // relockSession runs the session of "Commands to lock again" through the tool guard, with

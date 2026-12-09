@@ -632,6 +632,8 @@ function cachedLock(io, def, verb, run, fresh) {
 
 // forget invalidates the cache of the lock in the working folder io.cwd, as lockCache does it,
 // in a run, as runId reads it for verb. A call that cannot tell the run invalidates too.
+// shortcut: it reaches the cache of the guard only when io.cwd is the working folder of the
+// session; replace it when the run names the folder of its cache.
 function forget(io, verb) {
   let run = true;
   try {
