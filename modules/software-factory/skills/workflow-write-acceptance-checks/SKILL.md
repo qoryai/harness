@@ -94,9 +94,10 @@ run whose input file has no `target`.
    build ledger" lists. Its files are the `acceptance-criteria.json` of the newest version
    that the pull wrote and the build plan of step 2. With "Replay checks", start no agent and
    push nothing: the checks are locked, so go to "The end".
-4. Write the Files of step 2 to `<folder>/.notes/acceptance-check-writer-files.txt`,
-   one path per line, and run `notes` for the writer with `--files`, as "Notes in a start"
-   of `running-a-workflow` lists. Start ${qory:agents/check-writer} with the
+4. Write the check paths of step 2, then its other Files, to
+   `<folder>/.notes/acceptance-check-writer-files.txt`, one path per line, and run `notes`
+   for the writer with `--files`, as "Notes in a start" of `running-a-workflow` lists: the
+   role notes of the checks come first. Start ${qory:agents/check-writer} with the
    input file's path, the artifact folder, the line "Working folder: read", the run's
    number, the notes, the "Further repositories" line, the paths of the checks, and any
    finding or line to fix. It writes the checks and their support files in the working
@@ -117,8 +118,8 @@ run whose input file has no `target`.
    the target: each check of an unchanged criterion stays whole, with its hashes, the
    check of each criterion on "Checks to drop:" leaves the draft, and each criterion on
    "Checks to write:" gets a new check at a new path or at a path that the tool guard
-   lifts. Write to `acceptance-check-writer-files.txt` only the Files of the rows that list
-   a criterion of "Checks to write:".
+   lifts. Write to `acceptance-check-writer-files.txt` only the check paths, then the Files,
+   of the rows that list a criterion of "Checks to write:".
 5. Run `<skill folder>/checks.cjs scope checks --inputs <inputs>`. When it exits with 1,
    start the writer with every line that it printed, quoted, at most twice, and run `scope`
    again. When it still exits with 1, end as "Failures" lists.

@@ -1922,6 +1922,16 @@ test('the writer and the reviewer take no report of an earlier session as eviden
     `are in \`.reports/runs/\` of the artifact folder. ${none}.`);
 });
 
+// notes takes the role notes of the first paths first, so the checks come first in the file.
+test('the files of the writer list the check paths first, for their role notes', () => {
+  const order = oneLine(section(WORKFLOW, 'The order of the run'));
+  says(order, 'Write the check paths of step 2, then its other Files, to ' +
+    '`<folder>/.notes/acceptance-check-writer-files.txt`');
+  says(order, 'the role notes of the checks come first.');
+  says(order, 'Write to `acceptance-check-writer-files.txt` only the check paths, then the ' +
+    'Files, of the rows that list a criterion of "Checks to write:".');
+});
+
 // ---- The reports of the agents -------------------------------------------------------------
 
 test('report: the writer and the reviewer pass with the shapes that their agents list', () => {

@@ -295,6 +295,35 @@ test('notes: a fourth matching role note is left out and listed', () => {
   assert.deepEqual(record(run, DEVELOPER)[0].left_out, ['python-docstrings']);
 });
 
+// The notes of the first path come first, whatever their layer or place, so a caller puts the
+// files that matter most first; the notes of one path keep the order by layer and place.
+test('notes: the role notes of the first path in the file come first', () => {
+  const first = (files) => {
+    const result = notes(setup({ files }));
+    assert.equal(result.status, 0, result.out);
+    return result.lines.slice(0, 5);
+  };
+  assert.deepEqual(first(['src/app.ts', 'src/app.py']), [
+    'Role note: typescript-naming (module typescript), layer 0.',
+    'Role note: python-naming (module python), layer 0.',
+    'Role note: python-tests (module python), layer 0.',
+    'Left out: python-imports (module python), layer 1.',
+    'Left out: python-docstrings (module python), layer 2.']);
+  assert.deepEqual(first(['src/app.py', 'src/app.ts']), [
+    'Role note: python-naming (module python), layer 0.',
+    'Role note: python-tests (module python), layer 0.',
+    'Role note: python-imports (module python), layer 1.',
+    'Left out: python-docstrings (module python), layer 2.',
+    'Left out: typescript-naming (module typescript), layer 0.']);
+  // A later path that a note also matches does not move the note back.
+  assert.deepEqual(first(['README.md', 'pyproject.toml', 'src/app.ts', 'src/app.py']), [
+    'Role note: python-naming (module python), layer 0.',
+    'Role note: typescript-naming (module typescript), layer 0.',
+    'Role note: python-tests (module python), layer 0.',
+    'Left out: python-imports (module python), layer 1.',
+    'Left out: python-docstrings (module python), layer 2.']);
+});
+
 test('notes: a glob matches as lib/globs.cjs lists, from the top, and ? is one character', () => {
   const top = setup({ files: ['pyproject.toml'] });
   assert.match(notes(top).lines[0], /^Role note: python-naming /);

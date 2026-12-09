@@ -126,14 +126,16 @@ function noteBody(home, name) {
 
 // choose returns the notes of index that apply to an agent with roles and to the files of
 // paths: { attached, left }. A note applies when one of its roles is one of roles and one of
-// its globs matches a path. The notes are in the order of their layer, nearest first, and
-// of the index within one layer; the first MOST_NOTES attach and the rest are left out.
+// its globs matches a path. The notes are in the order of the first path that each matches,
+// so the caller puts the files that matter most first; then of their layer, nearest first;
+// then of the index. The first MOST_NOTES attach and the rest are left out.
 function choose(index, roles, paths) {
-  const sorted = index.map((note, place) => ({ note, place }))
-    .sort((a, b) => a.note.layer - b.note.layer || a.place - b.place)
+  const matching = index.map((note, place) => ({ note, place,
+    first: note.roles.some((role) => roles.includes(role))
+      ? paths.findIndex((one) => matchesAny(note.patterns, one)) : -1 }))
+    .filter(({ first }) => first >= 0)
+    .sort((a, b) => a.first - b.first || a.note.layer - b.note.layer || a.place - b.place)
     .map(({ note }) => note);
-  const matching = sorted.filter((note) => note.roles.some((role) => roles.includes(role)) &&
-    paths.some((one) => matchesAny(note.patterns, one)));
   return { attached: matching.slice(0, MOST_NOTES), left: matching.slice(MOST_NOTES) };
 }
 
