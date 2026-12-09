@@ -212,7 +212,9 @@ module.exports = (lib) => {
     const minutes = limit.minutes[KINDS[kind]];
     const extra = { limit_minutes: minutes, limit_source: limit.source };
     let result;
+    // In the step checks, a run of one new check on the start commit must fail a test.
     let designed = false;
+    let mustFail = false;
     if (kind === 'targeted') {
       const files = groups.map((one) => one.row.resultFile &&
         runner.relative(work.top, one.row.resultFile));
@@ -236,8 +238,9 @@ module.exports = (lib) => {
         logOf: several ? (run) => record.log(`${at + 1}-${run}`) : record.log, env: io.env,
         allowed, minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc }));
       result = several ? together(ran) : ran[0];
-      designed = result.state === 'red' && paths.length === 1 && failedRight(ran[0]) &&
-        onStart(start, work) && checksRunning(io);
+      const inStep = paths.length === 1 && onStart(start, work) && checksRunning(io);
+      designed = inStep && result.state === 'red' && failedRight(ran[0]);
+      mustFail = inStep && result.state === 'green';
       if (several) extra.groups = groups.map((one, at) => group(one, ran[at]));
     } else {
       result = runner.fast({ cwd: work.top, kind, command: row.command, minutes,
@@ -256,8 +259,10 @@ module.exports = (lib) => {
       counts ? `, ${plural(counts.tests, 'test')}` : '',
       flaky.length ? `, ${plural(alone.length, 'file')} green only alone` : '',
     ].join('');
-    // A red run that the checks step needs exits 0, so that the runtime records no failed call.
-    const as = designed ? ' The check failed a test, as a new check must before the build.' : '';
+    // A red run that the checks step needs exits 0, so that the runtime records no failed call,
+    // and a green one there exits 1.
+    const as = designed ? ' The check failed a test, as a new check must before the build.'
+      : mustFail ? ' A new check must fail a test before the build.' : '';
     return done(result.state, [...result.findings, ...flaky],
       `Ran ${kind} ${where}: ${result.state}${told}.${as}`, {
       ...extra,
@@ -268,7 +273,7 @@ module.exports = (lib) => {
       counts: counts && { tests: counts.tests, failed: counts.failed, skipped: counts.skipped },
       reruns: result.reruns,
       logs: result.logs.map((log) => log.split('/').pop()),
-    }, designed ? 0 : undefined);
+    }, designed ? 0 : mustFail ? 1 : undefined);
   }
 
   // checksRunning reports whether the build ledger of the session of io has a running row of

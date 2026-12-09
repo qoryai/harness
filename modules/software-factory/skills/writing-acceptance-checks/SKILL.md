@@ -116,10 +116,10 @@ Give each such Bash call the timeout 3600000 ms, and run no other command in the
   error or a wrong import of a helper. Fix the check, and run it again.
 - A failed test that passes when it runs alone makes the run green: make the check fail
   alone too.
-- A red run whose check failed a test, with no skipped test, time-out or other fault, exits
-  with 0, and its last line ends with "The check failed a test, as a new check must before
-  the build." Any other red run exits with 1. Read the log of each run as the first item
-  lists: the exit does not show why a test failed.
+- A run whose check failed a test, with no skipped test, time-out or other fault, exits with
+  0, and its last line ends with "The check failed a test, as a new check must before the
+  build." Any other run exits with 1, a green one too. Read the log of each run as the first
+  item lists: the exit does not show why a test failed.
 
 `.reports/runs/` has only the records of the runs in this session. A run of an earlier
 session has no record there, and its report, such as one in the build ledger, is no evidence

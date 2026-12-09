@@ -1806,7 +1806,7 @@ test('check-reviewer reports a skip, xfail or only mark, and a skipped test is r
 // A red run that the step checks needs exits 0, so that the runtime records no failed tool
 // call; every other red run, and the same run outside that step or off the start commit, exits
 // 1. The record and the output stay red.
-test('run targeted exits 0 in the step checks only when its check failed a test', () => {
+test('run targeted in the step checks exits 0 only when its check failed a test', () => {
   const DESIGNED = 'The check failed a test, as a new check must before the build.';
   const red = (ran, status) => {
     assert.equal(ran.status, status, ran.out);
@@ -1826,7 +1826,7 @@ test('run targeted exits 0 in the step checks only when its check failed a test'
     'again.');
   // Two paths exit 1: the writer runs one check per call.
   red(targeted('tests/lines.check.cjs', 'tests/header.check.cjs'), 1);
-  // A skipped test, zero tests, and no result file exit 1; a check that passes exits 0 green.
+  // A skipped test, zero tests, a check that passes, and no result file exit 1.
   writeFile(w, 'tests/header.check.cjs', "module.exports = [['skip AC-2', () => {}],\n" +
     "  ['AC-2 fails', () => { throw new Error('missing'); }]];\n");
   writeFile(w, 'check-runner.cjs', RUNNER.replace("'\"/>');",
@@ -1837,8 +1837,9 @@ test('run targeted exits 0 in the step checks only when its check failed a test'
   red(targeted('tests/header.check.cjs'), 1);
   writeFile(w, 'tests/header.check.cjs', "module.exports = [['AC-2 passes', () => {}]];\n");
   const green = targeted('tests/header.check.cjs');
-  assert.equal(green.status, 0, green.out);
-  assert.ok(!green.lines.at(-1).endsWith(DESIGNED), green.out);
+  assert.equal(green.status, 1, green.out);
+  assert.match(green.lines.at(-1), /: green, 1 test\. A new check must fail a test before the /);
+  assert.equal(recordOf(w, green).state, 'green');
   writeFile(w, 'check-runner.cjs', "'use strict';\nprocess.exit(1);\n");
   red(targeted('tests/lines.check.cjs'), 1);
   writeFile(w, 'check-runner.cjs', RUNNER);
@@ -1848,9 +1849,14 @@ test('run targeted exits 0 in the step checks only when its check failed a test'
   red(targeted('tests/lines.check.cjs'), 1);
   git(w.repo, w.env, 'reset', '-q', '--soft', w.start);
   red(targeted('tests/lines.check.cjs'), 0);
-  // With no running row of the step checks, as after the step ends, it exits 1.
+  // With no running row of the step checks, as after the step ends, it exits 1, and a green
+  // check exits 0.
   assert.equal(call('step', 'end', 'checks', 'failed').status, 0);
   red(targeted('tests/lines.check.cjs'), 1);
+  writeFile(w, 'tests/header.check.cjs', "module.exports = [['AC-2 passes', () => {}]];\n");
+  const after = targeted('tests/header.check.cjs');
+  assert.equal(after.status, 0, after.out);
+  assert.match(after.lines.at(-1), /: green, 1 test\.$/);
 });
 
 // ---- The scope of the step checks ----------------------------------------------------------
