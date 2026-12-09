@@ -1,9 +1,9 @@
 // The step limit of an agent that writes files, which the adapters of tool-guard.cjs run in
 // a run, when QORY_RUN_ID is set. After the limit of the agent, steps in a row that write no
 // file and push no artifact, the guard denies each call of the agent except a write, until a
-// step writes. The limit is LIMIT, plus one step for each skill that the agent's file tells it
-// to load, as limitOf reads it, so that the loads of those skills leave LIMIT steps to read. A
-// step is one model step: one answer of the model with its calls, however many run at once.
+// step writes. Until the agent's first write, the limit is LIMIT plus one step for each skill
+// that the agent's file tells it to load, as limitOf reads it, so that the loads of those skills
+// leave LIMIT steps to read; after it, the limit is LIMIT. A step is one model step: one answer of the model with its calls, however many run at once.
 // A step writes when one of its calls writes a file below the working folder outside .qory/,
 // or in the artifact folder (.qory/artifacts or /tmp/qory-artifacts), or pushes an
 // artifact, as countsAsWrite of tool-guard.cjs reads it. The main session,
@@ -19,11 +19,11 @@
 // the session, as in a run that only reads it, the counts of the session are in the folder of
 // spareOf, outside root, and stay there; see folderOf. The guard denies an agent's write to
 // .qory/build/ and, when it holds the counts, to that folder, so only this file's code
-// changes the count. A
+// changes the count. The count file also records whether the agent wrote. A
 // count file that exists but cannot be read,
-// or that writable reports cannot be written, counts as the limit, and so does a missing count
-// file of an agent with the marker file <session_id>--<agent_id>.seen, which save writes
-// beside the count. A new agent, with
+// or that writable reports cannot be written, counts as LIMIT and as written, and so does a
+// missing count file of an agent with the marker file <session_id>--<agent_id>.seen, which save
+// writes beside the count. A new agent, with
 // neither file, starts at 0. Only the event at the end of a step changes the count, and
 // PreToolUse only reads it:
 // - Claude Code fires PostToolBatch once per step, in an agent too, with agent_id,
@@ -187,8 +187,8 @@ function agentText(home, name, root) {
   return null;
 }
 
-// limitOf returns the limit of the agent of agentType: LIMIT, plus the number of skills that
-// its file refers to, each name once, as agentText finds the file. On Claude Code, only an
+// limitOf returns the limit of the agent of agentType before its first write: LIMIT, plus the
+// number of skills that its file refers to, each name once, as agentText finds the file. On Claude Code, only an
 // agent of the harness's plugin has a file of the harness, as readOnly reads it; on another
 // runtime, the name with no prefix. With no such file, the limit is LIMIT.
 function limitOf(home, agentType, runtime, root) {
@@ -281,34 +281,40 @@ function counted({ input, env, root, runtime }) {
   return files;
 }
 
-// count returns the steps in a row that wrote nothing, from the count file of files: 0 when
-// the agent is new, with no count file and no marker file, and limit, the limit of the agent,
-// when the count file is missing for an agent with a marker, cannot be read or has no count,
-// so that a lost or broken file limits the agent.
-function count(files, limit) {
+// count returns { steps, wrote } from the count file of files: the steps in a row that wrote
+// nothing, and whether a step of the agent wrote. A new agent, with no count file and no marker
+// file, has { steps: 0, wrote: false }. A count file that is missing for an agent with a
+// marker, cannot be read or has no count gives { steps: LIMIT, wrote: true }, the limit with
+// no skill steps, so that a lost or broken file limits the agent.
+function count(files) {
+  const broken = { steps: LIMIT, wrote: true };
   let text;
   try {
     text = fs.readFileSync(files.count, 'utf8');
   } catch (error) {
-    if (error && error.code === 'ENOENT' && !fs.existsSync(files.seen)) return 0;
-    return limit;
+    if (error && error.code === 'ENOENT' && !fs.existsSync(files.seen)) {
+      return { steps: 0, wrote: false };
+    }
+    return broken;
   }
   try {
-    const value = JSON.parse(text).steps;
-    return Number.isInteger(value) && value >= 0 ? value : limit;
+    const data = JSON.parse(text);
+    const value = data.steps;
+    return Number.isInteger(value) && value >= 0 ? { steps: value, wrote: data.wrote === true }
+      : broken;
   } catch {
-    return limit;
+    return broken;
   }
 }
 
-// save writes steps to the count file of files, through a file beside it that it then
-// renames, so that a read of the count returns the old or the new content, never a part of
-// one. It also writes the marker file of the agent.
-function save(files, steps) {
+// save writes steps to the count file of files, with wrote: true once the agent wrote,
+// through a file beside it that it then renames, so that a read of the count returns the old
+// or the new content, never a part of one. It also writes the marker file of the agent.
+function save(files, steps, wrote) {
   fs.mkdirSync(path.dirname(files.count), { recursive: true });
   if (!fs.existsSync(files.seen)) fs.writeFileSync(files.seen, '');
   const part = `${files.count}.${process.pid}`;
-  fs.writeFileSync(part, `${JSON.stringify({ steps })}\n`);
+  fs.writeFileSync(part, `${JSON.stringify(wrote ? { steps, wrote } : { steps })}\n`);
   fs.renameSync(part, files.count);
 }
 
@@ -329,9 +335,10 @@ function writable(files) {
   }
 }
 
-// limitOfArgs returns the limit of the agent of the hook input of args, as limitOf reads it.
-const limitOfArgs = ({ input, env, root, runtime }) => limitOf(env.QORY_HARNESS_HOME,
-  input.agent_type, runtime, root);
+// limitOfArgs returns the limit of the agent of the hook input of args: LIMIT once the agent
+// wrote, as wrote reports, else the limit that limitOf reads.
+const limitOfArgs = ({ input, env, root, runtime }, wrote) => (wrote ? LIMIT
+  : limitOf(env.QORY_HARNESS_HOME, input.agent_type, runtime, root));
 
 // limited returns, for a call that writes nothing, UNWRITABLE when the count of the agent of
 // input cannot be written, so that it cannot go up, and the deny of reasonOf when the agent
@@ -343,19 +350,22 @@ function limited(args, write) {
     return `${UNWRITABLE}${path.dirname(files.count)}; until it can be written, each call ` +
       'that writes nothing is denied.';
   }
-  const limit = limitOfArgs(args);
-  return count(files, limit) >= limit ? reasonOf(limit) : null;
+  const { steps, wrote } = count(files);
+  const limit = limitOfArgs(args, wrote);
+  return steps >= limit ? reasonOf(limit) : null;
 }
 
 // endStep sets the count of the agent of input at the end of a step: 0 when wrote, else one
-// more. It returns the new count, or null when the agent is exempt. When the save fails, it
-// removes the count file, so that the marker limits the agent, and throws the error.
+// more, and records that the agent wrote once a step wrote. It returns the new count, or null
+// when the agent is exempt. When the save fails, it removes the count file, so that the marker
+// limits the agent, and throws the error.
 function endStep(args, wrote) {
   const files = counted(args);
   if (!files) return null;
-  const steps = wrote ? 0 : count(files, limitOfArgs(args)) + 1;
+  const before = count(files);
+  const steps = wrote ? 0 : before.steps + 1;
   try {
-    save(files, steps);
+    save(files, steps, wrote || before.wrote);
   } catch (error) {
     try {
       fs.rmSync(files.count, { force: true });
@@ -373,7 +383,7 @@ function stepWithoutCalls(args) {
   const files = counted(args);
   if (!files) return null;
   if (!fs.existsSync(files.count) && !fs.existsSync(files.seen)) {
-    save(files, 0);
+    save(files, 0, false);
     return 0;
   }
   return endStep(args, false);

@@ -2459,9 +2459,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   below the limit of the targeted checks. When a criterion's steps need more and the plan
   has several check paths for it, the writer splits them over checks at these paths, each
   with its entry. The check list of `checking-acceptance-checks` has no rule on the time.
-- The step limit of an agent is 12 steps with no write, plus one step for each skill that
-  its file refers to with `${qory:skills/<name>}`, so the skills an agent loads leave it
-  12 steps to read. The largest limit is 23, for `proposal-writer`.
+- The step limit of an agent is 12 steps with no write, plus, until its first write, one
+  step for each skill that its file refers to with `${qory:skills/<name>}`, so the skills an
+  agent loads leave it 12 steps to read. The largest limit is 23, for `proposal-writer`.
+  The count file records the first write.
 - The tool guard keeps the lock it read for the session in
   `.qory/build/lock-cache/<session>.json` for 5 minutes, in place of a pull of the lock at
   each write and shell call. A call that may push removes the cache until that agent's step

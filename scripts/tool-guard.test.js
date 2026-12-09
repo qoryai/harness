@@ -2341,7 +2341,7 @@ test('on Claude Code, an agent that wrote nothing in 12 steps may only write', (
     tool_input: { command: 'ls' } }), LIMITED);
   // A write runs, and its step resets the count.
   assert.equal(claudeStep(hook, who, [WRITE]), null);
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 0 });
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 0, wrote: true });
   assert.equal(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }), null);
 });
 
@@ -2356,7 +2356,7 @@ test('on Claude Code, the calls of one step count once, and a push resets the co
   const push = { tool_name: 'Bash', tool_input: { command: '/qory/qory artifact push spec ' +
     '/tmp/qory-artifacts/spec.md' }, tool_use_id: 't3' };
   assert.equal(claudeStep(hook, who, [READ, push]), null);
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 0 });
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 0, wrote: true });
 });
 
 test('on Codex, an agent that wrote nothing in 12 steps may only write', () => {
@@ -2380,7 +2380,7 @@ test('on Codex, an agent that wrote nothing in 12 steps may only write', () => {
     tool_input: { message: 'say done' } }), LIMITED);
   assert.equal(hook('codex', { ...who, hook_event_name: 'PreToolUse', ...write }), null);
   assert.equal(hook('codex', { ...who, hook_event_name: 'PreModelRequest' }), null);
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 0 });
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 0, wrote: true });
   assert.equal(fs.existsSync(file.replace(/\.json$/, '.calls')), false);
 });
 
@@ -2427,12 +2427,36 @@ test('on Claude Code, an agent told to load skills reads for 12 steps after the 
   }
   firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }),
     `Write your output now: ${limit} steps in a row wrote nothing.`);
-  // A write resets the count, and a lost count file limits the agent at its limit.
+  // A write resets the count. The skills are loaded, so after the agent's first write its
+  // limit is LIMIT, and a load again does not raise it.
+  assert.equal(claudeStep(hook, who, [WRITE]), null);
+  assert.equal(claudeStep(hook, who, [load('writing-acceptance-checks')]), null);
+  for (let step = 2; step <= steps.LIMIT; step += 1) {
+    assert.equal(claudeStep(hook, who, [READ]), null, `step ${step} after the write`);
+  }
+  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
+  // A broken count file limits the agent at LIMIT, the limit with no skill steps.
   assert.equal(claudeStep(hook, who, [WRITE]), null);
   const file = path.join(root, '.qory', 'build', 'steps', 's-1--c1.json');
   fs.writeFileSync(file, 'not json');
-  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }),
-    `Write your output now: ${limit} steps in a row wrote nothing.`);
+  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
+});
+
+test('on Codex, the steps of the skills count only until the agent\'s first write', () => {
+  const { root, home, hook } = stepRun();
+  const ls = { tool_name: 'Bash', tool_input: { command: 'ls' } };
+  const write = { tool_name: 'apply_patch', tool_input: patch('src/a.ts') };
+  const who = codexAgent('acceptance-check-writer');
+  const limit = steps.limitOf(home, 'acceptance-check-writer', 'codex', root);
+  assert.ok(limit > steps.LIMIT);
+  for (let step = 1; step <= steps.LIMIT + 1; step += 1) {
+    assert.equal(codexStep(hook, who, [ls]), null, `step ${step}`);
+  }
+  assert.equal(codexStep(hook, who, [write]), null);
+  for (let step = 1; step <= steps.LIMIT; step += 1) {
+    assert.equal(codexStep(hook, who, [ls]), null, `step ${step} after the write`);
+  }
+  firstLine(codexStep(hook, who, [ls]), LIMITED);
 });
 
 test('on Claude Code, a bare name of a read-only agent is limited', () => {
@@ -2850,7 +2874,7 @@ test('an agent cannot change its count, and a broken count file limits it', () =
   fs.writeFileSync(file, 'not json');
   firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
   assert.equal(claudeStep(hook, who, [WRITE]), null);
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 0 });
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 0, wrote: true });
 });
 
 // guardCommands returns the PreToolUse commands of the guard in the settings of core: the one
@@ -3009,7 +3033,7 @@ test('a writer at the limit writes its draft in the artifact folder, and the cou
     content: '# Spec' }, tool_use_id: 't7' };
   assert.equal(claudeStep(hook, who, [draft]), null);
   const file = path.join(root, '.qory', 'build', 'steps', 's-1--a380cc41002eba5f8.json');
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 0 });
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 0, wrote: true });
 });
 
 test('on Codex, the working folder is the folder of the hook, not the cwd of a call', () => {
