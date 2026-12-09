@@ -1699,17 +1699,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   The ledger records the step as `failed`, with no escalation reason: nothing records the
   reason `plan-limit` yet.
 - Role notes in the start of an agent. Before each start of an agent, the session runs
-  `checks.cjs notes <agent> [--files <file>]`. The verb reads `role-notes.json` of the
-  harness home, which qory writes, and picks the role notes whose roles include a role of
-  the agent and whose paths match a file of the work: at most 3, the nearest layer first. It
-  writes their text to `.notes/<agent>-<k>.md` of the artifact folder, where `<k>` is 1
-  more than the starts of the agent that the verb recorded in the run. It records the start
-  in `.reports/note-starts.json`, with the names of the role notes and the SHA-256 of the
+  `checks.cjs notes <agent> [--files <file> [--ranked]]`. The verb reads `role-notes.json`
+  of the harness home, which qory writes, and picks the role notes whose roles include a
+  role of the agent and whose paths match a file of the work: at most 3, the nearest layer
+  first, or with `--ranked`, the notes of the first path first. It writes their text to
+  `.notes/<agent>-<k>.md` of the artifact folder, where `<k>` is 1 more than the starts of
+  the agent that the verb recorded in the run. It records the start in
+  `.reports/note-starts.json`, with the names of the role notes and the SHA-256 of the
   notes file. The agent lists the role notes it read under `Role notes read:` in its
-  report. `checks.cjs report` and `end --offline` fail a report that lacks a
-  role note of any start of the agent since its last passed report, or whose notes file of
-  such a start changed. A start with no `--files`, with no `role-notes.json`, or with no
-  matching role note has no role note.
+  report. `checks.cjs report` and `end --offline` fail a report that lacks a role note of
+  any start of the agent since its last passed report, or whose notes file of such a start
+  changed. A start with no `--files`, with no `role-notes.json`, or with no matching role
+  note has no role note.
 - A guard of tool calls in a run, `hooks/tool-guard-claude.cjs` on Claude Code and
   `hooks/tool-guard-codex.cjs` on Codex, run by a `PreToolUse` hook of the settings of
   `core`. It denies an agent in the background on Claude Code, a write to `.qory/build/`, a
@@ -1729,7 +1730,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   with no working folder, it denies each call. An artifact folder that is a link is no
   artifact folder.
 - A step limit for an agent that writes files, in the same guard: after 12 steps in a row
-  that write no file and push no artifact, it denies every call of the agent except a
+  that write no file and push no artifact, plus, until the agent's first write, one step
+  for each skill that its file refers to, it denies every call of the agent except a
   write. The main session and, on Claude Code, read-only agents are exempt; on Codex every
   agent counts, because `apply_patch` writes in every role. Claude Code ends a step with a
   `PostToolBatch` hook, and Codex starts one with a `PreModelRequest` hook. The count of
