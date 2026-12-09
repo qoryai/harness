@@ -730,8 +730,8 @@ function session(w, earlier, number) {
 
 // screens runs `checks.cjs screens --inputs <inputs> --plan` of w, as the session runs it, from
 // a harness home with the modules of the repository and, with rules, a module whose
-// surface-rules.json is rules.
-function screens(w, env, rules) {
+// surface-rules.json is rules. more has further arguments.
+function screens(w, env, rules, more = []) {
   const home = fresh('home-screens');
   fs.mkdirSync(path.join(home, 'modules'));
   for (const module of ['core', 'software-factory']) {
@@ -745,7 +745,7 @@ function screens(w, env, rules) {
   let out = '';
   let err = '';
   const first = watch();
-  const status = main(['screens', '--inputs', w.inputs, '--plan'], {
+  const status = main(['screens', '--inputs', w.inputs, '--plan', ...more], {
     cwd: w.repo, artifacts: [w.artifacts], env, plugin: path.join(home, 'modules', 'core'),
     out: { write: (text) => { out += text; } },
     err: { write: (text) => { err += text; } },
@@ -1604,6 +1604,10 @@ test('a writer\'s stop on the build plan changes the plan for the next round, wi
   // lists screens, it passes. When a module maps src/csv.cjs to a screen, the added path
   // needs a demo criterion, and no criterion has one, so it exits 1 and nothing is pushed.
   assert.equal(screens(w, call.env, null).status, 0);
+  // --plan takes no --list: its paths come from the draft, and the session prints each line.
+  const listed = screens(w, call.env, null, ['--list', path.join(w.artifacts, 'list.txt')]);
+  assert.equal(listed.status, 2, listed.err);
+  assert.match(listed.err, /^Give --list once, with --files and the path of the file to write\./);
   const screen = screens(w, call.env, { rules: [{ glob: 'src/csv.cjs',
     surface: 'browser-screens' }], screens: ['browser-screens'] });
   assert.equal(screen.status, 1, screen.out);
@@ -1773,7 +1777,9 @@ test('each change to the build plan has 3 starts of the plan reviewer, named by 
 // screensOf returns a call of `checks.cjs screens` in the session of w, from a harness home with
 // the modules of this repository and example-web, whose surface rules make each .tsx file under
 // app/ or tests/ a screen. The call takes the file of paths and the id of the step, as step 2.4
-// of "A step" runs it, or null for no id, as "The screen files of the change" runs it.
+// of "A step" runs it, or null for no id, as "The screen files of the change" runs it, and
+// list, the further arguments, such as --list with its file. lines has the lines of stdout,
+// then those of stderr.
 function screensOf(w, call) {
   const home = fresh('home');
   fs.mkdirSync(path.join(home, 'modules', 'example-web'), { recursive: true });
@@ -1783,17 +1789,18 @@ function screensOf(w, call) {
   fs.writeFileSync(path.join(home, 'modules', 'example-web', 'surface-rules.json'),
     JSON.stringify({ rules: [{ glob: 'app/**/*.tsx', surface: 'browser-screens' },
       { glob: 'tests/**/*.tsx', surface: 'browser-screens' }], screens: ['browser-screens'] }));
-  return (file, step = 'deliverable:d-1') => {
+  return (file, step = 'deliverable:d-1', list = []) => {
     let out = '';
+    let err = '';
     const first = watch();
     const status = main(['screens', ...(step ? [step] : []), '--inputs', w.inputs, '--files',
-      file], {
+      file, ...list], {
       cwd: w.repo, artifacts: [w.artifacts], env: call.env,
       plugin: path.join(home, 'modules', 'core'), qory: w.qory,
-      out: { write: (text) => { out += text; } }, err: { write: () => {} },
+      out: { write: (text) => { out += text; } }, err: { write: (text) => { err += text; } },
       firstLine: first.firstLine,
     });
-    return { status, lines: out.split('\n').filter(Boolean) };
+    return { status, lines: `${out}\n${err}`.split('\n').filter(Boolean) };
   };
 }
 
@@ -2118,7 +2125,7 @@ test('a step that undoes a screen change, as a member asked, ends in one round',
     'tests/view.tsx'), '');
 });
 
-test('the end checks the whole change with screens and gives each line to the developer', () => {
+test('the end checks the whole change with screens and keeps each screen file, with no start', () => {
   const whole = section(WORKFLOW, 'The screen files of the change');
   // The check of the whole change runs before the submission, with no step id, from the
   // commit where the work branch starts, as the review reads the change.
@@ -2128,18 +2135,17 @@ test('the end checks the whole change with screens and gives each line to the de
     'input file as `<base>`: the commit where the work branch starts. When the input file has ' +
     'no such commit, skip this section.');
   contains(whole, 'Run `<skill folder>/checks.cjs screens --inputs <inputs> --files ' +
-    '<folder>/.notes/change-files.txt`, with no step id: it judges each path by the Files of ' +
-    'every deliverable, as for the review.');
-  contains(whole, 'start the developer once, with the input file\'s path, the artifact folder, ' +
-    'the line "Working folder: read", the path of the build plan, the run\'s number, the notes, ' +
-    'the "Further repositories" line and those lines, quoted. It changes no file');
-  contains(whole, 'Keep the path of each of those lines for "The end", as a path that a step ' +
-    'kept inside the Files, also when the report has no line `Blocked: needs a demo criterion ' +
-    'for a screen change: <path>` for it: the script found the file.');
-  contains(section(agent('software-developer'), 'Stop conditions'), 'When you get lines of ' +
-    '`screens` in place of a step, change no file, and report that line for the path of each.');
-  contains(whole, 'Its last word is `blocked`, and that ends no run here: only a start that ' +
-    'fails, or a report that still fails its check after two fixes, ends as "Failures" lists.');
+    '<folder>/.notes/change-files.txt --list <folder>/.notes/screen-files.txt`, with no step ' +
+    'id: it judges each path by the Files of every deliverable, as for the review.');
+  contains(whole, 'With 1, read `<folder>/.notes/screen-files.txt`: it has each line that ' +
+    'starts with `needs a demo criterion for a screen change: `, also after the 20 that the ' +
+    'script prints. Keep the path of each such line for "The end", as a path that a step kept ' +
+    'inside the Files.');
+  // A report with one "Blocked:" line per path fails its check, so no agent starts here.
+  contains(whole, 'Start no agent for these lines: only a member adds a demo criterion or ' +
+    'decides that the change is undone.');
+  assert.doesNotMatch(oneLine(whole), /start the developer/);
+  assert.doesNotMatch(oneLine(agent('software-developer')), /lines of `screens`/);
   const w = work();
   const cut = git(w.repo, w.env, 'rev-parse', 'HEAD');
   withBase(w, cut);
@@ -2177,15 +2183,39 @@ test('the end checks the whole change with screens and gives each line to the de
   // no demo criterion covers, and the line goes to the developer.
   const criteria = path.join(w.artifacts, 'acceptance-criteria/main/v1/acceptance-criteria.json');
   fs.writeFileSync(criteria, read(criteria).replace('"Demo: The header"', '"Tests"'));
-  const found = screens(file, null);
+  const list = path.join(w.artifacts, '.notes', 'screen-files.txt');
+  const found = screens(file, null, ['--list', list]);
   assert.equal(found.status, 1, found.lines.join('\n'));
   assert.deepEqual(found.lines.slice(0, 1), [screenLine('tests/view.tsx')]);
-  // The developer's report, with no step, has the line of the path and passes its check.
-  const blocked = report(w, 'software-developer', writerReport([], 'No file changed: only a ' +
-    'member adds a demo criterion.', 'Blocked: needs a demo criterion for a screen change: ' +
-    'tests/view.tsx\nLeft out: none').replace(/\ndone\n$/, '\nblocked\n'));
-  const checked = call('report', 'software-developer', blocked);
-  assert.equal(checked.status, 0, checked.out);
+  assert.deepEqual(read(list).split('\n').filter(Boolean), [screenLine('tests/view.tsx'),
+    'no screen rule matches: src/orders.cjs', 'no screen rule matches: tests/lines.check.cjs']);
+  // With more than 20 such files, the script prints 20 and the file has each of them.
+  const many = Array.from({ length: 23 }, (_, at) => `tests/view-${String(at).padStart(2, '0')}.tsx`);
+  for (const one of many) writeFile(w, one, 'export default function View() { return null; }\n');
+  fs.writeFileSync(file, [...many, 'docs/guide.md'].map((one) => `${one}\n`).join(''));
+  const most = screens(file, null, ['--list', list]);
+  assert.equal(most.status, 1, most.lines.join('\n'));
+  assert.deepEqual(most.lines.slice(0, 22), [...many.slice(0, 20).map(screenLine),
+    '3 more screen files with no demo criterion.', 'Check the review for screen changes: no ' +
+    'screen rule matches 1 of 24 changed files: docs/guide.md.']);
+  assert.deepEqual(read(list).split('\n').filter(Boolean),
+    [...many.map(screenLine), 'no screen rule matches: docs/guide.md']);
+  // A run that passes writes the file again, with no line of a screen file.
+  fs.writeFileSync(criteria, read(criteria).replace('"Tests"', '"Demo: The header"'));
+  fs.writeFileSync(file, 'tests/view.tsx\n');
+  fs.writeFileSync(list, 'an earlier list\n');
+  assert.equal(screens(file, null, ['--list', list]).status, 0);
+  assert.equal(read(list), '');
+  // --list goes once, with its file, and its folder exists.
+  for (const args of [['--list', list, '--list', list], ['--list']]) {
+    const wrong = screens(file, null, args);
+    assert.equal(wrong.status, 2, wrong.lines.join('\n'));
+    assert.equal(wrong.lines[0], 'Give --list once, with --files and the path of the file to write.');
+  }
+  const absent = screens(file, null, ['--list', path.join(w.artifacts, 'no-folder', 'list.txt')]);
+  assert.equal(absent.status, 3, absent.lines.join('\n'));
+  assert.match(absent.lines.join('\n'),
+    /Give --list a file in a folder that exists, then run screens again\./);
 });
 
 test('a writer\'s line on a screen file or on a criterion ends the step failed and asks', () => {

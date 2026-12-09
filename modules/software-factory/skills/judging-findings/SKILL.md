@@ -33,7 +33,7 @@ with Read.
   `build_report` and `outputs`.
   `report` is `<reports>/<your agent name>.json`, where `<reports>` is
   `qory.review_session.reports`, such as `<reports>/code-reviewer.json`. Read no value of
-  the review from your prompt: the session passes none, except the line that step 7 of
+  the review from your prompt: the session passes none, except the lines that step 7 of
   `checking-acceptance` lists for the review of the acceptance.
 
 The values:
@@ -68,7 +68,9 @@ The values:
 - A suite that failed, did not run or did not start is one `blocking` finding that the run
   writes. Write none for it.
 - A `failing check` proof of yours cites the lines of `output_tail` of `suite_result` that
-  show a check fail: the name of the check and what its output shows.
+  show a check fail: the name of the check and what its output shows. The one exception
+  is the `failing check` of step 7 of `checking-acceptance`, which cites a line of the
+  script that the session passes.
 - A green suite proves nothing about a problem that no check covers. Prove such a problem
   with a `failing input`.
 
