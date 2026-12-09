@@ -118,6 +118,16 @@ answer whose text is the title of one of them gets one point of the sort of that
 Sort any other thing that the member asks for in the note beside the option as "The sort"
 lists.
 
+## A pick on a record of a change
+
+A run records a change that it made to what a member approved or answered as a decided
+question with two options: the change, and "Undo this change". A member can pick either one
+at a gate. An answer "Undo this change" gets one `fix` point that undoes the change that the
+first option states, with the title as its `quote`. An answer with the title of the first
+option keeps the change and gets no point: list it under "Left out:" with "the member kept
+the change". Sort any other thing that the member asks for in the note beside the option as
+"The sort" lists.
+
 ## A pick on newer criteria
 
 Build asks a question about acceptance criteria newer than the approved ones, with the options
@@ -212,6 +222,7 @@ are the options of the question of Build about a criterion that it cannot meet. 
 the title "Add AC-N" or "Undo the screen change" either: those are the options of the
 question of Build about a screen change. Give none the title "Use the newer criteria" or
 "Keep the approved criteria": those are the options of the question about newer criteria.
+Give none the title "Undo this change": that is the option of a record of a change.
 Give none the title "Lock again with the change" or "Undo the change" either: those are the
 options of the question about a change of the lock.
 

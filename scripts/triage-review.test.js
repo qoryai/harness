@@ -1972,6 +1972,31 @@ test('the answer to a question about a screen change gets one point of its pick'
   passes(sortedAs(ADD_AC4, 'fix', undefined, { question: withItem }));
 });
 
+test('the answer Undo this change to a record of a change gets one fix point', () => {
+  const RECORD_UNDO = 'Undo this change';
+  const record = (item) => ({ id: 'q3', question: item
+    ? 'What changed for AC-3, "Demo: Read the closed day"?'
+    : 'What changed from the answer "The same hours"?',
+  about: item ? { type: 'acceptance-criteria', name: 'main', item } : { work_item: true },
+  ...(item ? {} : { follows: ['q1'] }),
+  options: [{ title: 'The reply lists the holiday hours.', explanation: 'Support is open on ' +
+    'public holidays.' }, { title: RECORD_UNDO, explanation: 'The work goes back to what it ' +
+    'was before the change.' }],
+  state: 'answered', asked: { run: 2, at: AT },
+  decision: { option: 'The reply lists the holiday hours.', reason: 'Support is open on ' +
+    'public holidays.' },
+  answer: { option: RECORD_UNDO, by: SAM, at: AT } });
+  const sortedAs = (sort, question) => check(picked(RECORD_UNDO, sort), {
+    notes: [GD1, note('an_1', 'answer', RECORD_UNDO)],
+    types: { questions: [{ data: { questions: [question] } }] } });
+  // With an item or none, the pick is a fix, and no change of the criteria.
+  for (const item of ['ac-3', undefined]) {
+    passes(sortedAs('fix', record(item)));
+    assert.ok(sortedAs('criterion-change', record(item)).lines.includes('Add a fix point for ' +
+      'an_1.'), item);
+  }
+});
+
 // pushed adds to root a version of the acceptance criteria with text, from a run, with the
 // members of more, and returns root.
 function pushed(root, text, more = {}) {
