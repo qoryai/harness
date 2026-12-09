@@ -250,7 +250,10 @@ three `--attempt` lines. The row of the step stays `failed`, so its deliverable 
 stays open in the build ledger and in the build report.
 
 When this session ran no `step end <id> done`, the run has no commit: skip "The
-submission", do no later step, and end as "Points" of `running-a-workflow` lists, with one
+submission", and do no later step. Run `git stash push --include-untracked -- ':/'
+':!/.qory'`, as `step begin` prints it after a failed step, so that the checkout keeps no
+file of the failed step: qory would commit such a file after the session, and the review of
+the next round would not start. Then end as "Points" of `running-a-workflow` lists, with one
 `run_again` point whose text is the line after "End with" in this section. Its verdict is
 `changes-requested`: the starts of the step ran out, and the next round builds it again.
 <!-- shortcut: a session that `resume` started counts no step done before the restart, so

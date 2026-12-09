@@ -300,21 +300,23 @@ the member answers it with the other questions.
 When the run is alone, record one of these verdicts, also when its workflow records no
 other verdict, as "The end" lists:
 
-- `changes-requested` when every point is `run_again`, the skill of your workflow states
-  that its run goes round, and the starts of an agent ran out: a finding left after the
-  last start of a reviewer that fails a push, as "Findings" lists, a draft that still fails
-  `check` when "Check before each push" allows its writer no more starts, or an end that the
-  skill of your workflow names as one. A line of the checks script that starts with "Ask a
-  member" is work for a member: an end with such a line is none of these. Qory Apiary then
-  runs the workflow again, as the next round of its loop, and that round fixes the points
-  first, as "Points to fix first" lists. At the loop's limit of rounds, Qory Apiary passes
-  the points to a member.
+- `changes-requested` when every point is `run_again`, no finding left is marked `person`,
+  the skill of your workflow states that its run goes round, and the starts of an agent ran
+  out: a finding left after the last start of a reviewer that fails a push, as "Findings"
+  lists, a draft that still fails `check` when "Check before each push" allows its writer no
+  more starts, or an end that the skill of your workflow names as one. A line of the checks
+  script that starts with "Ask a member" is work for a member: an end with such a line is
+  none of these. Qory Apiary then runs the workflow again, as the next round of its loop,
+  and that round fixes the points first, as "Points to fix first" lists. At the loop's limit
+  of rounds, Qory Apiary escalates to a member, with the stage's open findings, or with the
+  run's points when it has none.
 - `escalate` in every other case, such as an `answer` point: a member decides.
 
-Run `<qory> run verdict <verdict> --points <folder>/points.json`, and end with the text of
-the first point, or with the line that "Findings" lists. Under a higher workflow, return
-that line and the path of `points.json` in the report, and that workflow records the
-verdict.
+Run `<qory> run verdict <verdict> --points <folder>/points.json`, as one of these two
+commands: `<qory> run verdict changes-requested --points <folder>/points.json` or
+`<qory> run verdict escalate --points <folder>/points.json`. End with the text of the first
+point, or with the line that "Findings" lists. Under a higher workflow, return that line and
+the path of `points.json` in the report, and that workflow records the verdict.
 
 ## The versions script
 
@@ -349,7 +351,7 @@ that the copy failed.
 A round can follow a verdict `changes-requested` whose `run_again` points state what the
 last round left, such as a draft that breaks its format rules or a review finding. When the
 run is alone and `<qory> work-item show` exited with 0, run
-`<skill folder>/checks.cjs fixes` before the first agent starts: once per run, and again
+`<skill folder>/checks.cjs fixes` before the first agent starts: once per session, and again
 only when you lost its output. It reads the work item's newest verdict, which can come from
 an earlier run. That verdict counts only when it is `changes-requested` and `index.json`
 lists its version with the id of the current stage, `stage.id`. Then the script prints one

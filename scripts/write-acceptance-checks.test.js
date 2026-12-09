@@ -108,6 +108,15 @@ test('the skill starts the writer, the reviewer and, for a wrong check, question
     'ran out: step 5 when `scope` still exits with 1 after the writer\'s two starts, step 8 ' +
     'when `lock` exits with 1 and no start of the reviewer is left, and the end of "The build ' +
     'ledger" of `running-a-software-workflow` when no start of the check reviewer is left.');
+  // The checkout keeps no file of the failed step, which qory would commit after the session.
+  says(section(WORKFLOW, 'Failures'), 'Before such an end, after `step end checks failed`, run ' +
+    '`git stash push --include-untracked -- \':/\' \':!/.qory\'`, as `step begin` prints it ' +
+    'after a failed step, so that the checkout keeps no file of the failed step: qory would ' +
+    'commit such a file after the session.');
+  // The two verdict commands, each in the literal form that qory allows this session.
+  says(section(WORKFLOW, 'Failures'), 'Such an end records its verdict with `<qory> run ' +
+    'verdict changes-requested --points <folder>/points.json`, and any other end through ' +
+    '"Points" with `<qory> run verdict escalate --points <folder>/points.json`.');
   // After the lock, a member decides on the findings left: only a member opens a new lock.
   says(section(WORKFLOW, 'Failures'), 'The end "The run pushed acceptance lock with review ' +
     'findings left." of "Findings" of `running-a-workflow` does not go round: after the lock, ' +

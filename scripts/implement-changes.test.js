@@ -151,8 +151,9 @@ test('the session starts the developer twice and the debugger once per step, the
     'open in the build ledger and in the build report.');
   // With no done row, the run has no commit, and the step's line is the point of the end.
   contains(failed, 'When this session ran no `step end <id> done`, the run has no commit: skip ' +
-    '"The submission", do no later step, and end as "Points" of `running-a-workflow` lists, ' +
-    'with one `run_again` point whose text is the line after "End with" in this section.');
+    '"The submission", and do no later step.');
+  contains(failed, 'Then end as "Points" of `running-a-workflow` lists, with one `run_again` ' +
+    'point whose text is the line after "End with" in this section.');
   inOrder(failed, 'Otherwise commit the files of the failed step with steps 1 and 2.',
     '`<base>` is the `base` of the last row of `steps` in ' +
     '`<folder>/.reports/build-ledger.json`, the commit on which the failed step started.',
@@ -649,6 +650,19 @@ case "$1 $2" in
   echo "$ARTIFACTS/"
   exit 0;;
 'run verdict')
+  # With show.json in the stub's folder, as endsWithPoint writes it, the stub stores the
+  # verdict as a version of the run, which work-item show and the pull then give to end.
+  if [ -f '${w.bin}/show.json' ]; then
+    cd '${w.store}' || exit 1
+    n=$(( $(ls -d verdict/main/v* 2>/dev/null | wc -l) + 1 ))
+    mkdir -p "verdict/main/v$n"
+    printf '{"verdict": "%s", "points": %s}\n' "$3" "$(cat "$5")" > "verdict/main/v$n/verdict.json"
+    ${index_js} verdict "$n" "$QORY_RUN_ID" "verdict/main/v$n/verdict.json"
+  fi
+  exit 0;;
+'work-item show')
+  [ -f '${w.bin}/show.json' ] || exit 9
+  cat '${w.bin}/show.json'
   exit 0;;
 esac
 exit 9
@@ -1054,11 +1068,12 @@ test('the session ends a step failed after its third red attempt, and starts no 
 const D2_RED = [['src/orders.cjs', LINES], ['tests/header.test.cjs', HEADER_TEST]];
 
 // endsWithPoint checks the end of a session whose step failed and that ran no step end done:
-// points.json has one run_again point, the line after "End with" of "A step that fails" for
-// the step, the session records changes-requested with it, as "Points" of running-a-workflow
-// lists for a run that goes round, and no pull-request output exists. qory takes only
-// run_again points on changes-requested. The end check of a session that recorded its verdict
-// is a test of checks.test.js.
+// the session stashes the files of the failed step, so that qory commits none of them and the
+// review of the next round starts; points.json has one run_again point, the line after "End
+// with" of "A step that fails" for the step; the session records changes-requested with it, as
+// "Points" of running-a-workflow lists for a run that goes round; the end check then finds
+// that verdict of the run and sends no second one; and no pull-request output exists. qory
+// takes only run_again points on changes-requested.
 function endsWithPoint(w, call, step) {
   const failed = oneLine(section(WORKFLOW, 'A step that fails'));
   const line = /End with "(The run stopped, because [^"]+)"/.exec(failed)[1];
@@ -1066,12 +1081,25 @@ function endsWithPoint(w, call, step) {
     'the next round builds it again.');
   contains(oneLine(WORKFLOW), 'The run goes round, as "Points" there lists: the end of "A ' +
     'step that fails" with no commit is an end where the starts of an agent ran out.');
+  contains(failed, 'Run `git stash push --include-untracked -- \':/\' \':!/.qory\'`, as `step ' +
+    'begin` prints it after a failed step');
+  git(w.repo, w.env, 'stash', 'push', '-q', '--include-untracked', '--', ':/', ':!/.qory');
+  assert.equal(git(w.repo, w.env, 'status', '--porcelain', '--untracked-files=all'), '');
   const points = path.join(w.artifacts, 'points.json');
   fs.writeFileSync(points, JSON.stringify([{ text: line.replace('<the step>', step),
     action: 'run_again' }]));
   assert.equal(call('check', 'points', points).status, 0);
-  assert.equal(qory(w, call, 'run', 'verdict', 'changes-requested', '--points', points).status,
-    0);
+  fs.writeFileSync(path.join(w.bin, 'show.json'), JSON.stringify({ run: { id: call.run } }));
+  try {
+    assert.equal(qory(w, call, 'run', 'verdict', 'changes-requested', '--points', points).status,
+      0);
+    const ended = call('end', w.artifacts, '--inputs', buildInputs(w));
+    assert.equal(ended.status, 0, ended.out + ended.err);
+    assert.match(ended.out + ended.err,
+      /the run has points\.json and stored version \d+ of verdict, so it has ended\./);
+  } finally {
+    fs.rmSync(path.join(w.bin, 'show.json'));
+  }
   assert.deepEqual(logOf(w).filter((one) => one.startsWith('run verdict')),
     [`run verdict changes-requested --points ${points}`]);
   assert.deepEqual(JSON.parse(read(points)), [{ text: 'The run stopped, because the checks ' +

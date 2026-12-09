@@ -47,6 +47,13 @@ The sequence (`process.yaml:88-115`):
    after it locked checks with review findings left: only a member opens a new lock.
 3. A loop of at most 3 rounds of `implement-changes` and `review-changes`.
 
+`implement-changes` ends `changes-requested` when a step fails and the session committed
+nothing, so the loop's next round builds the step again. Two workflows still escalate when
+the starts of an agent run out. `make-a-small-change` makes one attempt, and in its loop a
+`changes-requested` would run `review-a-small-change` next, not the change again.
+`capture-demos` escalates when no start of its reviewer is left, because its
+`changes-requested` would return the work item to Build.
+
 ### The feedback entry
 
 `{feedback: new}` is met while the work item has feedback that no run of the entry handled.

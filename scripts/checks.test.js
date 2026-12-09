@@ -12597,17 +12597,27 @@ test('Points: changes-requested only for a run that goes round, after its starts
   for (const words of [
     'record one of these verdicts, also when its workflow records no other verdict, as "The ' +
       'end" lists:',
-    '- `changes-requested` when every point is `run_again`, the skill of your workflow states ' +
-      'that its run goes round, and the starts of an agent ran out: a finding left after the ' +
-      'last start of a reviewer that fails a push, as "Findings" lists, a draft that still ' +
-      'fails `check` when "Check before each push" allows its writer no more starts, or an end ' +
-      'that the skill of your workflow names as one.',
+    // A finding marked person goes to a member also when its point is run_again, such as
+    // when the questions push failed: the marks decide, not the actions of the points.
+    '- `changes-requested` when every point is `run_again`, no finding left is marked ' +
+      '`person`, the skill of your workflow states that its run goes round, and the starts of ' +
+      'an agent ran out: a finding left after the last start of a reviewer that fails a push, ' +
+      'as "Findings" lists, a draft that still fails `check` when "Check before each push" ' +
+      'allows its writer no more starts, or an end that the skill of your workflow names as ' +
+      'one.',
+    'At the loop\'s limit of rounds, Qory Apiary escalates to a member, with the stage\'s open ' +
+      'findings, or with the run\'s points when it has none.',
+    'before the first agent starts: once per session, and again only when you lost its output.',
     // A check or lock line for a member never goes round: only a member can do that work.
     'A line of the checks script that starts with "Ask a member" is work for a member: an ' +
       'end with such a line is none of these.',
     '- `escalate` in every other case, such as an `answer` point: a member decides.',
-    'Run `<qory> run verdict <verdict> --points <folder>/points.json`, and end with the text ' +
-      'of the first point',
+    // qory allows each of the two commands in the form of its literal line, the session of
+    // write-acceptance-checks included.
+    'Run `<qory> run verdict <verdict> --points <folder>/points.json`, as one of these two ' +
+      'commands: `<qory> run verdict changes-requested --points <folder>/points.json` or ' +
+      '`<qory> run verdict escalate --points <folder>/points.json`. End with the text of the ' +
+      'first point',
     // The end after a push goes round only where the workflow's skill names how the next
     // round does the work again; else the pushed <output> stands for a member.
     'The first of these two ends can go round, as "Points" lists. The second goes round only ' +
@@ -12619,7 +12629,6 @@ test('Points: changes-requested only for a run that goes round, after its starts
       'case apart, and a member decides.']) {
     assert.ok(text.includes(words), words);
   }
-  assert.doesNotMatch(text, /run verdict escalate --points <folder>/);
 });
 
 test('end: an end.json that cannot be read counts as the last check', () => {

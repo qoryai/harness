@@ -20,7 +20,7 @@
 //   checks.cjs notes <agent> [--files <file> [--ranked] | --tree [--inputs <file>]]
 //                                           before an agent starts
 //   checks.cjs surfaces --files <file>       for the files of a change, the surfaces they reach
-//   checks.cjs fixes                         once per run, after `work-item show`
+//   checks.cjs fixes                         once per session, after `work-item show`
 //   checks.cjs destinations --inputs <file> <id>...   before a session reads destinations
 //   checks.cjs findings add <round> <agent> <file>   after report, on a reviewer of a change
 //   checks.cjs findings close <agent> <file>         after report, on the agent that fixed
