@@ -1317,7 +1317,9 @@ module.exports = (lib) => {
       return { path: cell };
     };
     const lockedKeys = new Set(readOnly.map(placeKey));
-    // keepOf returns the keep places of cell.
+    // keepOf returns the keep places of cell. shortcut: a folder cell that is the folder of a
+    // further repository whose top folder is a check folder keeps nothing, as qory takes no
+    // '.' for a keep place (step-manifest.schema.json:44-56); replace it when qory does.
     const keepOf = (cell) => {
       const folder = cell.endsWith('/');
       const one = placeOf(folder ? cell.slice(0, -1) : cell);

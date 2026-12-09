@@ -70,7 +70,9 @@ the change.
   file below a folder cell
   (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1284-1291`). Any other file
   that the build changes in a check folder is put back as on its base commit. A locked check
-  that needs that change gives another result in the second run, which is a finding.
+  that needs that change gives another result in the second run, which is a finding. A
+  folder cell at or above a check folder keeps the whole check folder, so the second run
+  finds no planted file there; only the tamper review reads it.
 
 ## Costs of the second run
 
@@ -88,4 +90,4 @@ files beside the checks put back as on their base commit
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. A lock that records no `build_plan` fails `lock --verify` with "Lock the checks
   again: the lock records no build plan."
-  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1855-1859`).
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1857-1861`).

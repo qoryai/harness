@@ -3820,8 +3820,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `test-tool-files.json` of `running-a-software-workflow`, or that a Files cell of the
   build plan names or holds: a folder cell covers every file in it, existing and new. The
   planner lists the narrowest folder that a step changes, such as `tests/support/`, not
-  `tests/`, and the plan check flags a wider one. The planner gives the writer's new helpers
-  a folder with no file cell below it other than a Check path, such as `tests/support/`
+  `tests/`, and the plan reviewer reports a wider one. The planner gives the writer's new
+  helpers a folder with no file cell below it other than a Check path, such as `tests/support/`
   beside `tests/mocks/orders.ts`: the scope check refuses the writer's files in a folder
   that has one. A helper or a fixture that the writer adds stays locked, also in a folder
   cell or with the name of a file of a test tool, and so does each other file of the start
