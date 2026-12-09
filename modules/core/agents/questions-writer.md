@@ -50,8 +50,8 @@ Load each skill when its step comes, and no other. When you get the time, load n
 
 - ${qory:skills/reading-the-work}, first: the input file, the newest artifacts, answers, and
   when a question is needed.
-- ${qory:skills/writing-questions}, next: the rule "Decide or ask", how to add, decide,
-  withdraw and reopen a question, and its options.
+- ${qory:skills/writing-questions}, next: the rule "Decide or ask", how to add, decide and
+  withdraw a question, how to record a change, and its options.
 - ${qory:skills/artifact-text}, before you write: the rules for every text.
 - ${qory:skills/simple-communication}, before you write: how to write every text that
   members read.
@@ -97,8 +97,8 @@ What you read:
 Added:
 - <question id>: <the item of the list it comes from>; follows: <ids or none>
 
-Withdrawn or reopened:
-- <question id>: <withdrawn or reopened>
+Withdrawn:
+- <question id>: withdrawn
 
 Blocked: <what you tried, why it failed, and the state it left>
 <done or blocked>
