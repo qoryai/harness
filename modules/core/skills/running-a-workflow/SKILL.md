@@ -132,8 +132,9 @@ finding:
 - A finding marked `writer` gets a `run_again` point, also when it is marked `direction`:
   the mark `direction` sends no finding to a person.
 
-The text of each such point is the finding's `Point:` line without its label, copied
-unchanged: the reviewer wrote it for the member, and the report check passed it.
+The text of each such point is the finding's `Point:` line without its label, with each
+indented line that continues it joined to it by one space, and otherwise unchanged: the
+reviewer wrote it for the member, and the report check passed it so joined.
 
 A finding marked `break`, or one that quotes a line of "Checks:", fails a push: push no
 <output>, and end with "The run could not settle its review findings, so it pushed no
@@ -427,9 +428,11 @@ findings. When its last line ends with "then run report again.", write the repor
 agent returned to that file, whole and unchanged, and run `report` on it again.
 It checks the size, the last word, each list that the agent's "Expected output" requires,
 that a "Blocked:" line that starts with `needs` is one that "Failures" or another skill of
-your workflow lists, and each finding's `Point:` line of a reviewer. The size is at most
-about 2,000 tokens, counted as 8,000 bytes. Only the list "Files:" with one path per line,
-each item `- <path>`, is left out. A report above 256 KB gets only the finding on its size.
+your workflow lists, and each finding's `Point:` line of a reviewer. It joins a `Point:` line
+that wraps onto indented lines, with no blank line between them, into one line, and checks
+that line. The size is at most about 2,000 tokens, counted as 8,000 bytes. Only the list
+"Files:" with one path per line, each item `- <path>`, is left out. A report above 256 KB
+gets only the finding on its size.
 The last word is the last line that is only one of the agent's last words, with no indent,
 and with a blank line or the end of the report after it. A line in a code block is no last
 word. A file whose last word or count of findings differs from those of `--returned` fails

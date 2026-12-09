@@ -4907,9 +4907,20 @@ test('report: each finding of a reviewer has one Point: line that a point can co
   // Two Point: lines, and a Point: line that wraps onto a second line.
   const twice = reviewed(GOOD_POINT).replace('   Marks:', `   Point: ${GOOD_POINT}\n   Marks:`);
   fails(report(twice, 'spec-reviewer'), /^Give finding 1 of spec-reviewer one "Point:" line: it has 2\.$/);
-  const wrapped = reviewed('The spec does not state how long').replace('   Marks:', '     a refund takes.\n   Marks:');
-  fails(report(wrapped, 'spec-reviewer'),
+  // A wrap onto indented lines is joined with one space, and the joined text is checked.
+  const wrap = (point, more) => reviewed(point).replace('   Marks:', `${more}\n   Marks:`);
+  passes(report(wrap('The spec does not state how long', '     a refund takes\n     in days.'),
+    'spec-reviewer'));
+  fails(report(wrap('The spec does not state', '     how long. A refund takes.'), 'spec-reviewer'),
+    /^Write the "Point:" line of finding 1 as one sentence on what is wrong or missing\. The text has 2 sentences\./);
+  fails(report(wrap(`The spec ${'x'.repeat(300)}`, `     ${'y'.repeat(300)}.`), 'spec-reviewer'),
+    /^Write the "Point:" line of finding 1 as text of 1 to 500 characters\. The "Point:" line of finding 1 has 611 characters\./);
+  // A wrap with no indent, or an indented line after a blank line, is not joined.
+  fails(report(wrap('The spec does not state how long', 'a refund takes.'), 'spec-reviewer'),
     /^Write the "Point:" line of finding 1 of spec-reviewer on one line\. The line after it is "a refund takes\."\.$/);
+  fails(report(wrap('The spec does not state how long', '     a refund takes\n\n     in days.'),
+    'spec-reviewer'),
+  /^Write the "Point:" line of finding 1 of spec-reviewer on one line\. The line after it is "\s*in days\."\.$/);
   // A code block at column 0 inside a quote stays in its finding, and the list goes on to
   // the next finding, which has no Point: line.
   const fenced = reviewed(GOOD_POINT, null).replace('1. Quote: "Refunds take a while."',

@@ -232,7 +232,8 @@ function findingItems(all, shape) {
 const fullAgent = (agent) => (short(agent) === agent ? '' : `\nThe agent is ${agent}.`);
 
 // pointLines checks that each finding of all has one "Point:" line outside a code block,
-// which passes the rules of the text of a point, as pointText checks them, on one line.
+// which passes the rules of the text of a point, as pointText checks them, with the indented
+// lines that continue it joined.
 // reviewing-drafts (SKILL.md:110-123: "Point: one sentence that a member reads") lists them.
 function pointLines(all, shape, agent, agents, rules) {
   const findings = [];
@@ -257,15 +258,24 @@ function pointLines(all, shape, agent, agents, rules) {
       findings.push(`Give ${which} one "Point:" line: it has ${at.length}.${whole}`);
       return;
     }
-    // A wrap of the Point: line is indented, or has no blank line before it.
-    const next = item[at[0] + 1];
+    // A wrap of the Point: line onto indented lines with no blank line before them is joined
+    // to it with one space, as the run copies the text of the point. A line after them that
+    // is indented, or that has no blank line before it, is a wrap that the check cannot join.
+    const parts = [item[at[0]].text.replace(/^\s*(?:\d+[.)]\s+)?Point:/, '').trim()];
+    let after = at[0] + 1;
+    for (; after < item.length; after += 1) {
+      const line = item[after];
+      if (line.fenced || line.gap || label(line) || !/^\s/.test(line.text)) break;
+      parts.push(line.text.trim());
+    }
+    const next = item[after];
     if (next !== undefined && !next.fenced && !label(next) &&
       (/^\s/.test(next.text) || !next.gap)) {
       findings.push(`Write the "Point:" line of ${which} on one line.\nThe line after it is ` +
         `${quote(next.text)}.${whole}`);
       return;
     }
-    const text = item[at[0]].text.replace(/^\s*(?:\d+[.)]\s+)?Point:/, '').trim();
+    const text = parts.filter(Boolean).join(' ');
     pointText(sink, text, { subject: `the "Point:" line of finding ${place + 1}`,
       file: 'the report', where: `the "Point:" line of finding ${place + 1}`,
       linked: 'The run links the point to its question.' }, agents, rules);
