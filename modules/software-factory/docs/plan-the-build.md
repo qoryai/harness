@@ -27,7 +27,7 @@ reason `plan-limit`, but no code writes it
 Each start of the build planner gets the path of the newest `questions.json`, in
 `plan-the-build` and in a change to the build plan by `implement-changes`
 (`skills/workflow-plan-the-build/SKILL.md:66-68`,
-`skills/workflow-implement-changes/SKILL.md:317-319`). The planner follows each answer
+`skills/workflow-implement-changes/SKILL.md:323-325`). The planner follows each answer
 (`agents/build-planner.md:63-67`). The plan reviewer counts the answers among the person's
 words, and a plan that does not follow one is a blocking finding
 (`skills/checking-build-plans/SKILL.md:23-30`).
@@ -43,7 +43,7 @@ reopen and a fresh `qory artifact pull questions` shows the question still answe
 push of the questions failed. The end check stops a session that ends with the line and no
 `points.json` (`skills/running-a-software-workflow/lib/blocked-criterion.cjs:98-207`).
 
-The member's new answer reaches Build as feedback (`docs/process.md:50`). When no criterion
+The member's new answer reaches Build as feedback (`docs/process.md:63`). When no criterion
 changed since the acceptance lock, `plan-the-build` plans nothing
-(`skills/workflow-plan-the-build/SKILL.md:161-165`), so the plan does not change for the new
+(`skills/workflow-plan-the-build/SKILL.md:167-171`), so the plan does not change for the new
 answer.

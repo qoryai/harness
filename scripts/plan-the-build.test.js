@@ -184,6 +184,36 @@ test('each change of the plan is reviewed again, also after the last review', ()
   }
   assert.ok(order.includes('After the last review, start the planner no more, not for a ' +
     'sentence either.'));
+  // The plan reviewer's starts count by the pass of the step, as implement-changes counts its
+  // plan reviewer, so the next round, which runs a step that did not end done as a new pass,
+  // has 3 starts again.
+  assert.ok(order.includes('Before each start of the plan reviewer, run `<skill ' +
+    'folder>/checks.cjs starts <run> plan-the-build-<n>-plan-reviewer 3`, as "Count the starts" ' +
+    'of `running-a-workflow` lists. `<n>` is the pass that `step begin` printed in step 2, such ' +
+    'as 2 for "Run plan as pass 2", so each pass of the step has 3 starts: the next round runs ' +
+    'a step that did not end done as a new pass.'));
+  // The run goes round when the starts of the plan reviewer ran out, and fails its step first,
+  // so the next round runs it as a new pass.
+  const failures = section(skill('workflow-plan-the-build'), 'Failures').replace(/\s+/g, ' ');
+  assert.ok(failures.includes('The run goes round, as "Points" of `running-a-workflow` lists. ' +
+    'Besides the ends that it names there, the end of "The build ledger" of ' +
+    '`running-a-software-workflow` when no start of the plan reviewer is left is an end where ' +
+    'the starts of an agent ran out. Before an end on a finding left that fails a push, run ' +
+    '`step end plan failed` too, so that the next round runs the step as a new pass.'));
+  // The plan pushed with review findings left goes round too: the step is recorded as failed,
+  // so the next round plans again from the pushed plan with the points as "Fix first:" lines
+  // (scripts/ledger.test.js runs the ledger part).
+  assert.ok(failures.includes('The end "The run pushed build plan with review findings left." ' +
+    'of "Findings" of `running-a-workflow` goes round too. Step 8 then records `plan` as failed, ' +
+    'with the version that the push stored, so the next round runs `plan` as a new pass and ' +
+    'does not replay it. That round copies the pushed plan in step 3, and `fixes` prints each ' +
+    'point of the findings left as a line "Fix first:", which the planner fixes and the plan ' +
+    'reviewer checks, as "Points to fix first" of `running-a-workflow` lists.'));
+  assert.ok(order.includes('When findings are left that get a point, run `step end plan ' +
+    'failed` with the same flags instead, as "Failures" lists.'));
+  assert.ok(skill('workflow-implement-changes').replace(/\s+/g, ' ').includes('`<n>` is the ' +
+    'pass that `step begin` printed in step 3, such as 2 for "Run plan as pass 2", so each ' +
+    'change to the plan has 3 starts.'));
   // The rules of every workflow make the same exception for a file that a report is needed for.
   const core = read(CORE, 'skills/running-a-workflow/SKILL.md').replace(/\s+/g, ' ');
   assert.ok(core.includes('On a file that needs the report file of its reviewer, as a skill of ' +
@@ -1314,7 +1344,7 @@ test('a plan of 8 deliverables ends escalate: no plan is pushed, a question and 
   // The section ends as "Points" lists, and "Points" lists the verdict that this call runs.
   assert.match(section(MORE, 'More than 7 deliverables'), /Then end as "Points" lists\./);
   assert.match(read(CORE, 'skills/running-a-workflow/SKILL.md'),
-    /`<qory> run verdict escalate --points <folder>\/points\.json`/);
+    /`<qory> run verdict <verdict> --points <folder>\/points\.json`/);
   assert.equal(qory(w, call, 'run', 'verdict', 'escalate', '--points', points).status, 0);
   const log = logOf(w);
   assert.equal(log.at(-1), `run verdict escalate --points ${points}`);

@@ -234,10 +234,10 @@ function endedOnVerdict(root, env = process.env) {
 
 // endedOnPoints reports whether the artifact folder root has a points.json of this session:
 // one whose sha256 and time of last change differ from the mark of left of .reports/end.json,
-// which end writes for a points.json left from an earlier step. A file that cannot be read
-// counts as one. The session then ended through "Points" and ran escalate itself, also when
-// every end call failed before it wrote end.json. It repeats how end of checks.cjs reads left,
-// with fs and node:crypto, for the reason of writeFault.
+// which end writes for a points.json left from an earlier step or session. A file that cannot
+// be read counts as one. The session then ended through "Points" and ran its verdict itself,
+// also when every end call failed before it wrote end.json. It repeats how end of checks.cjs
+// reads left, with fs and node:crypto, for the reason of writeFault.
 function endedOnPoints(root) {
   const points = path.join(root, 'points.json');
   if (!fs.existsSync(points)) return false;

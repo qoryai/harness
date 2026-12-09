@@ -122,12 +122,12 @@ The sessions it checks:
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:34-38`, `:106-109`).
 - These are the Build sessions of `triage-review` on both tracks, and of
   `plan-the-build`, `write-acceptance-checks` and `implement-changes` on the standard
-  track (`process.yaml:88-102`). Not checked: which other fast-track sessions match, since
+  track (`process.yaml:88-108`). Not checked: which other fast-track sessions match, since
   that depends on the members that qory writes.
 - With no `inputs.json`, in another stage, or with a stack of core alone, it finds
   nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:228-241`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:233-246`).
 
 The changes that count:
 
@@ -157,8 +157,9 @@ The finding and the count:
   then (`skills/running-a-software-workflow/lib/uncommitted.cjs:126-130`).
 - Its point is `The Build session ended <n> times with changes it did not commit, so the
   suite and the review could not check them.` At the third failed end check, the run ends
-  with the verdict escalate
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:556-569`).
+  with the verdict escalate, or with no verdict in `triage-review` before the last round of
+  its loop, as the registry lists it under `ends_without_verdict`
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:610-629`).
 
 ## The verb revert-attempt
 

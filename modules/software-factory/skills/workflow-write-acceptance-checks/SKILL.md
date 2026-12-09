@@ -146,6 +146,11 @@ run whose input file has no `target`.
    Run `notes` for the reviewer with `--files
    <folder>/.notes/acceptance-check-writer-files.txt --ranked`, as "Notes in a start" of
    `running-a-workflow` lists, so that it gets the role notes of the checks first.
+   Before each start of the check reviewer, run `<skill folder>/checks.cjs starts <run>
+   write-acceptance-checks-<n>-check-reviewer 3`, as "Count the starts" of
+   `running-a-workflow` lists. `<n>` is the pass that `step begin` printed in step 3, such as
+   2 for "Run checks as pass 2", so each pass of the step has 3 starts: the next round runs a
+   step that did not end done as a new pass.
    Start ${qory:agents/check-reviewer} with the input file's path, the artifact folder, the
    line "Working folder: read", the run's number, the notes, the path of the report file,
    the writer's newest report, unchanged, and the two outputs under "Changed paths:", with no
@@ -412,3 +417,16 @@ that starts with `needs` ends it as "Stops on the spec" lists there, and any oth
 ends it as "Failures" lists. After `step begin` and before `step end checks done`, run `step end
 checks failed` before you end the run on a failure or a finding. When `step begin` prints "Start no
 new step", end as "The build ledger" lists.
+
+The run goes round, as "Points" of `running-a-workflow` lists. Besides the ends that it names
+there, these are ends where the starts of an agent ran out: step 5 when `scope` still exits with 1
+after the writer's two starts, step 8 when `lock` exits with 1 and no start of the reviewer is
+left, and the end of "The build ledger" of `running-a-software-workflow` when no start of the
+check reviewer is left. Before such an end, after `step end checks failed`, run `git stash push
+--include-untracked -- ':/' ':!/.qory'`, as `step begin` prints it after a failed step, so that
+the checkout keeps no file of the failed step: qory would commit such a file after the session.
+Such an end records its verdict with `<qory> run verdict changes-requested --points
+<folder>/points.json`, and any other end through "Points" with `<qory> run verdict escalate
+--points <folder>/points.json`. The end "The run pushed acceptance lock with review findings
+left." of "Findings" of `running-a-workflow` does not go round: after the lock, only a member
+opens a new lock.

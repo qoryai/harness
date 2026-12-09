@@ -95,6 +95,32 @@ test('the skill starts the writer, the reviewer and, for a wrong check, question
     'criterion is planned as Tests, so the run wrote no acceptance checks."');
   assert.match(oneLine(section(WORKFLOW, 'The order of the run')),
     /When the JSON has no live Tests criterion, do "No check to write", whatever the build plan/);
+  // The check reviewer's starts count by the pass of the step, so the next round, which runs a
+  // step that did not end done as a new pass, has 3 starts again.
+  says(section(WORKFLOW, 'The order of the run'), 'Before each start of the check reviewer, ' +
+    'run `<skill folder>/checks.cjs starts <run> write-acceptance-checks-<n>-check-reviewer 3`, ' +
+    'as "Count the starts" of `running-a-workflow` lists. `<n>` is the pass that `step begin` ' +
+    'printed in step 3, such as 2 for "Run checks as pass 2", so each pass of the step has 3 ' +
+    'starts: the next round runs a step that did not end done as a new pass.');
+  // The run goes round when the starts of an agent ran out, at the ends that the skill names.
+  says(section(WORKFLOW, 'Failures'), 'The run goes round, as "Points" of `running-a-workflow` ' +
+    'lists. Besides the ends that it names there, these are ends where the starts of an agent ' +
+    'ran out: step 5 when `scope` still exits with 1 after the writer\'s two starts, step 8 ' +
+    'when `lock` exits with 1 and no start of the reviewer is left, and the end of "The build ' +
+    'ledger" of `running-a-software-workflow` when no start of the check reviewer is left.');
+  // The checkout keeps no file of the failed step, which qory would commit after the session.
+  says(section(WORKFLOW, 'Failures'), 'Before such an end, after `step end checks failed`, run ' +
+    '`git stash push --include-untracked -- \':/\' \':!/.qory\'`, as `step begin` prints it ' +
+    'after a failed step, so that the checkout keeps no file of the failed step: qory would ' +
+    'commit such a file after the session.');
+  // The two verdict commands, each in the literal form that qory allows this session.
+  says(section(WORKFLOW, 'Failures'), 'Such an end records its verdict with `<qory> run ' +
+    'verdict changes-requested --points <folder>/points.json`, and any other end through ' +
+    '"Points" with `<qory> run verdict escalate --points <folder>/points.json`.');
+  // After the lock, a member decides on the findings left: only a member opens a new lock.
+  says(section(WORKFLOW, 'Failures'), 'The end "The run pushed acceptance lock with review ' +
+    'findings left." of "Findings" of `running-a-workflow` does not go round: after the lock, ' +
+    'only a member opens a new lock.');
 });
 
 test('the skill reads the criteria, and ends with run_again for a Tests criterion, no path', () => {

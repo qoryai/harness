@@ -63,7 +63,7 @@ const secrets = require('./lib/secrets.cjs');
 // The Blocked: lines that this skill lists by their start:
 // running-a-software-workflow (SKILL.md:34: "starts with `needs a change to criterion`"),
 // and the stop of the agents of a build step that the last line matches:
-// workflow-implement-changes (SKILL.md:292: "reports `Blocked: needs a change to the build plan"),
+// workflow-implement-changes (SKILL.md:298: "reports `Blocked: needs a change to the build plan"),
 // and the stop of the writer of the fix of a screen change that no demo criterion covers
 // (checking-acceptance, "Blocking in this area"), which is the line of verbs/screens.cjs, and
 // the line of an answer that an agent of Build cannot follow (running-a-software-workflow,
@@ -213,6 +213,11 @@ function workflowChecks(core) {
     // The line of a criterion also has the finding of the fast track.
     stops: [blocked.stop(STOPS[0]), ...STOPS.slice(1)],
     finding_kinds: FINDING_KINDS,
+    // triage-review sorts the feedback in a loop whose entry has {feedback: new}. Its verdict
+    // changes-requested would count the feedback as handled, so Qory Apiary would pass the
+    // loop over with the feedback unsorted. When a draft still fails its check at the end, it
+    // ends with no verdict, and the loop runs it again.
+    ends_without_verdict: ['triage-review'],
     // The rules of the ledger, which the verbs step and resume of core call with io first, but
     // check, which takes the rows.
     ledger: wrapped(ledger, Object.keys(ledger).filter((name) => name !== 'check'), withIo),

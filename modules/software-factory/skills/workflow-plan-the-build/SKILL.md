@@ -81,17 +81,21 @@ of a run whose input file has no `target`.
    the spec" of `running-a-software-workflow` lists for each line that starts with `needs
    a demo criterion for a screen change: `. With 2 or 3, end as "Failures" lists for the
    checks script.
-6. Run `<skill folder>/checks.cjs step end plan done` for the path of the report file, as
-   "The build ledger" lists. Start ${qory:agents/plan-reviewer} with the input file's path,
-   the artifact folder, the run's number, the notes, the line "Working folder: read", the
-   code explorer's report, unchanged, the path of the report file, and the lines under
-   "Checks:" that "Check before each review" lists. After each review, run the same call
-   again for the report that the reviewer wrote, as "The build ledger" lists, and do no
-   step 7 while it prints a line that starts with "Start plan-reviewer" or "Fix the
-   blocking findings". Decide on each report as "Findings" lists. After each start of the
-   planner, whatever its reason, do steps 5 and 6 again, also when the plan did not change:
-   step 8 needs the review of the plan as you push it. After the last review, start the
-   planner no more, not for a sentence either.
+6. Run `<skill folder>/checks.cjs step end plan done` for the path of the report file, as "The
+   build ledger" lists. Before each start of the plan reviewer, run `<skill folder>/checks.cjs
+   starts <run> plan-the-build-<n>-plan-reviewer 3`, as "Count the starts" of
+   `running-a-workflow` lists. `<n>` is the pass that `step begin` printed in step 2, such as
+   2 for "Run plan as pass 2", so each pass of the step has 3 starts: the next round runs a
+   step that did not end done as a new pass. Start ${qory:agents/plan-reviewer} with the input
+   file's path, the artifact folder, the run's number, the notes, the line "Working folder:
+   read", the code explorer's report, unchanged, the path of the report file, and the lines
+   under "Checks:" that "Check before each review" lists. After each review, run the same call
+   again for the report that the reviewer wrote, as "The build ledger" lists, and do no step 7
+   while it prints a line that starts with "Start plan-reviewer" or "Fix the blocking
+   findings". Decide on each report as "Findings" lists. After each start of the planner,
+   whatever its reason, do steps 5 and 6 again, also when the plan did not change: step 8
+   needs the review of the plan as you push it. After the last review, start the planner no
+   more, not for a sentence either.
 7. Push the build plan only when it changed, as "Push only what changed" lists:
 
    ```
@@ -101,7 +105,9 @@ of a run whose input file has no `target`.
 8. Run `step end plan done`, as "The build ledger" lists, with the planner's last report,
    the version that the push stored, and one `--attempt <agent>,planner,thinking` per start
    of the planner, the last 3 when it started more than 3 times. `<agent>` is the name of
-   ${qory:agents/planner} without the prefix of the runtime, such as `build-planner`.
+   ${qory:agents/planner} without the prefix of the runtime, such as `build-planner`. When
+   findings are left that get a point, run `step end plan failed` with the same flags
+   instead, as "Failures" lists.
 9. Do "The end".
 
 ## The revert of a Fast track attempt
@@ -174,3 +180,16 @@ starts with `needs a change to the answer of` as "A blocked answer" lists there,
 that starts with `needs` ends it as "Stops on the spec" lists there, and any other "Blocked:" line
 ends it as "Failures" lists. After `step begin` and before you end the run on a failure, run `step
 end plan failed`. When `step begin` prints "Start no new step", end as "The build ledger" lists.
+
+The run goes round, as "Points" of `running-a-workflow` lists. Besides the ends that it names
+there, the end of "The build ledger" of `running-a-software-workflow` when no start of the plan
+reviewer is left is an end where the starts of an agent ran out. Before an end on a finding left
+that fails a push, run `step end plan failed` too, so that the next round runs the step as a new
+pass.
+
+The end "The run pushed build plan with review findings left." of "Findings" of
+`running-a-workflow` goes round too. Step 8 then records `plan` as failed, with the version that
+the push stored, so the next round runs `plan` as a new pass and does not replay it. That round
+copies the pushed plan in step 3, and `fixes` prints each point of the findings left as a line
+"Fix first:", which the planner fixes and the plan reviewer checks, as "Points to fix first" of
+`running-a-workflow` lists.

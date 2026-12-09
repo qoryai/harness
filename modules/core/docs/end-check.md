@@ -8,16 +8,23 @@ runtimes were checked by hand. Paths are relative to `modules/core/`.
 - When `checks.cjs` crashes in the end check, the runner exits 4 and writes no
   `points.json`. When the check crashes or exits with 2 or 3, and `inputs.json` of the
   harness home has `qory.outbox`, the gate writes `fault.json` to the outbox folder, so that
-  qory ends the run as a fault of the harness (`hooks/end-gate.cjs`, `writeFault`). It writes
-  none when `.reports/end.json` records a verdict of the session, such as the escalate that
-  end stores at its third failed check (`endedOnVerdict`), and none when the artifact folder
-  has a `points.json` other than the one that `left` of `.reports/end.json` marks as left from
-  an earlier step (`endedOnPoints`): the session ended through "Points", also when every end
-  call failed, and the run keeps the verdict of its escalate. Two cases then end with no
-  verdict and no `fault.json`: the session's escalate failed, or the session ran no end and a
-  `points.json` that an earlier step left is not marked yet. Without `qory.outbox`, and when
-  the check cannot start, runs past 170 s or a signal ends it, the session ends with no
-  verdict and no `fault.json` too.
+  qory ends the run as a fault of the harness (`hooks/end-gate.cjs`, `writeFault`). It
+  writes none when `.reports/end.json` records a verdict of the session, such as the
+  escalate that end stores at its third failed check (`endedOnVerdict`), and none when the
+  artifact folder has a `points.json` other than the one that `left` of `.reports/end.json`
+  marks as left from an earlier step or session (`endedOnPoints`): the session ended through
+  "Points", also when every end call failed, and the run keeps the verdict that it recorded.
+  Two cases then end with no verdict and no `fault.json`: the session's verdict command
+  failed, or the session ran no end and a `points.json` that an earlier step or session left
+  is not marked yet. Without `qory.outbox`, and when the check cannot start, runs past 170 s
+  or a signal ends it, the session ends with no verdict and no `fault.json` too.
+- A session of a workflow that the registry lists under `ends_without_verdict` ends with no
+  verdict at the third failed check, when it recorded no verdict, has no `points.json` of its
+  own, and `work-item show` gives a round of the stage below its `rounds`: the end check
+  writes no `points.json` and sends no `escalate` (`skills/running-a-workflow/verbs/end.cjs`,
+  `endsWithoutVerdict`, `beforeLastRound`). The loop of the stage then runs the workflow
+  again. A `points.json` of the session, the last round, and a round that is null or cannot be
+  read still end with `escalate`.
 - On Codex, the end check keeps no record of the agents that the session started, so an
   agent can still run when the main session ends. Codex 0.167.2 runs no stop hook for a turn
   of an agent that ends in an error or is aborted, so a record of running agents could not

@@ -12,7 +12,9 @@ This workflow requires subagents.
   `implement-changes`, and `<output>` is the code change, which the session commits step by
   step and qory pushes after the session. In the lines of its section "Failures",
   `<output>` stands for "change": such a line means that the step it ends committed no
-  change. Each step that ended done before keeps its commit, and qory pushes it.
+  change. Each step that ended done before keeps its commit, and qory pushes it. The run
+  goes round, as "Points" there lists: the end of "A step that fails" with no commit is an
+  end where the starts of an agent ran out.
 - ${qory:skills/running-a-software-workflow}: before step 1, in every run, after
   `running-a-workflow`.
 
@@ -249,8 +251,12 @@ three `--attempt` lines. The row of the step stays `failed`, so its deliverable 
 stays open in the build ledger and in the build report.
 
 When this session ran no `step end <id> done`, the run has no commit: skip "The
-submission", do no later step, and end as "Points" of `running-a-workflow` lists, with one
-`run_again` point whose text is the line after "End with" in this section.
+submission", and do no later step. Run `git stash push --include-untracked -- ':/'
+':!/.qory'`, as `step begin` prints it after a failed step, so that the checkout keeps no
+file of the failed step: qory would commit such a file after the session, and the review of
+the next round would not start. Then end as "Points" of `running-a-workflow` lists, with one
+`run_again` point whose text is the line after "End with" in this section. Its verdict is
+`changes-requested`: the starts of the step ran out, and the next round builds it again.
 <!-- shortcut: a session that `resume` started counts no step done before the restart, so
 it skips "The submission" although the run has commits; count from `qory.start_commits`
 once qory writes it. -->

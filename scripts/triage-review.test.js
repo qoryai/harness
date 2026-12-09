@@ -2103,9 +2103,12 @@ test('each text that the skill ends with passes the check of the text of a point
   const fill = (text) => text.replace('<words>', wordsOf(P2.quote)).replace(/<kind>/g,
     'a text that the product shows').replace(/<(?:the )?(?:cause|built part|reason)[^>]*>/g,
     'the toolbar has 4 buttons').replace(/<criterion text>|<first sentence>/,
-    'A member exports the open list');
+    'A member exports the open list').replace('<why>',
+    `it does not say which of the two lists "${wordsOf(P2.quote)}" means`);
   const texts = [
     ['The run could not sort the feedback "<words>".'],
+    ['The feedback could not be sorted.'],
+    ['The feedback could not be sorted: <why>.'],
     ['The feedback "<words>" can be read 2 ways, and a user sees a different result for each.'],
     ['The feedback "<words>" cannot be built as written: <the cause in one clause>.'],
     ['The feedback removes "<criterion text>", and the change already has <the built part, in ' +

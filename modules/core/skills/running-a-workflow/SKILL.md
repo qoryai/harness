@@ -26,7 +26,7 @@ does every other task. You write no file except the copies that the versions scr
 You read only the agents' reports, the `at` and `newest_version` you need from `index.json`,
 a `SKILL.md` that your runtime cannot load, and the output of your commands. From
 `<qory> work-item show`, take only `run.number`, `run.id`, `run.workflow`, `stage.id` and
-`notes`.
+`notes`, and the members that the skill of your workflow names.
 Never write what a report you did not get would have said.
 
 ## Starting agents
@@ -139,7 +139,11 @@ reviewer wrote it for the member, and the report check passed it so joined.
 A finding marked `break`, or one that quotes a line of "Checks:", fails a push: push no
 <output>, and end with "The run could not settle its review findings, so it pushed no
 <output>." With any other finding left that gets a point, do the pushes, and end with "The
-run pushed <output> with review findings left."
+run pushed <output> with review findings left." The first of these two ends can go round,
+as "Points" lists. The second goes round only when the skill of your workflow names it as an
+end that goes round, and states how the next round does the work again from the pushed
+<output>, with these points as its lines "Fix first:". Otherwise the pushed <output> stands,
+so a member decides on the findings left.
 
 ## Failures
 
@@ -297,11 +301,26 @@ Before you end, write the text of each point left out in your output, one per li
 the member reads it on the Run page. A question whose point is left out is still pushed, and
 the member answers it with the other questions.
 
-When the run is alone, run `<qory> run verdict escalate --points <folder>/points.json`,
-also when its workflow records no other verdict, as "The end" lists, and end with the text
-of the first point, or with the line that "Findings" lists. Under a higher workflow, return
-that line and the path of `points.json` in the report, and that workflow records the
-verdict.
+When the run is alone, record one of these verdicts, also when its workflow records no
+other verdict, as "The end" lists:
+
+- `changes-requested` when every point is `run_again`, no finding left is marked `person`,
+  the skill of your workflow states that its run goes round, and the starts of an agent ran
+  out: a finding left after the last start of a reviewer that fails a push, as "Findings"
+  lists, a draft that still fails `check` when "Check before each push" allows its writer no
+  more starts, or an end that the skill of your workflow names as one. A line of the checks
+  script that starts with "Ask a member" is work for a member: an end with such a line is
+  none of these. Qory Apiary then runs the workflow again, as the next round of its loop,
+  and that round fixes the points first, as "Points to fix first" lists. At the loop's limit
+  of rounds, Qory Apiary escalates to a member, with the stage's open findings, or with the
+  run's points when it has none.
+- `escalate` in every other case, such as an `answer` point: a member decides.
+
+Run `<qory> run verdict <verdict> --points <folder>/points.json`, as one of these two
+commands: `<qory> run verdict changes-requested --points <folder>/points.json` or
+`<qory> run verdict escalate --points <folder>/points.json`. End with the text of the first
+point, or with the line that "Findings" lists. Under a higher workflow, return that line and
+the path of `points.json` in the report, and that workflow records the verdict.
 
 ## The versions script
 
@@ -334,9 +353,9 @@ that the copy failed.
 ## Points to fix first
 
 A round can follow a verdict `changes-requested` whose `run_again` points state what the
-check after the last round found, such as a draft that breaks its format rules. When the
+last round left, such as a draft that breaks its format rules or a review finding. When the
 run is alone and `<qory> work-item show` exited with 0, run
-`<skill folder>/checks.cjs fixes` before the first agent starts: once per run, and again
+`<skill folder>/checks.cjs fixes` before the first agent starts: once per session, and again
 only when you lost its output. It reads the work item's newest verdict, which can come from
 an earlier run. That verdict counts only when it is `changes-requested` and `index.json`
 lists its version with the id of the current stage, `stage.id`. Then the script prints one
@@ -457,7 +476,10 @@ the newest report of each agent passed `report` as that agent. When it prints fi
 session goes on: fix each one as this skill lists for `check` and `report`, push what
 changed as "Check before each push" lists, and end again. At its third failed check, the
 hook adds one `run_again` point for each kind of problem to `points.json`, runs
-`<qory> run verdict escalate --points` itself, and the session ends. With `fault.json` of
+`<qory> run verdict escalate --points` itself, and the session ends. For a workflow that its
+module lists under `ends_without_verdict`, when the session recorded no verdict and wrote no
+`points.json`, in a round of its loop before the last, the hook writes no `points.json` at
+that check and runs no verdict, so the loop runs the workflow again. With `fault.json` of
 "Failures" in the folder and an absolute path in `qory.outbox` of `inputs.json`, the hook
 checks only that file, writes it to the outbox folder, runs no verdict, and lets the session
 end. A `fault.json` that breaks its form is a finding: write it again, and end again. At the
@@ -466,19 +488,20 @@ with no verdict. When the hook cannot write the file to the outbox folder, such 
 writes the reason as the one `run_again` point of `points.json` and runs
 `<qory> run verdict escalate --points` itself.
 After an end through "Points", when no report or draft changed after `points.json`, the hook
-checks only `points.json` and runs `<qory> run verdict escalate --points` too, so the run gets the
-verdict even when the session recorded none. When that command fails, the session still
-ends. When the session recorded a verdict other than `passed` and the folder has
-`points.json`, the hook checks nothing and runs no verdict. Beside a verdict `passed` of the
-session, `points.json` is left from an earlier step: the hook checks the drafts and reports,
-and keeps none of its points. A verdict that an earlier session of the run recorded is no
-verdict of this session: in `.reports/end.json`, the hook records for each session, by the
-number in `QORY_SESSION`, the newest version of verdict that it found, and the bytes and time
-of a `points.json` beside a verdict `passed`, which a later session ignores while the file
-is unchanged. With `QORY_SESSION`, a lookup of the verdict that fails is a finding: end
-again. A runtime with no such hook ends the session with no check. A module of the stack
-can add one more check to the end check, such as a check that the session recorded each
-change; its findings and points count as the others do.
+checks only `points.json` and runs `<qory> run verdict escalate --points` too, so the run gets
+the verdict even when the session recorded none. It runs `escalate` also where "Points" lists
+`changes-requested`: it cannot tell that case apart, and a member decides. When that command
+fails, the session still ends. When the session recorded a verdict other than `passed` and the
+folder has `points.json`, the hook checks nothing and runs no verdict. Beside a verdict
+`passed` of the session, `points.json` is left from an earlier step: the hook checks the
+drafts and reports, and keeps none of its points. A verdict that an earlier session of the run
+recorded is no verdict of this session: in `.reports/end.json`, the hook records for each
+session, by the number in `QORY_SESSION`, the newest version of verdict that it found, and the
+bytes and time of a `points.json` beside a verdict `passed` or `changes-requested` of the
+session, which a later session ignores while the file is unchanged. With `QORY_SESSION`, a
+lookup of the verdict that fails is a finding: end again. A runtime with no such hook ends the
+session with no check. A module of the stack can add one more check to the end check, such as
+a check that the session recorded each change; its findings and points count as the others do.
 
 The end check also checks each output that the stage declares, for a type of any module.
 qory lists them in `outputs.json`, beside the `inputs.json` of the session: a list with one
@@ -555,7 +578,7 @@ When the run is alone and no case in this skill ended it, run `<qory> run verdic
 with questions open or not. When `qory.workflow.judges` of `inputs.json`, the inputs file
 whose path the prompt contains, is `false`, run no verdict command: the stack's entry of the
 workflow sets `judges: false`, and a later workflow of the stage judges the change. A case
-of "Points" still runs its `escalate` there. Then, in a
+of "Points" still records its verdict there. Then, in a
 run, end with one line that lists the newest version you pushed of each type, in the order
 of the pushes, in this form: "The run pushed version 3 of the proposal, version 2 of the
 questions, and version 4 of the replies to review comments."

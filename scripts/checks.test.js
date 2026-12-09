@@ -11294,15 +11294,17 @@ function started(root, counts) {
 // file args. run verdict prints one line and exits with status. work-item show prints a work
 // item of the run runId, or exits 1 when runId is null. artifact pull verdict writes index to
 // the folder store and prints that folder, or exits 1 when index is null. After run verdict,
-// the pull writes after in place of index, when after is set. By default the run recorded no
-// verdict.
-function stub(status = 0, { runId = 'run_9f4n2', index = { artifacts: [] }, after = null } = {}) {
+// the pull writes after in place of index, when after is set. work-item show prints stage as
+// the stage of the work item, when it is set. By default the run recorded no verdict.
+function stub(status = 0, { runId = 'run_9f4n2', index = { artifacts: [] }, after = null,
+  stage = undefined } = {}) {
   const bin = path.join(tmp, `bin-${++folders}`);
   fs.mkdirSync(bin);
   const args = path.join(bin, 'args');
   const store = path.join(bin, 'store');
   fs.mkdirSync(store);
-  const show = runId ? `echo '${JSON.stringify({ run: { id: runId } })}'; exit 0` : 'exit 1';
+  const show = runId ? `echo '${JSON.stringify({ run: { id: runId }, stage })}'; exit 0`
+    : 'exit 1';
   if (index) fs.writeFileSync(path.join(bin, 'index.json'), JSON.stringify(index));
   if (after) fs.writeFileSync(path.join(bin, 'after.json'), JSON.stringify(after));
   const pull = index ? `cp '${path.join(bin, 'index.json')}' '${store}/index.json'; ` +
@@ -12085,12 +12087,12 @@ test('end: the track of the stored verdict is that of proposal.md', () => {
 
 // sessionsQory returns a stub qory whose pull has each version of verdict by this run that
 // bodies lists by number, with that body as its verdict.json. After run verdict, the pull has
-// the next version too, an escalate.
-function sessionsQory(bodies) {
+// the next version too, an escalate. work-item show prints stage, when it is set.
+function sessionsQory(bodies, stage = undefined) {
   const numbers = Object.keys(bodies).map(Number);
   const next = Math.max(...numbers) + 1;
   const qory = stub(0, { runId: 'run_9f4n2', index: verdictIndex('run_9f4n2', ...numbers),
-    after: verdictIndex('run_9f4n2', ...numbers, next) });
+    after: verdictIndex('run_9f4n2', ...numbers, next), stage });
   for (const [number, body] of Object.entries({ ...bodies, [next]: { verdict: 'escalate' } })) {
     const dir = path.join(qory.bin, 'store', 'verdict', 'main', `v${number}`);
     fs.mkdirSync(dir, { recursive: true });
@@ -12121,7 +12123,7 @@ test('end: a verdict that an earlier session stored is no verdict of this sessio
   const first = end(root, inSession(qory, '1'));
   passes(first);
   assert.equal(first.lines.at(-1), 'Checked the drafts and reports at the end: 0 findings.');
-  assert.deepEqual(endJson(root), { failures: 0, verdicts: { 1: 5 } });
+  assert.deepEqual(endJson(root), { failures: 0, session: '1', verdicts: { 1: 5 } });
   older(root);
   write(root, 'points.json', [STOP_POINT]);
   const second = end(root, inSession(qory, '2'));
@@ -12134,7 +12136,7 @@ test('end: a verdict that an earlier session stored is no verdict of this sessio
   // end.json has version 6, the escalate that end stored. Within the time of the end hook,
   // the end call of session 2 ran one work-item show, and pulled once before the verdict and
   // once after it, with the run's id of the show.
-  assert.deepEqual(endJson(root), { failures: 0, verdicts: { 1: 5, 2: 6 } });
+  assert.deepEqual(endJson(root), { failures: 0, session: '2', verdicts: { 1: 5, 2: 6 } });
   assert.deepEqual(fs.readFileSync(qory.args, 'utf8').split('\n').filter(Boolean).slice(2),
     ['work-item show', 'artifact pull verdict',
       `run verdict escalate --points ${path.join(root, 'points.json')}`, 'artifact pull verdict']);
@@ -12153,7 +12155,7 @@ test('end: a points.json left beside a passed of an earlier session ends no late
   const qory = sessionsQory({ 5: { verdict: 'passed', track: STANDARD } });
   passes(end(root, inSession(qory, '1')));
   const left = pointsMark(root);
-  assert.deepEqual(endJson(root), { failures: 0, verdicts: { 1: 5 }, left });
+  assert.deepEqual(endJson(root), { failures: 0, session: '1', verdicts: { 1: 5 }, left });
   // Session 2 counts no version 5 and writes nothing: points.json is still left, so end checks
   // the drafts and reports and stores no verdict.
   for (let call = 0; call < 2; call++) {
@@ -12162,12 +12164,206 @@ test('end: a points.json left beside a passed of an earlier session ends no late
     assert.equal(second.lines.at(-1), 'Checked the drafts and reports at the end: 0 findings.');
   }
   assert.deepEqual(verdicts(qory.args), []);
-  assert.deepEqual(endJson(root), { failures: 0, verdicts: { 1: 5, 2: 5 }, left });
+  assert.deepEqual(endJson(root), { failures: 0, session: '2', verdicts: { 1: 5, 2: 5 }, left });
   // A points.json that session 2 writes again, with the same bytes, ends the run.
   write(root, 'points.json', [STOP_POINT]);
   assert.match(end(root, inSession(qory, '2')).lines.at(-1),
     /^Checked points\.json: the run ended with it, and qory run verdict escalate exited with 0/);
   assert.equal(verdicts(qory.args).length, 1);
+});
+
+// A round of a loop that ends changes-requested through "Points": Qory Apiary runs the next
+// round as a later session of the same run, in the same artifact folder.
+test('end: a points.json beside a changes-requested of an earlier session ends no later session', () => {
+  const root = fixture();
+  started(root, {});
+  write(root, 'points.json', [STOP_POINT]);
+  older(root);
+  const qory = sessionsQory({ 5: { verdict: 'changes-requested', points: [STOP_POINT],
+    track: STANDARD } });
+  // Session 1 recorded the verdict itself: end checks nothing, sends nothing, and marks the
+  // file, also at a second end of the same session.
+  const ended = 'Checked nothing: the run has points.json and stored version 5 of verdict, so ' +
+    'it has ended.';
+  for (let call = 0; call < 2; call++) {
+    const first = end(root, inSession(qory, '1'));
+    passes(first);
+    assert.equal(first.lines.at(-1), ended);
+  }
+  const left = pointsMark(root);
+  assert.deepEqual(endJson(root), { failures: 0, session: '1', verdicts: { 1: 5 }, left });
+  // Session 2, such as a review session or the next round, ends with no verdict and with no
+  // report or draft newer than points.json: end checks the drafts and reports, and sends none
+  // of the points of session 1.
+  const second = end(root, inSession(qory, '2'));
+  passes(second);
+  assert.equal(second.lines.at(-1), 'Checked the drafts and reports at the end: 0 findings.');
+  assert.deepEqual(verdicts(qory.args), []);
+  // At the third failed check of session 2, its points are its own.
+  const later = fixture(['spec.md', '## Background', '## Context']);
+  started(later, {});
+  write(later, 'points.json', [STOP_POINT]);
+  older(later);
+  passes(end(later, inSession(qory, '1')));
+  for (const at of [1, 2]) {
+    assert.match(end(later, inSession(qory, '2')).lines.at(-1),
+      new RegExp(`; check ${at} of 3\\. `));
+  }
+  const third = end(later, inSession(qory, '2'));
+  passes(third);
+  assert.match(third.lines.at(-1), /, so the run ends: wrote 1 point to points\.json, and /);
+  const points = JSON.parse(fs.readFileSync(path.join(later, 'points.json'), 'utf8'));
+  assert.equal(points.length, 1);
+  assert.notEqual(points[0].text, STOP_POINT.text);
+  assert.equal(verdicts(qory.args).length, 1);
+});
+
+// A session of a workflow that the registry lists under ends_without_verdict, triage-review,
+// whose draft still fails its check, ends with no verdict at the third failed check: end
+// writes no points.json and sends nothing, so that the loop of its stage runs it again. With a
+// points.json of its own, or for a workflow that the registry does not list, end writes the
+// points and sends escalate as before.
+test('end: a listed workflow ends with no verdict at the third failed check', () => {
+  const { loadRegistry } = require(path.join(path.dirname(SCRIPT), 'lib', 'registry.cjs'));
+  const homeOf = (name) => {
+    const home = path.join(tmp, `no-verdict-${++folders}`);
+    composed.runHome(home, { run_id: 'run-1', workflow: { name, judges: true } });
+    return composed.pluginAt(home, PLUGIN_FOLDER);
+  };
+  // A spec draft that fails its check, and points.json, if any, written before the draft
+  // changed last.
+  const folder = (points) => {
+    const root = fixture(['spec.md', '## Background', '## Context']);
+    started(root, {});
+    if (points) {
+      write(root, 'points.json', points);
+      older(root);
+      const now = new Date();
+      fs.utimesSync(path.join(root, 'spec.md'), now, now);
+    }
+    return root;
+  };
+  // ends runs end three times and returns the last result.
+  const ends = (root, env, plugin) => {
+    for (const at of [1, 2]) {
+      const result = end(root, env, plugin);
+      assert.equal(result.status, 1, result.out);
+      assert.match(result.lines.at(-1), new RegExp(`; check ${at} of 3\\. `));
+    }
+    return end(root, env, plugin);
+  };
+  const triage = homeOf('triage-review');
+  // Round 2 of 3: before the last round.
+  const ROUND_2 = { round: 2, rounds: 3 };
+  const root = folder(null);
+  const qory = stub(0, { stage: ROUND_2 });
+  const first = end(root, inSession(qory, '1'), triage);
+  assert.match(first.lines.at(-1), /At check 3, the run ends with no verdict\.$/);
+  end(root, inSession(qory, '1'), triage);
+  const third = end(root, inSession(qory, '1'), triage);
+  passes(third);
+  assert.match(third.lines.at(-1),
+    /; check 3 of 3, so the run ends with no verdict, and the next round of its loop runs it/);
+  assert.deepEqual(verdicts(qory.args), []);
+  assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
+  // A later end call of the session ends the same way.
+  passes(end(root, inSession(qory, '1'), triage));
+  assert.deepEqual(verdicts(qory.args), []);
+  // Session 2, the next round in the same artifact folder, counts its failed checks from 0.
+  const next = end(root, inSession(qory, '2'), triage);
+  assert.equal(next.status, 1, next.out);
+  assert.match(next.lines.at(-1), /; check 1 of 3\. /);
+  assert.equal(endJson(root).session, '2');
+  // A session that recorded a verdict, or whose lookup of the verdict failed, escalates at
+  // check 3, as before, also in a round before the last.
+  for (const [qoryOf, label] of [
+    [() => sessionsQory({ 1: { verdict: 'passed' } }, ROUND_2), 'a recorded verdict'],
+    [() => stub(0, { index: null, stage: ROUND_2 }), 'a failed lookup'],
+  ]) {
+    const recorded = folder(null);
+    const own = qoryOf();
+    const last = ends(recorded, inSession(own, '1'), triage);
+    passes(last);
+    assert.match(last.lines.at(-1), /, so the run ends: wrote \d+ points? to points\.json, and /,
+      label);
+    assert.equal(verdicts(own.args).length, 1, label);
+    assert.match(verdicts(own.args)[0], ESCALATED, label);
+  }
+  // Without QORY_SESSION too.
+  const bare = folder(null);
+  const once = stub(0, { stage: ROUND_2 });
+  passes(ends(bare, once.env, triage));
+  assert.deepEqual(verdicts(once.args), []);
+  assert.equal(fs.existsSync(path.join(bare, 'points.json')), false);
+  // A points.json of the session is work for a member: at the third failed check, end adds
+  // its point and sends escalate.
+  const asked = folder([ANSWER]);
+  const person = stub(0, { stage: ROUND_2 });
+  const kept = ends(asked, inSession(person, '1'), triage);
+  passes(kept);
+  assert.match(kept.lines.at(-1), /; check 3 of 3, so the run ends: added 1 point to points\.json/);
+  assert.equal(verdicts(person.args).length, 1);
+  assert.match(verdicts(person.args)[0], ESCALATED);
+  // A workflow that the registry does not list escalates, as before.
+  const plan = folder(null);
+  const other = stub(0, { stage: ROUND_2 });
+  const planEnd = homeOf('plan-the-build');
+  assert.match(end(plan, inSession(other, '1'), planEnd).lines.at(-1),
+    /At check 3, the run ends with the verdict escalate\.$/);
+  end(plan, inSession(other, '1'), planEnd);
+  const escalated = end(plan, inSession(other, '1'), planEnd);
+  passes(escalated);
+  assert.match(escalated.lines.at(-1), /, so the run ends: wrote 1 point to points\.json, and /);
+  assert.equal(verdicts(other.args).length, 1);
+  assert.match(verdicts(other.args)[0], ESCALATED);
+  // Rounds 1 and 2 of 3 end with no verdict. Round 3 of 3, the last, escalates, and so do
+  // round 4 of 3, after Run another round at the limit, a round 0, a stage with no round, as
+  // outside a loop, and a work item with no stage, so that a member sees what blocks.
+  for (const [stage, quiet] of [[{ round: 1, rounds: 3 }, true], [ROUND_2, true],
+    [{ round: 3, rounds: 3 }, false], [{ round: 4, rounds: 3 }, false],
+    [{ round: 0, rounds: 3 }, false], [{ round: null, rounds: null }, false], [undefined, false]]) {
+    const label = JSON.stringify(stage) || 'no stage';
+    const looped = folder(null);
+    const own = stub(0, { stage });
+    const last = ends(looped, inSession(own, '1'), triage);
+    passes(last);
+    if (quiet) {
+      assert.match(last.lines.at(-1), /, so the run ends with no verdict, /, label);
+      assert.deepEqual(verdicts(own.args), [], label);
+      assert.equal(fs.existsSync(path.join(looped, 'points.json')), false, label);
+    } else {
+      assert.match(last.lines.at(-1), /, so the run ends: wrote \d+ points? to points\.json, /,
+        label);
+      assert.equal(verdicts(own.args).length, 1, label);
+      assert.match(verdicts(own.args)[0], ESCALATED, label);
+    }
+  }
+  // The registry of the software factory lists triage-review alone.
+  assert.deepEqual(loadRegistry(PLUGIN_FOLDER).ends_without_verdict, ['triage-review']);
+});
+
+// The sessions of a run share the artifact folder: a session that ended with changes-requested
+// after two failed checks leaves its count, and the next session, the next round, counts its
+// failed checks from 0.
+test('end: each session counts its own failed checks', () => {
+  const root = fixture(['spec.md', '## Background', '## Context']);
+  started(root, {});
+  const qory = sessionsQory({ 5: { verdict: 'changes-requested', points: [STOP_POINT],
+    track: STANDARD } });
+  for (const at of [1, 2]) {
+    assert.match(end(root, inSession(qory, '1')).lines.at(-1),
+      new RegExp(`; check ${at} of 3\\. `));
+  }
+  write(root, 'points.json', [STOP_POINT]);
+  const ended = end(root, inSession(qory, '1'));
+  passes(ended);
+  assert.match(ended.lines.at(-1), /stored version 5 of verdict, so it has ended\.$/);
+  assert.deepEqual([endJson(root).failures, endJson(root).session], [2, '1']);
+  const next = end(root, inSession(qory, '2'));
+  assert.equal(next.status, 1, next.out);
+  assert.match(next.lines.at(-1), /; check 1 of 3\. /);
+  assert.deepEqual([endJson(root).failures, endJson(root).session], [1, '2']);
+  assert.deepEqual(verdicts(qory.args), []);
 });
 
 test('end: with QORY_SESSION, a failed lookup of the verdict is a finding', () => {
@@ -12254,12 +12450,12 @@ test('end: points.json beside a passed of this session ends nothing, with QORY_S
   assert.deepEqual(verdicts(qory.args), []);
   // left marks the points.json beside the passed by its bytes and its time.
   const left = pointsMark(root);
-  assert.deepEqual(endJson(root), { failures: 1, verdicts: { 1: 1, 2: 2 }, left });
+  assert.deepEqual(endJson(root), { failures: 1, session: '2', verdicts: { 1: 1, 2: 2 }, left });
   // A record of session 2 itself hides nothing: the next end of session 2 ignores points.json
   // again.
   fails(end(root, inSession(qory, '2')), /^Fix the \d+ findings? of the spec draft/);
   assert.deepEqual(verdicts(qory.args), []);
-  assert.deepEqual(endJson(root), { failures: 2, verdicts: { 1: 1, 2: 2 }, left });
+  assert.deepEqual(endJson(root), { failures: 2, session: '2', verdicts: { 1: 1, 2: 2 }, left });
 });
 
 test('end: an escalate of this session ends the run at each end of that session', () => {
@@ -12276,7 +12472,7 @@ test('end: an escalate of this session ends the run at each end of that session'
       'points.json and stored version 5 of verdict, so it has ended.');
   }
   assert.deepEqual(verdicts(qory.args), []);
-  assert.deepEqual(endJson(root), { failures: 0, verdicts: { 1: 4, 2: 5 } });
+  assert.deepEqual(endJson(root), { failures: 0, session: '2', verdicts: { 1: 4, 2: 5 } });
 });
 
 test('end: points that keep-points --back returns end the run after an earlier passed', () => {
@@ -13077,8 +13273,51 @@ test('The end: a workflow runs verdict passed, unless qory.workflow.judges is fa
     '`<qory> run verdict passed`, with questions open or not. When `qory.workflow.judges` of ' +
     '`inputs.json`, the inputs file whose path the prompt contains, is `false`, run no verdict ' +
     'command: the stack\'s entry of the workflow sets `judges: false`, and a later workflow of ' +
-    'the stage judges the change. A case of "Points" still runs its `escalate` there.'));
+    'the stage judges the change. A case of "Points" still records its verdict there.'));
   assert.doesNotMatch(text, /stage\.reviewers|stage that has reviewers/);
+});
+
+// A run whose starts ran out goes round only where its workflow sits in a loop of Qory Apiary,
+// which its skill states, and only with run_again points: qory refuses an answer point on
+// changes-requested, and a member decides an answer point.
+test('Points: changes-requested only for a run that goes round, after its starts ran out', () => {
+  const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
+    'utf8').replace(/\s+/g, ' ');
+  for (const words of [
+    'record one of these verdicts, also when its workflow records no other verdict, as "The ' +
+      'end" lists:',
+    // A finding marked person goes to a member also when its point is run_again, such as
+    // when the questions push failed: the marks decide, not the actions of the points.
+    '- `changes-requested` when every point is `run_again`, no finding left is marked ' +
+      '`person`, the skill of your workflow states that its run goes round, and the starts of ' +
+      'an agent ran out: a finding left after the last start of a reviewer that fails a push, ' +
+      'as "Findings" lists, a draft that still fails `check` when "Check before each push" ' +
+      'allows its writer no more starts, or an end that the skill of your workflow names as ' +
+      'one.',
+    'At the loop\'s limit of rounds, Qory Apiary escalates to a member, with the stage\'s open ' +
+      'findings, or with the run\'s points when it has none.',
+    'before the first agent starts: once per session, and again only when you lost its output.',
+    // A check or lock line for a member never goes round: only a member can do that work.
+    'A line of the checks script that starts with "Ask a member" is work for a member: an ' +
+      'end with such a line is none of these.',
+    '- `escalate` in every other case, such as an `answer` point: a member decides.',
+    // qory allows each of the two commands in the form of its literal line, the session of
+    // write-acceptance-checks included.
+    'Run `<qory> run verdict <verdict> --points <folder>/points.json`, as one of these two ' +
+      'commands: `<qory> run verdict changes-requested --points <folder>/points.json` or ' +
+      '`<qory> run verdict escalate --points <folder>/points.json`. End with the text of the ' +
+      'first point',
+    // The end after a push goes round only where the workflow's skill names how the next
+    // round does the work again; else the pushed <output> stands for a member.
+    'The first of these two ends can go round, as "Points" lists. The second goes round only ' +
+      'when the skill of your workflow names it as an end that goes round, and states how the ' +
+      'next round does the work again from the pushed <output>, with these points as its lines ' +
+      '"Fix first:". Otherwise the pushed <output> stands, so a member decides on the findings ' +
+      'left.',
+    'It runs `escalate` also where "Points" lists `changes-requested`: it cannot tell that ' +
+      'case apart, and a member decides.']) {
+    assert.ok(text.includes(words), words);
+  }
 });
 
 test('end: an end.json that cannot be read counts as the last check', () => {
