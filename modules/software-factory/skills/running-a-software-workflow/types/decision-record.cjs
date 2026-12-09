@@ -3,8 +3,8 @@
 
 module.exports = (lib) => {
   const {
-    blank, brief, criterionMap, headings, idHistory, isObject, lines, markdownText, quote, REMOVED,
-    runNumber, same, sections, topSections, valueText, wordLimit,
+    blank, brief, criterionMap, headings, idHistory, isObject, lines, markdownText, parseJson, quote,
+    REMOVED, runNumber, same, sections, topSections, valueText, wordLimit,
   } = lib;
   const mermaid = require('../lib/mermaid.cjs');
 
@@ -203,6 +203,16 @@ module.exports = (lib) => {
       (isObject(last) && isObject(last.reopened) && last.reopened.run === number);
   }
 
+  // waitingIds returns the ids of the questions that are open in the newest questions version
+  // of context: each still waits for a person's answer, whichever run asked it.
+  function waitingIds(context) {
+    const newest = context.newest('questions', 'questions.json');
+    if (!newest) return new Set();
+    return new Set(parseJson(newest.text, 'questions.json', 'questions').questions
+      .filter((question) => isObject(question) && question.state === 'open')
+      .map((question) => question.id));
+  }
+
   function decisionRecord(run, files) {
     const md = files.get('decision-record.md');
     const list = lines(md);
@@ -312,8 +322,10 @@ module.exports = (lib) => {
     // of this run. That it is decided or answered, and open for an open decision, only
     // checking-decisions (SKILL.md:91: "in the state that the decision needs") states.
     let questions = null;
-    // The run's number, read once, and only for an open decision that cites an open question.
+    // The run's number and the open questions of the newest version, each read once, and only
+    // for an open decision that cites an open question.
     let number;
+    let waiting;
     for (const decision of all) {
       const field = decision.fields.find((candidate) => candidate.name === 'Question');
       if (!field || decision.removed) continue;
@@ -344,8 +356,9 @@ module.exports = (lib) => {
         }
         found.push(question);
       }
-      // checking-decisions (SKILL.md:92-93: "this run asked or reopened"): in a run, each open
-      // question that an open decision cites is one that the run asked or reopened.
+      // checking-decisions (SKILL.md:92-94: "this run asked or reopened"): in a run, each open
+      // question that an open decision cites is open in the newest questions, or is one that
+      // the run asked or reopened.
       for (const [place, question] of found.entries()) {
         if (!decision.open || !question || question.state !== 'open' ||
           cited.indexOf(cited[place]) !== place) continue;
@@ -353,10 +366,13 @@ module.exports = (lib) => {
         if (number === null) break;
         run.did('questions of the run');
         if (askedIn(question, number)) continue;
+        if (!waiting) waiting = waitingIds(run.context);
+        if (waiting.has(cited[place])) continue;
         const asked = isObject(question.asked) ? question.asked.run : undefined;
-        run.find(`Cite on "Question:" of ${idOf(decision.id)} a question that this run asked ` +
-          `or reopened.\n${cited[place]} has asked.run ${valueText(asked)}, and the run's ` +
-          `number is ${number}.${whole(decision.id)}`);
+        run.find(`Cite on "Question:" of ${idOf(decision.id)} a question this run asked or ` +
+          `reopened, or one open before it.\n${cited[place]} has asked.run ` +
+          `${valueText(asked)}, and the run's number is ${number}. The newest questions ` +
+          `version does not have ${cited[place]} open.${whole(decision.id)}`);
       }
       // checking-decisions (SKILL.md:90-91: "for an open decision, one"): an open decision
       // cites a question that recommends no option. Only when each cited question is there and

@@ -90,7 +90,8 @@ criteria of the newest acceptance criteria that are not removed, or one of its t
 lines, and copies no sentence of a criterion it cites, and that "Question:" lists a question
 of this run's questions in the state that the decision needs, and, for an open decision, one
 with no recommended option. In a run, it checks that each open question that an open
-decision lists is one that this run asked or reopened. The push form reads only the newest
+decision lists is open in the newest questions version, whichever run asked it, or is one
+that this run asked or reopened. The push form reads only the newest
 questions version, which does not have this run's new questions yet, so it does not report a
 "Question:" id that is missing there; the check before your start reports it. It checks that
 the ids keep the newest version's ids and numbers, and it checks the characters, each link,

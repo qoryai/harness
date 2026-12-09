@@ -4417,8 +4417,22 @@ test('decision record: in a run, an open decision cites a question that the run 
   passes(asked);
   assert.deepEqual(asked.started, ['work-item show']);
   passes(checkDecisions(root, run(2)));
-  exactly(checkDecisions(root, run(3)), 'Cite on "Question:" of decision-1 a question that this ' +
-    'run asked or reopened.\n  q3 has asked.run 1, and the run\'s number is 3.');
+  // q3 is still open in the newest questions, so a later run may cite it: no run can reopen
+  // an open question, and a second question on the same subject is a duplicate.
+  passes(checkDecisions(root, run(3)));
+  // The newest questions have q3 answered, and the draft has it open with no reopen of run 3.
+  const stale = openCiting('`q3`');
+  const stored = path.join(stale, 'questions', 'main', 'v1', 'questions.json');
+  const data = JSON.parse(fs.readFileSync(stored, 'utf8'));
+  data.questions.find((question) => question.id === 'q3').state = 'answered';
+  fs.writeFileSync(stored, JSON.stringify(data));
+  exactly(checkDecisions(stale, run(3)), 'Cite on "Question:" of decision-1 a question this run ' +
+    'asked or reopened, or one open before it.\n  q3 has asked.run 1, and the run\'s number is ' +
+    '3. The newest questions version does not have q3 open.');
+  passes(checkDecisions(stale, run(2)));
+  // With no questions version, only a question of the run passes.
+  fs.rmSync(path.join(stale, 'questions'), { recursive: true });
+  fails(checkDecisions(stale, run(3)), /^Cite on "Question:" of decision-1 a question this run/);
   // No work item, no number, a check outside a run and a push: no check of the number.
   for (const show of [null, { run: { id: 'run_a' } }, undefined]) passes(checkDecisions(root, show));
   passes(push(root, 'decision-record'));
