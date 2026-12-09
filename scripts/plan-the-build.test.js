@@ -471,6 +471,20 @@ test('planning-builds states the form of the Criteria cell, the Files rule and t
     /\n7\. A `serve` row with a command needs the line `App address: <url>` in the Summary/);
   // The reviewer's skill states the same Files rule and the same limit.
   assert.match(skill('checking-build-plans'), /The Files rule: each Check path of a test file is also in the Files/);
+  // Catches: a helper folder above a file cell, such as tests/ with tests/mocks/orders.ts,
+  // which the scope check of the step checks refuses to the check writer (lib/plan.cjs
+  // checkScope); and a lock rule that frees a file the writer adds.
+  const flat = (words) => words.replace(/\s+/g, ' ');
+  for (const sentence of ['the Files also list a folder for the new helpers and fixtures of ' +
+    'the check: the folder of the Check path, or a helper folder below its first folder',
+  'put the folder for new helpers beside it, such as `tests/support/`, not above it, such as ' +
+    '`tests/`.', 'The lock holds no file of the start commit that a file cell names or that ' +
+    'is a file of a test tool']) {
+    assert.ok(flat(text).includes(sentence), sentence);
+  }
+  assert.ok(flat(skill('checking-build-plans')).includes('So is a folder cell with a file cell ' +
+    'of any row below it, other than a Check path, when the check writer may need to add ' +
+    'files there'));
 });
 
 // ---- A checkout and a store ----------------------------------------------------------------
