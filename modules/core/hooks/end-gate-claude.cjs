@@ -4,7 +4,8 @@
 // at the third failed check, the adapter prints them as systemMessage, which Claude Code
 // shows to the user. When the check itself fails, crashes included, the adapter exits 1:
 // Claude Code shows stderr, and the session ends. Each time the session ends, the adapter
-// removes the step counts of its agents, which step-limit.cjs keeps.
+// removes the step counts of its agents, which step-limit.cjs keeps, and the cache of the
+// lock.
 'use strict';
 
 const { readInput, check } = require('./end-gate.cjs');

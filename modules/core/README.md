@@ -27,7 +27,7 @@ write to a report file of the checks. Every stack of this harness has this modul
 | [`reply-writer`][] | agent | Writes the replies to open review comments. |
 | [End check][hooks] | hooks | Checks the texts of a run before a session ends. |
 | [Tool guard][hooks] | hooks | Claude Code, Codex: blocks writes to protected files. |
-| [Step limit][hooks] | hooks | Blocks a writing agent after 12 steps with no write. |
+| [Step limit][hooks] | hooks | Blocks a writer after 12 steps with no write. |
 | [Reports guard][hooks] | hooks | Gemini CLI, Cursor, Copilot CLI: blocks report writes. |
 | [`settings/`][settings] | settings | The hooks and permissions of the five runtimes. |
 | [`push-check.cjs`][] | script | Checks questions and replies before qory pushes them. |

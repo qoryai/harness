@@ -1,7 +1,7 @@
 ---
 name: nextjs-code
 description: "Role note for the code of a Next.js app: Server and Client Components, server-only modules, Server Actions, route handlers, request APIs, proxy.ts, public variables and cached routes."
-notes_for: [developer, debugger, check-writer, reviewers]
+notes_for: [developer, debugger, check-writer, check-review, reviewers]
 paths: ["**/app/**", "**/actions/**", "**/proxy.ts", "**/middleware.ts", "**/next.config.*"]
 ---
 

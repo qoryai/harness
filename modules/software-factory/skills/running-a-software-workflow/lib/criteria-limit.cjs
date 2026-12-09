@@ -52,8 +52,10 @@ module.exports = (lib) => {
 
   // fromShow returns { text, notes } of `qory work-item show`: the stage as JSON, undefined
   // when the work item has none, and the list of notes, or null when it is no list; or { why }.
+  // In a run, it reads the work item through the cache of lib/lock-cache.cjs of core.
   function fromShow(context) {
-    const { item } = lib.workItemShow(lib.qoryPath(), process.env, context.spawn);
+    const { item } = lib.lockCache.workItem(lib.lockCache.ioOf(context), 'check',
+      () => lib.workItemShow(lib.qoryPath(), process.env, context.spawn));
     if (!lib.isObject(item)) return { why: 'the work item could not be fetched from Qory Apiary' };
     const stage = item.stage === undefined || item.stage === null ? undefined
       : JSON.stringify(item.stage);

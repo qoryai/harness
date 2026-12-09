@@ -190,7 +190,7 @@ stay, and qory pushes them.
       its `Fix first:` line and the path of its `feedback.json`. From the second attempt
       on, also pass every line of each red call of the attempt before, quoted, and the last
       report of each earlier attempt of the step.
-   3. Write its report to `<folder>/.reports/<agent>-<n>.md` and check it, as "Check each
+   3. Check its report, `<folder>/.reports/<agent>-<n>.md`, written as "Check each
       report" of `running-a-workflow` lists. A report with the line `Blocked: needs a change
       to the build plan:` ends the step as "A change to the build plan" lists, one with the
       line `Blocked: needs a demo criterion for a screen change:` as "A screen file with no
@@ -436,8 +436,8 @@ and qory's submit step stops on a submission with no commit; skip it by
 
 1. Start ${qory:agents/submission-writer} in the foreground, as "Starting agents" of
    `running-a-workflow` lists, with the input file's path, `<folder>` and the path of the
-   build plan of step 2 of "The order of the run". Write its report to
-   `<folder>/.reports/submission-writer-1.md` and check it, as "Check each report" lists.
+   build plan of step 2 of "The order of the run". Check its report,
+   `<folder>/.reports/submission-writer-1.md`, as "Check each report" lists.
    A runtime with no tool that starts an agent, a start that fails, a report that still
    fails its check after two fixes and a report whose last word is `blocked` end the run as
    "Failures" of `running-a-workflow` lists. Every step before committed its change, and
@@ -551,7 +551,7 @@ changes it did not commit, so the suite and the review could not check them."
 
 ## Failures
 
-A failure of an agent, a missing report, a report that still fails its check after two
+A failure of an agent, a report that the report check still finds fault with after two
 fixes, and an exit of the checks script with 2, 3 or 4 end the run as "Failures" of
 `running-a-workflow` lists. There, the work is "The change of the step". After
 `step begin` and before `step end`, run `step end <id> failed` before you end the run on a

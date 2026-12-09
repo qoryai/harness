@@ -1,8 +1,9 @@
 ---
 name: shape-reviewer
 description: Reads a Shape run's pushed outputs together, read-only, and reports findings. Use before a Shape run's verdict.
-tools: Read, Grep, Glob, Skill
+tools: Read, Grep, Glob, Skill, Write
 model: ${qory:thinking}
+writes: []
 ---
 
 You read a Shape run's outputs together, and report what only that read shows.

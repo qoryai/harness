@@ -338,6 +338,9 @@ EOF
 # of Verify, which qory starts as the main agent of its session, or check-reviewer or
 # plan-reviewer.
 REVIEWER_EXCEPTION='Tool exception: Write, because it writes the one report file of a review round.'
+# The line of the front matter of an agent that writes only its report file: the tool guard
+# denies it every other write, and the step limit counts none of its steps.
+REPORT_ONLY='writes: []'
 
 # rule_tools DIR: rule 2, an agent has a tools key, because an agent with none gets every
 # tool. The key lists Bash, Edit, Write, WebFetch or WebSearch only with a line outside the
@@ -346,7 +349,8 @@ REVIEWER_EXCEPTION='Tool exception: Write, because it writes the one report file
 # code-explorer or shape-planner lists only Read, Grep, Glob and Skill. A reviewer also lists
 # Write when its body has the line REVIEWER_EXCEPTION, exactly, and no other tool. The tool
 # guard limits that Write to the path of the report, and denies every other Write by an agent
-# whose type ends in -reviewer.
+# whose type ends in -reviewer. Any agent lists Write with no such line when its front matter
+# has the line REPORT_ONLY: the tool guard then lets it write only its report file.
 rule_tools() {
 	OUT=
 	while IFS= read -r file; do
@@ -357,9 +361,12 @@ rule_tools() {
 			continue
 		fi
 		agent_text=$(prose "$file")
+		report_only=
+		front_matter "$file" | grep -Fxq "$REPORT_ONLY" && report_only=1
 		for tool in Bash Edit Write WebFetch WebSearch; do
 			printf '%s\n' "$tools" |
 				grep -Eq "(^|[^[:alnum:]_])$tool([^[:alnum:]_]|\$)" || continue
+			[ "$tool" = Write ] && [ -n "$report_only" ] && continue
 			printf '%s\n' "$agent_text" | grep -Eq "^Tool exception: $tool, because [^[:space:]]" ||
 				add "Remove $tool from the tools key of $file, or add the line 'Tool exception: $tool, because <reason>' to its body."
 		done
@@ -385,10 +392,11 @@ rule_tools() {
 				fi
 				;;
 			esac
+			[ -z "$report_only" ] || allowed='Read|Grep|Glob|Skill|Write'
 			extra=$(printf '%s\n' "$tools" | tr -cs '[:alnum:]_' '\n' | grep -v '^$' |
 				grep -Evx "$allowed" | tr '\n' ' ')
 			[ -z "$extra" ] ||
-				add "Remove $extra from the tools key of $file: it lists only Read, Grep, Glob and Skill, and a reviewer also Write with the line '$REVIEWER_EXCEPTION' in its body."
+				add "Remove $extra from the tools key of $file: it lists only Read, Grep, Glob and Skill, and Write with the line '$REPORT_ONLY' in its front matter or, for a reviewer, '$REVIEWER_EXCEPTION' in its body."
 			;;
 		esac
 	done <<EOF
@@ -1966,7 +1974,20 @@ for bad_name in sample-reviewer spec-reviewer code-reviewer code-explorer shape-
 	esac
 	good_agent | sed 's/^tools: .*/tools: Read, Task/' >"$FIX/$bad_file"
 	expect_broken "rule 2 fails on any other tool in $bad_name" "Remove Task" rule_tools "$FIX"
+	good_agent | sed -e "s/^name: .*/name: $bad_name/" \
+		-e "s/^tools: .*/tools: Read, Grep, Glob, Skill, Write\\
+$REPORT_ONLY/" >"$FIX/$bad_file"
+	expect_passes "rule 2 passes on Write in $bad_name with the line '$REPORT_ONLY'" rule_tools "$FIX"
+	good_agent | sed -e "s/^name: .*/name: $bad_name/" \
+		-e "s/^tools: .*/tools: Read, Grep, Glob, Skill, Write, Edit\\
+$REPORT_ONLY/" >"$FIX/$bad_file"
+	printf '\nTool exception: Edit, because the role needs it.\n' >>"$FIX/$bad_file"
+	expect_broken "rule 2 fails on Edit in $bad_name, also with the line '$REPORT_ONLY'" "Remove Edit" rule_tools "$FIX"
 done
+fixture
+good_agent | sed -e 's/^tools: .*/tools: Read, Write\
+writes: notes.md/' >"$AGENT"
+expect_broken "rule 2 fails on Write with no exception when the writes key lists a file" "Write" rule_tools "$FIX"
 fixture
 good_agent | sed -e 's/^name: .*/name: code-reviewer/' -e 's/^tools: .*/tools: Read, Grep, Glob, Skill, Write, Bash/' >"$FIX/modules/core/agents/code-reviewer.md"
 printf '\n%s\nTool exception: Bash, because the role needs it.\n' "$REVIEWER_EXCEPTION" >>"$FIX/modules/core/agents/code-reviewer.md"

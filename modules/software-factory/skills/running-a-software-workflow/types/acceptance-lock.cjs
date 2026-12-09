@@ -21,6 +21,13 @@ const { FULL } = require('../lib/start.cjs');
 const WRITER_ROLE = 'check-writer';
 const WRITER = 'acceptance-check-writer';
 
+// The files of a test tool, which no lock holds when the start commit has them: the globs of
+// test-tool-files.json in this skill's folder, each list by the name of its kind. A runner
+// config, a dependency list or a lockfile sets up the tests of every check, and the build may
+// need to change it.
+const TOOL_FILES = path.join(__dirname, '..', 'test-tool-files.json');
+const TOOL_KINDS = Object.entries(JSON.parse(fs.readFileSync(TOOL_FILES, 'utf8')));
+
 module.exports = (lib) => {
   const {
     Context, Missing, approvedNumber, artifactFolder, askAbove, byPerson, criteria, criteriaFile,
@@ -834,12 +841,229 @@ module.exports = (lib) => {
   // fillLock fills a draft of the lock for lock <file>: the criterion hashes (fillCriteria),
   // and the command of each check (fillCommands), both from folder, the artifact folder of
   // the draft, and then the result of each kept check whose command changed (rerunKept). It
-  // returns the findings of fillCommands, or else of rerunKept: with any, lock exits 1 with
-  // them and records no step manifest.
+  // returns the findings of fillCommands and supportProblems, or else of rerunKept: with any,
+  // lock exits 1 with them and records no step manifest.
   function fillLock(data, folder, io) {
     fillCriteria(data, folder);
-    const found = fillCommands(data, io, folder);
+    const found = [...fillCommands(data, io, folder), ...supportProblems(data, folder, io)];
     return found.length ? found : rerunKept(data, folder, io);
+  }
+
+  // The last line of a finding of supportProblems.
+  const FREE = 'The build may change it, and the tamper review reads its change.';
+
+  // supportProblems returns a finding for each support file of data, a draft in the artifact
+  // folder folder, that the newest lock does not hold, that the start commit of its repository
+  // has, and that is a file of a test tool (TOOL_KINDS), or that a file cell of the Files of
+  // the build plan of draftPlan names or a folder cell holds. Such a file is the build's to
+  // change, so the lock leaves it free and the tamper review reads its change. A helper or a
+  // fixture that the writer added is not on the start commit, or is one that writersOf finds,
+  // so the lock holds it, also in a folder cell or with the name of a file of a test tool. A
+  // file that the newest lock holds is no finding: keptFiles keeps it while a check of an
+  // unchanged criterion is kept. Each file that leftOvers finds is a finding too. io is the
+  // io of lock.
+  function supportProblems(data, folder, io) {
+    if (!io || !isObject(data) || !Array.isArray(data.checks)) return [];
+    // A draft with no support member has no support file, and leftOvers still reads it.
+    const files = lockedFiles(data, io.env || {}, 'lock', io);
+    if (!files) return [];
+    let writers;
+    // left reports whether file, an entry of lockedFiles, is a file of the run's repository
+    // that a writer of an earlier round left (writersOf).
+    const left = (file) => {
+      if (writers === undefined) writers = writersOf(io, branches.branchState(io, 'lock'));
+      return !file.folder && writers !== null && writers.writer(path.posix.normalize(file.path));
+    };
+    const held = new Set(newestSupport(folder, io, data).map((one) => placeKey(spelled(one))));
+    const kinds = TOOL_KINDS.map(([kind, globs]) => ({ kind: kind.replace(/_/g, ' '),
+      globs: lib.globs.compileGlobs(globs) }));
+    let cells;
+    // cellsOf returns the Files cells of the build plan, each with the id of its row.
+    const cellsOf = () => {
+      if (cells === undefined) {
+        const plan = draftPlan({ cwd: io.cwd, inputs: io.inputs === null ? undefined : io.inputs,
+          env: io.env, folder, io });
+        cells = plan ? lib.deliverablesOf(plan.text).flatMap((row) => row.paths
+          .map((cell) => ({ id: row.id, cell: path.posix.normalize(cell) }))) : [];
+      }
+      return cells;
+    };
+    // namedBy returns the first file cell of the build plan whose path is full, or else the
+    // first folder cell that holds full, or undefined.
+    const namedBy = (full) => cellsOf().find(({ cell }) => cell === full) ||
+      cellsOf().find(({ cell }) => cell.endsWith('/') && full.startsWith(cell));
+    const found = [];
+    files.slice(data.checks.length).forEach((file, at) => {
+      if (file.problem || held.has(placeKey(spelled(file.entry)))) return;
+      const rel = path.posix.normalize(file.path);
+      const full = file.folder ? `${file.folder}/${rel}` : rel;
+      const tool = kinds.find(({ globs }) => lib.globs.matchesAny(globs, rel));
+      const named = tool ? null : namedBy(full);
+      if (!(tool || named) || !onStart(data, file, io) || (!tool && left(file))) return;
+      found.push(tool
+        ? [`Remove support file ${at + 1} from ${FILE}: a lock holds no file of a test tool.`,
+          `${short(rel, 50)} is on the start commit, and is one of the ${tool.kind} that ` +
+          `${path.basename(TOOL_FILES)} lists.`, FREE]
+        : named.cell.endsWith('/')
+          ? [`Remove support file ${at + 1} from ${FILE}: a Files cell of the build plan ` +
+            'holds it.', `${short(full, 50)} is on the start commit, and the Files of ` +
+            `${short(named.id, 10)} have its folder ${short(named.cell, 30)}.`, FREE]
+          : [`Remove support file ${at + 1} from ${FILE}: a Files cell of the build plan ` +
+            'names it.', `${short(full, 50)} is on the start commit, and the Files of ` +
+            `${short(named.id, 10)} have it as a file.`, FREE]);
+    });
+    if (writers === undefined) writers = writersOf(io, branches.branchState(io, 'lock'));
+    return [...found, ...leftOvers(data, writers, cellsOf, kinds)];
+  }
+
+  // leftOvers returns a finding for each file that writers adds, in a folder cell of cellsOf
+  // or in the folder of a check of the run's repository, other than a check or a file of a
+  // test tool by kinds, that the support of data, a draft, lacks: a check may use it, and
+  // without the lock a step may change it. writers is the value of writersOf, null for none.
+  function leftOvers(data, writers, cellsOf, kinds) {
+    if (writers === null) return [];
+    const ours = (entries) => entries.filter((one) => isObject(one) &&
+      one.repository === undefined && typeof one.path === 'string')
+      .map((one) => path.posix.normalize(one.path));
+    const checks = ours(data.checks);
+    const listed = new Set([...checks, ...ours(data.support || [])]);
+    const folders = checks.map((one) => path.posix.dirname(one));
+    const inside = (rel) => folders.some((one) => one === '.' || rel.startsWith(`${one}/`)) ||
+      cellsOf().some(({ cell }) => cell.endsWith('/') && rel.startsWith(cell));
+    return writers.added().filter((rel) => !listed.has(rel) && inside(rel) &&
+      !kinds.some(({ globs }) => lib.globs.matchesAny(globs, rel)) && writers.writer(rel))
+      .map((rel) => [`Add ${short(rel, 70)} to support.`, 'An earlier writer left it on the ' +
+        'start commit, and the base commit lacks it.']);
+  }
+
+  // writersOf returns { added, writer } for the run's repository of the session of io, with
+  // state, as branchState returns it: added() lists each file of the start commit of state
+  // that its base commit lacks, and writer(rel) reports whether rel is such a file that a
+  // writer of an earlier round left. That is a file whose newest commit that added it, after
+  // the base, a checks step of the build ledger made, between the base and the commit of a
+  // done row, or a commit by qory <qory@localhost> (qory internal/preparation/push.go:72-73,
+  // verbs/scope.cjs:43) with one parent, the base or the commit of a checks row or another
+  // such commit: "Changes left by run N", which qory commits at the push step from what the
+  // run left (qory cmd/pushstep.go:38 and 351), or "checks", which freeze checks commits
+  // (verbs/scope.cjs:510-516 and 619-625) also in a step that then fails. A file of a
+  // person's commit is no writer's, so a folder cell frees it. It returns null when the
+  // session is off the base (a step of Build), or when the start commit is the base, or
+  // when the checkout lacks the base or the start commit, or the ledger cannot be read.
+  // shortcut: with a step of Build, writersOf returns null, so a relock frees each helper
+  // that an earlier writer left in a folder cell; replace it when the ledger lists the
+  // files of each step.
+  // shortcut: a failed checks step that committed before it ended, other than by freeze,
+  // leaves a commit that the ledger lacks, so a commit of qory on it is no writer's; replace
+  // it when the ledger records the head at the end of a failed step.
+  // shortcut: a step begin that is refused writes no row (core running-a-workflow
+  // verbs/ledger.cjs:503-506), so a Build session that edits on the commit of a checks row
+  // and is refused leaves commits of qory whose files count as the writer's; replace it
+  // when qory marks the session of each such commit.
+  // shortcut: a session can edit .reports/build-ledger.json, as rows of verbs/ledger.cjs
+  // show, so a forged row can lock or free a file; replace it when the lock reads the
+  // stored ledger.
+  // shortcut: a further repository has no base in inputs.json (lib/start.cjs), so only its
+  // start commit counts; replace it when qory writes a base for each repository.
+  function writersOf(io, state) {
+    if (!state || !state.onBase || state.start === state.base) return null;
+    const { env } = io;
+    const top = fs.realpathSync(io.cwd);
+    if (git.resolve(top, env, state.base) === null || git.resolve(top, env, state.start) === null) {
+      return null;
+    }
+    let ledger;
+    try {
+      ledger = lib.readLedger(artifactFolder(io));
+    } catch (error) {
+      if (error instanceof Missing) return null;
+      throw error;
+    }
+    const rows = ledger ? ledger.steps.filter((row) => row.kind === 'checks') : [];
+    const ran = (args) => git.git(top, args, { env });
+    const ancestor = (one, of) => ran(['merge-base', '--is-ancestor', one, of]).status === 0;
+    // made reports whether a done checks row made commit, and left whether commit is a commit
+    // of qory that a checks session left, up to 20 commits of freeze checks after a row.
+    const made = (commit) => rows.some((row) => row.commit !== undefined &&
+      ancestor(commit, row.commit) && !ancestor(commit, row.base));
+    const ends = new Set(rows.flatMap((row) => [row.base, row.commit]));
+    const left = (commit, depth = 0) => {
+      const shown = ran(['log', '-1', '--format=%an%x00%ae%x00%P%x00%s', commit, '--']);
+      const [name, email, parents, subject] = shown.status === 0
+        ? shown.stdout.replace(/\n$/, '').split('\0') : [];
+      if (name !== 'qory' || email !== 'qory@localhost' || !git.COMMIT.test(parents || '') ||
+        !(subject === 'checks' || /^Changes left by run [1-9][0-9]*$/.test(subject))) {
+        return false;
+      }
+      return ends.has(parents) || (depth < 20 && left(parents, depth + 1) &&
+        ran(['log', '-1', '--format=%s', parents, '--']).stdout.trim() === 'checks');
+    };
+    let list;
+    const known = new Map();
+    const added = () => {
+      if (list === undefined) {
+        const diff = git.git(top, ['diff', '--name-only', '-z', '--no-renames',
+          '--diff-filter=A', state.base, state.start, '--'], { env, raw: true });
+        list = diff.error || diff.status !== 0 ? [] : checkCommands.listed(diff.stdout);
+      }
+      return list;
+    };
+    const writer = (rel) => {
+      if (!known.has(rel)) {
+        const by = added().includes(rel) ? ran(['log', '-1', '--no-renames', '--diff-filter=A',
+          '--format=%H', state.start, `^${state.base}`, '--', rel]) : null;
+        const commit = by && by.status === 0 ? by.stdout.trim() : '';
+        known.set(rel, git.COMMIT.test(commit) && (made(commit) || left(commit)));
+      }
+      return known.get(rel);
+    };
+    return { added, writer };
+  }
+
+  // newestSupport returns the support files of the newest lock that the artifact folder
+  // folder lists, or [] for none, as rerunKept reads that lock. data is the draft.
+  function newestSupport(folder, io, data) {
+    const context = new Context(folder, 'check', io.home);
+    if (!context.index) return [];
+    let last;
+    try {
+      last = newestOf(history(context, JSON.stringify(data)).all);
+    } catch (error) {
+      // The check of the draft reports a store that lacks a lock.
+      if (error instanceof Missing) return [];
+      throw error;
+    }
+    return last && isObject(last.doc) && Array.isArray(last.doc.support)
+      ? last.doc.support.filter(isObject) : [];
+  }
+
+  // onStart reports whether the start commit of the repository of file, an entry of
+  // lockedFiles for data, has the file: start_commit of data in the run's repository, and its
+  // commit in qory.start_commits of the lock's --inputs in a further repository. A start
+  // commit that the checkout lacks, and a further repository with no single start commit,
+  // exit 3: the lock cannot tell a file of the start from a helper that the writer added. A
+  // start_commit of the draft that is no full commit is no finding here: the check of the
+  // draft reports it.
+  function onStart(data, file, io) {
+    const top = fs.realpathSync(io.cwd);
+    const home = file.folder ? path.join(top, file.folder) : top;
+    let commit = data.start_commit;
+    if (!file.folder && !(typeof commit === 'string' && FULL.test(commit))) return false;
+    if (file.folder) {
+      const start = starts.readStart(io.cwd, io.inputs === null ? undefined : io.inputs, io.env);
+      const at = realOf(top, file.folder);
+      const found = [...new Set((start.commits || []).filter((one) =>
+        realOf(one.path, '') === at).map((one) => one.commit))];
+      commit = found.length === 1 ? found[0] : null;
+    }
+    if (typeof commit !== 'string' || git.resolve(home, io.env, commit) === null) {
+      const line = (shown) => 'Report to a member: the lock cannot read the start commit of ' +
+        `${shown}.`;
+      throw new Missing(file.folder ? fitted(line, file.folder.slice(FURTHER.length + 1))
+        : line('the run\'s repository'), ['The lock needs it to tell a file of the start from ' +
+        'a helper that the writer added.']);
+    }
+    return git.git(home, ['cat-file', '-e', `${commit}:${path.posix.normalize(file.path)}`],
+      { env: io.env }).status === 0;
   }
 
   // rerunKept runs each check of data, a draft whose commands fillCommands filled, in the
@@ -1156,11 +1380,12 @@ module.exports = (lib) => {
     return list.filter((one) => !seen.has(placeKey(one)) && seen.add(placeKey(one)));
   };
 
-  // inFolders reports whether one, a { repository?, path } of the manifest, lies in a folder of
-  // folders, put_back.folders, of its repository: '.' has every path of its repository.
+  // inFolders reports whether one, a { repository?, path } of the manifest, is a folder of
+  // folders, put_back.folders, of its repository, or lies in one: '.' has every path of its
+  // repository.
   const inFolders = (one, folders) => folders.some((folder) =>
-    folder.repository === one.repository &&
-    (folder.path === '.' || one.path.startsWith(`${folder.path}/`)));
+    folder.repository === one.repository && (folder.path === '.' ||
+      one.path === folder.path || one.path.startsWith(`${folder.path}/`)));
 
   // manifestOf returns the step manifest of data, a lock: steps[i] for checks[i], with the id
   // <criterion>-<n>, n counting the checks of the criterion from 1, and put_back. results[i]
@@ -1170,9 +1395,14 @@ module.exports = (lib) => {
   // by its name in QORY_RUN_REPOSITORIES, names that name by the `repository` of the lock, as
   // homesOf returns them, and bases the base commit of each further repository by that name.
   // The run's repository has the lock's commit as its base. A folder is that of a locked
-  // file, '.' at the top folder. keep is each Files cell that is a file in a folder of its
-  // repository, and no locked file: a cell under the folder of a further repository is a path
-  // of that repository.
+  // file, '.' at the top folder. keep is each Files cell in a folder of its repository, a
+  // folder cell without its last /: qory keeps a keep place and each path below it (qory
+  // internal/stepclone/putback.go:35 and 148). A folder cell above a folder keeps that
+  // folder, so that each keep place lies in a folder, and qory takes no '.' for one. keep has
+  // no locked file. A locked file in a kept folder stays read-only, as qory binds the
+  // read_only places of each step in the second run too, and never puts one back
+  // (stepclone.go:262-300, putback.go:47-63). A cell under the folder of a further
+  // repository, or that folder, is a path of that repository.
   function manifestOf(data, { results, cells, minutes, homes, bases, names = new Map() }) {
     const locked = [...data.checks, ...(data.support || [])];
     const readOnly = once(locked.map((entry) => ({ ...repositoryOf(entry, names),
@@ -1193,6 +1423,7 @@ module.exports = (lib) => {
     ...further.map((repository) => ({ repository, commit: bases.get(repository) || null }))];
     const placeOf = (cell) => {
       for (const [repository, folder] of homes) {
+        if (cell === folder) return { repository, path: '.' };
         if (cell.startsWith(`${folder}/`)) {
           return { repository, path: cell.slice(folder.length + 1) };
         }
@@ -1200,8 +1431,17 @@ module.exports = (lib) => {
       return { path: cell };
     };
     const lockedKeys = new Set(readOnly.map(placeKey));
-    const keep = once(cells.filter((cell) => !cell.endsWith('/')).map(placeOf)
-      .filter((one) => inFolders(one, folders) && !lockedKeys.has(placeKey(one))));
+    // keepOf returns the keep places of cell. shortcut: a folder cell that is the folder of a
+    // further repository whose top folder is a check folder keeps nothing, as qory takes no
+    // '.' for a keep place (step-manifest.schema.json:44-56); replace it when qory does.
+    const keepOf = (cell) => {
+      const folder = cell.endsWith('/');
+      const one = placeOf(folder ? cell.slice(0, -1) : cell);
+      if (one.path !== '.' && inFolders(one, folders)) return [one];
+      return folder ? folders.filter((each) => each.repository === one.repository &&
+        each.path !== '.' && (one.path === '.' || each.path.startsWith(`${one.path}/`))) : [];
+    };
+    const keep = once(cells.flatMap(keepOf).filter((one) => !lockedKeys.has(placeKey(one))));
     return { steps, put_back: { base, folders, keep, steps: steps.map((step) => step.id) } };
   }
 
@@ -1532,8 +1772,8 @@ module.exports = (lib) => {
   // the start, so that an index.json that an agent rewrites
   // in the artifact folder root counts for nothing; outside a run it is root. A run whose
   // start_artifacts is "", or a store with no build plan, exits 3: the step manifest needs
-  // the plan. put_back.keep of the step manifest has the files that the Files cells of
-  // version N name, which qory's second run in Verify keeps.
+  // the plan. put_back.keep of the step manifest has the files and folders that the Files
+  // cells of version N name, which qory's second run in Verify keeps.
   function recordPlan(data, root, io) {
     if (!isObject(data)) return;
     delete data.build_plan;
@@ -1691,7 +1931,7 @@ module.exports = (lib) => {
             `${one.path} of ${named(one)} is a locked file, which the lock keeps read-only.`]];
         }
         if (!inFolders(one, wanted.put_back.folders)) {
-          return [[`${AGAIN}put_back.keep of the step manifest has a file of no check folder.`,
+          return [[`${AGAIN}put_back.keep of the step manifest has a path of no check folder.`,
             `${one.path} of ${named(one)} lies in no folder of put_back.folders.`]];
         }
       }
@@ -1815,6 +2055,17 @@ module.exports = (lib) => {
       .map((one) => [one.id, { hash: criterionHash(one), tests: one.check === 'Tests' }])) };
   }
 
+  // cachedTarget returns what targetOf returns, through the entry lift of the cache of the
+  // lock in a run, as lockReader.cached reads it: only a push changes what its pulls read, and
+  // each push of the run sets the cache anew.
+  function cachedTarget(io) {
+    return lockReader.cached(io, 'lift', () => targetOf(io), 'lock', {
+      keep: (target) => (target === null ? null : { number: target.number,
+        live: [...target.live] }),
+      load: (kept) => (kept === null ? null : { number: kept.number, live: new Map(kept.live) }),
+    });
+  }
+
   // writable returns the files that the agent may write although the lock lists them: the `file`
   // of the entries of checks that lockedFiles lists, each { file, criterion, hash, version }
   // as lockedFiles makes it (`criterion` is the id of the criterion of the check, `hash` its
@@ -1841,7 +2092,7 @@ module.exports = (lib) => {
   function writable({ io, agent, checks, fold }) {
     if (!Array.isArray(checks) || !checks.length) return [];
     if (agent !== agentOf(homeOf(io.plugin), WRITER_ROLE, WRITER)) return [];
-    const target = targetOf(io);
+    const target = cachedTarget(io);
     if (target === null) return [];
     const HASH = /^[0-9a-f]{64}$/;
     const changed = (one) => {

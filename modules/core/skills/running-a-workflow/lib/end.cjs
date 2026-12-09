@@ -12,7 +12,7 @@ const { same } = require('./markdown.cjs');
 const { MAX_POINTS } = require('../types/points.cjs');
 
 // The points that end writes, which a member reads: each one sentence that keeps the rule of
-// running-a-workflow (SKILL.md:212-213: "says nothing about what another round does").
+// running-a-workflow (SKILL.md:216-217: "says nothing about what another round does").
 // There is one point per kind of problem: a point on reports names each agent of that kind in
 // plain words, such as "the questions writer", because a point contains no hyphenated agent
 // name, and endList gives it the list of those agents.
@@ -33,7 +33,7 @@ const capital = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
 
 // The point that end writes last when the points would pass MAX_POINTS, with left, the count
 // of the points left out, as the session writes it:
-// running-a-workflow (SKILL.md:276: "The run left out <m> more points").
+// running-a-workflow (SKILL.md:280: "The run left out <m> more points").
 const END_POINT = (left) => `The run left out ${plural(left, 'more point')}.`;
 
 // The points of end on reports, each of a list of agents.
@@ -96,7 +96,7 @@ const DRAFT_BROKEN = (draft, count) => `The draft of the ${draft} breaks ` +
 
 // The point of points.json with points that break the rules for points: left of them, or
 // null when the file is no list, as the session writes it:
-// running-a-workflow (SKILL.md:281: "that broke the rules for points").
+// running-a-workflow (SKILL.md:285: "that broke the rules for points").
 const POINTS_BROKEN = (left) => (left
   ? `The run left out ${plural(left, 'point')} that broke the rules for points.`
   : 'The list of what the run needs from you breaks the rules for points.');

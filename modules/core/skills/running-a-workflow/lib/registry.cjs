@@ -83,6 +83,7 @@ const LIBRARY = Object.freeze({
   plainText: base.plain,
   draftFile: require('./drafts.cjs').draftFile,
   lockReader: require('../verbs/lock.cjs').lockReader,
+  lockCache: require('./lock-cache.cjs'),
   readOpen: require('./findings.cjs').readOpen,
   reviewerFindings: require('../verbs/findings.cjs').reviewerFindings,
   readLimited: require('../verbs/findings.cjs').readLimited,

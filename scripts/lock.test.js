@@ -106,13 +106,14 @@ const planText = (number, files = PLAN_FILES) => `# Plan ${number}\n\n## Deliver
 
 // The step manifest of LOCK: one step for its check, which runs for the default limit of the
 // targeted checks, 5 minutes, and the put-back of the folder of the check and the top folder,
-// with the Files cells that are files in them and no locked file.
+// with the Files cells in them, a folder cell without its last /, and no locked file.
 LOCK.build_plan = { version: 1, sha256: sha(planText(1)) };
 LOCK.step_manifest = {
   steps: [{ id: 'ac-4-1', command: DRAFT.checks[0].command, result_file: RESULT_FILE,
     minutes: 5, read_only: [{ path: CHECK_PATH }, { path: SUPPORT_PATH }] }],
   put_back: { base: [{ commit: C2 }], folders: [{ path: 'checks' }, { path: '.' }],
-    keep: [{ path: 'src/reply.ts' }, { path: 'checks/orders.json' }], steps: ['ac-4-1'] },
+    keep: [{ path: 'src/reply.ts' }, { path: 'checks/orders.json' }, { path: 'docs' }],
+    steps: ['ac-4-1'] },
 };
 
 // SECOND is another lock of criteria version 1: its check fails with another exit status.
@@ -197,6 +198,8 @@ function working() {
   const dir = next('work');
   fs.mkdirSync(dir, { recursive: true });
   childProcess.execFileSync('git', ['init', '-q', dir]);
+  // qory leaves .qory/ out of git, where the verbs of a run keep the cache of the lock.
+  fs.appendFileSync(path.join(dir, '.git', 'info', 'exclude'), '/.qory\n');
   writeJson(path.join(dir, CHECK_PATH), CHECK_TEXT);
   writeJson(path.join(dir, SUPPORT_PATH), SUPPORT_TEXT);
   return dir;
@@ -458,7 +461,7 @@ test('lock writes the step manifest of checks in two repositories, with the base
     put_back: {
       base: [{ commit: C2 }, { repository: WEB, commit: base }],
       folders: [{ path: 'checks' }, { repository: WEB, path: 'checks' }, { path: '.' }],
-      keep: [{ path: 'src/reply.ts' }, { path: 'checks/orders.json' },
+      keep: [{ path: 'src/reply.ts' }, { path: 'checks/orders.json' }, { path: 'docs' },
         { repository: WEB, path: 'checks/web-data.json' }],
       steps: ['ac-4-1', 'ac-4-2'],
     },
@@ -551,8 +554,9 @@ test('lock stops when the pulled artifacts lack the build plan that it records',
 });
 
 test('the folder of a check keeps its Files cells, and a file at the top folder keeps all', () => {
-  // Catches: a Files cell kept outside the folders of the locked files, a folder cell kept, a
-  // locked file kept, and a file at the top folder that does not make the top folder `.`.
+  // Catches: a Files cell kept outside the folders of the locked files, a locked file kept, a
+  // folder cell not kept, or kept with its last /, and a file at the top folder that does not
+  // make the top folder `.`.
   const draft = clone(DRAFT);
   delete draft.support;
   const only = lock(artifacts(), working(), draft);
@@ -567,8 +571,219 @@ test('the folder of a check keeps its Files cells, and a file at the top folder 
   const whole = lock(artifacts(), work, top);
   exitsWith(whole, 0);
   assert.deepEqual(readJson(whole.file).step_manifest.put_back, { base: [{ commit: C2 }],
-    folders: [{ path: '.' }], keep: PLAN_FILES.filter((one) => !one.endsWith('/'))
-      .map((one) => ({ path: one })), steps: ['ac-4-1'] });
+    folders: [{ path: '.' }], keep: PLAN_FILES.map((one) => ({ path: one.replace(/\/$/, '') })),
+    steps: ['ac-4-1'] });
+});
+
+// planWith returns a new artifact folder whose build-plan version 1 has one deliverable of
+// ac-4 for each of rows, [id, Files cells, Check], and the targeted row of planText.
+function planWith(rows) {
+  const root = artifacts({ plan: false });
+  const text = planText(1).replace(/\| d-1 .*\n/, rows.map(([id, files, check]) =>
+    `| ${id} | Change ${id} | ac-4 | ${files.map((one) => `\`${one}\``).join(', ')} | ` +
+    `${check} |\n`).join(''));
+  listed(root, 'build-plan', 1, { files: [{ filename: 'build-plan.md', sha256: sha(text) }] });
+  writeJson(path.join(root, 'build-plan', 'main', 'v1', 'build-plan.md'), text);
+  return root;
+}
+
+// startWith returns { work, start }: a new working folder whose start commit, start, has a
+// file of the text "start" at each of files.
+function startWith(files) {
+  const work = next('work');
+  for (const file of files) writeJson(path.join(work, file), 'start');
+  return { work, start: commitAll(work) };
+}
+
+// supportOf returns the draft of a lock of the check DRAFT has at check, with the start commit
+// start and a support file at each of files.
+function supportOf(start, files, check = CHECK_PATH) {
+  const draft = clone(DRAFT);
+  draft.start_commit = start;
+  draft.checks[0].path = check;
+  draft.checks[0].command = `npm test -- ${check}`;
+  draft.support = files.map((one) => ({ path: one }));
+  return draft;
+}
+
+// The last line of each finding on a support file that the lock leaves free.
+const FREE = '  The build may change it, and the tamper review reads its change.';
+
+test('lock holds no runner config, and no file of the start that a Files cell names or holds',
+  () => {
+    // Catches: a lock that holds the runner configs and the shared mocks that the checks load
+    // and that the build plan lets a step change, so that the plan and the lock contradict and
+    // no build can change them; a folder cell that frees no file of the start below it; a file
+    // outside the Files freed; and a guard that refuses a helper or a fixture that the writer
+    // added, also one in a folder cell or with the name of a runner config or a dependency list.
+    const CONFIGS = ['vitest.config.ts', 'playwright.config.ts'];
+    const ADDED = ['tests/support/hours.ts', 'tests/fixtures/app/package.json'];
+    const root = planWith([['d-1', ['src/reply.ts', CONFIGS[0], 'tests/mocks/orders.ts',
+      'tests/mocks/', 'tests/support/', 'tests/setup/', CHECK_PATH], CHECK_PATH]]);
+    const { work, start } = startWith([...CONFIGS, 'package-lock.json', 'tests/mocks/orders.ts',
+      'tests/mocks/users.ts', 'tests/setup/env.ts', 'tests/shared/clock.ts']);
+    writeJson(path.join(work, CHECK_PATH), CHECK_TEXT);
+    for (const file of ADDED) writeJson(path.join(work, file), 'a file that the writer added');
+    const kept = ['tests/shared/clock.ts', ...ADDED];
+    const free = [...CONFIGS, 'package-lock.json', 'tests/mocks/orders.ts', 'tests/mocks/users.ts',
+      'tests/setup/env.ts'];
+    const refused = lock(root, work, supportOf(start, [...free, ...kept]));
+    exitsWith(refused, 1);
+    const tool = (at, file, kind) => [`Remove support file ${at} from acceptance-lock.json: a ` +
+      'lock holds no file of a test tool.', `  "${file}" is on the start commit, and is one of ` +
+      `the ${kind} that test-tool-files.json lists.`, FREE];
+    const held = (at, file, folder) => [`Remove support file ${at} from acceptance-lock.json: ` +
+      'a Files cell of the build plan holds it.', `  "${file}" is on the start commit, and the ` +
+      `Files of "d-1" have its folder "${folder}".`, FREE];
+    assert.deepEqual(refused.lines, [...tool(1, CONFIGS[0], 'runner configs'),
+      ...tool(2, CONFIGS[1], 'runner configs'), ...tool(3, 'package-lock.json', 'lockfiles'),
+      'Remove support file 4 from acceptance-lock.json: a Files cell of the build plan names it.',
+      '  "tests/mocks/orders.ts" is on the start commit, and the Files of "d-1" have it as a ' +
+      'file.', FREE, ...held(5, 'tests/mocks/users.ts', 'tests/mocks/'),
+      ...held(6, 'tests/setup/env.ts', 'tests/setup/'),
+      'Locked nothing: 6 findings on the draft.']);
+    assert.deepEqual(refused.calls, []);
+    // Without them, the lock holds the check, the file of the start outside the Files, and the
+    // files that the writer added, also in a folder cell, and no locked file of the start is
+    // in the Files or a file of a test tool.
+    const locked = lock(root, work, supportOf(start, kept));
+    exitsWith(locked, 0);
+    const readOnly = readJson(locked.file).step_manifest.steps[0].read_only.map((one) => one.path);
+    assert.deepEqual(readOnly, [CHECK_PATH, ...kept]);
+    const ls = childProcess.execFileSync('git', ['-C', work, 'ls-tree', '-r', '--name-only',
+      start], { encoding: 'utf8' }).split('\n');
+    assert.deepEqual(readOnly.filter((file) => ls.includes(file) && free.includes(file)), []);
+  });
+
+test('a check of the whole suite locks each test file but the one that a deliverable changes',
+  () => {
+    // Catches: a lock that must hold every test file that the suite runs, also the end-to-end
+    // test that a step must change, so that no sound lock exists.
+    const SUITE = 'checks/suite.check.ts';
+    const CHANGED = 'e2e/hours.spec.ts';
+    const root = planWith([['d-1', [SUITE], SUITE], ['d-2', [CHANGED], 'n/a']]);
+    const { work, start } = startWith([CHANGED, 'e2e/orders.spec.ts', 'unit/reply.test.ts']);
+    writeJson(path.join(work, SUITE), CHECK_TEXT);
+    const others = ['unit/reply.test.ts', 'e2e/orders.spec.ts'];
+    const refused = lock(root, work, supportOf(start, [...others, CHANGED], SUITE));
+    exitsWith(refused, 1);
+    assert.deepEqual(refused.lines, ['Remove support file 3 from acceptance-lock.json: a Files ' +
+      'cell of the build plan names it.', `  "${CHANGED}" is on the start commit, and the Files ` +
+      'of "d-2" have it as a file.', FREE, 'Locked nothing: 1 finding on the draft.']);
+    // The lock holds the other test files, and the second run of Verify keeps the change of
+    // the end-to-end test, a Files cell in a check folder.
+    const locked = lock(root, work, supportOf(start, others, SUITE));
+    exitsWith(locked, 0);
+    const { steps, put_back: putBack } = readJson(locked.file).step_manifest;
+    assert.deepEqual(steps[0].read_only.map((one) => one.path), [SUITE, ...others]);
+    assert.deepEqual(putBack.keep, [{ path: CHANGED }]);
+  });
+
+test('the second run keeps a folder cell of a check folder, and a locked file in it stays ' +
+  'read-only', () => {
+  // Catches: a step's change below a folder cell in a check folder put back, so that a check
+  // of the whole suite gives a false finding; a folder cell above a check folder that keeps
+  // nothing, or keeps a path outside the check folders; and a locked file in a kept folder
+  // that loses its read-only place.
+  const SUITE = 'checks/suite.check.ts';
+  const HELPER = 'src/reply.test.ts';
+  const DEEP = 'lib/hours/hours.test.ts';
+  const root = planWith([['d-1', [SUITE], SUITE], ['d-2', ['src/', 'lib/'], 'n/a']]);
+  const { work, start } = startWith(['src/reply.ts', 'lib/hours/hours.ts']);
+  for (const file of [SUITE, HELPER, DEEP]) writeJson(path.join(work, file), CHECK_TEXT);
+  const locked = lock(root, work, supportOf(start, [HELPER, DEEP], SUITE));
+  exitsWith(locked, 0);
+  const { steps, put_back: putBack } = readJson(locked.file).step_manifest;
+  assert.deepEqual(steps[0].read_only.map((one) => one.path), [SUITE, HELPER, DEEP]);
+  assert.deepEqual(putBack.folders, [{ path: 'checks' }, { path: 'src' }, { path: 'lib/hours' }]);
+  assert.deepEqual(putBack.keep, [{ path: 'src' }, { path: 'lib/hours' }]);
+  exitsWith(verify(stored(root, 1, readJson(locked.file)), work), 0);
+});
+
+test('a folder cell of a further repository keeps its check folders, and never its top folder',
+  () => {
+    // Catches: the folder of a further repository read as a path of the run's repository, a
+    // keep place '.', which qory refuses, and a folder cell below a check folder of a further
+    // repository kept without its repository or not at all.
+    const work = working();
+    writeJson(path.join(work, WEB_FOLDER, 'README.md'), 'start');
+    const base = commitAll(path.join(work, WEB_FOLDER));
+    // The writer adds the check and a helper at the top folder of the further repository, so
+    // that its top folder is a check folder.
+    writeJson(path.join(work, WEB_FOLDER, WEB_CHECK), CHECK_TEXT);
+    writeJson(path.join(work, WEB_FOLDER, 'web.setup.ts'), 'a helper that the writer added');
+    const data = `${WEB_FOLDER}/checks/data/`;
+    const draft = clone(DRAFT);
+    draft.checks = [{ criterion: 'ac-4', repository: WEB, path: WEB_CHECK,
+      command: `npm test -- ${WEB_CHECK}`, format: 'junit', failed_with: 1 }];
+    draft.support = [{ repository: WEB, path: 'web.setup.ts' }];
+    const root = plansUpTo(artifacts({ plan: false }), 1, [`${WEB_FOLDER}/`, data, CHECK_PATH]);
+    const whole = lock(root, work, draft, furtherRun(root, work, { [WEB]: base }));
+    exitsWith(whole, 0);
+    assert.deepEqual(readJson(whole.file).step_manifest.put_back, {
+      base: [{ repository: WEB, commit: base }],
+      folders: [{ repository: WEB, path: 'checks' }, { repository: WEB, path: '.' }],
+      keep: [{ repository: WEB, path: 'checks' }, { repository: WEB, path: 'checks/data' }],
+      steps: ['ac-4-1'] });
+    // A folder cell below a check folder alone keeps that folder, with its repository.
+    delete draft.support;
+    const below = plansUpTo(artifacts({ plan: false }), 1, [data, CHECK_PATH]);
+    const sub = lock(below, work, draft, furtherRun(below, work, { [WEB]: base }));
+    exitsWith(sub, 0);
+    assert.deepEqual(readJson(sub.file).step_manifest.put_back, {
+      base: [{ repository: WEB, commit: base }], folders: [{ repository: WEB, path: 'checks' }],
+      keep: [{ repository: WEB, path: 'checks/data' }], steps: ['ac-4-1'] });
+  });
+
+test('lock keeps a support file that the newest lock holds, and reads the start of a further ' +
+  'repository', () => {
+  // Catches: a refusal of a support file that keptFiles makes a relock keep, so that no
+  // relock passes; and a guard that reads the start commit of the run's repository for a
+  // file of a further repository.
+  const root = planWith([['d-1', ['tests/mocks/orders.ts', CHECK_PATH], CHECK_PATH]]);
+  const { work, start } = startWith(['vitest.config.ts', 'tests/mocks/orders.ts']);
+  writeJson(path.join(work, CHECK_PATH), CHECK_TEXT);
+  const held = supportOf(start, ['vitest.config.ts', 'tests/mocks/orders.ts']);
+  const old = clone(LOCK);
+  old.support = held.support.map((one) => ({ ...one, sha256: sha('start') }));
+  const carried = lock(stored(root, 1, old), work, held);
+  assert.ok(!carried.lines.some((line) => line.startsWith('Remove support file')), carried.out);
+  // A file of a further repository counts by the start commit of that repository: a file on
+  // it that a file cell names is refused, and one that the writer added after it is held.
+  writeJson(path.join(work, WEB_FOLDER, 'mocks/web.ts'), 'start');
+  const base = commitAll(path.join(work, WEB_FOLDER));
+  writeJson(path.join(work, WEB_FOLDER, 'mocks/added.ts'), 'a helper that the writer added');
+  const further = supportOf(start, []);
+  further.support = [{ repository: WEB, path: 'mocks/web.ts' },
+    { repository: WEB, path: 'mocks/added.ts' }];
+  const webRoot = planWith([['d-1', [`${WEB_FOLDER}/mocks/web.ts`, `${WEB_FOLDER}/mocks/added.ts`,
+    CHECK_PATH], CHECK_PATH]]);
+  const result = lock(webRoot, work, further, furtherRun(webRoot, work, { [WEB]: base }));
+  exitsWith(result, 1);
+  assert.deepEqual(result.lines, ['Remove support file 1 from acceptance-lock.json: a Files ' +
+    'cell of the build plan names it.', `  "${WEB_FOLDER}/mocks/web.ts" is on the start commit, ` +
+    'and the Files of "d-1" have it as a file.', FREE,
+  'Locked nothing: 1 finding on the draft.']);
+  // A start commit that the checkout lacks stops the lock for a member, as does a further
+  // repository with no start commit; a draft whose start commit is no commit id gets the
+  // finding of the check of the draft.
+  const lacking = lock(planWith([['d-1', ['tests/mocks/orders.ts', CHECK_PATH], CHECK_PATH]]),
+    work, supportOf(C1, ['tests/mocks/orders.ts']));
+  exitsWith(lacking, 3);
+  assert.deepEqual(lacking.lines.slice(0, 2), ['Report to a member: the lock cannot read the ' +
+    'start commit of the run\'s repository.', '  The lock needs it to tell a file of the start ' +
+    'from a helper that the writer added.']);
+  const qory = furtherRun(webRoot, work, {});
+  qory.env.QORY_RUN_REPOSITORIES = `example-org/shop,${WEB}`;
+  const none = lock(webRoot, work, further, qory);
+  exitsWith(none, 3);
+  assert.equal(none.lines[0], `Report to a member: the lock cannot read the start commit of ` +
+    `"${WEB}".`);
+  const bad = lock(planWith([['d-1', ['tests/mocks/orders.ts', CHECK_PATH], CHECK_PATH]]), work,
+    supportOf('start', ['tests/mocks/orders.ts']));
+  exitsWith(bad, 1);
+  assert.ok(!bad.lines.some((line) => /^(Report to a member|Remove support file)/.test(line)),
+    bad.out);
 });
 
 test('lock gives the step manifest the limit of the targeted checks and the plan\'s Result ' +
@@ -769,7 +984,7 @@ test('run locked in Verify reads the step manifest that lock writes', () => {
   assert.deepEqual(doc.step_manifest.steps.map((one) => [one.id, one.minutes]),
     [['ac-4-1', 12], ['ac-4-2', 12]]);
   assert.deepEqual(doc.step_manifest.put_back.keep, [{ path: 'src/reply.ts' },
-    { path: 'checks/orders.json' }]);
+    { path: 'checks/orders.json' }, { path: 'docs' }]);
   stored(root, 1, doc);
   // The change edits a kept file and adds a file that the second run puts back.
   writeJson(path.join(work, 'checks/orders.json'), '{"changed": true}\n');
@@ -1994,8 +2209,7 @@ test('lock --verify fails on a step manifest that the lock and its build plan do
   const kept = clone(LOCK);
   kept.step_manifest.put_back.keep.pop();
   fails(kept, ['Lock the checks again: the step manifest differs from the lock.',
-    '  /put_back/keep/1 is null, and the lock and build-plan version 1 give {"path":"checks/' +
-    'orders.json"}.']);
+    '  /put_back/keep/2 is null, and the lock and build-plan version 1 give {"path":"docs"}.']);
   const based = clone(LOCK);
   based.step_manifest.put_back.base[0].commit = C1;
   fails(based, ['Lock the checks again: the base of the run\'s repository is not the lock\'s ' +
@@ -2138,6 +2352,9 @@ test('lock --verify takes the Result file and keep from the lock where its plan 
   assert.equal(outside.status, 1, outside.out);
   assert.equal(outside.lines[1], '  src/other.ts of example-org/shop lies in no folder of ' +
     'put_back.folders.');
+  // A kept folder that is a check folder lies in put_back.folders.
+  further.step_manifest.put_back.keep = [{ repository: 'example-org/shop', path: 'checks' }];
+  exitsWith(verify(stored(bare(), 1, further), work), 0);
   // Catches: the rule of one Result file for every step. Two steps with two Result files, one
   // per targeted row, pass without the plan.
   const two = clone(written);
@@ -2460,7 +2677,8 @@ test('lock --verify in a run exits 3 when the pull fails, and needs the SHA-256 
 // ---- The push check of acceptance-lock, with a cancelled run's lock -----------------------
 
 // PLAN is a build plan whose targeted command, a space and the path of a check, is the command
-// of that check in LOCK. Its one Files cell is a folder, so a step manifest keeps no file.
+// of that check in LOCK. Its one Files cell is the folder docs/, which a step manifest keeps
+// when a locked file is at the top folder.
 const PLAN = ['## Deliverables', '', '| Id | Change | Criteria | Files | Check |',
   '|---|---|---|---|---|', `| d-1 | Reply with the hours | ac-4 | \`docs/\` | ${CHECK_PATH} |`, '',
   '## Commands', '',
@@ -4147,8 +4365,9 @@ test('a criterion that did not change keeps all of its checks, as a whole list',
 });
 
 // manifestFor returns the step manifest that lock records for doc, a lock of the run's
-// repository, with PLAN, whose Result file is out/junit.xml and which has no Files cells: a
-// step of 5 minutes for each check, and the put-back of the folder of each locked file.
+// repository, with PLAN, whose Result file is out/junit.xml and whose one Files cell is docs/:
+// a step of 5 minutes for each check, and the put-back of the folder of each locked file,
+// which keeps docs when a locked file is at the top folder.
 function manifestFor(doc) {
   const once = (list) => [...new Map(list.map((one) => [one.path, one])).values()];
   const locked = [...doc.checks, ...(doc.support || [])];
@@ -4159,8 +4378,9 @@ function manifestFor(doc) {
     return { id: `${check.criterion}-${counts.get(check.criterion)}`, command: check.command,
       result_file: 'out/junit.xml', minutes: 5, read_only: readOnly };
   });
-  return { steps, put_back: { base: [{ commit: doc.commit }],
-    folders: once(locked.map((one) => ({ path: path.posix.dirname(one.path) }))), keep: [],
+  const folders = once(locked.map((one) => ({ path: path.posix.dirname(one.path) })));
+  return { steps, put_back: { base: [{ commit: doc.commit }], folders,
+    keep: folders.some((one) => one.path === '.') ? [{ path: 'docs' }] : [],
     steps: steps.map((step) => step.id) } };
 }
 
@@ -4491,13 +4711,13 @@ test('changes exits 3 for a locked criteria version that the folder lacks, and 2
 
 // branchQory returns qory, a fakeQory of a run, with a harness home whose inputs.json has
 // run_id, root, the artifact folder of the lock, as qory.start_artifacts, the entry of the
-// working folder work at C1 in qory.start_commits, qory.branch_base at base, and
+// working folder work at start in qory.start_commits, qory.branch_base at base, and
 // qory.workflow, left out when it is null.
-function branchQory(work, root, { base = C1, workflow = { name: 'write-acceptance-checks' },
-  qory = fakeQory({ run: true }) } = {}) {
+function branchQory(work, root, { base = C1, start = C1,
+  workflow = { name: 'write-acceptance-checks' }, qory = fakeQory({ run: true }) } = {}) {
   const home = next('home');
   writeJson(path.join(home, 'inputs.json'), { qory: { run_id: 'run-1', harness_extensions: {},
-    start_artifacts: root, start_commits: [{ path: work, commit: C1 }],
+    start_artifacts: root, start_commits: [{ path: work, commit: start }],
     branch_base: { commit: base, tree: C2 }, ...(workflow === null ? {} : { workflow }) } });
   return { ...qory, env: { ...qory.env, QORY_HARNESS_HOME: home } };
 }
@@ -4552,6 +4772,152 @@ test('lock: a new check has failed_with on the base, and not_run off it, under t
   exitsWith(plain, 1);
   assert.deepEqual(plain.lines.slice(0, 2), NEEDS_RUN);
 });
+
+test('lock: off the base with no step of Build in the build ledger, a new check needs ' +
+  'failed_with', () => {
+  // Catches: a lock that takes the commits of other steps, such as the changes that a failed
+  // step checks left, for Build's commits, so that a check reaches Verify with no run that
+  // failed before the change; and a ledger with a step of Build that loses the rule.
+  const row = (id, kind, state) => ({ id, pass: 1, kind, workflow: 'write-acceptance-checks',
+    inputs: 'a'.repeat(64), state, base: C2, attempts: [], replays: 0,
+    started_at: '2026-11-15T10:00:00Z', ended_at: '2026-11-15T10:00:00Z',
+    ...(state === 'done' ? { commit: C2 } : {}) });
+  const leftovers = [row('plan', 'plan', 'done'), row('checks', 'checks', 'failed')];
+  for (const [what, steps, draft, finding] of [
+    ['leftovers only, failed_with', leftovers, DRAFT, null],
+    ['leftovers only, not_run', leftovers, notRun(DRAFT, 'ac-4'), NEEDS_RUN],
+    ['a step of Build, failed_with',
+      [...leftovers, row('deliverable:d-1', 'deliverable', 'done')], DRAFT, NEEDS_NOT_RUN],
+  ]) {
+    const work = working();
+    const root = artifacts();
+    writeJson(path.join(root, '.reports/ledger.json'), {});
+    writeJson(path.join(root, '.reports/build-ledger.json'), { steps, escalations: [] });
+    const result = lock(root, work, draft, branchQory(work, root, { base: C2 }));
+    if (finding) {
+      exitsWith(result, 1);
+      assert.deepEqual(result.lines, [...finding, 'Locked nothing: 1 finding on the draft.'], what);
+    } else {
+      exitsWith(result, 0);
+      assert.equal(readJson(result.file).checks[0].failed_with, DRAFT.checks[0].failed_with, what);
+    }
+  }
+});
+
+// commitAs commits every change of the repository dir as name <email> with message, and
+// returns the commit.
+function commitAs(dir, name, email, message) {
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+  const git = (...args) => childProcess.execFileSync('git', ['-C', dir, ...args],
+    { env, encoding: 'utf8' });
+  git('add', '-A');
+  git('-c', `user.name=${name}`, '-c', `user.email=${email}`, 'commit', '-q', '-m', message);
+  return git('rev-parse', 'HEAD').trim();
+}
+
+test('lock holds a helper that an earlier writer left in a folder cell, with no step of Build',
+  () => {
+    // Catches: a helper that the writer of an earlier round left on the start commit, freed by
+    // a folder cell or left out of support, so that only the tamper review sees a change to
+    // it; a helper of a person's commit, or of a commit that only looks like qory's, locked,
+    // so that a pull request that a person opened cannot pass Build; a leftover runner config
+    // locked; and a lock that takes Build's new files for a writer's.
+    const row = (id, kind, base, commit) => ({ id, pass: 1, kind,
+      workflow: 'write-acceptance-checks', inputs: 'a'.repeat(64),
+      state: commit ? 'done' : 'failed', base, attempts: [], replays: 0,
+      started_at: '2026-11-15T10:00:00Z', ended_at: '2026-11-15T10:00:00Z',
+      ...(commit ? { commit } : {}) });
+    const ON_BASE = 'tests/mocks/orders.ts';
+    // FROZEN is in the commit of freeze checks of a failed checks step, LEFT and BESIDE in the
+    // commit of what that step left after it, WRITTEN in the commit of a done checks step, and
+    // DONE_LEFT in the commit of what was left on that step's commit. TOOL is a runner
+    // config, and src/hours.ts is outside the Files cells and the check folders: lock asks
+    // for neither. PERSON is in a person's commit, FORGED in a commit with the subject and
+    // author of qory after it, PERSON_LEFT in a person's commit with the subject of qory
+    // where a checks step began, and CHAINED in a commit of qory on a commit "Changes left by
+    // run N" where no checks step began or ended.
+    const FROZEN = 'tests/support/frozen.ts';
+    const LEFT = 'tests/support/hours.ts';
+    const BESIDE = 'checks/hours.json';
+    const WRITTEN = 'tests/support/written.ts';
+    const DONE_LEFT = 'tests/support/done-left.ts';
+    const TOOL = 'tests/support/vitest.config.ts';
+    const PERSON = 'tests/support/person.ts';
+    const FORGED = 'tests/support/forged.ts';
+    const PERSON_LEFT = 'tests/support/person-left.ts';
+    const CHAINED = 'tests/support/chained.ts';
+    const run = (build, files, edit = (draft) => draft) => {
+      const { work, start: base } = startWith([ON_BASE]);
+      writeJson(path.join(work, FROZEN), 'a helper that freeze checks committed');
+      commitAs(work, 'qory', 'qory@localhost', 'checks');
+      writeJson(path.join(work, ON_BASE), 'changed by an earlier writer');
+      for (const file of [LEFT, BESIDE, TOOL, 'src/hours.ts']) {
+        writeJson(path.join(work, file), 'a file that an earlier writer left');
+      }
+      commitAs(work, 'qory', 'qory@localhost', 'Changes left by run 2');
+      writeJson(path.join(work, CHAINED), 'a file of a later session');
+      commitAs(work, 'qory', 'qory@localhost', 'Changes left by run 6');
+      writeJson(path.join(work, PERSON), 'a helper of a person');
+      commitAs(work, 'Sam Example', 'sam@example.com', 'Add a helper');
+      writeJson(path.join(work, FORGED), 'a helper of a person');
+      const forged = commitAs(work, 'qory', 'qory@localhost', 'Changes left by run 3');
+      writeJson(path.join(work, WRITTEN), 'a helper that a writer wrote');
+      const written = commitAs(work, 'Sam Example', 'sam@example.com', 'Write the checks');
+      writeJson(path.join(work, DONE_LEFT), 'a file that a writer left');
+      const doneLeft = commitAs(work, 'qory', 'qory@localhost', 'Changes left by run 4');
+      writeJson(path.join(work, PERSON_LEFT), 'a helper of a person');
+      const start = commitAs(work, 'Sam Example', 'sam@example.com', 'Changes left by run 5');
+      writeJson(path.join(work, CHECK_PATH), CHECK_TEXT);
+      const root = planWith([['d-1', ['tests/mocks/', 'tests/support/', CHECK_PATH],
+        CHECK_PATH]]);
+      const steps = [row('checks', 'checks', base), row('checks', 'checks', forged, written),
+        row('checks', 'checks', doneLeft),
+        ...(build ? [row('deliverable:d-1', 'deliverable', start)] : [])];
+      writeJson(path.join(root, '.reports/ledger.json'), {});
+      writeJson(path.join(root, '.reports/build-ledger.json'), { steps, escalations: [] });
+      return lock(root, work, edit(supportOf(start, files), base),
+        branchQory(work, root, { base, start }));
+    };
+    // The first lock with no support asks for the writer's helpers, also with no support
+    // member, and with a draft whose start commit is the base: the start commit of
+    // inputs.json counts. The second lock, with them, holds them.
+    const add = (file) => [`Add "${file}" to support.`, '  An earlier writer left it on the ' +
+      'start commit, and the base commit lacks it.'];
+    const ASKED = [...add(BESIDE), ...add(DONE_LEFT), ...add(FROZEN), ...add(LEFT),
+      ...add(WRITTEN), 'Locked nothing: 5 findings on the draft.'];
+    for (const edit of [(draft) => draft, (draft) => {
+      delete draft.support;
+      return draft;
+    }, (draft, base) => ({ ...draft, start_commit: base })]) {
+      const asked = run(false, [], edit);
+      exitsWith(asked, 1);
+      assert.deepEqual(asked.lines, ASKED);
+      assert.deepEqual(asked.calls, []);
+    }
+    const WRITERS = [LEFT, BESIDE, WRITTEN, FROZEN, DONE_LEFT];
+    const held = run(false, WRITERS);
+    exitsWith(held, 0);
+    assert.deepEqual(readJson(held.file).step_manifest.steps[0].read_only.map((one) => one.path),
+      [CHECK_PATH, ...WRITERS]);
+    // A file of the base that a writer changed, a person's helpers and a helper of a forged
+    // commit stay free in a folder cell, and a runner config that a writer left stays free.
+    const finding = (at, file, folder) => [`Remove support file ${at} from acceptance-lock.json: ` +
+      'a Files cell of the build plan holds it.', `  "${file}" is on the start commit, and the ` +
+      `Files of "d-1" have its folder "${folder}".`, FREE];
+    const free = run(false, [ON_BASE, ...WRITERS, PERSON, FORGED, PERSON_LEFT, CHAINED, TOOL]);
+    exitsWith(free, 1);
+    assert.deepEqual(free.lines, [...finding(1, ON_BASE, 'tests/mocks/'),
+      ...finding(7, PERSON, 'tests/support/'), ...finding(8, FORGED, 'tests/support/'),
+      ...finding(9, PERSON_LEFT, 'tests/support/'), ...finding(10, CHAINED, 'tests/support/'),
+      'Remove support file 11 from acceptance-lock.json: a lock holds no file of a test tool.',
+      `  "${TOOL}" is on the start commit, and is one of the runner configs that ` +
+      'test-tool-files.json lists.', FREE, 'Locked nothing: 6 findings on the draft.']);
+    // With a step of Build in the ledger, each file of the start commit stays free.
+    const built = run(true, [LEFT]);
+    exitsWith(built, 1);
+    assert.deepEqual(built.lines, [...finding(1, LEFT, 'tests/support/'),
+      'Locked nothing: 1 finding on the draft.']);
+  });
 
 test('lock: off the base, a check carried from the newest lock keeps its failed_with', () => {
   // Catches: a gate that judges every check of the draft, so that a check that ran on the

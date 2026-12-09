@@ -5,7 +5,8 @@
 // the third failed check, or the text of a check that failed itself, as systemMessage.
 // Codex's stop_hook_active is not read: checks.cjs counts the failed checks and lets the
 // session end at the third, as on Claude Code. Each time the session ends, the adapter
-// removes the step counts of its agents, which step-limit.cjs keeps.
+// removes the step counts of its agents, which step-limit.cjs keeps, and the cache of the
+// lock.
 'use strict';
 
 const { readInput, check } = require('./end-gate.cjs');

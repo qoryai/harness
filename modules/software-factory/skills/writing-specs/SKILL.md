@@ -143,7 +143,8 @@ move, their versions and the possible conflicts, and this section how the spec w
   Versions is at its After version."
 - A package, its version and a setting in these rows are no technology.
 - Write each row into `spec.md` as soon as you read its version. After 12 steps in a row
-  that write nothing, the run allows only a write.
+  that write nothing, the run allows only a write. Before your first write, it allows one
+  more step for each skill that you are told to load.
 
 ## Public pages
 

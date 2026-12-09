@@ -1638,12 +1638,13 @@ test('ledger: step end with no flag prints the report file and records nothing',
     // No report, an invalid one, a blocking one, and a passing one of an unchanged file.
     const start = `Start ${reviewer} on ${name}, then run step end ${id} done again.`;
     fs.rmSync(reported);
-    printed(MISSING(id), start, `  Reviewer ${reviewer} wrote no report.`);
+    // Before the review passes, the call only asks for the path: no line on a missing flag.
+    printed(start, `  Reviewer ${reviewer} wrote no report.`);
     fs.writeFileSync(reported, 'clean');
-    printed(MISSING(id), start, `  Reviewer ${reviewer} wrote a report that is not one JSON ` +
+    printed(start, `  Reviewer ${reviewer} wrote a report that is not one JSON ` +
       'object: it is no JSON.');
     reviewedFile(call, id, { findings: [finding('blocking', 'failing input: "Export."')] });
-    printed(MISSING(id), `Fix the blocking findings on ${name}, then start ${reviewer} again.`,
+    printed(`Fix the blocking findings on ${name}, then start ${reviewer} again.`,
       '  1 blocking finding in the report, such as: The plan leaves out the export.');
     fs.writeFileSync(reported, clean);
     printed(MISSING(id));
@@ -2121,7 +2122,7 @@ test('ledger: a script step records its hash and its push, and no long report', 
   const gone = call('step', 'end', 'plan', 'failed', '--report',
     path.join(call.artifacts, '.reports', 'none.md'));
   assert.equal(gone.status, 0, gone.out);
-  assert.equal(gone.lines[0], 'Write the report first.');
+  assert.equal(gone.lines[0], 'Name the report file that the agent wrote.');
   assert.match(gone.lines[1], /^ {2}".*" does not exist\.$/);
   assert.equal(stored(w).ledger.steps[2].state, 'failed');
 });
@@ -2137,7 +2138,7 @@ test('ledger: --report takes only a file under .reports, and no link', () => {
   const cases = [
     [outside, 'Write the report under .reports of the artifact folder.', /^ {2}".*" is not there\./],
     [link, 'Name the report file, not a link to it.', /^ {2}".*" is a link\./],
-    [path.join(call.artifacts, '.reports', 'none.md'), 'Write the report first.',
+    [path.join(call.artifacts, '.reports', 'none.md'), 'Name the report file that the agent wrote.',
       /^ {2}".*" does not exist\./],
   ];
   for (const [file, first, second] of cases) {
@@ -2228,6 +2229,35 @@ const keyOf = (w, ids) => sha(JSON.stringify([...hashes([...w.inputs, ...OWN]),
   ...[...ids].sort().map((id) => `note ${id}`)]));
 
 const passOf = (result) => result.lines.at(-1).replace(/^(Replay|Run) deliverable:d-1 (from|as) pass (\d+):.*$/, '$1 $3');
+
+test('ledger: step begin reads the notes past the cache, and a push drops the work item', () => {
+  const lib = path.join(MODULES, 'core/skills/running-a-workflow/lib');
+  const lockCache = require(path.join(lib, 'lock-cache.cjs'));
+  const { workItemShow } = require(path.join(lib, 'base.cjs'));
+  const w = work();
+  // The step limit keeps its counts in .qory/build of the working folder, beside the cache.
+  fs.mkdirSync(path.join(w.repo, '.qory', 'build'), { recursive: true });
+  const call = resumed(w);
+  const io = { plugin: call.plugin, cwd: w.repo };
+  const ids = () => lockCache.workItem(io, 'step begin', () => workItemShow(w.qory, w.env))
+    .item.notes.map((note) => note.id);
+  openNotes(w, [noteOf('gd_1')]);
+  assert.deepEqual(ids(), ['gd_1']);
+  openNotes(w, [noteOf('gd_2')]);
+  assert.deepEqual(ids(), ['gd_1']);
+  // step begin reads the notes from qory, past the entry of the cache, which a process of an
+  // agent can forge; its push of the ledger changes the work item, so it drops the entry, and
+  // the next read shows the new notes.
+  assert.equal(passOf(noted(call, w)), 'Run 1');
+  assert.equal(stored(w).ledger.steps[0].inputs, keyOf(w, ['gd_2']));
+  assert.deepEqual(ids(), ['gd_2']);
+  // A folder below the working folder keeps no cache.
+  const sub = path.join(w.repo, 'src');
+  fs.mkdirSync(sub);
+  const below = { ...io, cwd: sub };
+  assert.equal(lockCache.scopeOf(below, 'step begin'), null);
+  assert.equal(fs.existsSync(path.join(sub, '.qory')), false);
+});
 
 test('ledger: --notes keys a step on the ids of the open notes of a person, sorted', () => {
   const w = work();

@@ -28,7 +28,7 @@ does not match these calls:
 - a word that the shell builds, such as `$p add`;
 - a program that starts another, such as `<launcher> <program> add`, unless the launcher
   is a prefix that the core guard strips, such as `env`, `sudo` or `timeout`
-  (`modules/core/hooks/tool-guard.cjs:379`);
+  (`modules/core/hooks/tool-guard.cjs:393-402`);
 - a spelling that no row lists;
 - a script that runs the command, such as `<tool> run <script>`, or a script file.
 
@@ -138,7 +138,7 @@ The finding and the count:
 - Its point is `The Build session ended <n> times with changes it did not commit, so the
   suite and the review could not check them.` At the third failed end check, the run ends
   with the verdict escalate
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:28`, `:557-570`).
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:555-568`).
 
 ## The verb revert-attempt
 
