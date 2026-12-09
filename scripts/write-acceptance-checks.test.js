@@ -1930,7 +1930,7 @@ test('the writer and the reviewer take no report of an earlier session as eviden
 
 // A locked check runs with the limit of the targeted checks in Verify, after the build, so the
 // writer fits the steps of a check in it and splits a criterion's steps over its checks.
-test('the writer keeps the steps of a check within the limit, and each check of a criterion', () => {
+test('the writer fits the steps of a check in the limit, with an entry for each check', () => {
   const { KEY, DEFAULTS } = require(path.join(SOFTWARE,
     'skills/running-a-software-workflow/lib/limits.cjs'));
   const time = oneLine(section(skill('writing-acceptance-checks'), 'The time of a check'));
