@@ -822,7 +822,7 @@ const agentOf = (input) => (typeof input.agent_id === 'string' ? input.agent_id 
 // pushing reports whether command, a shell command, may push an artifact or set the verdict,
 // and so change the lock that counts or the work item, in a way that sets no cache of them: a
 // checks.cjs call alone with the verb lock, which pushes the lock, and any other command with
-// a simple command that runs `qory artifact push` or `qory verdict`, or that hidden finds. A
+// a simple command that runs `qory artifact push` or `qory run verdict`, or that hidden finds. A
 // versions.cjs call alone pushes nothing. A
 // program that the guard can name runs its own code, and a verb of checks.cjs that it starts
 // and that pushes or verifies the lock sets the cache itself, as lock.cjs does.
@@ -836,8 +836,9 @@ function pushing(command, env, script, cwd) {
   if (reportsGuard.runsChecks(command, env, script, 'versions.cjs')) return false;
   return segments(command, cwd).some((one) => {
     const words = plainWords(one.words);
-    return (path.basename(words[0] || '') === 'qory' && ((words[1] === 'artifact' &&
-      words[2] === 'push') || words[1] === 'verdict')) || hidden(one);
+    return (path.basename(words[0] || '') === 'qory' &&
+      ((words[1] === 'artifact' && words[2] === 'push') ||
+        (words[1] === 'run' && words[2] === 'verdict'))) || hidden(one);
   });
 }
 

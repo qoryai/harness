@@ -2827,7 +2827,7 @@ test('a call that may push holds the cache of the lock, on Codex too', () => {
   for (const command of ["Q=/qory/qory; $Q artifact pu''sh x y",
     '/qory/qory artifact push spec /tmp/qory-artifacts/spec.md', 'eval "$PUSH"',
     'bash -c "$PUSH"', 'qory artifact $WHAT spec spec.md',
-    '$(command -v qory) artifact push x y', 'qory verdict passed']) {
+    '$(command -v qory) artifact push x y', 'qory run verdict passed']) {
     hook('codex', { ...who, hook_event_name: 'PreToolUse', permission_mode: 'bypassPermissions',
       ...shell(command) });
     assert.equal(holdsOf(cache).length, 1, command);
