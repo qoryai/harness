@@ -1853,8 +1853,10 @@ test('a screen file outside the Files: the paths are restored, and the step ends
   writeFile(w, 'README.md', 'The shop, with pages.\n');
   const { file, base, paths } = stepPaths(w);
   assert.deepEqual([...paths].sort(), ['README.md', 'app/orders/page.tsx', 'src/orders.cjs']);
-  assert.equal(git(w.repo, w.env, 'status', '--porcelain', '--untracked-files=all', '--', '.qory'),
-    '?? .qory/outbox/note.json');
+  // The harness keeps its own state under .qory/build, such as the cache of the lock that the
+  // lock above left.
+  assert.equal(git(w.repo, w.env, 'status', '--porcelain', '--untracked-files=all', '--', '.qory',
+    ':(exclude).qory/build'), '?? .qory/outbox/note.json');
   const found = screens(file);
   assert.equal(found.status, 1, found.lines.join('\n'));
   assert.equal(found.lines[0], screenLine('app/orders/page.tsx'));
