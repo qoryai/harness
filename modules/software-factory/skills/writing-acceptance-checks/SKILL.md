@@ -89,8 +89,7 @@ on the start commit still takes its full time in Verify.
 When the steps of a criterion need more time, split them over the checks of the criterion:
 the check paths of the rows whose Criteria cell lists it. Each of these checks has its entry
 under `checks`, with the criterion, and the draft keeps all of them: the lock binds the
-build to every check of a criterion. When the criterion has one check path and its steps
-need more time, report `blocked` with the steps and their time limits.
+build to every check of a criterion.
 
 ## The run on the start commit
 
@@ -185,7 +184,8 @@ Write `acceptance-lock.json` at the top of the artifact folder, as JSON in this 
 - `start_commit` and `commit`: the commit of `qory.start_commits` in the input file whose
   `path` is the working folder. The run sets `commit` to the commit of the checks before it
   locks them.
-- `checks`: one entry for each criterion planned as `Tests`, in the order of the criteria.
+- `checks`: one entry for each check of each criterion planned as `Tests`, in the order of
+  the criteria.
   `failed_with` is the exit of the last run of that check. A check that did not run, as
   "When the checkout can have Build's commits" lists, has `"not_run": "branch-commits"` and no
   `failed_with`.

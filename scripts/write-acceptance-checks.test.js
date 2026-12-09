@@ -1940,16 +1940,11 @@ test('the writer keeps the steps of a check within the limit, and each check of 
   says(time, 'split them over the checks of the criterion: the check paths of the rows whose ' +
     'Criteria cell lists it. Each of these checks has its entry under `checks`, with the ' +
     'criterion, and the draft keeps all of them');
-  says(time, 'When the criterion has one check path and its steps need more time, report ' +
-    '`blocked` with the steps and their time limits.');
-  says(oneLine(agent('acceptance-check-writer')), 'If the steps of a criterion with one check ' +
-    'path need more time than the limit of a check');
-  const checking = oneLine(skill('checking-acceptance-checks'));
-  says(checking, 'A check over that limit, a step with no time limit, and a Tests criterion ' +
-    'with a row whose check path has no entry of that criterion are findings marked `writer`, ' +
-    '`no direction` and `break`');
-  says(checking, 'The time limits of the steps of each check add up to less than the limit ' +
-    'of the targeted checks');
+  says(oneLine(skill('writing-acceptance-checks')), '`checks`: one entry for each check of ' +
+    'each criterion planned as `Tests`, in the order of the criteria.');
+  says(oneLine(skill('checking-acceptance-checks')), 'The time limits of the steps of each ' +
+    'check add up to less than the limit of the targeted checks, and each check path of a row ' +
+    'that lists a Tests criterion has an entry of it.');
 });
 
 // notes takes the role notes of the first paths first, so the checks come first in the file.

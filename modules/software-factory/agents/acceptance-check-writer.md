@@ -128,9 +128,6 @@ the lines are about, and repeat the lists of your newest report, changed for thi
   `Blocked: needs a change to criterion <ac-N>: <the change>`.
 - If a check needs a file outside the check scope of its row, report
   `Blocked: no folder of the check scope covers <path>, which the check of <ac-N> needs.`
-- If the steps of a criterion with one check path need more time than the limit of a check,
-  as "The time of a check" of `writing-acceptance-checks` lists, report `blocked` in the
-  last form of "Blocked:", with the steps and their time limits.
 - If a check still does not fail with a failed test after 5 runs, report
   `Blocked: the check of <ac-N> does not fail with a failed test: <its last line>`.
 - If writing a file fails, report `blocked` with the file and the state of the folders.
