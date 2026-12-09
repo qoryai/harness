@@ -1,7 +1,7 @@
 {
   "undo": {
     "title": "Undo this change",
-    "explanation": "Build reworks this from what was approved or answered."
+    "explanation": "The run reworks this change from what was approved or answered."
   },
   "words": 25,
   "kinds": [

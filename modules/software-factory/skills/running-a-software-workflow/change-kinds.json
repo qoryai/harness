@@ -2,6 +2,7 @@
   {
     "kind": "criterion",
     "type": "acceptance-criteria",
+    "opens": true,
     "question": "What changed for <ID>, \"<words>\"?"
   },
   {

@@ -135,7 +135,7 @@ function call(deps, argv) {
   let out = '';
   let err = '';
   const first = watch();
-  const status = main(argv, {
+  const status = (deps.main || main)(argv, {
     out: { write: (text) => { out += text; } },
     err: { write: (text) => { err += text; } },
     plugin: OUTSIDE_PLUGIN,
@@ -3667,8 +3667,8 @@ test('questions: a record of a change has its kind, the change, its reason and t
   // The kind names its form: a check record asks about the check.
   fails(pushRecord(onCriterion('check')),
     /^Write the question of the record q7 as What changed in the check of AC-4, "<words>"\? It is /);
-  // Each record has its kind, and only a record has one.
-  const kinds = 'answer, criterion, check, already_met';
+  // Each record has its kind, and only a record has one. The finding lists the kinds of the data.
+  const kinds = [...CHANGE_DATA.kinds, ...CHANGE_KINDS].map((one) => one.kind).join(', ');
   fails(pushRecord((one) => ({ ...one, decision: { ...one.decision, changed: undefined } })),
     new RegExp(`^Set decision\\.changed of the record q7 to the kind of its change\\. It is missing, and the kinds are ${kinds}\\.$`));
   fails(pushRecord((one) => ({ ...one, decision: { ...one.decision, changed: 'reword' } })),
@@ -3739,12 +3739,13 @@ test('questions: a record of each kind passes the questions schema of qory', () 
   const file = path.join(process.env.QORY_SOURCE || '',
     'contracts/harness/v1/questions.schema.json');
   if (!process.env.QORY_SOURCE || !fs.existsSync(file)) {
-    throw new Error('Set QORY_SOURCE to a folder with qory\'s contracts at 1d0e1747 or later.\n' +
+    throw new Error('Set QORY_SOURCE to a folder with qory\'s contracts at 81da0bc3 or later.\n' +
       `The test reads ${file}.`);
   }
   // lib/schema.cjs reads no keyword such as contains, which this schema has, so the test reads
   // the members of the question, the decision, the option and the about of the schema: each
-  // member is a property, each required one is there, and each enum holds the value.
+  // member is a property, each required one is there, each enum holds the value, and each
+  // pattern matches it.
   const defs = JSON.parse(fs.readFileSync(file, 'utf8')).$defs;
   const members = (value, def, where) => {
     const out = [];
@@ -3753,6 +3754,9 @@ test('questions: a record of each kind passes the questions schema of qory', () 
       if (def.additionalProperties === false && !(key in props)) out.push(`${where}.${key}`);
       const own = props[key];
       if (own && Array.isArray(own.enum) && !own.enum.includes(value[key])) {
+        out.push(`${where}.${key} = ${value[key]}`);
+      }
+      if (own && own.pattern && !new RegExp(own.pattern, 'u').test(value[key])) {
         out.push(`${where}.${key} = ${value[key]}`);
       }
     }
@@ -3774,8 +3778,66 @@ test('questions: a record of each kind passes the questions schema of qory', () 
   for (const one of records) {
     assert.deepEqual(errors(JSON.parse(JSON.stringify(one))), [], one.decision.changed);
   }
-  assert.deepEqual(defs.decision.properties.changed.enum.sort(),
-    ['answer', ...CHANGE_KINDS.map((one) => one.kind)].sort());
+  // The harness checks the name of each kind against the pattern of qory, and each kind of the
+  // data fits it.
+  const { KIND_NAME } = require(path.join(path.dirname(SCRIPT), 'lib', 'change-records.cjs'));
+  assert.equal(KIND_NAME.source, defs.decision.properties.changed.pattern);
+  for (const { kind } of [...CHANGE_DATA.kinds, ...CHANGE_KINDS]) assert.match(kind, KIND_NAME);
+});
+
+// kindPlugin returns a plugin with core and a skill notes whose workflow-checks.cjs adds the
+// type notes and, as data alone, the kinds of a change of its change-kinds.json, kinds. The
+// trusted list of the plugin's core has the hash of the skill, as a stack ships it, and main
+// is the script of that core: the check of the questions loads the registry with its list.
+function kindPlugin(kinds) {
+  const plugin = corePlugin();
+  const skill = path.join(plugin, 'skills', 'notes');
+  fs.mkdirSync(skill);
+  fs.writeFileSync(path.join(skill, 'change-kinds.json'), `${JSON.stringify(kinds, null, 2)}\n`);
+  fs.writeFileSync(path.join(skill, 'workflow-checks.cjs'), "module.exports = () => ({ types: [{ " +
+    "type: 'notes', main: 'notes.md', words: 'notes', reviewer: null, check() {} }], " +
+    "changeKinds: require('./change-kinds.json') });\n");
+  const list = path.join(plugin, 'skills', 'running-a-workflow', 'trusted-checks.json');
+  const shipped = JSON.parse(fs.readFileSync(list, 'utf8'));
+  fs.writeFileSync(list, `${JSON.stringify({ ...shipped, sha256: trusting(skill) }, null, 2)}\n`);
+  const own = require(path.join(plugin, 'skills', 'running-a-workflow', 'checks.cjs')).main;
+  return { plugin, trusted: trusting(skill), main: own };
+}
+
+test('questions: a module adds a kind of a change by data alone, and its record passes', () => {
+  const kind = { kind: 'reworded_note', type: 'notes', question: 'What changed in <ID>, "<words>"?',
+    second: { title: 'Keep the note as it was', explanation: 'Write in the note what to keep.' } };
+  const { plugin, trusted, main: own } = kindPlugin([kind]);
+  const root = fixture();
+  write(root, 'notes.md', '# Notes\n\n- n-2: The reply names the shop.\n');
+  const words = 'The reply names the shop';
+  const fifth = record((one) => ({ ...one, follows: undefined,
+    question: `What changed in N-2, "${words}"?`,
+    about: { type: 'notes', name: 'main', item: 'n-2' },
+    options: [one.options[0], { ...kind.second }],
+    decision: { ...one.decision, changed: 'reworded_note' } }));
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+  data.questions.push(fifth);
+  write(root, 'questions.json', data);
+  const deps = { cwd: tmp, artifacts: [root], plugin, trusted, main: own };
+  passes(call(deps, ['check', 'questions', path.join(root, 'questions.json')]));
+  // The finding of a wrong kind lists the kinds of the data, the new one included.
+  data.questions[data.questions.length - 1].decision.changed = 'reworded';
+  write(root, 'questions.json', data);
+  fails(call(deps, ['check', 'questions', path.join(root, 'questions.json')]),
+    /^Set decision\.changed of the record q7 to the kind of its change\. It is "reworded", and the kinds are answer, reworded_note\.$/);
+});
+
+test('registry: a kind of a change whose name breaks the form of qory stops the check', () => {
+  for (const name of ['Reworded', 'reworded-note', '1st', 'x'.repeat(33)]) {
+    const { plugin, trusted } = kindPlugin([{ kind: name, type: 'notes',
+      question: 'What changed in <ID>, "<words>"?' }]);
+    const root = fixture();
+    const result = call({ cwd: tmp, artifacts: [root], plugin, trusted },
+      ['check', 'questions', path.join(root, 'questions.json')]);
+    assert.equal(result.status, 3, result.out);
+    assert.match(result.out, /^Rename the kind \S+ of a change in notes\.\n  A kind is a to z, then at most 31 of a to z, 0 to 9 and _\.$/m);
+  }
 });
 
 test('questions: a record of a criterion already met states the fixed words of its kind', () => {

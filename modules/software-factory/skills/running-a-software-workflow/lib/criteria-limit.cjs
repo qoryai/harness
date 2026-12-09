@@ -22,9 +22,10 @@
 // reads it: "Make it met another way" opens nothing. An answer "Keep the approved criteria"
 // opens a version with the criteria of the approved version that its question names, and
 // "Use the newer criteria" opens nothing: the push of the newer version changes nothing. A
-// record of a change of the kind criterion (lib/change-records.cjs of core) opens the
-// criterion of its about, when the run decided it after the newest approval: the version
-// that the record links counts as ticked (1220, the criteria half).
+// record of a change of a kind with opens in change-kinds.json (lib/change-records.cjs of
+// core) opens the criterion of its about, when the run decided it after the newest approval,
+// and it is not withdrawn nor answered with its second option: the version that the record
+// links counts as ticked (1220, the criteria half).
 // shortcut: a record opens its criterion for every push until the next approval, as an
 // answer does; replace it when a push names the record that links it.
 'use strict';
@@ -34,6 +35,8 @@ const path = require('node:path');
 
 const { CRITERION_ID } = require('./criterion.cjs');
 const { criteriaLocked } = require('./criteria-locked.cjs');
+// The kinds of a record of a change of this module whose record opens its criterion.
+const OPENS = require('../change-kinds.json').filter((kind) => kind.opens === true);
 
 // The kinds of note whose `criteria` are ticks.
 const TICKING = ['request_changes', 'move', 'escalation'];
@@ -106,17 +109,22 @@ module.exports = (lib) => {
     return times.length ? Math.max(...times) : Infinity;
   }
 
-  // recordedSince returns the criteria of the records of a change of the kind criterion in the
-  // newest questions, decided after since, the time of the newest approval.
+  // recordedSince returns the criteria of the records of a change of a kind of OPENS in the
+  // newest questions, decided after since, the time of the newest approval. A withdrawn record,
+  // and one that a member answered with its second option, open nothing, as in the end check
+  // of lib/blocked-criterion.cjs.
   function recordedSince(context, since) {
+    const opens = (one) => OPENS.find((kind) => kind.kind === one.decision.changed);
     const found = context.newest('questions', 'questions.json');
     try {
       const data = JSON.parse(found ? found.text : '{}');
       return new Set((Array.isArray(data.questions) ? data.questions : [])
         .filter((one) => lib.isObject(one) && lib.isObject(one.decision) &&
-          one.decision.changed === 'criterion' && lib.isObject(one.about) &&
+          opens(one) && lib.isObject(one.about) &&
           one.about.type === 'acceptance-criteria' && typeof one.about.item === 'string' &&
-          lib.timeOf(one.decision.at) > since)
+          lib.timeOf(one.decision.at) > since && one.state !== 'withdrawn' &&
+          !(one.state === 'answered' && lib.isObject(one.answer) &&
+            one.answer.option === lib.changeSecond(opens(one)).title))
         .map((one) => one.about.item));
     } catch {
       return new Set();

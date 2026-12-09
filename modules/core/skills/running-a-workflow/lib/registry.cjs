@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const base = require('./base.cjs');
+const changeRecords = require('./change-records.cjs');
 const context = require('./context.cjs');
 const markdown = require('./markdown.cjs');
 const plugin = require('./plugin.cjs');
@@ -52,9 +53,10 @@ const reviewComments = require('../types/review-comments.cjs');
 //   a rule checks;
 // - changeKinds: the kinds of a record of a change that the outputs of the module have, each
 //   { kind, type, question }, which lib/change-records.cjs reads: kind, the decision.changed of
-//   a record, about an item of an output of type, and the form of its question, with <ID> and
-//   <words>. A kind may also have second, its own second option { title, explanation }, and
-//   change and why, its fixed words;
+//   a record, a to z, then at most 31 of a to z, 0 to 9 and _ (KIND_NAME), about an item of an
+//   output of type, and the form of its question, with <ID> and <words>. A kind may also have
+//   second, its own second option { title, explanation }, change and why, its fixed words, and
+//   other members that the checks of its module read. A name of another form stops the check;
 // - ledger: the rules of the ledger of steps, which verbs/ledger.cjs lists. One skill at most
 //   adds them;
 // - suite: the state of the result of the full suite, which findings round reads. One skill at
@@ -87,8 +89,8 @@ const LIBRARY = Object.freeze({
   // markdown.cjs exports another plain, which replaces plain of base.cjs above.
   plainText: base.plain,
   draftFile: require('./drafts.cjs').draftFile,
-  isChangeRecord: require('./change-records.cjs').isRecord,
-  changeSecond: require('./change-records.cjs').secondOf,
+  isChangeRecord: changeRecords.isRecord,
+  changeSecond: changeRecords.secondOf,
   lockReader: require('../verbs/lock.cjs').lockReader,
   lockCache: require('./lock-cache.cjs'),
   readOpen: require('./findings.cjs').readOpen,
@@ -315,7 +317,17 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
     if (Array.isArray(added.ids)) registry.ids.push(...added.ids);
     if (Array.isArray(added.items)) registry.items.push(...added.items);
     if (Array.isArray(added.questionRules)) registry.questionRules.push(...added.questionRules);
-    if (Array.isArray(added.changeKinds)) registry.changeKinds.push(...added.changeKinds);
+    if (Array.isArray(added.changeKinds)) {
+      for (const one of added.changeKinds) {
+        const name = base.isObject(one) ? one.kind : undefined;
+        if (typeof name === 'string' && changeRecords.KIND_NAME.test(name)) continue;
+        const skill = base.short(base.plainLine(path.basename(path.dirname(file))), 33);
+        const shown = typeof name === 'string' ? base.short(base.plainLine(name), 40) : 'none';
+        throw new base.Missing(`Rename the kind ${shown} of a change in ${skill}.\nA kind is ` +
+          'a to z, then at most 31 of a to z, 0 to 9 and _.');
+      }
+      registry.changeKinds.push(...added.changeKinds);
+    }
     if (Array.isArray(added.points)) registry.points.push(...added.points);
     if (added.finding_kinds !== undefined) kinds.push(added.finding_kinds);
     Object.assign(registry.verbs, added.verbs || {});

@@ -324,9 +324,8 @@ open question about the criterion.
 In a Build workflow, the agent of `planner`, `check-writer`, `developer` or `debugger` meets a
 criterion or a member's answer another way when it cannot meet it as given, and lists each
 such change in its report under "Changed:", as `- <id>: <what changed> Why: <why>`, where
-`<id>` is a criterion id, such as `ac-3`, or a question id, such as `q4`. The check writer
-lists a criterion that the code of the start commit already meets as `- <ac-N>: Already
-met.` The run records each change, so that the member sees it in the work item's decisions:
+`<id>` is a criterion id, such as `ac-3`, or a question id, such as `q4`. The run records
+each change, so that the member sees it in the work item's decisions:
 
 1. Before `step end` of the step that ran the agent, start `questions-writer` as "Questions
    and replies" of `running-a-workflow` lists, with the line "Working folder: read", the

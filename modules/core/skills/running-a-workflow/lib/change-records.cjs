@@ -18,6 +18,10 @@ const { MARKDOWN, bareId, sentences, words } = require('./markdown.cjs');
 
 const DATA = require(path.join(__dirname, '..', 'change-records.json'));
 
+// The form of the name of a kind, which decision.changed holds: the pattern of
+// `$defs/decision/properties/changed` in qory's contracts/harness/v1/questions.schema.json.
+const KIND_NAME = /^[a-z][a-z0-9_]{0,31}$/;
+
 // A file name, with or without its folders, such as src/export.ts or export.ts: a word with
 // two slashes, or with one slash and an extension in its last part, or a name of 2 or more
 // characters in lower case with an extension of 1 to 5 letters or digits that has a letter
@@ -169,4 +173,4 @@ function check(run, which, record, list, added = [], prefixes = []) {
   }
 }
 
-module.exports = { DATA, isRecord, check, kindOf, secondOf };
+module.exports = { DATA, KIND_NAME, isRecord, check, kindOf, secondOf };
