@@ -83,7 +83,7 @@ test('the skill starts the members of the group reviewers that panel starts, in 
     'Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`',
     'Start each member of a `Start:` line in turn');
   says(reviewers, 'Pass each reviewer the path of the input file, `<inputs>`, and nothing ' +
-    'else, except the lines of step 2, which `acceptance-reviewer` gets after that path.');
+    'else, except the line of step 2, which `acceptance-reviewer` gets after that path.');
   says(reviewers, 'reads every value of the review from `qory.review_session` of the input file');
   says(reviewers, 'Read no report of a reviewer, start no reviewer again, and fix no report');
 });
@@ -135,102 +135,71 @@ test('the stack lists review-changes read only, with its review group and no pla
   for (const name of GROUP) assert.match(agent(name), /\npaths: \[\n/, name);
 });
 
-test('the session runs screens and passes its lines to the acceptance reviewer, which sorts ' +
-  'each as blocking', () => {
+test('the session runs screens and passes only the line of the files that the script did not ' +
+  'check: a screen file that the script finds is no finding of the acceptance reviewer', () => {
   const reviewers = section(WORKFLOW, 'The reviewers');
   // The script finds the screen files before panel starts the reviewers.
   inOrder(reviewers, 'Write those paths, one per line, to `<folder>/.notes/changed-files.txt`',
     '2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <paths>`.',
-    'With 0 or 1, keep each line that starts with `needs a demo criterion for a screen ' +
-    'change: ` or `Check the review for screen changes: `, and pass those lines, unchanged, ' +
-    'to `acceptance-reviewer` after the path of the input file',
+    'With 0 or 1, keep the line that starts with `Check the review for screen changes: `, and ' +
+    'pass it, unchanged, to `acceptance-reviewer` after the path of the input file',
+    'Pass no line `needs a demo criterion for a screen change: `: `implement-changes` gives ' +
+    'each screen file that no demo criterion covers to the developer, so it is no finding.',
     // screens exits 0 to 3, or 1 with no line when Node cannot load the checks script.
-    'With 2 or 3, end as "Failures" lists for the checks script. With 1 and no such line, end ' +
+    'With 2 or 3, end as "Failures" lists for the checks script. With 1 and neither line, end ' +
     'as "Points" lists, with "The run stopped at the check of the screen changes, because its ' +
     'format checks could not load."',
     '3. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`');
   assert.equal(WORKFLOW.match(/checks\.cjs screens/g).length, 1);
   const checking = skill('checking-acceptance');
   const steps = section(checking, 'Review of the acceptance');
-  inOrder(steps, '7. Screen changes with no demo criterion.',
-    '- A line that starts with `needs a demo criterion for a screen change: `: the path after ' +
-    'the colon is a screen file of the change that no demo criterion covers. The script ' +
-    'found that file: write its finding, and do not judge it from the diff.',
-    '- A line that starts with `Check the review for screen changes: `',
-    '- With no line `Check the review for screen changes: `, judge no file from the diff for ' +
-    'a new finding of this step.',
+  inOrder(steps, '7. Screen changes with no demo criterion. A screen file that `checks.cjs ' +
+    'screens` finds is no finding: `implement-changes` runs that script on the whole change ' +
+    'before the review.',
+    'the session of `review-changes` copies its line that starts with `Check the review for ' +
+    'screen changes: ` into your prompt, after the path of the input file. That line is the ' +
+    'one thing that you read from your prompt besides that path',
+    'With no line `Check the review for screen changes: `, judge no file from the diff for a ' +
+    'new finding of this step.',
     '8. A change that meets every criterion and builds every deliverable, with no finding of ' +
     'step 7, gets an empty `findings` list.');
+  // No rule of the reviewer copies a line of the script into a finding.
+  assert.doesNotMatch(oneLine(checking), /A line that starts with `needs a demo criterion/);
+  assert.doesNotMatch(oneLine(checking), /printed "needs a demo criterion/);
+  assert.doesNotMatch(oneLine(section(checking, 'Check list')), /needs a demo criterion/);
   const sorted = section(checking, 'Blocking in this area');
   const [blocking, rest] = oneLine(sorted).split('- `non-blocking`: ');
   says(blocking, '- `blocking`: a screen file of step 7, one finding per file, with its path ' +
     'as `file`.');
   assert.doesNotMatch(rest, /step 7/);
-  // The script found the file, so the finding is no judgement alone, and its proof has a
-  // form that a blocking finding may have.
-  says(blocking, 'For a line `needs a demo criterion for a screen change: `, the script found ' +
-    'the file, not your judgement, so the proof is a `failing check`: "failing check: ' +
-    '`checks.cjs screens` printed "needs a demo criterion for a screen change: <path>" for the ' +
-    'paths of the change."');
-  says(blocking, 'Its source is the line of your prompt, not `output_tail`.');
-  // Only a review session ran screens: a session of qory.review gets no line by design, and
-  // closes no earlier finding of the step.
-  says(steps, 'With a line `needs a demo criterion for a screen change: ` for its `file`, ' +
-    'repeat it.');
+  // An earlier finding of the script closes; a judged one is judged again in a review
+  // session, and a session of qory.review gets no line, so it stays open.
+  says(steps, 'Close as `dismissed` an earlier finding of this step whose proof is a `failing ' +
+    'check`: the script found its file.');
   says(steps, 'In a review session, where the input file has `qory.review_session` and no ' +
-    '`qory.review`, with no such line for its `file`:');
-  // A judged finding is judged again, also when a later change has a path that a rule
-  // matches and screens prints no line; only a finding of the script closes with no line.
-  says(steps, '- When you judge its `file` after the line `Check the review for screen ' +
-    'changes: `, or with a `failing input` proof, judge its `file` from the diff again, and ' +
-    'repeat it or close it as `fixed`. - Else, with a `failing check` proof, close it as ' +
-    '`fixed`.');
-  says(steps, 'Judge from the diff only the `file` of an earlier finding of this step whose ' +
-    'proof is a `failing input`.');
-  says(steps, 'In a session that qory starts for this review alone, you get no lines, so ' +
-    'neither repeat nor close an earlier finding of this step: it stays open.');
+    '`qory.review`, judge the `file` of each other earlier finding of this step from the diff ' +
+    'again, and repeat it or close it as `fixed`.');
+  says(steps, 'In a session that qory starts for this review alone, you get no line, so ' +
+    'neither repeat nor close such a finding: it stays open.');
   // The check list agrees with step 7 on such a finding.
-  says(section(checking, 'Check list'), 'The one exception is a finding of step 7 in a ' +
-    'session that qory starts for this review alone: it stays open, as step 7 lists.');
+  says(section(checking, 'Check list'), 'The one exception is a finding of step 7 with a ' +
+    '`failing input` proof in a session that qory starts for this review alone: it stays ' +
+    'open, as step 7 lists.');
   says(section(checking, 'Earlier findings'), 'repeat or close each of them by its id, ' +
     'except a finding of step 7 that stays open as that step lists.');
   const judging = skill('judging-findings');
-  says(judging, 'the session passes none, except the lines that step 7 of ' +
+  says(judging, 'the session passes none, except the line that step 7 of ' +
     '`checking-acceptance` lists for the review of the acceptance.');
-  says(judging, 'The one exception is the `failing check` of step 7 of `checking-acceptance`, ' +
-    'which cites a line of the prompt.');
-  says(steps, 'The session of `review-changes` copies lines of `checks.cjs screens` into your ' +
-    'prompt, after the path of the input file. These lines are the one thing that you read ' +
-    'from your prompt besides that path');
+  assert.doesNotMatch(oneLine(judging), /cites a line of the prompt/);
   says(blocking, 'The `point` is "The change alters a screen that the acceptance criteria plan ' +
     'no demo for: <path>."');
   says(blocking, 'The `fix` is "Either a member adds a demo of the screen in <path> to the ' +
     'acceptance criteria, or the change to <path> is undone."');
   says(blocking, 'the writer of the fix changes no file and reports `Blocked: needs a demo ' +
     'criterion for a screen change: <path>`.');
-  says(section(checking, 'Check list'), 'Each line of your prompt that starts with `needs a ' +
-    'demo criterion for a screen change: ` has a `blocking` finding');
   says(agent('acceptance-reviewer'), 'The prompt contains the path of the input file and, in ' +
-    'a review session, the lines of `checks.cjs screens` that step 7 of ' +
+    'a review session, the line of `checks.cjs screens` that step 7 of ' +
     '`checking-acceptance` lists.');
-  // A report with such a finding passes the check of the round.
-  const w = work(CLEAN);
-  const file = 'src/pages/list.cjs';
-  const line = `needs a demo criterion for a screen change: ${file}`;
-  report(w, 'code-reviewer', []);
-  report(w, 'test-reviewer', []);
-  report(w, 'acceptance-reviewer', [{ severity: 'blocking', quote: line,
-    problem: 'The change alters the list of exports, and no criterion plans a demo of it.',
-    fix: `Either a member adds a demo of the screen in ${file} to the acceptance criteria, ` +
-      `or the change to ${file} is undone.`,
-    proof: `failing check: \`checks.cjs screens\` printed "${line}" for the paths of the change.`,
-    point: `The change alters a screen that the acceptance criteria plan no demo for: ${file}.`,
-    file }]);
-  const round = session(w)('findings', 'round', w.reports, '--reviewers', REVIEWERS.join(','),
-    '--suite', w.suite);
-  assert.equal(round.status, 1, round.out + round.err);
-  assert.ok(round.out.includes(`plan no demo for: ${file}.`), round.out);
-  assert.doesNotMatch(round.out, /wrote no valid report|has a proof/);
 });
 
 test('each reviewer reads qory.review, or qory.review_session in a review session', () => {
@@ -911,9 +880,8 @@ test('screens runs in a review session: an empty working folder, no .git and no 
 });
 
 // passedLines returns the lines of screens that step 2 of the skill passes to acceptance-reviewer.
-const PASSED = ['needs a demo criterion for a screen change: ',
-  'Check the review for screen changes: '];
-const passedLines = (lines) => lines.filter((line) => PASSED.some((one) => line.startsWith(one)));
+const PASSED = 'Check the review for screen changes: ';
+const passedLines = (lines) => lines.filter((line) => line.startsWith(PASSED));
 
 test('with no rules that find screens, or a file that no rule matches, the session passes the ' +
   'line of screens and the acceptance reviewer judges the change from the diff', () => {
@@ -934,39 +902,39 @@ test('with no rules that find screens, or a file that no rule matches, the sessi
   assert.equal(known.status, 0, known.out + known.err);
   assert.deepEqual(passedLines(known.lines), []);
   // A file that no rule matches, beside a file that a rule matches: the session passes the
-  // line that lists it, beside the line of a screen file.
+  // line that lists it, and not the line of the screen file, which is no finding.
   const mixed = screens(screenWork('Tests', ['docs/guide.md', 'src/pages/list.cjs']));
   assert.equal(mixed.status, 1, mixed.out + mixed.err);
-  assert.deepEqual(passedLines(mixed.lines), ['needs a demo criterion for a screen change: ' +
-    'src/pages/list.cjs', 'Check the review for screen changes: no screen rule matches 1 of 2 ' +
-    'changed files: docs/guide.md.']);
+  assert.equal(mixed.lines[0], 'needs a demo criterion for a screen change: src/pages/list.cjs');
+  assert.deepEqual(passedLines(mixed.lines), ['Check the review for screen changes: no screen ' +
+    'rule matches 1 of 2 changed files: docs/guide.md.']);
 
   const reviewers = section(WORKFLOW, 'The reviewers');
   says(reviewers, 'When no module has rules that find screens, or no rule matches any path of ' +
-    'the change, it prints one line that starts with `Check the review for screen changes: ` ' +
-    'instead: the script checked no file, so the reviewer judges the change from the diff.');
+    'the change, it prints one line that starts with `Check the review for screen changes: `: ' +
+    'the script checked no file, so the reviewer judges the change from the diff.');
   says(reviewers, 'When a rule matches some paths of the change and no rule matches others, it ' +
     'also prints such a line, which lists those others: the reviewer judges them from the diff.');
   assert.doesNotMatch(oneLine(reviewers), /changes nothing in the review/);
   const checking = skill('checking-acceptance');
   const steps = section(checking, 'Review of the acceptance');
-  says(steps, '- A line that starts with `Check the review for screen changes: `: the script ' +
-    'did not check some files of the change. Judge those files from the diff: - When the line ' +
+  says(steps, 'When the script did not check some files of the change, the session of ' +
+    '`review-changes` copies its line that starts with `Check the review for screen changes: ` ' +
+    'into your prompt, after the path of the input file.');
+  says(steps, 'With that line, judge those files from the diff: - When the line ' +
     'lists paths after "changed files: ", no rule matches those paths, though a rule matches ' +
     'other files of the change: judge each path that it lists. When the line ends with ", and ' +
-    '<n> more.", it lists only the first 20: judge each file of the change that no line of your ' +
-    'prompt has. - Else no module has rules that find screens, or no rule matches any path of ' +
+    '<n> more.", it lists only the first 20: judge each file of the change. ' +
+    '- Else no module has rules that find screens, or no rule matches any path of ' +
     'the change, so the script checked no file: judge each file of the change. When no live ' +
     'criterion has a `check` that starts with `Demo: `, find each file that you judge whose ' +
     'lines change what a person sees on a screen of the product, such as a text, a field or a ' +
     'button. Judge by the lines of the diff, not by the name or the kind of the file.');
-  says(steps, '- When you judge its `file` after the line `Check the review for screen ' +
-    'changes: `, or with a `failing input` proof, judge its `file` from the diff again');
+  says(steps, 'judge the `file` of each other earlier finding of this step from the diff again');
   // A judged finding is blocking with a failing input, never judgement alone.
   const [blocking] = oneLine(section(checking, 'Blocking in this area'))
     .split('- `non-blocking`: ');
-  says(blocking, '- For a file that you judge after the line `Check the review for screen ' +
-    'changes: `, the proof is a `failing input`: the path, the lines of the diff that change ' +
+  says(blocking, 'The proof is a `failing input`: the path, the lines of the diff that change ' +
     'what a person sees, and the version of the acceptance criteria, in which no live ' +
     'criterion has a `check` that starts with `Demo: `.');
   says(section(checking, 'Check list'), 'With the line `Check the review for screen changes: ` ' +

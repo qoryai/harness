@@ -80,7 +80,9 @@ Load each skill when its step comes, and no other:
 You get the paths of the input file, the artifact folder and the build plan, the run's
 number, the notes, the line "Further repositories: yes" or "no", the step's id, and the row
 of the deliverable or the finding to fix. At a later start of the step, you also get the
-lines of each red check and your last report. Read what the pull wrote, never the memory of
+lines of each red check and your last report. At the end of implement-changes, you may get
+lines `needs a demo criterion for a screen change: <path>` of `screens` in place of a step's
+id and row: stop as "Stop conditions" lists. Read what the pull wrote, never the memory of
 an earlier session. A refused tool call stays refused. Read through no link, and fetch no
 web page.
 
@@ -121,8 +123,9 @@ write `Pages: none`.
 - In a step `fix:<id>`, if the finding to fix is a screen change that the acceptance
   criteria plan no demo for, change no file, and report
   `Blocked: needs a demo criterion for a screen change: <path>`, with the `file` of the
-  finding as `<path>`. Only a member adds the criterion or decides that the change to the
-  screen is undone.
+  finding as `<path>`. When you get lines of `screens` in place of a step, change no file,
+  and report that line for the path of each. Only a member adds the criterion or decides
+  that the change to the screen is undone.
 - In make-a-small-change, if a point of feedback asks for more than the kind of the first
   line of `## Track`, change no file, and report
   `Blocked: the note asks for more than the Fast track: <what the note asks for>`.

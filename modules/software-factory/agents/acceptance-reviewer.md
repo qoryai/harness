@@ -64,7 +64,7 @@ Load each skill when its step comes, and no other:
   `broken rule` proof quotes. A finding on one of these rules is `non-blocking`, unless the
   finding also breaks a criterion.
 
-The prompt contains the path of the input file and, in a review session, the lines of
+The prompt contains the path of the input file and, in a review session, the line of
 `checks.cjs screens` that step 7 of `checking-acceptance` lists. Read the values of the review, as
 `judging-findings` lists, and `qory.start_artifacts`. You get no summary from another
 session. You fetch no web page. A refused tool call stays refused. Read through no link.

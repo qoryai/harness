@@ -1773,7 +1773,7 @@ test('each change to the build plan has 3 starts of the plan reviewer, named by 
 // screensOf returns a call of `checks.cjs screens` in the session of w, from a harness home with
 // the modules of this repository and example-web, whose surface rules make each .tsx file under
 // app/ or tests/ a screen. The call takes the file of paths and the id of the step, as step 2.4
-// of "A step" runs it.
+// of "A step" runs it, or null for no id, as "The screen files of the change" runs it.
 function screensOf(w, call) {
   const home = fresh('home');
   fs.mkdirSync(path.join(home, 'modules', 'example-web'), { recursive: true });
@@ -1786,7 +1786,8 @@ function screensOf(w, call) {
   return (file, step = 'deliverable:d-1') => {
     let out = '';
     const first = watch();
-    const status = main(['screens', step, '--inputs', w.inputs, '--files', file], {
+    const status = main(['screens', ...(step ? [step] : []), '--inputs', w.inputs, '--files',
+      file], {
       cwd: w.repo, artifacts: [w.artifacts], env: call.env,
       plugin: path.join(home, 'modules', 'core'), qory: w.qory,
       out: { write: (text) => { out += text; } }, err: { write: () => {} },
@@ -1920,7 +1921,8 @@ test('a screen file inside the Files: the step goes on, and the end is the quest
     '<id>` judges the step, which `screens <id>` reads too. Keep the path for "The end", and ' +
     'go on with the step: it can end done, and the later steps run.');
   contains(section(WORKFLOW, 'The end'), 'When a step kept a screen file inside the Files, as ' +
-    '"A screen file with no demo" lists, do "The submission". When no case of it ends the run, ' +
+    '"A screen file with no demo" or "The screen files of the change" lists, do "The ' +
+    'submission". When no case of it ends the run, ' +
     'ask as "A screen change with no demo" of `running-a-software-workflow` lists, with each ' +
     'such path, in place of the rest of this section.');
   const w = work();
@@ -2114,6 +2116,76 @@ test('a step that undoes a screen change, as a member asked, ends in one round',
     DEVELOPER).status, 0);
   assert.equal(git(w.repo, w.env, 'diff', '--name-only', cut, 'HEAD', '--', 'tests/old.tsx',
     'tests/view.tsx'), '');
+});
+
+test('the end checks the whole change with screens and gives each line to the developer', () => {
+  const whole = section(WORKFLOW, 'The screen files of the change');
+  // The check of the whole change runs before the submission, with no step id, from the
+  // commit where the work branch starts, as the review reads the change.
+  inOrder(section(WORKFLOW, 'The end'), 'First do "The screen files of the change".',
+    'do "The submission"');
+  contains(whole, 'as step 2.4 of "A step" writes them, with `qory.branch_base.commit` of the ' +
+    'input file as `<base>`: the commit where the work branch starts. When the input file has ' +
+    'no such commit, skip this section.');
+  contains(whole, 'Run `<skill folder>/checks.cjs screens --inputs <inputs> --files ' +
+    '<folder>/.notes/change-files.txt`, with no step id: it judges each path by the Files of ' +
+    'every deliverable, as for the review.');
+  contains(whole, 'start the developer once, with the input file\'s path, the artifact folder, ' +
+    'the line "Working folder: read", the path of the build plan, the run\'s number, the notes, ' +
+    'the "Further repositories" line and those lines, quoted. It changes no file');
+  contains(whole, 'Keep the path of each of those lines for "The end", as a path that a step ' +
+    'kept inside the Files, also when the report has no line `Blocked: needs a demo criterion ' +
+    'for a screen change: <path>` for it: the script found the file.');
+  contains(section(agent('software-developer'), 'Stop conditions'), 'When you get lines of ' +
+    '`screens` in place of a step, change no file, and report that line for the path of each.');
+  contains(whole, 'Its last word is `blocked`, and that ends no run here: only a start that ' +
+    'fails, or a report that still fails its check after two fixes, ends as "Failures" lists.');
+  const w = work();
+  const cut = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  withBase(w, cut);
+  const call = session(w);
+  const screens = screensOf(w, call);
+  lockFirst(w, call);
+  assert.equal(call('resume').status, 0);
+  const id = 'deliverable:d-1';
+  assert.equal(call('step', 'begin', id, 'implement-changes', '--inputs', w.inputs,
+    ...stepFiles(w)).status, 0);
+  // tests/view.tsx is below `tests/`, a Files cell of d-1, and ac-2 is checked by Demo:, so
+  // the step covers it and ends done.
+  writeFile(w, 'src/orders.cjs', LINES);
+  writeFile(w, 'tests/view.tsx', 'export default function View() { return null; }\n');
+  assert.equal(screens(stepPaths(w).file).status, 0);
+  assert.equal(call('freeze', id, '--inputs', w.inputs).status, 0);
+  const built = report(w, 'software-developer', writerReport(['src/orders.cjs',
+    'tests/view.tsx'], 'The export writes one line per order.'));
+  assert.equal(call('report', 'software-developer', built).status, 0);
+  assert.equal(call('step', 'end', id, 'done', '--report', built, '--attempt', DEVELOPER)
+    .status, 0);
+  // The paths of the whole change, by the commands of step 2.4 from the cut.
+  const commands = [...oneLine(section(WORKFLOW, 'A step'))
+    .matchAll(/`(git -c core\.quotePath=false [^`]+)`/g)].map((one) => one[1]);
+  const file = path.join(w.artifacts, '.notes', 'change-files.txt');
+  fs.writeFileSync(file, commands.flatMap((command) => shell(w, command.replace('<base>', cut))
+    .stdout.split('\n').filter(Boolean)).map((one) => `${one}\n`).join(''));
+  // The lock of lockFirst committed its check file after the cut too.
+  assert.deepEqual(read(file).split('\n').filter(Boolean).sort(),
+    ['src/orders.cjs', 'tests/lines.check.cjs', 'tests/view.tsx']);
+  // With the live Demo: of ac-2, the whole change passes.
+  const passed = screens(file, null);
+  assert.equal(passed.status, 0, passed.lines.join('\n'));
+  // A newer version of the criteria checks ac-2 by Tests: the change keeps a screen file that
+  // no demo criterion covers, and the line goes to the developer.
+  const criteria = path.join(w.artifacts, 'acceptance-criteria/main/v1/acceptance-criteria.json');
+  fs.writeFileSync(criteria, read(criteria).replace('"Demo: The header"', '"Tests"'));
+  const found = screens(file, null);
+  assert.equal(found.status, 1, found.lines.join('\n'));
+  assert.deepEqual(found.lines.slice(0, 1), [screenLine('tests/view.tsx')]);
+  // The developer's report, with no step, has the line of the path and passes its check.
+  const blocked = report(w, 'software-developer', writerReport([], 'No file changed: only a ' +
+    'member adds a demo criterion.', 'Blocked: needs a demo criterion for a screen change: ' +
+    'tests/view.tsx\nLeft out: none').replace(/\ndone\n$/, '\nblocked\n'));
+  const checked = call('report', 'software-developer', blocked);
+  assert.equal(checked.status, 0, checked.out);
 });
 
 test('a writer\'s line on a screen file or on a criterion ends the step failed and asks', () => {

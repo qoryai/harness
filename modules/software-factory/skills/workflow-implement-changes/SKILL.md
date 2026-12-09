@@ -408,6 +408,32 @@ criterion for a screen change: `, or the path of the writer's "Blocked:" line.
 - **The writer's line** `Blocked: needs a demo criterion for a screen change: <path>`: the
   writer changed no file. Do steps 2 and 3 of "Outside the Files".
 
+## The screen files of the change
+
+A screen file that `screens` finds is no finding of the review. So before "The submission"
+at "The end", check the whole change as `review-changes` runs `screens`, and give each such
+file to the developer.
+
+1. Write the paths of the change to `<folder>/.notes/change-files.txt`, as step 2.4 of "A
+   step" writes them, with `qory.branch_base.commit` of the input file as `<base>`: the
+   commit where the work branch starts. When the input file has no such commit, skip this
+   section. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files
+   <folder>/.notes/change-files.txt`, with no step id: it judges each path by the Files of
+   every deliverable, as for the review. With 0, skip the rest of this section. With 2 or
+   3, end as "Failures" of `running-a-workflow` lists for the checks script.
+2. With 1, take each line that starts with `needs a demo criterion for a screen change: `
+   and has a path that no step kept inside the Files. With none, skip the rest of this
+   section. Run `notes <agent>`, and start the developer once, with the input file's path,
+   the artifact folder, the line "Working folder: read", the path of the build plan, the
+   run's number, the notes, the "Further repositories" line and those lines, quoted. It
+   changes no file: only a member adds a demo criterion or decides that the change is
+   undone. Check its report as "Check each report" of `running-a-workflow` lists. Its last
+   word is `blocked`, and that ends no run here: only a start that fails, or a report that
+   still fails its check after two fixes, ends as "Failures" lists.
+3. Keep the path of each of those lines for "The end", as a path that a step kept inside the
+   Files, also when the report has no line `Blocked: needs a demo criterion for a screen
+   change: <path>` for it: the script found the file.
+
 ## A criterion that a writer cannot meet
 
 A developer or the debugger reports `Blocked: needs a change to criterion <ac-N>: <the
@@ -491,8 +517,9 @@ and qory's submit step stops on a submission with no commit; skip it by
 
 ## The end
 
-When a step kept a screen file inside the Files, as "A screen file with no demo" lists, do
-"The submission". When no case of it ends the run, ask as "A screen change with no demo" of
+First do "The screen files of the change". When a step kept a screen file inside the Files,
+as "A screen file with no demo" or "The screen files of the change" lists, do "The
+submission". When no case of it ends the run, ask as "A screen change with no demo" of
 `running-a-software-workflow` lists, with each such path, in place of the rest of this
 section.
 
