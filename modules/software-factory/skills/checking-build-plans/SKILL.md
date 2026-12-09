@@ -39,10 +39,19 @@ document" of `reviewing-drafts`, with its parts, pictures and word limit. The re
    Files with that report and with the code of the files that it lists. A path or a row
    that the blocked step does not need is a finding.
 5. The Files rule: each Check path of a test file is also in the Files of the same row,
-   and so is the folder of the helpers and fixtures that tests there use, when the report
-   shows some. A missing path is a finding marked `writer`, `no direction` and `no break`.
-   The scope check before the push refuses a locked check or a support file of a check that
-   no Files cell lists.
+   and so is a folder for the new helpers and fixtures of the check, when the report shows
+   that tests there use some: the narrowest folder, at or below the first folder of the Check
+   path, that holds no file of the start commit that a check uses; a new folder fits, such as
+   `tests/support/` when it is new, never `tests/`. A folder cell covers every file in it,
+   existing and new, and the acceptance lock holds each other file of the start commit that
+   a check uses. A missing path is a finding marked `writer`, `no direction` and `no break`.
+   So is a folder cell wider than the Change of its step needs, other than that helper
+   folder, such as `tests/` when the step changes only files in `tests/support/`. So is
+   a folder cell with a file cell of any row below it, other than a Check path, when the
+   check writer may need to add files there, such as `tests/` with `tests/mocks/orders.ts`:
+   the scope check gives the check writer no such folder, and `tests/support/` fits. The
+   scope check before the push refuses a locked check or a support file of a check that no
+   Files cell lists.
 6. Each command is one that the explorer's report or a file shows. Read the file and line of
    each `found:` Source: a command that the line does not state, or one that no source
    shows, is a finding. A `targeted` row has no `#`, `;` or `&&`, Test files that match the
@@ -82,8 +91,9 @@ table; and the characters of the text. Judge the rest of the check list.
 - Each Change is one sentence in plain words, with no id and no path. It may say "new file"
   for a file that the change creates.
 - Each Criteria cell quotes the criterion's first sentence, and no cell has an id alone.
-- Each Check path of a test file is in the Files of its row, and the folder of the helpers
-  of its tests is too, as the Files rule lists.
+- Each Check path of a test file is in the Files of its row, and so is a folder for the new
+  helpers of its check, with no file cell below it other than a Check path, as the Files
+  rule lists.
 - Each command and each Source comes from the explorer's report or from a file that you
   read.
 - The `serve` row and the `App address:` line go together.

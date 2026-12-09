@@ -380,7 +380,7 @@ The order list gets an export, in three changes.
 
 | Id | Change | Criteria | Files | Check |
 |---|---|---|---|---|
-| d-1 | Write one line per order. | ${Q1} | \`src/orders.cjs\`, \`tests/\` | ${L} |
+| d-1 | Write one line per order. | ${Q1} | \`src/orders.cjs\`, \`tests/fixtures/\`, ${L} | ${L} |
 | d-2 | Start the export with a header line. | ${Q2} | \`src/orders.cjs\`, ${H} | ${H} |
 | d-3 | Describe the export. | ${Q1} | \`docs/export.md\` | n/a |
 
@@ -497,6 +497,8 @@ exit 9
   };
   delete w.env.QORY_SESSION;
   git(w.repo, w.env, 'init', '-q');
+  // The helper is outside tests/fixtures/, the folder cell of d-1, and no Files cell names it,
+  // so the lock holds it.
   const files = { 'README.md': 'The shop.\n', '.gitignore': 'reports/\n',
     'check-runner.cjs': RUNNER, 'src/orders.cjs': ORDERS, 'tests/helpers/orders.cjs': HELPER };
   for (const [name, text] of Object.entries(files)) {
@@ -853,6 +855,37 @@ function offBase(w) {
   fs.copyFileSync(w.inputs, path.join(w.home, 'inputs.json'));
 }
 
+// storeLedger stores the build ledger with steps, each [id, kind, state] at the start commit of
+// w, as the version 1 that resume pulls: a done row has the start commit as its commit.
+function storeLedger(w, steps) {
+  const rows = steps.map(([id, kind, state]) => ({ id, pass: 1, kind, workflow: 'example',
+    inputs: 'a'.repeat(64), state, base: w.start, ...(state === 'done' ? { commit: w.start } : {}),
+    attempts: [], replays: 0, started_at: T, ended_at: T }));
+  version(w.store, 'build-ledger', 1, 'build-ledger.json', JSON.stringify({ steps: rows,
+    escalations: [] }));
+  listVersion(path.join(w.store, 'index.json'), 'build-ledger', 1, 'run-0',
+    path.join(w.store, 'build-ledger/main/v1/build-ledger.json'));
+}
+
+test('off the base with no step of Build in the build ledger, the writer runs each check', () => {
+  // Catches: a later attempt whose start commit holds only the changes that a failed step
+  // checks left, taken for Build's commits, so that no check fails before the change.
+  const w = work();
+  offBase(w);
+  storeLedger(w, [['plan', 'plan', 'done'], ['checks', 'checks', 'failed']]);
+  const call = session(w);
+  begin(w, call, 2);
+  const items = writeChecks(w, call);
+  const writer = report(w, 'acceptance-check-writer-1',
+    writerReport(items, ['tests/lines.check.cjs', 'tests/header.check.cjs']));
+  assert.equal(call('report', 'acceptance-check-writer', writer).status, 0);
+  const { locked } = lockChecks(w, call);
+  assert.equal(locked.status, 0, locked.out);
+  assert.deepEqual(newest(w, 'acceptance-lock', 'acceptance-lock.json').checks
+    .map((one) => [one.criterion, one.not_run, one.failed_with]),
+  [['ac-1', undefined, 1], ['ac-2', undefined, 1]]);
+});
+
 test('with Build\'s commits in the checkout, the writer runs no check and locks not_run', () => {
   // Catches: a check that runs code of Build's commits before the lock exists, and a lock or a
   // push check that takes only failed_with.
@@ -863,14 +896,20 @@ test('with Build\'s commits in the checkout, the writer runs no check and locks 
     'its first line is "Run no check on this checkout: Verify runs the locked checks first.", ' +
     'go to "The end"');
   const writing = oneLine(section(read(SOFTWARE, 'skills/writing-acceptance-checks/SKILL.md'),
-    'When the checkout has Build\'s commits'));
+    'When the checkout can have Build\'s commits'));
   says(writing, 'draft its entry with `"not_run": "branch-commits"` in place of `failed_with`');
   says(oneLine(agent('acceptance-check-writer')), '- <ac-N>: <path>; command: <command>; not ' +
-    'run: Build\'s commits present');
+    'run: Build\'s commits possible');
+  // A later start of the writer is told to run none, once a report shows the stop.
+  says(step, 'give each later start of the writer in this run the line "Run no check: the ' +
+    'checkout can have Build\'s commits."');
+  says(oneLine(agent('acceptance-check-writer')), 'or your start has the line "Run no check: ' +
+    'the checkout can have Build\'s commits.", you run no check');
   says(oneLine(CHECKING), 'A missing record and no failure on the start commit are no finding ' +
     'for such an entry.');
   const w = work();
   offBase(w);
+  storeLedger(w, [['plan', 'plan', 'done'], ['deliverable:d-1', 'deliverable', 'done']]);
   const call = session(w);
   begin(w, call);
   const items = [];
@@ -887,7 +926,7 @@ test('with Build\'s commits in the checkout, the writer runs no check and locks 
     entries.push({ criterion, path: file, command: `node check-runner.cjs ${file}`,
       not_run: 'branch-commits' });
     items.push(`- ${criterion}: ${file}; command: node check-runner.cjs ${file}; not run: ` +
-      'Build\'s commits present');
+      'Build\'s commits possible');
   }
   assert.ok(!fs.existsSync(path.join(w.artifacts, '.reports/runs')), 'a check ran');
   fs.writeFileSync(path.join(w.artifacts, 'acceptance-lock.json'), JSON.stringify({
@@ -1495,10 +1534,37 @@ const CHECKING = skill('checking-acceptance-checks');
 
 test('check-reviewer refuses a command or check that uses a file outside the lock', () => {
   const text = oneLine(section(CHECKING, 'Review of the checks'));
-  says(text, 'A file of the repository whose only use is the tests, such as a helper, a ' +
-    'fixture, a setup file or a config of the test runner, that the command runs or a check ' +
-    'imports, and that the draft lists neither as a check nor under `support`, is a finding ' +
-    'marked `writer`, `no direction` and `break`');
+  says(text, 'Another file of the repository whose only use is the tests, such as a helper, ' +
+    'a fixture or a setup file, that the command runs or a check imports, and that the draft ' +
+    'lists neither as a check nor under `support`, is a finding marked `writer`, ' +
+    '`no direction` and `break`');
+  // The reviewer and the writer leave out of the lock what lock refuses: a file of the start
+  // commit that is a file of a test tool or that a Files cell names or holds.
+  says(text, 'The lock leaves free each file of the start commit that is a file of a test ' +
+    'tool, such as a config of the test runner, a dependency list or a lockfile, or that a ' +
+    'Files cell of the build plan names or holds as a folder.');
+  says(text, 'A `support` entry that is a file of a test tool of the start commit, and that ' +
+    'the newest lock does not hold, is a finding marked `writer`, `no direction` and `break`: ' +
+    '`lock` refuses it. This holds also when a note or a line that starts with "Fix first:" ' +
+    'asks to lock it.');
+  // Catches: a reviewer that flags a helper that an earlier writer left in a folder cell,
+  // which lock asks the writer to add, so that the writer and the reviewer loop.
+  says(text, 'A `support` entry that a Files cell names or holds is no finding: `lock` refuses ' +
+    'it unless an earlier writer left it, and asks for such a file.');
+  says(oneLine(CHECKING), '`support` has no file of a test tool that the lock leaves free, ' +
+    'unless the newest lock holds it.');
+  const support = oneLine(section(skill('writing-acceptance-checks'), 'The support files'));
+  says(support, 'List under `support` each one that you add, also in a folder cell, and each ' +
+    'one of the start commit that no Files cell of the build plan names or holds');
+  says(support, '`lock` refuses a support file of either kind, unless the newest lock holds it.');
+  // Catches: a writer that leaves out a helper that an earlier writer left, which lock asks for.
+  says(support, 'When lock names a file to add to support, add it.');
+  // A note that asks to lock a free file is not applied: lock refuses it, so a round would loop.
+  says(text, '10. A note or a line that starts with "Fix first:" that concerns the checks is ' +
+    'applied, except a request to lock a file that the lock leaves free, as rule 6 lists.');
+  says(oneLine(section(skill('writing-acceptance-checks'), 'Notes and review comments')),
+    'except a request to list under `support` a file that "The support files" leaves out: ' +
+    '`lock` refuses it.');
   says(text, 'a check whose command or whose files change the setup of the tests is a ' +
     'finding marked `writer`, `no direction` and `break`');
   // A finding marked break fails the push, so the run locks nothing.
@@ -1541,6 +1607,28 @@ test('a helper outside support changes unseen; under support, lock --verify find
       assert.equal(verify.status, 0, verify.out);
     }
   }
+});
+
+test('a file cell or a folder cell frees a helper of the start commit', () => {
+  // Catches: a folder cell that frees no helper of the start below it, so that the lock holds
+  // a helper that a step must change; and a narrower folder cell that frees it.
+  for (const [cell, line] of [['`tests/helpers/orders.cjs`', ['a Files cell of the build ' +
+    'plan names it.', 'have it as a file.']], ['`tests/helpers/`', ['a Files cell of the build ' +
+    'plan holds it.', 'have its folder "tests/helpers/".']]]) {
+    const w = work({ plan: PLAN.replace('`tests/fixtures/`, `tests/lines',
+      `\`tests/fixtures/\`, ${cell}, \`tests/lines`) });
+    const call = session(w);
+    writeChecks(w, call);
+    const { locked } = lockChecks(w, call);
+    assert.equal(locked.status, 1, locked.out);
+    assert.deepEqual(locked.lines.slice(0, 2), [`Remove support file 1 from ` +
+      `acceptance-lock.json: ${line[0]}`, '  "tests/helpers/orders.cjs" is on the start ' +
+      `commit, and the Files of "d-1" ${line[1]}`]);
+  }
+  // Under the folder cell tests/fixtures/ alone, the session test locks the helper
+  // (lock.support).
+  says(oneLine(section(skill('writing-acceptance-checks'), 'The support files')),
+    'a folder cell covers every file in it');
 });
 
 test('the writer gives each check a path that matches the Test files of a targeted row', () => {
@@ -1601,7 +1689,8 @@ test('scope checks takes the Files of the rows with a check, and refuses another
   assert.equal(refused.status, 1, refused.out);
   assert.equal(refused.lines[0], 'Undo the change to "docs/export.md", or end the step as ' +
     'failed: it is outside the scope.');
-  assert.equal(refused.lines[2], '  tests/lines.check.cjs, tests/, tests/header.check.cjs.');
+  assert.equal(refused.lines[2], '  tests/lines.check.cjs, tests/fixtures/, ' +
+    'tests/header.check.cjs.');
   const frozen = call('freeze', 'checks', '--inputs', w.inputs);
   assert.equal(frozen.status, 1, frozen.out);
   assert.equal(frozen.lines.at(-1), 'Froze nothing: 1 changed path is outside the files of ' +
@@ -1644,9 +1733,9 @@ test('scope checks takes a helper folder below the first folder of the Check pat
     'code under test';
   for (const text of [WORKFLOW, skill('writing-acceptance-checks'),
     skill('checking-acceptance-checks'), agent('acceptance-check-writer')]) says(text, rule);
-  // Check tests/lines.check.cjs, Files src/orders.cjs and tests/helpers/ only.
-  const plan = PLAN.replace('`src/orders.cjs`, `tests/` |',
-    '`src/orders.cjs`, `tests/helpers/` |');
+  // Check tests/lines.check.cjs, Files src/orders.cjs, tests/helpers/ and the Check path.
+  const plan = PLAN.replace('`src/orders.cjs`, `tests/fixtures/`,',
+    '`src/orders.cjs`, `tests/helpers/`,');
   assert.notEqual(plan, PLAN);
   const w = work({ plan });
   const call = session(w);
@@ -1663,23 +1752,23 @@ test('scope checks takes a helper folder below the first folder of the Check pat
     'failed: it is outside the scope.');
   assert.equal(call('freeze', 'checks', '--inputs', w.inputs).status, 1);
   // A folder outside the folder of the Check path is not in the scope.
-  const other = PLAN.replace('`src/orders.cjs`, `tests/` |',
-    '`src/orders.cjs`, `helpers/` |');
+  const other = PLAN.replace('`src/orders.cjs`, `tests/fixtures/`,',
+    '`src/orders.cjs`, `helpers/`,');
   const x = work({ plan: other });
   writeFile(x, 'tests/lines.check.cjs', CHECK_1);
   writeFile(x, 'helpers/h.js', 'module.exports = {};\n');
   assert.equal(session(x)('scope', 'checks', '--inputs', x.inputs).status, 1);
-  // A Check path with no folder adds no folder of the Files, though d-1 lists tests/.
-  const flat = PLAN.replace('`tests/` | `tests/lines.check.cjs` |',
-    '`tests/` | `lines.check.cjs` |');
+  // A Check path with no folder adds no folder of the Files, though d-1 lists tests/fixtures/.
+  const flat = PLAN.replace(`\`tests/fixtures/\`, ${L} | ${L} |`,
+    '`tests/fixtures/`, `lines.check.cjs` | `lines.check.cjs` |');
   assert.notEqual(flat, PLAN);
   const y = work({ plan: flat });
   writeFile(y, 'lines.check.cjs', CHECK_1);
   assert.equal(session(y)('scope', 'checks', '--inputs', y.inputs).status, 0);
-  writeFile(y, 'tests/helpers/n.js', 'module.exports = {};\n');
+  writeFile(y, 'tests/fixtures/n.js', 'module.exports = {};\n');
   const nofolder = session(y)('scope', 'checks', '--inputs', y.inputs);
   assert.equal(nofolder.status, 1, nofolder.out);
-  assert.equal(nofolder.lines[0], 'Undo the change to "tests/helpers/n.js", or end the step as ' +
+  assert.equal(nofolder.lines[0], 'Undo the change to "tests/fixtures/n.js", or end the step as ' +
     'failed: it is outside the scope.');
 });
 

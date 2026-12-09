@@ -1,6 +1,6 @@
 ---
 name: writing-acceptance-checks
-description: Load before you write the acceptance checks of a build. Contains where each check goes, what a check tests, its command, the run on the start commit and what counts as failing there, the checks that do not run when the checkout has Build's commits, the support files, the marks that no check has, and the draft of the acceptance lock.
+description: Load before you write the acceptance checks of a build. Contains where each check goes, what a check tests, its command, the run on the start commit and what counts as failing there, the checks that do not run when the checkout can have Build's commits, the support files, the marks that no check has, and the draft of the acceptance lock.
 ---
 
 # Writing acceptance checks
@@ -102,25 +102,41 @@ Give each such Bash call the timeout 3600000 ms, and run no other command in the
 - A failed test that passes when it runs alone makes the run green: make the check fail
   alone too.
 
-## When the checkout has Build's commits
+## When the checkout can have Build's commits
 
 When `run targeted` exits with 3 and its first line is "Write each check with "not_run":
-"branch-commits", and run none: Verify runs each check first.", run no check again. Write
-each check as the sections above list it, and draft its entry with
-`"not_run": "branch-commits"` in place of `failed_with`. In a later round the checkout can
-have Build's commits, so a run there would run code of the change before the lock exists;
-Verify runs the check first.
+"branch-commits", and run none: Verify runs each check first.", run no check again, and
+when your start has the line "Run no check: the checkout can have Build's commits.", run
+none. Write each check as the sections above list it, and draft its entry with
+`"not_run": "branch-commits"` in place of `failed_with`. In a later round, after a step of
+Build, the checkout can have Build's commits, so a run there would run code of the change
+before the lock exists; Verify runs the check first.
 
 ## The support files
 
 A support file is a file of the repository, other than a check, that the command runs or a
-check imports and whose only use is the tests: a helper, a fixture, a setup file, a config
-of the test runner, or a script that the command starts. List each one under `support`, a
-new one or one that exists. The lock keeps its SHA-256, so no later step can change it. Code
-under test is no support file: the build changes it. Verify runs each check a second time
-with each other file in the folder of a check or a support file put back as on its base
-commit: the lock's commit in the run's repository, and the start commit of a further
-repository. A file that the build adds or changes there, and that no Files cell names, is a
+check imports and whose only use is the tests: a helper, a fixture, a setup file, or a
+script that the command starts. List under `support` each one that you add, also in a
+folder cell, and each one of the start commit that no Files cell of the build plan names or
+holds: a folder cell covers every file in it. The lock keeps its SHA-256, so no later step
+can change it. Code under test is no support file: the build changes it.
+
+Leave two kinds of file of the start commit out of `support`, because the build may change
+them, and the tamper review of Verify reads their change:
+
+- A file of a test tool: a config of the test runner, a dependency list such as
+  `package.json`, or a lockfile such as `pnpm-lock.yaml`, whether or not a Files cell names
+  it. `test-tool-files.json` of `running-a-software-workflow` lists their names. A file of
+  the same kind for another tool is one too. A fixture that you add with such a name, such
+  as `tests/fixtures/app/package.json`, is a support file.
+- A file that a Files cell names or holds, such as `tests/mocks/orders.ts` when a Files cell
+  is `tests/mocks/orders.ts` or `tests/mocks/`.
+
+`lock` refuses a support file of either kind, unless the newest lock holds it. When lock
+names a file to add to support, add it. Verify runs each check a second time with each other
+file in the folder of a check or a support file put back as on its base commit: the lock's
+commit in the run's repository, and the start commit of a further repository. A file that
+the build adds or changes there, and that no Files cell names or holds as a folder, is a
 finding when it changes the result. The Files cells are those of the build-plan version that
 the lock records, so a file that a later plan names is put back too.
 
@@ -152,7 +168,7 @@ Write `acceptance-lock.json` at the top of the artifact folder, as JSON in this 
   locks them.
 - `checks`: one entry for each criterion planned as `Tests`, in the order of the criteria.
   `failed_with` is the exit of the last run of that check. A check that did not run, as
-  "When the checkout has Build's commits" lists, has `"not_run": "branch-commits"` and no
+  "When the checkout can have Build's commits" lists, has `"not_run": "branch-commits"` and no
   `failed_with`.
 - `support`: each support file. Leave `support` out when there is none.
 - Write no `sha256`, no `criterion_sha256`, no `/criteria/sha256` and no `repository`: the
@@ -188,5 +204,6 @@ about. A line that sets `/criteria/version` contains the version to write.
 
 ## Notes and review comments
 
-Apply each note and each line that starts with "Fix first:" that concerns the checks. A note
-that concerns only another output is no word on the checks.
+Apply each note and each line that starts with "Fix first:" that concerns the checks, except
+a request to list under `support` a file that "The support files" leaves out: `lock` refuses
+it. A note that concerns only another output is no word on the checks.

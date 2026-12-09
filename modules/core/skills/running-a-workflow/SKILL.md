@@ -156,10 +156,11 @@ your runtime. Its `fix` is "Ask an owner or admin of your organisation to choose
 that starts agents in Workspace settings > Model, then run another round."
 
 When the checks script exits with 2 or 3, cannot run or is refused, it checked nothing, so
-the run stops, except for `fixes`, as "Points to fix first" lists: push nothing more, and
-use "The run stopped at <the step>, because <the cause>." The step is the step of this
-skill that ran the script, in plain words, such as "the check of the proposal before its
-review". The cause is one of these:
+the run stops, except for `fixes`, as "Points to fix first" lists, and for an exit with 3
+whose first line another skill of your workflow names with the step to take after it: push
+nothing more, and use "The run stopped at <the step>, because <the cause>." The step is the
+step of this skill that ran the script, in plain words, such as "the check of the proposal
+before its review". The cause is one of these:
 
 - refused: "the settings of the run do not allow its format checks";
 - cannot run: "its format checks could not start: <the error, in one clause>";

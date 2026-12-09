@@ -1,6 +1,6 @@
 ---
 name: workflow-write-acceptance-checks
-description: "Orchestrate the acceptance checks of one ticket in a Build run, when a criterion is planned as Tests: start the acceptance check writer and the check reviewer, decide on each finding, commit the checks, lock them with acceptance-lock, and run each locked check on the start commit, where it must fail, unless the checkout has Build's commits. A locked check that does not fail in two runs ends with a question to a member. Use in a headless run of the workflow write-acceptance-checks."
+description: "Orchestrate the acceptance checks of one ticket in a Build run, when a criterion is planned as Tests: start the acceptance check writer and the check reviewer, decide on each finding, commit the checks, lock them with acceptance-lock, and run each locked check on the start commit, where it must fail, unless the checkout can have Build's commits. A locked check that does not fail in two runs ends with a question to a member. Use in a headless run of the workflow write-acceptance-checks."
 ---
 
 # Write acceptance checks
@@ -104,8 +104,11 @@ run whose input file has no `target`.
    of the artifact folder. When `run targeted` stops with the line "Write each check with
    "not_run": "branch-commits", and run none: Verify runs each check first.", the writer
    writes the checks and drafts each new one with `"not_run": "branch-commits"`, with no
-   run: in a later round the checkout can have Build's commits, and a run there would run
-   code of the change before the lock exists.
+   run: the build ledger has a step of Build, or the run cannot read the ledger, so the
+   checkout can have Build's commits, and a run there would run code of the change before
+   the lock exists. Once a writer's report has an item "not run: Build's commits possible",
+   give each later start of the writer in this run the line "Run no check: the checkout can
+   have Build's commits." in place of any line that asks it to run the checks.
 
    In change mode, give the writer only the criteria of "Checks to write:" and the check
    paths of their rows, and the lines "Changed:", "Added:", "Removed:" and "Checks to
@@ -184,11 +187,11 @@ checks added. This section runs only after a `lock` of this run stored the lock.
    passes.": the check ran, and a test of it failed. Every other result is wrong: a check
    that is green, and a check with any other finding, such as a missing tool or zero tests.
    When it exits with 3 and its first line is "Run no check on this checkout: Verify runs
-   the locked checks first.", go to "The end": the checkout has Build's commits, so no check
-   runs on it. When the last line starts with "Ran no locked check", no check ran, such as
-   for a locked file that differs from the lock: end as "Failures" lists, as for any other
-   exit with 3. End the same way after a line "Run locked again: <N> checks did not run,
-   because a locked file changed during the call."
+   the locked checks first.", go to "The end": the checkout can have Build's commits, so no
+   check runs on it. When the last line starts with "Ran no locked check", no check ran,
+   such as for a locked file that differs from the lock: end as "Failures" lists, as for
+   any other exit with 3. End the same way after a line "Run locked again: <N> checks did
+   not run, because a locked file changed during the call."
 2. With no wrong check, go to "The end". Otherwise run
    `<skill folder>/checks.cjs run locked <criterion>... --inputs <inputs>` once more, with
    the criterion of each wrong check. A check that is wrong in this second run too was
