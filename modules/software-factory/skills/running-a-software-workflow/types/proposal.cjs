@@ -10,11 +10,12 @@ module.exports = (lib) => {
     address, appAddress, areaOf, BadQuestions, blank, brief, characters, codeSpans, commandsTable,
     bareId, DESTINATION_ID,
     factoryExtensions,
-    firstFilled, folderRef, headingLevel, headings, INLINE, isObject, isRow, jsonKind,
-    lines, markdownText, Missing, parseJson, paths, personRun, pictures, plainRef, plural, points,
+    cells, firstFilled, folderRef, headingLevel, headings, INLINE, isObject, isRow, jsonKind,
+    lexists, lines, markdownText, Missing, parseJson, paths, personRun, pictures, plainRef, plural, points,
     quote, readFile,
     REPORT_FILE, results, same, sections, sentences, sha256, short, table, topSections,
-    TRACK_LISTS, trackHead, trackLine, trackLists, trackName, trackRecordOf, words,
+    TRACK_LISTS, trackHead, trackLine, trackLists, trackName, trackRecordOf, withoutCode,
+    words,
   } = lib;
 
   // The words of a proposal whose last full stop ends no sentence, and those whose full stop
@@ -656,6 +657,55 @@ module.exports = (lib) => {
     }
   }
 
+  // inParts finds each picture and each code block of proposal.md that is under no ### part of
+  // ## Proposed solution, as
+  // writing-proposals (SKILL.md:444-445, 456-457: "after the picture of its part") lists: in
+  // another section, or above the first part. A picture is an image, a Mermaid block or a
+  // table with the columns Today and After, as pictures of lib/markdown.cjs reads them, and
+  // any other code block counts as a code block. ## Sources has its own finding for a code
+  // block and a table, so only its images count. One finding per section.
+  function inParts(run, list) {
+    const numbered = list.map((line, index) => ({ ...line, number: index + 1 }));
+    for (const part of sections(numbered, 2)) {
+      const solution = part.title === 'Proposed solution';
+      const outside = solution ? sections(part.lines, 3)[0].lines : part.lines;
+      const found = outside.map((line, index) => {
+        if (line.fenced) {
+          if (line.edge !== 'open' || part.title === 'Sources') return null;
+          return { line, what: line.info === 'mermaid' ? 'picture' : 'code block' };
+        }
+        if (isRow(line)) {
+          const header = cells(line.text);
+          const first = index === 0 || !isRow(outside[index - 1]);
+          return first && part.title !== 'Sources' && header.includes('Today') &&
+            header.includes('After') ? { line, what: 'picture' } : null;
+        }
+        return [...withoutCode(line.text).matchAll(INLINE)].some((match) => match[1] === '!')
+          ? { line, what: 'picture' } : null;
+      }).find(Boolean);
+      if (!found) continue;
+      run.find(`Put the ${found.what} at line ${found.line.number} of proposal.md under the ` +
+        'heading of a part, or remove it.\nA part is a "###" heading under ## Proposed ' +
+        `solution. Line ${found.line.number} is ` + (solution ? 'above the first part.'
+        : part.title === null ? 'above the first section.'
+          : `under ${short(`## ${part.title}`, 40)}.`));
+    }
+  }
+
+  // atTop finds, in a check of a session, sources.json and each wireframe of files that is not
+  // at the top of the artifact folder, as
+  // writing-proposals (SKILL.md:477-478: "in the artifact folder, next to `proposal.md`")
+  // lists. A push has no artifact folder: qory gives it the files of the version.
+  function atTop(run, files) {
+    if (run.context.mode !== 'check' || !run.context.root) return;
+    for (const name of files.keys()) {
+      if ((name !== 'sources.json' && !WIREFRAME.test(name)) ||
+        lexists(path.join(run.context.root, name))) continue;
+      run.find(`Put ${short(name, 40)} at the top of the artifact folder, next to ` +
+        'proposal.md.\nThe file is in another folder.');
+    }
+  }
+
   function proposal(run, files) {
     // The proposal writer and the proposal reviewer have no shell to read the extensions, so
     // check prints the software-factory object that it used, on stderr, and the session
@@ -711,6 +761,8 @@ module.exports = (lib) => {
     // change has its sentence in place of a picture.
     pictures(run, 'proposal.md', list, 'Proposed solution',
       { images, opening: (text) => text.startsWith('Destination:') });
+    inParts(run, list);
+    atTop(run, files);
     markdownText(run, 'proposal.md', md, { images });
     for (const [name, text] of files) {
       if (name.endsWith('.svg')) characters(run, name, null, text);
@@ -722,6 +774,12 @@ module.exports = (lib) => {
     run.did('sources');
     sourceForm(run, list);
     const json = files.get('sources.json');
+    // writing-proposals (SKILL.md:26-28: "`sources.json` next to it"): a version has the file,
+    // also with no source.
+    if (json === undefined) {
+      run.find('Add sources.json to the files of the proposal.\nA proposal with no source has ' +
+        'it too, as {"sources": []}.');
+    }
     const data = json === undefined ? { sources: [] } : parseJson(json, 'sources.json', 'sources');
     const entries = new Set();
     const fileEntries = new Map();

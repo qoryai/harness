@@ -230,6 +230,9 @@ part, the rows and cells of each table, and the 450 words with the reasons of th
 questions. It checks the reply phrases of rule 21 of `simple-communication` in each file, at
 most 3 points per part, at most 1 picture per part at its start or under its line
 `Destination:`, that each image is a wireframe of the version, and each link. It checks that
+each picture and code block is under the heading of a part of the proposed solution, that
+the version has `sources.json`, and that `sources.json` and each wireframe are next to
+`proposal.md` at the top of the artifact folder. It checks that
 `## Sources` has only list items or only the line "No public page and no file.", that
 `## Sources` and `sources.json` list the same pages and files, that each page there is a
 link, and that no `file` ref has a `..` part. It checks that no line of the summary, the
@@ -339,17 +342,14 @@ that never repeats the summary.
   sentence.
 - Each target of `targets.json` is a destination that a change of the proposal goes to, and
   its `why` is true. The destination line of each part names the destination of its change.
-- `sources.json` is next to `proposal.md` at the top of the artifact folder.
-- Each picture and code block is in the proposed solution, under the heading of its part.
 - No diagram is a system architecture, and each follows ${qory:skills/visuals}.
 - The proposal has a code block only when a person cannot understand the change without
   it, after the picture of its part. It is existing text from the target's files, such as
   code, whose file is under `## Sources`, or a short sketch of the change.
 - Each wireframe follows the section "Wireframes" of `writing-proposals` and
   ${qory:skills/visuals}.
-- Each wireframe is next to `proposal.md` at the top of the artifact folder. A wireframe of
-  the newest proposal that still applies is there too, unchanged unless a word or a finding
-  concerns it.
+- A wireframe of the newest proposal that still applies is at the top of the artifact
+  folder too, unchanged unless a word or a finding concerns it.
 - Each open question that a part rests on exists, except in a run with no number, and its
   recommended option is the one that the part follows. For a writer, a question that its
   report lists counts. For a reviewer, it is in this run's `questions.json` or, when the run

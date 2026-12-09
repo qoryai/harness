@@ -415,7 +415,10 @@ test('proposal: a fenced line is no line of ## Track, as for the sections', () =
   const track = `\`\`\`text\nStandard track.\n\`\`\`\n\n${FAST_LINE}\n${FAST_REASON}`;
   const root = fastSource(fixture(['proposal.md', '## Track\n\nStandard track.\n',
     `## Track\n\n${track}\n\n## Commands\n\n${COMMANDS}\n`], FAST_SOURCE));
-  passes(push(root, 'proposal'));
+  // The track has no finding. The code block has its own: it is under no part.
+  exactly(push(root, 'proposal'), 'Put the code block at line 49 of proposal.md under the ' +
+    'heading of a part, or remove it.\n  A part is a "###" heading under ## Proposed ' +
+    'solution. Line 49 is under "## Track".');
 });
 
 test('proposal: a standard proposal with ## Commands has the section finding and no other', () => {
@@ -4519,6 +4522,65 @@ test('scenarios: planned demos and Shows: lines match both ways', () => {
 });
 
 // ---- Proposal sources ---------------------------------------------------------------------
+
+test('proposal: a picture or a code block is under the heading of a part', () => {
+  const image = '![The reply](delayed-order-reply.svg)';
+  const moved = (what, line, where) => `Put the ${what} at line ${line} of proposal.md under ` +
+    'the heading of a part, or remove it.\n  A part is a "###" heading under ## Proposed ' +
+    `solution. Line ${line} is ${where}.`;
+  const under = (heading, text) => fixture(['proposal.md', `${heading}\n`,
+    `${heading}\n\n${text}\n`]);
+  const lineOf = (root, text) => fs.readFileSync(path.join(root, 'proposal.md'), 'utf8')
+    .split('\n').indexOf(text.split('\n')[0]) + 1;
+  const table = '| Today | After |\n|---|---|\n| 9:00 | 8:00 |\n| 17:00 | 20:00 |';
+  for (const [text, what] of [[image, 'picture'], ['```mermaid\nflowchart LR\n  a --> b\n```',
+    'picture'], [table, 'picture'], ['```\nhours: 8\n```', 'code block']]) {
+    const root = under('## Background', text);
+    for (const result of [checkProposal(root), push(root, 'proposal')]) {
+      exactly(result, moved(what, lineOf(root, text), 'under "## Background"'));
+    }
+  }
+  // Above the first part of the proposed solution, and in ## Track.
+  const lead = under('## Proposed solution', '```\nhours: 8\n```');
+  exactly(checkProposal(lead), moved('code block', lineOf(lead, '```'), 'above the first part'));
+  const track = under('## Track', image);
+  fails(checkProposal(track), /^Put the picture at line \d+ of proposal\.md under the heading of a part, or remove it\. .* is under "## Track"\.$/);
+  // One finding per section, for its first picture or code block.
+  const two = under('## Background', `${image}\n\n${image}`);
+  assert.equal(checkProposal(two).findings.filter((line) => / under the heading of a part/.test(line)).length,
+    1);
+  // An image in a code span is no picture, and ## Sources keeps its own finding for a block.
+  passes(checkProposal(under('## Background', `The link is \`${image}\`.`)));
+  const sources = fixture(['proposal.md', '## Sources\n', '## Sources\n\n```\na\n```\n']);
+  assert.ok(!checkProposal(sources).findings.some((line) => /heading of a part/.test(line)));
+  const linked = fixture(['proposal.md', '## Sources\n\n', `## Sources\n\n- ${image}\n`]);
+  fails(checkProposal(linked), /^Put the picture at line \d+ .* is under "## Sources"\.$/);
+  passes(checkProposal(fixture()));
+});
+
+test('proposal: sources.json and each wireframe are at the top of the artifact folder', () => {
+  const at = (mode, root, names) => (mode === 'check'
+    ? check(root, 'proposal', ...names.map((name) => path.join(root, name)))
+    : push(root, 'proposal', names));
+  // A version has sources.json, also with no source.
+  const none = fixture();
+  fs.rmSync(path.join(none, 'sources.json'));
+  for (const mode of ['check', 'push']) {
+    fails(at(mode, none, ['proposal.md', 'delayed-order-reply.svg']),
+      /^Add sources\.json to the files of the proposal\. A proposal with no source has it too, as \{"sources": \[\]\}\.$/);
+  }
+  // In a session, a file in another folder is no file at the top.
+  for (const [name, folder] of [['sources.json', 'data'], ['delayed-order-reply.svg', 'wires']]) {
+    const root = fixture();
+    fs.mkdirSync(path.join(root, folder));
+    fs.renameSync(path.join(root, name), path.join(root, folder, name));
+    const names = FILES.proposal.map((one) => (one === name ? `${folder}/${name}` : one));
+    exactly(at('check', root, names), `Put "${name}" at the top of the artifact folder, next ` +
+      'to proposal.md.\n  The file is in another folder.');
+    // A push has no artifact folder: qory gives it the files of the version.
+    passes(at('push', root, names));
+  }
+});
 
 test('proposal: ## Sources and sources.json list the same pages and files', () => {
   const root = fixture(['proposal.md', 'No public page and no file.', '- [Support hours](https://help.example.com/hours)\n- web: src/reply.ts']);
