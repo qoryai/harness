@@ -362,6 +362,9 @@ function lockFile(io, def, draft) {
     return 1;
   }
   if (typeof def.lock.record === 'function') def.lock.record(data, root, io);
+  // The filled draft stays in <file> by design, also when a later check refuses it: the check
+  // below reads it from disk, and the end check reads the draft that lock filled and pushed
+  // (scripts/write-acceptance-checks.test.js, "a relock to a newer criteria version …").
   writeJson(draft, data);
   const checked = checkFiles('check', root, def, [draft], io.home, io.plugin, root, null,
     { phraseFiles: io.registry().phraseFiles, workingFolder: path.resolve(io.cwd),
