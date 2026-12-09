@@ -4831,8 +4831,9 @@ test('lock holds a helper that an earlier writer left in a folder cell, with no 
     // DONE_LEFT in the commit of what was left on that step's commit. TOOL is a runner
     // config, and src/hours.ts is outside the Files cells and the check folders: lock asks
     // for neither. PERSON is in a person's commit, FORGED in a commit with the subject and
-    // author of qory after it, and PERSON_LEFT in a person's commit with the subject of qory
-    // where a checks step began.
+    // author of qory after it, PERSON_LEFT in a person's commit with the subject of qory
+    // where a checks step began, and CHAINED in a commit of qory on a commit "Changes left by
+    // run N" where no checks step began or ended.
     const FROZEN = 'tests/support/frozen.ts';
     const LEFT = 'tests/support/hours.ts';
     const BESIDE = 'checks/hours.json';
@@ -4842,6 +4843,7 @@ test('lock holds a helper that an earlier writer left in a folder cell, with no 
     const PERSON = 'tests/support/person.ts';
     const FORGED = 'tests/support/forged.ts';
     const PERSON_LEFT = 'tests/support/person-left.ts';
+    const CHAINED = 'tests/support/chained.ts';
     const run = (build, files, edit = (draft) => draft) => {
       const { work, start: base } = startWith([ON_BASE]);
       writeJson(path.join(work, FROZEN), 'a helper that freeze checks committed');
@@ -4851,6 +4853,8 @@ test('lock holds a helper that an earlier writer left in a folder cell, with no 
         writeJson(path.join(work, file), 'a file that an earlier writer left');
       }
       commitAs(work, 'qory', 'qory@localhost', 'Changes left by run 2');
+      writeJson(path.join(work, CHAINED), 'a file of a later session');
+      commitAs(work, 'qory', 'qory@localhost', 'Changes left by run 6');
       writeJson(path.join(work, PERSON), 'a helper of a person');
       commitAs(work, 'Sam Example', 'sam@example.com', 'Add a helper');
       writeJson(path.join(work, FORGED), 'a helper of a person');
@@ -4898,14 +4902,14 @@ test('lock holds a helper that an earlier writer left in a folder cell, with no 
     const finding = (at, file, folder) => [`Remove support file ${at} from acceptance-lock.json: ` +
       'a Files cell of the build plan holds it.', `  "${file}" is on the start commit, and the ` +
       `Files of "d-1" have its folder "${folder}".`, FREE];
-    const free = run(false, [ON_BASE, ...WRITERS, PERSON, FORGED, PERSON_LEFT, TOOL]);
+    const free = run(false, [ON_BASE, ...WRITERS, PERSON, FORGED, PERSON_LEFT, CHAINED, TOOL]);
     exitsWith(free, 1);
     assert.deepEqual(free.lines, [...finding(1, ON_BASE, 'tests/mocks/'),
       ...finding(7, PERSON, 'tests/support/'), ...finding(8, FORGED, 'tests/support/'),
-      ...finding(9, PERSON_LEFT, 'tests/support/'),
-      'Remove support file 10 from acceptance-lock.json: a lock holds no file of a test tool.',
+      ...finding(9, PERSON_LEFT, 'tests/support/'), ...finding(10, CHAINED, 'tests/support/'),
+      'Remove support file 11 from acceptance-lock.json: a lock holds no file of a test tool.',
       `  "${TOOL}" is on the start commit, and is one of the runner configs that ` +
-      'test-tool-files.json lists.', FREE, 'Locked nothing: 5 findings on the draft.']);
+      'test-tool-files.json lists.', FREE, 'Locked nothing: 6 findings on the draft.']);
     // With a step of Build in the ledger, each file of the start commit stays free.
     const built = run(true, [LEFT]);
     exitsWith(built, 1);

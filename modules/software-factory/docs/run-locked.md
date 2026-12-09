@@ -59,10 +59,11 @@ by `qory <qory@localhost>`, "Changes left by run N" or the "checks" of `freeze c
 one parent where a checks step began or ended, or another such "checks" commit. In a folder
 cell or a check folder, `lock` asks to add such a file to `support`, unless it is a check. A
 file of a person's commit stays free in a folder cell, and so does each file of the start
-commit with a step of Build in the ledger. A Build session that edits before its first step
-begin, and is refused, leaves files that count as the writer's. A support file that the
-newest lock holds stays, because a relock keeps every support file of the newest lock while
-it keeps a check. The build may change a free file, and no hash shows the change.
+commit with a step of Build in the ledger. A Build session whose step begin is refused
+writes no row, so what it leaves where a checks step began or ended counts as the writer's.
+A support file that the newest lock holds stays, because a relock keeps every support file
+of the newest lock while it keeps a check. The build may change a free file, and no hash
+shows the change.
 
 - `tamper-reviewer` reads the change of each file of a test tool, of each file in a folder
   beside a check folder, and of each file whose only use is the tests, in any folder,

@@ -947,18 +947,18 @@ module.exports = (lib) => {
   // run left (qory cmd/pushstep.go:38 and 351), or "checks", which freeze checks commits
   // (verbs/scope.cjs:510-516 and 619-625) also in a step that then fails. A file of a
   // person's commit is no writer's, so a folder cell frees it. It returns null when the
-  // session is off the base, on its start commit, or when the checkout lacks the base or
-  // the start commit, or the ledger cannot be read.
+  // session is off the base (a step of Build), or when the start commit is the base, or
+  // when the checkout lacks the base or the start commit, or the ledger cannot be read.
   // shortcut: with a step of Build, writersOf returns null, so a relock frees each helper
   // that an earlier writer left in a folder cell; replace it when the ledger lists the
   // files of each step.
   // shortcut: a failed checks step that committed before it ended, other than by freeze,
   // leaves a commit that the ledger lacks, so a commit of qory on it is no writer's; replace
   // it when the ledger records the head at the end of a failed step.
-  // shortcut: a step begin that is refused writes no row (verbs/ledger.cjs:493-496), so a
-  // Build session that edits on the commit of a checks row and is refused leaves a commit
-  // "Changes left by run N" whose files count as the writer's; replace it when qory marks
-  // the session of each such commit.
+  // shortcut: a step begin that is refused writes no row (core running-a-workflow
+  // verbs/ledger.cjs:495-498), so a Build session that edits on the commit of a checks row
+  // and is refused leaves commits of qory whose files count as the writer's; replace it
+  // when qory marks the session of each such commit.
   // shortcut: a session can edit .reports/build-ledger.json, as rows of verbs/ledger.cjs
   // show, so a forged row can lock or free a file; replace it when the lock reads the
   // stored ledger.
