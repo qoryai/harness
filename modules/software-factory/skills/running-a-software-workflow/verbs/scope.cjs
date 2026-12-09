@@ -20,6 +20,9 @@
 // track only when the member track of the inputs.json of --inputs is fast-track and that
 // ## Track has a kind (lib/plan.cjs). The proof reads only commits, so freeze commits nothing
 // on the fast track, and for freeze and for scope <step> an uncommitted change is a finding.
+// freeze of a deliverable with no change to commit fails when no path of its Files differs
+// from the tree of qory.branch_base, where the work branch starts: the deliverable is not
+// built (notBuilt).
 // scope --plan, the call of qory's push step on a clean copy, reads only the commits.
 // With no build plan the write scope is empty, and one commit still passes on a track other
 // than the fast track: the revert of an attempt (verbs/revert-attempt.cjs). It is the only
@@ -154,16 +157,17 @@ module.exports = (lib) => {
   }
 
   // inScope returns { work, plan, scope, committedScope, counted, outside, committedOutside,
-  // base, step, changedNow, narrow, revert } for the options of verb: counted is each changed
-  // path that scope judges, and outside the ones that the write scope lacks. With a base, the
-  // paths of the commits since the base count too. With the base from --inputs, narrow is true
-  // for a deliverable step, and committedScope, the Files of that deliverable and of each one
-  // before it in the build plan, judges the committed paths; in every other case, committedScope
-  // is scope. A path that is also changed now is judged by scope. committedOutside is the set of
-  // the outside paths that no change now has. A path under .qory is outside. revert is true when
-  // the commits since the base are the revert of an attempt, as revertOnly finds it, in a run
-  // with no build plan on a track other than the fast track: then no path of that commit is
-  // outside, and a path that is changed now is judged by scope as ever.
+  // base, step, changedNow, narrow, revert, branchBase } for the options of verb: counted is
+  // each changed path that scope judges, and outside the ones that the write scope lacks. With a
+  // base, the paths of the commits since the base count too. With the base from --inputs,
+  // narrow is true for a deliverable step, and committedScope, the Files of that deliverable and
+  // of each one before it in the build plan, judges the committed paths; in every other case,
+  // committedScope is scope. A path that is also changed now is judged by scope.
+  // committedOutside is the set of the outside paths that no change now has. A path under .qory
+  // is outside. revert is true when the commits since the base are the revert of an attempt, as
+  // revertOnly finds it, in a run with no build plan on a track other than the fast track: then
+  // no path of that commit is outside, and a path that is changed now is judged by scope as
+  // ever. branchBase is qory.branch_base of the inputs.json of --inputs, or null.
   function inScope(io, verb, given) {
     const work = git.checkout(Missing, io);
     const start = starts.readStart(io.cwd, given.inputs, io.env);
@@ -197,7 +201,7 @@ module.exports = (lib) => {
       !within(now.has(file) ? scope : committedScope, file));
     const committedOutside = new Set(outside.filter((file) => !now.has(file)));
     return { work, plan, scope, committedScope, counted, outside, committedOutside, base,
-      step: given.step, changedNow: now, narrow, revert };
+      step: given.step, changedNow: now, narrow, revert, branchBase: start.branchBase };
   }
 
   // within reports whether file, a changed or committed path, is inside the write scope: no
@@ -530,6 +534,25 @@ module.exports = (lib) => {
     return scopeFast(io, given, fastTrack(io, given), verb);
   }
 
+  // notBuilt returns the finding of freeze for a deliverable whose step has no change to
+  // commit, when no path of its Files differs between tree, the tree of HEAD, and the tree of
+  // qory.branch_base, where the work branch starts: the step would mark the deliverable done,
+  // though the work branch does not change it. A deliverable that an earlier round built has
+  // its paths in that diff, so it passes. A path that a commit changed and a later one changed
+  // back counts as no change. It returns null for any other step, and with no branch_base or a
+  // tree of branch_base that the checkout lacks: the check needs that tree.
+  function notBuilt(io, found, tree) {
+    const id = lib.STEP.exec(found.step || '')?.[1];
+    const branch = found.branchBase;
+    if (!id || !branch || git.git(found.work.top, ['cat-file', '-e', `${branch.tree}^{tree}`],
+      { env: io.env }).status !== 0) return null;
+    const paths = treeChanges(io, found.work.top, branch.tree, tree).map((one) => one.file);
+    if (paths.some((file) => within(found.scope, file))) return null;
+    return `Make the change of ${cut(id, 20)} in its Files, or report that the build plan ` +
+      `needs a change.\nNo path of its Files differs from ${branch.commit.slice(0, 12)}, where ` +
+      'the work branch starts.';
+  }
+
   function freeze(io, given) {
     starts.startOnly(io, given.inputs, 'freeze');
     const found = inScope(io, 'freeze', given);
@@ -607,6 +630,11 @@ module.exports = (lib) => {
       if (keys.length) {
         io.print(keys, 'Froze nothing: the scan for keys has ' +
           `${plural(history.count + scanned.length, 'finding')}.`);
+        return 1;
+      }
+      const unbuilt = change ? null : notBuilt(io, found, tree);
+      if (unbuilt) {
+        io.print([unbuilt], `Froze nothing for ${step}: it changes none of its Files.`);
         return 1;
       }
       if (!change) {

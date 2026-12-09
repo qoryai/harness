@@ -906,6 +906,38 @@ test('a change to a translation file passes with the short report and the text o
   assert.match(again.lines.at(-1), /^Replay small-change from pass 1: /);
 });
 
+test('the check of the short report compares its opening and sections with the records', () => {
+  const w = work();
+  const { call, commit } = passes(w, TEXT_KIND, [['locales/en.json', EN('OK')],
+    ['locales/de.json', DE('OK')]], 'Change the label "Go" to "OK"');
+  const file = path.join(w.artifacts, 'build-report.md');
+  const text = read(file);
+  // checked writes text with the change of edit to the report, and returns the check.
+  const checked = (edit, ...flags) => {
+    fs.writeFileSync(file, edit(text));
+    return call('check', 'build-report', ...flags, file);
+  };
+  const again = 'Run report-build --fast to write ';
+  const left = checked((md) => md.replace('## Left out\n\nnone', '## Left out\n\n- d-1: a text'),
+    ...I(w));
+  assert.equal(left.status, 1, left.out + left.err);
+  assert.deepEqual(left.lines.slice(0, 2), [`${again}## Left out of build-report.md again.`,
+    '  The section differs from the records at line 3 of the section.']);
+  const table = checked((md) => md.replace('| passed |', '| failed |'), ...I(w));
+  assert.equal(table.status, 1, table.out + table.err);
+  assert.equal(table.lines[0], `${again}## Checks that the change is a text th... of ` +
+    'build-report.md again.');
+  const opening = checked((md) => md.replace(commit.slice(0, 12), 'a'.repeat(12)), ...I(w));
+  assert.equal(opening.status, 1, opening.out + opening.err);
+  assert.deepEqual(opening.lines.slice(0, 2), [`${again}the opening of build-report.md again.`,
+    '  The text before the first ## heading differs from the records.']);
+  // Without --inputs, the kind of the proposal is unknown: the check compares nothing.
+  const bare = checked((md) => md.replace('## Left out\n\nnone', '## Left out\n\n- d-1: a text'));
+  assert.equal(bare.status, 0, bare.out + bare.err);
+  assert.match(bare.err, /^The sections of the fast track were not checked: pass --inputs with /m);
+  assert.equal(checked((md) => md, ...I(w)).status, 0);
+});
+
 test('a changed button label in a code file passes with the short report and the text of the change', {
   skip: fs.existsSync(proofComments.TOOLS.python) ? false : 'python3 is missing',
 }, () => {
@@ -1028,6 +1060,17 @@ test('a changed code file is not of the kind: the session goes to a member with 
   // qory pushed no commit of this session, so the report names no commit of the branch.
   assert.ok(text.includes('\nThe run sent no change to the destination for review.\n'), text);
   assert.match(text, /\n- .*"src\/orders\.js" matches no file pattern of that kind/);
+  // The check of the report compares ## Not run and ## Left out with the records, not the
+  // results of the proof, which it does not run.
+  const file = path.join(w.artifacts, 'build-report.md');
+  fs.writeFileSync(file, text.replace('## Not run\n\n', '## Not run\n\n- A step.\n'));
+  const notRun = call('check', 'build-report', ...I(w), file);
+  assert.equal(notRun.status, 1, notRun.out + notRun.err);
+  assert.equal(notRun.lines[0], 'Run report-build --fast --escalate to write ## Not run of ' +
+    'build-report.md again.');
+  fs.writeFileSync(file, text.replace(RESULTS('failed', 'passed'), RESULTS('passed', 'passed')));
+  const results = call('check', 'build-report', ...I(w), file);
+  assert.equal(results.status, 0, results.out + results.err);
 });
 
 test('a changed file in a sensitive area goes to a member as that case, also beside a file that is not of the kind', () => {

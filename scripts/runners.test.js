@@ -4386,6 +4386,35 @@ test('freeze --plan commits nothing, and a step with no change and no base is st
   assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
 });
 
+test('freeze: a deliverable with no change and none of its Files changed since qory.branch_base is red', () => {
+  const dir = checkout();
+  const cut = sh(dir, 'rev-parse', 'HEAD');
+  const tree = sh(dir, 'rev-parse', 'HEAD^{tree}');
+  // inputs returns an inputs.json of a run that started at commit, on a work branch cut at
+  // cut, with the tree id of branch_base.
+  const inputs = (commit, treeId = tree) => inputsFile({ qory: { harness_extensions: {},
+    start_commits: [{ path: dir, commit }], branch_base: { commit: cut, tree: treeId } } });
+  const red = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(cut)]);
+  assert.equal(red.status, 1, red.out);
+  assert.deepEqual(red.lines, ['Make the change of d-1 in its Files, or report that the build ' +
+    'plan needs a change.', `  No path of its Files differs from ${cut.slice(0, 12)}, where the ` +
+    'work branch starts.', 'Froze nothing for deliverable:d-1: it changes none of its Files.']);
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), cut);
+  // A tree of branch_base that the checkout lacks: the check does not run.
+  assert.equal(call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(cut, 'c'.repeat(40))])
+    .status, 0);
+  // An earlier round built d-1: this run starts after its commit, and d-1 has no change now.
+  const round = commitFiles(dir, 'round 1', { 'src/a.js': 'exports.add = (a, b) => b + a;\n' });
+  const again = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(round)]);
+  assert.equal(again.status, 0, again.out);
+  // d-2 does not list src/a.js, the one path that the work branch changed.
+  assert.equal(call(dir, ['freeze', 'deliverable:d-2', '--inputs', inputs(round)]).status, 1);
+  // A path that a later commit changed back counts as no change.
+  const back = commitFiles(dir, 'undo', { 'src/a.js': 'exports.add = (a, b) => a + b;\n' });
+  const undone = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(back)]);
+  assert.equal(undone.status, 1, undone.out);
+});
+
 test('the push step runs with only node and git: no hook, file system monitor or GIT_ variable runs', () => {
   const dir = checkout();
   const artifacts = snapshot(dir);

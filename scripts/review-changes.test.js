@@ -152,20 +152,20 @@ test('the session runs screens and passes its lines to the acceptance reviewer, 
   assert.equal(WORKFLOW.match(/checks\.cjs screens/g).length, 1);
   const checking = skill('checking-acceptance');
   const steps = section(checking, 'Review of the acceptance');
-  inOrder(steps, '8. Screen changes with no demo criterion.',
+  inOrder(steps, '7. Screen changes with no demo criterion.',
     '- A line that starts with `needs a demo criterion for a screen change: `: the path after ' +
     'the colon is a screen file of the change that no demo criterion covers. The script ' +
     'found that file: write its finding, and do not judge it from the diff.',
     '- A line that starts with `Check the review for screen changes: `',
     '- With no line `Check the review for screen changes: `, judge no file from the diff for ' +
     'a new finding of this step.',
-    '9. A change that meets every criterion and builds every deliverable, with no finding of ' +
-    'step 8, gets an empty `findings` list.');
+    '8. A change that meets every criterion and builds every deliverable, with no finding of ' +
+    'step 7, gets an empty `findings` list.');
   const sorted = section(checking, 'Blocking in this area');
   const [blocking, rest] = oneLine(sorted).split('- `non-blocking`: ');
-  says(blocking, '- `blocking`: a screen file of step 8, one finding per file, with its path ' +
+  says(blocking, '- `blocking`: a screen file of step 7, one finding per file, with its path ' +
     'as `file`.');
-  assert.doesNotMatch(rest, /step 8/);
+  assert.doesNotMatch(rest, /step 7/);
   // The script found the file, so the finding is no judgement alone, and its proof has a
   // form that a blocking finding may have.
   says(blocking, 'For a line `needs a demo criterion for a screen change: `, the script found ' +
@@ -189,15 +189,15 @@ test('the session runs screens and passes its lines to the acceptance reviewer, 
     'proof is a `failing input`.');
   says(steps, 'In a session that qory starts for this review alone, you get no lines, so ' +
     'neither repeat nor close an earlier finding of this step: it stays open.');
-  // The check list agrees with step 8 on such a finding.
-  says(section(checking, 'Check list'), 'The one exception is a finding of step 8 in a ' +
-    'session that qory starts for this review alone: it stays open, as step 8 lists.');
+  // The check list agrees with step 7 on such a finding.
+  says(section(checking, 'Check list'), 'The one exception is a finding of step 7 in a ' +
+    'session that qory starts for this review alone: it stays open, as step 7 lists.');
   says(section(checking, 'Earlier findings'), 'repeat or close each of them by its id, ' +
-    'except a finding of step 8 that stays open as that step lists.');
+    'except a finding of step 7 that stays open as that step lists.');
   const judging = skill('judging-findings');
-  says(judging, 'the session passes none, except the lines that step 8 of ' +
+  says(judging, 'the session passes none, except the lines that step 7 of ' +
     '`checking-acceptance` lists for the review of the acceptance.');
-  says(judging, 'The one exception is the `failing check` of step 8 of `checking-acceptance`, ' +
+  says(judging, 'The one exception is the `failing check` of step 7 of `checking-acceptance`, ' +
     'which cites a line of the prompt.');
   says(steps, 'The session of `review-changes` copies lines of `checks.cjs screens` into your ' +
     'prompt, after the path of the input file. These lines are the one thing that you read ' +
@@ -211,7 +211,7 @@ test('the session runs screens and passes its lines to the acceptance reviewer, 
   says(section(checking, 'Check list'), 'Each line of your prompt that starts with `needs a ' +
     'demo criterion for a screen change: ` has a `blocking` finding');
   says(agent('acceptance-reviewer'), 'The prompt contains the path of the input file and, in ' +
-    'a review session, the lines of `checks.cjs screens` that step 8 of ' +
+    'a review session, the lines of `checks.cjs screens` that step 7 of ' +
     '`checking-acceptance` lists.');
   // A report with such a finding passes the check of the round.
   const w = work(CLEAN);

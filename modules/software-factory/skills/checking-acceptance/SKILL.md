@@ -70,10 +70,18 @@ the criterion that is not met: the review of the code writes the cause in the co
 
 When `previous_findings` exists, do "Earlier findings" of `reviewing-changes` and
 `judging-findings`. This skill narrows their rule to the findings of your role, the area of
-this review: repeat or close each of them by its id, except a finding of step 8 that stays
-open as that step lists. Leave the findings of each other role alone, because the reviewer
-of that area repeats or closes them, and a report that repeats or closes them counts as no
-report.
+this review: repeat or close each of them by its id, except a finding of step 7 that stays
+open as that step lists. Close as `dismissed` each earlier finding on a rule that "What the
+tools check" lists: it is no finding. Leave the findings of each other role alone, because
+the reviewer of that area repeats or closes them, and a report that repeats or closes them
+counts as no report.
+
+## What the tools check
+
+The run checks these with tools, so a break of them is no finding: a deliverable that is not
+`done` in the build ledger or whose Files the work branch does not change, a changed path
+that no Files cell lists, and the build report, which the run writes from its records and
+checks against them.
 
 ## Review of the acceptance
 
@@ -83,19 +91,15 @@ report.
 2. For each criterion, find the lines of the change that meet it. Trace one input that the
    words of the criterion describe through those lines to the result. A criterion that the
    change meets needs no finding.
-3. For each deliverable of the build plan, check that the diff changes its Files so that its
-   Change is done. The session before the round already ends on a deliverable whose row
-   with the highest pass in the build ledger is not `done`, or that has no row; in this
-   step, you find one marked `done` that changed nothing.
+3. For each deliverable of the build plan, check that the change to its Files does what its
+   Change cell states.
 4. Work that nobody asked for: a behaviour that no rule of the spec requires, or one that
    breaks a `Stays:` point of the spec.
-5. A changed path that no Files cell of the build plan lists: a deliverable that is not
-   built as planned.
-6. The build report and the text of the pull request, when they exist: a
-   claim in them that the diff or the records of the run do not show.
-7. A criterion whose `check` is `Demo: <title>`: check its code path only. The Verify stage
+5. The text of the pull request, when it exists: a claim in it that the diff or the records
+   of the run do not show.
+6. A criterion whose `check` is `Demo: <title>`: check its code path only. The Verify stage
    runs the demo.
-8. Screen changes with no demo criterion. The session of `review-changes` copies lines of
+7. Screen changes with no demo criterion. The session of `review-changes` copies lines of
    `checks.cjs screens` into your prompt, after the path of the input file. These lines are
    the one thing that you read from your prompt besides that path; `judging-findings` lists
    no such value, because every other value comes from the input file.
@@ -130,8 +134,8 @@ report.
 
    In a session that qory starts for this review alone, you get no lines, so neither repeat
    nor close an earlier finding of this step: it stays open.
-9. A change that meets every criterion and builds every deliverable, with no finding of
-   step 8, gets an empty `findings` list. Write no finding to show that you reviewed.
+8. A change that meets every criterion and builds every deliverable, with no finding of
+   step 7, gets an empty `findings` list. Write no finding to show that you reviewed.
 
 ## Blocking in this area
 
@@ -142,8 +146,9 @@ These lists sort the kinds of finding of this area under the definition of `bloc
   cases, step 2. The proof is a `failing input` from the words of the criterion, or a
   `failing check` when `output_tail` of `suite_result` shows a test of the criterion fail.
   A red locked check needs no finding, because qory writes it. Also a deliverable of step 3
-  whose change is missing, when a criterion of its Criteria cell is not met.
-- `blocking`: a screen file of step 8, one finding per file, with its path as `file`. The
+  that the change does not build as its Change cell states, when a criterion of its
+  Criteria cell is not met.
+- `blocking`: a screen file of step 7, one finding per file, with its path as `file`. The
   members approved no demo of that screen, so the change differs from the approved
   acceptance criteria: a broken acceptance criterion. The `point` is "The change alters a
   screen that the acceptance criteria plan no demo for: <path>." The `fix` is "Either a
@@ -160,20 +165,19 @@ These lists sort the kinds of finding of this area under the definition of `bloc
     proof is a `failing input`: the path, the lines of the diff that change what a person
     sees, and the version of the acceptance criteria, in which no live criterion has a
     `check` that starts with `Demo: `. The `quote` is one of those lines of the diff.
-- `non-blocking`: a deliverable of step 3 whose change is missing while its criteria are
-  met; work of step 4, with a `broken rule` proof that quotes the spec, unless it also
-  breaks a criterion; a path of step 5, with a `broken rule` proof that quotes the Files
-  cells of the build plan, unless it also breaks a criterion; and a claim of step 6. Write
-  no finding for a claim of step 6 that states that a criterion is met when the change does
-  not meet it: the `blocking` finding of that criterion from step 2 covers it.
+- `non-blocking`: a deliverable of step 3 that the change does not build as its Change cell
+  states, while its criteria are met; work of step 4, with a `broken rule` proof that quotes
+  the spec, unless it also breaks a criterion; and a claim of step 5. Write no finding for a
+  claim of step 5 that states that a criterion is met when the change does not meet it: the
+  `blocking` finding of that criterion from step 2 covers it.
 
 ## Check list
 
 - You took each live criterion of the acceptance criteria.
 - Each criterion is traced with one input through the lines that meet it, or has a finding.
-- Each deliverable of the build plan has its change in the diff, or a finding.
+- Each deliverable of the build plan is built as its Change cell states, or has a finding.
 - Each behaviour that no rule of the spec requires has a finding.
-- Each changed path that no Files cell of the build plan lists has a finding.
+- No finding is about a rule that "What the tools check" lists.
 - Each line of your prompt that starts with `needs a demo criterion for a screen change: `
   has a `blocking` finding.
 - With the line `Check the review for screen changes: ` and no live `Demo:` criterion, each
@@ -183,5 +187,5 @@ These lists sort the kinds of finding of this area under the definition of `bloc
 - No finding is about the cause of a bug in the code, a test or the test setup.
 - No finding is made up: a change that meets every criterion has an empty `findings` list.
 - Each open finding of this area in `previous_findings` is repeated with its `id` while it
-  is still true, and closed in `closes` otherwise. The one exception is a finding of step 8
-  in a session that qory starts for this review alone: it stays open, as step 8 lists.
+  is still true, and closed in `closes` otherwise. The one exception is a finding of step 7
+  in a session that qory starts for this review alone: it stays open, as step 7 lists.

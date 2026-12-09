@@ -942,10 +942,10 @@ module.exports = (lib) => {
   // writer of an earlier round left. That is a file whose newest commit that added it, after
   // the base, a checks step of the build ledger made, between the base and the commit of a
   // done row, or a commit by qory <qory@localhost> (qory internal/preparation/push.go:72-73,
-  // verbs/scope.cjs:43) with one parent, the base or the commit of a checks row or another
+  // verbs/scope.cjs:46) with one parent, the base or the commit of a checks row or another
   // such commit: "Changes left by run N", which qory commits at the push step from what the
   // run left (qory cmd/pushstep.go:38 and 351), or "checks", which freeze checks commits
-  // (verbs/scope.cjs:510-516 and 619-625) also in a step that then fails. A file of a
+  // (verbs/scope.cjs:514-520 and 647-653) also in a step that then fails. A file of a
   // person's commit is no writer's, so a folder cell frees it. It returns null when the
   // session is off the base (a step of Build), or when the start commit is the base, or
   // when the checkout lacks the base or the start commit, or the ledger cannot be read.

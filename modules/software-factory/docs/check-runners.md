@@ -80,7 +80,7 @@ has no fix.
 - `scope`, and `freeze` on the fast track:
   `Scanned <N> commits since <commit> for keys: <M> findings.`, with
   `on no remote branch` in place of `since <commit>` when there is no base
-  (`skills/running-a-software-workflow/verbs/scope.cjs:284`, `:320`, `:351`, `:521-530`).
+  (`skills/running-a-software-workflow/verbs/scope.cjs:288`, `:324`, `:355`, `:525-534`).
 - `run`, `probe` and `command`:
   `The output and the record are in .reports/runs/, as <id>.`
   (`skills/running-a-software-workflow/lib/records.cjs:28`). `probe` prints it as its last
@@ -262,6 +262,13 @@ A list `Left out:` in the report of a ledger row ends at the next line that star
 A line after its items that is no item makes the list unreadable, and `## Left out` then
 shows a placeholder line for that row and none of the items of that list
 (`skills/running-a-software-workflow/lib/report-build.cjs:207-223`, `:368-381`).
+
+In a session, `check build-report` renders the report again from the same records and
+finds each part that differs. On the fast track it takes the kind from `## Track` of the
+approved proposal in `qory.start_artifacts`, so without `--inputs` it compares nothing. A
+report of the fast track that went to a member has only `## Not run` and `## Left out`
+compared: the check runs no proof of the kind
+(`skills/running-a-software-workflow/types/build-report.cjs:45-98`, `:100-146`).
 
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed
