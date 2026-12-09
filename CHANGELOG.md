@@ -3801,6 +3801,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The acceptance lock no longer contradicts the build plan. Before, the check writer locked
+  every test-only file that a check loads, runner configs included, while the plan let a
+  step change the same files, so a work item whose build changes a test file or a test
+  setting could not pass. Now `lock` refuses a support file that is a file of a test tool, a
+  runner config, a dependency list or a lockfile by the globs of `test-tool-files.json` of
+  `running-a-software-workflow`, and a support file of the start commit that a Files cell
+  names, also through its folder. A helper that the writer adds stays locked, and so does a
+  support file that the newest lock holds. The tamper review of Verify reads the change of
+  each free file, and of each changed file in a folder beside a check folder.
 - The end check counts only the verdict of the session that runs it. Every session of a run
   has the run's id, so a `passed` from an earlier session made a later session's
   `points.json` read as left over, and end dropped its points. With `QORY_SESSION` set, end
