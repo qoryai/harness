@@ -2448,6 +2448,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `checks.cjs notes` takes the role notes of the first path of the files file first, then
+  of the next path, and only then orders by layer and module. The check writer's files file
+  lists the check paths first, so a check of a browser test tool gets that tool's role note.
+- `check-reviewer` fills the role `check-review`. The role notes of the check writer list
+  it too, and the workflow runs `notes` for the reviewer with the writer's files file.
+- The check writer gives each step that a check starts a time limit, and keeps their sum
+  below the limit of the targeted checks. A criterion whose steps need more is split over
+  the check paths of its rows, each with its entry; with one check path, the writer reports
+  `blocked`. `check-reviewer` reports a check over the limit as a finding.
 - Release's stage description in `process.yaml` of software-factory no longer says "draft":
   Build sends the change to each repository for review, and a member reviews it there and
   merges it.
@@ -3801,6 +3810,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The check writer and `check-reviewer` are told that `.reports/runs/` has records only of
+  the runs in this session, and that a report of an earlier session is no evidence of how a
+  check ran. Before, they looked for the records of an earlier round and took the ledger's
+  report of it as proof.
+- `step end` with no flag, the call that asks for the path of the reviewer's report, prints
+  no "Give --report" or "Give --script-sha256" line while the review is not clear.
+- The session leaves each path under `.qory/` out of the "Changed paths:" lists that
+  `check-reviewer` gets, so the step counts of the step limit no longer show there.
 - A later round of `write-acceptance-checks` runs its checks on the start commit when the
   build ledger has no step of Build. Before, any start commit other than the commit where
   the work branch was cut stopped every check, also one that held only the changes that a
