@@ -1919,6 +1919,17 @@ module.exports = (lib) => {
       .map((one) => [one.id, { hash: criterionHash(one), tests: one.check === 'Tests' }])) };
   }
 
+  // cachedTarget returns what targetOf returns, through the entry lift of the cache of the
+  // lock in a run, as lockReader.cached reads it: only a push changes what its pulls read, and
+  // each push of the run sets the cache anew.
+  function cachedTarget(io) {
+    return lockReader.cached(io, 'lift', () => targetOf(io), 'lock', {
+      keep: (target) => (target === null ? null : { number: target.number,
+        live: [...target.live] }),
+      load: (kept) => (kept === null ? null : { number: kept.number, live: new Map(kept.live) }),
+    });
+  }
+
   // writable returns the files that the agent may write although the lock lists them: the `file`
   // of the entries of checks that lockedFiles lists, each { file, criterion, hash, version }
   // as lockedFiles makes it (`criterion` is the id of the criterion of the check, `hash` its
@@ -1945,7 +1956,7 @@ module.exports = (lib) => {
   function writable({ io, agent, checks, fold }) {
     if (!Array.isArray(checks) || !checks.length) return [];
     if (agent !== agentOf(homeOf(io.plugin), WRITER_ROLE, WRITER)) return [];
-    const target = targetOf(io);
+    const target = cachedTarget(io);
     if (target === null) return [];
     const HASH = /^[0-9a-f]{64}$/;
     const changed = (one) => {

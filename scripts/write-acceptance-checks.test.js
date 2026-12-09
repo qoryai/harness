@@ -1224,6 +1224,51 @@ function guarded(next, call, tool, args) {
       tool_input: args, tool_use_id: 'toolu_1' } });
 }
 
+// The guard keeps the lock it read in the cache of the run. A program that the guard can name,
+// such as node, holds no cache, so a verb that it runs and that pushes the lock invalidates the
+// cache itself: the next write to a locked file reads the new lock.
+test('a lock pushed through a node call refuses the next write to a locked file', () => {
+  const w = work();
+  const call = session(w);
+  begin(w, call);
+  writeChecks(w, call);
+  const env = { ...w.env, ARTIFACTS: w.artifacts, QORY_RUN_ID: call.run,
+    PATH: `${w.bin}${path.delimiter}${process.env.PATH}` };
+  const plugin = composed.pluginAt(w.home, PLUGIN);
+  const guard = (tool, args) => GUARD.decide({ env, root: w.repo, runFolder: w.artifacts,
+    script: GUARD_SCRIPT, runtime: 'claude',
+    locked: (args2) => GUARD.lockedFiles({ ...args2, artifacts: [w.artifacts], plugin }),
+    input: { session_id: 's-1', agent_id: 'a1', agent_type: 'implementer', cwd: w.repo,
+      hook_event_name: 'PreToolUse', tool_name: tool, tool_input: args, tool_use_id: 't1' } });
+  const write = () => guard('Write', { file_path: path.join(w.repo, 'tests/lines.check.cjs'),
+    content: CHECK_1 });
+  const pulls = () => logOf(w).filter((line) => line === 'artifact pull acceptance-lock').length;
+  // No lock counts yet: the guard reads that once, and keeps it.
+  assert.equal(write(), null);
+  const read = pulls();
+  assert.equal(write(), null);
+  assert.equal(pulls(), read);
+  // The node call, which runs the verb lock of the checks script.
+  assert.equal(guard('Bash', { command: 'node tools/lock-the-checks.cjs' }), null);
+  const { locked } = lockChecks(w, call);
+  assert.equal(locked.status, 0, locked.out);
+  const lockedStart = 'Leave the locked file as it is: acceptance-lock version 1 locks it.';
+  const refused = write();
+  assert.ok(refused && refused.startsWith(lockedStart), refused);
+  // lock --verify pulls, and writes the lock it read to the cache, also over an entry that
+  // shows no lock.
+  const file = path.join(fs.realpathSync(w.repo), '.qory', 'build', 'lock-cache', 'cache.json');
+  const cache = JSON.parse(fs.readFileSync(file, 'utf8'));
+  cache.entries['lock/acceptance-lock'].value = { version: null };
+  fs.writeFileSync(file, JSON.stringify(cache));
+  assert.equal(write(), null);
+  const before = pulls();
+  assert.equal(call('lock', '--verify').status, 0);
+  assert.ok(pulls() > before);
+  const after = write();
+  assert.ok(after && after.startsWith(lockedStart), after);
+});
+
 // relockSession runs the session of "Commands to lock again" through the tool guard, with
 // edit as the change that the session makes to the copy of the newest lock, and returns the
 // call of lock and of the end check.

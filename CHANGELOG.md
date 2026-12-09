@@ -2465,10 +2465,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   step for each skill that its file refers to with `${qory:skills/<name>}`, so the skills an
   agent loads leave it 12 steps to read. The largest limit is 23, for `proposal-writer`.
   The count file records the first write.
-- The tool guard keeps the lock it read for the session in
-  `.qory/build/lock-cache/<session>.json` for 5 minutes, in place of a pull of the lock at
-  each write and shell call. A call that may push removes the cache until that agent's step
-  ends. The end of the session removes it.
+- The tool guard and the verbs of `checks.cjs` keep the lock that counts, and the target of
+  the check writer's lift, in `.qory/build/lock-cache/cache.json` of the working folder for
+  5 minutes, keyed by the run, in place of the pulls at each write, shell call and verb.
+  `lock` removes the cache before and after its push, and `lock --verify` pulls and writes
+  the lock it read. A shell call with `qory artifact push`, or one whose program the guard
+  cannot read, holds the cache until that agent's step ends; a node, npm or other program
+  call holds nothing. A read that a push or a hold spans writes no cache. The end of a
+  session removes the cache.
 - The end of `running-a-workflow` limits the session's last text, the result on the Run
   page: the lines of the case, only facts that the commands and reports show, no internal
   word, and no claim about what people or a later round will do.

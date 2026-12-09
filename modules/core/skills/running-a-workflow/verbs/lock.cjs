@@ -30,7 +30,8 @@
 // `<qory> artifact push <type> <file>`. In a walled run, qory runs the push check of the type
 // before Qory Apiary stores the lock, and a lock that the check refuses is not stored.
 // lock --verify reads the version that counts, and finds each listed file that differs from
-// its SHA-256.
+// its SHA-256. In a run, lock invalidates the cache of lib/lock-cache.cjs before and after its
+// push, and lock --verify pulls and writes the lock it read to that cache.
 'use strict';
 
 const childProcess = require('node:child_process');
@@ -44,6 +45,7 @@ const {
 } = require('../lib/base.cjs');
 const { Context } = require('../lib/context.cjs');
 const { checkFiles } = require('../lib/drafts.cjs');
+const lockCache = require('../lib/lock-cache.cjs');
 const { runId } = require('../lib/run-id.cjs');
 
 // A SHA-256 as the lock lists it, and a version number of --version.
@@ -374,7 +376,11 @@ function lockFile(io, def, draft) {
       `Locked nothing: ${plural(gated.length, 'finding')} on the draft.`);
     return 1;
   }
+  // The push makes a newer lock: the cache goes before it, so that no read during the push
+  // keeps the old lock, and after it, so that the next read pulls the new one.
+  forget(io, 'lock');
   const ran = qory(io, ['artifact', 'push', def.type, draft]);
+  forget(io, 'lock');
   if (ran.error || ran.status !== 0) {
     const why = ran.error ? 'could not start' : `exited with ${ran.status}`;
     io.print(refusalFindings(ran), `Locked nothing: qory artifact push ${def.type} ${why}.`);
@@ -588,12 +594,79 @@ const verbName = (verb) => (verb === 'verify' ? 'lock --verify' : verb);
 // was read from. Any other fault exits 3.
 // checks.cjs lock --verify and the locked checks of another module read the lock with it.
 // With pinned set, and source of the type returning a version, it reads that version instead
-// (readPinned); else, and outside a type with source, it reads as above.
-function readLock(io, def, number, verb = 'verify', { pinned = false } = {}) {
+// (readPinned); else, and outside a type with source, it reads as above. In a run, with no
+// number, it reads through the cache of the run, as cachedLock reads it; with fresh set, it
+// pulls and writes what it read to the cache.
+function readLock(io, def, number, verb = 'verify', { pinned = false, fresh = false } = {}) {
   const source = pinned && typeof def.lock.source === 'function' ? def.lock.source(io, verb)
     : null;
   if (source) return readPinned(io, def, number, verb, source);
-  const inRun = Boolean(runId(io, verbName(verb)));
+  const run = runId(io, verbName(verb));
+  if (!run || number !== null) return readStore(io, def, number, verb, Boolean(run));
+  return cachedLock(io, def, verb, run, fresh);
+}
+
+// cachedLock returns the lock that counts of def in run, as readStore reads it in a run,
+// through lockCache.cached in the working folder io.cwd, by the clock io.now: the entry
+// lock/<type> keeps a lock with no version, and the version, number, data and store of one
+// that matches index.json, and the files are read from data again on each read. fresh pulls
+// first, as cached reads it.
+function cachedLock(io, def, verb, run, fresh) {
+  let root = null;
+  try {
+    root = fs.realpathSync(io.cwd);
+  } catch {
+    // A working folder that cannot be read keeps no cache; readStore reads the lock.
+  }
+  const keep = (lock) => {
+    if (lock.differs) return undefined;
+    if (!lock.version) return { version: null };
+    const { version, what, number, data, store } = lock;
+    return { version, what, number, data, store };
+  };
+  const load = (kept) => (kept.version ? { ...kept,
+    files: filesOf(io, def, kept.data, 'lock --verify') } : { version: null });
+  return lockCache.cached({ root, key: run, now: io.now }, `lock/${def.type}`,
+    () => readStore(io, def, null, verb, true), { fresh, keep, load });
+}
+
+// forget invalidates the cache of the lock in the working folder io.cwd, as lockCache does it,
+// in a run, as runId reads it for verb. A call that cannot tell the run invalidates too.
+function forget(io, verb) {
+  let run = true;
+  try {
+    run = Boolean(runId(io, verbName(verb)));
+  } catch {
+    // A broken inputs.json: the verb reports it; the cache goes all the same.
+  }
+  if (!run) return;
+  try {
+    lockCache.invalidate(fs.realpathSync(io.cwd));
+  } catch {
+    // A working folder that cannot be read keeps no cache.
+  }
+}
+
+// cached returns what read returns, through the entry name of the cache of the lock in the
+// working folder io.cwd, as lockCache.cached reads it with keep and load, in a run, as runId
+// reads it for verb; outside a run, or when the run cannot be told, read alone. A type reads
+// with it what it reads from pulls that only a push changes.
+function cached(io, name, read, verb, { keep, load } = {}) {
+  let run = null;
+  let root = null;
+  try {
+    run = runId(io, verbName(verb));
+    root = fs.realpathSync(io.cwd);
+  } catch {
+    // read reports a broken inputs.json.
+  }
+  if (!run) return read();
+  return lockCache.cached({ root, key: run, now: io.now }, name, read, { keep, load });
+}
+
+// readStore reads the lock as readLock does, with no source: in a run, as inRun reports, from
+// pulls.
+function readStore(io, def, number, verb, inRun) {
   let store = inRun ? pull(io, def.type, null, verb) : artifactFolder(io);
   let context = new Context(store, 'check', io.home);
   if (!context.index) {
@@ -634,7 +707,10 @@ function readLock(io, def, number, verb = 'verify', { pinned = false } = {}) {
 // verifyLock verifies the listed files of the version of def that counts, or of version
 // number, as readLock reads it.
 function verifyLock(io, def, number) {
-  const lock = readLock(io, def, number, 'verify', { pinned: true });
+  // A version that the call names is no entry of the cache, and the pull of index.json can
+  // show a newer lock that counts, so the cache goes.
+  if (number !== null) forget(io, 'verify');
+  const lock = readLock(io, def, number, 'verify', { pinned: true, fresh: true });
   if (!lock.version) {
     io.print([], `Verified nothing: index.json lists no ${def.type} version that counts.`);
     return 0;
@@ -707,5 +783,5 @@ module.exports = {
   workingFolder,
   // The reader of the lock that another module uses, such as for its locked checks.
   lockReader: { lockType, readLock, changedFiles, printFindings, pull, workingFolder, fill,
-    place, fileBytes, hashes },
+    place, fileBytes, hashes, cached },
 };

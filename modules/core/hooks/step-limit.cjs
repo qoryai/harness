@@ -73,9 +73,6 @@ const PLUGIN = 'harness:';
 // The folder of the counts, below the working folder, in the folder that the guard keeps
 // agents from writing.
 const STEPS = path.join('.qory', 'build', 'steps');
-// The folder of the cache of the lock of each session, below the working folder, as cacheOf
-// returns its files.
-const LOCK_CACHE = path.join('.qory', 'build', 'lock-cache');
 
 // safe returns text as a part of a file name.
 const safe = (text) => String(text).replace(/[^A-Za-z0-9_.-]/g, '_');
@@ -468,26 +465,16 @@ function rootOf(runtime, env, start = process.cwd()) {
   }
 }
 
-// cacheOf returns { cache, hold }, the files of the cache of the lock that tool-guard.cjs
-// keeps for session, below the working folder root in .qory/build/, which the guard keeps
-// every call from writing, or null with no session. They lie outside the folder of the
-// counts, so that they never move the counts of the session to another folder.
-function cacheOf(root, session) {
-  if (typeof session !== 'string' || session === '') return null;
-  const base = path.join(root, LOCK_CACHE, safe(session));
-  return { cache: `${base}.json`, hold: `${base}.hold` };
-}
-
-// clear removes the counts of session_id in the working folder root, and the cache of the
-// lock of the session.
-function clear(root, session) {
-  const cached = cacheOf(root, session);
-  for (const file of cached ? [cached.cache, cached.hold] : []) {
-    try {
-      fs.rmSync(file, { force: true });
-    } catch {
-      // A folder that cannot be written keeps no cache: the guard reads none from there.
-    }
+// clear removes the counts of session_id in the working folder root, and invalidates the
+// cache of the lock in root, as lib/lock-cache.cjs of the harness home of script, the hook's
+// path, does, so that the next session pulls the lock. It keeps the hold file, which an agent
+// that still runs, as on Codex, may hold.
+function clear(root, session, script = process.argv[1]) {
+  try {
+    require(path.join(path.resolve(path.dirname(script), '..'), 'modules', 'core', 'skills',
+      'running-a-workflow', 'lib', 'lock-cache.cjs')).invalidate(root);
+  } catch {
+    // A home with no cache code, or a folder that cannot be written, keeps no cache.
   }
   const dir = folderOf(root, session);
   const prefix = `${safe(session || 'session')}--`;
@@ -504,4 +491,4 @@ function clear(root, session) {
 
 module.exports = { LIMIT, REASON, UNWRITABLE, STEP_REVIEWERS, readOnly, limitOf, reasonOf,
   writesOf, limited, endStep, stepWithoutCalls, appendCall, takeCalls, appendDenied, takeDenied,
-  clear, cacheOf, folderOf, spareOf, rootOf, homeBelow };
+  clear, folderOf, spareOf, rootOf, homeBelow };

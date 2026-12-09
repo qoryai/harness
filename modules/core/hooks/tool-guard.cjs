@@ -7,8 +7,8 @@
 // - a write to a path under .qory/build/, where step-limit.cjs keeps the step counts, or,
 //   when the session keeps them there, under the folder of spareOf of step-limit.cjs, and a
 //   chmod, chown, chgrp or chflags of .qory/ or a folder above it;
-// - a write to a path that the lock lists, as checks.cjs lock --verify reads the lock, kept
-//   for the session as cachedLock reads it;
+// - a write to a path that the lock lists, as checks.cjs lock --verify reads the lock, through
+//   the cache of the run that lib/lock-cache.cjs keeps;
 // - a write below $QORY_HARNESS_HOME when it lies below the working folder, where the step
 //   limit reads the tools of each agent;
 // - a write of .reports/*.json and a shell command that reaches .reports/ other than checks.cjs
@@ -767,11 +767,11 @@ function lockSetup({ root, env, script = process.argv[1], plugin, artifacts, unt
 // when no type of the registry has a lock, or no version of it counts, and { type, problem }
 // when the lock of type cannot be read, with fix when inputs.json of the harness home cannot be
 // read. It reads the lock with checks.cjs's reader: in a run, it pulls the lock, through the
-// cache of the session of args.session, as cachedLock reads it; a hook in no harness home
-// reads it as outside a run.
+// cache of the run that lib/lock-cache.cjs keeps, as readLock reads it; a hook in no harness
+// home reads it as outside a run.
 function lockedFiles(args) {
   const { root } = args;
-  const { base, io, lockType, readLock, runId } = lockSetup(args);
+  const { base, io, lockType, readLock } = lockSetup(args);
   let def;
   try {
     def = lockType(io);
@@ -780,14 +780,7 @@ function lockedFiles(args) {
     throw error;
   }
   try {
-    const read = () => readLock(io, def, null, 'write');
-    let inRun = false;
-    try {
-      inRun = Boolean(runId(io, 'write'));
-    } catch {
-      // readLock exits with the fault of inputs.json, which no cache keeps.
-    }
-    const lock = inRun ? cachedLock(args, read) : read();
+    const lock = readLock(io, def, null, 'write');
     if (!lock.version || lock.differs) {
       return lock.differs ? { type: def.type,
         problem: `The stored ${lock.what} differs from index.json.` }
@@ -822,54 +815,15 @@ function lockTypeOf(args) {
   }
 }
 
-// The most time in ms that the guard reads the lock from the cache of the session before it
-// pulls again. Only a push makes a newer lock, and the guard sees each push of the session; a
-// change from outside the session, such as a member's withdrawal of the lock, reaches the
-// guard within this time, and the files of a cached lock stay locked until then.
-const LOCK_CACHE_MS = 5 * 60 * 1000;
-
-// cachedLock returns the lock that read returns, as readLock of checks.cjs returns it, through
-// the cache of the session args.session below args.root, the files of steps.cacheOf: a lock
-// that the session read less than LOCK_CACHE_MS ago, by the clock args.now, while no hold file
-// exists, which holdLock writes for a call that may push. It keeps a lock with no version, and
-// one that matches index.json with the folder, path and record of each file that it lists, so
-// that the caller reads their links on each call. A cache that cannot be read or written, or
-// whose folder cannot be written, so that no hold could be written there, counts for nothing.
-function cachedLock({ root, session, now = Date.now }, read) {
-  const files = steps.cacheOf(root, session);
-  if (!files || fs.existsSync(files.hold)) return read();
-  const time = now();
-  try {
-    fs.accessSync(path.dirname(files.cache), fs.constants.W_OK);
-    const kept = JSON.parse(fs.readFileSync(files.cache, 'utf8'));
-    if (Number.isFinite(kept.at) && kept.at <= time && time - kept.at < LOCK_CACHE_MS &&
-      kept.lock !== null && typeof kept.lock === 'object') return kept.lock;
-  } catch {
-    // No cache, or one that cannot be read: the guard pulls.
-  }
-  const lock = read();
-  if (lock.differs) return lock;
-  const kept = lock.version ? { version: true, what: lock.what, number: lock.number,
-    files: lock.files.filter((one) => !one.problem).map((one) => ({ folder: one.folder,
-      path: one.path, record: one.record })) } : { version: null };
-  try {
-    fs.mkdirSync(path.dirname(files.cache), { recursive: true });
-    const part = `${files.cache}.${process.pid}`;
-    fs.writeFileSync(part, `${JSON.stringify({ at: time, lock: kept })}\n`);
-    fs.renameSync(part, files.cache);
-  } catch {
-    // A folder that cannot be written keeps no cache: the next call pulls again.
-  }
-  return lock;
-}
-
 // agentOf returns the agent_id of input, or '' for the main session.
 const agentOf = (input) => (typeof input.agent_id === 'string' ? input.agent_id : '');
 
 // pushing reports whether command, a shell command, may push an artifact, and so change the
-// lock that counts: a checks.cjs call alone with the verb lock, which pushes the lock, and any
-// other command with a simple command that runs `qory artifact push` or that opaque finds the
-// guard cannot read. A versions.cjs call alone pushes nothing.
+// lock that counts, in a way that sets no cache of the lock: a checks.cjs call alone with the
+// verb lock, which pushes the lock, and any other command with a simple command that runs
+// `qory artifact push`, or that hidden finds. A versions.cjs call alone pushes nothing. A
+// program that the guard can name runs its own code, and a verb of checks.cjs that it starts
+// and that pushes or verifies the lock sets the cache itself, as lock.cjs does.
 function pushing(command, env, script, cwd) {
   if (reportsGuard.runsChecks(command, env, script)) {
     return (checksVerb(command, env, script) || [])[0] === 'lock';
@@ -878,39 +832,55 @@ function pushing(command, env, script, cwd) {
   return segments(command, cwd).some((one) => {
     const words = plainWords(one.words);
     return (path.basename(words[0] || '') === 'qory' && words[1] === 'artifact' &&
-      words[2] === 'push') || opaque(one);
+      words[2] === 'push') || hidden(one);
   });
 }
 
-// holdLock removes the cache of the lock of the session of input below root, and writes its
-// hold file with the agent of input, when the call is a shell command that may push, as
-// pushing reads it. Until the step of that agent ends, as releaseLock reads it, each call
-// pulls the lock and keeps no cache, so a newer lock that the push makes counts at once.
-function holdLock(input, root, env, script) {
-  const files = steps.cacheOf(root, input.session_id);
-  const call = kindOf(input.tool_name, input.tool_input);
-  if (!files || call.kind !== 'shell') return;
-  const cwd = typeof input.cwd === 'string' && input.cwd ? input.cwd : process.cwd();
-  if (!pushing(call.command, env, script, cwd)) return;
-  fs.rmSync(files.cache, { force: true });
-  fs.mkdirSync(path.dirname(files.hold), { recursive: true });
-  fs.writeFileSync(files.hold, `${JSON.stringify({ agent: agentOf(input) })}\n`);
+// hidden reports whether segment, a simple command, can run `qory artifact push` in a form that
+// the guard cannot read: a prefix with an option that prefixReads does not read, a name of the
+// program that a variable, a $( ... ) or a backtick makes, eval, a shell with -c and a text
+// that is not quoted, as opaque reads it, or qory with such a word.
+function hidden(segment) {
+  if (segment.blind) return true;
+  const words = plainWords(segment.words);
+  const name = path.basename(words[0] || '');
+  const expands = (word) => /[$`]/.test(word || '');
+  if (expands(segment.words[0]) || name === 'eval') return true;
+  if (name === 'qory') return segment.words.some(expands);
+  if (!SHELL_NAMES.test(name)) return false;
+  const at = words.findIndex((word) => /^-[A-Za-z]*c[A-Za-z]*$/.test(word));
+  return at >= 0 && !/^\$?['"]/.test(segment.words[at + 1] || '');
 }
 
-// releaseLock removes the cache and the hold file of the lock of the session of input below
-// root at the end of a step of the agent that wrote the hold file.
-function releaseLock(input, root) {
-  const files = steps.cacheOf(root, input.session_id);
-  if (!files) return;
-  let held;
-  try {
-    held = JSON.parse(fs.readFileSync(files.hold, 'utf8'));
-  } catch {
-    return;
-  }
-  if (held === null || typeof held !== 'object' || held.agent !== agentOf(input)) return;
-  fs.rmSync(files.cache, { force: true });
-  fs.rmSync(files.hold, { force: true });
+// cacheOf returns lib/lock-cache.cjs of the harness home of script, the hook's path, or null
+// for a home with no such file, which keeps no cache.
+function cacheOf(script) {
+  const file = path.join(path.resolve(path.dirname(script), '..'), 'modules', 'core', 'skills',
+    'running-a-workflow', 'lib', 'lock-cache.cjs');
+  return fs.existsSync(file) ? require(file) : null;
+}
+
+// ownerOf returns the session and the agent of input, as the hold file of the cache keeps them.
+const ownerOf = (input) => ({ session: typeof input.session_id === 'string' ? input.session_id
+  : '', agent: agentOf(input) });
+
+// holdLock writes the hold file of the cache of the lock below root for the session and the
+// agent of input, as lib/lock-cache.cjs does, when the call is a shell command that may push,
+// as pushing reads it. Until the step of that agent ends, as releaseLock reads it, each read
+// of the lock pulls and keeps no cache, so a newer lock that the push makes counts at once.
+function holdLock(input, root, env, script) {
+  const call = kindOf(input.tool_name, input.tool_input);
+  if (call.kind !== 'shell') return;
+  const cwd = typeof input.cwd === 'string' && input.cwd ? input.cwd : process.cwd();
+  const cache = cacheOf(script);
+  if (cache && pushing(call.command, env, script, cwd)) cache.hold(root, ownerOf(input));
+}
+
+// releaseLock removes the hold file of the cache of the lock below root at the end of a step
+// of the agent of the session that wrote it, and invalidates the cache.
+function releaseLock(input, root, script) {
+  const cache = cacheOf(script);
+  if (cache) cache.release(root, ownerOf(input));
 }
 
 // liftedLock returns lock without the files that `lock.writable` of the type of the lock returns,
@@ -2648,8 +2618,8 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
       // The reads of the lock and of the lift run `qory artifact pull`, whose time is no work of
       // the guard.
       const read = () => {
-        lock = (locked || ((args) => lockedFiles(args)))({ root, env, script, until, now, spawn,
-          session: input.session_id });
+        lock = (locked || ((args) => lockedFiles(args)))({ root, env, script, until, now,
+          spawn });
         lock = liftedLock(lock, { io: () => lockSetup({ root, env, script, until, now, spawn }).io,
           fold, type: agent ? typeOf() : null,
           name: agent ? reportName(input.agent_type, runtime, env.QORY_HARNESS_HOME) : null });
@@ -4371,7 +4341,7 @@ function run({ runtime, before } = {}) {
           !denied.has(one.tool_use_id) && countsAsWrite(one.tool_name, one.tool_input, place));
       });
       if (wrote) end(() => steps.endStep(args, true));
-      end(() => releaseLock(input, args.root));
+      end(() => releaseLock(input, args.root, script));
     } else {
       // On Codex, a PreToolUse that ends before it appends its line leaves the step with no
       // line, which stepWithoutCalls counts as a step that wrote nothing.
@@ -4380,7 +4350,7 @@ function run({ runtime, before } = {}) {
         wrote = Boolean(calls) && calls.some((one) => one && one.write === true);
       });
       end(() => (calls === null ? steps.stepWithoutCalls(args) : steps.endStep(args, wrote)));
-      end(() => releaseLock(input, args.root));
+      end(() => releaseLock(input, args.root, script));
     }
     process.exitCode = 0;
     return;
@@ -4388,7 +4358,8 @@ function run({ runtime, before } = {}) {
   try {
     holdLock(input, args.root, env, script);
   } catch {
-    // A hold that cannot be written: its folder keeps no cache either, as cachedLock reads it.
+    // A hold that cannot be written: its folder keeps no cache either, as lock-cache.cjs
+    // reads it.
   }
   let reason;
   try {
