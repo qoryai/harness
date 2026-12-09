@@ -8,7 +8,7 @@ const path = require('node:path');
 module.exports = (lib) => {
   const {
     address, appAddress, areaOf, BadQuestions, blank, brief, characters, codeSpans, commandsTable,
-    DESTINATION_ID,
+    bareId, DESTINATION_ID,
     factoryExtensions,
     firstFilled, folderRef, headingLevel, headings, INLINE, isObject, isRow, jsonKind,
     lines, markdownText, Missing, parseJson, paths, personRun, pictures, plainRef, plural, points,
@@ -60,6 +60,9 @@ module.exports = (lib) => {
     ['locator', 500], ['why', WHY]]);
 
   const REQUIRED_MEMBERS = ['kind', 'ref', 'why'];
+
+  // The sections of proposal.md whose lines the check of ids reads.
+  const PROSE = ['Summary', 'Background', 'Proposed solution'];
 
   const SOURCE_KIND = /^[a-z][a-z0-9-]{0,31}$/;
 
@@ -634,6 +637,25 @@ module.exports = (lib) => {
 
   }
 
+  // itemIds finds each line of the summary, the background and the proposed solution of
+  // proposal.md, outside a code block, with an id of an item, such as ac-3 or q4, and no words
+  // in quotes beside it, as bareId reads it, as
+  // artifact-text (SKILL.md:38-41: "or an id such as `q4` or `c2`") lists. A code block may
+  // hold existing text of the target. Field names and commands in prose are the reviewer's.
+  function itemIds(run, list) {
+    run.did('ids');
+    const numbered = list.map((line, index) => ({ ...line, number: index + 1 }));
+    for (const part of sections(numbered, 2).filter((one) => PROSE.includes(one.title))) {
+      for (const line of part.lines.filter((one) => !one.fenced)) {
+        const id = bareId(line.text, { prefixes: lib.itemIds });
+        if (id) {
+          run.find(`Remove the id ${brief(id, 24)} from line ${line.number} of proposal.md.\n` +
+            'A member reads the line: write in words what the id stands for.');
+        }
+      }
+    }
+  }
+
   function proposal(run, files) {
     // The proposal writer and the proposal reviewer have no shell to read the extensions, so
     // check prints the software-factory object that it used, on stderr, and the session
@@ -678,6 +700,7 @@ module.exports = (lib) => {
     const fast = trackForm(run, list);
     proposalLimits(run, list);
     points(run, 'proposal.md', list, 'Proposed solution');
+    itemIds(run, list);
     // writing-proposals (SKILL.md:478-480: "Link it from the proposed solution by its file name"):
     // an image links a wireframe of the same version by its file name.
     // artifact-text (SKILL.md:36-37: "The one exception is a file of the same artifact version")
@@ -861,7 +884,8 @@ module.exports = (lib) => {
           `characters: it is ${jsonKind(value)}.`);
         continue;
       }
-      const size = [...value].length;
+      // A why of only spaces says nothing, so it counts as empty.
+      const size = key === 'why' && !value.trim() ? 0 : [...value].length;
       if (size < 1 || size > most) {
         run.find(`Write the ${key} of ${where} in sources.json in 1 to ${most} characters: it ` +
           `has ${size}.`);
@@ -893,9 +917,9 @@ module.exports = (lib) => {
   // span, that sources.json lists each such file as a `file` entry, that no ref of a changed
   // file has a character of a glob, that no changed file is or may be a folder, as folderRef
   // reads its ref, that no changed file matches a pattern of a sensitive area, that a line
-  // under "Facts:" of the newest report of the code explorer names each changed file, as
-  // explorerPlaces reads them, and that the newest review read exactly this ## Track and found
-  // nothing wrong with it, as
+  // under "Facts:" of a report of the code explorer that passed its report check names each
+  // changed file, as explorerPlaces reads them, and that the newest review read exactly this
+  // ## Track and found nothing wrong with it, as
   // checking-proposals (SKILL.md:208: "refuses the fast track unless") lists. fileEntries
   // maps each file of sources.json, as ## Sources lists it, to its ref, the path from the root
   // of its repository, which the patterns match, and its container.

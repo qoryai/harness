@@ -3634,6 +3634,11 @@ test('at most 1 picture per part, at the start of the part', () => {
   const image = '![The saved reply for delayed orders, today and after the change](delayed-order-reply.svg)';
   const two = fixture(['proposal.md', image, `${image}\n\n${diagram}`]);
   fails(push(two, 'proposal'), /^Cut the part "Saved reply for delayed orders" of proposal\.md to 1 picture\. The part "Saved reply for delayed orders" has 2, at lines \d+ and \d+\.$/);
+  // A part with a line where the parsers may differ, such as a lone list mark after a line of
+  // text, has no finding on its pictures: the reviewer judges that part.
+  const unsure = push(fixture(['proposal.md', image,
+    `${image}\n\n${diagram}\n\nThe reply changes.\n-\n`]), 'proposal');
+  assert.ok(!unsure.out.includes('to 1 picture'), unsure.out);
   const late = fixture(['proposal.md', '### Customers who got the old hours\n\n',
     '### Customers who got the old hours\n\nEach customer gets one corrected reply.\n\n']);
   fails(push(late, 'proposal'), /^Put the picture at line \d+ of proposal\.md at the start of its part\. The part "Customers who got the old hours" starts with "Each customer gets one corrected reply\."\.$/);
@@ -4639,6 +4644,9 @@ test('proposal: each entry of sources.json has kind, ref and why, and no other m
     'characters: it is missing.');
   finds({ why: 'w'.repeat(501) }, 'Write the why of source 1 in sources.json in 1 to 500 ' +
     'characters: it has 501.');
+  // A why of only spaces counts as empty.
+  finds({ why: '   ' }, 'Write the why of source 1 in sources.json in 1 to 500 ' +
+    'characters: it has 0.');
   finds({ ref: 'r'.repeat(2049) }, 'Write the ref of source 1 in sources.json in 1 to 2048 ' +
     'characters: it has 2049.');
   finds({ locator: '' }, 'Write the locator of source 1 in sources.json in 1 to 500 ' +
@@ -4648,6 +4656,27 @@ test('proposal: each entry of sources.json has kind, ref and why, and no other m
   finds({ kind: 'Record' }, 'Write the kind of source 1 in sources.json as a lower-case word, ' +
     'such as file.\n  A kind starts with a letter, then letters, digits and hyphens. It is ' +
     '"Record".');
+});
+
+test('proposal: no line of the prose has the id of an item with no words in quotes beside it', () => {
+  const line = 'The change covers only this reply.';
+  fails(push(fixture(['proposal.md', line, 'The change covers only this reply and ac-2.']),
+    'proposal'),
+  /^Remove the id ac-2 from line 9 of proposal\.md\. A member reads the line: write in words what the id stands for\.$/);
+  fails(push(fixture(['proposal.md', '### Start date', '### Start date of q3']), 'proposal'),
+    /^Remove the id q3 from line 43 of proposal\.md\. /);
+  fails(push(fixture(['proposal.md', 'The start date waits for an answer.',
+    'The start date waits for step-2.']), 'proposal'), /^Remove the id step-2 from line 3 of /);
+  // Words in quotes beside the id, an upper-case Q, a code block and ## Track pass.
+  passes(push(fixture(['proposal.md', line,
+    'The change covers only this reply and ac-2, "The reply lists the hours".']), 'proposal'));
+  passes(push(fixture(['proposal.md', line, 'The change covers only this reply in Q4.']),
+    'proposal'));
+  passes(push(fixture(['proposal.md', 'B --> C[Corrected reply lists the new hours]',
+    'B --> C[Corrected reply of ac-2]']), 'proposal'));
+  const track = push(fixture(['proposal.md', 'Standard track.', 'Standard track.\n\nAs in ac-2.']),
+    'proposal');
+  assert.ok(!track.out.includes('Remove the id'), track.out);
 });
 
 test('proposal: a break such as * * * under ## Sources lists no source', () => {

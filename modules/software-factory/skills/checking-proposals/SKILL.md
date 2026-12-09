@@ -232,14 +232,16 @@ most 3 points per part, at most 1 picture per part at its start or under its lin
 `Destination:`, that each image is a wireframe of the version, and each link. It checks that
 `## Sources` has only list items or only the line "No public page and no file.", that
 `## Sources` and `sources.json` list the same pages and files, that each page there is a
-link, and that no `file` ref has a `..` part. In `sources.json`, it checks the members of
-each entry and their lengths. It checks the characters of each file, `.qory/repositories`,
-`/tmp/qory-destinations` and each path of the machine the run is on. In `targets.json`, it
-checks the form, the count, each id against `destinations` and each `why`, and that each
-part opens with the line of a destination of `targets.json`. Judge the rest of the check
-list and of the section "Limits", such as a summary written from the parts, one outcome per
-point, a "Why not" that states a cost or a fact, and a background that never repeats the
-summary.
+link, and that no `file` ref has a `..` part. It checks that no line of the summary, the
+background or the proposed solution, outside a code block, has an id of an item, such as
+`ac-3` or `q4`, with no words in quotes beside it. In `sources.json`, it checks the members
+of each entry and their lengths. It checks the characters of each file,
+`.qory/repositories`, `/tmp/qory-destinations` and each path of the machine the run is on.
+In `targets.json`, it checks the form, the count, each id against `destinations` and each
+`why`, and that each part opens with the line of a destination of `targets.json`. Judge the
+rest of the check list and of the section "Limits", such as a summary written from the
+parts, one outcome per point, a "Why not" that states a cost or a fact, and a background
+that never repeats the summary.
 
 - The proposal follows from the person's words: the ticket, the instruction, the comments,
   the answers and the review comments. It drops, narrows and widens no item they ask, as the
