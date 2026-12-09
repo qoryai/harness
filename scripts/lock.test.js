@@ -695,6 +695,26 @@ test('lock keeps a support file that the newest lock holds, and reads the start 
     'cell of the build plan names it.', `  "${WEB_FOLDER}/mocks/web.ts" is on the start commit, ` +
     `and the Files of "d-1" have "${WEB_FOLDER}/mocks/".`, FREE,
   'Locked nothing: 1 finding on the draft.']);
+  // A start commit that the checkout lacks stops the lock for a member, as does a further
+  // repository with no start commit; a draft whose start commit is no commit id gets the
+  // finding of the check of the draft.
+  const lacking = lock(planWith([['d-1', ['tests/mocks/', CHECK_PATH], CHECK_PATH]]), work,
+    supportOf(C1, ['tests/mocks/orders.ts']));
+  exitsWith(lacking, 3);
+  assert.deepEqual(lacking.lines.slice(0, 2), ['Report to a member: the lock cannot read the ' +
+    'start commit of the run\'s repository.', '  The lock needs it to tell a file of the start ' +
+    'from a helper that the writer added.']);
+  const qory = furtherRun(webRoot, work, {});
+  qory.env.QORY_RUN_REPOSITORIES = `example-org/shop,${WEB}`;
+  const none = lock(webRoot, work, further, qory);
+  exitsWith(none, 3);
+  assert.equal(none.lines[0], `Report to a member: the lock cannot read the start commit of ` +
+    `"${WEB}".`);
+  const bad = lock(planWith([['d-1', ['tests/mocks/', CHECK_PATH], CHECK_PATH]]), work,
+    supportOf('start', ['tests/mocks/orders.ts']));
+  exitsWith(bad, 1);
+  assert.ok(!bad.lines.some((line) => /^(Report to a member|Remove support file)/.test(line)),
+    bad.out);
 });
 
 test('lock gives the step manifest the limit of the targeted checks and the plan\'s Result ' +

@@ -919,11 +919,14 @@ module.exports = (lib) => {
   // lockedFiles for data, has the file: start_commit of data in the run's repository, and its
   // commit in qory.start_commits of the lock's --inputs in a further repository. A start
   // commit that the checkout lacks, and a further repository with no single start commit,
-  // exit 3: the lock cannot tell a file of the start from a helper that the writer added.
+  // exit 3: the lock cannot tell a file of the start from a helper that the writer added. A
+  // start_commit of the draft that is no full commit is no finding here: the check of the
+  // draft reports it.
   function onStart(data, file, io) {
     const top = fs.realpathSync(io.cwd);
     const home = file.folder ? path.join(top, file.folder) : top;
     let commit = data.start_commit;
+    if (!file.folder && !(typeof commit === 'string' && FULL.test(commit))) return false;
     if (file.folder) {
       const start = starts.readStart(io.cwd, io.inputs === null ? undefined : io.inputs, io.env);
       const at = realOf(top, file.folder);
@@ -932,9 +935,11 @@ module.exports = (lib) => {
       commit = found.length === 1 ? found[0] : null;
     }
     if (typeof commit !== 'string' || git.resolve(home, io.env, commit) === null) {
-      throw new Missing('Report to a member: the lock cannot read the start commit of ' +
-        `${file.folder ? short(file.folder, 40) : 'the run\'s repository'}.`, ['The lock needs ' +
-        'it to tell a file of the start from a helper that the writer added.']);
+      const line = (shown) => 'Report to a member: the lock cannot read the start commit of ' +
+        `${shown}.`;
+      throw new Missing(file.folder ? fitted(line, file.folder.slice(FURTHER.length + 1))
+        : line('the run\'s repository'), ['The lock needs it to tell a file of the start from ' +
+        'a helper that the writer added.']);
     }
     return git.git(home, ['cat-file', '-e', `${commit}:${path.posix.normalize(file.path)}`],
       { env: io.env }).status === 0;
