@@ -54,7 +54,7 @@ an upgrade notice when it finds such a variable.
 
 The serve command, which `preflight`, `demo` and `film` start, runs without these variables
 too. `serveEnv` also removes the run's credentials and the variables that a demo script types
-(`skills/running-a-software-workflow/lib/preflight-run.cjs:157-169`).
+(`skills/running-a-software-workflow/lib/preflight-run.cjs:157-170`).
 
 ## The ledger steps
 

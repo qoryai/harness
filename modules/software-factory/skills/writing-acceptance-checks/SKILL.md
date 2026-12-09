@@ -61,8 +61,8 @@ every row.
   `@Disabled`. A skipped test is red in every run of a locked check.
 - Stub each service on an outside host that the code under test calls, such as error
   reporting, a shop or a captcha, in the files of the check, such as with a mock or a route
-  of the browser. A check reaches no outside host: its result would depend on that host, and
-  the policy of the run can block it.
+  of the browser. A check reaches no outside host that its files can stub: its result would
+  depend on that host, and the policy of the run can block it.
 
 ## The command
 
