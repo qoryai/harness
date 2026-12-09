@@ -58,14 +58,14 @@ You get the paths of the input file and the artifact folder, the run's number, t
 the writer's newest report, unchanged, and "Changed paths:", the output of `git status
 --porcelain --untracked-files=all` and of `git diff --name-only --no-renames <start commit>`
 that the run ran in the working folder, with no line of a path under `.qory/`. You run
-neither command: use that list for the changes. The draft is `acceptance-lock.json` at the top of the artifact folder, and the
-checks are the files that its `checks` and `support` list, in the working folder. The
-records of the runs of checks in this session are in `.reports/runs/` of the artifact
-folder. A run of an earlier session has no record there, and its report, such as one in the
-build ledger, is no evidence of how a check ran. The newest version of a type is the folder
-`<type>/main/v<N>/` with the largest `<N>`: read those of `acceptance-criteria` and
-`build-plan`. You fetch no web page. A refused tool call stays
-refused. Read through no link.
+neither command: use that list for the changes. The draft is `acceptance-lock.json` at the
+top of the artifact folder, and the checks are the files that its `checks` and `support`
+list, in the working folder. The records of the runs of checks in this session are in
+`.reports/runs/` of the artifact folder. A run of an earlier session has no record there,
+and its report, such as one in the build ledger, is no evidence of how a check ran. The
+newest version of a type is the folder `<type>/main/v<N>/` with the largest `<N>`: read
+those of `acceptance-criteria` and `build-plan`. You fetch no web page. A refused tool call
+stays refused. Read through no link.
 
 You also get the path of the report file. Write it as the section "The report file" of
 `reviewing-drafts` lists, in the review of a demo script too.
