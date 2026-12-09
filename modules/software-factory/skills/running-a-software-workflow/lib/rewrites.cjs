@@ -11,8 +11,10 @@
 //   checks reads it;
 // - lock: each criterion whose kept check proves nothing with the build plan's new command
 //   (rerunKept of types/acceptance-lock.cjs);
-// - run-locked: each criterion whose locked check did not fail with a failed test in the
-//   newest run locked of the session (verbs/run.cjs).
+// - run-locked: each criterion whose locked check did not fail with a failed test in a run
+//   locked of the session (verbs/run.cjs), only in a session that recorded its input causes:
+//   a session of the step checks, never one of Build, where a green check is the goal.
+// The record of input is written also with no criterion, so that it marks such a session.
 // A record binds only its session, and a later record of the same key adds its criteria: a
 // cause stays for the session, also after the writer wrote the check again and a later run no
 // longer names its criterion. An agent
@@ -50,9 +52,10 @@ module.exports = (lib) => {
   const { isObject, writeJson } = lib;
 
   // record adds ids to the record of key in the artifact folder root for the session of env.
-  // A record that cannot be read counts as empty; with no ids, record writes nothing.
-  function record(root, env, key, ids) {
-    if (!ids.length) return;
+  // A record that cannot be read counts as empty; with no ids, record writes nothing, unless
+  // always is set.
+  function record(root, env, key, ids, always = false) {
+    if (!ids.length && !always) return;
     const file = path.join(folderOf(root, env), `${key}.json`);
     let before = [];
     try {
@@ -137,9 +140,13 @@ module.exports = (lib) => {
   // recordInput records the input causes of a step begin of the step checks, with io, the io
   // of the verb, in the artifact folder root, with inputs, the argument --inputs.
   function recordInput(io, root, inputs) {
-    record(root, io.env, 'input', [...openIds(inputs), ...pointIds(io, root)]);
+    record(root, io.env, 'input', [...openIds(inputs), ...pointIds(io, root)], true);
   }
 
-  return { record, causes, recordInput, idsIn };
+  // checking reports whether the session of env recorded its input causes in root: a session
+  // of the step checks.
+  const checking = (root, env) => fs.existsSync(path.join(folderOf(root, env), 'input.json'));
+
+  return { record, causes, recordInput, checking, idsIn };
 };
 Object.assign(module.exports, { FOLDER });

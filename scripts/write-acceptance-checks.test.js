@@ -1524,6 +1524,13 @@ test('a relock whose check passes with its new command goes back to the writer',
   writeFile(next, 'src/orders.cjs', "'use strict';\nmodule.exports = { exportOrders: (list) " +
     "=> ['id', ...list.map((one) => String(one.id))].join('\\n') };\n");
   const { locked } = relockSession(next, call);
+  // A run locked of a session that did not begin the step checks, such as one of Build,
+  // records no cause, also for a check that did not fail with a failed test.
+  const other = call('run', 'locked', 'ac-1', '--inputs', next.inputs);
+  assert.ok(!other.lines.includes('Fix the code until the locked check of ac-1 passes.'),
+    other.out);
+  assert.equal(fs.existsSync(path.join(next.artifacts, '.reports', 'rewrites', '0',
+    'run-locked.json')), false);
   assert.equal(locked.status, 1, locked.out);
   assert.deepEqual(locked.lines.slice(0, 3), ['Write the check of ac-1 again: its locked check ' +
     'passed with the build plan\'s new command.', '  Path: "tests/lines.check.cjs"',
@@ -1674,6 +1681,10 @@ test('a check judged wrong 2 times goes back to the writer, and a met criterion 
   delete again.checks[1].sha256;
   again.checks[1].failed_with = recordOf(w, ran).exit;
   fs.writeFileSync(file, JSON.stringify(again));
+  // The check reviewer reviews the new draft, as steps 5 to 8 run again.
+  const { file: reviewed } = reviewFile(w, call);
+  fs.mkdirSync(path.dirname(reviewed), { recursive: true });
+  fs.writeFileSync(reviewed, JSON.stringify({ reviewer: 'check-reviewer', findings: [] }));
   const relocked = lockChecks(w, call).locked;
   assert.equal(relocked.status, 0, relocked.out);
   assert.deepEqual(fs.readdirSync(path.join(w.store, 'acceptance-lock', 'main')).sort(),
@@ -1691,6 +1702,10 @@ test('a check judged wrong 2 times goes back to the writer, and a met criterion 
     'line.\n\nblocked\n');
   const reported = call('report', 'acceptance-check-writer', blocked);
   assert.equal(reported.status, 0, reported.out);
+  // The lock is stored, so the step ends done with the writer's last report.
+  const ended = call('step', 'end', 'checks', 'done', '--report', blocked, '--pushed',
+    'acceptance-lock/main/2');
+  assert.equal(ended.status, 0, ended.out);
   const question = questionOf({ id: 'ac-2', sentence: CRITERIA[1][1],
     file: 'tests/header.check.cjs', cause: 'the export already starts with a header line.' });
   assert.equal(question.question, 'Which step do you want for the locked check of AC-2, ' +

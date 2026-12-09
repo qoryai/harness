@@ -435,8 +435,9 @@ module.exports = (lib) => {
     const failed = results.flatMap((one, at) => (one.state !== 'green' &&
       ![NOT_RUN, UNSAFE].includes(one.reasons[0]) ? byCheck[at] : []));
     // Each check that ran and did not fail with a failed test is a cause of the run: the writer
-    // of the checks may write it again (lib/rewrites.cjs). In Verify, qory ran the checks.
-    if (!steps) {
+    // of the checks may write it again (lib/rewrites.cjs), in a session of the step checks
+    // only. In Verify, qory ran the checks.
+    if (!steps && rewrites.checking(lib.artifactFolder(io), io.env)) {
       rewrites.record(lib.artifactFolder(io), io.env, 'run-locked', results
         .filter((one) => ![NOT_RUN, UNSAFE].includes(one.reasons[0]) && (one.state === 'green' ||
           !String(one.reasons[0]).startsWith(FAILED_TEST)))

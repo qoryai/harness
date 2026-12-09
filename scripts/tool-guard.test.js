@@ -582,12 +582,13 @@ test('the guard lifts the check of an unchanged criterion that a cause of the ru
   // a cause of the run (lib/rewrites.cjs of software-factory), such as an open finding.
   const one = liftCase({ v2: [AC1, AC4] });
   firstLine(one.call(writeOf(one.a)), LOCKED_START);
-  const record = path.join(one.store, '.reports', 'rewrites', '0', 'input.json');
-  fs.mkdirSync(path.dirname(record), { recursive: true });
-  fs.writeFileSync(record, JSON.stringify(['ac-4']));
+  // The record is the one that run locked and lock write, with the code that they use.
+  const rewrites = require(path.join(__dirname, '..', 'modules', 'software-factory', 'skills',
+    'running-a-software-workflow', 'lib', 'rewrites.cjs'))({
+    isObject: (value) => value !== null && typeof value === 'object' && !Array.isArray(value),
+    writeJson: (file, data) => fs.writeFileSync(file, JSON.stringify(data)) });
   const caused = liftCase({ v2: [AC1, AC4] });
-  fs.mkdirSync(path.join(caused.store, '.reports', 'rewrites', '0'), { recursive: true });
-  fs.copyFileSync(record, path.join(caused.store, '.reports', 'rewrites', '0', 'input.json'));
+  rewrites.record(caused.store, {}, 'run-locked', ['ac-4']);
   assert.equal(caused.call(writeOf(caused.a)), null);
   // The check of ac-1, which no cause names, stays locked, and so does ac-4 for any other agent
   // and for the main session.

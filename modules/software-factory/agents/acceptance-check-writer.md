@@ -123,8 +123,8 @@ the lines are about, and repeat the lists of your newest report, changed for thi
   If it has no build plan, report `Blocked: needs build-plan`. Write no file.
 - If `index.json` lists no approved version of the acceptance criteria, report `blocked`
   with the line "Blocked: the acceptance criteria have no approved version." Write no file.
-- If a test cannot check a criterion as it is written, or the start commit already meets it,
-  so that no check of it fails there, report
+- If a test cannot check a criterion as it is written, or the start commit already meets a
+  criterion that no lock has a check of, so that no check of it fails there, report
   `Blocked: needs a change to criterion <ac-N>: <the change>`.
 - If a check cannot follow a member's answer in the newest questions, report
   `Blocked: needs a change to the answer of <question id>: <the change>`, with the id of the
@@ -136,7 +136,8 @@ the lines are about, and repeat the lists of your newest report, changed for thi
   `Blocked: the check of <ac-N> does not fail with a failed test: <its last line>`.
 - If you write a locked check again because it did not fail on the start commit, and the
   code of the start commit already does what its criterion asks, report
-  `Blocked: the start commit meets <ac-N>: <what you checked>`.
+  `Blocked: the start commit meets <ac-N>: <what you checked>`, not the form above: the
+  criterion is approved and locked.
 - If writing a file fails, report `blocked` with the file and the state of the folders.
 
 ## Expected output
