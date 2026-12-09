@@ -9181,6 +9181,41 @@ test('blocked criterion: a run_again point of a failed push passes only when the
     'about AC-3, "<first sentence>", was not sent."'));
 });
 
+test('newer criteria: a run_again point of a failed push passes only when the writer ' +
+  'added the question and Qory Apiary does not have it', () => {
+  const missing = 'Add an answer point for the newer criteria.\n  The check of build-plan asked ' +
+    'for a question about it.';
+  const notSent = { text: 'The question about the newer acceptance criteria was not sent.',
+    action: 'run_again' };
+  const newer = q7({ question: 'Build with the newer acceptance criteria?',
+    about: { type: 'acceptance-criteria', name: 'main' },
+    context: `**Why:** AC-2, "${AC2}", changed after the approved version 1.`,
+    options: [{ title: 'Use the newer criteria', explanation: 'The build follows the changes.' },
+      { title: 'Keep the approved criteria', explanation: 'The changes are dropped.' }] });
+  const run = ({ report = true, points = [notSent] } = {}) => {
+    const root = recorded('build-plan', [{ kind: 'newer', version: 1, items: ['ac-2'] }],
+      { question: newer, points });
+    if (report) writerReport(root, '- q7: Add: the newer criteria; follows: none');
+    return root;
+  };
+  // The writer added q7, and the pull shows no question about the newer criteria.
+  const failedPush = pulledPoints(run());
+  passes(failedPush.result);
+  assert.deepEqual(failedPush.calls, ['artifact pull questions']);
+  // Qory Apiary has the open question, the writer added none, the pull fails, or the check
+  // is outside a run: the answer point is still needed.
+  exactly(pulledPoints(run(), { stored: true }).result, missing);
+  exactly(pulledPoints(run({ report: false })).result, missing);
+  exactly(pulledPoints(run(), { failed: true }).result, missing);
+  exactly(pulledPoints(run(), { walled: false }).result, missing);
+  // Another run_again point names no failed push of this question.
+  exactly(pulledPoints(run({ points: PLAN_AGAIN })).result, missing);
+  const skill = fs.readFileSync(path.join(MODULES, 'software-factory/skills/' +
+    'running-a-software-workflow/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(skill.includes('write in its place one `run_again` point: "The question about the ' +
+    'newer acceptance criteria was not sent."'));
+});
+
 test('blocked answer: a run_again point of a failed push passes only when the writer ' +
   'reopened the question and Qory Apiary still has it answered', () => {
   const missing = 'Add an answer point for q1.\n  build-planner-1.md has a Blocked: line for it.';

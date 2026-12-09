@@ -437,11 +437,15 @@ Then:
    context has more than 120 words, cut each quote to its first 8 words and "...", then to its
    first 3 words and "...", then to its first word and "...".
 2. Write one `answer` point on the question that the questions writer lists under "Added:",
-   or on the open question: "The acceptance criteria changed after their approval." Then end
-   as "Points" lists, with `escalate`.
+   or on the open question: "The acceptance criteria changed after their approval." When the
+   push of the questions fails, write in its place one `run_again` point: "The question about
+   the newer acceptance criteria was not sent." Then end as "Points" lists, with `escalate`.
 
 `check points` exits with 1 for such a line with no `answer` point on such a question, and
-the end check stops a session that ends with such a line and no `points.json`. The next run
+the end check stops a session that ends with such a line and no `points.json`. The check
+takes the `run_again` point only when the writer's newest report lists the question under
+"Added:", and a pull of the questions in the run shows no open question with the option `Use
+the newer criteria`. The next run
 of triage-review in Build pushes the version that the answer picks, linked to the answer, so
 the newest criteria count.
 
