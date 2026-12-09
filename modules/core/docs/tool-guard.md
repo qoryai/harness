@@ -16,7 +16,7 @@ and `node -e 0` took 27.4 ms.
   files `.reports/<agent>-<n>.md`, so the session and any agent can write a report there.
   qory writes no `tools` key into an agent file for Gemini CLI and Cursor, so an agent
   there can write any file. On Copilot CLI, qory drops Write from the `tools` key of an
-  agent whose `writes` key lists no file, such as `questions-reviewer` (qory 610b374e).
+  agent whose `writes` key lists no file, such as `questions-reviewer` (qory 13304f24).
   That agent's report reaches `.reports` only through the session's copy of it.
 - An agent can write its report file again after the report check, or write the file of
   another start, such as `questions-reviewer-1.md` in place of `questions-reviewer-2.md`.
@@ -42,7 +42,7 @@ and `node -e 0` took 27.4 ms.
 - Two MCP servers whose ids give the same name after Codex replaces their characters rename
   the tools of both, and the guard then denies them.
 - The names of the review tools of Codex, `REVIEW_MCP_PREFIX` and `REVIEW_MCP_TOOLS`
-  (`hooks/tool-guard.cjs:3524-3525`), follow the source of Codex rust-v0.169.0. They were
+  (`hooks/tool-guard.cjs:3526-3527`), follow the source of Codex rust-v0.169.0. They were
   not run against Codex 0.169.0.
 
 ## A guard that runs past its timeout

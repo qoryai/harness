@@ -2453,10 +2453,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the session writes the report that the agent returned there, as before. The tool guard
   lets an agent write its own report file, denies report files to other agents, and lets
   the main session write only a report file that does not exist. The read-only agents
-  list Write with `writes: []`, so the guard keeps them to that one file, and the step
-  limit still counts none of their steps.
-- `checks.cjs report` on a report file that does not exist records a failed check and asks
-  to start the agent again, in place of exit 3, which ended the run.
+  list Write with `writes: []`, so the guard keeps them to that one file. On Claude Code,
+  the step limit still counts none of their steps. A write of a report file counts as no
+  write for the step limit, so it gives an agent no new steps, and it passes the limit.
+- `checks.cjs report` on a report file in `.reports` that does not exist tells the session
+  to write the report that the agent returned to the file and to run `report` again, and
+  records no check, in place of exit 3, which ended the run. A report that passes gets the
+  last word and the count of findings of its file on the last line, and the session
+  compares them with the report that the agent returned: when they differ, the start
+  failed.
+- "Failures" of the workflow skills and `writing-skills` no longer end a run on a missing
+  report: only a report that still fails its check after two fixes ends it.
 - `writing-specs` states the step limit as 12 steps plus one for each skill that the agent
   file loads.
 - `checks.cjs notes --files` takes the role notes of the first path of the file first, then

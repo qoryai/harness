@@ -156,8 +156,9 @@ of the artifact folder whose path the session gives it at each start. When the a
 no such file, the session writes the report that the agent returned there. A read-only
 agent, such as `spec-reviewer` or `code-explorer`, lists Write in its `tools` key and has
 `writes: []`. Where the tool guard runs, that report file is the one file that it writes,
-and the guard denies the session a write over it. qory leaves Write out of the agent's
-tools where no guard runs. The step limit counts no step of such an agent.
+and the guard denies the session a write over it. On Copilot CLI, qory leaves Write out of
+the agent's tools. On Claude Code, the step limit counts no step of such an agent. A write
+of a report file counts as no write for the step limit, and passes the limit.
 
 ## References to other entries
 
