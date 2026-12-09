@@ -750,8 +750,7 @@ test('step 2 of the skill decides on the lines of feedback open', () => {
 test('step 9 of the skill pushes the version of an answer first', () => {
   const text = flat(WORKFLOW);
   for (const line of ['With a line "Push version <N> again with --decision <id>", do "A ' +
-    'version to push again" first.', '## A version to push again',
-  '`<N>` is the version that counts for "Lock again with the change"']) {
+    'version to push again" first.', '## A version to push again']) {
     assert.ok(text.includes(line), line);
   }
 });
@@ -1523,40 +1522,20 @@ test('feedback points prints the push of the criteria version that an answer on 
   }
 });
 
-test('feedback points prints the push of the criteria for an answer that locks the checks again', () => {
+test('feedback points pushes no criteria for an answer about the acceptance lock', () => {
+  // Build asks no question about a change of the lock: the run locks its checks again by
+  // itself. An answer to such a question of an earlier run pushes no criteria version.
   const lock = { type: 'acceptance-lock', name: 'main' };
   const context = '**Why:** The acceptance checks are locked, and the new lock changes the ' +
     'commit of the checks.';
-  const make = (option, more = {}) => newerStore(option, { about: lock, context, ...more });
-  // Lock the checks again: the target, version 1, again, linked to the answer.
-  assert.deepEqual(points(make('Lock again with the change')).lines,
-    ['Push version 1 again with --decision an_1.', 'Open points: 0 to fix; 0 groups of ' +
-      'criterion changes; 1 criteria version to push again.']);
-  // Undo the change pushes nothing, and needs a fix point.
-  assert.deepEqual(points(make('Undo the change')).lines,
-    ['Open points: 0 to fix; 0 groups of criterion changes.']);
-  const root = make('Undo the change', { stored: false });
-  const draft = (points) => {
-    write(path.join(root, 'feedback.json'), { sources: [sourceOf('an_1', 'answer',
-      'Undo the change')], points });
-    return run(root, [note('an_1', 'answer', 'Undo the change')],
-      ['check', 'feedback', path.join(root, 'feedback.json')]);
-  };
-  fails(draft([]), /^Add a fix point for an_1\./);
-  const fix = { id: 'p1', source: 'an_1', quote: 'Undo the change', sort: 'fix',
-    change: 'Restore the commit of the checks that the lock has.',
-    reply: 'The run restores the commit of the checks.' };
-  passes(draft([fix]));
-  // The fix goes to implement-changes, as any fix of Build.
-  assert.deepEqual(points(make('Undo the change', { fixes: [fix] })).lines.slice(0, 1),
-    ['Fix first: p1: Restore the commit of the checks that the lock has.']);
-  // sorting-feedback sorts the answer as that fix.
-  const text = flat(SORTING);
-  for (const line of ['An answer "Undo the change" is a `fix`: its `change` restores what the ' +
-    'context of the question names as changed, so the locked checks hold as they were.',
-  'An answer "Lock again with the change" gets no point']) {
-    assert.ok(text.includes(line), line);
+  const make = (option) => newerStore(option, { about: lock, context });
+  for (const option of ['Lock again with the change', 'Undo the change']) {
+    assert.deepEqual(points(make(option)).lines,
+      ['Open points: 0 to fix; 0 groups of criterion changes.'], option);
   }
+  const text = flat(SORTING);
+  assert.ok(!text.includes('Lock again with the change'), text);
+  assert.ok(!flat(WORKFLOW).includes('Lock again with the change'));
 });
 
 test('the group of a question answered with Change AC-N has the wording of the note, else the proposal', () => {

@@ -636,6 +636,9 @@ workflow lists. On Claude Code, the allow rule matches these forms:
   writes the SHA-256 of each listed file into the draft, checks it and pushes it. When it
   exits with 1, the lock is not stored. Give each line it printed, but a line that starts
   with "Ask a member" or "Ask a question", to the agent that wrote the files.
+- A run can lock again by itself, when the skill of your workflow lists it: the agent that
+  wrote the files changes them, and `lock` stores a new lock. The check of the lock refuses
+  each change that the run has no cause for.
 - When a line of `lock` starts with "Ask a member", only a member can open a new lock. Push
   nothing more, and end the run as "Points" lists, with one `run_again` point. Write its
   text for the member from that line and the indented lines after it, in plain words:
@@ -643,8 +646,8 @@ workflow lists. On Claude Code, the allow rule matches these forms:
   line. Leave out the step after "then" or "Then": the run takes it. Call a version of the
   lock "the lock", and keep each other version number. "Ask a member to approve X, then lock
   the checks: no version is approved." becomes "Approve X: no version is approved."
-- When a line of `lock` starts with "Ask a question", only a member's answer opens a new
-  lock. Push nothing more, and end the run as the skill of your workflow lists for that line.
+- When a line of `lock` starts with "Ask a question", only a member's answer settles it.
+  Push nothing more, and end the run as the skill of your workflow lists for that line.
 - Run `lock --verify` from the working folder. It exits with 0 when every locked
   file has its locked bytes, or when no lock counts. It exits with 1 when a locked file
   changed, with one line per file. Then follow the skill of your workflow for that case,

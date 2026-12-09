@@ -76,28 +76,29 @@ again:
 A choice that only a member can make on the acceptance criteria is a question on the work
 item, and the run ends with `escalate`:
 
-- A locked check that must change: after a lock is stored, the build plan's new test command
-  makes a check pass or give no result, or the checks of a criterion differ from the locked
-  ones. `lock` prints one line per criterion, and the run asks one question per criterion:
-  change the criterion, make it met another way, or withdraw it
-  (`skills/workflow-write-acceptance-checks/SKILL.md`, "A locked check that must change").
+- A locked check that the run must write again is agent work, not a question. A check whose
+  build plan's new test command makes it pass or give no result, a check that does not fail
+  on the start commit, an open finding and a `run_again` point that name its criterion are
+  causes of the run (`skills/running-a-software-workflow/lib/rewrites.cjs`): the check writer
+  writes that check again, and the run locks it again by itself. Without a cause, `lock`
+  refuses a changed check of an unchanged criterion, and a locked file that an earlier
+  session changed at the start commit.
 - A criterion reworded in a version that counts: its locked check stays when
   `check-reviewer` finds that it still tests the new words, else the writer writes a new
-  check. Only words that no check can test end in the question per criterion above.
+  check.
+- A criterion that the start commit already meets: no check of it can fail there, and the
+  run asks one question per criterion: change the criterion, or keep the locked check
+  (`skills/workflow-write-acceptance-checks/SKILL.md`, "A locked check that does not fail").
 - Criteria newer than the version that counts: a check or `lock` lists the criteria that
   changed, also a reworded criterion whose check is the locked one, and the run asks one
-  question for the work item, before any question per criterion: use the newer criteria or keep
+  question for the work item: use the newer criteria or keep
   the approved ones (`skills/running-a-software-workflow/SKILL.md`, "Criteria newer than the
   approved ones"). triage-review pushes the version that the answer picks, linked to the
   answer: the newest version, or the approved version that the question names, again. The
   checks of Verify ask a member for a request for changes, as before.
-- A change of the lock: a new lock keeps the locked checks and changes their commit, a file
-  that they use or the setup they run in. The run asks one question: lock again with the
-  change, or undo it (`skills/workflow-write-acceptance-checks/SKILL.md`, "A change of the
-  lock"). triage-review pushes the criteria again, linked to an answer "Lock again with the
-  change", so a new lock opens; "Undo the change" is a fix point for implement-changes. A
-  lock whose command or format differs from the build plan gets a line for the session, and a
-  lock that changes nothing a line to keep the stored lock.
+- A lock whose command or format differs from the build plan gets a line for the session, a
+  lock whose step manifest is not the one of the build plan a line to lock the draft again,
+  and a lock that changes nothing a line to keep the stored lock.
 
 `check points` needs an `answer` point on each such question, and the end check stops a session
 that ends without one: the checks record the questions in `.reports/questions/`, by session

@@ -223,6 +223,11 @@ those criteria since the newest acceptance lock, and you write checks for the cr
 - A criterion of "Changed:" whose check in the newest lock still tests its new words, as
   they stand, keeps that check: copy its entry as for another criterion, and change no file
   of it. The check reviewer judges it against the new words.
+- A line "Write the check of <ac-N> again: <cause>", a finding or a line that starts with
+  "Fix first:" can name the check of a criterion that did not change. Write that check
+  again, at its path or at a new one, so that it fails on the start commit, and give its
+  entry the new values. Change no other check: the tool guard lifts only the files of the
+  criteria that such a line names, and `lock` refuses any other change of a locked check.
 
 Your report lists under "Checks:" the entries that you wrote, and each check that you kept
 for a changed criterion as `- <id>: <path>; kept from acceptance-lock version <N>`.

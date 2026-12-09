@@ -216,13 +216,10 @@ A line "Push version <N> again with --decision <id>" of `feedback points` is an 
 version of the criteria, pushed again and linked to the answer, carries out: to the question
 about newer acceptance criteria, as "Criteria newer than the approved ones" of
 `running-a-software-workflow` lists, `<N>` is the newest version for "Use the newer criteria",
-and the approved version that the question names for "Keep the approved criteria"; to the
-question about a change of the lock, as "A change of the lock" of
-`workflow-write-acceptance-checks` lists, `<N>` is the version that counts for "Lock again with
-the change", so that a new lock opens. For each such line, run `<qory> artifact pull
-acceptance-criteria --version <N>` when the artifact folder lacks
-`<folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json`, then run `<qory> artifact
-push acceptance-criteria <folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json
+and the approved version that the question names for "Keep the approved criteria". For each such
+line, run `<qory> artifact pull acceptance-criteria --version <N>` when the artifact folder
+lacks `<folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json`, then run `<qory>
+artifact push acceptance-criteria <folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json
 --decision <id>`. The version, unchanged, links the answer, so the version counts as the member
 picked. "Push only what changed" does not apply to this push. Then run `<qory> artifact pull`
 and `feedback points` again, and take its JSON lines, such as the demo scenarios of a changed

@@ -1,6 +1,6 @@
 ---
 name: workflow-write-acceptance-checks
-description: "Orchestrate the acceptance checks of one ticket in a Build run, when a criterion is planned as Tests: start the acceptance check writer and the check reviewer, decide on each finding, commit the checks, lock them with acceptance-lock, and run each locked check on the start commit, where it must fail, unless the checkout can have Build's commits. A locked check that does not fail in two runs ends with a question to a member. Use in a headless run of the workflow write-acceptance-checks."
+description: "Orchestrate the acceptance checks of one ticket in a Build run, when a criterion is planned as Tests: start the acceptance check writer and the check reviewer, decide on each finding, commit the checks, lock them with acceptance-lock, and run each locked check on the start commit, where it must fail, unless the checkout can have Build's commits. A locked check that does not fail in two runs goes back to the writer, and only a criterion that the start commit already meets ends with a question to a member. Use in a headless run of the workflow write-acceptance-checks."
 ---
 
 # Write acceptance checks
@@ -118,7 +118,11 @@ run whose input file has no `target`.
    lock, with `criteria.version` set to the criteria version that `changes` read as the
    target: each check of an unchanged criterion stays whole, with its hashes, the check of
    each criterion on "Checks to drop:" leaves the draft, and each criterion on "Checks to
-   write:" gets a new check at a new path or at a path that the tool guard lifts. A changed
+   write:" gets a new check at a new path or at a path that the tool guard lifts. A check of
+   an unchanged criterion changes only when a cause of the run names that criterion: an
+   open finding of the work item, a `run_again` point of its newest verdict, or a line of
+   `lock` or `run locked` of this run. The tool guard lifts its file for the writer alone,
+   and `lock` refuses any other change of a locked check. A changed
    criterion whose locked check still tests its new words keeps that check, and the check
    reviewer judges it against them: when it does not, the writer writes a new check. Only
    new words that no check can test as they stand end in a question, as "A blocked
@@ -164,15 +168,19 @@ run whose input file has no `target`.
 8. Run `<skill folder>/checks.cjs lock <folder>/acceptance-lock.json --inputs <inputs>` from
    the working folder, as "Locked files" of `running-a-workflow` lists. It writes the
    command and the format of each check from the targeted row of its path. Its last line has
-   the number of the version that the push stored. When it exits with 1, do as "Locked
-   files" lists: give the writer every line that does not start with "Ask a member", "Ask a
-   question", "Push again" or "Keep acceptance-lock version", at most twice, then do steps 5
-   to 8 again. With no start of the reviewer left, start no writer, and end as "Failures"
-   lists. A line that starts with "Ask a question about the newer criteria" ends the run as
-   "Criteria newer than the approved ones" of `running-a-software-workflow` lists, one that
-   starts with "Ask a question about the lock" as "A change of the lock" lists, and any
-   other line that starts with "Ask a question about" as "A locked check that must change"
-   lists. A line that starts with "Push again" is a fault that no writer fixes: start no
+   the number of the version that the push stored. A lock of the criteria version that the
+   newest lock locks passes as a new lock of that version: the run locks its checks again by
+   itself. When it exits with 1, do as "Locked files" lists: give the writer every line that
+   does not start with "Ask a member", "Ask a question", "Push again", "Fix the setup" or
+   "Keep acceptance-lock version", at most twice, then do steps 5 to 8 again. With no start
+   of the reviewer left, start no writer, and end as "Failures" lists. A line that starts
+   with "Write the check of <criterion> again" is about a kept check that proves nothing with
+   the build plan's new command: the writer writes that check again, and `lock` lets the
+   change through, as the line is a cause of the run. A line that starts with "Ask a question
+   about the newer criteria" ends the run as "Criteria newer than the approved ones" of
+   `running-a-software-workflow` lists. A line that starts with "Fix the setup" is a fault of
+   the setup that no writer fixes: start no writer, and end as "Failures" lists. A line that
+   starts with "Push again" is a fault that no writer fixes: start no
    writer, and end as "Points" lists, with one `run_again` point, "Qory lacks the newest
    acceptance lock, so the run could not lock the checks.", whose `fix` is "Tell the person
    who runs Qory." A line that starts with "Keep acceptance-lock version <N>" means that
@@ -180,29 +188,31 @@ run whose input file has no `target`.
    `<folder>/acceptance-lock.json` as a copy of
    `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`, with Read and Write, so that
    the end check finds the stored lock, and do steps 9 and 10 with lock version `<N>`, with
-   no `--pushed` in step 9: the run stored no lock. A line such as "Add a check of ac-3 to
+   no `--pushed` in step 10: the run stored no lock. A line such as "Add a check of ac-3 to
    acceptance-lock.json, then lock again." is about a criterion planned as `Tests` with no
    check in the draft. A line such as "Add a targeted row whose Test files match the check
    of ac-3 to the build plan, then lock again." is about the path of that check: the writer
    moves the check to a path that one targeted row matches.
-9. Run `step end checks done`, as "The build ledger" lists, with the writer's last report,
+9. Do "The run on the start commit". It can start the writer again and lock again, within
+   the step `checks`.
+10. Run `step end checks done`, as "The build ledger" lists, with the writer's last report,
    one `--attempt <agent>,check-writer,thinking` per start of the writer, where `<agent>` is
    the name of ${qory:agents/check-writer} without the prefix of the runtime, such as
    `acceptance-check-writer`, and `--pushed acceptance-lock/main/<N>`, with the version
-   `<N>` that `lock` stored. Steps 5, 6 and 8 can start the writer more than 3 times: then
-   give the last 3. The checks are committed and locked, so the step is done before the
-   checks run on the start commit. A check with `not_run` is locked with no run, and its
-   first run is in Verify.
-10. Do "The run on the start commit", then "The end".
+   `<N>` that the last `lock` stored. Steps 5, 6, 8 and 9 can start the writer more than 3
+   times: then give the last 3. A check with `not_run` is locked with no run, and its first
+   run is in Verify. Then do "The end".
 
 ## The run on the start commit
 
 Each locked check must fail on the start commit: the code of the run's start, with only the
-checks added. This section runs only after a `lock` of this run stored the lock.
+checks added. This section runs only after a `lock` of this run stored the lock, or after
+"Keep acceptance-lock version <N>" of step 8. "Step 10" below is step 10 of "The order of the
+run".
 
 1. Run `<skill folder>/checks.cjs run locked --inputs <inputs>`. In change mode, run
    `<skill folder>/checks.cjs run locked <criterion>... --inputs <inputs>` with the criteria
-   of "Checks to write:" instead, and when that line is absent, go to "The end": no new
+   of "Checks to write:" instead, and when that line is absent, go to step 10: no new
    check exists, and each check of the other criteria already failed in the run that
    locked it, or has `not_run` and runs first in Verify. The command runs every locked
    check once and prints one finding for each check that is red. A check fails right only
@@ -210,39 +220,49 @@ checks added. This section runs only after a `lock` of this run stored the lock.
    passes.": the check ran, and a test of it failed. Every other result is wrong: a check
    that is green, and a check with any other finding, such as a missing tool or zero tests.
    When it exits with 3 and its first line is "Run no check on this checkout: Verify runs
-   the locked checks first.", go to "The end": the checkout can have Build's commits, so no
+   the locked checks first.", go to step 10: the checkout can have Build's commits, so no
    check runs on it. When the last line starts with "Ran no locked check", no check ran,
    such as for a locked file that differs from the lock: end as "Failures" lists, as for
    any other exit with 3. End the same way after a line "Run locked again: <N> checks did
    not run, because a locked file changed during the call."
-2. With no wrong check, go to "The end". Otherwise run
+2. With no wrong check, go to step 10. Otherwise run
    `<skill folder>/checks.cjs run locked <criterion>... --inputs <inputs>` once more, with
    the criterion of each wrong check. A check that is wrong in this second run too was
    judged wrong 2 times: do "A locked check that does not fail" for each such check. When
-   each is right in the second run, go to "The end".
+   each is right in the second run, go to step 10.
 
 ## A locked check that does not fail
 
-The check is locked, so the run cannot change it: only a person's change of the acceptance
-criteria, written in a request for changes, opens a new lock.
+A locked check that is wrong in two runs on the start commit proves nothing about its
+criterion. `run locked` records its criterion as a cause of the run, so the writer writes the
+check again, and the run locks it again by itself.
 
-1. Start ${qory:agents/questions-writer} as "Points" of `running-a-workflow` lists, with the
-   line "Working folder: read", for one `answer` point per such check, with `none` as the
-   list "Decided", and this item per check under "What only a person can settle":
+1. Start the writer with each such check: its path, the lines that both runs printed for it,
+   quoted, and the line "Write the check of <id> again: it did not fail on the start
+   commit." Then do steps 5 to 8 of "The order of the run" again, then "The run on the start
+   commit" with the criteria of these checks. Start the writer for a check at most twice in
+   this section: when its check is still wrong after that, end as "Failures" lists.
+2. When the writer's report has the line "Blocked: the start commit meets <id>: <what it
+   checked>" for such a check, the code of the start commit already does what the criterion
+   asks, so no check of it can fail there, and only a member decides on the approved
+   criterion. The lock is stored, so run `step end checks done` as step 10 of "The order of
+   the run" lists, and push nothing more. Start ${qory:agents/questions-writer} as "Points"
+   of `running-a-workflow` lists, with the line "Working folder: read", for one `answer`
+   point per such check, with `none` as the list "Decided", and this item per check under
+   "What only a person can settle":
 
    ```
    Add: Which step do you want for the locked check of <criterion>?
    About: {"type": "acceptance-criteria", "name": "main", "item": "<id>"}
-   Context: The locked check `<path>` of <criterion> must fail before the build changes
-   code, and in two runs it did not fail with a failed test. The first run: <run 1>. The
-   second run: <run 2>.
+   Context: <criterion> is met before the build changes code, so its locked check `<path>`
+   cannot fail there: <cause>.
    Option 1 (recommended): Write the change of this criterion in a request for changes.
-   Explanation: Only your request for changes opens a new lock. A check that does not fail
-   before the change cannot show that the change meets the criterion.
+   Explanation: Build then writes a check of the changed criterion. A check that does not
+   fail before the change cannot show that the change meets the criterion.
    Option 2: Keep the locked check, and let the build go on with it. Explanation: The build
    changes the code with this check as it is, and the check shows nothing about this
    criterion.
-   Source: two runs of run locked on the start commit.
+   Source: the writer's report.
    ```
 
    Use these texts as written.
@@ -253,115 +273,16 @@ criteria, written in a request for changes, opens a new lock.
      reply"`. Read that sentence as "Stops on the spec" of `running-a-software-workflow`
      lists.
    - `<path>` is the `path` of the check in the lock.
-   - `<run 1>` and `<run 2>` are what the first and the second `run locked` printed for the
-     check: "it passed" for a green check, else the lines of its finding, joined by a
-     space, in quotes. Write "the locked check" in place of "the locked check of <id>", so
-     that no id stands alone in the context.
+   - `<cause>` is what the writer checked: the rest of its line after the colon that follows
+     the id, without its full stop.
 
    While the question has more than 500 characters or the context has more than 120 words,
-   cut in this order, and stop when both fit: each run's lines to the first line, then the
-   quote of the criterion, in both places, to its first 8 words and "...".
-
-2. Push the questions, and write `points.json` with one point per such check, as "Points"
+   cut in this order, and stop when both fit: `<cause>` to its first 20 words and "...",
+   then the quote of the criterion, in both places, to its first 8 words and "...".
+3. Push the questions, and write `points.json` with one point per such check, as "Points"
    lists. The text of each point is "The locked check of <criterion> does not fail before
    the build changes code.", its action is `answer`, and its `question` is the id that the
    questions writer lists under "Added:" for that check. Then end as "Points" lists.
-
-## A locked check that must change
-
-A line of `lock` "Ask a question about <id>: <cause>." is about a criterion whose locked
-checks must change: with the build plan's new test command, its locked check passed or gave
-no result, or the build plan needs other checks of it. The checks are locked, so only a
-member's answer opens a new lock. The three lines after it start with "Path: ", "Command: "
-and "Result: ".
-
-1. When the run began the step `checks`, run `step end checks failed`, as "Failures" lists.
-2. Start ${qory:agents/questions-writer} as "Points" of `running-a-workflow` lists, with the
-   line "Working folder: read", with `none` as the list "Decided", and this item under "What
-   only a person can settle" for each such criterion that has no open question with an
-   option titled `Make it met another way` and `about.item` set to its id in the newest
-   `questions`:
-
-   ```
-   Add: What do you want to do with <criterion>?
-   About: {"type": "acceptance-criteria", "name": "main", "item": "<id>"}
-   Context: **Why:** <why>
-
-   **Checked:** `<path>` with `<command>`: <result>.
-   Option 1: Change <criterion>, with proposal: <wording>. Explanation: The criterion reads
-   as proposed, with a new check.
-   Option 2: Make it met another way. Explanation: Write in the note how.
-   Option 3: Withdraw <criterion>. Explanation: The criterion stays in the list, marked
-   withdrawn.
-   Source: the line of lock.
-   ```
-
-   Use these texts as written, and set `recommended` as `writing-questions` lists.
-   - `<id>` and `<criterion>` are as "A locked check that does not fail" lists them.
-   - `<why>` follows `<cause>`. For "its locked check passed with the plan's new command":
-     "The locked check of <criterion>, passes with the build plan's new test command, so it
-     no longer shows whether the change meets the criterion." For "its locked check gave no
-     result with the plan's new command": "The locked check of <criterion>, gives no result
-     with the build plan's new test command." For "the build plan needs other checks of
-     it": "The checks of <criterion>, are locked, and the build plan now needs a different
-     check for it."
-   - `<path>`, `<command>` and `<result>` are the rest of the lines "Path: ", "Command: "
-     and "Result: ", the path without its quotes and the result without its full stop.
-   - `<wording>` is a wording of the criterion that the new test command can check, and
-     whose text or check differs from the criterion in the newest acceptance criteria: a
-     version with the same text and check gets no new check.
-
-   While the question or a point has more than 500 characters, or the context has more than
-   120 words, cut in this order, and stop when all fit: `<result>` to its first clause, then
-   the quote of the criterion, in each place, to its first 8 words and "...".
-3. Push the questions, and write `points.json` with one point per such criterion, as
-   "Points" lists. The text of each point is "<criterion>, needs a new check, and its check
-   is locked.", its action is `answer`, and its `question` is the id that the questions
-   writer lists under "Added:" for that criterion, or the id of its open question. Then end
-   as "Points" lists, with `escalate`.
-
-`check points` exits with 1 for such a line with no `answer` point on such a question, and
-the end check stops a session that ends with such a line and no `points.json`.
-
-## A change of the lock
-
-A line of `lock` "Ask a question about the lock: the new lock changes <what>." is about a
-new lock whose checks are those of the lock, and that changes something else: the commit of
-the checks, a file that the checks use, or the setup that the checks run in. The checks are
-locked, so only a member's answer opens a new lock. A line "Path: " can come next, and a
-line "Result: " comes last.
-
-1. When the run began the step `checks`, run `step end checks failed`, as "Failures" lists.
-2. Unless the newest `questions` has an open question with an option titled `Lock again
-   with the change`, start ${qory:agents/questions-writer} as "Points" of
-   `running-a-workflow` lists, with the line "Working folder: read", with `none` as the list
-   "Decided", and this item under "What only a person can settle":
-
-   ```
-   Add: Lock the acceptance checks again with this change?
-   About: {"type": "acceptance-lock", "name": "main"}
-   Context: **Why:** The acceptance checks are locked, and the new lock changes <change>.
-
-   **Checked:** <result>.
-   Option 1: Lock again with the change. Explanation: The checks run with the change.
-   Option 2: Undo the change. Explanation: Build undoes the change.
-   Source: the line of lock.
-   ```
-
-   Use these texts as written, and set `recommended` as `writing-questions` lists.
-   `<change>` is `<what>`, and for "a file that the checks use" it is "the file `<path>`
-   that the checks use", with the path of the line "Path: ", without its quotes. `<result>`
-   is the rest of the line "Result: ", with a capital first letter.
-3. Push the questions, and write `points.json` with one point, as "Points" lists. Its text is
-   "The new lock changes <change>.", with no backticks around the path, its action is
-   `answer`, and its `question` is the id that the questions writer lists under "Added:", or
-   the id of the open question. Then end as "Points" lists, with `escalate`.
-
-`check points` exits with 1 for such a line with no `answer` point on such a question, and
-the end check stops a session that ends with such a line and no `points.json`. The next run
-of triage-review in Build pushes the criteria again, linked to an answer "Lock again with the
-change", so a new lock opens. An answer "Undo the change" is a fix: the developer restores
-what the new lock changed, so the locked checks hold as they were.
 
 ## No criterion changed
 
@@ -384,11 +305,14 @@ the criteria version that `changes` read as the target, and nothing else changed
 `lock` as step 8 lists. It writes the command of each check from the build plan, and runs
 each check whose command changed with that command, as `run targeted` does, and writes the
 result of that run, so the new lock differs from version `<N>` only in its commands, those
-results and its criteria version. Run no check yourself. When it exits with 1, start no
-writer and push nothing more: a line that starts with "Ask a member" ends the run as
-"Locked files" of `running-a-workflow` lists, a line that starts with "Ask a question" or
-"Push again" as step 8 lists for it, a line that starts with "Keep acceptance-lock version"
-as "No criterion changed" lists, and any other line ends it as "Failures" lists. When the
+results and its criteria version. Run no check yourself. When it exits with 1, push nothing
+more. A line that starts with "Write the check of <criterion> again" sends the run to step 2
+of "The order of the run": do steps 2 to 10 in change mode, with those criteria as the
+criteria of "Checks to write:". Otherwise start no writer: a line that starts with "Ask a
+member" ends the run as "Locked files" of `running-a-workflow` lists, a line that starts with
+"Ask a question about the newer criteria", "Fix the setup" or "Push again" as step 8 lists
+for it, a line that starts with "Keep acceptance-lock version" as "No criterion changed"
+lists, and any other line ends it as "Failures" lists. When the
 run is alone, run `<qory> run verdict passed`, and end with "No criterion changed. The plan's
 test command changed, so the run locked the checks again with it." Under a higher workflow,
 return that line as the report.
@@ -408,6 +332,7 @@ Before the first push, a "Blocked:" line of the writer that starts with `needs a
 criterion` ends the run as "A blocked criterion" of `running-a-software-workflow` lists, one that
 starts with `needs a change to the answer of` as "A blocked answer" lists there, another one
 that starts with `needs` ends it as "Stops on the spec" lists there, and any other "Blocked:" line
-ends it as "Failures" lists. After `step begin` and before `step end checks done`, run `step end
-checks failed` before you end the run on a failure or a finding. When `step begin` prints "Start no
-new step", end as "The build ledger" lists.
+ends it as "Failures" lists. A "Blocked:" line that starts with `the start commit meets` ends the
+run as "A locked check that does not fail" lists. After `step begin` and before `step end checks
+done`, run `step end checks failed` before you end the run on a failure or a finding. When `step
+begin` prints "Start no new step", end as "The build ledger" lists.

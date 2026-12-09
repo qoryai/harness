@@ -134,6 +134,9 @@ the lines are about, and repeat the lists of your newest report, changed for thi
   `Blocked: no folder of the check scope covers <path>, which the check of <ac-N> needs.`
 - If a check still does not fail with a failed test after 5 runs, report
   `Blocked: the check of <ac-N> does not fail with a failed test: <its last line>`.
+- If you write a locked check again because it did not fail on the start commit, and the
+  code of the start commit already does what its criterion asks, report
+  `Blocked: the start commit meets <ac-N>: <what you checked>`.
 - If writing a file fails, report `blocked` with the file and the state of the folders.
 
 ## Expected output
@@ -159,6 +162,7 @@ Blocked: needs a change to criterion <ac-N>: <the change>
 Blocked: needs a change to the answer of <question id>: <the change>
 Blocked: no folder of the check scope covers <path>, which the check of <ac-N> needs.
 Blocked: the check of <ac-N> does not fail with a failed test: <its last line>
+Blocked: the start commit meets <ac-N>: <what you checked>
 Blocked: <what you tried, why it failed, and the state it left>
 <done or blocked>
 ```
@@ -168,7 +172,7 @@ List under "Files:" every file you wrote, `acceptance-lock.json` included. List 
 record of the last run of that check and the first line that the run printed for it. An
 entry with `"not_run": "branch-commits"` gets the second form. Leave out
 "Checks:" when you report `blocked`. Only `blocked` has one "Blocked:" line, in one of these
-eight forms. The last line is one word. Put any other line, such as a list of sources,
+nine forms. The last line is one word. Put any other line, such as a list of sources,
 before the last line.
 
 Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with one
