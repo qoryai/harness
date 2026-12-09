@@ -941,15 +941,27 @@ module.exports = (lib) => {
   // that its base commit lacks, and writer(rel) reports whether rel is such a file that a
   // writer of an earlier round left. That is a file whose newest commit that added it, after
   // the base, a checks step of the build ledger made, between the base and the commit of a
-  // done row, or a commit "Changes left by run N" of qory, by qory <qory@localhost>, whose
-  // one parent is the base or the commit of a checks row: qory commits so what a session
-  // left (qory cmd/pushstep.go:38 and 351). A file of a person's commit or of a Build
-  // session's is no writer's, so a folder cell frees it. It returns null when the session
-  // is off the base, as a step of Build can have made any file, on its start commit, or
-  // when the checkout lacks the base or the start commit, or the ledger cannot be read.
-  // shortcut: a failed checks step that committed before it ended leaves a commit that the
-  // ledger lacks, so a commit "Changes left by run N" on it is no writer's; replace it when
-  // the ledger records the head at the end of a failed step.
+  // done row, or a commit by qory <qory@localhost> (qory internal/preparation/push.go:72-73,
+  // verbs/scope.cjs:43) with one parent, the base or the commit of a checks row or another
+  // such commit: "Changes left by run N", which qory commits at the push step from what the
+  // run left (qory cmd/pushstep.go:38 and 351), or "checks", which freeze checks commits
+  // (verbs/scope.cjs:510-516 and 619-625) also in a step that then fails. A file of a
+  // person's commit is no writer's, so a folder cell frees it. It returns null when the
+  // session is off the base, on its start commit, or when the checkout lacks the base or
+  // the start commit, or the ledger cannot be read.
+  // shortcut: with a step of Build, writersOf returns null, so a relock frees each helper
+  // that an earlier writer left in a folder cell; replace it when the ledger lists the
+  // files of each step.
+  // shortcut: a failed checks step that committed before it ended, other than by freeze,
+  // leaves a commit that the ledger lacks, so a commit of qory on it is no writer's; replace
+  // it when the ledger records the head at the end of a failed step.
+  // shortcut: a step begin that is refused writes no row (verbs/ledger.cjs:493-496), so a
+  // Build session that edits on the commit of a checks row and is refused leaves a commit
+  // "Changes left by run N" whose files count as the writer's; replace it when qory marks
+  // the session of each such commit.
+  // shortcut: a session can edit .reports/build-ledger.json, as rows of verbs/ledger.cjs
+  // show, so a forged row can lock or free a file; replace it when the lock reads the
+  // stored ledger.
   // shortcut: a further repository has no base in inputs.json (lib/start.cjs), so only its
   // start commit counts; replace it when qory writes a base for each repository.
   function writersOf(io, state) {
@@ -969,17 +981,21 @@ module.exports = (lib) => {
     const rows = ledger ? ledger.steps.filter((row) => row.kind === 'checks') : [];
     const ran = (args) => git.git(top, args, { env });
     const ancestor = (one, of) => ran(['merge-base', '--is-ancestor', one, of]).status === 0;
-    // made reports whether a done checks row made commit, and left whether commit is the
-    // commit of what a checks session left.
+    // made reports whether a done checks row made commit, and left whether commit is a commit
+    // of qory that a checks session left, up to 20 commits of freeze checks after a row.
     const made = (commit) => rows.some((row) => row.commit !== undefined &&
       ancestor(commit, row.commit) && !ancestor(commit, row.base));
     const ends = new Set(rows.flatMap((row) => [row.base, row.commit]));
-    const left = (commit) => {
+    const left = (commit, depth = 0) => {
       const shown = ran(['log', '-1', '--format=%an%x00%ae%x00%P%x00%s', commit, '--']);
       const [name, email, parents, subject] = shown.status === 0
         ? shown.stdout.replace(/\n$/, '').split('\0') : [];
-      return name === 'qory' && email === 'qory@localhost' && ends.has(parents) &&
-        /^Changes left by run [1-9][0-9]*$/.test(subject);
+      if (name !== 'qory' || email !== 'qory@localhost' || !git.COMMIT.test(parents || '') ||
+        !(subject === 'checks' || /^Changes left by run [1-9][0-9]*$/.test(subject))) {
+        return false;
+      }
+      return ends.has(parents) || (depth < 20 && left(parents, depth + 1) &&
+        ran(['log', '-1', '--format=%s', parents, '--']).stdout.trim() === 'checks');
     };
     let list;
     const known = new Map();

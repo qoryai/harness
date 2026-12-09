@@ -4826,18 +4826,26 @@ test('lock holds a helper that an earlier writer left in a folder cell, with no 
       started_at: '2026-11-15T10:00:00Z', ended_at: '2026-11-15T10:00:00Z',
       ...(commit ? { commit } : {}) });
     const ON_BASE = 'tests/mocks/orders.ts';
-    // LEFT and BESIDE are in the commit of what a failed checks step left, and WRITTEN in the
-    // commit of a done checks step. TOOL is a runner config, and src/hours.ts is outside the
-    // Files cells and the check folders: lock asks for neither. PERSON is in a person's
-    // commit, and FORGED in a commit with the subject and author of qory after it.
+    // FROZEN is in the commit of freeze checks of a failed checks step, LEFT and BESIDE in the
+    // commit of what that step left after it, WRITTEN in the commit of a done checks step, and
+    // DONE_LEFT in the commit of what was left on that step's commit. TOOL is a runner
+    // config, and src/hours.ts is outside the Files cells and the check folders: lock asks
+    // for neither. PERSON is in a person's commit, FORGED in a commit with the subject and
+    // author of qory after it, and PERSON_LEFT in a person's commit with the subject of qory
+    // where a checks step began.
+    const FROZEN = 'tests/support/frozen.ts';
     const LEFT = 'tests/support/hours.ts';
     const BESIDE = 'checks/hours.json';
     const WRITTEN = 'tests/support/written.ts';
+    const DONE_LEFT = 'tests/support/done-left.ts';
     const TOOL = 'tests/support/vitest.config.ts';
     const PERSON = 'tests/support/person.ts';
     const FORGED = 'tests/support/forged.ts';
+    const PERSON_LEFT = 'tests/support/person-left.ts';
     const run = (build, files, edit = (draft) => draft) => {
       const { work, start: base } = startWith([ON_BASE]);
+      writeJson(path.join(work, FROZEN), 'a helper that freeze checks committed');
+      commitAs(work, 'qory', 'qory@localhost', 'checks');
       writeJson(path.join(work, ON_BASE), 'changed by an earlier writer');
       for (const file of [LEFT, BESIDE, TOOL, 'src/hours.ts']) {
         writeJson(path.join(work, file), 'a file that an earlier writer left');
@@ -4848,11 +4856,16 @@ test('lock holds a helper that an earlier writer left in a folder cell, with no 
       writeJson(path.join(work, FORGED), 'a helper of a person');
       const forged = commitAs(work, 'qory', 'qory@localhost', 'Changes left by run 3');
       writeJson(path.join(work, WRITTEN), 'a helper that a writer wrote');
-      const start = commitAs(work, 'Sam Example', 'sam@example.com', 'Write the checks');
+      const written = commitAs(work, 'Sam Example', 'sam@example.com', 'Write the checks');
+      writeJson(path.join(work, DONE_LEFT), 'a file that a writer left');
+      const doneLeft = commitAs(work, 'qory', 'qory@localhost', 'Changes left by run 4');
+      writeJson(path.join(work, PERSON_LEFT), 'a helper of a person');
+      const start = commitAs(work, 'Sam Example', 'sam@example.com', 'Changes left by run 5');
       writeJson(path.join(work, CHECK_PATH), CHECK_TEXT);
       const root = planWith([['d-1', ['tests/mocks/', 'tests/support/', CHECK_PATH],
         CHECK_PATH]]);
-      const steps = [row('checks', 'checks', base), row('checks', 'checks', forged, start),
+      const steps = [row('checks', 'checks', base), row('checks', 'checks', forged, written),
+        row('checks', 'checks', doneLeft),
         ...(build ? [row('deliverable:d-1', 'deliverable', start)] : [])];
       writeJson(path.join(root, '.reports/ledger.json'), {});
       writeJson(path.join(root, '.reports/build-ledger.json'), { steps, escalations: [] });
@@ -4864,8 +4877,8 @@ test('lock holds a helper that an earlier writer left in a folder cell, with no 
     // inputs.json counts. The second lock, with them, holds them.
     const add = (file) => [`Add "${file}" to support.`, '  An earlier writer left it on the ' +
       'start commit, and the base commit lacks it.'];
-    const ASKED = [...add(BESIDE), ...add(LEFT), ...add(WRITTEN),
-      'Locked nothing: 3 findings on the draft.'];
+    const ASKED = [...add(BESIDE), ...add(DONE_LEFT), ...add(FROZEN), ...add(LEFT),
+      ...add(WRITTEN), 'Locked nothing: 5 findings on the draft.'];
     for (const edit of [(draft) => draft, (draft) => {
       delete draft.support;
       return draft;
@@ -4875,22 +4888,24 @@ test('lock holds a helper that an earlier writer left in a folder cell, with no 
       assert.deepEqual(asked.lines, ASKED);
       assert.deepEqual(asked.calls, []);
     }
-    const held = run(false, [LEFT, BESIDE, WRITTEN]);
+    const WRITERS = [LEFT, BESIDE, WRITTEN, FROZEN, DONE_LEFT];
+    const held = run(false, WRITERS);
     exitsWith(held, 0);
     assert.deepEqual(readJson(held.file).step_manifest.steps[0].read_only.map((one) => one.path),
-      [CHECK_PATH, LEFT, BESIDE, WRITTEN]);
-    // A file of the base that a writer changed, a person's helper and a helper of a forged
+      [CHECK_PATH, ...WRITERS]);
+    // A file of the base that a writer changed, a person's helpers and a helper of a forged
     // commit stay free in a folder cell, and a runner config that a writer left stays free.
     const finding = (at, file, folder) => [`Remove support file ${at} from acceptance-lock.json: ` +
       'a Files cell of the build plan holds it.', `  "${file}" is on the start commit, and the ` +
       `Files of "d-1" have its folder "${folder}".`, FREE];
-    const free = run(false, [ON_BASE, LEFT, BESIDE, WRITTEN, PERSON, FORGED, TOOL]);
+    const free = run(false, [ON_BASE, ...WRITERS, PERSON, FORGED, PERSON_LEFT, TOOL]);
     exitsWith(free, 1);
     assert.deepEqual(free.lines, [...finding(1, ON_BASE, 'tests/mocks/'),
-      ...finding(5, PERSON, 'tests/support/'), ...finding(6, FORGED, 'tests/support/'),
-      'Remove support file 7 from acceptance-lock.json: a lock holds no file of a test tool.',
+      ...finding(7, PERSON, 'tests/support/'), ...finding(8, FORGED, 'tests/support/'),
+      ...finding(9, PERSON_LEFT, 'tests/support/'),
+      'Remove support file 10 from acceptance-lock.json: a lock holds no file of a test tool.',
       `  "${TOOL}" is on the start commit, and is one of the runner configs that ` +
-      'test-tool-files.json lists.', FREE, 'Locked nothing: 4 findings on the draft.']);
+      'test-tool-files.json lists.', FREE, 'Locked nothing: 5 findings on the draft.']);
     // With a step of Build in the ledger, each file of the start commit stays free.
     const built = run(true, [LEFT]);
     exitsWith(built, 1);
