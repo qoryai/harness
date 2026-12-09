@@ -99,12 +99,14 @@ whatever its reason: the checkout is the target also of a run whose input file h
    of `decision-record` and of `demo-scenarios`, each that has one: the type, then the file
    `<folder>/<type>/main/v<N>/<type>.md` with the largest `<N>`. These checks read the
    newest acceptance criteria and questions, so they find what an older version no longer
-   matches. Then start ${qory:agents/shape-reviewer} with the input file's path, the
-   artifact folder, the run's number, the notes, the planner's newest "Not run" and every
-   line that the script printed, under "Checks:". Each finding is a pending item of the
-   workflow it lists. An "Unverified:" claim is one too, once per run: a claim that a follow
-   of its workflow already got stays open and is no pending item. With any pending item, do
-   step 3 for only the workflows with a pending item, then this step again.
+   matches. Each line that a `check` printed is a pending item of the workflow that writes
+   its type: `write-technical-decisions` for `decision-record`, and `write-demo-scenarios`
+   for `demo-scenarios`. Then start ${qory:agents/shape-reviewer} with the input file's
+   path, the artifact folder, the run's number, the notes and the planner's newest "Not
+   run". Each finding is a pending item of the workflow it lists. An "Unverified:" claim is
+   one too, once per run: a claim that a follow of its workflow already got stays open and
+   is no pending item. With any pending item, do step 3 for only the workflows with a
+   pending item, then this step again.
 5. After `clean`, run `<qory> run verdict passed`, and end with one line that lists the
    newest version this run pushed of each type, in the form of the section "The end" of
    `running-a-workflow`, such as "The run pushed version 2 of the spec and version 1 of the
@@ -134,10 +136,10 @@ follow's number `<n>` in the names of that workflow's reviewers, such as
 start ends the run as "Points" lists, as a finding left, with its `Point:` line as the text.
 A planner's fact that names the points of a stop ends the run as a "Stop:" line does in
 step 3, with the name of that stop and the line that ended the stopped workflow. Any
-other planner's fact that needs that start ends the run with a `run_again` point: "This run
-had no round left for a needed change to the <output>." There, `<output>` is "spec and
-acceptance criteria", "technical decision record", "mockups" or "demo scenarios", by the
-workflow of the fact. A claim at a limit stays.
+other planner's fact, and a line of a `check` of step 4, that needs that start ends the run
+with a `run_again` point: "This run had no round left for a needed change to the <output>."
+There, `<output>` is "spec and acceptance criteria", "technical decision record", "mockups"
+or "demo scenarios", by the workflow of the fact or the line. A claim at a limit stays.
 
 ## Failures
 

@@ -3927,8 +3927,9 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
     'stop.'));
   assert.ok(shape.includes('A planner\'s fact that names the points of a stop ends the run as ' +
     'a "Stop:" line does in step 3, with the name of that stop and the line that ended the ' +
-    'stopped workflow. Any other planner\'s fact that needs that start ends the run with a ' +
-    '`run_again` point: "This run had no round left for a needed change to the <output>."'));
+    'stopped workflow. Any other planner\'s fact, and a line of a `check` of step 4, that ' +
+    'needs that start ends the run with a `run_again` point: "This run had no round left for ' +
+    'a needed change to the <output>."'));
   // Each small workflow of Shape gives the points of a stop to the questions writer and
   // reviewer, and starts them also when the lists did not change (F1, F8).
   const rule = 'When a higher workflow gives the points of a stop, quote them to the questions ' +
