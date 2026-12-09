@@ -49,8 +49,8 @@ test(
   for (const name of NAMES) {
     const manifest = fs.readFileSync(path.join(PLUGINS, name, 'qory-module.yaml'), 'utf8');
     assert.match(manifest, new RegExp(`^name: ${name}$`, 'm'), name);
-    // Only pnpm reaches a host: the npm registry, for its change commands add and update and
-    // its install command.
+    // Only pnpm declares a host: the npm registry, for its change commands add and update and
+    // its install command. A declared host opens nothing: the policy of the run sets the hosts.
     assert.match(manifest, name === 'pnpm' ? /^egress: \[registry\.npmjs\.org\]$/m
       : /^egress: \[\]$/m, name);
     assert.equal(exported.get(name), `software-factory/plugins/${name}`,

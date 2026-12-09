@@ -99,6 +99,10 @@ while the finding is left, not what `reviewing-drafts` defines for it.
 10. A note or a line that starts with "Fix first:" that concerns the checks is applied,
     except a request to lock a file that the lock leaves free, as rule 6 lists. A change that
     nobody asked for is a finding.
+11. A check that reaches a service outside the repository that the app calls, such as error
+    reporting, a shop or a captcha, is a finding marked `writer`, `no direction` and `break`:
+    the check must stub it. Read the check, its support files and the log of its run for such
+    a call.
 
 ## Check list
 
@@ -119,6 +123,7 @@ while the finding is left, not what `reviewing-drafts` defines for it.
   holds it.
 - No check or command changes the setup of the tests.
 - No test has a skip, xfail or only mark, nor the runtime's equivalent.
+- No check reaches a service outside the repository that the app calls.
 - `criteria.version` is the approved version, `start_commit` is the start commit, and the
   draft has no `sha256` and no `repository`.
 - No check and no report contains a secret.

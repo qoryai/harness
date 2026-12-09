@@ -1,7 +1,7 @@
 # pnpm commands
 
 This file covers the pnpm option in the rows of the modules, the store folder, the
-arguments of `add` and `update`, and what the egress of `pnpm` lets through.
+arguments of `add` and `update`, and which programs reach the npm registry.
 
 Paths are relative to `modules/software-factory/plugins/pnpm/`. Paths of other modules
 start at the repository root. `qory <path>` is a file of qory at commit `b49421da`.
@@ -81,10 +81,12 @@ report such a step as blocked.
 
 ## The registry
 
-The egress of the module, `egress: [registry.npmjs.org]` in `qory-module.yaml:8`, opens the
-registry to every program of the session. So `npx <package>`, `pnpm dlx <package>`,
-`npm install <package>` and `yarn add <package>` download packages of the registry inside
-the wall too.
+The module declares `egress: [registry.npmjs.org]` in `qory-module.yaml:8`. A declared host
+opens nothing: qory reports it next to the policy of the run, and only the policy sets the
+hosts that the session reaches (`qory docs/run.md:1320-1327`). When the policy allows the
+registry, it allows it for every program of the session. Then `npx <package>`,
+`pnpm dlx <package>`, `npm install <package>` and `yarn add <package>` download packages of
+the registry inside the wall too.
 
 The guard does not stop them. It compares the command word of each shell command with the
 program of each change row, `pnpm`, and the words after it with the words of the row and its
