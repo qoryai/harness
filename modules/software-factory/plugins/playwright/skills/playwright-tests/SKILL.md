@@ -1,7 +1,7 @@
 ---
 name: playwright-tests
 description: "Role note for Playwright tests: role locators, baseURL and no fixed waits."
-notes_for: [developer, debugger, check-writer, reviewers]
+notes_for: [developer, debugger, check-writer, check-review, reviewers]
 paths: ["**/*.spec.ts", "**/e2e/**", "**/playwright.config.*"]
 ---
 

@@ -47,7 +47,7 @@ the agent to those tools.
 ## Which runtimes let a subagent start another
 
 A workflow's session starts each agent itself, and no agent starts another
-(`modules/harness-authoring/skills/writing-agents/SKILL.md:128-129`), because a subagent
+(`modules/harness-authoring/skills/writing-agents/SKILL.md:130-131`), because a subagent
 may be unable to start another. From the documentation of each runtime, untested:
 
 - Codex: a subagent cannot start another by default; `agents.max_depth` is 1.
@@ -55,4 +55,4 @@ may be unable to start another. From the documentation of each runtime, untested
 - OpenCode: a subagent starts another only with a `task` permission.
 - Claude Code: a subagent starts another only when its `tools` key lists `Agent`. No agent
   of this harness does: rule 2 of `scripts/check.sh` fails on an agent that lists `Agent`
-  (`scripts/check.sh:302-337`).
+  (`scripts/check.sh:380-384`).

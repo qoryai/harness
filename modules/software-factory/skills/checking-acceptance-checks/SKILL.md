@@ -15,7 +15,10 @@ The work is the draft `acceptance-lock.json` at the top of the artifact folder, 
 each entry of its `checks` and `support` in the working folder, and the writer's report,
 with one item per check under "Checks:". Each item has the id of the record of the last run
 of that check, `.reports/runs/<id>.json` of the artifact folder, and the output of its
-command is in the file of the record's `logs`. Only the checks script writes those records.
+command is in the file of the record's `logs`. Only the checks script writes those records,
+and the folder has only those of the runs in this session. A run of an earlier session has
+no record there, and its report, such as one in the build ledger, is no evidence of how a
+check ran.
 
 The run passes no "Checks:": the draft has no `sha256` until `lock` fills it, so no checks
 script reads it before the review. This document is no Markdown document of
@@ -23,9 +26,9 @@ script reads it before the review. This document is no Markdown document of
 
 The reviewer reads files only, so the run passes the real changes under "Changed paths:":
 the output of `git status --porcelain --untracked-files=all` and of `git diff --name-only
---no-renames <start commit>`, run in the working folder before each review. A path of a `git
-status --porcelain` line is the text after its two status characters and a space, and a
-rename lists both of its paths.
+--no-renames <start commit>`, run in the working folder before each review, with no line of
+a path under `.qory/`. A path of a `git status --porcelain` line is the text after its two
+status characters and a space, and a rename lists both of its paths.
 
 In this review, the mark `break` on every finding means that the run must not push the lock
 while the finding is left, not what `reviewing-drafts` defines for it.

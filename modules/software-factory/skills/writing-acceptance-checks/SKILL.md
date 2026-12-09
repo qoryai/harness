@@ -1,6 +1,6 @@
 ---
 name: writing-acceptance-checks
-description: Load before you write the acceptance checks of a build. Contains where each check goes, what a check tests, its command, the run on the start commit and what counts as failing there, the checks that do not run when the checkout can have Build's commits, the support files, the marks that no check has, and the draft of the acceptance lock.
+description: Load before you write the acceptance checks of a build. Contains where each check goes, what a check tests, its command, its time, the run on the start commit and what counts as failing there, the checks that do not run when the checkout can have Build's commits, the support files, the marks that no check has, and the draft of the acceptance lock.
 ---
 
 # Writing acceptance checks
@@ -76,6 +76,21 @@ again from its row, so a copied check takes the command of a newer plan. When th
 differs from the one of the newest lock, `lock` runs the check with it, as `run targeted`
 does, and writes the exit as `failed_with`.
 
+## The time of a check
+
+A check runs within the limit of the targeted checks, on the start commit and in Verify,
+after the build: `command_limits_minutes.targeted_checks` of
+`qory.harness_extensions.software-factory` in the input file, or 5 minutes when it is not
+set. The checks script stops the command at the limit, and the check is red. Give each step
+that a check starts, such as a build, a server start or a run of a test suite, a time limit,
+and keep the sum of these time limits below the limit of the check. A step that fails fast
+on the start commit still takes its full time in Verify.
+
+When the steps of a criterion need more time and the plan has more than one check path for
+it, the paths of the rows whose Criteria cell lists it, split the steps over checks at these
+paths. Each of these checks has its entry under `checks`, with the criterion. One check may
+cover a criterion that has several check paths.
+
 ## The run on the start commit
 
 The checkout is at the start commit, with your checks added and no other change. Run each
@@ -101,6 +116,10 @@ Give each such Bash call the timeout 3600000 ms, and run no other command in the
   error or a wrong import of a helper. Fix the check, and run it again.
 - A failed test that passes when it runs alone makes the run green: make the check fail
   alone too.
+
+`.reports/runs/` has only the records of the runs in this session. A run of an earlier
+session has no record there, and its report, such as one in the build ledger, is no evidence
+of how a check ran: state no result of it.
 
 ## When the checkout can have Build's commits
 
@@ -166,7 +185,8 @@ Write `acceptance-lock.json` at the top of the artifact folder, as JSON in this 
 - `start_commit` and `commit`: the commit of `qory.start_commits` in the input file whose
   `path` is the working folder. The run sets `commit` to the commit of the checks before it
   locks them.
-- `checks`: one entry for each criterion planned as `Tests`, in the order of the criteria.
+- `checks`: one entry for each check of each criterion planned as `Tests`, in the order of
+  the criteria.
   `failed_with` is the exit of the last run of that check. A check that did not run, as
   "When the checkout can have Build's commits" lists, has `"not_run": "branch-commits"` and no
   `failed_with`.

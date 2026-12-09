@@ -210,7 +210,7 @@ test('a compose with the nine modules has 7 reviewers and 12 role notes', () => 
     '**/middleware.ts', '**/next.config.*', '**/env.ts']);
   const notes = readJson(path.join(home(), 'role-notes.json')).notes;
   const roles = (...names) => names.map((name) => `agents/${name}`);
-  const all = roles('developer', 'debugger', 'check-writer', 'reviewers');
+  const all = roles('developer', 'debugger', 'check-writer', 'check-review', 'reviewers');
   // The writers and the reviewer of a proposal and the writer of a spec get the notes on the
   // packages that move together.
   const drafts = roles('proposal-author', 'proposal-review', 'spec-author');
@@ -248,9 +248,9 @@ test('a compose with pnpm sets the pnpm store to /tmp/pnpm-store for the launch'
 // and returns the exit status and the lines of stdout.
 let runs = 0;
 // walled stands for the wall of a run, which the verb command needs, and more is added to the
-// environment.
-function call(argv, { cwd = composed(), walled = false, more = {} } = {}) {
-  const artifacts = path.join(tmp, `artifacts-${++runs}`);
+// environment. Calls that give the same artifacts share that artifact folder.
+function call(argv, { cwd = composed(), walled = false, more = {},
+  artifacts = path.join(tmp, `artifacts-${++runs}`) } = {}) {
   fs.mkdirSync(path.join(artifacts, '.reports'), { recursive: true });
   let out = '';
   let err = '';
@@ -265,11 +265,14 @@ function call(argv, { cwd = composed(), walled = false, more = {} } = {}) {
   return { status, out, err, lines: out.split('\n').filter(Boolean) };
 }
 
-// picked returns the role notes that agent gets for file, and the count left out.
-function picked(agent, file) {
+// picked returns the role notes that agent gets for file, a path or a list of paths, and the
+// count left out. With artifacts, the start is recorded in that artifact folder. With ranked,
+// the call passes --ranked, as the workflow of the checks does.
+function picked(agent, file, artifacts, ranked = false) {
   const list = path.join(tmp, `files-${++runs}.txt`);
-  fs.writeFileSync(list, `${file}\n`);
-  const result = call(['notes', agent, '--files', list]);
+  fs.writeFileSync(list, [].concat(file).map((one) => `${one}\n`).join(''));
+  const result = call(['notes', agent, '--files', list, ...(ranked ? ['--ranked'] : [])],
+    artifacts ? { artifacts } : {});
   assert.equal(result.status, 0, result.out + result.err);
   const names = result.lines.map((line) => /^Role note: ([a-z0-9-]+) /.exec(line))
     .filter(Boolean).map((match) => match[1]);
@@ -307,6 +310,43 @@ test('sample files get the role notes of their tools', () => {
     assert.deepEqual(picked(agent, file), [expected.slice(0, 3), Math.max(names.length - 3, 0)],
       `${agent}: ${file}`);
   }
+});
+
+// The workflow lists the check paths first and passes --ranked, so the check writer and
+// check-reviewer get the note of the check's test tool, also when the code files after it
+// match more notes.
+test('the check writer and check-reviewer get the note of the test tool of a check', () => {
+  const files = ['tests/e2e/orders.spec.ts', 'app/orders/page.tsx', 'app/orders/actions.ts'];
+  for (const agent of ['acceptance-check-writer', 'check-reviewer']) {
+    assert.deepEqual(picked(agent, files, undefined, true),
+      [['playwright-tests', 'typescript-code', 'nextjs-code'], 1], agent);
+  }
+  // With the code files first, the note of the test tool is the one left out.
+  assert.deepEqual(picked('acceptance-check-writer', [...files.slice(1), files[0]], undefined,
+    true), [['nextjs-code', 'react-components', 'typescript-code'], 1]);
+  // The start of a developer or a reviewer of a change passes no --ranked, so the order of its
+  // files does not matter: it keeps the notes in the order of the stack, react among them.
+  for (const agent of ['software-developer', 'nextjs-reviewer']) {
+    const [first, left] = picked(agent, files);
+    assert.ok(first.includes('react-components'), `${agent}: ${first}`);
+    assert.deepEqual(picked(agent, [...files.slice(1), files[0]]), [first, left], agent);
+  }
+  // The report of check-reviewer passes the report check with the notes listed, and fails
+  // without them.
+  const artifacts = path.join(tmp, `artifacts-${++runs}`);
+  picked('check-reviewer', files, artifacts, true);
+  const report = (name, list) => {
+    const file = path.join(artifacts, '.reports', name);
+    fs.writeFileSync(file, ['What you read:', '- tests/e2e/orders.spec.ts', '', ...list,
+      'clean', ''].join('\n'));
+    return call(['report', 'check-reviewer', file], { artifacts });
+  };
+  const without = report('check-reviewer-1.md', []);
+  assert.equal(without.status, 1, without.out);
+  assert.match(without.out, /playwright-tests/);
+  const listed = report('check-reviewer-2.md', ['Role notes read:', '- playwright-tests',
+    '- typescript-code', '- nextjs-code', '']);
+  assert.equal(listed.status, 0, listed.out + listed.err);
 });
 
 // Explore and Shape run notes with --tree for the proposal writer, the proposal reviewer and

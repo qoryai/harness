@@ -956,7 +956,7 @@ module.exports = (lib) => {
   // leaves a commit that the ledger lacks, so a commit of qory on it is no writer's; replace
   // it when the ledger records the head at the end of a failed step.
   // shortcut: a step begin that is refused writes no row (core running-a-workflow
-  // verbs/ledger.cjs:495-498), so a Build session that edits on the commit of a checks row
+  // verbs/ledger.cjs:503-506), so a Build session that edits on the commit of a checks row
   // and is refused leaves commits of qory whose files count as the writer's; replace it
   // when qory marks the session of each such commit.
   // shortcut: a session can edit .reports/build-ledger.json, as rows of verbs/ledger.cjs
@@ -2055,6 +2055,17 @@ module.exports = (lib) => {
       .map((one) => [one.id, { hash: criterionHash(one), tests: one.check === 'Tests' }])) };
   }
 
+  // cachedTarget returns what targetOf returns, through the entry lift of the cache of the
+  // lock in a run, as lockReader.cached reads it: only a push changes what its pulls read, and
+  // each push of the run sets the cache anew.
+  function cachedTarget(io) {
+    return lockReader.cached(io, 'lift', () => targetOf(io), 'lock', {
+      keep: (target) => (target === null ? null : { number: target.number,
+        live: [...target.live] }),
+      load: (kept) => (kept === null ? null : { number: kept.number, live: new Map(kept.live) }),
+    });
+  }
+
   // writable returns the files that the agent may write although the lock lists them: the `file`
   // of the entries of checks that lockedFiles lists, each { file, criterion, hash, version }
   // as lockedFiles makes it (`criterion` is the id of the criterion of the check, `hash` its
@@ -2081,7 +2092,7 @@ module.exports = (lib) => {
   function writable({ io, agent, checks, fold }) {
     if (!Array.isArray(checks) || !checks.length) return [];
     if (agent !== agentOf(homeOf(io.plugin), WRITER_ROLE, WRITER)) return [];
-    const target = targetOf(io);
+    const target = cachedTarget(io);
     if (target === null) return [];
     const HASH = /^[0-9a-f]{64}$/;
     const changed = (one) => {

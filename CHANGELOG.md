@@ -1700,17 +1700,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   The ledger records the step as `failed`, with no escalation reason: nothing records the
   reason `plan-limit` yet.
 - Role notes in the start of an agent. Before each start of an agent, the session runs
-  `checks.cjs notes <agent> [--files <file>]`. The verb reads `role-notes.json` of the
-  harness home, which qory writes, and picks the role notes whose roles include a role of
-  the agent and whose paths match a file of the work: at most 3, the nearest layer first. It
-  writes their text to `.notes/<agent>-<k>.md` of the artifact folder, where `<k>` is 1
-  more than the starts of the agent that the verb recorded in the run. It records the start
-  in `.reports/note-starts.json`, with the names of the role notes and the SHA-256 of the
+  `checks.cjs notes <agent> [--files <file> [--ranked]]`. The verb reads `role-notes.json`
+  of the harness home, which qory writes, and picks the role notes whose roles include a
+  role of the agent and whose paths match a file of the work: at most 3, the nearest layer
+  first, or with `--ranked`, the notes of the first path first. It writes their text to
+  `.notes/<agent>-<k>.md` of the artifact folder, where `<k>` is 1 more than the starts of
+  the agent that the verb recorded in the run. It records the start in
+  `.reports/note-starts.json`, with the names of the role notes and the SHA-256 of the
   notes file. The agent lists the role notes it read under `Role notes read:` in its
-  report. `checks.cjs report` and `end --offline` fail a report that lacks a
-  role note of any start of the agent since its last passed report, or whose notes file of
-  such a start changed. A start with no `--files`, with no `role-notes.json`, or with no
-  matching role note has no role note.
+  report. `checks.cjs report` and `end --offline` fail a report that lacks a role note of
+  any start of the agent since its last passed report, or whose notes file of such a start
+  changed. A start with no `--files`, with no `role-notes.json`, or with no matching role
+  note has no role note.
 - A guard of tool calls in a run, `hooks/tool-guard-claude.cjs` on Claude Code and
   `hooks/tool-guard-codex.cjs` on Codex, run by a `PreToolUse` hook of the settings of
   `core`. It denies an agent in the background on Claude Code, a write to `.qory/build/`, a
@@ -1730,7 +1731,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   with no working folder, it denies each call. An artifact folder that is a link is no
   artifact folder.
 - A step limit for an agent that writes files, in the same guard: after 12 steps in a row
-  that write no file and push no artifact, it denies every call of the agent except a
+  that write no file and push no artifact, plus, until the agent's first write, one step
+  for each skill that its file refers to, it denies every call of the agent except a
   write. The main session and, on Claude Code, read-only agents are exempt; on Codex every
   agent counts, because `apply_patch` writes in every role. Claude Code ends a step with a
   `PostToolBatch` hook, and Codex starts one with a `PreModelRequest` hook. The count of
@@ -2284,7 +2286,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   such as `must-1` that stay fixed across versions, and required lines on screens and
   technical choices. Alone, the run ends with a verdict: `passed` after its pushes, with
   questions open or not, or `escalate` with its points on a failure, such as a finding left,
-  a `blocked` report, a failed start or a missing report. It ends with none when a skill it
+  a `blocked` report or a failed start. It ends with none when a skill it
   needs cannot be loaded, when a command prints that the run has ended, and when a verdict
   command fails. Under a higher workflow, it returns a report. "Changed" replaces this spec
   format with the Shape plan's, and adds `acceptance-criteria`.
@@ -2449,6 +2451,56 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Each agent that can write files writes its report to `.reports/<agent>-<n>.md` itself,
+  at the path that the session passes at each start. When the agent wrote no such file,
+  the session writes the report that the agent returned there, as before. The tool guard
+  lets an agent write its own report file, denies report files to other agents, and lets
+  the main session write only a report file that does not exist. The read-only agents
+  list Write with `writes: []`, so the guard keeps them to that one file. On Claude Code,
+  the step limit still counts none of their steps. A write of a report file counts as no
+  write for the step limit, so it gives an agent no new steps, and it passes the limit.
+- `checks.cjs report` on a report file in `.reports` that does not exist tells the session
+  to write the report that the agent returned to the file and to run `report` again, and
+  records no check, in place of exit 3, which ended the run. With `--returned <last word>
+  <count>`, the values of the report that the agent returned, a file that differs in either
+  fails the check and counts with its fixes.
+- "Failures" of the workflow skills and `writing-skills` no longer end a run on a missing
+  report: only a report that still fails its check after two fixes ends it.
+- `writing-specs` states the step limit as 12 steps plus, until the first write, one for
+  each skill that the agent file loads.
+- `checks.cjs notes --files <file> --ranked` takes the role notes of the first path of the
+  file first, then of the next path, and only then orders by layer and module; every other
+  start keeps the order by layer and module. The check writer and `check-reviewer` start
+  with `--ranked` and the check paths first, so a check of a browser test tool gets that
+  tool's role note.
+- `check-reviewer` fills the role `check-review`. The role notes of the check writer list
+  it too, and the workflow runs `notes` for the reviewer with the writer's files file.
+- The check writer gives each step that a check starts a time limit, and keeps their sum
+  below the limit of the targeted checks. When a criterion's steps need more and the plan
+  has several check paths for it, the writer splits them over checks at these paths, each
+  with its entry. The check list of `checking-acceptance-checks` has no rule on the time.
+- The step limit of an agent is 12 steps with no write, plus, until its first write, one
+  step for each skill that its file refers to with `${qory:skills/<name>}`, so the skills an
+  agent loads leave it 12 steps to read. The largest limit is 23, for `proposal-writer`.
+  The count file records the first write. A write of a report file is no first write.
+- A cache in `.qory/build/lock-cache/cache.json` of the working folder, keyed by the run,
+  keeps reads for 5 minutes in place of a pull at each write, shell call and verb.
+  `run locked`, `changes`, `lock --verify`, `end`'s verdict lookup and `step begin` read
+  past it, and the first three write the lock they pulled to it. `lock` removes the cache
+  before and after its push, and a push of the ledger removes the work item. A shell call with
+  `qory artifact push` or `qory run verdict`, or one whose program the guard cannot read,
+  holds the cache until that agent's step ends, with one hold for each agent; a node, npm or
+  other program call holds nothing. A read that a push or a hold spans writes no cache. A
+  verb in a folder below the working folder keeps no cache. The end of a session removes the
+  cache.
+- A process that an agent starts can write that cache. These reads take what it keeps: the
+  lock that the tool guard checks writes against, the check writer's lift, the work item of
+  `fixes`, of the criteria limit and of the allowance of deliverables, and the folder of each
+  criteria version that `changes` pulled, which counts only while its file has the SHA-256
+  that `index.json` lists. The binding check of Verify reads the lock from the server.
+- The end of `running-a-workflow` limits the session's last text, the result on the Run
+  page: the lines of the case, only facts that the commands and reports show, no internal
+  word, and no claim about what people or a later round will do.
 - Release's stage description in `process.yaml` of software-factory no longer says "draft":
   Build sends the change to each repository for review, and a member reviews it there and
   merges it.
@@ -3802,6 +3854,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The check writer and `check-reviewer` are told that `.reports/runs/` has records only of
+  the runs in this session, and that a report of an earlier session is no evidence of how a
+  check ran. Before, they looked for the records of an earlier round and took the ledger's
+  report of it as proof.
+- `step end` with no flag, the call that asks for the path of the reviewer's report, prints
+  no "Give --report" or "Give --script-sha256" line while the review is not clear.
+- The session leaves each path under `.qory/` out of the "Changed paths:" lists that
+  `check-reviewer` gets, so the step counts of the step limit no longer show there.
 - A later round of `write-acceptance-checks` runs its checks on the start commit when the
   build ledger has no step of Build. Before, any start commit other than the commit where
   the work branch was cut stopped every check, also one that held only the changes that a

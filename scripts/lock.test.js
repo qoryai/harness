@@ -198,6 +198,8 @@ function working() {
   const dir = next('work');
   fs.mkdirSync(dir, { recursive: true });
   childProcess.execFileSync('git', ['init', '-q', dir]);
+  // qory leaves .qory/ out of git, where the verbs of a run keep the cache of the lock.
+  fs.appendFileSync(path.join(dir, '.git', 'info', 'exclude'), '/.qory\n');
   writeJson(path.join(dir, CHECK_PATH), CHECK_TEXT);
   writeJson(path.join(dir, SUPPORT_PATH), SUPPORT_TEXT);
   return dir;

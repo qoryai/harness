@@ -38,8 +38,6 @@ Write nothing in the checkout. The files are:
 
 - `<folder>/.film/<id>/`, which `film` writes: the film or the pictures, and the frames;
 - `<folder>/<id>.json`, which `film record` writes, the demo evidence of the scenario;
-- `<folder>/.reports/demo-reviewer-<n>.md`, the reports that "Check each report" of
-  `running-a-workflow` lists;
 - `<folder>/points.json`, only for the ends of "A setup fault" and "An outside cause";
 - `<folder>/fault.json`, only for a stop of the checks script, as "Failures" of
   `running-a-workflow` lists.
@@ -154,7 +152,7 @@ types. Start no agent that is not `demo-reviewer`.
    `demo-script` and whose `name` is `<id>`, of those with no `cancelled` set to `true`. For
    a run that failed in step `<k>`, add the line "The run failed in step <k>: <the reason
    that `film` printed>". Read no frame yourself.
-3. Write its report to `<folder>/.reports/demo-reviewer-<n>.md` and check it, as "Check
+3. Check its report, `<folder>/.reports/demo-reviewer-<n>.md`, written as "Check
    each report" lists. With a last word `blocked`, end as "Failures" lists, with "The
    review of the frames of <id>, "<title>", did not finish, because <its Blocked: line, in
    plain words>, so the run pushed no demo evidence for it."

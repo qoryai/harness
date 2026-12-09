@@ -20,6 +20,8 @@
 // type acceptance-lock decides the lift from the lock and the criteria.
 'use strict';
 
+const crypto = require('node:crypto');
+const fs = require('node:fs');
 const path = require('node:path');
 
 const { FILE } = require('../lib/change-record.cjs');
@@ -52,6 +54,21 @@ module.exports = (lib) => {
     return text;
   }
 
+  // indexedSha returns the SHA-256 that index.json in store lists for acceptance-criteria.json
+  // of criteria version number, or null when it lists none.
+  function indexedSha(store, number) {
+    try {
+      const index = JSON.parse(fs.readFileSync(path.join(store, 'index.json'), 'utf8'));
+      const artifact = index.artifacts.find((one) => one.type === 'acceptance-criteria' &&
+        (one.name || 'main') === 'main');
+      const file = artifact.versions.find((one) => one.number === number).files
+        .find((one) => one.filename === 'acceptance-criteria.json');
+      return typeof file.sha256 === 'string' ? file.sha256.toLowerCase() : null;
+    } catch {
+      return null;
+    }
+  }
+
   function run(io) {
     const { lockType, readLock, pull, workingFolder } = lockReader;
     const def = lockType(io);
@@ -65,7 +82,9 @@ module.exports = (lib) => {
     // shortcut: with no lock that counts, the run redoes every criterion, because there is
     // no locked criteria version to compare with; replace it when a run can name a base.
     const full = (reason) => done({ mode: 'full', reason }, [], `Full run: ${reason}.`);
-    const lock = readLock(io, def, null, 'run changes');
+    // It pulls the lock, and writes it to the cache of the lock, so a cache that an agent's
+    // process wrote cannot change the mode.
+    const lock = readLock(io, def, null, 'run changes', { fresh: true });
     if (!lock.version) return full('no acceptance lock counts, so every criterion is new');
     if (lock.differs) {
       throw new Missing(`Pull ${lock.what} again: the stored ${def.main} differs from ` +
@@ -84,10 +103,23 @@ module.exports = (lib) => {
     if (target === null) return full('no version of the acceptance criteria is approved');
     const was = lock.data.criteria.version;
     // In a run, both criteria versions are pulled, so that a file in the artifact folder that
-    // an agent wrote cannot change the diff.
+    // an agent wrote cannot change the diff. A version never changes, so the folder of its pull
+    // is kept in the cache of the lock; a process of an agent can write the cache or the
+    // folder, so a kept folder counts only while its file has the SHA-256 that index.json of
+    // the pull of the lock above lists for the version, else the version is pulled again.
     const inRun = Boolean(starts.runId(io, 'run changes'));
-    const textOf = (number) => criteriaText(inRun
-      ? pull(io, 'acceptance-criteria', number, 'run changes') : artifactFolder(io), number);
+    const pulled = (number) => lockReader.cached(io, `pull/acceptance-criteria/v${number}`,
+      () => pull(io, 'acceptance-criteria', number, 'run changes'), 'run changes',
+      { load: (store) => {
+        const file = typeof store === 'string' ? criteriaFile({ store }, number) : null;
+        const want = indexedSha(lock.store, number);
+        if (file === null || want === null || want !== crypto.createHash('sha256')
+          .update(fs.readFileSync(file)).digest('hex')) {
+          throw new Missing('The kept version differs from index.json.');
+        }
+        return store;
+      } });
+    const textOf = (number) => criteriaText(inRun ? pulled(number) : artifactFolder(io), number);
     const after = textOf(target);
     const before = was === target ? after : textOf(was);
     const diff = criteriaDiff(before, after);

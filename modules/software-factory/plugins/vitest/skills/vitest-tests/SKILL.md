@@ -1,7 +1,7 @@
 ---
 name: vitest-tests
 description: "Role note for Vitest tests: vitest run, mocks at the module, skipped tests and a fixed time zone."
-notes_for: [developer, debugger, check-writer, reviewers]
+notes_for: [developer, debugger, check-writer, check-review, reviewers]
 paths: ["**/*.test.ts", "**/*.test.tsx", "**/vitest.config.*"]
 ---
 

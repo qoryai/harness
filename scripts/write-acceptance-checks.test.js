@@ -1224,6 +1224,106 @@ function guarded(next, call, tool, args) {
       tool_input: args, tool_use_id: 'toolu_1' } });
 }
 
+// The guard keeps the lock it read in the cache of the run. A program that the guard can name,
+// such as node, holds no cache, so a verb that it runs and that pushes the lock invalidates the
+// cache itself: the next write to a locked file reads the new lock.
+test('a lock pushed through a node call refuses the next write to a locked file', () => {
+  const w = work();
+  const call = session(w);
+  begin(w, call);
+  writeChecks(w, call);
+  const env = { ...w.env, ARTIFACTS: w.artifacts, QORY_RUN_ID: call.run,
+    PATH: `${w.bin}${path.delimiter}${process.env.PATH}` };
+  const plugin = composed.pluginAt(w.home, PLUGIN);
+  const guard = (tool, args) => GUARD.decide({ env, root: w.repo, runFolder: w.artifacts,
+    script: GUARD_SCRIPT, runtime: 'claude',
+    locked: (args2) => GUARD.lockedFiles({ ...args2, artifacts: [w.artifacts], plugin }),
+    input: { session_id: 's-1', agent_id: 'a1', agent_type: 'implementer', cwd: w.repo,
+      hook_event_name: 'PreToolUse', tool_name: tool, tool_input: args, tool_use_id: 't1' } });
+  const write = () => guard('Write', { file_path: path.join(w.repo, 'tests/lines.check.cjs'),
+    content: CHECK_1 });
+  const pulls = () => logOf(w).filter((line) => line === 'artifact pull acceptance-lock').length;
+  // No lock counts yet: the guard reads that once, and keeps it.
+  assert.equal(write(), null);
+  const read = pulls();
+  assert.equal(write(), null);
+  assert.equal(pulls(), read);
+  // The node call, which runs the verb lock of the checks script.
+  assert.equal(guard('Bash', { command: 'node tools/lock-the-checks.cjs' }), null);
+  const { locked } = lockChecks(w, call);
+  assert.equal(locked.status, 0, locked.out);
+  const lockedStart = 'Leave the locked file as it is: acceptance-lock version 1 locks it.';
+  const refused = write();
+  assert.ok(refused && refused.startsWith(lockedStart), refused);
+  // lock --verify pulls, and writes the lock it read to the cache, also over an entry that
+  // shows no lock.
+  const file = path.join(fs.realpathSync(w.repo), '.qory', 'build', 'lock-cache', 'cache.json');
+  const cache = JSON.parse(fs.readFileSync(file, 'utf8'));
+  cache.entries['lock/acceptance-lock'].value = { version: null };
+  fs.writeFileSync(file, JSON.stringify(cache));
+  assert.equal(write(), null);
+  const before = pulls();
+  assert.equal(call('lock', '--verify').status, 0);
+  assert.ok(pulls() > before);
+  const after = write();
+  assert.ok(after && after.startsWith(lockedStart), after);
+  // index.json lists the SHA-256 of the criteria file, as qory's store does.
+  const storeIndex = path.join(w.store, 'index.json');
+  const listed = JSON.parse(fs.readFileSync(storeIndex, 'utf8'));
+  const bytes = fs.readFileSync(path.join(w.store, 'acceptance-criteria', 'main', 'v1',
+    'acceptance-criteria.json'));
+  listed.artifacts[0].versions[0].files = [{ filename: 'acceptance-criteria.json',
+    sha256: crypto.createHash('sha256').update(bytes).digest('hex') }];
+  fs.writeFileSync(storeIndex, JSON.stringify(listed));
+  // changes and run locked bind the build, so they pull the lock, past the cache.
+  const kept = pulls();
+  const changes = call('changes');
+  assert.equal(changes.status, 0, changes.out + changes.err);
+  assert.equal(pulls(), kept + 1);
+  // A version of the criteria never changes: the next changes takes its pull from the cache.
+  const criteriaPulls = () => logOf(w).filter((line) => line.startsWith('artifact pull ' +
+    'acceptance-criteria')).length;
+  const pulled = criteriaPulls();
+  assert.ok(pulled > 0);
+  const first = call('changes');
+  assert.equal(first.status, 0);
+  assert.deepEqual([criteriaPulls(), pulls()], [pulled, kept + 2]);
+  // A kept folder whose file an agent's process changed, or a forged folder, counts for
+  // nothing: changes pulls the version again, and its result stays.
+  const name = 'pull/acceptance-criteria/v1';
+  const keptFolder = JSON.parse(fs.readFileSync(file, 'utf8')).entries[name].value;
+  const criteriaOf = (folder) => path.join(folder, 'acceptance-criteria', 'main', 'v1',
+    'acceptance-criteria.json');
+  fs.appendFileSync(criteriaOf(keptFolder), '\n');
+  const edited = call('changes');
+  assert.deepEqual([edited.status, edited.lines], [0, first.lines]);
+  assert.equal(criteriaPulls(), pulled + 1);
+  const fake = path.join(w.repo, '..', `forged-${path.basename(w.repo)}`);
+  fs.mkdirSync(path.dirname(criteriaOf(fake)), { recursive: true });
+  fs.writeFileSync(criteriaOf(fake), '{}\n');
+  fs.copyFileSync(path.join(keptFolder, 'index.json'), path.join(fake, 'index.json'));
+  const forgedCache = JSON.parse(fs.readFileSync(file, 'utf8'));
+  forgedCache.entries[name].value = fake;
+  fs.writeFileSync(file, JSON.stringify(forgedCache));
+  const faked = call('changes');
+  assert.deepEqual([faked.status, faked.lines], [0, first.lines]);
+  assert.equal(criteriaPulls(), pulled + 2);
+  // A cache that a process of the agent forged, with the hash of a changed locked file, turns
+  // no run locked green: run locked pulls the lock, and writes it to the cache.
+  const changed = `${CHECK_1}// changed\n`;
+  fs.writeFileSync(path.join(w.repo, 'tests/lines.check.cjs'), changed);
+  const forged = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const entry = forged.entries['lock/acceptance-lock'];
+  const check = entry.value.data.checks.find((one) => one.path === 'tests/lines.check.cjs');
+  check.sha256 = crypto.createHash('sha256').update(changed).digest('hex');
+  fs.writeFileSync(file, JSON.stringify(forged));
+  const ran = call('run', 'locked', '--inputs', w.inputs);
+  assert.notEqual(ran.status, 0, ran.out);
+  assert.ok(ran.lines.some((line) => line.startsWith('Restore ')), ran.out);
+  assert.notEqual(JSON.parse(fs.readFileSync(file, 'utf8')).entries['lock/acceptance-lock'].value
+    .data.checks.find((one) => one.path === 'tests/lines.check.cjs').sha256, check.sha256);
+});
+
 // relockSession runs the session of "Commands to lock again" through the tool guard, with
 // edit as the change that the session makes to the copy of the newest lock, and returns the
 // call of lock and of the end check.
@@ -1886,13 +1986,19 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
     '`git status --porcelain --untracked-files=all`, and `git diff --name-only --no-renames ' +
     '<start commit>`.');
   says(order, 'Run them again before each later review.');
+  // The step limit writes its counts under .qory/, which the writer never changes.
+  says(order, 'Leave out of both outputs each line of a path under `.qory/`: the harness ' +
+    'writes there.');
   says(order, 'the writer\'s newest report, unchanged, and the two outputs under "Changed ' +
-    'paths:", unchanged');
+    'paths:", with no other change');
+  says(oneLine(skill('checking-acceptance-checks')), 'run in the working folder before each ' +
+    'review, with no line of a path under `.qory/`.');
   const reviewer = agent('check-reviewer');
   assert.match(reviewer, /\ntools: Read, Grep, Glob, Skill, Write\n/);
   says(reviewer, '"Changed paths:", the output of `git status --porcelain ' +
     '--untracked-files=all` and of `git diff --name-only --no-renames <start commit>`');
-  says(reviewer, 'You run neither command');
+  says(oneLine(reviewer), 'that the run ran in the working folder, with no line of a path ' +
+    'under `.qory/`. You run neither command');
   says(reviewer, 'You write one file: the report file, at the path that the run gives you');
   says(reviewer, 'Write it as the section "The report file" of `reviewing-drafts` lists');
   says(order, '`<skill folder>/checks.cjs step end checks done` for the path of the report file');
@@ -1921,6 +2027,58 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
   assert.match(status, /^\?\? tests\/new\/deep\/orders\.check\.cjs$/m);
   assert.equal(git(w.repo, w.env, 'diff', '--name-only', '--no-renames', w.start),
     'src/orders.cjs');
+});
+
+// The records of an earlier session are not pushed, so the writer and the reviewer read only
+// those of this session, and take no report of an earlier session for a result.
+test('the writer and the reviewer take no report of an earlier session as evidence', () => {
+  const none = 'A run of an earlier session has no record there, and its report, such as one ' +
+    'in the build ledger, is no evidence of how a check ran';
+  says(oneLine(skill('writing-acceptance-checks')), '`.reports/runs/` has only the records of ' +
+    `the runs in this session. ${none}: state no result of it.`);
+  says(oneLine(skill('checking-acceptance-checks')), 'Only the checks script writes those ' +
+    `records, and the folder has only those of the runs in this session. ${none}.`);
+  says(oneLine(agent('check-reviewer')), 'The records of the runs of checks in this session ' +
+    `are in \`.reports/runs/\` of the artifact folder. ${none}.`);
+});
+
+// A locked check runs with the limit of the targeted checks in Verify, after the build, so the
+// writer fits the steps of a check in it and splits a criterion's steps over the check paths
+// that the plan has. A criterion with one path over the limit needs a change of the plan,
+// which the writer cannot make, so the check list has no rule on the time.
+test('the writer fits the steps of a check in the limit, over the paths of the plan', () => {
+  const { KEY, DEFAULTS } = require(path.join(SOFTWARE,
+    'skills/running-a-software-workflow/lib/limits.cjs'));
+  const time = oneLine(section(skill('writing-acceptance-checks'), 'The time of a check'));
+  says(time, `\`${KEY}.targeted_checks\` of \`qory.harness_extensions.software-factory\` in ` +
+    `the input file, or ${DEFAULTS.targeted_checks} minutes when it is not set.`);
+  says(time, 'keep the sum of these time limits below the limit of the check.');
+  says(time, 'When the steps of a criterion need more time and the plan has more than one ' +
+    'check path for it, the paths of the rows whose Criteria cell lists it, split the steps ' +
+    'over checks at these paths. Each of these checks has its entry under `checks`, with the ' +
+    'criterion. One check may cover a criterion that has several check paths.');
+  says(oneLine(skill('writing-acceptance-checks')), '`checks`: one entry for each check of ' +
+    'each criterion planned as `Tests`, in the order of the criteria.');
+  const list = oneLine(section(skill('checking-acceptance-checks'), 'Check list'));
+  says(list, 'Each criterion planned as `Tests` has a check, and each check has such a ' +
+    'criterion.');
+  assert.doesNotMatch(list, /time limit|has an entry of it/);
+});
+
+// notes takes the role notes of the first paths first, so the checks come first in the file.
+test('the writer and the reviewer get the role notes of the check paths first', () => {
+  const order = oneLine(section(WORKFLOW, 'The order of the run'));
+  says(order, 'Write the check paths of step 2, then its other Files, to ' +
+    '`<folder>/.notes/acceptance-check-writer-files.txt`');
+  says(order, 'run `notes` for the writer with `--files` and `--ranked`, as "Notes in a ' +
+    'start" of `running-a-workflow` lists: the role notes of the checks come first.');
+  says(order, 'Write to `acceptance-check-writer-files.txt` only the check paths, then the ' +
+    'Files, of the rows that list a criterion of "Checks to write:".');
+  // The reviewer fills a role that the role notes of the checks list, and gets them.
+  says(order, 'Run `notes` for the reviewer with `--files ' +
+    '<folder>/.notes/acceptance-check-writer-files.txt --ranked`, as "Notes in a start" of ' +
+    '`running-a-workflow` lists, so that it gets the role notes of the checks first.');
+  assert.match(read(SOFTWARE, 'qory-module.yaml'), /\n {4}check-review: check-reviewer\n/);
 });
 
 // ---- The reports of the agents -------------------------------------------------------------

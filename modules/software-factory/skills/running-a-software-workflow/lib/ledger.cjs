@@ -42,7 +42,7 @@ module.exports = (lib) => {
     'planned changes that are not built.';
   const FIX_ALL = 'Pick Accept as it is, or close this work item.';
   // The longest text of a point, as
-  // running-a-workflow (SKILL.md:256: "one line of 1 to 500 characters") lists.
+  // running-a-workflow (SKILL.md:259: "one line of 1 to 500 characters") lists.
   const POINT_TEXT = 500;
   const MORE = (m) => `and ${m} more, listed in the acceptance criteria of this work item.`;
   // A file name, which the check of a point refuses in its text: FILE_NAME of types/points.cjs.
@@ -375,9 +375,10 @@ module.exports = (lib) => {
       missing = `Give --report with the writer's last report to end ${row.id} as done.`;
     }
     const faults = findings.length;
-    if (missing) {
-      findings.push(review.findings.length || !review.report ? missing
-        : `${missing}\n${REPORT_LINE(review.report)}`);
+    // While the review is not clear, the call only asks for the path of the report, which the
+    // line of the review has, so the flag to end the step is not missing yet.
+    if (missing && !review.findings.length) {
+      findings.push(review.report ? `${missing}\n${REPORT_LINE(review.report)}` : missing);
     }
     findings.push(...review.findings);
     return { findings, answer: findings.length > 0 && faults === 0 && review.answer === true,
