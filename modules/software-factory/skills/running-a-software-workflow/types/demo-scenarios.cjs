@@ -167,20 +167,6 @@ module.exports = (lib) => {
     return ids.length ? { number: newest.number, ids } : null;
   }
 
-  // textOf returns the lines of scenario as one text, to compare it with a stored version.
-  const textOf = (scenario) => scenario.lines.map((line) => line.text.trimEnd()).join('\n').trim();
-
-  // keptScenarios returns a map of the id of each scenario of the newest version of the demo
-  // scenarios to its text, so that the Screen check skips a scenario that a writer kept
-  // unchanged: in a change from a person's feedback, the writer may not change it.
-  function keptScenarios(run) {
-    const newest = run.context.newest('demo-scenarios', 'demo-scenarios.md');
-    const map = new Map();
-    if (!newest) return map;
-    for (const one of scenarios(newest.text)) if (one.id) map.set(one.id, textOf(one));
-    return map;
-  }
-
   // screens checks the Screen of each row of the step table of the scenario id against mockup,
   // what mockupScreens returns, as
   // checking-demo-scenarios (SKILL.md:58: "each step's Screen is a screen id") lists.
@@ -247,7 +233,6 @@ module.exports = (lib) => {
     run.did('scenarios');
     const mockup = mockupScreens(run);
     if (mockup) run.did('mockup screens');
-    const kept = keptScenarios(run);
     let shown = 0;
     for (const scenario of all) {
       const name = scenario.id && idOf(scenario.id);
@@ -285,8 +270,7 @@ module.exports = (lib) => {
         }
         evidence(run, scenario.id, tail.slice(shows + 1));
       }
-      if (mockup && found && same(found.header, STEP_COLUMNS) &&
-        kept.get(scenario.id) !== textOf(scenario)) {
+      if (mockup && found && same(found.header, STEP_COLUMNS)) {
         screens(run, scenario.id, found.rows, mockup);
       }
       if (found && found.rows.length > 8) {
