@@ -26,9 +26,10 @@ They enforce these rules, with these limits:
   and `Shortcoming` bullets end with a `path:line` or `matrix row AC-N`.
 - `## Changes` has at most 7 numbered groups, in order, then `### Other changes` last. A
   purpose has at most 2 sentences, a file has one line that starts with its path in
-  backticks, a word in parentheses after the path is new, changed, deleted or moved, and a
-  Mermaid diagram is one that Qory Apiary draws. The walkthrough has at most 2 diagrams,
-  each in a numbered group, and no other code block.
+  backticks, then new, changed, deleted or moved in parentheses, and a Mermaid diagram is one
+  that Qory Apiary draws. A file line that ends with a code span of a path and a colon, or
+  with `matrix row` and an id or a number, ends with a `path:line` or `matrix row AC-N`. The
+  walkthrough has at most 2 diagrams, each in a numbered group, and no other code block.
 - `## Criteria` has one table with the columns `Criterion`, `Changes` and `Evidence`, one row
   for each live criterion, each quoted as the criteria quote it, `Changes` with the numbers
   of existing groups, and `Evidence` as `matrix row AC-N`. It has no other text.
@@ -84,7 +85,7 @@ open, the removal is the last write:
 ## Check list
 
 - What each file line says changed is in the diff.
-- Each source is a `path:line` that shows the claim at the verified commit, or a matrix row.
+- Each source shows its claim: a `path:line` at the verified commit, or a matrix row.
 - The groups follow the order rule.
 - A diagram stands only in a group whose call flow or state changes, shows that change and
   nothing else, and follows ${qory:skills/visuals}.

@@ -318,7 +318,7 @@ Sends one reply to each customer who got the old hours.
 - \`tests/corrected-reply.test.ts\` (new): 4 cases.
 
 ### Other changes
-- \`package-lock.json\`: generated.
+- \`package-lock.json\` (changed): generated.
 
 ## Criteria
 
@@ -5197,7 +5197,7 @@ test('walkthrough: a long claim takes time in proportion to its length', () => {
 // that CHANGED_FILES lists, and a record with those files.
 function manyGroups(count) {
   const names = Array.from({ length: count }, (_, at) => `src/part-${at + 1}.ts`);
-  const body = names.map((name, at) => `### ${at + 1}. Part ${at + 1}\n- \`${name}\`: part ${at + 1}.\n`)
+  const body = names.map((name, at) => `### ${at + 1}. Part ${at + 1}\n- \`${name}\` (changed): part ${at + 1}.\n`)
     .join('\n');
   const folder = withList((doc) => {
     doc.files = names.map((name) => fileOf(name));
@@ -5221,8 +5221,8 @@ test('walkthrough: at most 7 groups, each a numbered heading, then Other changes
   fails(check(withList(), 'walkthrough', doneWith((md) => md.replace('### 2. Corrected',
     '### Corrected'))), heading);
   fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-    '### Other changes\n- `package-lock.json`: generated.\n',
-    '### Other changes\n- `package-lock.json`: generated.\n\n### 3. Late\n'))), heading);
+    '### Other changes\n- `package-lock.json` (changed): generated.\n',
+    '### Other changes\n- `package-lock.json` (changed): generated.\n\n### 3. Late\n'))), heading);
   fails(check(withList(), 'walkthrough', doneWith((md) => md.replace('### 1. Saved reply',
     'Text before the groups.\n\n### 1. Saved reply'))),
   /^Put each file of ## Changes of walkthrough\.md under a ### group heading\./);
@@ -5264,7 +5264,7 @@ test('walkthrough: each changed file is in one group, and no other file is', () 
     doc.changed_lines += 9;
   });
   passes(check(more, 'walkthrough', doneWith((md) => md.replace('### Other changes',
-    '### Other changes\n- `logo.png`: new.\n- `old/file.ts`: deleted.'))), 'walkthrough');
+    '### Other changes\n- `logo.png` (new): a logo.\n- `old/file.ts` (deleted): gone.'))), 'walkthrough');
   fails(check(more, 'walkthrough', walkthroughFile(WALKTHROUGH)),
     /^Add "logo\.png" to a group of ## Changes of walkthrough\.md\.$/);
 });
@@ -5279,6 +5279,18 @@ test('walkthrough: the word in parentheses of a file line fits the change', () =
       /^Write new, changed, deleted or moved after "replies\/delayed-order\.md" in walkthrough\.md\. The text in parentheses is \(added\)\.$/);
   }
   passes(check(withList(), 'walkthrough', word('(Changed)')), 'walkthrough');
+  // A line with no word in parentheses has the finding too, and spaces before the parentheses
+  // do not hide the word.
+  const bare = doneWith((md) => md.replace(line, '- `replies/delayed-order.md`:'));
+  for (const mode of [check, push]) {
+    fails(mode(withList(), 'walkthrough', bare),
+      /^Write new, changed, deleted or moved after "replies\/delayed-order\.md" in walkthrough\.md\. The line has no word in parentheses after the path\.$/);
+  }
+  const spaced = (text) => doneWith((md) => md.replace(line,
+    `- \`replies/delayed-order.md\`  ${text}:`));
+  fails(check(withList(), 'walkthrough', spaced('(new)')),
+    /^Write \(changed\) after "replies\/delayed-order\.md" in walkthrough\.md\./);
+  passes(check(withList(), 'walkthrough', spaced('(changed)')), 'walkthrough');
   // Only one of the four words stands in the parentheses, whatever follows them.
   for (const text of ['(new file)', '(changed, moved)', '()']) {
     fails(check(withList(), 'walkthrough', word(text)),
@@ -5323,14 +5335,37 @@ test('walkthrough: the word in parentheses of a file line fits the change', () =
   fails(push(none, 'walkthrough', word('(added)')), /^Write new, changed, deleted or moved after "replies\/delayed-order\.md" in /);
 });
 
+test('walkthrough: a source at the end of a file line is a path:line or a matrix row', () => {
+  const end = '`replies/delayed-order.md:3`';
+  const ending = (text) => doneWith((md) => md.replace(end, text));
+  for (const text of ['`replies/delayed-order.md:L3`', '`replies/delayed-order.md:0`',
+    '`replies/delayed-order.md:3-`', '(matrix row 2)', 'matrix row AC']) {
+    for (const mode of [check, push]) {
+      fails(mode(withList(), 'walkthrough', ending(text)),
+        /^End the line of "replies\/delayed-order\.md" in walkthrough\.md with a path:line or a matrix row\. The line is /);
+    }
+  }
+  for (const text of ['`replies/delayed-order.md:3-4`', '`replies/delayed-order.md:3`.',
+    '(matrix row AC-1)', 'matrix row AC-1.']) {
+    passes(check(withList(), 'walkthrough', ending(text)), 'walkthrough');
+  }
+  // A line with no source, or one that ends with a code span with no colon, has no finding:
+  // whether it needs a source is the reviewer's.
+  passes(check(withList(), 'walkthrough', ending('')), 'walkthrough');
+  for (const text of ['`HOURS`', 'returns `:ok`.', 'moves it to `Billing::Export`',
+    'links `https://help.example.com/hours`', 'adds a matrix row', 'sorts matrix row cells']) {
+    passes(check(withList(), 'walkthrough', ending(text)), 'walkthrough');
+  }
+});
+
 test('walkthrough: a moved or generated file is under Other changes', () => {
   const moved = (similarity) => withList((doc) => {
     doc.files.push(fileOf('new/place.ts', { status: 'R', old_path: 'old/place.ts', similarity }));
   });
   const under = (where) => doneWith((md) => md.replace(
     where === 'group' ? '- `tests/corrected-reply.test.ts` (new): 4 cases.'
-      : '- `package-lock.json`: generated.',
-    `${where === 'group' ? '- `tests/corrected-reply.test.ts` (new): 4 cases.' : '- `package-lock.json`: generated.'}\n- \`new/place.ts\`: moved.`));
+      : '- `package-lock.json` (changed): generated.',
+    `${where === 'group' ? '- `tests/corrected-reply.test.ts` (new): 4 cases.' : '- `package-lock.json` (changed): generated.'}\n- \`new/place.ts\` (moved): moved.`));
   fails(check(moved(100), 'walkthrough', under('group')),
     /^Put "new\/place\.ts" under ### Other changes of walkthrough\.md\. It is moved with no change\.$/);
   passes(check(moved(100), 'walkthrough', under('other')), 'walkthrough');
@@ -5338,9 +5373,9 @@ test('walkthrough: a moved or generated file is under Other changes', () => {
   passes(check(moved(97), 'walkthrough', under('group')), 'walkthrough');
   // A generated file is not under a group.
   fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-    '### Other changes\n- `package-lock.json`: generated.\n', '').replace(
+    '### Other changes\n- `package-lock.json` (changed): generated.\n', '').replace(
     '- `tests/corrected-reply.test.ts` (new): 4 cases.',
-    '- `tests/corrected-reply.test.ts` (new): 4 cases.\n- `package-lock.json`: lock.'))),
+    '- `tests/corrected-reply.test.ts` (new): 4 cases.\n- `package-lock.json` (changed): lock.'))),
   /^Put "package-lock\.json" under ### Other changes of walkthrough\.md\. It is generated\.$/);
 });
 

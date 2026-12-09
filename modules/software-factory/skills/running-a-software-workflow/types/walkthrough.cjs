@@ -47,12 +47,19 @@ module.exports = (lib) => {
   const BULLET = /^- (Problem|Approach|Not chosen|Shortcoming): \S/;
   const LABELS = ['Problem', 'Approach', 'Not chosen', 'Shortcoming'];
   const CLAIM = /^- (Problem|Approach|Shortcoming): /;
-  // The text in parentheses right after the path of a file line, such as "(new)", and the words
-  // that each status of the record allows, the first one in a finding. A rename with a change
-  // is moved and changed.
-  const WORD = /^- `[^`]+` \(([^)]*)\)/;
+  // The text in parentheses after the path of a file line and its spaces, such as "(new)", and
+  // the words that each status of the record allows, the first one in a finding. A rename with
+  // a change is moved and changed.
+  const WORD = /^- `[^`]+`\s+\(([^)]*)\)/;
   const STATUS_WORDS = { A: ['new'], M: ['changed'], D: ['deleted'], R: ['moved', 'changed'] };
   const ALL_WORDS = ['new', 'changed', 'deleted', 'moved'];
+  // The end of a file line that is meant as its source: a last word that is a code span with no
+  // space whose text before its first colon has a slash or a dot, such as `src/export.ts:L12`,
+  // or "matrix row" and one word that starts with ac or a digit. Such a source has the form of
+  // sourced. A line with no such end has no finding here: whether it needs a source, and
+  // whether the source shows the change, is the reviewer's.
+  const SOURCE_END = /^\(?`[^\s`:]*[/.][^\s`:]*:[^\s`]*`[.)]?$/;
+  const MATRIX_END = /(?:^|\s)\(?matrix row\s+(?:ac|[0-9])\S*$/i;
 
   // text returns the trimmed lines of list that are not blank and not in a code block.
   const text = (list) => list.filter((line) => !line.fenced).map((line) => line.text.trim())
@@ -166,8 +173,9 @@ module.exports = (lib) => {
     }
   }
 
-  // group checks one group of ## Changes, and returns its file lines, each { path, word }, with
-  // the text in parentheses in lower case, or null when the line has none.
+  // group checks one group of ## Changes: the word in parentheses and the form of the source of
+  // each file line. It returns the file lines, each { path, word }, with the text in
+  // parentheses in lower case, or null when the line has none.
   function group(run, part, name) {
     const files = [];
     const prose = [];
@@ -183,9 +191,15 @@ module.exports = (lib) => {
       if (file && !/^\s/.test(line.text)) {
         const word = WORD.exec(trimmed);
         files.push({ path: file[1], word: word ? word[1].toLowerCase() : null });
-        if (word && !ALL_WORDS.includes(word[1].toLowerCase())) {
+        if (!word || !ALL_WORDS.includes(word[1].toLowerCase())) {
           run.find(`Write new, changed, deleted or moved after ${quote(brief(file[1], 34))} in ` +
-            `${FILE}.\nThe text in parentheses is (${brief(word[1], 40)}).`);
+            `${FILE}.\n${word ? `The text in parentheses is (${brief(word[1], 40)}).`
+              : 'The line has no word in parentheses after the path.'}`);
+        }
+        const last = trimmed.split(/\s/).pop();
+        if ((SOURCE_END.test(last) || MATRIX_END.test(trimmed)) && !sourced(trimmed)) {
+          run.find(`End the line of ${quote(brief(file[1], 24))} in ${FILE} with a path:line ` +
+            `or a matrix row.\nThe line is ${short(trimmed, 80)}.`);
         }
         open = true;
       } else if (/^\s+\S/.test(line.text) && open) {
