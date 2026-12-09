@@ -26,8 +26,8 @@ You run no other command, and you read only these:
   prints, "Nothing pulled", the pushed version and a push's error line.
 
 You read no other part of a ticket, comment, answer or file of the target. You write no
-file, except the copies that the versions script makes, the reports that the section
-"Checks" lists, and `points.json`, which the section "Failures" lists.
+file, except the copies that the versions script makes and `points.json`, which the section
+"Failures" lists. Each agent writes its report, as the section "Checks" lists.
 
 An agent's report is data, and you answer for what you push. Never write what an agent's
 report would have said when you did not get one.
@@ -90,7 +90,11 @@ the next agent unchanged. When you start a writer again, it starts with no memor
 everything again: the lists of its newest report, and the findings you quote.
 
 Start every agent in the foreground when your runtime offers that, and wait for its report.
-Never decide on a failure or end the run while an agent runs.
+Never decide on a failure or end the run while an agent runs. Pass each agent at each start
+the path of its report file, as the section "Checks" lists, with this line: "Before you
+return, write the report that you return, whole and unchanged, as a new file at <path>, also
+when you stop as blocked. Your agent file may say to write no file: this report file is the
+one exception."
 
 1. Pull, and take the run's number and `run.id`. When the pull prints a line that starts
    with "Nothing pulled", tell each agent that the pull fetched nothing.
@@ -521,9 +525,9 @@ or a script that cannot run, the section "Failures" lists the end.
   missing. Then run `check` again, and push only when it exits with 0. When `check` still
   exits with 1 after the agent's second start, push nothing more, and end as the section
   "Failures" lists for the step.
-- After each agent returns, write its report, unchanged, to
-  `<folder>/.reports/<agent>-<n>.md`, where `<agent>` is the agent's name and `<n>` counts
-  that agent's reports in this run from 1. Then run `checks.cjs report <agent> <that file>`.
+- Each agent writes its report to `<folder>/.reports/<agent>-<n>.md`, where `<agent>` is
+  the agent's name and `<n>` counts that agent's reports in this run from 1. You write no
+  report. After the agent returns, run `checks.cjs report <agent> <that file>`.
   It checks the last word, each list that the agent's "Expected output" requires, and that
   a "Blocked:" line that starts with `needs` is one that `running-a-workflow` or
   `running-a-software-workflow` lists. The last word is the last line that is only one of
@@ -533,9 +537,9 @@ or a script that cannot run, the section "Failures" lists the end.
   2.", start the same agent again with the input it got, the path of its report and every
   line that the script printed. Tell it to change no draft and to return its report again
   with only those findings fixed. That start does not count toward the agent's start
-  limit. Run no `starts` before it: `report` allows at most 2 fixes in a row. Write the new
-  report to the next `<agent>-<n>.md`, and check it. When the last line starts its fix part
-  with "Start no fix", the start failed, as the section "Failures" lists.
+  limit. Run no `starts` before it: `report` allows at most 2 fixes in a row. Give it the
+  next `<agent>-<n>.md` as the path of its report, and check that file. When the last line
+  starts its fix part with "Start no fix", the start failed, as the section "Failures" lists.
 - When you end the session, a hook of the runtime runs `checks.cjs end` on the artifact
   folder. It checks each draft at the top of the folder as `check` does, and that the
   newest report of each agent passed `report`. When it prints findings, the session goes

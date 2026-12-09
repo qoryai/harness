@@ -71,8 +71,8 @@ version; do this only for a script that this session wrote and still has as a fi
    started with, the run's number, the notes, `<id>`, the path of `<scenarios>`, and the
    path `<folder>/.demo/<id>.actions.json`, where it writes its file. For a correction, add
    the path of the script that passed, `<folder>/demo-script/<id>/v<N>/<id>.json` with the
-   largest `<N>`, and each line of `demo check` or `demo run` that asked for it. Write its
-   report to `<folder>/.reports/browser-demo-author-<n>.md` and check it, as "Check each
+   largest `<N>`, and each line of `demo check` or `demo run` that asked for it. Check its
+   report, `<folder>/.reports/browser-demo-author-<n>.md`, which it writes, as "Check each
    report" lists. A report whose last word is `blocked`, and a start that fails, end the
    step with `step end <step> failed`, then end the run as "Failures" of
    `running-a-workflow` lists, with "The demo script of <id>, <the title>" as the work and
@@ -124,8 +124,8 @@ version; do this only for a script that this session wrote and still has as a fi
      `<folder>/.demo/<id>.json` of the new script, and the path of the report file. When
      `<step>` is `script:<id>`, add the line "Review the first demo script" and `<id>`. For
      a correction, add the line "Review the change to a demo script" and the path of the
-     script that passed. Write its text report to `<folder>/.reports/check-reviewer-<n>.md`,
-     and check it, as "Check each report" lists. With `blocked`, run
+     script that passed. Check its text report, `<folder>/.reports/check-reviewer-<n>.md`,
+     which it writes, as "Check each report" lists. With `blocked`, run
      `step end <step> failed`, and end as "Failures" lists. Then run the same call of
      `step end` again for the report file, as "The build ledger" lists, and do no step 6 to
      9 while it prints a line that starts with "Start check-reviewer" or "Fix the blocking
