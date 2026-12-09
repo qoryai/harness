@@ -35,7 +35,7 @@ module.exports = (lib) => {
 
   // The point of the 101st row: its text names the criteria that are not built. It has no fix:
   // the buttons of the escalation are the steps for the person.
-  const LIMIT = 'The build is at its limit of 100 steps, so another round stops at once, and';
+  const LIMIT = 'The build is at its limit of 100 steps, and';
   // The longest text of a point, as
   // running-a-workflow (SKILL.md:259: "one line of 1 to 500 characters") lists.
   const POINT_TEXT = 500;

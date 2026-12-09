@@ -200,7 +200,7 @@ module.exports = (lib) => {
     });
     return [
       ...[...blocked(io.root, home)].map(result('The run stopped on a criterion that cannot ' +
-        'be met as approved and asked no question about it, and another round asks it.')),
+        'be met as approved and asked no question about it.')),
       ...[...blocked(io.root, home, ANSWER)].map(result('The run didn\'t ask again about an ' +
         'answer the build can\'t follow.')),
     ];

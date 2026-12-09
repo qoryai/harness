@@ -26,7 +26,7 @@ const { pluginHome } = require(path.join(MODULES,
   'core/skills/running-a-workflow/lib/plugin.cjs'));
 
 const FULL = 'Start no new step: the ledger has 100 rows, its limit. End the session with escalate.';
-const LIMIT = 'The build is at its limit of 100 steps, so another round stops at once, and';
+const LIMIT = 'The build is at its limit of 100 steps, and';
 // The point of the full ledger has no fix: the buttons of the escalation are the steps.
 const POINT = { text: `${LIMIT} every criterion is built.`, action: 'run_again' };
 // The point of a full ledger with no build plan, no criteria and no deliverable row.
