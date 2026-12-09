@@ -449,8 +449,21 @@ function keptQuestion(run, which, earlier, question, number) {
       }
     }
   }
-  // writing-questions (SKILL.md:197: "changes the `context` of a question that stays answered"):
-  // a question that stays answered, or stays decided, keeps its context. A reopen may add to it.
+  // writing-questions (SKILL.md:133-134: "Never add or change an `answer`"): what a person
+  // answered is never brought back as a question (1220.1), so a question that was answered
+  // keeps its state and its answer, and every question keeps its history.
+  if (earlier.state === 'answered' && (question.state !== 'answered' ||
+    !sameJson(question.answer, earlier.answer))) {
+    run.find(`Keep ${short(which, 24)} answered, with its answer, as ${was} has it.\nA ` +
+      'question that a person answered is never asked again: ask a new question that follows ' +
+      'it.');
+  }
+  if (!sameJson(question.history, earlier.history)) {
+    run.find(`Keep the history of ${short(which, 24)} as ${was} has it.\nThe history of ` +
+      `${which} changed.`);
+  }
+  // writing-questions (SKILL.md:202: "changes the `context` of a question that stays answered"):
+  // a question that stays answered, or stays decided, keeps its context.
   if ((earlier.state === 'answered' || earlier.state === 'decided') &&
     question.state === earlier.state && !sameJson(question.context, earlier.context)) {
     run.find(`Keep the context of ${short(which, 24)} as ${was} has it.\nA question that stays ` +

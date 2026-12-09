@@ -9363,10 +9363,26 @@ test('a change an agent made: the end check finds each change with no record in 
     assert.ok(none.lines.includes('  software-developer-1.md lists it under Changed:, and no ' +
       'record of a change in the questions has it.'), none.out);
     // A record that follows q1 covers q1, and one about ac-4 covers ac-4.
-    const both = run([record(), record((one) => ({ ...one, id: 'q8', follows: undefined,
-      question: 'What changed for AC-4, "Each customer gets a corrected reply"?',
-      about: { type: 'acceptance-criteria', name: 'main', item: 'ac-4' } }))]);
+    const both = run([record(), record((one) => ({ ...onCriterion('criterion')(one), id: 'q8' }))]);
     assert.ok(!both.lines.includes(line('q1')) && !both.lines.includes(line('ac-4')), both.out);
+    // The point of the third end check, for the member.
+    const third = answerRun({ report: 'software-developer-1.md', text: CHANGED, ask: false,
+      points: null });
+    started(third, {});
+    fs.writeFileSync(path.join(third, '.reports', 'end.json'), JSON.stringify({ failures: 2 }));
+    const ended = end(third, stub().env);
+    assert.ok(JSON.parse(fs.readFileSync(path.join(third, 'points.json'), 'utf8')).some((point) =>
+      point.text === 'The run changed approved work or an answer and did not list the change ' +
+        'in Decisions.'), ended.out);
+    // A withdrawn record covers nothing.
+    const withdrawn = run([record((one) => ({ ...one, state: 'withdrawn' }))]);
+    assert.ok(withdrawn.lines.includes(line('q1')), withdrawn.out);
+    // A record whose undo option a member picked covers a report written before the answer,
+    // and not one written after it: the run made the change again.
+    const undone = (at) => run([record((one) => ({ ...one, state: 'answered',
+      answer: { option: UNDO.title, by: { name: 'Sam Example' }, at } }))]);
+    assert.ok(!undone('2099-01-01T00:00:00Z').lines.includes(line('q1')));
+    assert.ok(undone('2001-01-01T00:00:00Z').lines.includes(line('q1')));
     // A record that a member has answered since still counts.
     const answered = run([record((one) => ({ ...one, state: 'answered',
       answer: { option: one.options[0].title, by: { name: 'Sam Example' },
@@ -9378,10 +9394,19 @@ test('a change an agent made: the end check finds each change with no record in 
     started(root, {});
     const nothing = end(root, stub().env);
     assert.ok(!nothing.lines.some((one) => one.startsWith('Record the change')), nothing.out);
-    // A decided question with no undo option is no record.
+    // A decided question with no kind and no second option is no record.
     const plain = run([record((one) => ({ ...one, options: [one.options[0],
-      { title: 'Keep it', explanation: 'Nothing changes.' }] }))]);
+      { title: 'Keep it', explanation: 'Nothing changes.' }],
+    decision: { ...one.decision, changed: undefined } }))]);
     assert.ok(plain.lines.includes(line('q1')), plain.out);
+    // Every report of an agent counts: a later start that changed nothing ends no change. An
+    // id in upper case counts as its id.
+    const later = answerRun({ report: 'software-developer-1.md', ask: false, points: null,
+      text: CHANGED.replace('- ac-4:', '- AC-4:') });
+    write(later, '.reports/software-developer-2.md', 'What you read:\n- a\n\nLeft out: none\ndone\n');
+    started(later, {});
+    const both2 = end(later, stub().env);
+    assert.ok(both2.lines.includes(line('q1')) && both2.lines.includes(line('ac-4')), both2.out);
     // Each agent of Build lists its changes under Changed:, which the skill records.
     for (const agent of ['build-planner', 'acceptance-check-writer', 'software-developer',
       'software-debugger']) {
@@ -10310,17 +10335,18 @@ test('questions: a question with a decision keeps its question and options in ev
   passes(questionsAfter((byId) => { byId('q4').options[1].explanation = 'Another explanation.'; }));
 });
 
-test('questions: a question that stays answered or decided keeps its context, and a reopen adds to it', () => {
+test('questions: a question that stays answered or decided keeps its context, and none is reopened', () => {
   fails(questionsAfter((byId) => { byId('q6').context = 'More context.'; }),
     /^Keep the context of q6 as questions version 1 has it\. A question that stays decided keeps its context, and q6 stays decided\.$/);
   fails(questionsAfter((byId) => { byId('q1').context = 'More context.'; }),
     /^Keep the context of q1 as questions version 1 has it\. A question that stays answered keeps its context, and q1 stays answered\.$/);
   // Withdrawn, a decided question may change its context.
   passes(questionsAfter((byId) => { Object.assign(byId('q6'), { state: 'withdrawn', context: 'Settled by a note.' }); }));
-  // A member answered the decided q6 in version 2, and this run reopens it with context added.
+  // A member answered the decided q6 in version 2. A reopen, in the old form, is refused: what a
+  // person answered is never asked again (1220.1).
   const answer = { option: "In the reply's text", by: { name: 'Sam Example' }, at: '2026-10-18T11:00:00Z' };
   const stored = (byId) => Object.assign(byId('q6'), { state: 'answered', answer });
-  passes(questionsAfter((byId) => {
+  const reopened = questionsAfter((byId) => {
     const q6 = byId('q6');
     delete q6.answer;
     Object.assign(q6, {
@@ -10328,7 +10354,12 @@ test('questions: a question that stays answered or decided keeps its context, an
       history: [{ ...answer, reopened: { run: 4, at: '2026-10-19T09:00:00Z' } }],
       context: 'A note of 2026-10-19 asks for one shared setting.',
     });
-  }, stored));
+  }, stored);
+  fails(reopened, /^Keep q6 answered, with its answer, as questions version 2 has it\. A question that a person answered is never asked again: ask a new question that follows it\.$/);
+  fails(reopened, /^Keep the history of q6 as questions version 2 has it\. The history of q6 changed\.$/);
+  // A changed answer is refused too.
+  fails(questionsAfter((byId) => { byId('q6').answer = { ...answer, option: 'In a file' }; }, stored),
+    /^Keep q6 answered, with its answer, as questions version 2 has it\./);
   fails(questionsAfter((byId) => { byId('q6').context = 'More context.'; }, stored),
     /^Keep the context of q6 as questions version 2 has it\. A question that stays answered/);
 });
