@@ -1297,7 +1297,7 @@ test('matrix: it pulls the lock, so a version that lock 2 locks is the criteria 
     checks: [check('ac-4', 'green')] }] });
   const result = call(wk, ['matrix', '--version', '2']);
   assert.equal(result.status, 0, result.out + result.err);
-  // ac-5 is a criterion of version 2 only, and lock 2 locks criteria version 2.
+  // ac-5 is a criterion of version 2 only, the version that the rows are judged against.
   assert.ok(verification(wk).not_verified.some((one) => one.criterion === 'ac-5'));
   assert.equal(verification(wk).criteria_version, 2);
   const pulls = fs.readFileSync(`${wk.bin}.pulls`, 'utf8').split('\n').filter(Boolean);
@@ -1334,6 +1334,14 @@ test('matrix: it pulls the lock before a version that an answer links, by its nu
   assert.equal(result.status, 0, result.out + result.err);
   // Version 3 is the target, because lock 1 binds its answer, so ac-6 is a criterion.
   assert.ok(verification(wk).not_verified.some((one) => one.criterion === 'ac-6'));
+  // Lock 2 locks criteria version 2, and the rows are judged against version 3, the newest:
+  // matrix writes 3, and the check of the file passes.
+  const lock = JSON.parse(fs.readFileSync(path.join(wk.store, 'acceptance-lock', 'main', 'v2',
+    'acceptance-lock.json'), 'utf8'));
+  assert.equal(lock.criteria.version, 2);
+  assert.equal(verification(wk).criteria_version, 3);
+  const checked = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
+  assert.equal(checked.status, 0, checked.out + checked.err);
   const pulls = fs.readFileSync(`${wk.bin}.pulls`, 'utf8').split('\n').filter(Boolean);
   assert.ok(pulls.some((line) => line.startsWith('acceptance-lock --version 1')), pulls.join(','));
 });
@@ -1364,18 +1372,6 @@ test('matrix: newer criteria with no member\'s word send the work item back to B
     '  The run stored version 2 after the approved version 1.']);
   assert.ok(!result.out.includes('request for changes'));
   assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
-});
-
-test('matrix: a lock with no criteria version stops it, and it writes no file', () => {
-  for (const criteria of [{}, { version: 0 }, { version: '1' }]) {
-    const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
-      lock: { criteria } });
-    const got = matrix(wk);
-    assert.equal(got.status, 3, got.out + got.err);
-    assert.deepEqual(got.lines.slice(0, 2), ['Run `qory artifact pull acceptance-lock ' +
-      '--version 1`, then matrix again.', '  acceptance-lock version 1 has no criteria version.']);
-    assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
-  }
 });
 
 test('matrix: it refuses a lock version that is not the approved one', () => {

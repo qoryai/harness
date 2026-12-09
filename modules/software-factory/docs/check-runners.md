@@ -271,11 +271,12 @@ folder of the type is a link. A link above those three folders is followed
 ## The verb matrix
 
 `matrix` sets `target_version` of `verification.json` to the commit of HEAD, and
-`criteria_version` to the criteria version that the approved lock locks
-(`skills/running-a-software-workflow/verbs/matrix.cjs:271-277`). It writes
+`criteria_version` to the number of the criteria version that the rows are judged against,
+the version that `check verification` reads
+(`skills/running-a-software-workflow/verbs/matrix.cjs:261-263`, `:320`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state of each matrix
 row, the criteria not verified and the failed scenarios
-(`skills/running-a-software-workflow/verbs/matrix.cjs:327-333`). `check verification`
+(`skills/running-a-software-workflow/verbs/matrix.cjs:323-326`). `check verification`
 reads that record: the commit must equal `target_version`, and no state may be above the
 state in the record (`skills/running-a-software-workflow/types/verification.cjs:98-124`).
 It also finds a `criteria_version` that is not the newest version of the acceptance

@@ -1145,10 +1145,16 @@ module.exports = (lib) => {
   }
 
   // liveCriteria returns the live criteria of the version that criteriaText reads, or null
-  // after its finding.
+  // after its finding. criteriaVersion returns that version's number and live criteria, as
+  // { number, live }, or null after the finding.
   function liveCriteria(run, what) {
     const found = criteriaText(run, what);
     return found ? liveIn(found.text) : null;
+  }
+
+  function criteriaVersion(run, what) {
+    const found = criteriaText(run, what);
+    return found ? { number: found.number, live: liveIn(found.text) } : null;
   }
 
   return {
@@ -1160,6 +1166,6 @@ module.exports = (lib) => {
     pullAgain, criteriaTarget, criteriaReads, criteriaFile, acceptedNumber,
     newestCriteria, askAbove, noCriteria, linkProblem, lockDoc,
     pullCriteria, criterionList, criterionWords, wrongWords, wrongQuotes, liveIn, criteriaDiff,
-    liveCriteria,
+    liveCriteria, criteriaVersion,
   };
 };

@@ -540,7 +540,7 @@ function push(root, type, ...files) {
 // atNewest returns files with the criteria_version of a verification.json that has the one of
 // VERIFICATION set to the newest criteria version in index.json of root that no cancelled run
 // wrote: a sample checks the newest criteria, whichever version a fixture adds. A test of
-// another criteria_version sets one that differs from VERIFICATION's.
+// another criteria_version sets one that differs from VERIFICATION's, or gives the file as text.
 function atNewest(root, files) {
   return files.map(([name, value]) => {
     if (name !== 'verification.json' || !value || typeof value !== 'object' ||
@@ -4774,6 +4774,14 @@ test('verification: criteria_version is the newest version of the acceptance cri
     exactly(mode(fixture(), 'verification', verificationFile(doc)), 'Run matrix again, or set ' +
       'criteria_version of verification.json to 1.\nIt is 2, and 1 is the newest version of ' +
       'the acceptance criteria.');
+  }
+  // A person stored version 2, the newest, and the file states the older version 1: qory
+  // counts no such verification. The file is text, so that atNewest keeps its version.
+  const older = JSON.stringify(verified((one) => { one.not_verified = []; }));
+  for (const mode of [push, check]) {
+    exactly(mode(withoutAc3(), 'verification', verificationFile(older)), 'Run matrix again, or ' +
+      'set criteria_version of verification.json to 2.\nIt is 1, and 2 is the newest version ' +
+      'of the acceptance criteria.');
   }
 });
 
