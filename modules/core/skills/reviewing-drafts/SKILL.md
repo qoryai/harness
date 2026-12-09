@@ -111,9 +111,13 @@ Each finding contains:
   draft still lacks or gets wrong, or what only a person can settle, such as "The draft does
   not state which customers see the new price." The run copies it, unchanged, as the text of
   the finding's point. Write it by the section "Sentence rules" of `simple-communication`,
-  on one line of at most 500 characters, as plain text that ends with a full stop. Name
-  each output and each step of the run in plain words, such as "the questions" or "the
-  review of the questions". Write no step for the member, no Markdown, no backticks, no
+  on one line of at most 500 characters, as plain text that ends with a full stop. The
+  member knows the work item and its outputs, not how the run works. Name each output and
+  each step of the run in plain words, such as "the questions" or "the review of the
+  questions", and never by a word of how the run works, such as "the writer", "the
+  reviewer", "a report", "a start", "a later step", "the lock" or "the verdict". Claim
+  nothing about what another round, a person or a change needs or will do: state what the
+  draft lacks or gets wrong. Write no step for the member, no Markdown, no backticks, no
   label such as `Quote:`, no question id or agent name, and no name of a file that the run
   writes, such as the file of a draft or a report: these stay in the reports. Write the
   words of the item in their place: what a file of the run contains, or the words of an

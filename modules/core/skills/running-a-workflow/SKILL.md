@@ -260,13 +260,15 @@ Each point has these members, and no other:
 - `text`: one sentence on one line of 1 to 500 characters, plain text with no Markdown, that
   ends with a full stop: what is wrong or missing, and no step for the member. Name each
   output and each step of the run in plain words, such as "the proposal" or "the review of
-  the proposal". Write no question id, agent name or name of a file that the run writes,
-  and no Quote, Problem, Fix, Point or Marks label: the words of a finding stay in the
-  reports of the run. In place of the name of a file of the run, write what the file
-  contains. Beside the id of an item, such as `step-2`, write the item's words in quotes,
-  such as `step-2, "Send the refund"`, or write only its words: an id alone means nothing
-  to the member. The path of a file that the member must change in the target, such as
-  `config/hours.yaml`, may stay.
+  the proposal". In a part that you write, such as the cause of a stop, use no word of how
+  the run works, such as "the writer", "the reviewer", "a start", "a later step", "the lock"
+  or "the verdict": a line that a skill lists keeps its words. Write no question id, agent
+  name or name of a file that the run writes, and no Quote, Problem, Fix, Point or Marks
+  label: the words of a finding stay in the reports of the run. In place of the name of a
+  file of the run, write what the file contains. Beside the id of an item, such as
+  `step-2`, write the item's words in quotes, such as `step-2, "Send the refund"`, or write
+  only its words: an id alone means nothing to the member. The path of a file that the
+  member must change in the target, such as `config/hours.yaml`, may stay.
 - `action`: `answer` when the member answers a question, and `run_again` when another
   round can fix what is wrong.
 - `question`: only with `answer`, the id of an open question in `questions.json` at the top
@@ -564,12 +566,14 @@ pushed no new version." Outside a run, end with the line that the push of `<outp
 printed.
 
 In a run, the text you end the session with is the run's result on the Run page, whichever
-case of this skill ends the run. Write the lines that the case lists, as short as they can
-be. State only what the output of your commands and the agents' reports show: count no file
-and name no cause that they do not show. Write no word that the member cannot act on, such as
-the version of a verdict, or the name or state of a step as a record of the run lists it:
-name a step in plain words, as "Points" lists. Write no claim about what people or a later
-round will do.
+case of this skill ends the run. Write only the lines that the case lists, as short as they
+can be, and add no sentence of your own: no summary of the run, no list of findings and no
+cause. State only what the output of your commands and the agents' reports show: count no
+file and name no cause that they do not show. Write no word that the member cannot act on,
+such as "the writer", "the reviewer", "a start", "the lock", "escalate", the version of a
+verdict, or the name or state of a step as a record of the run lists it: name a step in
+plain words, as "Points" lists. Write no claim about what people, a later round or a change
+needs or will do.
 
 Under a higher workflow, record no verdict. Return to that workflow's skill a report of at
 most 150 words: what you pushed, what changed, and any line that ended the run. Report an
