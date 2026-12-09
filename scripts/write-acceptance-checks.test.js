@@ -1990,7 +1990,11 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
   // The step limit writes its counts under .qory/, which the writer never changes.
   says(order, 'Leave out of both outputs each line of a path under `.qory/`: the harness ' +
     'writes there.');
-  says(order, 'the writer\'s newest report, unchanged, and the two outputs under "Changed ' +
+  // A later start of the writer lists only its files, and "Changed paths:" has each change
+  // since the start commit, so the reviewer reads the "Files:" of every report of the writer.
+  says(order, 'the writer\'s newest report, unchanged, under "Writer reports:" the path of ' +
+    'each report file of the writer in this run, ' +
+    '`<folder>/.reports/acceptance-check-writer-<n>.md`, and the two outputs under "Changed ' +
     'paths:", with no other change');
   says(oneLine(skill('checking-acceptance-checks')), 'run in the working folder before each ' +
     'review, with no line of a path under `.qory/`.');
@@ -2000,6 +2004,10 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
     '--untracked-files=all` and of `git diff --name-only --no-renames <start commit>`');
   says(oneLine(reviewer), 'that the run ran in the working folder, with no line of a path ' +
     'under `.qory/`. You run neither command');
+  says(oneLine(reviewer), 'under "Writer reports:" the path of each report of the writer in ' +
+    'this run');
+  says(oneLine(reviewer), 'and the "Files:" of those reports for the files that the writer ' +
+    'wrote.');
   says(reviewer, 'You write one file: the report file, at the path that the run gives you');
   says(reviewer, 'Write it as the section "The report file" of `reviewing-drafts` lists');
   says(order, '`<skill folder>/checks.cjs step end checks done` for the path of the report file');
@@ -2013,8 +2021,16 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
     'starts with "Start check-reviewer" or "Fix the blocking findings".');
   says(order, 'With no start of the reviewer left, start no writer');
   const checking = oneLine(skill('checking-acceptance-checks'));
-  says(checking, 'So is each path of "Changed paths:" that the writer\'s "Files:" does not ' +
-    'list');
+  says(checking, 'So is each path of "Changed paths:" that no "Files:" of the writer\'s ' +
+    'reports lists, the newest report and those under "Writer reports:"');
+  says(checking, 'The run also passes under "Writer reports:" the path of each report of the ' +
+    'writer in this run');
+  // Verify's second run keeps each file of a Files cell (acceptance-lock.cjs, manifestOf):
+  // the reviewer gets the rule, so no finding rests on a put-back of such a file.
+  says(checking, 'In the copy, each file in the folder of a locked file that the build adds or ' +
+    'changes is put back as on its base commit, unless a Files cell of the build plan names ' +
+    'it or holds it as a folder. Each file that a Files cell names or holds, and each file ' +
+    'outside the folders of the locked files, keeps the change of the build.');
   says(checking, 'is a finding marked `writer`, `no direction` and `break`');
   // What break means in this review.
   says(checking, 'In this review, the mark `break` on every finding means that the run must ' +

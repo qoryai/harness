@@ -348,7 +348,7 @@ module.exports = (lib) => {
       ? reply(row.id, report ?? null, reported) : {};
     if (answer.finding) findings.push(answer.finding);
     // A call of the checks step with no --report records nothing, and the checks are frozen
-    // after their review (workflow-write-acceptance-checks, SKILL.md:154-159), so an edit
+    // after their review (workflow-write-acceptance-checks, SKILL.md:156-161), so an edit
     // that no step committed is no finding of it: the call with --report checks the edits.
     const files = row.kind === 'checks' && !reported ? [] : changed(io);
     if (files.length) {
