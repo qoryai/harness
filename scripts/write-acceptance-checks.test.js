@@ -1088,13 +1088,24 @@ test('with no criterion changed since the lock, the skill ends before any plan s
   // An open finding beside inputs.json of the harness home, such as one of Verify, names the
   // check of ac-2, which did not change: the run writes that check again, reviews it, locks it
   // and runs it on the start commit, as in change mode.
+  // The writer gets the "Fix first:" line of each finding that names a cause, in one line and
+  // cut to 200 characters, as each printed line is; a finding that names no criterion gives
+  // none.
   const open = path.join(w.home, 'open-findings.json');
-  fs.writeFileSync(open, JSON.stringify({ findings: [{ point: 'The check of AC-2 passes ' +
-    'without the change.' }] }));
+  fs.writeFileSync(open, JSON.stringify({ findings: [{ id: 'f7', severity: 'blocking',
+    source: { kind: 'reviewer', name: 'code-reviewer' }, file: 'tests/ac-2.test.js', line: 4,
+    point: 'The check of AC-2 passes\nwithout the change.', problem: 'It checks nothing.',
+    fix: 'Check the reply.' }, { id: 'f8', severity: 'non-blocking',
+    source: { kind: 'reviewer', name: 'code-reviewer' }, point: 'The page is slow.' },
+  { id: 'f9', severity: 'non-blocking', point: `AC-2 ${'x'.repeat(600)}` }] }));
   try {
     const caused = call('changes');
     assert.equal(caused.status, 0, caused.out + caused.err);
-    assert.deepEqual(caused.lines, ['Causes of the run: ac-2.', 'Checks to write: ac-2.',
+    assert.deepEqual(caused.lines, ['Causes of the run: ac-2.',
+      'Fix first: f7 (blocking, from code-reviewer, tests/ac-2.test.js:4): The check of AC-2 ' +
+        'passes without the change.',
+      `Fix first: f9 (non-blocking): AC-2 ${'x'.repeat(600)}`.slice(0, 197) + '...',
+      'Checks to write: ac-2.',
       'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.']);
     const again = JSON.parse(fs.readFileSync(path.join(w.repo, '.qory', 'build',
       'changes.json'), 'utf8'));
@@ -1110,6 +1121,9 @@ test('in change mode, the skill passes the writer the changed Tests criteria onl
     'need a check are the ids of its line "Checks to write:"');
   says(order, 'give the writer only the criteria of "Checks to write:" and the check paths of ' +
     'their rows');
+  // Catches: a writer that gets a caused criterion with no word of what is wrong with its
+  // check.
+  says(order, '"Causes of the run:" with the "Fix first:" lines under it');
   const run = oneLine(section(WORKFLOW, 'The run on the start commit'));
   says(run, 'In change mode, run `<skill folder>/checks.cjs run locked <criterion>... ' +
     '--inputs <inputs>` with the criteria of "Checks to write:" instead');

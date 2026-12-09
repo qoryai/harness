@@ -61,6 +61,10 @@ const idsIn = (texts) => [...new Set(texts.filter((one) => typeof one === 'strin
 module.exports = (lib) => {
   const { isObject, writeJson } = lib;
 
+  // fixLine returns text as one "Fix first:" line, each run of white space as one space. The
+  // print of a verb makes each line plain and cuts it (plainLine of the core checks).
+  const fixLine = (text) => `Fix first: ${String(text).replace(/\s+/g, ' ').trim()}`;
+
   // record adds ids to the record of key in the artifact folder root for the session of env.
   // A record that cannot be read counts as empty; with no ids, record writes nothing, unless
   // always is set.
@@ -99,27 +103,43 @@ module.exports = (lib) => {
     }));
   }
 
-  // openIds returns the criteria that the open findings of the file beside inputs name, in
-  // their point, problem or fix, or [] when there is no such file or it cannot be read.
-  function openIds(inputs) {
+  // openCauses returns { ids, line } for each open finding of the file beside inputs that
+  // names a criterion in its point, problem or fix: the criteria, and a "Fix first:" line as
+  // `findings open` of the core checks prints it. It returns [] when there is no such file or
+  // it cannot be read.
+  function openCauses(inputs) {
     if (typeof inputs !== 'string' || !inputs) return [];
     try {
       const file = path.join(path.dirname(path.resolve(inputs)), OPEN);
       if (!fs.lstatSync(file).isFile()) return [];
       const data = JSON.parse(fs.readFileSync(file, 'utf8'));
       const found = isObject(data) && Array.isArray(data.findings) ? data.findings : [];
-      return idsIn(found.filter(isObject).flatMap((one) => [one.point, one.problem, one.fix]));
+      return found.filter(isObject).map((one) => {
+        const from = isObject(one.source) && typeof one.source.name === 'string'
+          ? `, from ${one.source.name}` : '';
+        const where = typeof one.file === 'string' && one.file
+          ? `, ${one.file}${Number.isInteger(one.line) ? `:${one.line}` : ''}` : '';
+        const head = `${typeof one.id === 'string' ? one.id : 'finding'} (` +
+          `${typeof one.severity === 'string' ? one.severity : 'open'}${from}${where})`;
+        return { ids: idsIn([one.point, one.problem, one.fix]),
+          line: fixLine(`${head}: ${typeof one.point === 'string' ? one.point : one.problem}`) };
+      }).filter((one) => one.ids.length);
     } catch {
       return [];
     }
   }
 
-  // pointIds returns the criteria that the run_again points of the work item's newest verdict
-  // name, when that verdict is changes-requested and index.json of root lists its version with
-  // the stage id of the work item, else []. It reads the work item only inside the wall of a
-  // run, as walled of the core checks or io.walled reports it, through the cache of
-  // lib/lock-cache.cjs of the core checks; io.spawn replaces spawnSync, as for `fixes`.
-  function pointIds(io, root) {
+  // openIds returns the criteria of openCauses of inputs.
+  const openIds = (inputs) => openCauses(inputs).flatMap((one) => one.ids);
+
+  // pointCauses returns { ids, line } for each run_again point of the work item's newest
+  // verdict that names a criterion, when that verdict is changes-requested and index.json of
+  // root lists its version with the stage id of the work item, else []: the criteria, and a
+  // "Fix first:" line as `fixes` of the core checks prints it. It reads the work item only
+  // inside the wall of a run, as walled of the core checks or io.walled reports it, through
+  // the cache of lib/lock-cache.cjs of the core checks; io.spawn replaces spawnSync, as for
+  // `fixes`.
+  function pointCauses(io, root) {
     if (!(io.walled || lib.walled)()) return [];
     let item;
     try {
@@ -145,9 +165,13 @@ module.exports = (lib) => {
       return [];
     }
     if (!listed) return [];
-    return idsIn(verdict.points.filter((one) => isObject(one) && one.action === 'run_again')
-      .map((one) => one.text));
+    return verdict.points.filter((one) => isObject(one) && one.action === 'run_again' &&
+      typeof one.text === 'string').map((one) => ({ ids: idsIn([one.text]),
+      line: fixLine(one.text) })).filter((one) => one.ids.length);
   }
+
+  // pointIds returns the criteria of pointCauses of io and root.
+  const pointIds = (io, root) => pointCauses(io, root).flatMap((one) => one.ids);
 
   // recordInput records the input causes of a step begin of the step checks, with io, the io
   // of the verb, in the artifact folder root, with inputs, the argument --inputs.
@@ -162,6 +186,7 @@ module.exports = (lib) => {
     return folder !== null && fs.existsSync(path.join(folder, 'input.json'));
   };
 
-  return { record, causes, recordInput, checking, idsIn, openIds, pointIds };
+  return { record, causes, recordInput, checking, idsIn, openIds, pointIds, openCauses,
+    pointCauses };
 };
 Object.assign(module.exports, { FOLDER });

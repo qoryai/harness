@@ -115,22 +115,23 @@ run whose input file has no `target`.
    run the checks.
 
    In change mode, give the writer only the criteria of "Checks to write:" and the check
-   paths of their rows, and the lines "Changed:", "Added:", "Removed:" and "Checks to drop:"
-   of `changes`, quoted. The writer drafts `acceptance-lock.json` as a copy of the newest
-   lock, with `criteria.version` set to the criteria version that `changes` read as the
-   target: each check of an unchanged criterion stays whole, with its hashes, the check of
-   each criterion on "Checks to drop:" leaves the draft, and each criterion on "Checks to
-   write:" gets a new check at a new path or at a path that the tool guard lifts. A check of
-   an unchanged criterion changes only when a cause of the run names that criterion: an
-   open finding of the work item, a `run_again` point of its newest verdict, or a line of
-   `lock` or `run locked` of this run. The tool guard lifts its file for the writer alone,
-   and `lock` refuses any other change of a locked check. A changed
-   criterion whose locked check still tests its new words keeps that check, and the check
-   reviewer judges it against them: when it does not, the writer writes a new check. Only
-   new words that no check can test as they stand end in a question, as "A blocked
-   criterion" of `running-a-software-workflow` lists. Write to
-   `acceptance-check-writer-files.txt` only the check paths, then the Files, of the rows
-   that list a criterion of "Checks to write:".
+   paths of their rows, and the lines "Changed:", "Added:", "Removed:", "Causes of the run:"
+   with the "Fix first:" lines under it, and "Checks to drop:" of `changes`, quoted. A "Fix
+   first:" line is the finding or the point that makes its criterion a cause. The writer
+   drafts `acceptance-lock.json` as a copy of the newest lock, with `criteria.version` set to
+   the criteria version that `changes` read as the target: each check of an unchanged
+   criterion stays whole, with its hashes, the check of each criterion on "Checks to drop:"
+   leaves the draft, and each criterion on "Checks to write:" gets a new check at a new path
+   or at a path that the tool guard lifts. A check of an unchanged criterion changes only
+   when a cause of the run names that criterion: an open finding of the work item, a
+   `run_again` point of its newest verdict, or a line of `lock` or `run locked` of this run.
+   The tool guard lifts its file for the writer alone, and `lock` refuses any other change of
+   a locked check. A changed criterion whose locked check still tests its new words keeps
+   that check, and the check reviewer judges it against them: when it does not, the writer
+   writes a new check. Only new words that no check can test as they stand end in a question,
+   as "A blocked criterion" of `running-a-software-workflow` lists. Write to
+   `acceptance-check-writer-files.txt` only the check paths, then the Files, of the rows that
+   list a criterion of "Checks to write:".
 5. Run `<skill folder>/checks.cjs scope checks --inputs <inputs>`. When it exits with 1,
    start the writer with every line that it printed, quoted, at most twice, and run `scope`
    again. When it still exits with 1, end as "Failures" lists.

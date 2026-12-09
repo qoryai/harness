@@ -3346,6 +3346,10 @@ test('ledger: the causes of a run add up, and read the run_again points of a req
   rewrites.recordInput({ env }, root, null);
   assert.deepEqual([...rewrites.causes(root, env)], ['ac-3']);
   assert.equal(rewrites.checking(root, env), true);
+  // Each run_again point that names a criterion comes with its "Fix first:" line, for the
+  // writer: the answer point names ac-5 but is no cause.
+  assert.deepEqual(rewrites.pointCauses({ env }, root), [{ ids: ['ac-3'],
+    line: 'Fix first: The locked check of AC-3 passes before the build.' }]);
   // A later record adds its criteria and keeps the ones before; an empty one keeps them all.
   rewrites.record(root, env, 'input', ['ac-1']);
   rewrites.record(root, env, 'input', []);

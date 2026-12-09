@@ -475,7 +475,8 @@ version exists and the targeted rows of the newest version (Test files, command 
   and "Commands to lock again: ac-1.", each only when it has an id. A cause of the run is an
   open finding or a `run_again` point of a request for changes that names the check of a
   criterion that did not change: its check is to write again, also when no criterion
-  changed.
+  changed. Under "Causes of the run:", each such finding or point has its line, as "Fix
+  first: <finding or point>".
   A check to drop is the check of a criterion that is removed or no longer planned as
   `Tests`. Quote these lines when your workflow lists passing the ids to an agent.
 

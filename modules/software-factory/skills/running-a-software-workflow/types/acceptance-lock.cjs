@@ -2230,9 +2230,9 @@ module.exports = (lib) => {
 
   // pinnedSource returns { version, sha256 } of the lock that qory ran before a session whose
   // $QORY_HARNESS_HOME/inputs.json has qory.step_results, as Verify's has, from source.json of
-  // those results, else null. qory picks that version by the pin rule of the process; the
-  // index.json of a pull has no writer of a version, so no reader here applies the rule.
-  // verb is the command that a line names.
+  // those results, else null. qory picks that version by the pin rule of the stack
+  // (pinnedLock of qory cmd/steplock.go), so the harness reads the version that qory ran
+  // rather than apply the rule again. verb is the command that a line names.
   function pinnedSource(io, verb) {
     const session = starts.sessionOf(io, verb === 'verify' ? 'lock --verify' : verb);
     return session && session.folder ? secondRuns.sourceOf(session.folder, 'acceptance-lock',

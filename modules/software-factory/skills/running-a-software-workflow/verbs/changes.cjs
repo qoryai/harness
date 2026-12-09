@@ -134,10 +134,15 @@ module.exports = (lib) => {
     // In a run, the causes are read as step begin of the step checks reads them: the open
     // findings beside inputs.json of the harness home, and the newest verdict of the work item.
     const home = inRun && io.plugin ? lib.pluginHome(io.plugin) : null;
-    const named = new Set(inRun ? [...rewrites.openIds(home && path.join(home, 'inputs.json')),
-      ...rewrites.pointIds(io, artifactFolder(io))] : []);
+    const sources = inRun ? [...rewrites.openCauses(home && path.join(home, 'inputs.json')),
+      ...rewrites.pointCauses(io, artifactFolder(io))] : [];
+    const named = new Set(sources.flatMap((one) => one.ids));
     const caused = live.filter((one) => one.check === 'Tests' && named.has(one.id) &&
       !touched.has(one.id)).map((one) => one.id);
+    // The "Fix first:" line of each finding or point that names a cause, so the writer knows
+    // what is wrong with each check.
+    const why = [...new Set(sources.filter((one) => one.ids.some((id) => caused.includes(id)))
+      .map((one) => one.line))];
     const tests = live.filter((one) => one.check === 'Tests' && (touched.has(one.id) ||
       named.has(one.id))).map((one) => one.id);
     const planned = new Set(live.filter((one) => one.check === 'Tests').map((one) => one.id));
@@ -171,7 +176,8 @@ module.exports = (lib) => {
     const lines = [['Changed', diff.changed], ['Added', diff.added],
       ['Removed', diff.removed], ['Causes of the run', caused], ['Checks to write', tests],
       ['Checks to drop', leaves], ['Commands to lock again', commands]]
-      .filter(([, ids]) => ids.length).map(([name, ids]) => `${name}: ${ids.join(', ')}.`);
+      .filter(([, ids]) => ids.length).flatMap(([name, ids]) => [`${name}: ${ids.join(', ')}.`,
+        ...(name === 'Causes of the run' ? why : [])]);
     return done(record, lines, `Changes since ${words}: ${diff.changed.length} changed, ` +
       `${diff.added.length} added, ${diff.removed.length} removed.`);
   }
