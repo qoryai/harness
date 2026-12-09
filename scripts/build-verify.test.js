@@ -1362,9 +1362,10 @@ test('process.yaml has no submit step, lists pull-request as an output of Build'
 // The fast track has four forms here, each as Qory Apiary reads it. An input with a condition
 // is not waited for while the condition holds it back, so Build starts on a work item that
 // passed over Shape. A loop takes its condition beside the key loop, never inside it. The two
-// loops are in one sequence, and the track decides which one runs. plan-the-build and
-// write-acceptance-checks have unless on the track and no other condition, because an item
-// with when and unless is refused.
+// loops of the change are in one sequence, and the track decides which one runs.
+// plan-the-build and write-acceptance-checks are each the one entry of a loop of 3 rounds, so
+// that a run whose starts ran out goes round; each loop has unless on the track and no other
+// condition, because an item with when and unless is refused.
 // triage-review runs on new feedback on both tracks: it is the one entry of a loop of 3
 // rounds, and the entry has when on the feedback, and the loop no condition on the track.
 test('process.yaml runs Build as one shared run, with one loop for each track and the gate none', () => {
@@ -1385,10 +1386,9 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
     '            body:',
     '              - workflow: triage-review',
     '                when: {feedback: new}',
-    '        - workflow: plan-the-build',
-    '          unless: {track: fast-track}',
-    '        - workflow: write-acceptance-checks',
-    '          unless: {track: fast-track}',
+    ...['plan-the-build', 'write-acceptance-checks'].flatMap((workflow) => ['        - loop:',
+      '            rounds: 3', '            body:', `              - workflow: ${workflow}`,
+      '          unless: {track: fast-track}']),
     '        - loop:',
     '            rounds: 3',
     '            body:',
@@ -1430,7 +1430,8 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
   assert.deepEqual(stageOf('Build').sequence[0], { loop: { rounds: 3, body: [
     { workflow: 'triage-review', when: { feedback: 'new' } }] } });
   assert.deepEqual(stageOf('Build').sequence.slice(1, 3), ['plan-the-build',
-    'write-acceptance-checks'].map((workflow) => ({ workflow, unless: { track: 'fast-track' } })));
+    'write-acceptance-checks'].map((workflow) => ({ loop: { rounds: 3, body: [{ workflow }] },
+    unless: { track: 'fast-track' } })));
   assert.deepEqual(stageOf('Build').sequence.slice(3).map((entry) => [Object.keys(entry),
     Object.keys(entry.loop), entry.unless || entry.when]), [
     [['loop', 'unless'], ['rounds', 'body'], { track: 'fast-track' }],
@@ -1473,30 +1474,52 @@ const runsOf = (result) => result.runs.map(({ workflow, round }) =>
   (round ? `${workflow} ${round}` : workflow));
 const ROUND = (n) => [`implement-changes ${n}`, `review-changes ${n}`];
 const PLANNED = ['plan-the-build', 'write-acceptance-checks'];
+// The runs of the two loops of PLANNED, each in round n.
+const PLANS = (n) => PLANNED.map((workflow) => `${workflow} ${n}`);
 
 // Each of the two workflows reads in its session what is due, with `checks.cjs changes` and
 // the build ledger. An entry with a condition on the criteria would not start on a run that
 // has work for it and no new version of the criteria: a new version of the spec on a work
-// item with no acceptance lock, whose `spec.md` is a file of the step `plan`.
+// item with no acceptance lock, whose `spec.md` is a file of the step `plan`. Each is the one
+// entry of a loop of 3 rounds, so that a run whose starts ran out goes round.
 test('Build on a qory stub: the plan and the checks have no condition on the criteria, before the loop', () => {
   const build = stageOf('Build');
   assert.deepEqual(build.sequence.slice(1, 3), PLANNED.map((workflow) =>
-    ({ workflow, unless: { track: 'fast-track' } })));
+    ({ loop: { rounds: 3, body: [{ workflow }] }, unless: { track: 'fast-track' } })));
   assert.deepEqual(Object.keys(build.sequence[3]), ['loop', 'unless']);
   const item = shaped();
-  assert.deepEqual(runsOf(runStage(build, item, buildStub())), [...PLANNED, ...ROUND(1)]);
+  assert.deepEqual(runsOf(runStage(build, item, buildStub())), [...PLANS(1), ...ROUND(1)]);
   // Build again on the same criteria, as after a return from Verify: neither entry is passed
   // over. A session that finds nothing due ends passed and stores no version, and the loop
   // follows.
   const idle = (workflow) => (PLANNED.includes(workflow) ? { verdict: 'passed', push: [] }
     : buildStub()(workflow));
   const again = runStage(build, item, idle);
-  assert.deepEqual([runsOf(again), again.end], [[...PLANNED, ...ROUND(1)], 'approved']);
-  // A session of the plan that records no verdict stops the stage before the checks start.
+  assert.deepEqual([runsOf(again), again.end], [[...PLANS(1), ...ROUND(1)], 'approved']);
+  // A session of the plan that records no verdict runs it again in the next round, and after
+  // the third the stage escalates with the round limit, before the checks start.
   const silent = runStage(build, item, (workflow) => (workflow === PLANNED[0] ? {}
     : buildStub()(workflow)));
   assert.deepEqual([runsOf(silent), silent.end, silent.cause],
-    [[PLANNED[0]], 'escalated', 'run_stopped']);
+    [[1, 2, 3].map((round) => `${PLANNED[0]} ${round}`), 'escalated', 'round_limit']);
+  // changes-requested, as a run whose starts ran out records it, runs the entry again in the
+  // next round, and passed leaves the loop. So does the loop of the checks.
+  for (const [at, workflow] of PLANNED.entries()) {
+    let tries = 0;
+    const twice = runStage(build, item, (one) => {
+      if (one !== workflow) return buildStub()(one);
+      tries += 1;
+      return tries < 2 ? { verdict: 'changes-requested' } : buildStub()(one);
+    });
+    assert.deepEqual([runsOf(twice), twice.end], [[...PLANS(1).slice(0, at + 1),
+      `${workflow} 2`, ...PLANS(1).slice(at + 1), ...ROUND(1)], 'approved'], workflow);
+    // At the loop's limit of rounds, the points go to a member.
+    const stuck = runStage(build, item, (one) => (one === workflow
+      ? { verdict: 'changes-requested' } : buildStub()(one)));
+    assert.deepEqual([runsOf(stuck), stuck.end, stuck.cause], [[...PLANS(1).slice(0, at),
+      ...[1, 2, 3].map((round) => `${workflow} ${round}`)], 'escalated', 'round_limit'],
+    workflow);
+  }
 });
 
 // The loop of triage-review, as Qory Apiary runs a loop of 3 rounds whose one entry has
@@ -1509,7 +1532,7 @@ test('Build on a qory stub: triage-review runs first, and only on new feedback',
   // With no feedback the entry is passed over, so the loop is passed over whole: no run, no
   // round, and the sequence goes on.
   const item = shaped();
-  assert.deepEqual(runsOf(runStage(build, item, buildStub())), [...PLANNED, ...ROUND(1)]);
+  assert.deepEqual(runsOf(runStage(build, item, buildStub())), [...PLANS(1), ...ROUND(1)]);
   // New feedback runs triage-review once, as round 1 of its loop. passed ends the loop, and
   // the sequence goes on.
   note(item);
@@ -1549,8 +1572,8 @@ test('Build on a qory stub: triage-review runs first, and only on new feedback',
   note(handled);
   const lost = runStage(build, handled, (workflow) => (workflow === 'triage-review'
     ? { verdict: 'changes-requested' } : buildStub()(workflow)));
-  assert.deepEqual([runsOf(lost), lost.end], [['triage-review 1',
-    ...PLANNED.map((workflow) => `${workflow} 2`), ...ROUND(1)], 'approved']);
+  assert.deepEqual([runsOf(lost), lost.end], [['triage-review 1', ...PLANS(1), ...ROUND(1)],
+    'approved']);
   assert.doesNotMatch(fs.readFileSync(path.join(MODULES,
     'software-factory/skills/workflow-triage-review/SKILL.md'), 'utf8'),
   /goes round|changes-requested/);
@@ -1724,13 +1747,13 @@ test('Build on a qory stub: the loop runs at most 3 rounds and ends after a clea
   const build = stageOf('Build');
   const run = (reviews) => runStage(build, shaped(), buildStub(reviews));
   const clean = run([]);
-  assert.deepEqual(runsOf(clean), [...PLANNED, ...ROUND(1)]);
+  assert.deepEqual(runsOf(clean), [...PLANS(1), ...ROUND(1)]);
   assert.equal(clean.end, 'approved');
   const third = run(['changes-requested', 'changes-requested']);
-  assert.deepEqual(runsOf(third), [...PLANNED, ...ROUND(1), ...ROUND(2), ...ROUND(3)]);
+  assert.deepEqual(runsOf(third), [...PLANS(1), ...ROUND(1), ...ROUND(2), ...ROUND(3)]);
   assert.equal(third.end, 'approved');
   const over = run(Array(3).fill('changes-requested'));
-  assert.deepEqual(runsOf(over), [...PLANNED, ...ROUND(1), ...ROUND(2), ...ROUND(3)]);
+  assert.deepEqual(runsOf(over), [...PLANS(1), ...ROUND(1), ...ROUND(2), ...ROUND(3)]);
   assert.deepEqual([over.end, over.cause], ['escalated', 'round_limit']);
 });
 
@@ -1748,7 +1771,7 @@ test('Build on a qory stub: the gate is none, and the outputs are as declared', 
   // A required output that no run stores runs the loop again, until its limit.
   for (const type of ['pull-request', 'build-report']) {
     const gap = runStage(build, shaped(), buildStub([], [type]));
-    assert.deepEqual(runsOf(gap), [...PLANNED, ...ROUND(1), ...ROUND(2), ...ROUND(3)], type);
+    assert.deepEqual(runsOf(gap), [...PLANS(1), ...ROUND(1), ...ROUND(2), ...ROUND(3)], type);
     assert.deepEqual([gap.end, gap.cause, gap.gaps], ['escalated', 'round_limit', [type]]);
   }
   // Build waits for each required input of Shape and Explore, and runs nothing before.
@@ -1792,7 +1815,7 @@ test('Build on a qory stub: the standard track and a work item with no track run
   for (const track of [null, 'standard']) {
     const item = workItem({ proposal: 1, spec: 1, 'acceptance-criteria': 1 }, track);
     const third = runStage(build, item, buildStub(['changes-requested', 'changes-requested']));
-    assert.deepEqual(runsOf(third), [...PLANNED, ...ROUND(1), ...ROUND(2), ...ROUND(3)], track);
+    assert.deepEqual(runsOf(third), [...PLANS(1), ...ROUND(1), ...ROUND(2), ...ROUND(3)], track);
     assert.equal(third.end, 'approved');
     // Without the fast track, Build waits for the spec and the criteria.
     assert.deepEqual(runStage(build, workItem({ proposal: 1 }, track), buildStub()),
@@ -1802,7 +1825,7 @@ test('Build on a qory stub: the standard track and a work item with no track run
     // last one of the sequence, is passed over here.
     const gap = runStage(build, workItem({ proposal: 1, spec: 1, 'acceptance-criteria': 1 },
       track), buildStub([], ['build-report']));
-    assert.deepEqual(runsOf(gap), [...PLANNED, ...ROUND(1), ...ROUND(2), ...ROUND(3)], track);
+    assert.deepEqual(runsOf(gap), [...PLANS(1), ...ROUND(1), ...ROUND(2), ...ROUND(3)], track);
     assert.deepEqual([gap.end, gap.cause, gap.gaps], ['escalated', 'round_limit',
       ['build-report']], track);
   }

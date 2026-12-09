@@ -176,3 +176,9 @@ criterion` ends the run as "A blocked criterion" of `running-a-software-workflow
 that starts with `needs` ends it as "Stops on the spec" lists there, and any other "Blocked:" line
 ends it as "Failures" lists. After `step begin` and before you end the run on a failure, run `step
 end plan failed`. When `step begin` prints "Start no new step", end as "The build ledger" lists.
+
+The run goes round, as "Points" of `running-a-workflow` lists. Besides the ends that it names
+there, the end of "The build ledger" of `running-a-software-workflow` when no start of the plan
+reviewer is left is an end where the starts of an agent ran out. Before an end on a finding left
+that fails a push, run `step end plan failed` too, so that the next round runs the step as a new
+pass.

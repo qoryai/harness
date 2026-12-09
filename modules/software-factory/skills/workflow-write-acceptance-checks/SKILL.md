@@ -301,3 +301,9 @@ that starts with `needs` ends it as "Stops on the spec" lists there, and any oth
 ends it as "Failures" lists. After `step begin` and before `step end checks done`, run `step end
 checks failed` before you end the run on a failure or a finding. When `step begin` prints "Start no
 new step", end as "The build ledger" lists.
+
+The run goes round, as "Points" of `running-a-workflow` lists. Besides the ends that it names
+there, these are ends where the starts of an agent ran out: step 5 when `scope` still exits with 1
+after the writer's two starts, step 8 when `lock` exits with 1 and no start of the reviewer is
+left, and the end of "The build ledger" of `running-a-software-workflow` when no start of the
+check reviewer is left.

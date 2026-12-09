@@ -91,9 +91,15 @@ process:
             body:
               - workflow: triage-review
                 when: {feedback: new}
-        - workflow: plan-the-build
+        - loop:
+            rounds: 3
+            body:
+              - workflow: plan-the-build
           unless: {track: fast-track}
-        - workflow: write-acceptance-checks
+        - loop:
+            rounds: 3
+            body:
+              - workflow: write-acceptance-checks
           unless: {track: fast-track}
         - loop:
             rounds: 3
