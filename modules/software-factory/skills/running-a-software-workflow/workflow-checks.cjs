@@ -61,7 +61,7 @@ const runLists = require('./lib/run-lists.cjs');
 const secrets = require('./lib/secrets.cjs');
 
 // The Blocked: lines that this skill lists by their start:
-// running-a-software-workflow (SKILL.md:34: "starts with `needs a change to criterion`"),
+// running-a-software-workflow (SKILL.md:35: "starts with `needs a change to criterion`"),
 // and the stop of the agents of a build step that the last line matches:
 // workflow-implement-changes (SKILL.md:292: "reports `Blocked: needs a change to the build plan"),
 // and the stop of the writer of the fix of a screen change that no demo criterion covers
