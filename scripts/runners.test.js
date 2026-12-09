@@ -4412,6 +4412,11 @@ test('freeze: a deliverable with no change and none of its Files changed since q
   const back = commitFiles(dir, 'undo', { 'src/a.js': 'exports.add = (a, b) => a + b;\n' });
   const undone = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(back)]);
   assert.equal(undone.status, 1, undone.out);
+  // With a further repository, a Files path can be a file of that repository, which the tree
+  // diff of this checkout does not show: the check does not run.
+  fs.mkdirSync(path.join(dir, '.qory', 'repositories', 'api'), { recursive: true });
+  const further = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(back)]);
+  assert.equal(further.status, 0, further.out);
 });
 
 test('the push step runs with only node and git: no hook, file system monitor or GIT_ variable runs', () => {

@@ -539,12 +539,21 @@ module.exports = (lib) => {
   // qory.branch_base, where the work branch starts: the step would mark the deliverable done,
   // though the work branch does not change it. A deliverable that an earlier round built has
   // its paths in that diff, so it passes. A path that a commit changed and a later one changed
-  // back counts as no change. It returns null for any other step, and with no branch_base or a
-  // tree of branch_base that the checkout lacks: the check needs that tree.
+  // back counts as no change. It returns null for any other step, with no branch_base or a
+  // tree of branch_base that the checkout lacks, since the check needs that tree, and in a
+  // checkout with further repositories under .qory/repositories, or a Files path under .qory:
+  // such a path can be a file of another repository, which this tree diff does not show.
   function notBuilt(io, found, tree) {
     const id = lib.STEP.exec(found.step || '')?.[1];
     const branch = found.branchBase;
-    if (!id || !branch || git.git(found.work.top, ['cat-file', '-e', `${branch.tree}^{tree}`],
+    if (!id || !branch || found.scope.paths.some((one) => git.isQory(one))) return null;
+    let further = [];
+    try {
+      further = fs.readdirSync(path.join(found.work.top, '.qory', 'repositories'));
+    } catch {
+      further = [];
+    }
+    if (further.length || git.git(found.work.top, ['cat-file', '-e', `${branch.tree}^{tree}`],
       { env: io.env }).status !== 0) return null;
     const paths = treeChanges(io, found.work.top, branch.tree, tree).map((one) => one.file);
     if (paths.some((file) => within(found.scope, file))) return null;
