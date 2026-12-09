@@ -3828,9 +3828,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   one. A helper or a fixture that the writer adds stays locked, also in a folder
   cell or with the name of a file of a test tool, and so does each other file of the start
   commit that a check uses and a support file that the newest lock holds. So does a helper
-  that an earlier writer left on the start commit, in the commit "Changes left by run N",
-  when the base commit lacks it and the build ledger has no step of Build: in a folder cell
-  or a check folder, `lock` asks for it with "Add <path> to support.", the writer adds it,
+  that an earlier writer left on the start commit, when the base commit lacks it and the
+  build ledger has no step of Build: a done checks step made the commit that added it, or
+  qory's "Changes left by run N" or the "checks" commit of `freeze checks` added it on the
+  commit where a checks step began or ended. A helper of a person's commit stays free. In a
+  folder cell or a check folder, `lock` asks for a writer's helper with "Add <path> to
+  support.", the writer adds it,
   and the check reviewer reports no `support` entry that a Files cell names or holds, as
   `lock` judges it. The tamper review
   of Verify reads the change of each free file, of each
