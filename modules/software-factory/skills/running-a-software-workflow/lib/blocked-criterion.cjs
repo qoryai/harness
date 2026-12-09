@@ -67,11 +67,12 @@ module.exports = (lib) => {
     return out;
   }
 
-  // newestReports returns { name, text } of the newest report of the agent of each role of
-  // ROLES in root, as roles.json of home binds it, in the order of ROLES. With no home, the
-  // agents of the roles are not known, so the newest report of every agent counts, in the
-  // order of the names: no bind can hide a line from the check.
-  function newestReports(root, home) {
+  // newestReports returns { name, text, at } of the newest report of the agent of each role
+  // of ROLES in root, as roles.json of home binds it, in the order of ROLES, with at the time
+  // of its file. With all, it returns every report of those agents. With no home, the agents
+  // of the roles are not known, so the reports of every agent count, in the order of the
+  // names: no bind can hide a line from the check.
+  function newestReports(root, home, all = false) {
     const out = [];
     let names;
     try {
@@ -80,37 +81,41 @@ module.exports = (lib) => {
       return out;
     }
     const wanted = home ? ROLES.map(([role, agent]) => agentOf(home, role, agent)) : null;
-    const newest = new Map();
+    const byAgent = new Map();
     for (const name of names) {
       const found = REPORT.exec(name);
       if (!found) continue;
-      const number = Number(found[2]);
-      if (!newest.has(found[1]) || newest.get(found[1]).number < number) {
-        newest.set(found[1], { name, number });
-      }
+      if (!byAgent.has(found[1])) byAgent.set(found[1], []);
+      byAgent.get(found[1]).push({ name, number: Number(found[2]) });
     }
-    for (const agent of wanted || [...newest.keys()].sort()) {
-      if (!newest.has(agent)) continue;
-      const { name } = newest.get(agent);
-      try {
-        out.push({ name, text: fs.readFileSync(path.join(root, '.reports', name), 'utf8') });
-      } catch {
-        continue;
+    for (const agent of wanted || [...byAgent.keys()].sort()) {
+      if (!byAgent.has(agent)) continue;
+      const reports = byAgent.get(agent).sort((a, b) => a.number - b.number);
+      for (const { name } of all ? reports : reports.slice(-1)) {
+        try {
+          const file = path.join(root, '.reports', name);
+          out.push({ name, text: fs.readFileSync(file, 'utf8'), at: fs.statSync(file).mtimeMs });
+        } catch {
+          continue;
+        }
       }
     }
     return out;
   }
 
-  // changes returns each item of the list "Changed:" in the newest report of the agent of each
-  // role, as newestReports reads them: { id, name }, with name the report.
+  // changes returns each item of the list "Changed:" in every report of the agent of each
+  // role, as newestReports reads them: { id, name, at }, with the id in lower case, name the
+  // report and at the time of its file. A later start that changed nothing does not end the
+  // change of an earlier one.
   function changes(root, home) {
     const out = [];
-    for (const { name, text } of newestReports(root, home)) {
+    for (const { name, text, at: time } of newestReports(root, home, true)) {
       const lines = text.replace(/\r\n?/g, '\n').split('\n');
       let at = lines.findIndex((line) => line.trim() === 'Changed:');
       while (at >= 0 && ++at < lines.length && lines[at].trim()) {
         const item = CHANGE.exec(lines[at]);
-        if (item && item[1] !== 'none') out.push({ id: item[1], name });
+        const id = item ? item[1].toLowerCase() : null;
+        if (id && id !== 'none') out.push({ id, name, at: time });
       }
     }
     return out;
@@ -144,10 +149,22 @@ module.exports = (lib) => {
     }
   }
 
-  // covers reports whether record is the record of the change of id: a record that follows the
-  // question id, or whose about.item is the criterion id.
-  const covers = (record, id) => (Array.isArray(record.follows) && record.follows.includes(id)) ||
-    (isObject(record.about) && record.about.item === id);
+  // covers reports whether record is the record of change, an item of changes: a record that
+  // follows the question id, or whose about.item is the criterion id. A withdrawn record
+  // covers no change. A record that a member answered with its second option, such as "Undo
+  // this change", covers only a change of a report written before that answer: a later
+  // report that lists the change again made it again.
+  const covers = (record, change) => {
+    if (record.state === 'withdrawn') return false;
+    const own = (Array.isArray(record.follows) && record.follows.includes(change.id)) ||
+      (isObject(record.about) && record.about.item === change.id);
+    if (!own || record.state !== 'answered' || !isObject(record.answer)) return own;
+    const kind = KINDS.find((one) => isObject(record.decision) &&
+      one.kind === record.decision.changed);
+    if (record.answer.option !== lib.changeSecond(kind).title) return true;
+    const answeredAt = Date.parse(record.answer.at);
+    return Number.isFinite(answeredAt) && change.at <= answeredAt;
+  };
 
   // answered reports whether question has a member's answer that a new question can follow:
   // it is answered, or an earlier reopen moved its answer to history.
@@ -228,8 +245,9 @@ module.exports = (lib) => {
   // run ends it as a failure. A run_again point of a failed push takes the place of the answer
   // point only when the writer's newest report lists the question under "Added:", and Qory
   // Apiary does not have it: for a criterion, no open question that asks about it; for an
-  // answer, no question with the id of one that the writer added and that follows it. Otherwise the session skipped the question, or
-  // Qory Apiary has it, and the answer point is still needed.
+  // answer, no question with the id of one that the writer added and that follows it.
+  // Otherwise the session skipped the question, or Qory Apiary has it, and the answer point is
+  // still needed.
   function points(run, list, context, rule) {
     const home = homeOf(context.plugin);
     const found = blocked(context.root, home);
@@ -264,9 +282,8 @@ module.exports = (lib) => {
       const failed = again(BLOCKED_ANSWER) && asked.length > 0 && apiary() !== null &&
         !apiary().some((question) => asked.includes(question.id));
       if (!failed) {
-        run.find(`Add an answer point for a new question that follows ${id}.
-${name} has a ` +
-          'Blocked: line for it.');
+        run.find(`Add an answer point for a new question that follows ${id}.\n${name} has ` +
+          'a Blocked: line for it.');
       }
     }
   }
@@ -276,17 +293,18 @@ ${name} has a ` +
   // points.json, for each blocked criterion and answer: it ends with the questions and the
   // points.
   // shortcut: a record of an earlier change of the same criterion or answer counts too, since
-  // a record has no round; replace it when a check can tell the session of a record.
+  // a record has no round, unless a member undid it after the report; replace it when a check
+  // can tell the session of a record.
   function end(io) {
     const home = homeOf(io.plugin);
     const unrecorded = changes(io.root, home);
     const kept = unrecorded.length ? records(io.root) : [];
-    const missed = unrecorded.filter(({ id }) => !kept.some((one) => covers(one, id)))
+    const missed = unrecorded.filter((change) => !kept.some((one) => covers(one, change)))
       .map(({ id, name }) => ({
-        line: `Record the change of ${id} in the questions.
-${name} lists it under Changed:, ` +
-          'and no record of a change in the questions has it.',
-        point: 'The run changed what you approved or answered and did not record the change.',
+        line: `Record the change of ${id} in the questions.\n${name} lists it under ` +
+          'Changed:, and no record of a change in the questions has it.',
+        point: 'The run changed approved work or an answer and did not list the change in ' +
+          'Decisions.',
       }));
     if (fs.existsSync(path.join(io.root, 'points.json'))) return missed;
     const result = (point) => ([item, name]) => ({
