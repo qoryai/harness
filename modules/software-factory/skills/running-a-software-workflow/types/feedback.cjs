@@ -40,7 +40,8 @@ module.exports = (lib) => {
     { title: /^Add AC-[1-9][0-9]*(?=:)/, sort: 'criterion-change', add: true },
     { title: /^Undo the screen change$/, sort: 'fix', add: true },
     { title: /^Undo the change$/, sort: 'fix', add: true },
-    { title: /^Undo this change$/, sort: 'fix', any: true },
+    { title: new RegExp(`^${lib.changeUndo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`),
+      sort: 'fix', any: true },
   ];
 
   // kept finds each entry of the list key of before, the newest version, that data changes or

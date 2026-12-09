@@ -9239,10 +9239,11 @@ test('blocked answer: the report check takes the line, and the end check stops a
   }
 });
 
-// CHANGED is a report of a developer that met the answer to q1 and ac-4 another way.
-const CHANGED = 'What you read:\n- a\n\nChanged:\n- q1: The reply lists the holiday hours. Why: ' +
-  'Support is open on public holidays.\n- ac-4: The reply goes out by mail, not by chat. Why: ' +
-  'The chat has no corrected replies.\n\nLeft out: none\ndone\n';
+// CHANGED is a report of a developer that met the answer to q1 and ac-4 another way. The item
+// of q1 goes on in a second line.
+const CHANGED = 'What you read:\n- a\n\nChanged:\n- q1: The reply lists the holiday hours.\n' +
+  '  Why: Support is open on public holidays.\n- ac-4: The reply goes out by mail, not by ' +
+  'chat. Why: The chat has no corrected replies.\n\nLeft out: none\ndone\n';
 
 test('a change an agent made: the end check finds each change with no record in the questions',
   () => {
@@ -9266,6 +9267,17 @@ test('a change an agent made: the end check finds each change with no record in 
       question: 'What changed for AC-4, "Each customer gets a corrected reply"?',
       about: { type: 'acceptance-criteria', name: 'main', item: 'ac-4' } }))]);
     assert.ok(!both.lines.includes(line('q1')) && !both.lines.includes(line('ac-4')), both.out);
+    // A record that a member has answered since still counts.
+    const answered = run([record((one) => ({ ...one, state: 'answered',
+      answer: { option: one.options[0].title, by: { name: 'Sam Example' },
+        at: '2026-10-18T09:00:00Z' } }))]);
+    assert.ok(!answered.lines.includes(line('q1')), answered.out);
+    // A list "Changed:" with "- none" lists no change.
+    const root = answerRun({ report: 'software-developer-1.md', ask: false, points: null,
+      text: 'What you read:\n- a\n\nChanged:\n- none\n\nLeft out: none\ndone\n' });
+    started(root, {});
+    const nothing = end(root, stub().env);
+    assert.ok(!nothing.lines.some((one) => one.startsWith('Record the change')), nothing.out);
     // A decided question with no undo option is no record.
     const plain = run([record((one) => ({ ...one, options: [one.options[0],
       { title: 'Keep it', explanation: 'Nothing changes.' }] }))]);
@@ -9300,8 +9312,8 @@ test('blocked answer: the third end check of a session with the line and no poin
 
 // The run_again points of "A blocked criterion" and "A blocked answer" for a failed push: a
 // blocked answer keeps the text of its answer point, as "Points" of running-a-workflow lists.
-const AGAIN_AC = { text: `The question about AC-3, "${AC3}", was not sent.`,
-  action: 'run_again' };
+const AGAIN_AC = { text: `AC-3, "${AC3}", cannot be met as approved: the code has no such ` +
+  'state.', action: 'run_again' };
 const AGAIN_ANSWER = { text: ANSWER_POINT.text, action: 'run_again' };
 
 // writerReport writes the newest report of the questions writer in root, with the lists
@@ -9368,10 +9380,12 @@ test('blocked criterion: a run_again point of a failed push passes only when the
   exactly(pulledPoints(run(), { timedOut: true }).result, missing);
   // The text of the point for another criterion names no failed push of ac-3.
   exactly(pulledPoints(run({ points: [{ ...AGAIN_AC,
-    text: `The question about AC-2, "${AC3}", was not sent.` }] })).result, missing);
+    text: `AC-2, "${AC3}", cannot be met as approved: the code has no such state.` }] }))
+    .result, missing);
   // The point names AC-3 with no words of it: the rule of a point of core refuses it.
-  fails(pulledPoints(run({ points: [{ ...AGAIN_AC, text: 'The question about AC-3 was not ' +
-    'sent.' }] })).result, /^Quote the words of AC-3 beside it in the text of point 1\.$/);
+  fails(pulledPoints(run({ points: [{ ...AGAIN_AC, text: 'AC-3 cannot be met as approved: ' +
+    'the code has no such state.' }] })).result,
+  /^Quote the words of AC-3 beside it in the text of point 1\.$/);
   // The writer added no question: the session skipped it. No pull runs.
   const skipped = pulledPoints(run({ report: false }));
   exactly(skipped.result, missing);
@@ -9383,8 +9397,9 @@ test('blocked criterion: a run_again point of a failed push passes only when the
   const outside = pulledPoints(run(), { walled: false });
   exactly(outside.result, missing);
   assert.deepEqual(outside.calls, []);
-  assert.ok(BLOCKED_SKILL.includes('write in its place one `run_again` point: "The question ' +
-    'about AC-3, "<first sentence>", was not sent."'));
+  assert.ok(BLOCKED_SKILL.includes('When the push of the questions fails, the point is ' +
+    '`run_again`, as "Points" lists.'));
+  assert.ok(!BLOCKED_SKILL.includes('was not sent'));
 });
 
 test('blocked answer: a run_again point of a failed push passes only when the writer ' +
@@ -9422,7 +9437,7 @@ test('blocked answer: a run_again point of a failed push passes only when the wr
   const outside = pulledPoints(run(), { walled: false });
   exactly(outside.result, missing);
   assert.deepEqual(outside.calls, []);
-  assert.ok(!BLOCKED_SKILL.includes('was not sent again'));
+  assert.ok(!BLOCKED_SKILL.includes('was not sent'));
 });
 
 // rolesHome returns a harness home whose roles.json has rows, each { role, agent, ... } with

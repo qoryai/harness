@@ -309,8 +309,8 @@ as a member approved it.
    acceptance criteria, without its full stop, as "Stops on the spec" reads it.
 3. Write one `answer` point for each criterion, on its question: "AC-3, "<first
    sentence>", cannot be met as approved: <the cause>." When the push of the questions
-   fails, write in its place one `run_again` point: "The question about AC-3, "<first
-   sentence>", was not sent." Then end as "Points" lists, with `escalate`.
+   fails, the point is `run_again`, as "Points" lists. Then end as "Points" lists, with
+   `escalate`.
 
 `check points` exits with 1 for a blocked criterion with no `answer` point on such a
 question, and the end check stops a session that ends with such a line and no

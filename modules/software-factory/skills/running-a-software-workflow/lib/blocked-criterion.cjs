@@ -33,19 +33,17 @@ const ANSWER = /^Blocked: needs a change to the answer of `?([a-z0-9-]{1,32})`?:
 const WRITER = /^questions-writer-([0-9]{1,9})\.md$/;
 const ITEM = /^- `?([a-z0-9-]{1,32})`?: (.*)$/;
 const FOLLOWS = /; follows: ([a-z0-9, -]+)$/;
-// An item of the list "Changed:" of an agent's report: the id of a criterion or of a question,
-// what changed and why (running-a-software-workflow, "A change an agent made").
-const CHANGE = /^- `?([a-z0-9-]{1,32})`?: (.+?) Why: (.+)$/;
-// The text of the run_again point of a failed push, as running-a-software-workflow lists it
-// ("A blocked criterion" step 3). The point quotes the criterion beside its id, as the rule of
-// a point of core asks. For a blocked answer, the point keeps the text of its answer point
-// ("A blocked answer" step 4), as "Points" of running-a-workflow lists.
-const askAbout = (item) => (text) =>
-  text.startsWith(`The question about ${item.toUpperCase()}, "`) &&
-  text.endsWith('", was not sent.');
+// An item of the list "Changed:" of an agent's report, with the id of a criterion or of a
+// question (running-a-software-workflow, "A change an agent made"). What changed and why may
+// go on in the lines below it, so the id alone counts.
+const CHANGE = /^- `?([a-z0-9-]{1,32})`?:/;
+// The text of the run_again point of a failed push: the text of its answer point, as
+// "Points" of running-a-workflow lists, for a blocked criterion ("A blocked criterion" step
+// 3), which quotes the criterion beside its id, and for a blocked answer ("A blocked answer"
+// step 4).
+const askAbout = (item) => (text) => text.startsWith(`${item.toUpperCase()}, "`) &&
+  text.includes('", cannot be met as approved: ');
 const BLOCKED_ANSWER = (text) => text.startsWith('The build cannot follow the answer "');
-// The option of a record of a change (lib/change-records.cjs of core).
-const UNDO = 'Undo this change';
 // The most milliseconds of the pull of the questions: the end hook counts it in its time
 // (verbs/end.cjs of core).
 const PULL_MS = 5000;
@@ -109,15 +107,15 @@ module.exports = (lib) => {
       const lines = text.replace(/\r\n?/g, '\n').split('\n');
       let at = lines.findIndex((line) => line.trim() === 'Changed:');
       while (at >= 0 && ++at < lines.length && lines[at].trim()) {
-        const item = CHANGE.exec(lines[at].trim());
-        if (item) out.push({ id: item[1], name });
+        const item = CHANGE.exec(lines[at]);
+        if (item && item[1] !== 'none') out.push({ id: item[1], name });
       }
     }
     return out;
   }
 
-  // records returns the questions of root that are records of a change: decided, with the
-  // option UNDO. It reads questions.json at the top of root, the draft that the run pushes,
+  // records returns the questions of root that are records of a change: with the undo option
+  // of core, in any state, since a member may have answered one since. It reads questions.json at the top of root, the draft that the run pushes,
   // else the newest version in the store.
   function records(root) {
     let text = null;
@@ -138,8 +136,8 @@ module.exports = (lib) => {
     try {
       const data = JSON.parse(text || '{}');
       return (Array.isArray(data.questions) ? data.questions : []).filter((one) => isObject(one) &&
-        one.state === 'decided' && Array.isArray(one.options) &&
-        one.options.some((option) => isObject(option) && option.title === UNDO));
+        Array.isArray(one.options) &&
+        one.options.some((option) => isObject(option) && option.title === lib.changeUndo));
     } catch {
       return [];
     }
