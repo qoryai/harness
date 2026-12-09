@@ -1684,6 +1684,26 @@ test('check-reviewer refuses a command or check that uses a file outside the loc
   assert.equal(result.status, 0, result.out);
 });
 
+// The writer can read no file in the folder of the plugin, so its skill lists the names of
+// the files of a test tool. The list of lock is the source: the skill lists each of its globs
+// without "**/", by kind, in its order, and no other name.
+test('the writer skill lists the names of test tool files that lock uses', () => {
+  const writing = skill('writing-acceptance-checks');
+  assert.ok(!writing.includes('test-tool-files.json'), 'the writer cannot read that file');
+  const kinds = JSON.parse(read(SOFTWARE, 'skills/running-a-software-workflow',
+    'test-tool-files.json'));
+  const listed = section(writing, 'Names of test tool files').split('\n')
+    .reduce((items, line) => {
+      if (line.startsWith('- ')) items.push(line.slice(2));
+      else if (/^ {2}\S/.test(line) && items.length) items[items.length - 1] += ` ${line.trim()}`;
+      return items;
+    }, []);
+  assert.deepEqual(listed, Object.entries(kinds).map(([kind, globs]) =>
+    `${kind[0].toUpperCase()}${kind.slice(1).replace(/_/g, ' ')}: ` +
+    `${globs.map((one) => `\`${one.replace(/^\*\*\//, '')}\``).join(', ')}.`));
+  says(section(writing, 'The support files'), '"Names of test tool files" lists their names.');
+});
+
 test('a helper outside support changes unseen; under support, lock --verify finds it', () => {
   for (const listed of [false, true]) {
     const w = work();

@@ -1,6 +1,6 @@
 ---
 name: writing-acceptance-checks
-description: Load before you write the acceptance checks of a build. Contains where each check goes, what a check tests, its command, its time, the run on the start commit and what counts as failing there, the checks that do not run when the checkout can have Build's commits, the support files, the marks that no check has, and the draft of the acceptance lock.
+description: Load before you write the acceptance checks of a build. Contains where each check goes, what a check tests, its command, its time, the run on the start commit and what counts as failing there, the checks that do not run when the checkout can have Build's commits, the support files, the marks that no check has, the draft of the acceptance lock, and the names of the files of test tools.
 ---
 
 # Writing acceptance checks
@@ -145,8 +145,8 @@ them, and the tamper review of Verify reads their change:
 
 - A file of a test tool: a config of the test runner, a dependency list such as
   `package.json`, or a lockfile such as `pnpm-lock.yaml`, whether or not a Files cell names
-  it. `test-tool-files.json` of `running-a-software-workflow` lists their names. A file of
-  the same kind for another tool is one too. A fixture that you add with such a name, such
+  it. "Names of test tool files" lists their names. A file of the same kind for another tool
+  is one too. A fixture that you add with such a name, such
   as `tests/fixtures/app/package.json`, is a support file.
 - A file that a Files cell names or holds, such as `tests/mocks/orders.ts` when a Files cell
   is `tests/mocks/orders.ts` or `tests/mocks/`.
@@ -227,3 +227,21 @@ about. A line that sets `/criteria/version` contains the version to write.
 Apply each note and each line that starts with "Fix first:" that concerns the checks, except
 a request to list under `support` a file that "The support files" leaves out: `lock` refuses
 it. A note that concerns only another output is no word on the checks.
+
+## Names of test tool files
+
+`lock` counts a file of the start commit whose name matches one of these names, in any folder,
+as a file of a test tool. A `*` stands for any text in the name.
+
+- Runner configs: `vitest.config.*`, `vitest.workspace.*`, `vite.config.*`, `jest.config.*`,
+  `playwright.config.*`, `playwright-ct.config.*`, `cypress.config.*`, `cypress.json`,
+  `.mocharc*`, `karma.conf.*`, `ava.config.*`, `jasmine.json`, `wdio.conf.*`, `pytest.ini`,
+  `tox.ini`, `setup.cfg`, `phpunit.xml`, `phpunit.xml.dist`, `.rspec`.
+- Dependency lists: `package.json`, `pyproject.toml`, `requirements*.txt`, `Pipfile`,
+  `setup.py`, `go.mod`, `Cargo.toml`, `Gemfile`, `*.gemspec`, `composer.json`, `pom.xml`,
+  `build.gradle`, `build.gradle.kts`, `settings.gradle`, `settings.gradle.kts`, `mix.exs`,
+  `deno.json`, `deno.jsonc`, `*.csproj`, `pubspec.yaml`.
+- Lockfiles: `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`,
+  `bun.lock`, `bun.lockb`, `deno.lock`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `go.sum`,
+  `Cargo.lock`, `Gemfile.lock`, `composer.lock`, `mix.lock`, `gradle.lockfile`,
+  `pubspec.lock`, `packages.lock.json`.
