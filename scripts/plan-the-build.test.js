@@ -366,8 +366,8 @@ test('exploring-code keeps the form of its Report, so checking-proposals still r
   const explorer = fenced(section(agent('code-explorer'), 'Expected output'));
   assert.equal(form, explorer);
   for (const heading of headings) assert.ok(form.includes(heading), heading);
-  // proposal-reviewer reads the places from "Facts:" of this report.
-  assert.match(skill('checking-proposals'), /report lists under "Facts:"/);
+  // The check of a proposal reads the places of the fast track from "Facts:" of this report.
+  assert.match(skill('checking-proposals'), /report lists each changed\sfile under\s"Facts:"/);
   assert.match(skill('exploring-code'), /\n## For a build plan\n/);
 });
 

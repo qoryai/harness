@@ -225,6 +225,17 @@ test('proposal: its five sections, in order', () => {
   fails(push(root, 'proposal'), /^Give proposal.md the 5 sections of its type, in their order\. They are .* proposal\.md has .*## Solution/);
 });
 
+test('proposal: a version has at most 10 files', () => {
+  const root = fixture();
+  const svg = fs.readFileSync(path.join(root, 'delayed-order-reply.svg'), 'utf8');
+  const extra = Array.from({ length: 8 }, (_, at) => `extra-${at + 1}.svg`);
+  for (const name of extra) write(root, name, svg);
+  const given = [...FILES.proposal, ...extra];
+  exactly(push(root, 'proposal', given), 'Give the proposal at most 10 files: it has 11.\n' +
+    '  They are proposal.md, sources.json, targets.json and the wireframes.');
+  passes(push(root, 'proposal', given.slice(0, 10)));
+});
+
 // trackLines returns the edit of a proposal fixture whose ## Track has the given lines.
 const FAST_FILE = 'replies/delayed-order.md';
 const FAST_CHANGE = 'The hours "9:00 to 17:00" become "8:00 to 20:00" in the text of the saved ' +
@@ -555,6 +566,72 @@ test('proposal: check passes a fast track only when the newest review read it an
   const full = fixture();
   trackReviewed(full, 1, ['Standard track.'], trackRecord(['Standard track.'], 'changes-needed'));
   passes(checkFiles(full));
+});
+
+// explorerReport returns a report of the code explorer with each fact under "Facts:", or with
+// no "Facts:" for no fact.
+const explorerReport = (...facts) => ['What you searched:', '- reply in replies', '',
+  ...(facts.length ? ['Facts:', ...facts.map((one) => `- ${one}`), ''] : []),
+  'What the files cannot show:', '- The hours that the team wants.', '', 'done', ''].join('\n');
+
+// placed returns a fast-track proposal whose one changed file is item under ## Sources, with
+// the entry of sources.json that has the members of entry.
+function placed(item, entry) {
+  const root = fixture(trackLines(...fastLines(FAST_CHANGE.replace(FAST_FILE, item))),
+    ['proposal.md', 'No public page and no file.', `- ${item}`]);
+  write(root, 'sources.json', { sources: [{ kind: 'file', why: 'Has the reply.', ...entry }] });
+  return root;
+}
+
+test('proposal: check refuses a fast track with a changed file that no fact of the explorer names', () => {
+  const outside = (file) => new RegExp('^Write "Standard track\\." in proposal\\.md: a ' +
+    'changed file is in no fact of the code explorer\\. ' +
+    `"${file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" is in no line under "Facts:" of a ` +
+    'report of the code explorer in \\.reports/\\.$');
+  const draft = () => fast(...fastLines(FAST_CHANGE));
+  // With no report of the code explorer, the check skips the places, and a push reads none.
+  passes(checkFiles(draft()));
+  // A report that passed its check names the file, with backticks or without.
+  for (const fact of [`${FAST_FILE}:4: The reply states the hours.`,
+    `\`${FAST_FILE}:4-6\`: The reply states the hours.`]) {
+    const root = draft();
+    passes(reportIn(root, 'code-explorer', 'code-explorer-1.md', PICKED));
+    passes(reportIn(root, 'code-explorer', 'code-explorer-2.md', explorerReport(fact)));
+    passes(checkFiles(root));
+    // A later report keeps the places of an earlier one.
+    passes(reportIn(root, 'code-explorer', 'code-explorer-3.md', explorerReport()));
+    passes(checkFiles(root));
+  }
+  // A report with no passed check of its text counts no fact.
+  const unchecked = draft();
+  passes(reportIn(unchecked, 'code-explorer', 'code-explorer-1.md', explorerReport()));
+  fs.writeFileSync(path.join(unchecked, '.reports', 'code-explorer-2.md'),
+    explorerReport(`${FAST_FILE}:4: The reply states the hours.`));
+  fails(checkFiles(unchecked), outside(FAST_FILE));
+  // A report that names another file, or that has no "Facts:", refuses the fast track.
+  const other = draft();
+  passes(reportIn(other, 'code-explorer', 'code-explorer-1.md',
+    explorerReport('replies/other.md:4: The other reply.')));
+  fails(checkFiles(other), outside(FAST_FILE));
+  passes(push(other, 'proposal'));
+  const none = draft();
+  passes(reportIn(none, 'code-explorer', 'code-explorer-1.md', explorerReport()));
+  fails(checkFiles(none), outside(FAST_FILE));
+  // A file of a further repository is under .qory/repositories in a fact, and a file of a
+  // destination has its id.
+  const further = placed('web: src/reply.ts', { ref: 'src/reply.ts', container: 'web' });
+  passes(reportIn(further, 'code-explorer', 'code-explorer-1.md',
+    explorerReport('.qory/repositories/web/src/reply.ts:4: The reply.')));
+  passes(checkFiles(further));
+  const target = placed('web: src/reply.ts', { ref: 'src/reply.ts', container: 'web' });
+  passes(reportIn(target, 'code-explorer', 'code-explorer-1.md',
+    explorerReport('src/reply.ts:4: The reply of the target.')));
+  fails(checkFiles(target), outside('web: src/reply.ts'));
+  const id = 'tg_8k2m4n6p8q0r2s4t';
+  const destination = placed(`${id}: src/reply.ts`, { ref: 'src/reply.ts', container: id });
+  passes(reportIn(destination, 'code-explorer', 'code-explorer-1.md',
+    explorerReport(`${id}: src/reply.ts:4: The reply.`)));
+  passes(checkFiles(destination));
 });
 
 test('proposal: check takes the record only from the newest report that passed its check', () => {
@@ -4352,6 +4429,52 @@ test('proposal: a ## Sources heading in a code block before ## Sources lists no 
 test('proposal: a nested item under ## Sources lists no source', () => {
   passes(push(sourced(`${PAGE}\n  - The page lists the hours.\n${FILE}`), 'proposal'));
   passes(push(sourced(`${PAGE}\n\n    - web: src/other.ts\n${FILE}`), 'proposal'));
+});
+
+test('proposal: an empty ## Sources, and a page as a bare address, are findings', () => {
+  exactly(push(fixture(['proposal.md', 'No public page and no file.', '']), 'proposal'),
+    'Write ## Sources of proposal.md as "- " items, or only "No public page and no file.".\n' +
+    '  ## Sources has no line.');
+  exactly(push(sourced(`- https://help.example.com/hours\n${FILE}`), 'proposal'),
+    'Write each page under ## Sources of proposal.md as a link on words that describe it.\n' +
+    '  The item is the bare address "https://help.example.com/hours".');
+  passes(push(sourced(`${PAGE}\n${FILE}`), 'proposal'));
+});
+
+test('proposal: each entry of sources.json has kind, ref and why, and no other member', () => {
+  const page = { kind: 'page', ref: 'https://help.example.com/hours', why: 'Lists the hours.' };
+  const listed = (entry) => {
+    const root = fixture(['proposal.md', 'No public page and no file.', PAGE]);
+    write(root, 'sources.json', { sources: [entry] });
+    return root;
+  };
+  // An entry of another kind lists no page and no file under ## Sources.
+  const other = (entry) => {
+    const root = fixture();
+    write(root, 'sources.json', { sources: [{ kind: 'record', ref: 'case 12', why: 'A.', ...entry }] });
+    return root;
+  };
+  passes(push(listed(page), 'proposal'));
+  passes(push(listed({ ...page, locator: 'the table of hours' }), 'proposal'));
+  passes(push(other({}), 'proposal'));
+  passes(push(other({ kind: `k${'a'.repeat(31)}`, ref: 'r'.repeat(2048), why: 'é'.repeat(500) }), 'proposal'));
+  exactly(push(listed({ ...page, system: 'web' }), 'proposal'),
+    'Remove the member "system" from source 1 of sources.json.\n' +
+    '  A source has only kind, ref, container, locator and why.');
+  const finds = (entry, text) => exactly(push(other(entry), 'proposal'), text);
+  finds({ why: undefined }, 'Write the why of source 1 in sources.json as a text of 1 to 500 ' +
+    'characters: it is missing.');
+  finds({ why: 'w'.repeat(501) }, 'Write the why of source 1 in sources.json in 1 to 500 ' +
+    'characters: it has 501.');
+  finds({ ref: 'r'.repeat(2049) }, 'Write the ref of source 1 in sources.json in 1 to 2048 ' +
+    'characters: it has 2049.');
+  finds({ locator: '' }, 'Write the locator of source 1 in sources.json in 1 to 500 ' +
+    'characters: it has 0.');
+  finds({ container: 7 }, 'Write the container of source 1 in sources.json as a text of 1 to ' +
+    '200 characters: it is a number.');
+  finds({ kind: 'Record' }, 'Write the kind of source 1 in sources.json as a lower-case word, ' +
+    'such as file.\n  A kind starts with a letter, then letters, digits and hyphens. It is ' +
+    '"Record".');
 });
 
 test('proposal: a break such as * * * under ## Sources lists no source', () => {

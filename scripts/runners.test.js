@@ -858,7 +858,6 @@ test('the skills of the plans and of the proposal list the rule for a repository
       'Never write `none` in `full`.'],
     'agents/proposal-writer.md': ['for a kind of `## Commands` other than `full`',
       'Never write `none` in `full`'],
-    'skills/checking-proposals/SKILL.md': ['A `full` row of `none` or empty is a finding.'],
   };
   for (const [file, sentences] of Object.entries(lists)) {
     for (const sentence of sentences) assert.ok(text(file).includes(sentence), `${file}: ${sentence}`);

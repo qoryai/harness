@@ -11,7 +11,8 @@ module.exports = (lib) => {
     DESTINATION_ID,
     factoryExtensions,
     firstFilled, folderRef, headingLevel, headings, INLINE, isObject, isRow, jsonKind,
-    lines, markdownText, Missing, parseJson, paths, personRun, plural, points, quote, readFile,
+    lines, markdownText, Missing, parseJson, paths, personRun, plainRef, plural, points, quote,
+    readFile,
     REPORT_FILE, results, same, sections, sentences, sha256, short, table, topSections,
     TRACK_LISTS, trackHead, trackLine, trackLists, trackName, trackRecordOf, words,
   } = lib;
@@ -46,6 +47,25 @@ module.exports = (lib) => {
 
   const WHY = 500;
 
+  // The most files of a proposal version, as
+  // checking-proposals (SKILL.md:75-78: "has at most 10 files and 5 MiB in total") lists. Each
+  // file has at most the 256 KB that checkFiles of core allows, so 10 files stay below 5 MiB,
+  // and sources.json below 1 MiB.
+  const MAX_FILES = 10;
+
+  // The members of an entry of sources.json, each with the most characters of its text, as
+  // checking-proposals (SKILL.md:30-46: "Each entry has these members, and no other") lists
+  // them. kind, ref and why are required. A kind is open: any word of this form.
+  const SOURCE_MEMBERS = new Map([['kind', 32], ['ref', 2048], ['container', 200],
+    ['locator', 500], ['why', WHY]]);
+
+  const REQUIRED_MEMBERS = ['kind', 'ref', 'why'];
+
+  const SOURCE_KIND = /^[a-z][a-z0-9-]{0,31}$/;
+
+  // The agent whose reports name the places of a fast track under "Facts:".
+  const EXPLORER = 'code-explorer';
+
   // The most characters of the reason of the fast track, which the run sends as
   // --track-reason: qory run verdict counts its Unicode characters and refuses more than 300
   // (qory 19e738e7, cmd/artifact.go:982 and :996-1004, verdictformat.MaxReason).
@@ -75,7 +95,7 @@ module.exports = (lib) => {
   }
 
   // trackForm checks the form of ## Track that
-  // checking-proposals (SKILL.md:116: "a full stop right after the kind") lists, and returns
+  // writing-proposals (SKILL.md:287: "a full stop right after it") lists, and returns
   // the fast track as { kind, change, lines, lists }, or null for another track, a missing
   // section or a form it refuses. lists is what trackLists returns for the check: the track
   // id, the kinds of the fast track and the sensitive areas of short-path.json in this
@@ -163,7 +183,7 @@ module.exports = (lib) => {
   }
 
   // changedFiles returns the text of each code span of the exact change of the fast track,
-  // where writing-proposals (SKILL.md:287-288: "Write each changed file in a code span")
+  // where writing-proposals (SKILL.md:288-289: "Write each changed file in a code span")
   // puts each changed file.
   function changedFiles(change) {
     return codeSpans(change)
@@ -208,20 +228,83 @@ module.exports = (lib) => {
       { file: newest.name, ...found };
   }
 
+  // explorerPlaces returns the places of the fast track, which
+  // writing-proposals (SKILL.md:275: "refuses the fast track with a changed file that no line")
+  // lists: the set of each file that a line under "Facts:" of a report of the code explorer
+  // under .reports/ of the artifact folder names, by placeKey. A report counts only when its
+  // report check passed on its text as it is now, as results.json records it; end --offline
+  // reads no results.json and takes each report. A later start of the code explorer, such as
+  // one with more destinations, keeps the places of an earlier one. A push reads no report, and
+  // with no such report it returns null: the check then skips the places.
+  function explorerPlaces(context) {
+    if (context.mode !== 'check') return null;
+    const dir = path.join(context.root, '.reports');
+    const names = (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
+      .filter((name) => (REPORT_FILE.exec(name) || [])[1] === EXPLORER);
+    const checked = context.offline ? [] : results(context.root)
+      .filter((one) => one.agent === EXPLORER);
+    let places = null;
+    for (const name of names) {
+      const text = readFile(path.join(dir, name), name);
+      const entry = checked.findLast((one) => one.file === name);
+      if (context.offline || (entry && entry.passed && entry.sha256 === sha256(text))) {
+        places = new Set([...places || [], ...factPlaces(text)]);
+      }
+    }
+    return places;
+  }
+
+  // factPlaces returns the key of each file that a line under "Facts:" of a report of the code
+  // explorer names, as exploring-code writes a fact: "- <path>:<line>: <fact>", where a file of
+  // a destination is "<id>: <path>" and a file of a further repository is under
+  // .qory/repositories/<name>/. Backticks around the path are read as none. The list ends at
+  // the first line that is no item and not indented.
+  function factPlaces(text) {
+    const out = new Set();
+    let inFacts = false;
+    for (const line of text.replace(/\r\n?/g, '\n').split('\n')) {
+      if (/^Facts:\s*$/.test(line)) {
+        inFacts = true;
+        continue;
+      }
+      if (!inFacts || !line.trim()) continue;
+      if (!/^\s*[-*] /.test(line)) {
+        if (!/^\s/.test(line)) inFacts = false;
+        continue;
+      }
+      const item = line.replace(/^\s*[-*] +/, '').replace(/`/g, '');
+      const found = /^(?:([A-Za-z0-9][\w.-]*): )?(\S+?):(?:\d|\s)/.exec(item);
+      if (found) out.add(placeKey(found[1], found[2]));
+    }
+    return out;
+  }
+
+  // placeKey returns the key of a file in a place of a repository: "<container>: <path>", or
+  // the path alone for a file of the target, with the path as plainRef reads it. A path under
+  // .qory/repositories/<name>/ is the file <path> of the container <name>.
+  function placeKey(container, ref) {
+    const further = !container && /^\.qory\/repositories\/([^/]+)\/(.+)$/
+      .exec(plainRef(ref));
+    if (further) return `${further[1]}: ${plainRef(further[2])}`;
+    return container ? `${container}: ${plainRef(ref)}` : plainRef(ref);
+  }
+
   // sourceItems returns the pages and files under the first ## Sources heading of a proposal:
-  // the text of each line that sourceLines reads as the first line of a top item. A later line
-  // of an item, a nested item included, a line in a code block and a break such as * * * list no
-  // source.
+  // the text of each line that sourceLines reads as the first line of a top item, mapped to
+  // whether the item is a Markdown link, whose address is the text. A later line of an item, a
+  // nested item included, a line in a code block and a break such as * * * list no source.
   function sourceItems(text) {
     const [part = []] = sourceLines(lines(text));
-    const out = new Set();
+    const out = new Map();
     for (const line of part) {
       if (line.kind !== 'item') continue;
       const item = untab(line.text).replace(/^ *[-*+]/, '').trim();
       if (!item) continue;
       INLINE.lastIndex = 0;
       const link = INLINE.exec(item);
-      out.add(link && !link[1] ? link[4] : item.replace(/`/g, '').trim());
+      const linked = Boolean(link && !link[1]);
+      const key = linked ? link[4] : item.replace(/`/g, '').trim();
+      out.set(key, out.get(key) || linked);
     }
     return out;
   }
@@ -299,12 +382,16 @@ module.exports = (lib) => {
   // sourceForm checks that each ## Sources section of a proposal has only blank lines and list
   // items, or only the line NO_SOURCE, as sourceLines reads them:
   // writing-proposals (SKILL.md:394-397: "write only this line under the heading") states it.
+  // A section with only blank lines has neither.
   function sourceForm(run, list) {
     for (const part of sourceLines(list)) {
       const wrong = part.find((line) => line.kind === 'wrong');
       if (wrong) {
         run.find(`Write ## Sources of proposal.md as "- " items, or only "${NO_SOURCE}".\nLine ` +
           `${wrong.number} is ${quote(wrong.text)}.`);
+      } else if (part.every((line) => line.kind === 'blank')) {
+        run.find(`Write ## Sources of proposal.md as "- " items, or only "${NO_SOURCE}".\n` +
+          '## Sources has no line.');
       }
     }
   }
@@ -559,6 +646,11 @@ module.exports = (lib) => {
       const set = run.context.extensions()['software-factory'] !== undefined;
       run.tell(`Extensions: ${set ? JSON.stringify(changes) : 'none'}`);
     }
+    // A file that checkFiles refused, by its name or its size, has its own finding.
+    if (files.size > MAX_FILES) {
+      run.find(`Give the proposal at most ${MAX_FILES} files: it has ${files.size}.\nThey are ` +
+        'proposal.md, sources.json, targets.json and the wireframes.');
+    }
     const md = files.get('proposal.md');
     if (!md) {
       run.find('Add proposal.md to the files: a proposal version has exactly one.');
@@ -605,12 +697,14 @@ module.exports = (lib) => {
     const data = json === undefined ? { sources: [] } : parseJson(json, 'sources.json', 'sources');
     const entries = new Set();
     const fileEntries = new Map();
+    const pages = new Set();
     data.sources.forEach((entry, place) => {
       const where = `source ${place + 1}`;
       if (!isObject(entry)) {
         run.find(`Write ${where} of sources.json as an object: it is ${jsonKind(entry)}.`);
         return;
       }
+      sourceMembers(run, where, entry);
       for (const [key, value] of Object.entries(entry)) {
         if (typeof value === 'string') {
           characters(run, 'sources.json', `${key} of ${where}`, value, { oneLine: true });
@@ -623,6 +717,7 @@ module.exports = (lib) => {
           run.find(`Fix the ref of ${where} in sources.json: ${why}.\nThe ref is ${quote(ref)}.`);
         }
         entries.add(ref);
+        pages.add(ref);
       } else if (entry.kind === 'file') {
         paths(run, 'sources.json', `ref of ${where}`, ref);
         if (ref.replace(/\\/g, '/').split('/').includes('..')) {
@@ -632,11 +727,12 @@ module.exports = (lib) => {
         const item = typeof entry.container === 'string' ? `${entry.container}: ${ref}` : ref;
         unlistedContainer(run, where, entry.container);
         entries.add(item);
-        fileEntries.set(item, ref);
+        fileEntries.set(item, { ref, container: typeof entry.container === 'string' ?
+          entry.container : null });
       }
     });
     const listed = sourceItems(md);
-    for (const item of listed) {
+    for (const item of listed.keys()) {
       if (!entries.has(item)) {
         run.find(`Add ${quote(brief(item, 28))} to sources.json, or remove it from ## Sources ` +
           `of proposal.md.\nThe item is ${quote(item)}.`);
@@ -646,6 +742,14 @@ module.exports = (lib) => {
       if (!listed.has(item)) {
         run.find(`List ${quote(brief(item, 28))} under ## Sources of proposal.md, or remove it ` +
           `from sources.json.\nThe item is ${quote(item)}.`);
+      }
+    }
+    // writing-proposals (SKILL.md:382: "a Markdown link on words that describe the page"): an
+    // item of a page that is its bare address.
+    for (const ref of pages) {
+      if (listed.get(ref) === false) {
+        run.find('Write each page under ## Sources of proposal.md as a link on words that ' +
+          `describe it.\nThe item is the bare address ${quote(ref)}.`);
       }
     }
     if (fast) fastTrack(run, fast, fileEntries);
@@ -734,6 +838,36 @@ module.exports = (lib) => {
     }
   }
 
+  // sourceMembers checks the members of entry, the source where of sources.json, against
+  // SOURCE_MEMBERS: no other member, each a text of 1 to its most characters, counted as
+  // Unicode characters, kind, ref and why present, and the form of kind. characters checks
+  // that each text is on one line.
+  function sourceMembers(run, where, entry) {
+    const names = [...SOURCE_MEMBERS.keys()].join(', ');
+    for (const key of Object.keys(entry).filter((one) => !SOURCE_MEMBERS.has(one))) {
+      run.find(`Remove the member ${quote(brief(key, 24))} from ${where} of sources.json.\n` +
+        `A source has only ${names.replace(/, (?=[^,]*$)/, ' and ')}.`);
+    }
+    for (const [key, most] of SOURCE_MEMBERS) {
+      const value = entry[key];
+      if (value === undefined && !REQUIRED_MEMBERS.includes(key)) continue;
+      if (typeof value !== 'string') {
+        run.find(`Write the ${key} of ${where} in sources.json as a text of 1 to ${most} ` +
+          `characters: it is ${jsonKind(value)}.`);
+        continue;
+      }
+      const size = [...value].length;
+      if (size < 1 || size > most) {
+        run.find(`Write the ${key} of ${where} in sources.json in 1 to ${most} characters: it ` +
+          `has ${size}.`);
+      } else if (key === 'kind' && !SOURCE_KIND.test(value)) {
+        run.find(`Write the kind of ${where} in sources.json as a lower-case word, such as ` +
+          'file.\nA kind starts with a letter, then letters, digits and hyphens. It is ' +
+          `${quote(brief(value, 40))}.`);
+      }
+    }
+  }
+
   // unlistedContainer finds a container that starts with tg_ and that the inputs do not
   // list, as checking-proposals (SKILL.md:41-42: "A `container` that starts with `tg_`")
   // lists. With no inputs, or with the inputs of a run with no store, such as a person's run
@@ -753,23 +887,31 @@ module.exports = (lib) => {
   // fastTrack checks that the exact change of the fast track has each changed file in a code
   // span, that sources.json lists each such file as a `file` entry, that no ref of a changed
   // file has a character of a glob, that no changed file is or may be a folder, as folderRef
-  // reads its ref, that no changed file matches a pattern of a sensitive area, and that the
-  // newest review read exactly this ## Track and found nothing wrong with it, as
-  // checking-proposals (SKILL.md:215: "refuses the fast track unless") lists. fileEntries
+  // reads its ref, that no changed file matches a pattern of a sensitive area, that a line
+  // under "Facts:" of the newest report of the code explorer names each changed file, as
+  // explorerPlaces reads them, and that the newest review read exactly this ## Track and found
+  // nothing wrong with it, as
+  // checking-proposals (SKILL.md:208: "refuses the fast track unless") lists. fileEntries
   // maps each file of sources.json, as ## Sources lists it, to its ref, the path from the root
-  // of its repository, which the patterns match.
+  // of its repository, which the patterns match, and its container.
   function fastTrack(run, fast, fileEntries) {
     const files = changedFiles(fast.change);
     if (!files.length) {
       run.find('Write each changed file in a code span in the change under ## Track of ' +
         'proposal.md.');
     }
+    const explored = explorerPlaces(run.context);
     for (const file of files) {
-      if (!fileEntries.has(file)) {
+      const entry = fileEntries.get(file);
+      if (!entry) {
         run.find('List each changed file in sources.json and ## Sources, or remove it from ' +
           `## Track.\n${quote(file)} is no file of sources.json.`);
+      } else if (explored && !explored.has(placeKey(entry.container, entry.ref))) {
+        run.find('Write "Standard track." in proposal.md: a changed file is in no fact of the ' +
+          `code explorer.\n${quote(file)} is in no line under "Facts:" of a report of the code ` +
+          'explorer in .reports/.');
       }
-      const ref = fileEntries.get(file) ?? file;
+      const ref = entry ? entry.ref : file;
       if (/[*?{}[\]]/.test(ref)) {
         run.find('List each changed file by its exact path under ## Track of proposal.md.\n' +
           `${quote(ref)} has *, ?, {, }, [ or ].`);

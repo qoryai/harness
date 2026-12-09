@@ -485,7 +485,7 @@ module.exports = (lib) => {
   const TRACK_STEP = 'small-change';
 
   return {
-    TRACK_LISTS: MODULE, TRACK_STEP, areaForm, areaOf, folderRef, globRegExp, trackLists, trackLine,
-    trackHead, trackFix, trackId, trackName,
+    TRACK_LISTS: MODULE, TRACK_STEP, areaForm, areaOf, folderRef, globRegExp, plainRef, trackLists,
+    trackLine, trackHead, trackFix, trackId, trackName,
   };
 };
