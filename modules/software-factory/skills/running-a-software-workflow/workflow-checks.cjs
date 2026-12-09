@@ -307,12 +307,13 @@ function workflowChecks(core) {
     }],
     // The rules of the lists of a report, which the report check runs with the artifact folder:
     // the list "Version note:" of the scenario writer, the split item of the list "What only a
-    // person can settle" of the spec writer, and the list "Review comments" of each writer of
-    // COMMENT_WRITERS.
+    // person can settle" of the spec writer, the list "Review comments" of each writer of
+    // COMMENT_WRITERS, and the list "Left out:" of the feedback triager.
     lists: [
       scenarios.noteRule,
       spec.splitRule,
       ...COMMENT_WRITERS.map((writer) => commentRule(lib, writer)),
+      feedback.leftOutRule,
     ],
     ids: IDS,
     // The readers of the items of a type, which the check of an about of a question reads:

@@ -5807,6 +5807,38 @@ test('report: with more than 7 criteria, the spec writer lists the split item', 
   passes(check(WRITER_REPORT));
 });
 
+test('report: the triager lists each new source with no point under "Left out:", and no other', () => {
+  const source = (id, text) => ({ kind: 'note', id, at: '2026-11-25T09:00:00Z', by: 'Sam Example',
+    text });
+  const point = (id, from) => ({ id, source: from, quote: 'Show the total.', sort: 'fix',
+    change: 'Show the total.' });
+  // Version 1 has gd_old, with no point. The draft adds gd_1, which p2 cites, and gd_2, a
+  // thank-you with no point.
+  const root = fixture();
+  const old = { sources: [source('gd_old', 'Thank you.')], points: [] };
+  version(root, 'feedback', 1, 'feedback.json', old);
+  write(root, 'feedback.json', { sources: [...old.sources, source('gd_1', 'Show the total.'),
+    source('gd_2', 'Thanks.')], points: [point('p2', 'gd_1')] });
+  const triager = (...left) => ['What you read:', '- inputs.json', '', 'Files:',
+    '- feedback.json', '', 'Points:', '- fix: 1', '', 'What only a person can settle:', '- none',
+    '', 'Decided:', '- none', '', 'Left out:',
+    ...(left.length ? left.map((id) => `- ${id}: it asks for nothing`) : ['- none']), '', 'done',
+    ''].join('\n');
+  const check = (text) => reportIn(root, 'feedback-triager', `feedback-triager-${++folders}.md`,
+    text);
+  passes(check(triager('gd_2')));
+  // A new source with no point that the list drops.
+  fails(check(triager()), /^Add source gd_2 to "Left out:", with why it has no point\. feedback\.json has the new source gd_2, and no point cites it\.$/);
+  // An item that a point cites.
+  fails(check(triager('gd_2', 'gd_1')), /^Remove gd_1 from "Left out:": point p2 cites it\. "Left out:" names only the new sources that no point cites\.$/);
+  // An item that is no new source: an old source, and no source at all.
+  fails(check(triager('gd_2', 'gd_old')), /^Remove gd_old from "Left out:": it is no new source of feedback\.json\./);
+  fails(check(triager('gd_2', 'gd_9')), /^Remove gd_9 from "Left out:": it is no new source of feedback\.json\./);
+  // With no draft, the list is not checked.
+  fs.rmSync(path.join(root, 'feedback.json'));
+  passes(check(triager()));
+});
+
 test('report: a file outside the reports folder exits 3', () => {
   const root = fixture();
   const result = call({ cwd: tmp, artifacts: [root] }, ['report', 'spec-writer', path.join(root, 'spec.md')]);

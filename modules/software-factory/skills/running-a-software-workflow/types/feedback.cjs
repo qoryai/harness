@@ -374,8 +374,61 @@ module.exports = (lib) => {
     },
   };
 
+  // leftOutRule is the rule of the list "Left out:" of the triager's report, which the report
+  // check runs with root, the artifact folder. A new source is a source of the draft
+  // feedback.json that the newest version lacks. Each new source that no point cites is an
+  // item, whose id is the text before its first colon, and each item is such a source:
+  // sorting-feedback (SKILL.md:51-53: "gets no point: list it under"). Whether a source asks for
+  // nothing stays with the triager. The rule checks nothing without root, the list or the
+  // draft, or when it cannot read the draft or the newest version.
+  const leftOutRule = {
+    agent: 'feedback-triager',
+    heading: 'Left out:',
+    check(items, root) {
+      if (!root || items === null || !lib.lexists(path.join(root, FILE))) return [];
+      let data;
+      let before;
+      try {
+        const context = new lib.Context(root, 'check', null);
+        data = readableFeedback(context);
+        before = storedFeedback(context);
+      } catch (error) {
+        if (error instanceof lib.Missing || error.code) return [];
+        throw error;
+      }
+      if (!data) return [];
+      const stored = new Set(before.sources.map((source) => source.id));
+      const fresh = new Set(data.sources.map((source) => source.id)
+        .filter((id) => !stored.has(id)));
+      const cites = new Map();
+      for (const point of data.points) {
+        if (!cites.has(point.source)) cites.set(point.source, point.id);
+      }
+      const named = items.filter((item) => !/^none\b/.test(item))
+        .map((item) => item.split(':')[0].replace(/`/g, '').trim());
+      const findings = [];
+      for (const id of fresh) {
+        if (!cites.has(id) && !named.includes(id)) {
+          findings.push(`Add source ${id} to "Left out:", with why it has no point.\n${FILE} ` +
+            `has the new source ${id}, and no point cites it.`);
+        }
+      }
+      for (const id of new Set(named)) {
+        if (!fresh.has(id)) {
+          findings.push(`Remove ${id} from "Left out:": it is no new source of ${FILE}.\n` +
+            '"Left out:" names only the new sources that no point cites.');
+        } else if (cites.has(id)) {
+          findings.push(`Remove ${id} from "Left out:": point ${cites.get(id)} cites it.\n` +
+            '"Left out:" names only the new sources that no point cites.');
+        }
+      }
+      return findings;
+    },
+  };
+
   return {
     items,
+    leftOutRule,
     type: {
       type: 'feedback',
       main: FILE,
