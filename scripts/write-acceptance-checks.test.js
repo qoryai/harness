@@ -1267,6 +1267,14 @@ test('a lock pushed through a node call refuses the next write to a locked file'
   assert.ok(pulls() > before);
   const after = write();
   assert.ok(after && after.startsWith(lockedStart), after);
+  // index.json lists the SHA-256 of the criteria file, as qory's store does.
+  const storeIndex = path.join(w.store, 'index.json');
+  const listed = JSON.parse(fs.readFileSync(storeIndex, 'utf8'));
+  const bytes = fs.readFileSync(path.join(w.store, 'acceptance-criteria', 'main', 'v1',
+    'acceptance-criteria.json'));
+  listed.artifacts[0].versions[0].files = [{ filename: 'acceptance-criteria.json',
+    sha256: crypto.createHash('sha256').update(bytes).digest('hex') }];
+  fs.writeFileSync(storeIndex, JSON.stringify(listed));
   // changes and run locked bind the build, so they pull the lock, past the cache.
   const kept = pulls();
   const changes = call('changes');
@@ -1277,8 +1285,29 @@ test('a lock pushed through a node call refuses the next write to a locked file'
     'acceptance-criteria')).length;
   const pulled = criteriaPulls();
   assert.ok(pulled > 0);
-  assert.equal(call('changes').status, 0);
+  const first = call('changes');
+  assert.equal(first.status, 0);
   assert.deepEqual([criteriaPulls(), pulls()], [pulled, kept + 2]);
+  // A kept folder whose file an agent's process changed, or a forged folder, counts for
+  // nothing: changes pulls the version again, and its result stays.
+  const name = 'pull/acceptance-criteria/v1';
+  const keptFolder = JSON.parse(fs.readFileSync(file, 'utf8')).entries[name].value;
+  const criteriaOf = (folder) => path.join(folder, 'acceptance-criteria', 'main', 'v1',
+    'acceptance-criteria.json');
+  fs.appendFileSync(criteriaOf(keptFolder), '\n');
+  const edited = call('changes');
+  assert.deepEqual([edited.status, edited.lines], [0, first.lines]);
+  assert.equal(criteriaPulls(), pulled + 1);
+  const fake = path.join(w.repo, '..', `forged-${path.basename(w.repo)}`);
+  fs.mkdirSync(path.dirname(criteriaOf(fake)), { recursive: true });
+  fs.writeFileSync(criteriaOf(fake), '{}\n');
+  fs.copyFileSync(path.join(keptFolder, 'index.json'), path.join(fake, 'index.json'));
+  const forgedCache = JSON.parse(fs.readFileSync(file, 'utf8'));
+  forgedCache.entries[name].value = fake;
+  fs.writeFileSync(file, JSON.stringify(forgedCache));
+  const faked = call('changes');
+  assert.deepEqual([faked.status, faked.lines], [0, first.lines]);
+  assert.equal(criteriaPulls(), pulled + 2);
   // A cache that a process of the agent forged, with the hash of a changed locked file, turns
   // no run locked green: run locked pulls the lock, and writes it to the cache.
   const changed = `${CHECK_1}// changed\n`;
