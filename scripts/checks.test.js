@@ -12194,8 +12194,8 @@ test('The end: the result on the Run page claims only what the records show', ()
     'on the Run page, whichever case of this skill ends the run.'));
   assert.ok(end.includes('State only what the output of your commands and the agents\' ' +
     'reports show: count no file and name no cause that they do not show.'));
-  assert.ok(end.includes('such as the version of a verdict, or the name or state of a step in ' +
-    'a record of the run.'));
+  assert.ok(end.includes('such as the version of a verdict, or the name or state of a step as ' +
+    'a record of the run lists it: name a step in plain words, as "Points" lists.'));
   assert.ok(end.includes('Write no claim about what people or a later round will do.'));
 });
 
