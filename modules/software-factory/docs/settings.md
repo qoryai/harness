@@ -22,9 +22,9 @@ for its report (`modules/core/skills/running-a-workflow/SKILL.md:34`).
   (`modules/core/hooks/tool-guard.cjs:4-6`).
 - Other runtimes have no such setting, so the rule in the skill stays.
 - Tests: rule 6 of `scripts/check.sh` checks the key in the settings file
-  (`rule_background`, `scripts/check.sh:961-970`) and in the compose report
-  (`rule_launch_env`, `scripts/check.sh:972-985`). The cases are at
-  `scripts/check.sh:2486-2508`.
+  (`rule_background`, `scripts/check.sh:1020-1027`) and in the compose report
+  (`rule_launch_env`, `scripts/check.sh:1032-1043`). The cases are at
+  `scripts/check.sh:2564-2590`.
 
 ## Files with secrets
 
@@ -66,7 +66,7 @@ states that an Edit rule covers Write and that a deny wins over an allow
   under `mockup-pages/`, and the script still ran.
 - The deny under `mockup-render/` has the same form, and that test did not run it.
 
-Tests: rule 2 of `scripts/check.sh` (`rule_designer`, `scripts/check.sh:372-405`) checks the
+Tests: rule 2 of `scripts/check.sh` (`rule_designer`, `scripts/check.sh:426-454`) checks the
 Bash exception of `designer`, the two allow rules, that no other Bash rule is in either
 settings file except the versions and checks scripts of `core`, and the two deny rules. The
-cases are at `scripts/check.sh:1987-2041`.
+cases are at `scripts/check.sh:2067-2122`.

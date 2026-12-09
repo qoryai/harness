@@ -17,7 +17,7 @@ with `./` is relative to the current folder
 ## Commands that the guard denies by design
 
 - A command with `$`, a backtick or `eval`, and also a `.r` at the start of a path part, is
-  denied (`hooks/reports-guard.cjs:363-366`). This rule also denies an ordinary command,
+  denied (`hooks/reports-guard.cjs:364-368`). This rule also denies an ordinary command,
   such as `ls $HOME/.rustup`.
 - The shell rule for `.env` denies a command with the word `.env` as text, such as a
   message in an `echo`, on all five runtimes, as the rule for `.reports/` does. It also
@@ -34,7 +34,7 @@ with `./` is relative to the current folder
 
 `fs.globSync` matches a path part with a regular expression that takes time in the power of
 the number of `*` in it, for each name of each folder that it scans
-(`hooks/reports-guard.cjs:642-649`). On one name of 254 characters (`a` and then `!`):
+(`hooks/reports-guard.cjs:644-651`). On one name of 254 characters (`a` and then `!`):
 
 | Glob | `*` | Time |
 |---|---|---|
@@ -62,7 +62,7 @@ Other measurements behind the limits:
 - `ls \*\*\*\*\*\*\*\*\*\*` (10 times a backslash and a star) walked the whole disk and
   never returned, because `fs.globSync` reads a backslash as a path separator. 76 of the
   patterns of 6 characters made of `\ { } , * a` do the same. So a glob with a backslash and
-  a `*`, `?` or `[` is denied (`hooks/reports-guard.cjs:1301-1304`).
+  a `*`, `?` or `[` is denied (`hooks/reports-guard.cjs:1304-1307`).
 - A word with a backslash and none of `*`, `?` and `[` passes. `a\b` is a file name, and
   `echo a\{b,c}` and `ls {x,y}\` are words of braces only, which never reach
   `fs.globSync`, so the rules for `.reports` decide them. bash reads `\{` as text, so
@@ -83,11 +83,11 @@ Other measurements behind the limits:
   10 s before the children shared one deadline; the guard denies them in 2.5 s.
 - 14,000 arguments of 4,096 brace words each, with a deny argument last, took more than
   10 s before the guard denied each call from 8 s after the start of the hook process
-  (`hooks/reports-guard.cjs:1546-1549`).
+  (`hooks/reports-guard.cjs:1548-1551`).
 - A call of 80 MB on Cursor, and a field of 40 MB before a `.reports` write on Copilot CLI,
   ran past the 10 s of the hook, although the guard read the 8 s clock before the call. So
   the guard adds up the length of the text before it reads any text, and denies a call past
-  8 MiB (`hooks/reports-guard.cjs:1550-1553`).
+  8 MiB (`hooks/reports-guard.cjs:1552-1555`).
 - The child process that runs `fs.globSync` costs 37 to 40 ms to start at load 41. `ls *.ts`
   takes 40 ms with the child and under 1 ms without it. `a*b*c`, `*.txt` and `*` in a folder
   of 50,000 names take 177, 209 and 196 ms with it, and 140, 134 and 148 ms without it. The
@@ -99,7 +99,7 @@ Other measurements behind the limits:
   which reach the wrappers with them through a copy of the hooks that the check patches.
 - `/dev/zero` as the first word of a command made the hook grow to 44.8 GB, and a FIFO would
   block it. So the guard reads that word as a file only when it is a regular file of the
-  size of `checks.cjs` (`hooks/reports-guard.cjs:448-452`).
+  size of `checks.cjs` (`hooks/reports-guard.cjs:450-458`).
 
 ## When a hook fails
 
@@ -113,6 +113,6 @@ The documentation of each runtime says this about a hook that fails:
   preToolUse hook (hook errored)".
 
 So each adapter of Gemini CLI, Cursor and Copilot CLI calls `safeDecide`
-(`hooks/reports-guard.cjs:1543-1545`). When `decide` throws, the adapter prints the deny of
+(`hooks/reports-guard.cjs:1545-1547`). When `decide` throws, the adapter prints the deny of
 its runtime and exits with the code that blocks there: 2 on Cursor. The adapter cannot catch
 a crash outside `decide`, such as running out of memory or an error before `safeDecide`.

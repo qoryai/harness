@@ -55,4 +55,4 @@ may be unable to start another. From the documentation of each runtime, untested
 - OpenCode: a subagent starts another only with a `task` permission.
 - Claude Code: a subagent starts another only when its `tools` key lists `Agent`. No agent
   of this harness does: rule 2 of `scripts/check.sh` fails on an agent that lists `Agent`
-  (`scripts/check.sh:302-337`).
+  (`scripts/check.sh:380-384`).
