@@ -228,10 +228,11 @@ the sentences and words of the summary, the words of the background, the sentenc
 of the recommendation, the rows and columns of the table of alternatives, the words of each
 part, the rows and cells of each table, and the 450 words with the reasons of the decided
 questions. It checks the reply phrases of rule 21 of `simple-communication` in each file, at
-most 3 points per part, that each image is a wireframe of the version, and each link. It
-checks that `## Sources` has only list items or only the line "No public page and no file.",
-that `## Sources` and `sources.json` list the same pages and files, that each page there is
-a link, and that no `file` ref has a `..` part. In `sources.json`, it checks the members of
+most 3 points per part, at most 1 picture per part at its start or under its line
+`Destination:`, that each image is a wireframe of the version, and each link. It checks that
+`## Sources` has only list items or only the line "No public page and no file.", that
+`## Sources` and `sources.json` list the same pages and files, that each page there is a
+link, and that no `file` ref has a `..` part. In `sources.json`, it checks the members of
 each entry and their lengths. It checks the characters of each file, `.qory/repositories`,
 `/tmp/qory-destinations` and each path of the machine the run is on. In `targets.json`, it
 checks the form, the count, each id against `destinations` and each `why`, and that each

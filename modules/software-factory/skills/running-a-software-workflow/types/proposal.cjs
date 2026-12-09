@@ -11,8 +11,8 @@ module.exports = (lib) => {
     DESTINATION_ID,
     factoryExtensions,
     firstFilled, folderRef, headingLevel, headings, INLINE, isObject, isRow, jsonKind,
-    lines, markdownText, Missing, parseJson, paths, personRun, plainRef, plural, points, quote,
-    readFile,
+    lines, markdownText, Missing, parseJson, paths, personRun, pictures, plainRef, plural, points,
+    quote, readFile,
     REPORT_FILE, results, same, sections, sentences, sha256, short, table, topSections,
     TRACK_LISTS, trackHead, trackLine, trackLists, trackName, trackRecordOf, words,
   } = lib;
@@ -683,6 +683,11 @@ module.exports = (lib) => {
     // artifact-text (SKILL.md:36-37: "The one exception is a file of the same artifact version")
     // allows that one exception.
     const images = (addr) => WIREFRAME.test(addr) && files.has(addr);
+    // writing-proposals (SKILL.md:417-420: "Then the part goes on with its picture"): the picture
+    // comes right under the line Destination: of a part that has one. A part with a single
+    // change has its sentence in place of a picture.
+    pictures(run, 'proposal.md', list, 'Proposed solution',
+      { images, opening: (text) => text.startsWith('Destination:') });
     markdownText(run, 'proposal.md', md, { images });
     for (const [name, text] of files) {
       if (name.endsWith('.svg')) characters(run, name, null, text);

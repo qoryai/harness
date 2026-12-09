@@ -1731,6 +1731,17 @@ test('spec: each version in ### Versions is one number, and a waiting After has 
     /^Write the After of "Date from.*" in spec\.md as "Waits for the answer on <the point>\." /);
 });
 
+test('spec: no rule has the id of an item with no words in quotes beside it', () => {
+  const rule = 'Support hours in the reply';
+  fails(push(fixture(['spec.md', `| ${rule} |`, `| ${rule} of ac-2 |`]), 'spec'),
+    /^Remove the id ac-2 from the rule ".*" of spec\.md\. A member reads the rule: write in words what the id stands for\. The whole rule is "Support hours in the reply of ac-2"\.$/);
+  fails(push(fixture(['spec.md', 'Waits for the answer on the start date.',
+    'Waits for the answer on q3.']), 'spec'), /^Remove the id q3 from the rule ".*" of spec\.md\. .* The whole rule is "Date from which the reply lists the new hours"\.$/);
+  passes(push(fixture(['spec.md', `| ${rule} |`,
+    `| ${rule} of ac-2, "The reply lists the hours" |`]), 'spec'));
+  passes(push(fixture(['spec.md', `| ${rule} |`, `| ${rule} in UTF-8 and Q4 |`]), 'spec'));
+});
+
 test('spec: ## Sources has no link to the work item or the ticket of the inputs', () => {
   const listed = (addr) => fixture(['spec.md', 'No public page and no file.', `- [The page](${addr})`]);
   fails(checkSpec(listed(TICKET_URL), specInputs()),
@@ -3178,11 +3189,12 @@ test('words: a proposal counts its tables, its whole background, its code and it
 });
 
 test('words: a Mermaid block, a wireframe link and ## Sources count no word', () => {
-  const pictures = `### Pictures\n\n![${many(300)}](delayed-order-reply.svg)\n\n` +
+  // A part has at most one picture, so each picture has its part.
+  const pictures = `### Pictures\n\n![${many(300)}](delayed-order-reply.svg)\n\n### Flow\n\n` +
     `\`\`\`mermaid\nflowchart LR\n  A[${many(300)}] --> B[Done]\n\`\`\`\n\n- One point.\n\n`;
   const base = total(push(fixture(beforeSources(parts(5))), 'proposal'));
-  // The heading and the point of the part count: 1 and 2 words.
-  assert.equal(total(push(fixture(beforeSources(parts(5) + pictures)), 'proposal')), base + 3);
+  // The headings and the point of the parts count: 1, 1 and 2 words.
+  assert.equal(total(push(fixture(beforeSources(parts(5) + pictures)), 'proposal')), base + 4);
   passes(push(fixture(beforeSources(parts(2) + pictures)), 'proposal'));
 });
 
@@ -3522,6 +3534,39 @@ test('at most 3 points per part', () => {
   const proposal = fixture(['proposal.md', '- If the answer is to send nothing more',
     '- One.\n- Two.\n- Three.\n- If the answer is to send nothing more']);
   fails(push(proposal, 'proposal'), /^Cut the part "Customers who got the old hours" of proposal.md to 3 points\. The part "Customers who got the old hours" has 4\.$/);
+});
+
+test('at most 1 picture per part, at the start of the part', () => {
+  const diagram = '```mermaid\nflowchart LR\n  A[Reply] --> B[Customer]\n```';
+  const image = '![The saved reply for delayed orders, today and after the change](delayed-order-reply.svg)';
+  const two = fixture(['proposal.md', image, `${image}\n\n${diagram}`]);
+  fails(push(two, 'proposal'), /^Cut the part "Saved reply for delayed orders" of proposal\.md to 1 picture\. The part "Saved reply for delayed orders" has 2, at lines \d+ and \d+\.$/);
+  const late = fixture(['proposal.md', '### Customers who got the old hours\n\n',
+    '### Customers who got the old hours\n\nEach customer gets one corrected reply.\n\n']);
+  fails(push(late, 'proposal'), /^Put the picture at line \d+ of proposal\.md at the start of its part\. The part "Customers who got the old hours" starts with "Each customer gets one corrected reply\."\.$/);
+  // The line Destination: stays above the picture, and a code block or a table of other
+  // columns after the picture is no second picture.
+  const inputs = destinationsInputs(2);
+  const root = targeted();
+  passes(checkTargets(root, inputs));
+  const text = fs.readFileSync(path.join(root, 'proposal.md'), 'utf8');
+  write(root, 'proposal.md', text.replace(`${image}\n`, `${image}\n\n| Reply | Sent |\n|---|---|\n` +
+    '| Delayed order | Daily |\n\n```text\nSupport hours: 8:00 to 20:00\n```\n'));
+  passes(checkTargets(root, inputs));
+  write(root, 'proposal.md', text.replace(`${image}\n`, `The reply changes.\n\n${image}\n`));
+  fails(checkTargets(root, inputs), /^Put the picture at line \d+ of proposal\.md at the start of its part\. The part "Saved reply for delayed orders" starts with "The reply changes\."\. Keep the line "Destination: `tg_\w+`" above the picture\.$/);
+  // A spec counts its tables with the columns Today and After; the table that opens a part has
+  // its own finding.
+  const table = '| Rule | Today | After |\n|---|---|---|\n| 25 December | Not stated | Support is closed |';
+  const spec = push(fixture(['spec.md', `${table}\n`, `${table}\n\n${table}\n`]), 'spec');
+  fails(spec, /^Cut the part "25 December" of spec\.md to 1 picture\. The part "25 December" has 2, at lines \d+ and \d+\.$/);
+  const opened = push(fixture(['spec.md', `### 25 December\n\n${table}`,
+    `### 25 December\n\nThe day changes.\n\n${table}`]), 'spec');
+  assert.ok(!opened.out.includes('Put the picture'), opened.out);
+  // A Mermaid block in a spec has its own finding, and is no second picture.
+  const drawn = push(fixture(['spec.md', `${table}\n`, `${table}\n\n${diagram}\n`]), 'spec');
+  fails(drawn, /^Remove the Mermaid block from the part "25 December" of spec\.md\. /);
+  assert.ok(!drawn.out.includes('to 1 picture'), drawn.out);
 });
 
 test('criteria: one sentence of at most 25 words', () => {

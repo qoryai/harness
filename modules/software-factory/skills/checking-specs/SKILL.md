@@ -65,26 +65,30 @@ not a word of the system that runs you. `declines.md` is no part of a version.
 The run gives the writer each line of its checks script, so a break of a rule that the
 script checks is no finding of a review, as `reviewing-drafts` lists. In `spec.md`, the
 script checks the four sections in order, at least one part under `## Changes`, the table
-with the columns "Rule", "Today" and "After" that opens each part, the summary of 1 to 3
-sentences, the limit of 450 words, and at most 3 points per part. It checks that the first
-sentence of the background is "This spec follows the ticket." or links to `work_item.url`
-when the inputs have one, and that no part has a Mermaid block. It checks that a part with
-the point `Mockup screen: <screen id>` has it as its first point, that no version today or
-after in a `### Versions` part is a range, such as ^4.2 or "the newest release", and that
-each "After" that starts "Waits for the answer" is "Waits for the answer on <the point>.".
-It checks that `## Sources` has no link to `work_item.url` or `ticket.url` of the inputs.
-In `acceptance-criteria.json`, it checks the members against the schema of the type, each
-id as `ac-` and a number once, the summary of 1 to 3 sentences, each criterion that is not
-removed as one sentence of at most 25 words with the check `Demo: <title>` or `Tests`, and
-that the ids keep the newest version's ids and numbers. In both, it checks the characters,
-`.qory/repositories` and each path of the machine the run is on, and in `spec.md` each link
-and that it has no image, such as a wireframe. Judge the rest of the check list.
+with the columns "Rule", "Today" and "After" that opens each part, no second table with the
+columns "Today" and "After" in a part, the summary of 1 to 3 sentences, the limit of 450
+words, and at most 3 points per part. It checks that no rule of a part other than
+`### Versions` has an id of an item, such as `ac-3` or `q4`, with no words in quotes beside
+it. It checks that the first sentence of the background is "This spec follows the ticket."
+or links to `work_item.url` when the inputs have one, and that no part has a Mermaid block.
+It checks that a part with the point `Mockup screen: <screen id>` has it as its first point,
+that no version today or after in a `### Versions` part is a range, such as ^4.2 or "the
+newest release", and that each "After" that starts "Waits for the answer" is "Waits for the
+answer on <the point>.". It checks that `## Sources` has no link to `work_item.url` or
+`ticket.url` of the inputs. In `acceptance-criteria.json`, it checks the members against the
+schema of the type, each id as `ac-` and a number once, the summary of 1 to 3 sentences,
+each criterion that is not removed as one sentence of at most 25 words with the check
+`Demo: <title>` or `Tests`, and that the ids keep the newest version's ids and numbers. In
+both, it checks the characters, `.qory/repositories` and each path of the machine the run is
+on, and in `spec.md` each link and that it has no image, such as a wireframe. Judge the rest
+of the check list.
 
 - The background starts with one sentence that names the proposal version, or "This spec
   follows the ticket.", and adds only facts that the run found.
 - A part that changes a screen has `Mockup screen: <screen id>` as its first point.
-- No rule has an id, a file name, a field name, a technology or a plan, except a package,
-  its version and a setting that a move to newer versions changes.
+- No rule has an id that the script does not find, such as one beside its words in quotes, a
+  file name, a field name, a technology or a plan, except a package, its version and a
+  setting that a move to newer versions changes.
 - In a move to newer versions, a `### Versions` part has one row per package that moves,
   with its version today and after as numbers. `managing-dependencies` lists which packages
   move and the other findings of such a move.

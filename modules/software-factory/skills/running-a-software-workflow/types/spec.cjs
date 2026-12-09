@@ -12,9 +12,9 @@ const REVIEWER = 'spec-reviewer';
 
 module.exports = (lib) => {
   const {
-    INLINE, Missing, blank, characters, firstFilled, headings, idHistory, isObject, isPoint,
-    lines, markdownText, paths, plural, points, quote, readFile, same, sections, sentenceParts,
-    sentences, short: brief, summary, table, topSections, wordLimit, words,
+    INLINE, Missing, bareId, blank, characters, firstFilled, headings, idHistory, isObject,
+    isPoint, lines, markdownText, paths, pictures, plural, points, quote, readFile, same, sections,
+    sentenceParts, sentences, short: brief, summary, table, topSections, wordLimit, words,
   } = lib;
   const { agentOf } = require('../lib/roles.cjs')(lib);
 
@@ -52,7 +52,7 @@ module.exports = (lib) => {
     return { workItem: url('work_item'), ticket: url('ticket') };
   }
 
-  // checking-specs (SKILL.md:70-71: "This spec follows the ticket."): the first sentence of the
+  // checking-specs (SKILL.md:71-72: "This spec follows the ticket."): the first sentence of the
   // background is TICKET or links to the work item. With no work_item.url in the inputs it
   // checks nothing: whether the sentence names the right version is the reviewer's.
   function background(run, list, url) {
@@ -113,7 +113,7 @@ module.exports = (lib) => {
     }
   }
 
-  // checking-specs (SKILL.md:73-74: "Waits for the answer on <the point>."): an After that
+  // checking-specs (SKILL.md:76-77: "Waits for the answer on <the point>."): an After that
   // starts with WAITS, in any part. Whether a rule waits is the reviewer's.
   function waits(run, unit, found) {
     if (!found) return;
@@ -128,7 +128,24 @@ module.exports = (lib) => {
     }
   }
 
-  // checking-specs (SKILL.md:75: "no link to `work_item.url` or `ticket.url`"): ## Sources
+  // checking-specs (SKILL.md:71: "has an id of an item, such as `ac-3` or `q4`"): no id, such as
+  // ac-3 or q4, with no words in quotes beside it, in a cell of a rule. The rules of ### Versions
+  // are packages, which may look like an id. Other ids, file names and field names are the
+  // reviewer's.
+  function ruleIds(run, unit, found) {
+    if (!found || unit.title === 'Versions') return;
+    run.did('ids in rules');
+    for (const row of found.rows) {
+      const id = row.map((cell) => bareId(cell, { prefixes: lib.itemIds })).find(Boolean);
+      if (!id) continue;
+      const rule = row[0] || '';
+      run.find(`Remove the id ${brief(id, 24)} from the rule ${quote(brief(rule, 24))} of ` +
+        'spec.md.\nA member reads the rule: write in words what the id stands for.' +
+        (brief(rule, 24) === rule ? '' : `\nThe whole rule is ${quote(rule)}.`));
+    }
+  }
+
+  // checking-specs (SKILL.md:77-78: "no link to `work_item.url` or `ticket.url`"): ## Sources
   // links neither the work item nor the ticket. Whether a source fits is the reviewer's.
   function sources(run, list, urls) {
     const given = [['the work item', urls.workItem], ['the ticket', urls.ticket]]
@@ -177,6 +194,7 @@ module.exports = (lib) => {
         const ruled = found && same(found.header, RULE_COLUMNS) ? found : null;
         changePart(run, unit, ruled);
         waits(run, unit, ruled);
+        ruleIds(run, unit, ruled);
       }
     }
     const listed = parts.find((one) => one.title === 'Sources');
@@ -184,6 +202,10 @@ module.exports = (lib) => {
     summary(run, 'spec.md', md);
     wordLimit(run, 'spec.md', md, true);
     points(run, 'spec.md', list, 'Changes');
+    // writing-specs (SKILL.md:29-31: "opens each part, as its picture"): one table with the
+    // columns Today and After per part. The table that opens the part, and no Mermaid block or
+    // image, have their own findings.
+    pictures(run, 'spec.md', list, 'Changes', { diagrams: false, place: false });
     markdownText(run, 'spec.md', md);
   }
 
