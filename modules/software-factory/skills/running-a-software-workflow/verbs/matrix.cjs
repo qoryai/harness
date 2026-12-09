@@ -18,14 +18,15 @@
 // criterion with a demo check reads the newest demo-evidence of the scenario with that
 // title. failed_scenarios has each scenario whose newest demo-evidence on that commit did not
 // pass, with the cause, also one that no criterion rests on. The rows are judged against the
-// approved version of the acceptance criteria in the run's launch snapshot, the folder of
-// qory.start_artifacts of $QORY_HARNESS_HOME/inputs.json, and criteria_version is its number:
-// the version that qory compares (launchCriteria of lib/build.cjs). A run with no launch
-// snapshot exits 3. The criteria, the demo-evidence and the build ledger are pulled from the
-// run API, as lock --verify pulls the lock, because an agent can change the local store: the
-// criteria for the stop that sends the work item back to Build for newer criteria. A pull of
-// the criteria or of the demo-evidence that fails stops matrix, so that no failed scenario is
-// left out; a ledger that cannot be pulled gives the family unknown. The records of `run
+// version of the acceptance criteria that the lock that qory ran locks, which must be the
+// approved version of the run's launch snapshot, with its text from that snapshot, and
+// criteria_version is its number: the version that qory compares (launchCriteria of
+// lib/build.cjs). A run with no launch snapshot, or one whose version is unknown, exits 3.
+// The criteria, the demo-evidence and the build ledger are pulled from the run API, as lock
+// --verify pulls the lock, because an agent can change the local store: the criteria for the
+// stop that sends the work item back to Build for newer criteria. A pull of the criteria or
+// of the demo-evidence that fails stops matrix, so that no failed scenario is left out; a
+// ledger that cannot be pulled gives the family unknown. The records of `run
 // locked` are read from the artifact folder, where the guard denies an agent's write. The
 // model families are those of the models in Build's ledger, and of the Verify reviewers: the
 // model: line of their agent files, else the model of the settings.json in the plugin folder

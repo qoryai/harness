@@ -1031,24 +1031,31 @@ test('matrix: a record whose result is not in the step results counts for nothin
   assert.equal(reasonOf4(second), 'The record of run locked --second-run has a result of ' +
     'locked check `tests/ac-4.test.js` that is not in the step results of the run, so it ' +
     'shows nothing.');
-  const none = work({ ...green, start: { step_results: undefined } });
-  assert.equal(matrix(none).status, 0);
-  assert.equal(reasonOf4(none), 'No record of run locked can be checked against the step ' +
-    'results of the run: inputs.json has no member qory.step_results.');
-  // Step results of another lock, or of an unknown one, verify nothing.
+  // With no step results, or step results of another lock or of an unknown one, the
+  // criteria version that qory compares, the one that the lock that qory ran locks, is
+  // unknown: matrix exits 3 and writes no file.
   // Catches: matrix --version that reads another lock than the one that qory ran.
-  for (const [source, cause] of [[{ version: 2 }, 'The results of the session are of version ' +
-    '2, so version 1 cannot be checked against them.'], [{ sha256: 'f'.repeat(64) }, 'The ' +
-    'pulled acceptance-lock.json has the SHA-256 '], [null, 'The step results have no ' +
-    'source.json']]) {
-    const other = work({ ...green, source });
-    assert.equal(matrix(other).status, 0);
-    assert.ok(reasonOf4(other).startsWith('No record of run locked can be checked against the ' +
-      `step results of the run: ${cause}`), reasonOf4(other));
+  for (const [options, line] of [
+    [{ start: { step_results: undefined } }, 'Start the run again from the work item.'],
+    [{ source: { version: 2 } }, 'Report to a member: the launch snapshot lacks ' +
+      'acceptance-lock version 2, which qory ran.'],
+    [{ source: { sha256: 'f'.repeat(64) } }, 'Report to a member: the launch snapshot lacks ' +
+      'acceptance-lock version 1, which qory ran.'],
+    [{ source: null }, 'Report to a member: the step results lack source.json, the lock that ' +
+      'qory ran.']]) {
+    const other = work({ ...green, ...options });
+    const got = matrix(other);
+    assert.equal(got.status, 3, got.out + got.err);
+    assert.equal(got.lines[0], line);
+    assert.ok(!fs.existsSync(path.join(other.store, 'verification.json')));
   }
-  // A served lock with other bytes than source.json lists verifies nothing either.
-  const forged = work({ ...green, served: (store) => fs.appendFileSync(path.join(store,
-    'acceptance-lock', 'main', 'v1', 'acceptance-lock.json'), ' ') });
+  // A served lock with other bytes than source.json lists verifies nothing, while the launch
+  // snapshot has the lock that qory ran.
+  const lockIn = (root) => path.join(root, 'acceptance-lock', 'main', 'v1',
+    'acceptance-lock.json');
+  const forged = work({ ...green, served: (store) => fs.appendFileSync(lockIn(store), ' '),
+    launch: (folder) => fs.writeFileSync(lockIn(folder),
+      fs.readFileSync(lockIn(folder), 'utf8').slice(0, -1)) });
   assert.equal(matrix(forged).status, 0, matrix(forged).out);
   assert.ok(reasonOf4(forged).startsWith('No record of run locked can be checked against the ' +
     'step results of the run: The pulled acceptance-lock.json has the SHA-256 '),
@@ -1297,6 +1304,17 @@ function answerServed(store) {
   write(dir('index.json'), index);
 }
 
+// ranLock sets source.json of the step results of wk to lock version number of its launch
+// snapshot, the lock that qory ran, and returns wk.
+function ranLock(wk, number) {
+  const bytes = fs.readFileSync(path.join(wk.launched, 'acceptance-lock', 'main', `v${number}`,
+    'acceptance-lock.json'));
+  write(path.join(wk.steps, 'source.json'), { artifact: 'acceptance-lock', version: number,
+    file: 'acceptance-lock.json', sha256: crypto.createHash('sha256').update(bytes)
+      .digest('hex') });
+  return wk;
+}
+
 // approveIn returns a launch of work() that sets approved_version of the acceptance criteria in
 // the launch snapshot to id, as Qory Apiary serves the newest linked version there.
 const approveIn = (id) => (folder) => {
@@ -1307,8 +1325,8 @@ const approveIn = (id) => (folder) => {
 };
 
 test('matrix: it pulls the lock, so a version that lock 2 locks is the criteria of the matrix', () => {
-  const wk = work({ served: answerServed, launch: approveIn('av_ac2'), records: [{ lock: 2,
-    checks: [check('ac-4', 'green')] }] });
+  const wk = ranLock(work({ served: answerServed, launch: approveIn('av_ac2'),
+    records: [{ lock: 2, checks: [check('ac-4', 'green')] }] }), 2);
   const result = call(wk, ['matrix', '--version', '2']);
   assert.equal(result.status, 0, result.out + result.err);
   // ac-5 is a criterion of version 2 only, the version that the rows are judged against.
@@ -1318,8 +1336,8 @@ test('matrix: it pulls the lock, so a version that lock 2 locks is the criteria 
   assert.ok(pulls.some((line) => line.startsWith('acceptance-lock')) &&
     pulls.some((line) => line.startsWith('questions')), pulls.join(','));
   // A lock that cannot be pulled exits 3, as a criteria pull does.
-  const down = work({ served: answerServed, launch: approveIn('av_ac2'),
-    down: ['acceptance-lock'] });
+  const down = ranLock(work({ served: answerServed, launch: approveIn('av_ac2'),
+    down: ['acceptance-lock'] }), 2);
   const failed = call(down, ['matrix', '--version', '2']);
   assert.equal(failed.status, 3, failed.out + failed.err);
   assert.match(failed.lines[0], /^Run `qory artifact pull acceptance-lock`, then matrix again\./);
@@ -1343,19 +1361,16 @@ function laterServed(store) {
 }
 
 test('matrix: it pulls the lock before a version that an answer links, by its number', () => {
-  const wk = work({ served: laterServed, launch: approveIn('av_ac3'), lean: true,
-    records: [{ lock: 2, checks: [check('ac-4', 'green')] }] });
+  const wk = ranLock(work({ served: laterServed, launch: approveIn('av_ac2'), lean: true,
+    records: [{ lock: 2, checks: [check('ac-4', 'green')] }] }), 2);
   const result = call(wk, ['matrix', '--version', '2']);
   assert.equal(result.status, 0, result.out + result.err);
-  // Version 3 is the target, because lock 1 binds its answer, and the approved version of the
-  // launch snapshot, so ac-6 is a criterion.
-  assert.ok(verification(wk).not_verified.some((one) => one.criterion === 'ac-6'));
-  // Lock 2 locks criteria version 2, and the rows are judged against version 3: matrix writes
-  // 3, and the check of the file passes.
-  const lock = JSON.parse(fs.readFileSync(path.join(wk.store, 'acceptance-lock', 'main', 'v2',
-    'acceptance-lock.json'), 'utf8'));
-  assert.equal(lock.criteria.version, 2);
-  assert.equal(verification(wk).criteria_version, 3);
+  // Version 3 is the target, because lock 1 binds its answer, so nothing sends the work item
+  // back to Build. The rows are judged against version 2, which lock 2, the lock that qory
+  // ran, locks: ac-6 of version 3 has no row, matrix writes 2, and the check passes.
+  const doc = verification(wk);
+  assert.ok(![...doc.matrix, ...doc.not_verified].some((one) => one.criterion === 'ac-6'));
+  assert.equal(doc.criteria_version, 2);
   const checked = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
   assert.equal(checked.status, 0, checked.out + checked.err);
   const pulls = fs.readFileSync(`${wk.bin}.pulls`, 'utf8').split('\n').filter(Boolean);
@@ -1415,7 +1430,8 @@ test('matrix: it writes the approved version of the launch snapshot, not a newer
     'criteria.'), newest.out);
 });
 
-test('matrix: a run with no launch snapshot, or no approved criteria in it, exits 3', () => {
+test('matrix: a run with no launch snapshot, no approved criteria in it, or another version ' +
+  'than the lock that qory ran, exits 3', () => {
   const none = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
     start: { start_artifacts: '' } });
   const got = matrix(none);
@@ -1432,7 +1448,17 @@ test('matrix: a run with no launch snapshot, or no approved criteria in it, exit
     'Start the run again from the work item.',
     '  The launch snapshot has no approved acceptance criteria, so the version of the ' +
       'acceptance criteria that the run reads is unknown.']);
-  for (const wk of [none, unapproved]) {
+  // The lock that qory ran locks version 2, and the snapshot approves version 3.
+  const apart = ranLock(work({ served: laterServed, launch: approveIn('av_ac3'), lean: true,
+    records: [{ lock: 2, checks: [check('ac-4', 'green')] }] }), 2);
+  const differs = call(apart, ['matrix', '--version', '2']);
+  assert.equal(differs.status, 3, differs.out + differs.err);
+  assert.deepEqual(differs.lines.slice(0, 2), [
+    'Report to a member: the lock that qory ran is of other acceptance criteria than the ' +
+      'approved ones.',
+    '  It locks version 2, and the launch snapshot approves version 3, so the version that ' +
+      'the verification checks is unknown.']);
+  for (const wk of [none, unapproved, apart]) {
     assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
   }
 });
@@ -1611,8 +1637,9 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
     assert.ok(flat.includes(text), text);
   }
   // The rows and criteria_version are of the version that qory compares.
-  assert.ok(flat.includes('It judges the rows against the approved version of the acceptance ' +
-    'criteria in `<start>/index.json`, and `criteria_version` of the file is its number.'));
+  assert.ok(flat.includes('It judges the rows against the version of the acceptance criteria ' +
+    'that the lock that qory ran locks, the approved version in `<start>/index.json`, and ' +
+    '`criteria_version` of the file is its number.'));
   // The session reads no demo evidence: matrix writes each failed scenario into the file.
   assert.ok(!flat.includes('demo-evidence/'));
   assert.ok(flat.includes('`failed_scenarios` of the file has each demo scenario whose newest ' +
@@ -2051,8 +2078,8 @@ const RED_WALKTHROUGH = (head) => GOOD_WALKTHROUGH(head).replace(/^Commit [0-9a-
   'Commit abcdef0');
 
 // walking returns a session with a pull request, the draft verification at the head of the pull
-// request, one live criterion, and a fake qory that logs each push and verdict to wk.log. A push of
-// walkthrough fails when pushFails is set.
+// request, one live criterion, also in the launch snapshot, and a fake qory that logs each push
+// and verdict to wk.log. A push of walkthrough fails when pushFails is set.
 function walking({ pushFails = false, pull = true } = {}) {
   const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
   const git = (...args) => childProcess.execFileSync('git', ['-C', wk.dir, ...args],
@@ -2062,7 +2089,7 @@ function walking({ pushFails = false, pull = true } = {}) {
   git('add', '-A');
   git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'change');
   wk.head = git('rev-parse', 'HEAD');
-  for (const root of [wk.store, wk.server]) {
+  for (const root of [wk.store, wk.server, wk.launched]) {
     for (const file of [path.join(root, 'acceptance-criteria.json'),
       path.join(root, 'acceptance-criteria', 'main', 'v1', 'acceptance-criteria.json')]) {
       const doc = JSON.parse(fs.readFileSync(file, 'utf8'));

@@ -5022,6 +5022,44 @@ test('walkthrough: the walkthrough passes check and push', () => {
     `Commit ${C2.slice(0, 7)}`, `Commit ${C2}`))), 'walkthrough');
 });
 
+test('walkthrough: in a run, ## Criteria is of the version that matrix judges', () => {
+  // Catches: check walkthrough reading the target of the criteria while matrix judges the
+  // verification against the version that the lock that qory ran locks.
+  const root = withList();
+  // The launch snapshot: the approved criteria version 1, and lock 1, which qory ran.
+  const start = path.join(tmp, `start-${++folders}`);
+  fs.cpSync(root, start, { recursive: true });
+  const lock = `${JSON.stringify({ criteria: { version: 1 }, checks: [] })}\n`;
+  fs.mkdirSync(path.join(start, 'acceptance-lock', 'main', 'v1'), { recursive: true });
+  write(start, 'acceptance-lock/main/v1/acceptance-lock.json', lock);
+  const steps = path.join(tmp, `steps-${++folders}`);
+  fs.mkdirSync(steps);
+  write(steps, 'source.json', { artifact: 'acceptance-lock', version: 1,
+    file: 'acceptance-lock.json',
+    sha256: crypto.createHash('sha256').update(lock).digest('hex') });
+  // A person stored version 2 after the launch, which adds ac-5: the target of the criteria.
+  listed(root, 'acceptance-criteria', 2, 'av_ac2', { writer: PERSON, at: LATER });
+  version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', criteriaDoc(
+    (list) => list.push({ id: 'ac-5', text: 'The reply has a footer.', check: 'Tests' })));
+  write(root, 'walkthrough.md', WALKTHROUGH);
+  const file = path.join(root, 'walkthrough.md');
+  // Outside a run, the check reads the target, version 2, so ac-5 lacks a row.
+  const outside = call({ cwd: tmp, artifacts: [root] }, ['check', 'walkthrough', file]);
+  assert.equal(outside.status, 1, outside.out);
+  assert.match(outside.out, /^Add the row AC-5 to ## Criteria of walkthrough\.md\./);
+  // In the run, it reads version 1, as matrix does.
+  const home = path.join(tmp, `home-${++folders}`);
+  fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
+  for (const name of ['core', 'software-factory']) {
+    fs.symlinkSync(path.join(MODULES, name), path.join(home, 'modules', name));
+  }
+  fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run_1',
+    harness_extensions: {}, start_commits: [], start_artifacts: start,
+    step_results: steps } }));
+  passes(call({ cwd: tmp, artifacts: [root], plugin: path.join(home, 'modules', 'core') },
+    ['check', 'walkthrough', file]), 'walkthrough');
+});
+
 test('walkthrough: the title and one header line with the start of the verified commit', () => {
   fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
     '# Walkthrough: New support hours\n', ''))),

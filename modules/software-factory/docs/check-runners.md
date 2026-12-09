@@ -271,20 +271,26 @@ folder of the type is a link. A link above those three folders is followed
 ## The verb matrix
 
 `matrix` sets `target_version` of `verification.json` to the commit of HEAD. It judges the
-rows against the approved version of the acceptance criteria in the run's launch snapshot,
-the folder of `qory.start_artifacts`, and sets `criteria_version` to its number: the version
-that qory compares. A run with no launch snapshot exits 3
-(`skills/running-a-software-workflow/verbs/matrix.cjs:265-267`, `:324`,
-`skills/running-a-software-workflow/lib/build.cjs:1173-1250`). It writes
+rows against the version of the acceptance criteria that the lock that qory ran locks:
+`criteria.version` of the lock that `source.json` of `qory.step_results` names, read from the
+launch snapshot, the folder of `qory.start_artifacts`, with the SHA-256 of `source.json`.
+That version must be the approved version of the snapshot, whose file it reads, and
+`criteria_version` is its number: the version that qory compares. A run with no launch
+snapshot, or one whose version is unknown, exits 3
+(`skills/running-a-software-workflow/verbs/matrix.cjs:266-268`, `:325`,
+`skills/running-a-software-workflow/lib/build.cjs:1163-1283`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state of each matrix
 row, the criteria not verified and the failed scenarios
-(`skills/running-a-software-workflow/verbs/matrix.cjs:327-330`). `check verification`
+(`skills/running-a-software-workflow/verbs/matrix.cjs:328-331`). `check verification`
 reads that record: the commit must equal `target_version`, and no state may be above the
 state in the record (`skills/running-a-software-workflow/types/verification.cjs:98-124`).
-It also finds a `criteria_version` other than the version of the launch snapshot, which
-qory refuses. A push and `end --offline` compare none, as their containers have no launch
-snapshot, and check the criteria of the rows only when `criteria_version` is the version
-that their store has (`skills/running-a-software-workflow/types/verification.cjs:145-168`).
+It also finds a `criteria_version` other than that version, which qory refuses. A push and
+`end --offline` compare none, as their containers have no launch snapshot, and check the
+criteria of the rows only when `criteria_version` is the version that their store has
+(`skills/running-a-software-workflow/types/verification.cjs:145-169`). `check walkthrough`
+checks `## Criteria` against the same version; a push and `end --offline` check it only
+when the newest verification of their store has the version that their store has
+(`skills/running-a-software-workflow/types/walkthrough.cjs:402-427`).
 The evidence of a criterion is plain text that `matrix` builds from the records, such as
 ``Locked check `<path>` passed: exit 0, 3 tests.``, and quotes no criterion
-(`skills/running-a-software-workflow/verbs/matrix.cjs:119-132`, `:198-199`).
+(`skills/running-a-software-workflow/verbs/matrix.cjs:120-133`, `:199-200`).

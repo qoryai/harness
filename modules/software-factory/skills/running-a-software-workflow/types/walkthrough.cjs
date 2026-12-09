@@ -23,9 +23,9 @@ const CHANGED = path.join('.reports', 'changed-files.json');
 
 module.exports = (lib) => {
   const {
-    COMMIT, blank, brief, criterionList, cut, headings, isRow, lines, liveCriteria, markdownText,
-    quote, readFile, same, sectionTable, sections, sentences, short, verifiedCommit, words,
-    wrongWords,
+    COMMIT, blank, brief, criteriaVersion, criterionList, cut, headings, isObject, isRow, lines,
+    markdownText, quote, readFile, same, sectionTable, sections, sentences, short,
+    verifiedCommit, words, wrongWords,
   } = lib;
 
   const FILE = 'walkthrough.md';
@@ -397,12 +397,34 @@ module.exports = (lib) => {
     }
   }
 
+  // verifiedVersion returns criteria_version of the newest verification in the store of
+  // context, or null when it has none that it can read.
+  function verifiedVersion(context) {
+    try {
+      const found = context.newest('verification', 'verification.json');
+      const data = found ? JSON.parse(found.text) : null;
+      return isObject(data) ? data.criteria_version : null;
+    } catch {
+      return null;
+    }
+  }
+
   // walkthrough reads the criteria first: a finding of that read is the one finding, so that
-  // the line for a member comes before any finding of the format.
+  // the line for a member comes before any finding of the format. The criteria are those that
+  // matrix judges the verification against (criteriaVersion of lib/build.cjs).
   function walkthrough(run, files) {
+    const { context } = run;
     const md = files.get(FILE);
-    const live = liveCriteria(run, 'the walkthrough');
-    if (!live) return;
+    const judged = criteriaVersion(run, 'the walkthrough',
+      { plugin: context.plugin, env: context.env || process.env }, 'check walkthrough');
+    if (!judged) return;
+    const { live } = judged;
+    // shortcut: a push and end --offline read no launch snapshot, as their containers have
+    // none. They check ## Criteria only when the newest verification of their store judged
+    // the version that their store has; the check in the session checked it. Replace it when
+    // qory mounts the snapshot there.
+    const rows = !(context.mode === 'push' || context.offline) ||
+      verifiedVersion(context) === judged.number;
     run.did('sections');
     const parts = sections(lines(md), 2);
     const top = parts.slice(1);
@@ -422,7 +444,7 @@ module.exports = (lib) => {
     if (at('What and why')) why(run, at('What and why'));
     const found = at('Changes') ? changes(run, at('Changes')) : null;
     strays(run, top, found ? found.diagrams : 0);
-    if (at('Criteria')) criteria(run, at('Criteria'), live, found ? found.groups : 0);
+    if (at('Criteria') && rows) criteria(run, at('Criteria'), live, found ? found.groups : 0);
     if (at('Risk on merge')) risk(run, at('Risk on merge'));
     if (at('Not checked')) notChecked(run, at('Not checked'));
     const record = found && verified ? listOf(run, verified) : null;

@@ -1,11 +1,11 @@
 // The check of the type verification: verification.json, against
 // schemas/verification.schema.json, the verification format of qory's contract, and the rules
 // that the schema cannot state: target_version is a full commit id, criteria_version is the
-// approved version of the acceptance criteria in the run's launch snapshot, which qory
-// requires, each live criterion of that version is in matrix or in not_verified, once
-// (criteriaVersion of lib/build.cjs), the evidence of a met criterion with a demo check names
-// its scenario, and, in a check, no state is above the record that the verb matrix wrote, and
-// each failed scenario of that record is in failed_scenarios.
+// version of the acceptance criteria that the lock that qory ran locks, which qory requires,
+// each live criterion of that version is in matrix or in not_verified, once (criteriaVersion
+// of lib/build.cjs), the evidence of a met criterion with a demo check names its scenario,
+// and, in a check, no state is above the record that the verb matrix wrote, and each failed
+// scenario of that record is in failed_scenarios.
 'use strict';
 
 const fs = require('node:fs');
@@ -142,8 +142,9 @@ module.exports = (lib) => {
         `${short(data.target_version, 80)}, and a full id is 40 or 64 lower-case hexadecimal ` +
         'digits.');
     }
-    // criteria_version is the version that the rows are judged against, the one of the launch
-    // snapshot that qory compares, or without a snapshot the version of criteriaText.
+    // criteria_version is the version that the rows are judged against, the one that the lock
+    // that qory ran locks, which qory compares, or without a snapshot the version of
+    // criteriaText.
     // shortcut: a push and end --offline read no launch snapshot, as their containers have
     // none. They compare no criteria_version, and check the criteria of the rows only when
     // criteria_version is the version that their store has; the check in the session compared

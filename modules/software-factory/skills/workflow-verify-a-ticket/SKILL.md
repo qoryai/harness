@@ -121,8 +121,9 @@ report and no submission text. Start no agent that is not one of the two walkthr
      "Failures" lists for the checks script.
 6. Run `<skill folder>/checks.cjs matrix --version <N>` once. It pulls the criteria, the
    demo evidence and the build ledger from the run, and writes `<folder>/verification.json`
-   and its record. It judges the rows against the approved version of the acceptance
-   criteria in `<start>/index.json`, and `criteria_version` of the file is its number.
+   and its record. It judges the rows against the version of the acceptance criteria that
+   the lock that qory ran locks, the approved version in `<start>/index.json`, and
+   `criteria_version` of the file is its number.
    `failed_scenarios` of the file has each demo scenario whose
    newest evidence on the commit did not pass, with the cause, also one that no criterion
    rests on. It prints one last line, "Wrote verification.json for <commit>: <m> met, <n>
