@@ -86,9 +86,10 @@ item, and the run ends with `escalate`:
 - A criterion reworded in a version that counts: its locked check stays when
   `check-reviewer` finds that it still tests the new words, else the writer writes a new
   check.
-- A criterion that the start commit already meets: no check of it can fail there, and the
-  run asks one question per criterion: change the criterion, or keep the locked check
-  (`skills/workflow-write-acceptance-checks/SKILL.md`, "A locked check that does not fail").
+- A criterion that the start commit already meets: its locked check passes there. The check
+  writer makes sure that the check tests the criterion and keeps it, and the run goes on
+  with no question (`skills/workflow-write-acceptance-checks/SKILL.md`, "A locked check that
+  does not fail").
 - Criteria newer than the version that counts: a check or `lock` lists the criteria that
   changed, also a reworded criterion whose check is the locked one, and the run asks one
   question for the work item: use the newer criteria or keep
@@ -100,12 +101,12 @@ item, and the run ends with `escalate`:
   lock whose step manifest is not the one of the build plan a line to lock the draft again,
   and a lock that changes nothing a line to keep the stored lock.
 
-`check points` needs an `answer` point on each such question, and the end check stops a session
-that ends without one: the checks record the questions in `.reports/questions/`, by session
-(`skills/running-a-software-workflow/lib/due-questions.cjs`). A question on newer criteria must
-name the approved version and each changed criterion that the check recorded. A lock with no
-build plan, and a run of a kept check that cannot start, still end with a `run_again` point. A
-push whose store lacks the newest lock fails for the person who runs Qory.
+`check points` needs an `answer` point on the question about newer criteria, and the end check stops
+a session that ends without one: the checks record the questions in `.reports/questions/`, by
+session (`skills/running-a-software-workflow/lib/due-questions.cjs`). A question on newer criteria
+must name the approved version and each changed criterion that the check recorded. A lock with no
+build plan, and a run of a kept check that cannot start, still end with a `run_again` point. A push
+whose store lacks the newest lock fails for the person who runs Qory.
 
 A linked criteria version counts after a lock only when each criterion that it changes has
 an answer after that lock that changes or withdraws it, picks an option with a proposal, or

@@ -1,6 +1,6 @@
 ---
 name: workflow-write-acceptance-checks
-description: "Orchestrate the acceptance checks of one ticket in a Build run, when a criterion is planned as Tests: start the acceptance check writer and the check reviewer, decide on each finding, commit the checks, lock them with acceptance-lock, and run each locked check on the start commit, where it must fail, unless the checkout can have Build's commits. A locked check that does not fail in two runs goes back to the writer, and only a criterion that the start commit already meets ends with a question to a member. Use in a headless run of the workflow write-acceptance-checks."
+description: "Orchestrate the acceptance checks of one ticket in a Build run, when a criterion is planned as Tests: start the acceptance check writer and the check reviewer, decide on each finding, commit the checks, lock them with acceptance-lock, and run each locked check on the start commit, where it must fail, unless the checkout can have Build's commits. A locked check that does not fail in two runs goes back to the writer, and the check of a criterion that the start commit already meets stays locked, with no question. Use in a headless run of the workflow write-acceptance-checks."
 ---
 
 # Write acceptance checks
@@ -86,9 +86,11 @@ run whose input file has no `target`.
      one `run_again` point for each such criterion. Its text is "The build plan has no check
      path for <criterion>, a criterion planned as Tests, so the run wrote no acceptance
      checks." and its `fix` is "Plan the build again, with a check path for <criterion>.",
-     where `<criterion>` is as "A locked check that does not fail" lists it. While the text
-     or the `fix` has more than 500 characters, cut the quote of the criterion in both to
-     its first 8 words and "...".
+     where `<criterion>` is the id of the criterion in upper case and the first sentence of
+     the criterion, without its full stop, in quotes, such as `AC-4, "Each customer gets a
+     corrected reply"`. Read that sentence as "Stops on the spec" of
+     `running-a-software-workflow` lists. While the text or the `fix` has more than 500
+     characters, cut the quote of the criterion in both to its first 8 words and "...".
 
 3. Run `step begin` for the step `checks` of the workflow `write-acceptance-checks`, as "The
    build ledger" lists. Its files are the `acceptance-criteria.json` of the newest version
@@ -237,55 +239,21 @@ run".
 ## A locked check that does not fail
 
 A locked check that is wrong in two runs on the start commit proves nothing about its
-criterion. `run locked` records its criterion as a cause of the run, so the writer writes the
-check again, and the run locks it again by itself.
+criterion, unless the start commit already meets that criterion. `run locked` records its
+criterion as a cause of the run, so the writer may write the check again.
 
 1. Start the writer with each such check: its path, the lines that both runs printed for it,
    quoted, and the line "Write the check of <id> again: it did not fail on the start
-   commit." Then do steps 5 to 8 of "The order of the run" again, then "The run on the start
-   commit" with the criteria of these checks. Start the writer for a check at most twice in
-   this section: when its check is still wrong after that, end as "Failures" lists.
-2. When the writer's report has the line "Blocked: the start commit meets <id>: <what it
-   checked>" for such a check, the code of the start commit already does what the criterion
-   asks, so no check of it can fail there, and only a member decides on the approved
-   criterion. The lock is stored, so run `step end checks done` as step 10 of "The order of
-   the run" lists, and push nothing more. Start ${qory:agents/questions-writer} as "Points"
-   of `running-a-workflow` lists, with the line "Working folder: read", for one `answer`
-   point per such check, with `none` as the list "Decided", and this item per check under
-   "What only a person can settle":
-
-   ```
-   Add: Which step do you want for the locked check of <criterion>?
-   About: {"type": "acceptance-criteria", "name": "main", "item": "<id>"}
-   Context: <criterion> is met before the build changes code, so its locked check `<path>`
-   cannot fail there: <cause>.
-   Option 1 (recommended): Write the change of this criterion in a request for changes.
-   Explanation: Build then writes a check of the changed criterion. A check that does not
-   fail before the change cannot show that the change meets the criterion.
-   Option 2: Keep the locked check, and let the build go on with it. Explanation: The build
-   changes the code with this check as it is, and the check shows nothing about this
-   criterion.
-   Source: the writer's report.
-   ```
-
-   Use these texts as written.
-
-   - `<id>` is the criterion of the check, such as `ac-4`, and `<criterion>` is that id in
-     upper case and the first sentence of the criterion in the newest acceptance criteria,
-     without its full stop, in quotes, such as `AC-4, "Each customer gets a corrected
-     reply"`. Read that sentence as "Stops on the spec" of `running-a-software-workflow`
-     lists.
-   - `<path>` is the `path` of the check in the lock.
-   - `<cause>` is what the writer checked: the rest of its line after the colon that follows
-     the id, without its full stop.
-
-   While the question has more than 500 characters or the context has more than 120 words,
-   cut in this order, and stop when both fit: `<cause>` to its first 20 words and "...",
-   then the quote of the criterion, in both places, to its first 8 words and "...".
-3. Push the questions, and write `points.json` with one point per such check, as "Points"
-   lists. The text of each point is "The locked check of <criterion> does not fail before
-   the build changes code.", its action is `answer`, and its `question` is the id that the
-   questions writer lists under "Added:" for that check. Then end as "Points" lists.
+   commit." Start the writer for a check at most twice in this section.
+2. A check that the writer's report lists as kept, as `- <id>: <path>; kept from
+   acceptance-lock version <N>`, tests its criterion, and the code of the start commit
+   already does what the criterion asks. This is where the run knows that the criterion is
+   already met. The check stays locked as it is: ask no one about it.
+3. When the writer wrote a check again, do steps 5 to 8 of "The order of the run" again,
+   then "The run on the start commit" with the criteria of the checks that it wrote again.
+   When such a check is still wrong after the second start of the writer, end as
+   "Failures" lists. When every such check is kept or right, go to step 10 of "The order of
+   the run".
 
 ## No criterion changed
 
@@ -333,9 +301,8 @@ A failure of an agent, a report that the report check still finds fault with aft
 finding with a missing or unknown mark end the run as "Failures" of `running-a-workflow` lists.
 Before the first push, a "Blocked:" line of the writer that starts with `needs a change to
 criterion` ends the run as "A blocked criterion" of `running-a-software-workflow` lists, one that
-starts with `needs a change to the answer of` as "A blocked answer" lists there, another one
-that starts with `needs` ends it as "Stops on the spec" lists there, and any other "Blocked:" line
-ends it as "Failures" lists. A "Blocked:" line that starts with `the start commit meets` ends the
-run as "A locked check that does not fail" lists. After `step begin` and before `step end checks
-done`, run `step end checks failed` before you end the run on a failure or a finding. When `step
-begin` prints "Start no new step", end as "The build ledger" lists.
+starts with `needs a change to the answer of` as "A blocked answer" lists there, another one that
+starts with `needs` ends it as "Stops on the spec" lists there, and any other "Blocked:" line ends
+it as "Failures" lists. After `step begin` and before `step end checks done`, run `step end checks
+failed` before you end the run on a failure or a finding. When `step begin` prints "Start no new
+step", end as "The build ledger" lists.

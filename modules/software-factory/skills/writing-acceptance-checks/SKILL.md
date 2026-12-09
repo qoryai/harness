@@ -230,7 +230,8 @@ those criteria since the newest acceptance lock, and you write checks for the cr
   criteria that such a line names, and `lock` refuses any other change of a locked check.
 
 Your report lists under "Checks:" the entries that you wrote, and each check that you kept
-for a changed criterion as `- <id>: <path>; kept from acceptance-lock version <N>`.
+for a changed criterion, or for a criterion that the start commit already meets, as
+`- <id>: <path>; kept from acceptance-lock version <N>`.
 
 When you get a line of `scope` or `lock`, change only the file or the field that the line is
 about. A line that sets `/criteria/version` contains the version to write.
