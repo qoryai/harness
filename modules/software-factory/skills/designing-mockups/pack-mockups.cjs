@@ -14,8 +14,9 @@
 // with a .git entry; outside a checkout, each {{checkout}} address is a finding.
 //
 // A pack also checks what Qory Apiary does not: no page has a path of the machine the run is
-// on, and each id in data-criteria is a criterion of the newest acceptance criteria of the
-// artifact folder that is not removed. It skips the last check when that file is missing or
+// on, each id in data-criteria is a criterion of the newest acceptance criteria of the
+// artifact folder that is not removed, and each screen id of a point "Mockup screen:" of the
+// newest spec has a page. It skips each of the last two checks when its file is missing or
 // unusable.
 //
 // Output: one finding per line on stdout, each starting with the fix, at most 200
@@ -2488,8 +2489,7 @@ function packPage(page, ctx, report) {
     } else if (criteria.includes(criterion)) {
       find(marks.start, 'List each ac-<N> once in data-criteria', criterion);
     } else if (ctx.criteria && !ctx.criteria.has(criterion)) {
-      find(marks.start, 'List in data-criteria only criteria of the newest acceptance criteria '
-        + 'that are not removed', criterion);
+      find(marks.start, 'List in data-criteria only criteria that are not removed', criterion);
     } else {
       criteria.push(criterion);
     }
@@ -2833,32 +2833,69 @@ function inputText(file, root) {
   }
 }
 
-// newestFile returns { text, place } of file in the newest version of type in the artifact
-// folder, or null. As the checks of running-a-workflow find it (lib/context.cjs), the newest
-// version is the version of main in index.json with the largest number that no cancelled run
-// wrote, and none when it is a withdrawal.
-function newestFile(folder, root, type, file) {
-  const indexText = inputText(path.join(folder, 'index.json'), root);
-  if (indexText === null) return null;
-  let index;
-  try {
-    index = JSON.parse(indexText);
-  } catch {
-    return null;
-  }
-  if (!isObject(index) || !Array.isArray(index.artifacts)) return null;
-  let newest = null;
+// newestNumber returns the number of the newest version of main of type in index, the parsed
+// index.json, or undefined when index lists no main of type, or null when it lists no version
+// that counts. As the checks of running-a-workflow find it (lib/context.cjs), that is the
+// version with the largest number that no cancelled run wrote, and none when it is a
+// withdrawal.
+function newestNumber(index, type) {
+  let newest;
   for (const artifact of index.artifacts) {
     if (!isObject(artifact) || artifact.type !== type || (artifact.name || 'main') !== 'main'
       || !Array.isArray(artifact.versions)) continue;
+    if (newest === undefined) newest = null;
     for (const version of artifact.versions) {
       if (!isObject(version) || !Number.isInteger(version.number) || version.number < 1
         || version.cancelled === true) continue;
       if (!newest || version.number > newest.number) newest = version;
     }
   }
-  if (!newest || newest.withdrawn === true) return null;
-  const place = `${type}/main/v${newest.number}/${file}`;
+  if (!newest) return newest;
+  return newest.withdrawn === true ? null : newest.number;
+}
+
+// highestFolder returns the largest <N> of a folder v<N> in dir, or null with none.
+function highestFolder(dir) {
+  let number = null;
+  try {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const match = entry.isDirectory() && /^v([1-9][0-9]{0,8})$/.exec(entry.name);
+      if (match) number = Math.max(number || 0, Number(match[1]));
+    }
+  } catch {
+    return null;
+  }
+  return number;
+}
+
+// newestFile returns { text, place } of file in the newest version of type in the artifact
+// folder, or null. The newest version is the one that index.json gives, as newestNumber finds
+// it. With no index.json, or one that lists no main of type, it is the highest version folder,
+// as lib/context.cjs finds it. An index.json that cannot be read or parsed gives none.
+function newestFile(folder, root, type, file) {
+  const indexFile = path.join(folder, 'index.json');
+  const indexText = inputText(indexFile, root);
+  let number;
+  if (indexText !== null) {
+    let index;
+    try {
+      index = JSON.parse(indexText);
+    } catch {
+      return null;
+    }
+    if (!isObject(index) || !Array.isArray(index.artifacts)) return null;
+    number = newestNumber(index, type);
+  } else {
+    try {
+      fs.lstatSync(indexFile);
+      return null;
+    } catch {
+      // No index.json: the highest version folder is the newest.
+    }
+  }
+  if (number === undefined) number = highestFolder(path.join(folder, type, 'main'));
+  if (number === null) return null;
+  const place = `${type}/main/v${number}/${file}`;
   const text = inputText(path.join(folder, place), root);
   return text === null ? null : { text, place };
 }
@@ -2877,6 +2914,34 @@ function criteriaIds(folder, root) {
   if (!isObject(data) || !Array.isArray(data.criteria)
     || !data.criteria.every((one) => isObject(one) && typeof one.id === 'string')) return null;
   return new Set(data.criteria.filter((one) => one.removed === undefined).map((one) => one.id));
+}
+
+// A point "Mockup screen: <screen id>" of a spec, as writing-specs writes it, such as
+// "- Mockup screen: `export-replies`.". Its id may have backticks and a full stop after it.
+const SPEC_SCREEN = new RegExp('^ {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \\t]+Mockup screen:[ \\t]*'
+  + '`?([^`\\s]*)`?\\.?[ \\t]*$');
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+
+// specScreens returns { ids, place }: the screen ids of the points "Mockup screen:" of the
+// newest spec, outside code blocks, each once, and the place of spec.md, or null with no spec
+// to read. A point whose id is no screen id is left to the review of the spec.
+function specScreens(folder, root) {
+  const file = newestFile(folder, root, 'spec', 'spec.md');
+  if (!file) return null;
+  const ids = [];
+  let fence = null;
+  for (const line of file.text.split(/\r\n?|\n/)) {
+    const mark = FENCE.exec(line);
+    if (fence) {
+      if (mark && mark[1][0] === fence[0] && mark[1].length >= fence.length) fence = null;
+    } else if (mark) {
+      fence = mark[1];
+    } else {
+      const point = SPEC_SCREEN.exec(line);
+      if (point && SCREEN_ID.test(point[1]) && !ids.includes(point[1])) ids.push(point[1]);
+    }
+  }
+  return { ids, place: file.place };
 }
 
 function pack(options, deps) {
@@ -2912,6 +2977,11 @@ function pack(options, deps) {
     for (const id of unreachable(packed, options.start, linksOf)) {
       findings.push(finding(reachFix(id, options.start), `${id}.html`));
     }
+  }
+  const spec = specScreens(folder, root);
+  for (const id of spec ? spec.ids.filter((one) => !ids.has(one)) : []) {
+    collect(findings, () => finding('Add a page for this screen of the newest spec', spec.place,
+      id));
   }
   if (findings.length) return { findings };
   const screens = {

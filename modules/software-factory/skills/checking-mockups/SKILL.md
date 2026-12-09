@@ -62,11 +62,11 @@ of each page, its `<title>`, and each `data-to` with its label. It checks at mos
 screens, each screen id of at most 32 characters, `screens.json` with one screen per page,
 and that each screen can be reached from the start screen. It checks that each `ac-N` in
 `data-criteria` is there once and is a criterion of the newest acceptance criteria that is
-not removed, and that no page has a script, a link to a secret file or a path of the machine
-the run is on. Judge the rest of the check list.
+not removed, that each screen that the newest spec lists as `Mockup screen:` has a page, and
+that no page has a script, a link to a secret file or a path of the machine the run is on.
+Judge the rest of the check list.
 
-- Each screen that the newest spec lists as `Mockup screen:` has at least one page, and
-  each state that the spec states has a screen.
+- Each state that the spec states has a screen.
 - Each page lists the `ac-N` it shows in `data-criteria`, and each criterion that a person
   sees on a screen is on that screen.
 - Each clickable thing that the flow needs has `data-to` and a label a member can read. An

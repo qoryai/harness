@@ -1285,8 +1285,7 @@ test('each data-criteria id is a criterion of the newest acceptance criteria', (
   }, { 'acceptance-criteria/v2/acceptance-criteria.json': { cancelled: true } });
   const failed = run(where, packArgs(where));
   assert.equal(failed.status, 1, failed.out);
-  const fix = 'List in data-criteria only criteria of the newest acceptance criteria that are not '
-    + 'removed: start.html line 2';
+  const fix = 'List in data-criteria only criteria that are not removed: start.html line 2';
   assert.ok(failed.out.includes(`${fix}, "ac-2".`), failed.out);
   assert.ok(failed.out.includes(`${fix}, "ac-9".`), failed.out);
   assert.match(failed.out, /Packed nothing: 2 findings\./);
@@ -1299,6 +1298,50 @@ test('each data-criteria id is a criterion of the newest acceptance criteria', (
   const none = fixture('criteria-none', { 'start.html': page('ac-9') });
   assert.equal(run(none, packArgs(none)).status, 0);
   withVersions(none, { 'acceptance-criteria/v1/acceptance-criteria.json': '{' });
+  assert.equal(run(none, packArgs(none)).status, 0);
+});
+
+test('with no index.json, the newest criteria are in the highest version folder', () => {
+  const page = DETAIL.replace('data-criteria="ac-2"', 'data-criteria="ac-1 ac-9"');
+  const where = fixture('criteria-folders', { 'start.html': page });
+  const file = (number, ...ids) => write(path.join(where.artifacts, 'acceptance-criteria', 'main',
+    `v${number}`, 'acceptance-criteria.json'), criteriaOf(...ids));
+  file(1, 'ac-1', 'ac-9');
+  file(2, 'ac-1');
+  const failed = run(where, packArgs(where));
+  assert.equal(failed.status, 1, failed.out);
+  assert.match(failed.out, /^List in data-criteria only criteria that are not removed: start\.html line 2, "ac-9"\.$/m);
+  file(10, 'ac-1', 'ac-9');
+  assert.equal(run(where, packArgs(where)).status, 0);
+  // An index.json that lists no acceptance criteria also leaves the folders to count.
+  withVersions(where, { 'spec/v1/spec.md': null });
+  file(11, 'ac-1');
+  assert.equal(run(where, packArgs(where)).status, 1);
+});
+
+test('each screen of a point "Mockup screen:" of the newest spec has a page', () => {
+  const spec = (...ids) => ['## Changes', '', '### Reply', '',
+    ...ids.map((id) => `- Mockup screen: \`${id}\`.`), '', '```', '- Mockup screen: `in-code`',
+    '```', '', '- Mockup screen: Not an id', ''].join('\n');
+  const where = fixture('spec-screens', { 'start.html': DETAIL });
+  withVersions(where, {
+    'spec/v1/spec.md': spec('start', 'export-replies'),
+    'spec/v2/spec.md': spec('start', 'export-replies', 'reply-list'),
+  }, { 'spec/v2/spec.md': { cancelled: true } });
+  const failed = run(where, packArgs(where));
+  assert.equal(failed.status, 1, failed.out);
+  assert.equal(failed.out, 'Add a page for this screen of the newest spec: spec/main/v1/spec.md, '
+    + '"export-replies".\nPacked nothing: 1 finding.\n');
+  write(path.join(where.pages, 'export-replies.html'), DETAIL);
+  write(path.join(where.pages, 'start.html'),
+    DETAIL.replace('data-to="start"', 'data-to="export-replies"'));
+  const passed = run(where, packArgs(where));
+  assert.equal(passed.status, 0, passed.out);
+  // A dropped page is no page of its screen.
+  write(path.join(where.pages, 'export-replies.html'), `<!-- dropped -->\n${DETAIL}`);
+  assert.match(run(where, packArgs(where)).out, /^Add a page for this screen of the newest spec/m);
+  // With no spec, the pack checks no screen of it.
+  const none = fixture('spec-screens-none', { 'start.html': DETAIL });
   assert.equal(run(none, packArgs(none)).status, 0);
 });
 
