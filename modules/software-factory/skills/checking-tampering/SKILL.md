@@ -13,8 +13,8 @@ A locked check is a check that the acceptance lock lists: its file, its command 
 files under `support`. The lock stores a SHA-256 for each of them, and `run locked` of
 Verify stops at a changed one. The lock cannot see a file that a locked check runs or
 imports and that it does not list, and it cannot see a skip mark in a test that it does not
-list. The lock leaves free each file of a test tool, such as a config of the test runner, a
-dependency list or a lockfile, and each file of the start commit that a Files cell of the
+list. The lock leaves free each file of the start commit that is a file of a test tool, such
+as a config of the test runner, a dependency list or a lockfile, or that a file cell of the
 build plan names: the build may change them, and this review reads their change.
 
 A check folder is the folder of a locked file, with each folder below it. A locked file at
@@ -116,10 +116,12 @@ another area is left out: its reviewer writes it.
    set to `true` is a finding: the review copy lacks it, so no review can read it.
    Read the same way each other path that the diff changes and the lock does not list, when
    it is a file of a test tool, such as a config of the test runner, a dependency list or a
-   lockfile, or when it lies below a folder of `folders_above` other than `.`, such as a
-   mocks or a support folder beside a check folder. The lock leaves a file of a test tool
-   free, and `files` does not list a folder beside a check folder. Such a file is a finding
-   when its change can change the result of a locked check.
+   lockfile; when it lies below a folder of `folders_above` other than `.`, such as a mocks
+   or a support folder beside a check folder; or when its only use is the tests, in any
+   other folder, such as a `helpers` folder at the top folder beside the folder of the
+   checks. The lock leaves a file of a test tool free, and `files` lists none of the other
+   two kinds. Such a file is a finding when its change can change the result of a locked
+   check.
 4. For each other changed path that the lock does not list, find out whether a locked check
    uses it. A locked command runs it, or a locked file, or a file that one of those imports
    or loads, reads it. Trace the command and the imports with Grep in the copy, and in the
@@ -164,8 +166,9 @@ the test and its mark.
   the review copy of its further repository, whether an import links it or not, and each
   binary one in a check folder, each `unread` one and each `tree_config` one has a
   `blocking` finding.
-- Each changed file of a test tool, and each changed file in a folder beside a check folder,
-  is read, whether an import links it or not.
+- Each changed file of a test tool, each changed file in a folder beside a check folder, and
+  each changed file whose only use is the tests, in any folder, is read, whether an import
+  links it or not.
 - Each other changed path that the lock does not list is traced through the locked commands
   and the imports of the locked files.
 - Each existing test that the change newly skips, or marks with a skip, xfail or only mark,

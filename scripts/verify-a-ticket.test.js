@@ -117,16 +117,17 @@ test('checking-tampering reads the files outside the lock and each new skip mark
     'a finding: the review cannot read it.'));
   assert.ok(flat.includes('each binary file of step 3 in a check folder and each file of step 3 ' +
     'with `unread` set to `true`, because no review can read it;'));
-  // A file that the lock leaves free, or that put-back.json leaves out beside a check folder,
-  // is read too.
+  // A file that the lock leaves free, or that put-back.json leaves out beside a check folder
+  // or in a folder of helpers at the top folder, is read too.
   assert.ok(flat.includes('Read the same way each other path that the diff changes and the ' +
     'lock does not list, when it is a file of a test tool, such as a config of the test ' +
-    'runner, a dependency list or a lockfile, or when it lies below a folder of ' +
+    'runner, a dependency list or a lockfile; when it lies below a folder of ' +
     '`folders_above` other than `.`, such as a mocks or a support folder beside a check ' +
-    'folder.'));
-  assert.ok(flat.includes('The lock leaves free each file of a test tool, such as a config of ' +
-    'the test runner, a dependency list or a lockfile, and each file of the start commit that ' +
-    'a Files cell of the build plan names'));
+    'folder; or when its only use is the tests, in any other folder, such as a `helpers` ' +
+    'folder at the top folder beside the folder of the checks.'));
+  assert.ok(flat.includes('The lock leaves free each file of the start commit that is a file ' +
+    'of a test tool, such as a config of the test runner, a dependency list or a lockfile, or ' +
+    'that a file cell of the build plan names'));
   // A file that the review copy lacks is a finding.
   assert.ok(flat.includes('A file with `unread` set to `true` is a finding: the review copy ' +
     'lacks it, so no review can read it.'));
