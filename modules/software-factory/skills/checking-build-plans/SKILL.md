@@ -40,16 +40,15 @@ document" of `reviewing-drafts`, with its parts, pictures and word limit. The re
    that the blocked step does not need is a finding.
 5. The Files rule: each Check path of a test file is also in the Files of the same row,
    and so is a folder for the new helpers and fixtures of the check, when the report shows
-   that tests there use some: the folder of the Check path, or a helper folder below its
-   first folder. A step whose Change changes a helper, a fixture or another support file of
-   the tests that exists lists that file as a file cell: a folder cell covers only the new
-   files that a step adds, and the acceptance lock holds each other file of the start commit
-   that a check uses. A missing path is a finding marked `writer`, `no direction` and
-   `no break`. So is a folder cell with a file cell of any row below it, other than a Check
-   path, when the check writer may need to add files there, such as `tests/` with
-   `tests/mocks/orders.ts`: the scope check gives the check writer no such folder, and
-   `tests/support/` fits. The scope check before the push refuses a locked check or a
-   support file of a check that no Files cell lists.
+   that tests there use some: the first folder of the Check path, or a folder below it. A step
+   whose Change changes a helper, a fixture or another support file of the tests that exists
+   lists that file as a file cell: a folder cell covers only the new files that a step adds,
+   and the acceptance lock holds each other file of the start commit that a check uses. A
+   missing path is a finding marked `writer`, `no direction` and `no break`. So is a folder
+   cell with a file cell of any row below it, other than a Check path, when the check writer
+   may need to add files there, such as `tests/` with `tests/mocks/orders.ts`: the scope check
+   gives the check writer no such folder, and `tests/support/` fits. The scope check before the
+   push refuses a locked check or a support file of a check that no Files cell lists.
 6. Each command is one that the explorer's report or a file shows. Read the file and line of
    each `found:` Source: a command that the line does not state, or one that no source
    shows, is a finding. A `targeted` row has no `#`, `;` or `&&`, Test files that match the

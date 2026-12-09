@@ -79,8 +79,8 @@ The checks of the criteria planned as `Tests` are written and committed before t
 deliverables are built, and the scope check before the push refuses every path that no
 Files cell lists. So each Check path of a test file is also in the Files of the same row.
 When tests of that area use a helper or a fixture, the Files also list a folder for the new
-helpers and fixtures of the check: the folder of the Check path, or a helper folder below its
-first folder, such as `tests/support/` for `tests/checks/export.test.ts`. No file cell of any
+helpers and fixtures of the check: the first folder of the Check path, or a folder below it,
+such as `tests/support/` for `tests/checks/export.test.ts`. No file cell of any
 row lies below that folder, other than a Check path: the scope check gives the check writer
 no folder with such a file below it. The code explorer's report shows where the tests of
 that area live and which helpers they use.
@@ -92,8 +92,8 @@ beside it, such as `tests/support/`, not above it, such as `tests/`. The accepta
 holds each helper or fixture of the start commit that a check uses and that no file cell
 names, also below a folder cell, so no step can change it. The lock holds no file of the
 start commit that a file cell names or that is a file of a test tool, such as a config of
-the test runner, a dependency list or a lockfile, whatever the Files list. A step may change
-such a file, and the tamper review of Verify reads the change.
+the test runner, a dependency list or a lockfile, whatever the Files list, unless the newest
+lock holds it. A step may change such a file, and the tamper review of Verify reads the change.
 
 ## A change to the build plan
 

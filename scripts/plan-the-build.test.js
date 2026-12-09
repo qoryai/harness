@@ -476,12 +476,15 @@ test('planning-builds states the form of the Criteria cell, the Files rule and t
   // checkScope); and a lock rule that frees a file the writer adds.
   const flat = (words) => words.replace(/\s+/g, ' ');
   for (const sentence of ['the Files also list a folder for the new helpers and fixtures of ' +
-    'the check: the folder of the Check path, or a helper folder below its first folder',
+    'the check: the first folder of the Check path, or a folder below it,',
   'put the folder for new helpers beside it, such as `tests/support/`, not above it, such as ' +
     '`tests/`.', 'The lock holds no file of the start commit that a file cell names or that ' +
-    'is a file of a test tool']) {
+    'is a file of a test tool', 'a lockfile, whatever the Files list, unless the newest lock ' +
+    'holds it.']) {
     assert.ok(flat(text).includes(sentence), sentence);
   }
+  assert.ok(flat(skill('checking-build-plans')).includes('the first folder of the Check path, ' +
+    'or a folder below it.'));
   assert.ok(flat(skill('checking-build-plans')).includes('So is a folder cell with a file cell ' +
     'of any row below it, other than a Check path, when the check writer may need to add ' +
     'files there'));
