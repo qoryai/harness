@@ -914,10 +914,13 @@ module.exports = (lib) => {
   // repository, is not on the base commit of state, as branchState returns it, while the
   // session is on the base with another start commit: then the build ledger has no step of
   // Build (lib/branch-commits.cjs), so the file came from another step, such as the commit
-  // "Changes left by run N" of an earlier writer. With a step of Build, the lock cannot tell
-  // Build's new files from a writer's, so it reads only the start commit, as before. So does
-  // it in a further repository, which has no base in inputs.json, and when the checkout lacks
-  // the base.
+  // "Changes left by run N" of an earlier writer. With a checkout that lacks the base, it
+  // reads only the start commit, as before.
+  // shortcut: with a step of Build, the lock cannot tell Build's new files from a writer's, so
+  // a folder cell frees a file that a writer left; replace it when the ledger lists the files
+  // of each step.
+  // shortcut: a further repository has no base in inputs.json (lib/start.cjs), so only its
+  // start commit counts; replace it when qory writes a base for each repository.
   function leftOver(file, io, state) {
     if (file.folder || !state || !state.onBase || state.start === state.base) return false;
     const top = fs.realpathSync(io.cwd);
