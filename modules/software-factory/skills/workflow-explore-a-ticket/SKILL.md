@@ -380,12 +380,12 @@ end when a verdict command fails.
 
 ## A run with no number
 
-When `<qory> work-item show` gives the run no number, you can add no question, reopen none
-and write no reply. Still do the review, and go on:
+When `<qory> work-item show` gives the run no number, you can add no question and write
+no reply. Still do the review, and go on:
 
 - Tell the proposal writer and the proposal reviewer that the run has no number. Skip
   step 4, start no reply writer, and push only the proposal.
-- When the direction needs a question that you cannot add or reopen, as the writer's newest
+- When the direction needs a question that you cannot add, as the writer's newest
   list marks it, push nothing. An item with a recommended option decides no direction: the
   proposal follows that option. End with "The run could not add a question, so it pushed no
   proposal."

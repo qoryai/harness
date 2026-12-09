@@ -143,9 +143,6 @@ What only a person can settle:
   recommended: <the option the proposal follows, with its reason, or none>;
   follows: <the ids of the answered questions it follows from, or none>
 - Withdraw <question id>: <what now settles it, with its source>
-- Reopen <question id>: <what contradicts its answer, with its source>;
-  <decides the direction or not>; recommended: <the option that the question marks, or
-  none>
 
 Decided:
 - <new question id>: <the point>; options: <2 to 4, each with what it does>;

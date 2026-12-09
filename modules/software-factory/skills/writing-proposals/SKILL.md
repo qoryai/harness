@@ -533,11 +533,11 @@ package.
 
 ## A run with no number
 
-When you are told that the run has no number, the run can add no question, reopen none and
-write no reply, and it pushes only the proposal.
+When you are told that the run has no number, the run can add no question and write no
+reply, and it pushes only the proposal.
 
 - An open question is one that is open in the newest questions: the run adds none.
-- When a part needs a question that the run cannot add or reopen, write it in the
+- When a part needs a question that the run cannot add, write it in the
   direction of the option you recommend. With no recommended option, list the item in your
   report as deciding the direction.
 - A module point needs no question to go on, and it never decides the direction: list it
