@@ -29,7 +29,7 @@ and `node -e 0` took 27.4 ms.
 - Two MCP servers whose ids give the same name after Codex replaces their characters rename
   the tools of both, and the guard then denies them.
 - The names of the review tools of Codex, `REVIEW_MCP_PREFIX` and `REVIEW_MCP_TOOLS`
-  (`hooks/tool-guard.cjs:3455-3458`), follow the source of Codex rust-v0.169.0. They were
+  (`hooks/tool-guard.cjs:3463-3466`), follow the source of Codex rust-v0.169.0. They were
   not run against Codex 0.169.0.
 
 ## A guard that runs past its timeout

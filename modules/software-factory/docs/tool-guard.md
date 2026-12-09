@@ -14,7 +14,7 @@ allowed commands can still do in a reviewer's shell. The guard is
   reviewer agent on those runtimes.
 - The rules of a reviewer session apply only when the runtime runs the core hooks and sets
   `QORY_RUN_ID` and `QORY_HARNESS_HOME` in the session
-  (`modules/core/hooks/tool-guard.cjs:2550`, `:3353-3356`).
+  (`modules/core/hooks/tool-guard.cjs:2558`, `:3361-3364`).
 - Whether MCP calls made through the code mode of Codex reach the `PreToolUse` hook is not
   checked.
 
@@ -33,12 +33,12 @@ guard allows:
   from the configuration of the submodule for `git status` and `git diff`.
 
 The guard turns these off with the options of `REVIEW_GIT_OFF` and the `off` lists of
-`REVIEW_GIT` (`modules/core/hooks/tool-guard.cjs:3496-3516`). These cases stay open:
+`REVIEW_GIT` (`modules/core/hooks/tool-guard.cjs:3504-3524`). These cases stay open:
 
 - A clean filter of the attributes, `filter.<driver>.clean`, runs on `git status`,
   `git diff` and `git blame`. git has no option that turns it off.
 - A textconv runs for `git blame`: `REVIEW_GIT.blame` has no `off` list
-  (`modules/core/hooks/tool-guard.cjs:3511`). git 2.55.0 accepts `git blame --no-textconv`;
+  (`modules/core/hooks/tool-guard.cjs:3519`). git 2.55.0 accepts `git blame --no-textconv`;
   whether that option stops the textconv is untested.
 - A partial clone fetches missing objects over the network, unless the session sets
   `GIT_NO_LAZY_FETCH`.
@@ -73,5 +73,5 @@ the guard allows that.
   pattern that a command expands itself. `grep -e` and `find -name` take a pattern, so a
   quoted `*` stays a pattern.
 - `diff -l` starts `pr`, and `--help` starts `man`, so the guard denies both: neither option
-  is in `REVIEW_OPTIONS` (`modules/core/hooks/tool-guard.cjs:3469-3486`). The cases are in
-  `SHELL_DENIED` of `scripts/tool-guard.test.js:5686` and `:5693`.
+  is in `REVIEW_OPTIONS` (`modules/core/hooks/tool-guard.cjs:3477-3494`). The cases are in
+  `SHELL_DENIED` of `scripts/tool-guard.test.js:5687` and `:5694`.
