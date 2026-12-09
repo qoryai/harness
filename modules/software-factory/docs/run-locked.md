@@ -19,7 +19,7 @@ during a later check (`skills/running-a-software-workflow/lib/supervise.cjs:1-15
 
 Before the lock, `check-reviewer` of `write-acceptance-checks` reviews the checks, their
 commands and the files that they run or import, as
-`skills/checking-acceptance-checks/SKILL.md:72-91` lists. It reads files and no run, so no
+`skills/checking-acceptance-checks/SKILL.md:66-85` lists. It reads files and no run, so no
 check here looks at what code under test does to a locked file during a check.
 
 A change that a check leaves on disk counts once a commit takes it in: `checks.cjs scope`

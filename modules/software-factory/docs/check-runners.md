@@ -48,7 +48,7 @@ stops it.
 
 `step begin` and `step end done` list changed files with a `git status` that applies the
 `ignore` setting of each submodule, so they miss a change that the setting hides
-(`skills/running-a-software-workflow/lib/ledger.cjs:118-133`, `:190`, `:353`). `scope`
+(`skills/running-a-software-workflow/lib/ledger.cjs:119-134`, `:259`, `:422`). `scope`
 runs `git status` with `--ignore-submodules=none` and finds such a change
 (`skills/running-a-software-workflow/lib/git.cjs:180-183`).
 

@@ -136,20 +136,19 @@ run whose input file has no `target`.
    each `command` and each `format`, which `lock` writes, and the files that it lists, so
    any other edit of them needs a new review. When it prints a line on the draft or on a
    listed file, such as "Write acceptance-lock.json as valid JSON." or `Write
-   "tests/orders.check.cjs", then end the step again.`, do with it as step 8 lists for a
-   line of `lock`.
+   "tests/orders.check.cjs", then end the step again.`, or the line "Undo each change that no
+   report of the writer lists under "Files:", or list it there.", do with it as step 8 lists
+   for a line of `lock`.
    Run `notes` for the reviewer with `--files
    <folder>/.notes/acceptance-check-writer-files.txt --ranked`, as "Notes in a start" of
    `running-a-workflow` lists, so that it gets the role notes of the checks first.
    Start ${qory:agents/check-reviewer} with the input file's path, the artifact folder, the
    line "Working folder: read", the run's number, the notes, the path of the report file,
-   the writer's newest report, unchanged, under "Writer reports:" the path of each report
-   file of the writer in this run, `<folder>/.reports/<agent>-<n>.md`, where `<agent>` is as
-   step 9 lists it, and the two outputs under "Changed paths:", with no other change. Give
-   it no "Checks:": the draft has no `sha256` until `lock` fills it, so you run no `check`
-   on it. After each review, run the same call again for the report that the reviewer
-   wrote, as "The build ledger" lists, and do no step 7 or 8 while it prints a line that
-   starts with "Start check-reviewer" or "Fix the blocking findings".
+   the writer's newest report, unchanged, and the two outputs under "Changed paths:", with no
+   other change. Give it no "Checks:": the draft has no `sha256` until `lock` fills it, so
+   you run no `check` on it. After each review, run the same call again for the report that
+   the reviewer wrote, as "The build ledger" lists, and do no step 7 or 8 while it prints a
+   line that starts with "Start check-reviewer" or "Fix the blocking findings".
    Decide on each report as "Findings" lists. After a start of the writer for a finding, do
    step 5 again before the next review. A finding left that fails a push ends the run with
    no lock, as "Findings" lists.

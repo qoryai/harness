@@ -1537,6 +1537,10 @@ test('ledger: the report of the checks is named by the lock and its files, not b
   const w = work();
   const call = resumed(w);
   assert.equal(call('step', 'begin', 'checks', 'implement-changes', ...w.inputs).status, 0);
+  // The writer's report lists both files, so step end finds no unlisted change.
+  const writer = path.join(call.artifacts, '.reports', 'acceptance-check-writer-1.md');
+  fs.mkdirSync(path.dirname(writer), { recursive: true });
+  fs.writeFileSync(writer, 'Files:\n- tests/orders.check.cjs\n- tests/orders.cjs\n\ndone\n');
   // The check and its support file, committed, as freeze does before the last step end.
   const check = path.join(w.repo, 'tests', 'orders.check.cjs');
   const support = path.join(w.repo, 'tests', 'orders.cjs');
@@ -1679,9 +1683,16 @@ test('ledger: step end with no flag exits 1 on an edit outside checks, a missing
     };
     // An edit that no step committed, beside the answer of a missing flag. The checks are
     // frozen after their review, so for checks the call only answers, and the call with
-    // --report finds the edit.
+    // --report finds the edit. An edit that no report of the writer lists is a line for the
+    // writer in both calls.
     fs.writeFileSync(path.join(w.repo, 'README.md'), 'An edit that no step committed.\n');
     if (id === 'checks') {
+      const unlisted = call('step', 'end', id, 'done');
+      assert.equal(unlisted.status, 1, unlisted.out);
+      assert.deepEqual(unlisted.lines.slice(0, 2), ['Undo each change that no report of the ' +
+        'writer lists under "Files:", or list it there.', '  1 changed path is in no such ' +
+        'list, such as "README.md".']);
+      report(call, 'acceptance-check-writer-1', 'Files:\n- README.md\n\ndone\n');
       const asked = call('step', 'end', id, 'done');
       assert.equal(asked.status, 0, asked.out);
       assert.deepEqual([asked.lines[0], asked.lines.at(-1)], [MISSING(id), 'Recorded nothing.']);

@@ -87,6 +87,7 @@ module.exports = (lib) => {
   }
   const starts = require('./start.cjs')(lib);
   const { stepFiles } = require('./step-files.cjs')(lib);
+  const { agentOf, homeOf } = require('./roles.cjs')(lib);
 
   // git runs git in the working folder of the session.
   function git(io, args) {
@@ -132,6 +133,74 @@ module.exports = (lib) => {
       if (file !== '.qory' && !file.startsWith('.qory/')) files.push(file);
     }
     return files;
+  }
+
+  // listedFiles returns the paths of the list "Files:" of text, a report: the lines directly
+  // under the first line outside a code block that is only "Files:", each "- <path>", up to
+  // the first other line, with no code marks around a path.
+  function listedFiles(text) {
+    const lines = text.replace(/\r\n?/g, '\n').split('\n');
+    let fenced = false;
+    let at = -1;
+    for (const [place, line] of lines.entries()) {
+      if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+      else if (!fenced && line.trim() === 'Files:') {
+        at = place;
+        break;
+      }
+    }
+    const files = [];
+    for (let place = at + 1; at >= 0 && place < lines.length; place += 1) {
+      const item = /^\s*- `?([^`\s]+)`?\s*$/.exec(lines[place]);
+      if (!item) break;
+      files.push(path.normalize(item[1]));
+    }
+    return files;
+  }
+
+  // unlisted returns the line of each path that changed in the checkout since base, the base
+  // of the row of the step checks, that no list "Files:" of a report of the writer of checks
+  // in root lists, or null. A report of the writer is .reports/<agent>-<n>.md of root, with
+  // the agent of the role check-writer as roles.json binds it, and each start of the writer
+  // lists only the files of that start, so every report counts. A path under .qory/, which the
+  // harness writes, and a Result file of the build plan, the output of a check, count as none.
+  // The workflow write-acceptance-checks gives the line to the writer (SKILL.md:137-141).
+  function unlisted(io, base, root) {
+    const diff = git(io, ['diff', '--name-only', '--no-renames', '-z', base]);
+    if (diff.status !== 0) return null;
+    let results = [];
+    try {
+      results = Object.values(lib.readPlan(io, { none: true }).commands).flat()
+        .map((row) => row.resultFile).filter(Boolean).map((file) => path.normalize(file));
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+    }
+    const paths = [...new Set([...changed(io), ...diff.stdout.split('\0').filter(Boolean)])]
+      .filter((file) => file !== '.qory' && !file.startsWith('.qory/') &&
+        !results.includes(path.normalize(file)));
+    if (!paths.length) return null;
+    const agent = agentOf(homeOf(io.plugin), 'check-writer', 'acceptance-check-writer');
+    const name = (one) => one.startsWith(`${agent}-`) &&
+      /^[0-9]{1,9}\.md$/.test(one.slice(agent.length + 1));
+    let names = [];
+    try {
+      names = fs.readdirSync(path.join(root, '.reports')).filter(name);
+    } catch {
+      names = [];
+    }
+    const listed = new Set(names.flatMap((one) => {
+      try {
+        return listedFiles(fs.readFileSync(path.join(root, '.reports', one), 'utf8'));
+      } catch {
+        return [];
+      }
+    }));
+    const missing = paths.filter((file) => !listed.has(path.normalize(file)));
+    if (!missing.length) return null;
+    const are = missing.length === 1 ? 'is' : 'are';
+    return 'Undo each change that no report of the writer lists under "Files:", or list it ' +
+      `there.\n${lib.plural(missing.length, 'changed path')} ${are} in no such list, such as ` +
+      `${quote(missing[0])}.`;
   }
 
   // newestCommit returns the newest row of rows with a commit, and its place, or null.
@@ -348,7 +417,7 @@ module.exports = (lib) => {
       ? reply(row.id, report ?? null, reported) : {};
     if (answer.finding) findings.push(answer.finding);
     // A call of the checks step with no --report records nothing, and the checks are frozen
-    // after their review (workflow-write-acceptance-checks, SKILL.md:156-161), so an edit
+    // after their review (workflow-write-acceptance-checks, SKILL.md:155-160), so an edit
     // that no step committed is no finding of it: the call with --report checks the edits.
     const files = row.kind === 'checks' && !reported ? [] : changed(io);
     if (files.length) {
@@ -356,6 +425,10 @@ module.exports = (lib) => {
         : 'files of the checkout differ';
       findings.push(`Commit each change in the step, or undo it.\n${files.length} ${differ} ` +
         `from ${brief(top)}, such as ${quote(files[0])}.`);
+    }
+    if (row.kind === 'checks') {
+      const line = unlisted(io, row.base, root);
+      if (line) findings.push(line);
     }
     if (!follows(io, row.base, top)) {
       findings.push(`Check out a commit that follows ${brief(row.base)}, the base of the step.` +

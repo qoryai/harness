@@ -1859,6 +1859,45 @@ test('run targeted in the step checks exits 0 only when its check failed a test'
   assert.match(after.lines.at(-1), /: green, 1 test\.$/);
 });
 
+// The "Files:" of every report of the writer in the run must list each path that changed since
+// the base of the step: step end finds a change that none lists, as a line for the writer.
+test('step end checks done finds a change that no report of the writer lists', () => {
+  const UNDO = 'Undo each change that no report of the writer lists under "Files:", or list ' +
+    'it there.';
+  const w = work();
+  const call = session(w);
+  begin(w, call);
+  const items = writeChecks(w, call);
+  const ask = () => call('step', 'end', 'checks', 'done');
+  // No report yet: each check is unlisted.
+  let ran = ask();
+  assert.equal(ran.status, 1, ran.out);
+  assert.equal(ran.lines[0], UNDO);
+  assert.equal(ran.lines[1], '  2 changed paths are in no such list, such as ' +
+    '"tests/header.check.cjs".');
+  // The first start lists one check, and a second start the other, with code marks: the union
+  // counts.
+  report(w, 'acceptance-check-writer-1', writerReport(items, ['tests/lines.check.cjs']));
+  ran = ask();
+  assert.equal(ran.lines[1], '  1 changed path is in no such list, such as ' +
+    '"tests/header.check.cjs".');
+  report(w, 'acceptance-check-writer-2', writerReport(items, ['`tests/header.check.cjs`']));
+  assert.ok(!ask().lines.includes(UNDO));
+  // A change to a tracked file that no report lists, a file under .qory/ and the Result file.
+  writeFile(w, 'src/orders.cjs', `${ORDERS}// changed\n`);
+  writeFile(w, '.qory/steps.json', '{}\n');
+  ran = ask();
+  assert.equal(ran.status, 1, ran.out);
+  assert.equal(ran.lines[1], '  1 changed path is in no such list, such as "src/orders.cjs".');
+  writeFile(w, 'src/orders.cjs', ORDERS);
+  assert.ok(!ask().lines.includes(UNDO));
+  // A report of another agent counts for nothing.
+  report(w, 'software-developer-1', writerReport(items, ['tests/extra.check.cjs']));
+  writeFile(w, 'tests/extra.check.cjs', CHECK_2);
+  assert.equal(ask().lines[1], '  1 changed path is in no such list, such as ' +
+    '"tests/extra.check.cjs".');
+});
+
 // ---- The scope of the step checks ----------------------------------------------------------
 
 test('scope checks takes the Files of the rows with a check, and refuses another row', () => {
@@ -2076,12 +2115,11 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
   // The step limit writes its counts under .qory/, which the writer never changes.
   says(order, 'Leave out of both outputs each line of a path under `.qory/`: the harness ' +
     'writes there.');
-  // A later start of the writer lists only its files, and "Changed paths:" has each change
-  // since the start commit, so the reviewer reads the "Files:" of every report of the writer.
-  says(order, 'the writer\'s newest report, unchanged, under "Writer reports:" the path of ' +
-    'each report file of the writer in this run, `<folder>/.reports/<agent>-<n>.md`, where ' +
-    '`<agent>` is as step 9 lists it, and the two outputs under "Changed paths:", with no ' +
-    'other change');
+  // step end checks the "Files:" of the writer's reports, so the reviewer gets none but the
+  // newest report.
+  says(order, 'the writer\'s newest report, unchanged, and the two outputs under "Changed ' +
+    'paths:", with no other change');
+  assert.ok(!WORKFLOW.includes('Writer reports:'));
   says(oneLine(skill('checking-acceptance-checks')), 'run in the working folder before each ' +
     'review, with no line of a path under `.qory/`.');
   const reviewer = agent('check-reviewer');
@@ -2090,10 +2128,8 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
     '--untracked-files=all` and of `git diff --name-only --no-renames <start commit>`');
   says(oneLine(reviewer), 'that the run ran in the working folder, with no line of a path ' +
     'under `.qory/`. You run neither command');
-  says(oneLine(reviewer), 'under "Writer reports:" the path of each report of the writer in ' +
-    'this run');
-  says(oneLine(reviewer), 'and the "Files:" of those reports for the files that the writer ' +
-    'wrote.');
+  says(oneLine(reviewer), 'You run neither command: use that list for the changes. The draft');
+  assert.ok(!reviewer.includes('Writer reports:'));
   says(reviewer, 'You write one file: the report file, at the path that the run gives you');
   says(reviewer, 'Write it as the section "The report file" of `reviewing-drafts` lists');
   says(order, '`<skill folder>/checks.cjs step end checks done` for the path of the report file');
@@ -2101,16 +2137,19 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
     'for `commit`, each `sha256`, each `command` and each `format`, which `lock` writes, and ' +
     'the files that it lists, so any other edit of them needs a new review.');
   says(order, 'a line on the draft or on a listed file, such as "Write acceptance-lock.json as ' +
-    'valid JSON." or `Write "tests/orders.check.cjs", then end the step again.`');
+    'valid JSON." or `Write "tests/orders.check.cjs", then end the step again.`, or the line ' +
+    '"Undo each change that no report of the writer lists under "Files:", or list it there.", ' +
+    'do with it as step 8 lists for a line of `lock`.');
   says(order, 'After each review, run the same call again for the report that the reviewer ' +
     'wrote, as "The build ledger" lists, and do no step 7 or 8 while it prints a line that ' +
     'starts with "Start check-reviewer" or "Fix the blocking findings".');
   says(order, 'With no start of the reviewer left, start no writer');
   const checking = oneLine(skill('checking-acceptance-checks'));
-  says(checking, 'So is each path of "Changed paths:" that no "Files:" of the writer\'s ' +
-    'reports lists, the newest report and those under "Writer reports:"');
-  says(checking, 'The run also passes under "Writer reports:" the path of each report of the ' +
-    'writer in this run');
+  // The comparison of the changes with the "Files:" of the writer's reports is step end's.
+  says(checking, 'Each other path of "Changed paths:" is a new helper or fixture below a ' +
+    'folder of the check scope of such a row.');
+  assert.ok(!checking.includes('Writer reports:'));
+  assert.ok(!checking.includes('"Files:"'));
   // Verify's second run keeps each file of a Files cell (acceptance-lock.cjs, manifestOf):
   // the reviewer gets the rule, so no finding rests on a put-back of such a file.
   says(checking, 'In the copy, each file that the build adds or changes in the folder of a ' +
