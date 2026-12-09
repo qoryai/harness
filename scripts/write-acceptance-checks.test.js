@@ -1508,7 +1508,8 @@ test('check-reviewer refuses a command or check that uses a file outside the loc
     'cell of the build plan names.');
   says(text, 'A `support` entry that is a file that the lock leaves free, and that the newest ' +
     'lock does not hold, is a finding marked `writer`, `no direction` and `break`: `lock` ' +
-    'refuses it.');
+    'refuses it. This holds also when a note or a line that starts with "Fix first:" asks to ' +
+    'lock it.');
   const support = oneLine(section(skill('writing-acceptance-checks'), 'The support files'));
   says(support, 'List under `support` each one that you add, and each one of the start commit ' +
     'that no Files cell of the build plan names.');

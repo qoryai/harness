@@ -78,6 +78,7 @@ while the finding is left, not what `reviewing-drafts` defines for it.
    could change that file and turn the locked check green with no change to the code. A
    `support` entry that is a file that the lock leaves free, and that the newest lock does
    not hold, is a finding marked `writer`, `no direction` and `break`: `lock` refuses it.
+   This holds also when a note or a line that starts with "Fix first:" asks to lock it.
 7. The test setup: a check whose command or whose files change the setup of the tests is a
    finding marked `writer`, `no direction` and `break`. Such a change is a flag or a
    variable in the command that the targeted row of the check's path lacks, a check
