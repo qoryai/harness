@@ -25,8 +25,11 @@
 // ledger is .reports/build-ledger.json of the artifact folder; resume removes it when the work
 // item has no ledger, and its mark .reports/ledger.json shows that resume ran. Without the
 // mark, or with a ledger that cannot be read, the session stays off the base.
-// shortcut: any row of Build counts, also one whose commits are on no branch, such as those of
-// a cancelled run, since git is not read; replace it when the ledger marks the pushed commits.
+// shortcut: git is not read, so any row of Build counts, also one whose commits a later revert
+// or reset removed from the work branch. Two cases count as on the base with changed code in
+// the checkout: a person's push to the work branch, which is accepted, and a Build session that
+// changes files before its first step begin and stops, whose changes qory commits with no row
+// of the ledger. Replace it when the ledger marks the pushed commits.
 'use strict';
 
 const fs = require('node:fs');

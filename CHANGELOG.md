@@ -3805,8 +3805,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   build ledger has no step of Build. Before, any start commit other than the commit where
   the work branch was cut stopped every check, also one that held only the changes that a
   failed step `checks` left, so the checks reached Verify with no run that failed before
-  the change. Now only a step of a kind other than `plan` and `checks`, in any state, or a
-  ledger that the call cannot read, keeps the stop.
+  the change. Now only a step of a kind other than `plan` and `checks`, in any state, a
+  ledger that the call cannot read, or no mark that resume ran, keeps the stop.
 - The stop for Build's commits no longer ends with "Checked nothing: the run could not read
   its input.", and the Failures rule of `running-a-workflow` does not end a run on an exit
   with 3 whose first line a skill of the workflow handles. Once a writer reports a check as
