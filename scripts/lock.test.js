@@ -4709,13 +4709,13 @@ test('changes exits 3 for a locked criteria version that the folder lacks, and 2
 
 // branchQory returns qory, a fakeQory of a run, with a harness home whose inputs.json has
 // run_id, root, the artifact folder of the lock, as qory.start_artifacts, the entry of the
-// working folder work at C1 in qory.start_commits, qory.branch_base at base, and
+// working folder work at start in qory.start_commits, qory.branch_base at base, and
 // qory.workflow, left out when it is null.
-function branchQory(work, root, { base = C1, workflow = { name: 'write-acceptance-checks' },
-  qory = fakeQory({ run: true }) } = {}) {
+function branchQory(work, root, { base = C1, start = C1,
+  workflow = { name: 'write-acceptance-checks' }, qory = fakeQory({ run: true }) } = {}) {
   const home = next('home');
   writeJson(path.join(home, 'inputs.json'), { qory: { run_id: 'run-1', harness_extensions: {},
-    start_artifacts: root, start_commits: [{ path: work, commit: C1 }],
+    start_artifacts: root, start_commits: [{ path: work, commit: start }],
     branch_base: { commit: base, tree: C2 }, ...(workflow === null ? {} : { workflow }) } });
   return { ...qory, env: { ...qory.env, QORY_HARNESS_HOME: home } };
 }
@@ -4801,6 +4801,47 @@ test('lock: off the base with no step of Build in the build ledger, a new check 
     }
   }
 });
+
+test('lock holds a helper that an earlier writer left in a folder cell, with no step of Build',
+  () => {
+    // Catches: a helper that the writer of an earlier round left on the start commit, in the
+    // commit of the changes that its failed step left, freed by a folder cell, so that only
+    // the tamper review sees a change to it; and a lock that takes Build's new files for a
+    // writer's when the build ledger has a step of Build.
+    const row = (id, kind) => ({ id, pass: 1, kind, workflow: 'write-acceptance-checks',
+      inputs: 'a'.repeat(64), state: 'failed', base: C2, attempts: [], replays: 0,
+      started_at: '2026-11-15T10:00:00Z', ended_at: '2026-11-15T10:00:00Z' });
+    const LEFT = 'tests/support/hours.ts';
+    const ON_BASE = 'tests/mocks/orders.ts';
+    const leftovers = [row('checks', 'checks')];
+    const run = (steps, files) => {
+      const { work, start: base } = startWith([ON_BASE]);
+      writeJson(path.join(work, LEFT), 'a helper that an earlier writer left');
+      const start = commitAll(work);
+      writeJson(path.join(work, CHECK_PATH), CHECK_TEXT);
+      const root = planWith([['d-1', ['tests/mocks/', 'tests/support/', CHECK_PATH],
+        CHECK_PATH]]);
+      writeJson(path.join(root, '.reports/ledger.json'), {});
+      writeJson(path.join(root, '.reports/build-ledger.json'), { steps, escalations: [] });
+      return lock(root, work, supportOf(start, files), branchQory(work, root, { base, start }));
+    };
+    const held = run(leftovers, [LEFT]);
+    exitsWith(held, 0);
+    assert.deepEqual(readJson(held.file).step_manifest.steps[0].read_only.map((one) => one.path),
+      [CHECK_PATH, LEFT]);
+    // A file of the base in a folder cell stays free, and so does each file of the start with
+    // a step of Build in the ledger.
+    const finding = (at, file, folder) => [`Remove support file ${at} from acceptance-lock.json: ` +
+      'a Files cell of the build plan holds it.', `  "${file}" is on the start commit, and the ` +
+      `Files of "d-1" have its folder "${folder}".`, FREE];
+    const base = run(leftovers, [ON_BASE]);
+    exitsWith(base, 1);
+    assert.deepEqual(base.lines, [...finding(1, ON_BASE, 'tests/mocks/'),
+      'Locked nothing: 1 finding on the draft.']);
+    const built = run([...leftovers, row('deliverable:d-1', 'deliverable')], [LEFT]);
+    exitsWith(built, 1);
+    assert.deepEqual(built.lines.slice(0, 3), finding(1, LEFT, 'tests/support/'));
+  });
 
 test('lock: off the base, a check carried from the newest lock keeps its failed_with', () => {
   // Catches: a gate that judges every check of the draft, so that a check that ran on the

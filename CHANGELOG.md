@@ -3827,7 +3827,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `tests/mocks/orders.ts`: the scope check refuses the writer's files in a folder that has
   one. A helper or a fixture that the writer adds stays locked, also in a folder
   cell or with the name of a file of a test tool, and so does each other file of the start
-  commit that a check uses and a support file that the newest lock holds. The tamper review
+  commit that a check uses and a support file that the newest lock holds. So does a helper
+  that an earlier writer left on the start commit, in the commit "Changes left by run N",
+  when the base commit lacks it and the build ledger has no step of Build. The tamper review
   of Verify reads the change of each free file, of each
   changed file in a folder beside a check folder, and of each changed file whose only use
   is the tests.

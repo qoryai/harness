@@ -857,15 +857,20 @@ module.exports = (lib) => {
   // has, and that is a file of a test tool (TOOL_KINDS), or that a file cell of the Files of
   // the build plan of draftPlan names or a folder cell holds. Such a file is the build's to
   // change, so the lock leaves it free and the tamper review reads its change. A helper or a
-  // fixture that the writer added is not on the start commit, so the lock holds it, also in
-  // a folder cell or with the name of a file of a test tool. A file that the newest lock holds
-  // is no finding: keptFiles keeps it while a check of an unchanged criterion is kept. io is
-  // the io of lock.
+  // fixture that the writer added is not on the start commit, or is one that leftOver finds,
+  // so the lock holds it, also in a folder cell or with the name of a file of a test tool. A
+  // file that the newest lock holds is no finding: keptFiles keeps it while a check of an
+  // unchanged criterion is kept. io is the io of lock.
   function supportProblems(data, folder, io) {
     if (!io || !isObject(data) || !Array.isArray(data.checks) ||
       !Array.isArray(data.support)) return [];
     const files = lockedFiles(data, io.env || {}, 'lock', io);
     if (!files) return [];
+    let state;
+    const left = (file) => {
+      if (state === undefined) state = branches.branchState(io, 'lock');
+      return leftOver(file, io, state);
+    };
     const held = new Set(newestSupport(folder, io, data).map((one) => placeKey(spelled(one))));
     const kinds = TOOL_KINDS.map(([kind, globs]) => ({ kind: kind.replace(/_/g, ' '),
       globs: lib.globs.compileGlobs(globs) }));
@@ -889,7 +894,7 @@ module.exports = (lib) => {
       const full = file.folder ? `${file.folder}/${rel}` : rel;
       const tool = kinds.find(({ globs }) => lib.globs.matchesAny(globs, rel));
       const named = tool ? null : namedBy(full);
-      if (!(tool || named) || !onStart(data, file, io)) return;
+      if (!(tool || named) || !onStart(data, file, io) || left(file)) return;
       found.push(tool
         ? [`Remove support file ${at + 1} from ${FILE}: a lock holds no file of a test tool.`,
           `${short(rel, 50)} is on the start commit, and is one of the ${tool.kind} that ` +
@@ -903,6 +908,22 @@ module.exports = (lib) => {
             `${short(named.id, 10)} have it as a file.`, FREE]);
     });
     return found;
+  }
+
+  // leftOver reports whether file, an entry of lockedFiles on the start commit of the run's
+  // repository, is not on the base commit of state, as branchState returns it, while the
+  // session is on the base with another start commit: then the build ledger has no step of
+  // Build (lib/branch-commits.cjs), so the file came from another step, such as the commit
+  // "Changes left by run N" of an earlier writer. With a step of Build, the lock cannot tell
+  // Build's new files from a writer's, so it reads only the start commit, as before. So does
+  // it in a further repository, which has no base in inputs.json, and when the checkout lacks
+  // the base.
+  function leftOver(file, io, state) {
+    if (file.folder || !state || !state.onBase || state.start === state.base) return false;
+    const top = fs.realpathSync(io.cwd);
+    if (git.resolve(top, io.env, state.base) === null) return false;
+    return git.git(top, ['cat-file', '-e', `${state.base}:${path.posix.normalize(file.path)}`],
+      { env: io.env }).status !== 0;
   }
 
   // newestSupport returns the support files of the newest lock that the artifact folder

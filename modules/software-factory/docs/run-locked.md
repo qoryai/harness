@@ -38,7 +38,7 @@ In Verify, qory hashes the `read_only` places of each step before and after the 
 binds them read-only in the step container (`qory cmd/steprun.go:186-194`,
 `qory internal/stepclone/stepclone.go:1-7`). The step manifest of the lock lists every
 locked file as a `read_only` place
-(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1292-1299`). A file beside
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1313-1320`). A file beside
 the checks that is not locked has neither a hash nor a read-only bind: a check can change
 it and restore it, and no hash or review shows the change.
 
@@ -50,12 +50,14 @@ test runner, a dependency list or a lockfile, by the globs of
 commit that a Files cell of the build plan names or holds: a folder cell covers every file
 in it, existing and new. The lock holds each other file of the start commit that a check
 uses. `lock` refuses a support file of either kind unless the newest lock holds it
-(`skills/running-a-software-workflow/types/acceptance-lock.cjs:855-906`). A helper or a
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:855-927`). A helper or a
 fixture that the writer adds stays locked, also in a folder cell or with the name of a file
-of a test tool. A
-support file that the newest lock holds stays, because a relock keeps every support file of
-the newest lock while it keeps a check. The build may change a free file, and no hash shows
-the change.
+of a test tool. So does one that an earlier writer left on the start commit, such as in the
+commit "Changes left by run N", when the base commit lacks it and the build ledger has no
+step of Build. With a step of Build, the lock cannot tell Build's new files from a writer's,
+and a folder cell frees each file of the start commit in it. A support file that the newest
+lock holds stays, because a relock keeps every support file of the newest lock while it
+keeps a check. The build may change a free file, and no hash shows the change.
 
 - `tamper-reviewer` reads the change of each file of a test tool, of each file in a folder
   beside a check folder, and of each file whose only use is the tests, in any folder,
@@ -68,7 +70,7 @@ the change.
   names or holds. Elsewhere, only the tamper review reads its change.
 - The second run keeps, as the change has them, each file that a Files cell names and each
   file below a folder cell
-  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1284-1291`). Any other file
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1305-1312`). Any other file
   that the build changes in a check folder is put back as on its base commit. A locked check
   that needs that change gives another result in the second run, which is a finding. A
   folder cell at or above a check folder keeps the whole check folder, so the second run
@@ -90,4 +92,4 @@ files beside the checks put back as on their base commit
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. A lock that records no `build_plan` fails `lock --verify` with "Lock the checks
   again: the lock records no build plan."
-  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1857-1861`).
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1878-1882`).
