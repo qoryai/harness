@@ -5124,6 +5124,14 @@ function offline(root, files, deps = {}) {
     path.join(tmp, `verdict-${folders}.json`), '--out', out, '--run', 'run_this1']);
 }
 
+// recorded writes the record of matrix for doc, a verification, in root, and returns root.
+function recorded(root, doc = VERIFICATION) {
+  write(root, '.reports/matrix-record.json', { commit: doc.target_version, lock: 1,
+    matrix: doc.matrix.map(({ criterion, state }) => ({ criterion, state })),
+    not_verified: doc.not_verified.map((one) => one.criterion) });
+  return root;
+}
+
 // hasLine reports whether a line or a finding of result matches pattern.
 const hasLine = (result, pattern) => [...result.lines, ...result.findings]
   .some((line) => pattern.test(line));
@@ -5147,12 +5155,8 @@ test('walkthrough: a push and end --offline check ## Criteria only for the versi
 test('verification: end --offline compares no criteria_version', () => {
   // The store has version 2, which a person stored after matrix judged version 1.
   // Catches: an end check after the session that refuses the verification of the run.
-  const root = personVersion2(withList());
+  const root = recorded(personVersion2(withList()));
   const doc = verified();
-  const record = { commit: doc.target_version, lock: 1, matrix: doc.matrix.map(
-    ({ criterion, state }) => ({ criterion, state })), not_verified: doc.not_verified.map(
-    (one) => one.criterion) };
-  write(root, '.reports/matrix-record.json', record);
   const SET = /set criteria_version of verification\.json/;
   const ended = offline(root, [verificationFile(doc)]);
   assert.ok(!hasLine(ended, SET), ended.out);
@@ -5174,7 +5178,9 @@ test('verification and walkthrough: a push and end --offline read no launch snap
   const plain = runHome();
   for (const [type, file] of [['verification', verificationFile(VERIFICATION)],
     ['walkthrough', walkthroughFile(WALKTHROUGH)]]) {
-    const root = judged(withList(), 1, 1);
+    // For the verification, no index.json lists the one of the fixture, so its draft is a
+    // changed one, which end --offline checks. The walkthrough needs a stored verification.
+    const root = type === 'verification' ? recorded(withList()) : judged(withList(), 1, 1);
     const store = pushStore(root, type);
     const folder = path.join(tmp, `files-${++folders}`);
     fs.mkdirSync(folder);
@@ -5185,6 +5191,11 @@ test('verification and walkthrough: a push and end --offline read no launch snap
     const without = offline(root, [file], { plugin: plain });
     assert.deepEqual(ended.lines, without.lines, ended.out);
     assert.equal(ended.status, 0, ended.out);
+    // end --offline checked the draft: one with a finding fails.
+    const broken = type === 'verification'
+      ? verificationFile({ ...VERIFICATION, target_version: 'main' })
+      : walkthroughFile(WALKTHROUGH.replace('## Criteria', '## Rows'));
+    assert.equal(offline(root, [broken], { plugin }).status, 1, type);
     // The check in the session reads it.
     write(root, file[0], file[1]);
     const checked = call({ cwd: tmp, artifacts: [root], plugin },
