@@ -19,7 +19,7 @@ during a later check (`skills/running-a-software-workflow/lib/supervise.cjs:1-15
 
 Before the lock, `check-reviewer` of `write-acceptance-checks` reviews the checks, their
 commands and the files that they run or import, as
-`skills/checking-acceptance-checks/SKILL.md:69-88` lists. It reads files and no run, so no
+`skills/checking-acceptance-checks/SKILL.md:68-87` lists. It reads files and no run, so no
 check here looks at what code under test does to a locked file during a check.
 
 A change that a check leaves on disk counts once a commit takes it in: `checks.cjs scope`
@@ -67,7 +67,7 @@ shows the change.
 
 - `tamper-reviewer` reads the change of each file of a test tool, of each file in a folder
   beside a check folder, and of each file whose only use is the tests, in any folder,
-  whether an import links it or not (`skills/checking-tampering/SKILL.md:118-125`).
+  whether an import links it or not (`skills/checking-tampering/SKILL.md:117-124`).
   `put-back.json` lists only the files of a check folder and the files directly in a folder
   above (`qory internal/stepclone/putbacklist.go:17-18`), so the review finds the others in
   the diff.
