@@ -1803,6 +1803,34 @@ test('scenarios: with a mockup, each step\'s Screen is a screen id of its newest
   fails(push(named, 'demo-scenarios'), /^Set the Screen of step 1 of scenario-1 to a screen id of the mockup\. The Screen is "The saved reply"\./);
 });
 
+test('scenarios: a check of the stored newest version finds a Screen the mockup dropped', () => {
+  // As Shape checks it: the newest version itself, each of its scenarios kept.
+  const root = fixture();
+  const stored = path.join(root, 'demo-scenarios', 'main', 'v1', 'demo-scenarios.md');
+  version(root, 'demo-scenarios', 1, 'demo-scenarios.md',
+    fs.readFileSync(path.join(root, 'demo-scenarios.md'), 'utf8'));
+  version(root, 'mockup', 1, 'screens.json', { start: 'reply-list', screens: [{ id: 'reply-list',
+    title: 'Replies', file: 'reply-list.html', criteria: [], links: [] }] });
+  fails(check(root, 'demo-scenarios', stored), /^Set the Screen of step 1 of scenario-2 to a screen id of the mockup\. The Screen is "delayed-order-reply"\. Version 1 of the mockup has the screens reply-list\.$/);
+  version(root, 'mockup', 2, 'screens.json', { start: 'delayed-order-reply', screens: [{
+    id: 'delayed-order-reply', title: 'Reply', file: 'delayed-order-reply.html', criteria: [],
+    links: [] }] });
+  passes(check(root, 'demo-scenarios', stored));
+});
+
+test('scenarios: no step has the id of an item with no words in quotes beside it', () => {
+  const step = 'The reply lists the support hours as 8:00 to 20:00.';
+  fails(push(fixture(['demo-scenarios.md', step, 'The reply meets ac-1.']), 'demo-scenarios'),
+    /^Remove the id ac-1 from step 1 of scenario-1\. A member reads the step: write in words what the id stands for\.$/);
+  fails(push(fixture(['demo-scenarios.md', 'Read the sentence after the hours.', 'Answer q3.']),
+    'demo-scenarios'), /^Remove the id q3 from step 2 of scenario-1\. /);
+  passes(push(fixture(['demo-scenarios.md', step, 'The reply meets AC-1, "The hours".']),
+    'demo-scenarios'));
+  // The Screen is a screen id or a name, and no id of an item.
+  passes(push(fixture(['demo-scenarios.md', '`delayed-order-reply` |\n| 2', 'step-1 |\n| 2']),
+    'demo-scenarios'));
+});
+
 test('scenarios: each scenario ends with Evidence: film or Evidence: pictures', () => {
   passes(push(fixture(), 'demo-scenarios'));
   passes(push(fixture(['demo-scenarios.md', 'Evidence: pictures', 'Evidence: film']), 'demo-scenarios'));

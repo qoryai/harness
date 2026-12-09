@@ -6,8 +6,8 @@ const path = require('node:path');
 
 module.exports = (lib) => {
   const {
-    blank, Context, criterionMap, firstFilled, headings, idHistory, lines, markdownText, Missing,
-    quote, quoteBoth, REMOVED, same, sections, short, summary, table, topSections,
+    bareId, blank, Context, criterionMap, firstFilled, headings, idHistory, lines, markdownText,
+    Missing, quote, quoteBoth, REMOVED, same, sections, short, summary, table, topSections,
   } = lib;
 
   const STEP_COLUMNS = ['Step', 'Action', 'What the viewer sees', 'Screen'];
@@ -150,11 +150,11 @@ module.exports = (lib) => {
     'Report it as "- none: no scenario is left, and the newest version is empty".\n' +
     `Version ${number} is empty too.`;
 
-  // mockupScreens returns { number, ids }: the newest version of the mockup and the screen ids
-  // of its screens.json, or null when the artifact folder has no mockup, as at the push, which
-  // reads only acceptance-criteria, or when screens.json lists no screen id.
-  function mockupScreens(run) {
-    const newest = run.context.newest('mockup', 'screens.json');
+  // mockupScreens returns { number, ids }: the newest version of the mockup in context and the
+  // screen ids of its screens.json, or null when the artifact folder has no mockup, as at the
+  // push, which reads only acceptance-criteria, or when screens.json lists no screen id.
+  function mockupScreens(context) {
+    const newest = context.newest('mockup', 'screens.json');
     if (!newest) return null;
     let value;
     try {
@@ -177,6 +177,21 @@ module.exports = (lib) => {
       run.find(`Set the Screen of step ${at + 1} of ${idOf(id)} to a screen id of the mockup.\n` +
         `The Screen is ${quote(screen)}. Version ${mockup.number} of the mockup has the ` +
         `screens ${mockup.ids.join(', ')}.${whole(id)}`);
+    });
+  }
+
+  // stepIds checks the Action and What the viewer sees of each row of the step table of the
+  // scenario id, as types/spec.cjs checks the rules of a spec, and
+  // checking-demo-scenarios (SKILL.md:59-60: "no id of an item") lists: no id, such as ac-3,
+  // with no words in quotes beside it. The Screen is a screen id. File names, field names and
+  // commands are the reviewer's.
+  function stepIds(run, id, rows) {
+    rows.forEach((row, at) => {
+      const found = [row[1] || '', row[2] || '']
+        .map((cell) => bareId(cell, { prefixes: lib.itemIds })).find(Boolean);
+      if (!found) return;
+      run.find(`Remove the id ${short(found, 24)} from step ${at + 1} of ${idOf(id)}.\nA ` +
+        `member reads the step: write in words what the id stands for.${whole(id)}`);
     });
   }
 
@@ -231,7 +246,8 @@ module.exports = (lib) => {
     const all = scenarios(md);
     if (all.length === 0) run.find('Add a ### scenario-<N>: <title> heading to demo-scenarios.md.');
     run.did('scenarios');
-    const mockup = mockupScreens(run);
+    run.did('ids in steps');
+    const mockup = mockupScreens(run.context);
     if (mockup) run.did('mockup screens');
     let shown = 0;
     for (const scenario of all) {
@@ -270,8 +286,9 @@ module.exports = (lib) => {
         }
         evidence(run, scenario.id, tail.slice(shows + 1));
       }
-      if (mockup && found && same(found.header, STEP_COLUMNS)) {
-        screens(run, scenario.id, found.rows, mockup);
+      if (found && same(found.header, STEP_COLUMNS)) {
+        if (mockup) screens(run, scenario.id, found.rows, mockup);
+        stepIds(run, scenario.id, found.rows);
       }
       if (found && found.rows.length > 8) {
         run.find(`Cut ${name} to 8 steps: it has ${found.rows.length}.${full}`);
@@ -429,6 +446,7 @@ module.exports = (lib) => {
   return {
     scenarios,
     stepRows,
+    mockupScreens,
     // The rule of the list "Version note:" of the scenario writer's report.
     noteRule: { agent: 'scenario-writer', heading: 'Version note:', check: noteLines },
     NOTE_HEAD,

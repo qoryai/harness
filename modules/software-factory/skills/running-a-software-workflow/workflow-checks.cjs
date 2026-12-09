@@ -153,7 +153,8 @@ function workflowChecks(core) {
   Object.assign(lib, { criteria: spec.criteria, criterionMap: spec.criterionMap,
     criterionItems: spec.items, itemIds: IDS });
   const scenarios = require('./types/demo-scenarios.cjs')(lib);
-  Object.assign(lib, { scenarios: scenarios.scenarios, stepRows: scenarios.stepRows });
+  Object.assign(lib, { scenarios: scenarios.scenarios, stepRows: scenarios.stepRows,
+    mockupScreens: scenarios.mockupScreens });
   Object.assign(lib, require('./lib/check-commands.cjs')(lib));
   Object.assign(lib, require('./lib/build.cjs')(lib));
   Object.assign(lib, require('./lib/criteria-limit.cjs')(lib));

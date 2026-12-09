@@ -36,6 +36,8 @@ module.exports = (lib) => {
   // the blank line between the criterion and the steps of its demo in its proposal.
   const ADD = /^Add (AC-[1-9][0-9]*): /;
   const PARTS = /\n[ \t]*\n/;
+  // A table row, as its text up to the last cell and the last cell.
+  const LAST_CELL = /^([ \t]*\|.*\|)([^|]*)\|[ \t]*$/;
 
   // byRun reports whether version, an entry of index.json, is a version that a run wrote.
   const byRun = (version) => !(isObject(version.writer) && version.writer.kind === 'person');
@@ -363,9 +365,10 @@ module.exports = (lib) => {
   // same lists the points that the newest version already meets. The draft changes only the
   // item of each point that same lacks, adds one item at the end for each such point with no
   // item, and keeps every other byte: the text outside the items, each other item, and the
-  // order. A removed criterion keeps its row and adds only `removed`; a removed scenario keeps
-  // its heading. The group of an answer changes only the criterion that its question is about,
-  // and none for an about with no item: a point on another criterion keeps it as it is.
+  // order, but a stale Screen that it fixes, as kept lists. A removed criterion keeps its row
+  // and adds only `removed`; a removed scenario keeps its heading. The group of an answer
+  // changes only the criterion that its question is about, and none for an about with no
+  // item: a point on another criterion keeps it as it is.
   // shortcut: such a point ends with the push of its group, and nothing changes its criterion;
   // the check of feedback sorts a new one as a question, so replace when a run shows one.
   // With fast, in a run on the fast track, no group is open, as criterionGroups returns them.
@@ -425,11 +428,19 @@ module.exports = (lib) => {
       }
     }
     const findings = [];
+    // The newest mockup, read only for an item that differs, as kept needs it.
+    let screens;
+    const mockup = () => {
+      if (screens === undefined) {
+        screens = output === 'demo-scenarios' ? lib.mockupScreens(context) : null;
+      }
+      return screens;
+    };
     before.items.forEach((old, place) => {
       const now = draft.items[place];
       const points = byItem.get(old.id);
       if (!points) {
-        if (!now || now.raw !== old.raw) {
+        if (!now || !kept(old, now, mockup)) {
           findings.push(`Restore ${old.id} in ${file}.\nNo point of ${decision} is about it.`);
         }
         return;
@@ -441,7 +452,7 @@ module.exports = (lib) => {
         return;
       }
       if (answer && old.id !== answer.about) {
-        if (now.raw !== old.raw) {
+        if (!kept(old, now, mockup)) {
           findings.push(`Remove the change of ${old.id}.\nThe question of ${decision} is about ` +
             `${answer.about === null ? 'no criterion' : answer.about}.`);
         }
@@ -449,7 +460,7 @@ module.exports = (lib) => {
       }
       const open = points.filter((point) => !marked.has(point.id));
       if (!open.length) {
-        if (now.raw !== old.raw) {
+        if (!kept(old, now, mockup)) {
           findings.push(`Restore ${old.id} in ${file}, or remove --same ${points[0].id}.\n` +
             `${points[0].id} is marked already so, and the draft changes ${old.id}.`);
         }
@@ -478,6 +489,27 @@ module.exports = (lib) => {
     }
     return { findings, last: `Checked ${file} against version ${number} for ${decision}: ` +
       `${plural(findings.length, 'finding')}.` };
+  }
+
+  // kept reports whether now keeps the item old: the same bytes, or, when mockup returns what
+  // mockupScreens returns, the same but a stale Screen that it fixes, as
+  // writing-demo-scenarios (SKILL.md:158-159: "set that Screen to a screen id of the mockup")
+  // lists. Each line that differs is a table row that differs only in its last cell, the
+  // Screen, which is no screen id of the mockup in old and one in now.
+  function kept(old, now, mockupOf) {
+    if (now.raw === old.raw) return true;
+    const was = old.raw.split('\n');
+    const is = now.raw.split('\n');
+    const mockup = was.length === is.length ? mockupOf() : null;
+    if (!mockup) return false;
+    const screen = (cell) => cell.replace(/`/g, '').trim();
+    return was.every((line, at) => {
+      if (line === is[at]) return true;
+      const before = LAST_CELL.exec(line);
+      const after = LAST_CELL.exec(is[at]);
+      return Boolean(before && after) && before[1] === after[1] &&
+        !mockup.ids.includes(screen(before[2])) && mockup.ids.includes(screen(after[2]));
+    });
   }
 
   // removedKept adds the finding of a criterion or a scenario that the draft removes and

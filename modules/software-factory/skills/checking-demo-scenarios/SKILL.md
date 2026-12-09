@@ -57,8 +57,9 @@ sentences, the heading of each scenario, each id once, one scenario per title, t
 each scenario or removed scenario, the line `Evidence: film` or `Evidence: pictures` at the
 end of each scenario that is not removed, at most 8 steps and at most 12 scenarios that are
 not removed, and, when a mockup exists, that each step's Screen is a screen id of the newest
-mockup. It checks that each criterion planned as `Demo: <title>` is on the `Shows:` line of
-the scenario with that title, and that each `ac-N` on a `Shows:` line is planned so. It
+mockup. It checks that a step has no id of an item, such as `ac-3`, with no words in quotes
+beside it. It checks that each criterion planned as `Demo: <title>` is on the `Shows:` line
+of the scenario with that title, and that each `ac-N` on a `Shows:` line is planned so. It
 checks that the ids keep the newest version's ids and numbers, and it checks the characters,
 that the file has no image and no link, and `.qory/repositories` and each path of the
 machine the run is on. It passes an empty file only with 0 bytes, only after a newest

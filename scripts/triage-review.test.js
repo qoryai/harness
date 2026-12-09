@@ -1141,6 +1141,37 @@ test('feedback amended: a point with no item adds one criterion at the end', () 
     data), 'Restore the text outside the criteria in acceptance-criteria.json.');
 });
 
+test('feedback amended lets a draft fix a Screen that is no screen of the mockup', () => {
+  const data = changed((d) => {
+    d.points = [P1, { ...P2, quote: 'Raise the row limit', output: 'demo-scenarios',
+      item: 'scenario-1' }];
+  });
+  // root returns a store whose newest mockup has the screens ids, or none with no ids.
+  const root = (ids) => {
+    const folder = scenarioStore({ feedback: [{ data }], ...(ids ? { mockup: [{}] } : {}) });
+    if (ids) {
+      write(path.join(folder, 'mockup', 'main', 'v1', 'screens.json'), { start: ids[0],
+        screens: ids.map((id) => ({ id, title: id, file: `${id}.html`, criteria: [],
+          links: [] })) });
+    }
+    return folder;
+  };
+  const step = 'The reply lists the support hours as 8:00 to 20:00.';
+  const changedOne = edit(SCENARIOS, [step, 'The reply lists the hours as 8:00 to 20:00.']);
+  const closed = '25 December. | `delayed-order-reply` |';
+  const fixed = edit(changedOne, [closed, '25 December. | `reply-page` |']);
+  passes(amended(root(['reply-page']), fixed, 'demo-scenarios'));
+  const restore = 'Restore scenario-2 in demo-scenarios.md.';
+  // A Screen of the mockup stays, a new Screen is one of the mockup, and each other cell stays.
+  fails(amended(root(['reply-page', 'delayed-order-reply']), fixed, 'demo-scenarios'), restore);
+  fails(amended(root(['reply-page']), edit(changedOne, [closed, '25 December. | `no-page` |']),
+    'demo-scenarios'), restore);
+  fails(amended(root(['reply-page']), edit(fixed, ['closed on 25 December.',
+    'closed on 26 December.']), 'demo-scenarios'), restore);
+  // With no mockup, a Screen is a name, and stays.
+  fails(amended(root(), fixed, 'demo-scenarios'), restore);
+});
+
 test('feedback amended checks the scenarios of a group of demo-scenarios by their sections', () => {
   const data = changed((d) => {
     d.points = [P1, { ...P2, quote: 'Raise the row limit', output: 'demo-scenarios',
