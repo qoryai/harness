@@ -17,8 +17,9 @@ shows what the state says.
 ## What the review reads
 
 - The verification: the file at `qory.review_session.verification`, a read-only copy of the
-  newest version that the session of `verify-a-ticket` pushed, which `matrix` wrote. qory
-  reads the same bytes for the findings of the round. Read no `verification` from
+  newest verification of the stage, which `matrix` wrote. It is of an earlier commit when
+  the session of `verify-a-ticket` pushed none for `qory.review_session.commit`. qory reads
+  the same bytes for the findings of the round. Read no `verification` from
   `qory.start_artifacts` and none at the top of the artifact folder.
 - The newest `acceptance-criteria` and the newest `acceptance-lock`, from `<start>`, the
   folder in `qory.start_artifacts` of the input file. When `qory.start_artifacts` is `""`,
@@ -42,8 +43,10 @@ shows what the state says.
   findings" of `reviewing-changes` lists. The member is missing when the stage has no
   finding of a reviewer, open or closed by a run.
 
-With no `verification` in `qory.review_session`, Verify stored none: write the report with
-an empty `findings` list and read nothing else, since qory raises a finding for that.
+The stage has no verification of the commit when `qory.review_session` has no
+`verification`, or when `target_version` of that file is not `qory.review_session.commit`.
+Then write the report with an empty `findings` list and read nothing else, since qory
+raises a finding for that.
 The verification cannot be read when its file does not exist, is a link, or is no JSON. A
 file of `<start>` cannot be read when `<start>/index.json` or its file does not exist or
 cannot be read, when no entry is left, when `newest_version` is null, when more than one

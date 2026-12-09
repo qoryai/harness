@@ -69,7 +69,7 @@ it exists, is the path of the file with the suite result,
 the file with the report of the build. `commit_folder` is the path of the read-only copy of
 the change at `commit`. The working folder is empty; read the change in the read-only
 folder at `commit_folder`. `verification`, when it exists, is the path of a read-only copy
-of the verification that the session of `verify-a-ticket` pushed. The report goes to
+of the newest verification of the stage. The report goes to
 `<reports>/verification-reviewer.json`, not to the path that `reviewing-changes` gives. You
 get no summary from another session. You fetch no web page. A refused tool call stays
 refused. Read through no link.
@@ -93,9 +93,9 @@ because your session ended with no report.
 
 These cases are no reason to stop:
 
-- With no `verification` in `qory.review_session`, Verify stored none, and qory raises a
-  finding for that. Write the report with an empty `findings` list, and read nothing
-  else.
+- The stage has no verification of the commit: `qory.review_session` has no
+  `verification`, or `target_version` of that file is not `commit`. qory raises a finding
+  for that. Write the report with an empty `findings` list, and read nothing else.
 - With no `previous_findings` in `qory.review_session`, the stage has no earlier finding of
   a reviewer: go on. The same holds when its file has no finding of your role. Judge the
   matrix from the files alone.

@@ -284,20 +284,26 @@ test('judging-criteria lowers a state, never raises one, and states the quote fo
 test('judging-criteria reads the pushed verification of the review session', () => {
   const flat = (...parts) => read(...parts).replace(/\s+/g, ' ');
   const skill = flat('skills', 'judging-criteria', 'SKILL.md');
+  // qory gives the newest verification of the stage, of any commit (newestOfType of qory's
+  // cmd/reviewwire.go).
   assert.ok(skill.includes('The verification: the file at ' +
-    '`qory.review_session.verification`, a read-only copy of the newest version that the ' +
-    'session of `verify-a-ticket` pushed, which `matrix` wrote. qory reads the same bytes for ' +
-    'the findings of the round.'));
+    '`qory.review_session.verification`, a read-only copy of the newest verification of the ' +
+    'stage, which `matrix` wrote. It is of an earlier commit when the session of ' +
+    '`verify-a-ticket` pushed none for `qory.review_session.commit`. qory reads the same ' +
+    'bytes for the findings of the round.'));
   assert.ok(skill.includes('Read no `verification` from `qory.start_artifacts` and none at ' +
     'the top of the artifact folder.'));
   assert.ok(skill.includes(
     'where `<file>` is `acceptance-criteria.json` or `acceptance-lock.json`'));
   assert.ok(!skill.includes('`verification.json`, `acceptance-criteria.json`'));
-  // With no verification, Verify stored none and qory raises its own finding: the reviewer
-  // writes an empty report, so no missing report raises another one.
-  assert.ok(skill.includes('With no `verification` in `qory.review_session`, Verify stored ' +
-    'none: write the report with an empty `findings` list and read nothing else, since qory ' +
-    'raises a finding for that.'));
+  // With no verification of the commit, also when the file is of an earlier commit, qory
+  // raises a finding: the reviewer writes an empty report, so no missing report raises
+  // another one, and no finding judges the matrix of another commit. Only the agent decides
+  // it: no verb of the checks script reads qory.review_session.verification.
+  assert.ok(skill.includes('The stage has no verification of the commit when ' +
+    '`qory.review_session` has no `verification`, or when `target_version` of that file is ' +
+    'not `qory.review_session.commit`. Then write the report with an empty `findings` list ' +
+    'and read nothing else, since qory raises a finding for that.'));
   assert.ok(skill.includes('The verification cannot be read when its file does not exist, is ' +
     'a link, or is no JSON.'));
   assert.ok(skill.includes(
@@ -305,11 +311,12 @@ test('judging-criteria reads the pushed verification of the review session', () 
   const agent = flat('agents', 'verification-reviewer.md');
   assert.ok(agent.includes('- The file of `verification` of `qory.review_session` cannot be ' +
     'read'));
-  assert.ok(agent.includes('- With no `verification` in `qory.review_session`, Verify stored ' +
-    'none, and qory raises a finding for that. Write the report with an empty `findings` ' +
+  assert.ok(agent.includes('- The stage has no verification of the commit: ' +
+    '`qory.review_session` has no `verification`, or `target_version` of that file is not ' +
+    '`commit`. qory raises a finding for that. Write the report with an empty `findings` ' +
     'list, and read nothing else.'));
   assert.ok(agent.includes('`verification`, when it exists, is the path of a read-only copy ' +
-    'of the verification that the session of `verify-a-ticket` pushed.'));
+    'of the newest verification of the stage.'));
   assert.ok(!agent.includes('newest version of the verification'));
   assert.ok(!/verification\.json/.test(agent.slice(agent.indexOf('## The work'),
     agent.indexOf('## Expected output'))));
@@ -1748,11 +1755,14 @@ test('review-verification: no review session or no step results starts nothing',
   assert.ok(oneLine(steps).includes('`qory.step_results` or `qory.start_artifacts` is missing, ' +
     'start nothing and end as "Failures" lists, with "The verification was not reviewed, ' +
     'because the input file has no review session or no step results."'));
-  // With no pushed verification the review still runs, and qory's finding is the one finding:
-  // verification-reviewer writes a report with none, so no missing report raises another.
+  // With no verification of the commit the review still runs, and qory's finding is the one
+  // finding: verification-reviewer writes a report with none, so no missing report raises
+  // another. A verification of an earlier commit, which qory gives in a later round, is none.
+  assert.ok(oneLine(steps).includes('The stage has no verification of the commit when ' +
+    '`qory.review_session.verification` is missing, or when `target_version` of that file ' +
+    'is not `qory.review_session.commit`: read it.'));
   assert.ok(oneLine(steps).includes('Go on: `verification-reviewer` then writes a report with ' +
-    'no finding, and qory raises the finding "Verify stored no verification for this ' +
-    'commit."'));
+    'no finding, and qory raises a finding for the missing verification.'));
   assert.ok(!oneLine(steps).includes('which is one blocking finding of the round'));
   assert.ok(oneLine(REVIEW).includes('end with "The run could not load the rules it needs, so ' +
     'the verification was not reviewed."'));
@@ -1790,8 +1800,8 @@ test('review-verification: the two reviewers in turn, then one findings round', 
     'when the input file has that member, and nothing when it has none.'));
   assert.ok(round.includes('A reviewer that wrote no valid report is one blocking finding.'));
   assert.ok(round.includes('- With 0, run no verdict, and end with "The review of the ' +
-    'verification found no blocking finding." When `qory.review_session.verification` is ' +
-    'missing, end with "No verification to review." instead.'));
+    'verification found no blocking finding." When the stage has no verification of the ' +
+    'commit, end with "No verification to review." instead.'));
   assert.ok(round.includes('- With 1, run no verdict, and end with the last line of ' +
     '`findings round`.'));
   assert.ok(round.includes('- With 2 or 3, end as "Failures" lists for the checks script.'));
