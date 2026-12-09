@@ -2462,10 +2462,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   Build: "Agents plan, make and review the change. It is sent as work in progress." Release:
   "The change is handed over for review." Before, both said that the change is sent for review,
   and Build's described its rounds and the Fast track.
-- Each point that the end check writes for a member names the fault alone, and so does the
-  point of a full build ledger: none says what another round does, or why the run could not
-  use the work. `running-a-workflow` sets the same rule for every point text. Examples, before
-  and after:
+- A point text says nothing about what another round does. `running-a-workflow` sets this rule
+  for every point text, and the points that the end check and a full build ledger write for a
+  member now keep to it. Examples, before and after:
   - "The draft of the spec breaks 18 format rules, which the output of the run on the Run page
     lists, and another round starts the writer of the spec again to fix them." is now "The
     draft of the spec breaks 18 format rules."

@@ -209,8 +209,8 @@ stopped before it pushed its questions or replies, and the <output> did not chan
 
 A point contains what the run needs from a member: one sentence on what is wrong or missing,
 and its action. Qory Apiary shows the step for the action: it links an `answer` point to its
-question, and offers another round for a `run_again` point. So a text names the fault alone,
-with no instruction, such as "Run another round.", and no question number.
+question, and offers another round for a `run_again` point. So a text says nothing about what
+another round does: it has no instruction, such as "Run another round.", and no question number.
 
 Each line that ends the run as this section lists, in this skill or in the skill of the
 workflow you follow, is the text of one `run_again` point, except a line marked `answer`. A

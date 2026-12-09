@@ -13567,7 +13567,7 @@ test('end --offline: a draft with no report of its reviewer, or with a link, is 
   fails(second, /^Write \.reports\/scenario-reviewer-1\.md as a regular file\. \.reports\/scenario-reviewer-1\.md is not one\.$/);
 });
 
-test('end --offline: two drafts of one reviewer name the reviewer once', () => {
+test('end --offline: two drafts of one reviewer make one point', () => {
   const run = offlineRun({ changed: [...Object.keys(BASE), 'acceptance-criteria'] });
   fs.rmSync(path.join(run.artifacts, '.reports', 'spec-reviewer-1.md'));
   fails(offline(run), /^Start spec-reviewer on the spec draft/);
@@ -13781,18 +13781,21 @@ test('end: each point of end names the fault alone, with nothing on another roun
     end.REVIEW_NONE(['spec']), end.REVIEW_NONE(['spec', 'proposal']), end.DRAFT_BROKEN('spec', 1),
     end.DRAFT_BROKEN('spec', 3), end.OUTBOX_BROKEN(['release-notes']),
     end.OUTBOX_BROKEN(['release-notes', 'summary']), end.POINTS_BROKEN(1), end.POINTS_BROKEN(4),
-    end.POINTS_BROKEN(null)];
+    end.POINTS_BROKEN(null), end.OUTBOX_SETUP];
   for (const text of texts) {
     // One sentence of at most 500 characters, with no hyphenated agent name: the check of a
     // point passes it.
     passes(checkPoints([{ text, action: 'run_again' }]));
-    assert.doesNotMatch(text, /another round|again|Run page/, text);
+    assert.doesNotMatch(text, /another round|again|Run page|could not use|could not deliver/,
+      text);
     assert.doesNotMatch(text, /\b[a-z]+-(?:writer|reviewer|explorer)\b/, text);
   }
   assert.equal(end.REPORT_NONE(['scenario-writer']), 'The scenario writer returned no report.');
   assert.equal(end.REPORT_BROKEN(two), 'The reports of the scenario writer and the proposal ' +
     'reviewer break their format rules.');
   assert.equal(end.DRAFT_BROKEN('spec', 18), 'The draft of the spec breaks 18 format rules.');
+  assert.equal(end.OUTBOX_BROKEN(['release-notes', 'summary']), 'The release notes and the ' +
+    'summary outputs break their format rules.');
   assert.match(end.REPORT_NONE(many), /, the agent number 4 reviewer and 7 more agents returned/);
 });
 

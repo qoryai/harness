@@ -11,11 +11,11 @@ const { allowed, checkFiles } = require('./drafts.cjs');
 const { same } = require('./markdown.cjs');
 const { MAX_POINTS } = require('../types/points.cjs');
 
-// The points that end writes, which a member reads: each one sentence that names the fault
-// alone, as running-a-workflow (SKILL.md:212: "names the fault alone") lists. There is
-// one point per kind of problem: a point on reports names each agent of that kind in plain
-// words, such as "the questions writer", because a point contains no hyphenated agent name,
-// and endList gives it the list of those agents.
+// The points that end writes, which a member reads: each one sentence that keeps the rule of
+// running-a-workflow (SKILL.md:212-213: "says nothing about what another round does").
+// There is one point per kind of problem: a point on reports names each agent of that kind in
+// plain words, such as "the questions writer", because a point contains no hyphenated agent
+// name, and endList gives it the list of those agents.
 
 // words returns the name of an agent in plain words.
 const words = (agent) => `the ${agent.replace(/-/g, ' ')}`;
@@ -55,7 +55,7 @@ const REPORT_CHANGED = (agents) => (agents.length === 1
 // writes in plain words.
 const OUTBOX_BROKEN = (types) => (types.length === 1
   ? `${capital(named(types))} output breaks its format rules`
-  : `The outputs ${named(types)} break their format rules`) + '.';
+  : `${capital(named(types))} outputs break their format rules`) + '.';
 
 // The point of end when the setup of the run gave the outbox check no usable inputs file,
 // outputs.json beside it or qory.outbox in it: the session cannot fix that.
