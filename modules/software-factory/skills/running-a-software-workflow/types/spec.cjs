@@ -159,7 +159,7 @@ module.exports = (lib) => {
     }
   }
 
-  // checking-specs (SKILL.md:78-79: "Waits for the answer on <the point>."): an After that
+  // checking-specs (SKILL.md:79: "Waits for the answer on <the point>."): an After that
   // starts with WAITS, in any part. Whether a rule waits is the reviewer's.
   function waits(run, unit, found) {
     if (!found) return;
@@ -216,7 +216,7 @@ module.exports = (lib) => {
     return null;
   }
 
-  // checking-specs (SKILL.md:92-94: "a file name"): no path of a file, as filePath reads it,
+  // checking-specs (SKILL.md:93-95: "a file name"): no path of a file, as filePath reads it,
   // in a cell of a rule. The rules of ### Versions are packages, whose names may have a /.
   // A file name with no folder stays with the reviewer.
   function ruleFiles(run, unit, found) {
@@ -233,7 +233,7 @@ module.exports = (lib) => {
     }
   }
 
-  // checking-specs (SKILL.md:78-79: "no link to `work_item.url` or `ticket.url`"): ## Sources
+  // checking-specs (SKILL.md:79-80: "no link to `work_item.url` or `ticket.url`"): ## Sources
   // links neither the work item nor the ticket. Whether a source fits is the reviewer's.
   function sources(run, list, urls) {
     const given = [['the work item', urls.workItem], ['the ticket', urls.ticket]]
@@ -295,7 +295,7 @@ module.exports = (lib) => {
     // columns Today and After per part. The table that opens the part, and no Mermaid block or
     // image, have their own findings.
     pictures(run, 'spec.md', list, 'Changes', { diagrams: false, place: false });
-    // checking-specs (SKILL.md:82-84: "no `![`, `<img` or `<svg`"): no image, as the decision
+    // checking-specs (SKILL.md:83-85: "no `![`, `<img` or `<svg`"): no image, as the decision
     // record refuses it, also in code, and no inline SVG, also in an SVG code block. A
     // wireframe drawn in text stays with the reviewer.
     markdownText(run, 'spec.md', md, { everyImage: true });
