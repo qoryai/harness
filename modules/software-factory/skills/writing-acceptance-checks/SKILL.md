@@ -59,9 +59,10 @@ every row.
 - A check has no skip, xfail or only mark, nor the runtime's equivalent, such as
   `test.skip`, `it.only`, `xit`, `@pytest.mark.skip`, `@pytest.mark.xfail`, `t.Skip()` or
   `@Disabled`. A skipped test is red in every run of a locked check.
-- Stub each service outside the repository that the app calls, such as error reporting, a
-  shop or a captcha. A check reaches no host of such a service: its result would depend on
-  that host, and the network rules of the run can block it.
+- Stub each service on an outside host that the code under test calls, such as error
+  reporting, a shop or a captcha, in the files of the check, such as with a mock or a route
+  of the browser. A check reaches no outside host: its result would depend on that host, and
+  the policy of the run can block it.
 
 ## The command
 
