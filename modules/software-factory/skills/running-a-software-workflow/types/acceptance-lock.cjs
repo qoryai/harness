@@ -969,11 +969,14 @@ module.exports = (lib) => {
   }
 
   // rewritten returns a finding for each check of a criterion that did not change, that a
-  // draft writes again, and whose file in the newest lock has other bytes on the start commit
-  // of its repository than the lock records: a session before this run changed the locked
-  // check, and only the writer of the checks of this run may write it again (keptFiles). A
-  // file that the start commit lacks is the writer's of this run, and a newest lock of the
-  // same start commit is this run's. io is the io of lock, folder the artifact folder.
+  // draft writes again, and whose file the draft locks with the bytes that the start commit of
+  // its repository has, when the newest lock records other bytes: a session before this run
+  // changed the locked check, and the draft keeps that change as it is. The start commit of
+  // each repository is the one of qory.start_commits in the inputs.json of --inputs, as
+  // startOf reads it for a further repository, not the start_commit that the writer writes;
+  // with none, such as outside a run, there is no finding. New bytes of the writer are no
+  // finding: the check review judges them (unreviewed). io is the io of lock, folder the
+  // artifact folder.
   function rewritten(data, folder, io) {
     if (!io || !isObject(data) || !Array.isArray(data.checks)) return [];
     const context = new Context(folder, 'check', io.home);
@@ -987,29 +990,37 @@ module.exports = (lib) => {
       throw error;
     }
     const doc = last && isObject(last.doc) ? last.doc : null;
-    if (!doc || !Array.isArray(doc.checks) || doc.start_commit === data.start_commit) return [];
+    if (!doc || !Array.isArray(doc.checks)) return [];
     const old = doc.checks.filter(isObject);
     const ids = new Set(data.checks.filter((check) => isObject(check) &&
       old.some((one) => one.criterion === check.criterion &&
         one.criterion_sha256 === check.criterion_sha256) &&
       !old.some((one) => one.criterion === check.criterion && keeps(one, check)))
       .map((check) => check.criterion));
-    if (!ids.size) return [];
+    if (!ids.size || io.inputs === null || io.inputs === undefined) return [];
+    const start = starts.readStart(io.cwd, io.inputs, io.env);
+    const top = fs.realpathSync(io.cwd);
     const files = lockedFiles(doc, io.env || {}, 'lock', io) || [];
     const found = [];
     for (const file of files.slice(0, doc.checks.length)) {
-      if (file.problem || !ids.has(file.entry.criterion) || (!file.folder &&
-        !(typeof data.start_commit === 'string' && FULL.test(data.start_commit)))) continue;
-      const { home, commit } = startOf(data, file, io);
-      const shown = git.git(home, ['cat-file', 'blob', `${commit}:${path.posix.normalize(
+      if (file.problem || !ids.has(file.entry.criterion)) continue;
+      const draft = data.checks.find((check) => isObject(check) &&
+        check.criterion === file.entry.criterion && check.path === file.entry.path &&
+        check.repository === file.entry.repository);
+      const home = file.folder ? path.join(top, file.folder) : top;
+      const at = realOf(home, '');
+      const commits = [...new Set((start.commits || []).filter((one) =>
+        realOf(one.path, '') === at).map((one) => one.commit))];
+      if (!draft || commits.length !== 1) continue;
+      const shown = git.git(home, ['cat-file', 'blob', `${commits[0]}:${path.posix.normalize(
         file.path)}`], { env: io.env, raw: true });
       if (shown.error || shown.status !== 0) continue;
       const hash = crypto.createHash('sha256').update(shown.stdout).digest('hex');
-      if (hash === file.entry.sha256) continue;
-      found.push([`Restore ${short(file.path, 50)} as acceptance-lock version ${num(last.number)} ` +
-        'locks it.', `The start commit has other bytes of the check of ${file.entry.criterion}: ` +
-        'a session before this run changed it, and only the writer of the checks writes a ' +
-        'locked check again.']);
+      if (hash === file.entry.sha256 || draft.sha256 !== hash) continue;
+      found.push([`Write ${short(file.path, 50)} again, or restore it as acceptance-lock ` +
+        `version ${num(last.number)} locks it.`, `The start commit has a change of the check ` +
+        `of ${file.entry.criterion} that a session before this run made, and the draft keeps ` +
+        'it as it is.']);
     }
     return found;
   }

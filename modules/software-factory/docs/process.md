@@ -81,8 +81,9 @@ item, and the run ends with `escalate`:
   on the start commit, an open finding and a `run_again` point that name its criterion are
   causes of the run (`skills/running-a-software-workflow/lib/rewrites.cjs`): the check writer
   writes that check again, and the run locks it again by itself. Without a cause, `lock`
-  refuses a changed check of an unchanged criterion, and a locked file that an earlier
-  session changed at the start commit.
+  refuses a changed check of an unchanged criterion. It refuses a draft that keeps, as it
+  is, a change of a locked check that an earlier session made at the start commit, and it
+  locks a changed check only after the check review of the draft.
 - A criterion reworded in a version that counts: its locked check stays when
   `check-reviewer` finds that it still tests the new words, else the writer writes a new
   check.

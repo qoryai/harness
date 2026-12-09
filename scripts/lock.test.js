@@ -2077,7 +2077,9 @@ test('lock pushes nothing when the check of the draft finds something', () => {
 test('lock refuses a locked check that a session before the run changed at the start commit', () => {
   // A cause of the run names ac-4, so the writer may write its check again. A check whose
   // bytes on the start commit differ from the lock was changed before this run, such as by a
-  // developer, and lock refuses it; a change of the writer in the run is no such change.
+  // developer. lock refuses a draft that keeps that change as it is, and lets new bytes of
+  // the writer through to the check review. The start commit is the one of qory.start_commits,
+  // not the start_commit of the draft, which a copy of the newest lock keeps.
   const startAt = (work, text) => {
     writeJson(path.join(work, CHECK_PATH), text);
     const git = (...argv) => childProcess.execFileSync('git', ['-C', work, ...argv],
@@ -2092,21 +2094,36 @@ test('lock refuses a locked check that a session before the run changed at the s
     writeJson(path.join(root, '.reports', 'rewrites', 'run-1', '0', 'input.json'), ['ac-4']);
     return root;
   };
-  const restore = `Restore "${CHECK_PATH}" as acceptance-lock version 1 locks it.`;
+  // runAt is a run of work whose start commit is commit.
+  const runAt = (root, work, commit) => {
+    const qory = fakeQory({ run: true });
+    writeJson(path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json'), { qory: {
+      run_id: 'run-1', harness_extensions: {}, start_artifacts: root,
+      start_commits: [{ path: work, commit }] } });
+    return qory;
+  };
+  const line = `Write "${CHECK_PATH}" again, or restore it as acceptance-lock version 1 locks it.`;
   const changed = working();
-  const result = lock(caused(), changed, { ...clone(DRAFT),
-    start_commit: startAt(changed, 'changed before the run') }, runQory());
+  const start = startAt(changed, 'changed before the run');
+  const kept = caused();
+  const result = lock(kept, changed, clone(DRAFT), runAt(kept, changed, start));
   exitsWith(result, 1);
-  assert.deepEqual(result.lines.slice(0, 2), [restore, '  The start commit has other bytes of ' +
-    'the check of ac-4: a session before this run changed it, and only the writer of the ' +
-    'checks writes a locked check again.']);
+  assert.deepEqual(result.lines.slice(0, 2), [line, '  The start commit has a change of the ' +
+    'check of ac-4 that a session before this run made, and the draft keeps it as it is.']);
   assert.deepEqual(result.calls, []);
+  // The writer writes the check again over that change: the review judges it, and lock
+  // refuses nothing here.
+  writeJson(path.join(changed, CHECK_PATH), 'written again by the writer');
+  const again = caused();
+  const rewrote = lock(again, changed, clone(DRAFT), runAt(again, changed, start));
+  assert.ok(!rewrote.lines.includes(line), rewrote.out);
   // The start commit has the locked bytes, and the writer changed the check in the run.
   const same = working();
-  const start = startAt(same, CHECK_TEXT);
+  const locked = startAt(same, CHECK_TEXT);
   writeJson(path.join(same, CHECK_PATH), 'written again by the writer');
-  const written = lock(caused(), same, { ...clone(DRAFT), start_commit: start }, runQory());
-  assert.ok(!written.lines.includes(restore), written.out);
+  const fresh = caused();
+  const written = lock(fresh, same, clone(DRAFT), runAt(fresh, same, locked));
+  assert.ok(!written.lines.includes(line), written.out);
 });
 
 test('lock exits 1 with the findings of qory when the push check refuses the lock', () => {
@@ -4747,7 +4764,7 @@ test('changes lists the added, changed and removed criteria, and the paths of th
     'Changes since acceptance-lock version 1: 1 changed, 1 added, 1 removed.']);
   assert.deepEqual(result.record, { mode: 'changes', lock: 1, criteria: 1, target: 2,
     changed: ['ac-4'], added: ['ac-5'], removed: ['ac-2'], unchanged: ['ac-1', 'ac-3'],
-    tests: ['ac-4', 'ac-5'], leaves: ['ac-2'], paths: [CHECK_PATH], commands: [] });
+    caused: [], tests: ['ac-4', 'ac-5'], leaves: ['ac-2'], paths: [CHECK_PATH], commands: [] });
 });
 
 test('changes lists the criteria whose command is not the one the newest build plan builds', () => {
@@ -5479,15 +5496,10 @@ test('a relock takes a new install at the push only of a composed row or the set
   npm.step_manifest.install[0].command = 'npm ci';
   asks(push(npm));
   passes(push(npm, { install_command: 'npm ci' }));
-  // An answer "Lock again with the change", with the criteria pushed again and linked to it,
-  // opens a lock with the new setup.
-  const answered = (root) => questionsVersion(criteriaVersion(root, 2, { at: LATER,
-    decision: 'an_1', decision_at: LATEST }, TWO), 1, [{ id: 'q-lock', question: 'Lock the ' +
-    'acceptance checks again with this change?', about: { type: 'acceptance-lock',
-    name: 'main' }, state: 'answered', options: [{ title: 'Lock again with the change',
-    explanation: 'The checks run with the change.' }, { title: 'Undo the change',
-    explanation: 'Build undoes the change.' }], answer: { option: 'Lock again with the change',
-    by: { name: 'Sam Example' }, at: LATEST } }]);
+  // Criteria version 2, linked to a member's answer, opens a lock with the new setup: the
+  // lock is the first one of that version.
+  const answered = (root) => criteriaVersion(root, 2, { at: LATER, decision: 'an_1',
+    decision_at: LATEST }, TWO);
   const setup = clone(npm);
   setup.criteria.version = 2;
   // The check of the session's folder, and the push of its store.
