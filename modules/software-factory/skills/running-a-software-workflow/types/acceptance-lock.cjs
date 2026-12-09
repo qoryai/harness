@@ -857,20 +857,22 @@ module.exports = (lib) => {
   // has, and that is a file of a test tool (TOOL_KINDS), or that a file cell of the Files of
   // the build plan of draftPlan names or a folder cell holds. Such a file is the build's to
   // change, so the lock leaves it free and the tamper review reads its change. A helper or a
-  // fixture that the writer added is not on the start commit, or is one that leftOver finds,
+  // fixture that the writer added is not on the start commit, or is one that writersOf finds,
   // so the lock holds it, also in a folder cell or with the name of a file of a test tool. A
   // file that the newest lock holds is no finding: keptFiles keeps it while a check of an
   // unchanged criterion is kept. Each file that leftOvers finds is a finding too. io is the
   // io of lock.
   function supportProblems(data, folder, io) {
-    if (!io || !isObject(data) || !Array.isArray(data.checks) ||
-      !Array.isArray(data.support)) return [];
+    if (!io || !isObject(data) || !Array.isArray(data.checks)) return [];
+    // A draft with no support member has no support file, and leftOvers still reads it.
     const files = lockedFiles(data, io.env || {}, 'lock', io);
     if (!files) return [];
-    let state;
+    let writers;
+    // left reports whether file, an entry of lockedFiles, is a file of the run's repository
+    // that a writer of an earlier round left (writersOf).
     const left = (file) => {
-      if (state === undefined) state = branches.branchState(io, 'lock');
-      return leftOver(file, io, state);
+      if (writers === undefined) writers = writersOf(io, branches.branchState(io, 'lock'));
+      return !file.folder && writers !== null && writers.writer(path.posix.normalize(file.path));
     };
     const held = new Set(newestSupport(folder, io, data).map((one) => placeKey(spelled(one))));
     const kinds = TOOL_KINDS.map(([kind, globs]) => ({ kind: kind.replace(/_/g, ' '),
@@ -897,7 +899,7 @@ module.exports = (lib) => {
       const full = file.folder ? `${file.folder}/${rel}` : rel;
       const tool = kinds.find(({ globs }) => lib.globs.matchesAny(globs, rel));
       const named = tool ? null : namedBy(full);
-      if (!(tool || named) || !onStart(data, file, io) || left(file)) return;
+      if (!(tool || named) || !onStart(data, file, io) || (!tool && left(file))) return;
       found.push(tool
         ? [`Remove support file ${at + 1} from ${FILE}: a lock holds no file of a test tool.`,
           `${short(rel, 50)} is on the start commit, and is one of the ${tool.kind} that ` +
@@ -910,52 +912,95 @@ module.exports = (lib) => {
             'names it.', `${short(full, 50)} is on the start commit, and the Files of ` +
             `${short(named.id, 10)} have it as a file.`, FREE]);
     });
-    if (state === undefined) state = branches.branchState(io, 'lock');
-    return [...found, ...leftOvers(data, io, state, cellsOf, kinds)];
+    if (writers === undefined) writers = writersOf(io, branches.branchState(io, 'lock'));
+    return [...found, ...leftOvers(data, writers, cellsOf, kinds)];
   }
 
-  // leftOvers returns a finding for each file of the start commit of data, a draft, that
-  // leftOver would find, in a folder cell of cellsOf or in the folder of a check of the run's
-  // repository, other than a check or a file of a test tool by kinds, that the support of
-  // data lacks: a check may use it, and without the lock a step may change it. state is the
-  // state of branchState. A base or a start commit that git cannot compare gives none.
-  function leftOvers(data, io, state, cellsOf, kinds) {
-    if (!state || !state.onBase || state.start === state.base ||
-      typeof data.start_commit !== 'string' || !FULL.test(data.start_commit)) return [];
-    const ran = git.git(fs.realpathSync(io.cwd), ['diff', '--name-only', '-z', '--no-renames',
-      '--diff-filter=A', state.base, data.start_commit, '--'], { env: io.env, raw: true });
-    if (ran.error || ran.status !== 0) return [];
+  // leftOvers returns a finding for each file that writers adds, in a folder cell of cellsOf
+  // or in the folder of a check of the run's repository, other than a check or a file of a
+  // test tool by kinds, that the support of data, a draft, lacks: a check may use it, and
+  // without the lock a step may change it. writers is the value of writersOf, null for none.
+  function leftOvers(data, writers, cellsOf, kinds) {
+    if (writers === null) return [];
     const ours = (entries) => entries.filter((one) => isObject(one) &&
       one.repository === undefined && typeof one.path === 'string')
       .map((one) => path.posix.normalize(one.path));
     const checks = ours(data.checks);
-    const listed = new Set([...checks, ...ours(data.support)]);
+    const listed = new Set([...checks, ...ours(data.support || [])]);
     const folders = checks.map((one) => path.posix.dirname(one));
     const inside = (rel) => folders.some((one) => one === '.' || rel.startsWith(`${one}/`)) ||
       cellsOf().some(({ cell }) => cell.endsWith('/') && rel.startsWith(cell));
-    return checkCommands.listed(ran.stdout).filter((rel) => !listed.has(rel) && inside(rel) &&
-      !kinds.some(({ globs }) => lib.globs.matchesAny(globs, rel)))
+    return writers.added().filter((rel) => !listed.has(rel) && inside(rel) &&
+      !kinds.some(({ globs }) => lib.globs.matchesAny(globs, rel)) && writers.writer(rel))
       .map((rel) => [`Add ${short(rel, 70)} to support.`, 'An earlier writer left it on the ' +
-        'start commit: the base commit lacks it, and no step of Build ran.']);
+        'start commit, and the base commit lacks it.']);
   }
 
-  // leftOver reports whether file, an entry of lockedFiles on the start commit of the run's
-  // repository, is not on the base commit of state, as branchState returns it, while the
-  // session is on the base with another start commit: then the build ledger has no step of
-  // Build (lib/branch-commits.cjs), so the file came from another step, such as the commit
-  // "Changes left by run N" of an earlier writer. With a checkout that lacks the base, it
-  // reads only the start commit, as before.
-  // shortcut: with a step of Build, the lock cannot tell Build's new files from a writer's, so
-  // a folder cell frees a file that a writer left; replace it when the ledger lists the files
-  // of each step.
+  // writersOf returns { added, writer } for the run's repository of the session of io, with
+  // state, as branchState returns it: added() lists each file of the start commit of state
+  // that its base commit lacks, and writer(rel) reports whether rel is such a file that a
+  // writer of an earlier round left. That is a file whose newest commit that added it, after
+  // the base, a checks step of the build ledger made, between the base and the commit of a
+  // done row, or a commit "Changes left by run N" of qory, by qory <qory@localhost>, whose
+  // one parent is the base or the commit of a checks row: qory commits so what a session
+  // left (qory cmd/pushstep.go:38 and 351). A file of a person's commit or of a Build
+  // session's is no writer's, so a folder cell frees it. It returns null when the session
+  // is off the base, as a step of Build can have made any file, on its start commit, or
+  // when the checkout lacks the base or the start commit, or the ledger cannot be read.
+  // shortcut: a failed checks step that committed before it ended leaves a commit that the
+  // ledger lacks, so a commit "Changes left by run N" on it is no writer's; replace it when
+  // the ledger records the head at the end of a failed step.
   // shortcut: a further repository has no base in inputs.json (lib/start.cjs), so only its
   // start commit counts; replace it when qory writes a base for each repository.
-  function leftOver(file, io, state) {
-    if (file.folder || !state || !state.onBase || state.start === state.base) return false;
+  function writersOf(io, state) {
+    if (!state || !state.onBase || state.start === state.base) return null;
+    const { env } = io;
     const top = fs.realpathSync(io.cwd);
-    if (git.resolve(top, io.env, state.base) === null) return false;
-    return git.git(top, ['cat-file', '-e', `${state.base}:${path.posix.normalize(file.path)}`],
-      { env: io.env }).status !== 0;
+    if (git.resolve(top, env, state.base) === null || git.resolve(top, env, state.start) === null) {
+      return null;
+    }
+    let ledger;
+    try {
+      ledger = lib.readLedger(artifactFolder(io));
+    } catch (error) {
+      if (error instanceof Missing) return null;
+      throw error;
+    }
+    const rows = ledger ? ledger.steps.filter((row) => row.kind === 'checks') : [];
+    const ran = (args) => git.git(top, args, { env });
+    const ancestor = (one, of) => ran(['merge-base', '--is-ancestor', one, of]).status === 0;
+    // made reports whether a done checks row made commit, and left whether commit is the
+    // commit of what a checks session left.
+    const made = (commit) => rows.some((row) => row.commit !== undefined &&
+      ancestor(commit, row.commit) && !ancestor(commit, row.base));
+    const ends = new Set(rows.flatMap((row) => [row.base, row.commit]));
+    const left = (commit) => {
+      const shown = ran(['log', '-1', '--format=%an%x00%ae%x00%P%x00%s', commit, '--']);
+      const [name, email, parents, subject] = shown.status === 0
+        ? shown.stdout.replace(/\n$/, '').split('\0') : [];
+      return name === 'qory' && email === 'qory@localhost' && ends.has(parents) &&
+        /^Changes left by run [1-9][0-9]*$/.test(subject);
+    };
+    let list;
+    const known = new Map();
+    const added = () => {
+      if (list === undefined) {
+        const diff = git.git(top, ['diff', '--name-only', '-z', '--no-renames',
+          '--diff-filter=A', state.base, state.start, '--'], { env, raw: true });
+        list = diff.error || diff.status !== 0 ? [] : checkCommands.listed(diff.stdout);
+      }
+      return list;
+    };
+    const writer = (rel) => {
+      if (!known.has(rel)) {
+        const by = added().includes(rel) ? ran(['log', '-1', '--no-renames', '--diff-filter=A',
+          '--format=%H', state.start, `^${state.base}`, '--', rel]) : null;
+        const commit = by && by.status === 0 ? by.stdout.trim() : '';
+        known.set(rel, git.COMMIT.test(commit) && (made(commit) || left(commit)));
+      }
+      return known.get(rel);
+    };
+    return { added, writer };
   }
 
   // newestSupport returns the support files of the newest lock that the artifact folder

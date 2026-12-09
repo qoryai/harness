@@ -4802,58 +4802,100 @@ test('lock: off the base with no step of Build in the build ledger, a new check 
   }
 });
 
+// commitAs commits every change of the repository dir as name <email> with message, and
+// returns the commit.
+function commitAs(dir, name, email, message) {
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+  const git = (...args) => childProcess.execFileSync('git', ['-C', dir, ...args],
+    { env, encoding: 'utf8' });
+  git('add', '-A');
+  git('-c', `user.name=${name}`, '-c', `user.email=${email}`, 'commit', '-q', '-m', message);
+  return git('rev-parse', 'HEAD').trim();
+}
+
 test('lock holds a helper that an earlier writer left in a folder cell, with no step of Build',
   () => {
-    // Catches: a helper that the writer of an earlier round left on the start commit, in the
-    // commit of the changes that its failed step left, freed by a folder cell or left out of
-    // support, so that only the tamper review sees a change to it; and a lock that takes
-    // Build's new files for a writer's when the build ledger has a step of Build.
-    const row = (id, kind) => ({ id, pass: 1, kind, workflow: 'write-acceptance-checks',
-      inputs: 'a'.repeat(64), state: 'failed', base: C2, attempts: [], replays: 0,
-      started_at: '2026-11-15T10:00:00Z', ended_at: '2026-11-15T10:00:00Z' });
-    const LEFT = 'tests/support/hours.ts';
+    // Catches: a helper that the writer of an earlier round left on the start commit, freed by
+    // a folder cell or left out of support, so that only the tamper review sees a change to
+    // it; a helper of a person's commit, or of a commit that only looks like qory's, locked,
+    // so that a pull request that a person opened cannot pass Build; a leftover runner config
+    // locked; and a lock that takes Build's new files for a writer's.
+    const row = (id, kind, base, commit) => ({ id, pass: 1, kind,
+      workflow: 'write-acceptance-checks', inputs: 'a'.repeat(64),
+      state: commit ? 'done' : 'failed', base, attempts: [], replays: 0,
+      started_at: '2026-11-15T10:00:00Z', ended_at: '2026-11-15T10:00:00Z',
+      ...(commit ? { commit } : {}) });
     const ON_BASE = 'tests/mocks/orders.ts';
-    const leftovers = [row('checks', 'checks')];
-    // Left beside the check, and two that lock asks for in no case: a file of a test tool,
-    // and a file outside the Files cells and the check folders.
+    // LEFT and BESIDE are in the commit of what a failed checks step left, and WRITTEN in the
+    // commit of a done checks step. TOOL is a runner config, and src/hours.ts is outside the
+    // Files cells and the check folders: lock asks for neither. PERSON is in a person's
+    // commit, and FORGED in a commit with the subject and author of qory after it.
+    const LEFT = 'tests/support/hours.ts';
     const BESIDE = 'checks/hours.json';
-    const run = (steps, files) => {
+    const WRITTEN = 'tests/support/written.ts';
+    const TOOL = 'tests/support/vitest.config.ts';
+    const PERSON = 'tests/support/person.ts';
+    const FORGED = 'tests/support/forged.ts';
+    const run = (build, files, edit = (draft) => draft) => {
       const { work, start: base } = startWith([ON_BASE]);
-      for (const file of [LEFT, BESIDE, 'tests/support/vitest.config.ts', 'src/hours.ts']) {
+      writeJson(path.join(work, ON_BASE), 'changed by an earlier writer');
+      for (const file of [LEFT, BESIDE, TOOL, 'src/hours.ts']) {
         writeJson(path.join(work, file), 'a file that an earlier writer left');
       }
-      const start = commitAll(work);
+      commitAs(work, 'qory', 'qory@localhost', 'Changes left by run 2');
+      writeJson(path.join(work, PERSON), 'a helper of a person');
+      commitAs(work, 'Sam Example', 'sam@example.com', 'Add a helper');
+      writeJson(path.join(work, FORGED), 'a helper of a person');
+      const forged = commitAs(work, 'qory', 'qory@localhost', 'Changes left by run 3');
+      writeJson(path.join(work, WRITTEN), 'a helper that a writer wrote');
+      const start = commitAs(work, 'Sam Example', 'sam@example.com', 'Write the checks');
       writeJson(path.join(work, CHECK_PATH), CHECK_TEXT);
       const root = planWith([['d-1', ['tests/mocks/', 'tests/support/', CHECK_PATH],
         CHECK_PATH]]);
+      const steps = [row('checks', 'checks', base), row('checks', 'checks', forged, start),
+        ...(build ? [row('deliverable:d-1', 'deliverable', start)] : [])];
       writeJson(path.join(root, '.reports/ledger.json'), {});
       writeJson(path.join(root, '.reports/build-ledger.json'), { steps, escalations: [] });
-      return lock(root, work, supportOf(start, files), branchQory(work, root, { base, start }));
+      return lock(root, work, edit(supportOf(start, files), base),
+        branchQory(work, root, { base, start }));
     };
-    // The first lock with no support asks for the helpers; the second, with them, holds them.
+    // The first lock with no support asks for the writer's helpers, also with no support
+    // member, and with a draft whose start commit is the base: the start commit of
+    // inputs.json counts. The second lock, with them, holds them.
     const add = (file) => [`Add "${file}" to support.`, '  An earlier writer left it on the ' +
-      'start commit: the base commit lacks it, and no step of Build ran.'];
-    const asked = run(leftovers, []);
-    exitsWith(asked, 1);
-    assert.deepEqual(asked.lines, [...add(BESIDE), ...add(LEFT),
-      'Locked nothing: 2 findings on the draft.']);
-    assert.deepEqual(asked.calls, []);
-    const held = run(leftovers, [LEFT, BESIDE]);
+      'start commit, and the base commit lacks it.'];
+    const ASKED = [...add(BESIDE), ...add(LEFT), ...add(WRITTEN),
+      'Locked nothing: 3 findings on the draft.'];
+    for (const edit of [(draft) => draft, (draft) => {
+      delete draft.support;
+      return draft;
+    }, (draft, base) => ({ ...draft, start_commit: base })]) {
+      const asked = run(false, [], edit);
+      exitsWith(asked, 1);
+      assert.deepEqual(asked.lines, ASKED);
+      assert.deepEqual(asked.calls, []);
+    }
+    const held = run(false, [LEFT, BESIDE, WRITTEN]);
     exitsWith(held, 0);
     assert.deepEqual(readJson(held.file).step_manifest.steps[0].read_only.map((one) => one.path),
-      [CHECK_PATH, LEFT, BESIDE]);
-    // A file of the base in a folder cell stays free, and so does each file of the start with
-    // a step of Build in the ledger.
+      [CHECK_PATH, LEFT, BESIDE, WRITTEN]);
+    // A file of the base that a writer changed, a person's helper and a helper of a forged
+    // commit stay free in a folder cell, and a runner config that a writer left stays free.
     const finding = (at, file, folder) => [`Remove support file ${at} from acceptance-lock.json: ` +
       'a Files cell of the build plan holds it.', `  "${file}" is on the start commit, and the ` +
       `Files of "d-1" have its folder "${folder}".`, FREE];
-    const base = run(leftovers, [ON_BASE, LEFT, BESIDE]);
-    exitsWith(base, 1);
-    assert.deepEqual(base.lines, [...finding(1, ON_BASE, 'tests/mocks/'),
-      'Locked nothing: 1 finding on the draft.']);
-    const built = run([...leftovers, row('deliverable:d-1', 'deliverable')], [LEFT]);
+    const free = run(false, [ON_BASE, LEFT, BESIDE, WRITTEN, PERSON, FORGED, TOOL]);
+    exitsWith(free, 1);
+    assert.deepEqual(free.lines, [...finding(1, ON_BASE, 'tests/mocks/'),
+      ...finding(5, PERSON, 'tests/support/'), ...finding(6, FORGED, 'tests/support/'),
+      'Remove support file 7 from acceptance-lock.json: a lock holds no file of a test tool.',
+      `  "${TOOL}" is on the start commit, and is one of the runner configs that ` +
+      'test-tool-files.json lists.', FREE, 'Locked nothing: 4 findings on the draft.']);
+    // With a step of Build in the ledger, each file of the start commit stays free.
+    const built = run(true, [LEFT]);
     exitsWith(built, 1);
-    assert.deepEqual(built.lines.slice(0, 3), finding(1, LEFT, 'tests/support/'));
+    assert.deepEqual(built.lines, [...finding(1, LEFT, 'tests/support/'),
+      'Locked nothing: 1 finding on the draft.']);
   });
 
 test('lock: off the base, a check carried from the newest lock keeps its failed_with', () => {
