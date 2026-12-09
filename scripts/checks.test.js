@@ -9727,6 +9727,131 @@ test('questions: a question that stays answered or decided keeps its context, an
     /^Keep the context of q6 as questions version 2 has it\. A question that stays answered/);
 });
 
+// q7Of returns the question q7 of data.
+const q7Of = (data) => data.questions.find((question) => question.id === 'q7');
+
+test('questions: each question has at most 4 options, and a new or changed question one sentence', () => {
+  const five = (question) => question.options.push(...['C', 'D', 'E'].map((title) => (
+    { title, explanation: `Option ${title}.` })));
+  exactly(questionsAfter((byId, data) => { data.questions.push(q7()); five(q7Of(data)); }),
+    'Cut the options of q7 to 4.\n  q7 has 5.');
+  exactly(questionsAfter((byId) => { five(byId('q4')); }), 'Cut the options of q4 to 4.\n  q4 has 5.');
+  passes(questionsAfter((byId) => { byId('q4').options.push({ title: 'C', explanation: 'C.' }); }));
+  exactly(questionsAfter((byId) => { byId('q4').question = 'Which hours apply? From when?'; }),
+    'Write the question of q4 as one sentence.\n  The question of q4 has 2.');
+  // A question stored before this rule keeps its text.
+  passes(questionsAfter(() => {}, (byId) => { byId('q4').question = 'Which hours apply? From when?'; }));
+});
+
+test('questions: the newest questions keep their order, and none is removed', () => {
+  exactly(questionsAfter((byId, data) => { data.questions.splice(1, 1); }),
+    'Put q2 back in questions.json: withdraw a question, never remove it.\n  questions version 1 ' +
+    'has q2, and questions.json does not.');
+  exactly(questionsAfter((byId, data) => { data.questions.splice(3, 2, byId('q5'), byId('q4')); }),
+    'Keep the questions of questions version 1 in their order in questions.json.\n  q4 comes ' +
+    'before q5 in questions version 1, and after it in questions.json.');
+  passes(questionsAfter((byId, data) => { data.questions.push(q7()); }));
+  // Where a new question goes is the reviewer's: the script checks only the order of the others.
+  passes(questionsAfter((byId, data) => { data.questions.unshift(q7()); }));
+});
+
+test('questions: no answer is added or changed, and a reopen moves the answer to history', () => {
+  const answer = { option: 'The reply', by: { name: 'Sam Example' }, at: '2026-10-19T08:00:00Z' };
+  exactly(questionsAfter((byId) => { byId('q4').answer = { ...answer, option: byId('q4').options[0].title }; }),
+    'Remove the answer from q4: only a member answers.\n  questions version 1 has no answer of q4.');
+  exactly(questionsAfter((byId) => { byId('q1').answer.note = 'Also the help page.'; }),
+    'Keep the answer of q1 as questions version 1 has it: only a member answers.\n  The answer ' +
+    'of q1 changed.');
+  exactly(questionsAfter((byId, data) => { data.questions.push(q7({ answer })); }),
+    'Remove the answer from the new q7: only a member answers.\n  q7 has an answer.');
+  exactly(questionsAfter((byId) => { byId('q3').history = []; }),
+    'Keep the history of q3 as questions version 1 has it: only a reopen adds to it.\n  The ' +
+    'history of q3 changed.');
+  // This run reopens q1: its answer moves, unchanged, to the end of its history.
+  const reopen = (change) => questionsAfter((byId) => {
+    const q1 = byId('q1');
+    const entry = { ...q1.answer, reopened: { run: 4, at: '2026-10-19T09:00:00Z' } };
+    delete q1.answer;
+    Object.assign(q1, { state: 'open', history: [entry] });
+    if (change) change(q1, entry);
+  });
+  passes(reopen());
+  const moved = 'Put the answer of q1, unchanged, at the end of its history, with reopened.\n  ' +
+    'questions version 1 has an answer of q1, and q1 has neither it nor that history entry.';
+  exactly(reopen((q1) => { delete q1.history; }), moved);
+  exactly(reopen((q1, entry) => { entry.option = 'Another'; }), moved);
+  exactly(reopen((q1, entry) => { delete entry.reopened; }), moved);
+});
+
+test('questions: one recommended option at most, listed first, in new or changed options', () => {
+  const marked = (first, second) => q7({ options: [
+    { title: 'The reply', explanation: 'Only the reply lists them.', ...first },
+    { title: 'The help page', explanation: 'The reply links to it.', ...second }] });
+  const add = (question) => questionsAfter((byId, data) => { data.questions.push(question); });
+  exactly(add(marked({ recommended: true }, { recommended: true })),
+    'Keep recommended on one option of q7 at most.\n  Options 1, 2 of q7 are marked.');
+  exactly(add(marked({}, { recommended: true })),
+    'List the recommended option of q7 first.\n  Option 2 of q7 is the recommended one.');
+  passes(add(marked({ recommended: true }, {})));
+  passes(add(marked({}, {})));
+  // q4 has its recommended option first; moved second, it is a finding, unless stored so.
+  const second = (byId) => { byId('q4').options.reverse(); };
+  fails(questionsAfter(second), /^List the recommended option of q4 first\./);
+  passes(questionsAfter(() => {}, second));
+});
+
+// checkQuestions runs the check of data as questions.json at the top of root, as a session
+// does. With show, the check runs inside the wall of a run, and `qory work-item show` prints
+// show, or exits 1 when show is null; started lists each call of qory.
+function checkQuestions(root, data, show) {
+  write(root, 'questions.json', data);
+  const started = [];
+  const spawn = (program, args) => {
+    started.push(args.join(' '));
+    return show === null ? { status: 1, stdout: '', stderr: 'No run.\n' }
+      : { status: 0, stdout: JSON.stringify(show), stderr: '' };
+  };
+  const result = call({ cwd: tmp, artifacts: [root], spawn, walled: () => show !== undefined },
+    ['check', 'questions', path.join(root, 'questions.json')]);
+  return { ...result, started };
+}
+
+test('questions: in a run, a new question and a reopen have the run\'s number', () => {
+  const root = fixture();
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+  const run = (number) => ({ run: { id: 'run_a', number } });
+  // With no new question and no reopen, the check reads no work item.
+  const same = checkQuestions(root, data, run(5));
+  passes(same);
+  assert.deepEqual(same.started, []);
+  const asked = checkQuestions(root, { questions: [...data.questions, q7()] }, run(4));
+  passes(asked);
+  assert.deepEqual(asked.started, ['work-item show']);
+  exactly(checkQuestions(root, { questions: [...data.questions, q7()] }, run(5)),
+    'Set asked.run of the new q7 to the run\'s number, 5.\n  The asked.run of q7 is 4.');
+  exactly(checkQuestions(root, { questions: [...data.questions,
+    q7({ state: 'decided', decision: DECISION })] }, run(5)),
+  'Set asked.run of the new q7 to the run\'s number, 5.\n  The asked.run of q7 is 4.\n' +
+    'Set decision.run of the new q7 to the run\'s number, 5.\n  The decision.run of q7 is 4.');
+  // This run reopens q1 with reopened.run 4.
+  const reopened = JSON.parse(JSON.stringify(data));
+  const q1 = reopened.questions[0];
+  q1.history = [{ ...q1.answer, reopened: { run: 4, at: '2026-10-19T09:00:00Z' } }];
+  delete q1.answer;
+  q1.state = 'open';
+  passes(checkQuestions(root, reopened, run(4)));
+  exactly(checkQuestions(root, reopened, run(5)),
+    'Set reopened.run in the history of q1 to the run\'s number, 5.\n  It is 4.');
+  // No work item, no number or a number of 0, and a check outside a run: no check of the number.
+  for (const show of [null, { run: { id: 'run_a' } }, run(0), undefined]) {
+    passes(checkQuestions(root, { questions: [...data.questions, q7()] }, show));
+  }
+  // A push gets no run number from the check: qory checks it.
+  passes(questionsAfter((byId, all) => {
+    all.questions.push(q7({ asked: { run: 9, at: '2026-10-19T09:00:00Z' } }));
+  }));
+});
+
 test('questions: a new question has its limits of characters, one sentence and no Markdown', () => {
   const root = fixture();
   const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
