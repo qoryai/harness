@@ -327,9 +327,10 @@ module.exports = (lib) => {
     }
     const def = lockType(io);
     // In Verify, the lock is the version that qory ran, as source.json of the step results
-    // names it.
+    // names it. Elsewhere in a run, it pulls the lock, and writes it to the cache of the lock,
+    // so a cache that an agent's process wrote cannot change which checks run.
     const lock = readLock(io, def, null, again ? 'run locked --second-run' : 'run locked',
-      { pinned: true });
+      { pinned: true, fresh: true });
     if (!lock.version) {
       throw new Missing('Pull the artifacts, then run locked again.\nindex.json lists no ' +
         `${def.type} version that counts.`);

@@ -1267,11 +1267,32 @@ test('a lock pushed through a node call refuses the next write to a locked file'
   assert.ok(pulls() > before);
   const after = write();
   assert.ok(after && after.startsWith(lockedStart), after);
-  // A verb of the checks script reads the lock through the same cache: changes pulls no lock.
+  // changes and run locked bind the build, so they pull the lock, past the cache.
   const kept = pulls();
   const changes = call('changes');
   assert.equal(changes.status, 0, changes.out + changes.err);
-  assert.equal(pulls(), kept);
+  assert.equal(pulls(), kept + 1);
+  // A version of the criteria never changes: the next changes takes its pull from the cache.
+  const criteriaPulls = () => logOf(w).filter((line) => line.startsWith('artifact pull ' +
+    'acceptance-criteria')).length;
+  const pulled = criteriaPulls();
+  assert.ok(pulled > 0);
+  assert.equal(call('changes').status, 0);
+  assert.deepEqual([criteriaPulls(), pulls()], [pulled, kept + 2]);
+  // A cache that a process of the agent forged, with the hash of a changed locked file, turns
+  // no run locked green: run locked pulls the lock, and writes it to the cache.
+  const changed = `${CHECK_1}// changed\n`;
+  fs.writeFileSync(path.join(w.repo, 'tests/lines.check.cjs'), changed);
+  const forged = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const entry = forged.entries['lock/acceptance-lock'];
+  const check = entry.value.data.checks.find((one) => one.path === 'tests/lines.check.cjs');
+  check.sha256 = crypto.createHash('sha256').update(changed).digest('hex');
+  fs.writeFileSync(file, JSON.stringify(forged));
+  const ran = call('run', 'locked', '--inputs', w.inputs);
+  assert.notEqual(ran.status, 0, ran.out);
+  assert.ok(ran.lines.some((line) => line.startsWith('Restore ')), ran.out);
+  assert.notEqual(JSON.parse(fs.readFileSync(file, 'utf8')).entries['lock/acceptance-lock'].value
+    .data.checks.find((one) => one.path === 'tests/lines.check.cjs').sha256, check.sha256);
 });
 
 // relockSession runs the session of "Commands to lock again" through the tool guard, with

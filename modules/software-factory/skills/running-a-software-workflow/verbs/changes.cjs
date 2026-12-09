@@ -65,7 +65,9 @@ module.exports = (lib) => {
     // shortcut: with no lock that counts, the run redoes every criterion, because there is
     // no locked criteria version to compare with; replace it when a run can name a base.
     const full = (reason) => done({ mode: 'full', reason }, [], `Full run: ${reason}.`);
-    const lock = readLock(io, def, null, 'run changes');
+    // It pulls the lock, and writes it to the cache of the lock, so a cache that an agent's
+    // process wrote cannot change the mode.
+    const lock = readLock(io, def, null, 'run changes', { fresh: true });
     if (!lock.version) return full('no acceptance lock counts, so every criterion is new');
     if (lock.differs) {
       throw new Missing(`Pull ${lock.what} again: the stored ${def.main} differs from ` +
@@ -84,10 +86,16 @@ module.exports = (lib) => {
     if (target === null) return full('no version of the acceptance criteria is approved');
     const was = lock.data.criteria.version;
     // In a run, both criteria versions are pulled, so that a file in the artifact folder that
-    // an agent wrote cannot change the diff.
+    // an agent wrote cannot change the diff. A version never changes, so the folder of its pull
+    // is kept in the cache of the lock while it has the version.
     const inRun = Boolean(starts.runId(io, 'run changes'));
-    const textOf = (number) => criteriaText(inRun
-      ? pull(io, 'acceptance-criteria', number, 'run changes') : artifactFolder(io), number);
+    const pulled = (number) => lockReader.cached(io, `pull/acceptance-criteria/v${number}`,
+      () => pull(io, 'acceptance-criteria', number, 'run changes'), 'run changes',
+      { load: (store) => {
+        if (criteriaFile({ store }, number) === null) throw new Missing('No pulled version.');
+        return store;
+      } });
+    const textOf = (number) => criteriaText(inRun ? pulled(number) : artifactFolder(io), number);
     const after = textOf(target);
     const before = was === target ? after : textOf(was);
     const diff = criteriaDiff(before, after);
