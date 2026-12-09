@@ -95,6 +95,13 @@ test('the skill starts the writer, the reviewer and, for a wrong check, question
     'criterion is planned as Tests, so the run wrote no acceptance checks."');
   assert.match(oneLine(section(WORKFLOW, 'The order of the run')),
     /When the JSON has no live Tests criterion, do "No check to write", whatever the build plan/);
+  // The check reviewer's starts count by the pass of the step, so the next round, which runs a
+  // step that did not end done as a new pass, has 3 starts again.
+  says(section(WORKFLOW, 'The order of the run'), 'Before each start of the check reviewer, ' +
+    'run `<skill folder>/checks.cjs starts <run> write-acceptance-checks-<n>-check-reviewer 3`, ' +
+    'as "Count the starts" of `running-a-workflow` lists. `<n>` is the pass that `step begin` ' +
+    'printed in step 3, such as 2 for "Run checks as pass 2", so each pass of the step has 3 ' +
+    'starts: the next round runs a step that did not end done as a new pass.');
 });
 
 test('the skill reads the criteria, and ends with run_again for a Tests criterion, no path', () => {

@@ -141,6 +141,11 @@ run whose input file has no `target`.
    Run `notes` for the reviewer with `--files
    <folder>/.notes/acceptance-check-writer-files.txt --ranked`, as "Notes in a start" of
    `running-a-workflow` lists, so that it gets the role notes of the checks first.
+   Before each start of the check reviewer, run `<skill folder>/checks.cjs starts <run>
+   write-acceptance-checks-<n>-check-reviewer 3`, as "Count the starts" of
+   `running-a-workflow` lists. `<n>` is the pass that `step begin` printed in step 3, such as
+   2 for "Run checks as pass 2", so each pass of the step has 3 starts: the next round runs a
+   step that did not end done as a new pass.
    Start ${qory:agents/check-reviewer} with the input file's path, the artifact folder, the
    line "Working folder: read", the run's number, the notes, the path of the report file,
    the writer's newest report, unchanged, and the two outputs under "Changed paths:", with

@@ -181,6 +181,17 @@ test('each change of the plan is reviewed again, also after the last review', ()
   }
   assert.ok(order.includes('After the last review, start the planner no more, not for a ' +
     'sentence either.'));
+  // The plan reviewer's starts count by the pass of the step, as implement-changes counts its
+  // plan reviewer, so the next round, which runs a step that did not end done as a new pass,
+  // has 3 starts again.
+  assert.ok(order.includes('Before each start of the plan reviewer, run `<skill ' +
+    'folder>/checks.cjs starts <run> plan-the-build-<n>-plan-reviewer 3`, as "Count the starts" ' +
+    'of `running-a-workflow` lists. `<n>` is the pass that `step begin` printed in step 2, such ' +
+    'as 2 for "Run plan as pass 2", so each pass of the step has 3 starts: the next round runs ' +
+    'a step that did not end done as a new pass.'));
+  assert.ok(skill('workflow-implement-changes').replace(/\s+/g, ' ').includes('`<n>` is the ' +
+    'pass that `step begin` printed in step 3, such as 2 for "Run plan as pass 2", so each ' +
+    'change to the plan has 3 starts.'));
   // The rules of every workflow make the same exception for a file that a report is needed for.
   const core = read(CORE, 'skills/running-a-workflow/SKILL.md').replace(/\s+/g, ' ');
   assert.ok(core.includes('On a file that needs the report file of its reviewer, as a skill of ' +

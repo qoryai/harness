@@ -712,6 +712,33 @@ test('ledger: a commit between resume and the first row is refused', () => {
   assert.equal(stored(w).ledger.steps[0].base, start);
 });
 
+// A step of plan-the-build or write-acceptance-checks that did not end done runs as a new pass
+// in the next round, a later session of the same run in the same artifact folder. Its
+// reviewer's starts count by that pass, so the next round can start the reviewer again, while
+// the count of the earlier pass stays used up.
+test('ledger: the next round runs a failed step as a new pass, whose reviewer has its starts', () => {
+  for (const [id, workflow, reviewer] of [['plan', 'plan-the-build', 'plan-reviewer'],
+    ['checks', 'write-acceptance-checks', 'check-reviewer']]) {
+    const w = work();
+    const first = resumed(w, { number: '1' });
+    const name = (pass) => `${workflow}-${pass}-${reviewer}`;
+    assert.equal(first('step', 'begin', id, workflow, ...w.inputs).lines.at(-1),
+      `Run ${id} as pass 1: start its agent, then run step end.`);
+    reviewedFile(first, id);
+    const counts = [1, 2, 3, 4].map(() => first('starts', first.run, name(1), '3').status);
+    assert.deepEqual(counts, [0, 0, 0, 1]);
+    assert.equal(first('step', 'end', id, 'failed').status, 0);
+    const next = session(w, { artifacts: first.artifacts, run: first.run, number: '2' });
+    assert.equal(next('resume').status, 0);
+    assert.equal(next('step', 'begin', id, workflow, ...w.inputs).lines.at(-1),
+      `Run ${id} as pass 2: start its agent, then run step end.`);
+    assert.equal(next('starts', first.run, name(1), '3').status, 1);
+    const started = next('starts', first.run, name(2), '3');
+    assert.equal(started.status, 0, started.out);
+    assert.equal(started.lines.at(-1), `${name(2)}: start 1 of 3.`);
+  }
+});
+
 test('ledger: a crash restart takes the next pass', () => {
   const w = work();
   const call = resumed(w);
