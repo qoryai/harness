@@ -647,11 +647,12 @@ workflow lists. On Claude Code, the allow rule matches these forms:
   nothing more, and end the run as "Points" lists, with one `run_again` point. Write its
   text for the member from that line and the indented lines after it, in plain words:
   first the action, addressed to the member, then the reason, after a colon or on a later
-  line. Leave out the step after "then" or "Then": the run takes it. Call a version of the
-  lock "the lock", and keep each other version number. "Ask a member to write the change in a
-  request for changes." with the line "Then lock that version: <type> version 1 already
-  locks X version 1." becomes "Write the change in a request for changes: the lock already
-  locks X version 1."
+  line. Leave out the step after "then" or "Then": the run takes it. Name a version of the
+  lock in the words of its type, as "Points" lists for `<type>`, with no version number and
+  no words such as "the lock that counts". Keep each other version number. "Ask a member to
+  write the change in a request for changes." with the line "Then lock that version: <type>
+  version 1 already locks X version 1." becomes "Write the change in a request for changes:
+  the <type> already locks X version 1."
 - Run `lock --verify` from the working folder. It exits with 0 when every locked
   file has its locked bytes, or when no lock counts. It exits with 1 when a locked file
   changed, with one line per file. Then follow the skill of your workflow for that case,
