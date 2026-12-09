@@ -40,11 +40,13 @@ document" of `reviewing-drafts`, with its parts, pictures and word limit. The re
    that the blocked step does not need is a finding.
 5. The Files rule: each Check path of a test file is also in the Files of the same row,
    and so is a folder for the new helpers and fixtures of the check, when the report shows
-   that tests there use some: the first folder of the Check path, or a folder below it. A
-   folder cell covers every file in it, existing and new, and the acceptance lock holds each
-   other file of the start commit that a check uses. A missing path is a finding marked
-   `writer`, `no direction` and `no break`. So is a folder cell wider than the Change of its
-   step needs, such as `tests/` when the step changes only files in `tests/support/`. So is
+   that tests there use some: the narrowest folder, at or below the first folder of the Check
+   path, that holds no file of the start commit that a check uses; a new folder fits, such as
+   `tests/support/` when it is new, never `tests/`. A folder cell covers every file in it,
+   existing and new, and the acceptance lock holds each other file of the start commit that
+   a check uses. A missing path is a finding marked `writer`, `no direction` and `no break`.
+   So is a folder cell wider than the Change of its step needs, other than that helper
+   folder, such as `tests/` when the step changes only files in `tests/support/`. So is
    a folder cell with a file cell of any row below it, other than a Check path, when the
    check writer may need to add files there, such as `tests/` with `tests/mocks/orders.ts`:
    the scope check gives the check writer no such folder, and `tests/support/` fits. The

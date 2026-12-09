@@ -3821,9 +3821,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   build plan names or holds: a folder cell covers every file in it, existing and new. The
   planner lists the narrowest folder that a step changes, such as `tests/support/`, not
   `tests/`, and the plan reviewer reports a wider one. The planner gives the writer's new
-  helpers a folder with no file cell below it other than a Check path, such as `tests/support/`
-  beside `tests/mocks/orders.ts`: the scope check refuses the writer's files in a folder
-  that has one. A helper or a fixture that the writer adds stays locked, also in a folder
+  helpers the narrowest folder that holds no file of the start commit that a check uses, a
+  new folder such as `tests/support/`, never `tests/`, and the reviewer reports no wider
+  cell for it. No file cell lies below that folder other than a Check path, such as
+  `tests/mocks/orders.ts`: the scope check refuses the writer's files in a folder that has
+  one. A helper or a fixture that the writer adds stays locked, also in a folder
   cell or with the name of a file of a test tool, and so does each other file of the start
   commit that a check uses and a support file that the newest lock holds. The tamper review
   of Verify reads the change of each free file, of each
