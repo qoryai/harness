@@ -2460,8 +2460,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   to write the report that the agent returned to the file and to run `report` again, and
   records no check, in place of exit 3, which ended the run. A report that passes gets the
   last word and the count of findings of its file on the last line, and the session
-  compares them with the report that the agent returned: when they differ, the start
-  failed.
+  compares them with the report that the agent returned: when they differ, the report
+  fails its check and gets the same two fixes as any other.
 - "Failures" of the workflow skills and `writing-skills` no longer end a run on a missing
   report: only a report that still fails its check after two fixes ends it.
 - `writing-specs` states the step limit as 12 steps plus one for each skill that the agent

@@ -10934,9 +10934,14 @@ test('report: the agent writes its report file, or the session copies the report
         'line ends with "then run report again.", write the report that the agent returned ' +
         'to that file, whole and unchanged, and run `report` on it again.'), file);
       // It compares what report read in the file with the report that the agent returned.
+      // A difference is a failed report check, with the same two fixes as any other.
       assert.ok(skill.includes('With 0, the last line gives the last word of the file and the ' +
         'count of its findings. When either differs from the report that the agent returned, ' +
-        'the file is not that report: the start failed'), file);
+        'the report fails its check: fix it as '), file);
+      assert.ok(skill.includes('"Your report file differs from the report that you returned." ' +
+        'in place of the script\'s lines. Count that fix with the fixes that `report` counts: ' +
+        'a report that still fails after two fixes in a row ends the start as failed'), file);
+      assert.doesNotMatch(skill, /the file is not that report/, file);
       assert.doesNotMatch(skill, /missing or at fault|when that file does not exist/i, file);
       assert.ok(skill.includes('and a report that its agent did not write, as'), file);
       assert.doesNotMatch(skill, /You write no report|Claude Code and Codex/, file);

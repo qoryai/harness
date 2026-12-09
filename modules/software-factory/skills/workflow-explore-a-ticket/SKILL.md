@@ -536,8 +536,10 @@ or a script that cannot run, the section "Failures" lists the end.
   the agent's last words, with no indent, and with a blank line or the end of the report
   after it. A line in a code block is no last word. With 0, the last line gives the last
   word of the file and the count of its findings. When either differs from the report that
-  the agent returned, the file is not that report: the start failed, as the section
-  "Failures" lists.
+  the agent returned, the report fails its check: fix it as the next item lists, with the
+  line "Your report file differs from the report that you returned." in place of the
+  script's lines. Count that fix with the fixes that `report` counts: a report that still
+  fails after two fixes in a row ends the start as failed, as the section "Failures" lists.
 - With 1, fix the report: when the script's last line ends with "fix 1 of 2." or "fix 2 of
   2.", start the same agent again with the input it got, the path of the report that failed
   and every line that the script printed. Tell it to change no draft and to return its

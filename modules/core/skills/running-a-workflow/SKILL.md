@@ -432,8 +432,11 @@ each item `- <path>`, is left out. A report above 256 KB gets only the finding o
 The last word is the last line that is only one of the agent's last words, with no indent,
 and with a blank line or the end of the report after it. A line in a code block is no last
 word. With 0, the last line gives the last word of the file and the count of its findings.
-When either differs from the report that the agent returned, the file is not that report:
-the start failed, as "Failures" lists.
+When either differs from the report that the agent returned, the report fails its check:
+fix it as "With 1" lists, with the line "Your report file differs from the report that you
+returned." in place of the script's lines. Count that fix with the fixes that `report`
+counts: a report that still fails after two fixes in a row ends the start as failed, as
+"Failures" lists.
 
 With 1, fix the report: when the script's last line ends with "fix 1 of 2." or "fix 2 of
 2.", start the same agent again with the input it got, the path of the report that failed
