@@ -617,6 +617,13 @@ function recordOf(w, result) {
 
 // writeChecks does what the writer does: it writes the two checks and runs each on the start
 // commit, and drafts the lock with the exit of each run. It returns the lines of its report.
+// checksRunning reports whether the build ledger of w has a running row of the step checks.
+function checksRunning(w) {
+  const file = path.join(w.artifacts, '.reports', 'build-ledger.json');
+  return fs.existsSync(file) && JSON.parse(fs.readFileSync(file, 'utf8')).steps
+    .some((row) => row.kind === 'checks' && row.state === 'running');
+}
+
 function writeChecks(w, call, { checks = [['ac-1', 'tests/lines.check.cjs', CHECK_1],
   ['ac-2', 'tests/header.check.cjs', CHECK_2]], support = ['tests/helpers/orders.cjs'] } = {}) {
   const items = [];
@@ -624,8 +631,8 @@ function writeChecks(w, call, { checks = [['ac-1', 'tests/lines.check.cjs', CHEC
   for (const [criterion, file, text] of checks) {
     writeFile(w, file, text);
     const ran = call('run', 'targeted', file, '--inputs', w.inputs);
-    // RUNNER names no file of a failed test, so the check does not run alone: exit 1.
-    assert.equal(ran.status, 1, ran.out);
+    // In the step checks, a check that failed a test exits 0, else 1.
+    assert.equal(ran.status, checksRunning(w) ? 0 : 1, ran.out);
     const record = recordOf(w, ran);
     assert.equal(record.state, 'red');
     entries.push({ criterion, path: file, command: `node check-runner.cjs ${file}`,
@@ -1817,22 +1824,37 @@ test('run targeted in the step checks exits 0 only when its check failed a test'
   begin(w, call);
   writeFile(w, 'tests/lines.check.cjs', CHECK_1);
   writeFile(w, 'tests/header.check.cjs', CHECK_2);
-  // With RUNNER, the failed test names no file, so nothing runs again alone: exit 1.
-  red(targeted('tests/lines.check.cjs'), 1);
+  // RUNNER names no file of a test, as many runners do: nothing runs again alone, and a
+  // failed test of the check exits 0.
+  const unnamed = targeted('tests/lines.check.cjs');
+  red(unnamed, 0);
+  assert.equal(unnamed.lines[0], 'Fix the code or the test of each failed test, then run ' +
+    'targeted again.');
+  // FILED names the check as the file of its failed test: the check fails alone too.
   writeFile(w, 'check-runner.cjs', FILED);
   const ran = targeted('tests/lines.check.cjs');
   red(ran, 0);
   assert.equal(ran.lines[0], 'Fix the failed tests of one file, then run targeted again.');
   says(oneLine(skill('writing-acceptance-checks')), 'or "Fix the failed tests of one file, then ' +
     'run targeted again.", and the output in the log shows');
+  says(oneLine(skill('writing-acceptance-checks')), 'and no failed test in another file that ' +
+    'the result file names, exits with 0');
+  says(oneLine(skill('running-checks')), 'and no failed test in another file that the result ' +
+    'file names. When the result file names the file of each failed test, that file must also ' +
+    'fail when it runs alone. A failed test in another file, or a green run, exits with 1');
   // Two paths exit 1: the writer runs one check per call.
   red(targeted('tests/lines.check.cjs', 'tests/header.check.cjs'), 1);
-  // A check that passes, with a failed test that the runner puts in another file: no rerun.
+  // A failed test in another file that the result file names exits 1, with or without a file
+  // of the check's own tests.
   writeFile(w, 'tests/header.check.cjs', "module.exports = [['AC-2 passes', () => {}]];\n");
   writeFile(w, 'check-runner.cjs', FILED.replace("fs.mkdirSync('reports'",
     "failed += 1;\ncases.push('<testcase classname=\"tests/other.cjs\" name=\"other\" " +
     "file=\"tests/other.cjs\"><failure message=\"x\"/></testcase>');\nfs.mkdirSync('reports'"));
   red(targeted('tests/header.check.cjs'), 1);
+  writeFile(w, 'check-runner.cjs', RUNNER.replace("fs.mkdirSync('reports'",
+    "failed += 1;\ncases.push('<testcase classname=\"tests/other.cjs\" name=\"other\" " +
+    "file=\"tests/other.cjs\"><failure message=\"x\"/></testcase>');\nfs.mkdirSync('reports'"));
+  red(targeted('tests/lines.check.cjs'), 1);
   // A skipped test, zero tests, a check that passes, and no result file exit 1.
   writeFile(w, 'tests/header.check.cjs', "module.exports = [['skip AC-2', () => {}],\n" +
     "  ['AC-2 fails', () => { throw new Error('missing'); }]];\n");

@@ -105,22 +105,23 @@ the last name of the folder that your runtime states for this skill.
 `<path>` is the Check path, and `<input file>` is the path of the input file that you got.
 Give each such Bash call the timeout 3600000 ms, and run no other command in the same call.
 
-- A check fails right when the run prints the line "Fix the code or the test of each failed
-  test, then run targeted again." with a count of failed tests after it, or "Fix the failed
-  tests of one file, then run targeted again.", and the output in the log shows that an assertion of the check failed because the outcome of the criterion
-  is missing. The last line of the run has the id of the record, "The output and the record
-  are in .reports/runs/, as <id>.": read `.reports/runs/<id>.json` of the artifact folder,
-  and its `exit` is the value of `failed_with`.
+- A check fails right when the run prints the line "Fix the code or the test of each failed test,
+  then run targeted again." with a count of failed tests after it, or "Fix the failed tests of one
+  file, then run targeted again.", and the output in the log shows that an assertion of the check
+  failed because the outcome of the criterion is missing. The last line of the run has the id of the
+  record, "The output and the record are in .reports/runs/, as <id>.": read
+  `.reports/runs/<id>.json` of the artifact folder, and its `exit` is the value of `failed_with`.
 - Every other result is wrong: a green run, a missing tool, zero tests, a skipped test, no
   result file, a time-out, or a failure that an error of the check causes, such as a syntax
   error or a wrong import of a helper. Fix the check, and run it again.
 - A failed test that passes when it runs alone makes the run green: make the check fail
   alone too.
-- A run whose check failed a test, with no skipped test, time-out or other fault, and failed
-  again when its file ran alone, exits with 0, and its last line ends with "The check failed
-  a test, as a new check must before the build." A file runs alone only when the result file
-  names the file of each failed test. Any other run exits with 1, a green one too. Read the
-  log of each run as the first item lists: the exit does not show why a test failed.
+- A run whose check failed a test, with no skipped test, time-out or other fault, and no
+  failed test in another file that the result file names, exits with 0, and its last line
+  ends with "The check failed a test, as a new check must before the build." When the result
+  file names the file of each failed test, that file must also fail when it runs alone. Any
+  other run exits with 1, a green one too. Read the log of each run as the first item lists:
+  the exit does not show why a test failed.
 
 `.reports/runs/` has only the records of the runs in this session. A run of an earlier
 session has no record there, and its report, such as one in the build ledger, is no evidence

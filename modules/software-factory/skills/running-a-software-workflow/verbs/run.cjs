@@ -239,7 +239,7 @@ module.exports = (lib) => {
         allowed, minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc }));
       result = several ? together(ran) : ran[0];
       const inStep = paths.length === 1 && onStart(start, work) && checksRunning(io);
-      designed = inStep && result.state === 'red' && failedRight(ran[0]);
+      designed = inStep && result.state === 'red' && failedRight(ran[0], paths[0], work.top);
       mustFail = inStep && result.state === 'green';
       if (several) extra.groups = groups.map((one, at) => group(one, ran[at]));
     } else {
@@ -308,17 +308,24 @@ module.exports = (lib) => {
       real(one.path) === top && one.commit === work.commit);
   }
 
-  // failedRight reports whether one, the result of a red run targeted of one check, as
-  // runner.targeted returns it, is the red run that a new check needs on the start commit:
-  // the row ran its command within the limit and wrote its Result file, with 1 test or more,
-  // none skipped, 1 failed or more, and each failed file ran again alone and stayed red. A
-  // failed test with no rerun can be in another file, or in none that the Result file names.
+  // failedRight reports whether one, the result of a red run targeted of check, a path from
+  // top, the top of the checkout, as runner.targeted returns it, is the red run that a new
+  // check needs on the start commit: the row ran its command within the limit and wrote its
+  // Result file, with 1 test or more, none skipped, 1 failed or more, and no failed test in a
+  // file that the Result file names and that is not check. Many runners name no file of a
+  // test, and then no file runs again alone. When the Result file names the file of each
+  // failed test, that file ran again alone and stayed red.
   // Only the log shows whether a test failed because the outcome is missing or from an error
   // of the check: an error element of JUnit can be either, and other formats have none.
-  const failedRight = (one) => one.state === 'red' && Boolean(one.counts) &&
-    !one.counts.mismatch && one.counts.tests > 0 && one.counts.failed > 0 &&
-    one.counts.skipped === 0 && !one.timedOut && one.reruns.length > 0 &&
-    one.reruns.every((again) => again.state !== 'green');
+  function failedRight(one, check, top) {
+    if (one.state !== 'red' || !one.counts || one.counts.mismatch || one.counts.tests === 0 ||
+      one.counts.failed === 0 || one.counts.skipped > 0 || one.timedOut) return false;
+    const named = one.counts.failures.filter((test) => test.file !== null);
+    const own = path.normalize(check);
+    if (named.some((test) => runner.relative(top, test.file) !== own)) return false;
+    if (named.length < one.counts.failures.length) return true;
+    return one.reruns.length > 0 && one.reruns.every((again) => again.state !== 'green');
+  }
 
   // together returns the result of a run of two targeted rows or more from ran, the result of
   // each row as runner.targeted returns it: green only when each row is green, with the
