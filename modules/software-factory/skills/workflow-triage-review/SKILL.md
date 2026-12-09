@@ -39,7 +39,8 @@ checkout is the target also of a run whose input file has no `target`.
 
 ## The order of the run
 
-1. Pull, then run `<qory> work-item show`.
+1. Pull, then run `<qory> work-item show`. Also take its `stage.round` and `stage.rounds`,
+   for "Feedback that cannot be sorted".
 2. Run `<skill folder>/checks.cjs feedback open`. It prints one JSON line per source that no
    run sorted, with one line "Words of <id>: <words>" after each. After the words of an
    answer, a line "Question of <id>: <question>" is the question that the answer is to, and a
@@ -244,13 +245,22 @@ the words that follow in the context:
 
 ## Feedback that cannot be sorted
 
-Push nothing more, write no `points.json`, run no `<qory> run verdict` command, and end with
-"The run could not sort the feedback "<words>"." `<words>` is the text after "Words of
-<id>: " of the first source. A verdict `changes-requested` would handle the feedback, so Qory
-Apiary would pass the loop over with the feedback unsorted. With no verdict, the loop runs
-this workflow again, up to its limit of rounds. When the end check finds a draft that still
-fails its check, end again with no fix: at its third failed check, it ends the run with no
-verdict, as "The end check" of `running-a-workflow` lists for this workflow.
+Push nothing more. `<words>` is the text after "Words of <id>: " of the first source.
+
+In the last round of the loop, when `stage.round` of step 1 is `stage.rounds`, and also when
+either is null or step 1 got no work item, end as "Points" of `running-a-workflow` lists, with
+one `run_again` point: "The feedback couldn't be sorted: <why>." `<why>` is what still
+blocks the sort, in one clause, with the words of the feedback, such as "it does not say
+which of the two lists "<words>" means". Name no file, check, agent or run. Its verdict is
+`escalate`, so the member sees what still blocks.
+
+In an earlier round, write no `points.json`, run no `<qory> run verdict` command, and end
+with "The run could not sort the feedback "<words>"." A verdict `changes-requested` would
+handle the feedback, so Qory Apiary would pass the loop over with the feedback unsorted.
+With no verdict, the loop runs this workflow again, as its next round. When the end check
+finds a draft that still fails its check, end again with no fix: at its third failed check,
+it ends the run with no verdict, as "The end check" of `running-a-workflow` lists for this
+workflow.
 
 ## A point outside the fast track
 

@@ -137,9 +137,9 @@ The finding and the count:
   then (`skills/running-a-software-workflow/lib/uncommitted.cjs:126-130`).
 - Its point is `The Build session ended <n> times with changes it did not commit, so the
   suite and the review could not check them.` At the third failed end check, the run ends
-  with the verdict escalate, or with no verdict in `triage-review`, which the registry lists
-  under `ends_without_verdict`
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:587-606`).
+  with the verdict escalate, or with no verdict in `triage-review` before the last round of
+  its loop, as the registry lists it under `ends_without_verdict`
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:608-627`).
 
 ## The verb revert-attempt
 

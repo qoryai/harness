@@ -68,10 +68,10 @@ const reviewComments = require('../types/review-comments.cjs');
 //   them, where io is the io of end with root, the artifact folder, and failed, the count of
 //   the failed checks before this one. One skill at most adds it;
 // - ends_without_verdict: the names of the workflows whose session ends with no verdict at
-//   the third failed end check, when it recorded no verdict and wrote no points.json: the end
-//   check then writes no points.json and sends no escalate, and the loop of the stage runs the
-//   workflow again. Only the harness reads it: qory and Qory Apiary see only that the run has
-//   no verdict;
+//   the third failed end check, when it recorded no verdict and wrote no points.json, in a
+//   round of its loop before the last: the end check then writes no points.json and sends no
+//   escalate, and the loop runs the workflow again. Only the harness reads it: qory and Qory
+//   Apiary see only that the run has no verdict;
 // - inputs(io): the fix and the cause, as a list of lines, of an inputs.json of the harness
 //   home of io that the skill cannot read, or null. runId of lib/run-id.cjs prints them before
 //   its other reasons, so that every verb has the same lines for that file. One skill at

@@ -10793,15 +10793,17 @@ function started(root, counts) {
 // file args. run verdict prints one line and exits with status. work-item show prints a work
 // item of the run runId, or exits 1 when runId is null. artifact pull verdict writes index to
 // the folder store and prints that folder, or exits 1 when index is null. After run verdict,
-// the pull writes after in place of index, when after is set. By default the run recorded no
-// verdict.
-function stub(status = 0, { runId = 'run_9f4n2', index = { artifacts: [] }, after = null } = {}) {
+// the pull writes after in place of index, when after is set. work-item show prints stage as
+// the stage of the work item, when it is set. By default the run recorded no verdict.
+function stub(status = 0, { runId = 'run_9f4n2', index = { artifacts: [] }, after = null,
+  stage = undefined } = {}) {
   const bin = path.join(tmp, `bin-${++folders}`);
   fs.mkdirSync(bin);
   const args = path.join(bin, 'args');
   const store = path.join(bin, 'store');
   fs.mkdirSync(store);
-  const show = runId ? `echo '${JSON.stringify({ run: { id: runId } })}'; exit 0` : 'exit 1';
+  const show = runId ? `echo '${JSON.stringify({ run: { id: runId }, stage })}'; exit 0`
+    : 'exit 1';
   if (index) fs.writeFileSync(path.join(bin, 'index.json'), JSON.stringify(index));
   if (after) fs.writeFileSync(path.join(bin, 'after.json'), JSON.stringify(after));
   const pull = index ? `cp '${path.join(bin, 'index.json')}' '${store}/index.json'; ` +
@@ -11750,8 +11752,10 @@ test('end: a listed workflow ends with no verdict at the third failed check', ()
     return end(root, env, plugin);
   };
   const triage = homeOf('triage-review');
+  // Round 2 of 3: before the last round.
+  const ROUND_2 = { round: 2, rounds: 3 };
   const root = folder(null);
-  const qory = stub();
+  const qory = stub(0, { stage: ROUND_2 });
   const first = end(root, inSession(qory, '1'), triage);
   assert.match(first.lines.at(-1), /At check 3, the run ends with no verdict\.$/);
   end(root, inSession(qory, '1'), triage);
@@ -11786,14 +11790,14 @@ test('end: a listed workflow ends with no verdict at the third failed check', ()
   }
   // Without QORY_SESSION too.
   const bare = folder(null);
-  const once = stub();
+  const once = stub(0, { stage: ROUND_2 });
   passes(ends(bare, once.env, triage));
   assert.deepEqual(verdicts(once.args), []);
   assert.equal(fs.existsSync(path.join(bare, 'points.json')), false);
   // A points.json of the session is work for a member: at the third failed check, end adds
   // its point and sends escalate.
   const asked = folder([ANSWER]);
-  const person = stub();
+  const person = stub(0, { stage: ROUND_2 });
   const kept = ends(asked, inSession(person, '1'), triage);
   passes(kept);
   assert.match(kept.lines.at(-1), /; check 3 of 3, so the run ends: added 1 point to points\.json/);
@@ -11801,7 +11805,7 @@ test('end: a listed workflow ends with no verdict at the third failed check', ()
   assert.match(verdicts(person.args)[0], ESCALATED);
   // A workflow that the registry does not list escalates, as before.
   const plan = folder(null);
-  const other = stub();
+  const other = stub(0, { stage: ROUND_2 });
   const planEnd = homeOf('plan-the-build');
   assert.match(end(plan, inSession(other, '1'), planEnd).lines.at(-1),
     /At check 3, the run ends with the verdict escalate\.$/);
@@ -11811,6 +11815,27 @@ test('end: a listed workflow ends with no verdict at the third failed check', ()
   assert.match(escalated.lines.at(-1), /, so the run ends: wrote 1 point to points\.json, and /);
   assert.equal(verdicts(other.args).length, 1);
   assert.match(verdicts(other.args)[0], ESCALATED);
+  // Rounds 1 and 2 of 3 end with no verdict. Round 3 of 3, the last, escalates, and so do a
+  // stage with no round, as outside a loop, and a work item with no stage, so that a member
+  // sees what blocks.
+  for (const [stage, quiet] of [[{ round: 1, rounds: 3 }, true], [ROUND_2, true],
+    [{ round: 3, rounds: 3 }, false], [{ round: null, rounds: null }, false], [undefined, false]]) {
+    const label = JSON.stringify(stage) || 'no stage';
+    const looped = folder(null);
+    const own = stub(0, { stage });
+    const last = ends(looped, inSession(own, '1'), triage);
+    passes(last);
+    if (quiet) {
+      assert.match(last.lines.at(-1), /, so the run ends with no verdict, /, label);
+      assert.deepEqual(verdicts(own.args), [], label);
+      assert.equal(fs.existsSync(path.join(looped, 'points.json')), false, label);
+    } else {
+      assert.match(last.lines.at(-1), /, so the run ends: wrote \d+ points? to points\.json, /,
+        label);
+      assert.equal(verdicts(own.args).length, 1, label);
+      assert.match(verdicts(own.args)[0], ESCALATED, label);
+    }
+  }
   // The registry of the software factory lists triage-review alone.
   assert.deepEqual(loadRegistry(PLUGIN_FOLDER).ends_without_verdict, ['triage-review']);
 });

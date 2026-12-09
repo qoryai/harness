@@ -1562,11 +1562,20 @@ test('Build on a qory stub: triage-review runs first, and only on new feedback',
   // end check sends no escalate for it. Feedback that only a member can clear up escalates.
   const skill = fs.readFileSync(path.join(MODULES,
     'software-factory/skills/workflow-triage-review/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(skill.includes('## Feedback that cannot be sorted Push nothing more, write no ' +
-    '`points.json`, run no `<qory> run verdict` command, and end with "The run could not sort ' +
-    'the feedback "<words>"."'));
-  assert.ok(skill.includes('With no verdict, the loop runs this workflow again, up to its limit ' +
-    'of rounds. When the end check finds a draft that still fails its check, end again with no ' +
+  assert.ok(skill.includes('## Feedback that cannot be sorted Push nothing more.'));
+  // The last round, and a round that is unknown, escalate with a point for the member.
+  assert.ok(skill.includes('In the last round of the loop, when `stage.round` of step 1 is ' +
+    '`stage.rounds`, and also when either is null or step 1 got no work item, end as "Points" of ' +
+    '`running-a-workflow` lists, with one `run_again` point: "The feedback couldn\'t be sorted: ' +
+    '<why>."'));
+  assert.ok(skill.includes('Its verdict is `escalate`, so the member sees what still blocks.'));
+  assert.ok(skill.includes('1. Pull, then run `<qory> work-item show`. Also take its ' +
+    '`stage.round` and `stage.rounds`, for "Feedback that cannot be sorted".'));
+  // An earlier round ends with no verdict.
+  assert.ok(skill.includes('In an earlier round, write no `points.json`, run no `<qory> run ' +
+    'verdict` command, and end with "The run could not sort the feedback "<words>"."'));
+  assert.ok(skill.includes('With no verdict, the loop runs this workflow again, as its next ' +
+    'round. When the end check finds a draft that still fails its check, end again with no ' +
     'fix: at its third failed check, it ends the run with no verdict, as "The end check" of ' +
     '`running-a-workflow` lists for this workflow.'));
   assert.ok(skill.includes('When `check` still exits with 1 after the writer\'s second start, ' +
@@ -1625,6 +1634,18 @@ test('Build on a qory stub: triage-review runs first, and only on new feedback',
     ? { verdict: 'escalate' } : buildStub()(workflow)));
   assert.deepEqual([runsOf(stopped), stopped.end, stopped.cause],
     [['triage-review 1'], 'escalated', 'escalate']);
+  // Feedback that cannot be sorted: rounds 1 and 2 end with no verdict, and round 3, the last,
+  // escalates with its point, so the stage escalates on that point, not on round_limit.
+  const unsorted = shaped();
+  note(unsorted);
+  let round = 0;
+  const lastRound = runStage(build, unsorted, (workflow) => {
+    if (workflow !== 'triage-review') return buildStub()(workflow);
+    round += 1;
+    return round < 3 ? {} : { verdict: 'escalate' };
+  });
+  assert.deepEqual([runsOf(lastRound), lastRound.end, lastRound.cause],
+    [['triage-review 1', 'triage-review 2', 'triage-review 3'], 'escalated', 'escalate']);
   // On the fast track too, new feedback runs triage-review first, then the loop of the small
   // change, which reads the points of that feedback.
   const small = fast();

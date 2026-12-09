@@ -192,6 +192,14 @@ function leftMark(file) {
   }
 }
 
+// beforeLastRound reports whether stage, as storedVerdict returns it, is in a round of its loop
+// before the last one: round and rounds are whole numbers, and round is below rounds. A stage
+// that is null, or whose round or rounds is null, as outside a loop, is in no such round.
+function beforeLastRound(stage) {
+  return isObject(stage) && Number.isInteger(stage.round) && Number.isInteger(stage.rounds) &&
+    stage.round >= 1 && stage.round < stage.rounds;
+}
+
 // endsWithoutVerdict reports whether the registry of io lists the workflow of the session,
 // qory.workflow.name of inputs.json in the harness home of io.plugin, where runId reads the
 // run, under ends_without_verdict: at the third failed check, its session ends with no verdict
@@ -235,29 +243,34 @@ function newerThan(root, file, types) {
 // newest version that an end call of another session found, and null when there is none. body
 // is the verdict.json of that version, which the pull writes in verdict/main/v<number>/, or
 // null. A body that cannot be read is a failed lookup too, whose result has id and seen as
-// well. io.spawn, when a caller sets it, replaces spawnSync. It reads the work item from qory
-// each time, never from the cache of lib/lock-cache.cjs, which a process of an agent can write.
+// well. stage has round and rounds of the stage of the work item, as work-item show prints
+// them, or is null when it printed no stage or the caller gave known. io.spawn, when a caller
+// sets it, replaces spawnSync. It reads the work item from qory each time, never from the cache
+// of lib/lock-cache.cjs, which a process of an agent can write.
 function storedVerdict(io, qory, hidden, known = null) {
   const run = (args) => (io.spawn || childProcess.spawnSync)(qory, args,
     { env: io.env, encoding: 'utf8', timeout: 20000 });
   const exited = (args, ran) => `qory ${args} ` +
     (ran.error ? `could not run: ${ran.error.message}` : `exited ${ran.status}`);
   let id = known;
+  let stage = null;
   if (!id) {
     const { ran: show, item } = workItemShow(qory, io.env, io.spawn);
     if (show.error || show.status !== 0) return { failed: exited('work-item show', show) };
     id = isObject(item) && isObject(item.run) ? item.run.id : null;
+    stage = isObject(item) && isObject(item.stage)
+      ? { round: item.stage.round, rounds: item.stage.rounds } : null;
     if (typeof id !== 'string' || !id) {
       return { failed: 'qory work-item show printed no run.id' };
     }
   }
   const pull = run(['artifact', 'pull', 'verdict']);
   if (pull.error || pull.status !== 0) {
-    return { failed: exited('artifact pull verdict', pull), id };
+    return { failed: exited('artifact pull verdict', pull), id, stage };
   }
   const dir = (pull.stdout || '').trim().split('\n').at(-1).trim();
   if (!path.isAbsolute(dir)) {
-    return { failed: 'qory artifact pull verdict printed no absolute folder', id };
+    return { failed: 'qory artifact pull verdict printed no absolute folder', id, stage };
   }
   let numbers;
   try {
@@ -269,17 +282,17 @@ function storedVerdict(io, qory, hidden, known = null) {
         one.writer.run_id === id && Number.isInteger(one.number))
       .map((one) => one.number);
   } catch {
-    return { failed: `${path.join(dir, 'index.json')} cannot be read`, id };
+    return { failed: `${path.join(dir, 'index.json')} cannot be read`, id, stage };
   }
   const seen = Math.max(0, ...numbers);
   const mine = numbers.filter((one) => one > hidden);
-  if (!mine.length) return { id, seen, number: null, body: null };
+  if (!mine.length) return { id, stage, seen, number: null, body: null };
   const number = Math.max(...mine);
   const file = path.join(dir, 'verdict', 'main', `v${number}`, 'verdict.json');
   try {
-    return { id, seen, number, body: JSON.parse(fs.readFileSync(file, 'utf8')) };
+    return { id, stage, seen, number, body: JSON.parse(fs.readFileSync(file, 'utf8')) };
   } catch {
-    return { failed: `${file} cannot be read`, id, seen };
+    return { failed: `${file} cannot be read`, id, stage, seen };
   }
 }
 
@@ -586,16 +599,18 @@ function end(io, folder) {
   if (!findings.length) return { status: 0, findings, last: `${what}.` };
   // A workflow that the registry lists under ends_without_verdict, whose session recorded no
   // verdict and wrote no points.json of its own, ends with no verdict at the third failed
-  // check: end writes no points.json and sends nothing, so the loop of the stage runs the
-  // workflow again, as the next round. A points.json of the session is work for a member, so
-  // the session still escalates with it.
-  const quiet = !(hasPoints && !passed) && endsWithoutVerdict(io);
+  // check in a round of its loop before the last: end writes no points.json and sends nothing,
+  // so the loop of the stage runs the workflow again, as the next round. A points.json of the
+  // session is work for a member, so the session still escalates with it. So does the last
+  // round, and a stage with no round or a failed lookup, so that a member sees what blocks.
+  const quiet = !(hasPoints && !passed) && endsWithoutVerdict(io) && !stored().failed &&
+    stored().number === null && beforeLastRound(stored().stage);
   if (failed < END_TRIES) {
     return { status: 1, findings, last: `${what}; check ${failed} of ${END_TRIES}. Fix them, ` +
       `then end again. At check ${END_TRIES}, the run ends with ` +
       `${quiet ? 'no verdict' : 'the verdict escalate'}.` };
   }
-  if (quiet && !stored().failed && stored().number === null) {
+  if (quiet) {
     return { status: 0, findings, last: `${what}; check ${Math.min(failed, END_TRIES)} of ` +
       `${END_TRIES}, so the run ends with no verdict, and the next round of its loop runs it ` +
       'again.' };

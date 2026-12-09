@@ -19,10 +19,12 @@ runtimes were checked by hand. Paths are relative to `modules/core/`.
   is not marked yet. Without `qory.outbox`, and when the check cannot start, runs past 170 s
   or a signal ends it, the session ends with no verdict and no `fault.json` too.
 - A session of a workflow that the registry lists under `ends_without_verdict` ends with no
-  verdict at the third failed check, when it recorded no verdict and has no `points.json` of
-  its own: the end check writes no `points.json` and sends no `escalate`
-  (`skills/running-a-workflow/verbs/end.cjs`, `endsWithoutVerdict`). The loop of the stage
-  then runs the workflow again. A `points.json` of the session still ends with `escalate`.
+  verdict at the third failed check, when it recorded no verdict, has no `points.json` of its
+  own, and `work-item show` gives a round of the stage below its `rounds`: the end check
+  writes no `points.json` and sends no `escalate` (`skills/running-a-workflow/verbs/end.cjs`,
+  `endsWithoutVerdict`, `beforeLastRound`). The loop of the stage then runs the workflow
+  again. A `points.json` of the session, the last round, and a round that is null or cannot be
+  read still end with `escalate`.
 - On Codex, the end check keeps no record of the agents that the session started, so an
   agent can still run when the main session ends. Codex 0.167.2 runs no stop hook for a turn
   of an agent that ends in an error or is aborted, so a record of running agents could not

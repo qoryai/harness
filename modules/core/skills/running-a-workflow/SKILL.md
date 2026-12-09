@@ -26,7 +26,7 @@ does every other task. You write no file except the copies that the versions scr
 You read only the agents' reports, the `at` and `newest_version` you need from `index.json`,
 a `SKILL.md` that your runtime cannot load, and the output of your commands. From
 `<qory> work-item show`, take only `run.number`, `run.id`, `run.workflow`, `stage.id` and
-`notes`.
+`notes`, and the members that the skill of your workflow names.
 Never write what a report you did not get would have said.
 
 ## Starting agents
@@ -472,8 +472,8 @@ changed as "Check before each push" lists, and end again. At its third failed ch
 hook adds one `run_again` point for each kind of problem to `points.json`, runs
 `<qory> run verdict escalate --points` itself, and the session ends. For a workflow that its
 module lists under `ends_without_verdict`, when the session recorded no verdict and wrote no
-`points.json`, the hook writes no `points.json` at that check and runs no verdict, so the
-loop of the stage runs the workflow again. With `fault.json` of
+`points.json`, in a round of its loop before the last, the hook writes no `points.json` at
+that check and runs no verdict, so the loop runs the workflow again. With `fault.json` of
 "Failures" in the folder and an absolute path in `qory.outbox` of `inputs.json`, the hook
 checks only that file, writes it to the outbox folder, runs no verdict, and lets the session
 end. A `fault.json` that breaks its form is a finding: write it again, and end again. At the
