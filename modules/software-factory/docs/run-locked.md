@@ -91,7 +91,7 @@ files beside the checks put back as on their base commit
 ## The cache of the lock
 
 The tool guard and the check writer's lift read the lock from a cache in the working folder,
-for up to 5 minutes (`modules/core/skills/running-a-workflow/lib/lock-cache.cjs:19-22`). A
+for up to 5 minutes (`modules/core/skills/running-a-workflow/lib/lock-cache.cjs:19-23`). A
 process that an agent starts can write that cache. The cache only saves pulls: the binding
 check of Verify reads the lock from the server, so a forged cache cannot pass Verify.
 `run locked` and `changes` pull the lock too, and write it to the cache.

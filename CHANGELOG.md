@@ -2466,17 +2466,20 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   agent loads leave it 12 steps to read. The largest limit is 23, for `proposal-writer`.
   The count file records the first write.
 - A cache in `.qory/build/lock-cache/cache.json` of the working folder, keyed by the run,
-  keeps for 5 minutes what the tool guard and the check writer's lift read of the lock, the
-  output of `qory work-item show`, and the folder of each pulled criteria version, in place
-  of a pull at each write, shell call and verb. `run locked`, `changes` and `lock --verify`
-  pull the lock and write it to the cache. `lock` removes the cache before and after its
-  push, and a push of the ledger removes the work item. A shell call with
-  `qory artifact push` or `qory verdict`, or one whose program the guard cannot read, holds
-  the cache until that agent's step ends, with one hold for each agent; a node, npm or other
-  program call holds nothing. A read that a push or a hold spans writes no cache. A verb in a
-  folder below the working folder keeps no cache. The end of a session removes the cache. A
-  process that an agent starts can write the cache; the binding check of Verify reads the
-  lock from the server.
+  keeps reads for 5 minutes in place of a pull at each write, shell call and verb.
+  `run locked`, `changes`, `lock --verify`, `end` and `step begin` read past it, and the
+  first three write the lock they pulled to it. `lock` removes the cache before and after
+  its push, and a push of the ledger removes the work item. A shell call with
+  `qory artifact push` or `qory run verdict`, or one whose program the guard cannot read,
+  holds the cache until that agent's step ends, with one hold for each agent; a node, npm or
+  other program call holds nothing. A read that a push or a hold spans writes no cache. A
+  verb in a folder below the working folder keeps no cache. The end of a session removes the
+  cache.
+- A process that an agent starts can write that cache. These reads take what it keeps: the
+  lock that the tool guard checks writes against, the check writer's lift, the work item of
+  `fixes`, of the criteria limit and of the allowance of deliverables, and the folder of each
+  criteria version that `changes` pulled, which counts only while its file has the SHA-256
+  that `index.json` lists. The binding check of Verify reads the lock from the server.
 - The end of `running-a-workflow` limits the session's last text, the result on the Run
   page: the lines of the case, only facts that the commands and reports show, no internal
   word, and no claim about what people or a later round will do.
