@@ -17,7 +17,8 @@
 // older than its plan, and the run locks again, also with no criterion that changed; mode
 // stays as the criteria give it. The workflows print it, and the check of a
 // build plan in a session reads it; the tool guard reads none of it: `lock.writable` of the
-// type acceptance-lock decides the lift from the lock and the criteria.
+// type acceptance-lock decides the lift from the lock, the criteria and the causes of the run
+// (lib/rewrites.cjs).
 'use strict';
 
 const crypto = require('node:crypto');

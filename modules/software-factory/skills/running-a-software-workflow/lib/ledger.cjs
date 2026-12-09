@@ -25,6 +25,7 @@ module.exports = (lib) => {
   const {
     FINDINGS_BYTES, MAX_BYTES, Missing, isObject, quote, reviewerFindings, schema, sha256,
   } = lib;
+  const rewrites = require('./rewrites.cjs')(lib);
 
   const TYPE = 'build-ledger';
   const LOADED = schema.load(SCHEMAS, TYPE);
@@ -172,8 +173,10 @@ module.exports = (lib) => {
   // A step begins only on a checkout with no change, so after a crash the changes and the
   // commits after its base are the crashed step's, when its row is the newest row before
   // this session's rows: the session then starts at that base, and its first row gets the
-  // lines of a failed step.
+  // lines of a failed step. For the step checks, start first records the input causes of the
+  // run (lib/rewrites.cjs), before any start of the writer of the checks.
   function start(io, { ledger, mine, origin: first, crashed = [], id, inputs }) {
+    if (id === 'checks') rewrites.recordInput(io, lib.artifactFolder(io), inputs);
     const top = head(io);
     if (typeof first !== 'string' || !COMMIT.test(first)) {
       throw new Missing('Run checks.cjs resume, then step begin again.\n.reports/ledger.json has ' +

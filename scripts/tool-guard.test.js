@@ -577,6 +577,27 @@ test('the guard keeps a check locked when its criterion is unchanged, left Tests
   firstLine(bare.call(writeOf(bare.a)), LOCKED_START);
 });
 
+test('the guard lifts the check of an unchanged criterion that a cause of the run names, for the writer', () => {
+  // ac-4 did not change, so its check is locked, until a record of the session names ac-4 as
+  // a cause of the run (lib/rewrites.cjs of software-factory), such as an open finding.
+  const one = liftCase({ v2: [AC1, AC4] });
+  firstLine(one.call(writeOf(one.a)), LOCKED_START);
+  const record = path.join(one.store, '.reports', 'rewrites', '0', 'input.json');
+  fs.mkdirSync(path.dirname(record), { recursive: true });
+  fs.writeFileSync(record, JSON.stringify(['ac-4']));
+  const caused = liftCase({ v2: [AC1, AC4] });
+  fs.mkdirSync(path.join(caused.store, '.reports', 'rewrites', '0'), { recursive: true });
+  fs.copyFileSync(record, path.join(caused.store, '.reports', 'rewrites', '0', 'input.json'));
+  assert.equal(caused.call(writeOf(caused.a)), null);
+  // The check of ac-1, which no cause names, stays locked, and so does ac-4 for any other agent
+  // and for the main session.
+  firstLine(caused.call(writeOf(caused.b)), LOCKED_START);
+  firstLine(caused.call(writeOf(caused.a, 'harness:implementer')), LOCKED_START);
+  firstLine(caused.call(writeOf(caused.a, null)), LOCKED_START);
+  // A record of another session binds no session.
+  firstLine(caused.call(writeOf(caused.a), 'claude', { QORY_SESSION: '2' }), LOCKED_START);
+});
+
 test('the guard keeps a path locked when another check or a support file is there', () => {
   // The check of ac-1 is at the path of the check of ac-4: its criterion did not change.
   const shared = liftCase({ checks: [['ac-4', CHECK_PATH], ['ac-1', CHECK_PATH]] });

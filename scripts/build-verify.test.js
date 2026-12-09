@@ -3593,13 +3593,23 @@ const askAbove = (what, ...args) => askMounted(...args);
 const newerLine = (target, changed, reason) => [NEWER(target),
   ...(changed === null ? [] : [`Changed: ${changed}.`]), reason].join('\n');
 
-// askCheck is the finding of a second lock whose checks of criterion id differ from those that
-// acceptance-lock version lock has: a question about the criterion, with the path and the
-// command of its locked check.
-const askCheck = (lock, id = 'ac-4', file = 'tests/corrected-reply.test.ts') => [
-  `Ask a question about ${id}: the build plan needs other checks of it.`, `Path: "${file}"`,
-  `Command: npm test -- ${file}`,
-  `Result: the lock has another check of it.`].join('\n');
+// keptCheck is the finding of a second lock whose check 1, of ac-4, differs from the check that
+// acceptance-lock version lock has, while no cause of the run names ac-4: the run locks its
+// checks again by itself, and keeps the check of a criterion that did not change.
+const keptCheck = (lock) => `Restore check 1 of acceptance-lock.json as acceptance-lock ` +
+  `version ${lock} has it.\nac-4 did not change, and no cause of the run names it, so its ` +
+  'checks keep their sha256, path, and failed_with or not_run.';
+
+// bothKept runs the check and the push of the lock doc on a new folder that make returns: the
+// check refuses it with keptCheck of lock, and the push has no finding on the kept check.
+// shortcut: the push check cannot read the causes of the run, records of the session, so it
+// lets a changed check of an unchanged criterion through (keptFiles of
+// types/acceptance-lock.cjs); lock checks the draft first.
+function bothKept(make, doc, lock) {
+  exactly(check(make(), 'acceptance-lock', lockFile(doc)), keptCheck(lock));
+  const pushed = push(make(), 'acceptance-lock', lockFile(doc));
+  assert.ok(!pushed.out.includes('Restore check'), pushed.out);
+}
 
 // askAfter is the line of a lock when no person stored a criteria version after lock, and the
 // new lock changes none of its checks: the session keeps the lock, and no member is asked.
@@ -3750,8 +3760,8 @@ test('acceptance-lock: a criteria version that index.json does not list is a fin
   both(runs, doc, (result) => exactly(result, askMounted(1, 3)));
 });
 
-test('acceptance-lock: a second lock of one criteria version needs a person\'s upload', () => {
-  both(locked, WEAK, (result) => exactly(result, askCheck(1)));
+test('acceptance-lock: a second lock of one criteria version keeps the unchanged checks', () => {
+  bothKept(locked, WEAK, 1);
   // The same lock again is the stored lock, not a second one.
   both(locked, LOCK_DOC, (result) => passes(result, 'acceptance-lock'));
 });
@@ -3877,7 +3887,7 @@ test("acceptance-lock: the note of a run's criteria version counts as no decisio
     });
     return folder;
   };
-  both(noted, again, (result) => exactly(result, askCheck(1)));
+  bothKept(noted, again, 1);
   const doc = clone(LOCK_2);
   doc.criteria.decision = 'gd_02';
   const run = () => criteriaVersion(locked(), 2, { note: 'gd_02', at: LATER });
@@ -3923,7 +3933,7 @@ test("acceptance-lock: a person's upload of the criteria counts when it is newer
   both(relocked, LOCK_2, (result) => passes(result, 'acceptance-lock'));
   const again = clone(LOCK_2);
   again.checks[0].failed_with = 2;
-  both(relocked, again, (result) => exactly(result, askCheck(2)));
+  bothKept(relocked, again, 2);
 });
 
 test('acceptance-lock: a decision with no decision_at opens nothing', () => {
@@ -3945,7 +3955,7 @@ test('acceptance-lock: a decision with no decision_at opens nothing', () => {
   };
   const again = clone(WEAK);
   again.criteria.decision = 'gd_01';
-  both(decided, again, (result) => exactly(result, askCheck(1)));
+  bothKept(decided, again, 1);
   // A decision beside a person's upload adds nothing to the upload's time.
   both(() => criteriaVersion(locked(), 2, { writer: PERSON, decision: 'gd_02', at: EARLIER }),
     doc, (result) => exactly(result, askAfter(1)));
@@ -3975,12 +3985,17 @@ test('acceptance-lock: a reworded criterion counts as changed, by the branch of 
   });
   exactly(check(stale(), 'acceptance-lock', lockFile(LOCK_R)), asked);
   // With the same words, no question: the lock stays (Keep). With the same words and another
-  // check, the question on the criterion.
+  // check, the line to lock version 1 again, where the kept check holds.
   const same = () => criteriaVersion(locked(), 2, { writer: PERSON, at: EARLIER });
   both(same, LOCK_2, (result) => exactly(result, askAfter(1)));
   const other = clone(LOCK_2);
   other.checks[0].sha256 = 'b'.repeat(64);
-  both(same, other, (result) => exactly(result, askCheck(1)));
+  both(same, other, (result) => exactly(result, 'Set /criteria/version of acceptance-lock.json ' +
+    'to 1, then lock again.\nacceptance-lock version 1 locks version 1, whose criteria are the ' +
+    'same, and version 2 opens no new lock.'));
+  both(same, lockOf(other, 1), (result) => exactly(result, 'Restore the checks of ' +
+    'acceptance-lock version 1, then lock again.\nVersion 1 opens no new lock, so the lock ' +
+    'keeps what acceptance-lock version 1 locks.'));
   // The version counts: a person's upload after the lock opens the check of ac-4. The lock
   // passes with the locked check, which the reviewer found still tests the new words, and
   // with a new check.
@@ -4071,8 +4086,9 @@ test('acceptance-lock: each finding leads to a pass or a member within 2 steps',
           assert.ok(seen.length <= 2, label);
           // With a person's version 4, every lock reaches a lock of version 4, which passes,
           // unless its check differs from the check of lock 2 for a criterion that is the same.
+          // The push lets that check through (bothKept).
           if (name.endsWith('a person')) {
-            assert.equal(end, checks === WEAK ? 'restore' : 'pass', label);
+            assert.equal(end, checks === WEAK && mode === 'check' ? 'restore' : 'pass', label);
           }
         }
       }
@@ -4103,9 +4119,7 @@ test('acceptance-lock: each finding leads to a pass or a member within 2 steps',
     'newest version, and acceptance-lock.json has version 2.'));
   both(personAfter, lockOf(LOCK_DOC, 4), (result) => passes(result, 'acceptance-lock'));
   // The check of ac-4 did not change in version 4, so lock 4 cannot weaken it.
-  both(personAfter, lockOf(WEAK, 4), (result) => exactly(result, 'Restore check 1 of ' +
-    'acceptance-lock.json as acceptance-lock version 2 has it.\nac-4 did not change, so its ' +
-    'checks keep their sha256, path, and failed_with or not_run.'));
+  bothKept(personAfter, lockOf(WEAK, 4), 2);
 });
 
 test('acceptance-lock: no probe gets a new lock through', () => {
@@ -4206,15 +4220,16 @@ test('acceptance-lock: each finding has at most 196 characters for any criteria 
   const set = 'Set /criteria/version of acceptance-lock.json to 12.\nVersion 12 is the newest ' +
     'criteria version that a person stored.\nindex.json does not list version over 999999.';
   both(twelve, doc, (result) => exactly(result, set));
-  // Lock 1 has the same criteria version, so a second lock of that version whose check of
-  // ac-4 differs gets the question about ac-4.
+  // Lock 1 has the same criteria version, which opens no lock, so a second lock of that version
+  // whose check of ac-4 differs gets the line to restore the checks of lock 1.
   const stored = () => {
     const folder = twelve();
     version(folder, 'acceptance-lock', 'main', 1, 'acceptance-lock.json', doc);
     listed(folder, 'acceptance-lock', 1, 'av_lock1', { at: LATEST });
     return folder;
   };
-  const second = askCheck(1);
+  const second = 'Restore the checks of acceptance-lock version 1, then lock again.\nVersion ' +
+    'over 999999 opens no new lock, so the lock keeps what acceptance-lock version 1 locks.';
   both(stored, lockOf(WEAK, doc.criteria.version), (result) => exactly(result, second));
   for (const line of [...set.split('\n'), ...second.split('\n')]) {
     assert.ok([...line].length <= 196, `${[...line].length}: ${line}`);
@@ -4307,8 +4322,8 @@ test('acceptance-lock: each finding has at most 196 characters at three-digit ve
     '  acceptance-lock.json has the older version 997.',
     'Ask a member to approve the acceptance criteria, ',
     'Ask a question about the newer criteria, changed after version 99',
-    '  The run stored version ', 'Ask a question about ac-4: ',
-    '  Result: the lock has another check of it.',
+    '  The run stored version ', 'Restore check 1 of acceptance-lock.json as acceptance-lock ' +
+    'version 999 has it.', '  ac-4 did not change, and no cause of the run names it, ',
     'Keep acceptance-lock version 999: ', 'Pull version 998 ']) {
     assert.ok([...lines].some((line) => line.startsWith(start)), start);
   }
@@ -4367,10 +4382,14 @@ test('acceptance-lock: a check and a push of a lock get the same lines', () => {
         const checked = check(make(), 'acceptance-lock', lockFile(doc));
         const pushed = push(make(), 'acceptance-lock', lockFile(doc));
         const label = `${number}: ${checked.out} | ${pushed.out}`;
-        assert.equal(checked.status, pushed.status, label);
-        // A check lists the criteria of a newer version, which a push store cannot read.
-        assert.deepEqual(checked.lines.slice(0, -1).filter((line) => !/^ +Changed: /.test(line)),
-          pushed.lines.slice(0, -1), label);
+        // A check lists the criteria of a newer version, which a push store cannot read, and
+        // the findings on a kept check, which a push lets through (bothKept).
+        const kept = (line) => /^Restore check \d+ of /.test(line) ||
+          /^ +ac-\d+ did not change, and no cause of the run names it/.test(line);
+        const lines = checked.lines.slice(0, -1).filter((line) => !/^ +Changed: /.test(line) &&
+          !kept(line));
+        assert.equal(lines.length ? checked.status : 0, pushed.status, label);
+        assert.deepEqual(lines, pushed.lines.slice(0, -1), label);
         if (checked.status === 0) passed += 1;
       }
     }

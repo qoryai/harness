@@ -14,7 +14,7 @@ const { SCHEMAS } = require('./template.cjs');
 
 const dueQuestions = require('./due-questions.cjs');
 
-const { LOCK_OPTIONS, NEWER_OPTIONS } = dueQuestions;
+const { NEWER_OPTIONS } = dueQuestions;
 
 module.exports = (lib) => {
   const {
@@ -1155,7 +1155,7 @@ module.exports = (lib) => {
     newestNamed, scenarioFile, sectionTitles,
     inOrder, sectionTable, commitLine, verifiedCommit, approvedNumber, approved, num, byPerson,
     versionsOf, countedOf, timeOf, linked, criterionHash, criterionHashes, CRITERIA_HASHES,
-    hashOf, changedIds, criteriaAnswered: answered, NEWER_OPTIONS, LOCK_OPTIONS, liveLocks,
+    hashOf, changedIds, criteriaAnswered: answered, NEWER_OPTIONS, liveLocks,
     pullAgain, criteriaTarget, criteriaReads, criteriaFile, acceptedNumber,
     newestCriteria, askAbove, noCriteria, linkProblem, lockDoc,
     pullCriteria, criterionList, criterionWords, wrongWords, wrongQuotes, liveIn, criteriaDiff,

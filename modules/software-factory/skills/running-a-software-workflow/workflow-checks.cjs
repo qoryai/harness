@@ -244,7 +244,7 @@ function workflowChecks(core) {
     // questions in a run, and an answer point for each question that a check asked for. They
     // read no list of the run, so they bind no home.
     points: [(run, list, context) => blocked.points(run, list, context, acQuestion),
-      (run, list, context) => dueQuestions.points(run, list, context, acQuestion)],
+      (run, list, context) => dueQuestions.points(run, list, context)],
     // The record of the track at the end of a report of proposal-reviewer, which the report
     // check reads for an agent whose Expected output has the line "Track read:".
     records: [{

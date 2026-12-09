@@ -3288,3 +3288,66 @@ test('ledger: each finding line has at most 196 characters with ids of 44 charac
   }
   assert.ok(lines.length >= 5, lines.join('\n'));
 });
+
+// ---- The causes of the run that step begin records -----------------------------------------
+
+test('ledger: step begin of the checks records the criteria of the open findings as causes', () => {
+  const w = work();
+  const call = resumed(w);
+  const open = path.join(pluginHome(PLUGIN), 'open-findings.json');
+  const record = path.join(call.artifacts, '.reports', 'rewrites', '0', 'input.json');
+  try {
+    // qory writes the open findings beside inputs.json; a finding of Verify names AC-4, and a
+    // review finding ac-2 in its fix.
+    fs.writeFileSync(open, JSON.stringify({ findings: [
+      { point: 'Acceptance criterion AC-4 is not met.', problem: 'The reply keeps the old hours.' },
+      { point: 'The check is weak.', fix: 'Write the check of ac-2 again.' },
+      { point: 'No criterion, as in ac-12x or xac-3.' }] }));
+    // A step of another id records nothing.
+    assert.equal(call('step', 'begin', 'plan', 'implement-changes', ...w.inputs).status, 0);
+    assert.equal(fs.existsSync(record), false);
+    const session = resumed(w);
+    assert.equal(session('step', 'begin', 'checks', 'implement-changes', ...w.inputs).status, 0);
+    const caused = path.join(session.artifacts, '.reports', 'rewrites', '0', 'input.json');
+    assert.deepEqual(JSON.parse(fs.readFileSync(caused, 'utf8')), ['ac-2', 'ac-4']);
+  } finally {
+    fs.rmSync(open, { force: true });
+  }
+});
+
+test('ledger: the causes of a run add up, and read the run_again points of a request for changes', () => {
+  const lib = path.join(MODULES, 'core/skills/running-a-workflow/lib');
+  const base = require(path.join(lib, 'base.cjs'));
+  const item = { stage: { id: 'st_build' }, verdict: { verdict: 'changes-requested',
+    version: { id: 'av_v2' }, points: [
+      { text: 'The locked check of AC-3 passes before the build.', action: 'run_again' },
+      { text: 'AC-5 needs an answer.', action: 'answer', question: 'q1' }] } };
+  const fake = { ...base, isObject: (value) => value !== null && typeof value === 'object' &&
+    !Array.isArray(value), writeJson: (file, data) => fs.writeFileSync(file, JSON.stringify(data)),
+  walled: () => true, qoryPath: () => 'qory', workItemShow: () => ({ item }),
+  lockCache: { workItem: (io, verb, read) => read() } };
+  const rewrites = require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/lib/rewrites.cjs'))(fake);
+  const root = fresh('causes');
+  const index = (stage) => fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify({
+    artifacts: [{ type: 'verdict', versions: [{ id: 'av_v2', stage_id: stage }] }] }));
+  // The verdict of another stage is no cause.
+  index('st_verify');
+  rewrites.recordInput({ env: {} }, root, null);
+  assert.deepEqual([...rewrites.causes(root, {})], []);
+  index('st_build');
+  rewrites.recordInput({ env: {} }, root, null);
+  assert.deepEqual([...rewrites.causes(root, {})], ['ac-3']);
+  // A later record adds its criteria and keeps the ones before; an empty one keeps them all.
+  rewrites.record(root, {}, 'input', ['ac-1']);
+  rewrites.record(root, {}, 'input', []);
+  rewrites.record(root, {}, 'lock', ['AC-7']);
+  assert.deepEqual([...rewrites.causes(root, {})].sort(), ['ac-1', 'ac-3', 'ac-7']);
+  // A record binds only its session; outside the wall of a run, no verdict is read.
+  assert.deepEqual([...rewrites.causes(root, { QORY_SESSION: '2' })], []);
+  const unwalled = require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/lib/rewrites.cjs'))({ ...fake,
+    walled: () => false });
+  unwalled.recordInput({ env: { QORY_SESSION: '3' } }, root, null);
+  assert.deepEqual([...unwalled.causes(root, { QORY_SESSION: '3' })], []);
+});
