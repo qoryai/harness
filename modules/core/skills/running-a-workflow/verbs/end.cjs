@@ -6,7 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  Missing, Run, isObject, parseJson, plural, qoryPath, readFile, sha256, short, writeJson,
+  Missing, Run, isObject, parseJson, plural, qoryPath, readFile, sha256, short, workItemShow,
+  writeJson,
 } = require('../lib/base.cjs');
 const { Context } = require('../lib/context.cjs');
 const { allowed, checkFiles } = require('../lib/drafts.cjs');
@@ -99,9 +100,9 @@ function endReports(root, plugin, review) {
   for (const agent of [...started].sort()) {
     if (!newest.has(agent)) {
       found.push({
-        line: `Write the report of ${short(agent)}, and run checks.cjs report on it.\n` +
-          `starts.json counts a start of ${agent}, and the agent has no report. The report goes ` +
-          `to .reports/${agent}-<n>.md.`,
+        line: `Start ${short(agent)} again to write its report, and run checks.cjs report on it.` +
+          `\nstarts.json counts a start of ${agent}, and the agent wrote no report. Its report ` +
+          `goes to .reports/${agent}-<n>.md.`,
         point: REPORT_NONE,
         item: agent,
       });
@@ -210,7 +211,8 @@ function newerThan(root, file, types) {
 // newest version that an end call of another session found, and null when there is none. body
 // is the verdict.json of that version, which the pull writes in verdict/main/v<number>/, or
 // null. A body that cannot be read is a failed lookup too, whose result has id and seen as
-// well. io.spawn, when a caller sets it, replaces spawnSync.
+// well. io.spawn, when a caller sets it, replaces spawnSync. It reads the work item from qory
+// each time, never from the cache of lib/lock-cache.cjs, which a process of an agent can write.
 function storedVerdict(io, qory, hidden, known = null) {
   const run = (args) => (io.spawn || childProcess.spawnSync)(qory, args,
     { env: io.env, encoding: 'utf8', timeout: 20000 });
@@ -218,13 +220,9 @@ function storedVerdict(io, qory, hidden, known = null) {
     (ran.error ? `could not run: ${ran.error.message}` : `exited ${ran.status}`);
   let id = known;
   if (!id) {
-    const show = run(['work-item', 'show']);
+    const { ran: show, item } = workItemShow(qory, io.env, io.spawn);
     if (show.error || show.status !== 0) return { failed: exited('work-item show', show) };
-    try {
-      id = JSON.parse(show.stdout).run.id;
-    } catch {
-      id = null;
-    }
+    id = isObject(item) && isObject(item.run) ? item.run.id : null;
     if (typeof id !== 'string' || !id) {
       return { failed: 'qory work-item show printed no run.id' };
     }

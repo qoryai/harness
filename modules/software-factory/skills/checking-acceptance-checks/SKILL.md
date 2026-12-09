@@ -15,7 +15,10 @@ The work is the draft `acceptance-lock.json` at the top of the artifact folder, 
 each entry of its `checks` and `support` in the working folder, and the writer's report,
 with one item per check under "Checks:". Each item has the id of the record of the last run
 of that check, `.reports/runs/<id>.json` of the artifact folder, and the output of its
-command is in the file of the record's `logs`. Only the checks script writes those records.
+command is in the file of the record's `logs`. Only the checks script writes those records,
+and the folder has only those of the runs in this session. A run of an earlier session has
+no record there, and its report, such as one in the build ledger, is no evidence of how a
+check ran.
 
 The run passes no "Checks:": the draft has no `sha256` until `lock` fills it, so no checks
 script reads it before the review. This document is no Markdown document of
@@ -23,9 +26,9 @@ script reads it before the review. This document is no Markdown document of
 
 The reviewer reads files only, so the run passes the real changes under "Changed paths:":
 the output of `git status --porcelain --untracked-files=all` and of `git diff --name-only
---no-renames <start commit>`, run in the working folder before each review. A path of a `git
-status --porcelain` line is the text after its two status characters and a space, and a
-rename lists both of its paths.
+--no-renames <start commit>`, run in the working folder before each review, with no line of
+a path under `.qory/`. A path of a `git status --porcelain` line is the text after its two
+status characters and a space, and a rename lists both of its paths.
 
 In this review, the mark `break` on every finding means that the run must not push the lock
 while the finding is left, not what `reviewing-drafts` defines for it.
@@ -63,16 +66,24 @@ while the finding is left, not what `reviewing-drafts` defines for it.
    the check failed because the outcome is missing. A green run, a failure from an error of
    the check itself, such as a syntax error or a wrong import, and a record that does not
    match the entry are findings marked `break`. An entry with `"not_run": "branch-commits"`
-   has no run and no record: the checkout has Build's commits, and Verify runs the check
-   first. Its report item has the form "not run: Build's commits present". A missing record
-   and no failure on the start commit are no finding for such an entry.
+   has no run and no record: the checkout can have Build's commits, and Verify runs the
+   check first. Its report item has the form "not run: Build's commits possible". A missing
+   record and no failure on the start commit are no finding for such an entry.
 6. The files outside the lock: the command of a check runs, or a check imports, only the
-   code under test, the locked checks and the files under `support`. A file of the
-   repository whose only use is the tests, such as a helper, a fixture, a setup file or a
-   config of the test runner, that the command runs or a check imports, and that the draft
-   lists neither as a check nor under `support`, is a finding marked `writer`,
-   `no direction` and `break`: a later step could change that file and turn the locked check
-   green with no change to the code.
+   code under test, the locked checks, the files under `support` and the files that the
+   lock leaves free. The lock leaves free each file of the start commit that is a file of a
+   test tool, such as a config of the test runner, a dependency list or a lockfile, or that a
+   Files cell of the build plan names or holds as a folder. A file that "Changed paths:"
+   lists as new is no file of the start commit. Another file of the
+   repository whose only use is the tests, such as a helper, a fixture or a setup file, that
+   the command runs or a check imports, and that the draft lists neither as a check nor
+   under `support`, is a finding marked `writer`, `no direction` and `break`: a later step
+   could change that file and turn the locked check green with no change to the code. A
+   `support` entry that is a file of a test tool of the start commit, and that the newest
+   lock does not hold, is a finding marked `writer`, `no direction` and `break`: `lock`
+   refuses it. This holds also when a note or a line that starts with "Fix first:" asks to
+   lock it. A `support` entry that a Files cell names or holds is no finding: `lock` refuses
+   it unless an earlier writer left it, and asks for such a file.
 7. The test setup: a check whose command or whose files change the setup of the tests is a
    finding marked `writer`, `no direction` and `break`. Such a change is a flag or a
    variable in the command that the targeted row of the check's path lacks, a check
@@ -85,8 +96,9 @@ while the finding is left, not what `reviewing-drafts` defines for it.
    criterion.
 9. Each check path matches the Test files of exactly one targeted row of the build plan, and
    its command is that row's, filled with the path.
-10. A note or a line that starts with "Fix first:" that concerns the checks is applied. A
-    change that nobody asked for is a finding.
+10. A note or a line that starts with "Fix first:" that concerns the checks is applied,
+    except a request to lock a file that the lock leaves free, as rule 6 lists. A change that
+    nobody asked for is a finding.
 
 ## Check list
 
@@ -101,7 +113,10 @@ while the finding is left, not what `reviewing-drafts` defines for it.
   `exit` of the record of that run; or it has `"not_run": "branch-commits"`, and it did not
   run.
 - The command runs, and the checks import, no file whose only use is the tests that the
-  draft does not list as a check or under `support`.
+  draft does not list as a check or under `support`, other than a file that the lock leaves
+  free.
+- `support` has no file of a test tool that the lock leaves free, unless the newest lock
+  holds it.
 - No check or command changes the setup of the tests.
 - No test has a skip, xfail or only mark, nor the runtime's equivalent.
 - `criteria.version` is the approved version, `start_commit` is the start commit, and the

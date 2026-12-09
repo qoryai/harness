@@ -1,7 +1,7 @@
 ---
 name: react-components
 description: "Role note for React components and hooks: the rules of hooks, list keys, derived state, pure renders, labels and tests by role."
-notes_for: [developer, debugger, check-writer, reviewers]
+notes_for: [developer, debugger, check-writer, check-review, reviewers]
 paths: ["**/*.tsx", "**/*.jsx", "**/components/**", "**/hooks/**", "**/use*.ts"]
 ---
 

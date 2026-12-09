@@ -1,7 +1,7 @@
 ---
 name: typescript-code
 description: "Role note for TypeScript code: no any, the path aliases of tsconfig.json, and the types check after each change."
-notes_for: [developer, debugger, check-writer, reviewers]
+notes_for: [developer, debugger, check-writer, check-review, reviewers]
 paths: ["**/*.ts", "**/*.tsx", "**/tsconfig*.json"]
 ---
 

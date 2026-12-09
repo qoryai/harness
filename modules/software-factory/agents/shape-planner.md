@@ -1,7 +1,8 @@
 ---
 name: shape-planner
 description: Reads a ticket and its pushed versions, read-only, and reports which small workflows a Shape run follows next. Use each time a Shape run plans its next step.
-tools: Read, Grep, Glob, Skill
+tools: Read, Grep, Glob, Skill, Write
+writes: []
 ---
 
 You decide which small workflows a Shape run follows next, as `planning-shape` lists.

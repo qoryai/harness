@@ -1,8 +1,9 @@
 ---
 name: walkthrough-reviewer
 description: Reviews a drafted walkthrough against the diff of the change, read-only, and reports findings as text. Use after walkthrough-writer drafts, before the run pushes the walkthrough.
-tools: Read, Grep, Glob, Skill
+tools: Read, Grep, Glob, Skill, Write
 model: ${qory:thinking}
+writes: []
 ---
 
 You review the walkthrough that a run drafted, against the change that it describes.

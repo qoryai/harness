@@ -165,11 +165,10 @@ wrote no checks." Under a higher workflow, return that line as the report.
 
 ## Failures
 
-A failure of an agent, a missing report, and a finding with a missing or unknown mark end
-the run as "Failures" of `running-a-workflow` lists. Before the first push, a "Blocked:" line
-of the planner that starts with `needs a change to criterion` ends the run as "A blocked
-criterion" of `running-a-software-workflow` lists, another one that starts with `needs` ends
-it as "Stops on the spec" lists there, and any other "Blocked:" line ends it as "Failures"
-lists. After `step begin` and before you end the run on a failure, run
-`step end plan failed`. When `step begin` prints "Start no new step", end as "The build
-ledger" lists.
+A failure of an agent, a report that the report check still finds fault with after two fixes, and a
+finding with a missing or unknown mark end the run as "Failures" of `running-a-workflow` lists.
+Before the first push, a "Blocked:" line of the planner that starts with `needs a change to
+criterion` ends the run as "A blocked criterion" of `running-a-software-workflow` lists, another one
+that starts with `needs` ends it as "Stops on the spec" lists there, and any other "Blocked:" line
+ends it as "Failures" lists. After `step begin` and before you end the run on a failure, run `step
+end plan failed`. When `step begin` prints "Start no new step", end as "The build ledger" lists.

@@ -1,6 +1,6 @@
 ---
 name: workflow-write-acceptance-checks
-description: "Orchestrate the acceptance checks of one ticket in a Build run, when a criterion is planned as Tests: start the acceptance check writer and the check reviewer, decide on each finding, commit the checks, lock them with acceptance-lock, and run each locked check on the start commit, where it must fail, unless the checkout has Build's commits. A locked check that does not fail in two runs ends with a question to a member. Use in a headless run of the workflow write-acceptance-checks."
+description: "Orchestrate the acceptance checks of one ticket in a Build run, when a criterion is planned as Tests: start the acceptance check writer and the check reviewer, decide on each finding, commit the checks, lock them with acceptance-lock, and run each locked check on the start commit, where it must fail, unless the checkout can have Build's commits. A locked check that does not fail in two runs ends with a question to a member. Use in a headless run of the workflow write-acceptance-checks."
 ---
 
 # Write acceptance checks
@@ -94,18 +94,23 @@ run whose input file has no `target`.
    build ledger" lists. Its files are the `acceptance-criteria.json` of the newest version
    that the pull wrote and the build plan of step 2. With "Replay checks", start no agent and
    push nothing: the checks are locked, so go to "The end".
-4. Write the Files of step 2 to `<folder>/.notes/acceptance-check-writer-files.txt`,
-   one path per line, and run `notes` for the writer with `--files`, as "Notes in a start"
-   of `running-a-workflow` lists. Start ${qory:agents/check-writer} with the
-   input file's path, the artifact folder, the line "Working folder: read", the run's
-   number, the notes, the "Further repositories" line, the paths of the checks, and any
-   finding or line to fix. It writes the checks and their support files in the working
-   folder, runs each check on the start commit, and drafts `acceptance-lock.json` at the top
-   of the artifact folder. When `run targeted` stops with the line "Write each check with
-   "not_run": "branch-commits", and run none: Verify runs each check first.", the writer
-   writes the checks and drafts each new one with `"not_run": "branch-commits"`, with no
-   run: in a later round the checkout can have Build's commits, and a run there would run
-   code of the change before the lock exists.
+4. Write the check paths of step 2, then its other Files, to
+   `<folder>/.notes/acceptance-check-writer-files.txt`, one path per line, and run `notes`
+   for the writer with `--files` and `--ranked`, as "Notes in a start" of
+   `running-a-workflow` lists: the role notes of the checks come first.
+   Start ${qory:agents/check-writer} with the input file's path, the artifact folder, the
+   line "Working folder: read", the run's number, the notes, the "Further repositories" line,
+   the paths of the checks, and any finding or line to fix. It writes the checks and their
+   support files in the working folder, runs each check on the start commit, and drafts
+   `acceptance-lock.json` at the top of the artifact folder. When `run targeted` stops with
+   the line "Write each check with "not_run": "branch-commits", and run none: Verify runs
+   each check first.", the writer writes the checks and drafts each new one with `"not_run":
+   "branch-commits"`, with no run: the build ledger has a step of Build, or the run cannot
+   read the ledger, so the checkout can have Build's commits, and a run there would run code
+   of the change before the lock exists. Once a writer's report has an item "not run:
+   Build's commits possible", give each later start of the writer in this run the line "Run
+   no check: the checkout can have Build's commits." in place of any line that asks it to
+   run the checks.
 
    In change mode, give the writer only the criteria of "Checks to write:" and the check
    paths of their rows, and the lines "Changed:", "Added:", "Removed:" and "Checks to
@@ -114,15 +119,16 @@ run whose input file has no `target`.
    the target: each check of an unchanged criterion stays whole, with its hashes, the
    check of each criterion on "Checks to drop:" leaves the draft, and each criterion on
    "Checks to write:" gets a new check at a new path or at a path that the tool guard
-   lifts. Write to `acceptance-check-writer-files.txt` only the Files of the rows that list
-   a criterion of "Checks to write:".
+   lifts. Write to `acceptance-check-writer-files.txt` only the check paths, then the Files,
+   of the rows that list a criterion of "Checks to write:".
 5. Run `<skill folder>/checks.cjs scope checks --inputs <inputs>`. When it exits with 1,
    start the writer with every line that it printed, quoted, at most twice, and run `scope`
    again. When it still exits with 1, end as "Failures" lists.
 6. Run these two commands in the working folder, each in a separate Bash call: `git status
    --porcelain --untracked-files=all`, and `git diff --name-only --no-renames <start
    commit>`. `<start commit>` is the `commit` of the entry of `qory.start_commits` in the
-   input file whose `path` is the working folder. Run them again before each later review.
+   input file whose `path` is the working folder. Leave out of both outputs each line of a
+   path under `.qory/`: the harness writes there. Run them again before each later review.
    The reviewer reads files only, so it judges the changes by these lists. The first command
    lists each new file, not only its folder. Then run `<skill folder>/checks.cjs step end
    checks done` for the path of the report file, as "The build ledger" lists, also when no
@@ -132,16 +138,19 @@ run whose input file has no `target`.
    listed file, such as "Write acceptance-lock.json as valid JSON." or `Write
    "tests/orders.check.cjs", then end the step again.`, do with it as step 8 lists for a
    line of `lock`.
+   Run `notes` for the reviewer with `--files
+   <folder>/.notes/acceptance-check-writer-files.txt --ranked`, as "Notes in a start" of
+   `running-a-workflow` lists, so that it gets the role notes of the checks first.
    Start ${qory:agents/check-reviewer} with the input file's path, the artifact folder, the
    line "Working folder: read", the run's number, the notes, the path of the report file,
-   the writer's newest report, unchanged, and the two outputs under "Changed paths:",
-   unchanged. Give it no "Checks:": the draft has no `sha256` until `lock` fills it, so you
-   run no `check` on it. After each review, run the same call again for the report that the
-   reviewer wrote, as "The build ledger" lists, and do no step 7 or 8 while it prints a line
-   that starts with "Start check-reviewer" or "Fix the blocking findings". Decide on each
-   report as "Findings" lists. After a start of the writer for a finding, do step 5 again
-   before the next review. A finding left that fails a push ends the run with no lock, as
-   "Findings" lists.
+   the writer's newest report, unchanged, and the two outputs under "Changed paths:", with
+   no other change. Give it no "Checks:": the draft has no `sha256` until `lock` fills it,
+   so you run no `check` on it. After each review, run the same call again for the report
+   that the reviewer wrote, as "The build ledger" lists, and do no step 7 or 8 while it
+   prints a line that starts with "Start check-reviewer" or "Fix the blocking findings".
+   Decide on each report as "Findings" lists. After a start of the writer for a finding, do
+   step 5 again before the next review. A finding left that fails a push ends the run with
+   no lock, as "Findings" lists.
 7. Run `<skill folder>/checks.cjs freeze checks --inputs <inputs>`. It commits the checks
    and prints a line that starts with "Froze checks as commit <commit>:". Set `commit` in
    `<folder>/acceptance-lock.json` to that `<commit>`, and change nothing else in the file:
@@ -184,11 +193,11 @@ checks added. This section runs only after a `lock` of this run stored the lock.
    passes.": the check ran, and a test of it failed. Every other result is wrong: a check
    that is green, and a check with any other finding, such as a missing tool or zero tests.
    When it exits with 3 and its first line is "Run no check on this checkout: Verify runs
-   the locked checks first.", go to "The end": the checkout has Build's commits, so no check
-   runs on it. When the last line starts with "Ran no locked check", no check ran, such as
-   for a locked file that differs from the lock: end as "Failures" lists, as for any other
-   exit with 3. End the same way after a line "Run locked again: <N> checks did not run,
-   because a locked file changed during the call."
+   the locked checks first.", go to "The end": the checkout can have Build's commits, so no
+   check runs on it. When the last line starts with "Ran no locked check", no check ran,
+   such as for a locked file that differs from the lock: end as "Failures" lists, as for
+   any other exit with 3. End the same way after a line "Run locked again: <N> checks did
+   not run, because a locked file changed during the call."
 2. With no wrong check, go to "The end". Otherwise run
    `<skill folder>/checks.cjs run locked <criterion>... --inputs <inputs>` once more, with
    the criterion of each wrong check. A check that is wrong in this second run too was
@@ -279,11 +288,11 @@ wrote no acceptance checks." Under a higher workflow, return that line as the re
 
 ## Failures
 
-A failure of an agent, a missing report, and a finding with a missing or unknown mark end
-the run as "Failures" of `running-a-workflow` lists. Before the first push, a "Blocked:"
-line of the writer that starts with `needs a change to criterion` ends the run as "A blocked
-criterion" of `running-a-software-workflow` lists, another one that starts with `needs` ends
-it as "Stops on the spec" lists there, and any other "Blocked:" line ends it as "Failures"
-lists. After `step begin` and before `step end checks done`, run `step end checks failed`
-before you end the run on a failure or a finding. When `step begin` prints "Start no new
-step", end as "The build ledger" lists.
+A failure of an agent, a report that the report check still finds fault with after two fixes, and a
+finding with a missing or unknown mark end the run as "Failures" of `running-a-workflow` lists.
+Before the first push, a "Blocked:" line of the writer that starts with `needs a change to
+criterion` ends the run as "A blocked criterion" of `running-a-software-workflow` lists, another one
+that starts with `needs` ends it as "Stops on the spec" lists there, and any other "Blocked:" line
+ends it as "Failures" lists. After `step begin` and before `step end checks done`, run `step end
+checks failed` before you end the run on a failure or a finding. When `step begin` prints "Start no
+new step", end as "The build ledger" lists.

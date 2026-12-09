@@ -120,13 +120,14 @@ harness:
 
 Use the same `<commit>` in each line. List the most specific module first, such as `nextjs`
 before `react` and `typescript`: an agent gets at most 3 role notes at a start, in the
-order of the modules in `qory.yaml`. qory orders the notes in `role-notes.json` of the
-harness home: the modules of your repository before those of the base stack, then in the
-order that your `qory.yaml` lists them, then by the name of the note. For example, with
-`nextjs`, `react`, `typescript` and `vitest` in that order, a developer start for
-`app/orders/page.test.tsx` gets `nextjs-code`, `react-components` and `typescript-code`,
-and lists `vitest-tests` as left out. The role `reviewers` is a group, so its notes reach
-each reviewer that a change starts.
+order of `role-notes.json` of the harness home, which qory writes: the modules of your
+repository before those of the base stack, then in the order that your `qory.yaml` lists
+them, then by the name of the note. The check writer and the check reviewer are the
+exception: the notes of the checks come first, then those of the other files of their work,
+each in that order. For example, with `nextjs`, `react`, `typescript` and `vitest` in that order, a
+developer start for `app/orders/page.test.tsx` gets `nextjs-code`, `react-components` and
+`typescript-code`, and lists `vitest-tests` as left out. The role `reviewers` is a group,
+so its notes reach each reviewer that a change starts.
 
 A module adds role notes that the agents get for the files of their work. `nextjs` adds
 the reviewer `nextjs-reviewer`, and surface rules that mark its pages as screens, as "Mark
