@@ -1085,8 +1085,9 @@ test('lock --verify in Verify reads the lock version that source.json names', ()
   draft.commit = base;
   const doc = readJson(lock(root, work, draft, homeRun(root)).file);
   stored(root, 1, doc);
-  // A relock of the same criteria version, which counts with no approval of its own.
-  stored(root, 2, { ...doc, start_commit: C1 });
+  // A relock of the same criteria version by a run of write-acceptance-checks, which counts
+  // with no approval of its own.
+  stored(root, 2, { ...doc, start_commit: C1 }, { writer: RELOCKER });
   const { qory, steps } = verifyOf(root, work);
   const source = (number) => writeJson(path.join(steps, 'source.json'), {
     artifact: 'acceptance-lock', version: number, file: 'acceptance-lock.json',
