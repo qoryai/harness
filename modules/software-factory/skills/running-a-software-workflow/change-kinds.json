@@ -8,5 +8,12 @@
     "kind": "check",
     "type": "acceptance-lock",
     "question": "What changed in the check of <ID>, \"<words>\"?"
+  },
+  {
+    "kind": "met",
+    "type": "acceptance-criteria",
+    "question": "What changed for <ID>, \"<words>\"?",
+    "change": "<ID>, \"<words>\", was already met.",
+    "why": "The product already does what it asks, so the work changes nothing for it."
   }
 ]

@@ -52,7 +52,8 @@ const reviewComments = require('../types/review-comments.cjs');
 //   a rule checks;
 // - changeKinds: the kinds of a record of a change that the outputs of the module have, each
 //   { kind, type, question }, which lib/change-records.cjs reads: a record whose about is an
-//   output of type with an item, and the form of its question, with <ID> and <words>;
+//   output of type with an item, and the form of its question, with <ID> and <words>. A kind
+//   with fixed words also has change and why, the change and its reason;
 // - ledger: the rules of the ledger of steps, which verbs/ledger.cjs lists. One skill at most
 //   adds them;
 // - suite: the state of the result of the full suite, which findings round reads. One skill at

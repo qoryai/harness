@@ -4,9 +4,12 @@
 // its reason why, one sentence each. A member reads the record in the work item's Decisions
 // and can pick the undo option. The forms are data: change-records.json in the folder of this
 // skill has the undo option, the word limit and the kind of an answer, and a module adds the
-// kinds of its outputs through the registry (changeKinds), such as a criterion of the
-// acceptance criteria. Each kind is told by the about and follows of the question: an answer
-// by follows, any other kind by about.type with an item.
+// kinds of its outputs through the registry (changeKinds), such as an item of one of its
+// outputs. Each kind is told by the about and follows of the question: an answer
+// by follows, any other kind by about.type with an item. A kind with fixed words has
+// `change` and `why`, which the record states as they are, with <ID> the item in upper case
+// and <words> its words in quotes: of the kinds of one type, the one whose change the record
+// states, else the one with none.
 'use strict';
 
 const path = require('node:path');
@@ -33,10 +36,10 @@ function isRecord(question) {
       option.title === DATA.undo.title);
 }
 
-// formOf returns the regular expression of the question of kind: <ID> is the item in upper
-// case, and <words> are words in quotes, one or more characters.
-function formOf(kind, item) {
-  const escaped = kind.question.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// formOf returns the regular expression of the question of kind, or of its text: <ID> is the
+// item in upper case, and <words> are words in quotes, one or more characters.
+function formOf(kind, item, text = kind.question) {
+  const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`^${escaped.replace('<ID>', String(item).toUpperCase())
     .replace('<words>', '[^"]+')}$`);
 }
@@ -68,14 +71,19 @@ function sentence(run, text, subject, prefixes) {
   if (id) run.find(`Quote the words of ${short(id, 24)} beside it in ${subject}.`);
 }
 
-// kindOf returns the kind of record, by its follows and about, from kinds, or null.
+// kindOf returns the kind of record, by its follows and about, from kinds, or null. Of the
+// kinds of one type, it returns the one whose fixed change the decision states, else the one
+// with no fixed words.
 function kindOf(record, kinds) {
-  if (Array.isArray(record.follows) && record.follows.length) {
-    return kinds.find((kind) => kind.follows) || null;
-  }
+  const decision = isObject(record.decision) ? record.decision : {};
   const about = isObject(record.about) ? record.about : {};
-  if (typeof about.item !== 'string') return null;
-  return kinds.find((kind) => !kind.follows && kind.type === about.type) || null;
+  const ofType = (Array.isArray(record.follows) && record.follows.length)
+    ? kinds.filter((kind) => kind.follows)
+    : typeof about.item === 'string'
+      ? kinds.filter((kind) => !kind.follows && kind.type === about.type) : [];
+  return ofType.find((kind) => kind.change && typeof decision.option === 'string' &&
+    formOf(kind, about.item, kind.change).test(decision.option)) ||
+    ofType.find((kind) => !kind.change) || null;
 }
 
 // check finds what breaks the form of record, a new record of a change named which, in list,
@@ -105,11 +113,16 @@ function check(run, which, record, list, added = [], prefixes = []) {
     run.find(`Write the change as option 1 of the record ${who}, with the reason as its ` +
       'explanation.\nThe decision picks option 1, and its reason is that explanation.');
   }
-  sentence(run, decision.option, `the change in the record ${who}`, prefixes);
-  sentence(run, decision.reason, `the reason of the record ${who}`, prefixes);
   const kind = kindOf(record, kinds);
+  // The fixed words of a kind are its module's data, which a member reads as they are.
+  if (!kind || !kind.change) {
+    sentence(run, decision.option, `the change in the record ${who}`, prefixes);
+    sentence(run, decision.reason, `the reason of the record ${who}`, prefixes);
+  } else if (decision.reason !== kind.why) {
+    run.find(`Write the fixed reason of its change in the record ${who}.\nIt is "${kind.why}"`);
+  }
   if (!kind) {
-    const types = kinds.filter((one) => !one.follows).map((one) => one.type);
+    const types = [...new Set(kinds.filter((one) => !one.follows).map((one) => one.type))];
     run.find(`Give the record ${who} follows, or an about with an item.\nfollows has the id ` +
       'of the answered question that the change meets another way, and about the output that ' +
       `changed${types.length ? `: ${types.join(' or ')}` : ''}.`);
