@@ -35,6 +35,11 @@ while the finding is left, not what `reviewing-drafts` defines for it.
 
 ## Review of the checks
 
+In change mode, a check that the writer's report lists as kept for a changed criterion has
+no run in this session. Judge it against the criterion's new words: when it does not test
+them as they stand, that is a finding marked `writer`, `no direction` and `break`, and the
+writer writes a new check of the criterion.
+
 1. Before you read the checks, list what a person asked for in the ticket, the notes, a
    person's answer to a question about a criterion, and the newest approved acceptance
    criteria. A quote that differs from its source is a finding.

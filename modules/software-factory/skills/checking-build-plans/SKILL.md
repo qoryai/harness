@@ -11,8 +11,8 @@ criteria and the code explorer's report.
 
 ## What a version contains
 
-A `build-plan` version is one file, `build-plan.md`. Members read all of it. Its sections,
-columns and cells are in `planning-builds`, and the checks script checks them.
+A `build-plan` version is one file, `build-plan.md`. Its sections, columns and cells are in
+`planning-builds`, and the checks script checks them.
 
 This document is not a Markdown document of `artifact-text`: skip the section "A Markdown
 document" of `reviewing-drafts`, with its parts, pictures and word limit. The rest of
@@ -21,10 +21,13 @@ document" of `reviewing-drafts`, with its parts, pictures and word limit. The re
 ## Review of a build plan
 
 1. Before you read the plan, list what the person's words ask: the ticket, the notes, a
-   person's word that a fact or finding quotes, and the newest approved acceptance
-   criteria. A quote that differs from its source is a finding. Where the spec and a newer
-   criterion differ, the criterion applies, and a plan that follows the criterion needs no
-   finding: a change from a person's feedback changes the criteria and leaves the spec.
+   person's word that a fact or finding quotes, each member's answer in the newest
+   `questions`, and the newest approved acceptance criteria. A quote that differs from its
+   source is a finding. Where the spec and a newer criterion differ, the criterion applies,
+   and a plan that follows the criterion needs no finding: a change from a person's
+   feedback changes the criteria and leaves the spec. A plan that does not follow an answer
+   is a finding marked `writer`, `no direction` and `break`: the planner follows the answer,
+   or reports that the answer needs a change.
 2. Each criterion that is not removed is in a row whose Check fits the criterion's
    `check`: a test file path for `Tests`, a scenario id for `Demo`. A row that lists
    criteria of two checks is a finding, because its Check has one value.

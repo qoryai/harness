@@ -746,6 +746,16 @@ test('step 2 of the skill decides on the lines of feedback open', () => {
   assert.ok(!text.includes('With 1, go on.'));
 });
 
+// Step 9 pushes the version of an answer before the criterion changes.
+test('step 9 of the skill pushes the version of an answer first', () => {
+  const text = flat(WORKFLOW);
+  for (const line of ['With a line "Push version <N> again with --decision <id>", do "A ' +
+    'version to push again" first.', '## A version to push again',
+  '`<N>` is the version that counts for "Lock again with the change"']) {
+    assert.ok(text.includes(line), line);
+  }
+});
+
 // ---- feedback points ---------------------------------------------------------------------------
 
 const GROUP = { decision: 'gd_1', at: AT, output: 'acceptance-criteria',
@@ -805,7 +815,7 @@ test('with no acceptance criteria, as on the fast track, feedback points prints 
 // fix within the kind of ## Track, a question, and a change of what the product does. The
 // triager sorts the first two into a fix and a question, and the third into a point outside
 // the fast track: the run pushes the feedback and the question, then ends with one run_again
-// point and its fix to Switch to Standard.
+// point with no fix: the buttons of the escalation are the steps.
 test('fast track: a fix note and a question note pass, and a behaviour note ends the run after the push', () => {
   const fast = { 'acceptance-criteria': [] };
   const FIX_NOTE = note('gd_1', 'request_changes', 'Write Okay on the button, not OK.');
@@ -842,10 +852,9 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   const all = { sources: [...data.sources, sourceOf('gd_3', 'note', BEHAVIOUR_NOTE.note)],
     points: [...data.points, behaviour] };
   passes(check(all, { notes, types: fast, questions: [question] }));
-  // The reply to the point outside says what happens to it: the Fast track does not build it,
-  // and Switch to Standard, on the point that ends the run, does.
+  // The reply to the point outside says what happens to it: the Fast track does not build it.
   const replyTo = (one) => (one.sort === 'outside' ? 'The Fast track does not build this ' +
-    'request. Pick Switch to Standard to build it on the Standard track.' : 'The run builds it.');
+    'request.' : 'The run builds it.');
   passes(push({ ...all, points: all.points.map((one) => ({ ...one, reply: replyTo(one) })) },
     { notes, types: fast }));
   assert.equal(sourcesIn(open(store({ ...fast, feedback: [{ data: all }] }), notes)).length, 0);
@@ -855,10 +864,8 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   const found = [];
   pointCheck({ did() {}, find: (line) => found.push(line) }, {
     text: 'The feedback "Make the button send the order twice" is not a text that the product ' +
-      'shows: the button would then send each order twice.', action: 'run_again',
-    fix: 'Pick Switch to Standard to build this change on the Standard track, because the ' +
-      'Fast track is only for a text that the product shows.' }, 1, new Set(), new Set(),
-  pointRules(registry.loadRegistry(path.join(MODULES, 'core'))));
+      'shows: the button would then send each order twice.', action: 'run_again' }, 1,
+  new Set(), new Set(), pointRules(registry.loadRegistry(path.join(MODULES, 'core'))));
   assert.deepEqual(found, []);
   // No point is a criterion change, and a question is about a point, not a criterion.
   fails(check(CASE, { types: fast }),
@@ -886,11 +893,12 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
     '`running-a-workflow` lists with one `run_again` point.', 'and a point with the sort ' +
     '`outside` for the change outside the fast track. No step builds an `outside` point: the ' +
     'build report of the fast track lists it as not built.', 'For each new point with the ' +
-    'sort `outside`, also give it the line "<id>: the Fast track does not build this request. ' +
-    'Switch to Standard, on the point that ends this run, builds it on the Standard track."']) {
+    'sort `outside`, also give it the line "<id>: the Fast track does not build this ' +
+    'request." It adds the `reply` of each new point.']) {
     assert.ok(flat(WORKFLOW).includes(phrase), phrase);
   }
-  assert.equal(flat(WORKFLOW).split('Pick Switch to Standard').length, 2);
+  // No text of the skill names a button: the buttons of the escalation are the steps.
+  assert.doesNotMatch(flat(WORKFLOW), /Switch to Standard|Pick Switch/);
   // The triager judges against the one kind of ## Track of the approved proposal, as prove
   // does, and the skills take the kinds as data: neither lists a kind of short-path.json.
   assert.ok(fastPart.includes('read the first line of `## Track` of the approved proposal, ' +
@@ -1453,6 +1461,104 @@ const amendedFor = (root, draft, ...more) => {
     ...more]);
 };
 
+// newerStore returns a folder whose criteria version 1 is approved and version 2 is a run's,
+// with the feedback of the answer an_1 to the question about newer criteria, picked as option,
+// and no point for it. linked adds a third criteria version that links an_1. With stored
+// false, the folder has no feedback. about replaces the about of the question, context its
+// context, and fixes the points of the feedback.
+function newerStore(option, { item, linked = false, stored = true, about, context,
+  fixes = [] } = {}) {
+  const versions = [{ data: CRITERIA }, { data: CRITERIA },
+    ...(linked ? [{ data: CRITERIA, decision: 'an_1', decision_at: AT }] : [])];
+  const question = { id: 'q5', question: 'Build with the newer acceptance criteria?',
+    about: about || { type: 'acceptance-criteria', name: 'main', ...(item ? { item } : {}) },
+    context: context || '**Why:** AC-2, "Rows", changed after the approved version 1.',
+    options: [{ title: 'Use the newer criteria', explanation: 'The build follows the changes.' },
+      { title: 'Keep the approved criteria', explanation: 'The changes are dropped.' }],
+    state: 'answered', asked: { run: 2, at: AT }, answer: { option, by: SAM, at: AT } };
+  const root = store({ 'acceptance-criteria': versions,
+    ...(stored ? { feedback: [{ data: { sources: [sourceOf('an_1', 'answer', option)],
+      points: fixes } }] } : {}),
+    questions: [{ data: { questions: [question] } }] });
+  const file = path.join(root, 'index.json');
+  const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+  index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version =
+    'av_acceptance-criteria_1';
+  write(file, index);
+  return root;
+}
+
+test('feedback points prints the push of the criteria version that an answer on newer criteria picks', () => {
+  // Use the newer criteria: version 2, the newest. Keep the approved criteria: version 1, the
+  // target.
+  const last = 'Open points: 0 to fix; 0 groups of criterion changes; 1 criteria version to ' +
+    'push again.';
+  assert.deepEqual(points(newerStore('Use the newer criteria')).lines,
+    ['Push version 2 again with --decision an_1.', last]);
+  assert.deepEqual(points(newerStore('Keep the approved criteria')).lines,
+    ['Push version 1 again with --decision an_1.', last]);
+  // A version that links the answer ends it, and a pick of another title or on a question
+  // with an item pushes nothing.
+  const none = ['Open points: 0 to fix; 0 groups of criterion changes.'];
+  assert.deepEqual(points(newerStore('Keep the approved criteria', { linked: true })).lines,
+    none);
+  assert.deepEqual(points(newerStore('Make it met another way')).lines, none);
+  assert.deepEqual(points(newerStore('Use the newer criteria', { item: 'ac-2' })).lines, none);
+  // Keep pushes the version that the context names, else the target.
+  assert.deepEqual(points(newerStore('Keep the approved criteria', { context: '**Why:** AC-2, ' +
+    '"Rows", changed after the approved version 2.' })).lines,
+  ['Push version 2 again with --decision an_1.', last]);
+  assert.deepEqual(points(newerStore('Keep the approved criteria', { context: '**Why:** AC-2, ' +
+    '"Rows", changed.' })).lines, ['Push version 1 again with --decision an_1.', last]);
+  // The fast track changes no criteria, so it pushes none.
+  const root = newerStore('Use the newer criteria');
+  assert.deepEqual(run(root, [], ['feedback', 'points'], trackHome('fast-track')).lines, none);
+  // The check of feedback needs no point for such an answer: the push links it.
+  for (const option of ['Use the newer criteria', 'Keep the approved criteria']) {
+    const root = newerStore(option, { stored: false });
+    write(path.join(root, 'feedback.json'), { sources: [sourceOf('an_1', 'answer', option)],
+      points: [] });
+    passes(run(root, [note('an_1', 'answer', option)],
+      ['check', 'feedback', path.join(root, 'feedback.json')]));
+  }
+});
+
+test('feedback points prints the push of the criteria for an answer that locks the checks again', () => {
+  const lock = { type: 'acceptance-lock', name: 'main' };
+  const context = '**Why:** The acceptance checks are locked, and the new lock changes the ' +
+    'commit of the checks.';
+  const make = (option, more = {}) => newerStore(option, { about: lock, context, ...more });
+  // Lock the checks again: the target, version 1, again, linked to the answer.
+  assert.deepEqual(points(make('Lock again with the change')).lines,
+    ['Push version 1 again with --decision an_1.', 'Open points: 0 to fix; 0 groups of ' +
+      'criterion changes; 1 criteria version to push again.']);
+  // Undo the change pushes nothing, and needs a fix point.
+  assert.deepEqual(points(make('Undo the change')).lines,
+    ['Open points: 0 to fix; 0 groups of criterion changes.']);
+  const root = make('Undo the change', { stored: false });
+  const draft = (points) => {
+    write(path.join(root, 'feedback.json'), { sources: [sourceOf('an_1', 'answer',
+      'Undo the change')], points });
+    return run(root, [note('an_1', 'answer', 'Undo the change')],
+      ['check', 'feedback', path.join(root, 'feedback.json')]);
+  };
+  fails(draft([]), /^Add a fix point for an_1\./);
+  const fix = { id: 'p1', source: 'an_1', quote: 'Undo the change', sort: 'fix',
+    change: 'Restore the commit of the checks that the lock has.',
+    reply: 'The run restores the commit of the checks.' };
+  passes(draft([fix]));
+  // The fix goes to implement-changes, as any fix of Build.
+  assert.deepEqual(points(make('Undo the change', { fixes: [fix] })).lines.slice(0, 1),
+    ['Fix first: p1: Restore the commit of the checks that the lock has.']);
+  // sorting-feedback sorts the answer as that fix.
+  const text = flat(SORTING);
+  for (const line of ['An answer "Undo the change" is a `fix`: its `change` restores what the ' +
+    'context of the question names as changed, so the locked checks hold as they were.',
+  'An answer "Lock again with the change" gets no point']) {
+    assert.ok(text.includes(line), line);
+  }
+});
+
 test('the group of a question answered with Change AC-N has the wording of the note, else the proposal', () => {
   const wordingOf = (answer, options) => groupOfAnswer(answerStore([blocked(answer, options)]))
     .wording;
@@ -2006,11 +2112,9 @@ test('each text that the skill ends with passes the check of the text of a point
       'one clause>.'],
     ['The feedback "<words>" changes the approved criteria, so a member decides it.'],
     ['The feedback "<words>" changes the approved demo scenarios, so a member decides it.'],
-    ['The feedback "<words>" is not <kind>: <reason>.', 'Pick Switch to Standard to build this ' +
-      'change on the Standard track, because the Fast track is only for <kind>.'],
-    ['The run could not write the change to AC-2, "<first sentence>", that you asked for.',
-      'Run Build again.'],
-    ['The run could not write the change to the <words> that you asked for.', 'Run Build again.'],
+    ['The feedback "<words>" is not <kind>: <reason>.'],
+    ['The run could not write the change to AC-2, "<first sentence>", that you asked for.'],
+    ['The run could not write the change to the <words> that you asked for.'],
     ['The new criterion that the answer adds has an id that the acceptance criteria already ' +
       'use, so the run added no criterion.'],
   ];
@@ -2023,6 +2127,8 @@ test('each text that the skill ends with passes the check of the text of a point
       action: 'run_again', ...(fix ? { fix: fill(fix) } : {}) }, 1, new Set(), new Set(), rules);
     assert.deepEqual(found, [], text);
   }
+  // No point tells the member to run Build or another round: the buttons are the steps.
+  assert.doesNotMatch(flat(WORKFLOW), /Run Build again|run another round/i);
   for (const line of ['The run sorted the feedback: <k> to fix in Build.',
     'The run found no new feedback, so it changed nothing.']) {
     assert.ok(flat(WORKFLOW).includes(line), line);

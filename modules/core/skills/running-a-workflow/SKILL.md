@@ -156,7 +156,7 @@ the run as "Points" lists, with one `run_again` point. Its text is "The <agent> 
 start on <runtime>, which starts no agents.": `<agent>` is the first agent that the
 workflow starts, in plain words, such as "questions writer", and `<runtime>` is the name of
 your runtime. Its `fix` is "Ask an owner or admin of your organisation to choose a runtime
-that starts agents in Workspace settings > Model, then run another round."
+that starts agents in Workspace settings > Model."
 
 When the checks script exits with 2 or 3, cannot run or is refused, it checked nothing, so
 the run stops, except for `fixes`, as "Points to fix first" lists, and for an exit with 3
@@ -622,7 +622,7 @@ this form:
 
 ## Locked files
 
-A workflow can lock files, such as the checks by which a person's approved work is judged,
+A workflow can lock files, such as the checks that judge the work against its approved criteria,
 so that they stay unchanged. Lock and verify them only at the steps that a skill of your
 workflow lists. On Claude Code, the allow rule matches these forms:
 
@@ -635,16 +635,16 @@ workflow lists. On Claude Code, the allow rule matches these forms:
   folder, where the session starts, with the path of the input file as `--inputs`. It
   writes the SHA-256 of each listed file into the draft, checks it and pushes it. When it
   exits with 1, the lock is not stored. Give each line it printed, but a line that starts
-  with "Ask a member", to the agent that wrote the files.
+  with "Ask a member" or "Ask a question", to the agent that wrote the files.
 - When a line of `lock` starts with "Ask a member", only a member can open a new lock. Push
   nothing more, and end the run as "Points" lists, with one `run_again` point. Write its
   text for the member from that line and the indented lines after it, in plain words:
   first the action, addressed to the member, then the reason, after a colon or on a later
   line. Leave out the step after "then" or "Then": the run takes it. Call a version of the
-  lock "the lock", and keep each other version number. "Ask a member to write the change in a
-  request for changes." with the line "Then lock that version: <type> version 1 already
-  locks X version 1." becomes "Write the change in a request for changes: the lock already
-  locks X version 1."
+  lock "the lock", and keep each other version number. "Ask a member to approve X, then lock
+  the checks: no version is approved." becomes "Approve X: no version is approved."
+- When a line of `lock` starts with "Ask a question", only a member's answer opens a new
+  lock. Push nothing more, and end the run as the skill of your workflow lists for that line.
 - Run `lock --verify` from the working folder. It exits with 0 when every locked
   file has its locked bytes, or when no lock counts. It exits with 1 when a locked file
   changed, with one line per file. Then follow the skill of your workflow for that case,

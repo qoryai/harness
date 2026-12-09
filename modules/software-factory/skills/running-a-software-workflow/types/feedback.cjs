@@ -29,13 +29,16 @@ module.exports = (lib) => {
   // which lib/ac-question.cjs checks, has an item: a change or a withdrawal of that criterion,
   // or a fix. The question about a screen change that no criterion plans a demo for, which
   // lib/screen-question.cjs checks, has none (add): a change that adds a criterion, with no
-  // item, or a fix.
+  // item, or a fix. The question about a change of the acceptance lock has none: "Undo the
+  // change" is a fix, and "Lock again with the change" needs no point, since the run pushes the
+  // criteria again (newerPushes of verbs/feedback.cjs).
   const PICKS = [
     { title: /^Change AC-[1-9][0-9]*(?![0-9])/, sort: 'criterion-change' },
     { title: /^Make it met another way$/, sort: 'fix' },
     { title: /^Withdraw AC-[1-9][0-9]*(?![0-9])/, sort: 'criterion-change' },
     { title: /^Add AC-[1-9][0-9]*(?=:)/, sort: 'criterion-change', add: true },
     { title: /^Undo the screen change$/, sort: 'fix', add: true },
+    { title: /^Undo the change$/, sort: 'fix', add: true },
   ];
 
   // kept finds each entry of the list key of before, the newest version, that data changes or

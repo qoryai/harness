@@ -62,7 +62,9 @@ Load each skill when its step comes, and no other:
 
 You get the paths of the input file and the artifact folder, the run's number, the notes, the
 code explorer's report, the line "Further repositories: yes" or "no", the line
-"Working folder:", and any finding to fix.
+"Working folder:", any finding to fix, and, when the work item has questions, the path of the
+newest `questions.json`. Each member's answer in it is a person's word, as the acceptance
+criteria are: the plan follows it.
 Read what the pull wrote, never the memory of an earlier session. A refused tool call stays
 refused. Read through no link, and fetch no web page.
 
@@ -89,6 +91,10 @@ report, changed for this start.
   that does not exist, report `Blocked: needs a new criterion: <the change>`. If it needs a
   change to the spec, report `Blocked: needs a change to the spec: <the change>`. Write no
   file.
+- If the plan cannot follow a member's answer, report
+  `Blocked: needs a change to the answer of <question id>: <the change>`, with the id of the
+  question, such as `q4`. `<the change>` is the fact that stops the work, such as "the export
+  service writes JSON only". Write no file. Only a member changes the answer.
 - If a deliverable changes a file that members see on a screen, such as a page, and no
   criterion that is not removed has a check that starts with `Demo: `, report
   `Blocked: needs a demo criterion for a screen change: <path>`, with the path of that file.
@@ -120,6 +126,7 @@ Blocked: the acceptance criteria have no approved version.
 Blocked: needs a change to criterion <ac-N>: <the change>
 Blocked: needs a new criterion: <the change>
 Blocked: needs a change to the spec: <the change>
+Blocked: needs a change to the answer of <question id>: <the change>
 Blocked: needs a demo criterion for a screen change: <path>
 Blocked: <what you tried, why it failed, and the state it left>
 <done or blocked>
@@ -127,7 +134,7 @@ Blocked: <what you tried, why it failed, and the state it left>
 
 Write `- none` under "Over the limit:" when the plan has 7 deliverables or fewer, or no
 more than a member allowed. With more, list every deliverable there, in the order of the
-plan. Only `blocked` has one "Blocked:" line, in one of these seven forms. The last line is
+plan. Only `blocked` has one "Blocked:" line, in one of these eight forms. The last line is
 one word. Put any other line, such as a list of sources, before the last line.
 
 Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with one

@@ -88,14 +88,12 @@ const NO_FILM = NO_BROWSER || (FFMPEG && FFPROBE ? false : 'no ffmpeg and ffprob
 const P01 = {
   text: 'The dev container has no browser, so the run could not open the app.',
   action: 'run_again',
-  fix: 'Add a browser to .devcontainer/devcontainer.json, then run another round.',
+  fix: 'Add a browser to .devcontainer/devcontainer.json.',
 };
 const P02_TEXT = 'The app did not start in the dev container, so the run could not check the app.';
 const P03_FIX = 'Ask an owner or admin of your organisation to add each sign-in variable with ' +
-  'the prefix AGENT_ in Workspace settings > Secrets and variables > Variables, then run ' +
-  'another round.';
-const P03_SETUP_FIX = 'Make the sign-in of the app work with the variables set, then run ' +
-  'another round.';
+  'the prefix AGENT_ in Workspace settings > Secrets and variables > Variables.';
+const P03_SETUP_FIX = 'Make the sign-in of the app work with the variables set.';
 const p03SetupText = (names) => `The sign-in of the app failed with the values of ${names} ` +
   'set in the workspace\'s variables.';
 const p03Text = (names) => 'The run could not sign in to the app: the workspace has no ' +
@@ -266,8 +264,8 @@ test('preflight: with the app stopped, the session ends escalate with the point 
     'container.');
   assert.match(why, new RegExp('^the command exited with 1 before the address of the app ' +
     'returned a response\\. The output of the command is in .*serve\\.log\\.$'));
-  assert.equal(fix, `The fix of its point: Make ${command} start the app in the dev container, ` +
-    'then run another round.');
+  assert.equal(fix, `The fix of its point: Make ${command} start the app in the dev ` +
+    'container.');
   assert.equal(done.last, 'Checked the browser and the app: 1 of 2 parts is missing, and ' +
     'points.json has a point run_again for each.');
   assert.match(fs.readFileSync(path.join(here.root, '.reports/preflight/serve.log'), 'utf8'),
@@ -277,8 +275,7 @@ test('preflight: with the app stopped, the session ends escalate with the point 
   assert.deepEqual(Object.keys(point), ['text', 'action', 'fix']);
   assert.equal(point.text, P02_TEXT);
   assert.equal(point.action, 'run_again');
-  assert.equal(point.fix, `Make ${command} start the app in the dev container, then run ` +
-    'another round.');
+  assert.equal(point.fix, `Make ${command} start the app in the dev container.`);
   // The session checks the points, then the end check sends them with the verdict escalate.
   const file = path.join(here.root, 'points.json');
   const checked = call(['check', 'points', file], { cwd: here.dir });
@@ -364,7 +361,7 @@ test('preflight: a serve command or a variable name that breaks the text of a po
     assert.equal(done.status, 0, `${point.fix}\n${done.out}`);
   };
   const fallback = 'Make the serve command of the build plan start the app in the dev ' +
-    'container, then run another round.';
+    'container.';
   for (const command of ['node . --port 3000', '`npm run dev`', 'npm run **dev**',
     'npm run __dev__', 'make q1', 'cd web && npm start # d-1', `npm run ${'x'.repeat(500)}`,
     'npm run dev\nrm -rf /', '[dev](http://x.test)', '![dev](x.png)']) {
@@ -375,8 +372,8 @@ test('preflight: a serve command or a variable name that breaks the text of a po
   }
   const kept = preflight.pointOf('app', 'npm run dev -- --port 3000', { agents: new Set(),
     rules: LIBRARY.pointRules() });
-  assert.equal(kept.fix, 'Make npm run dev -- --port 3000 start the app in the dev container, ' +
-    'then run another round.');
+  assert.equal(kept.fix, 'Make npm run dev -- --port 3000 start the app in the dev ' +
+    'container.');
   checks(kept);
   const names = preflight.pointOf('signIn', 'DEMO__PASSWORD', { agents: new Set(),
     rules: LIBRARY.pointRules() });
@@ -601,8 +598,7 @@ const outsidePoint = (address, origin) => ({
   text: `The sign-in of the app at ${address} opens ${origin}, and the run may open only the ` +
     'app\'s pages.',
   action: 'run_again',
-  fix: `Make the app's sign-in work in the dev container without leaving ${address}, then run ` +
-    'another round.',
+  fix: `Make the app's sign-in work in the dev container without leaving ${address}.`,
 });
 
 // The fix of the key stop that the tests of runScript pass, as film passes it.
@@ -1509,8 +1505,7 @@ test('preflight verb: with the app stopped, the session ends escalate, and the p
   const file = path.join(here.root, 'points.json');
   const [point] = points(here.root);
   assert.equal(point.text, P02_TEXT);
-  assert.equal(point.fix, `Make ${command} start the app in the dev container, then run ` +
-    'another round.');
+  assert.equal(point.fix, `Make ${command} start the app in the dev container.`);
   assert.ok(fs.existsSync(path.join(here.root, '.reports/preflight/serve.log')));
   // Nothing goes to the folder of the pulled artifacts.
   assert.equal(fs.existsSync(path.join(pinned, 'points.json')), false);

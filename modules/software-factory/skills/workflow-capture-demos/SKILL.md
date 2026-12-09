@@ -193,10 +193,9 @@ cause".
    words>." For a review, the film exists, and its `text` is "The demo of <id>, "<title>",
    failed in step <k> in the setup: <the finding in plain words>." Its `fix` is what Build
    changes. For `film`, it is the first line
-   of the output up to the comma or its final period, then ", then run another round.",
-   such as "Check the sign-in against the app, then run another round." For a review, it
-   is "Make the app start in the state that the demo scenario starts from, then run another
-   round."
+   of the output up to the comma or its final period, with a period, such as "Check the
+   sign-in against the app." For a review, it is "Make the app start in the state that the
+   demo scenario starts from."
 4. Run `<skill folder>/checks.cjs check points <folder>/points.json`. With 1, correct the
    lines it prints, at most twice. Then run
    `<qory> run verdict changes-requested --points <folder>/points.json`.
@@ -230,13 +229,11 @@ go on. When it fails again, do the steps below.
    For `film`, write `<folder>/points.json` as "Points" of `running-a-workflow` lists, with
    one `run_again` point. Its `text` is "The run could not film <id>, "<title>", because <the
    cause in plain words>.", with the `<id>` of the scenario that failed. Its `fix` is the
-   action of the person: the first line of the
-   output up to the comma or its final period, then ", then run another round.", such as
-   "Add ffmpeg to the dev container, then run another round." or "Add AGENT_<name> in
-   Workspace settings > Secrets and variables > Variables, then run another round." For the
-   fix "Add AGENT_<name>", take `<name>` whole from the line of the output with "the
-   variable <name> has no value": the first line cuts a name of more than 31 characters to
-   28 and `...`.
+   action of the person: the first line of the output up to the comma or its final period,
+   with a period, such as "Add ffmpeg to the dev container." or "Add AGENT_<name> in
+   Workspace settings > Secrets and variables > Variables." For the fix "Add AGENT_<name>",
+   take `<name>` whole from the line of the output with "the variable <name> has no value":
+   the first line cuts a name of more than 31 characters to 28 and `...`.
 2. Run `<skill folder>/checks.cjs check points <folder>/points.json`. With 1, correct the
    lines it prints, at most twice.
 3. Run `<qory> run verdict escalate --points <folder>/points.json`, and end with the text
@@ -253,8 +250,8 @@ ends with no verdict.
 End with one line, in this form: "Filmed <k> demo scenarios: <m> passed, <n> failed.
 Failed: <ids>." With nothing to film, "No demo scenario needs a film, because each has
 evidence for this commit." When `film todo` printed "End the run, and film nothing: ",
-"Accept the demo scenarios at their gate, or answer the open question about them, then run
-another round. No demo scenario was filmed, because no version of them is accepted yet."
+"Accept the demo scenarios at their gate, or answer the open question about them. No demo
+scenario was filmed, because no version of them is accepted yet."
 Leave out "Failed:" when none failed. With one scenario, write
 "1 demo scenario". When the run withdrew evidence, add "Withdrew the evidence of <ids>."
 

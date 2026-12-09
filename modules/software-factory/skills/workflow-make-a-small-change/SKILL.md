@@ -120,7 +120,10 @@ of each open finding.
 4. Check its report, `<folder>/.reports/<agent>-<n>.md`, written as "Check each
    report" of `running-a-workflow` lists. A `blocked` report whose `Blocked:` line starts
    with `Blocked: the note asks for more than the Fast track:` ends the step as "A step that
-   fails" lists. Any other `blocked` report ends the run as "Failures" lists: run
+   fails" lists. One whose `Blocked:` line starts with `Blocked: needs a change to the
+   answer of` ends the run as "A blocked answer" of `running-a-software-workflow` lists:
+   its step 1 is `step end <step> failed --report <file>`, and the run skips "Pictures" and
+   "The submission". Any other `blocked` report ends the run as "Failures" lists: run
    `step end <step> failed --report <file>` first.
 5. Do "Pictures".
 6. Commit the change with the two commands of "The end", with the exact change as the
@@ -255,9 +258,7 @@ where the work is "The change" and the cause is one of these clauses:
   of the change did not pass the scan for keys";
 - a session with no commit and no open finding: "the session changed no file";
 - a report of the developer whose `Blocked:` line starts with `Blocked: the note asks for
-  more than the Fast track:`: "your note asks for more than the Fast track allows". Only
-  the point of this clause has a `fix`: "Pick Switch to Standard to build this change on
-  the Standard track."
+  more than the Fast track:`: "your note asks for more than the Fast track allows".
 
 Write each line that the red call printed, or the `Blocked:` line of the developer, in your
 output before the last line. A red line
@@ -266,10 +267,9 @@ attempt, so run no call of the step again.
 
 ## Escalation
 
-A change that is not for the Fast track goes to a member, who picks the other track, another
-round or the end of the work item. The session keeps its commits, sends no pull request, and ends
-with the short build report and one point. Do this section in place of the rest of the run
-in the first of these cases:
+A change that is not for the Fast track goes to a member. The session keeps its commits,
+sends no pull request, and ends with the short build report and one point. Do this section
+in place of the rest of the run in the first of these cases:
 
 - an open finding of step 3 of "The order of the run" that says that the change is not
   for the track. Read no finding for it: after step 1 of "The step", with any open
@@ -313,27 +313,18 @@ in the first of these cases:
    `points.json` of step 2: write no other point. Read the text of the point in that
    file: the last line of step 2 names only the case.
 
-The script writes one of these points, with the kind of the proposal, the name of the
-sensitive area and the words of the finding. It builds "Standard" and "Fast track" from
-the ids of the tracks of `process.yaml`, and reads "Shape", the first stage that the other
-track runs, from its stages. A finding whose words break the rules of a point gives the
-third point without them, ending "what the product does.":
+The script writes one of these points, with no `fix`, with the kind of the proposal, the
+name of the sensitive area and the words of the finding. A finding whose words break the
+rules of a point gives the last point without them: "The change can alter what the product
+does.":
 
 - a change that is not of the kind: "The change is not <kind>: <n> of its changes are of
-  another kind, listed under 'Why the change is not for the Fast track' in the build
-  report." Its `fix` is "Pick Switch to Standard to build this change on the Standard
-  track, because the Fast track is only for <kind>."
-- a file in a sensitive area: "The change touches <area>, a sensitive area: the Fast track
-  changes no file in a sensitive area." Its `fix` is "Pick Switch to Standard to build this
-  change on the Standard track, because a change to a sensitive area needs that track."
+  another kind."
+- a file in a sensitive area: "The change touches <area>, a sensitive area."
 - a proof that could not finish, for lack of time, of a tool or of a newer git on the
   machine, or with too many files: "The check of the change could not finish: <reason>."
-  Its `fix` is "Run another round to check the change again, or pick Switch to Standard to
-  build this change on the Standard track."
-- a finding of the review: "The review shows that the change can alter what the product
-  does: <the words of the finding>." Its `fix` is "Pick Switch to Standard so that Shape
-  writes a spec first: the Fast track is only for changes that keep what the product
-  does."
+- a finding of the review: "The change can alter what the product does: <the words of the
+  finding>."
 
 qory pushes no commit of a session whose commits fail the proof, as "The end" lists. So
 only the report of the third case says that the commits are on the branch of the work

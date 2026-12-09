@@ -8697,7 +8697,7 @@ const blockedQuestion = (changes = {}) => acQuestion({
     `closed.\n\n**Checked:** The hours in config/hours.yaml, and AC-3, "${AC3}", in the reply.`,
   options: [
     { title: `Change AC-3, "${AC3}"`, proposal: 'The reply states the hours of 25 December.',
-      explanation: 'The criterion reads as the proposed wording, and Build meets it.' },
+      explanation: 'The criterion reads as proposed, with a new check.' },
     { title: 'Make it met another way', explanation: 'Write in the note how.' },
     { title: `Withdraw AC-3, "${AC3}"`,
       explanation: `AC-3, "${AC3}", stays in the criteria, marked withdrawn by you.` },
@@ -8725,7 +8725,9 @@ test('blocked-criterion: the question quotes the criterion, has the proof and th
   for (const text of ['"What do you want to do with AC-3, "<first sentence>"?"',
     '"Write in the note how."', '"AC-3, "<first sentence>", stays in the criteria, marked ' +
       'withdrawn by you."', '"AC-3, "<first sentence>", cannot be met as approved: <the cause>."',
-    '"The criterion reads as the proposed wording, and Build meets it."']) {
+    '"The criterion reads as proposed, with a new check."',
+    'Write in the item the members below, filled in, with the two paragraphs of `context` and ' +
+      'the rule on 120 words: the writer adds a question with these members:']) {
     assert.ok(BLOCKED_SKILL.includes(text), text);
   }
   assert.ok(!BLOCKED_SKILL.includes('leaves the acceptance criteria'));
@@ -8761,6 +8763,213 @@ test('blocked-criterion: the question quotes the criterion, has the proof and th
   passes(fromHome(harnessHome(), () => points(other)));
   exactly(fromHome(null, () => points(other)),
     'Add an answer point for ac-3.\n  decision-writer-1.md has a Blocked: line for it.');
+});
+
+// The texts of "A locked check that must change" of write-acceptance-checks and of "Criteria
+// newer than the approved ones" of running-a-software-workflow, as a question and its answer
+// point fill them, pass the checks of questions and points with no Blocked: line.
+const flatSkill = (skill) => fs.readFileSync(path.join(MODULES, 'software-factory/skills',
+  skill, 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+const AC2 = 'The reply states that the hours apply every day, on weekends and public holidays too';
+const AC4 = 'Each customer who got the reply with the old hours receives a corrected reply ' +
+  'that lists the new hours';
+
+// template returns the text of skill between start and end, both quoted, with each of fill,
+// [placeholder, value], put in. It builds a fixture from the text that the skill gives.
+function template(skill, start, end, fill = []) {
+  const text = flatSkill(skill);
+  const from = text.indexOf(start);
+  assert.ok(from >= 0, start);
+  const to = text.indexOf(end, from + start.length);
+  assert.ok(to >= 0, end);
+  return fill.reduce((out, [key, value]) => out.split(key).join(value),
+    text.slice(from, to + end.length));
+}
+
+test('lock questions: the question on a locked check that must change passes the checks', () => {
+  const skill = 'workflow-write-acceptance-checks';
+  // The criterion in full, and the cut of a long one: its first 8 words and "...".
+  const long = `${AC3} on every day of the week, on weekends and on public holidays, for each ` +
+    'channel that the customer used to ask, by email, chat, phone and the help centre form';
+  const cut = `${long.split(' ').slice(0, 8).join(' ')}...`;
+  for (const quote of [AC3, cut]) {
+    const criterion = ['<criterion>', `AC-3, "${quote}"`];
+    const whys = [template(skill, 'The locked check of <criterion>, passes', 'the criterion.',
+      [criterion]), template(skill, 'The locked check of <criterion>, gives', 'command.',
+      [criterion]), template(skill, 'The checks of <criterion>, are locked', 'check for it.',
+      [criterion])];
+    const point = template(skill, '<criterion>, needs a new check', 'is locked.', [criterion]);
+    const explanation = (start) => template(skill, `Explanation: ${start}`, '.').slice(13);
+    // The longest result of lock, with a long path and command.
+    const checked = '`tests/acceptance/closed-days-and-public-holidays.test.ts` with `npx ' +
+      'vitest run tests/acceptance/closed-days-and-public-holidays.test.ts`: the lock has ' +
+      'another check of it';
+    for (const why of whys) {
+      const question = blockedQuestion({
+        question: template(skill, 'Add: What do you want to do with', '?', [criterion])
+          .slice(5),
+        context: `**Why:** ${why}\n\n**Checked:** ${checked}.`,
+        options: [
+          { title: `Change AC-3, "${quote}"`, proposal: 'The reply states that support is ' +
+            'closed on 25 December, and the closed-days test checks the reply text.',
+          explanation: explanation('The criterion reads') },
+          { title: 'Make it met another way', explanation: explanation('Write in') },
+          { title: `Withdraw AC-3, "${quote}"`,
+            explanation: explanation('The criterion stays') },
+        ] });
+      const root = blockedRun({ report: null, question, points: [{ text: point,
+        action: 'answer', question: 'q7' }] });
+      passes(check(root, 'questions', path.join(root, 'questions.json')));
+      passes(check(root, 'points', path.join(root, 'points.json')));
+    }
+  }
+});
+
+test('lock questions: the question on newer criteria passes the checks', () => {
+  const skill = 'running-a-software-workflow';
+  const question = template(skill, '"Build with the newer', '?"').slice(1, -1);
+  const why = (criteria) => template(skill, '"**Why:** <criteria>, changed', '<M>."',
+    [['<criteria>', criteria], ['<M>', '1']]).slice(1, -1);
+  const option = (title) => ({ title, explanation: template(skill, `\`${title}\`, with the ` +
+    'explanation "', '."').split('"')[1] });
+  const point = template(skill, '"The acceptance criteria changed', 'approval."').slice(1, -1);
+  // Two quotes in full, and the cut of the longest case: ten criteria with long first
+  // sentences, each cut to its first 8 words and "...", which keeps all ids within 120 words.
+  const long = 'Each customer who got the reply with the old hours receives a corrected reply ' +
+    'that lists the new hours on every day of the week';
+  const cut = (text) => `${text.split(' ').slice(0, 8).join(' ')}...`;
+  const many = Array.from({ length: 10 }, (_, at) => `AC-${at + 1}, "${cut(long)}"`);
+  const contexts = [why(`AC-2, "${AC2}", and AC-4, "${AC4}"`),
+    why(`${many.slice(0, -1).join(', ')}, and ${many.at(-1)}`)];
+  assert.ok(contexts[1].split(/\s+/).length <= 120, contexts[1]);
+  for (const context of contexts) {
+    const root = blockedRun({ report: null, question: q7({ question,
+      about: { type: 'acceptance-criteria', name: 'main' }, context,
+      options: [{ ...option('Use the newer criteria'), recommended: true },
+        option('Keep the approved criteria')] }),
+    points: [{ text: point, action: 'answer', question: 'q7' }] });
+    passes(check(root, 'questions', path.join(root, 'questions.json')));
+    passes(check(root, 'points', path.join(root, 'points.json')));
+  }
+});
+
+test('lock questions: the question on a change of the lock passes the checks', () => {
+  const skill = 'workflow-write-acceptance-checks';
+  const question = template(skill, 'Add: Lock the acceptance', '?').slice(5);
+  const option = (title) => ({ title, explanation: template(skill, `Option ${title === 'Lock ' +
+    'again with the change' ? 1 : 2}: ${title}. Explanation: `, '.').split('Explanation: ')[1] });
+  // The longest change: a file of a long path that the checks use.
+  const used = 'tests/acceptance/support/closed-days-and-public-holidays.config.ts';
+  const change = template(skill, '"the file `<path>` that the checks use"', '',
+    [['<path>', used]]).slice(1, -1);
+  const why = template(skill, '**Why:** The acceptance checks are locked, and the new lock ' +
+    'changes', '<change>.', [['<change>', change]]);
+  const result = 'The lock has another version of the file';
+  const point = template(skill, '"The new lock changes <change>."', '',
+    [['<change>', change.replace(/`/g, '')]]).slice(1, -1);
+  assert.equal(point, `The new lock changes the file ${used} that the checks use.`);
+  const root = blockedRun({ report: null, question: q7({ question,
+    about: { type: 'acceptance-lock', name: 'main' },
+    context: `${why}\n\n**Checked:** ${result}.`,
+    options: [{ ...option('Lock again with the change'), recommended: true },
+      option('Undo the change')] }),
+  points: [{ text: point, action: 'answer', question: 'q7' }] });
+  // The question is asked after a lock is stored.
+  const file = path.join(root, 'index.json');
+  const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const criteria = index.artifacts.find((one) => one.type === 'acceptance-criteria');
+  index.artifacts.push({ ...criteria, type: 'acceptance-lock', approved_version: null,
+    versions: criteria.versions.map((one) => ({ ...one, id: `av_lock${one.number}`,
+      files: [{ ...one.files[0], filename: 'acceptance-lock.json' }] })) });
+  fs.writeFileSync(file, JSON.stringify(index));
+  passes(check(root, 'questions', path.join(root, 'questions.json')));
+  passes(check(root, 'points', path.join(root, 'points.json')));
+});
+
+test('lock questions: the point of a store that lacks the lock passes the check of points', () => {
+  const skill = 'workflow-write-acceptance-checks';
+  const text = template(skill, '"Qory lacks the newest acceptance lock', 'checks."')
+    .slice(1, -1);
+  const fix = template(skill, '"Tell the person who runs Qory."', '').slice(1, -1);
+  assert.equal(fix, 'Tell the person who runs Qory.');
+  const root = blockedRun({ report: null, question: null,
+    points: [{ text, action: 'run_again', fix }] });
+  passes(check(root, 'points', path.join(root, 'points.json')));
+});
+
+// recorded returns blockedRun with question, points and the record of the check of key with
+// the questions list, as the check of the lock or of the build plan writes it.
+// session is the folder of the record: 0 for a check with no QORY_SESSION.
+function recorded(key, list, { question = null, points = null, session = '0' } = {}) {
+  const root = blockedRun({ report: null, question, points });
+  fs.mkdirSync(path.join(root, '.reports', 'questions', session), { recursive: true });
+  write(root, `.reports/questions/${session}/${key}.json`, list);
+  return root;
+}
+
+test('lock questions: a recorded question needs its answer point, and the end needs points.json', () => {
+  const points = (root) => check(root, 'points', path.join(root, 'points.json'));
+  const missing = (what, key) => `Add an answer point for ${what}.\n  The check of ${key} ` +
+    'asked for a question about it.';
+  const again = [{ text: 'The run could not lock the checks.', action: 'run_again' }];
+  const answer = [{ text: 'The point.', action: 'answer', question: 'q7' }];
+  // A criterion whose locked check must change needs the question with the three answers.
+  const criterion = [{ kind: 'criterion', item: 'ac-3' }];
+  exactly(points(recorded('acceptance-lock', criterion, { points: again })),
+    missing('ac-3', 'acceptance-lock'));
+  passes(points(recorded('acceptance-lock', criterion, { question: blockedQuestion(),
+    points: answer })));
+  // The newer criteria need the question with Use and Keep, with no item.
+  const newer = q7({ question: 'Build with the newer acceptance criteria?',
+    about: { type: 'acceptance-criteria', name: 'main' },
+    context: `**Why:** AC-2, "${AC2}", changed after the approved version 1.`,
+    options: [{ title: 'Use the newer criteria', explanation: 'The build follows the changes.' },
+      { title: 'Keep the approved criteria', explanation: 'The changes are dropped.' }] });
+  const named = [{ kind: 'newer', version: 1, items: ['ac-2'] }];
+  exactly(points(recorded('build-plan', named, { question: blockedQuestion(),
+    points: answer })), missing('the newer criteria', 'build-plan'));
+  passes(points(recorded('build-plan', named, { question: newer, points: answer })));
+  // The question names the version and each changed criterion that the check recorded, which
+  // the answer reads: another version, or a criterion left out, is refused.
+  const wrong = (version, items) => points(recorded('build-plan', [{ kind: 'newer', version,
+    items }], { question: newer, points: answer }));
+  exactly(wrong(2, ['ac-2']), 'Name "after the approved version 2." in the context of q7.\n  The ' +
+    'check of build-plan asked about the criteria changed after that version, and the answer ' +
+    'counts only for what the question names.');
+  exactly(wrong(1, ['ac-2', 'ac-12']), 'Name AC-12 in the context of q7.\n  The check of ' +
+    'build-plan asked about the criteria changed after that version, and the answer counts ' +
+    'only for what the question names.');
+  passes(wrong(1, []));
+  // A change of the lock needs the question with its two options, about the lock.
+  const lock = q7({ question: 'Lock the acceptance checks again with this change?',
+    about: { type: 'acceptance-lock', name: 'main' },
+    context: '**Why:** The acceptance checks are locked, and the new lock changes the commit ' +
+      'of the checks.',
+    options: [{ title: 'Lock again with the change',
+      explanation: 'The checks run with the change.' },
+      { title: 'Undo the change', explanation: 'Build undoes the change.' }] });
+  exactly(points(recorded('acceptance-lock', [{ kind: 'lock' }], { question: newer,
+    points: answer })), missing('the lock', 'acceptance-lock'));
+  passes(points(recorded('acceptance-lock', [{ kind: 'lock' }], { question: lock,
+    points: answer })));
+  // A record of another session binds no session.
+  passes(points(recorded('acceptance-lock', [{ kind: 'lock' }], { points: again,
+    session: '2' })));
+  // The end check stops a session with a record and no points.json.
+  const root = recorded('acceptance-lock', [{ kind: 'lock' }]);
+  started(root, {});
+  const result = end(root, stub().env);
+  assert.equal(result.status, 1, result.out);
+  assert.ok(result.lines.includes('Add an answer point for the lock.'), result.out);
+  assert.ok(result.lines.includes('  The check of acceptance-lock asked for a question about ' +
+    'it, and the session has no points.json.'), result.out);
+  // In a run, the end check reads the record of its own session only.
+  const inRun = recorded('acceptance-lock', [{ kind: 'lock' }], { session: '2' });
+  started(inRun, {});
+  const ended = (session) => end(inRun, { ...stub().env, QORY_SESSION: session }).lines
+    .includes('Add an answer point for the lock.');
+  assert.equal(ended('2'), true);
+  assert.equal(ended('3'), false);
 });
 
 // A writer of a build step that cannot meet a criterion ends the run of implement-changes with
@@ -8829,6 +9038,270 @@ test('blocked-criterion: the end check stops a session with the line and no poin
   assert.equal(homeless.status, 3, homeless.out);
   assert.equal(homeless.lines[0], 'Run end in a session that qory launched: this checks.cjs is ' +
     'in no harness home.');
+});
+
+// ---- A member's answer that an agent of Build cannot follow (blocked answer) --------------
+
+// BLOCKED_ANSWER is the line of a report of a Build agent that cannot follow the answer to q1
+// of the testdata, "The same hours".
+const ANSWER_CAUSE = 'support is open on public holidays since 2026-11-01';
+const BLOCKED_ANSWER = 'What you read:\n- a\n\nBlocked: needs a change to the answer of q1: ' +
+  `${ANSWER_CAUSE}.\n\nblocked\n`;
+const ANSWER_POINT = { action: 'answer', question: 'q1',
+  text: `The build cannot follow the answer "The same hours": ${ANSWER_CAUSE}.` };
+const PLAN_AGAIN = [{ text: 'The run could not plan the build.', action: 'run_again' }];
+
+// answerRun returns an artifact folder with the report name that has text, q1 reopened by run 4
+// as "A blocked answer" of running-a-software-workflow lists when reopen is true, and points.json
+// with points, or none.
+function answerRun({ report = 'build-planner-1.md', text = BLOCKED_ANSWER, reopen = true,
+  points = [ANSWER_POINT] } = {}) {
+  const root = fixture();
+  fs.mkdirSync(path.join(root, '.reports'), { recursive: true });
+  if (report) write(root, `.reports/${report}`, text);
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+  if (reopen) {
+    const q1 = data.questions.find((question) => question.id === 'q1');
+    const { answer } = q1;
+    delete q1.answer;
+    Object.assign(q1, { state: 'open',
+      history: [{ ...answer, reopened: { run: 4, at: '2026-10-19T09:00:00Z' } }],
+      context: `**Asked again:** The build cannot follow the earlier answer: ${ANSWER_CAUSE}.` +
+        `\n\n**Earlier answer:** The same hours. ${answer.note}\n\n**Checked:** ` +
+        'config/hours.yaml lists the hours of each holiday.' });
+  }
+  write(root, 'questions.json', data);
+  if (points) write(root, 'points.json', points);
+  return root;
+}
+
+test('blocked answer: the skill reopens the question, with the reason and an answer point', () => {
+  for (const text of ['`Reopen <question id>: <the cause>`',
+    'Write in the item the three paragraphs, filled in, and the rule on 120 words that ' +
+      'follows them: the writer reopens the question and adds the paragraphs to the end of ' +
+      'its `context`:',
+    '`**Asked again:** The build cannot follow the earlier answer: <the cause>.`',
+    '`**Earlier answer:** <the whole answer>`',
+    '`**Checked:** <the files, the command and its result>.`, one sentence of at most 25 words.',
+    'without its full stop. `<the whole answer>` is the `option` of the answer and a full ' +
+      'stop, then its `note`, whole;',
+    'When the context then has more than 120 words, the writer removes the three paragraphs ' +
+      'of each earlier reopen, oldest first,',
+    '"The build cannot follow the answer "<answer>": <the cause>."',
+    'Its `question` is the id that the writer lists as `reopened` under "Withdrawn or ' +
+      'reopened:"',
+    'Then end as "Points" lists, with `escalate`.']) {
+    assert.ok(BLOCKED_SKILL.split(' ## A blocked answer ')[1].split(' ## ')[0].includes(text),
+      text);
+  }
+  const points = (root) => check(root, 'points', path.join(root, 'points.json'));
+  const questions = (root) => check(root, 'questions', path.join(root, 'questions.json'));
+  // The reopen of q1 and the answer point on it pass.
+  const root = answerRun();
+  passes(questions(root));
+  passes(points(root));
+  // No answer point, and a point on another question, fail.
+  const missing = 'Add an answer point for q1.\n  build-planner-1.md has a Blocked: line for it.';
+  exactly(points(answerRun({ points: PLAN_AGAIN })), missing);
+  exactly(points(answerRun({ points: [{ ...ANSWER_POINT, question: 'q3' }] })), missing);
+  // A point on q1 that the run did not reopen fails the check of core: q1 is answered.
+  fails(points(answerRun({ reopen: false })),
+    /^Set the question of point 1 to the id of an open question/);
+  // A line on an id that no question has, or on a question with no member's answer, ends as
+  // "Failures" lists, with no answer point: q2 is withdrawn, q4 open and never answered, and
+  // q6 decided by a run.
+  for (const id of ['q9', 'q2', 'q4', 'q6']) {
+    passes(points(answerRun({ text: BLOCKED_ANSWER.replace('of q1:', `of ${id}:`),
+      reopen: false, points: PLAN_AGAIN })));
+  }
+  // An answered question that the run did not reopen still needs its point.
+  exactly(points(answerRun({ reopen: false, points: PLAN_AGAIN })), missing);
+  // A later report of the same agent with no such line ends the line of the earlier one.
+  const later = answerRun({ points: PLAN_AGAIN });
+  write(later, '.reports/build-planner-2.md', 'What you read:\n- a\n\ndone\n');
+  passes(points(later));
+  // Each agent of a role of Build, in a harness home and with none.
+  const home = harnessHome();
+  for (const report of ['acceptance-check-writer-1.md', 'software-developer-1.md',
+    'software-debugger-2.md']) {
+    const failed = answerRun({ report, points: PLAN_AGAIN });
+    const line = `Add an answer point for q1.\n  ${report} has a Blocked: line for it.`;
+    exactly(fromHome(home, () => points(failed)), line);
+    exactly(fromHome(null, () => points(failed)), line);
+    fromHome(home, () => passes(points(answerRun({ report }))));
+  }
+  // A criterion and an answer in one run each need their point.
+  const both = blockedRun({ report: 'build-planner-1.md' });
+  write(both, '.reports/software-developer-1.md', BLOCKED_ANSWER);
+  exactly(points(both), 'Add an answer point for q1.\n  software-developer-1.md has a ' +
+    'Blocked: line for it.');
+});
+
+test('blocked answer: the report check takes the line, and the end check stops a session ' +
+  'with it and no points.json', () => {
+  for (const agent of ['build-planner', 'acceptance-check-writer', 'software-developer',
+    'software-debugger']) {
+    assert.ok(fs.readFileSync(path.join(MODULES, `software-factory/agents/${agent}.md`), 'utf8')
+      .includes('\nBlocked: needs a change to the answer of <question id>: <the change>\n'), agent);
+    const root = answerRun({ report: null, points: null });
+    started(root, {});
+    passes(reportIn(root, agent, `${agent}-1.md`, BLOCKED_ANSWER));
+    for (const result of [end(root, stub().env), endFrom(root, harnessHome())]) {
+      assert.equal(result.status, 1, result.out);
+      assert.ok(result.lines.includes('Add an answer point for q1.'), result.out);
+      assert.ok(result.lines.includes(`  ${agent}-1.md has a Blocked: line for it, and the ` +
+        'session has no points.json.'), result.out);
+    }
+  }
+  // A line with no question id, or with no change after it, is no stop of the skills.
+  const root = answerRun({ report: null, points: null });
+  started(root, {});
+  for (const line of ['needs a change to the answer: support is open.',
+    'needs a change to the answer of q1:']) {
+    fails(reportIn(root, 'build-planner', 'build-planner-1.md', `What you read:\n- a\n\n` +
+      `Blocked: ${line}\n\nblocked\n`), /^Start "Blocked:" with a stop line that the skills/);
+  }
+});
+
+// The point of the end check on a blocked answer, which its third check writes to points.json.
+test('blocked answer: the third end check of a session with the line and no points.json ' +
+  'writes its point', () => {
+  const root = answerRun({ points: null });
+  started(root, {});
+  fs.writeFileSync(path.join(root, '.reports', 'end.json'), JSON.stringify({ failures: 2 }));
+  const third = end(root, stub().env);
+  assert.match(third.lines.at(-1), /; check 3 of 3, so the run ends: /, third.out);
+  assert.ok(JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8')).some((point) =>
+    point.text === 'The run didn\'t ask again about an answer the build can\'t follow.'),
+  third.out);
+});
+
+// ---- A push of the questions that fails after a blocked criterion or answer --------------
+
+// The run_again points of "A blocked criterion" and "A blocked answer" for a failed push.
+const AGAIN_AC = { text: `The question about AC-3, "${AC3}", was not sent.`,
+  action: 'run_again' };
+const AGAIN_ANSWER = { text: 'The question about "The same hours" was not sent again.',
+  action: 'run_again' };
+
+// writerReport writes the newest report of the questions writer in root, with the lists
+// "Added:" and "Withdrawn or reopened:".
+function writerReport(root, added = '- none', reopened = '- none') {
+  write(root, '.reports/questions-writer-1.md', 'What you read:\n- a\n\nAdded:\n' +
+    `${added}\n\nWithdrawn or reopened:\n${reopened}\n\ndone\n`);
+}
+
+// pulledPoints runs check points on root, in a walled run unless walled is false. The pull of
+// the questions prints root, as a pull in a run does, after stored, when true, copies the
+// top questions.json into the stored version: Qory Apiary then has the draft. With failed,
+// the pull exits 1, and with timedOut, it ends with ETIMEDOUT, as spawnSync past its timeout.
+// With empty, it prints a folder whose index.json lists no questions. It returns the result,
+// the arguments of each call of qory and the timeout of each.
+function pulledPoints(root, { walled = true, stored = false, failed = false, timedOut = false,
+  empty = false } = {}) {
+  const calls = [];
+  const timeouts = [];
+  const spawn = (program, args, options) => {
+    calls.push(args.join(' '));
+    timeouts.push(options.timeout);
+    if (failed) return { status: 1, stdout: '', stderr: 'The pull failed.\n' };
+    if (timedOut) {
+      return { status: null, stdout: '', stderr: '',
+        error: Object.assign(new Error('spawnSync qory ETIMEDOUT'), { code: 'ETIMEDOUT' }) };
+    }
+    if (empty) {
+      const store = path.join(tmp, `empty-store-${++folders}`);
+      fs.mkdirSync(store);
+      fs.writeFileSync(path.join(store, 'index.json'), JSON.stringify({ artifacts: [] }));
+      return { status: 0, stdout: `${store}\n`, stderr: '' };
+    }
+    if (stored) {
+      fs.copyFileSync(path.join(root, 'questions.json'),
+        path.join(root, 'questions', 'main', 'v1', 'questions.json'));
+    }
+    return { status: 0, stdout: `${root}\n`, stderr: '' };
+  };
+  const result = call({ cwd: tmp, artifacts: [root], plugin: checkPlugin, walled: () => walled,
+    spawn }, ['check', 'points', path.join(root, 'points.json')]);
+  return { result, calls, timeouts };
+}
+
+test('blocked criterion: a run_again point of a failed push passes only when the writer ' +
+  'added the question and Qory Apiary does not have it', () => {
+  const missing = 'Add an answer point for ac-3.\n  build-planner-1.md has a Blocked: line for it.';
+  const run = ({ report = true, points = [AGAIN_AC] } = {}) => {
+    const root = blockedRun({ points });
+    if (report) writerReport(root, `- q7: Add: AC-3, "${AC3}"; follows: none`);
+    return root;
+  };
+  // The writer added q7, and the pull shows no question about ac-3: the push failed. The
+  // pull has 5 s, which the end hook counts in its time.
+  const failedPush = pulledPoints(run());
+  passes(failedPush.result);
+  assert.deepEqual(failedPush.calls, ['artifact pull questions']);
+  assert.deepEqual(failedPush.timeouts, [5000]);
+  // A work item whose store has no questions yet: the push of its first question failed.
+  passes(pulledPoints(run(), { empty: true }).result);
+  // Qory Apiary has the open question: the answer point is still needed.
+  exactly(pulledPoints(run(), { stored: true }).result, missing);
+  // A pull past its 5 s checks nothing.
+  exactly(pulledPoints(run(), { timedOut: true }).result, missing);
+  // The text of the point for another criterion names no failed push of ac-3.
+  exactly(pulledPoints(run({ points: [{ ...AGAIN_AC,
+    text: `The question about AC-2, "${AC3}", was not sent.` }] })).result, missing);
+  // The point names AC-3 with no words of it: the rule of a point of core refuses it.
+  fails(pulledPoints(run({ points: [{ ...AGAIN_AC, text: 'The question about AC-3 was not ' +
+    'sent.' }] })).result, /^Quote the words of AC-3 beside it in the text of point 1\.$/);
+  // The writer added no question: the session skipped it. No pull runs.
+  const skipped = pulledPoints(run({ report: false }));
+  exactly(skipped.result, missing);
+  assert.deepEqual(skipped.calls, []);
+  // A run_again point that names no failed push, a pull that fails, and a check outside a run
+  // pass nothing.
+  exactly(pulledPoints(run({ points: PLAN_AGAIN })).result, missing);
+  exactly(pulledPoints(run(), { failed: true }).result, missing);
+  const outside = pulledPoints(run(), { walled: false });
+  exactly(outside.result, missing);
+  assert.deepEqual(outside.calls, []);
+  assert.ok(BLOCKED_SKILL.includes('write in its place one `run_again` point: "The question ' +
+    'about AC-3, "<first sentence>", was not sent."'));
+});
+
+test('blocked answer: a run_again point of a failed push passes only when the writer ' +
+  'reopened the question and Qory Apiary still has it answered', () => {
+  const missing = 'Add an answer point for q1.\n  build-planner-1.md has a Blocked: line for it.';
+  const run = ({ report = true, points = [AGAIN_ANSWER] } = {}) => {
+    const root = answerRun({ points });
+    if (report) writerReport(root, '- none', '- q1: reopened');
+    return root;
+  };
+  // The writer reopened q1, and the pull shows it still answered: the push failed.
+  const failedPush = pulledPoints(run());
+  passes(failedPush.result);
+  assert.deepEqual(failedPush.calls, ['artifact pull questions']);
+  assert.deepEqual(failedPush.timeouts, [5000]);
+  exactly(pulledPoints(run(), { timedOut: true }).result, missing);
+  // With no questions in the store, Qory Apiary has no answer of q1 to keep: the point is
+  // still needed.
+  exactly(pulledPoints(run(), { empty: true }).result, missing);
+  // Qory Apiary has q1 open again: the answer point is still needed.
+  exactly(pulledPoints(run(), { stored: true }).result, missing);
+  // The writer reopened nothing: the session skipped it. No pull runs.
+  const skipped = pulledPoints(run({ report: false }));
+  exactly(skipped.result, missing);
+  assert.deepEqual(skipped.calls, []);
+  const withdrawn = run({ report: false });
+  writerReport(withdrawn, '- none', '- q1: withdrawn');
+  exactly(pulledPoints(withdrawn).result, missing);
+  // A run_again point that names no failed push, a pull that fails, and a check outside a run
+  // pass nothing.
+  exactly(pulledPoints(run({ points: PLAN_AGAIN })).result, missing);
+  exactly(pulledPoints(run(), { failed: true }).result, missing);
+  const outside = pulledPoints(run(), { walled: false });
+  exactly(outside.result, missing);
+  assert.deepEqual(outside.calls, []);
+  assert.ok(BLOCKED_SKILL.split(' ## A blocked answer ')[1].includes('write in its place one ' +
+    '`run_again` point: "The question about "<answer>" was not sent again."'));
 });
 
 // rolesHome returns a harness home whose roles.json has rows, each { role, agent, ... } with
@@ -11312,7 +11785,7 @@ test('end: a runtime that starts no agents ends the run with escalate and its po
   assert.equal(point.text, 'The questions writer did not start on Sample CLI, which starts ' +
     'no agents.');
   assert.equal(point.fix, 'Ask an owner or admin of your organisation to choose a runtime ' +
-    'that starts agents in Workspace settings > Model, then run another round.');
+    'that starts agents in Workspace settings > Model.');
   // The session starts no agent, writes points.json, checks it and ends.
   const root = fixture();
   started(root, {});

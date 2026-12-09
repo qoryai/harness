@@ -79,13 +79,11 @@ checkout is the target also of a run whose input file has no `target`.
    folder, the line "Working folder: read", the run's number, the path
    `<folder>/feedback.json`, the ids of its new points, and the ids of the questions. For
    each new point with the sort `outside`, also give it the line "<id>: the Fast track does
-   not build this request. Switch to Standard, on the point that ends this run, builds it on
-   the Standard track." It adds the `reply` of each new point. Then run the check of step 4
-   again. A finding on a
-   `reply` goes to the reply writer, and a finding on a question, such as "Give q5 2 to 4
-   options.", to the questions writer, as "Check before each push" lists. Any other finding
-   goes to the triager, as step 4 lists; when the triager adds points then, start the reply
-   writer again with their ids.
+   not build this request." It adds the `reply` of each new point. Then run the check of
+   step 4 again. A finding on a `reply` goes to the reply writer, and a finding on a
+   question, such as "Give q5 2 to 4 options.", to the questions writer, as "Check before
+   each push" lists. Any other finding goes to the triager, as step 4 lists; when the
+   triager adds points then, start the reply writer again with their ids.
 7. With sources, push the feedback:
    `<qory> artifact push feedback <folder>/feedback.json`. Then take the time, as "The time
    of a version" of `run-artifacts` lists. With no source, the time is the largest `at` in
@@ -99,7 +97,8 @@ checkout is the target also of a run whose input file has no `target`.
    the line "Words of <id>: <words>" with the person's words, and one JSON line
    per group of criterion changes that no version has. Keep `<k>`, the number of lines that
    start with "Fix first:". With 2 or 3, end as "Failures" lists for the checks script.
-   With a JSON line, do "Criterion changes" before step 10.
+   With a line "Push version <N> again with --decision <id>", do "A version to push again"
+   first. With a JSON line, do "Criterion changes" before step 10.
 10. Run `<skill folder>/checks.cjs feedback open` again. With a line "Not asked:", end as
     "Failures" of `running-a-workflow` lists for a step after the push. With a line "Waiting
     for an answer:", or an `answer` point that "Criterion changes" kept, do "Questions with
@@ -209,8 +208,25 @@ write the change to AC-2, "<first sentence>", that you asked for.", with the id 
 sentence of the `item` of the group's first point that has one, as "Stops on the spec" of
 `running-a-software-workflow` reads them. With no such point, or for the demo scenarios, its
 text is "The run could not write the change to the <words> that you asked for.", with
-"acceptance criteria" or "demo scenarios" as `<words>`. Its `fix` is "Run Build again.":
-another start of the writer and the reviewer can write the change.
+"acceptance criteria" or "demo scenarios" as `<words>`. The point has no `fix`.
+
+## A version to push again
+
+A line "Push version <N> again with --decision <id>" of `feedback points` is an answer that a
+version of the criteria, pushed again and linked to the answer, carries out: to the question
+about newer acceptance criteria, as "Criteria newer than the approved ones" of
+`running-a-software-workflow` lists, `<N>` is the newest version for "Use the newer criteria",
+and the approved version that the question names for "Keep the approved criteria"; to the
+question about a change of the lock, as "A change of the lock" of
+`workflow-write-acceptance-checks` lists, `<N>` is the version that counts for "Lock again with
+the change", so that a new lock opens. For each such line, run `<qory> artifact pull
+acceptance-criteria --version <N>` when the artifact folder lacks
+`<folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json`, then run `<qory> artifact
+push acceptance-criteria <folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json
+--decision <id>`. The version, unchanged, links the answer, so the version counts as the member
+picked. "Push only what changed" does not apply to this push. Then run `<qory> artifact pull`
+and `feedback points` again, and take its JSON lines, such as the demo scenarios of a changed
+Demo criterion, as "Criterion changes" lists.
 
 ## Questions with no answer
 
@@ -256,8 +272,7 @@ The triager drafted `feedback.json` with each source and a point for each fix an
 and a point with the sort `outside` for the change outside the fast track. No step builds an
 `outside` point: the build report of the fast track lists it as not built. Then run no step 9
 or 10, and end as "Points" of `running-a-workflow` lists with one `run_again` point. Its text
-is "The feedback "<words>" is not <kind>: <reason>." Its `fix` is "Pick Switch to Standard to
-build this change on the Standard track, because the Fast track is only for <kind>."
+is "The feedback "<words>" is not <kind>: <reason>."
 
 ## Failures
 

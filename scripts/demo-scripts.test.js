@@ -29,10 +29,9 @@ const SCENARIOS = fs.readFileSync(path.join(MODULES, 'software-factory/testdata/
 const AT = '2026-11-15T09:00:00Z';
 const ACTIONS_2 = '\\.demo\\/scenario-2\\.actions\\.json';
 const FIX_SCENARIO_2 =
-  'Fix the scenario scenario-2 in the demo scenarios, then run another round.';
+  'Fix the scenario scenario-2 in the demo scenarios.';
 // NO_MODULE is the fix of demo check when no module of the stack ships scripting-demos.
-const NO_MODULE = 'Add a module that writes demo scripts, such as browser-screens, then run ' +
-  'another round.';
+const NO_MODULE = 'Add a module that writes demo scripts, such as browser-screens.';
 // ONE_SCENARIO is the demo scenarios with scenario-2 removed, so one scenario is left.
 const ONE_SCENARIO = SCENARIOS.replace(/### scenario-2[\s\S]*$/,
   '### scenario-2: Read the closed day\n\nRemoved, because the day moved to tests.\n');

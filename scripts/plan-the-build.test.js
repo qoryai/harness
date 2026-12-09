@@ -91,11 +91,13 @@ test('the skill takes a Fast track attempt back before any agent, with the ledge
     'Run `<skill folder>/checks.cjs revert-attempt --inputs <input file>`.',
     'run `step end revert done`', 'Run no `git push`: qory pushes the commit after the session, without force.',
     'With exit 1, the run does not have the commit where the branch was cut',
-    'Run `step end revert failed`, start no agent, push nothing', 'one `run_again` point',
-    'and its `fix` is "Run another round, and if this point comes back, pick Close and take the ' +
-      'change in again as a new work item."']) {
+    'Run `step end revert failed`, start no agent, push nothing',
+    'one `run_again` point and no `fix`. Its text is "The Fast track change is still on the ' +
+      'branch: the commit where the branch started was not found."']) {
     assert.ok(revert.includes(words), words);
   }
+  // The point names no button and no other round: the buttons of the escalation do.
+  assert.doesNotMatch(revert, /Run another round|pick Close/);
   // The one file of the step is the ledger, which differs each time a revert is due, so
   // that the step of a second attempt is no replay of the first.
   assert.match(revert, /as its one file, and no skill or agent file: the ledger has other rows each time/);
@@ -1632,6 +1634,9 @@ test('report: the build planner and the plan reviewer pass with the shapes that 
   assert.equal(run('build-planner', plannerReport(8)).status, 0);
   const blocked = 'What you read:\n- a\n\nBlocked: needs a change to criterion ac-3: The closed day has no rule.\n\nblocked\n';
   assert.equal(run('build-planner', blocked).status, 0, run('build-planner', blocked).out);
+  const answer = 'What you read:\n- a\n\nBlocked: needs a change to the answer of q2: The ' +
+    'export service has no CSV format.\n\nblocked\n';
+  assert.equal(run('build-planner', answer).status, 0, run('build-planner', answer).out);
   assert.equal(run('plan-reviewer', 'What you read:\n- build-plan.md\n\nclean\n').status, 0);
   const finding = 'What you read:\n- build-plan.md\n\nFindings:\n1. Quote: "tests/part-1.test.ts"\n' +
     '   Problem: The Files of d-1 lack the check file.\n   Fix: The Files list the path.\n' +
@@ -1674,7 +1679,7 @@ test('blocked-criterion: a Blocked: line of build-planner on a criterion ends wi
       'The files of the plan, and the command of the suite, which exits with 0.',
     options: [
       { title: `Change ${quoted}`, proposal: 'The criterion with a state that the code has.',
-        explanation: 'The criterion reads as the proposed wording, and Build meets it.' },
+        explanation: 'The criterion reads as proposed, with a new check.' },
       { title: 'Make it met another way', explanation: 'Write in the note how.' },
       { title: `Withdraw ${quoted}`,
         explanation: `${quoted}, stays in the criteria, marked withdrawn by you.` },
@@ -1691,6 +1696,85 @@ test('blocked-criterion: a Blocked: line of build-planner on a criterion ends wi
   fs.writeFileSync(file, JSON.stringify({ questions: [question] }));
   fs.writeFileSync(points, JSON.stringify([{ text: `${quoted}, cannot be met as approved: the ` +
     'code has no such state.', action: 'answer', question: 'q1' }]));
+  const answered = call('check', 'points', points);
+  assert.equal(answered.status, 0, answered.out);
+});
+
+// ---- A member's answer in the plan (blocked answer) ----------------------------------------
+
+const flat = (text) => text.replace(/\s+/g, ' ');
+
+test('a person\'s word: the planner gets the newest questions and follows each answer, and ' +
+  'the reviewer reads them', () => {
+  const order = flat(section(skill('workflow-plan-the-build'), 'The order of the run'));
+  assert.ok(order.includes('When the work item has `questions`, also give it the path of the ' +
+    'newest, `<folder>/questions/main/v<N>/questions.json` with the largest `<N>`: the planner ' +
+    'follows each member\'s answer in it.'), order);
+  const planner = flat(agent('build-planner'));
+  assert.ok(planner.includes('any finding to fix, and, when the work item has questions, the ' +
+    'path of the newest `questions.json`. Each member\'s answer in it is a person\'s word, as ' +
+    'the acceptance criteria are: the plan follows it.'), planner);
+  assert.ok(flat(section(agent('build-planner'), 'Stop conditions')).includes('If the plan ' +
+    'cannot follow a member\'s answer, report `Blocked: needs a change to the answer of ' +
+    '<question id>: <the change>`, with the id of the question, such as `q4`. `<the change>` ' +
+    'is the fact that stops the work, such as "the export service writes JSON only".'));
+  assert.match(section(agent('build-planner'), 'Expected output'),
+    /\nBlocked: needs a change to the answer of <question id>: <the change>\n/);
+  assert.ok(planner.includes('in one of these eight forms'));
+  const review = flat(section(skill('checking-build-plans'), 'Review of a build plan'));
+  assert.ok(review.includes('each member\'s answer in the newest `questions`'), review);
+  assert.ok(review.includes('A plan that does not follow an answer is a finding marked ' +
+    '`writer`, `no direction` and `break`: the planner follows the answer, or reports that the ' +
+    'answer needs a change.'), review);
+  assert.ok(flat(agent('plan-reviewer')).includes('`acceptance-criteria`, `spec`, ' +
+    '`demo-scenarios`, `build-plan` and `questions`'));
+  // A work item with no questions yet is no stop of the reviewer.
+  assert.ok(flat(section(agent('plan-reviewer'), 'Stop conditions')).includes('If a folder ' +
+    'of the spec, the demo scenarios, the questions or an earlier plan is missing, there is ' +
+    'no version yet: go on.'));
+});
+
+test('blocked answer: a Blocked: line of build-planner on an answer reopens its question, with ' +
+  'an answer point', () => {
+  const w = work();
+  const call = session(w);
+  begin(w, call);
+  const failures = flat(section(skill('workflow-plan-the-build'), 'Failures'));
+  assert.ok(failures.includes('one that starts with `needs a change to the answer of` as "A ' +
+    'blocked answer" lists there, another one that starts with `needs` ends it as "Stops on ' +
+    'the spec"'), failures);
+  // A member answered q1 in an earlier run.
+  const answer = { option: 'CSV', by: { name: 'Sam Example' }, at: T };
+  const stored = { id: 'q1', question: 'Which format does the export write?',
+    about: { work_item: true }, context: 'The export writes one file per order list.',
+    options: [{ title: 'CSV', explanation: 'Spreadsheets open it.' },
+      { title: 'JSON', explanation: 'Programs read it.' }],
+    state: 'answered', asked: { run: 0, at: T }, answer };
+  version(w.artifacts, 'questions', 1, 'questions.json', JSON.stringify({ questions: [stored] }));
+  listVersion(path.join(w.artifacts, 'index.json'), 'questions', 1, 'run_0');
+  const cause = 'the export service of the shop writes JSON only';
+  const blocked = report(w, 'build-planner-1', 'What you read:\n- a\n\nBlocked: needs a ' +
+    `change to the answer of q1: ${cause}.\n\nblocked\n`);
+  assert.equal(call('report', 'build-planner', blocked).status, 0);
+  const points = path.join(w.artifacts, 'points.json');
+  const file = path.join(w.artifacts, 'questions.json');
+  // A run_again point alone fails: the run asks the question again.
+  fs.writeFileSync(points, JSON.stringify([{ text: 'The run could not plan the build.',
+    action: 'run_again' }]));
+  const refused = call('check', 'points', points);
+  assert.equal(refused.status, 1, refused.out);
+  assert.equal(refused.lines[0], 'Add an answer point for q1.');
+  // The reopen of q1, with the paragraphs of "A blocked answer", and the answer point pass.
+  const { answer: moved, ...rest } = stored;
+  fs.writeFileSync(file, JSON.stringify({ questions: [{ ...rest, state: 'open',
+    history: [{ ...moved, reopened: { run: 1, at: T } }],
+    context: `${stored.context}\n\n**Asked again:** The build cannot follow the earlier ` +
+      `answer: ${cause}.\n\n**Earlier answer:** CSV.\n\n**Checked:** src/export.ts writes ` +
+      'JSON only.' }] }));
+  const asked = call('check', 'questions', file);
+  assert.equal(asked.status, 0, asked.out);
+  fs.writeFileSync(points, JSON.stringify([{ text: `The build cannot follow the answer "CSV": ` +
+    `${cause}.`, action: 'answer', question: 'q1' }]));
   const answered = call('check', 'points', points);
   assert.equal(answered.status, 0, answered.out);
 });
@@ -1778,7 +1862,7 @@ test('screens --plan: step 5 runs it before the review, and a screen file ends t
     'demo criterion for a screen change: <path>`, with the path of that file. Write no file.'));
   assert.match(section(planner, 'Expected output'),
     /\nBlocked: needs a demo criterion for a screen change: <path>\n/);
-  assert.match(planner, /in one of these seven forms\./);
+  assert.match(planner, /in one of these eight forms\./);
   // The planner's report with that line passes the check of a report.
   const w = work();
   const session1 = session(w);

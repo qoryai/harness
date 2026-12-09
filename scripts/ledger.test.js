@@ -26,18 +26,11 @@ const { pluginHome } = require(path.join(MODULES,
   'core/skills/running-a-workflow/lib/plugin.cjs'));
 
 const FULL = 'Start no new step: the ledger has 100 rows, its limit. End the session with escalate.';
-const LIMIT = 'The build is at its limit of 100 build steps, so another round stops at once, and';
-const SOME = 'Pick Accept as it is, or close this work item and make a new one for the ' +
-  'criteria that are not built.';
-const PLANNED = 'Pick Accept as it is, or close this work item and make a new one for the ' +
-  'planned changes that are not built.';
-const POINT = {
-  text: `${LIMIT} every criterion is built.`,
-  action: 'run_again',
-  fix: 'Pick Accept as it is, or close this work item.',
-};
+const LIMIT = 'The build is at its limit of 100 steps, and';
+// The point of the full ledger has no fix: the buttons of the escalation are the steps.
+const POINT = { text: `${LIMIT} every criterion is built.`, action: 'run_again' };
 // The point of a full ledger with no build plan, no criteria and no deliverable row.
-const NONE = { text: `${LIMIT} no planned change is built.`, action: 'run_again', fix: PLANNED };
+const NONE = { text: `${LIMIT} no planned change is built.`, action: 'run_again' };
 const H = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 const T = '2026-11-15T10:00:00Z';
 // The longest id of a row: fix: and 40 characters.
@@ -1347,10 +1340,11 @@ test('ledger: a head with the tree of the branch cut, and no qory.branch_base, g
   // The point of the skill for this case passes the check of a point.
   const text = fs.readFileSync(path.join(MODULES,
     'software-factory/skills/workflow-plan-the-build/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
-  const point = /text is "(The run could not take [^"]+)" and its `fix` is "([^"]+)"/.exec(text);
+  const point = /point and no `fix`\. Its text is "(The Fast track change is still on [^"]+)"/
+    .exec(text);
   assert.ok(point, 'the skill has the point of a run with no commit of the branch cut');
   const points = path.join(next.artifacts, 'points.json');
-  fs.writeFileSync(points, JSON.stringify([{ text: point[1], action: 'run_again', fix: point[2] }]));
+  fs.writeFileSync(points, JSON.stringify([{ text: point[1], action: 'run_again' }]));
   const checked = next('check', 'points', points);
   assert.equal(checked.status, 0, checked.out);
 });
@@ -2501,7 +2495,7 @@ test('ledger: the point of the full ledger names the criteria that are not built
   const texts = ['The cart keeps its items after a reload. It shows a count.',
     'The `checkout` page asks for an "address"', 'Orders export as CSV.'];
   // Two of three: plural, each the first sentence with no full stop and no code mark.
-  assert.deepEqual(fullWith(texts, ['d-3']), { action: 'run_again', fix: SOME,
+  assert.deepEqual(fullWith(texts, ['d-3']), { action: 'run_again',
     text: `${LIMIT} 2 of 3 criteria are not built: "The cart keeps its items after a reload", ` +
       '"The checkout page asks for an \'address\'".' });
   // One of three: singular.
@@ -2525,8 +2519,8 @@ test('ledger: the point of the full ledger names the criteria that are not built
   const call = resumed(w);
   assert.deepEqual(begin(call, w, 'plan').lines, [FULL]);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(call.artifacts, 'points.json'), 'utf8')),
-    [{ text: `${LIMIT} 1 of 1 planned changes is not built.`, action: 'run_again', fix: PLANNED }]);
-  // With no criteria and every deliverable done, the point has the fix for all built.
+    [{ text: `${LIMIT} 1 of 1 planned changes is not built.`, action: 'run_again' }]);
+  // With no criteria and every deliverable done, the point says that all are built.
   const done = work();
   const doneLedger = fullLedger(done);
   Object.assign(doneLedger.steps[0], { id: 'deliverable:d-1', kind: 'deliverable' });
@@ -2534,8 +2528,7 @@ test('ledger: the point of the full ledger names the criteria that are not built
   const doneCall = resumed(done);
   assert.deepEqual(begin(doneCall, done, 'plan').lines, [FULL]);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(doneCall.artifacts, 'points.json'),
-    'utf8')), [{ text: `${LIMIT} every planned change is built.`, action: 'run_again',
-    fix: POINT.fix }]);
+    'utf8')), [{ text: `${LIMIT} every planned change is built.`, action: 'run_again' }]);
 });
 
 // A done revert takes back the change of each row before it, so the point counts only the

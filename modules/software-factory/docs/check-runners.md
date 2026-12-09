@@ -68,7 +68,7 @@ stops it.
 
 `step begin` and `step end done` list changed files with a `git status` that applies the
 `ignore` setting of each submodule, so they miss a change that the setting hides
-(`skills/running-a-software-workflow/lib/ledger.cjs:118-133`, `:190`, `:349`). `scope`
+(`skills/running-a-software-workflow/lib/ledger.cjs:113-128`, `:185`, `:344`). `scope`
 runs `git status` with `--ignore-submodules=none` and finds such a change
 (`skills/running-a-software-workflow/lib/git.cjs:180-183`).
 
@@ -127,7 +127,7 @@ The sessions it checks:
 - With no `inputs.json`, in another stage, or with a stack of core alone, it finds
   nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:223-233`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:228-241`).
 
 The changes that count:
 
@@ -158,7 +158,7 @@ The finding and the count:
 - Its point is `The Build session ended <n> times with changes it did not commit, so the
   suite and the review could not check them.` At the third failed end check, the run ends
   with the verdict escalate
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:555-568`).
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:556-569`).
 
 ## The verb revert-attempt
 
@@ -197,7 +197,7 @@ a prefix such as `QORY_*`, in any case
 Four verbs exit 3 before the app starts when a script types such a variable. Line 2 of the
 output is `A setup types <name>, which is a secret of this run.` for a setup, or
 `A demo script types <name>, which is a secret of this run.` for a step
-(`skills/running-a-software-workflow/lib/preflight.cjs:549-555`). Line 1 is the fix of
+(`skills/running-a-software-workflow/lib/preflight.cjs:547-553`). Line 1 is the fix of
 the verb:
 
 - `preflight`: `Remove the key from the demo scripts, then run preflight again.`
@@ -206,12 +206,12 @@ the verb:
 - `film pages`: `Remove the key from the demo scripts, then run film pages again.`
 
 `preflight` reads only the setups, and only when the build plan has a serve command
-(`skills/running-a-software-workflow/lib/preflight.cjs:482-485`). `film` and `film pages`
+(`skills/running-a-software-workflow/lib/preflight.cjs:480-483`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
 machine (`skills/running-a-software-workflow/verbs/film.cjs:630-631`, `:952-953`).
 `demo run` checks in `runScript`
-(`skills/running-a-software-workflow/verbs/demo.cjs:404-406`,
-`skills/running-a-software-workflow/lib/preflight.cjs:566-568`).
+(`skills/running-a-software-workflow/verbs/demo.cjs:403-405`,
+`skills/running-a-software-workflow/lib/preflight.cjs:564-566`).
 
 ## The size of a film
 
