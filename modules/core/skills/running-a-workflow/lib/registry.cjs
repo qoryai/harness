@@ -246,8 +246,9 @@ function skillsFolders(pluginFolder) {
 
 // changeKindsOf returns the kinds of a record of a change that the registry of pluginFolder
 // has, the kinds of core first, so that a check of a module also reads the kinds that another
-// module adds. With no plugin folder, or a registry that cannot load, it returns the kinds of
-// core and own, the kinds of the module that asks.
+// module adds. A registry that loads without the module that asks gives none of own. With no
+// plugin folder, or a registry that cannot load, it returns the kinds of core and own, the
+// kinds of the module that asks.
 function changeKindsOf(pluginFolder, own = []) {
   if (pluginFolder) {
     try {
@@ -348,7 +349,7 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
         if ([...changeRecords.DATA.kinds, ...registry.changeKinds].some((kind) =>
           kind.kind === name)) {
           throw new base.Missing(`Rename the kind ${shown} of a change in ${skill}.\nCore or ` +
-            'another skill already has a kind of that name.');
+            'a skill already has a kind of that name.');
         }
         registry.changeKinds.push(one);
       }

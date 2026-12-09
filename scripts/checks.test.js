@@ -3846,7 +3846,7 @@ test('registry: a kind of a change whose name breaks the form of qory stops the 
     const result = call({ cwd: tmp, artifacts: [root], plugin, trusted },
       ['check', 'questions', path.join(root, 'questions.json')]);
     assert.equal(result.status, 3, result.out);
-    assert.match(result.out, new RegExp(`^Rename the kind ${kinds[0].kind} of a change in notes\\.\\n  Core or another skill already has a kind of that name\\.$`, 'm'));
+    assert.match(result.out, new RegExp(`^Rename the kind ${kinds[0].kind} of a change in notes\\.\\n  Core or a skill already has a kind of that name\\.$`, 'm'));
   }
 });
 
