@@ -3602,9 +3602,11 @@ const keptCheck = (lock) => `Restore check 1 of acceptance-lock.json as acceptan
 
 // bothKept runs the check and the push of the lock doc on a new folder that make returns: the
 // check refuses it with keptCheck of lock, and the push has no finding on the kept check.
-// shortcut: the push check cannot read the causes of the run, records of the session, so it
-// lets a changed check of an unchanged criterion through (keptFiles of
-// types/acceptance-lock.cjs); lock checks the draft first.
+// The push check does not hold kept checks: it cannot read the causes of the run, which are
+// records of the session, so it lets a changed check of an unchanged criterion through
+// (keptFiles of types/acceptance-lock.cjs). qory lets only a session of
+// write-acceptance-checks push a lock (qory cmd/withheld.go:60-86), and there lock checks the
+// draft first and needs its check review.
 function bothKept(make, doc, lock) {
   exactly(check(make(), 'acceptance-lock', lockFile(doc)), keptCheck(lock));
   const pushed = push(make(), 'acceptance-lock', lockFile(doc));
