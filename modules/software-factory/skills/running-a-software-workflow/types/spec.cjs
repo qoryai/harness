@@ -48,8 +48,6 @@ module.exports = (lib) => {
   const labelOf = (text) => text.trim().replace(/\s+/g, ' ').toLowerCase();
   // A use of a reference link: [text][label], [text][] or [label] alone.
   const REFERENCE = /\[([^[\]]+)\]\[([^[\]]*)\]|\[([^[\]]+)\](?![[(:])/g;
-  // An autolink, <scheme:address>, as links() reads it.
-  const AUTOLINK = /<([a-z][a-z0-9+.-]*:[^<>\s]*)>/gi;
 
   // definitions returns the address of each reference link that list, the lines of spec.md,
   // defines outside code, by its label as labelOf writes it. The first definition counts.
@@ -102,7 +100,6 @@ module.exports = (lib) => {
         const key = labelOf(alone || ref || label);
         return defined.has(key) ? mark(defined.get(key)) : all;
       })
-      .replace(AUTOLINK, (all, addr) => mark(addr))
       .replace(ADDRESS, (addr) => mark(addr));
     const first = sentenceParts(marked)[0] || '';
     const linked = [...first.matchAll(/\u0000(\d+)\u0000/g)]

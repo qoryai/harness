@@ -1704,6 +1704,11 @@ test('spec: the background links the work item by a reference link, an autolink 
     /^Add the link to the work item to the first sentence of ## Background of spec\.md\. .* has no link\./);
   fails(checkSpec(linked(`This spec follows the proposal, version 2, \`${WORK_ITEM_URL}\`.`), specInputs()),
     /^Add the link to the work item/);
+  fails(checkSpec(linked(`This spec follows \`[the proposal, v. 2](${WORK_ITEM_URL})\`.`),
+    specInputs()), /^Add the link to the work item/);
+  // A definition in a code block defines no link.
+  fails(checkSpec(linked('This spec follows [the proposal, v. 2][wi].\n\n```\n' +
+    `[wi]: ${WORK_ITEM_URL}\n\`\`\``), specInputs()), /^Add the link to the work item/);
   // A bare address in the second sentence is no link of the first.
   fails(checkSpec(linked(`This spec follows the proposal, v. 2. It is at ${WORK_ITEM_URL}.`), specInputs()),
     /^Add the link to the work item/);
