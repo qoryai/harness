@@ -35,7 +35,7 @@ module.exports = (lib) => {
 
   // The point of the 101st row: its text names the criteria that are not built, and its fix
   // is the step for the person.
-  const LIMIT = 'The build is at its limit of 100 build steps, so another round stops at once, and';
+  const LIMIT = 'The build is at its limit of 100 build steps, and';
   const FIX_SOME = 'Pick Accept as it is, or close this work item and make a new one for the ' +
     'criteria that are not built.';
   const FIX_PLANNED = 'Pick Accept as it is, or close this work item and make a new one for the ' +

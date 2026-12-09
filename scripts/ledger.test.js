@@ -26,7 +26,7 @@ const { pluginHome } = require(path.join(MODULES,
   'core/skills/running-a-workflow/lib/plugin.cjs'));
 
 const FULL = 'Start no new step: the ledger has 100 rows, its limit. End the session with escalate.';
-const LIMIT = 'The build is at its limit of 100 build steps, so another round stops at once, and';
+const LIMIT = 'The build is at its limit of 100 build steps, and';
 const SOME = 'Pick Accept as it is, or close this work item and make a new one for the ' +
   'criteria that are not built.';
 const PLANNED = 'Pick Accept as it is, or close this work item and make a new one for the ' +

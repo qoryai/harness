@@ -92,7 +92,7 @@ module.exports = (lib) => {
       line: `Add an answer point for ${item}.\n${name} has a Blocked: line for it, and the ` +
         'session has no points.json.',
       point: 'The run stopped on a criterion that cannot be met as approved and asked no ' +
-        'question about it, and another round asks it.',
+        'question about it.',
     }));
   }
 
