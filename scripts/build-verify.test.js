@@ -875,11 +875,11 @@ test('Verify runs its three workflows in one run, on outputs of the stages befor
   const { Explore, Shape, Build, Verify } = stagesOf(fs.readFileSync(PROCESS, 'utf8'));
   const text = [
     'Agents record each demo scenario as a demo video or pictures on the approved commit.',
-    'They run the acceptance checks from Build, which only a member can change. Then they',
-    'mark each acceptance criterion Met or Not met. If a criterion is not met, or a demo',
-    'fails in the app\'s setup, the work item returns to Build, at most 2 times for each',
-    'reason. The stage changes no code. It ends with the verification and the recorded',
-    'demos. On the Fast track, no agent runs here: you check and approve the change.'].map((line) => `        ${line}\n`).join('');
+    'They run the acceptance checks from Build. Then they mark each acceptance criterion',
+    'Met or Not met. If a criterion is not met, or a demo fails in the app\'s setup, the',
+    'work item returns to Build, at most 2 times for each reason. The stage changes no',
+    'code. It ends with the verification and the recorded demos. On the Fast track, no',
+    'agent runs here: you check and approve the change.'].map((line) => `        ${line}\n`).join('');
   // A save in Qory Apiary fails for a description of more than 500 characters.
   assert.ok(text.replace(/\s+/g, ' ').trim().length <= 500);
   const item = (required) => (type) => `        - type: ${type}\n          required: ${required}\n`;
@@ -3255,15 +3255,13 @@ test('build-report: the sections of the standard track, or of the fast track', (
   passes(push(fixture(), 'build-report', ['build-report.md', REPORT_FULL]), 'build-report');
   passes(push(fixture(), 'build-report', ['build-report.md', REPORT_SHORT]), 'build-report');
   // A report of the fast track that went to a member: a title, no opening, and ## Escalation
-  // with the line of what a member can pick, the line that the run sent no change and the reason.
+  // with the text of the point, the line that the run sent no change and the reason. No line
+  // lists what a member can pick: the buttons of the escalation are the steps.
   const TITLE = '# Build report: not a Fast track change';
-  const CHOOSE = 'Choose one: **Switch to Standard** to start Shape or **Close** to end the ' +
-    'work item, under Build; or **Run another round**, under the note, to make the change on ' +
-    'the Fast track again.';
   const WHY = '### Why the change is not for the Fast track';
   const ESCALATED = [`${TITLE}\n`, ...[CHECKS, 'Not run', 'Left out'].map(section),
-    `## Escalation\n\n${CHOOSE}\nThe change touches billing, which is on the list of ` +
-    `sensitive areas.\nThe run sent no change to the destination for review.\n\n${WHY}\n\n` +
+    '## Escalation\n\nThe change touches billing, a sensitive area.\nThe run sent no change ' +
+    `to the destination for review.\n\n${WHY}\n\n` +
     '- "src/billing/total.js" is in the sensitive area "billing".\n'].join('\n');
   const sent = (md) => check(fixture(), 'build-report', ['build-report.md', md]);
   passes(sent(ESCALATED), 'build-report');
@@ -3278,9 +3276,6 @@ test('build-report: the sections of the standard track, or of the fast track', (
   lacks(`${REPORT_SHORT}\n${section('Escalation')}`, `Its first line is not ${TITLE}`);
   lacks(ESCALATED.replace(TITLE, '# Build report: Fast track'),
     `Its first line is not ${TITLE}`);
-  // The line names each other track of process.yaml: another name is not that line.
-  lacks(ESCALATED.replace('Switch to Standard', 'Switch to Full'), 'The first line of ' +
-    '## Escalation does not list what a member can pick, with each other track of process.yaml.');
   lacks(ESCALATED.replace('The run sent no change to the destination for review.\n', ''),
     '## Escalation has no line that starts with The run sent no change to the destination ' +
     'for review.');

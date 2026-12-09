@@ -250,8 +250,7 @@ module.exports = (lib) => {
       return 0;
     }
     if (!hasSkill(io)) {
-      io.print(['Add a module that writes demo scripts, such as browser-screens, then run ' +
-        'another round.\n' +
+      io.print(['Add a module that writes demo scripts, such as browser-screens.\n' +
         `The approved demo scenarios, version ${number}, have ` +
         `${plural(live.length, 'scenario')}, and no module of the composed harness ships the ` +
         `skill ${SKILL}.`], 'Wrote no demo script.');
@@ -344,7 +343,7 @@ module.exports = (lib) => {
     const rows = stepRows(scenario);
     const evidence = evidenceOf(scenario);
     if (!rows || !rows.length || !evidence) {
-      io.print([`Fix the scenario ${id} in the demo scenarios, then run another round.\n` +
+      io.print([`Fix the scenario ${id} in the demo scenarios.\n` +
         `${id} has ${rows && rows.length ? 'no Evidence line' : 'no table of steps'} that ` +
         'demo write can read.'], 'Wrote no demo script.');
       return 1;
@@ -374,7 +373,7 @@ module.exports = (lib) => {
       const text = found.filter((one) => !inActionsFile(one));
       const findings = found.filter(inActionsFile).map((one) => inActions(one, id, shown));
       if (text.length) {
-        findings.unshift(`Fix the scenario ${id} in the demo scenarios, then run another round.\n` +
+        findings.unshift(`Fix the scenario ${id} in the demo scenarios.\n` +
           text.map((one) => `  ${one.split('\n')[0]}`).join('\n'));
       }
       io.print(findings, 'Wrote no demo script.');

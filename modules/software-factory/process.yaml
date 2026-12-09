@@ -131,11 +131,11 @@ process:
       name: Verify
       description: >-
         Agents record each demo scenario as a demo video or pictures on the approved commit.
-        They run the acceptance checks from Build, which only a member can change. Then they
-        mark each acceptance criterion Met or Not met. If a criterion is not met, or a demo
-        fails in the app's setup, the work item returns to Build, at most 2 times for each
-        reason. The stage changes no code. It ends with the verification and the recorded
-        demos. On the Fast track, no agent runs here: you check and approve the change.
+        They run the acceptance checks from Build. Then they mark each acceptance criterion
+        Met or Not met. If a criterion is not met, or a demo fails in the app's setup, the
+        work item returns to Build, at most 2 times for each reason. The stage changes no
+        code. It ends with the verification and the recorded demos. On the Fast track, no
+        agent runs here: you check and approve the change.
       shared_run: true
       inputs:
         - type: pull-request

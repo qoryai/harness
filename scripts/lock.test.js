@@ -163,7 +163,7 @@ function listed(root, type, number, fields = {}) {
       writer: { kind: 'run', run_id: 'run_7c3k1' }, cancelled: false, stage_id: artifact.stage_id,
       note: null, at: LOCKED, files: [], approvals: [], ...fields });
     artifact.newest_version = number;
-    // A member approves each lock that a person or a run stores, unless a cancelled run wrote it.
+    // Each lock that a person or a run stores is approved, unless a cancelled run wrote it.
     if (type === 'acceptance-lock' && fields.cancelled !== true) {
       artifact.approved_version = `av_${type}${number}`;
     }
@@ -1044,7 +1044,7 @@ test('lock --verify in Verify reads the lock version that source.json names', ()
     'lock --verify was given version 2.');
   const unapproved = verify(root, work, ['--version', '1'], qory);
   exitsWith(unapproved, 3);
-  assert.equal(unapproved.lines[0], 'Ask a member to approve acceptance-lock version 2.');
+  assert.equal(unapproved.lines[0], 'Pass --version 2 once acceptance-lock version 2 is approved.');
   // The two lines that Verify step 4 reads when qory ran version 2, newer than the approved
   // version 1.
   const approve = (number) => indexed(root, (index) => {
@@ -1055,8 +1055,8 @@ test('lock --verify in Verify reads the lock version that source.json names', ()
   source(2);
   const newer = verify(root, work, ['--version', '2'], qory);
   exitsWith(newer, 3);
-  assert.deepEqual(newer.lines.slice(0, 2), ['Pass --version the acceptance-lock version that ' +
-    'a member approved.', '  Version 1 is the approved one, not 2.']);
+  assert.deepEqual(newer.lines.slice(0, 2), ['Pass --version the approved acceptance-lock ' +
+    'version.', '  Version 1 is the approved one, not 2.']);
   approve(2);
   // qory may list no build plan in the index.json of Verify: the manifest is taken as written.
   source(2);
@@ -1298,7 +1298,7 @@ test('lock replaces a /criteria/sha256 that the draft has with the hashes of the
   assert.deepEqual(readJson(result.file).criteria.sha256, LOCK.criteria.sha256);
 });
 
-const PASS_VERSION = 'Pass --version the acceptance-lock version that a member approved.';
+const PASS_VERSION = 'Pass --version the approved acceptance-lock version.';
 const NO_REPOSITORY = 'Run lock from the repository\'s top folder: the working folder is in no ' +
   'repository.';
 const TOP_LINE = 'Run lock from the repository\'s top folder: the working folder is not that ' +
@@ -3405,7 +3405,7 @@ test('lock --verify refuses a --version older than the newest lock that counts',
   const result = verify(root, working(), ['--version', '1']);
   assert.equal(result.status, 3, result.out);
   assert.deepEqual(result.lines.slice(0, 2),
-    ['Ask a member to approve acceptance-lock version 2.', '  Version 1 is older.']);
+    ['Pass --version 2 once acceptance-lock version 2 is approved.', '  Version 1 is older.']);
   exitsWith(verify(root, working(), ['--version', '2']), 0);
 });
 

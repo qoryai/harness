@@ -1339,7 +1339,7 @@ test('matrix: it refuses a lock version that is not the approved one', () => {
   const other = call(wk, ['matrix', '--version', '2']);
   assert.equal(other.status, 3, other.out + other.err);
   assert.deepEqual(other.lines.slice(0, 2), [
-    'Pass --version the acceptance-lock version that a member approved.',
+    'Pass --version the approved acceptance-lock version.',
     '  Version 1 is the approved one, not 2.']);
   assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
   const served = JSON.parse(fs.readFileSync(path.join(wk.server, 'index.json'), 'utf8'));
@@ -1438,8 +1438,8 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
   // Step results with no lock version end the run here, before run locked.
   assert.ok(oneLine(steps).includes('When the file cannot be read, or when its `version` is ' +
     'no whole number from 1, end as "Failures"'));
-  assert.ok(oneLine(steps).includes('it checks the SHA-256 of version `<V>`, and that a member ' +
-    'approved it.'));
+  assert.ok(oneLine(steps).includes('it checks the SHA-256 of version `<V>`, and that it is the ' +
+    'approved version.'));
   // No run id, no step results: nothing starts. The session is no review session.
   assert.ok(oneLine(steps).includes('printed no `run.id`, or the input file has no ' +
     '`qory.step_results` or no `qory.start_artifacts`, start nothing and end as "Failures" ' +
@@ -1465,15 +1465,17 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
   assert.ok(!flat.includes('runs the locked checks on the checkout'));
   for (const text of ['"The work item has no acceptance lock, so the change was not verified."',
     '"Lock the acceptance checks in Build and approve the lock, then run Verify again."',
-    '"No member approved an acceptance lock, so the change was not verified."',
+    '"No acceptance lock is approved, so the change was not verified."',
     '"Approve the acceptance lock, then run Verify again."',
-    '"A member approved acceptance lock version <N>, but version <M> is newer, so the change ' +
-      'was not verified."',
+    '"Acceptance lock version <M> is newer than the approved version <N>, so the change was ' +
+      'not verified."',
     '"Approve acceptance lock version <M>, then run Verify again."',
-    'With 3 and the first line "Ask a member to approve acceptance-lock version <M>.", ' +
-      'where `<M>` is not `<N>`, or with 3 and the first two lines "Pass --version the ' +
-      'acceptance-lock version that a member approved." and "Version <N> is the approved ' +
-      'one, not <M>.", a newer lock version that no member approved exists.',
+    'With 3 and the first line "Pass --version <M> once acceptance-lock version <M> is ' +
+      'approved.", where `<M>` is not `<N>`, or with 3 and the first two lines "Pass ' +
+      '--version the approved acceptance-lock version." and "Version <N> is the approved ' +
+      'one, not <M>.", a newer lock version that is not approved exists.',
+    'With "Pass --version <N> once acceptance-lock version <N> is approved.", qory ran a ' +
+      'version older than the approved one.',
     'With 2, 4, or 3 with other lines, end as "Failures" lists for the checks script.']) {
     assert.ok(flat.includes(text), text);
   }

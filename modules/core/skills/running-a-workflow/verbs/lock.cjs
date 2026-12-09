@@ -397,11 +397,11 @@ function lockFile(io, def, draft) {
 // Qory Apiary, "GET artifacts") sets `cancelled` to true on each version that a cancelled run
 // wrote. A number that index.json does not list, that a cancelled run wrote, or that is older
 // than the newest version that counts exits 3: an older lock is a lock that a newer one
-// replaced, so a member approves the newer one first. readLock refuses, with approvedOnly, a
+// replaced, so the newer one is approved first. readLock refuses, with approvedOnly, a
 // number that is not the version that approved_version of the lock is set to. A withdrawn
-// lock exits 3 with the line for a member, with or without number: a lock protects checks that
-// a person approved, so a withdrawal never reads as no lock, and an agent that withdraws it
-// verifies nothing.
+// lock exits 3 with the line for a member, with or without number: a lock protects approved
+// checks, so a withdrawal never reads as no lock, and an agent that withdraws it verifies
+// nothing.
 function counted(context, def, number) {
   notWithdrawn(context, def);
   const artifact = context.index.artifacts.find((one) => one.type === def.type &&
@@ -411,9 +411,9 @@ function counted(context, def, number) {
   const newest = live.length ? live.reduce((a, b) => (b.number > a.number ? b : a)) : null;
   if (number === null) return newest;
   const chosen = versions.find((one) => one.number === number);
-  // --version is the version that a member approved; the line never sends the verify to a
-  // version that no member approved.
-  const instead = `Pass --version the ${def.type} version that a member approved.`;
+  // --version is the approved version; the line never sends the verify to a version that is
+  // not approved.
+  const instead = `Pass --version the approved ${def.type} version.`;
   if (!chosen) {
     throw new Missing(instead, [`index.json lists no version ${number}.`]);
   }
@@ -422,8 +422,8 @@ function counted(context, def, number) {
       'nothing.']);
   }
   if (chosen.number < newest.number) {
-    throw new Missing(`Ask a member to approve ${def.type} version ${newest.number}.\nVersion ` +
-      `${number} is older.`);
+    throw new Missing(`Pass --version ${newest.number} once ${def.type} version ` +
+      `${newest.number} is approved.\nVersion ${number} is older.`);
   }
   return chosen;
 }
@@ -444,7 +444,7 @@ function approvedOnly(context, def, number) {
     (one.name || 'main') === 'main');
   const approved = artifact && artifact.approved_version !== null
     ? artifact.versions.find((one) => one.id === artifact.approved_version) : null;
-  const instead = `Pass --version the ${def.type} version that a member approved.`;
+  const instead = `Pass --version the approved ${def.type} version.`;
   if (!approved || approved.cancelled === true || approved.withdrawn === true) {
     throw new Missing(instead, [`${def.type} has no approved version.`]);
   }
@@ -481,9 +481,9 @@ function repulled(context, def, chosen, id) {
 // sha256Of returns the SHA-256 of bytes in lower-case hexadecimal digits.
 const sha256Of = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 
-// gate exits 3, as readLock does, when number is no version of def that counts and that a
-// member approved, as the index.json of a pull in a run, or of the artifact folder outside a
-// run, lists it.
+// gate exits 3, as readLock does, when number is no version of def that counts and is
+// approved, as the index.json of a pull in a run, or of the artifact folder outside a run,
+// lists it.
 function gate(io, def, number, verb) {
   const context = indexOf(io, def, verb);
   counted(context, def, number);

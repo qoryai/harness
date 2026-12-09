@@ -1582,10 +1582,9 @@ test('a check judged wrong 2 times goes to a member, with the check, criterion a
   assert.deepEqual(question.about, { type: 'acceptance-criteria', name: 'main', item: 'ac-2' });
   assert.equal(question.context, 'The locked check `tests/header.check.cjs` of AC-2, "The export ' +
     'starts with a header line" must fail before the build changes code, and in two runs it did ' +
-    'not fail with a failed test. The first run: it passed. The second run: it passed. ' +
-    'Build does not start until you pick.');
+    'not fail with a failed test. The first run: it passed. The second run: it passed.');
   assert.equal(question.options[0].title, 'Write the change of this criterion in a request ' +
-    'for changes, so that the next round writes a new check for it.');
+    'for changes.');
   assert.equal(question.options[1].title,
     'Keep the locked check, and let the build go on with it.');
   // The question passes the questions check, and its point the points check.
@@ -2151,8 +2150,7 @@ test('preflight: an app that does not start ends the session, and a draft counts
   const points = path.join(w.artifacts, 'points.json');
   const [point] = JSON.parse(fs.readFileSync(points, 'utf8'));
   assert.equal(point.action, 'run_again');
-  assert.equal(point.fix, `Make ${command} start the app in the dev container, then run ` +
-    'another round.');
+  assert.equal(point.fix, `Make ${command} start the app in the dev container.`);
   assert.equal(call('check', 'points', points).status, 0);
   // With no demo script, the preflight of a plan that starts the app exits 3.
   const bare = work({ plan });
@@ -2168,6 +2166,31 @@ test('preflight: an app that does not start ends the session, and a draft counts
   const drafted = session(draft, { preflight: { browsers: [process.execPath], startMs: 5000 } });
   assert.equal(drafted('preflight', '--inputs', draft.inputs).lines[0],
     'End the session with points.json: the app did not start in the dev container.');
+});
+
+// ---- A member's answer that the check writer cannot follow (blocked answer) ---------------
+
+test('blocked answer: a Blocked: line of acceptance-check-writer on an answer ends the run as ' +
+  '"A blocked answer" lists', () => {
+  const w = work();
+  const call = session(w);
+  begin(w, call);
+  const failures = section(WORKFLOW, 'Failures').replace(/\s+/g, ' ');
+  assert.ok(failures.includes('one that starts with `needs a change to the answer of` as "A ' +
+    'blocked answer" lists there, another one that starts with `needs` ends it as "Stops on ' +
+    'the spec"'), failures);
+  const writer = agent('acceptance-check-writer');
+  assert.ok(writer.replace(/\s+/g, ' ').includes('If a check cannot follow a member\'s ' +
+    'answer in the newest questions, report `Blocked: needs a change to the answer of ' +
+    '<question id>: <the change>`'));
+  assert.ok(writer.includes('\nBlocked: needs a change to the answer of <question id>: <the ' +
+    'change>\n'));
+  assert.ok(writer.replace(/\s+/g, ' ').includes('in one of these eight forms'));
+  const blocked = report(w, 'acceptance-check-writer-1', 'What you read:\n- a\n\nFiles:\n' +
+    '- none\n\nBlocked: needs a change to the answer of q2: the test runner of the repository ' +
+    'cannot start the app.\n\nblocked\n');
+  const reported = call('report', 'acceptance-check-writer', blocked);
+  assert.equal(reported.status, 0, reported.out);
 });
 
 // ---- The question about a criterion that cannot be met (blocked-criterion) -----------------
@@ -2201,7 +2224,7 @@ test('blocked-criterion: a Blocked: line of acceptance-check-writer on a criteri
       'The files of the plan, and the command of the suite, which exits with 0.',
     options: [
       { title: `Change ${quoted}`, proposal: 'The criterion with a state that the code has.',
-        explanation: 'The criterion reads as the proposed wording, and Build meets it.' },
+        explanation: 'The criterion reads as proposed, with a new check.' },
       { title: 'Make it met another way', explanation: 'Write in the note how.' },
       { title: `Withdraw ${quoted}`,
         explanation: `${quoted}, stays in the criteria, marked withdrawn by you.` },

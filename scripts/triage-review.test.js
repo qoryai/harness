@@ -805,7 +805,7 @@ test('with no acceptance criteria, as on the fast track, feedback points prints 
 // fix within the kind of ## Track, a question, and a change of what the product does. The
 // triager sorts the first two into a fix and a question, and the third into a point outside
 // the fast track: the run pushes the feedback and the question, then ends with one run_again
-// point and its fix to Switch to Standard.
+// point with no fix: the buttons of the escalation are the steps.
 test('fast track: a fix note and a question note pass, and a behaviour note ends the run after the push', () => {
   const fast = { 'acceptance-criteria': [] };
   const FIX_NOTE = note('gd_1', 'request_changes', 'Write Okay on the button, not OK.');
@@ -842,10 +842,9 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   const all = { sources: [...data.sources, sourceOf('gd_3', 'note', BEHAVIOUR_NOTE.note)],
     points: [...data.points, behaviour] };
   passes(check(all, { notes, types: fast, questions: [question] }));
-  // The reply to the point outside says what happens to it: the Fast track does not build it,
-  // and Switch to Standard, on the point that ends the run, does.
+  // The reply to the point outside says what happens to it: the Fast track does not build it.
   const replyTo = (one) => (one.sort === 'outside' ? 'The Fast track does not build this ' +
-    'request. Pick Switch to Standard to build it on the Standard track.' : 'The run builds it.');
+    'request.' : 'The run builds it.');
   passes(push({ ...all, points: all.points.map((one) => ({ ...one, reply: replyTo(one) })) },
     { notes, types: fast }));
   assert.equal(sourcesIn(open(store({ ...fast, feedback: [{ data: all }] }), notes)).length, 0);
@@ -855,10 +854,8 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   const found = [];
   pointCheck({ did() {}, find: (line) => found.push(line) }, {
     text: 'The feedback "Make the button send the order twice" is not a text that the product ' +
-      'shows: the button would then send each order twice.', action: 'run_again',
-    fix: 'Pick Switch to Standard to build this change on the Standard track, because the ' +
-      'Fast track is only for a text that the product shows.' }, 1, new Set(), new Set(),
-  pointRules(registry.loadRegistry(path.join(MODULES, 'core'))));
+      'shows: the button would then send each order twice.', action: 'run_again' }, 1,
+  new Set(), new Set(), pointRules(registry.loadRegistry(path.join(MODULES, 'core'))));
   assert.deepEqual(found, []);
   // No point is a criterion change, and a question is about a point, not a criterion.
   fails(check(CASE, { types: fast }),
@@ -886,11 +883,12 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
     '`running-a-workflow` lists with one `run_again` point.', 'and a point with the sort ' +
     '`outside` for the change outside the fast track. No step builds an `outside` point: the ' +
     'build report of the fast track lists it as not built.', 'For each new point with the ' +
-    'sort `outside`, also give it the line "<id>: the Fast track does not build this request. ' +
-    'Switch to Standard, on the point that ends this run, builds it on the Standard track."']) {
+    'sort `outside`, also give it the line "<id>: the Fast track does not build this ' +
+    'request." It adds the `reply` of each new point.']) {
     assert.ok(flat(WORKFLOW).includes(phrase), phrase);
   }
-  assert.equal(flat(WORKFLOW).split('Pick Switch to Standard').length, 2);
+  // No text of the skill names a button: the buttons of the escalation are the steps.
+  assert.doesNotMatch(flat(WORKFLOW), /Switch to Standard|Pick Switch/);
   // The triager judges against the one kind of ## Track of the approved proposal, as prove
   // does, and the skills take the kinds as data: neither lists a kind of short-path.json.
   assert.ok(fastPart.includes('read the first line of `## Track` of the approved proposal, ' +
@@ -2006,11 +2004,9 @@ test('each text that the skill ends with passes the check of the text of a point
       'one clause>.'],
     ['The feedback "<words>" changes the approved criteria, so a member decides it.'],
     ['The feedback "<words>" changes the approved demo scenarios, so a member decides it.'],
-    ['The feedback "<words>" is not <kind>: <reason>.', 'Pick Switch to Standard to build this ' +
-      'change on the Standard track, because the Fast track is only for <kind>.'],
-    ['The run could not write the change to AC-2, "<first sentence>", that you asked for.',
-      'Run Build again.'],
-    ['The run could not write the change to the <words> that you asked for.', 'Run Build again.'],
+    ['The feedback "<words>" is not <kind>: <reason>.'],
+    ['The run could not write the change to AC-2, "<first sentence>", that you asked for.'],
+    ['The run could not write the change to the <words> that you asked for.'],
     ['The new criterion that the answer adds has an id that the acceptance criteria already ' +
       'use, so the run added no criterion.'],
   ];
@@ -2023,6 +2019,8 @@ test('each text that the skill ends with passes the check of the text of a point
       action: 'run_again', ...(fix ? { fix: fill(fix) } : {}) }, 1, new Set(), new Set(), rules);
     assert.deepEqual(found, [], text);
   }
+  // No point tells the member to run Build or another round: the buttons are the steps.
+  assert.doesNotMatch(flat(WORKFLOW), /Run Build again|run another round/i);
   for (const line of ['The run sorted the feedback: <k> to fix in Build.',
     'The run found no new feedback, so it changed nothing.']) {
     assert.ok(flat(WORKFLOW).includes(line), line);

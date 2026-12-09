@@ -10,7 +10,7 @@ commit `b49421da`.
 ## A script written from the approved version
 
 `demo write` records in the script, as `source.sha256`, the SHA-256 of the scenarios file
-that it read (`skills/running-a-software-workflow/verbs/demo.cjs:58-66`, `:363`). In a
+that it read (`skills/running-a-software-workflow/verbs/demo.cjs:58-66`, `:362`). In a
 push, when the approved version is not the newest and `source.sha256` matches the approved
 version in `index.json`, the check compares the script with no scenario
 (`skills/running-a-software-workflow/types/demo-script.cjs:26-33`). It still checks, in

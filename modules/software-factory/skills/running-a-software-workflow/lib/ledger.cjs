@@ -33,14 +33,9 @@ module.exports = (lib) => {
   const SHA256 = new RegExp(DEFS.sha256.pattern);
   const COMMIT = new RegExp(DEFS.commit.pattern);
 
-  // The point of the 101st row: its text names the criteria that are not built, and its fix
-  // is the step for the person.
-  const LIMIT = 'The build is at its limit of 100 build steps, so another round stops at once, and';
-  const FIX_SOME = 'Pick Accept as it is, or close this work item and make a new one for the ' +
-    'criteria that are not built.';
-  const FIX_PLANNED = 'Pick Accept as it is, or close this work item and make a new one for the ' +
-    'planned changes that are not built.';
-  const FIX_ALL = 'Pick Accept as it is, or close this work item.';
+  // The point of the 101st row: its text names the criteria that are not built. It has no fix:
+  // the buttons of the escalation are the steps for the person.
+  const LIMIT = 'The build is at its limit of 100 steps, so another round stops at once, and';
   // The longest text of a point, as
   // running-a-workflow (SKILL.md:259: "one line of 1 to 500 characters") lists.
   const POINT_TEXT = 500;
@@ -456,11 +451,11 @@ module.exports = (lib) => {
 
   // point returns the point of the 101st row. A criterion is not built when a deliverable of
   // the build plan that lists it has no done row at its highest pass, or when none lists it.
-  // With no build plan or no criteria, the text and the fix count the deliverables of the
-  // ledger, the planned changes, instead, since no criterion was read. Only the rows after the
-  // newest revert that counts, as standing of lib/feedback.cjs reads them, count: the revert
-  // took back the change of each row before it. io is what pin returns, and planned reads the
-  // build plan with it.
+  // With no build plan or no criteria, the text counts the deliverables of the ledger, the
+  // planned changes, instead, since no criterion was read. Only the rows after the newest
+  // revert that counts, as standing of lib/feedback.cjs reads them, count: the revert took back
+  // the change of each row before it. io is what pin returns, and planned reads the build plan
+  // with it.
   function point(io, { ledger, root }) {
     let at = null;
     try {
@@ -495,22 +490,20 @@ module.exports = (lib) => {
         return !rows.length || rows.some((row) => !built(row.id));
       });
       return open.length
-        ? { text: listText(open, live.length), action: 'run_again', fix: FIX_SOME }
-        : { text: `${LIMIT} every criterion is built.`, action: 'run_again', fix: FIX_ALL };
+        ? { text: listText(open, live.length), action: 'run_again' }
+        : { text: `${LIMIT} every criterion is built.`, action: 'run_again' };
     }
     const ids = [...new Set(rows.filter((row) => row.kind === 'deliverable')
       .map((row) => row.id))];
     const open = ids.filter((id) => top(id).state !== 'done').length;
     if (!ids.length) {
-      return { text: `${LIMIT} no planned change is built.`, action: 'run_again',
-        fix: FIX_PLANNED };
+      return { text: `${LIMIT} no planned change is built.`, action: 'run_again' };
     }
     if (!open) {
-      return { text: `${LIMIT} every planned change is built.`, action: 'run_again',
-        fix: FIX_ALL };
+      return { text: `${LIMIT} every planned change is built.`, action: 'run_again' };
     }
     return { text: `${LIMIT} ${open} of ${ids.length} planned changes ` +
-      `${open === 1 ? 'is' : 'are'} not built.`, action: 'run_again', fix: FIX_PLANNED };
+      `${open === 1 ? 'is' : 'are'} not built.`, action: 'run_again' };
   }
 
   return {

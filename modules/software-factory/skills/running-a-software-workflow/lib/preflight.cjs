@@ -54,24 +54,23 @@ const signInMs = (actions, actionMs, signedInMs) => PAGE_MS + signedInMs +
 const TEXTS = {
   browser: () => ({
     text: 'The dev container has no browser, so the run could not open the app.',
-    fix: 'Add a browser to .devcontainer/devcontainer.json, then run another round.',
+    fix: 'Add a browser to .devcontainer/devcontainer.json.',
   }),
   app: (command) => ({
     text: 'The app did not start in the dev container, so the run could not check the app.',
-    fix: `Make ${command} start the app in the dev container, then run another round.`,
+    fix: `Make ${command} start the app in the dev container.`,
   }),
   signIn: (names) => ({
     text: 'The run could not sign in to the app: the workspace has no AGENT_ variable with a ' +
       `value for ${names}.`,
     fix: 'Ask an owner or admin of your organisation to add each sign-in variable with the ' +
-      'prefix AGENT_ in Workspace settings > Secrets and variables > Variables, then run ' +
-      'another round.',
+      'prefix AGENT_ in Workspace settings > Secrets and variables > Variables.',
   }),
   // A sign-in that fails with every variable set: a change to the app or its data repairs it.
   signInSetup: (names) => ({
     text: `The sign-in of the app failed with the values of ${names} set in the workspace's ` +
       'variables.',
-    fix: 'Make the sign-in of the app work with the variables set, then run another round.',
+    fix: 'Make the sign-in of the app work with the variables set.',
   }),
   // origin is NEW_WINDOW for a new window that sent no request to another origin.
   outside: ({ address, origin }) => ({
@@ -79,8 +78,7 @@ const TEXTS = {
       'and the run closed it: a run uses one window.'
       : `The sign-in of the app at ${address} opens ${origin}, and the run may open only the ` +
       'app\'s pages.',
-    fix: `Make the app's sign-in work in the dev container without leaving ${address}, then ` +
-      'run another round.',
+    fix: `Make the app's sign-in work in the dev container without leaving ${address}.`,
   }),
 };
 // The first line of the finding of each part: the step for the session, within 100

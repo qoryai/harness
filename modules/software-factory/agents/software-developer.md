@@ -118,6 +118,10 @@ write `Pages: none`.
   `Blocked: needs a change to criterion <ac-N>: <the change>`, with the id of the criterion
   in lower case, such as `ac-3`, and the change that it needs. Only a member changes the
   criterion.
+- If the step cannot follow a member's answer in the newest questions, change no file, and
+  report `Blocked: needs a change to the answer of <question id>: <the change>`, with the id
+  of the question, such as `q4`. `<the change>` is the fact that stops the work, such as "the
+  export service writes JSON only". Only a member changes the answer.
 - In a step `fix:<id>`, if the finding to fix is a screen change that the acceptance
   criteria plan no demo for, change no file, and report
   `Blocked: needs a demo criterion for a screen change: <path>`, with the `file` of the
@@ -151,6 +155,7 @@ Reply: <fixed or disputed>: <what changed, or why the finding is not true>
 Pages: <none, or the address path of each page that shows the change, at most 3>
 
 Blocked: needs a change to criterion <ac-N>: <the change>
+Blocked: needs a change to the answer of <question id>: <the change>
 Blocked: needs a change to the build plan: <the change>
 Blocked: needs a demo criterion for a screen change: <path>
 Blocked: the note asks for more than the Fast track: <what the note asks for>

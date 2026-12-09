@@ -57,7 +57,7 @@ nothing. In a stage with `shared_run: true`, each session counts from its start.
 
 With no such feedback, Qory Apiary passes over the loop and counts no round.
 `triage-review` records `passed` and the sequence goes on
-(`skills/workflow-triage-review/SKILL.md:59`, `:108`), or it ends with `escalate` and its
+(`skills/workflow-triage-review/SKILL.md:59`, `:106`), or it ends with `escalate` and its
 points, as "Failures" of `running-a-workflow` lists
 (`skills/workflow-triage-review/SKILL.md:12`).
 The session records no `changes-requested`: in a loop of 1 round, that verdict or a run
@@ -96,7 +96,7 @@ the work item has `demo-scenarios`, then `verify-a-ticket`, then `review-verific
 `{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:161`, `:166`). When either
 entry ends `changes-requested`, Qory Apiary returns the work item to Build, at its first
 entry. `capture-demos` ends so after a setup fault
-(`skills/workflow-capture-demos/SKILL.md:202`). Qory Apiary counts the returns of each
+(`skills/workflow-capture-demos/SKILL.md:201`). Qory Apiary counts the returns of each
 entry apart, so each returns the work item at most 2 times. At the third
 `changes-requested` of the same entry, the stage escalates with the cause `return_limit`.
 
@@ -112,7 +112,7 @@ then runs `triage-review`, which sorts the note into points of feedback, and the
 small change from round 1. `make-a-small-change` reads the open points with `feedback
 points`, and builds each as a step `fix:p<N>` of the build ledger, which closes the point
 until a later revert of a switch to Standard takes the change back
-(`skills/workflow-make-a-small-change/SKILL.md:60-74`, `:145-158`). With the change built
+(`skills/workflow-make-a-small-change/SKILL.md:60-74`, `:148-161`). With the change built
 and no open point or finding, such as after a note that sorts into no point, the session
 starts no agent. It pushes nothing, unless the newest feedback has a request outside the
 fast track that the newest build report lacks: then it pushes the build report with that
@@ -149,7 +149,7 @@ is `{track: fast-track}`.
 - If a work item on the fast track has demo scenarios, `capture-demos` runs and films each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate
-  (`skills/workflow-capture-demos/SKILL.md:51-63`, `:247-248`).
+  (`skills/workflow-capture-demos/SKILL.md:51-63`, `:244-245`).
 
 ## Gates and approvals
 

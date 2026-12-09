@@ -417,8 +417,9 @@ function end(io, folder) {
   // judges: false, which records no other verdict. With QORY_SESSION, end pulls the verdict
   // again after it, with the run's id of the first lookup, and saves end.json with failed, so
   // that seen has that version too. So one end call runs at most one work-item show and two
-  // pulls, besides the verdict, within the time of the end hook. When the first lookup found
-  // no id, end pulls nothing after the verdict.
+  // pulls of 20 s each, besides the verdict, and the check of points.json at most one pull of
+  // 5 s that a rule of a module runs, such as a pull of the questions, within the time of the
+  // end hook. When the first lookup found no id, end pulls nothing after the verdict.
   const sent = (failed) => {
     const line = verdict(io, points);
     if (session !== null) {

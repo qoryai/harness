@@ -218,11 +218,10 @@ criteria, written in a request for changes, opens a new lock.
    About: {"type": "acceptance-criteria", "name": "main", "item": "<id>"}
    Context: The locked check `<path>` of <criterion> must fail before the build changes
    code, and in two runs it did not fail with a failed test. The first run: <run 1>. The
-   second run: <run 2>. Build does not start until you pick.
-   Option 1 (recommended): Write the change of this criterion in a request for changes, so
-   that the next round writes a new check for it. Explanation: Only your request for changes
-   opens a new lock. A check that does not fail before the change cannot show that the
-   change meets the criterion.
+   second run: <run 2>.
+   Option 1 (recommended): Write the change of this criterion in a request for changes.
+   Explanation: Only your request for changes opens a new lock. A check that does not fail
+   before the change cannot show that the change meets the criterion.
    Option 2: Keep the locked check, and let the build go on with it. Explanation: The build
    changes the code with this check as it is, and the check shows nothing about this
    criterion.
@@ -291,7 +290,8 @@ wrote no acceptance checks." Under a higher workflow, return that line as the re
 A failure of an agent, a report that the report check still finds fault with after two fixes, and a
 finding with a missing or unknown mark end the run as "Failures" of `running-a-workflow` lists.
 Before the first push, a "Blocked:" line of the writer that starts with `needs a change to
-criterion` ends the run as "A blocked criterion" of `running-a-software-workflow` lists, another one
+criterion` ends the run as "A blocked criterion" of `running-a-software-workflow` lists, one that
+starts with `needs a change to the answer of` as "A blocked answer" lists there, another one
 that starts with `needs` ends it as "Stops on the spec" lists there, and any other "Blocked:" line
 ends it as "Failures" lists. After `step begin` and before `step end checks done`, run `step end
 checks failed` before you end the run on a failure or a finding. When `step begin` prints "Start no

@@ -260,10 +260,10 @@ module.exports = (lib) => {
     const live = liveCriteria(probe, 'the verification');
     if (!live) throw new Missing(finds[0]);
     const number = Number(version);
-    // The lock that Verify checks is the one that a member approved, as lock --verify checks.
+    // The lock that Verify checks is the approved one, as lock --verify checks.
     const approved = approvedNumber(context, 'acceptance-lock');
     if (approved !== number) {
-      throw new Missing('Pass --version the acceptance-lock version that a member approved.',
+      throw new Missing('Pass --version the approved acceptance-lock version.',
         [approved === null ? 'acceptance-lock has no approved version.'
           : `Version ${approved} is the approved one, not ${number}.`]);
     }

@@ -62,9 +62,11 @@ of a run whose input file has no `target`.
 4. Start ${qory:agents/planner} with the input file's path, the artifact folder, the run's
    number, the notes, the "Further repositories" line, the line "Working folder: read", the
    path of the `acceptance-criteria.json` of step 2, the code explorer's report, unchanged,
-   the module lines, and any finding to fix. In change mode, also give it the lines
-   "Changed:", "Added:" and "Removed:" of `changes`, quoted, and tell it to change only the
-   deliverables that list those criteria: `check build-plan` finds a changed deliverable
+   the module lines, and any finding to fix. When the work item has `questions`, also give
+   it the path of the newest, `<folder>/questions/main/v<N>/questions.json` with the largest
+   `<N>`: the planner follows each member's answer in it. In change mode, also give it the
+   lines "Changed:", "Added:" and "Removed:" of `changes`, quoted, and tell it to change only
+   the deliverables that list those criteria: `check build-plan` finds a changed deliverable
    that lists none. Run `notes` for it with `--files`, as "Notes in a start" of
    `running-a-workflow` lists, and give it the paths that the explorer's report lists under
    "Facts:". It drafts `build-plan.md`.
@@ -127,11 +129,9 @@ agent starts, so that the plan starts from the files as they were when the branc
      attempt.
    - With exit 1, the run does not have the commit where the branch was cut, and the
      script reverted nothing. Run `step end revert failed`, start no agent, push nothing,
-     and end as "Points" of `running-a-workflow` lists, with one `run_again` point. Its
-     text is "The run could not take the Fast track change off the work item's branch,
-     because it did not find the commit where that branch started." and its `fix` is "Run
-     another round, and if this point comes back, pick Close and take the change in again
-     as a new work item."
+     and end as "Points" of `running-a-workflow` lists, with one `run_again` point and no
+     `fix`. Its text is "The Fast track change is still on the branch: the commit where the
+     branch started was not found."
    - With exit 2 or 3, run `step end revert failed`, and end as "Failures" lists for the
      checks script.
 
@@ -168,7 +168,8 @@ wrote no checks." Under a higher workflow, return that line as the report.
 A failure of an agent, a report that the report check still finds fault with after two fixes, and a
 finding with a missing or unknown mark end the run as "Failures" of `running-a-workflow` lists.
 Before the first push, a "Blocked:" line of the planner that starts with `needs a change to
-criterion` ends the run as "A blocked criterion" of `running-a-software-workflow` lists, another one
+criterion` ends the run as "A blocked criterion" of `running-a-software-workflow` lists, one that
+starts with `needs a change to the answer of` as "A blocked answer" lists there, another one
 that starts with `needs` ends it as "Stops on the spec" lists there, and any other "Blocked:" line
 ends it as "Failures" lists. After `step begin` and before you end the run on a failure, run `step
 end plan failed`. When `step begin` prints "Start no new step", end as "The build ledger" lists.

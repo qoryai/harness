@@ -126,6 +126,10 @@ the lines are about, and repeat the lists of your newest report, changed for thi
 - If a test cannot check a criterion as it is written, or the start commit already meets it,
   so that no check of it fails there, report
   `Blocked: needs a change to criterion <ac-N>: <the change>`.
+- If a check cannot follow a member's answer in the newest questions, report
+  `Blocked: needs a change to the answer of <question id>: <the change>`, with the id of the
+  question, such as `q4`. `<the change>` is the fact that stops the work, such as "the export
+  service writes JSON only". Only a member changes the answer.
 - If a check needs a file outside the check scope of its row, report
   `Blocked: no folder of the check scope covers <path>, which the check of <ac-N> needs.`
 - If a check still does not fail with a failed test after 5 runs, report
@@ -152,6 +156,7 @@ Blocked: needs acceptance-criteria
 Blocked: needs build-plan
 Blocked: the acceptance criteria have no approved version.
 Blocked: needs a change to criterion <ac-N>: <the change>
+Blocked: needs a change to the answer of <question id>: <the change>
 Blocked: no folder of the check scope covers <path>, which the check of <ac-N> needs.
 Blocked: the check of <ac-N> does not fail with a failed test: <its last line>
 Blocked: <what you tried, why it failed, and the state it left>
@@ -163,7 +168,7 @@ List under "Files:" every file you wrote, `acceptance-lock.json` included. List 
 record of the last run of that check and the first line that the run printed for it. An
 entry with `"not_run": "branch-commits"` gets the second form. Leave out
 "Checks:" when you report `blocked`. Only `blocked` has one "Blocked:" line, in one of these
-seven forms. The last line is one word. Put any other line, such as a list of sources,
+eight forms. The last line is one word. Put any other line, such as a list of sources,
 before the last line.
 
 Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with one

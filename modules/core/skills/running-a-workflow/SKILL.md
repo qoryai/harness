@@ -156,7 +156,7 @@ the run as "Points" lists, with one `run_again` point. Its text is "The <agent> 
 start on <runtime>, which starts no agents.": `<agent>` is the first agent that the
 workflow starts, in plain words, such as "questions writer", and `<runtime>` is the name of
 your runtime. Its `fix` is "Ask an owner or admin of your organisation to choose a runtime
-that starts agents in Workspace settings > Model, then run another round."
+that starts agents in Workspace settings > Model."
 
 When the checks script exits with 2 or 3, cannot run or is refused, it checked nothing, so
 the run stops, except for `fixes`, as "Points to fix first" lists, and for an exit with 3
@@ -622,7 +622,7 @@ this form:
 
 ## Locked files
 
-A workflow can lock files, such as the checks by which a person's approved work is judged,
+A workflow can lock files, such as the checks that judge the work against its approved criteria,
 so that they stay unchanged. Lock and verify them only at the steps that a skill of your
 workflow lists. On Claude Code, the allow rule matches these forms:
 

@@ -443,8 +443,8 @@ module.exports = (lib) => {
 
   // liveLocks returns the locks of index.json that the target reads, as the history of the lock
   // check reads them: those that no cancelled run wrote and that are no withdrawal, also while
-  // acceptance-lock is withdrawn, because a lock protects checks that a person approved, and
-  // a withdrawal never takes it back. countedOf returns none for a withdrawn main.
+  // acceptance-lock is withdrawn, because a lock protects approved checks, and a withdrawal
+  // never takes it back. countedOf returns none for a withdrawn main.
   const liveLocks = (context) => versionsOf(context.index, 'acceptance-lock')
     .filter((one) => one.cancelled !== true && one.withdrawn !== true);
 

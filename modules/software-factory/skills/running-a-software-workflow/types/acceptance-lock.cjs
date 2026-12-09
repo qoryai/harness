@@ -126,8 +126,8 @@ module.exports = (lib) => {
   // file; and `locks`, the locks that the lock replaces. A lock that a cancelled run wrote
   // counts for nothing: the run API (docs/contract/run-api.md of Qory Apiary, "GET
   // artifacts") sets its `cancelled` to true. A withdrawal is no lock, and the locks before it
-  // still count, also while acceptance-lock is withdrawn: a lock protects checks that a person
-  // approved, so a withdrawal never opens a second lock of the same approval. A lock with the
+  // still count, also while acceptance-lock is withdrawn: a lock protects approved checks, so
+  // a withdrawal never opens a second lock of the same approval. A lock with the
   // JSON value of the newest lock that counts is that lock, and replaces only the locks before
   // it. A check reads each lock that counts: a plain `qory artifact pull` fetches one
   // version, so a check whose store lacks a lock exits 3 with the pull of that lock by its

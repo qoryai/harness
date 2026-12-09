@@ -79,13 +79,11 @@ checkout is the target also of a run whose input file has no `target`.
    folder, the line "Working folder: read", the run's number, the path
    `<folder>/feedback.json`, the ids of its new points, and the ids of the questions. For
    each new point with the sort `outside`, also give it the line "<id>: the Fast track does
-   not build this request. Switch to Standard, on the point that ends this run, builds it on
-   the Standard track." It adds the `reply` of each new point. Then run the check of step 4
-   again. A finding on a
-   `reply` goes to the reply writer, and a finding on a question, such as "Give q5 2 to 4
-   options.", to the questions writer, as "Check before each push" lists. Any other finding
-   goes to the triager, as step 4 lists; when the triager adds points then, start the reply
-   writer again with their ids.
+   not build this request." It adds the `reply` of each new point. Then run the check of
+   step 4 again. A finding on a `reply` goes to the reply writer, and a finding on a
+   question, such as "Give q5 2 to 4 options.", to the questions writer, as "Check before
+   each push" lists. Any other finding goes to the triager, as step 4 lists; when the
+   triager adds points then, start the reply writer again with their ids.
 7. With sources, push the feedback:
    `<qory> artifact push feedback <folder>/feedback.json`. Then take the time, as "The time
    of a version" of `run-artifacts` lists. With no source, the time is the largest `at` in
@@ -209,8 +207,7 @@ write the change to AC-2, "<first sentence>", that you asked for.", with the id 
 sentence of the `item` of the group's first point that has one, as "Stops on the spec" of
 `running-a-software-workflow` reads them. With no such point, or for the demo scenarios, its
 text is "The run could not write the change to the <words> that you asked for.", with
-"acceptance criteria" or "demo scenarios" as `<words>`. Its `fix` is "Run Build again.":
-another start of the writer and the reviewer can write the change.
+"acceptance criteria" or "demo scenarios" as `<words>`. The point has no `fix`.
 
 ## Questions with no answer
 
@@ -256,8 +253,7 @@ The triager drafted `feedback.json` with each source and a point for each fix an
 and a point with the sort `outside` for the change outside the fast track. No step builds an
 `outside` point: the build report of the fast track lists it as not built. Then run no step 9
 or 10, and end as "Points" of `running-a-workflow` lists with one `run_again` point. Its text
-is "The feedback "<words>" is not <kind>: <reason>." Its `fix` is "Pick Switch to Standard to
-build this change on the Standard track, because the Fast track is only for <kind>."
+is "The feedback "<words>" is not <kind>: <reason>."
 
 ## Failures
 
