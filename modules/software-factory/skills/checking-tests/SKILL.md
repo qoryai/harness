@@ -35,7 +35,9 @@ is locked, and step 7 has nothing to judge.
   prove one acceptance criterion. The entry has `criterion`, the id of that criterion, such
   as `ac-2`, `path`, the check file, and `command`, which runs the check. Leave out an entry
   with `repository`, a check of a further repository: a session of Build pushes only the
-  run's repository, so no change of Build reaches a commit there.
+  run's repository, so no change of Build reaches a commit there. This holds only while a
+  session of Build pushes one repository. Once it pushes the folders of a change request
+  (plan item CP-3), the review covers every folder that the session pushes.
 - The acceptance criteria: the version `criteria.version` of the lock, which the session
   pulled for this review. The criterion of a locked check is the entry of `criteria` whose
   `id` is the check's `criterion`. Leave out a check whose criterion has no such entry, or

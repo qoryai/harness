@@ -161,14 +161,12 @@ the criteria that the lock proves. Read the files with the file tool of your run
    version, no check is locked: there is no `<lock>` and no `<criteria>`, and you are done.
 2. `<lock>` is `<folder>/acceptance-lock/main/v<L>/acceptance-lock.json`. When it does not
    exist, is no JSON or has no whole number `criteria.version`, end as "Failures" lists,
-   with "The review of the change did not start, because acceptance lock version <L> could
-   not be read."
+   with "The review didn't start: the locked checks couldn't be read."
 3. `<V>` is `criteria.version` of `<lock>`, and `<criteria>` is
    `<folder>/acceptance-criteria/main/v<V>/acceptance-criteria.json`. When it does not
    exist, run `<qory> artifact pull acceptance-criteria --version <V>`. When the pull exits
    with a status other than 0, or the file still does not exist, end as "Failures" lists,
-   with "The review of the change did not start, because acceptance criteria version <V>
-   could not be read."
+   with "The review didn't start: the acceptance criteria couldn't be read."
 
 ## The reviewers
 

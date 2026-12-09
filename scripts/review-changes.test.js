@@ -250,16 +250,14 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
     // index.json lists the lock and the pull lacks it: the review must not skip the checks.
     '2. `<lock>` is `<folder>/acceptance-lock/main/v<L>/acceptance-lock.json`. When it does ' +
     'not exist, is no JSON or has no whole number `criteria.version`, end as "Failures" ' +
-    'lists, with "The review of the change did not start, because acceptance lock version <L> ' +
-    'could not be read."',
+    'lists, with "The review didn\'t start: the locked checks couldn\'t be read."',
     // The criteria are the version that the lock proves, not the approved version of the
     // launch snapshot: a newer version can add or reword a criterion.
     '3. `<V>` is `criteria.version` of `<lock>`, and `<criteria>` is ' +
     '`<folder>/acceptance-criteria/main/v<V>/acceptance-criteria.json`. When it does not ' +
     'exist, run `<qory> artifact pull acceptance-criteria --version <V>`. When the pull exits ' +
     'with a status other than 0, or the file still does not exist, end as "Failures" lists, ' +
-    'with "The review of the change did not start, because acceptance criteria version <V> ' +
-    'could not be read."');
+    'with "The review didn\'t start: the acceptance criteria couldn\'t be read."');
   says(section(WORKFLOW, 'Failures'), 'and a lock or its criteria that cannot be read end the ' +
     'run as "Failures" of `running-a-workflow` lists.');
   says(section(WORKFLOW, 'The reviewers'), 'and `<lock>` and `<criteria>` of "The lock", which ' +
@@ -325,7 +323,10 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
     'acceptance lock that counts and of the criteria version that the lock proves, ' +
     '`criteria.version`.');
   says(build, 'a session of Build pushes only the run\'s repository, so no change of Build ' +
-    'reaches a commit there.');
+    'reaches a commit there. This holds only while a session of Build pushes one repository.');
+  says(reads, 'This holds only while a session of Build pushes one repository. Once it pushes ' +
+    'the folders of a change request (plan item CP-3), the review covers every folder that ' +
+    'the session pushes.');
   // A dependency list goes to the code review, so the doc names Build's review, not one
   // reviewer.
   assert.doesNotMatch(doc, /only `test-reviewer` in Build/);
