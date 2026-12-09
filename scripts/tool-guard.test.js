@@ -2693,6 +2693,12 @@ function cacheRun() {
   return { root, home, hook, pulls, write, lock, cache: lockCache.filesOf(fs.realpathSync(root)) };
 }
 
+// holdsOf returns the hold files of cache, the files of lockCache.filesOf, each as its JSON.
+function holdsOf(cache) {
+  const names = fs.existsSync(cache.holds) ? fs.readdirSync(cache.holds) : [];
+  return names.map((name) => JSON.parse(fs.readFileSync(path.join(cache.holds, name), 'utf8')));
+}
+
 test('the guard reads the lock once per run, and again while a push may run', () => {
   const { root, home, hook, pulls, write, lock, cache } = cacheRun();
   const who = { session_id: 's-1', agent_id: 'w1', agent_type: 'implementer' };
@@ -2727,8 +2733,8 @@ test('the guard reads the lock once per run, and again while a push may run', ()
     'acceptance-lock /tmp/qory-artifacts/acceptance-lock.json' }, tool_use_id: 't-push' };
   pre(who, push);
   assert.equal(fs.existsSync(cache.cache), false);
-  const held = JSON.parse(fs.readFileSync(cache.hold, 'utf8'));
-  assert.deepEqual({ ...held, at: 0 }, { session: 's-1', agent: 'w1', at: 0 });
+  assert.deepEqual(holdsOf(cache).map((one) => ({ ...one, at: 0 })),
+    [{ session: 's-1', agent: 'w1', at: 0 }]);
   const before = pulls();
   firstLine(pre(who, write), LOCKED_START);
   firstLine(pre(who, write), LOCKED_START);
@@ -2737,22 +2743,23 @@ test('the guard reads the lock once per run, and again while a push may run', ()
   // Only the end of the step of the agent of the session that pushed releases the hold.
   hook('claude', { session_id: 's-1', hook_event_name: 'PostToolBatch', tool_calls: [] });
   hook('claude', { ...who, session_id: 's-2', hook_event_name: 'PostToolBatch', tool_calls: [] });
-  assert.equal(fs.existsSync(cache.hold), true);
+  assert.equal(holdsOf(cache).length, 1);
   hook('claude', { ...who, hook_event_name: 'PostToolBatch',
     tool_calls: [{ ...push, tool_response: 'ok' }, { ...write, tool_response: 'ok' }] });
-  assert.equal(fs.existsSync(cache.hold), false);
+  assert.equal(holdsOf(cache).length, 0);
   firstLine(pre(who, write), LOCKED_START);
   assert.equal(JSON.parse(fs.readFileSync(cache.cache, 'utf8')).entries['lock/acceptance-lock']
     .value.number, 1);
   // A hold whose step never ended counts for 5 minutes.
-  fs.writeFileSync(cache.hold, JSON.stringify({ session: 's-9', agent: 'x', at: 1 }));
+  fs.writeFileSync(path.join(cache.holds, 'old.json'),
+    JSON.stringify({ session: 's-9', agent: 'x', at: 1 }));
   assert.equal(lockCache.held(cache, Date.now()), false);
   // The end of a session removes the cache, and keeps a hold that an agent that still runs
   // may hold, as on Codex.
-  fs.writeFileSync(cache.hold, JSON.stringify({ session: 's-1', agent: 'w1', at: Date.now() }));
+  lockCache.hold(root, { session: 's-1', agent: 'w1' });
   steps.clear(root, 's-1', path.join(home, 'hooks', 'end-gate-claude.cjs'));
   assert.equal(fs.existsSync(cache.cache), false);
-  assert.equal(fs.existsSync(cache.hold), true);
+  assert.equal(lockCache.held(cache, Date.now()), true);
 });
 
 // A read of the lock that pulls before a push, and ends after it, writes no cache: the push
@@ -2782,6 +2789,15 @@ test('a read that spans a push or a hold writes no cache', () => {
   }), 'old');
   assert.equal(fs.existsSync(files.cache), false);
   lockCache.release(root, { session: 's-1', agent: 'a' });
+  // Each agent has its own hold: the release of one keeps the hold of the other.
+  lockCache.hold(root, { session: 's-1', agent: 'a' });
+  lockCache.hold(root, { session: 's-1', agent: 'b' });
+  lockCache.release(root, { session: 's-1', agent: 'b' });
+  assert.equal(lockCache.held(files, Date.now()), true);
+  assert.equal(lockCache.cached(opts, 'lock/x', () => 'old'), 'old');
+  assert.equal(fs.existsSync(files.cache), false);
+  lockCache.release(root, { session: 's-1', agent: 'a' });
+  assert.equal(lockCache.held(files, Date.now()), false);
   // With none, the read writes its entry, and the next read takes it; a read of another run
   // pulls; fresh pulls and writes what it read.
   assert.equal(lockCache.cached(opts, 'lock/x', () => 'new'), 'new');
@@ -2805,19 +2821,19 @@ test('a call that may push holds the cache of the lock, on Codex too', () => {
     'npx vitest run', 'bash scripts/build.sh', 'python3 tools/report.py']) {
     hook('codex', { ...who, hook_event_name: 'PreToolUse', permission_mode: 'bypassPermissions',
       ...shell(command) });
-    assert.equal(fs.existsSync(cache.hold), false, command);
+    assert.equal(holdsOf(cache).length, 0, command);
   }
-  // A push that the command shows, or one that the guard cannot read, holds it.
+  // A push or a verdict that the command shows, or one that the guard cannot read, holds it.
   for (const command of ["Q=/qory/qory; $Q artifact pu''sh x y",
     '/qory/qory artifact push spec /tmp/qory-artifacts/spec.md', 'eval "$PUSH"',
     'bash -c "$PUSH"', 'qory artifact $WHAT spec spec.md',
-    '$(command -v qory) artifact push x y']) {
+    '$(command -v qory) artifact push x y', 'qory verdict passed']) {
     hook('codex', { ...who, hook_event_name: 'PreToolUse', permission_mode: 'bypassPermissions',
       ...shell(command) });
-    assert.equal(fs.existsSync(cache.hold), true, command);
+    assert.equal(holdsOf(cache).length, 1, command);
     // The next model request of the agent ends the step and releases the hold.
     assert.equal(hook('codex', { ...who, hook_event_name: 'PreModelRequest' }), null);
-    assert.equal(fs.existsSync(cache.hold), false, command);
+    assert.equal(holdsOf(cache).length, 0, command);
   }
 });
 

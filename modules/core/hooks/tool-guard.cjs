@@ -748,10 +748,11 @@ function lockSetup({ root, env, script = process.argv[1], plugin, artifacts, unt
   const { lockType, readLock } = require(path.join(dir, 'verbs', 'lock.cjs')).lockReader;
   const { runId } = require(path.join(dir, 'lib', 'run-id.cjs'));
   // homeless: a hook in no harness home binds nothing, so it reads the lock as outside a run
-  // (runId of lib/run-id.cjs).
+  // (runId of lib/run-id.cjs). session: root is the working folder of the session, where the
+  // cache of lib/lock-cache.cjs lies (scopeOf).
   const io = { artifacts: artifacts || base.ARTIFACTS, cwd: root, home: env.HOME, env,
     plugin: plugin || pluginFolder(path.join(dir, 'checks.cjs')), until, now, spawn,
-    homeless: 'outside' };
+    homeless: 'outside', session: true };
   let registry = null;
   io.registry = () => {
     if (!registry) registry = loadRegistry(io.plugin);
@@ -818,10 +819,11 @@ function lockTypeOf(args) {
 // agentOf returns the agent_id of input, or '' for the main session.
 const agentOf = (input) => (typeof input.agent_id === 'string' ? input.agent_id : '');
 
-// pushing reports whether command, a shell command, may push an artifact, and so change the
-// lock that counts, in a way that sets no cache of the lock: a checks.cjs call alone with the
-// verb lock, which pushes the lock, and any other command with a simple command that runs
-// `qory artifact push`, or that hidden finds. A versions.cjs call alone pushes nothing. A
+// pushing reports whether command, a shell command, may push an artifact or set the verdict,
+// and so change the lock that counts or the work item, in a way that sets no cache of them: a
+// checks.cjs call alone with the verb lock, which pushes the lock, and any other command with
+// a simple command that runs `qory artifact push` or `qory verdict`, or that hidden finds. A
+// versions.cjs call alone pushes nothing. A
 // program that the guard can name runs its own code, and a verb of checks.cjs that it starts
 // and that pushes or verifies the lock sets the cache itself, as lock.cjs does.
 // shortcut: a `qory artifact push` of the lock inside a program that the guard can name, not
@@ -834,8 +836,8 @@ function pushing(command, env, script, cwd) {
   if (reportsGuard.runsChecks(command, env, script, 'versions.cjs')) return false;
   return segments(command, cwd).some((one) => {
     const words = plainWords(one.words);
-    return (path.basename(words[0] || '') === 'qory' && words[1] === 'artifact' &&
-      words[2] === 'push') || hidden(one);
+    return (path.basename(words[0] || '') === 'qory' && ((words[1] === 'artifact' &&
+      words[2] === 'push') || words[1] === 'verdict')) || hidden(one);
   });
 }
 

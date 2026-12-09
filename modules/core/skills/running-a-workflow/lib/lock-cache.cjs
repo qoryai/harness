@@ -1,29 +1,33 @@
-// The cache of the reads that pull the lock that counts, and of what a type reads from such
-// pulls, for the tool guard and the verbs of checks.cjs of one run in one working folder. Each
-// pull asks qory's server, so a read in the cache saves those calls for CACHE_MS.
+// The cache of the reads that pull the lock that counts, of what a type reads from such pulls,
+// and of `qory work-item show`, for the tool guard and the verbs of checks.cjs of one run in one
+// working folder. Each of these reads asks qory's server, so a read in the cache saves those
+// calls for CACHE_MS. A verb that changes what an entry keeps removes it, as invalidate and
+// drop do.
 //
 // The files lie in <root>/.qory/build/lock-cache/, where root is the working folder, and
 // tool-guard.cjs keeps every agent call from writing there:
 // - cache.json: { key, entries }, with key the run, and each entry { at, value } by its name;
-// - hold.json: { session, agent, at }, which the guard writes for a call that may push, until
-//   the step of that agent ends; while it is younger than CACHE_MS, each read pulls, and no
-//   read writes the cache;
+// - holds/<name>.json: { session, agent, at }, one file for each session and agent, which the
+//   guard writes for a call that may push, until the step of that agent ends; while any of
+//   them is younger than CACHE_MS, each read pulls, and no read writes the cache;
 // - gen: a random text that each change of the lock, the hold and the cache sets anew, so
 //   that a read that pulled before a push writes nothing after it.
 // A read writes its entry under the lock of cache.json, as withLock of base.cjs takes it, only
 // when gen is the text that it found before its pull and no hold counts. invalidate sets gen
 // first and removes cache.json under the same lock, so that no read writes an old lock after it.
 //
-// shortcut: the verbs take the lock from cache.json, which a process that an agent starts can
-// write, as the guard denies only the agent's own writes there; before, each verb pulled.
-// Replace it when the cache lies where only the harness can write.
+// shortcut: the guard, what a type reads from pulls, and the reads of the work item take what
+// cache.json keeps, which a process that an agent starts can write, as the guard denies only
+// the agent's own writes there; a verb whose result binds the build pulls the lock. Replace it
+// when the cache lies where only the harness can write.
 'use strict';
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { withLock } = require('./base.cjs');
+const { isObject, withLock } = require('./base.cjs');
+const { runId } = require('./run-id.cjs');
 
 // The folder of the files, below the working folder.
 const FOLDER = path.join('.qory', 'build', 'lock-cache');
@@ -37,8 +41,16 @@ const WAIT_MS = 2000;
 // filesOf returns the files of the cache below root, the working folder.
 function filesOf(root) {
   const dir = path.join(root, FOLDER);
-  return { dir, cache: path.join(dir, 'cache.json'), hold: path.join(dir, 'hold.json'),
+  return { dir, cache: path.join(dir, 'cache.json'), holds: path.join(dir, 'holds'),
     gen: path.join(dir, 'gen') };
+}
+
+// holdOf returns the hold file of owner, { session, agent }, below files: its name is a hash of
+// both, so that any text of them makes a plain name.
+function holdOf(files, owner) {
+  const name = crypto.createHash('sha256').update(JSON.stringify([owner.session, owner.agent]))
+    .digest('hex').slice(0, 32);
+  return path.join(files.holds, `${name}.json`);
 }
 
 // text returns the text of file, or null when it cannot be read.
@@ -53,18 +65,26 @@ function text(file) {
 // young reports whether at, a time in ms, lies less than CACHE_MS before time.
 const young = (at, time) => Number.isFinite(at) && at <= time && time - at < CACHE_MS;
 
-// held reports whether the hold file of files counts at time: it exists, and it records no
-// time, or one younger than CACHE_MS. An older hold is one whose step never ended, as when its
-// agent stopped.
+// held reports whether a hold file of files counts at time: one records no time, or one
+// younger than CACHE_MS. An older hold is one whose step never ended, as when its agent
+// stopped. A folder of holds that exists but cannot be read counts as a hold.
 function held(files, time) {
-  const hold = text(files.hold);
-  if (hold === null) return false;
+  let names;
   try {
-    const { at } = JSON.parse(hold);
-    return !Number.isFinite(at) || young(at, time);
-  } catch {
-    return true;
+    names = fs.readdirSync(files.holds);
+  } catch (error) {
+    return error.code !== 'ENOENT';
   }
+  return names.some((name) => {
+    const hold = text(path.join(files.holds, name));
+    if (hold === null) return false;
+    try {
+      const { at } = JSON.parse(hold);
+      return !Number.isFinite(at) || young(at, time);
+    } catch {
+      return true;
+    }
+  });
 }
 
 // put writes body to file through a file beside it that it then renames.
@@ -151,27 +171,96 @@ function cached({ root, key, now = Date.now }, name, read, { fresh = false,
   return value;
 }
 
-// hold writes the hold file below root for owner, { session, agent }, at the time now, then
-// invalidates the cache.
-function hold(root, owner, now = Date.now) {
+// drop sets gen of the cache below root anew, then removes the entries names from cache.json
+// under its lock; a cache whose lock cannot be taken goes whole, as invalidate removes it.
+function drop(root, names) {
   const files = filesOf(root);
-  put(files.hold, `${JSON.stringify({ ...owner, at: now() })}\n`);
-  invalidate(root);
-}
-
-// release removes the hold file below root when owner wrote it, then invalidates the cache.
-function release(root, owner) {
-  const files = filesOf(root);
-  let data;
   try {
-    data = JSON.parse(text(files.hold));
+    put(files.gen, crypto.randomBytes(16).toString('hex'));
   } catch {
-    return;
+    // A folder that cannot be written has no cache either.
   }
-  if (data === null || typeof data !== 'object' || data.session !== owner.session ||
-    data.agent !== owner.agent) return;
-  fs.rmSync(files.hold, { force: true });
+  const removed = locked(files, () => {
+    let data;
+    try {
+      data = JSON.parse(text(files.cache));
+    } catch {
+      return;
+    }
+    if (!isObject(data) || !isObject(data.entries)) return;
+    for (const name of names) delete data.entries[name];
+    put(files.cache, `${JSON.stringify(data)}\n`);
+  });
+  if (!removed) invalidate(root);
+}
+
+// scopeOf returns the cache of io's run, { root, key, now }, for cached: root the real path of
+// the working folder io.cwd, key the run, as runId reads it for verb, and now the clock io.now;
+// or null outside a run, when the run or the folder cannot be told, and when root has no
+// .qory/build, where the step limit keeps its counts in the working folder of a session, unless
+// io.session is true, as the guard sets it, whose io.cwd is that folder: a verb in a folder
+// below it keeps no cache there.
+function scopeOf(io, verb) {
+  try {
+    const key = runId(io, verb);
+    if (!key) return null;
+    const root = fs.realpathSync(io.cwd);
+    if (io.session !== true &&
+      !fs.statSync(path.join(root, path.dirname(FOLDER))).isDirectory()) return null;
+    return { root, key, now: io.now };
+  } catch {
+    return null;
+  }
+}
+
+// ioOf returns the parts of the io of a verb that scopeOf reads, from context, the Context of
+// a check of that verb: its plugin folder and working folder. A context with no working folder
+// has no scope.
+const ioOf = (context) => ({ plugin: context.plugin, cwd: context.workingFolder });
+
+// The name of the entry of `qory work-item show`.
+const WORK_ITEM = 'work-item';
+
+// workItem returns what read returns, { ran, item }, the run of `qory work-item show` and the
+// JSON value that it printed, as workItemShow of base.cjs returns them, through the entry
+// WORK_ITEM of the cache of io's run, as scopeOf finds it for verb. Only a run that exited 0
+// with a JSON object is kept, as its output; outside a run, read alone. A verb that changes the
+// work item drops the entry, as forgetWorkItem does.
+function workItem(io, verb, read) {
+  const scope = scopeOf(io, verb);
+  if (!scope) return read();
+  const keep = ({ ran, item }) => (!ran.error && ran.status === 0 && isObject(item)
+    ? ran.stdout : undefined);
+  const load = (stdout) => {
+    const item = JSON.parse(stdout);
+    if (!isObject(item)) throw new Error('no work item');
+    return { ran: { status: 0, signal: null, stdout, stderr: '' }, item };
+  };
+  return cached(scope, WORK_ITEM, read, { keep, load });
+}
+
+// forgetWorkItem drops the entry WORK_ITEM of the cache of io's run, as scopeOf finds it for
+// verb, for a verb that changes the work item.
+function forgetWorkItem(io, verb) {
+  const scope = scopeOf(io, verb);
+  if (scope && fs.existsSync(filesOf(scope.root).dir)) drop(scope.root, [WORK_ITEM]);
+}
+
+// hold writes the hold file of owner, { session, agent }, below root at the time now, then
+// invalidates the cache. The hold of another owner stays.
+function hold(root, owner, now = Date.now) {
+  put(holdOf(filesOf(root), owner), `${JSON.stringify({ ...owner, at: now() })}\n`);
   invalidate(root);
 }
 
-module.exports = { CACHE_MS, FOLDER, filesOf, cached, invalidate, hold, release, held };
+// release removes the hold file of owner below root, when it exists, then invalidates the
+// cache. The holds of other owners stay.
+function release(root, owner) {
+  const file = holdOf(filesOf(root), owner);
+  if (!fs.existsSync(file)) return;
+  fs.rmSync(file, { force: true });
+  invalidate(root);
+}
+
+module.exports = { CACHE_MS, FOLDER, filesOf, cached, invalidate, drop, scopeOf, ioOf, workItem,
+  forgetWorkItem, hold, release, held };

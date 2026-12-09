@@ -585,9 +585,11 @@ const verbName = (verb) => (verb === 'verify' ? 'lock --verify' : verb);
 // readLock reads the version of def that counts, or version number, for verb, a word of the
 // lines, such as `verify` or `run the locked checks`. In a run, as runId of lib/run-id.cjs
 // reads it from the harness home, never from QORY_RUN_ID, it pulls index.json and that
-// version first, so a store that an agent changed before the call counts for nothing. The
-// agent can still change the store during the call, so a check that reads it warns early;
-// the verify of a later run on another machine, as Verify runs it, is the one that binds.
+// version first, so a store that an agent changed before the call counts for nothing; with no
+// number and no fresh, it reads the cache of the run instead, which a process that an agent
+// starts can write, so a verb whose result binds the build sets fresh. The agent can still
+// change the store during the call, so a check that reads it warns early; the verify of a
+// later run on another machine, as Verify runs it, is the one that binds.
 // It returns { version: null } when no version counts; { what, differs: true } when the
 // stored lock file differs from index.json; else { what, number, data, files, store }, with
 // data the parsed lock, files its listed files, each with a SHA-256, and store the folder it
@@ -603,21 +605,18 @@ function readLock(io, def, number, verb = 'verify', { pinned = false, fresh = fa
   if (source) return readPinned(io, def, number, verb, source);
   const run = runId(io, verbName(verb));
   if (!run || number !== null) return readStore(io, def, number, verb, Boolean(run));
-  return cachedLock(io, def, verb, run, fresh);
+  return cachedLock(io, def, verb, fresh);
 }
 
-// cachedLock returns the lock that counts of def in run, as readStore reads it in a run,
-// through lockCache.cached in the working folder io.cwd, by the clock io.now: the entry
+// cachedLock returns the lock that counts of def in a run, as readStore reads it in a run,
+// through lockCache.cached in the cache of the run, as lockCache.scopeOf finds it: the entry
 // lock/<type> keeps a lock with no version, and the version, number, data and store of one
 // that matches index.json, and the files are read from data again on each read. fresh pulls
-// first, as cached reads it.
-function cachedLock(io, def, verb, run, fresh) {
-  let root = null;
-  try {
-    root = fs.realpathSync(io.cwd);
-  } catch {
-    // A working folder that cannot be read keeps no cache; readStore reads the lock.
-  }
+// first, as cached reads it. With no cache, it reads alone.
+function cachedLock(io, def, verb, fresh) {
+  const read = () => readStore(io, def, null, verb, true);
+  const scope = lockCache.scopeOf(io, verbName(verb));
+  if (!scope) return read();
   const keep = (lock) => {
     if (lock.differs) return undefined;
     if (!lock.version) return { version: null };
@@ -626,12 +625,12 @@ function cachedLock(io, def, verb, run, fresh) {
   };
   const load = (kept) => (kept.version ? { ...kept,
     files: filesOf(io, def, kept.data, 'lock --verify') } : { version: null });
-  return lockCache.cached({ root, key: run, now: io.now }, `lock/${def.type}`,
-    () => readStore(io, def, null, verb, true), { fresh, keep, load });
+  return lockCache.cached(scope, `lock/${def.type}`, read, { fresh, keep, load });
 }
 
-// forget invalidates the cache of the lock in the working folder io.cwd, as lockCache does it,
-// in a run, as runId reads it for verb. A call that cannot tell the run invalidates too.
+// forget invalidates the cache of the lock in the working folder io.cwd, when its folder
+// exists, as lockCache does it, in a run, as runId reads it for verb. A call that cannot tell
+// the run invalidates too.
 // shortcut: it reaches the cache of the guard only when io.cwd is the working folder of the
 // session; replace it when the run names the folder of its cache.
 function forget(io, verb) {
@@ -643,27 +642,20 @@ function forget(io, verb) {
   }
   if (!run) return;
   try {
-    lockCache.invalidate(fs.realpathSync(io.cwd));
+    const root = fs.realpathSync(io.cwd);
+    if (fs.existsSync(lockCache.filesOf(root).dir)) lockCache.invalidate(root);
   } catch {
     // A working folder that cannot be read keeps no cache.
   }
 }
 
-// cached returns what read returns, through the entry name of the cache of the lock in the
-// working folder io.cwd, as lockCache.cached reads it with keep and load, in a run, as runId
-// reads it for verb; outside a run, or when the run cannot be told, read alone. A type reads
-// with it what it reads from pulls that only a push changes.
+// cached returns what read returns, through the entry name of the cache of the run, as
+// lockCache.scopeOf finds it for verb and lockCache.cached reads it with keep and load; with no
+// cache, read alone. A type reads with it what it reads from pulls that only a push changes.
 function cached(io, name, read, verb, { keep, load } = {}) {
-  let run = null;
-  let root = null;
-  try {
-    run = runId(io, verbName(verb));
-    root = fs.realpathSync(io.cwd);
-  } catch {
-    // read reports a broken inputs.json.
-  }
-  if (!run) return read();
-  return lockCache.cached({ root, key: run, now: io.now }, name, read, { keep, load });
+  const scope = lockCache.scopeOf(io, verbName(verb));
+  if (!scope) return read();
+  return lockCache.cached(scope, name, read, { keep, load });
 }
 
 // readStore reads the lock as readLock does, with no source: in a run, as inRun reports, from
