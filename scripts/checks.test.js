@@ -12343,9 +12343,31 @@ test('The end: the result on the Run page claims only what the records show', ()
     'on the Run page, whichever case of this skill ends the run.'));
   assert.ok(end.includes('State only what the output of your commands and the agents\' ' +
     'reports show: count no file and name no cause that they do not show.'));
-  assert.ok(end.includes('such as the version of a verdict, or the name or state of a step as ' +
+  assert.ok(end.includes('the version of a verdict, or the name or state of a step as ' +
     'a record of the run lists it: name a step in plain words, as "Points" lists.'));
-  assert.ok(end.includes('Write no claim about what people or a later round will do.'));
+  // A session that added a summary with "the writer", "the lock" and what a change of the
+  // plan needs reached the member: the end text is the lines of its case alone.
+  assert.ok(end.includes('Write only the lines that the case lists, as short as they can be, ' +
+    'and add no sentence of your own: no summary of the run, no list of findings and no ' +
+    'cause.'));
+  assert.ok(end.includes('Write no word that the member cannot act on, such as "the writer", ' +
+    '"the reviewer", "a start", "the lock", "escalate", the version of a verdict'));
+  assert.ok(end.includes('Write no claim about what people, a later round or a change needs ' +
+    'or will do.'));
+  // A reviewer's Point: line becomes the text of a point, so it gets the same rule.
+  const drafts = fs.readFileSync(path.join(MODULES, 'core/skills/reviewing-drafts/SKILL.md'),
+    'utf8').replace(/\s+/g, ' ');
+  assert.ok(drafts.includes('The member knows the work item and its outputs, not how the run ' +
+    'works. Name each output and each step of the run in plain words, such as "the questions" ' +
+    'or "the review of the questions", and never by a word of how the run works, such as "the ' +
+    'writer", "the reviewer", "a report", "a start", "a later step", "the lock" or "the ' +
+    'verdict". Claim nothing about what another round, a person or a change needs or will do: ' +
+    'state what the draft lacks or gets wrong.'));
+  const points = text.slice(text.indexOf('\n## Points\n'), text.indexOf('\n## The versions'))
+    .replace(/\s+/g, ' ');
+  assert.ok(points.includes('In a part that you write, such as the cause of a stop, use no ' +
+    'word of how the run works, such as "the writer", "the reviewer", "a start", "a later ' +
+    'step", "the lock" or "the verdict": a line that a skill lists keeps its words.'));
 });
 
 // failuresRule returns how a session that follows "Failures" of running-a-workflow reads the
