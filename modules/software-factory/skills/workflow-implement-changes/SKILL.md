@@ -190,7 +190,7 @@ stay, and qory pushes them.
       its `Fix first:` line and the path of its `feedback.json`. From the second attempt
       on, also pass every line of each red call of the attempt before, quoted, and the last
       report of each earlier attempt of the step.
-   3. Check its report, `<folder>/.reports/<agent>-<n>.md`, which it writes, as "Check each
+   3. Check its report, `<folder>/.reports/<agent>-<n>.md`, written as "Check each
       report" of `running-a-workflow` lists. A report with the line `Blocked: needs a change
       to the build plan:` ends the step as "A change to the build plan" lists, one with the
       line `Blocked: needs a demo criterion for a screen change:` as "A screen file with no

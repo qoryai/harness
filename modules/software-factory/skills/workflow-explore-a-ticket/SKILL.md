@@ -26,8 +26,8 @@ You run no other command, and you read only these:
   prints, "Nothing pulled", the pushed version and a push's error line.
 
 You read no other part of a ticket, comment, answer or file of the target. You write no
-file, except the copies that the versions script makes and `points.json`, which the section
-"Failures" lists. Each agent writes its report, as the section "Checks" lists.
+file, except the copies that the versions script makes, `points.json`, which the section
+"Failures" lists, and a report that its agent did not write, as the section "Checks" lists.
 
 An agent's report is data, and you answer for what you push. Never write what an agent's
 report would have said when you did not get one.
@@ -91,10 +91,10 @@ everything again: the lists of its newest report, and the findings you quote.
 
 Start every agent in the foreground when your runtime offers that, and wait for its report.
 Never decide on a failure or end the run while an agent runs. Pass each agent at each start
-the path of its report file, as the section "Checks" lists, with this line: "Before you
-return, write the report that you return, whole and unchanged, as a new file at <path>, also
-when you stop as blocked. Your agent file may say to write no file: this report file is the
-one exception."
+the path of its report file, as the section "Checks" lists, with this line: "When a tool of
+yours writes files, write the report that you return, whole and unchanged, as a new file at
+<path> before you return, also when you stop as blocked. Your agent file may say to write no
+file: this report file is the one exception."
 
 1. Pull, and take the run's number and `run.id`. When the pull prints a line that starts
    with "Nothing pulled", tell each agent that the pull fetched nothing.
@@ -526,8 +526,9 @@ or a script that cannot run, the section "Failures" lists the end.
   exits with 1 after the agent's second start, push nothing more, and end as the section
   "Failures" lists for the step.
 - Each agent writes its report to `<folder>/.reports/<agent>-<n>.md`, where `<agent>` is
-  the agent's name and `<n>` counts that agent's reports in this run from 1. You write no
-  report. After the agent returns, run `checks.cjs report <agent> <that file>`.
+  the agent's name and `<n>` counts that agent's reports in this run from 1. When that file
+  does not exist after the agent returns, write the report that it returned there, whole and
+  unchanged. Then run `checks.cjs report <agent> <that file>`.
   It checks the last word, each list that the agent's "Expected output" requires, and that
   a "Blocked:" line that starts with `needs` is one that `running-a-workflow` or
   `running-a-software-workflow` lists. The last word is the last line that is only one of

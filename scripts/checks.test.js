@@ -10902,26 +10902,42 @@ test('report: a report file that the agent did not write asks for a fix of the r
   assert.equal(result.status, 3);
 });
 
-test('report: each agent writes its report file, and the session copies no report', () => {
-  const text = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
-  const line = '"Before you return, write the report that you return, whole and unchanged, as a ' +
-    'new file at <path>, also when you stop as blocked. Your agent file may say to write no ' +
-    'file: this report file is the one exception."';
-  for (const file of ['core/skills/running-a-workflow/SKILL.md',
-    'software-factory/skills/workflow-explore-a-ticket/SKILL.md']) {
-    const skill = text(file);
-    assert.ok(skill.includes(line), file);
-    assert.ok(skill.includes('You write no report'), file);
-    assert.doesNotMatch(skill, /write its report, unchanged|Write the new report/i, file);
-    assert.doesNotMatch(skill, /You write no file,? except[^.]*reports/, file);
-  }
-  for (const file of ['software-factory/skills/workflow-make-a-small-change/SKILL.md',
-    'software-factory/skills/workflow-implement-changes/SKILL.md',
-    'software-factory/skills/workflow-capture-demos/SKILL.md',
-    'browser-screens/skills/scripting-demos/SKILL.md']) {
-    assert.doesNotMatch(text(file), /Write its (text )?report to/, file);
-  }
-});
+test('report: the agent writes its report file, or the session copies the report it returned',
+  () => {
+    const text = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+    const line = '"When a tool of yours writes files, write the report that you return, whole ' +
+      'and unchanged, as a new file at <path> before you return, also when you stop as ' +
+      'blocked. Your agent file may say to write no file: this report file is the one ' +
+      'exception."';
+    for (const file of ['core/skills/running-a-workflow/SKILL.md',
+      'software-factory/skills/workflow-explore-a-ticket/SKILL.md']) {
+      const skill = text(file);
+      assert.ok(skill.includes(line), file);
+      assert.match(skill, /when that file does not exist,? (after the agent returns, )?write/i,
+        file);
+      assert.ok(skill.includes('write the report that it returned there, whole and unchanged. ' +
+        'Then run `checks.cjs report <agent> <that file>`'), file);
+      assert.ok(skill.includes('and a report that its agent did not write, as'), file);
+      assert.doesNotMatch(skill, /You write no report|Claude Code and Codex/, file);
+    }
+    for (const file of ['software-factory/skills/workflow-make-a-small-change/SKILL.md',
+      'software-factory/skills/workflow-implement-changes/SKILL.md',
+      'software-factory/skills/workflow-capture-demos/SKILL.md',
+      'browser-screens/skills/scripting-demos/SKILL.md']) {
+      assert.doesNotMatch(text(file), /Write its (text )?report to/, file);
+    }
+    // The report check reads the file the same way, whoever wrote it: the agent wrote the
+    // first, and for the second the agent wrote none, so the session wrote the report that the
+    // agent returned.
+    const root = path.join(tmp, `results-${++folders}`);
+    passes(reportIn(root, 'spec-reviewer', 'spec-reviewer-1.md', CLEAN));
+    const copy = path.join(root, '.reports', 'spec-reviewer-2.md');
+    assert.equal(fs.existsSync(copy), false);
+    passes(reportIn(root, 'spec-reviewer', 'spec-reviewer-2.md', CLEAN));
+    const stored = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'results.json'), 'utf8'));
+    assert.deepEqual(stored.reports.map((one) => [one.file, one.passed]),
+      [['spec-reviewer-1.md', true], ['spec-reviewer-2.md', true]]);
+  });
 
 test('report: a check of unchanged bytes adds no entry and counts no fix', () => {
   const root = path.join(tmp, `results-${++folders}`);

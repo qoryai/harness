@@ -57,7 +57,7 @@
 // that type has one name other than main. A type with no version counts as empty. A file
 // that is a link, or a draft file above 256 KB or above the limit that its type sets, is
 // refused. The check reads no byte of a file that its type marks binary, such as a film.
-// report takes a file under `<artifact folder>/.reports/`, which the agent wrote, and reads the
+// report takes a file in `<artifact folder>/.reports/`, by the agent or the session, and reads the
 // section "Expected output" of `<plugin>/agents/<agent>.md`, where <plugin> is the folder two
 // levels above the path that started this script, a link included. The report's last word is its
 // last line that is only one of the words that Expected output lists, with no indent, and with a

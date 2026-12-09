@@ -52,7 +52,7 @@ function unwritten(io, agent, file, real, root) {
   return 1;
 }
 
-// report checks the report file of agent, which the agent wrote, records the result, and
+// report checks the report file of agent, by the agent or the session, records the result, and
 // prints the findings and whether to start the agent again to fix the report.
 function report(io, agent, file) {
   let real;

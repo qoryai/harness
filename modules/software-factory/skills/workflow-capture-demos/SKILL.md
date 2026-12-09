@@ -152,7 +152,7 @@ types. Start no agent that is not `demo-reviewer`.
    `demo-script` and whose `name` is `<id>`, of those with no `cancelled` set to `true`. For
    a run that failed in step `<k>`, add the line "The run failed in step <k>: <the reason
    that `film` printed>". Read no frame yourself.
-3. Check its report, `<folder>/.reports/demo-reviewer-<n>.md`, which it writes, as "Check
+3. Check its report, `<folder>/.reports/demo-reviewer-<n>.md`, written as "Check
    each report" lists. With a last word `blocked`, end as "Failures" lists, with "The
    review of the frames of <id>, "<title>", did not finish, because <its Blocked: line, in
    plain words>, so the run pushed no demo evidence for it."

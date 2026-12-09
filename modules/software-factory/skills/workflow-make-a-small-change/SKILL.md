@@ -117,7 +117,7 @@ of each open finding.
    id, and the first line of `## Track` with its "Reason:" line, quoted. For each open
    finding, also pass its `Fix first:` line, its `replies` and `disputed` from the file, and
    the path of `open-findings.json`.
-4. Check its report, `<folder>/.reports/<agent>-<n>.md`, which it writes, as "Check each
+4. Check its report, `<folder>/.reports/<agent>-<n>.md`, written as "Check each
    report" of `running-a-workflow` lists. A `blocked` report whose `Blocked:` line starts
    with `Blocked: the note asks for more than the Fast track:` ends the step as "A step that
    fails" lists. Any other `blocked` report ends the run as "Failures" lists: run
