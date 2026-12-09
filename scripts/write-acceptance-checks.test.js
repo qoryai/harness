@@ -431,9 +431,11 @@ function git(repo, env, ...argv) {
 // work returns a new checkout with the runner, the code and a helper in its start commit, an
 // artifact folder and a store with the approved version 1 of criteria and version 1 of the
 // build plan, and a qory stub.
-function work({ criteria = criteriaJson(), plan = PLAN } = {}) {
+function work({ criteria = criteriaJson(), plan: given = PLAN } = {}) {
   const w = { repo: fresh('repo'), artifacts: fresh('artifacts'), store: fresh('store'),
     bin: fresh('bin') };
+  // A plan can be a function of w, for a path in the checkout.
+  const plan = typeof given === 'function' ? given(w) : given;
   const index = { version: 1, artifacts: [{ type: 'acceptance-criteria', name: 'main',
     stage_id: 'st_1', approved_version: 'av_ac1', newest_version: 1, changed_after_approval: false,
     versions: [{ id: 'av_ac1', number: 1, writer: { kind: 'run', run_id: 'run_0' }, at: T,
@@ -1840,8 +1842,11 @@ test('run targeted in the step checks exits 0 only when its check failed a test'
   says(oneLine(skill('writing-acceptance-checks')), 'and no failed test in another file that ' +
     'the result file names, exits with 0');
   says(oneLine(skill('running-checks')), 'and no failed test in another file that the result ' +
-    'file names. When the result file names the file of each failed test, that file must also ' +
-    'fail when it runs alone. A failed test in another file, or a green run, exits with 1');
+    'file names. A failed test whose file the result file does not name counts only when a ' +
+    'word of the command is the path of the check. A failed test in another file, or a green ' +
+    'run, exits with 1');
+  says(oneLine(skill('writing-acceptance-checks')), 'A failed test whose file the result file ' +
+    'does not name counts only when a word of the command is the path of the check.');
   // Two paths exit 1: the writer runs one check per call.
   red(targeted('tests/lines.check.cjs', 'tests/header.check.cjs'), 1);
   // A failed test in another file that the result file names exits 1, with or without a file
@@ -1886,6 +1891,29 @@ test('run targeted in the step checks exits 0 only when its check failed a test'
   const after = targeted('tests/header.check.cjs');
   assert.equal(after.status, 0, after.out);
   assert.match(after.lines.at(-1), /: green, 1 test\.$/);
+});
+
+// A failed test with no file in the result file is the check's only when the command ran the
+// check's path: a command of {folder} runs more than the check.
+test('run targeted in the step checks exits 1 for an unnamed failure beside a passing one', () => {
+  const w = work({ plan: PLAN.replace('`node check-runner.cjs` | `**`',
+    '`node check-runner.cjs {folder}` | `**`') });
+  const call = session(w);
+  begin(w, call);
+  writeFile(w, 'tests/header.check.cjs', "module.exports = [['AC-2 passes', () => {}]];\n");
+  // The runner of the folder: the check passes, and a test of another file, with no file
+  // attribute, fails.
+  writeFile(w, 'check-runner.cjs', "'use strict';\nconst fs = require('node:fs');\n" +
+    "fs.mkdirSync('reports', { recursive: true });\n" +
+    "fs.writeFileSync('reports/junit.xml', '<testsuite tests=\"2\" failures=\"1\">' +\n" +
+    "  '<testcase classname=\"tests/header.check.cjs\" name=\"AC-2 passes\"/>' +\n" +
+    "  '<testcase classname=\"tests/other.cjs\" name=\"other\"><failure message=\"x\"/>' +\n" +
+    "  '</testcase></testsuite>');\nprocess.exit(1);\n");
+  const ran = call('run', 'targeted', 'tests/header.check.cjs', '--inputs', w.inputs);
+  assert.equal(ran.status, 1, ran.out);
+  assert.match(ran.lines.at(-1), /on [0-9a-f]{12} with uncommitted changes: red, 2 tests\.$/,
+    ran.out);
+  assert.equal(recordOf(w, ran).command, 'node check-runner.cjs tests');
 });
 
 // The "Files:" of every report of the writer in the run must list each path that changed since
@@ -1939,10 +1967,15 @@ test('step end checks done reads listed paths from the top, and leaves out resul
   const ask = () => call('step', 'end', 'checks', 'done');
   writeFile(w, 'tests/lines.check.cjs', CHECK_1);
   writeFile(w, 'tests/new/header.check.cjs', CHECK_2);
-  // Absolute paths, one through the path of the checkout as the session got it.
+  // Absolute paths: one through a link to the checkout, one through its real path, and a
+  // deleted file through the link, which has no real path of its own.
+  const link = path.join(path.dirname(w.repo), `link-${path.basename(w.repo)}`);
+  fs.symlinkSync(w.repo, link);
+  fs.rmSync(path.join(w.repo, 'README.md'));
   report(w, 'acceptance-check-writer-1', writerReport([], [
-    path.join(w.repo, 'tests', 'lines.check.cjs'),
-    path.join(fs.realpathSync(w.repo), 'tests', 'new', 'header.check.cjs')]));
+    path.join(link, 'tests', 'lines.check.cjs'),
+    path.join(fs.realpathSync(w.repo), 'tests', 'new', 'header.check.cjs'),
+    path.join(link, 'README.md')]));
   let ran = ask();
   assert.ok(!ran.lines.includes(UNDO), ran.out);
   // The Result file of the plan, untracked and not ignored, is the output of a check.
@@ -1964,9 +1997,34 @@ test('step end checks done reads listed paths from the top, and leaves out resul
   ran = ask();
   assert.equal(ran.lines[0], UNDO, ran.out);
   report(w, 'orders-check-writer-1', writerReport([], ['tests/lines.check.cjs',
-    'tests/new/header.check.cjs']));
+    'tests/new/header.check.cjs', 'README.md']));
   ran = ask();
   assert.ok(!ran.lines.includes(UNDO), ran.out);
+});
+
+// A session in a folder below the top: a listed path is from that folder. An absolute Result
+// file is the output of a check too.
+test('step end checks done reads listed paths from a working folder below the top', () => {
+  const UNDO = 'Undo each change that no report of the writer lists under "Files:", or list ' +
+    'it there.';
+  const w = work({ plan: (one) => PLAN.replace(/reports\/junit\.xml/g,
+    path.join(fs.realpathSync(one.repo), 'out', 'junit.xml')) });
+  fs.mkdirSync(path.join(w.repo, 'tests'), { recursive: true });
+  const call = session(w, { cwd: path.join(w.repo, 'tests') });
+  begin(w, call);
+  const ask = () => call('step', 'end', 'checks', 'done');
+  writeFile(w, 'tests/lines.check.cjs', CHECK_1);
+  report(w, 'acceptance-check-writer-1', writerReport([], ['lines.check.cjs']));
+  let ran = ask();
+  assert.ok(!ran.lines.includes(UNDO), ran.out);
+  writeFile(w, 'out/junit.xml', '<testsuite tests="0"/>');
+  ran = ask();
+  assert.ok(!ran.lines.includes(UNDO), ran.out);
+  // The same name at the top is another file.
+  writeFile(w, 'lines.check.cjs', CHECK_1);
+  ran = ask();
+  assert.deepEqual(ran.lines.slice(0, 2), [UNDO, '  1 changed path is in no such list, such ' +
+    'as "lines.check.cjs".'], ran.out);
 });
 
 // ---- The scope of the step checks ----------------------------------------------------------
