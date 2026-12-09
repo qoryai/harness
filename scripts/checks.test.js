@@ -4323,6 +4323,41 @@ test('decision record: an open decision cites a question with no recommended opt
   passes(push(openCiting('`q4`, `q9`'), 'decision-record'));
 });
 
+// checkDecisions runs the check of the decision record at the top of root, as a session does.
+// With show, the check runs inside the wall of a run, and `qory work-item show` prints show, or
+// exits 1 when show is null; started lists each call of qory.
+function checkDecisions(root, show) {
+  const started = [];
+  const spawn = (program, args) => {
+    started.push(args.join(' '));
+    return show === null ? { status: 1, stdout: '', stderr: 'No run.\n' }
+      : { status: 0, stdout: JSON.stringify(show), stderr: '' };
+  };
+  const result = call({ cwd: tmp, artifacts: [root], plugin: checkPlugin, spawn,
+    walled: () => show !== undefined },
+  ['check', 'decision-record', path.join(root, 'decision-record.md')]);
+  return { ...result, started };
+}
+
+test('decision record: in a run, an open decision cites a question that the run asked or reopened', () => {
+  const run = (number) => ({ run: { id: 'run_a', number } });
+  // q3 is open: run 1 asked it, and run 2 reopened it.
+  const root = openCiting('`q3`');
+  const asked = checkDecisions(root, run(1));
+  passes(asked);
+  assert.deepEqual(asked.started, ['work-item show']);
+  passes(checkDecisions(root, run(2)));
+  exactly(checkDecisions(root, run(3)), 'Cite on "Question:" of decision-1 a question that this ' +
+    'run asked or reopened.\n  q3 has asked.run 1, and the run\'s number is 3.');
+  // No work item, no number, a check outside a run and a push: no check of the number.
+  for (const show of [null, { run: { id: 'run_a' } }, undefined]) passes(checkDecisions(root, show));
+  passes(push(root, 'decision-record'));
+  // A decided decision reads no work item.
+  const decided = checkDecisions(fixture(), run(3));
+  passes(decided);
+  assert.deepEqual(decided.started, []);
+});
+
 test('decision record: "Rests on:" copies no sentence of a criterion it cites', () => {
   const copy = (line) => fixture(['decision-record.md', '- Rests on: `ac-1`, `ac-2`, `ac-3`.',
     `- Rests on: ${line}`]);
@@ -10120,8 +10155,14 @@ test('questions: the newest questions keep their order, and none is removed', ()
     'Keep the questions of questions version 1 in their order in questions.json.\n  q4 comes ' +
     'before q5 in questions version 1, and after it in questions.json.');
   passes(questionsAfter((byId, data) => { data.questions.push(q7()); }));
-  // Where a new question goes is the reviewer's: the script checks only the order of the others.
-  passes(questionsAfter((byId, data) => { data.questions.unshift(q7()); }));
+  // A new question comes after the questions that exist.
+  exactly(questionsAfter((byId, data) => { data.questions.unshift(q7()); }),
+    'Put q7 at the end of questions.json, after the questions that exist.\n  q7 stands before ' +
+    'q6, which questions version 1 has.');
+  exactly(questionsAfter((byId, data) => { data.questions.splice(5, 0, q7(), q7({ id: 'q8' })); }),
+    'Put q7 at the end of questions.json, after the questions that exist.\n  q7 stands before ' +
+    'q6, which questions version 1 has.\nPut q8 at the end of questions.json, after the ' +
+    'questions that exist.\n  q8 stands before q6, which questions version 1 has.');
 });
 
 test('questions: no answer is added or changed, and a reopen moves the answer to history', () => {
@@ -10150,6 +10191,22 @@ test('questions: no answer is added or changed, and a reopen moves the answer to
   exactly(reopen((q1) => { delete q1.history; }), moved);
   exactly(reopen((q1, entry) => { entry.option = 'Another'; }), moved);
   exactly(reopen((q1, entry) => { delete entry.reopened; }), moved);
+  // A reopen keeps the earlier entries of history: q3, answered again in version 2, keeps its
+  // first entry.
+  const again = (byId) => {
+    Object.assign(byId('q3'), { state: 'answered', answer: { ...answer, option: null } });
+  };
+  const reopenQ3 = (change) => questionsAfter((byId) => {
+    const q3 = byId('q3');
+    const entry = { ...q3.answer, reopened: { run: 4, at: '2026-10-19T09:00:00Z' } };
+    delete q3.answer;
+    Object.assign(q3, { state: 'open', history: [...q3.history, entry] });
+    if (change) change(q3);
+  }, again);
+  passes(reopenQ3());
+  exactly(reopenQ3((q3) => { q3.history[0] = { ...q3.history[0], note: 'From 2026-10-15.' }; }),
+    'Put the answer of q3, unchanged, at the end of its history, with reopened.\n  questions ' +
+    'version 2 has an answer of q3, and q3 has neither it nor that history entry.');
 });
 
 test('questions: one recommended option at most, listed first, in new or changed options', () => {
@@ -10219,6 +10276,22 @@ test('questions: in a run, a new question and a reopen have the run\'s number', 
   passes(questionsAfter((byId, all) => {
     all.questions.push(q7({ asked: { run: 9, at: '2026-10-19T09:00:00Z' } }));
   }));
+});
+
+test('questions: end --offline and a push read no run number', () => {
+  const { runNumber } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/context.cjs'));
+  const started = [];
+  const spawn = (program, args) => {
+    started.push(args.join(' '));
+    return { status: 0, stdout: JSON.stringify({ run: { id: 'run_a', number: 5 } }), stderr: '' };
+  };
+  const context = { mode: 'check', offline: false, walled: () => true, spawn, env: {},
+    plugin: null, workingFolder: null };
+  assert.equal(runNumber(context), 5);
+  assert.equal(runNumber({ ...context, offline: true }), null);
+  assert.equal(runNumber({ ...context, mode: 'push' }), null);
+  assert.equal(runNumber({ ...context, walled: () => false }), null);
+  assert.deepEqual(started, ['work-item show']);
 });
 
 test('questions: a new question has its limits of characters, one sentence and no Markdown', () => {

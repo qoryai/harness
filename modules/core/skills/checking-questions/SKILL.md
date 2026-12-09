@@ -53,28 +53,29 @@ it. It checks that a decided question has 2 to 4 options, none with `recommended
 `decision`, and that each `decision.option` and `answer.option` is the title of an option.
 It checks that a new question is `open` with no `decision`, or `decided` with `decision.run`
 equal to `asked.run`, and has no `answer`. Against the newest questions, it checks that each
-of their questions is still there, in their order, that no question that exists became
-`decided` or had its `decision` added, changed or removed, that a question with a `decision`
-kept its `question` and `options`, and that a question that stayed answered or decided kept
-its `context`. It checks that no `answer` was added or changed, and that `history` changed
-only by a reopen, which moves the `answer`, unchanged, to the end of `history` with
-`reopened`. In a run, it checks that a new question's `asked.run` and `decision.run`, and
-the `reopened.run` of a reopen, are the run's number. It checks that each question has at
-most 4 options, and that of new or changed options at most one has `recommended`, listed
-first. It checks that a new or changed `question` is one sentence of 1 to 500 characters
-with no Markdown. In a new question, it checks that each `title` has 1 to 200 characters,
-each `explanation` 1 to 2000 and `context` 1 to 20000, that `context` has at most 120 words
-and each `explanation` at most 2 sentences, and that a new decided question's id is above
-every id of the newest questions. It checks that a new open question has a `context`, that a
-new question has an `options` list, and that no id of an item, such as `q4`, or `step-2`
-when a module gives that prefix, stands with no words in quotes beside it in a new
-question's texts. It checks that each question has an `about`, and that a new or changed
-`about` is set to the work item or to an output that the run can read. An `item` is an id
-that the output has when a module reads the ids of its type, else 1 to 32 characters on one
-line. It finds an option with a `proposal` in a question about the work item, and, in a new
-question, a `proposal` that is not text of 1 to 2000 characters. A `proposal` in a question
-about an output with no `item` is the wording of a new entry. It checks the characters of
-each text and the links of each `context`. Judge the rest of the check list.
+of their questions is still there, in their order and before each new question, that no
+question that exists became `decided` or had its `decision` added, changed or removed, that
+a question with a `decision` kept its `question` and `options`, and that a question that
+stayed answered or decided kept its `context`. It checks that no `answer` was added or
+changed, and that `history` changed only by a reopen, which moves the `answer`, unchanged,
+to the end of `history` with `reopened`. In a run, it checks that a new question's
+`asked.run` and `decision.run`, and the `reopened.run` of a reopen, are the run's number. It
+checks that each question has at most 4 options, and that of new or changed options at most
+one has `recommended`, listed first. It checks that a new or changed `question` is one
+sentence of 1 to 500 characters with no Markdown. A `question` that the newest questions
+have counts as reviewed. In a new question, it checks that each `title` has 1 to 200
+characters, each `explanation` 1 to 2000 and `context` 1 to 20000, that `context` has at
+most 120 words and each `explanation` at most 2 sentences, and that a new decided question's
+id is above every id of the newest questions. It checks that a new open question has a
+`context`, that a new question has an `options` list, and that no id of an item, such as
+`q4`, or `step-2` when a module gives that prefix, stands with no words in quotes beside it
+in a new question's texts. It checks that each question has an `about`, and that a new or
+changed `about` is set to the work item or to an output that the run can read. An `item` is
+an id that the output has when a module reads the ids of its type, else 1 to 32 characters
+on one line. It finds an option with a `proposal` in a question about the work item, and, in
+a new question, a `proposal` that is not text of 1 to 2000 characters. A `proposal` in a
+question about an output with no `item` is the wording of a new entry. It checks the
+characters of each text and the links of each `context`. Judge the rest of the check list.
 
 - Each `about` is set to what the question is about: the output and its entry when the
   question concerns one, else the work item.
@@ -136,8 +137,8 @@ each text and the links of each `context`. Judge the rest of the check list.
   its `follows` lists the answered question and its reason cites the answer.
 - A question, open or decided, on a part that comes with the asked part, as the rule
   "Decide or ask" lists, is a finding, and so is an option that leaves such a part behind.
-- The only changes add a question at the end, withdraw an open or decided question, or
-  reopen an answered question.
+- The only changes add a question, withdraw an open or decided question, or reopen an
+  answered question.
 - An `at` of a new or reopened question is `pending` in a draft until the run has its time,
   and a reviewer accepts that. A push never contains `pending`.
 - A reopened question's `context` contains what contradicts the answer, with its source.

@@ -6,26 +6,14 @@ const path = require('node:path');
 
 const {
   CONTROL_ALL, REFUSED_ALL, isObject, jsonKind, label, entries, parseJson, plural, quote, short,
-  sized, valueText, walled, qoryPath, workItemShow,
+  sized, valueText,
 } = require('../lib/base.cjs');
-const lockCache = require('../lib/lock-cache.cjs');
+const { runNumber } = require('../lib/context.cjs');
 const {
   MARKDOWN, bareId, characters, counted, links, sentences, words,
 } = require('../lib/markdown.cjs');
 
 const qNumber = (id) => Number((/^q(\d+)$/.exec(id) || ['', 'NaN'])[1]);
-
-// runNumber returns the run's number, `run.number` of `qory work-item show`, which it reads
-// through the cache of lib/lock-cache.cjs, as other checks read the work item. Only a check
-// inside the wall of a run reads it: a push, end --offline and a check outside a run get null,
-// and so does a work item that cannot be read or that has no whole number of 1 or more there.
-function runNumber(context) {
-  if (context.mode !== 'check' || context.offline || !(context.walled || walled)()) return null;
-  const { item } = lockCache.workItem(lockCache.ioOf(context), 'check',
-    () => workItemShow(qoryPath(), context.env, context.spawn));
-  const number = isObject(item) && isObject(item.run) ? item.run.number : undefined;
-  return Number.isInteger(number) && number > 0 ? number : null;
-}
 
 // The form of the type of an output, as qory's questions format has it.
 const TYPE_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -360,9 +348,8 @@ function questionsCheck(run, files) {
 }
 
 // keptOrder checks that all, the questions of the draft, keep each question of stored, the
-// newest questions, version number, in their order:
-// writing-questions (SKILL.md:161-162: "changes the order of the newest questions"). Whether
-// a new question comes after them is the reviewer's.
+// newest questions, version number, in their order, and that each new question comes after
+// them: writing-questions (SKILL.md:161-162: "or adds a question anywhere but after them").
 function keptOrder(run, all, stored, number) {
   run.did('kept questions');
   const was = `questions version ${number}`;
@@ -375,6 +362,17 @@ function keptOrder(run, all, stored, number) {
   });
   const kept = stored.map((question) => question.id).filter((id) => ids.has(id));
   const keptIds = new Set(kept);
+  // The place in the draft of the last question that stored has: a new question before it
+  // is a finding, once per id.
+  const end = all.findLastIndex((question) => keptIds.has(question.id));
+  const early = new Set();
+  all.slice(0, Math.max(end, 0)).forEach((question, place) => {
+    if (keptIds.has(question.id) || early.has(question.id)) return;
+    early.add(question.id);
+    const which = label(question, 'question', place + 1);
+    run.find(`Put ${short(which, 24)} at the end of questions.json, after the questions that ` +
+      `exist.\n${which} stands before ${label(all[end], 'question', end + 1)}, which ${was} has.`);
+  });
   // The ids of the draft that stored has, in the draft's order, each once.
   const order = [...new Set(all.map((question) => question.id).filter((id) => keptIds.has(id)))];
   const at = kept.findIndex((id, place) => order[place] !== id);
@@ -548,7 +546,7 @@ function keptQuestion(run, which, earlier, question, number, ours) {
 // the answer and adds it, unchanged and with reopened, at the end of history, whose earlier
 // entries stay; with ours, reopened.run is the run's number.
 function keptAnswer(run, which, earlier, question, was, ours) {
-  const who = short(which, 24);
+  const who = short(which, 20);
   if ('answer' in question) {
     if (!('answer' in earlier)) {
       run.find(`Remove the answer from ${who}: only a member answers.\n${was} has no answer ` +

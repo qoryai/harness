@@ -34,11 +34,10 @@ Load ${qory:skills/visuals} when the record has a diagram.
    finding. A note on a spec version that asks how to build is a word on the record.
 2. In the newest version under `spec/main/`, each technical choice that the `## Changes`
    parts leave open needs a decision. Each id under "Rests on:" is a criterion that the
-   decision depends on. An open decision with `- Rests on: no criterion yet.` is no finding
-   when step 4 holds for it. A decision that contradicts a rule or a `Stays:` point, or adds
-   an outcome no rule states, is a finding that quotes both. Check each decision, also one
-   kept from the newest record, against every criterion it rests on, as the newest
-   acceptance criteria state it.
+   decision depends on. An open decision with `- Rests on: no criterion yet.` is no finding.
+   A decision that contradicts a rule or a `Stays:` point, or adds an outcome no rule
+   states, is a finding that quotes both. Check each decision, also one kept from the newest
+   record, against every criterion it rests on, as the newest acceptance criteria state it.
 3. Check each fact of a "Today:" item against the file it cites. A file of a further
    repository, such as `web: src/cart.ts`, is at `.qory/repositories/web/src/cart.ts` in
    the working folder. A false fact is a finding. So is an option of the decision's question
@@ -49,11 +48,8 @@ Load ${qory:skills/visuals} when the record has a diagram.
    listing of the working folder shows no file outside `.git` and `.qory`.
    With Glob, list with pattern `*`. With the line "Further repositories: yes", a file under
    `.qory/repositories` counts too: list again with `path: ".qory/repositories"`.
-4. An item `- Decision: open until the questions are answered.` needs a question in the
-   writer's list, or open with `asked.run` set to the run's number. With neither, it is a
-   finding marked `writer` and `break`. A decision that a question with a recommended option
-   covers follows that option. A decision whose decided question a person answered follows
-   the answer.
+4. A decision that a question with a recommended option covers follows that option. A
+   decision whose decided question a person answered follows the answer.
 5. Of the review comments whose words concern the record, an open one is applied, asked by
    this run's questions or listed in `declines.md`. An open round comment, or one on another
    output, is also on the writer's list "Review comments": the check of the writer's report
@@ -93,13 +89,14 @@ because the fence must start the line and say `mermaid`. It checks that "Rests o
 criteria of the newest acceptance criteria that are not removed, or one of its two other
 lines, and copies no sentence of a criterion it cites, and that "Question:" lists a question
 of this run's questions in the state that the decision needs, and, for an open decision, one
-with no recommended option. The push form reads only the newest questions version, which
-does not have this run's new questions yet, so it does not report a "Question:" id that is
-missing there; the check before your start reports it. It checks that the ids keep the
-newest version's ids and numbers, and it checks the characters, each link, which must be an
-absolute `https://` address, `.qory/repositories`, each path of the machine the run is on,
-and each `![` and `<img`, code blocks and diagrams included. Judge the rest of the check
-list.
+with no recommended option. In a run, it checks that each open question that an open
+decision lists is one that this run asked or reopened. The push form reads only the newest
+questions version, which does not have this run's new questions yet, so it does not report a
+"Question:" id that is missing there; the check before your start reports it. It checks that
+the ids keep the newest version's ids and numbers, and it checks the characters, each link,
+which must be an absolute `https://` address, `.qory/repositories`, each path of the machine
+the run is on, and each `![` and `<img`, code blocks and diagrams included. Judge the rest
+of the check list.
 
 - The text "The spec leaves no technical choice open." stands only when the spec's
   `## Changes` parts leave no technical choice open, no further choice exists, and no
@@ -108,8 +105,8 @@ list.
 - The question on "Question:" has as options the ways considered: a decided question
   whose `decision.option` is the decision's way, or a question that a person answers. The
   record lists no other way.
-- "Rests on:" gives no criterion's text in other words. `- Rests on: no criterion, by the
-  answer.` stands only when an answer states that the spec needs no rule.
+- "Rests on:" gives no criterion's text, in part or in other words. `- Rests on: no
+  criterion, by the answer.` stands only when an answer states that the spec needs no rule.
 - The record drops, narrows and widens no item that the person's words ask on how to build
   the work, and where they differ, it follows the latest word.
 - Each decision, except an open one, states one way to build the work, with no steps or
