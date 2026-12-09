@@ -1202,7 +1202,8 @@ test('a kept check of a cause needs a review of the session, and its finding sta
     assert.equal(lock().lines[0], 'Fix the blocking findings on acceptance-lock.json, then ' +
       'start check-reviewer again.');
     // A why that holds: lock goes on with the check of ac-2 as lock 1 has it, and the finding
-    // stays open for Build's developer.
+    // stays open for Build's developer. lock stores version 2 here also with no finding: the
+    // session has other start artifacts than the one that stored lock 1.
     fs.writeFileSync(judged, CLEAN);
     const stays = lock();
     assert.equal(stays.status, 0, stays.out);
@@ -1294,9 +1295,14 @@ test('a claim that the start commit meets a criterion needs a review before the 
   const ended = end();
   assert.equal(ended.status, 0, ended.out);
   assert.ok(!fs.existsSync(path.join(w.artifacts, '.reports', 'questions')));
-  says(oneLine(QUESTION), '`step end checks done` prints a new path of the report, as `run ' +
-    'locked` recorded the criterion as a cause, and does not end the step before that review ' +
-    'is clean.');
+  says(oneLine(QUESTION), 'The first time that `run locked` records a criterion as a cause, ' +
+    '`step end checks done` prints a new path of the report, and does not end the step before ' +
+    'that review is clean.');
+  // The path does not change for a cause that the session already has (reviewSha of
+  // lib/ledger.cjs), so the skill asks for that review.
+  says(oneLine(QUESTION), 'For a check that the writer wrote again in this section and then ' +
+    'keeps, the path stays as it is: start the reviewer all the same, and tell it to judge ' +
+    'the claim.');
   says(oneLine(section(WORKFLOW, 'The order of the run')), 'It also covers the session and ' +
     'each cause of the run that names a criterion of the draft, so a kept check of a cause ' +
     'needs a review of this session, and a new one after `run locked` records a cause.');

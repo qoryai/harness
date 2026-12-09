@@ -259,9 +259,11 @@ criterion as a cause of the run, so the writer may write the check again.
    <id>: <what it checked>` is the writer's claim that the check tests its criterion, and
    that the code of the start commit already does what the criterion asks. Before the run
    goes on, do step 6 of "The order of the run" for the writer's report: the check reviewer
-   judges each such claim. `step end checks done` prints a new path of the report, as `run
-   locked` recorded the criterion as a cause, and does not end the step before that review
-   is clean. A finding on a claim sends the check back to the writer, as step 1 lists,
+   judges each such claim. The first time that `run locked` records a criterion as a cause,
+   `step end checks done` prints a new path of the report, and does not end the step before
+   that review is clean. For a check that the writer wrote again in this section and then
+   keeps, the path stays as it is: start the reviewer all the same, and tell it to judge the
+   claim. A finding on a claim sends the check back to the writer, as step 1 lists,
    within its two starts; with no start of the writer or the reviewer left, end as
    "Failures" lists. Once the review is clean, the criterion is already met: this is where
    the run knows it. The check stays locked as it is: ask no one about it.
