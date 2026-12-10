@@ -10513,7 +10513,7 @@ test('a change an agent made: an agent of two roles, and one of no role', () => 
   assert.ok(two.out.includes('Record the change of ac-4 in the questions.\n  both-agent-1.md ' +
     'lists it under Changed:, and no record of a change of the kind check or criterion in ' +
     'the questions has it.'), two.out);
-  // The report is read once, so the change has one line.
+  // The change has one line, though the agent fills two roles.
   assert.equal(two.out.split('Record the change of ac-4').length, 2, two.out);
   for (const kind of ['check', 'criterion']) {
     const covered = run('both-agent', [record(onCriterion(kind))], both());

@@ -251,7 +251,8 @@ run".
    the start commit." is wrong.
    `step end checks done` of step 10 reads the results of this command. It needs a result
    in this session for each check that the lock changed since the last step `checks` that
-   ended `done`, and for each check of a cause of the run; with one missing it prints "Run
+   ended `done` and since the newest lock with an approval, and for each check of a cause
+   of the run; with one missing it prints "Run
    the locked checks on the start commit, then end the step again." It writes each
    criterion whose checks passed to its row of the build ledger as already met.
    When it exits with 3 and its first line is "Run no check on this checkout: Verify runs

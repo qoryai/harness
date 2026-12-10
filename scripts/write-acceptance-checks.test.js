@@ -1867,9 +1867,28 @@ test('a later session has the result of a kept check, and runs the check of a ca
     // later ends the step checks of a session after a new build plan, which keeps each check
     // of lock 1 under the new command and runs no locked check, with findings as the open
     // findings of the round.
-    const later = (findings, changed = false) => {
-      const { w, next, call } = relocked({ lockFirst: doneMet, text: PLAN.replace(
+    // With accept, the step of the first session failed after its lock, a member accepted
+    // its escalation, as the work item's note states, and, with accept.approved, lock 1 has
+    // the approval of that accept.
+    const failedMet = (w, first) => {
+      metLock(w, first);
+      first('run', 'locked', '--inputs', w.inputs);
+      assert.equal(first('step', 'end', 'checks', 'failed', '--report',
+        path.join(w.artifacts, '.reports', 'acceptance-check-writer-1.md')).status, 0);
+    };
+    const item = { stage: { id: 'st_build' }, notes: [{ id: 'es_1', kind: 'escalation',
+      stage_id: 'st_build', by: { name: 'Dana' }, note: null, resolution: 'accepted',
+      criteria: [], artifact_version_id: null, at: '2099-01-01T00:00:00Z' }] };
+    const spawn = (program, args, options) => (args.join(' ') === 'work-item show'
+      ? { status: 0, stdout: JSON.stringify(item), stderr: '' }
+      : viaSh(program, args, options));
+    const later = (findings, changed = false, accept = null) => {
+      const made = relocked({ lockFirst: accept ? failedMet : doneMet, text: PLAN.replace(
         '| targeted | `node check-runner.cjs` |', '| targeted | `node ./check-runner.cjs` |') });
+      const { w, next } = made;
+      // lock pulls, so the store has the approval too.
+      if (accept && accept.approved) [next.artifacts, w.store].forEach((one) => approve(one, 1));
+      const call = accept ? session(next, { walled: () => true, spawn }) : made.call;
       const opens = [path.dirname(next.inputs), w.home].map((folder) =>
         path.join(folder, 'open-findings.json'));
       for (const file of opens) fs.writeFileSync(file, JSON.stringify({ round: 1, findings }));
@@ -1922,6 +1941,22 @@ test('a later session has the result of a kept check, and runs the check of a ca
     assert.equal(other.ended.status, 1, other.ended.out);
     assert.ok(other.ended.out.includes('No run locked of this session has a result of the ' +
       'check of ac-1 in acceptance-lock version 2 on the start commit.'), other.ended.out);
+    // A member accepted the escalation of the failed step that stored lock 1: the checks that
+    // lock 2 keeps from it need no result, and none is recorded as already met. Without the
+    // approval of lock 1, the step does not end.
+    const taken = later([], false, { approved: true });
+    assert.equal(taken.ended.status, 0, taken.ended.out);
+    const after = ledgerRow(taken.next);
+    assert.deepEqual([after.state, after.lock, after.already_met], ['done', 2, []]);
+    const open = later([], false, { approved: false });
+    assert.equal(open.ended.status, 1, open.ended.out);
+    assert.ok(open.ended.out.includes('Run the locked checks on the start commit'),
+      open.ended.out);
+    // A finding after the accept names ac-2: its check is a cause again and needs a result.
+    const named = later([finding], false, { approved: true });
+    assert.equal(named.ended.status, 1, named.ended.out);
+    assert.ok(named.ended.out.includes('has a result of the check of ac-2 in'),
+      named.ended.out);
     // A finding names ac-2: the step does not end before its check ran in this session.
     const caused = later([finding]);
     assert.equal(caused.ended.status, 1, caused.ended.out);

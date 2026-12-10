@@ -2487,7 +2487,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     that the lock changed since the last done step `checks`, and for each check of a cause
     of the run. With one missing it prints "Run the locked checks on the start commit,
     then end the step again." A check locked as already met that did not pass gives "Write
-    the check of <ac-N> again, then end the step again."
+    the check of <ac-N> again, then end the step again." A check kept from the newest lock
+    with an approval needs no result, unless a cause names it: its stage passed its gate
+    with it, or a member accepted it.
   - The build report shows "green" in the column "Start" of such a check, where a check
     with no `failed_with` showed "unknown".
 - The kinds of a record of a change come from a registry. `change-records.json` of `core`

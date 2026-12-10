@@ -84,7 +84,8 @@ module.exports = (lib) => {
   const starts = require('./start.cjs')(lib);
   const { stepFiles } = require('./step-files.cjs')(lib);
   const { agentOf, homeOf } = require('./roles.cjs')(lib);
-  const { lockNumbers, readLock, keeps } = require('./kept-checks.cjs');
+  const { lockNumbers, readLock, keeps, lockVersions, approvedLock } =
+    require('./kept-checks.cjs');
 
   // git runs git in the working folder of the session.
   function git(io, args) {
@@ -525,9 +526,13 @@ module.exports = (lib) => {
   // asks for its record (lib/blocked-criterion.cjs). A check with not_run ran nowhere and
   // has no result. A check that the lock keeps from the lock of the newest done row checks
   // of before, the rows before this one, and that no cause of the session names, need not
-  // run again: it has the result of that row, which its already_met states. The findings
-  // fail closed: any other check with no result of that lock, and a check that the lock has
-  // as already met and that did not pass. With no lock in the folder, it returns neither.
+  // run again: it has the result of that row, which its already_met states.
+  // A check that the lock keeps from the newest lock with an approval (approvedLock), and
+  // that no cause names, needs no result either: its stage passed its gate with it, or a
+  // member accepted the escalation of the step that stored it, so no run writes it again.
+  // The findings fail closed: any other check with no result of that lock, and a check that
+  // the lock has as already met and that did not pass. With no lock in the folder, it
+  // returns neither.
   function startResults(io, root, before) {
     const number = lockNumbers(root).at(-1);
     const lock = number === undefined ? null : readLock(root, number);
@@ -546,13 +551,20 @@ module.exports = (lib) => {
     const held = old && Array.isArray(old.checks) ? old.checks.filter(isObject) : [];
     const met = new Set(done && Array.isArray(done.already_met) ? done.already_met : []);
     const causes = rewrites.causes(root, io.env);
+    const approved = approvedLock(lockVersions(root));
+    const passed = approved === undefined ? null : readLock(root, approved);
+    const taken = passed && Array.isArray(passed.checks) ? passed.checks.filter(isObject) : [];
     const findings = [];
     const states = new Map();
     for (const check of lock.checks.filter((one) => isObject(one) && one.not_run === undefined)) {
       let state = last.get(`${check.criterion}\n${check.path}`);
-      if (state === undefined && !causes.has(String(check.criterion).toLowerCase()) &&
-        held.some((one) => one.criterion === check.criterion && keeps(one, check))) {
+      const free = state === undefined && !causes.has(String(check.criterion).toLowerCase());
+      const kept = (list) => list.some((one) => one.criterion === check.criterion &&
+        keeps(one, check));
+      if (free && kept(held)) {
         state = met.has(check.criterion) ? 'green' : 'red';
+      } else if (free && kept(taken)) {
+        continue;
       }
       if (state === undefined) {
         findings.push('Run the locked checks on the start commit, then end the step again.\n' +

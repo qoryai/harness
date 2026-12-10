@@ -64,7 +64,8 @@ const PULL_MS = 5000;
 module.exports = (lib) => {
   const { isObject } = lib;
   const { agentOf, homeOf } = require('./roles.cjs')(lib);
-  const { rewritten, lockNumbers, readLock } = require('./kept-checks.cjs');
+  const { rewritten, lockNumbers, readLock, lockVersions, approvedLock } =
+    require('./kept-checks.cjs');
 
   // blocked returns each criterion of a Blocked: line in the newest report of the agent of
   // each role, as newestReports reads them, with the name of that report: a later start of the
@@ -160,17 +161,8 @@ module.exports = (lib) => {
   function relocked(root) {
     const newest = lockNumbers(root).at(-1);
     if (newest === undefined) return [];
-    let versions = [];
-    try {
-      const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
-      versions = index.artifacts.find((one) => isObject(one) &&
-        one.type === 'acceptance-lock' && one.name === 'main').versions.filter(isObject);
-    } catch {
-      // No index, or none that lists a lock: no lock has an approval.
-    }
-    const approved = versions.filter((one) => one.cancelled !== true &&
-      one.withdrawn !== true && Array.isArray(one.approvals) && one.approvals.length > 0 &&
-      Number.isInteger(one.number)).map((one) => one.number).sort((a, b) => a - b).at(-1);
+    const versions = lockVersions(root);
+    const approved = approvedLock(versions);
     if (approved === undefined || approved >= newest) return [];
     const listed = versions.find((one) => one.number === newest);
     if (listed && !(isObject(listed.writer) && listed.writer.kind === 'run')) return [];

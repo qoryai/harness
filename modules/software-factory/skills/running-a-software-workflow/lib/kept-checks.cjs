@@ -73,4 +73,25 @@ function readLock(root, number) {
   }
 }
 
-module.exports = { spelled, KEPT, RESULT, keeps, rewritten, lockNumbers, readLock };
+// lockVersions returns the lock versions that index.json of root lists, which a pull writes:
+// each with its number, its writer, its time and its approvals. With no index, or none
+// that lists a lock, it returns none.
+function lockVersions(root) {
+  try {
+    const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+    return index.artifacts.find((one) => isObject(one) &&
+      one.type === 'acceptance-lock' && one.name === 'main').versions.filter(isObject);
+  } catch {
+    return [];
+  }
+}
+
+// approvedLock returns the number of the newest lock of versions, of lockVersions, that has
+// an approval and is not cancelled or withdrawn, or undefined. A lock gets an approval when
+// its stage passed its gate, or when a member accepted the escalation that ended it.
+const approvedLock = (versions) => versions.filter((one) => one.cancelled !== true &&
+  one.withdrawn !== true && Array.isArray(one.approvals) && one.approvals.length > 0 &&
+  Number.isInteger(one.number)).map((one) => one.number).sort((a, b) => a - b).at(-1);
+
+module.exports = { spelled, KEPT, RESULT, keeps, rewritten, lockNumbers, readLock,
+  lockVersions, approvedLock };
