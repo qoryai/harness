@@ -5264,7 +5264,7 @@ test('lock: a check copied to another criterion with the same text is a new chec
   assert.deepEqual(result.lines, [...NEEDS_NOT_RUN, 'Locked nothing: 1 finding on the draft.']);
 });
 
-test('the schema: a check has exactly one of failed_with and not_run "branch-commits"', () => {
+test('the schema: a check has exactly one of failed_with, not_run and already_met', () => {
   const doc = (change) => {
     const out = clone(LOCK);
     change(out.checks[0]);
@@ -5273,11 +5273,12 @@ test('the schema: a check has exactly one of failed_with and not_run "branch-com
   for (const [what, change] of [
     ['both', (check) => { check.not_run = 'branch-commits'; }],
     ['neither', (check) => { delete check.failed_with; }],
+    ['met and failed', (check) => { check.already_met = true; }],
   ]) {
     for (const result of both(() => artifacts(), doc(change))) {
       assert.equal(result.status, 1, `${what}: ${result.out}`);
-      assert.ok(result.lines.includes('Set exactly one of failed_with and not_run in /checks/0 ' +
-        'of acceptance-lock.json.'), `${what}: ${result.out}`);
+      assert.ok(result.lines.includes('Set exactly one of failed_with, not_run, and ' +
+        'already_met in /checks/0 of acceptance-lock.json.'), `${what}: ${result.out}`);
     }
   }
   const other = doc((check) => { delete check.failed_with; check.not_run = 'later'; });
@@ -5288,6 +5289,17 @@ test('the schema: a check has exactly one of failed_with and not_run "branch-com
   for (const result of both(() => artifacts(), notRun(LOCK, 'ac-4'))) {
     assert.equal(result.status, 0, result.out);
   }
+  // already_met takes only true: the check passed on the start commit.
+  const met = doc((check) => { delete check.failed_with; check.already_met = false; });
+  for (const result of both(() => artifacts(), met)) {
+    assert.equal(result.status, 1, result.out);
+    assert.ok(result.lines.some((line) => line.includes('/checks/0/already_met')), result.out);
+  }
+  // The copy of the schema in process.yaml takes the same three forms.
+  const yaml = fs.readFileSync(path.join(__dirname, '..', 'modules', 'software-factory',
+    'process.yaml'), 'utf8');
+  assert.match(yaml, /"required": \[\s*"already_met"\s*\]/);
+  assert.match(yaml, /"already_met": \{\s*"const": true\s*\}/);
 });
 
 // ---- install -------------------------------------------------------------------------------

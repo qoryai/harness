@@ -2461,9 +2461,27 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A blocked answer asks one new question that says what blocks it, and whose `follows`
   lists the answered question. The run never reopens an answered question, and `check
   questions` refuses a reopen. Before, the run reopened the question.
-- A criterion whose locked check does not fail, because the start commit already meets
-  it, is recorded, not asked. The record has the kind `already_met`, and its second option
-  is "It isn't met yet", with a note on what is missing.
+- A criterion that the start commit already meets is recorded, not asked, with or without
+  an earlier lock. The record has the kind `already_met`, and its second option is "It
+  isn't met yet", with a note on what is missing.
+  - A criterion that no lock has a check of gets a check that passes on the start commit.
+    Its entry in `acceptance-lock.json` has `"already_met": true` in place of `failed_with`;
+    the schema of `acceptance-lock` and its copy in `process.yaml` take that third form.
+    Before, the check writer reported `Blocked: needs a change to criterion <ac-N>`, and
+    the run asked a member.
+  - `lock` takes the entry only when the check writer's newest report keeps the check as
+    `- <ac-N>: kept: the start commit already meets <ac-N>: …`, and after the clean check
+    review of the draft. Without the claim it prints "Set failed_with in check <N> of
+    acceptance-lock.json, or keep the check with a claim." A kept check that had
+    `failed_with` becomes `already_met` only the same way.
+  - `run locked` on the start commit, in the step `checks`, prints "Keep the check of
+    <ac-N>: it passed, and it is locked as already met on the start commit." for such a
+    check, and "Write the check of <ac-N> again: it is locked as already met and did not
+    pass on the start commit." when it fails there, which makes it a cause of the run.
+  - `lock` notes the criterion in `.reports/met/<run>/<session>.json`, and the end check
+    asks for the record once the step `checks` ended `done`.
+  - The build report shows "green" in the column "Start" of such a check, where a check
+    with no `failed_with` showed "unknown".
 - The kinds of a record of a change come from a registry. `change-records.json` of `core`
   has the kind `answer` and the fixed words of a record. A module lists its kinds in
   `change-kinds.json`, and its checks pass them as `changeKinds`: `software-factory` adds

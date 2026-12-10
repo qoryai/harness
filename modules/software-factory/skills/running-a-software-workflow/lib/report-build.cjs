@@ -418,7 +418,8 @@ module.exports = (lib) => {
     data.machine)]);
     out.push(['Checks', [
       ...(checks.length ? [...table(['Check', 'Start', 'Head'], checks.map((check) => [
-        `${check.criterion}: ${check.path}`, check.failed_with > 0 ? 'red' : 'unknown',
+        `${check.criterion}: ${check.path}`,
+        check.failed_with > 0 ? 'red' : check.already_met === true ? 'green' : 'unknown',
         stateAt(records, head, check)])), ''] : ['None.', '']),
       'Full suite: unknown.']]);
     out.push(['Counts', table(['Count', 'Value'], [

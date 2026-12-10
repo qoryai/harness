@@ -56,6 +56,8 @@ const OWN_KINDS = require('../change-kinds.json');
 const FOLDER = path.join('.reports', 'rewrites');
 // The folder of the records of the checks that a stored lock changed.
 const RELOCKS = path.join('.reports', 'relocks');
+// The folder of the records of the checks that a stored lock has as already met.
+const MET = path.join('.reports', 'met');
 // A criterion id in a text.
 const ID = /(?<![\w-])ac-[1-9][0-9]*(?![\w-])/gi;
 // The file of the open findings that qory writes beside inputs.json.
@@ -157,10 +159,12 @@ module.exports = (lib) => {
 
   // recordRelock adds ids, the criteria whose checks a stored lock of the session of env
   // changed, to the record of that session in root. With no ids, or no run, it writes nothing.
-  function recordRelock(root, env, ids) {
+  // With folder MET, ids are the criteria whose checks that lock has as already met for the
+  // first time.
+  function recordRelock(root, env, ids, folder = RELOCKS) {
     const session = sessionOf(env);
     if (session === null || !ids.length) return;
-    const file = path.join(root, RELOCKS, `${session}.json`);
+    const file = path.join(root, folder, `${session}.json`);
     let before = [];
     try {
       const list = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -175,7 +179,7 @@ module.exports = (lib) => {
   // relocks returns { id, at } for each criterion of every record of recordRelock in root, of
   // any run and session: at is the time of the file of the record, in milliseconds. A record
   // that cannot be read has no criterion.
-  function relocks(root) {
+  function relocks(root, folder = RELOCKS) {
     const out = [];
     const list = (folder) => {
       try {
@@ -184,9 +188,9 @@ module.exports = (lib) => {
         return [];
       }
     };
-    for (const run of list(path.join(root, RELOCKS))) {
-      for (const name of list(path.join(root, RELOCKS, run))) {
-        const file = path.join(root, RELOCKS, run, name);
+    for (const run of list(path.join(root, folder))) {
+      for (const name of list(path.join(root, folder, run))) {
+        const file = path.join(root, folder, run, name);
         try {
           const ids = JSON.parse(fs.readFileSync(file, 'utf8'));
           const at = fs.statSync(file).mtimeMs;
@@ -404,6 +408,6 @@ module.exports = (lib) => {
   };
 
   return { record, causes, recordInput, checking, idsIn, openIds, pointIds, openCauses,
-    pointCauses, pickCauses, unfinished, sessionOf, recordCall, calls, recordRelock, relocks };
+    pointCauses, pickCauses, unfinished, sessionOf, recordCall, calls, recordRelock, relocks, MET };
 };
 Object.assign(module.exports, { FOLDER });

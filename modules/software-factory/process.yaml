@@ -824,6 +824,11 @@ artifact_types:
                 "required": [
                   "not_run"
                 ]
+              },
+              {
+                "required": [
+                  "already_met"
+                ]
               }
             ],
             "additionalProperties": false,
@@ -866,6 +871,9 @@ artifact_types:
               },
               "not_run": {
                 "const": "branch-commits"
+              },
+              "already_met": {
+                "const": true
               }
             }
           },

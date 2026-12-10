@@ -103,6 +103,11 @@
           "required": [
             "not_run"
           ]
+        },
+        {
+          "required": [
+            "already_met"
+          ]
         }
       ],
       "additionalProperties": false,
@@ -145,6 +150,9 @@
         },
         "not_run": {
           "const": "branch-commits"
+        },
+        "already_met": {
+          "const": true
         }
       }
     },

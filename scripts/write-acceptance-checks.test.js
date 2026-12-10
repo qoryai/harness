@@ -1610,6 +1610,164 @@ function claimHeld(w, call, reviewed, number) {
   assert.equal(ended.status, 0, ended.out);
 }
 
+// metDraft writes, in the session call of w, the right check of ac-1 and a check of ac-2 that
+// passes on the start commit, or text, with the entry "already_met": true and no failed_with
+// in the draft of the lock, then runs scope and freeze. It returns the draft's path.
+function metDraft(w, call, text = GREEN_CHECK(1)) {
+  begin(w, call);
+  writeChecks(w, call, { checks: [['ac-1', 'tests/lines.check.cjs', CHECK_1]] });
+  writeFile(w, 'tests/header.check.cjs', text);
+  listBoth(w);
+  const file = path.join(w.artifacts, 'acceptance-lock.json');
+  const draft = JSON.parse(fs.readFileSync(file, 'utf8'));
+  draft.checks.push({ criterion: 'ac-2', path: 'tests/header.check.cjs',
+    command: 'node check-runner.cjs tests/header.check.cjs', already_met: true });
+  fs.writeFileSync(file, JSON.stringify(draft));
+  assert.equal(call('scope', 'checks', '--inputs', w.inputs).status, 0);
+  const frozen = call('freeze', 'checks', '--inputs', w.inputs);
+  const commit = /^Froze checks as commit ([0-9a-f]{40}): /.exec(frozen.lines.at(-1));
+  assert.ok(commit, frozen.out);
+  fs.writeFileSync(file, JSON.stringify({ ...draft, commit: commit[1] }, null, 2));
+  return file;
+}
+
+// causesOf returns the criteria of the records of the causes of the session call in w.
+function causesOf(w, call) {
+  const folder = path.join(w.artifacts, '.reports', 'rewrites', call.run, '0');
+  return [...new Set(fs.readdirSync(folder).flatMap((name) =>
+    JSON.parse(fs.readFileSync(path.join(folder, name), 'utf8'))))].sort();
+}
+
+test('a new check that passes on the start commit locks only with a judged claim', () => {
+  // Catches: a question to a member about a criterion that the start commit already meets and
+  // that no lock has a check of; a passing check locked with no claim of its writer; and a
+  // claim locked before the check reviewer judged it.
+  const w = work();
+  const call = session(w);
+  const file = metDraft(w, call);
+  const lock = () => call('lock', file, '--inputs', w.inputs);
+  const stored = path.join(w.store, 'acceptance-lock');
+  // The draft has a new check, so lock asks for the check review first.
+  const asked = lock();
+  assert.equal(asked.lines[0], 'Start check-reviewer on acceptance-lock.json, then lock again.');
+  const judged = path.join(w.artifacts, /The report of this file is (\S+)\./.exec(asked.out)[1]);
+  fs.mkdirSync(path.dirname(judged), { recursive: true });
+  // No claim: the newest report of the writer lists the check as any other. A clean review
+  // does not lock it.
+  fs.writeFileSync(judged, CLEAN);
+  const unclaimed = lock();
+  assert.equal(unclaimed.status, 1, unclaimed.out);
+  assert.deepEqual(unclaimed.lines.slice(0, 2), ['Set failed_with in check 2 of ' +
+    'acceptance-lock.json, or keep the check with a claim.', '  ac-2 has "already_met": ' +
+    'true, and the newest report of the check writer has no item "- ac-2: kept: the start ' +
+    'commit already meets ac-2: <what it checked>".']);
+  assert.ok(!fs.existsSync(stored));
+  // The writer keeps the check with the claim, and the reviewer rejects it: no lock.
+  report(w, 'acceptance-check-writer-2', CLAIM);
+  fs.writeFileSync(judged, wrongCheck('kept: the start commit already meets ac-2'));
+  const rejected = lock();
+  assert.equal(rejected.status, 1, rejected.out);
+  assert.ok(!fs.existsSync(stored));
+  // With the claim and a clean review, the run locks the check, and notes it for the end
+  // check, which asks for the record of the kind already_met.
+  fs.writeFileSync(judged, CLEAN);
+  const locked = lock();
+  assert.equal(locked.status, 0, locked.out);
+  assert.equal(newest(w, 'acceptance-lock', 'acceptance-lock.json').checks[1].already_met, true);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(w.artifacts, '.reports', 'met',
+    call.run, '0.json'), 'utf8')), ['ac-2']);
+  assert.ok(!fs.existsSync(path.join(w.artifacts, '.reports', 'relocks')));
+  // On the start commit, the check passes as the lock has it: it is no cause of the run, and
+  // the step ends with the review of the lock.
+  const before = causesOf(w, call);
+  const ran = call('run', 'locked', '--inputs', w.inputs);
+  assert.ok(ran.lines.includes('Keep the check of ac-2: it passed, and it is locked as already ' +
+    'met on the start commit.'), ran.out);
+  assert.match(ran.lines.at(-1), /: 1 green, 1 red\.$/);
+  assert.deepEqual(causesOf(w, call), before);
+  const ended = call('step', 'end', 'checks', 'done', '--report',
+    path.join(w.artifacts, '.reports', 'acceptance-check-writer-2.md'), '--attempt',
+    'acceptance-check-writer,check-writer,thinking', '--pushed', 'acceptance-lock/main/1');
+  assert.equal(ended.status, 0, ended.out);
+});
+
+test('a check locked as already met that fails on the start commit goes back to its writer',
+  () => {
+    // Catches: a claim on a check that fails, which Build would then make pass.
+    const w = work();
+    const call = session(w);
+    const file = metDraft(w, call, CHECK_2);
+    report(w, 'acceptance-check-writer-2', CLAIM);
+    assert.equal(reviewedLock(w, call, file).status, 0);
+    const ran = call('run', 'locked', '--inputs', w.inputs);
+    const line = ran.lines.find((one) => one.includes('ac-2'));
+    assert.equal(line, 'Write the check of ac-2 again: it is locked as already met and did ' +
+      'not pass on the start commit.', ran.out);
+    assert.ok(!ran.out.includes('Fix the code until the locked check of ac-2 passes.'));
+    assert.ok(ran.out.includes('Fix the code until the locked check of ac-1 passes.'));
+    assert.ok(causesOf(w, call).includes('ac-2'));
+    assert.ok(!causesOf(w, call).includes('ac-1'));
+  });
+
+test('a locked check that failed becomes already met only with a claim and its review', () => {
+  // Catches: a draft that keeps the bytes of a locked check under a new command and swaps its
+  // failed_with for "already_met": true, which no claim and no review would stand behind.
+  const { next } = relocked({ lockFirst: greenLock, text: PLAN.replace(
+    '| targeted | `node check-runner.cjs` |', '| targeted | `node ./check-runner.cjs` |') });
+  const draft = path.join(next.artifacts, 'acceptance-lock.json');
+  const data = JSON.parse(fs.readFileSync(path.join(next.artifacts, 'acceptance-lock', 'main',
+    'v1', 'acceptance-lock.json'), 'utf8'));
+  delete data.checks[1].failed_with;
+  data.checks[1].already_met = true;
+  fs.writeFileSync(draft, JSON.stringify(data));
+  const lock = () => session(next, { firstLine: () => {} })('lock', draft, '--inputs',
+    next.inputs);
+  // The review comes first, though each check keeps its bytes.
+  const asked = lock();
+  assert.equal(asked.status, 1, asked.out);
+  assert.equal(asked.lines[0], 'Start check-reviewer on acceptance-lock.json, then lock again.');
+  const judged = path.join(next.artifacts,
+    /The report of this file is (\S+)\./.exec(asked.out)[1]);
+  fs.mkdirSync(path.dirname(judged), { recursive: true });
+  fs.writeFileSync(judged, CLEAN);
+  const unclaimed = lock();
+  assert.equal(unclaimed.status, 1, unclaimed.out);
+  assert.match(unclaimed.out, /^Set failed_with in check 2 of acceptance-lock\.json, or keep /);
+  assert.equal(locks(next), 1);
+});
+
+test('a check locked as already met keeps its form under a new command while it passes', () => {
+  // Catches: a kept check that is already met and that a new test command sends to a review
+  // or to its writer though it still passes, and one that no longer passes and stays locked.
+  const metLock = (w, call) => {
+    const file = metDraft(w, call);
+    report(w, 'acceptance-check-writer-2', CLAIM);
+    assert.equal(reviewedLock(w, call, file).status, 0);
+  };
+  const again = (command) => {
+    const { w, next } = relocked({ lockFirst: metLock, text: PLAN.replace(
+      '| targeted | `node check-runner.cjs` |', `| targeted | \`${command}\` |`) });
+    const draft = path.join(next.artifacts, 'acceptance-lock.json');
+    fs.copyFileSync(path.join(next.artifacts, 'acceptance-lock', 'main', 'v1',
+      'acceptance-lock.json'), draft);
+    return { w, locked: session(next, { firstLine: () => {} })('lock', draft, '--inputs',
+      next.inputs) };
+  };
+  // The check still passes with the new command: the run locks again, with no claim in this
+  // session and no review, and the check stays already met.
+  const kept = again('node ./check-runner.cjs');
+  assert.equal(kept.locked.status, 0, kept.locked.out);
+  assert.equal(locks(kept.w), 2);
+  assert.equal(newest(kept.w, 'acceptance-lock', 'acceptance-lock.json').checks[1].already_met,
+    true);
+  // With QUIET no check passes: the check goes back to its writer.
+  const failed = again(QUIET);
+  assert.equal(failed.locked.status, 1, failed.locked.out);
+  assert.equal(failed.locked.lines[0], 'Write the check of ac-2 again: its locked check did ' +
+    'not pass with the build plan\'s new command.');
+  assert.equal(locks(failed.w), 1);
+});
+
 test('a check written again and then kept with a claim needs a new review', () => {
   // Catches: a claim on a criterion that the session already has as a cause, which ends the
   // step with the review of the check that the writer wrote again.
@@ -1814,12 +1972,16 @@ function startOf(w) {
 // With criteria2 set, a member then approves criteria version 2, which changes no criterion,
 // so that it is the target while the lock locks version 1. With text, version 2 of the plan
 // is text in place of the one with QUIET.
-function relocked({ criteria2 = false, text = null } = {}) {
+function relocked({ criteria2 = false, text = null, lockFirst = null } = {}) {
   const w = work();
   const first = session(w);
-  begin(w, first);
-  writeChecks(w, first);
-  assert.equal(lockChecks(w, first).locked.status, 0);
+  if (lockFirst) {
+    lockFirst(w, first);
+  } else {
+    begin(w, first);
+    writeChecks(w, first);
+    assert.equal(lockChecks(w, first).locked.status, 0);
+  }
   if (criteria2) {
     version(w.store, 'acceptance-criteria', 2, 'acceptance-criteria.json', criteriaJson());
     const file = path.join(w.store, 'index.json');

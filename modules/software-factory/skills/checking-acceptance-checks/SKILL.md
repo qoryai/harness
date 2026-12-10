@@ -41,7 +41,7 @@ them as they stand, that is a finding marked `writer`, `no direction` and `break
 writer writes a new check of the criterion.
 
 A check that the writer's report lists as `- <id>: kept: <why>` is a locked check that the
-writer did not change. Judge the why against the goal of the criterion, not against the
+writer did not change, or a new check whose entry has `"already_met": true`. Judge the why against the goal of the criterion, not against the
 form of the check:
 
 - For a cause of the run, the "Fix first:" line of the finding or point that names the
@@ -51,7 +51,9 @@ form of the check:
 - For `kept: the start commit already meets <id>: <what the writer checked>`, the check did
   not fail on the start commit. The claim holds when the check tests what the criterion
   asks, and the code of the start commit already does it: read that code, and the records
-  of the runs of the check in this session.
+  of the runs of the check in this session. An entry with `"already_met": true` whose
+  check the report does not list with this claim is a finding marked `writer`, `no
+  direction` and `break`, and so is such a check that would pass whatever the code does.
 
 A why that does not hold is a finding marked `writer`, `no direction` and `break`: the
 writer writes the check again. A kept check closes no finding and answers no point.
@@ -93,7 +95,8 @@ marked `writer`, `no direction` and `break`.
    has no run and no record: the checkout can have Build's commits, and Verify runs the
    check first. Its report item has the form "not run: Build's commits possible". A missing
    record and no failure on the start commit are no finding for such an entry. Nor are they
-   for a kept check: judge its why as above.
+   for a kept check: judge its why as above. An entry with `"already_met": true` has a
+   green run on the start commit and no failure there: judge its claim as above.
 6. The files outside the lock: the command of a check runs, or a check imports, only the
    code under test, the locked checks, the files under `support` and the files that the
    lock leaves free. The lock leaves free each file of the start commit that is a file of a
@@ -147,7 +150,8 @@ file.
 - Each check states its criterion's outcome as an assertion, and calls the code as its users
   do.
 - Each check failed on the start commit because its outcome is missing; or it has
-  `"not_run": "branch-commits"`, and it did not run; or it is kept, with a why that holds.
+  `"not_run": "branch-commits"`, and it did not run; or it is kept, or has `"already_met":
+  true`, with a why that holds.
 - The command runs, and the checks import, no file whose only use is the tests that the
   draft does not list as a check or under `support`, other than a file that the lock leaves
   free.

@@ -10609,6 +10609,25 @@ test('a changed check: the end check finds a check that a stored lock changed wi
     assert.ok(!/Record the change/.test(empty.out), empty.out);
   });
 
+test('a criterion already met: the end check finds a check locked as already met with no ' +
+  'record', () => {
+  // Catches: a claim that a later report of the writer no longer has, so that the member
+  // never reads that the criterion was already met.
+  const MET_LINE = 'Record that ac-4 was already met in the questions.';
+  const noted = (root) => {
+    fs.mkdirSync(path.join(root, '.reports/met/run-1'), { recursive: true });
+    write(root, '.reports/met/run-1/2.json', ['ac-4']);
+    // The newest report of the writer is about another check.
+    write(root, '.reports/acceptance-check-writer-2.md', KEPT_FOR_CAUSE);
+  };
+  const none = endedWith([], noted);
+  assert.equal(none.status, 1, none.out);
+  assert.ok(none.out.includes(`${MET_LINE}\n  The lock keeps its check with that claim, and ` +
+    'no record of a change of the kind already_met in the questions has it.'), none.out);
+  assert.ok(!endedWith([metRecord()], noted).out.includes(MET_LINE));
+  assert.ok(endedWith([record(onCriterion('check'))], noted).out.includes(MET_LINE));
+});
+
 // The point of the end check on a blocked answer, which its third check writes to points.json.
 test('blocked answer: the third end check of a session with the line and no points.json ' +
   'writes its point', () => {

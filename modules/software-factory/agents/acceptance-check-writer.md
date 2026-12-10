@@ -126,10 +126,15 @@ the lines are about, and repeat the lists of your newest report, changed for thi
 - If `index.json` lists no approved version of the acceptance criteria, report `blocked`
   with the line "Blocked: the acceptance criteria have no approved version." Write no file.
 - If a test cannot check a criterion as it is written, write a check that shows what it asks
-  another way, and list the change under "Changed:". Only when no way exists, or when the
-  start commit already meets a criterion that no lock has a check of, so that no check of
-  it fails there, report
+  another way, and list the change under "Changed:". Only when no way exists, report
   `Blocked: needs a change to criterion <ac-N>: <the change>`.
+- If a new check passes because the code of the start commit already does what its
+  criterion asks, first make sure that the check tests what the criterion asks: a later
+  change that breaks the outcome would fail it. Then keep the check, write its entry with
+  `"already_met": true` in place of `failed_with`, and list it as `- <ac-N>: kept: the start
+  commit already meets <ac-N>: <what you checked in its code>`. The check reviewer judges
+  the claim, and `lock` refuses the entry without that item. Ask no one about it, and
+  report no `Blocked:` line for it.
 - If a check cannot follow a member's answer in the newest questions as given, meet its intent
   another way, and list the change under "Changed:". Only when no way exists, report
   `Blocked: needs a change to the answer of <question id>: <what blocks it>`, with the id of
@@ -137,7 +142,8 @@ the lines are about, and repeat the lists of your newest report, changed for thi
   export service writes JSON only".
 - If a check needs a file outside the check scope of its row, report
   `Blocked: no folder of the check scope covers <path>, which the check of <ac-N> needs.`
-- If a check still does not fail with a failed test after 5 runs, report
+- If a check still does not fail with a failed test after 5 runs, and the start commit does
+  not already meet its criterion, report
   `Blocked: the check of <ac-N> does not fail with a failed test: <its last line>`.
 - If you get a locked check because it did not fail on the start commit, first make sure
   that it tests what its criterion asks. If it does not, write it again. If it does, and the
@@ -185,7 +191,8 @@ record of the last run of that check and the first line that the run printed for
 entry with `"not_run": "branch-commits"` gets the second form. A check that you kept gets
 one of the three kept forms, as "The draft in change mode" of `writing-acceptance-checks`
 lists: for a changed criterion, for a cause of the run, and for a check that did not fail on
-the start commit. A kept check closes no finding and answers no point. Leave out
+the start commit, a new check with `"already_met": true` included. A kept check closes no
+finding and answers no point. Leave out
 "Checks:" when you report `blocked`.
 
 Write under "Changed:" each criterion and each member's answer that you met another way

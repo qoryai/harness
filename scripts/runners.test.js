@@ -9473,6 +9473,28 @@ test('report-build: a check with not_run, which ran on no start commit, has Star
   assert.ok(text.includes('| ac-2: tests/ac2.test.js | unknown | unknown |'), text);
 });
 
+test('report-build: a check locked as already met has Start green', () => {
+  // Catches: a check that passed on the start commit shown as unknown or red at the start.
+  const { dir } = buildRepo();
+  const file = path.join(dir, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
+  const lock = JSON.parse(fs.readFileSync(file, 'utf8'));
+  delete lock.checks[1].failed_with;
+  lock.checks[1].already_met = true;
+  fs.writeFileSync(file, JSON.stringify(lock));
+  const index = path.join(dir, '.qory/artifacts/index.json');
+  const listed = JSON.parse(fs.readFileSync(index, 'utf8'));
+  for (const version of listed.artifacts.filter((one) => one.type === 'acceptance-lock')
+    .flatMap((one) => one.versions)) {
+    for (const one of version.files || []) one.sha256 = sha256(file);
+  }
+  fs.writeFileSync(index, JSON.stringify(listed));
+  const made = bcall(dir, ['report-build']);
+  assert.equal(made.status, 0, made.out + made.err);
+  const text = reportOf(dir);
+  assert.ok(text.includes('| ac-1: tests/ac1.test.js | red | unknown |'), text);
+  assert.ok(text.includes('| ac-2: tests/ac2.test.js | green | unknown |'), text);
+});
+
 test('report-build: the checks column reads the newest clean record of the head, and the counts sum the replays', () => {
   const { dir, ledger } = buildRepo();
   const head = sh(dir, 'rev-parse', 'HEAD');

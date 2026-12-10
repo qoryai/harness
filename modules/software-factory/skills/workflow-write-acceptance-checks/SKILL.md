@@ -197,7 +197,10 @@ run whose input file has no `target`.
    of the reviewer left, start no writer, and end as "Failures" lists. A line that starts
    with "Write the check of <criterion> again" is about a kept check that proves nothing with
    the build plan's new command: the writer writes that check again, and `lock` lets the
-   change through, as the line is a cause of the run. A line that starts with "Ask a question
+   change through, as the line is a cause of the run. A line that starts with "Set
+   failed_with in check <N>" and ends with "or keep the check with a claim." is about a new
+   check that passes on the start commit: the writer lists its claim, or writes the check
+   so that it fails. A line that starts with "Ask a question
    about the newer criteria" ends the run as "Criteria newer than the approved ones" of
    `running-a-software-workflow` lists. A line that starts with "Fix the setup" is a fault of
    the setup that no writer fixes: start no writer, and end as "Failures" lists. A line that
@@ -242,6 +245,13 @@ run".
    when its finding starts with "Fix the code until the locked check of <criterion>
    passes.": the check ran, and a test of it failed. Every other result is wrong: a check
    that is green, and a check with any other finding, such as a missing tool or zero tests.
+   One green check is right: a check with the line "Keep the check of <criterion>: it
+   passed, and it is locked as already met on the start commit." The lock has it with
+   `"already_met": true`, and the check reviewer judged its claim before the lock. Record
+   its criterion for the member before step 10, as "A change an agent made" of
+   `running-a-software-workflow` lists for the kind `already_met`. A check with the line
+   "Write the check of <criterion> again: it is locked as already met and did not pass on
+   the start commit." is wrong.
    When it exits with 3 and its first line is "Run no check on this checkout: Verify runs
    the locked checks first.", go to step 10: the checkout can have Build's commits, so no
    check runs on it. When the last line starts with "Ran no locked check", no check ran,

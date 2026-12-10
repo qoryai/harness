@@ -186,6 +186,14 @@ item, and the run ends with `escalate`:
   met yet" writes what is missing; `triage-review` sorts the answer as a fix, and until
   Build built it, the criterion is a cause of the run
   (`skills/workflow-write-acceptance-checks/SKILL.md`, "A locked check that does not fail").
+  The rule is the same for a criterion that no lock has a check of. Its new check passes
+  on the start commit, so its entry in the lock has `"already_met": true` in place of
+  `failed_with`. `lock` takes such an entry only when the writer's newest report keeps the
+  check with the claim, and only after the clean check review that each new check needs; a
+  passing check with no claim stays refused. `run locked` on the start commit then takes
+  the green run as right, and sends a check that fails there back to its writer. `lock`
+  notes the criterion, so the end check asks for the record also when a later report of
+  the writer no longer has the claim. No `Blocked:` line and no question reach a member.
 - A cause of the run, such as a finding of Verify that names a criterion, makes its locked
   check a candidate: the writer writes it again, or keeps it when it still tests the
   criterion, and `check-reviewer` judges why: `lock` needs its clean report of the session.

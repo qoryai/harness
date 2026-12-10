@@ -362,7 +362,8 @@ each change, so that the member sees it in the work item's decisions:
    - A criterion whose check the check writer's newest report keeps as `- <ac-N>: kept: the
      start commit already meets <ac-N>: <what it checked>`, once the check review of that
      claim is clean, as "A locked check that does not fail" of `write-acceptance-checks`
-     lists: `<kind>` is `already_met`, and "Record:" and "Why:" are the `change` and the
+     lists, or once `lock` stored its new check with `"already_met": true`: `<kind>` is
+     `already_met`, and "Record:" and "Why:" are the `change` and the
      `why` of the kind, as they are. No list "Changed:" has such a criterion.
    - For each kind of a criterion: `<about>` is `{"type": "acceptance-criteria", "name":
      "main", "item": "<ac-N>"}`, and the line "Follows:" is left out.
@@ -381,7 +382,8 @@ whose `decision.changed` is the kind of the change. It finds the same way, with 
 "Changed:", a check of a criterion that did not change and that a `lock` of the run stored
 with other bytes, which needs a record of the kind `check`, and, once the step `checks`
 ended `done`, a check that the check writer's newest report keeps with the claim that the
-start commit already meets its criterion, which needs a record of the kind `already_met`. A
+start commit already meets its criterion, and a check that a `lock` of the run stored with
+`"already_met": true` for the first time, which need a record of the kind `already_met`. A
 check kept for a cause, `- <ac-N>: kept: <why>`, changes nothing that a member approved and
 needs no record. A withdrawn record covers nothing, and one whose second option a member
 picked covers only a change made before that answer. With such a finding, record the change

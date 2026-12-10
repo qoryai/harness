@@ -175,12 +175,25 @@ module.exports = (lib) => {
   // that writes the check again ends the claim, and only once the step checks ended done
   // (checksEnded): step end checks done passes only after the check review of the claim is
   // clean (lib/ledger.cjs, reviewSha), and a step that failed leaves the claim unjudged.
+  // A check that a stored lock of a run has as already met for the first time, as
+  // lib/rewrites.cjs records it for lock, is such a change too, with no name: the claim of
+  // its report was judged before that lock, and a later start of the writer for another check
+  // does not end it.
   function claims(root, home) {
     if (!checksEnded(root)) return [];
+    const rewrites = require('./rewrites.cjs')(lib);
+    return [...claimed(root, home), ...rewrites.relocks(root, rewrites.MET)]
+      .map((one) => ({ ...one, kind: 'already_met' }));
+  }
+
+  // claimed returns { id, name, at } for each item of the newest report of the check writer
+  // in root that keeps a check with the claim that the start commit already meets its
+  // criterion (MET), whatever the state of the step checks.
+  function claimed(root, home) {
     return newestReports(root, home).filter((one) => one.role === null ||
       one.role === CHECK_ROLE).flatMap(({ name, text, at }) =>
       [...text.replace(/\r\n?/g, '\n').matchAll(MET)].map((found) => ({
-        id: found[1].toLowerCase(), name, at, kind: 'already_met' })));
+        id: found[1].toLowerCase(), name, at })));
   }
 
   // records returns the questions of root that are records of a change, in any state, as
@@ -362,8 +375,8 @@ module.exports = (lib) => {
     const lacks = `no record of a change ${kind ? `of the kind ${kind} ` : ''}in the ` +
       'questions has it.';
     if (kind === 'already_met') {
-      return `Record that ${id} was already met in the questions.\n${name} keeps its check ` +
-        `with that claim, and ${lacks}`;
+      return `Record that ${id} was already met in the questions.\n${name || 'The lock'} ` +
+        `keeps its check with that claim, and ${lacks}`;
     }
     if (!name) {
       return `Record the change of the check of ${id} in the questions.\nA lock of the run ` +
@@ -444,7 +457,7 @@ module.exports = (lib) => {
   // fix of a point of feedback.
   const FAST_STEP = /^(?:small-change|fix:p[1-9][0-9]*)$/;
 
-  return { blocked, points, end, stop, writerLists, stored };
+  return { blocked, points, end, stop, writerLists, stored, claimed };
 };
 
 // The roles, for the test that lib/roles.cjs checks the name of each of their agents.
