@@ -431,7 +431,7 @@ Then:
    - `options`, exactly two, each with a `title` and an `explanation`: `Use the newer
      criteria`, with the explanation "The build follows the changes.", and `Keep the
      approved criteria`, with the explanation "The changes are dropped." The questions
-     writer chooses the `recommended` option.
+     writer decides which option is `recommended`.
 
    Name every id of the line "Changed:", and `<M>` as written: the answer counts only for the
    criteria and the version that the question names, and `check points` checks both. While the
