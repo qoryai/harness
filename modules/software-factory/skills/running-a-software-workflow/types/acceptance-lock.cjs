@@ -975,9 +975,9 @@ module.exports = (lib) => {
   // manifest keeps every check and needs no review, unless a cause of the run of the session
   // (lib/rewrites.cjs) names a criterion of the draft: the writer may keep the check of a
   // cause, and the review judges why. A check that the draft has as already met and the
-  // newest lock does not is no kept check: the review judges its claim, so a clean report
-  // that is older than the report of the check writer with that claim does not count
-  // (unjudged). io is the io of lock.
+  // newest lock does not is no kept check: the review judges its claim. A clean report that
+  // is older than the report of the check writer with the claim of a check that is already
+  // met does not count (unjudged). io is the io of lock.
   function unreviewed(data, folder, io) {
     if (!io || !isObject(data) || !Array.isArray(data.checks)) return [];
     const context = new Context(folder, 'check', io.home);
@@ -1002,8 +1002,7 @@ module.exports = (lib) => {
     const review = ledger.unpassed(io, { id: 'checks', kind: 'checks' }, folder,
       { text: JSON.stringify(data), again: 'lock again' });
     if (review.findings.length || !review.report) return review.findings;
-    const met = data.checks.filter((check) => isObject(check) && check.already_met === true &&
-      !before.some((old) => old.criterion === check.criterion && old.already_met === true))
+    const met = data.checks.filter((check) => isObject(check) && check.already_met === true)
       .map((check) => check.criterion);
     return unjudged(met, review.report, folder, io);
   }
@@ -1011,8 +1010,8 @@ module.exports = (lib) => {
   // unjudged returns the finding of a claim that the check review did not judge: report, the
   // clean report of the review of a draft in folder, was written before the report of the
   // check writer that keeps the check of a criterion of met, the criteria that the draft has
-  // as already met for the first time, with the claim. The review judged the draft with no
-  // such claim, or with another one, so the reviewer judges it again. io is the io of lock.
+  // as already met, with the claim. The review judged the draft with no such claim, or with
+  // another one, so the reviewer judges it again. io is the io of lock.
   function unjudged(met, report, folder, io) {
     let written;
     try {
