@@ -586,10 +586,7 @@ test('demo write builds the title, the expected results and the evidence from th
     'steps']);
   assert.equal(script.title, 'Read the new hours');
   assert.equal(script.evidence, 'pictures');
-  // The hash is the one of the bytes of the scenarios file that demo write read.
-  assert.deepEqual(script.source, { version: 1, sha256: crypto.createHash('sha256')
-    .update(fs.readFileSync(path.join(root, 'demo-scenarios/main/v1/demo-scenarios.md')))
-    .digest('hex') });
+  assert.deepEqual(script.source, { version: 1 });
   assert.deepEqual(script.setup, SIGN_IN);
   assert.deepEqual(script.steps.map((one) => [one.step, one.title, one.expected]), [
     [1, 'Open the saved reply for delayed orders.',
@@ -603,19 +600,20 @@ test('demo write builds the title, the expected results and the evidence from th
   assert.equal(checked.status, 0, checked.out);
 });
 
-test('demo write hashes the bytes of a scenarios file with CRLF line ends', () => {
-  // index.json lists the hash of the bytes of a file, so the read text, with LF line ends,
-  // gives another hash.
-  const crlf = SCENARIOS.replace(/\n/g, '\r\n');
-  const root = artifacts(crlf);
-  actions(root, 'scenario-1', ONE);
-  assert.equal(call(root, ['demo', 'write', 'scenario-1']).status, 0);
-  const script = JSON.parse(fs.readFileSync(path.join(root, '.demo/scenario-1.json'), 'utf8'));
-  const hash = (text) => crypto.createHash('sha256').update(text).digest('hex');
-  assert.equal(script.source.sha256, hash(crlf));
-  assert.notEqual(hash(crlf), hash(SCENARIOS));
-  assert.equal(script.title, 'Read the new hours');
-});
+test('demo write reads a scenarios file with CRLF line ends, and records its version alone',
+  () => {
+    const root = artifacts(SCENARIOS.replace(/\n/g, '\r\n'));
+    actions(root, 'scenario-1', ONE);
+    assert.equal(call(root, ['demo', 'write', 'scenario-1']).status, 0);
+    const file = path.join(root, '.demo/scenario-1.json');
+    const script = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.deepEqual(script.source, { version: 1 });
+    assert.equal(script.title, 'Read the new hours');
+    // No reader takes a hash of the scenarios file, so the format has no member for one.
+    script.source.sha256 = 'a'.repeat(64);
+    fs.writeFileSync(file, JSON.stringify(script));
+    assert.equal(call(root, ['check', 'demo-script', file]).status, 1);
+  });
 
 test('demo write types no title: a title in the actions file is a fault', () => {
   const root = artifacts();

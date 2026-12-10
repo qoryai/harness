@@ -134,10 +134,12 @@ report and no submission text. Start no agent that is not one of the two walkthr
    load." With another status other than 0, end as "Failures" lists
    for the checks script.
 7. Run `<skill folder>/checks.cjs check verification <folder>/verification.json`. A script
-   wrote the draft, so no agent can fix it. With 1, end as "Points" lists, with "The run
-   stopped at the check of the verification before its push, because the verification that
-   the run wrote breaks its format rules." With 2 or 3, end as "Failures" lists for the
-   checks script.
+   wrote the draft, so no agent can fix it. With 1 and a first line that starts with "Pull
+   version", run `<qory> artifact pull acceptance-criteria` and the check once more. With 1
+   and a first line that starts with "Write the verification after", end as "Points" lists,
+   with that line. With any other 1, end as "Points" lists, with "The run stopped at the
+   check of the verification before its push, because the verification that the run wrote
+   breaks its format rules." With 2 or 3, end as "Failures" lists for the checks script.
 8. Push the draft with `<qory> artifact push verification <folder>/verification.json`, in
    every round. This push is the one exception to "Push only what changed" of
    `running-a-workflow`: run no `compare` for it, and push also a draft that equals the

@@ -2526,7 +2526,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     "Version <N> is not approved." When no lock can open for the target, the line starts
     with "Report to a member".
   - The push check of a demo script compares the script with the approved demo scenarios.
-    It reads no `source.sha256` of the script.
+    A demo script has no `source.sha256`.
   - A push whose store lacks the approved version gets a line that starts with "Report to
     a member". No agent fixes it: the run ends as
     "Failures" lists.
@@ -2536,13 +2536,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Agents that ask or review never raise again what a member accepted: approved versions,
   accepted findings, accepted escalations and the work item's track. `findings round`
   leaves a finding closed when a report repeats one that a person closed.
-  - `matrix` exits 3 with the first line "Send the work item back to Build." The session
-    of `verify-a-ticket` then starts no agent, pushes nothing, writes no `points.json` and
-    ends with "Not verified: the acceptance criteria changed."
-  - The stage then has no verification of the commit. In the review session,
-    `verification-reviewer` writes a report with no finding, and qory raises one finding
-    for the missing verification and sends `changes-requested`. A verification of an
-    earlier commit, which qory gives the review session of a later round, counts as none.
 - A verification states the version of the acceptance criteria that it checked, in the
   required member `criteria_version`, a whole number from 1. qory compares it with the
   version that the run reads, and counts a verification of another version as none.
@@ -2933,8 +2926,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   run, the three verbs pull what they read. When no version is approved yet, `film todo`
   prints "End the run, and film nothing: ...", and `capture-demos` films nothing and ends
   passed, as with nothing to film. See the skill `workflow-capture-demos`.
-- `demo write` records in a demo script, as the optional `source.sha256`, the SHA-256 of the
-  scenarios file that it read.
 - A setup fault in `capture-demos` returns the work item to Build with the points to fix.
   Verify's entry `capture-demos` in the `process.yaml` of `software-factory` has the
   return key `{stage: st_6ns22c4pav, limit: 2}`, the key of `review-verification`, and the

@@ -55,15 +55,15 @@ module.exports = (lib) => {
     writeJson } = lib;
   const checks = require('../lib/preflight.cjs')(lib);
 
-  // readScenarios returns { root, number, sha256, live } of the demo scenarios that a person
-  // accepted, as acceptedScenarios reads them: the version number, the SHA-256 of its file and
-  // each scenario that is not removed, or null for number and [] when no version exists.
+  // readScenarios returns { root, number, live } of the demo scenarios that a person
+  // accepted, as acceptedScenarios reads them: the version number and each scenario that is
+  // not removed, or null for number and [] when no version exists.
   function readScenarios(io) {
     const root = artifactFolder(io);
     const version = acceptedScenarios(io);
     if (!version) return { root, number: null, live: [] };
     const live = scenarios(version.text).filter((one) => one.id && !one.removed);
-    return { root, number: version.number, sha256: version.sha256, live };
+    return { root, number: version.number, live };
   }
 
   // hasSkill reports whether a composed skills folder has SKILL: the plugin folder, or, when the
@@ -333,7 +333,7 @@ module.exports = (lib) => {
   }
 
   function write(io, id) {
-    const { root, number, sha256: hash, live } = readScenarios(io);
+    const { root, number, live } = readScenarios(io);
     const scenario = live.find((one) => one.id === id);
     if (!scenario) {
       io.print([`Write a script for a scenario of the approved demo scenarios.\n${id} is not ` +
@@ -358,8 +358,7 @@ module.exports = (lib) => {
       scenario: id,
       title: scenario.title,
       evidence,
-      // The push check of demo-script compares the hash with index.json, never the number.
-      source: { version: number, sha256: hash },
+      source: { version: number },
       setup: read.actions.setup,
       steps: rows.map((row, place) => ({ step: place + 1, title: row.action, expected: row.sees,
         actions: read.actions.steps[place] })),

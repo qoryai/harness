@@ -363,11 +363,6 @@ module.exports = (lib) => {
       `${short(String(check.format ?? 'none'), 30)}.`;
   }
 
-  // asked finds findings in run.
-  function asked(run, findings) {
-    for (const finding of findings) run.find(finding);
-  }
-
   // targetWords returns the sentence on the target: it is the approved version.
   function targetWords(state) {
     return `Version ${num(state.target)} is the approved version of the acceptance criteria.`;
@@ -414,7 +409,7 @@ module.exports = (lib) => {
     const listed = Boolean(entry(version));
     const older = listed && highest !== null && version < highest.criteria;
     if (version === target || !reachable) {
-      asked(run, ask(context, state, data, version));
+      for (const finding of ask(context, state, data, version)) run.find(finding);
     } else if (!listed) {
       const cancelled = versionsOf(context.index, 'acceptance-criteria')
         .some((one) => one.number === version && one.cancelled === true);
@@ -639,7 +634,7 @@ module.exports = (lib) => {
     const { target, reachable } = state;
     if (target !== version) {
       if (!reachable) {
-        asked(run, ask(context, state, data, null));
+        for (const finding of ask(context, state, data, null)) run.find(finding);
       } else {
         run.find(`Set /criteria/version of ${FILE} to ${num(target)}.\n${targetWords(state)}\n` +
           `${FILE} has version ${num(version)}.`);

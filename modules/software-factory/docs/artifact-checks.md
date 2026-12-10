@@ -12,8 +12,7 @@ approved version when it is another one. The push check compares each script wit
 scenario in the approved demo scenarios, and with the newest version only when none is
 approved (`approvedScenario` in `skills/running-a-software-workflow/types/demo-script.cjs`,
 `approved` in `skills/running-a-software-workflow/lib/build.cjs`). So a newer version that
-is not approved changes nothing for a script written from the approved one. The check reads
-no `source.sha256` of the script.
+is not approved changes nothing for a script written from the approved one.
 
 ## A store that lacks the approved version
 

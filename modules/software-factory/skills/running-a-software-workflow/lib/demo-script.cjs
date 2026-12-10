@@ -186,9 +186,7 @@ module.exports = (lib) => {
   }
 
   // acceptedScenarios returns the number and the text of the approved demo scenarios, as
-  // approved of lib/build.cjs reads them with accepted, or null for none, and
-  // sha256, the SHA-256 of the bytes of the file that it read, as `files[].sha256` of
-  // index.json has it for a file that a pull wrote with no character changed. demo and film
+  // approved of lib/build.cjs reads them with accepted, or null for none. demo and film
   // call it. In a run it pulls what that read needs, each by number, and reads only
   // the versions that these pulls returned (context.pulled), so a file that an agent wrote in
   // the artifact folder counts for nothing: the index, and then the approved version. A pull
@@ -205,11 +203,8 @@ module.exports = (lib) => {
       context.pulled = pulled;
       return context;
     };
-    const accepted = (context) => {
-      const found = lib.approved(context, type, `${type}.md`, { accepted: true, again });
-      return found === null ? null : { ...found, sha256: lib.sha256(fs.readFileSync(
-        path.join(context.store, type, found.name || 'main', `v${found.number}`, `${type}.md`))) };
-    };
+    const accepted = (context) => lib.approved(context, type, `${type}.md`,
+      { accepted: true, again });
     if (!lib.runId(io, verb)) return accepted(read(lib.artifactFolder(io), null));
     const pulled = new Set();
     const pull = (kind, number) => {
@@ -224,5 +219,5 @@ module.exports = (lib) => {
   }
 
   return { DEMO_FOLDER: FOLDER, MOST_ROWS, acceptedScenarios, boundedText, doneRows, draftScript,
-    draftScripts, evidenceOf, ledgerOf, scriptFindings, waitFindings, within };
+    draftScripts, evidenceOf, ledgerOf, scriptFindings, within };
 };

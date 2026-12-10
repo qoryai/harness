@@ -10076,15 +10076,8 @@ test('blocked-criterion: the question quotes the criterion, has the proof and th
     'Add an answer point for ac-3.\n  decision-writer-1.md has a Blocked: line for it.');
 });
 
-// The texts of "Criteria newer than the approved ones" of running-a-software-workflow, as a
-// question and its answer point fill them, pass the checks of questions and points with no
-// Blocked: line.
 const flatSkill = (skill) => fs.readFileSync(path.join(MODULES, 'software-factory/skills',
   skill, 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
-const AC2 = 'The reply states that the hours apply every day, on weekends and public holidays too';
-const AC4 = 'Each customer who got the reply with the old hours receives a corrected reply ' +
-  'that lists the new hours';
-
 // template returns the text of skill between start and end, both quoted, with each of fill,
 // [placeholder, value], put in. It builds a fixture from the text that the skill gives.
 function template(skill, start, end, fill = []) {
