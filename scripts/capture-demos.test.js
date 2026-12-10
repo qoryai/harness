@@ -1287,24 +1287,21 @@ test('push check of demo-script: a changed frozen script needs the next step in 
   assert.equal(pushing(ledgered(other), changed).status, 1);
 });
 
-test('push check of demo-script: a script with the hash of the approved scenarios keeps the ' +
-  'ledger rule', () => {
-  // The push store has version 2 of the demo scenarios, which renames scenario-2, and not the
-  // approved version 1. The script has the hash of version 1, so the check compares no title.
+test('push check of demo-script: a script of the approved scenarios keeps the ledger rule ' +
+  'beside a newer version', () => {
+  // The push store has the approved version 1 of the demo scenarios and version 2, which
+  // renames scenario-2. The check reads version 1, so it compares no title of version 2.
   const root = ledgered([done('script:scenario-2',
     JSON.stringify(scriptTwo('text=Delayed order')))]);
   const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
   const scenarios = index.artifacts.find((one) => one.type === 'demo-scenarios');
-  scenarios.versions[0].files = [{ filename: 'demo-scenarios.md', sha256: sha256(SCENARIOS) }];
   scenarios.versions.push({ id: 'av_demo-scenarios_main_2', number: 2 });
   scenarios.newest_version = 2;
   fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
   fs.mkdirSync(path.join(root, 'demo-scenarios', 'main', 'v2'));
   fs.writeFileSync(path.join(root, 'demo-scenarios', 'main', 'v2', 'demo-scenarios.md'),
     SCENARIOS.replace('scenario-2: Read the closed day', 'scenario-2: Read the day'));
-  fs.rmSync(path.join(root, 'demo-scenarios', 'main', 'v1'), { recursive: true });
-  const failed = pushing(root, { ...scriptTwo('text=Delayed order reply'),
-    source: { version: 1, sha256: sha256(SCENARIOS) } });
+  const failed = pushing(root, scriptTwo('text=Delayed order reply'));
   assert.equal(failed.status, 1, failed.out);
   // The ledger finding is the one finding: the title of version 2 is not compared.
   assert.match(failed.err, /; 1 finding\.$/m);
