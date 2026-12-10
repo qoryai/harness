@@ -278,6 +278,8 @@ no such scenario, run `step end plan failed` and end as "Failures" lists.
    <qory> artifact push demo-scenarios <folder>/demo-scenarios.md
    ```
 
+   Then pull: the check at the end reads the pushed version in the artifact folder.
+
 When a finding stays after the third start of the reviewer, `starts` exits with 1, or the
 push fails, run `step end plan failed` and end as "Failures" lists: the criteria then have
 the new words and the scenario the earlier ones, and the session's last line says so.
@@ -285,8 +287,9 @@ the new words and the scenario the earlier ones, and the session's last line say
 The check at the end of each session of `plan-the-build` prints "Write scenario-N again
 from its criteria, and push the demo scenarios." while the questions have the record of a
 change of that scenario and no later version of the demo scenarios: an earlier session did
-not push them, or a member picked "Undo this change" on the record of the demo. The
-criteria keep their words in both cases. Do steps 2 to 4 for that scenario, also after "No
+not push them, the session did not pull after its push, or a member picked "Undo this
+change" on the record of the demo and `triage-review` wrote no scenario for it. The
+criteria keep their words in each case. Do steps 2 to 4 for that scenario, also after "No
 criterion changed": the JSON line has one point for each criterion of version `<T>` whose
 `check` is `Demo: ` and the title of the scenario, with `null` as `before` and its row as
 `after`, so the writer writes the scenario again from the criteria as they are. Then end

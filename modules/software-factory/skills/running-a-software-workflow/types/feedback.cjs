@@ -46,6 +46,8 @@ module.exports = (lib) => {
   ];
   // The kinds of a record of a change of this module, for a check with no registry.
   const OWN_KINDS = require('../change-kinds.json');
+  // The output of a demo scenario.
+  const SCENES = 'demo-scenarios';
 
   // picksOf returns PICKS and the second option of each kind of a record of a change that the
   // registry of context has.
@@ -344,7 +346,10 @@ module.exports = (lib) => {
   // restores the approved words of a criterion, as restoreOf of lib/amended.cjs reads it,
   // needs a criterion-change on that criterion in place of the fix; when the store cannot
   // tell, as in a push, either of the two points passes. On the Fast track that pick needs
-  // the fix, as the second option of any record does.
+  // the fix, as the second option of any record does. The second option of a record of a
+  // change of a demo scenario, whose about is that scenario, needs a criterion-change of
+  // demo-scenarios on that scenario in place of the fix: no developer writes a scenario, so
+  // this run writes it again from its criteria, in the group of the answer.
   function picks(run, data, before, asks) {
     let fast;
     let all = null;
@@ -358,6 +363,11 @@ module.exports = (lib) => {
       if (found && fast === undefined) fast = runTrack(run.context) === lib.TRACK_LISTS.track;
       const restore = found && !fast ? found : null;
       if (restore && !restore.unknown) pick = { title: pick.title, sort: 'criterion-change' };
+      const about = pick && pick.any && !found && lib.isObject(ask.asked.about)
+        ? ask.asked.about : {};
+      const scene = about.type === SCENES && typeof about.item === 'string';
+      if (scene && fast === undefined) fast = runTrack(run.context) === lib.TRACK_LISTS.track;
+      if (scene && !fast) pick = { title: pick.title, sort: 'criterion-change', output: SCENES };
       if (!pick || (!pick.any &&
         (pick.add ? ask.item !== undefined : typeof ask.item !== 'string'))) continue;
       const fresh = data.points.slice(before.points.length)
@@ -380,7 +390,7 @@ module.exports = (lib) => {
         if (point.sort !== pick.sort) return false;
         if (pick.sort === 'fix') return true;
         if (pick.add) return point.output === 'acceptance-criteria' && point.item === undefined;
-        return point.item === ask.item;
+        return point.item === ask.item && (!pick.output || point.output === pick.output);
       };
       const picked = `The member picked ${pick.title.exec(ask.option)[0]} in ${ask.id}.`;
       if (!fresh.some(needs)) {

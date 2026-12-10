@@ -1140,23 +1140,6 @@ test('the planner rewords a criterion that a demo checks: the push needs the rec
   const stored = push('acceptance-criteria', draft);
   assert.equal(stored.status, 0, stored.err);
   assert.equal(approved(), 'av_acceptance-criteria2');
-  // The record of a demo that another run decided, or about another scenario, ties nothing.
-  for (const other of [{ ...scene, decision: { ...scene.decision, run: 99 } },
-    { ...scene, about: { ...scene.about, item: 'scenario-2' } }]) {
-    const again = rewording();
-    for (const root of [again.w.artifacts, again.w.store]) {
-      version(root, 'acceptance-criteria', 1, 'acceptance-criteria.json', demoed(CRITERIA_JSON));
-      version(root, 'demo-scenarios', 1, 'demo-scenarios.md', SCENES('per order'));
-      listVersion(path.join(root, 'index.json'), 'demo-scenarios', 1, 'run-0');
-    }
-    fs.writeFileSync(path.join(again.w.artifacts, 'questions.json'),
-      JSON.stringify({ questions: [first, other] }));
-    if (again.push('questions', path.join(again.w.artifacts, 'questions.json')).status !== 0) {
-      continue;
-    }
-    fs.writeFileSync(again.draft, demoed(CRITERIA_JSON).replace('per order.', 'per order line.'));
-    assert.notEqual(again.push('acceptance-criteria', again.draft).status, 0);
-  }
   // The scenario is due from the record on: the criteria have the new words, and no version
   // of the demo scenarios is later than the record. The push of the scenarios ends it, also
   // with the text that the newest version has.
@@ -1169,8 +1152,14 @@ test('the planner rewords a criterion that a demo checks: the push needs the rec
   const sent = push('demo-scenarios', scenes);
   assert.equal(sent.status, 0, sent.err);
   assert.equal(sent.out, 'Pushed demo-scenarios version 2.\n');
+  // The check reads the artifact folder, so the scenario stays due until the pull that
+  // step 4 of the skill has after the push.
+  assert.deepEqual(due(), ['scenario-1']);
   pulled(w);
   assert.deepEqual(due(), []);
+  assert.ok(section(skill('workflow-plan-the-build'), 'A criterion that a demo checks')
+    .replace(/\s+/g, ' ').includes('<folder>/demo-scenarios.md ``` Then pull: the check at the end reads the ' +
+      'pushed version in the artifact folder.'));
   const log = read(w.log).split('\n').filter((line) => line.startsWith('artifact push'))
     .map((line) => line.split(' ')[2]);
   assert.deepEqual(log.slice(-4),

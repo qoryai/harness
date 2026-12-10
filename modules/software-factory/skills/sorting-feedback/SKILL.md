@@ -142,6 +142,11 @@ one at a gate:
   `quote` is the title. The run puts back the words that a member approved, which it reads
   from the version before the change. Ask no question for it. On the Fast track no such
   line comes, and the second option gets the `fix`: it is never `outside`.
+- When the record is about a demo scenario (`about.type` is `demo-scenarios`), the second
+  option gets one `criterion-change` in place of the `fix`, with the `output`
+  `demo-scenarios` and that scenario as its `item`. Its `change` is "Write the scenario
+  again from its criteria as they are.": the criterion keeps its words. On the Fast track
+  it gets the `fix`.
 - The first option keeps the change and gets no point: list it under "Left out:" with "the
   member kept the change".
 

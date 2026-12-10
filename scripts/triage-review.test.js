@@ -2197,6 +2197,46 @@ test('the undo of a reword is a criterion change on the criterion of its record'
   }
 });
 
+test('the undo of the change of a demo scenario is a criterion change on that scenario', () => {
+  // Catches: an undo of the record of a demo alone that ends as a fix for a developer, who
+  // writes no scenario.
+  const what = 'The demo now reads the hours of every day.';
+  const scene = (more = {}) => ({ id: 'q3', question: 'What changed in the demo "Read it"?',
+    about: { type: 'demo-scenarios', name: 'main', item: 'scenario-1' },
+    options: [{ title: what, explanation: 'The criterion it shows changed.' },
+      { ...require(path.join(CORE, 'change-records.json')).undo }],
+    state: 'decided', asked: { run: 2, at: AT },
+    decision: { option: what, reason: 'The criterion it shows changed.', changed: 'demo',
+      run: 2, at: AT }, ...more });
+  const answer = scene({ state: 'answered', answer: { option: UNDO_TITLE, by: SAM, at: LATER } });
+  const types = undoTypes({ criteria: [{ data: CRITERIA }], record: scene(), answer });
+  // point returns the feedback in which an_1 picks the undo, with p3 as members has it.
+  const point = (members) => {
+    const data = undoPoint('fix');
+    Object.assign(data.points[2], { change: 'Write the scenario again from its criteria as ' +
+      'they are.', reply: 'The run writes the scenario again.' }, members);
+    return check(data, { notes: [GD1, AN1], types });
+  };
+  const change = { sort: 'criterion-change', output: 'demo-scenarios', item: 'scenario-1' };
+  passes(point(change));
+  fails(point({}), 'Add a criterion-change point on scenario-1 for an_1.');
+  // The point is on the scenario of the record, in the demo scenarios.
+  for (const other of [{ ...change, item: 'scenario-2' },
+    { ...change, output: 'acceptance-criteria' }]) {
+    assert.ok(point(other).lines.includes('Add a criterion-change point on scenario-1 for ' +
+      'an_1.'), JSON.stringify(other));
+  }
+  // On the Fast track, which changes no demo scenarios, it is the fix.
+  const fast = trackHome('fast-track');
+  const data = undoPoint('fix');
+  data.points = data.points.map((one) => ({ id: one.id, source: one.source, quote: one.quote,
+    sort: 'fix', change: one.change, ...(one.reply === undefined ? {} : { reply: one.reply }) }));
+  passes(check(data, { notes: [GD1, AN1], types, plugin: fast }));
+  assert.ok(flat(SORTING).includes('When the record is about a demo scenario (`about.type` ' +
+    'is `demo-scenarios`), the second option gets one `criterion-change` in place of the ' +
+    '`fix`'));
+});
+
 test('on the Fast track, the undo of a reword is a fix, and never outside', () => {
   // Catches: a member's undo that the Fast track lists as not built. A record with an undo
   // can exist there: Standard reworded ac-4, and the work item then switched to the Fast track.
