@@ -2099,7 +2099,8 @@ test('a later session has the result of a kept check, and runs the check of a ca
           // could write it: the step reads the stored one.
           const old = JSON.parse(fs.readFileSync(path.join(w.store, 'acceptance-lock', 'main',
             'v1', 'acceptance-lock.json'), 'utf8'));
-          old.checks[0].sha256 = 'a'.repeat(64);
+          if (changed === 'refused') delete old.step_manifest;
+          else old.checks[0].sha256 = 'a'.repeat(64);
           restore(w, 1, old);
         }
         const end = () => call('step', 'end', 'checks', 'done', '--report', kept,
@@ -2125,6 +2126,12 @@ test('a later session has the result of a kept check, and runs the check of a ca
     assert.equal(other.ended.status, 1, other.ended.out);
     assert.ok(other.ended.out.includes('No run locked has a result of the ' +
       'check of ac-1 in acceptance-lock version 2 on the start commit.'), other.ended.out);
+    // A stored lock 1 that the schema of its type refuses holds no check, though its checks
+    // are the ones that lock 2 keeps: each check needs a result.
+    const refused = later([], 'refused');
+    assert.equal(refused.ended.status, 1, refused.ended.out);
+    assert.ok(refused.ended.out.includes('No run locked has a result of the check of ac-1 in ' +
+      'acceptance-lock version 2 on the start commit.'), refused.ended.out);
     // A done row whose lock index.json does not list holds no check: each check needs a
     // result, and the step can still end with one.
     const unlisted = later([], false, null, 7);

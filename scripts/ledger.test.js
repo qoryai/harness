@@ -3441,24 +3441,27 @@ test('ledger: a step checks that failed after it stored a lock makes its checks 
   const row = (state, pushed, lock) => ({ id: 'checks', state, ...(lock ? { lock } : {}),
     ...(pushed ? { pushed: [{ type: 'acceptance-lock', name: 'main', version: pushed }] } : {}) });
   // unfinished returns the causes with the rows steps in the stored build ledger, the newest
-  // lock number with checks, and the lock before in the artifact folder.
-  const unfinished = (steps, number, checks, before = null) => {
+  // lock number with checks, and the lock before in the artifact folder. A lock before with
+  // refused, and the newest lock with refused set, do not count for the type of the lock.
+  const unfinished = (steps, number, checks, before = null, refused = false) => {
     const root = fresh('unfinished');
     for (const one of [].concat(before || [])) {
       const folder = path.join(root, 'acceptance-lock', 'main', `v${one.number}`);
       fs.mkdirSync(folder, { recursive: true });
       fs.writeFileSync(path.join(folder, 'acceptance-lock.json'),
-        JSON.stringify({ checks: one.checks }));
+        JSON.stringify({ checks: one.checks, refused: one.refused === true }));
     }
     const env = {};
     const stored = { 'build-ledger': { number: 1, text: JSON.stringify({ steps }) },
-      'acceptance-lock': { number, text: JSON.stringify({ checks }) } };
+      'acceptance-lock': { number, text: JSON.stringify({ checks, refused }) } };
     const fake = { ...base, isObject: (value) => value !== null && typeof value === 'object' &&
       !Array.isArray(value), Context: class { newest(type) { return stored[type] || null; } },
-    standing: (rows) => rows, parseJson: (text) => JSON.parse(text) };
+    standing: (rows) => rows, parseJson: (text) => JSON.parse(text),
+    lockReader: { lockType: () => ({ lock: { counts: (data) => data.refused !== true } }) } };
     const rewrites = require(path.join(MODULES,
       'software-factory/skills/running-a-software-workflow/lib/rewrites.cjs'))(fake);
     const all = rewrites.unfinished({ env, cwd: root }, root);
+    if (refused) return all;
     assert.deepEqual(all, rewrites.unfinished({ env, cwd: root }, root, number, { checks }));
     return all;
   };
@@ -3481,6 +3484,12 @@ test('ledger: a step checks that failed after it stored a lock makes its checks 
   // The store lacks the older lock: every check is a cause.
   assert.deepEqual(unfinished([row('done', 1), row('failed')], 2, changed),
     [{ ids: ['ac-1', 'ac-2'], line: line(2) }]);
+  // An older lock that does not count for its type is no lock: nothing is compared with
+  // it, so every check is a cause. Read as a lock, it would leave ac-2 alone.
+  assert.deepEqual(unfinished([row('done', 1), row('failed')], 2, changed,
+    { number: 1, checks: both, refused: true }), [{ ids: ['ac-1', 'ac-2'], line: line(2) }]);
+  // A newest lock that does not count gives no cause: its checks count for nothing.
+  assert.deepEqual(unfinished([row('failed')], 1, both, null, true), []);
   // A step that ended done after the failed one ends the cause.
   assert.deepEqual(unfinished([row('done', 1), row('failed'), row('done', 2)], 2, changed,
     { number: 1, checks: both }), []);

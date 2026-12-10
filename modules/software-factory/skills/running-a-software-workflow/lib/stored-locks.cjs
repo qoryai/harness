@@ -99,12 +99,22 @@ module.exports = (lib) => {
     return { number: lock.number, data: lock.data, entry: lock.version, store: lock.store };
   }
 
+  // fits reports whether data, a stored lock, counts for its type, as counts of the type
+  // reports it and readLock of core reads it: a lock that the schema of the type refuses
+  // counts as no lock, for its checks, its files and its approval.
+  function fits(io, data) {
+    const def = lib.lockReader.lockType(io);
+    return typeof def.lock.counts !== 'function' || def.lock.counts(data) === true;
+  }
+
   // older returns the parsed lock version number, or null when index.json of the pull of
-  // lock, of counted, does not list it. It is lock itself for its number.
+  // lock, of counted, does not list it, or when the stored lock does not count (fits). It is
+  // lock itself for its number. A version that cannot be read still exits 3 (docOf).
   function older(io, lock, number, verb) {
     if (number === lock.number) return lock.data;
     if (!versionsOf(lock.store, LOCK, verb).some((one) => one.number === number)) return null;
-    return docOf(io, LOCK, LOCK_FILE, number, verb).data;
+    const { data } = docOf(io, LOCK, LOCK_FILE, number, verb);
+    return fits(io, data) ? data : null;
   }
 
   // baseline returns { number, data } of the lock that the newest stored verification ran
@@ -123,6 +133,8 @@ module.exports = (lib) => {
   // qory also holds the lock to the workflow that pushes it (`writer.workflow`). No type and
   // no verb of the checks names that workflow, so each lock of a run counts here. That
   // opens nothing: qory lets only a session of write-acceptance-checks push a lock.
+  // A lock that does not count (fits) is none of these: Verify runs no such lock, so it is
+  // never the baseline, and its checks are never compared.
   // With no live verification, or no such lock, it returns null. With later set, it also
   // returns null, with no further pull, when lock itself is stored before the verification:
   // then the run stored no lock since. A verification with no time or no whole
@@ -155,7 +167,7 @@ module.exports = (lib) => {
     }
     for (const one of before) {
       const data = older(io, lock, one.number, verb);
-      if (isObject(data.criteria) && data.criteria.version === criteria) {
+      if (data && isObject(data.criteria) && data.criteria.version === criteria) {
         return { number: one.number, data };
       }
     }
@@ -173,5 +185,5 @@ module.exports = (lib) => {
     return newest ? docOf(io, type, file, newest.number, verb).data : null;
   }
 
-  return { counted, older, baseline, newestDoc };
+  return { counted, older, baseline, newestDoc, fits };
 };

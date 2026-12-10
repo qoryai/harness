@@ -83,6 +83,7 @@ const idsIn = (texts) => [...new Set(texts.filter((one) => typeof one === 'strin
 // The factory takes the library of the core checks.
 module.exports = (lib) => {
   const { isObject, writeJson } = lib;
+  const { fits } = require('./stored-locks.cjs')(lib);
 
   // fixLine returns text as one "Fix first:" line, each run of white space as one space. The
   // print of a verb makes each line plain and cuts it (plainLine of the core checks).
@@ -305,7 +306,9 @@ module.exports = (lib) => {
   // criterion changed since the stored lock, so without this cause the next round would end
   // with nothing done. A failed row whose escalation a member accepted (accepted) is no
   // cause: the member took the checks as they are. With no number, it reads the newest lock
-  // of root.
+  // of root. A stored lock that does not count for its type (fits of lib/stored-locks.cjs)
+  // is no lock: as the newest lock it gives no cause, and as the older lock it is compared
+  // with nothing, so every check is a cause.
   function unfinished(io, root, number = null, data = null) {
     const context = new lib.Context(root, 'check', io.home);
     const steps = ledgerSteps(context, root);
@@ -319,6 +322,7 @@ module.exports = (lib) => {
       if (!newest) return [];
       lock = { number: newest.number, data: lib.parseJson(newest.text,
         `acceptance-lock version ${newest.number}`, 'checks') };
+      if (!fits(io, lock.data)) return [];
     }
     const done = Math.max(0, ...rows.filter((row) => row.state === 'done')
       .flatMap((row) => (Number.isInteger(row.lock) ? [row.lock]
@@ -327,8 +331,9 @@ module.exports = (lib) => {
     if (!(lock.number > done)) return [];
     let before = [];
     try {
-      before = JSON.parse(fs.readFileSync(path.join(root, 'acceptance-lock', 'main', `v${done}`,
-        'acceptance-lock.json'), 'utf8')).checks.filter(isObject);
+      const older = JSON.parse(fs.readFileSync(path.join(root, 'acceptance-lock', 'main',
+        `v${done}`, 'acceptance-lock.json'), 'utf8'));
+      if (fits(io, older)) before = older.checks.filter(isObject);
     } catch {
       // No older lock to compare with: every check is a cause.
     }

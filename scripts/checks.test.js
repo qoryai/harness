@@ -10683,17 +10683,18 @@ test('a changed check: the end check compares the lock of the run with the one V
     // locks stores each [check, entry] as the next lock version of root, on criteria version
     // 1 unless the entry names another, and seen stores a verification of criteria version
     // 1 with entry. Each lock passes the schema of its type: one that fails it counts as no
-    // lock, and the end check then asks for nothing.
+    // lock, and the end check then asks for nothing. An entry with refused stores a lock with
+    // no step manifest, which the schema refuses.
     const MANIFEST = { steps: [{ id: 'ac-4-1', command: 'npm test',
       result_file: 'reports/junit.xml', minutes: 5,
       read_only: [{ path: 'checks/reply.test.js' }] }],
     put_back: { base: [{ commit: 'c'.repeat(40) }], folders: [{ path: 'checks' }],
       keep: [{ path: 'src/reply.js' }], steps: ['ac-4-1'] } };
     const locks = (...versions) => (root) => versions.forEach(([one, entry = {}], place) => {
-      const { criteria = 1, ...rest } = entry;
+      const { criteria = 1, refused = false, ...rest } = entry;
       store(root, 'acceptance-lock', place + 1, { criteria: { version: criteria },
         start_commit: 'b'.repeat(40), commit: 'c'.repeat(40), checks: [one],
-        step_manifest: MANIFEST }, rest);
+        ...(refused ? {} : { step_manifest: MANIFEST }) }, rest);
     });
     const seen = (entry, number = 1, criteria = 1) => (root) => store(root, 'verification',
       number, { criteria_version: criteria }, entry);
@@ -10741,6 +10742,13 @@ test('a changed check: the end check compares the lock of the run with the one V
       clean(skipped(entry));
     }
     assert.ok(skipped({}).out.includes(LOCK_LINE));
+    // A stored lock that the schema refuses is never the lock that Verify ran, and its check
+    // is never compared: the lock before it is. Read as a lock, lock 2 would turn both ends
+    // around.
+    clean(skipped({ refused: true }));
+    assert.ok(endedWith([], all(locks([check('a'), at(9)],
+      [check('b'), { ...at(10), refused: true }], [check('b'), at(12)]), seen(at(11))))
+      .out.includes(LOCK_LINE));
     // A lock that a person stored as the one that counts is no change of the run.
     clean(endedWith([], all(locks([check('a'), at(10)],
       [check('b'), { ...at(12), writer: { kind: 'person', name: 'Sam Example' } }]),
