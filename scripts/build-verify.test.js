@@ -1563,8 +1563,8 @@ test('Build on a qory stub: the plan and the checks have no condition on the cri
 });
 
 // The loop of triage-review, as Qory Apiary runs a loop of 3 rounds whose one entry has
-// when: {feedback: new}. Feedback is a member's note, answer or comment, or the return of a
-// run of a later stage, such as Verify.
+// when: {feedback: new}. Feedback is a member's note, answer or comment, or a run's return of
+// the work item to the stage, such as one of Verify, a Move back on an escalation included.
 test('Build on a qory stub: triage-review runs first, and only on new feedback', () => {
   const build = stageOf('Build');
   const names = (result) => result.runs.map((run) => run.workflow);

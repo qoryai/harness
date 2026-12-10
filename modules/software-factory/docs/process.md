@@ -100,7 +100,7 @@ Feedback is any of these:
 - the note of Request changes, and the note of a move;
 - an answer, a review comment or a reply, the comment of Run another round included;
 - the note of an escalation that a member resolved other than by accepting it;
-- a return of the work item to Build by a run of a later stage.
+- a run's return of the work item to Build, a Move back on an escalation included.
 
 A run of the entry that ends `passed` or `changes-requested` handles each such note or
 return older than its start. A run that stopped, escalated or gave no verdict handles
