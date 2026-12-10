@@ -1374,6 +1374,10 @@ test('the round after a step checks that failed with its lock stored does the ch
     assert.equal(again.status, 0, again.out);
     assert.equal(again.lines.at(-1),
       'Locked 3 files in acceptance-lock: Pushed acceptance-lock version 2.');
+    // The lock notes the check of ac-2, which the stored lock of the round before had: the
+    // end check asks for its record, whichever step stored the older lock.
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(next.artifacts, '.reports',
+      'relocks', call.run, '0.json'), 'utf8')), ['ac-2']);
     // A step that ended done leaves nothing to do again: a point that names no criterion is
     // no cause by itself.
     const done = round('done');

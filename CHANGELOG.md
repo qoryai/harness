@@ -2015,9 +2015,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   files that the check does not read as text.
 - `checks.cjs lock <file>` and `checks.cjs lock --verify [--version <N>]`, the lock on the
   acceptance checks. `lock` writes the SHA-256 of each check and support file that the draft
-  `acceptance-lock.json` lists into it, checks it, and pushes it. The push check of
-  `acceptance-lock` refuses a later lock for the same approval that changes the check of
-  an unchanged criterion with no cause of the run, however the lock is pushed. `lock --verify` exits 1 when a listed file is missing, cannot be read, is a link,
+  `acceptance-lock.json` lists into it, checks it, and pushes it. `lock` refuses a later
+  lock for the same approval that changes the check of an unchanged criterion with no
+  cause of the run. `lock --verify` exits 1 when a listed file is missing, cannot be read,
+  is a link,
   is no regular file or has another SHA-256 than the lock that counts. In a run it pulls
   `index.json` and the lock first, and compares the stored lock with the SHA-256 in
   `index.json`, so a lock that an agent changed in the store before the call counts for
@@ -2460,9 +2461,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A blocked answer asks one new question that says what blocks it, and whose `follows`
   lists the answered question. The run never reopens an answered question, and `check
   questions` refuses a reopen. Before, the run reopened the question.
-- A criterion that the start commit already meets is recorded, not asked. The record has
-  the kind `already_met`, and its second option is "It isn't met yet", with a note on what
-  is missing.
+- A criterion whose locked check does not fail, because the start commit already meets
+  it, is recorded, not asked. The record has the kind `already_met`, and its second option
+  is "It isn't met yet", with a note on what is missing.
 - The kinds of a record of a change come from a registry. `change-records.json` of `core`
   has the kind `answer` and the fixed words of a record. A module lists its kinds in
   `change-kinds.json`, and its checks pass them as `changeKinds`: `software-factory` adds

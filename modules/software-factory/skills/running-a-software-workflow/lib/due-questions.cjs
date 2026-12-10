@@ -8,8 +8,8 @@
 // of points.json checks the point of each, and the check at the end finds a session that ends
 // with a record and no points.json. When the push of the questions failed, a `run_again` point
 // with the text of the answer point, NEWER_POINT, takes its place, as lib/blocked-criterion.cjs
-// takes it for a blocked criterion: the writer's newest report lists the question under "Added:", and a
-// fresh pull of the questions shows that Qory Apiary does not have it.
+// takes it for a blocked criterion: the writer's newest report lists the question under
+// "Added:", and a fresh pull of the questions shows that Qory Apiary does not have it.
 'use strict';
 
 const fs = require('node:fs');
