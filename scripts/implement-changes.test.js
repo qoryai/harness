@@ -242,7 +242,10 @@ test('the session starts only the developer, the debugger, the planner, the plan
     'The build ledger keeps the line of the report for the session of `review-changes`, ' +
       'which records the verdict.',
     'Start no `questions-writer`, write no `points.json` and run no `<qory> run verdict`: a ' +
-      'session of this workflow records no request for changes.'];
+      'session of this workflow records no request for changes.',
+    // What inputs lists after a go-back, in step 1.
+    '`inputs` lists one such verdict and verification for each later stage',
+    'and the verdict of a go-back of Build beside them'];
   for (const one of sentences) contains(WORKFLOW, one);
   assert.equal(line.match(/verdict/gi).length, sentences.length, 'a new sentence on a verdict');
   contains(section(WORKFLOW, 'The end'), 'then "The end" of `running-a-workflow`');
