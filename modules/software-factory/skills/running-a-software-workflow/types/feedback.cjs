@@ -144,8 +144,9 @@ module.exports = (lib) => {
   // a record of the change (`changes` of verbs/changes.cjs lists the criterion). It is the
   // route of a comment or a reply, whose id no version can link to: any other source has an
   // id, and its change of a criterion is a criterion-change, which this run writes. The
-  // criterion is live and planned as Tests: a record opens no criterion that a demo checks
-  // (lib/criteria-limit.cjs), so a member decides that change in a question. On the Fast
+  // criterion is live and planned as Tests: for a criterion that a demo checks, a record
+  // opens it only with the record of its demo scenario (lib/criteria-limit.cjs), which this
+  // route does not write, so a member decides that change in a question. On the Fast
   // track, a change of a criterion is outside. With no criteria to read, the check of the
   // item in points finds a wrong id.
   function wordsFix(run, point, which, source, fast) {

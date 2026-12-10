@@ -1152,6 +1152,17 @@ test('changes counts a criterion that the plan quotes with other words as change
   const record = JSON.parse(read(w.repo, '.qory', 'build', 'changes.json'));
   assert.deepEqual([record.mode, record.changed, record.unchanged],
     ['changes', ['ac-2'], ['ac-1', 'ac-3', 'ac-4']]);
+  // The check of a plan in the session lets the planner change the row of that criterion,
+  // in a row with a new id, and no row of another criterion.
+  const call = session(w);
+  const draft = path.join(w.artifacts, 'build-plan.md');
+  fs.writeFileSync(draft, planOf(3).replace('| d-2 |', '| d-4 |'));
+  const checked = call('check', 'build-plan', draft);
+  assert.equal(checked.status, 0, checked.out.slice(0, 600));
+  fs.writeFileSync(draft, planOf(3).replace('| d-2 |', '| d-4 |')
+    .replace('Add the export service.', 'Add the CSV service.'));
+  assert.match(call('check', 'build-plan', draft).out,
+    /Restore d-1 of build-plan.md as the newest version has it\.\n/);
   // The plan that quotes the words of the criteria ends it.
   plan(3, planOf(3));
   assert.equal(changesOf(w), NONE);
@@ -1245,8 +1256,8 @@ test('the skill and the planner state the order of a reword, and what stays with
   // No wording at all is the withdraw question, and an undone criterion is reworded no more.
   states('when no wording and no other way meets it at all, write `none: <what blocks it>` ' +
     'as `<the change>`.');
-  states('Report that line too, and change no words, for a criterion whose earlier change a ' +
-    'member undid');
+  states('When you would change the words of such a criterion, change none, and report the ' +
+    'line with the wording that the build can meet as `<the change>`.');
   // The words of the limit name the same workflow and the same rule.
   assert.ok(read(SOFTWARE, 'skills/running-a-software-workflow/lib/criteria-limit.cjs')
     .includes("const RECORDED_BY = 'plan-the-build';"));
@@ -2497,7 +2508,10 @@ test('blocked-criterion: a Blocked: line of build-planner on a criterion ends wi
   // The same question with two answers fails.
   fs.writeFileSync(file, JSON.stringify({ questions: [{ ...question,
     options: question.options.slice(1) }] }));
-  assert.equal(call('check', 'questions', file).status, 1);
+  const short = call('check', 'questions', file);
+  assert.equal(short.status, 1);
+  assert.ok(short.lines.includes('Give q1 3 options: Change AC-N, Make it met another way ' +
+    'and Withdraw AC-N.'), short.out.slice(0, 400));
   fs.writeFileSync(file, JSON.stringify({ questions: [question] }));
   fs.writeFileSync(points, JSON.stringify([{ text: `${quoted}, cannot be met as approved: the ` +
     'code has no such state.', action: 'answer', question: 'q1' }]));

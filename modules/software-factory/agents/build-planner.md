@@ -109,10 +109,12 @@ report, changed for this start.
   way and never its `check`: the run then changes its demo scenario. Only when no such
   words exist, report `Blocked: needs a change to criterion <ac-N>: <the change>`, with
   the wording that the build can meet as `<the change>`; when no wording and no other way
-  meets it at all, write `none: <what blocks it>` as `<the change>`. Report that line too,
-  and change no words, for a criterion whose earlier change a member undid: one that the
-  newest `questions.json` has an answered question about, of the form "What changed for
-  <AC-N>, ...?", with the answer "Undo this change". If the plan needs a
+  meets it at all, write `none: <what blocks it>` as `<the change>`. A member can have
+  undone an earlier change of a criterion: the newest `questions.json` then has an answered
+  question about it, of the form "What changed for <AC-N>, ...?", with the answer "Undo
+  this change". When you would change the words of such a criterion, change none, and
+  report the line with the wording that the build can meet as `<the change>`. If the plan
+  needs a
   criterion that does not exist, report `Blocked: needs a new criterion: <the change>`. If
   it needs a change to the spec, report `Blocked: needs a change to the spec: <the change>`.
   With a "Blocked:" line, write no file.
