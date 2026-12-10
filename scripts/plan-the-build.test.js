@@ -446,7 +446,8 @@ test('plan-the-build has code-explorer, build-planner and plan-reviewer read the
     /Then start \$\{qory:agents\/explorer\} with [^.]*, the line "Working folder: read", and/);
   // Also each start that a section of running-a-workflow asks for, such as a fix.
   assert.ok(workflow.includes('Give the line "Working folder: read" at each start of the code ' +
-    'explorer, the planner, the plan reviewer and the questions writer, whatever its reason'));
+    'explorer, the planner, the plan reviewer, the scenario writer and the questions writer, ' +
+    'whatever its reason'));
   // Every start of an agent that loads exploring-code has the line, also a start once more.
   // The agents of the roles that software-factory provides and that the stack binds.
   const provided = Object.fromEntries([read(SOFTWARE, 'qory-module.yaml'),
@@ -1505,7 +1506,8 @@ test('the skill gives a comment on the words of a criterion to the planner, and 
     '`acceptance-criteria`, and `item` is the id of that criterion, such as `ac-2`. Ask no ' +
     'question for it');
   says(sorting, 'It adds or removes a criterion, changes a criterion whose `check` starts ' +
-    'with `Demo: `, or is a request for other evidence, and the `id` of its source starts ' +
+    'with `Demo: `, changes a criterion whose change by a run a member undid with "Undo ' +
+    'this change", or is a request for other evidence, and the `id` of its source starts ' +
     'with `cm_`.');
   says(sorting, '**A criterion change in a comment or a reply.** Only for a point that adds ' +
     'or removes a criterion, changes a criterion that a demo checks, or asks for other ' +
