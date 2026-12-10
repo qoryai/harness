@@ -55,9 +55,22 @@ stores the change with no question to a member: the record first, then the crite
 Qory Apiary serves as the approved version because the record of the same run links them
 (`skills/workflow-plan-the-build/SKILL.md`, "A criterion that the planner rewords"). The push
 check lets only `plan-the-build` change a criterion on a record, and only its words: no
-removal, and no criterion that a demo checks
-(`skills/running-a-software-workflow/lib/criteria-limit.cjs`). Those stay a "Blocked:" line
-and a question.
+removal, and no change of its check
+(`skills/running-a-software-workflow/lib/criteria-limit.cjs`).
+
+For a criterion that a demo checks, the run changes the demo scenario too. It records that
+change with a second record, of the kind `demo` of `change-kinds.json`, about the demo
+scenarios, and the limit opens the criterion only with both records. After the criteria,
+the scenario writer changes the scenario, the scenario reviewer reads it, and the run
+pushes the demo scenarios, which Qory Apiary serves as approved through that record
+(`skills/workflow-plan-the-build/SKILL.md`, "A criterion that a demo checks"). When the
+scenarios cannot be pushed, the run ends as a failure with the new words in the criteria
+and the earlier ones in the scenario: no later run finds that by itself.
+
+A criterion that no words can keep stays a "Blocked:" line and the question with three
+options. One that no wording and no other way can meet has `none:` in that line, and the
+question is "Withdraw AC-3?" with two options: the withdrawal, then "Make it met another
+way" (`skills/running-a-software-workflow/lib/ac-question.cjs`).
 
 A person's comment or reply on the change can ask for other words of a criterion. Such a
 note has no id that a criteria version can link to, so `triage-review` asks no member and
@@ -105,13 +118,20 @@ member's answer, and Qory Apiary serves that version as the approved one. The li
 only that criterion for the answer (`undoCovers` in
 `skills/running-a-software-workflow/lib/build.cjs`). `feedback amended` and the check of
 the criteria in the run compare the words with that earlier version. A push check cannot:
-its store has only the newest criteria. When the newest lock locks the reworded criteria,
-`plan-the-build` then finds the criterion under "Changed:" of `changes` and plans it again.
-With only an earlier lock, `changes` prints "No criterion changed", and the stored plan
-keeps the reworded words. A record whose run stored no criteria version keeps its one `fix`
-point.
+its store has only the newest criteria. `plan-the-build` then finds the criterion under
+"Changed:" of `changes` and plans it again: when the newest lock locks the reworded
+criteria, and also with only an earlier lock, while the newest build plan quotes the
+criterion with other words than the criteria have
+(`skills/running-a-software-workflow/verbs/changes.cjs`). A record whose run stored no
+criteria version keeps its one `fix` point. On the Fast track, which changes no criteria,
+the pick is a `fix` too, never `outside`.
+
+After the undo, no record opens that criterion again
+(`recordedSince` in `skills/running-a-software-workflow/lib/criteria-limit.cjs`): the
+planner reports it as blocked when it still cannot be built, and the run asks. A member's
+tick or answer still opens it.
 
 The member's new answer reaches Build as feedback (`docs/process.md:97`). When no criterion
 changed since the acceptance lock, `plan-the-build` plans nothing
-(`skills/workflow-plan-the-build/SKILL.md:240-245`), so the plan does not change for the new
+(`skills/workflow-plan-the-build/SKILL.md:284-289`), so the plan does not change for the new
 answer.

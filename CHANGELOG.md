@@ -13,8 +13,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   change first, then the criteria, which the record links.
   - The limit on a locked stage lets a record of a change open the words of its criterion
     for `plan-the-build` only, read from the inputs of the push or the check. A record
-    opens no removal and no criterion that a demo checks. The record that a version links
-    is earlier than it, and opens no second change.
+    opens no removal. The record that a version links is earlier than it, and opens no
+    second change.
+  - The planner rewords a criterion that a demo checks too, and never its check. The run
+    records the change of its demo scenario with a record of the new kind `demo`, about
+    the demo scenarios, and the limit opens such a criterion only with that record. After
+    the criteria, `plan-the-build` has the scenario writer change the scenario and pushes
+    the demo scenarios, which that record links.
+  - A criterion whose recorded change a member undid stays closed to every later record:
+    the planner reports it as blocked, and the run asks. `checks.cjs changes` lists a
+    criterion under "Changed:" while the newest build plan quotes it with other words, so
+    the run plans it again after an undo. On the Fast track, the undo is a fix.
+  - A criterion that no wording and no other way can meet gets the question "Withdraw
+    AC-3?" with two options, in place of the question with three.
   - A criteria version that a record links is the approved version with no approval of its
     own. Answers and records then count from the time it was stored.
   - A member who picks "Undo this change" on such a record gets the approved words back:
