@@ -62,13 +62,15 @@ not a reviewer. The tool guard lets a reviewer write only `<reports>/<agent>.jso
    - When `go-back` exits with 1, a step of that session stopped on a criterion that it cannot
      meet, an answer that it cannot follow or a screen file with no demo criterion: the plan
      must change. `go-back` recorded `changes-requested` with one `go_back` point for each,
-     as "Back to the plan" of `running-a-software-workflow` lists, or printed that `qory run
+     as "Back to the plan" of `running-a-software-workflow` lists, recorded it with no point
+     because qory refused the points, or printed that `qory run
      verdict` failed. Run no `built`, start no reviewer, run no verdict, and end with the
      lines that `go-back` printed before its last line, the points. With 2 or 3, end as
      "Failures" lists for the checks script. With 0, run `built`: the next items list its
      exits.
    - With 0, go on: `built` found no session of this run that built nothing.
    - With 1, that session built nothing: `built` recorded `changes-requested` with one point,
+     recorded it with no point because qory refused the points,
      or printed that `qory run verdict` failed. Start no reviewer, run no verdict, and end
      with the first line that `built` printed, the point.
    - With 2 or 3, end as "Failures" lists for the checks script.
@@ -216,7 +218,8 @@ each other member starts only when a path of the change matches its paths.
    and a line `needs a demo criterion for a screen change: `, a screen file of the change
    has no demo criterion, so the plan must change: run `<skill folder>/checks.cjs go-back
    --inputs <inputs> --screens <folder>/.notes/screen-files.txt`. With 1, it recorded
-   `changes-requested` with one `go_back` point, or printed that `qory run verdict` failed:
+   `changes-requested` with one `go_back` point, recorded it with no point because qory
+   refused the points, or printed that `qory run verdict` failed:
    start no reviewer, run no verdict, and end with the first line that it printed, the
    point. With 0, 2 or 3, end as "Failures" lists for the checks script. So pass no such
    line to a reviewer: it is no finding. `acceptance-reviewer` gets nothing else besides the

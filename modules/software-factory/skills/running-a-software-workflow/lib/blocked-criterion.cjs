@@ -368,7 +368,8 @@ module.exports = (lib) => {
   // session with a line that go-back reads, or a line of screens in .notes/screen-files.txt.
   // The session went back when it recorded changes-requested, with a go_back point or after
   // go-back wrote its points and qory refused them. A verdict that cannot be looked up counts
-  // as none.
+  // as none. The list of screens and the points of go-back count only with the mark of this
+  // session (verbs/built.cjs, mine): a file of an earlier session of the run is stale.
   function review(io, home) {
     if (goBack(home).name !== 'review-changes') return [];
     const stops = facts.stops(io, io.root);
@@ -376,7 +377,7 @@ module.exports = (lib) => {
       (stops.criteria.size + stops.answers.size + stops.screens.length) > 0;
     let screens = [];
     const list = path.join(io.root, SCREEN_LIST);
-    if (fs.existsSync(list)) {
+    if (facts.mine(io, list)) {
       try {
         screens = facts.screenFile({ cwd: io.root }, list);
       } catch {
@@ -392,20 +393,19 @@ module.exports = (lib) => {
     }
     const sent = isObject(body) && body.verdict === 'changes-requested' &&
       ((Array.isArray(body.points) && body.points.some((point) => isObject(point) &&
-        point.action === 'go_back')) || fs.existsSync(path.join(io.root, GO_BACK_POINTS)));
+        point.action === 'go_back')) || facts.mine(io, path.join(io.root, GO_BACK_POINTS)));
     if (sent) return [];
     return stopped ? [{
       line: 'Run checks.cjs go-back --inputs <inputs>, as step 3 of workflow-review-changes ' +
         'lists.\nA step of the last implement-changes session stopped on a change that only ' +
         'the plan makes, and this session recorded no go_back point.',
-      point: 'The build stopped on a change that only the plan can make, and the review ' +
-        'asked for no change to the plan.',
+      point: 'The build needs a change to its plan, and the review did not ask for one.',
     }] : [{
       line: 'Run checks.cjs go-back with --screens, as "The reviewers" of ' +
         `workflow-review-changes lists.\n${SCREEN_LIST} has a screen file that needs a demo ` +
         'criterion, and this session recorded no go_back point.',
-      point: 'The change alters a screen that has no demo in the acceptance criteria, and ' +
-        'the review asked for no change to the plan.',
+      point: 'A changed screen has no demo in the acceptance criteria, and the review did ' +
+        'not ask for a change to the plan.',
     }];
   }
 

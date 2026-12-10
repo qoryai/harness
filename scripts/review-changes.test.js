@@ -154,7 +154,8 @@ test('the session runs screens and passes the line of the files that the script 
     'With 1 and a line `needs a demo criterion for a screen change: `, a screen file of the ' +
     'change has no demo criterion, so the plan must change: run `<skill folder>/checks.cjs ' +
     'go-back --inputs <inputs> --screens <folder>/.notes/screen-files.txt`.',
-    'With 1, it recorded `changes-requested` with one `go_back` point, or printed that `qory ' +
+    'With 1, it recorded `changes-requested` with one `go_back` point, recorded it with no ' +
+    'point because qory refused the points, or printed that `qory ' +
     'run verdict` failed: start no reviewer, run no verdict, and end with the first line that ' +
     'it printed, the point.',
     'With 0, 2 or 3, end as "Failures" lists for the checks script. So pass no such line to a ' +
@@ -957,8 +958,9 @@ function screenWork(check, paths) {
 
 // screens runs `screens --inputs <inputs> --files <paths>` from the empty working folder of w,
 // with more, its further arguments.
-function screens(w, more = []) {
+function screens(w, more = [], number = null) {
   const call = session(w);
+  if (number !== null) call.env.QORY_SESSION = number;
   let out = '';
   let err = '';
   const first = watch();
@@ -1040,6 +1042,11 @@ test('with no rules that find screens, or a file that no rule matches, the sessi
   assert.deepEqual(read(list).split('\n').filter(Boolean),
     ['needs a demo criterion for a screen change: src/pages/list.cjs',
       ...docs.map((one) => `no screen rule matches: ${one}`)]);
+  // In a session with a number, the list has the mark of that session, for the end check;
+  // with none, it has no mark.
+  assert.ok(!fs.existsSync(`${list}.session`));
+  assert.equal(screens(wide, ['--list', list], '3').status, 1);
+  assert.equal(JSON.parse(read(`${list}.session`)).session, 3);
   // go-back --screens reads that file as screens wrote it: the one screen file is its point.
   const back = builtWork([{ id: 'deliverable:d-1', state: 'done', base: 'a'.repeat(40) }]);
   assert.equal(goBack(back, '--screens', list).status, 1);
@@ -1199,9 +1206,12 @@ test('the session runs built before the ledger check, and starts no reviewer on 
   'When `go-back` exits with 1, a step of that session stopped on a criterion that it cannot ' +
     'meet, an answer that it cannot follow or a screen file with no demo criterion: the plan ' +
     'must change.',
+  'recorded it with no point because qory refused the points, or printed that `qory run ' +
+    'verdict` failed.',
   'Run no `built`, start no reviewer, run no verdict, and end with the lines that `go-back` ' +
     'printed before its last line, the points.',
-  'With 1, that session built nothing: `built` recorded `changes-requested` with one point, or ' +
+  'With 1, that session built nothing: `built` recorded `changes-requested` with one point, ' +
+    'recorded it with no point because qory refused the points, or ' +
     'printed that `qory run verdict` failed. Start no reviewer, run no verdict, and end with ' +
     'the first line that `built` printed, the point.',
   '4. Do "The ledger check".', '5. Do "The lock", then "The reviewers", then "The round".');
@@ -1295,6 +1305,9 @@ test('go-back records changes-requested with a go_back point for each criterion,
   assert.deepEqual(result.lines, [...points.map((one) => one.text),
     'Start no reviewer: the run recorded changes-requested with those points.']);
   assert.deepEqual(logOf(made.w).slice(before), [WENT_BACK(made.w)]);
+  // The points have the mark of the session, for the end check.
+  assert.deepEqual(JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json.session')),
+    { run: made.call.env.QORY_RUN_ID, session: 2 });
   // The session of the review records no other verdict after it: built is not reached, and a
   // step that only fails stays a point run_again of built.
   const first = builtWork([{ id: 'deliverable:d-1', state: 'failed', report: CRITERION_STOP }]);

@@ -243,6 +243,8 @@ module.exports = (lib) => {
     const file = path.resolve(io.cwd, given.list);
     try {
       fs.writeFileSync(file, lines.map((line) => `${line}\n`).join(''));
+      // The session of the list, for the end check of a review session.
+      require('./built.cjs').facts(lib).mark(io, file);
     } catch (error) {
       if (!error.code) throw error;
       throw new Missing('Give --list a file in a folder that exists, then run screens again.',

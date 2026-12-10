@@ -343,6 +343,7 @@ const make = (lib) => {
   function record(io, root, name, points) {
     const file = path.join(root, name);
     writeJson(file, points);
+    mark(io, file);
     io.out.write(`${points.map((point) => point.text).join('\n')}\n` +
       `${verdict(io, file, points.length)}\n`);
     return 1;
@@ -493,6 +494,37 @@ const make = (lib) => {
     }
   }
 
+  // The sessions of one run share the artifact folder, so a file of an earlier session can
+  // outlive it. mark writes the run and the session of io beside file, as <file>.session, and
+  // nothing when they are not known; mine reports whether file has the mark of the run and
+  // the session of io. A file with no mark, or with another one, is of no session that the
+  // end check can name, so it does not count.
+  const markOf = (file) => `${file}.session`;
+  function session(io) {
+    try {
+      const current = runOf(io);
+      return current.session ? current : null;
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+      return null;
+    }
+  }
+  function mark(io, file) {
+    const current = session(io);
+    if (current) writeJson(markOf(file), current);
+    else fs.rmSync(markOf(file), { force: true });
+  }
+  function mine(io, file) {
+    const current = session(io);
+    if (!current || !fs.existsSync(file)) return false;
+    try {
+      const kept = JSON.parse(fs.readFileSync(markOf(file), 'utf8'));
+      return isObject(kept) && kept.run === current.run && kept.session === current.session;
+    } catch {
+      return false;
+    }
+  }
+
   function goBack(io, inputs, screens) {
     const current = runOf(io);
     const got = readQory(io.cwd, inputs, io.env);
@@ -524,7 +556,7 @@ const make = (lib) => {
     'for the list of screens.';
   const plainArg = (value) => typeof value === 'string' && value && !value.startsWith('-');
 
-  return { stops, screenFile, verbs: {
+  return { stops, screenFile, mark, mine, verbs: {
     'go-back': {
       usage: ['go-back --inputs <path> [--screens <file>]'],
       args: (io, what, rest) => (what === '--inputs' && plainArg(rest[0]) &&
@@ -542,8 +574,9 @@ const make = (lib) => {
 };
 
 module.exports = (lib) => make(lib).verbs;
-// stops and screenFile, for the end check of a review session (lib/blocked-criterion.cjs).
+// stops, screenFile and mine, for the end check of a review session
+// (lib/blocked-criterion.cjs), and mark, for the list of screens (verbs/screens.cjs).
 module.exports.facts = (lib) => {
-  const { stops, screenFile } = make(lib);
-  return { stops, screenFile };
+  const { stops, screenFile, mark, mine } = make(lib);
+  return { stops, screenFile, mark, mine };
 };

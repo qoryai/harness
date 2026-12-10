@@ -10281,7 +10281,12 @@ test('blocked-criterion: the end check asks for a go_back point only in the sess
 // A session of review-changes sends Build back to its plan with go-back. The end check holds
 // it to that from the facts: the failed rows of the last implement-changes session, and the
 // list of screens of the session.
-const reviewEnd = ({ rows = [], screens = null, verdict = null, points = false }) => {
+// mark is the session of the mark of the list of screens and of the points of go-back, which
+// the verbs write beside them: 2 is this session, and null writes none.
+const reviewEnd = ({ rows = [], screens = null, verdict = null, points = false, mark = 2 }) => {
+  const marked = (root, name) => {
+    if (mark !== null) write(root, `${name}.session`, { run: 'run_9f4n2', session: mark });
+  };
   const root = blockedRun({ report: null, points: null });
   started(root, {});
   const home = harnessHome();
@@ -10292,8 +10297,12 @@ const reviewEnd = ({ rows = [], screens = null, verdict = null, points = false }
   if (screens !== null) {
     fs.mkdirSync(path.join(root, '.notes'), { recursive: true });
     fs.writeFileSync(path.join(root, '.notes', 'screen-files.txt'), screens);
+    marked(root, '.notes/screen-files.txt');
   }
-  if (points) write(root, '.reports/go-back.json', []);
+  if (points) {
+    write(root, '.reports/go-back.json', []);
+    marked(root, '.reports/go-back.json');
+  }
   const env = { ...(verdict ? trackQory(verdict) : stub(0, { runId: 'run_9f4n2' })).env,
     QORY_HARNESS_HOME: DECOY_ROLES(), QORY_SESSION: '2' };
   return call({ cwd: tmp, plugin: path.join(home, 'modules', 'core'), env }, ['end', root]);
@@ -10309,11 +10318,11 @@ const RUN_SCREENS = 'Run checks.cjs go-back with --screens, as "The reviewers" o
 test('blocked-criterion: the points of the end check of a review-changes session pass the ' +
   'check of points', () => {
   for (const [options, text] of [
-    [{ rows: [STOPPED_ROW] }, 'The build stopped on a change that only the plan can make, and ' +
-      'the review asked for no change to the plan.'],
+    [{ rows: [STOPPED_ROW] }, 'The build needs a change to its plan, and the review did not ' +
+      'ask for one.'],
     [{ screens: 'needs a demo criterion for a screen change: src/pages/orders.html\n' },
-      'The change alters a screen that has no demo in the acceptance criteria, and the review ' +
-      'asked for no change to the plan.']]) {
+      'A changed screen has no demo in the acceptance criteria, and the review did not ask ' +
+      'for a change to the plan.']]) {
     assert.ok(reviewEnd(options).status === 1);
     const root = blockedRun({ report: null, points: null });
     write(root, 'points.json', [{ text, action: 'run_again' }]);
@@ -10342,6 +10351,12 @@ test('blocked-criterion: the end check of a review-changes session asks for go-b
     const result = reviewEnd({ rows: [STOPPED_ROW], ...went });
     assert.ok(!result.lines.includes(RUN_GO_BACK), result.out);
   }
+  // The points of go-back of an earlier session of the run, or with no mark, are stale: with
+  // a verdict of this session that has no go_back point, the session did not go back.
+  for (const mark of [1, null]) {
+    assert.ok(reviewEnd({ rows: [STOPPED_ROW], verdict: { verdict: 'changes-requested' },
+      points: true, mark }).lines.includes(RUN_GO_BACK), `mark ${mark}`);
+  }
   // The points of go-back beside a verdict passed are no go-back.
   assert.ok(reviewEnd({ rows: [STOPPED_ROW], verdict: { verdict: 'passed' }, points: true })
     .lines.includes(RUN_GO_BACK));
@@ -10364,6 +10379,11 @@ test('blocked-criterion: the end check of a review-changes session asks for go-b
   assert.ok(!reviewEnd({ screens: list, verdict: WENT_VERDICT }).lines.includes(RUN_SCREENS));
   assert.ok(!reviewEnd({ screens: 'no screen rule matches: docs/guide.md\n' }).lines
     .includes(RUN_SCREENS));
+  // A list of an earlier session of the run, or with no mark, is stale: this session ended
+  // before its own screens ran, so it asks for nothing.
+  for (const mark of [1, null]) {
+    assert.ok(!reviewEnd({ screens: list, mark }).lines.includes(RUN_SCREENS), `mark ${mark}`);
+  }
 });
 
 // ---- A member's answer that an agent of Build cannot follow (blocked answer) --------------
