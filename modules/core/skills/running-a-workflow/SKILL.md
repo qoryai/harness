@@ -475,24 +475,24 @@ artifact folder. It checks each draft at the top of the folder as `check` does, 
 newest report of each agent passed `report` as that agent. When it prints findings, the
 session goes on: fix each one as this skill lists for `check` and `report`, push what
 changed as "Check before each push" lists, and end again. At its third failed check, the
-hook adds one `run_again` point for each kind of problem to `points.json`, runs `<qory> run
-verdict escalate --points` itself, and the session ends. When no finding has a point, since
-each is your work alone, the hook writes no `points.json` then and runs no verdict, and the
-session ends. It escalates then with one point, the line that the module of your workflow
-has for what the workflow could not finish, only when all of these hold: the session
-recorded no verdict, your workflow is one that records a verdict, and no round follows. No
-round follows the last round of a loop, a stage with no loop, and a loop that the platform
-leaves, as the module lists under `loop_ends_with`. For a workflow that its module lists under
-`ends_without_verdict`, when the session recorded no verdict and wrote no `points.json`, in
-a round of its loop before the last, the hook writes no `points.json` at that check and runs
-no verdict, so the loop runs the workflow again. With `fault.json` of "Failures" in the
-folder and an absolute path in `qory.outbox` of `inputs.json`, the hook checks only that
-file, writes it to the outbox folder, runs no verdict, and lets the session end. A
-`fault.json` that breaks its form is a finding: write it again, and end again. At the third
-failed check, the hook writes a fixed reason to the outbox folder, and the session ends with
-no verdict. When the hook cannot write the file to the outbox folder, such as a link, it
-writes the reason as the one `run_again` point of `points.json` and runs `<qory> run verdict
-escalate --points` itself.
+hook adds one `run_again` point for each kind of problem to `points.json`, runs
+`<qory> run verdict escalate --points` itself, and the session ends. When no finding has a
+point, since each is your work alone, the hook writes no `points.json` then and runs no
+verdict, and the session ends. It escalates then with one point, the line that the module of
+your workflow has for what the workflow could not finish, only when all of these hold: the
+session recorded no verdict, your workflow is one that records a verdict, and no round
+follows. No round follows the last round of a loop, a stage with no loop, and a loop that
+the platform leaves, as the module lists under `loop_ends_with`. For a workflow that its
+module lists under `ends_without_verdict`, when the session recorded no verdict and wrote no
+`points.json`, in a round of its loop before the last, the hook writes no `points.json` at
+that check and runs no verdict, so the loop runs the workflow again. With `fault.json` of
+"Failures" in the folder and an absolute path in `qory.outbox` of `inputs.json`, the hook
+checks only that file, writes it to the outbox folder, runs no verdict, and lets the session
+end. A `fault.json` that breaks its form is a finding: write it again, and end again. At the
+third failed check, the hook writes a fixed reason to the outbox folder, and the session
+ends with no verdict. When the hook cannot write the file to the outbox folder, such as a
+link, it writes the reason as the one `run_again` point of `points.json` and runs
+`<qory> run verdict escalate --points` itself.
 After an end through "Points", when no report or draft changed after `points.json`, the hook
 checks only `points.json` and runs `<qory> run verdict escalate --points` too, so the run gets
 the verdict even when the session recorded none. It runs `escalate` also where "Points" lists

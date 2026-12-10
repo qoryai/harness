@@ -12341,20 +12341,28 @@ test('end: a listed workflow ends with no verdict at the third failed check', ()
   // explore-a-ticket runs in a loop too: before the last round, its session ends with no
   // verdict, and in the last round it escalates. Its loop ends once the work item has a
   // proposal, as loop_ends_with of the registry lists: then no round follows, so it
-  // escalates in round 2 too.
+  // escalates in round 2 too. A proposal that index.json lists with no version ends no loop.
   const explore = homeOf('explore-a-ticket');
   for (const [stage, proposal, quiet] of [[ROUND_2, false, true],
-    [{ round: 3, rounds: 3 }, false, false], [ROUND_2, true, false]]) {
+    [{ round: 3, rounds: 3 }, false, false], [ROUND_2, true, false],
+    [ROUND_2, 'no version', true]]) {
     const looped = folder(null);
-    if (!proposal) {
+    if (proposal !== true) {
       const index = JSON.parse(fs.readFileSync(path.join(looped, 'index.json'), 'utf8'));
+      const listed = index.artifacts.filter((one) => one.type === 'proposal');
+      assert.ok(listed.length > 0 && listed.every((one) => one.versions.length > 0));
       index.artifacts = index.artifacts.filter((one) => one.type !== 'proposal');
+      if (proposal) {
+        index.artifacts.push({ ...listed[0], versions: [], newest_version: null,
+          approved_version: null });
+      }
       write(looped, 'index.json', index);
     }
     const own = stub(0, { stage });
     passes(ends(looped, inSession(own, '1'), explore));
-    assert.equal(verdicts(own.args).length, quiet ? 0 : 1, JSON.stringify(stage));
-    assert.equal(fs.existsSync(path.join(looped, 'points.json')), !quiet, JSON.stringify(stage));
+    const label = `${JSON.stringify(stage)}, proposal ${proposal}`;
+    assert.equal(verdicts(own.args).length, quiet ? 0 : 1, label);
+    assert.equal(fs.existsSync(path.join(looped, 'points.json')), !quiet, label);
   }
   // The registry of the software factory lists these two workflows.
   assert.deepEqual(loadRegistry(PLUGIN_FOLDER).ends_without_verdict,
@@ -12522,7 +12530,7 @@ test('end: with no point in the last round, the run escalates with one line', ()
   for (const [stage, label] of [[{ round: 2, rounds: 3 }, 'round 2 of 3'],
     [{ round: null, rounds: null }, 'no round'], [{ round: 3 }, 'no member rounds'],
     [{ round: null, rounds: 3 }, 'a limit and no round'], [{ round: 0, rounds: 0 }, 'round 0 of 0'],
-    [{ round: 0, rounds: null }, 'round 0, no limit'],
+    [{ round: 0, rounds: null }, 'round 0, no limit'], [{ round: 1, rounds: 0 }, 'round 1 of 0'],
     [{ round: 3, rounds: '3' }, 'a limit as text'],
     [{ round: '3', rounds: '3' }, 'a round as text'], [{ round: 3.5, rounds: 3 }, 'round 3.5'],
     [undefined, 'no stage']]) {
