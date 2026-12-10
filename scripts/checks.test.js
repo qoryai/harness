@@ -4627,12 +4627,16 @@ test('proposal: sources.json and each wireframe are at the top of the artifact f
   write(path.join(targets, 'data'), 'targets.json', { targets: [] });
   assert.ok(!at('check', targets, [...FILES.proposal, 'data/targets.json']).findings
     .some((line) => /at the top of the artifact folder/.test(line)));
-  // end --offline may read a person's version: no sources.json is no finding there.
+  // end --offline asks for no sources.json.
   const run = offlineRun();
   fs.rmSync(path.join(run.artifacts, 'sources.json'));
   const ended = offline(run);
   assert.ok([0, 1].includes(ended.status), ended.out + ended.err);
   assert.ok(!/Add sources\.json/.test(ended.out + ended.err), ended.out);
+  // It applies the rules for a writer to the draft of the run, such as an id in the prose.
+  const withId = offline(offlineRun({ edits: [['proposal.md',
+    'The change covers only this reply.', 'The change covers only this reply and ac-2.']] }));
+  assert.match(withId.out + withId.err, /Remove the id ac-2 from line 9 of proposal\.md\./);
 });
 
 test('proposal: ## Sources and sources.json list the same pages and files', () => {
