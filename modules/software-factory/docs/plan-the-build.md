@@ -13,7 +13,7 @@ answer into the build report: `lib/report-build.cjs` and `verbs/report-build.cjs
 `skills/running-a-software-workflow/` read no such note.
 
 The answer still sets the limit for the next round: the session passes the notes to the
-planner (`skills/workflow-plan-the-build/SKILL.md:65-66`), and the planner and the check
+planner (`skills/workflow-plan-the-build/SKILL.md:69-70`), and the planner and the check
 read the newest such answer as the limit (`skills/planning-builds/SKILL.md:118-121`,
 `skills/running-a-software-workflow/lib/member-allowance.cjs:1-3`).
 
@@ -26,7 +26,7 @@ reason `plan-limit`, but no code writes it
 
 Each start of the build planner gets the path of the newest `questions.json`, in
 `plan-the-build` and in a change to the build plan by `implement-changes`
-(`skills/workflow-plan-the-build/SKILL.md:68-70`,
+(`skills/workflow-plan-the-build/SKILL.md:72-74`,
 `skills/workflow-implement-changes/SKILL.md:323-325`). The planner follows each answer
 (`agents/build-planner.md:65-69`). The plan reviewer counts the answers among the person's
 words, and a plan that does not follow one is a blocking finding
@@ -59,6 +59,43 @@ removal, and no criterion that a demo checks
 (`skills/running-a-software-workflow/lib/criteria-limit.cjs`). Those stay a "Blocked:" line
 and a question.
 
+A person's comment or reply on the change can ask for other words of a criterion. Such a
+note has no id that a criteria version can link to, so `triage-review` asks no member and
+writes no version: the triager sorts it as a `fix` point with the output
+`acceptance-criteria` and the criterion as its `item`
+(`skills/sorting-feedback/SKILL.md`, "The sort"), and the session ends `passed` as for any
+fix. `checks.cjs changes` in `plan-the-build` then prints "Feedback changes: ac-2." with the
+point's line "Fix first: p<N>: <change>" under it, also before "No criterion changed"
+(`feedbackAsks` in `skills/running-a-software-workflow/verbs/changes.cjs`). The session
+starts the planner, which changes the words in the copy of the criteria, and stores the
+change as for a criterion that blocks the plan: the record first, then the criteria
+(`skills/workflow-plan-the-build/SKILL.md`, "A person's comment on a criterion"). `step
+begin` gets the feedback as one more file, so a done plan does not replay.
+
+- The check of `feedback` takes such a point only from a comment or a reply, only for a
+  live criterion that tests check, and not on the Fast track
+  (`wordsFix` in `skills/running-a-software-workflow/types/feedback.cjs`). A comment that
+  adds or removes a criterion, changes a criterion that a demo checks or asks for other
+  evidence still ends in a question to a member: a record opens no removal and no demo
+  criterion, and the record of a new criterion would have no criterion to be about. A note
+  with an id keeps `triage-review`'s version with `--decision`.
+- The line comes until Build built the point, or the newest questions have a later word on
+  the criterion than the comment: a run's record of a change of its words, also one that a
+  member undid, or a member's answer to a question about it. So an applied or undone
+  comment starts no planner again.
+- When the criterion already says what the person asks, the planner changes nothing and the
+  run goes on. When the build cannot meet the words, the planner reports `Blocked: needs a
+  change to criterion`, and the run ends with the question of "A blocked criterion".
+- With no lock that counts, `changes` prints "Full run" and no such line: the planner plans
+  every criterion as approved, and the developer gets the point as a fix.
+
+`plan-the-build` also runs `checks.cjs fixes` before its first agent and gives each "Fix
+first:" line to the planner and the plan reviewer
+(`skills/workflow-plan-the-build/SKILL.md`, step 1). Those lines are the `run_again` points
+of the newest verdict when it is `changes-requested` of Build, such as the review findings
+that a pushed plan left. `triage-review` ends `passed`, so a point of the feedback reaches
+the planner through `changes`, not through `fixes`.
+
 A member who picks "Undo this change" on such a record gets the approved words back. In the
 next run, `triage-review` sorts the pick as a change of that criterion, when the run of the
 record stored a criteria version with other words for it and the newest criteria still have
@@ -76,5 +113,5 @@ point.
 
 The member's new answer reaches Build as feedback (`docs/process.md:97`). When no criterion
 changed since the acceptance lock, `plan-the-build` plans nothing
-(`skills/workflow-plan-the-build/SKILL.md:210-214`), so the plan does not change for the new
+(`skills/workflow-plan-the-build/SKILL.md:240-245`), so the plan does not change for the new
 answer.

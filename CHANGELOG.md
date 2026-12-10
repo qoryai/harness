@@ -20,6 +20,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - A member who picks "Undo this change" on such a record gets the approved words back:
     `triage-review` sorts the pick as a change of that criterion and pushes the criteria
     with the words of the version before the reword, linked to the answer.
+  - A comment or a reply that asks for other words of a criterion that tests check no
+    longer ends in a question to a member. The triager sorts it as a fix with that
+    criterion as its `item`, `checks.cjs changes` prints "Feedback changes:" with the
+    point, and the planner changes the words, with a record. `plan-the-build` also runs
+    `checks.cjs fixes` before its first agent.
 - The check of the acceptance criteria limits a change in a stage whose criteria are
   locked: a run may change only the criteria that a member ticked under a request for
   changes, a move or an escalation, or answered a question about. Before, any note let a
