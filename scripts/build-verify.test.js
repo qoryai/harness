@@ -5124,14 +5124,6 @@ function offline(root, files, deps = {}) {
     path.join(tmp, `verdict-${folders}.json`), '--out', out, '--run', 'run_this1']);
 }
 
-// recorded writes the record of matrix for doc, a verification, in root, and returns root.
-function recorded(root, doc = VERIFICATION) {
-  write(root, '.reports/matrix-record.json', { commit: doc.target_version, lock: 1,
-    matrix: doc.matrix.map(({ criterion, state }) => ({ criterion, state })),
-    not_verified: doc.not_verified.map((one) => one.criterion) });
-  return root;
-}
-
 // hasLine reports whether a line or a finding of result matches pattern.
 const hasLine = (result, pattern) => [...result.lines, ...result.findings]
   .some((line) => pattern.test(line));
