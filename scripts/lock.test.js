@@ -3634,7 +3634,8 @@ test('lock --verify takes a newer lock of the same criteria version with no appr
   }
 });
 
-test('lock --verify reads the lock of a criteria version that a record links as any new lock', () => {
+test('lock --verify reads the lock of a criteria version that a record links as any new ' +
+  'lock', () => {
   // A run changed a criterion and recorded it: Qory Apiary serves criteria version 2 as the
   // approved one, and the run locked its checks again. That lock is of another criteria
   // version than the approved lock, so it counts once the gate of Build approves it, as the

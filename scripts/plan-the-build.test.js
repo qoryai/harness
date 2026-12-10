@@ -1007,7 +1007,8 @@ test('the planner rewords a criterion: the record first, then the criteria, and 
   assert.equal(approved(), 'av_acceptance-criteria3');
 });
 
-test('a record of another run, a withdrawn record and a removal leave the approved criteria', () => {
+test('a record of another run, a withdrawn record and a removal leave the approved ' +
+  'criteria', () => {
   // A record that another run decided links no version of this run: the push check opens the
   // criterion, as it has no number of the run, and Qory Apiary keeps the approved version.
   const other = rewording();
