@@ -383,9 +383,9 @@ module.exports = (lib) => {
         'answer the build can\'t follow and didn\'t ask what to do.')),
       ...(back.records ? [
         ...[...blocked(io.root, home, LINE, back.roles)].map(went('The run stopped on a ' +
-          'criterion that cannot be met as approved and did not send it back to the plan.')),
+          'criterion that cannot be met as approved and asked for no change to the plan.')),
         ...[...blocked(io.root, home, ANSWER, back.roles)].map(went('The run stopped on an ' +
-          'answer the build can\'t follow and didn\'t send it back to the plan.')),
+          'answer the build can\'t follow and asked for no change to the plan.')),
       ] : []),
     ];
   }

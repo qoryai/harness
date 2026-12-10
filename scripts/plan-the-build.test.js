@@ -1762,6 +1762,24 @@ test('the skill gives a comment on the words of a criterion to the planner, and 
   assert.match(begin(feedback).lines[0], /^Run plan as pass 2: start its agent/);
 });
 
+// After a go-back, fixes prints the path of the verdict that sent Build back, and the session
+// gives it to step begin as one more file ("After a go-back").
+test('after a go-back, the file of its verdict runs the done plan as a new pass', () => {
+  const w = planned();
+  fs.copyFileSync(path.join(w.store, 'index.json'), path.join(w.artifacts, 'index.json'));
+  const call = session(w);
+  assert.equal(call('resume').status, 0);
+  const verdict = path.join(fresh('verdict'), 'verdict.json');
+  fs.writeFileSync(verdict, JSON.stringify({ verdict: 'changes-requested', points: [{ text:
+    'AC-2, "The export has a header row", cannot be met as approved: the export has no ' +
+    'rows.', action: 'go_back' }] }));
+  const begin = (...more) => call('step', 'begin', 'plan', 'plan-the-build', '--inputs',
+    inputsOf(w), ...stepFiles(), ...more);
+  // With no go-back the done plan replays, so no planner would start.
+  assert.match(begin().lines.at(-1), /^Replay plan from pass 1: /);
+  assert.match(begin(verdict).lines[0], /^Run plan as pass 2: start its agent/);
+});
+
 // answeredWith stores, as a member's answer does, the questions of w with the record first
 // answered with the option of that title, and the note an_1 of the answer in notes.json of
 // the store. It returns the time of the answer.

@@ -1040,6 +1040,12 @@ test('with no rules that find screens, or a file that no rule matches, the sessi
   assert.deepEqual(read(list).split('\n').filter(Boolean),
     ['needs a demo criterion for a screen change: src/pages/list.cjs',
       ...docs.map((one) => `no screen rule matches: ${one}`)]);
+  // go-back --screens reads that file as screens wrote it: the one screen file is its point.
+  const back = builtWork([{ id: 'deliverable:d-1', state: 'done', base: 'a'.repeat(40) }]);
+  assert.equal(goBack(back, '--screens', list).status, 1);
+  assert.deepEqual(JSON.parse(read(back.w.artifacts, '.reports', 'go-back.json')), [{ text:
+    'The change alters a screen that the acceptance criteria plan no demo for: ' +
+    'src/pages/list.cjs.', action: 'go_back' }]);
   // When no rule matches any path, the file lists each path too.
   const only = screenWork('Tests', docs);
   const whole = path.join(only.artifacts, '.notes', 'screen-files.txt');

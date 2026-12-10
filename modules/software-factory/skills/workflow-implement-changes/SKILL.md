@@ -100,7 +100,10 @@ Read each fact with the file tool of your runtime or a read form of `run-artifac
   `true`: the file of each feedback point is `<folder>/feedback/main/v<F>/feedback.json`.
 - **Findings of Verify:** for each entry of `inputs` that step 1 took, find the entry of
   `artifacts` in `<folder>/index.json` whose `type` is the entry's `type` and whose
-  `versions` have the version's `id`. Read
+  `versions` have the version's `id`. Leave out an entry whose version there has the
+  `stage_id` of the current stage, `stage.id` of `work-item show`: that verdict sent Build
+  back to its plan, as "Back to the plan" of `running-a-software-workflow` lists, and
+  `plan-the-build` of this run read its points, so they are no findings. Read
   `<folder>/<type>/<name>/v<number>/<type>.json`, where `<name>` is the `name` of that entry
   and `<number>` the `number` of the version. Each point of `points` in the verdict is one
   finding: its `text`, and its `fix` when it has one. Each row of `matrix` in the

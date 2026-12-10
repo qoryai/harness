@@ -12888,6 +12888,41 @@ test('fixes prints the points of the verdict that returned the work item, go_bac
   assert.match(more.lines.at(-2), /^Went back: /);
 });
 
+// After a later verdict of the stage, the pull of the session fetched that newest verdict
+// only: fixes pulls the version of the return, and reads it where the pull prints.
+test('fixes pulls the version of the verdict that returned the work item, and reads it in the ' +
+  'directory that the pull prints', () => {
+  const pullWith = (text) => {
+    const qory = showing({ run: { id: 'run-2', number: 2 }, stage: { id: SHAPE },
+      verdict: { verdict: 'passed', version: { id: 'av_6', number: 6 } },
+      inputs: [{ type: 'verdict', required: false, version: { id: 'av_5', number: 5 },
+        from: 'return' }] });
+    const store = path.join(qory.bin, 'store');
+    const dir = path.join(store, 'verdict', 'main', 'v5');
+    const item = path.join(qory.bin, 'work-item.json');
+    fs.writeFileSync(path.join(qory.bin, 'verdict.json'), text);
+    fs.writeFileSync(path.join(qory.bin, 'qory'), `#!/bin/sh\nprintf '%s\\n' "$*" >> ` +
+      `'${qory.args}'\ncase "$*" in\n'work-item show') cat '${item}';;\n` +
+      `'artifact pull verdict --version 5') mkdir -p '${dir}' && cp ` +
+      `'${path.join(qory.bin, 'verdict.json')}' '${dir}/verdict.json' && echo '${store}';;\n` +
+      '*) exit 9;;\nesac\n', { mode: 0o755 });
+    const result = call({ cwd: tmp, env: qory.env,
+      artifacts: [pulled([['av_5', SHAPE], ['av_6', SHAPE]])], spawn: shSpawn(tmp) }, ['fixes']);
+    return { ...result, file: path.join(dir, 'verdict.json'),
+      ran: fs.readFileSync(qory.args, 'utf8').split('\n').filter(Boolean) };
+  };
+  const result = pullWith(JSON.stringify(WENT));
+  assert.equal(result.status, 0, result.out);
+  assert.deepEqual(result.ran, ['work-item show', 'artifact pull verdict --version 5']);
+  assert.deepEqual(result.lines.slice(0, 3), [
+    'Fix first: AC-3, "Refunds show the reason", cannot be met as approved.',
+    'Fix first: The draft still breaks 2 format rules.', `Went back: ${result.file}`]);
+  // A pulled file that is no verdict stops the round.
+  const broken = pullWith('{');
+  assert.equal(broken.status, 3, broken.out);
+  assert.match(broken.out, /version 5 of verdict has no verdict\.json that is JSON\./);
+});
+
 test('fixes takes no return of another stage and no escalate verdict that a member moved back', () => {
   const passed = { verdict: 'passed', version: { id: 'av_6', number: 6 } };
   const none = ['Checked the newest verdict of the work item: passed, so no point comes first.'];
@@ -12900,11 +12935,11 @@ test('fixes takes no return of another stage and no escalate verdict that a memb
 
 test('fixes exits 3 when it cannot read the verdict that returned the work item', () => {
   const passed = { verdict: 'passed', version: { id: 'av_6', number: 6 } };
-  // No file: fixes pulls the version, and the pull of the test writes none.
+  // No file: fixes pulls the version, and the pull of the test fails.
   const missing = returnWith(undefined, passed);
   assert.equal(missing.status, 3, missing.out);
   assert.deepEqual(missing.ran, ['work-item show', 'artifact pull verdict --version 5']);
-  assert.match(missing.out, /The verdict that returned the work item cannot be read: version 5 of verdict has no verdict\.json that is JSON\./);
+  assert.match(missing.out, /The verdict that returned the work item cannot be read: the pull of version 5 of verdict failed\./);
   assert.doesNotMatch(missing.out, /Go on with no point/);
   for (const body of ['[]', { verdict: 'changes-requested', points: 'none' }]) {
     assert.equal(returnWith(body, passed).status, 3);
@@ -12914,7 +12949,7 @@ test('fixes exits 3 when it cannot read the verdict that returned the work item'
   assert.equal(returnWith(WENT, passed, { inputs: entry({ id: 'av_9', number: 9 }) }).status, 3);
   assert.equal(returnWith(WENT, passed, { inputs: entry(undefined) }).status, 3);
   assert.equal(returnWith(WENT, passed, { inputs: [...entry({ id: 'av_5', number: 5 }),
-    ...entry({ id: 'av_6', number: 6 })] }).status, 3);
+    ...entry({ id: 'av_5', number: 5 })] }).status, 3);
 });
 
 test('fixes cuts a point of more than 500 characters at 500, with ... at the end', () => {

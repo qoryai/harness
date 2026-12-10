@@ -222,6 +222,10 @@ test('the session starts only the developer, the debugger, the planner, the plan
   const line = oneLine(WORKFLOW);
   const sentences = ['the newest `verdict` and `verification` of Verify',
     'Each point of `points` in the verdict is one finding',
+    // The verdict of a go-back of Build is in inputs with from: return too, until Build's
+    // gate passes: its points are for the plan, and give the developer no finding.
+    'Leave out an entry whose version there has the `stage_id` of the current stage, ' +
+      '`stage.id` of `work-item show`: that verdict sent Build back to its plan',
     'Otherwise write no `points.json`, run no verdict command, and do no later step.',
     'Write no `points.json`, run no verdict command, and do no later step: `review-changes` ' +
       'runs next, and the next round builds the step.',
@@ -2338,6 +2342,15 @@ test('a writer\'s line on a screen file, a criterion or an answer ends the step 
     assert.equal(ended.status, 0, ended.out);
     assert.equal(newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1).state, 'failed');
   }
+  // The rows keep the lines, so go-back of the review session, the next session of the run,
+  // makes one point of each.
+  const back = session(w, call, '2')('go-back', '--inputs', w.inputs);
+  assert.equal(back.status, 1, back.out + back.err);
+  assert.deepEqual(JSON.parse(read(path.join(w.artifacts, '.reports', 'go-back.json')))
+    .map((one) => [one.action, one.text.replace(/^[^:]*: /, '')]), [
+    ['go_back', 'the export cannot write a line for an order with no id.'],
+    ['go_back', 'the export service writes JSON only.'],
+    ['go_back', 'app/orders/page.tsx.']]);
 });
 
 test('the session ends on another blocked report as "Failures" lists, with no red attempt', () => {

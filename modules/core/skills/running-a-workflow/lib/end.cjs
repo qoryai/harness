@@ -37,7 +37,7 @@ const capital = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
 
 // The point that end writes last when the points would pass MAX_POINTS, with left, the count
 // of the points left out, as the session writes it:
-// running-a-workflow (SKILL.md:285-288: "The run left out <m> more points").
+// running-a-workflow (SKILL.md:290-293: "The run left out <m> more points").
 const END_POINT = (left) => `The run left out ${plural(left, 'more point')}, which its output ` +
   `on the Run page lists, ${AGAIN} starts the workflow again to fix ` +
   `${left === 1 ? 'it' : 'them'}.`;

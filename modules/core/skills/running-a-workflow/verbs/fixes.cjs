@@ -64,11 +64,21 @@ function returned(io, qory, item, stage) {
     throw stop('is no version of verdict in index.json');
   }
   if (typeof stage !== 'string' || !stage || listed.found.stage_id !== stage) return null;
-  const file = path.join(folder, 'verdict', listed.name, `v${version.number}`, 'verdict.json');
+  const inStore = (store) => path.join(store, 'verdict', listed.name, `v${version.number}`,
+    'verdict.json');
+  let file = inStore(folder);
   if (!fs.existsSync(file)) {
-    (io.spawn || childProcess.spawnSync)(qory,
+    // The pull of the session fetched the newest verdict only, so fixes pulls this version,
+    // and reads it in the directory that the pull prints.
+    const pull = (io.spawn || childProcess.spawnSync)(qory,
       ['artifact', 'pull', 'verdict', '--version', String(version.number)],
       { env: io.env, encoding: 'utf8', timeout: PULL_MS });
+    const store = pull && !pull.error && pull.status === 0
+      ? (pull.stdout || '').trim().split('\n').at(-1).trim() : '';
+    if (!path.isAbsolute(store)) {
+      throw stop(`cannot be read: the pull of version ${version.number} of verdict failed`);
+    }
+    file = inStore(store);
   }
   let body;
   try {

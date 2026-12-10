@@ -150,7 +150,7 @@ function pointCheck(run, point, place, open, agents, rules = pointRules()) {
   pointText(run, text, { subject: `the text of ${which}`, file: 'points.json',
     where: `text of ${which}`, linked: 'The member question links the point to its question.' },
   agents, rules);
-  // running-a-workflow (SKILL.md:278-280: "the id of an open question"): an answer point
+  // running-a-workflow (SKILL.md:282-284: "the id of an open question"): an answer point
   // has the id of an open question of the draft questions.json, and a run_again point none.
   run.did('actions');
   if (!ACTIONS.includes(action)) {

@@ -3103,7 +3103,8 @@ test('blocked-criterion: a Blocked: line of acceptance-check-writer on a criteri
   assert.equal(refused.lines[0], `Add a go_back point for ${id}.`);
   assert.equal(checked([{ ...back, action: 'run_again' }]).lines[0],
     `Add a go_back point for ${id}.`);
-  assert.equal(checked([{ ...back, text: `${name} cannot be met.` }]).status, 1);
+  assert.equal(checked([{ ...again, action: 'go_back' }]).lines[0],
+    `Add a go_back point for ${id}.`);
   const went = checked([back]);
   assert.equal(went.status, 0, went.out);
   // A line on an answer needs its point too.
