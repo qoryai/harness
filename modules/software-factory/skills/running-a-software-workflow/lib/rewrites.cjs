@@ -37,11 +37,6 @@
 // open-findings.json read-only.
 // shortcut: a criterion counts when a text of a finding or a point has its id, such as ac-4 or
 // AC-4; replace it when a finding or a point has the criterion as a member.
-//
-// The checks that a lock of a run changed have their record too, which is no cause:
-// .reports/relocks/<run>/<session>.json lists each criterion that did not change and whose
-// check a stored lock of the session changed (relocked of types/acceptance-lock.cjs). The end
-// check reads every such record of the artifact folder (lib/blocked-criterion.cjs).
 'use strict';
 
 const fs = require('node:fs');
@@ -54,10 +49,6 @@ const OWN_KINDS = require('../change-kinds.json');
 
 // The folder of the records, under the artifact folder.
 const FOLDER = path.join('.reports', 'rewrites');
-// The folder of the records of the checks that a stored lock changed.
-const RELOCKS = path.join('.reports', 'relocks');
-// The folder of the records of the checks that a stored lock has as already met.
-const MET = path.join('.reports', 'met');
 // A criterion id in a text.
 const ID = /(?<![\w-])ac-[1-9][0-9]*(?![\w-])/gi;
 // The file of the open findings that qory writes beside inputs.json.
@@ -155,52 +146,6 @@ module.exports = (lib) => {
       for (const id of ids) counts.set(id, (counts.get(id) || 0) + 1);
     }
     return counts;
-  }
-
-  // recordRelock adds ids, the criteria whose checks a stored lock of the session of env
-  // changed, to the record of that session in root. With no ids, or no run, it writes nothing.
-  // With folder MET, ids are the criteria whose checks that lock has as already met for the
-  // first time.
-  function recordRelock(root, env, ids, folder = RELOCKS) {
-    const session = sessionOf(env);
-    if (session === null || !ids.length) return;
-    const file = path.join(root, folder, `${session}.json`);
-    let before = [];
-    try {
-      const list = JSON.parse(fs.readFileSync(file, 'utf8'));
-      if (Array.isArray(list)) before = idsIn(list);
-    } catch {
-      // No record yet.
-    }
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    writeJson(file, [...new Set([...before, ...idsIn(ids)])].sort());
-  }
-
-  // relocks returns { id, at } for each criterion of every record of recordRelock in root, of
-  // any run and session: at is the time of the file of the record, in milliseconds. A record
-  // that cannot be read has no criterion.
-  function relocks(root, folder = RELOCKS) {
-    const out = [];
-    const list = (folder) => {
-      try {
-        return fs.readdirSync(folder);
-      } catch {
-        return [];
-      }
-    };
-    for (const run of list(path.join(root, folder))) {
-      for (const name of list(path.join(root, folder, run))) {
-        const file = path.join(root, folder, run, name);
-        try {
-          const ids = JSON.parse(fs.readFileSync(file, 'utf8'));
-          const at = fs.statSync(file).mtimeMs;
-          for (const id of Array.isArray(ids) ? idsIn(ids) : []) out.push({ id, at });
-        } catch {
-          continue;
-        }
-      }
-    }
-    return out;
   }
 
   // openCauses returns { ids, line } for each open finding of the file beside inputs that
@@ -317,7 +262,9 @@ module.exports = (lib) => {
   // unfinished returns { ids, line } for the checks of a step checks that failed after the run
   // stored a lock, or []: the newest row checks of the build ledger of root that stands is
   // failed, and the newest lock, version number with the document data, is newer than the
-  // lock that the newest done row checks pushed. ids has the criterion of each check of that
+  // lock that counts at the end of the newest done row checks: its member lock, which step
+  // end writes also for a step that kept the lock and pushed none, else the lock that it
+  // pushed. ids has the criterion of each check of that
   // lock that the older lock does not have with the same path and SHA-256, and of every check
   // with no older lock, or when the store lacks it. The step failed on work of the agents,
   // such as a review finding left or a check that does not fail on the start commit, and no
@@ -338,9 +285,9 @@ module.exports = (lib) => {
         `acceptance-lock version ${newest.number}`, 'checks') };
     }
     const done = Math.max(0, ...rows.filter((row) => row.state === 'done')
-      .flatMap((row) => (Array.isArray(row.pushed) ? row.pushed : []))
-      .filter((one) => isObject(one) && one.type === 'acceptance-lock')
-      .map((one) => one.version));
+      .flatMap((row) => (Number.isInteger(row.lock) ? [row.lock]
+        : (Array.isArray(row.pushed) ? row.pushed : []).filter((one) => isObject(one) &&
+          one.type === 'acceptance-lock').map((one) => one.version))));
     if (!(lock.number > done)) return [];
     let before = [];
     try {
@@ -353,8 +300,25 @@ module.exports = (lib) => {
       !before.some((old) => old.criterion === check.criterion && old.path === check.path &&
         old.repository === check.repository && old.sha256 === check.sha256))
       .map((check) => check.criterion));
-    return ids.length ? [{ ids, line: fixLine('The step checks failed after the run stored ' +
-      `acceptance-lock version ${lock.number}: judge each of these checks again.`) }] : [];
+    return ids.length ? [{ ids, line: unfinishedLine(lock.number) }] : [];
+  }
+
+  // unfinishedLine returns the "Fix first:" line of the causes of unfinished, for the newest
+  // lock, version number.
+  const unfinishedLine = (number) => fixLine('The step checks failed after the run stored ' +
+    `acceptance-lock version ${number}: judge each of these checks again.`);
+
+  // inputIds returns the input causes that step begin checks recorded for the session of env
+  // in root (recordInput), or null when the session has no such record.
+  function inputIds(root, env) {
+    const folder = folderOf(root, env);
+    if (folder === null) return null;
+    try {
+      const list = JSON.parse(fs.readFileSync(path.join(folder, 'input.json'), 'utf8'));
+      return Array.isArray(list) ? idsIn(list) : null;
+    } catch {
+      return null;
+    }
   }
 
   // unfinishedIds returns the criteria of unfinished of io and root.
@@ -408,6 +372,7 @@ module.exports = (lib) => {
   };
 
   return { record, causes, recordInput, checking, idsIn, openIds, pointIds, openCauses,
-    pointCauses, pickCauses, unfinished, sessionOf, recordCall, calls, recordRelock, relocks, MET };
+    pointCauses, pickCauses, unfinished, unfinishedLine, inputIds, sessionOf, recordCall,
+    calls };
 };
 Object.assign(module.exports, { FOLDER });

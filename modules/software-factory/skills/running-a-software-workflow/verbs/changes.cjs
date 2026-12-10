@@ -139,11 +139,24 @@ module.exports = (lib) => {
     // that failed with the lock stored, the checks that the lock changed are causes, and each
     // run_again point of the verdict is a line for them, also one that names no criterion.
     const home = inRun && io.plugin ? lib.pluginHome(io.plugin) : null;
-    const left = inRun ? rewrites.unfinished(io, artifactFolder(io), lock.number, lock.data) : [];
-    const sources = inRun ? [...rewrites.openCauses(io, home && path.join(home, 'inputs.json')),
+    // After step begin checks, the row of the failed step is no longer the newest one, so a
+    // second call reads the causes of that step from the record of input causes that step
+    // begin wrote: each one that no finding, point or pick names.
+    const open = inRun ? rewrites.openCauses(io, home && path.join(home, 'inputs.json')) : [];
+    const picks = inRun ? rewrites.pickCauses(io, artifactFolder(io)) : [];
+    let left = inRun ? rewrites.unfinished(io, artifactFolder(io), lock.number, lock.data) : [];
+    const recorded = inRun && !left.length ? rewrites.inputIds(artifactFolder(io), io.env)
+      : null;
+    if (recorded) {
+      const known = new Set([...open, ...picks,
+        ...rewrites.pointCauses(io, artifactFolder(io), false)].flatMap((one) => one.ids));
+      const ids = recorded.filter((id) => !known.has(id));
+      if (ids.length) left = [{ ids, line: rewrites.unfinishedLine(lock.number) }];
+    }
+    const sources = inRun ? [...open,
       ...rewrites.pointCauses(io, artifactFolder(io), left.length > 0)
         .map((one) => (one.ids.length ? one : { ...one, ids: left[0].ids })),
-      ...rewrites.pickCauses(io, artifactFolder(io)), ...left] : [];
+      ...picks, ...left] : [];
     const named = new Set(sources.flatMap((one) => one.ids));
     const caused = live.filter((one) => one.check === 'Tests' && named.has(one.id) &&
       !touched.has(one.id)).map((one) => one.id);

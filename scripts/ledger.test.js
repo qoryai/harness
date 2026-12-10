@@ -3411,18 +3411,19 @@ test('ledger: a step checks that failed after it stored a lock makes its checks 
   const base = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/base.cjs'));
   const check = (criterion, sha) => ({ criterion, path: `tests/${criterion}.test.js`,
     sha256: sha.repeat(64) });
-  const row = (state, pushed) => ({ id: 'checks', state,
+  const row = (state, pushed, lock) => ({ id: 'checks', state, ...(lock ? { lock } : {}),
     ...(pushed ? { pushed: [{ type: 'acceptance-lock', name: 'main', version: pushed }] } : {}) });
   // unfinished returns the causes with the rows steps in the stored build ledger, the newest
   // lock number with checks, and the lock before in the artifact folder.
   const unfinished = (steps, number, checks, before = null) => {
     const root = fresh('unfinished');
-    if (before) {
-      const folder = path.join(root, 'acceptance-lock', 'main', `v${before.number}`);
+    for (const one of [].concat(before || [])) {
+      const folder = path.join(root, 'acceptance-lock', 'main', `v${one.number}`);
       fs.mkdirSync(folder, { recursive: true });
       fs.writeFileSync(path.join(folder, 'acceptance-lock.json'),
-        JSON.stringify({ checks: before.checks }));
+        JSON.stringify({ checks: one.checks }));
     }
+    const env = {};
     const stored = { 'build-ledger': { number: 1, text: JSON.stringify({ steps }) },
       'acceptance-lock': { number, text: JSON.stringify({ checks }) } };
     const fake = { ...base, isObject: (value) => value !== null && typeof value === 'object' &&
@@ -3430,8 +3431,8 @@ test('ledger: a step checks that failed after it stored a lock makes its checks 
     standing: (rows) => rows, parseJson: (text) => JSON.parse(text) };
     const rewrites = require(path.join(MODULES,
       'software-factory/skills/running-a-software-workflow/lib/rewrites.cjs'))(fake);
-    const all = rewrites.unfinished({ env: {}, cwd: root }, root);
-    assert.deepEqual(all, rewrites.unfinished({ env: {}, cwd: root }, root, number, { checks }));
+    const all = rewrites.unfinished({ env, cwd: root }, root);
+    assert.deepEqual(all, rewrites.unfinished({ env, cwd: root }, root, number, { checks }));
     return all;
   };
   const both = [check('ac-1', 'a'), check('ac-2', 'b')];
@@ -3459,6 +3460,16 @@ test('ledger: a step checks that failed after it stored a lock makes its checks 
   // So does one that kept the lock and pushed none: only the newest row counts.
   assert.deepEqual(unfinished([row('done', 1), row('failed'), row('done')], 2, changed,
     { number: 1, checks: both }), []);
+  // A lock that a failed step pushed is no lock of a done step.
+  assert.deepEqual(unfinished([row('done', 1), row('failed', 2), row('failed')], 2, changed,
+    { number: 1, checks: both }), [{ ids: ['ac-2'], line: line(2) }]);
+  // A done step that kept lock 2 and pushed none has it as its lock: a later failed step
+  // with lock 3 is compared with lock 2, whose check of ac-2 the done step judged.
+  const third = [check('ac-1', 'd'), check('ac-2', 'c')];
+  const rows = [row('done', 1), row('failed'), row('done', null, 2), row('failed')];
+  assert.deepEqual(unfinished(rows, 3, third,
+    [{ number: 1, checks: both }, { number: 2, checks: changed }]),
+  [{ ids: ['ac-1'], line: line(3) }]);
 });
 
 test('ledger: the causes of a run add up, and read the run_again points of a request for changes', () => {

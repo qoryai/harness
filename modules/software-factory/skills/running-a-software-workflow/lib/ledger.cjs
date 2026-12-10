@@ -84,6 +84,7 @@ module.exports = (lib) => {
   const starts = require('./start.cjs')(lib);
   const { stepFiles } = require('./step-files.cjs')(lib);
   const { agentOf, homeOf } = require('./roles.cjs')(lib);
+  const { lockNumbers, readLock, keeps } = require('./kept-checks.cjs');
 
   // git runs git in the working folder of the session.
   function git(io, args) {
@@ -484,6 +485,9 @@ module.exports = (lib) => {
         `\n${row.id} started on ${brief(row.base)}, and the head ${brief(top)} does not follow ` +
         'it.');
     }
+    const start = row.kind === 'checks' && reported
+      ? startResults(io, root, ledger.steps.slice(0, place)) : { findings: [], members: {} };
+    findings.push(...start.findings);
     const review = unpassed(io, row, root);
     // The call for the path of the report has no result of the step yet, so it records nothing.
     let missing = null;
@@ -509,7 +513,62 @@ module.exports = (lib) => {
     findings.push(...review.findings);
     return { findings, answer: findings.length > 0 && faults === 0 && review.answer === true,
       members: findings.length ? {}
-        : { commit: top, ...(answer.reply ? { reply: answer.reply } : {}) } };
+        : { commit: top, ...(answer.reply ? { reply: answer.reply } : {}), ...start.members } };
+  }
+
+  // startResults returns { findings, members } for the end of the step checks as done in
+  // root, the artifact folder: members has lock, the number of the newest lock version there,
+  // the lock that counts at the end of the step, and already_met, each criterion of that lock
+  // whose checks all passed in their last run of run locked in this session on the commit of
+  // the lock, the start commit with the commit of the checks. That result is the fact that
+  // the start commit already meets the criterion, whatever a report says, and the end check
+  // asks for its record (lib/blocked-criterion.cjs). A check with not_run ran nowhere and
+  // has no result. A check that the lock keeps from the lock of the newest done row checks
+  // of before, the rows before this one, and that no cause of the session names, need not
+  // run again: it has the result of that row, which its already_met states. The findings
+  // fail closed: any other check with no result of that lock, and a check that the lock has
+  // as already met and that did not pass. With no lock in the folder, it returns neither.
+  function startResults(io, root, before) {
+    const number = lockNumbers(root).at(-1);
+    const lock = number === undefined ? null : readLock(root, number);
+    if (!lock || !Array.isArray(lock.checks)) return { findings: [], members: {} };
+    const last = new Map();
+    for (const record of lib.readRecords(root)) {
+      if (record.kind !== 'locked' || record.lock !== number ||
+        record.commit !== lock.commit || !Array.isArray(record.checks)) continue;
+      for (const one of record.checks.filter(isObject)) {
+        last.set(`${one.criterion}\n${one.path}`, one.state);
+      }
+    }
+    const done = before.findLast((one) => isObject(one) && one.id === 'checks' &&
+      one.state === 'done' && Number.isInteger(one.lock));
+    const old = done ? readLock(root, done.lock) : null;
+    const held = old && Array.isArray(old.checks) ? old.checks.filter(isObject) : [];
+    const met = new Set(done && Array.isArray(done.already_met) ? done.already_met : []);
+    const causes = rewrites.causes(root, io.env);
+    const findings = [];
+    const states = new Map();
+    for (const check of lock.checks.filter((one) => isObject(one) && one.not_run === undefined)) {
+      let state = last.get(`${check.criterion}\n${check.path}`);
+      if (state === undefined && !causes.has(String(check.criterion).toLowerCase()) &&
+        held.some((one) => one.criterion === check.criterion && keeps(one, check))) {
+        state = met.has(check.criterion) ? 'green' : 'red';
+      }
+      if (state === undefined) {
+        findings.push('Run the locked checks on the start commit, then end the step again.\n' +
+          `No run locked of this session has a result of the check of ${check.criterion} in ` +
+          `acceptance-lock version ${number} on the start commit.`);
+        break;
+      }
+      if (check.already_met === true && state !== 'green') {
+        findings.push(`Write the check of ${check.criterion} again, then end the step again.` +
+          '\nIt is locked as already met, and it did not pass in its last run on the start ' +
+          'commit.');
+      }
+      states.set(check.criterion, states.get(check.criterion) !== false && state === 'green');
+    }
+    return { findings, members: { lock: number,
+      already_met: [...states].filter(([, one]) => one).map(([id]) => id).sort() } };
   }
 
   // firstSentence returns the first sentence of a criterion, with no full stop at its end, no

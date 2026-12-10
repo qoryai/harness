@@ -19,8 +19,6 @@
 // a list of lines.
 // gate(data, folder, io), which a type may leave out, returns the findings of lock on a draft
 // that passed its check, each a line or a list of lines: with any, lock pushes nothing.
-// stored(data, folder, io), which a type may leave out, runs after the push stored the lock,
-// so that the type records what the new lock changes.
 // source(io, verb), which a type may leave out, returns null, or { version, sha256 }: the
 // version of the type that qory ran before the session, and the SHA-256 of its main file,
 // which a read with pinned set reads in its place (readPinned).
@@ -390,7 +388,6 @@ function lockFile(io, def, draft) {
     io.print(refusalFindings(ran), `Locked nothing: qory artifact push ${def.type} ${why}.`);
     return 1;
   }
-  if (typeof def.lock.stored === 'function') def.lock.stored(data, root, io);
   const pushed = outputLines(ran).at(-1) || 'no output';
   io.print([], `Locked ${plural(files.length, 'file')} in ${def.type}: ${pushed}`);
   return 0;

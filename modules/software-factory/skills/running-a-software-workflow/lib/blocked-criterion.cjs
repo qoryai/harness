@@ -12,10 +12,10 @@
 // a criterion or an answer another way, is an item of its list "Changed:", and the check at
 // the end finds each one that no record of a change in the questions has
 // (running-a-software-workflow, "A change an agent made"). It finds the same way a check of an
-// unchanged criterion that a stored lock of a run changed, which lock records
-// (lib/rewrites.cjs, relocks), and the claim of the check writer that the start commit already
-// meets a criterion, once the step checks ended done: its newest report keeps the check with
-// "kept: the start commit already meets <ac-N>".
+// unchanged criterion that the newest lock of a run changed since the newest lock that has an
+// approval, which it reads from the lock versions of the artifact folder (relocked), and a
+// criterion whose check passed on the start commit, which the done row checks of the build
+// ledger has (claims). Neither rests on a report or on a file that the session writes.
 'use strict';
 
 const childProcess = require('node:child_process');
@@ -41,15 +41,11 @@ const FOLLOWS = /; follows: ([a-z0-9, -]+)$/;
 // question (running-a-software-workflow, "A change an agent made"). What changed and why may
 // go on in the lines below it, so the id alone counts.
 const CHANGE = /^- `?([a-z0-9-]{1,32})`?:/i;
-// An item of the list "Checks:" of the check writer's report that keeps a check with the
-// claim that the start commit already meets its criterion (agents/acceptance-check-writer.md,
-// "Expected output").
-const MET = /^- `?(ac-[1-9][0-9]*)`?: kept: the start commit already meets /gim;
 // The role whose agent writes the checks, and the kind of the record of a criterion that it
 // lists under "Changed:"; the agent of any other role changes how the criterion is met.
 const CHECK_ROLE = 'check-writer';
-const kindOfRole = (role) => (role === null ? undefined
-  : role === CHECK_ROLE ? 'check' : 'criterion');
+const kindsOfRoles = (roles) => [...new Set(roles.map((role) => (role === CHECK_ROLE ? 'check'
+  : 'criterion')))].sort();
 // A criterion id, the item of a record of a change of a criterion.
 const CRITERION = /^ac-[1-9][0-9]*$/;
 // The kinds of a record of a change of this module, for an end check with no registry.
@@ -68,6 +64,7 @@ const PULL_MS = 5000;
 module.exports = (lib) => {
   const { isObject } = lib;
   const { agentOf, homeOf } = require('./roles.cjs')(lib);
+  const { rewritten, lockNumbers, readLock } = require('./kept-checks.cjs');
 
   // blocked returns each criterion of a Blocked: line in the newest report of the agent of
   // each role, as newestReports reads them, with the name of that report: a later start of the
@@ -82,12 +79,13 @@ module.exports = (lib) => {
     return out;
   }
 
-  // newestReports returns { name, text, at, role } of the newest report of the agent of each
+  // newestReports returns { name, text, at, roles } of the newest report of the agent of each
   // role of ROLES in root, as roles.json of home binds it, in the order of ROLES, with at the
-  // time of its file and role the role of its agent. With all, it returns every report of
+  // time of its file and roles each role of its agent, once for an agent of two roles. With
+  // all, it returns every report of
   // those agents. With no home, the agents of the roles are not known, so the reports of every
   // agent count, in the order of the names, each with the role that its agent fills in
-  // software-factory, or null: no bind can hide a line from the check.
+  // software-factory, or none: no bind can hide a line from the check.
   function newestReports(root, home, all = false) {
     const out = [];
     let names;
@@ -99,8 +97,9 @@ module.exports = (lib) => {
     const wanted = home ? ROLES.map(([role, agent]) => agentOf(home, role, agent)) : null;
     // With no home, an agent has the role that it fills in software-factory, as agentOf
     // falls back to it, and any other agent has none.
-    const roleOf = (agent) => (wanted ? ROLES[wanted.indexOf(agent)][0]
-      : (ROLES.find(([, own]) => own === agent) || [null])[0]);
+    // An agent that roles.json binds to two roles has both.
+    const rolesOf = (agent) => (wanted ? ROLES.filter((one, at) => wanted[at] === agent)
+      : ROLES.filter(([, own]) => own === agent)).map(([role]) => role);
     const byAgent = new Map();
     for (const name of names) {
       const found = REPORT.exec(name);
@@ -108,14 +107,14 @@ module.exports = (lib) => {
       if (!byAgent.has(found[1])) byAgent.set(found[1], []);
       byAgent.get(found[1]).push({ name, number: Number(found[2]) });
     }
-    for (const agent of wanted || [...byAgent.keys()].sort()) {
+    for (const agent of wanted ? [...new Set(wanted)] : [...byAgent.keys()].sort()) {
       if (!byAgent.has(agent)) continue;
       const reports = byAgent.get(agent).sort((a, b) => a.number - b.number);
       for (const { name } of all ? reports : reports.slice(-1)) {
         try {
           const file = path.join(root, '.reports', name);
           out.push({ name, text: fs.readFileSync(file, 'utf8'), at: fs.statSync(file).mtimeMs,
-            role: roleOf(agent) });
+            roles: rolesOf(agent) });
         } catch {
           continue;
         }
@@ -127,73 +126,100 @@ module.exports = (lib) => {
   // changes returns each item of the list "Changed:" in every report of the agent of each
   // role, as newestReports reads them: { id, name, at, kind }, with the id in lower case, name
   // the report and at the time of its file. A later start that changed nothing does not end
-  // the change of an earlier one. kind is the kind of the record of a criterion, by the role
-  // of the agent: check for the check writer, else criterion, and undefined for an answer or
-  // for an agent of no role.
+  // the change of an earlier one. kinds are the kinds of the record of a criterion, by the
+  // roles of the agent: check for the check writer, else criterion, and none for an answer or
+  // for an agent of no role. A record of one of them covers the change. kind is the first.
   function changes(root, home) {
     const out = [];
-    for (const { name, text, at: time, role } of newestReports(root, home, true)) {
+    for (const { name, text, at: time, roles } of newestReports(root, home, true)) {
       const lines = text.replace(/\r\n?/g, '\n').split('\n');
       let at = lines.findIndex((line) => line.trim() === 'Changed:');
       while (at >= 0 && ++at < lines.length && lines[at].trim()) {
         const item = CHANGE.exec(lines[at]);
         const id = item ? item[1].toLowerCase() : null;
         if (id && id !== 'none') {
-          out.push({ id, name, at: time,
-            kind: CRITERION.test(id) ? kindOfRole(role) : undefined });
+          const kinds = CRITERION.test(id) ? kindsOfRoles(roles) : [];
+          out.push({ id, name, at: time, kind: kinds[0], kinds });
         }
       }
     }
     return out;
   }
 
-  // relocked returns { id, at, kind } for each criterion that did not change and whose check a
-  // stored lock of a run changed, as lib/rewrites.cjs records them: a change of the kind
-  // check.
-  const relocked = (root) => require('./rewrites.cjs')(lib).relocks(root)
-    .map((one) => ({ ...one, kind: 'check' }));
-
-  // checksEnded reports whether the step checks of root ended done: the newest row checks of
-  // .reports/build-ledger.json, which resume writes, has the state done. With no such file or
-  // row, it reports true: the check fails closed.
-  function checksEnded(root) {
-    let rows;
+  // relocked returns { id, at, kind } for each criterion that did not change and whose check
+  // the newest lock of root differs from that of the newest lock with an approval: a change
+  // of the kind check. The locks are the versions in the artifact folder (lockNumbers), and
+  // index.json there, which a pull writes, lists each pulled version with its writer, its
+  // time and its approvals. A lock gets an approval when its stage passed its gate, or when a
+  // member accepted the escalation that ended it, so a lock with one is a lock that a person
+  // approved or that a gate has shown. A lock of an earlier round of the same unfinished work
+  // has none, and a fix of it is the run's own redo, with no record. The newest lock is the
+  // run's: a version that the index does not list, which a push of this session stored, or
+  // one that a run wrote. at is its time in the index, or now for a version of this session.
+  // With no approved lock, or with the newest lock approved, no change is due.
+  function relocked(root) {
+    const newest = lockNumbers(root).at(-1);
+    if (newest === undefined) return [];
+    let versions = [];
     try {
-      rows = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'build-ledger.json'),
-        'utf8')).steps;
+      const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+      versions = index.artifacts.find((one) => isObject(one) &&
+        one.type === 'acceptance-lock' && one.name === 'main').versions.filter(isObject);
     } catch {
-      return true;
+      // No index, or none that lists a lock: no lock has an approval.
     }
-    const row = Array.isArray(rows)
-      ? rows.findLast((one) => isObject(one) && one.id === 'checks') : null;
-    return !row || row.state === 'done';
+    const approved = versions.filter((one) => one.cancelled !== true &&
+      one.withdrawn !== true && Array.isArray(one.approvals) && one.approvals.length > 0 &&
+      Number.isInteger(one.number)).map((one) => one.number).sort((a, b) => a - b).at(-1);
+    if (approved === undefined || approved >= newest) return [];
+    const listed = versions.find((one) => one.number === newest);
+    if (listed && !(isObject(listed.writer) && listed.writer.kind === 'run')) return [];
+    const [old, now] = [readLock(root, approved), readLock(root, newest)];
+    if (!old || !now) return [];
+    const at = listed ? Date.parse(listed.at) : Date.now();
+    return rewritten(old.checks, now.checks).map((id) => ({ id: String(id).toLowerCase(), at,
+      kind: 'check' }));
   }
 
-  // claims returns { id, name, at, kind } for each criterion that the newest report of the
-  // check writer keeps the check of with the claim that the start commit already meets it
-  // (MET): a change of the kind already_met. Only the newest report counts, since a later start
-  // that writes the check again ends the claim, and only once the step checks ended done
-  // (checksEnded): step end checks done passes only after the check review of the claim is
-  // clean (lib/ledger.cjs, reviewSha), and a step that failed leaves the claim unjudged.
-  // A check that a stored lock of a run has as already met for the first time, as
-  // lib/rewrites.cjs records it for lock, is such a change too, with no name: the claim of
-  // its report was judged before that lock, and a later start of the writer for another check
-  // does not end it.
-  function claims(root, home) {
-    if (!checksEnded(root)) return [];
-    const rewrites = require('./rewrites.cjs')(lib);
-    return [...claimed(root, home), ...rewrites.relocks(root, rewrites.MET)]
-      .map((one) => ({ ...one, kind: 'already_met' }));
+  // ledgerRows returns the rows of the build ledger of root: those of
+  // .reports/build-ledger.json, which resume and each step call of the session write, else of
+  // the newest version in the folder build-ledger/main, else none.
+  function ledgerRows(root) {
+    const rows = (file) => {
+      try {
+        const { steps } = JSON.parse(fs.readFileSync(file, 'utf8'));
+        return Array.isArray(steps) ? steps.filter(isObject) : null;
+      } catch {
+        return null;
+      }
+    };
+    const own = rows(path.join(root, '.reports', 'build-ledger.json'));
+    if (own) return own;
+    const folder = path.join(root, 'build-ledger', 'main');
+    let newest;
+    try {
+      newest = fs.readdirSync(folder).map((name) => /^v([1-9][0-9]{0,8})$/.exec(name))
+        .filter(Boolean).map((found) => Number(found[1])).sort((a, b) => a - b).at(-1);
+    } catch {
+      return [];
+    }
+    return (newest && rows(path.join(folder, `v${newest}`, 'build-ledger.json'))) || [];
   }
 
-  // claimed returns { id, name, at } for each item of the newest report of the check writer
-  // in root that keeps a check with the claim that the start commit already meets its
-  // criterion (MET), whatever the state of the step checks.
-  function claimed(root, home) {
-    return newestReports(root, home).filter((one) => one.role === null ||
-      one.role === CHECK_ROLE).flatMap(({ name, text, at }) =>
-      [...text.replace(/\r\n?/g, '\n').matchAll(MET)].map((found) => ({
-        id: found[1].toLowerCase(), name, at })));
+  // claims returns { id, at, kind } for each criterion that the start commit already meets: a
+  // change of the kind already_met. The fact is the member already_met of the newest done row
+  // checks of the build ledger (ledgerRows): step end checks done writes there each criterion
+  // whose locked checks passed in run locked on the start commit (lib/ledger.cjs,
+  // startResults), after the clean check review that the step needs. at is the end of that
+  // row. No report counts: the writer's line about such a check is for the check reviewer.
+  // The row stays the newest done one in a later session and in the next round, so the
+  // record stays due until it exists.
+  function claims(root) {
+    const row = ledgerRows(root).findLast((one) => one.id === 'checks' && one.state === 'done');
+    if (!row || !Array.isArray(row.already_met)) return [];
+    const at = Date.parse(row.ended_at);
+    return row.already_met.filter((id) => typeof id === 'string')
+      .map((id) => ({ id: id.toLowerCase(), at, kind: 'already_met' }));
   }
 
   // records returns the questions of root that are records of a change, in any state, as
@@ -227,16 +253,17 @@ module.exports = (lib) => {
 
   // covers reports whether record is the record of change, an item of changes: a record that
   // follows the question id, or whose about.item is the criterion id. When the change has a
-  // kind, the record has that kind in decision.changed: a record that a criterion is met
+  // kind, the record has that kind in decision.changed, or one of its kinds when its agent
+  // fills two roles: a record that a criterion is met
   // another way is no word on a changed check, nor on a criterion already met. A withdrawn
   // record covers no change. A record that a member answered with its second option, such as
   // "Undo this change", covers only a change of a report written before that answer: a later
   // report that lists the change again made it again. kinds are the kinds of the registry.
   const covers = (record, change, kinds) => {
     if (record.state === 'withdrawn') return false;
-    if (change.kind && !(isObject(record.decision) && record.decision.changed === change.kind)) {
-      return false;
-    }
+    const wanted = change.kinds || (change.kind ? [change.kind] : []);
+    if (wanted.length && !(isObject(record.decision) &&
+      wanted.includes(record.decision.changed))) return false;
     const own = (Array.isArray(record.follows) && record.follows.includes(change.id)) ||
       (isObject(record.about) && record.about.item === change.id);
     if (!own || record.state !== 'answered' || !isObject(record.answer)) return own;
@@ -371,16 +398,16 @@ module.exports = (lib) => {
 
   // missing returns the line of the end check for change, a change that no record covers: the
   // fix, and what lists the change. A change with a kind names the kind that the record needs.
-  function missing({ id, name, kind }) {
-    const lacks = `no record of a change ${kind ? `of the kind ${kind} ` : ''}in the ` +
-      'questions has it.';
+  function missing({ id, name, kind, kinds = kind ? [kind] : [] }) {
+    const lacks = `no record of a change ${kinds.length ? `of the kind ${kinds.join(' or ')} `
+      : ''}in the questions has it.`;
     if (kind === 'already_met') {
-      return `Record that ${id} was already met in the questions.\n${name || 'The lock'} ` +
-        `keeps its check with that claim, and ${lacks}`;
+      return `Record that ${id} was already met in the questions.\nIts check passed on the ` +
+        `start commit, and ${lacks}`;
     }
     if (!name) {
-      return `Record the change of the check of ${id} in the questions.\nA lock of the run ` +
-        `changed that check, and ${lacks}`;
+      return `Record the change of the check of ${id} in the questions.\nThe run changed ` +
+        `that check since the newest approved lock, and ${lacks}`;
     }
     return `Record the change of ${id} in the questions.\n${name} lists it under Changed:, ` +
       `and ${lacks}`;
@@ -401,7 +428,7 @@ module.exports = (lib) => {
   function end(io) {
     const home = homeOf(io.plugin);
     const unrecorded = [...changes(io.root, home), ...relocked(io.root),
-      ...claims(io.root, home)];
+      ...claims(io.root)];
     const kinds = unrecorded.length ? lib.changeKindsOf(io.plugin, OWN_KINDS) : [];
     const kept = unrecorded.length ? records(io.root, kinds) : [];
     const seen = new Set();
@@ -457,7 +484,7 @@ module.exports = (lib) => {
   // fix of a point of feedback.
   const FAST_STEP = /^(?:small-change|fix:p[1-9][0-9]*)$/;
 
-  return { blocked, points, end, stop, writerLists, stored, claimed };
+  return { blocked, points, end, stop, writerLists, stored };
 };
 
 // The roles, for the test that lib/roles.cjs checks the name of each of their agents.
