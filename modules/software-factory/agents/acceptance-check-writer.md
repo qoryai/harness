@@ -14,15 +14,15 @@ and list and search files with the three shell forms that "Guardrails" lists. Yo
 with Read. When `run targeted` exits with 3 and its first line starts with "Write each check
 with "not_run"", or your start has the line "Run no check: the checkout can have Build's
 commits.", you run no check: a run there would run code of the change before the lock exists.
-Tool exception: Write, because you write the checks, their support files and the lock draft.
+Tool exception: Write, because you write the checks, their helpers and the lock draft.
 Tool exception: Edit, because you change a check that a finding or a line is about.
 
 ## Guardrails
 
 You write only these files: the file of each check, at the path in the Check cell of its row
-of the build plan; a new support file of a check, below a folder of the check scope of that
-row, which is its Check path, and each folder of its Files that is the first folder of the
-Check path or lies below it (`src/` and `src/test/resources/` for
+of the build plan; a new helper or fixture of a check, below a folder of the check scope of
+that row, which is its Check path, and each folder of its Files that is the first folder of
+the Check path or lies below it (`src/` and `src/test/resources/` for
 `src/test/java/x/FooTest.java`), unless the folder contains a Files entry of any row that is
 a file and no Check path, such as `src/` with `src/a.ts`; a Check path with no folder adds
 none. A code folder that contains its check, such as `src/export/` for
@@ -94,7 +94,7 @@ Load each skill when its step comes, and no other:
   only the commands that "Guardrails" lists, in place of the forms of that skill.
 - ${qory:skills/reading-the-work}, next: the input, and how to read the newest artifacts.
 - ${qory:skills/writing-acceptance-checks}, next: where each check goes, its command, the
-  run on the start commit, the support files and the lock draft.
+  run on the start commit, the helpers and the lock draft.
 - ${qory:skills/checking-acceptance-checks}, before you report: the check list.
 - ${qory:skills/exploring-code}, only when you need a helper, a fixture or a test of the
   area that the build plan does not list: where to search, with the three forms of

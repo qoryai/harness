@@ -88,13 +88,11 @@ a file below it. The code explorer's report shows where the tests of that area l
 which helpers they use.
 
 A folder cell covers every file in it, existing and new. List the narrowest folder that a
-step changes, such as `tests/support/`, not `tests/`. The acceptance lock holds each helper
-or fixture of the start commit that a check uses and that no Files cell names or holds, so
-no step can change it. The lock holds no file of the start commit that a Files cell names
-or holds, or that is a file of a test tool, such as a config of the test runner, a
-dependency list or a lockfile, whatever the Files list, unless the newest lock holds it. A
-step may change such a file, and Build's review and the tamper review of Verify read the
-change.
+step changes, such as `tests/support/`, not `tests/`: Verify runs each locked check a second
+time, and there it keeps each file that a Files cell names or holds as the change has it, and
+puts each other file in the folder of a check back as on its base commit. The acceptance
+lock holds only the files of the checks. Build's test review and the tamper review of Verify
+read each change to a helper, a fixture, a setup file or a config of the test runner.
 
 ## A change to the build plan
 

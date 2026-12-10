@@ -7,9 +7,9 @@ that starts with `qory` is in the qory repository at commit `b49421da`.
 ## A change that a check makes and restores
 
 In Build, code under test runs inside each locked check. That code can change a locked file
-and restore it before the check ends. `run locked` hashes the file of each check and the
-support files right before that check, and every locked file after the last check
-(`skills/running-a-software-workflow/verbs/run.cjs:353-359`, `:778-781`). A hash after a
+and restore it before the check ends. `run locked` hashes the file of each check right
+before that check, and every locked file after the last check
+(`skills/running-a-software-workflow/verbs/run.cjs:353-359`, `:775-778`). A hash after a
 check shows only a change that is still on disk.
 
 The only guard against such a change in this repository is the stop at the end of each
@@ -17,10 +17,10 @@ check. The supervisor of the command stops its process group and, on Linux, each
 with the mark of the check. So a process left running by accident does not change a file
 during a later check (`skills/running-a-software-workflow/lib/supervise.cjs:1-15`).
 
-Before the lock, `check-reviewer` of `write-acceptance-checks` reviews the checks, their
-commands and the files that they run or import, as
-`skills/checking-acceptance-checks/SKILL.md:97-117` lists. It reads files and no run, so no
-check here looks at what code under test does to a locked file during a check.
+Before the lock, `check-reviewer` of `write-acceptance-checks` reviews the checks and
+their commands, as `skills/checking-acceptance-checks/SKILL.md:65-112` lists. It reads
+files and no run, so no check here looks at what code under test does to a locked file
+during a check.
 
 A change that a check leaves on disk counts once a commit takes it in: `checks.cjs scope`
 exits 1 on a committed path outside the Files of the build plan
@@ -31,14 +31,14 @@ exits 1 on a committed path outside the Files of the build plan
 After the lock, `tamper-reviewer` reads the diff for a locked file that the change edits and
 for a test that the change newly skips. It also reads `second/put-back.json` of the step
 results, each file that the list contains, and the log of each locked check
-(`skills/checking-tampering/SKILL.md:34-94`). It reads nothing else, so a file that a check
+(`skills/checking-tampering/SKILL.md:32-92`). It reads nothing else, so a file that a check
 changes and restores within one run does not show in what it reads.
 
 In Verify, qory hashes the `read_only` places of each step before and after the step, and
 binds them read-only in the step container (`qory cmd/steprun.go:186-194`,
 `qory internal/stepclone/stepclone.go:1-7`). The step manifest of the lock lists every
 locked file as a `read_only` place
-(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1596-1603`). A file beside
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1335-1344`). A file beside
 the checks that is not locked has neither a hash nor a read-only bind: a check can change
 it and restore it, and no hash or review shows the change.
 
@@ -59,30 +59,19 @@ session pushes.
 
 ## Files that the lock leaves free
 
-The lock holds no file of the start commit that is a file of a test tool: a config of the
-test runner, a dependency list or a lockfile, by the globs of
-`skills/running-a-software-workflow/test-tool-files.json`. It also holds no file of the start
-commit that a Files cell of the build plan names or holds: a folder cell covers every file
-in it, existing and new. The lock holds each other file of the start commit that a check
-uses. `lock` refuses a support file of either kind unless the newest lock holds it
-(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1037-1202`). A helper or a
-fixture that the writer adds stays locked, also in a folder cell or with the name of a file
-of a test tool. So does a file other than a file of a test tool that an earlier writer left
-on the start commit, when the base commit lacks it and the build ledger has no step of
-Build: a done checks step of the ledger made the commit that added it, or that commit is
-by `qory <qory@localhost>`, "Changes left by run N" or the "checks" of `freeze checks`, with
-one parent where a checks step began or ended, or another such "checks" commit. In a folder
-cell or a check folder, `lock` asks to add such a file to `support`, unless it is a check. A
-file of a person's commit stays free in a folder cell, and so does each file of the start
-commit with a step of Build in the ledger. A Build session whose step begin is refused
-writes no row, so what it leaves where a checks step began or ended counts as the writer's.
-A support file that the newest lock holds stays, because a relock keeps every support file
-of the newest lock while it keeps a check. The build may change a free file, and no hash
-shows the change.
+The lock holds only the file of each check
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1180-1181`). It holds no
+helper, fixture, setup file, config of the test runner, dependency list or lockfile, whether
+the start commit has the file or the check writer adds it. The build may change such a
+file, and no hash shows the change. In the second run, a further repository that has helpers
+and no check is no part of the put-back.
 
+- `test-reviewer` of Build judges each changed helper, fixture, setup file and config of
+  the test runner that a locked check runs or reads, as "What test-reviewer reads in Build"
+  lists.
 - `tamper-reviewer` reads the change of each file of a test tool, of each file in a folder
   beside a check folder, and of each file whose only use is the tests, in any folder,
-  whether an import links it or not (`skills/checking-tampering/SKILL.md:117-124`).
+  whether an import links it or not (`skills/checking-tampering/SKILL.md:114-120`).
   `put-back.json` lists only the files of a check folder and the files directly in a folder
   above (`qory internal/stepclone/putbacklist.go:17-18`), so the review finds the others in
   the diff.
@@ -91,7 +80,7 @@ shows the change.
   names or holds. Elsewhere, only Build's review and the tamper review read its change.
 - The second run keeps, as the change has them, each file that a Files cell names and each
   file below a folder cell
-  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1588-1595`). Any other file
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1327-1334`). Any other file
   that the build changes in a check folder is put back as on its base commit. A locked check
   that needs that change gives another result in the second run, which is a finding. A
   folder cell at or above a check folder keeps the whole check folder, so the second run
@@ -109,11 +98,11 @@ files beside the checks put back as on their base commit
   and a step container of qory in Verify. Each check runs once, with no rerun
   (`skills/running-a-software-workflow/lib/runner.cjs:402-406`), and a check whose state
   differs from the first run is a finding
-  (`skills/running-a-software-workflow/verbs/run.cjs:886-887`).
+  (`skills/running-a-software-workflow/verbs/run.cjs:882-883`).
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. A lock that records no `build_plan` fails `lock --verify` with "Lock the checks
   again: the lock records no build plan."
-  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2161-2165`).
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1899-1903`).
 
 ## The cache of the lock
 

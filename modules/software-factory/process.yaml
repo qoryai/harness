@@ -769,13 +769,6 @@ artifact_types:
               "$ref": "#/$defs/check"
             }
           },
-          "support": {
-            "type": "array",
-            "maxItems": 50,
-            "items": {
-              "$ref": "#/$defs/file"
-            }
-          },
           "build_plan": {
             "type": "object",
             "required": [
@@ -866,30 +859,6 @@ artifact_types:
               },
               "not_run": {
                 "const": "branch-commits"
-              }
-            }
-          },
-          "file": {
-            "type": "object",
-            "required": [
-              "path",
-              "sha256"
-            ],
-            "additionalProperties": false,
-            "properties": {
-              "repository": {
-                "type": "string",
-                "maxLength": 200,
-                "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
-                "not": {
-                  "pattern": "(^|/)\\.\\.?(/|$)"
-                }
-              },
-              "path": {
-                "$ref": "#/$defs/path"
-              },
-              "sha256": {
-                "$ref": "#/$defs/sha256"
               }
             }
           },

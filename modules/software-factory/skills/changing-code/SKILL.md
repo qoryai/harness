@@ -39,9 +39,8 @@ or a folder that ends with `/`, whose files you may add or change.
 
 - When the change needs any other path, change no file, and report the change that the
   build plan needs.
-- Change no locked file: the file of a locked check and each support file of the acceptance
-  lock. A locked check states what the change must meet, so you fix the code, not the
-  check.
+- Change no locked file: the file of each check of the acceptance lock. A locked check
+  states what the change must meet, so you fix the code, not the check.
 - Change nothing under `.qory/` and add no `.gitignore` file: the session commits neither.
 - Write no key, token or password into a file. Use the name of the variable that contains
   it.

@@ -1,7 +1,7 @@
 // Tests of the checks of the types of Build and Verify, which workflow-checks.cjs of
 // running-a-software-workflow adds to the checks script. scripts/check.sh runs them. Each type
 // has a version that passes, and each rule a test that breaks it and watches the check fail.
-// scripts/testdata/build-verify-samples.json has 58 documents of five JSON types, and
+// scripts/testdata/build-verify-samples.json has 60 documents of five JSON types, and
 // MORE_SAMPLES has documents of acceptance-criteria, verification and feedback, each valid or
 // invalid against the type's JSON Schema. A push runs on a store with the files that qory
 // mounts for a push check: index.json and the newest version of the type and of each type that
@@ -1007,7 +1007,7 @@ test('the schema check throws for a form of a keyword that it does not check', (
     a: { enum: ['x', 1, true, null] }, b: { const: null } } }, 'x.json');
 });
 
-test('the 59 samples: each valid one passes its schema, each invalid one fails it', () => {
+test('the 60 samples: each valid one passes its schema, each invalid one fails it', () => {
   let count = 0;
   for (const [type, kinds] of Object.entries(SAMPLES)) {
     const loaded = schema.load(type);
@@ -1021,7 +1021,7 @@ test('the 59 samples: each valid one passes its schema, each invalid one fails i
       count += 1;
     }
   }
-  assert.equal(count, 59);
+  assert.equal(count, 60);
 });
 
 test('the samples of acceptance-criteria, verification and feedback pass or fail their schema', () => {

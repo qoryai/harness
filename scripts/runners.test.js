@@ -3129,10 +3129,10 @@ const planSha = (dir, number) => {
 };
 
 // lockOf writes acceptance-lock versions to the artifact folder of dir and lists them in its
-// index.json beside the build plan, as a pull writes them. Each version is { checks, support,
+// index.json beside the build plan, as a pull writes them. Each version is { checks,
 // cancelled, commit, buildPlan, keep, again }, each check { criterion, path, command,
-// repository, format }, with format junit unless it is set, and none when it is null, and
-// each support file a path; a file gets the SHA-256 of its bytes in dir at the call, or sha
+// repository, format }, with format junit unless it is set, and none when it is null; a
+// file gets the SHA-256 of its bytes in dir at the call, or sha
 // when set. commit is the lock's commit, else 40 times b. buildPlan is the
 // build-plan version of the lock, with the SHA-256 of its file in the artifact folder. With
 // keep, a list of { repository, path }, the lock has a step manifest whose put_back.keep is
@@ -3149,8 +3149,6 @@ function lockOf(dir, versions) {
       checks: one.checks.map((check) => ({ criterion: check.criterion,
         ...entry(check.path, check.sha, check.repository), command: check.command,
         ...(check.format === null ? {} : { format: check.format || 'junit' }), failed_with: 1 })),
-      support: (one.support || []).map((file) => (typeof file === 'string' ? entry(file)
-        : entry(file.path, null, file.repository))),
       ...(one.buildPlan ? { build_plan: { version: one.buildPlan,
         sha256: planSha(dir, one.buildPlan) } } : {}),
     };
@@ -3180,19 +3178,20 @@ function lockOf(dir, versions) {
   write(dir, '.qory/artifacts/index.json', JSON.stringify(index));
 }
 
-// lockedCheckout returns a checkout with the checks of ac-1 and ac-2 committed and locked, with
-// more as more fields of the lock version, and plan as the build plan of checkout.
+// lockedCheckout returns a checkout with the checks of ac-1 and ac-2 committed and locked, and
+// a helper, tests/helper.js, committed beside them, with more as more fields of the lock
+// version, and plan as the build plan of checkout.
 function lockedCheckout(more = {}, plan) {
   const dir = checkout(plan);
   write(dir, 'tests/ac1.test.js', "if (require('../src/a.js').add(2, 2) !== 4) throw new Error('ac-1');\n");
   write(dir, 'tests/ac2.test.js', "if (require('../src/a.js').add(0, 1) !== 1) throw new Error('ac-2');\n");
-  write(dir, 'tests/support.js', 'module.exports = 1;\n');
+  write(dir, 'tests/helper.js', 'module.exports = 1;\n');
   sh(dir, 'add', '-A');
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'checks');
   lockOf(dir, [{ checks: [
     { criterion: 'ac-1', path: 'tests/ac1.test.js', command: 'node tool/runner.js tests/ac1.test.js' },
     { criterion: 'ac-2', path: 'tests/ac2.test.js', command: 'node tool/runner.js tests/ac2.test.js' },
-  ], support: ['tests/support.js'], ...more }]);
+  ], ...more }]);
   return dir;
 }
 
@@ -3284,10 +3283,10 @@ test('run locked: a locked file that differs from the lock is red, and no check 
   assert.match(got.lines.at(-1), /^Ran no locked check on [0-9a-f]{12} with uncommitted changes: 1 finding on the files of acceptance-lock version 1\.$/);
   assert.equal(lastRecord(dir).checks, undefined);
   sh(dir, 'checkout', '-q', 'tests/ac1.test.js');
-  write(dir, 'tests/support.js', 'module.exports = 2;\n');
-  const support = call(dir, ['run', 'locked', 'ac-2']);
-  assert.equal(support.status, 1, support.out);
-  assert.deepEqual(support.lines.slice(0, 2), ['Restore "tests/support.js".', '  The bytes of "tests/support.js" differ from acceptance-lock version 1.']);
+  // A helper is no locked file: a change to it is for Build's test review.
+  write(dir, 'tests/helper.js', 'module.exports = 2;\n');
+  const helper = call(dir, ['run', 'locked', 'ac-2']);
+  assert.equal(helper.status, 0, helper.out);
 });
 
 test('run locked: a failed test, zero tests, a skip, no result file, a missing tool and a timeout are red', () => {
@@ -5190,12 +5189,11 @@ test('run locked: a locked file that an earlier check changes is red, also when 
   write(dir, 'tests/ac1.test.js', "if (require('../src/a.js').add(2, 2) !== 4) throw new Error('ac-1');\n");
   // The check of ac-2 fails: add(0, 1) is 1.
   write(dir, 'tests/ac2.test.js', "if (require('../src/a.js').add(0, 1) !== 2) throw new Error('ac-2');\n");
-  write(dir, 'tests/support.js', 'module.exports = 1;\n');
   commitAll(dir, 'checks');
   lockOf(dir, [{ checks: [
     { criterion: 'ac-1', path: 'tests/ac1.test.js', command: 'node tool/runner.js tests/ac1.test.js' },
     { criterion: 'ac-2', path: 'tests/ac2.test.js', command: 'node tool/runner.js tests/ac2.test.js' },
-  ], support: ['tests/support.js'] }]);
+  ] }]);
   // The code under test of ac-1 puts a check of ac-2 in place that passes and then puts the
   // locked bytes back.
   write(dir, 'src/a.js', [
@@ -5215,13 +5213,13 @@ test('run locked: a locked file that an earlier check changes is red, also when 
     [['ac-1', 'green', null], ['ac-2', 'red', 'not run: a locked file changed during the call']]);
   // A change during the last check shows in the hash after it.
   sh(dir, 'checkout', '-q', 'tests/ac2.test.js');
-  write(dir, 'src/a.js', "require('fs').appendFileSync('tests/support.js', '// x\\n');\nexports.add = (a, b) => a + b;\n");
+  write(dir, 'src/a.js', "require('fs').appendFileSync('tests/ac1.test.js', '// x\\n');\nexports.add = (a, b) => a + b;\n");
   const last = call(dir, ['run', 'locked', 'ac-1']);
   assert.equal(last.status, 1, last.out);
-  assert.deepEqual(last.lines.slice(0, 2), ['Restore "tests/support.js".', '  The bytes of "tests/support.js" differ from acceptance-lock version 1.']);
+  assert.deepEqual(last.lines.slice(0, 2), ['Restore "tests/ac1.test.js".', '  The bytes of "tests/ac1.test.js" differ from acceptance-lock version 1.']);
   assert.match(last.lines.at(-1), /: 1 green, 0 red, and 1 finding on the files of acceptance-lock version 1\.$/);
-  assert.deepEqual(lastRecord(dir).changed, ['Restore "tests/support.js".\nThe bytes of ' +
-    '"tests/support.js" differ from acceptance-lock version 1.']);
+  assert.deepEqual(lastRecord(dir).changed, ['Restore "tests/ac1.test.js".\nThe bytes of ' +
+    '"tests/ac1.test.js" differ from acceptance-lock version 1.']);
 });
 
 test('run locked prints its findings in the order and number of the record', () => {
@@ -6482,12 +6480,12 @@ test('run locked --second-run: a file committed in a check folder of another cas
 
 test('run locked --second-run: a file committed in a check folder of another Unicode form is put ' +
   'back', { skip: foldsNames('n_\u00e9', 'n_e\u0301') ? false : NO_FOLD }, () => {
-  // Catches: a check folder told by the text of a path, which takes the decomposed form of
-  // the name of a check folder for another folder. git lists such a file as untracked too,
-  // so the first run is not clean, in the run's repository and in a further repository, and
-  // the second run stops. The folder is that of a support file: a check runs only from a path
-  // that run targeted takes, which has no such letter.
-  const folder = 'ch\u00e9cks';
+  // Catches: a first run that counts as clean with a file whose committed folder name has
+  // the decomposed form of the name on disk. git lists such a file as untracked, so the
+  // first run is not clean, in a further repository too, and the second run stops. The
+  // folder is one below the folder of the check: the path of a check has no such letter,
+  // so no folder of a check has one.
+  const folder = 'checks/ch\u00e9cks';
   const dir = webCheckout();
   const web = path.join(dir, '.qory/repositories/example-org/web');
   fs.mkdirSync(web, { recursive: true });
@@ -6496,9 +6494,8 @@ test('run locked --second-run: a file committed in a check folder of another Uni
     'checks/login.test.js': LOGIN_CHECK, [`${folder}/fixture`]: 'x\n' });
   const commit = sh(dir, 'rev-parse', 'HEAD');
   lockOf(dir, [{ commit, checks: [{ criterion: 'ac-1', repository: 'example-org/web',
-    path: 'checks/login.test.js', command: WEB_COMMAND }],
-  support: [{ path: `${folder}/fixture`, repository: 'example-org/web' }] }]);
-  plant(web, 'che\u0301cks/runner-settings', 'pass\n', `${folder}/runner-settings`);
+    path: 'checks/login.test.js', command: WEB_COMMAND }] }]);
+  plant(web, 'checks/che\u0301cks/runner-settings', 'pass\n', `${folder}/runner-settings`);
   const inputs = ['--inputs', inputsFile({ qory: { harness_extensions: {}, start_commits: [
     { path: dir, commit }, { path: web, commit: start }] } })];
   const got = twice(dir, { inputs });
@@ -6795,7 +6792,7 @@ function stepResults(dir, folder, pass = 'first', change = {}) {
     const shaOf = (text) => require('crypto').createHash('sha256').update(text).digest('hex');
     let data = { id, pass, state: 'ran', stop: null, exit: 0, signal: null, timed_out: false,
       oom_killed: false, ms: 1234,
-      read_only: [...lock.checks, ...lock.support].map((one) => ({
+      read_only: lock.checks.map((one) => ({
         ...(one.repository ? { repository: one.repository } : {}), path: one.path,
         before: one.sha256, after: one.sha256 })),
       result_file: { present: result !== null, sha256: result === null ? null : shaOf(result),
@@ -7397,8 +7394,8 @@ test('run locked in Verify: a locked file that differs before or after the check
   const cases = [
     [readOnly('tests/ac1.test.js', { before: 'f'.repeat(64) }), ['Restore "tests/ac1.test.js".',
       '  The bytes of "tests/ac1.test.js" differ from acceptance-lock version 1.']],
-    [readOnly('tests/support.js', { after: null }), ['Fix the code so that the locked check of ' +
-      'ac-1 changes no locked file.', '  The bytes of "tests/support.js" differ from ' +
+    [readOnly('tests/ac2.test.js', { after: null }), ['Fix the code so that the locked check of ' +
+      'ac-1 changes no locked file.', '  The bytes of "tests/ac2.test.js" differ from ' +
       'acceptance-lock version 1 after the check ran.']],
     [(data) => ({ ...data, read_only: [] }), ['Report to a member: the step results lack a ' +
       'hash of "tests/ac1.test.js".', '  The result of the locked check of ac-1 lists no ' +
@@ -7444,7 +7441,7 @@ test('run locked in Verify: a locked file of a further repository is matched by 
   // which is the name in QORY_RUN_REPOSITORIES.
   const file = path.join(dir, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-  for (const one of [...data.checks, ...data.support]) {
+  for (const one of data.checks) {
     if (one.repository) one.repository = one.repository.toUpperCase();
   }
   fs.writeFileSync(file, JSON.stringify(data));
@@ -7817,12 +7814,11 @@ test('run locked in Verify: reads the lock version that source.json names, by it
     const dir = checkout();
     commitFiles(dir, 'checks', {
       'tests/ac1.test.js': "if (require('../src/a.js').add(2, 2) !== 4) throw new Error('ac-1');\n",
-      'tests/ac2.test.js': "if (require('../src/a.js').add(0, 1) !== 1) throw new Error('ac-2');\n",
-      'tests/support.js': 'module.exports = 1;\n' });
+      'tests/ac2.test.js': "if (require('../src/a.js').add(0, 1) !== 1) throw new Error('ac-2');\n" });
     const checkOf = (id, file) => ({ criterion: id, path: file,
       command: `node tool/runner.js ${file}` });
     const one = { checks: [checkOf('ac-1', 'tests/ac1.test.js'),
-      checkOf('ac-2', 'tests/ac2.test.js')], support: ['tests/support.js'] };
+      checkOf('ac-2', 'tests/ac2.test.js')] };
     // Version 2 locks the same criteria version again.
     lockOf(dir, [one, { ...one, commit: 'c'.repeat(40) }]);
     const lockFile = (number) => path.join(dir,

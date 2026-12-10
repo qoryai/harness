@@ -117,20 +117,22 @@ test('checking-tampering reads the files outside the lock and each new skip mark
   assert.ok(flat.includes('Nor is a file with `binary` set to `true` and `where` set to ' +
     '`check`, or with `tree_config` or `unread` set to `true`: `run locked` already marks the ' +
     'criteria of the checks beside it as not met.'));
-  // A file that the lock leaves free, or that put-back.json leaves out beside a check folder
-  // or in a folder of helpers at the top folder, is read too.
+  // A file that the lock does not list, or that put-back.json leaves out beside a check
+  // folder or in a folder of helpers at the top folder, is read too.
   assert.ok(flat.includes('Read the same way each other path that the diff changes and the ' +
     'lock does not list, when it is a file of a test tool, such as a config of the test ' +
     'runner, a dependency list or a lockfile; when it lies below a folder of ' +
-    '`folders_above` other than `.`, such as a mocks or a support folder beside a check ' +
+    '`folders_above` other than `.`, such as a mocks or a fixtures folder beside a check ' +
     'folder; or when its only use is the tests, in any other folder, such as a `helpers` ' +
     'folder at the top folder beside the folder of the checks.'));
-  assert.ok(flat.includes('The lock leaves free each file of the start commit that is a file ' +
-    'of a test tool, such as a config of the test runner, a dependency list or a lockfile, or ' +
-    'that a Files cell of the build plan names or holds as a folder'));
-  // Catches: a lock that frees each file named like a test tool file, and a list of what the
-  // second run skips that leaves out the test-only files in other folders, which step 3 reads.
-  assert.ok(flat.includes('The lock leaves a file of a test tool of the start commit free'));
+  // Catches: a review that takes a helper for a locked file, which `run locked` would stop
+  // at, and a list of what the second run skips that leaves out the test-only files in other
+  // folders, which step 3 reads.
+  assert.ok(flat.includes('The lock lists no other file that a locked check runs or imports, ' +
+    'such as a helper, a fixture, a setup file or a config of the test runner'));
+  assert.ok(flat.includes('The lock lists no such file, and `files` lists none of the last ' +
+    'two kinds.'));
+  assert.ok(!/`support`|support file/.test(flat));
   assert.ok(flat.includes('The second run does not cover a folder above, a folder beside a ' +
     'check folder, a file whose only use is the tests in any other folder, a file that a ' +
     'Files cell names or holds, or a skip mark.'));

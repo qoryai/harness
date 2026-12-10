@@ -12,7 +12,7 @@ criteria, the build plan and the records of their runs.
 ## What the review reads
 
 The work is the draft `acceptance-lock.json` at the top of the artifact folder, the file of
-each entry of its `checks` and `support` in the working folder, and the writer's report,
+each entry of its `checks` in the working folder, and the writer's report,
 with one item per check that it wrote or kept under "Checks:". Each item of a check that it
 wrote has the id of the record of the last run of that check, `.reports/runs/<id>.json` of
 the artifact folder, and the output of its command is in the file of the record's `logs`.
@@ -94,39 +94,23 @@ marked `writer`, `no direction` and `break`.
    check first. Its report item has the form "not run: Build's commits possible". A missing
    record and no failure on the start commit are no finding for such an entry. Nor are they
    for a kept check: judge its why as above.
-6. The files outside the lock: the command of a check runs, or a check imports, only the
-   code under test, the locked checks, the files under `support` and the files that the
-   lock leaves free. The lock leaves free each file of the start commit that is a file of a
-   test tool, such as a config of the test runner, a dependency list or a lockfile, or that a
-   Files cell of the build plan names or holds as a folder. A file that "Changed paths:"
-   lists as new is no file of the start commit. Another file of the
-   repository whose only use is the tests, such as a helper, a fixture or a setup file, that
-   the command runs or a check imports, and that the draft lists neither as a check nor
-   under `support`, is a finding marked `writer`, `no direction` and `break`: a later step
-   could change that file and turn the locked check green with no change to the code. A
-   `support` entry that is a file of a test tool of the start commit, and that the newest
-   lock does not hold, is a finding marked `writer`, `no direction` and `break`: `lock`
-   refuses it. This holds also when a note or a line that starts with "Fix first:" asks to
-   lock it. A `support` entry that a Files cell names or holds is no finding: `lock` refuses
-   it unless an earlier writer left it, and asks for such a file.
-7. The test setup: a check whose command or whose files change the setup of the tests is a
+6. The test setup: a check whose command or whose files change the setup of the tests is a
    finding marked `writer`, `no direction` and `break`. Such a change is a flag or a
    variable in the command that the targeted row of the check's path lacks, a check
    that writes to a setup file or a config of the test runner, or a changed file that sets
    up the tests of other files.
-8. The marks: a test of a check with a skip, xfail or only mark, or the runtime's
+7. The marks: a test of a check with a skip, xfail or only mark, or the runtime's
    equivalent, such as `test.skip`, `it.only`, `xit`, `@pytest.mark.skip`,
    `@pytest.mark.xfail`, `t.Skip()` or `@Disabled`, is a finding marked `writer`,
    `no direction` and `break`. A locked check with such a mark shows nothing about its
    criterion.
-9. `lock` checks that each check path matches the Test files of exactly one targeted row of
+8. `lock` checks that each check path matches the Test files of exactly one targeted row of
    the build plan, writes that row's command, and returns a break to the writer, so it is no
    finding.
-10. A note or a line that starts with "Fix first:" that concerns the checks is applied,
-    except a request to lock a file that the lock leaves free, as rule 6 lists. A "Fix
-    first:" line of a cause whose check the writer kept, with a why that holds, needs no
-    change of the check. A change that nobody asked for is a finding.
-11. A call of the code under test to a service on an outside host, such as error reporting,
+9. A note or a line that starts with "Fix first:" that concerns the checks is applied. A
+   "Fix first:" line of a cause whose check the writer kept, with a why that holds, needs no
+   change of the check. A change that nobody asked for is a finding.
+10. A call of the code under test to a service on an outside host, such as error reporting,
     a shop or a captcha, that a check does not stub is a finding. Read the check, the code
     that it runs and the log of its run for such a call. Mark it `writer`, `no direction` and
     `break` when the files of the check can stub the call, such as with a mock or a route of
@@ -148,11 +132,6 @@ file.
   do.
 - Each check failed on the start commit because its outcome is missing; or it has
   `"not_run": "branch-commits"`, and it did not run; or it is kept, with a why that holds.
-- The command runs, and the checks import, no file whose only use is the tests that the
-  draft does not list as a check or under `support`, other than a file that the lock leaves
-  free.
-- `support` has no file of a test tool that the lock leaves free, unless the newest lock
-  holds it.
 - No check or command changes the setup of the tests.
 - No test has a skip, xfail or only mark, nor the runtime's equivalent.
 - No check reaches a service on an outside host that the code under test calls.

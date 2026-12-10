@@ -396,7 +396,7 @@ const AC4_NEW = crit('ac-4', 'A customer gets a corrected reply with the new hou
 // answers2 adds a version 2 of the questions that a cancelled run wrote, with those answers;
 // questionsWithdrawn adds a withdrawal of the questions as version 2.
 function liftStore({ v1 = [AC1, AC4], v2 = [AC1, AC4_NEW], v2By = 'person', approved = 1,
-  locked = 1, unhashed = [], support = [], hashFrom = null, v3 = null, answers = null,
+  locked = 1, unhashed = [], hashFrom = null, v3 = null, answers = null,
   link = null, recorded = false, v3Linked = true, lock2 = false, answers2 = null,
   questionsWithdrawn = false, v3By = 'run', unlisted = [], linkAt = '2026-11-16T09:00:00Z',
   checks = [['ac-4', CHECK_PATH], ['ac-1', OTHER_PATH]] } = {}) {
@@ -449,8 +449,7 @@ function liftStore({ v1 = [AC1, AC4], v2 = [AC1, AC4_NEW], v2By = 'person', appr
   const lock = { criteria: { version: locked, ...(recorded ? { sha256: Object.fromEntries(
     of.map((one) => [one.id, chash(one)])) } : {}) },
     start_commit: '5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e',
-    commit: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678', checks: checks.map(entry),
-    support: support.map((one) => ({ path: one, sha256: sha(CHECK_TEXT) })) };
+    commit: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678', checks: checks.map(entry) };
   index.artifacts.push({ type: 'acceptance-lock', name: 'main', stage_id: 'st_6ns22c4pav',
     approved_version: null, newest_version: 1, changed_after_approval: false,
     versions: [{ id: 'av_lock1', number: 1, writer: { kind: 'run', run_id: 'run_7c3k1' },
@@ -601,14 +600,14 @@ test('the guard lifts the check of an unchanged criterion that a cause of the ru
   firstLine(caused.call(writeOf(caused.a), 'claude', { QORY_RUN_ID: 'run-2' }), LOCKED_START);
 });
 
-test('the guard keeps a path locked when another check or a support file is there', () => {
+test('the guard keeps a path locked when another check is there, and locks no helper', () => {
   // The check of ac-1 is at the path of the check of ac-4: its criterion did not change.
   const shared = liftCase({ checks: [['ac-4', CHECK_PATH], ['ac-1', CHECK_PATH]] });
   firstLine(shared.call(writeOf(shared.a)), LOCKED_START);
-  // A support file has no criterion: it stays locked, also at the path of a changed check.
-  const support = liftCase({ support: [HELPER_PATH, CHECK_PATH] });
-  firstLine(support.call(writeOf(support.helper)), LOCKED_START);
-  firstLine(support.call(writeOf(support.a)), LOCKED_START);
+  // A helper beside the checks is no locked file, for the writer and for another agent.
+  const helper = liftCase();
+  assert.equal(helper.call(writeOf(helper.helper)), null);
+  assert.equal(helper.call(writeOf(helper.helper, 'harness:implementer')), null);
 });
 
 test('the guard lifts nothing when the criteria cannot be read, or are not newer than the lock', () => {
@@ -1399,14 +1398,15 @@ test('the guard denies a write of the record by the writer', () => {
     'Leave .qory/build/ as it is');
 });
 
-test('the guard keeps a support file locked, as the lock type lists it with no criterion', () => {
+test('the guard locks the check alone of a stored lock that lists support files', () => {
+  // Catches: a lock that an earlier harness stored, with a `support` list, that the guard
+  // cannot read, so that it denies each write, or whose helper it still locks.
   const home = harnessHome();
   const script = path.join(home, 'hooks', 'tool-guard-claude.cjs');
   const store = server({ support: [{ path: HELPER_PATH, sha256: sha(CHECK_TEXT) }] });
   const lock = lockedFiles({ root: WORK, env: fakeQory(store), script, spawn: viaSh });
-  const support = lock.checks.find((entry) => entry.file.endsWith('helper.ts'));
-  assert.ok(support, JSON.stringify(lock));
-  assert.deepEqual(Object.keys(support), ['file']);
+  assert.deepEqual(lock.checks.map((entry) => path.relative(WORK, entry.file)), [CHECK_PATH],
+    JSON.stringify(lock));
 });
 
 // ---- A hard link to a locked file ---------------------------------------------------------------
@@ -1477,15 +1477,6 @@ test('the guard denies a write to a hard link of a locked file, also after the l
   }
   assert.equal(one.call(claude('Bash', { command: `echo x > ${outside}/one.txt` },
     'harness:implementer')), null);
-});
-
-test('the guard keeps a lifted check locked when a locked support file is the same file', () => {
-  const one = liftCase({ support: [HELPER_PATH] });
-  // The support file is a hard link of the check of the changed criterion.
-  fs.rmSync(one.helper);
-  fs.linkSync(one.a, one.helper);
-  firstLine(one.call(writeOf(one.helper)), 'Leave the locked file as it is');
-  firstLine(one.call(writeOf(one.a)), 'Leave the locked file as it is');
 });
 
 test('the guard denies a write when it cannot tell whether the path is a locked file', () => {

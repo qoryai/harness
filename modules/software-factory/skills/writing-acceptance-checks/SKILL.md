@@ -1,6 +1,6 @@
 ---
 name: writing-acceptance-checks
-description: Load before you write the acceptance checks of a build. Contains where each check goes, what a check tests, its command, its time, the run on the start commit and what counts as failing there, the checks that do not run when the checkout can have Build's commits, the support files, the marks that no check has, the draft of the acceptance lock, and the names of the files of test tools.
+description: Load before you write the acceptance checks of a build. Contains where each check goes, what a check tests, its command, its time, the run on the start commit and what counts as failing there, the checks that do not run when the checkout can have Build's commits, the helpers, the marks that no check has, and the draft of the acceptance lock.
 ---
 
 # Writing acceptance checks
@@ -141,33 +141,20 @@ none. Write each check as the sections above list it, and draft its entry with
 Build, the checkout can have Build's commits, so a run there would run code of the change
 before the lock exists; Verify runs the check first.
 
-## The support files
+## The helpers
 
-A support file is a file of the repository, other than a check, that the command runs or a
-check imports and whose only use is the tests: a helper, a fixture, a setup file, or a
-script that the command starts. List under `support` each one that you add, also in a
-folder cell, and each one of the start commit that no Files cell of the build plan names or
-holds: a folder cell covers every file in it. The lock keeps its SHA-256, so no later step
-can change it. Code under test is no support file: the build changes it.
+A helper is a file of the repository, other than a check, that the command runs or a check
+imports and whose only use is the tests: shared test code, a fixture, a setup file, or a
+script that the command starts. The lock holds only the files of the checks, so list no
+helper in the draft. Build's test review reads each later change to a helper against the
+locked checks, and the tamper review of Verify reads it too.
 
-Leave two kinds of file of the start commit out of `support`, because the build may change
-them, and Build's review and the tamper review of Verify read their change:
-
-- A file of a test tool: a config of the test runner, a dependency list such as
-  `package.json`, or a lockfile such as `pnpm-lock.yaml`, whether or not a Files cell names
-  it. "Names of test tool files" lists their names. A file of the same kind for another tool
-  is one too. A fixture that you add with such a name, such
-  as `tests/fixtures/app/package.json`, is a support file.
-- A file that a Files cell names or holds, such as `tests/mocks/orders.ts` when a Files cell
-  is `tests/mocks/orders.ts` or `tests/mocks/`.
-
-`lock` refuses a support file of either kind, unless the newest lock holds it. When lock
-names a file to add to support, add it. Verify runs each check a second time with each other
-file in the folder of a check or a support file put back as on its base commit: the lock's
-commit in the run's repository, and the start commit of a further repository. A file that
-the build adds or changes there, and that no Files cell names or holds as a folder, is a
-finding when it changes the result. The Files cells are those of the build-plan version that
-the lock records, so a file that a later plan names is put back too.
+Verify runs each check a second time with each other file in the folder of a check put back
+as on its base commit: the lock's commit in the run's repository, and the start commit of a
+further repository. A file that the build adds or changes there, and that no Files cell
+names or holds as a folder, is a finding when it changes the result. The Files cells are
+those of the build-plan version that the lock records, so a file that a later plan names is
+put back too.
 
 ## The draft of the lock
 
@@ -185,8 +172,7 @@ Write `acceptance-lock.json` at the top of the artifact folder, as JSON in this 
       "command": "npm test -- tests/corrected-reply.test.ts",
       "failed_with": 1
     }
-  ],
-  "support": [{"path": "tests/helpers/orders.ts"}]
+  ]
 }
 ```
 
@@ -200,7 +186,6 @@ Write `acceptance-lock.json` at the top of the artifact folder, as JSON in this 
   `failed_with` is the `exit` of the record of the last run of that check. A check that did
   not run, as "When the checkout can have Build's commits" lists, has `"not_run":
   "branch-commits"` and no `failed_with`.
-- `support`: each support file. Leave `support` out when there is none.
 - Write no `sha256`, no `criterion_sha256`, no `/criteria/sha256` and no `repository`: the
   lock fills each `sha256`, each `criterion_sha256` and `/criteria/sha256`.
 - Write no `build_plan` and no `step_manifest`: `lock` sets `build_plan` to `{"version":
@@ -219,9 +204,10 @@ the draft from the newest lock in `<folder>/acceptance-lock/main/v<N>/acceptance
 - Set `criteria.version`, `start_commit` and `commit` as the draft above lists them.
 - Copy the `checks` entry of each other criterion, with its `criterion`, `path`, `command`,
   and `failed_with` or `not_run`, as it is. Run none of these checks again: `lock` runs
-  each one whose command changed. Copy each
-  `support` entry that one of these checks still needs, with its `path`.
+  each one whose command changed.
 - Leave out the `checks` entry of each criterion on "Checks to drop:".
+- Leave out each top-level member that a line "Members to drop:" names: the newest lock has
+  it, and a lock no longer does.
 - For each criterion of "Checks to write:" whose check you do not keep, as the items after
   this one list, write the check as the sections above list it, and add its entry. You may
   rewrite a file that the newest lock lists as the check of these criteria alone, at its
@@ -260,25 +246,6 @@ about. A line that sets `/criteria/version` contains the version to write.
 
 ## Notes and review comments
 
-Apply each note and each line that starts with "Fix first:" that concerns the checks, except
-a request to list under `support` a file that "The support files" leaves out: `lock` refuses
-it. A "Fix first:" line of a cause whose check you keep needs no change of it, as "The draft
-in change mode" lists. A note that concerns only another output is no word on the checks.
-
-## Names of test tool files
-
-`lock` counts a file of the start commit whose name matches one of these names, in any folder,
-as a file of a test tool. A `*` stands for any text in the name.
-
-- Runner configs: `vitest.config.*`, `vitest.workspace.*`, `vite.config.*`, `jest.config.*`,
-  `playwright.config.*`, `playwright-ct.config.*`, `cypress.config.*`, `cypress.json`,
-  `.mocharc*`, `karma.conf.*`, `ava.config.*`, `jasmine.json`, `wdio.conf.*`, `pytest.ini`,
-  `tox.ini`, `setup.cfg`, `phpunit.xml`, `phpunit.xml.dist`, `.rspec`.
-- Dependency lists: `package.json`, `pyproject.toml`, `requirements*.txt`, `Pipfile`,
-  `setup.py`, `go.mod`, `Cargo.toml`, `Gemfile`, `*.gemspec`, `composer.json`, `pom.xml`,
-  `build.gradle`, `build.gradle.kts`, `settings.gradle`, `settings.gradle.kts`, `mix.exs`,
-  `deno.json`, `deno.jsonc`, `*.csproj`, `pubspec.yaml`.
-- Lockfiles: `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`,
-  `bun.lock`, `bun.lockb`, `deno.lock`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `go.sum`,
-  `Cargo.lock`, `Gemfile.lock`, `composer.lock`, `mix.lock`, `gradle.lockfile`,
-  `pubspec.lock`, `packages.lock.json`.
+Apply each note and each line that starts with "Fix first:" that concerns the checks. A
+"Fix first:" line of a cause whose check you keep needs no change of it, as "The draft in
+change mode" lists. A note that concerns only another output is no word on the checks.

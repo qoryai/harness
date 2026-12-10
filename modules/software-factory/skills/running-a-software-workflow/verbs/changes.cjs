@@ -4,7 +4,7 @@
 // criteriaTarget returns (lib/build.cjs), prints the ids and writes
 // .qory/build/changes.json in the working folder:
 //   { mode, lock, criteria, target, changed, added, removed, unchanged, caused, tests, leaves,
-//     paths, commands }
+//     paths, commands, drop }
 // mode is `changes` or `none` when a lock and a build plan count, else `full`, with `reason`
 // and no other member. lock is the number of the lock, criteria its criteria version and
 // target the version that the run compares it with. caused lists the criteria planned as
@@ -15,11 +15,14 @@
 // changes, also when no criterion changed. leaves lists the criteria of the lock
 // that the target does not plan as Tests, whose checks leave the draft. paths lists the
 // check files of the changed Tests criteria, each as the lock lists it, except a path that
-// another locked check or a support file has too. commands lists the criteria of each check of
+// another locked check has too. commands lists the criteria of each check of
 // the lock whose command or format is not that of the targeted row of its path in the newest
 // build plan, the command filled with the path (checkRow of lib/plan.cjs). Such a lock is
 // older than its plan, and the run locks again, also with no criterion that changed; mode
-// stays as the criteria give it. The workflows print it, and the check of a
+// stays as the criteria give it. drop lists the top-level members of the lock that the lock
+// schema does not have: a lock of an earlier form, whose step manifest lock --verify does not
+// compute again, so the run locks again without them, also with no criterion that changed.
+// The workflows print it, and the check of a
 // build plan in a session reads it; the tool guard reads none of it: `lock.writable` of the
 // type acceptance-lock decides the lift from the lock, the criteria and the causes of the run
 // (lib/rewrites.cjs).
@@ -41,6 +44,10 @@ module.exports = (lib) => {
 
   // pathOf returns the path of a listed file of the lock below the working folder.
   const pathOf = (file) => (file.folder ? `${file.folder}/${file.path}` : file.path);
+
+  // The top-level members that a lock has today.
+  const MEMBERS = lib.schema.load(path.join(__dirname, '..', 'schemas'), 'acceptance-lock')
+    .schema.properties;
 
   // criteriaText returns the text of the criteria version number in store, a folder that
   // qory artifact pull filled. A text with no criteria exits 3: criteriaDiff counts each id of
@@ -148,7 +155,7 @@ module.exports = (lib) => {
     const planned = new Set(live.filter((one) => one.check === 'Tests').map((one) => one.id));
     const locked = lock.data.checks.map((check) => check.criterion);
     const leaves = [...new Set(locked.filter((id) => !planned.has(id)))];
-    // A path that a check of another criterion or a support file has too is no path to lift:
+    // A path that a check of another criterion has too is no path to lift:
     // the file has tests of a criterion that did not change.
     const rewrite = new Set(diff.changed.filter((id) => planned.has(id)));
     const kept = new Set(lock.files.filter((file) => !lock.data.checks.includes(file.entry) ||
@@ -165,19 +172,21 @@ module.exports = (lib) => {
       return Boolean(got.command) && (got.command !== check.command ||
         got.row.format !== check.format);
     }).map((check) => check.criterion))];
+    const drop = Object.keys(lock.data).filter((key) => !Object.hasOwn(MEMBERS, key)).sort();
     const none = !diff.changed.length && !diff.added.length && !diff.removed.length &&
       !caused.length;
     const record = { mode: none ? 'none' : 'changes', lock: lock.number, criteria: was, target,
       changed: diff.changed, added: diff.added, removed: diff.removed,
-      unchanged: diff.unchanged, caused, tests, leaves, paths, commands };
+      unchanged: diff.unchanged, caused, tests, leaves, paths, commands, drop };
     const words = `acceptance-lock version ${lock.number}`;
-    const relock = commands.length ? [`Commands to lock again: ${commands.join(', ')}.`] : [];
-    if (none) return done(record, relock, `No criterion changed since ${words}.`);
-    const lines = [['Changed', diff.changed], ['Added', diff.added],
-      ['Removed', diff.removed], ['Causes of the run', caused], ['Checks to write', tests],
-      ['Checks to drop', leaves], ['Commands to lock again', commands]]
-      .filter(([, ids]) => ids.length).flatMap(([name, ids]) => [`${name}: ${ids.join(', ')}.`,
+    const relock = [['Commands to lock again', commands], ['Members to drop', drop]];
+    const listed = (rows) => rows.filter(([, ids]) => ids.length)
+      .flatMap(([name, ids]) => [`${name}: ${ids.join(', ')}.`,
         ...(name === 'Causes of the run' ? why : [])]);
+    if (none) return done(record, listed(relock), `No criterion changed since ${words}.`);
+    const lines = listed([['Changed', diff.changed], ['Added', diff.added],
+      ['Removed', diff.removed], ['Causes of the run', caused], ['Checks to write', tests],
+      ['Checks to drop', leaves], ...relock]);
     return done(record, lines, `Changes since ${words}: ${diff.changed.length} changed, ` +
       `${diff.added.length} added, ${diff.removed.length} removed.`);
   }

@@ -2452,6 +2452,33 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The acceptance lock holds only the files of the checks. The member `support` is gone: a
+  lock lists no helper, fixture, setup file or config of a test tool. Build's test review
+  and the tamper review of Verify read each change to such a file. The entries of this
+  section and of the two beside it that describe support files no longer apply.
+  - `lock` refuses a draft that has `support`, with "Remove the member "support" from
+    acceptance-lock.json." It no longer asks for a helper that an earlier writer left, and
+    no longer refuses a helper that a Files cell names or holds or that is a file of a test
+    tool. `test-tool-files.json` and the section "Names of test tool files" of
+    `writing-acceptance-checks` are gone.
+  - `lock`, `lock --verify`, `run locked`, the push check and the tool guard read the check
+    files alone. A changed helper stops none of them. `run locked` hashes the file of a
+    check just before that check; before, it also hashed the support files there.
+  - The step manifest lists only the check files as read-only, and the second run of Verify
+    puts back only the folders of the checks. A further repository that has helpers and no
+    check is no part of the put-back.
+  - A stored lock that still has `support` is locked again by the run itself. `changes`
+    prints "Members to drop: support.", also with "No criterion changed since", and writes
+    the names to `drop` of `changes.json`. `write-acceptance-checks` then locks a copy
+    without the member, as "Commands to lock again" lists, with no agent, no review and no
+    question, and ends with "No criterion changed. The run locked the checks again." Until
+    then, `lock --verify` refuses such a lock whose list has a file, with "Lock the checks
+    again: the step manifest differs from the lock."
+  - An edit of a helper after the check review needs no new review: the report of the
+    check review is named by the lock and the check files.
+  - The check reviewer no longer has a rule on files outside the lock, and the tamper
+    reviewer takes the entries of `checks` alone. The planner keeps the rule of the
+    narrowest folder, for the second run of Verify.
 - An agent never asks again about what a person answered or accepted. A point that
   conflicts with an answer is no longer a reason to ask.
 - Agents that ask or review never raise again what a member accepted: approved versions,
