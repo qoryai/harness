@@ -60,6 +60,10 @@ const BLOCKED_ANSWER = (text) => text.startsWith('The build cannot follow the an
 // The most milliseconds of the pull of the questions: the end hook counts it in its time
 // (verbs/end.cjs of core).
 const PULL_MS = 5000;
+// The most milliseconds of all pulls of the stored locks, the verification and the build
+// ledger in one end check: the end hook counts them in its time too. A pull with no time
+// left is a line of the end check, as any version that cannot be read.
+const READ_MS = 20000;
 
 module.exports = (lib) => {
   const { isObject } = lib;
@@ -419,7 +423,8 @@ module.exports = (lib) => {
   // can tell the session of a record.
   function end(io) {
     const home = homeOf(io.plugin);
-    const read = [...relocked(io), ...claims(io)];
+    const timed = { ...io, until: (io.now || Date.now)() + READ_MS };
+    const read = [...relocked(timed), ...claims(timed)];
     const faults = [...new Set(read.filter((one) => one.fault).map((one) => one.fault))]
       .map((line) => ({ line, point: null }));
     const unrecorded = [...changes(io.root, home), ...read.filter((one) => !one.fault)];

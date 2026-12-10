@@ -300,7 +300,7 @@ records its criterion as a cause of the run, so the writer may write the check a
    result of `run locked`, which `step end checks done` writes to the build ledger,
    whatever words the report has, and the end check asks for the record of each such
    criterion. The check stays locked as
-   it is: ask no one about it, and record it for
+   it is, with its entry unchanged: ask no one about it, and record it for
    the member before step 10, as "A change an agent made" of `running-a-software-workflow`
    lists for the kind `already_met`. A member who reads the record can answer "It isn't met
    yet"; the next round then gets the criterion as a cause of the run.

@@ -121,9 +121,10 @@ Give each such Bash call the timeout 3600000 ms, and run no other command in the
 - One green run is right: the check tests what its criterion asks, and the code of the start
   commit already does it. Read that code first. A check that would pass whatever the code
   does is wrong. Keep such a check with `"already_met": true` in its entry, in place of
-  `failed_with`, also in an entry of a locked check that you keep, and list the claim in
-  your report, as "The draft in change mode" lists its form. `lock` refuses a kept check
-  that passes while its entry has `failed_with`.
+  `failed_with`, and list the claim in your report, as "The draft in change mode" lists
+  its form. The entry of a locked check that you keep stays as it is, unless your input
+  has the line "Write the check of <ac-N> again: its locked check passed with the build
+  plan's new command.": then it takes `"already_met": true` too.
 - A failed test that passes when it runs alone makes the run green: make the check fail
   alone too.
 - A run whose check failed a test, with no skipped test, time-out or other fault, and no
