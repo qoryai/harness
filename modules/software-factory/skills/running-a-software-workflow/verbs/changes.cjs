@@ -8,8 +8,9 @@
 // mode is `changes` or `none` when a lock and a build plan count, else `full`, with `reason`
 // and no other member. lock is the number of the lock, criteria its criteria version and
 // target the version that the run compares it with. changed also has each criterion that the
-// two versions have alike and the newest build plan quotes with other words. caused lists the criteria planned as
-// Tests that a cause of the run names, as step begin of the step checks records them
+// two versions have alike and the newest build plan quotes with other words. caused lists the
+// criteria planned as Tests that a cause of the run names, as step begin of the step checks
+// records them
 // (lib/rewrites.cjs): an open finding, such as one of Verify, or a run_again point of a request
 // for changes. tests lists the changed and added criteria planned as Tests, which need a new
 // check, and those of caused, whose checks the writer writes again; with caused, mode is
