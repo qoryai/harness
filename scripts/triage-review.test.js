@@ -169,7 +169,10 @@ test('a feedback that breaks a rule of a point fails', () => {
     [(d) => { d.points[0].state = 'open'; }, /state/],
     [(d) => { d.points[0].reply = 'One. Two. Three. Four.'; },
       'Cut the reply of point p1 to 3 sentences.'],
-    [(d) => { d.points[0].item = 'ac-2'; }, 'Remove item from point p1.'],
+    // A fix has an item only with the output: the fix of a comment on the words of a criterion.
+    [(d) => { d.points[0].item = 'ac-2'; },
+      'Give point p1 the output acceptance-criteria and its item, or neither.'],
+    [(d) => { d.points[0].question = 'q1'; }, 'Remove question from point p1.'],
     [(d) => { delete d.points[1].output; }, 'Add the output of point p2: what it changes.'],
     [(d) => { d.points[1].item = 'scenario-1'; },
       'Set the item of point p2 to an id of acceptance-criteria, such as ac-2.'],

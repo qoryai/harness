@@ -100,7 +100,10 @@ checkout is the target also of a run whose input file has no `target`.
    one line "Fix first: <id>: <change>" per fix that Build has not built, each followed by
    the line "Words of <id>: <words>" with the person's words, and one JSON line
    per group of criterion changes that no version has. Keep `<k>`, the number of lines that
-   start with "Fix first:". With 2 or 3, end as "Failures" lists for the checks script.
+   start with "Fix first:". A fix of a comment or a reply that changes the words of a
+   criterion is one of them: `plan-the-build` of this run changes the words and records the
+   change, so this run writes no version and asks no member for it. With 2 or 3, end as
+   "Failures" lists for the checks script.
    With a line "Push version <N> again with --decision <id>", do "A version to push again"
    first. With a JSON line, do "Criterion changes" before step 10.
 10. Run `<skill folder>/checks.cjs feedback open` again. With a line "Not asked:", end as

@@ -1154,6 +1154,12 @@ const WORDS_FIX = { id: 'p1', source: COMMENT.id, quote: COMMENT.text, sort: 'fi
 const FED = 'Feedback changes: ac-2.\nFix first: p1: Write one row for each order line.\n';
 const NONE = 'No criterion changed since acceptance-lock version 1.\n';
 
+// withFeedback stores data as version 1 of feedback in the artifact folder of w.
+function withFeedback(w, data) {
+  version(w.artifacts, 'feedback', 1, 'feedback.json', JSON.stringify(data));
+  listVersion(path.join(w.artifacts, 'index.json'), 'feedback', 1, 'run-0');
+}
+
 // fed returns a work with a plan, a lock of criteria version 1 and a feedback with points.
 // questions, when given, are the newest questions, and steps the rows of the build ledger.
 function fed(points, { questions = null, steps = null, sources = [COMMENT] } = {}) {
@@ -1161,8 +1167,7 @@ function fed(points, { questions = null, steps = null, sources = [COMMENT] } = {
   withPlan(w);
   withLock(w);
   const index = path.join(w.artifacts, 'index.json');
-  version(w.artifacts, 'feedback', 1, 'feedback.json', JSON.stringify({ sources, points }));
-  listVersion(index, 'feedback', 1, 'run-0');
+  withFeedback(w, { sources, points });
   if (questions) {
     version(w.artifacts, 'questions', 1, 'questions.json', JSON.stringify({ questions }));
     listVersion(index, 'questions', 1, 'run-0');
@@ -1200,6 +1205,41 @@ test('changes lists the criterion whose words a comment asks to change, with its
   assert.equal(changesOf(moved), 'Changed: ac-2.\nChecks to write: ac-2.\nFeedback changes: ' +
     'ac-1.\nFix first: p1: Save a TSV file.\nChanges since acceptance-lock version 1: 1 ' +
     'changed, 0 added, 0 removed.\n');
+});
+
+test('a comment on a criterion: the push needs the record, and the record ends the point', () => {
+  // Catches: words of a comment that reach the criteria with no record for the member, and a
+  // planner that starts again for a comment that it already applied.
+  const { w, call, draft, push, record, approved } = rewording();
+  const all = () => {
+    withPlan(w);
+    withLock(w);
+    withFeedback(w, { sources: [COMMENT], points: [WORDS_FIX] });
+  };
+  all();
+  assert.equal(changesOf(w), FED + NONE);
+  // The planner changed the words in the copy. With no record, the limit refuses the push.
+  const refused = push('acceptance-criteria', draft);
+  assert.notEqual(refused.status, 0, refused.err);
+  assert.match(refused.err, /^Leave ac-2 as version 1 has it, or ask a question about each: /);
+  assert.equal(approved(), 'av_ac1');
+  // With the record of the run, the criteria are stored and served as approved, and `changes`
+  // lists the criterion as changed, and the comment no more.
+  record(rewordRecord(call, earlier()));
+  assert.equal(push('acceptance-criteria', draft).status, 0);
+  assert.equal(approved(), 'av_acceptance-criteria2');
+  pulled(w);
+  all();
+  assert.equal(changesOf(w), 'Changed: ac-2.\nChecks to write: ac-2.\nChanges since ' +
+    'acceptance-lock version 1: 1 changed, 0 added, 0 removed.\n');
+  // After the new lock, a later session ends at "No criterion changed": the point is still
+  // a fix for the developer, and starts no planner again.
+  fs.rmSync(path.join(w.artifacts, 'acceptance-lock'), { recursive: true });
+  pulled(w);
+  withPlan(w);
+  withLock(w, 2);
+  withFeedback(w, { sources: [COMMENT], points: [WORDS_FIX] });
+  assert.equal(changesOf(w), 'No criterion changed since acceptance-lock version 1.\n');
 });
 
 test('changes lists no criterion for a fix point that changes no words, or that has ended', () => {
@@ -1258,6 +1298,73 @@ test('changes lists no criterion for a fix point that changes no words, or that 
     assert.equal(changesOf(fed([WORDS_FIX], { questions: [question] })), FED + NONE,
       JSON.stringify(question));
   }
+});
+
+test('the skill gives a comment on the words of a criterion to the planner, and asks no ' +
+  'member', () => {
+  // Catches: a session that replays the earlier plan and starts no planner for the comment,
+  // a planner that rewords a criterion for any other "Fix first:" line, and a triage that
+  // still asks a member about words that tests check.
+  const flat = (text) => text.replace(/\s+/g, ' ').trim();
+  const says = (text, part) => assert.ok(text.includes(part), `${part}\n${text}`);
+  const text = skill('workflow-plan-the-build');
+  const order = flat(section(text, 'The order of the run'));
+  const head = order.slice(0, order.indexOf(' 2. Run `step begin`'));
+  says(head, 'Then run `<skill folder>/checks.cjs fixes` once, as "Points to fix first" of ' +
+    '`running-a-workflow` lists: give each line that starts with "Fix first:", quoted, to the ' +
+    'planner and the plan reviewer at each start, ahead of the notes.');
+  assert.ok(head.indexOf('checks.cjs fixes') < head.indexOf('checks.cjs resume'), head);
+  says(head, 'With a line "Feedback changes:", also do "A person\'s comment on a criterion" ' +
+    'in steps 2 to 4.');
+  const comment = flat(section(text, 'A person\'s comment on a criterion'));
+  says(comment, 'No member is asked first: the planner changes the words, and the run records ' +
+    'the change.');
+  says(comment, 'In step 2, give `step begin` one more file: the `feedback.json` of the ' +
+    'newest `feedback`');
+  says(comment, 'In step 4, give the planner the line, the "Fix first:" lines under it and ' +
+    'the path of that `feedback.json`');
+  says(comment, 'When the planner changed no criterion and reports no "Blocked:" line, the ' +
+    'criterion already says what the person asks: go on to step 5.');
+  says(comment, 'A "Blocked:" line of the planner that starts with `needs a change to ' +
+    'criterion` ends the run as "Failures" lists');
+  says(flat(section(text, 'A criterion that the planner rewords')), 'When a criterion blocks ' +
+    'the plan as a member approved it, or a line "Feedback changes:" lists it, the planner ' +
+    'changes its words in the copy of `acceptance-criteria.json`');
+  const planner = flat(agent('build-planner'));
+  says(planner, 'For each criterion on the line whose check is `Tests`, change its `text` in ' +
+    '`acceptance-criteria.json` at the top of the artifact folder to say what the person asks');
+  says(planner, 'No other "Fix first:" line changes the words of a criterion, whatever it ' +
+    'names.');
+  says(planner, 'When the build cannot meet the words that the person asks for, report ' +
+    '`Blocked: needs a change to criterion <ac-N>: <the change>`.');
+  const sorting = flat(skill('sorting-feedback'));
+  says(sorting, '2. `fix`, for a point that only changes the words of a criterion whose ' +
+    '`check` is `Tests`, when the `id` of its source starts with `cm_`. `output` is ' +
+    '`acceptance-criteria`, and `item` is the id of that criterion, such as `ac-2`. Ask no ' +
+    'question for it');
+  says(sorting, 'It adds or removes a criterion, changes a criterion whose `check` starts ' +
+    'with `Demo: `, or is a request for other evidence, and the `id` of its source starts ' +
+    'with `cm_`.');
+  says(sorting, '**A criterion change in a comment or a reply.** Only for a point that adds ' +
+    'or removes a criterion, changes a criterion that a demo checks, or asks for other ' +
+    'evidence');
+  says(flat(skill('workflow-triage-review')), '`plan-the-build` of this run changes the ' +
+    'words and records the change, so this run writes no version and asks no member for it.');
+  says(flat(section(skill('running-a-software-workflow'), 'Change mode')), 'A line "Feedback ' +
+    'changes: ac-2." before it lists the criteria whose words a person asks to change in a ' +
+    'comment or a reply');
+  // The ledger: a done plan replays for the same files, and runs as a new pass with the
+  // feedback as one more file, and replays again for the same feedback.
+  const w = planned();
+  fs.copyFileSync(path.join(w.store, 'index.json'), path.join(w.artifacts, 'index.json'));
+  const call = session(w);
+  assert.equal(call('resume').status, 0);
+  const feedback = path.join(fresh('feedback'), 'feedback.json');
+  fs.writeFileSync(feedback, JSON.stringify({ sources: [COMMENT], points: [WORDS_FIX] }));
+  const begin = (...more) => call('step', 'begin', 'plan', 'plan-the-build', '--inputs',
+    inputsOf(w), ...stepFiles(), ...more);
+  assert.match(begin().lines.at(-1), /^Replay plan from pass 1: /);
+  assert.match(begin(feedback).lines[0], /^Run plan as pass 2: start its agent/);
 });
 
 // answeredWith stores, as a member's answer does, the questions of w with the record first
@@ -1485,9 +1592,11 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
   const first = flat(section(text, 'The order of the run'));
   const head = first.slice(0, first.indexOf(' 2. Run `step begin`'));
   assert.ok(head.includes('`<skill folder>/checks.cjs changes` once'), head);
-  assert.ok(head.includes('With the line "No criterion changed since", do "No criterion ' +
-    'changed" and go no further in this list.'), head);
+  assert.ok(head.includes('With the line "No criterion changed since" and no line "Feedback ' +
+    'changes:", do "No criterion changed" and go no further in this list.'), head);
   const none = flat(section(text, 'No criterion changed'));
+  assert.ok(none.includes('When `changes` prints "No criterion changed since ' +
+    'acceptance-lock version <N>." and no line "Feedback changes:", run no `step begin`'), none);
   assert.ok(none.includes('run no `step begin`, start no agent, and push nothing. The build ' +
     'plan stays as it is, also when it is newer than the lock.'), none);
   assert.ok(none.includes('When the run is alone, run `<qory> run verdict passed`, and end ' +

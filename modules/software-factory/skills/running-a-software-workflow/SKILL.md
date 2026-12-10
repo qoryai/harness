@@ -517,7 +517,12 @@ version exists and the targeted rows of the newest version (Test files, command 
   newer than the lock stays as it is. A line before it, such as "Commands to lock again:
   ac-1, ac-2.", lists the criteria whose locked command or format is not that of the
   targeted row of the check's path, filled with the path: `write-acceptance-checks` then
-  locks again as its section "Commands to lock again" lists.
+  locks again as its section "Commands to lock again" lists. A line "Feedback changes:
+  ac-2." before it lists the criteria whose words a person asks to change in a comment or a
+  reply, with the line "Fix first: p<N>: <change>" of each such point of the feedback under
+  it: `plan-the-build` then starts its planner, as its section "A person's comment on a
+  criterion" lists, and `write-acceptance-checks` does nothing for the line. The line is
+  also printed after the lines of the next case.
 - "Changes since acceptance-lock version <N>: <a> changed, <b> added, <c> removed." The
   lines before it list the ids as "Changed: ac-2, ac-4.", "Added: ac-5.", "Removed: ac-3.",
   "Causes of the run: ac-1.", "Checks to write: ac-1, ac-2, ac-5.", "Checks to drop: ac-3."

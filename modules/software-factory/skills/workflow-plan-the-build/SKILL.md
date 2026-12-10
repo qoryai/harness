@@ -29,12 +29,16 @@ of a run whose input file has no `target`.
 
 ## The order of the run
 
-1. Pull, then run `<qory> work-item show`. Run the `find` of "Further repositories" of
+1. Pull, then run `<qory> work-item show`. Then run `<skill folder>/checks.cjs fixes` once,
+   as "Points to fix first" of `running-a-workflow` lists: give each line that starts with
+   "Fix first:", quoted, to the planner and the plan reviewer at each start, ahead of the
+   notes. Run the `find` of "Further repositories" of
    `running-a-software-workflow`. Then run `<skill folder>/checks.cjs resume` once, as "The
    build ledger" of that skill lists. Then do "The revert of a Fast track attempt". Then run
    `<skill folder>/checks.cjs changes` once, as "Change mode" of that skill lists. With the
-   line "No criterion changed since", do "No criterion changed" and go no further in this
-   list.
+   line "No criterion changed since" and no line "Feedback changes:", do "No criterion
+   changed" and go no further in this list. With a line "Feedback changes:", also do "A
+   person's comment on a criterion" in steps 2 to 4.
 2. Run `step begin` for the step `plan` of the workflow `plan-the-build`, as "The build
    ledger" lists. Its files are the `acceptance-criteria.json` of the target version,
    `<folder>/acceptance-criteria/main/v<T>/acceptance-criteria.json`, and, when the work
@@ -165,11 +169,37 @@ end the run as "Points" of `running-a-workflow` lists, with one `run_again` poin
 finding: the text of the point is its second line, without the indent, and its `fix` is its
 first line. With 2 or 3, end as "Failures" lists for the checks script.
 
+## A person's comment on a criterion
+
+A line "Feedback changes: ac-2." of `changes` lists each criterion whose words a person asks
+to change in a comment or a reply. No criteria version can link to such a note, so
+`triage-review` sorted it as a fix with that criterion as its `item`: each line "Fix first:
+p<N>: <change>" under the line is one such point. No member is asked first: the planner
+changes the words, and the run records the change.
+
+- In step 2, give `step begin` one more file: the `feedback.json` of the newest `feedback`,
+  `<folder>/feedback/main/v<N>/feedback.json`, with `<N>` its `newest_version` in
+  `index.json`. A done `plan` then replays only for the same feedback.
+- In step 3, give the code explorer the line too, and ask for its criteria as for those of
+  "Changed:". After "No criterion changed since", ask for its criteria only.
+- In step 4, give the planner the line, the "Fix first:" lines under it and the path of that
+  `feedback.json`, and tell it to change only the deliverables that list those criteria, as
+  in change mode. It changes the words of each criterion on the line as the person asks, and
+  lists each change under "Changed:". "A criterion that the planner rewords" then records
+  the change and pushes the criteria.
+- When the planner changed no criterion and reports no "Blocked:" line, the criterion
+  already says what the person asks: go on to step 5. `changes` prints the line no more once
+  the questions have the record of the change, or Build built the point.
+- A "Blocked:" line of the planner that starts with `needs a change to criterion` ends the
+  run as "Failures" lists: the build cannot meet the words that the person asks for, so a
+  member decides.
+
 ## A criterion that the planner rewords
 
-When a criterion blocks the plan as a member approved it, the planner changes its words in
-the copy of `acceptance-criteria.json`, and the run stores the change with its record. No
-member is asked first: the member sees the change where they approve the stage.
+When a criterion blocks the plan as a member approved it, or a line "Feedback changes:"
+lists it, the planner changes its words in the copy of `acceptance-criteria.json`, and the
+run stores the change with its record. No member is asked first: the member sees the change
+where they approve the stage.
 
 1. Run `<skill folder>/versions.cjs compare acceptance-criteria <T>
    <folder>/acceptance-criteria.json`. After the line "Same as acceptance-criteria version
@@ -207,11 +237,12 @@ lists it under "Changed:" when the newest lock locks the reworded criteria.
 
 ## No criterion changed
 
-When `changes` prints "No criterion changed since acceptance-lock version <N>.", run no
-`step begin`, start no agent, and push nothing. The build plan stays as it is, also when it
-is newer than the lock. When the run is alone, run `<qory> run verdict passed`, and end with
-"No criterion changed since acceptance-lock version <N>, so the run changed no plan and
-wrote no checks." Under a higher workflow, return that line as the report.
+When `changes` prints "No criterion changed since acceptance-lock version <N>." and no line
+"Feedback changes:", run no `step begin`, start no agent, and push nothing. The build plan
+stays as it is, also when it is newer than the lock. When the run is alone, run `<qory> run
+verdict passed`, and end with "No criterion changed since acceptance-lock version <N>, so
+the run changed no plan and wrote no checks." Under a higher workflow, return that line as
+the report.
 
 ## Failures
 
