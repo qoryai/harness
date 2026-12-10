@@ -314,7 +314,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `fix` "Pick Switch to Standard to build this change on the Standard track."
 
 - Build's stage in the `process.yaml` of `software-factory` lists the workflow
-  `triage-review` first, as the one entry of a loop of 1 round. The entry has
+  `triage-review` first, as the one entry of a loop of 3 rounds. The entry has
   `when: {feedback: new}`. Qory Apiary starts the session only on new feedback, which a
   member's note or a return by a run of Verify makes. With no new feedback it passes the
   loop over. Before, no run started `triage-review`.
@@ -773,10 +773,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `.reports/runs/`, and writes the exit of a red run as its `failed_with`; off the base it
   writes `"not_run": "branch-commits"` in its place. So the diff of the locks shows the new
   command and the run it rests on, and a relock with only new commands needs no writer. A
-  green run, and a run that did not happen, exit 1 with "Ask a member to write the change
-  in a request for changes.", as a relock that changes more than its commands, and the
-  second line has what the member writes: "In that request, change ac-3, so that its check
-  is written again: ...". With either, the lock writes
+  green run, and a run that did not happen, exit 1 with "Write the check of <ac-N> again:
+  its locked check … with the build plan's new command.", and the writer writes that check
+  again. With either, the lock writes
   nothing. For such a check alone, the compare with the newest lock, in the
   check of a kept criterion and of a relock, leaves out `failed_with` and `not_run`.
 - `run locked` runs each check with the command of its row, in the top folder of its
@@ -817,9 +816,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `{ command, result_file, format, exit, state }` per row, and no `command`.
 - Build's stage in the `process.yaml` of `software-factory` runs its workflows as sessions
   of one run (`shared_run: true`): `triage-review` on new feedback, then `plan-the-build`,
-  then `write-acceptance-checks`, each with the one condition `unless: {track: fast-track}`,
-  the first on its loop, then a loop of at most 3 rounds of
-  `implement-changes` and `review-changes`. Each of `plan-the-build` and
+  then `write-acceptance-checks`, each on its own loop of at most 3 rounds, then a loop of
+  at most 3 rounds of `implement-changes` and `review-changes`. Each loop but the first
+  has the one condition `unless: {track: fast-track}`. Each of `plan-the-build` and
   `write-acceptance-checks` ends `passed` and pushes
   nothing when no criterion changed since the newest acceptance lock. Build needs a
   `proposal`, a `spec` and `acceptance-criteria`, and reads `demo-scenarios` when they
@@ -1441,7 +1440,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   ledger and the build report, and the session ends with no point and starts no later step.
   When the session ran no `step end done`, the run has no commit, and the session ends with
   one `run_again` point, "The run stopped, because the checks still fail after 3 changes to
-  <the step>.", and `escalate`. A writer's line
+  <the step>.", and `changes-requested`, so the next round builds the step again. A
+  writer's line
   `Blocked: needs a change to the build plan: <the change>` ends the session with one
   `answer` point, and `checks.cjs report` accepts that line. A screen change with no demo
   and a criterion that the writer cannot meet end with a question, as their entries list.
@@ -1941,8 +1941,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   inputs file that qory writes. A workflow whose stack entry sets `judges: false` runs no
   `qory run verdict passed` at its end, and a later workflow of the stage judges the change;
   `running-a-workflow` states this in "The end". An end through "Points" still runs
-  `escalate`, and so does `checks.cjs end` with `points.json`, whatever `inputs.json`
-  contains. Every other workflow runs `passed`.
+  `escalate`, or `changes-requested` when the run goes round, and `checks.cjs end` with
+  `points.json` runs `escalate`, whatever `inputs.json` contains. Every other workflow runs `passed`.
 - The tool guard limits the main session of a reviewer of a change. When the `inputs.json`
   that qory writes at `$QORY_HARNESS_HOME` has the member `qory.review`, the session writes
   at one path, `qory.review.report`, with a `Write`, and no other file: not `points.json`, a
@@ -2016,8 +2016,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `checks.cjs lock <file>` and `checks.cjs lock --verify [--version <N>]`, the lock on the
   acceptance checks. `lock` writes the SHA-256 of each check and support file that the draft
   `acceptance-lock.json` lists into it, checks it, and pushes it. The push check of
-  `acceptance-lock` refuses a second lock for the same approval, however the lock is
-  pushed. `lock --verify` exits 1 when a listed file is missing, cannot be read, is a link,
+  `acceptance-lock` refuses a later lock for the same approval that changes the check of
+  an unchanged criterion with no cause of the run, however the lock is pushed. `lock --verify` exits 1 when a listed file is missing, cannot be read, is a link,
   is no regular file or has another SHA-256 than the lock that counts. In a run it pulls
   `index.json` and the lock first, and compares the stored lock with the SHA-256 in
   `index.json`, so a lock that an agent changed in the store before the call counts for
@@ -2189,16 +2189,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     without it. In the same version, the run pushes `sources.json`, every page and file it
     used with the reason for each, for the agent of the next stage. A later run edits a copy
     of the newest proposal, and pushes a version only when a file changed.
-  - `questions`: the run adds questions, withdraws open questions that no longer matter,
-    and reopens an answered question when what it reads contradicts the answer. It
-    keeps every question and never writes an answer. Each question is one sentence with
+  - `questions`: the run adds questions, and withdraws open questions that no longer
+    matter. When what it reads contradicts an answer, it adds a new question that follows
+    the answered one. It keeps every question and never writes an answer. Each question is one sentence with
     0 to 4 options, and any open question makes the work item wait for answers.
   - `review-comments`: the run adds one reply to each open review comment, with the
     outcome `changed`, `answered`, `asked` or `declined`, and closes the review comment.
     With `asked`, the reply has the id of the question the run added for a person.
 
-  The run writes its number, from `qory work-item show`, into each question it adds or
-  reopens and into each reply.
+  The run writes its number, from `qory work-item show`, into each question it adds and
+  into each reply.
 
   `modules/software-factory/testdata/` has an input file and a newest version of each of
   the three artifacts.
@@ -2452,6 +2452,57 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- An agent of Build that meets an answer or a criterion another way records the change as
+  a decided question, with the kind of the change in `decision.changed`. The member reads
+  it in the work item's decisions and can pick its second option, "Undo this change". The
+  end check stops a session whose agents list a change under "Changed:" that no record
+  has. Before, the agent stopped with a `Blocked:` line, and the run asked a member.
+- A blocked answer asks one new question that says what blocks it, and whose `follows`
+  lists the answered question. The run never reopens an answered question, and `check
+  questions` refuses a reopen. Before, the run reopened the question.
+- A criterion that the start commit already meets is recorded, not asked. The record has
+  the kind `already_met`, and its second option is "It isn't met yet", with a note on what
+  is missing.
+- The kinds of a record of a change come from a registry. `change-records.json` of `core`
+  has the kind `answer` and the fixed words of a record. A module lists its kinds in
+  `change-kinds.json`, and its checks pass them as `changeKinds`: `software-factory` adds
+  `criterion`, `check` and `already_met`. A kind named twice is refused.
+- `write-acceptance-checks` starts the records of the kinds `check` and `already_met`.
+  - `lock` notes each criterion that did not change and whose check a stored lock changed,
+    in `.reports/relocks/<run>/<session>.json`. The end check stops a session with such a
+    check and no record of the kind `check`. The check writer lists each such check under
+    "Changed:".
+  - A check that the writer keeps with `- <ac-N>: kept: the start commit already meets
+    <ac-N>: …` needs a record of the kind `already_met` once the step `checks` ended `done`,
+    which needs the clean review of the claim. The end check stops a session without it.
+    Before, the run went on with no word to the member.
+  - A record covers only a change of its kind: the end check compares `decision.changed`.
+  - A check kept for a cause, `- <ac-N>: kept: <why>`, needs no record.
+  - A member's pick of "It isn't met yet", or of "Undo this change" on the record of a
+    check, is sorted as a fix by `triage-review`. Until Build built that fix, `changes`
+    lists its criterion under "Causes of the run:" with the line "Fix first: p<N>:
+    <change>", so the writer writes the check again. A kind takes part with `rechecks:
+    true` in `change-kinds.json`.
+- `write-acceptance-checks` goes round, as the other workflows of Build do. Its ends that
+  are work of the agents end `changes-requested`: a lock with review findings left, when no
+  finding is marked `person`, and a locked check that still does not fail on the start
+  commit. A step `checks` that failed after the run stored a lock is a cause of the next
+  round: `changes` lists each check that the lock changed under "Causes of the run:", with
+  each `run_again` point of the verdict as a line "Fix first:", and the run locks the
+  checks again by itself. Before, these ends ran `escalate`, and a later run ended with "No
+  criterion changed".
+- When the push of the question about newer acceptance criteria fails, the `run_again`
+  point keeps the text of its answer point, "The acceptance criteria changed after their
+  approval." Before, it was "The question about the newer acceptance criteria was not
+  sent."
+- The check of a decision record takes an open question only when the run asked it or the
+  stored questions have it open. Its finding starts "Cite on "Question:" of <id> a question
+  this run asked, or one open before it." Before, a question that the run reopened counted
+  too. "What a push fails on" of `writing-questions` no longer lists when a reopen passes.
+- "Locked files" of `running-a-workflow` no longer has the example of the lock line "Then
+  lock that version", which no lock prints.
+- `docs/process.md` says that feedback is also a run's return of the work item to Build,
+  a Move back on an escalation included. Before, it named only a run of a later stage.
 - An agent never asks again about what a person answered or accepted. A point that
   conflicts with an answer is no longer a reason to ask.
 - Agents that ask or review never raise again what a member accepted: approved versions,
@@ -2502,7 +2553,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     finding or the point stays open for Build either way.
   - A locked check that does not fail on the start commit goes back to its writer. When
     the code of the start commit already does what the criterion asks, the writer keeps
-    the check with that claim, the check reviewer judges the claim, and the run goes on.
+    the check with that claim, the check reviewer judges the claim, and the run records
+    the criterion as already met and goes on.
   - `lock` needs the check review of each draft that changes a check, and of a draft that
     keeps the check of a cause. The path of the review report covers the session, the
     causes that name a criterion of the draft, and each `run locked` in which such a check
@@ -2933,7 +2985,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   path of the check. A kept check is compared with the newest lock without its command.
   A lock that differs from the newest lock only in its commands passes when it has the
   same criteria version and the same checks, and each command is the one the newest build
-  plan builds; any other change needs a criteria version that a member stores. Every check
+  plan builds; any other change needs a criteria version that a member stores, or a cause
+  of the run. Every check
   of a draft with `--inputs`, the one that `lock` runs, `check` and the end check, reads
   the build plan of `qory.start_artifacts` that `lock` writes the commands from. The
   reviewed hash of the draft leaves the commands out, as `lock` writes them. Before, the
@@ -3027,10 +3080,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   quote or a control character. The verb prints `Fix <file>: …`. Other verbs and the tool
   guard work as before. The rule is rule 21 of `simple-communication`, and
   `writing-proposals` has no section "Refused phrases".
-- The first line of a lock finding that no lock of the target can pass is "Ask a member to
-  write the change in a request for changes.", where it was "Ask a member to upload the
-  acceptance criteria they accept as a new version." The question of a locked check that
-  does not fail has the same wording in its first option. The first line for withdrawn
+- No lock finding asks a member to upload the acceptance criteria as a new version any
+  more: a locked check that the run must write again is work of the agents, and the run
+  locks again by itself. The first line for withdrawn
   acceptance criteria is "Ask a member to approve the criteria again, then lock the checks:
   the approval is withdrawn.", and the finding of a check of a build plan, verification or
   walkthrough is "Write <what> after a member approves the acceptance criteria again."
