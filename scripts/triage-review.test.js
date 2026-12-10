@@ -2190,6 +2190,31 @@ test('the undo of a reword is a criterion change on the criterion of its record'
   }
 });
 
+test('on the Fast track, the undo of a reword is a fix, and never outside', () => {
+  // Catches: a member's undo that the Fast track lists as not built. A record with an undo
+  // can exist there: Standard reworded ac-4, and the work item then switched to the Fast track.
+  const fast = trackHome('fast-track');
+  // The other points of the case are fixes there: the Fast track takes no criterion change.
+  const sorted = (sort) => {
+    const data = undoPoint(sort);
+    data.points = data.points.map((point, at) => (at === 2 && sort !== 'fix' ? point
+      : { id: point.id, source: point.source, quote: point.quote, sort: 'fix',
+        change: point.change, ...(point.reply === undefined ? {} : { reply: point.reply }) }));
+    return check(data, { notes: [GD1, AN1], types: undoTypes(), plugin: fast });
+  };
+  passes(sorted('fix'));
+  fails(sorted('outside'), 'Add a fix point for an_1.');
+  assert.ok(sorted('outside').lines.includes('  The member picked Undo this change in q3.'));
+  fails(sorted('criterion-change'), 'Add a fix point for an_1.');
+  // feedback open names no criterion to restore there, and on Standard it does.
+  const lines = (plugin) => run(store(undoTypes()), [GD1, AN1], ['feedback', 'open'], plugin)
+    .lines.filter((line) => line.startsWith('Restore of'));
+  assert.deepEqual(lines(fast), []);
+  assert.deepEqual(lines(trackHome('standard')), ['Restore of an_1: ac-4']);
+  assert.ok(flat(SORTING).includes('On the Fast track no such line comes, and the second ' +
+    'option gets the `fix`: it is never `outside`.'));
+});
+
 test('an undo that restores no words stays one fix point, as before', () => {
   const stays = (types, why) => {
     assert.deepEqual(restoreLine(types), [], why);

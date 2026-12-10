@@ -331,7 +331,8 @@ module.exports = (lib) => {
   // criteria, as members finds. The second option of a record of a change whose answer
   // restores the approved words of a criterion, as restoreOf of lib/amended.cjs reads it,
   // needs a criterion-change on that criterion in place of the fix; when the store cannot
-  // tell, as in a push, either of the two points passes.
+  // tell, as in a push, either of the two points passes. On the Fast track that pick needs
+  // the fix, as the second option of any record does.
   function picks(run, data, before, asks) {
     let fast;
     let all = null;
@@ -339,7 +340,11 @@ module.exports = (lib) => {
       const ask = asks.get(source.id);
       if (ask && !all) all = picksOf(run.context);
       let pick = ask && all.find((one) => one.title.test(ask.option));
-      const restore = pick && pick.any ? lib.restoreOf(run.context, ask.asked) : null;
+      // On the Fast track, which changes no criteria, the undo stays a fix: a person's
+      // decision is never outside, and make-a-small-change builds it.
+      const found = pick && pick.any ? lib.restoreOf(run.context, ask.asked) : null;
+      if (found && fast === undefined) fast = runTrack(run.context) === lib.TRACK_LISTS.track;
+      const restore = found && !fast ? found : null;
       if (restore && !restore.unknown) pick = { title: pick.title, sort: 'criterion-change' };
       if (!pick || (!pick.any &&
         (pick.add ? ask.item !== undefined : typeof ask.item !== 'string'))) continue;

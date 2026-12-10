@@ -53,10 +53,11 @@ module.exports = (lib) => {
   // answerLines returns the lines after the words of the source id of an answer: its question,
   // and the note beside the option as a JSON string, so that a note of many lines is one line.
   // For an answer that restores the approved words of a criterion, as restoreOf reads the
-  // question of questions, the line "Restore of <id>: <criterion>" follows.
-  function answerLines(context, id, answer, questions) {
+  // question of questions, the line "Restore of <id>: <criterion>" follows, unless fast is
+  // set: the fast track changes no criteria, and the undo is a fix there.
+  function answerLines(context, id, answer, questions, fast) {
     if (!answer) return [];
-    const restore = answer.option === undefined ? null
+    const restore = fast || answer.option === undefined ? null
       : restoreOf(context, questions.find((one) => one.id === answer.question));
     return [`Question of ${id}: ${answer.question}`,
       ...(answer.note === undefined ? [] : [`Note of ${id}: ${JSON.stringify(answer.note)}`]),
@@ -129,7 +130,7 @@ module.exports = (lib) => {
     return print(io, [
       ...sources.flatMap((source) => [JSON.stringify(source),
         `Words of ${source.id}: ${wordsOf(source.text)}`,
-        ...answerLines(context, source.id, answers.get(source.id), questions)]),
+        ...answerLines(context, source.id, answers.get(source.id), questions, fast)]),
       ...missing.map(({ point }) => `Not asked: ${point.id}, ${point.question}`),
       ...waiting.flatMap(({ point, question, words }) => (question === undefined
         ? [`Waiting for an answer: ${point.id}, ${point.question}`]
