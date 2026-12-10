@@ -33,7 +33,9 @@ module.exports = (lib) => {
   // core), with or without an item, is a fix: "Undo this change" undoes the change, and "It
   // isn't met yet" of a criterion already met builds what the note says is missing. picksOf
   // adds them from the kinds of the registry, so the second option of a kind that another
-  // module adds is a fix too.
+  // module adds is a fix too. One such pick is a change of a criterion instead: the undo of a
+  // run's change of the words of a criterion, which puts the approved words back (restoreOf
+  // of lib/amended.cjs), as picks reads it.
   const PICKS = [
     { title: /^Change AC-[1-9][0-9]*(?![0-9])/, sort: 'criterion-change' },
     { title: /^Make it met another way$/, sort: 'fix' },
@@ -189,13 +191,14 @@ module.exports = (lib) => {
   // pairs the sources in the order of `feedback open`: those of before, then those of open,
   // the sources of the notes; with no notes to read, those of data. Only an about of the
   // criteria has an item of the form ac-N. A source whose question is not found has none.
+  // asked is the question itself.
   function answered(run, data, before, open) {
     const questions = stored(run.context);
     const out = new Map();
     const order = open ? pairingOrder(before, open) : data.sources;
     for (const [source, { question, option, note }] of questionsOf(order, questions)) {
-      out.set(source, { id: question, item: questions.find((one) => one.id === question)
-        .about?.item, option, note });
+      const asked = questions.find((one) => one.id === question);
+      out.set(source, { id: question, item: asked.about?.item, option, note, asked });
     }
     return out;
   }
@@ -274,14 +277,19 @@ module.exports = (lib) => {
   // item after a pick of "Undo the screen change", which adds no criterion. On the fast track,
   // a criterion-change pick, in an answer to a question that Standard asked before a switch
   // back, needs an OUTSIDE_SORT point of the source in its place: the fast track changes no
-  // criteria, as members finds.
+  // criteria, as members finds. The second option of a record of a change whose answer
+  // restores the approved words of a criterion, as restoreOf of lib/amended.cjs reads it,
+  // needs a criterion-change on that criterion in place of the fix; when the store cannot
+  // tell, as in a push, either of the two points passes.
   function picks(run, data, before, asks) {
     let fast;
     let all = null;
     for (const source of data.sources.slice(before.sources.length)) {
       const ask = asks.get(source.id);
       if (ask && !all) all = picksOf(run.context);
-      const pick = ask && all.find((one) => one.title.test(ask.option));
+      let pick = ask && all.find((one) => one.title.test(ask.option));
+      const restore = pick && pick.any ? lib.restoreOf(run.context, ask.asked) : null;
+      if (restore && !restore.unknown) pick = { title: pick.title, sort: 'criterion-change' };
       if (!pick || (!pick.any &&
         (pick.add ? ask.item !== undefined : typeof ask.item !== 'string'))) continue;
       const fresh = data.points.slice(before.points.length)
@@ -300,6 +308,7 @@ module.exports = (lib) => {
       // needs returns whether point is the point of the pick: a fix, a change that adds a
       // criterion, or a change on the criterion of the question.
       const needs = (point) => {
+        if (restore && point.sort === 'criterion-change') return point.item === ask.item;
         if (point.sort !== pick.sort) return false;
         if (pick.sort === 'fix') return true;
         if (pick.add) return point.output === 'acceptance-criteria' && point.item === undefined;

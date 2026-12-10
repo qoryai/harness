@@ -12,9 +12,10 @@
 // source: the run changes nothing of such a group. wording is only in a group of the acceptance
 // criteria whose source is an answer in which the member picked the option to change the criterion
 // of the question, or to add a criterion: the wording of that criterion that the member approved
-// (wordingOf). adds is only in such a group whose question has no item, and whose picked option
-// has the title "Add AC-5: ...": the id of the new criterion, ac-5, which feedback amended gives
-// it (addsOf).
+// (wordingOf), or, for an answer that undoes a run's change of the words of a criterion, the
+// words that a member approved (restoreOf). adds is only in such a group whose question has no
+// item, and whose picked option has the title "Add AC-5: ...": the id of the new criterion,
+// ac-5, which feedback amended gives it (addsOf).
 'use strict';
 
 const fs = require('node:fs');
@@ -150,20 +151,62 @@ module.exports = (lib) => {
     return added ? added[1].toLowerCase() : undefined;
   }
 
-  // answerOf returns { about, wording, adds } for group when it is a group of the acceptance
-  // criteria whose source is an answer (an_) that questionsOf pairs with a question of
-  // questions, as the check of feedback pairs it, else null: about is the item of the
+  // restoreOf returns what the answer to question restores, when question is a record of a
+  // change of the words of a criterion that a member answered with its second option, the
+  // undo (undoes of lib/build.cjs): { item, number, value }, with item the criterion, number
+  // the criteria version of undoBase, which has the words that a member approved, and value
+  // the criterion as that version has it. It returns null when the answer restores no words,
+  // and the pick is then a fix, as before: the run of the record wrote no criteria version;
+  // the newest criteria that count have the criterion as that version has it, or not as a
+  // version of that run has it, so a later change stays; the criterion is not live in
+  // both; or an approval of a version of that run, or of a later one, is not older than the
+  // answer. It returns { unknown: true } when the store lacks a version that it compares, as
+  // a push store does.
+  function restoreOf(context, question) {
+    if (!lib.undoes(context, question)) return null;
+    const base = lib.undoBase(context, question);
+    if (!base) return base === null ? null : { unknown: true };
+    const id = question.about.item;
+    const versions = context.counts('acceptance-criteria');
+    const newest = Math.max(...versions.map((one) => one.number));
+    const rows = new Map();
+    for (const number of new Set([base.number, newest, ...base.own])) {
+      const file = lib.criteriaFile(context, number);
+      if (file === null) return { unknown: true };
+      rows.set(number, jsonParts(readFile(file, `acceptance-criteria version ${number}`),
+        `acceptance-criteria version ${number}`).items
+        .find((item) => item.id === id && !item.removed));
+    }
+    const was = rows.get(base.number);
+    const now = rows.get(newest);
+    if (!was || !now || isDeepStrictEqual(now.value, was.value) ||
+      !base.own.some((number) => rows.get(number) &&
+        isDeepStrictEqual(rows.get(number).value, now.value))) return null;
+    const approvals = versions.filter((one) => one.number >= Math.min(...base.own))
+      .flatMap((one) => (Array.isArray(one.approvals) ? one.approvals : []))
+      .map((one) => (isObject(one) ? lib.timeOf(one.at) : NaN));
+    if (approvals.some((time) => !(lib.timeOf(question.answer.at) > time))) return null;
+    return { item: id, number: base.number, value: was.value };
+  }
+
+  // answerOf returns { about, wording, adds, restore } for group when it is a group of the
+  // acceptance criteria whose source is an answer (an_) that questionsOf pairs with a question
+  // of questions, as the check of feedback pairs it, else null: about is the item of the
   // question's about, or null for an about with no item, as the check of feedback compares
-  // it, wording that of wordingOf, and adds that of addsOf. questionsOf pairs only a source of
-  // the kind answer.
-  function answerOf(group, data, questions) {
+  // it, wording that of wordingOf, and adds that of addsOf. restore is what restoreOf returns
+  // with a value, else null, and wording is then the text of that value. questionsOf pairs
+  // only a source of the kind answer.
+  function answerOf(context, group, data, questions) {
     if (group.output !== 'acceptance-criteria') return null;
     const paired = questionsOf(data.sources, questions).get(group.decision);
     if (!paired) return null;
     const question = questions.find((one) => one.id === paired.question);
     const item = isObject(question.about) ? question.about.item : undefined;
-    return { about: typeof item === 'string' ? item : null,
-      wording: wordingOf(question, paired), adds: addsOf(question, paired) };
+    const found = paired.option === undefined ? null : restoreOf(context, question);
+    const restore = found && !found.unknown ? found : null;
+    return { about: typeof item === 'string' ? item : null, restore,
+      wording: restore ? restore.value.text : wordingOf(question, paired),
+      adds: addsOf(question, paired) };
   }
 
   // rowOf returns the text and the check of a live criterion, or null.
@@ -244,7 +287,7 @@ module.exports = (lib) => {
     }
     const questions = newestQuestions(context);
     for (const one of groups.values()) {
-      const answer = answerOf(one, data, questions);
+      const answer = answerOf(context, one, data, questions);
       if (answer && answer.wording !== undefined) one.wording = answer.wording;
       if (answer && answer.adds !== undefined) one.adds = answer.adds;
       const waiting = waitingOn(one, data, questions);
@@ -368,7 +411,9 @@ module.exports = (lib) => {
   // order, but a stale Screen that it fixes, as kept lists. A removed criterion keeps its row
   // and adds only `removed`; a removed scenario keeps its heading. The group of an answer
   // changes only the criterion that its question is about, and none for an about with no
-  // item: a point on another criterion keeps it as it is.
+  // item: a point on another criterion keeps it as it is. The group of an answer that undoes
+  // a run's change of a criterion has that criterion as the version of restoreOf has it,
+  // every member: the words that a member approved, and no other change.
   // shortcut: such a point ends with the push of its group, and nothing changes its criterion;
   // the check of feedback sorts a new one as a question, so replace when a run shows one.
   // With fast, in a run on the fast track, no group is open, as criterionGroups returns them.
@@ -395,7 +440,7 @@ module.exports = (lib) => {
     }
     const read = output === 'acceptance-criteria' ? jsonParts : markdownParts;
     const before = read(rawVersion(context, output, number), `${output} version ${number}`);
-    const answer = answerOf(group, data, newestQuestions(context));
+    const answer = answerOf(context, group, data, newestQuestions(context));
     const known = new Set(before.items.map((item) => item.id));
     // The id that the answer adds is free in the newest version, or no draft can give it: the
     // session ends with a run_again point whose text is the line after the first. The check
@@ -472,6 +517,13 @@ module.exports = (lib) => {
           `${old.id}.`);
         return;
       }
+      if (answer && answer.restore && !isDeepStrictEqual(now.value, answer.restore.value)) {
+        findings.push(`Write ${old.id} in ${file} as version ${answer.restore.number} has it.` +
+          `
+The answer of ${decision} undoes the change of ${old.id}, and version ` +
+          `${answer.restore.number} has the words that a member approved.`);
+        return;
+      }
       if (now.removed && !old.removed) removedKept(findings, old, now, number);
     });
     const added = draft.items.slice(before.items.length);
@@ -546,5 +598,6 @@ module.exports = (lib) => {
       draft.gaps.every((gap, place) => gapOk(gap, place));
   }
 
-  return { aboutPoint, changeEnded, criterionGroups, amended, FEEDBACK_OUTPUTS: ORDER };
+  return { aboutPoint, changeEnded, criterionGroups, amended, restoreOf,
+    FEEDBACK_OUTPUTS: ORDER };
 };

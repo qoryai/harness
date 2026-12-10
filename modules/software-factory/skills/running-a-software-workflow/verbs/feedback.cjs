@@ -1,6 +1,8 @@
 // feedback open: prints each note of the work item that no version of feedback lists, as its
 // source in JSON, with the words of it that a text of the run may quote and, for an answer, the
 // question in the newest questions that has the whole answer and any note beside its option,
+// and, for an answer that undoes a run's change of the words of a criterion, that criterion
+// on a line "Restore of <id>: <criterion>" (restoreOf of lib/amended.cjs),
 // then each point whose question is not in the newest questions and each whose question waits
 // for an answer, and each open question that a group of criterion changes waits for, with the
 // point it is about and the words of that point. It exits 0 also when it prints a line. It
@@ -38,7 +40,8 @@ module.exports = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
   const { Context, FEEDBACK_OUTPUTS, NEWER_OPTIONS, aboutPoint, amended,
     artifactFolder, criteriaTarget, criterionGroups, isObject, Missing, lists, newestCriteria,
-    pairingOrder, parseJson, plainLine, plural, questionsOf, sourcesOf, standing, storedFeedback,
+    pairingOrder, parseJson, plainLine, plural, questionsOf, restoreOf, sourcesOf, standing,
+    storedFeedback,
     wordsOf, workItemNotes } = lib;
 
   // stored returns the list key of the newest version of type, in its file, or none.
@@ -50,10 +53,15 @@ module.exports = (lib) => {
 
   // answerLines returns the lines after the words of the source id of an answer: its question,
   // and the note beside the option as a JSON string, so that a note of many lines is one line.
-  function answerLines(id, answer) {
+  // For an answer that restores the approved words of a criterion, as restoreOf reads the
+  // question of questions, the line "Restore of <id>: <criterion>" follows.
+  function answerLines(context, id, answer, questions) {
     if (!answer) return [];
+    const restore = answer.option === undefined ? null
+      : restoreOf(context, questions.find((one) => one.id === answer.question));
     return [`Question of ${id}: ${answer.question}`,
-      ...(answer.note === undefined ? [] : [`Note of ${id}: ${JSON.stringify(answer.note)}`])];
+      ...(answer.note === undefined ? [] : [`Note of ${id}: ${JSON.stringify(answer.note)}`]),
+      ...(restore && !restore.unknown ? [`Restore of ${id}: ${restore.item}`] : [])];
   }
 
   // print writes lines uncut, then last, and returns 0: a line is an answer, not a failure.
@@ -122,7 +130,7 @@ module.exports = (lib) => {
     return print(io, [
       ...sources.flatMap((source) => [JSON.stringify(source),
         `Words of ${source.id}: ${wordsOf(source.text)}`,
-        ...answerLines(source.id, answers.get(source.id))]),
+        ...answerLines(context, source.id, answers.get(source.id), questions)]),
       ...missing.map(({ point }) => `Not asked: ${point.id}, ${point.question}`),
       ...waiting.flatMap(({ point, question, words }) => (question === undefined
         ? [`Waiting for an answer: ${point.id}, ${point.question}`]

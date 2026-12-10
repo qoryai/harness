@@ -44,7 +44,9 @@ checkout is the target also of a run whose input file has no `target`.
 2. Run `<skill folder>/checks.cjs feedback open`. It prints one JSON line per source that no
    run sorted, with one line "Words of <id>: <words>" after each. After the words of an
    answer, a line "Question of <id>: <question>" is the question that the answer is to, and a
-   line "Note of <id>: <note>" is a note that the member wrote beside the option. A
+   line "Note of <id>: <note>" is a note that the member wrote beside the option. A line
+   "Restore of <id>: <criterion>" is the criterion whose approved words the answer puts
+   back: the member undid a change that a run made to its words. A
    line "Not asked: <point>, <question>" is a question that an earlier run did not push. A
    line "Waiting for an answer: <point>, <question>" is a question with no answer. Its last
    line starts with "Open feedback:", and it exits with 0 also when it prints a line.
@@ -131,7 +133,9 @@ that output makes. A group has these members:
   the member picked the option to change the criterion of the question: the wording of that
   criterion that the member approved, the member's edit or else the option's `proposal`;
   for an option that adds a criterion, the part of the `proposal` before its first blank
-  line;
+  line. A group whose source is an answer that undoes a run's change of the words of a
+  criterion has it too: the words of that criterion in the version before the change, and
+  `feedback amended` takes the criterion only as that version has it;
 - `adds`: only for a group whose answer adds a criterion with an option titled
   "Add AC-5: ...": the id of the new criterion, such as `ac-5`, which `feedback amended`
   checks;

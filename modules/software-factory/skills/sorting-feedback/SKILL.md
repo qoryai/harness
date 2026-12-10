@@ -129,6 +129,11 @@ one at a gate:
   line "Note of <id>:" when it has one. For a change of the kind `already_met`, the point
   builds what the note says is missing from the criterion; for any other kind, it undoes the
   change that the first option states.
+- When a line "Restore of <id>: <criterion>" follows the source, the run changed the words
+  of that criterion, and the second option gets one `criterion-change` in place of the
+  `fix`, with the `output` `acceptance-criteria` and that criterion as its `item`. Its
+  `quote` is the title. The run puts back the words that a member approved, which it reads
+  from the version before the change. Ask no question for it.
 - The first option keeps the change and gets no point: list it under "Left out:" with "the
   member kept the change".
 

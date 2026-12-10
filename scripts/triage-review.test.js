@@ -2062,6 +2062,148 @@ test('the second option of a kind of a change that another module adds gets one 
   assert.ok(sortedAs('criterion-change').lines.includes('Add a fix point for an_1.'));
 });
 
+// ---- The undo of a run's change of the words of a criterion ---------------------------------
+
+const UNDO_TITLE = require(path.join(CORE, 'change-records.json')).undo.title;
+const AC4_RUN = '"text": "Each customer who got the reply with the old hours receives a ' +
+  'corrected reply by email."';
+const REWORDED = edit(CRITERIA, [AC4, AC4_RUN]);
+const LATER = '2026-11-25T12:00:00Z';
+// reword returns the record of the change of ac-4 that run 2 decided, with the members of
+// more: the undo option of core is its second option.
+const reword = (more = {}) => {
+  const what = 'AC-4 now says "by email", not "that lists the new hours".';
+  const why = 'The reply goes out by email only.';
+  return { id: 'q3', question: 'What changed for AC-4, "Each customer who got the reply"?',
+    about: { type: 'acceptance-criteria', name: 'main', item: 'ac-4' },
+    options: [{ title: what, explanation: why },
+      { ...require(path.join(CORE, 'change-records.json')).undo }],
+    state: 'decided', asked: { run: 2, at: AT },
+    decision: { option: what, reason: why, changed: 'criterion', run: 2, at: AT }, ...more };
+};
+const undone = (more = {}) => reword({ state: 'answered',
+  answer: { option: UNDO_TITLE, by: SAM, at: LATER }, ...more });
+const RUN_2 = { writer: { kind: 'run', run_id: 'run_2' } };
+const BY_SAM = { writer: { kind: 'person', name: 'Sam Example' } };
+const AN1 = note('an_1', 'answer', UNDO_TITLE, LATER);
+// undoPoint returns the feedback in which an_1 picks the undo, with p3 of sort on ac-4.
+const undoPoint = (sort) => ({ sources: [S1, sourceOf('an_1', 'answer', UNDO_TITLE, LATER)],
+  points: [P1, P2, { id: 'p3', source: 'an_1', quote: UNDO_TITLE, sort,
+    ...(sort === 'fix' ? {} : { output: 'acceptance-criteria', item: 'ac-4' }),
+    change: 'Put the approved words of the corrected reply back.',
+    reply: 'The run puts the approved words back.' }] });
+// undoTypes returns the types of a work item in which run 1 wrote criteria version 1, run 2
+// recorded its change of ac-4 in questions version 1 and wrote criteria version 2 with it,
+// and a member then picked the undo in questions version 2. criteria replaces the criteria
+// versions, record the record of questions version 1, and answer the question of version 2.
+const undoTypes = ({ criteria = [{ data: CRITERIA }, { data: REWORDED, ...RUN_2 }],
+  record = reword(), answer = undone(), feedback } = {}) => ({ 'acceptance-criteria': criteria,
+  questions: [{ data: { questions: [record] }, ...RUN_2 },
+    { data: { questions: [answer] }, ...BY_SAM }],
+  ...(feedback ? { feedback: [{ data: feedback }] } : {}) });
+const restoreLine = (types) => open(store(types), [GD1, AN1]).lines
+  .filter((line) => line.startsWith('Restore of'));
+const sortedUndo = (sort, types = undoTypes()) => check(undoPoint(sort),
+  { notes: [GD1, AN1], types });
+
+test('the undo of a reword is a criterion change on the criterion of its record', () => {
+  // The run of the record wrote version 2, which changed the words of ac-4: feedback open
+  // names the criterion, and the check takes a criterion-change on it, and no fix.
+  assert.deepEqual(restoreLine(undoTypes()), ['Restore of an_1: ac-4']);
+  passes(sortedUndo('criterion-change'));
+  fails(sortedUndo('fix'), 'Add a criterion-change point on ac-4 for an_1.');
+  assert.ok(sortedUndo('fix').lines.includes('  The member picked Undo this change in q3.'));
+  // On another criterion, the point is a question, as for any answer.
+  const other = undoPoint('criterion-change');
+  other.points[2].item = 'ac-3';
+  fails(check(other, { notes: [GD1, AN1], types: undoTypes() }),
+    'Set the sort of point p3 to question, about ac-3.');
+  // A push store has the file of the newest version of each type only, so it cannot tell:
+  // either point passes there.
+  for (const sort of ['criterion-change', 'fix']) {
+    passes(push(undoPoint(sort), { notes: [GD1, AN1], before: CASE,
+      types: { 'acceptance-criteria': [{}, { data: REWORDED, ...RUN_2 }],
+        questions: [{ ...RUN_2 }, { data: { questions: [undone()] }, ...BY_SAM }] } }));
+  }
+});
+
+test('an undo that restores no words stays one fix point, as before', () => {
+  const stays = (types, why) => {
+    assert.deepEqual(restoreLine(types), [], why);
+    passes(sortedUndo('fix', types));
+    assert.ok(sortedUndo('criterion-change', types).lines.includes('Add a fix point for an_1.'),
+      why);
+  };
+  // The run met the criterion another way, in code: it wrote no criteria version.
+  stays(undoTypes({ criteria: [{ data: CRITERIA }] }), 'no version of the run');
+  // A version of another run is none of the record's run.
+  stays(undoTypes({ criteria: [{ data: CRITERIA }, { data: REWORDED,
+    writer: { kind: 'run', run_id: 'run_9' } }] }), 'a version of another run');
+  // The version of the run left the words of the criterion as they were.
+  stays(undoTypes({ criteria: [{ data: CRITERIA }, { data: edit(CRITERIA, [AC2, AC2_NEW]),
+    ...RUN_2 }] }), 'another criterion changed');
+  // A record of the kind check or already_met, and of an answer, changes no criteria.
+  const kinds = require(path.join(SKILL, 'change-kinds.json'));
+  for (const changed of ['check', 'already_met']) {
+    const second = base.isObject(kinds.find((one) => one.kind === changed).second)
+      ? kinds.find((one) => one.kind === changed).second
+      : require(path.join(CORE, 'change-records.json')).undo;
+    const record = reword();
+    record.options[1] = { ...second };
+    record.decision.changed = changed;
+    const answer = { ...clone(record), state: 'answered',
+      answer: { option: second.title, by: SAM, at: LATER } };
+    const types = undoTypes({ record, answer });
+    assert.deepEqual(open(store(types), [GD1, note('an_1', 'answer', second.title, LATER)]).lines
+      .filter((line) => line.startsWith('Restore of')), [], changed);
+  }
+  // The first option keeps the change: no line, and no point of the pick.
+  const kept = undone();
+  kept.answer.option = kept.options[0].title;
+  assert.deepEqual(open(store(undoTypes({ answer: kept })),
+    [GD1, note('an_1', 'answer', kept.options[0].title, LATER)]).lines
+    .filter((line) => line.startsWith('Restore of')), []);
+  // A withdrawn record restores nothing.
+  stays(undoTypes({ answer: undone({ state: 'withdrawn' }) }), 'withdrawn');
+  // The newest criteria already have the approved words, or words that a later version gave
+  // them: a second undo, and a change after the reword, stay as they are.
+  stays(undoTypes({ criteria: [{ data: CRITERIA }, { data: REWORDED, ...RUN_2 },
+    { data: CRITERIA, decision: 'an_1', decision_at: LATER }] }), 'restored already');
+  stays(undoTypes({ criteria: [{ data: CRITERIA }, { data: REWORDED, ...RUN_2 },
+    { data: edit(CRITERIA, [AC4, AC4_NEW]), ...BY_SAM }] }), 'changed later');
+  // An approval of the reworded version that is not older than the answer keeps it.
+  const approvals = (at) => [{ by: SAM, automatic: false, stage_id: 'st_1', at }];
+  stays(undoTypes({ criteria: [{ data: CRITERIA }, { data: REWORDED, ...RUN_2,
+    approvals: approvals(LATER) }] }), 'approved at the answer');
+  assert.deepEqual(restoreLine(undoTypes({ criteria: [{ data: CRITERIA }, { data: REWORDED,
+    ...RUN_2, approvals: approvals(AT) }] })), ['Restore of an_1: ac-4']);
+});
+
+test('the group of an undo has the approved words, and feedback amended takes only them', () => {
+  const root = store(undoTypes({ feedback: undoPoint('criterion-change') }));
+  const group = groupOfAnswer(root);
+  assert.deepEqual([group.points.map((point) => [point.id, point.item]), group.wording],
+    [[['p3', 'ac-4']], JSON.parse(`{${AC4}}`).text]);
+  // The draft with the criterion as version 1 has it passes: here, the bytes of version 1.
+  passes(amendedFor(root, CRITERIA));
+  // Other words, a changed check and a removal are no undo.
+  const exact = 'Write ac-4 in acceptance-criteria.json as version 1 has it.';
+  fails(amendedFor(root, edit(CRITERIA, [AC4, AC4_NEW])), exact);
+  assert.ok(amendedFor(root, edit(CRITERIA, [AC4, AC4_NEW])).lines.includes('  The answer of ' +
+    'an_1 undoes the change of ac-4, and version 1 has the words that a member approved.'));
+  fails(amendedFor(root, edit(CRITERIA, [`${AC4}, "check": "Tests"`,
+    `${AC4}, "check": "Demo: Read the new hours"`])), exact);
+  fails(amendedFor(root, edit(CRITERIA, [`${AC4}, "check": "Tests"`,
+    `${AC4}, "check": "Tests", "removed": {"reason": "Undone."}`])), exact);
+  // The draft that keeps the run's words changes nothing, and another criterion stays.
+  fails(amendedFor(root, REWORDED), 'Change ac-4 in acceptance-criteria.json, or add --same p3.');
+  fails(amendedFor(root, edit(CRITERIA, [AC2, AC2_NEW])),
+    'Restore ac-2 in acceptance-criteria.json.');
+  // The version that links the answer ends the group.
+  pushed(root, CRITERIA, { decision: 'an_1', decision_at: LATER });
+  assert.equal(groupOfAnswer(root), undefined);
+});
+
 // pushed adds to root a version of the acceptance criteria with text, from a run, with the
 // members of more, and returns root.
 function pushed(root, text, more = {}) {
