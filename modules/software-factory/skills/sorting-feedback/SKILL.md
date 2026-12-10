@@ -65,7 +65,8 @@ about. Then pick the first sort that fits:
      note does not mention that part. Write two points: a `criterion-change` that removes the
      criterion, and this `question`.
    - It adds or removes a criterion, changes a criterion whose `check` starts with `Demo: `,
-     or is a request for other evidence, and the `id` of its source starts with `cm_`. No
+     changes a criterion whose change by a run a member undid with "Undo this change", or
+     is a request for other evidence, and the `id` of its source starts with `cm_`. No
      version can link to such a source, so a member's answer is the link.
    - It changes or removes a criterion, its source is an answer, and the question on the
      line "Question of <id>: <question>" is not about that criterion. An answer approves a

@@ -568,6 +568,13 @@ test('a comment that changes the words of a criterion that tests check is a fix 
     types: { 'acceptance-criteria': [{ data: JSON.stringify(removed) }] } });
   fails(gone, 'Set the sort of point p1 to question.');
   assert.ok(gone.lines.includes('  ac-4 is removed, so a member decides whether it comes back.'));
+  // A criterion whose change by a run a member undid: no record opens it again, so a member
+  // decides the next change of its words. A record that the member kept changes nothing.
+  const undid = check(fix(), { notes, types: undoTypes() });
+  fails(undid, 'Set the sort of point p1 to question.');
+  assert.ok(undid.lines.includes('  A member undid a change of the words of ac-4, so a member ' +
+    'decides the next one.'), undid.out);
+  passes(check(fix(), { notes, types: undoTypes({ answer: reword() }) }));
   // A criterion that the criteria lack, an item with no output, and a scenario.
   const unknown = check(fix({ item: 'ac-9' }), { notes });
   fails(unknown, 'Set the item of point p1 to a criterion that the criteria have.');

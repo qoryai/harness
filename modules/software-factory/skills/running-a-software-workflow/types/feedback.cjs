@@ -131,6 +131,9 @@ module.exports = (lib) => {
       .questions.filter(lib.isObject) : [];
   }
 
+  // The same reader, for a function with a value of its own named stored.
+  const newestQuestions = stored;
+
   // runTrack returns the track of the run of the check of context, as runTrack of
   // lib/start.cjs reads it: undefined when it is unknown.
   const runTrack = (context) =>
@@ -169,6 +172,14 @@ module.exports = (lib) => {
     } catch (error) {
       // The check of the criteria reports a store that lacks a version.
       if (!(error instanceof lib.Missing)) throw error;
+    }
+    // After a member undid a run's change of the words of the criterion, no record opens it
+    // again (recordedSince of lib/criteria-limit.cjs), so a member decides the next change.
+    if (newestQuestions(run.context).some((one) => lib.undoes(run.context, one) &&
+      one.about.item === point.item)) {
+      run.find(`Set the sort of ${which} to question.\nA member undid a change of the words ` +
+        `of ${point.item}, so a member decides the next one.`);
+      return;
     }
     if (!stored) return;
     const criterion = lib.liveIn(stored.text).find((one) => one.id === point.item);
