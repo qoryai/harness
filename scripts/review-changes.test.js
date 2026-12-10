@@ -1232,6 +1232,122 @@ test('built records changes-requested with one point when the last session built
     'finding.', RECORDED]);
 });
 
+// ---- go-back: a change that only the plan makes --------------------------------------------
+
+const WENT_BACK = (w) => `run verdict changes-requested --points ${path.join(w.artifacts,
+  '.reports', 'go-back.json')}`;
+const CRITERION_STOP = 'Blocked: needs a change to criterion ac-2: the export has no "limit" ' +
+  'setting to read. More.';
+const ANSWER_STOP = 'Blocked: needs a change to the answer of q4: the mail service sends no ' +
+  'attachment.';
+const SCREEN_STOP = 'Blocked: needs a demo criterion for a screen change: src/pages/orders.html';
+const goBack = (made, ...more) => made.call('go-back', '--inputs', made.w.inputs, ...more);
+
+test('go-back records changes-requested with a go_back point for each criterion, answer and ' +
+  'screen file that stopped a step', () => {
+  // The session built one change, so built would go on: go-back reads the failed rows alone.
+  const made = builtWork([{ id: 'deliverable:d-1', state: 'done', base: 'a'.repeat(40) },
+    { id: 'deliverable:d-2', state: 'failed', report: `Change: none\n${CRITERION_STOP}` },
+    { id: 'fix:f1', state: 'failed', report: `${ANSWER_STOP}\n${SCREEN_STOP}\n${SCREEN_STOP}` }]);
+  // With no stored criteria and no stored questions, the points quote neither.
+  const bare = goBack(made);
+  assert.equal(bare.status, 1, bare.out + bare.err);
+  assert.deepEqual(bare.lines.slice(0, 2), ['An acceptance criterion cannot be met as ' +
+    'approved: the export has no \'limit\' setting to read.',
+  'The build cannot follow an answer of a member: the mail service sends no attachment.']);
+  const index = JSON.parse(read(made.w.artifacts, 'index.json'));
+  for (const type of ['acceptance-criteria', 'questions']) {
+    index.artifacts.push({ type, name: 'main', approved_version: null, newest_version: 1,
+      versions: [{ id: `av_${type}`,
+      number: 1, writer: { kind: 'run', run_id: 'run_0' }, at: T, files: [] }] });
+    fs.mkdirSync(path.join(made.w.artifacts, type, 'main', 'v1'), { recursive: true });
+  }
+  fs.writeFileSync(path.join(made.w.artifacts, 'index.json'), JSON.stringify(index));
+  fs.writeFileSync(path.join(made.w.artifacts, 'acceptance-criteria/main/v1',
+    'acceptance-criteria.json'), JSON.stringify({ summary: 'Two criteria cover the export.',
+    criteria: [{ id: 'ac-1', text: 'The export has a header row.', check: 'Tests' },
+      { id: 'ac-2', text: 'The export has at most the "limit" of rows. It warns.',
+        check: 'Tests' }] }));
+  fs.writeFileSync(path.join(made.w.artifacts, 'questions/main/v1', 'questions.json'),
+    JSON.stringify({ questions: [{ id: 'q4', state: 'answered', question: 'How is it sent?',
+      answer: { option: 'Send the export by mail' } }] }));
+  const before = logOf(made.w).length;
+  const result = goBack(made);
+  assert.equal(result.status, 1, result.out + result.err);
+  const points = JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json'));
+  assert.deepEqual(points, [
+    { text: 'AC-2, "The export has at most the \'limit\' of rows", cannot be met as approved: ' +
+      'the export has no \'limit\' setting to read.', action: 'go_back' },
+    { text: 'The build cannot follow the answer "Send the export by mail": the mail service ' +
+      'sends no attachment.', action: 'go_back' },
+    { text: 'The change alters a screen that the acceptance criteria plan no demo for: ' +
+      'src/pages/orders.html.', action: 'go_back' }]);
+  assert.deepEqual(result.lines, [...points.map((one) => one.text),
+    'Start no reviewer: the run recorded changes-requested with those points.']);
+  assert.deepEqual(logOf(made.w).slice(before), [WENT_BACK(made.w)]);
+  // The session of the review records no other verdict after it: built is not reached, and a
+  // step that only fails stays a point run_again of built.
+  const first = builtWork([{ id: 'deliverable:d-1', state: 'failed', report: CRITERION_STOP }]);
+  assert.equal(goBack(first).status, 1);
+  assert.equal(JSON.parse(read(first.w.artifacts, '.reports', 'go-back.json')).length, 1);
+});
+
+test('go-back goes on with no such line, and reads only the failed rows that built reads', () => {
+  const on = ['Go on: the last implement-changes session of this run reported no change that ' +
+    'the plan must make.'];
+  const ran = (rows, session = '4') => goBack(builtWork(rows, session));
+  const stop = { id: 'deliverable:d-2', state: 'failed', report: CRITERION_STOP };
+  for (const rows of [[], [{ id: 'fix:f1', state: 'failed', report: 'Cause: a test fails.' }],
+    // A later row ended the step done; the row plan is the planner's, which asks a member; a
+    // done row with the line is a report from before a later start.
+    [stop, { ...stop, state: 'done', report: 'Change: done', pass: 2 }],
+    [{ ...stop, id: 'plan' }], [{ ...stop, state: 'done' }],
+    // A row of this session or a later one, of another run or of another workflow.
+    [{ ...stop, session: 4 }], [{ ...stop, run: 'run-other' }],
+    [{ ...stop, workflow: 'plan-the-build' }], [{ ...stop, session: undefined }]]) {
+    const result = ran(rows);
+    assert.deepEqual([result.status, result.lines], [0, on], JSON.stringify(rows));
+  }
+  // Session 3 is the last one below the review: its line counts, and that of session 1 not.
+  assert.equal(ran([stop, { id: 'fix:f1', state: 'done', session: 3 }]).status, 0);
+  assert.equal(ran([{ id: 'fix:f1', state: 'done' }, { ...stop, session: 3 }]).status, 1);
+});
+
+test('go-back --screens records one go_back point for the screen files of the change', () => {
+  const made = builtWork([{ id: 'deliverable:d-1', state: 'failed', report: CRITERION_STOP }]);
+  const list = path.join(made.w.artifacts, '.notes', 'screen-files.txt');
+  fs.mkdirSync(path.dirname(list), { recursive: true });
+  const line = (name) => `needs a demo criterion for a screen change: src/pages/${name}.html`;
+  fs.writeFileSync(list, `${['a', 'b', 'a', 'c', 'd', 'e'].map(line).join('\n')}\n` +
+    'no screen rule matches: src/jobs/export.cjs\n');
+  const result = goBack(made, '--screens', list);
+  assert.equal(result.status, 1, result.out + result.err);
+  // The rows of the ledger do not count with --screens: step 3 read them before.
+  assert.deepEqual(JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json')), [{ text:
+    'The change alters a screen that the acceptance criteria plan no demo for: ' +
+    'src/pages/a.html, src/pages/b.html, src/pages/c.html, and 2 more.', action: 'go_back' }]);
+  assert.equal(result.lines.at(-1), 'Start no reviewer: the run recorded changes-requested ' +
+    'with that point.');
+  fs.writeFileSync(list, 'no screen rule matches: src/jobs/export.cjs\n');
+  assert.deepEqual(goBack(made, '--screens', list).lines,
+    ['Go on: no screen file of the change needs a demo criterion.']);
+});
+
+test('go-back exits 3 for a ledger or a file of screens that it cannot read, and 2 for wrong ' +
+  'arguments', () => {
+  const made = builtWork([{ id: 'deliverable:d-1', state: 'failed', report: CRITERION_STOP }]);
+  const missing = goBack(made, '--screens', path.join(made.w.artifacts, '.notes', 'none.txt'));
+  assert.equal(missing.status, 3, missing.out);
+  fs.writeFileSync(path.join(made.w.artifacts, '.reports/build-ledger.json'), '{');
+  assert.equal(goBack(made).status, 3);
+  assert.deepEqual(logOf(made.w), []);
+  assert.equal(made.call('go-back').status, 2);
+  assert.equal(made.call('go-back', '--inputs', made.w.inputs, '--screens').status, 2);
+  assert.match(made.call('go-back', '--inputs').err, /^Give go-back --inputs <path of inputs\.json>, and --screens <file> for the list of screens\.\n/);
+  const none = sessionWith(made.w, null);
+  assert.equal(none('go-back', '--inputs', made.w.inputs).status, 3);
+});
+
 test('built takes the rows of the highest session below the review, of this run only', () => {
   const failed = { id: 'fix:f1', state: 'failed', report: 'Change: none' };
   const done = { id: 'deliverable:d-1', state: 'done' };

@@ -10,10 +10,14 @@ const { agentNames } = require('../lib/plugin.cjs');
 // The form of a point, as contracts/harness/v1/verdict.schema.json of qory defines it: qory
 // checks points.json against that schema before it sends the verdict. This check also runs
 // before that command, and adds the rules of the text and the open question, which the schema
-// cannot check. fix, the step for the person, is optional on a point run_again only.
+// cannot check. fix, the step for the person, is optional on a point run_again or go_back
+// only. A point go_back comes only with changes-requested: the stage starts again at its first
+// workflow, so a list with a point answer, which goes with escalate, has none.
 const POINT_KEYS = ['text', 'action', 'question', 'fix'];
 
-const ACTIONS = ['answer', 'run_again'];
+const ACTIONS = ['answer', 'run_again', 'go_back'];
+// The actions of a point with no question, which may have a fix.
+const ROUND_ACTIONS = ['run_again', 'go_back'];
 
 const POINT_TEXT = 500;
 
@@ -150,7 +154,8 @@ function pointCheck(run, point, place, open, agents, rules = pointRules()) {
   // has the id of an open question of the draft questions.json, and a run_again point none.
   run.did('actions');
   if (!ACTIONS.includes(action)) {
-    run.find(`Set the action of ${which} to answer or run_again.\nThe action of ${which} is ` +
+    run.find(`Set the action of ${which} to answer, run_again or go_back.\nThe action of ` +
+      `${which} is ` +
       `${valueText(action)}.`);
   }
   if (action === 'answer') {
@@ -164,12 +169,13 @@ function pointCheck(run, point, place, open, agents, rules = pointRules()) {
       run.find(`Set the question of ${which} to the id of an open question in ` +
         `questions.json.\n${quote(question)} is none.`);
     }
-  } else if (action === 'run_again' && question !== undefined) {
-    run.find(`Remove question from ${which}: a point with the action run_again has none.`);
+  } else if (ROUND_ACTIONS.includes(action) && question !== undefined) {
+    run.find(`Remove question from ${which}: a point with the action ${action} has none.`);
   }
   if (point.fix === undefined) return;
-  if (action !== 'run_again') {
-    run.find(`Remove fix from ${which}: only a point with the action run_again has one.`);
+  if (!ROUND_ACTIONS.includes(action)) {
+    run.find(`Remove fix from ${which}: only a point with the action run_again or go_back ` +
+      'has one.');
     return;
   }
   pointText(run, point.fix, { subject: `the fix of ${which}`, file: 'points.json',
@@ -203,6 +209,12 @@ function pointsCheck(run, files) {
   const registry = registryOf(run.context.plugin);
   const rules = pointRules(registry);
   list.forEach((point, place) => pointCheck(run, point, place + 1, open, agents, rules));
+  // qory refuses a point go_back with escalate, the verdict of a list with a point answer.
+  const has = (action) => list.some((point) => isObject(point) && point.action === action);
+  if (has('answer') && has('go_back')) {
+    run.find('Write each go_back point as run_again, or remove the answer points.\nA list ' +
+      'with an answer point ends with escalate, which takes no go_back point.');
+  }
   for (const rule of registry.points || []) rule(run, list, run.context);
 }
 

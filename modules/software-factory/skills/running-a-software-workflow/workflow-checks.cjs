@@ -51,7 +51,9 @@
 // and the debugger (verbs/command.cjs).
 //
 // With the verb built, a review session of Build checks whether the last implement-changes
-// session of the run built nothing, and then records changes-requested with one point.
+// session of the run built nothing, and then records changes-requested with one point. With
+// the verb go-back, it checks whether that session, or a screen file of the change, needs a
+// change that only the plan makes, and then records changes-requested with go_back points.
 'use strict';
 
 const fs = require('node:fs');

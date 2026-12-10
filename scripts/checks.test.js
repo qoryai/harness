@@ -5366,7 +5366,7 @@ test('points: a list of an answer point and a run_again point passes', () => {
 test('points: a run_again point may have a fix, by the rules of a text', () => {
   const FIX = 'Accept the newest submission, or close this work item.';
   passes(checkPoints([{ ...AGAIN, fix: FIX }]));
-  fails(checkPoints([{ ...ANSWER, fix: FIX }]), /^Remove fix from point 1: only a point with the action run_again has one\.$/);
+  fails(checkPoints([{ ...ANSWER, fix: FIX }]), /^Remove fix from point 1: only a point with the action run_again or go_back has one\.$/);
   fails(checkPoints([{ ...AGAIN, fix: `${'a'.repeat(500)}.` }]), /^Write the fix of point 1 as text of 1 to 500 characters\. The fix of point 1 has 501 characters\.$/);
   fails(checkPoints([{ ...AGAIN, fix: 'Run it again. Then close it.' }]), /^Write the fix of point 1 as one sentence with the step for the person\. The text has 2 sentences\.$/);
   fails(checkPoints([{ ...AGAIN, fix: 'Close the work item' }]), /^End the fix of point 1 with a full stop\.$/);
@@ -5410,8 +5410,8 @@ test('points: each text is plain text for a person, on one line', () => {
 });
 
 test('points: an answer point names an open question, and a run_again point none', () => {
-  fails(checkPoints([{ ...ANSWER, action: 'ask' }]), /^Set the action of point 1 to answer or run_again\. The action of point 1 is "ask"\.$/);
-  fails(checkPoints([{ text: ANSWER.text }]), /^Set the action of point 1 to answer or run_again\. The action of point 1 is missing\.$/);
+  fails(checkPoints([{ ...ANSWER, action: 'ask' }]), /^Set the action of point 1 to answer, run_again or go_back\. The action of point 1 is "ask"\.$/);
+  fails(checkPoints([{ text: ANSWER.text }]), /^Set the action of point 1 to answer, run_again or go_back\. The action of point 1 is missing\.$/);
   const { question, ...noQuestion } = ANSWER;
   assert.equal(question, 'q3');
   fails(checkPoints([noQuestion]), /^Add question to point 1: a point with the action answer has the id of an open question\.$/);
@@ -5423,12 +5423,18 @@ test('points: an answer point names an open question, and a run_again point none
       new RegExp(`^Set the question of point 1 to the id of an open question in questions\\.json\\. "${id}" is none\\.$`));
   }
   fails(checkPoints([{ ...AGAIN, question: 'q3' }]), /^Remove question from point 1: a point with the action run_again has none\.$/);
+  // A point go_back has a text, may have a fix and has no question, as a point run_again, and
+  // comes with no point answer: qory refuses it with escalate.
+  passes(checkPoints([{ ...AGAIN, action: 'go_back' }]));
+  passes(checkPoints([{ ...AGAIN, action: 'go_back', fix: 'Change the criterion.' }, AGAIN]));
+  fails(checkPoints([{ ...AGAIN, action: 'go_back', question: 'q3' }]), /^Remove question from point 1: a point with the action go_back has none\.$/);
+  fails(checkPoints([ANSWER, { ...AGAIN, action: 'go_back' }]), /^Write each go_back point as run_again, or remove the answer points\. A list with an answer point ends with escalate, which takes no go_back point\.$/);
 });
 
 test('points: a point states its action, and the words of each id beside it', () => {
   // A point with no action names the field and its fix first.
   exactly(checkPoints([{ text: ANSWER.text }]),
-    'Set the action of point 1 to answer or run_again.\n  The action of point 1 is missing.');
+    'Set the action of point 1 to answer, run_again or go_back.\n  The action of point 1 is missing.');
   // The point of a criterion that cannot be met, with its id and its text in quotes.
   passes(checkPoints([{ ...ANSWER, text: 'AC-3, "A member exports up to 50,000 rows to CSV", ' +
     'cannot be met as approved: the export service returns at most 10,000 rows.' }]));
@@ -12785,6 +12791,79 @@ test('fixes prints each point run_again of a verdict changes-requested, to fix f
     'Checked the newest verdict of the work item: changes-requested, so the round fixes 3 ' +
       'points first.',
   ]);
+});
+
+// returnWith runs fixes after a return: the work item is in SHAPE, inputs lists version 5 of
+// verdict, av_5, with from: return, the newest verdict is newest, and body, when it is not
+// undefined, is the verdict.json of that version in the artifact folder.
+function returnWith(body, newest, { stage = SHAPE, inputs } = {}) {
+  const entry = { type: 'verdict', required: false, version: { id: 'av_5', number: 5 },
+    from: 'return' };
+  const qory = showing({ run: { id: 'run-2', number: 2 }, stage: { id: SHAPE }, verdict: newest,
+    inputs: inputs || [{ type: 'spec', required: true }, entry] });
+  const root = pulled([['av_5', stage], ['av_6', SHAPE]]);
+  if (body !== undefined) version(root, 'verdict', 5, 'verdict.json', body);
+  const result = call({ cwd: tmp, env: qory.env, artifacts: [root], spawn: shSpawn(tmp) },
+    ['fixes']);
+  return { ...result, root: fs.realpathSync(root),
+    ran: fs.readFileSync(qory.args, 'utf8').split('\n').filter(Boolean) };
+}
+
+const WENT = { verdict: 'changes-requested', points: [
+  { text: 'The draft still breaks 2 format rules.', action: 'run_again' },
+  { text: 'AC-3, "Refunds show the reason", cannot be met as approved.', action: 'go_back' },
+] };
+
+test('fixes prints the points of the verdict that returned the work item, go_back first, ' +
+  'also after a later verdict passed', () => {
+  const lines = (result) => [
+    'Fix first: AC-3, "Refunds show the reason", cannot be met as approved.',
+    'Fix first: The draft still breaks 2 format rules.',
+    `Went back: ${path.join(result.root, 'verdict', 'main', 'v5', 'verdict.json')}`,
+    'Checked the verdict that returned the work item to the start of its stage, and its ' +
+      'newest verdict: the round fixes 2 points first.',
+  ];
+  // A session that sorts feedback first recorded passed: the points of the return stay.
+  const later = returnWith(WENT, { verdict: 'passed', version: { id: 'av_6', number: 6 } });
+  assert.equal(later.status, 0, later.out);
+  assert.deepEqual(later.lines, lines(later));
+  assert.deepEqual(later.ran, ['work-item show']);
+  // The newest verdict is the one of the return: each point is printed once.
+  const same = returnWith(WENT, { ...WENT, version: { id: 'av_5', number: 5 } });
+  assert.deepEqual(same.lines, lines(same));
+  // A later verdict changes-requested of the stage adds its points run_again.
+  const more = returnWith(WENT, { ...CHANGES, version: { id: 'av_6', number: 6 } });
+  assert.equal(more.lines.length, 4 + CHANGES.points.filter((one) => one.action === 'run_again').length);
+  assert.match(more.lines.at(-2), /^Went back: /);
+});
+
+test('fixes takes no return of another stage and no escalate verdict that a member moved back', () => {
+  const passed = { verdict: 'passed', version: { id: 'av_6', number: 6 } };
+  const none = ['Checked the newest verdict of the work item: passed, so no point comes first.'];
+  assert.deepEqual(returnWith(WENT, passed, { stage: EXPLORE }).lines, none);
+  assert.deepEqual(returnWith({ verdict: 'escalate', points: WENT.points.slice(0, 1) }, passed)
+    .lines, none);
+  assert.deepEqual(returnWith(WENT, passed, { inputs: [{ type: 'verdict', required: false,
+    version: { id: 'av_5', number: 5 }, from: 'move' }] }).lines, none);
+});
+
+test('fixes exits 3 when it cannot read the verdict that returned the work item', () => {
+  const passed = { verdict: 'passed', version: { id: 'av_6', number: 6 } };
+  // No file: fixes pulls the version, and the pull of the test writes none.
+  const missing = returnWith(undefined, passed);
+  assert.equal(missing.status, 3, missing.out);
+  assert.deepEqual(missing.ran, ['work-item show', 'artifact pull verdict --version 5']);
+  assert.match(missing.out, /The verdict that returned the work item cannot be read: version 5 of verdict has no verdict\.json that is JSON\./);
+  assert.doesNotMatch(missing.out, /Go on with no point/);
+  for (const body of ['[]', { verdict: 'changes-requested', points: 'none' }]) {
+    assert.equal(returnWith(body, passed).status, 3);
+  }
+  // A version that index.json does not list, and an entry with no version.
+  const entry = (version) => [{ type: 'verdict', required: false, version, from: 'return' }];
+  assert.equal(returnWith(WENT, passed, { inputs: entry({ id: 'av_9', number: 9 }) }).status, 3);
+  assert.equal(returnWith(WENT, passed, { inputs: entry(undefined) }).status, 3);
+  assert.equal(returnWith(WENT, passed, { inputs: [...entry({ id: 'av_5', number: 5 }),
+    ...entry({ id: 'av_6', number: 6 })] }).status, 3);
 });
 
 test('fixes cuts a point of more than 500 characters at 500, with ... at the end', () => {
