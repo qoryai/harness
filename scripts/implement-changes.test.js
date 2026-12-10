@@ -2292,7 +2292,7 @@ test('a writer\'s line on a screen file, a criterion or an answer ends the step 
   '2. Do no later step, and skip "The submission". Each step that ended done has its commit, ' +
     'which qory pushes after the session.',
   '3. Start no `questions-writer`, write no `points.json` and run no `<qory> run verdict`',
-  'End with "The build stopped at <id>, because the plan must change first."');
+  'End with "The build stopped at the step <id>, because the plan must change first."');
   contains(section(WORKFLOW, 'The submission'), 'in "A change to the build plan". A screen ' +
     'file outside the Files or on a writer\'s line, a criterion that a writer cannot meet or ' +
     'an answer it cannot follow,');

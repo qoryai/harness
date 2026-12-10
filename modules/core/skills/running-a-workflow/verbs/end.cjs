@@ -635,12 +635,14 @@ function end(io, folder) {
       reportResults = [{ line: [error.message, ...(error.more || [])].join('\n'),
         point: RECORDS_UNREAD }];
     }
-    // moduleEnd is the check at the end that a module of the stack adds, if any.
+    // moduleEnd is the check at the end that a module of the stack adds, if any. verdict
+    // returns the body of the verdict that this session recorded, or null, as body does.
     found = [...pointResults, ...endDrafts(root, io.home, types, { plugin: io.plugin,
       place: { workingFolder: path.resolve(io.cwd), inputs: io.inputs, env: io.env,
         phraseFiles: io.registry().phraseFiles }, verdict: body }),
     ...reportResults, ...outboxResults,
-    ...(moduleEnd ? moduleEnd({ ...io, root, failed: failures(counter, session) }) : [])];
+    ...(moduleEnd ? moduleEnd({ ...io, root, failed: failures(counter, session),
+      verdict: body }) : [])];
   }
   // A draft that the verdict must match gives the finding of a failed lookup already.
   if (unread && !found.some((one) => one.point === VERDICT_UNREAD)) found.push(unread);

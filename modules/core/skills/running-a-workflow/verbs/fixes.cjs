@@ -44,63 +44,80 @@ function returned(io, qory, item, stage) {
   if (!entries.length) return null;
   const stop = (reason) => new Missing('Run fixes again after a pull, and end as a failure ' +
     `when it prints this again.\nThe verdict that returned the work item ${reason}.`);
-  const { version } = entries.at(-1);
-  if (entries.length > 1 || !isObject(version) || typeof version.id !== 'string' ||
-      !Number.isInteger(version.number) || version.number < 1) {
-    throw stop('has no single version with an id and a number in inputs');
+  if (entries.some(({ version }) => !isObject(version) || typeof version.id !== 'string' ||
+      !Number.isInteger(version.number) || version.number < 1)) {
+    throw stop('has no version with an id and a number in inputs');
   }
   const folder = artifactFolder(io);
-  let listed;
+  let artifacts;
   try {
-    listed = JSON.parse(fs.readFileSync(path.join(folder, 'index.json'), 'utf8')).artifacts
-      .filter((one) => isObject(one) && one.type === 'verdict' && Array.isArray(one.versions))
-      .map((one) => ({ name: one.name === undefined ? 'main' : one.name,
-        found: one.versions.find((row) => isObject(row) && row.id === version.id) }))
-      .find((one) => one.found);
+    artifacts = JSON.parse(fs.readFileSync(path.join(folder, 'index.json'), 'utf8')).artifacts
+      .filter((one) => isObject(one) && one.type === 'verdict' && Array.isArray(one.versions));
   } catch {
     throw stop('cannot be looked up: index.json cannot be read');
   }
-  if (!listed || typeof listed.name !== 'string' || !NAME.test(listed.name)) {
-    throw stop('is no version of verdict in index.json');
-  }
-  if (typeof stage !== 'string' || !stage || listed.found.stage_id !== stage) return null;
-  const inStore = (store) => path.join(store, 'verdict', listed.name, `v${version.number}`,
-    'verdict.json');
-  let file = inStore(folder);
-  if (!fs.existsSync(file)) {
-    // The pull of the session fetched the newest verdict only, so fixes pulls this version,
-    // and reads it in the directory that the pull prints.
-    const pull = (io.spawn || childProcess.spawnSync)(qory,
-      ['artifact', 'pull', 'verdict', '--version', String(version.number)],
-      { env: io.env, encoding: 'utf8', timeout: PULL_MS });
-    const store = pull && !pull.error && pull.status === 0
-      ? (pull.stdout || '').trim().split('\n').at(-1).trim() : '';
-    if (!path.isAbsolute(store)) {
-      throw stop(`cannot be read: the pull of version ${version.number} of verdict failed`);
+  // inputs lists the newest return of each stage that the work item came back from, the
+  // newest first: at most one of this stage, the entry whose version has the stage of the
+  // work item, and one of each later stage. Two entries of one stage are a fault.
+  const all = entries.map(({ version }) => {
+    const listed = artifacts
+      .map((one) => ({ name: one.name === undefined ? 'main' : one.name,
+        found: one.versions.find((row) => isObject(row) && row.id === version.id) }))
+      .find((one) => one.found);
+    if (!listed || typeof listed.name !== 'string' || !NAME.test(listed.name)) {
+      throw stop('is no version of verdict in index.json');
     }
-    file = inStore(store);
+    return { version, listed };
+  });
+  const stages = all.map(({ listed }) => listed.found.stage_id);
+  if (new Set(stages).size !== stages.length) {
+    throw stop('is not the only one of its stage in inputs');
   }
-  let body;
-  try {
-    body = JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    throw stop(`cannot be read: version ${version.number} of verdict has no verdict.json ` +
-      'that is JSON');
-  }
-  if (!isObject(body) || typeof body.verdict !== 'string' ||
-      !(body.points === undefined || Array.isArray(body.points))) {
-    throw stop('is no object with a verdict and a list of points');
-  }
+  const own = all.find(({ listed }) => typeof stage === 'string' && stage &&
+    listed.found.stage_id === stage);
+  if (!own) return null;
+  // read returns { file, body } of the verdict of one entry.
+  const read = ({ version, listed }) => {
+    const inStore = (store) => path.join(store, 'verdict', listed.name, `v${version.number}`,
+      'verdict.json');
+    let file = inStore(folder);
+    if (!fs.existsSync(file)) {
+      // The pull of the session fetched the newest verdict only, so fixes pulls this version,
+      // and reads it in the directory that the pull prints.
+      const pull = (io.spawn || childProcess.spawnSync)(qory,
+        ['artifact', 'pull', 'verdict', '--version', String(version.number)],
+        { env: io.env, encoding: 'utf8', timeout: PULL_MS });
+      const store = pull && !pull.error && pull.status === 0
+        ? (pull.stdout || '').trim().split('\n').at(-1).trim() : '';
+      if (!path.isAbsolute(store)) {
+        throw stop(`cannot be read: the pull of version ${version.number} of verdict failed`);
+      }
+      file = inStore(store);
+    }
+    let body;
+    try {
+      body = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch {
+      throw stop(`cannot be read: version ${version.number} of verdict has no verdict.json ` +
+        'that is JSON');
+    }
+    if (!isObject(body) || typeof body.verdict !== 'string' ||
+        !(body.points === undefined || Array.isArray(body.points))) {
+      throw stop('is no object with a verdict and a list of points');
+    }
+    return { id: version.id, file, body };
+  };
+  const { id, file, body } = read(own);
   if (body.verdict !== 'changes-requested') return null;
-  return { id: version.id, file,
-    lines: RETURN_ACTIONS.flatMap((action) => linesOf(body.points, action)) };
+  return { id, file, lines: RETURN_ACTIONS.flatMap((action) => linesOf(body.points, action)) };
 }
 
 // fixes returns each point run_again of the work item's newest verdict when that verdict is
 // changes-requested and its version has the stage id of the work item, as a line, and the
 // last line; see the top of the script. After a return, the lines of the verdict that returned
-// the work item come first, as returned lists them, and the line WENT_BACK with the path of
-// its file comes after the last point.
+// the work item come first, as returned lists them, then the line WENT_BACK with the path of
+// its file, and after it the lines of the newest verdict: only the planning workflow of the
+// stage takes the lines above WENT_BACK.
 // io.spawn, when a caller sets it, replaces spawnSync. In a run, it reads the work item through
 // the cache of lib/lock-cache.cjs.
 function fixes(io) {
@@ -121,7 +138,7 @@ function fixes(io) {
   const back = returned(io, qory, item, stage);
   const sum = (lines, last) => {
     const count = back ? back.lines.length + lines.length : 0;
-    return { lines: back ? [...back.lines, ...lines, WENT_BACK + plainLine(back.file)] : lines,
+    return { lines: back ? [...back.lines, WENT_BACK + plainLine(back.file), ...lines] : lines,
       last: back
       ? 'Checked the verdict that returned the work item to the start of its stage, and its ' +
         `newest verdict: the round fixes ${plural(count, 'point')} first.` : last };

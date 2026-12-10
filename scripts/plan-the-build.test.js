@@ -2165,6 +2165,13 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
   assert.ok(head.includes('With a line "Went back:", also do "After a go-back" in steps 2 to ' +
     '4.'), head);
   const back = flat(section(text, 'After a go-back'));
+  // Only this workflow takes the points of a go-back: fixes prints them in every session of
+  // Build, above "Went back:", and the shared section keeps them from the other agents.
+  assert.ok(flat(section(skill('running-a-software-workflow'), 'Back to the plan')).includes(
+    'In a workflow other than `plan-the-build`, pass no "Fix first:" line above "Went back:" ' +
+    'to an agent: the plan of this run already read them.'));
+  assert.ok(flat(read(CORE, 'skills', 'running-a-workflow', 'SKILL.md')).includes('a workflow that lists nothing passes ' +
+    'no line above it to an agent'));
   assert.ok(back.includes('In step 2, give `step begin` one more file: `<path>`. A done ' +
     '`plan` then replays only for the same go-back'), back);
   assert.ok(back.includes('`triage-review` ran first and sorted any new feedback; it changes ' +

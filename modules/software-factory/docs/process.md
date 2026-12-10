@@ -234,15 +234,22 @@ A session of `write-acceptance-checks` records the verdict with the points. A se
 the report, and the session of `review-changes` after it runs `checks.cjs go-back`, which
 reads the line from the build ledger and records the verdict before a reviewer starts
 (`skills/running-a-software-workflow/verbs/built.cjs`). `check points` and the end check ask
-for the `go_back` point only in the session that records it
-(`skills/running-a-software-workflow/lib/blocked-criterion.cjs`). The same lines of the
+for the `go_back` point only in the session that records it, and refuse a `go_back` point
+that no such line backs. The end check of a `review-changes` session asks for `go-back`
+when a failed row of the last `implement-changes` session, or the list of screens, has such
+a line and the session recorded no go-back
+(`skills/running-a-software-workflow/lib/blocked-criterion.cjs`). When qory refuses the
+points, `go-back` records `changes-requested` with no point. The same lines of the
 planner, and of a developer on the Fast track, still end with a question to a member.
 
 After the return, `{feedback: new}` is met, so `triage-review` runs first. It sorts new
 feedback, if any, and changes no point. The verdict of the return stays in the work item's
 `inputs` with `"from": "return"` until Build's gate passes, also after `triage-review`
 recorded `passed`. `checks.cjs fixes` of `plan-the-build` reads it there, pulls that version
-of `verdict`, and prints its points as "Fix first:" lines and the line "Went back: <path>".
+of `verdict`, and prints its points as "Fix first:" lines and the line "Went back: <path>"
+after them. No other workflow of Build passes a line above "Went back:" to an agent. `inputs`
+may list the return of a later stage, such as Verify, beside it: `fixes` takes the entry of
+Build, and `implement-changes` the entries of the later stages.
 With that line the planner starts also when no criterion changed since the lock, and
 `step begin` gets the file of the verdict, so one go-back is planned once. The planner then
 rewords the criterion, plans another way, or reports that it is blocked, which ends with the

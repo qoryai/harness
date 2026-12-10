@@ -39,7 +39,9 @@
 // the line of the verdict, and exits 1. Qory Apiary starts the stage again only where the
 // process gives the workflow a return; elsewhere the point counts as run_again. It exits 0
 // with no such line, 2 for wrong arguments, and 3 for an input that it cannot read: a ledger
-// or a file of --screens that cannot be read never counts as no line.
+// that is missing or cannot be read, a QORY_SESSION that is no number, or a file of --screens
+// that cannot be read never counts as no line. It reads no qory.review_session: the rows of
+// the session before it are the facts, whatever commit the review has.
 //
 // A member reads the text of a point go_back when the stage went back as often as its limit
 // allows, so each text says in plain words what the plan must change. The words after the
@@ -84,7 +86,7 @@ const REASONS = [/^(?:\*\*)?Blocked:(?:\*\*)?[ \t]+(\S.*)$/, /^(?:\*\*)?Cause:(?
 const CELL_WORDS = 8;
 const REASON_WORDS = 40;
 
-module.exports = (lib) => {
+const make = (lib) => {
   const {
     CONTROL_ALL, Context, Missing, POINT_TEXT, Run, agentNames, artifactFolder, isObject,
     plural, pointCheck, pointRules, qoryPath, readPlan, sentenceParts, storedFeedback, wordsOf,
@@ -269,11 +271,25 @@ module.exports = (lib) => {
 
   // verdict runs `<qory> run verdict changes-requested --points <file>`, and returns whether it
   // exited 0.
-  function verdict(io, file) {
-    const ran = childProcess.spawnSync(io.qory || qoryPath(),
-      ['run', 'verdict', 'changes-requested', '--points', file],
-      { cwd: io.cwd, env: io.env, encoding: 'utf8', timeout: 100000 });
-    return !ran.error && ran.status === 0;
+  // verdict runs `<qory> run verdict changes-requested --points <file>`, and once more with no
+  // points when that fails, and returns the last line of the verb: a session that records no
+  // verdict here ends as qory decides, which may be passed, so a verdict that qory refuses with
+  // the points still makes the loop go round. count is the number of the points.
+  function verdict(io, file, count) {
+    const send = (more) => {
+      const ran = childProcess.spawnSync(io.qory || qoryPath(),
+        ['run', 'verdict', 'changes-requested', ...more],
+        { cwd: io.cwd, env: io.env, encoding: 'utf8', timeout: 100000 });
+      return !ran.error && ran.status === 0;
+    };
+    if (send(['--points', file])) {
+      return `Start no reviewer: the run recorded changes-requested with ${count === 1
+        ? 'that point' : 'those points'}.`;
+    }
+    return send([])
+      ? 'Start no reviewer: qory refused the points, so the run recorded changes-requested ' +
+        'with no point.'
+      : 'Start no reviewer: qory run verdict failed, so the run ends with no verdict.';
   }
 
   function run(io, inputs) {
@@ -318,10 +334,7 @@ module.exports = (lib) => {
     }
     const file = path.join(root, POINTS);
     writeJson(file, [point]);
-    const recorded = verdict(io, file);
-    io.out.write(`${point.text}\n${recorded
-      ? 'Start no reviewer: the run recorded changes-requested with that point.'
-      : 'Start no reviewer: qory run verdict failed, so the run ends with no verdict.'}\n`);
+    io.out.write(`${point.text}\n${verdict(io, file, 1)}\n`);
     return 1;
   }
 
@@ -330,11 +343,8 @@ module.exports = (lib) => {
   function record(io, root, name, points) {
     const file = path.join(root, name);
     writeJson(file, points);
-    const recorded = verdict(io, file);
-    io.out.write(`${points.map((point) => point.text).join('\n')}\n${recorded
-      ? `Start no reviewer: the run recorded changes-requested with ${points.length === 1
-        ? 'that point' : 'those points'}.`
-      : 'Start no reviewer: qory run verdict failed, so the run ends with no verdict.'}\n`);
+    io.out.write(`${points.map((point) => point.text).join('\n')}\n` +
+      `${verdict(io, file, points.length)}\n`);
     return 1;
   }
 
@@ -433,7 +443,7 @@ module.exports = (lib) => {
   // screenTexts returns the texts of the point of the screen files paths: the first with the
   // first SCREEN_PATHS paths, the last with none.
   function screenTexts(paths) {
-    const start = 'The change alters a screen that the acceptance criteria plan no demo for';
+    const start = 'The change alters a screen that has no demo in the acceptance criteria';
     const rest = paths.length - SCREEN_PATHS;
     const shown = paths.slice(0, SCREEN_PATHS).map((one) => one.replace(CONTROL_ALL, ' '))
       .join(', ');
@@ -455,6 +465,34 @@ module.exports = (lib) => {
     return [...new Set(paths)];
   }
 
+  // known throws when go-back cannot tell the rows of the last implement-changes session: with
+  // no copy of the ledger, which resume writes, or with a QORY_SESSION that is no number. built
+  // starts the reviewers then; go-back never counts either as no line.
+  function known(root, current) {
+    if (!fs.existsSync(path.join(root, LEDGER))) {
+      throw new Missing('Run checks.cjs resume, then go-back again.',
+        [`${LEDGER} is missing.`]);
+    }
+    if (!current.session) {
+      throw new Missing('Run go-back in a session of qory.', ['QORY_SESSION is no number ' +
+        'of a session, so go-back cannot select the rows of the session before it.']);
+    }
+  }
+
+  // stops returns the stops of the last implement-changes session below the session of io, as
+  // stopsOf lists them, for the end check of a review session, which has root, the artifact
+  // folder. It returns null when the session or the ledger is not known.
+  function stops(io, root) {
+    try {
+      const current = runOf(io);
+      known(root, current);
+      return stopsOf(lastSession(rowsOf(root), current.run, current.session));
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+      return null;
+    }
+  }
+
   function goBack(io, inputs, screens) {
     const current = runOf(io);
     const got = readQory(io.cwd, inputs, io.env);
@@ -463,6 +501,7 @@ module.exports = (lib) => {
         [`${got.problem}.`]);
     }
     const root = artifactFolder(io);
+    if (screens === null) known(root, current);
     const stops = screens === null
       ? stopsOf(lastSession(rowsOf(root), current.run, current.session))
       : { criteria: new Map(), answers: new Map(), screens: screenFile(io, screens) };
@@ -485,7 +524,7 @@ module.exports = (lib) => {
     'for the list of screens.';
   const plainArg = (value) => typeof value === 'string' && value && !value.startsWith('-');
 
-  return {
+  return { stops, screenFile, verbs: {
     'go-back': {
       usage: ['go-back --inputs <path> [--screens <file>]'],
       args: (io, what, rest) => (what === '--inputs' && plainArg(rest[0]) &&
@@ -499,5 +538,12 @@ module.exports = (lib) => {
         !rest[0].startsWith('-') ? null : USAGE),
       run: (io, what, rest) => run(io, rest[0]),
     },
-  };
+  } };
+};
+
+module.exports = (lib) => make(lib).verbs;
+// stops and screenFile, for the end check of a review session (lib/blocked-criterion.cjs).
+module.exports.facts = (lib) => {
+  const { stops, screenFile } = make(lib);
+  return { stops, screenFile };
 };

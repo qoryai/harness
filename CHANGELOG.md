@@ -27,11 +27,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - `checks.cjs fixes` reads the verdict that returned the work item from the `inputs` entry
     with `"from": "return"`, also after `triage-review` recorded `passed`, and prints its
     points and the line "Went back: <path>". It exits with 3 when it cannot read that
-    verdict. `plan-the-build` then starts its planner, also with no changed criterion.
+    verdict. `plan-the-build` then starts its planner, also with no changed criterion. Every
+    other workflow of Build passes no line above "Went back:" to an agent. `inputs` may list
+    the return of each later stage beside it; two entries of one stage are refused.
+  - The end check of a `review-changes` session asks for `go-back` when a step stopped so
+    or the list of screens has such a file, and the session recorded no go-back.
+    `check points` refuses a `go_back` point that no such "Blocked:" line backs.
+  - `go-back` and `built` record `changes-requested` with no point when qory refuses the
+    points, so the session never ends as passed.
   - The same lines of the planner, and a screen file that a step changed outside the Files
     of its plan, still end with a question to a member.
   - The acceptance reviewer gets no line of a screen file that `screens` found: the review
-    session goes back for it, where it was a finding of the review before.
+    session goes back for it. Before, it was a finding of the review only for an input with
+    no `qory.branch_base`.
 - The build planner rewords an approved criterion that blocks the plan, and
   `plan-the-build` stores the change with no question to a member: the record of the
   change first, then the criteria, which the record links.

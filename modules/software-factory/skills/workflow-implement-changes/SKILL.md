@@ -44,7 +44,7 @@ the target also of a run whose input file has no `target`.
 1. Pull, then run `<qory> work-item show`. Besides the members that "What you do" of
    `running-a-workflow` lists, take each entry of `inputs` whose `from` is `return`: the
    newest `verdict` and `verification` of Verify, after Verify returned the work item to
-   Build. Run the `find` of "Further repositories" of `running-a-software-workflow`. Then
+   Build, and of each other stage that did, any number of them. Run the `find` of "Further repositories" of `running-a-software-workflow`. Then
    run `<skill folder>/checks.cjs resume` once, as "The build ledger" of that skill lists.
 2. Read the build plan that the run started with: take `<N>`, the `newest_version` of
    `build-plan` in `<start>/index.json`, and read
@@ -443,7 +443,7 @@ no file. The plan must change, so the work goes back to it, as "Back to the plan
    which qory pushes after the session.
 3. Start no `questions-writer`, write no `points.json` and run no `<qory> run verdict`: a
    session of this workflow records no request for changes. End with "The build stopped at
-   <id>, because the plan must change first."
+   the step <id>, because the plan must change first."
 
 ## The submission
 

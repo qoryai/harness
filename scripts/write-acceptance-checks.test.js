@@ -3107,6 +3107,9 @@ test('blocked-criterion: a Blocked: line of acceptance-check-writer on a criteri
     `Add a go_back point for ${id}.`);
   const went = checked([back]);
   assert.equal(went.status, 0, went.out);
+  // A go_back point that no such line backs would send Build back for less: it is refused.
+  const less = checked([back, { ...again, action: 'go_back' }]);
+  assert.deepEqual([less.status, less.lines[0]], [1, 'Write point 2 as run_again.']);
   // A line on an answer needs its point too.
   report(w, 'acceptance-check-writer-2', 'What you read:\n- a\n\nFiles:\n- none\n\nBlocked: ' +
     'needs a change to the answer of q2: the test runner cannot start the app.\n\nblocked\n');
@@ -3118,6 +3121,11 @@ test('blocked-criterion: a Blocked: line of acceptance-check-writer on a criteri
   // keeps its question: a go_back point is no answer point.
   for (const workflow of [undefined, { name: 'plan-the-build', judges: true }, { name: 7 }]) {
     asWorkflow(workflow);
-    assert.equal(checked([back]).lines[0], `Add an answer point for ${id}.`);
+    assert.ok(checked([back]).lines.includes(`Add an answer point for ${id}.`));
+  }
+  // A session of a workflow that records no go_back point takes none in points.json.
+  for (const name of ['plan-the-build', 'implement-changes', 'review-changes']) {
+    asWorkflow({ name, judges: true });
+    assert.ok(checked([back]).lines.includes('Write point 1 as run_again.'), name);
   }
 });

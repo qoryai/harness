@@ -286,8 +286,9 @@ Each point has these members, and no other:
   follow lists one: the step for the member, by the rules of `text`, as one sentence that states the
   step.
 
-With more than 20 points, keep 19: the `answer` points first, each with its `question`,
-then the `run_again` points, each group in its order. Add as the last point a `run_again`
+With more than 20 points, keep 19: the `go_back` points first, since they are the reason of
+the verdict, or the `answer` points, each with its `question`, then the `run_again` points,
+each group in its order. Add as the last point a `run_again`
 point: "The run left out <m> more points, which its output on the Run page lists, and
 another round starts the workflow again to fix them." Then run
 `<skill folder>/checks.cjs check points <folder>/points.json`. With 1, copy the `Point:`
@@ -369,18 +370,22 @@ line that starts with "Fix first:" for each `run_again` point, then one line on 
 checked, and exits with 0. Otherwise it prints no line that starts with "Fix first:" and
 exits with 0, 2 or 3.
 
-After a run returned the work item to the start of its stage, the input `verdict` of
-`work-item show` whose `from` is `return` is the verdict of that run. `fixes` reads it too,
-also when a later session of the stage recorded `passed`: when its version has the id of the
-current stage and it is `changes-requested`, the script prints one line that starts with "Fix
-first:" for each of its `go_back` points, then for each of its `run_again` points, ahead of
-the lines of the newest verdict, and after them the line "Went back: <path>" with the path of
-the file of that verdict. Your workflow lists what it does with that line. When `fixes` cannot
+After a run returned the work item to the start of its stage, an input `verdict` of
+`work-item show` whose `from` is `return` is the verdict of that run: the one whose version
+has the id of the current stage. `inputs` may list one such entry of each later stage beside
+it, which `fixes` leaves to your workflow. `fixes` reads the entry of the current stage, also
+when a later session of the stage recorded `passed`: when it is `changes-requested`, the
+script prints one line that starts with "Fix first:" for each of its `go_back` points, then
+for each of its `run_again` points, then the line "Went back: <path>" with the path of the
+file of that verdict, and after it the lines of the newest verdict. The lines above "Went
+back:" are for the workflow that plans the stage: your workflow lists what it does with that
+line, and a workflow that lists nothing passes no line above it to an agent. When `fixes` cannot
 read that verdict, it exits with 3 and prints "The verdict that returned the work item": run
 `<qory> artifact pull` and `fixes` once more, and when it prints that again, end as "Failures"
 lists for the checks script. No round goes on without the points of a return.
 
-With no line that starts with "Fix first:", or when `fixes` cannot run or is refused, the
+With no line that starts with "Fix first:", or when `fixes` cannot run or is refused, except
+after the line "The verdict that returned the work item", as the paragraph above lists, the
 round goes on as your workflow's skill lists, with no point to fix first, and "Failures"
 ends no run for it: the check after the round finds the same problem again.
 
