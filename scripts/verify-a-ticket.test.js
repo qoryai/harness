@@ -752,10 +752,10 @@ test('matrix: a stored lock that the schema of its type refuses counts as no loc
   const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
     lock: { earlier: [] } });
   const result = matrix(wk);
-  assert.equal(result.status, 0, result.out + result.err);
-  assert.deepEqual(verification(wk).not_verified.map((one) => [one.criterion, one.reason]),
-    [['ac-4', 'No record of run locked can be checked against the step results of the run: ' +
-      'The stored acceptance-lock version 1 does not pass the schema of its type.']]);
+  assert.equal(result.status, 3, result.out + result.err);
+  assert.deepEqual(result.lines.slice(0, 2), ['Write the acceptance-lock again: the stored ' +
+    'acceptance-lock version 1 counts as no lock.', '  The stored acceptance-lock version 1 ' +
+    'does not pass the schema of its type.']);
 });
 
 test('matrix: a failed locked check or a failed demo is not met, and the draft passes check', () => {
@@ -1560,9 +1560,9 @@ test('matrix: a launch snapshot that it cannot read exits 3 with the cause', () 
   for (const [why, options, lines] of [
     ['a relative qory.start_artifacts', { start: { start_artifacts: 'start' } },
       [AGAIN, `  qory.start_artifacts in inputs.json is not an absolute path${UNKNOWN}`]],
-    ['a lock with no criteria.version', { lock: { criteria: {} } },
-      ['Report to a member: acceptance-lock version 1, which qory ran, names no criteria ' +
-        'version.', '  Its criteria.version is no whole number from 1.']],
+    ['a lock that the schema of its type refuses', { lock: { criteria: {} } },
+      ['Write the acceptance-lock again: the stored acceptance-lock version 1 counts as no ' +
+        'lock.', '  The stored acceptance-lock version 1 does not pass the schema of its type.']],
     ['no index.json', { launch: (folder) => fs.rmSync(path.join(folder, 'index.json')) },
       [AGAIN, `  The launch snapshot has no index.json${UNKNOWN}`]],
     // Version 1 is approved, and the newest version withdraws the criteria.
@@ -1875,6 +1875,11 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
     'no agent, push nothing, and run no verdict command. qory then finds no verification of ' +
     'the commit after the review, and sends `changes-requested`. End with the line "<k> ' +
     'locked files differ from the acceptance lock, so the change was not verified: <paths>."'));
+  // A stored lock that counts as no lock: the same, with the line of a lock out of date.
+  assert.ok(flat.includes('With 1 and the first line "Write the acceptance-lock again: the ' +
+    'stored acceptance-lock version <V> counts as no lock.", no file differs: the stored ' +
+    'lock is out of date. Do the same, and end with the line "The acceptance lock is out of ' +
+    'date, so the change was not verified." in place of the lines above.'));
 });
 
 test('the skill starts no reviewer and records no verdict: the review session runs next', () => {

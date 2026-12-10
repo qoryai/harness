@@ -6908,7 +6908,12 @@ test('run locked: a stored lock that the schema of its type refuses counts as no
   // Elsewhere, no lock counts, so no check runs.
   const build = call(dir, ['run', 'locked']);
   assert.equal(build.status, 3, build.out);
-  assert.deepEqual(build.lines.slice(0, 2), ['Pull the artifacts, then run locked again.',
+  assert.equal(build.lines[0], 'Write the acceptance-lock again: the stored one counts as no ' +
+    'lock.');
+  // With no lock, a pull is the fix.
+  const unlocked = call(checkout(), ['run', 'locked']);
+  assert.equal(unlocked.status, 3, unlocked.out);
+  assert.deepEqual(unlocked.lines.slice(0, 2), ['Pull the artifacts, then run locked again.',
     '  index.json lists no acceptance-lock version that counts.']);
   const bare = lockedCheckout({}, null);
   const file = path.join(bare, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
@@ -7945,19 +7950,23 @@ test('run locked --second-run in Verify: judges the second results, and makes no
     assert.match(none.lines.at(-1), /: 0 same, 0 different, 1 with no result\.$/);
   }
   // A check that put_back.steps does not list does not run again.
-  const unlisted = againCheckout({ keep: [] }).dir;
+  const unlisted = againCheckout({ keep: [], more: { 'checks/other.test.js': LOGIN_CHECK },
+    checks: [{ criterion: 'ac-1', path: 'checks/login.test.js',
+      command: 'node tool/runner.js checks/login.test.js' }, { criterion: 'ac-2',
+      path: 'checks/other.test.js', command: 'node tool/runner.js checks/other.test.js' }] }).dir;
   const lock = path.join(unlisted, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
   const data = JSON.parse(fs.readFileSync(lock, 'utf8'));
   data.step_manifest.put_back.steps = ['ac-2-1'];
   fs.writeFileSync(lock, JSON.stringify(data));
   const quiet = verifyRun(unlisted);
   stepResults(unlisted, quiet.folder, 'first');
+  stepResults(unlisted, quiet.folder, 'second', { 'ac-1-1': null });
   assert.equal(call(unlisted, ['run', 'locked'], quiet).status, 0);
   const skipped = call(unlisted, ['run', 'locked', '--second-run'], quiet);
   assert.equal(skipped.status, 0, skipped.out);
-  assert.match(skipped.lines.at(-1), /^Ran 0 locked checks again on [0-9a-f]{12} with 0 files /);
+  assert.match(skipped.lines.at(-1), /^Ran 1 locked check again on [0-9a-f]{12} with 0 files /);
   assert.deepEqual(lastRecord(unlisted).checks.map((one) => [one.ran, one.step, one.binary,
-    one.tree_config]), [[false, 'ac-1-1', [], []]]);
+    one.tree_config]), [[false, 'ac-1-1', [], []], [true, 'ac-2-1', [], []]]);
   // With no file put back, a second result that differs is still the finding.
   const flaky = againCheckout({ keep: [] }).dir;
   const twin = verifyRun(flaky);
@@ -8717,6 +8726,16 @@ test('report-build: a change and two fixes write an output that lists the three 
     'None.', '', ''].join('\n')), text);
   assert.ok(text.endsWith('## Left out\n\n- deliverable:d-1: Export of dates: nobody reads them yet.\n- deliverable:d-1: Retry: the call never fails.\n'));
   // The same records give the same bytes.
+  assert.equal(bcall(dir, ['report-build']).status, 0);
+  assert.equal(reportOf(dir), text);
+  // A stored lock that the schema of its type refuses counts as no lock: the report lists no
+  // check of it.
+  const lockFile = path.join(dir, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
+  const valid = fs.readFileSync(lockFile, 'utf8');
+  fs.writeFileSync(lockFile, JSON.stringify({ ...JSON.parse(valid), earlier: [] }));
+  assert.equal(bcall(dir, ['report-build']).status, 0);
+  assert.ok(!reportOf(dir).includes('| ac-1: tests/ac1.test.js |'), reportOf(dir));
+  fs.writeFileSync(lockFile, valid);
   assert.equal(bcall(dir, ['report-build']).status, 0);
   assert.equal(reportOf(dir), text);
   assert.equal(fs.readFileSync(outboxPath(dir), 'utf8'), raw);

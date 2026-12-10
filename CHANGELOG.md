@@ -634,9 +634,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   check. The harness needs a qory that runs `before_session` steps and writes
   `qory.step_results`. In Verify, `run locked` and `run locked --second-run` read no build
   plan, which the start of Verify lacks: the Result file of each check comes from the step
-  manifest, and a lock with no Result file there is red with "Lock the checks again: the
-  lock has no step manifest.". `matrix` reads a `result.json` of at most 1 MiB, as `run
-  locked` does.
+  manifest. `matrix` reads a `result.json` of at most 1 MiB, as `run locked` does.
   qory picks the lock version that it runs by the pin rule of the process, which the
   `index.json` of a pull cannot show. In a session with `qory.step_results`, `run locked`,
   `run locked --second-run`, `lock --verify` and `matrix` read the version that
@@ -942,8 +940,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   linked to an answer, so a push needs no older criteria text. The schema stays at
   version 1, and a lock made before the member counts every criterion as changed.
 - A new acceptance lock keeps the checks of each criterion that did not change, as a whole
-  list. When the
-  push store lacks the newest lock, the check fails closed.
+  list. When the push store lacks the newest lock, the check fails closed.
 - The workflow `triage-review`, which sorts the feedback that a person gave on a change into
   points: a fix, a change of a criterion, or a question. With it come the skills
   `workflow-triage-review` and `sorting-feedback`, the agent `feedback-triager`, the custom type
@@ -2465,13 +2462,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     puts back only the folders of the checks. A further repository that has helpers and no
     check is no part of the put-back.
   - A stored lock that the schema of its type refuses counts as no lock, as one stored with
-    `support` does. `changes` prints "Full run: no acceptance lock counts, so every
-    criterion is new.", so `write-acceptance-checks` writes a first lock, with its check
-    review, and no check is kept from the refused lock. `lock --verify` exits 1 on such a
-    lock with "Write the acceptance-lock again: the stored acceptance-lock version <N>
-    counts as no lock.", `run locked` of Verify exits 3 with that line, and `matrix` verifies no
-    criterion by its checks. The tool guard locks no file for it, and a newer lock does not
-    take its approval.
+    `support` does: its checks, its files and its approval count for nothing. `changes`
+    prints "Full run: no acceptance lock counts, so every criterion is new.", so
+    `write-acceptance-checks` writes a first lock, with its check review, and no check is
+    kept from the refused lock. `lock --verify` exits 1 on such a lock with "Write the
+    acceptance-lock again: the stored acceptance-lock version <N> counts as no lock.", and
+    Verify ends with "The acceptance lock is out of date, so the change was not verified."
+    `run locked` and `matrix` of Verify exit 3 with that first line, and `run locked`
+    elsewhere with "Write the acceptance-lock again: the stored one counts as no lock."
+    The tool guard locks no file for it, and a newer lock does not take its approval. The
+    refused lock keeps its place in time: the target of the criteria is the same with it
+    as with a lock that counts.
   - An edit of a helper after the check review needs no new review: the report of the
     check review is named by the lock and the check files.
   - The check reviewer no longer has a rule on files outside the lock, and the tamper

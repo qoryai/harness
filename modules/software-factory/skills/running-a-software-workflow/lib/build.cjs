@@ -460,15 +460,12 @@ module.exports = (lib) => {
   // check reads them: those that no cancelled run wrote and that are no withdrawal, also while
   // acceptance-lock is withdrawn, because a lock protects approved checks, and a withdrawal
   // never takes it back. countedOf returns none for a withdrawn main.
-  // When the schema of the type refuses the newest of them, as lockCounts reads it, no lock
-  // counts, so it returns none; a lock that the store lacks is not read.
-  const liveLocks = (context) => {
-    const live = versionsOf(context.index, 'acceptance-lock')
-      .filter((one) => one.cancelled !== true && one.withdrawn !== true);
-    if (!live.length) return live;
-    const doc = lockDoc(context, Math.max(...live.map((one) => one.number)));
-    return doc !== null && !lockCounts(doc) ? [] : live;
-  };
+  // A lock that the schema of the type refuses (lockCounts) is among them: it keeps its place
+  // in time, so the target of the criteria does not move when a newer lock is stored. Its
+  // checks, its files and its approval count for nothing (history and relocks of the type,
+  // and the reader of the lock in core).
+  const liveLocks = (context) => versionsOf(context.index, 'acceptance-lock')
+    .filter((one) => one.cancelled !== true && one.withdrawn !== true);
 
   // lockCounts reports whether doc, a stored acceptance lock, passes the schema of the type.
   // A stored lock that the schema refuses counts as no lock for each reader: the work item
@@ -1225,11 +1222,12 @@ module.exports = (lib) => {
           'version of the acceptance criteria that the run reads is unknown.']);
     }
     const lock = parseJson(bytes.toString('utf8'), lockFile);
-    const number = isObject(lock) && isObject(lock.criteria) ? lock.criteria.version : null;
-    if (!Number.isInteger(number) || number < 1) {
-      throw new Missing(`Report to a member: ${ran}, which qory ran, names no criteria ` +
-        'version.', ['Its criteria.version is no whole number from 1.']);
+    // A lock that the schema of the type refuses counts as no lock, as for each reader.
+    if (!lockCounts(lock)) {
+      throw new Missing(`Write the acceptance-lock again: the stored ${ran} counts as no lock.`,
+        [`The stored ${ran} does not pass the schema of its type.`]);
     }
+    const number = lock.criteria.version;
     const file = path.join(folder, 'index.json');
     if (!fs.existsSync(file)) throw unknown('The launch snapshot has no index.json');
     const index = parseJson(readFile(file, 'index.json of the launch snapshot'), file,

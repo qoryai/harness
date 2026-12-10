@@ -5382,7 +5382,8 @@ test('walkthrough: in a run, ## Criteria is of the version that matrix judges', 
   // The launch snapshot: the approved criteria version 1, and lock 1, which qory ran.
   const start = path.join(tmp, `start-${++folders}`);
   fs.cpSync(root, start, { recursive: true });
-  const lock = `${JSON.stringify({ criteria: { version: 1 }, checks: [] })}\n`;
+  const lock = `${JSON.stringify({ ...SAMPLES['acceptance-lock'].valid[0].doc,
+    criteria: { version: 1 } })}\n`;
   fs.mkdirSync(path.join(start, 'acceptance-lock', 'main', 'v1'), { recursive: true });
   write(start, 'acceptance-lock/main/v1/acceptance-lock.json', lock);
   const steps = path.join(tmp, `steps-${++folders}`);

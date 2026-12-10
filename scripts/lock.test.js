@@ -4015,12 +4015,15 @@ test('criteriaTarget counts a linked version by the lock before it, and stays af
   const none = artifacts();
   criteriaVersion(none, 2, { at: LATER, decision: 'gd_1', decision_at: LATEST });
   assert.equal(target(none), 2);
-  // A lock that the schema of its type refuses counts as no lock: the note that is not later
-  // than it, which leaves the target at 1 beside a lock that counts, gives the target 2.
+  // A lock that the schema of its type refuses keeps its place in time: the note that is not
+  // later than it opens no version, as beside a lock that counts, also once the run has
+  // stored its first lock beside it. So the target does not move when that lock is stored.
   const refusedLock = (doc) => criteriaVersion(stored(artifacts(), 1, doc, { at: LOCKED }), 2,
     { at: LATER, decision: 'gd_1', decision_at: LOCKED });
-  assert.equal(target(refusedLock(docFor(1))), 1);
-  assert.equal(target(refusedLock({ ...docFor(1), earlier: [] })), 2);
+  for (const first of [docFor(1), { ...docFor(1), earlier: [] }]) {
+    assert.equal(target(refusedLock(first)), 1);
+    assert.equal(target(stored(refusedLock(first), 2, docFor(1), { at: AFTER_ALL })), 1);
+  }
 });
 
 // ---- The question rule for the answer to a question ---------------------------------------
@@ -4794,6 +4797,28 @@ test('changes with no changed criterion says so and writes mode none', () => {
   // A change of the summary, or of the order, is no change of a criterion.
   const summary = changes(planned(twoRoot((doc) => { doc.summary = 'Another summary.'; })));
   assert.equal(summary.record.mode, 'none');
+});
+
+test('the criteria rule reads a refused lock as a lock that counts, before and after the ' +
+  'next lock', () => {
+  // The state: criteria version 2 above the approval, linked to a note that is not later
+  // than lock 1, with or without lock 2, the first lock of the run beside a refused lock 1.
+  // Catches: a refused lock 1 that counts as no lock for the criteria before lock 2 and as a
+  // lock after it, so that the run locks version 2 and a lock made again gets another answer
+  // than the first lock got, in the check or in the push.
+  const before = (first) => () => criteriaVersion(stored(artifacts(), 1, first,
+    { at: LOCKED }), 2, { at: LATER, decision: 'gd_1', decision_at: LOCKED });
+  const after = (first) => () => stored(before(first)(), 2, docFor(1),
+    { at: AFTER_ALL, writer: RELOCKER });
+  const again = { ...docFor(1), start_commit: C1 };
+  const refusedOne = { ...docFor(1), earlier: [] };
+  const criteriaLines = (make) => both(make, again).map((one) => [one.status,
+    one.lines.filter((line) => /criteria|Version 2/.test(line) && !/^Checked/.test(line))]);
+  for (const state of [before, after]) {
+    assert.equal(criteriaLines(state(refusedOne))[0][1][0], 'Ask a question about the newer ' +
+      'criteria, changed after version 1.');
+    assert.deepEqual(criteriaLines(state(refusedOne)), criteriaLines(state(docFor(1))));
+  }
 });
 
 test('a stored lock that the schema refuses counts as no lock: the next is a first lock', () => {

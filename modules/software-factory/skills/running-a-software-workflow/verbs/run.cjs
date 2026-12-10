@@ -397,7 +397,10 @@ module.exports = (lib) => {
     const lock = readLock(io, def, null, again ? 'run locked --second-run' : 'run locked',
       { pinned: true, fresh: true });
     if (!lock.version) {
-      throw new Missing('Pull the artifacts, then run locked again.\nindex.json lists no ' +
+      // A stored lock that the schema of the type refuses is in the store: a pull changes
+      // nothing, and the next lock is a first lock.
+      throw new Missing(lock.unfit ? `Write the ${def.type} again: the stored one counts as ` +
+        'no lock.' : 'Pull the artifacts, then run locked again.\nindex.json lists no ' +
         `${def.type} version that counts.`);
     }
     const unknown = lock.differs ? [] : criteria.filter((one) =>
@@ -466,11 +469,6 @@ module.exports = (lib) => {
     if (again) {
       Object.assign(base, { bases: folders.map((repo) => ({ folder: repo.folder,
         commit: repo.base || null })) });
-    }
-    if (steps && !secondRuns.manifestOf(lock).results.size) {
-      return done('red', [['Lock the checks again: the lock has no step manifest.', 'qory ' +
-        'runs the locked checks from the step manifest of the lock, so no check has a ' +
-        'result.']], none);
     }
     // A check whose row has a command and no Result file in the checkout stops the call.
     if (!steps && [...places.values()].some((one) => one.command && !one.file)) {
@@ -546,11 +544,6 @@ module.exports = (lib) => {
     return out;
   }
 
-  // formatOf returns the format of the Result file of check, as the lock has it, or none for a
-  // lock with no format, whose reader is missing, so the check is red.
-  const formatOf = (check) => (typeof check.format === 'string' && check.format
-    ? check.format : 'none');
-
   // limitOf returns the members limit_minutes and limit_source of a record of the checks of
   // lock. In Verify, with steps set, they are the most minutes of a step in the step manifest
   // of the lock, which qory ran the steps with, and step_manifest; else minutes and the
@@ -617,10 +610,10 @@ module.exports = (lib) => {
       const foreign = foreignOf(lock, repository, file);
       const seen = committedOf(io.env, work, lock, full);
       const got = runner.readStep({ dir: path.join(steps, pass, id), place: `${pass}/${id}`,
-        id, pass, criterion: check.criterion, resultFile: shown(full), format: formatOf(check),
+        id, pass, criterion: check.criterion, resultFile: shown(full), format: check.format,
         committed: seen === true ? quote(secondRuns.brief(shown(full))) : null,
         unread: typeof seen === 'string' ? seen : null, foreign,
-        minutes: limits.get(id) || minutes, fromLock: limits.has(id),
+        minutes: limits.get(id), fromLock: true,
         what: lock.what,
         locked: locked.map((file) => ({ ...file, required: file.entry === check })),
         log: record.log(place), installs, installLog: record.log(`${place}-install`) });
@@ -758,7 +751,7 @@ module.exports = (lib) => {
       swapped = changes([check]);
       if (swapped.length) return notRun(UNSAFE);
       const got = runner.locked({ cwd: path.join(cwd, where.folder), criterion: check.criterion,
-        command: where.command, resultFile: where.file, format: formatOf(check), minutes,
+        command: where.command, resultFile: where.file, format: check.format, minutes,
         log: record.log(place), env: io.env, minuteMs: io.minuteMs, cap, proc: io.proc });
       byCheck[place] = got.findings;
       return {

@@ -1791,10 +1791,6 @@ module.exports = (lib) => {
     // A file that lockedFiles stops on has its finding, and the manifest adds nothing to it.
     const { homes, names, blocked } = homesOf(data, io.env || {}, 'lock --verify', io);
     if (blocked) return [];
-    if (!isObject(stored)) {
-      return [[`${AGAIN}the lock has no step manifest.`,
-        'qory runs the locked checks from the step manifest of the lock.']];
-    }
     const top = fs.realpathSync(io.cwd);
     const problem = manifestProblem(stored, top, homes);
     if (problem) {
