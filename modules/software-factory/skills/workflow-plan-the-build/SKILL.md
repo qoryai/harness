@@ -205,8 +205,8 @@ planner rewords" for them, with this order of the pushes:
 
 - **Remove:** as a reword. Record the change first, then push the criteria.
 - **Add:** push the criteria first, in steps 3 and 4 of "A criterion that the planner
-  rewords", then record the change for the new criterion, push the questions and pull, all
-  before `check build-plan`. Qory Apiary takes a record only about a criterion that a
+  rewords", and pull. Then record the change for the new criterion, push the questions and
+  pull again, all before `check build-plan`. Qory Apiary takes a record only about a criterion that a
   stored version has, and counts the new criteria once the questions have the record.
   When the push of the questions fails, push again, at most twice, then run `step end plan
   failed` and end as "Failures" lists: the next run records the change first.

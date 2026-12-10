@@ -154,8 +154,8 @@ module.exports = (lib) => {
   function wordsFix(run, point, which, source, fast, others) {
     if (point.output !== 'acceptance-criteria' || point.item === undefined) {
       run.find(`Give ${which} the output acceptance-criteria and its item, or neither.\nA ` +
-        'fix has both only when it changes the words of one criterion: the item is that ' +
-        'criterion.');
+        'fix has both only when it changes, adds or removes one criterion: the item is ' +
+        'that criterion.');
       return;
     }
     if (fast) {
@@ -253,7 +253,7 @@ module.exports = (lib) => {
       // Only a note with an id of Qory Apiary can be the decision of a version.
       if (source && source.id.startsWith('cm_')) {
         run.find(`Set the sort of ${which} to question, or to fix when it only changes the ` +
-          'words of a criterion.\nIts source is a comment with no id, so no version can link ' +
+          'criteria.\nIts source is a comment with no id, so no version can link ' +
           'to it: the answer to the question is the link, and a fix needs none.');
       }
     }

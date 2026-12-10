@@ -411,7 +411,7 @@ module.exports = (lib) => {
         `This version adds ${listed(fresh, true)}.`);
     }
     if (!open.length) return;
-    // A record opens no removal, as hashes has the live criteria of the version. It opens a
+    // A record alone opens no removal, as hashes has the live criteria of the version. It opens a
     // criterion that a demo checks only with its check as it was, and with a record of the
     // change of the scenario of that check, which a run of the record of the criterion decided.
     const recorded = recordedSince(context, approvedSince(context));

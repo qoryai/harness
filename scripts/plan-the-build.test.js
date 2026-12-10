@@ -639,8 +639,12 @@ function listVersion(file, type, number, run, decision) {
   // note, its `decision`, or to a record of a change in the newest questions, not withdrawn,
   // also when a member answered it, that the run of the push decided about the criteria
   // (Apiary.Explore.Questions.linked/1). The stub does the same, with the number of a run as
-  // the digits of its id.
-  if (type === 'acceptance-criteria') {
+  // the digits of its id. Qory Apiary reads the link at each request, so the stub reads it
+  // again after a push of the questions too, there for the link of a record only: a test
+  // lists questions beside a version with a `decision` that it keeps unapproved.
+  const linkable = 'acceptance-criteria';
+  const criteria = index.artifacts.find((one) => one.type === linkable);
+  if (criteria && (type === linkable || type === 'questions')) {
     const base = path.join(path.dirname(file), 'questions', 'main');
     const newest = fs.existsSync(base) ? Math.max(...fs.readdirSync(base)
       .map((name) => Number(name.slice(1)))) : 0;
@@ -649,12 +653,16 @@ function listVersion(file, type, number, run, decision) {
     const recorded = (one) => asked.some((each) => each.state !== 'withdrawn' &&
       each.decision && typeof each.decision.changed === 'string' && each.about &&
       each.decision.run === Number(String(one.writer.run_id).replace(/\D/g, '')) &&
-      each.about.type === type && (each.about.name || 'main') === 'main');
-    const listed = Math.max(0, ...entry.versions.filter((one) => (one.approvals || []).length)
-      .map((one) => one.number));
-    const linked = entry.versions.filter((one) => one.number > listed &&
-      (typeof one.decision === 'string' || recorded(one))).map((one) => one.number);
-    if (linked.length) entry.approved_version = `av_${type}${Math.max(...linked)}`;
+      each.about.type === linkable && (each.about.name || 'main') === 'main');
+    const listed = Math.max(0, ...criteria.versions
+      .filter((one) => (one.approvals || []).length).map((one) => one.number));
+    const linked = criteria.versions.filter((one) => one.number > listed &&
+      ((type === linkable && typeof one.decision === 'string') || recorded(one)))
+      .map((one) => one.number);
+    if (linked.length) {
+      criteria.approved_version = criteria.versions
+        .find((one) => one.number === Math.max(...linked)).id;
+    }
   }
   fs.writeFileSync(file, JSON.stringify(index));
 }
@@ -1030,6 +1038,58 @@ test('the planner rewords a criterion: the record first, then the criteria, and 
   assert.equal(approved(), 'av_acceptance-criteria3');
 });
 
+test('a comment adds a criterion: the criteria first, then its record, and the plan reads ' +
+  'the new version', () => {
+  const { w, call, draft, push, record, approved } = rewording();
+  const added = JSON.parse(CRITERIA_JSON);
+  added.criteria.push({ id: 'ac-5', text: 'The file has a row for the hours of the phone line.',
+    check: 'Tests' });
+  fs.writeFileSync(draft, `${JSON.stringify(added, null, 2)}\n`);
+  // With no point that adds it, the push check refuses the new criterion.
+  const refused = push('acceptance-criteria', draft);
+  assert.notEqual(refused.status, 0, refused.err);
+  assert.match(refused.err, /^Take out ac-5, or ask a question about it: /);
+  const feedback = { sources: [COMMENT], points: [{ ...WORDS_FIX, item: 'ac-5',
+    criterion: 'add', change: 'Add a row for the hours of the phone line.' }] };
+  for (const store of [w.store, w.artifacts]) {
+    version(store, 'feedback', 1, 'feedback.json', JSON.stringify(feedback));
+    listVersion(path.join(store, 'index.json'), 'feedback', 1, 'run-0');
+  }
+  const stored = push('acceptance-criteria', draft);
+  assert.equal(stored.status, 0, stored.err);
+  assert.equal(stored.out, 'Pushed acceptance-criteria version 2.\n');
+  // Until the questions have the record, Qory Apiary serves version 1.
+  assert.equal(approved(), 'av_ac1');
+  pulled(w);
+  // The record follows, about the criterion that version 2 has, with the time that the run
+  // takes for it: the largest `at` of index.json.
+  const largest = JSON.parse(read(w.artifacts, 'index.json')).artifacts
+    .flatMap((one) => one.versions.map((each) => each.at)).sort().at(-1);
+  const what = 'AC-5 is new: the file has a row for the hours of the phone line.';
+  const first = rewordRecord(call, largest, { question: 'What changed for AC-5, "The file ' +
+    'has a row for the hours of the phone line"?',
+  about: { type: 'acceptance-criteria', name: 'main', item: 'ac-5' } });
+  first.options[0].title = what;
+  first.decision.option = what;
+  record(first);
+  assert.equal(approved(), 'av_acceptance-criteria2');
+  // The plan is checked against version 2, with no line about newer criteria.
+  const plan = path.join(w.artifacts, 'build-plan.md');
+  fs.writeFileSync(plan, planOf(7));
+  const checked = call('check', 'build-plan', plan);
+  assert.doesNotMatch(checked.out, /newer criteria/);
+  assert.match(checked.out, /AC-5|ac-5/);
+  // The point adds no second criterion, and its record opens no change of the new words.
+  added.criteria.push({ id: 'ac-6', text: 'The file has a row for the fax line.',
+    check: 'Tests' });
+  fs.writeFileSync(draft, `${JSON.stringify(added, null, 2)}\n`);
+  assert.match(push('acceptance-criteria', draft).err, /^Take out ac-6, or ask a question/);
+  added.criteria.pop();
+  added.criteria[4].text = 'The file has two rows for the hours of the phone line.';
+  fs.writeFileSync(draft, `${JSON.stringify(added, null, 2)}\n`);
+  assert.match(push('acceptance-criteria', draft).err, /^Leave ac-5 as version 2 has it, /);
+});
+
 test('a record of another run, a withdrawn record and a removal leave the approved ' +
   'criteria', () => {
   // A record that another run decided links no version of this run: the push check opens the
@@ -1311,7 +1371,8 @@ test('the skill and the planner state the order of a reword, and what stays with
   states('When no way does what its words ask, change its words in ' +
     '`acceptance-criteria.json` at the top of the artifact folder');
   states('Change the `text` of that criterion only: no check, no id, no other criterion, and ' +
-    'no other byte. Never remove a criterion. When a demo checks the criterion, change its ' +
+    'no other byte. Never remove a criterion, but for a line "Fix first: p<N>: Remove ' +
+    '<ac-N>:". When a demo checks the criterion, change its ' +
     '`text` the same way and never its `check`: the run then changes its demo scenario. ' +
     'Only when no such words exist, report `Blocked: needs a change to criterion <ac-N>: ' +
     '<the change>`');
@@ -1667,7 +1728,7 @@ test('the skill gives a comment on the words of a criterion to the planner, and 
   const planner = flat(agent('build-planner'));
   says(planner, 'For each criterion on the line whose check is `Tests`, change its `text` in ' +
     '`acceptance-criteria.json` at the top of the artifact folder to say what the person asks');
-  says(planner, 'No other "Fix first:" line changes the words of a criterion, whatever it ' +
+  says(planner, 'No other "Fix first:" line changes a criterion, whatever it ' +
     'names.');
   says(planner, 'When the build cannot meet the words that the person asks for, report ' +
     '`Blocked: needs a change to criterion <ac-N>: <the change>`.');
@@ -1676,15 +1737,14 @@ test('the skill gives a comment on the words of a criterion to the planner, and 
     '`check` is `Tests`, when the `id` of its source starts with `cm_`. `output` is ' +
     '`acceptance-criteria`, and `item` is the id of that criterion, such as `ac-2`. Ask no ' +
     'question for it');
-  says(sorting, 'It adds or removes a criterion, changes a criterion whose `check` starts ' +
+  says(sorting, 'It changes or removes a criterion whose `check` starts ' +
     'with `Demo: `, changes a criterion whose change by a run a member undid with "Undo ' +
     'this change", or is a request for other evidence, and the `id` of its source starts ' +
     'with `cm_`.');
-  says(sorting, '**A criterion change in a comment or a reply.** Only for a point that adds ' +
-    'or removes a criterion, changes a criterion that a demo checks, or asks for other ' +
-    'evidence');
+  says(sorting, '**A criterion change in a comment or a reply.** Only for a point that ' +
+    'changes or removes a criterion that a demo checks, or asks for other evidence');
   says(flat(skill('workflow-triage-review')), '`plan-the-build` of this run changes the ' +
-    'words and records the change, so this run writes no version and asks no member for it.');
+    'criteria and records the change, so this run writes no version and asks no member for it.');
   says(flat(section(skill('running-a-software-workflow'), 'Change mode')), 'A line "Feedback ' +
     'changes: ac-2." before it lists the criteria whose words a person asks to change in a ' +
     'comment or a reply');

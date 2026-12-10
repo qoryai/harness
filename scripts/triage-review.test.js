@@ -536,7 +536,7 @@ test('a criterion change in a comment is a question, also in a comment with an i
   const comment = (id) => note(id, 'answer', 'Raise the limit to 100.');
   for (const id of [null, 'xx_4']) {
     fails(check(data, { notes: [comment(id)] }), 'Set the sort of point p1 to question, or ' +
-      'to fix when it only changes the words of a criterion.');
+      'to fix when it only changes the criteria.');
   }
 });
 

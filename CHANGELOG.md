@@ -13,7 +13,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   change first, then the criteria, which the record links.
   - The limit on a locked stage lets a record of a change open the words of its criterion
     for `plan-the-build` only, read from the inputs of the push or the check. A record
-    opens no removal. The record that a version links is earlier than it, and opens no
+    alone opens no removal. The record that a version links is earlier than it, and opens no
     second change.
   - A version that adds a criterion in a locked stage needs a point of the feedback that
     adds one, from a member's note or answer: one new criterion for each such point. Before,
