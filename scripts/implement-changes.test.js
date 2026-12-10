@@ -198,6 +198,12 @@ test('the session reads open-findings.json of the inputs folder, Verify\'s input
     /when the prompt contains the path of `open-findings\.json`/);
   contains(section(WORKFLOW, 'The order of the run'), 'take each entry of `inputs` whose `from` ' +
     'is `return`');
+  // inputs lists the newest return of each stage: one of each later stage, and the go-back
+  // of Build beside them. Two of one stage are refused.
+  contains(section(WORKFLOW, 'The order of the run'), '`inputs` lists one such verdict and ' +
+    'verification for each later stage that returned the work item, and the verdict of a ' +
+    'go-back of Build beside them. With two such entries of one type whose versions have one ' +
+    '`stage_id` in `<folder>/index.json`, end as "Failures" lists: the inputs are broken.');
   contains(facts, 'Each point of `points` in the verdict is one finding');
   contains(facts, 'Each row of `matrix` in the verification whose `state` is `not_met` is one ' +
     'finding');

@@ -10304,6 +10304,24 @@ const RUN_GO_BACK = 'Run checks.cjs go-back --inputs <inputs>, as step 3 of ' +
   'workflow-review-changes lists.';
 const RUN_SCREENS = 'Run checks.cjs go-back with --screens, as "The reviewers" of ' +
   'workflow-review-changes lists.';
+// The points that end writes at the third failed check of such a session pass the check of
+// a point: a member reads them.
+test('blocked-criterion: the points of the end check of a review-changes session pass the ' +
+  'check of points', () => {
+  for (const [options, text] of [
+    [{ rows: [STOPPED_ROW] }, 'The build stopped on a change that only the plan can make, and ' +
+      'the review asked for no change to the plan.'],
+    [{ screens: 'needs a demo criterion for a screen change: src/pages/orders.html\n' },
+      'The change alters a screen that has no demo in the acceptance criteria, and the review ' +
+      'asked for no change to the plan.']]) {
+    assert.ok(reviewEnd(options).status === 1);
+    const root = blockedRun({ report: null, points: null });
+    write(root, 'points.json', [{ text, action: 'run_again' }]);
+    passes(call({ cwd: tmp, env: stub().env, artifacts: [root] },
+      ['check', 'points', path.join(root, 'points.json')]));
+  }
+});
+
 const WENT_VERDICT = { verdict: 'changes-requested', points: [{ text: 'AC-3, "The reply states ' +
   'the hours", cannot be met as approved: the reply has no hours.', action: 'go_back' }] };
 
@@ -12944,7 +12962,7 @@ test('fixes prints the points of the verdict that returned the work item, go_bac
     'Fix first: The draft still breaks 2 format rules.',
     `Went back: ${path.join(result.root, 'verdict', 'main', 'v5', 'verdict.json')}`,
     'Checked the verdict that returned the work item to the start of its stage, and its ' +
-      'newest verdict: the round fixes 2 points first.',
+      'newest verdict: 2 points of the return above "Went back:", and 0 points below it.',
   ];
   // A session that sorts feedback first recorded passed: the points of the return stay.
   const later = returnWith(WENT, { verdict: 'passed', version: { id: 'av_6', number: 6 } });

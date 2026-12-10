@@ -137,11 +137,11 @@ function fixes(io) {
   const stage = isObject(item.stage) ? item.stage.id : null;
   const back = returned(io, qory, item, stage);
   const sum = (lines, last) => {
-    const count = back ? back.lines.length + lines.length : 0;
     return { lines: back ? [...back.lines, WENT_BACK + plainLine(back.file), ...lines] : lines,
       last: back
       ? 'Checked the verdict that returned the work item to the start of its stage, and its ' +
-        `newest verdict: the round fixes ${plural(count, 'point')} first.` : last };
+        `newest verdict: ${plural(back.lines.length, 'point')} of the return above "Went ` +
+        `back:", and ${plural(lines.length, 'point')} below it.` : last };
   };
   // A work item of .qory/work-item.json outside a run may have no verdict.
   const newest = Object.hasOwn(item, 'verdict') ? item.verdict : null;

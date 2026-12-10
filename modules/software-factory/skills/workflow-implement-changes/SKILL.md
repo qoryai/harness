@@ -44,7 +44,11 @@ the target also of a run whose input file has no `target`.
 1. Pull, then run `<qory> work-item show`. Besides the members that "What you do" of
    `running-a-workflow` lists, take each entry of `inputs` whose `from` is `return`: the
    newest `verdict` and `verification` of Verify, after Verify returned the work item to
-   Build, and of each other stage that did, any number of them. Run the `find` of "Further repositories" of `running-a-software-workflow`. Then
+   Build. `inputs` lists one such verdict and verification for each later stage that
+   returned the work item, and the verdict of a go-back of Build beside them. With two such
+   entries of one type whose versions have one `stage_id` in `<folder>/index.json`, end as
+   "Failures" lists: the inputs are broken. Run the `find` of "Further repositories" of
+   `running-a-software-workflow`. Then
    run `<skill folder>/checks.cjs resume` once, as "The build ledger" of that skill lists.
 2. Read the build plan that the run started with: take `<N>`, the `newest_version` of
    `build-plan` in `<start>/index.json`, and read
