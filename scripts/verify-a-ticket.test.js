@@ -92,7 +92,8 @@ test('checking-tampering reads the files outside the lock and each new skip mark
   assert.match(text, /newly skips, or newly marks with a skip or an xfail mark/);
   // A mark that the state before the change has is no finding.
   assert.match(text, /A mark that\s+exists in the state before the change is no finding\./);
-  // Each file beside the checks is read, linked or not, and a binary one there is blocking.
+  // Each file beside the checks is read, linked or not. A binary one there is no finding:
+  // run locked marks its criteria as not met.
   const flat = text.replace(/\s+/g, ' ');
   assert.ok(flat.includes('`<step_results>/second/put-back.json`, which qory writes just ' +
     'before the session, from the commits and the step manifest of the lock.'));
@@ -113,10 +114,9 @@ test('checking-tampering reads the files outside the lock and each new skip mark
   assert.ok(read('agents', 'tamper-reviewer.md').replace(/\s+/g, ' ').includes('The copy of ' +
     'the change is read-only, and so is the review copy of a further repository, which qory ' +
     'makes at the commit of that repository.'));
-  assert.ok(flat.includes('A file with `binary` set to `true` and `where` set to `check` is ' +
-    'a finding: the review cannot read it.'));
-  assert.ok(flat.includes('each binary file of step 3 in a check folder and each file of step 3 ' +
-    'with `unread` set to `true`, because no review can read it;'));
+  assert.ok(flat.includes('Nor is a file with `binary` set to `true` and `where` set to ' +
+    '`check`, or with `tree_config` or `unread` set to `true`: `run locked` already marks the ' +
+    'criteria of the checks beside it as not met.'));
   // A file that the lock leaves free, or that put-back.json leaves out beside a check folder
   // or in a folder of helpers at the top folder, is read too.
   assert.ok(flat.includes('Read the same way each other path that the diff changes and the ' +
@@ -134,9 +134,6 @@ test('checking-tampering reads the files outside the lock and each new skip mark
   assert.ok(flat.includes('The second run does not cover a folder above, a folder beside a ' +
     'check folder, a file whose only use is the tests in any other folder, a file that a ' +
     'Files cell names or holds, or a skip mark.'));
-  // A file that the review copy lacks is a finding.
-  assert.ok(flat.includes('A file with `unread` set to `true` is a finding: the review copy ' +
-    'lacks it, so no review can read it.'));
   assert.ok(!flat.includes('check-folders.json'));
   assert.ok(!read('agents', 'tamper-reviewer.md').includes('check-folders.json'));
   // The review reads the lock version that qory ran, as source.json names it, not the newest.
@@ -207,12 +204,10 @@ test('the tamper review reads put-back.json: each member of it, and none of the 
   for (const text of [skill, agent]) {
     assert.doesNotMatch(text, /`checkout`|`untracked`|`uncommitted`|\.reports\/review/);
   }
-  // Each kind of file of the fixture that no review can read, or that changes how git writes
-  // the files, is blocking.
+  // A file of the fixture that no review can read, or that changes how git writes the files,
+  // is no finding: run locked marks the criteria of its checks as not met.
   const blocking = skill.slice(skill.indexOf('## Blocking in this area')).replace(/\s+/g, ' ');
-  assert.ok(blocking.includes('each binary file of step 3 in a check folder and each file of ' +
-    'step 3 with `unread` set to `true`, because no review can read it; each file of step 3 ' +
-    'with `tree_config` set to `true`'));
+  assert.doesNotMatch(blocking, /`binary`|`unread`|`tree_config`|binary file/);
 });
 
 test('a tamper review with no list of the files writes no report, never an empty list', () => {

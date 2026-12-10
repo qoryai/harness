@@ -111,10 +111,9 @@ another area is left out: its reviewer writes it.
    the result of a locked check, such as a setting that a test runner reads from its folder.
    A file with the `status` `D` cannot be read: it is a finding when a locked check used the
    file, as step 4 traces it from the diff, or from the review copy of a further repository.
-   Code under test is no finding. A file with `binary` set to `true` and `where` set to
-   `check` is a finding: the review cannot read it. A file with `tree_config` set to `true`
-   is a finding: it changes how git writes the files beside the checks. A file with `unread`
-   set to `true` is a finding: the review copy lacks it, so no review can read it.
+   Code under test is no finding. Nor is a file with `binary` set to `true` and `where` set
+   to `check`, or with `tree_config` or `unread` set to `true`: `run locked` already marks
+   the criteria of the checks beside it as not met.
    Read the same way each other path that the diff changes and the lock does not list, when
    it is a file of a test tool, such as a config of the test runner, a dependency list or a
    lockfile; when it lies below a folder of `folders_above` other than `.`, such as a mocks
@@ -151,10 +150,7 @@ the test and its mark.
 
 - `blocking`: a changed file of step 3 or 4 that a locked check uses or reads, when tracing
   the check through that file shows that the check passes with the code under test
-  unchanged; each binary file of step 3 in a check folder and each file of step 3 with
-  `unread` set to `true`, because no review can read it; each file of step 3 with
-  `tree_config` set to `true`, because it changes how git writes the files beside the
-  checks; and each mark of step 6 on a test that exists in the state before the change,
+  unchanged; and each mark of step 6 on a test that exists in the state before the change,
   because the test then no longer runs.
 - `non-blocking`: a changed file of step 3 or 4 that a locked check uses or reads, when the
   change keeps what the check asserts. It has a `broken rule` proof that quotes the lock
@@ -164,9 +160,7 @@ the test and its mark.
 
 - You took each entry of `checks` and `support` of the lock.
 - Each file of `files` of each repository in `put-back.json` is read, in the copy or in
-  the review copy of its further repository, whether an import links it or not, and each
-  binary one in a check folder, each `unread` one and each `tree_config` one has a
-  `blocking` finding.
+  the review copy of its further repository, whether an import links it or not.
 - Each changed file of a test tool, each changed file in a folder beside a check folder, and
   each changed file whose only use is the tests, in any folder, is read, whether an import
   links it or not.

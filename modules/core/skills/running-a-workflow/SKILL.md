@@ -136,14 +136,13 @@ The text of each such point is the finding's `Point:` line without its label, wi
 indented line that continues it joined to it by one space, and otherwise unchanged: the
 reviewer wrote it for the member, and the report check passed it so joined.
 
-A finding marked `break`, or one that quotes a line of "Checks:", fails a push: push no
-<output>, and end with "The run could not settle its review findings, so it pushed no
-<output>." With any other finding left that gets a point, do the pushes, and end with "The
-run pushed <output> with review findings left." The first of these two ends can go round,
-as "Points" lists. The second goes round only when the skill of your workflow names it as an
-end that goes round, and states how the next round does the work again from the pushed
-<output>, with these points as its lines "Fix first:". Otherwise the pushed <output> stands,
-so a member decides on the findings left.
+A finding marked `break` fails a push: push no <output>, and end with "The run could not
+settle its review findings, so it pushed no <output>." With any other finding left that gets
+a point, do the pushes, and end with "The run pushed <output> with review findings left."
+The first of these two ends can go round, as "Points" lists. The second goes round only when
+the skill of your workflow names it as an end that goes round, and states how the next round
+does the work again from the pushed <output>, with these points as its lines "Fix first:".
+Otherwise the pushed <output> stands, so a member decides on the findings left.
 
 ## Failures
 
@@ -416,9 +415,16 @@ under its `.qory` folder.
 
 Before each start of a reviewer, run `check` on each draft file that the reviewer reviews,
 with the file's type: `questions` with `questions.json`, and each type and file that another
-skill of your workflow lists, each at the top of the artifact folder. Pass the reviewer
-every line that the script printed, under "Checks:". A draft of a type with no checks gets
-no `check`, and its reviewer gets no "Checks:".
+skill of your workflow lists, each at the top of the artifact folder. A draft of a type with
+no checks gets no `check`.
+
+A line that the script prints is an error for the agent that wrote the file, never a finding
+of a review. After a `check` that exits with 1, start that agent with each finding quoted,
+at most twice before this review. Tell the agent to change only the lines that the findings
+quote or name, and to add a section that a finding names as missing. Then run `check` again.
+When it exits with 0, start the reviewer, and pass it no line of the script. When it still
+exits with 1 after the agent's second start, start no reviewer, push nothing more, and end
+as "Check before each push" lists for that case.
 
 ## Check before each push
 

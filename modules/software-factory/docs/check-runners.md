@@ -80,7 +80,7 @@ has no fix.
 - `scope`, and `freeze` on the fast track:
   `Scanned <N> commits since <commit> for keys: <M> findings.`, with
   `on no remote branch` in place of `since <commit>` when there is no base
-  (`skills/running-a-software-workflow/verbs/scope.cjs:284`, `:320`, `:351`, `:521-530`).
+  (`skills/running-a-software-workflow/verbs/scope.cjs:288`, `:324`, `:355`, `:525-534`).
 - `run`, `probe` and `command`:
   `The output and the record are in .reports/runs/, as <id>.`
   (`skills/running-a-software-workflow/lib/records.cjs:28`). `probe` prints it as its last
@@ -127,7 +127,7 @@ The sessions it checks:
 - With no `inputs.json`, in another stage, or with a stack of core alone, it finds
   nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:233-246`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:275-288`).
 
 The changes that count:
 
@@ -264,6 +264,13 @@ A line after its items that is no item makes the list unreadable, and `## Left o
 shows a placeholder line for that row and none of the items of that list
 (`skills/running-a-software-workflow/lib/report-build.cjs:207-223`, `:368-381`).
 
+In a session, `check build-report` renders the report again from the same records and
+finds each part that differs. On the fast track it takes the kind from `## Track` of the
+approved proposal in `qory.start_artifacts`, so without `--inputs` it compares nothing. A
+report of the fast track that went to a member has only `## Not run` and `## Left out`
+compared: the check runs no proof of the kind
+(`skills/running-a-software-workflow/types/build-report.cjs:45-98`, `:100-146`).
+
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed
 (`skills/running-a-software-workflow/verbs/report-build.cjs:173-189`,
@@ -279,7 +286,7 @@ That version must be the approved version of the snapshot, whose file it reads, 
 `criteria_version` is its number: the version that qory compares. A run with no launch
 snapshot, or one whose version is unknown, exits 3
 (`skills/running-a-software-workflow/verbs/matrix.cjs:280-282`, `:341`,
-`skills/running-a-software-workflow/lib/build.cjs:1163-1283`). It writes
+`skills/running-a-software-workflow/lib/build.cjs:1171-1291`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state of each matrix
 row, the criteria not verified and the failed scenarios
 (`skills/running-a-software-workflow/verbs/matrix.cjs:344-347`). `check verification`
@@ -291,7 +298,7 @@ criteria of the rows only when `criteria_version` is the version that their stor
 (`skills/running-a-software-workflow/types/verification.cjs:145-169`). `check walkthrough`
 checks `## Criteria` against the same version; a push and `end --offline` check it only
 when the newest verification of their store has the version that their store has
-(`skills/running-a-software-workflow/types/walkthrough.cjs:402-427`).
+(`skills/running-a-software-workflow/types/walkthrough.cjs:445-470`).
 The evidence of a criterion is plain text that `matrix` builds from the records, such as
 ``Locked check `<path>` passed: exit 0, 3 tests.``, and quotes no criterion
 (`skills/running-a-software-workflow/verbs/matrix.cjs:120-133`, `:199-200`).

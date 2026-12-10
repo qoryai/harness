@@ -8,6 +8,7 @@ const {
   CONTROL_ALL, REFUSED_ALL, isObject, jsonKind, label, entries, parseJson, plural, quote, short,
   sized, valueText,
 } = require('../lib/base.cjs');
+const { runNumber } = require('../lib/context.cjs');
 const {
   MARKDOWN, bareId, characters, counted, links, sentences, words,
 } = require('../lib/markdown.cjs');
@@ -63,7 +64,7 @@ function outputs(context, types) {
 // option that has a proposal has an output as about: with an item, the proposal is the new
 // wording of that entry, and with none, the wording of a new entry of the output:
 // writing-questions (SKILL.md:89-97: "the wording of a new entry"), and
-// writing-questions (SKILL.md:183-184, 190: "with a `proposal` in a question about the work").
+// writing-questions (SKILL.md:185-186, 192: "with a `proposal` in a question about the work").
 // For an output, each rule that a module registered for the type of the output, in
 // registry.questionRules, then checks the question, with the context and earlier.
 function aboutCheck(run, which, question, earlier, readable) {
@@ -150,6 +151,14 @@ function questionsCheck(run, files) {
     return Number.isFinite(number) ? Math.max(most, number) : most;
   }, 0);
   const places = new Map(list.map((entry, place) => [entry, place]));
+  if (previous) keptOrder(run, all, stored, previous.number);
+  // The run's number, read once, and only for a new question or a reopen.
+  let number;
+  const ours = () => {
+    if (number === undefined) number = runNumber(run.context);
+    if (number !== null) run.did('run numbers');
+    return number;
+  };
   const seen = new Set();
   // What the run can read, read once, and only when an about is set to an output.
   let read = null;
@@ -165,7 +174,7 @@ function questionsCheck(run, files) {
   };
   all.forEach((question) => {
     const which = label(question, 'question', places.get(question) + 1);
-    // writing-questions (SKILL.md:85-86, 109-110, 175-176: "a number that no question"):
+    // writing-questions (SKILL.md:85-86, 109-110, 177-178: "a number that no question"):
     // each id once, and follows lists only earlier ids.
     run.did('ids and follows');
     if (seen.has(question.id)) run.find('Give each question in questions.json a different id.\n' +
@@ -178,7 +187,7 @@ function questionsCheck(run, files) {
     }
     seen.add(question.id);
     aboutCheck(run, which, question, old.get(question.id), readable);
-    // writing-questions (SKILL.md:111-120, 173-174: "the options the run considered, 2 to 4"): a
+    // writing-questions (SKILL.md:111-120, 175-176: "the options the run considered, 2 to 4"): a
     // decided question has 2 to 4 options, none recommended, and a decision; a chosen option is the
     // title of an option.
     run.did('decided questions');
@@ -247,28 +256,34 @@ function questionsCheck(run, files) {
           `${words(reason)}.`);
       }
     }
-    if (old.has(question.id)) {
-      keptQuestion(run, which, old.get(question.id), question, previous.number);
+    optionsCheck(run, which, question, earlier);
+    // writing-questions (SKILL.md:87-88: "one sentence of 1 to 500 characters"): a question
+    // whose text is new or changed is one sentence of 1 to 500 characters with no Markdown. A
+    // text stored before this rule passes.
+    if (!earlier || !sameJson(question.question, earlier.question)) {
+      run.did(earlier ? 'changed questions' : 'limits of new questions');
+      sized(run, question.question, `the question of ${which}`, 500);
+      if (typeof question.question === 'string') {
+        const count = sentences(question.question);
+        if (count !== 1) {
+          run.find(`Write the question of ${short(which)} as one sentence.\nThe question of ` +
+            `${which} has ${count}.`);
+        }
+        if (MARKDOWN.test(question.question)) {
+          run.find(`Write the question of ${short(which, 24)} as plain text, with no Markdown ` +
+            `mark.\nThe question of ${which} has a Markdown mark.`);
+        }
+      }
+    }
+    if (earlier) {
+      keptQuestion(run, which, earlier, question, previous.number, ours);
       return;
     }
-    newQuestion(run, which, question);
-    // writing-questions (SKILL.md:87-104, 145-147: "one sentence of 1 to 500 characters"):
-    // in a new question, question is one sentence of 1 to 500 characters with no Markdown, context
-    // 1 to 20000 characters and at most 120 words, title 1 to 200 characters, and explanation 1 to
-    // 2000 characters and at most 2 sentences.
+    newQuestion(run, which, question, ours);
+    // writing-questions (SKILL.md:98-104, 145-147: "Markdown of 1 to 20000 characters"): in
+    // a new question, context is 1 to 20000 characters and at most 120 words, title 1 to 200
+    // characters, and explanation 1 to 2000 characters and at most 2 sentences.
     run.did('limits of new questions');
-    sized(run, question.question, `the question of ${which}`, 500);
-    if (typeof question.question === 'string') {
-      const count = sentences(question.question);
-      if (count !== 1) {
-        run.find(`Write the question of ${short(which)} as one sentence.\nThe question of ` +
-          `${which} has ${count}.`);
-      }
-      if (MARKDOWN.test(question.question)) {
-        run.find(`Write the question of ${short(which, 24)} as plain text, with no Markdown ` +
-          `mark.\nThe question of ${which} has a Markdown mark.`);
-      }
-    }
     // writing-questions (SKILL.md:98-106: "the fact that the answer depends on"): a new open
     // question has a context with a character other than a space, and a list of options,
     // empty when it asks for a value.
@@ -332,6 +347,66 @@ function questionsCheck(run, files) {
   });
 }
 
+// keptOrder checks that all, the questions of the draft, keep each question of stored, the
+// newest questions, version number, in their order, and that each new question comes after
+// them: writing-questions (SKILL.md:161-162: "or adds a question anywhere but after them").
+function keptOrder(run, all, stored, number) {
+  run.did('kept questions');
+  const was = `questions version ${number}`;
+  const ids = new Set(all.map((question) => question.id));
+  stored.forEach((question, place) => {
+    if (ids.has(question.id)) return;
+    const which = label(question, 'question', place + 1);
+    run.find(`Put ${short(which, 24)} back in questions.json: withdraw a question, never ` +
+      `remove it.\n${was} has ${which}, and questions.json does not.`);
+  });
+  const kept = stored.map((question) => question.id).filter((id) => ids.has(id));
+  const keptIds = new Set(kept);
+  // The place in the draft of the last question that stored has: a new question before it
+  // is a finding, once per id.
+  const end = all.findLastIndex((question) => keptIds.has(question.id));
+  const early = new Set();
+  all.slice(0, Math.max(end, 0)).forEach((question, place) => {
+    if (keptIds.has(question.id) || early.has(question.id)) return;
+    early.add(question.id);
+    const which = label(question, 'question', place + 1);
+    run.find(`Put ${short(which, 24)} at the end of questions.json, after the questions that ` +
+      `exist.\n${which} stands before ${label(all[end], 'question', end + 1)}, which ${was} has.`);
+  });
+  // The ids of the draft that stored has, in the draft's order, each once.
+  const order = [...new Set(all.map((question) => question.id).filter((id) => keptIds.has(id)))];
+  const at = kept.findIndex((id, place) => order[place] !== id);
+  if (at === -1) return;
+  const [first, later] = [kept[at], order[at]].map((id) => label({ id }, 'question', at + 1));
+  run.find(`Keep the questions of ${was} in their order in questions.json.\n${first} comes ` +
+    `before ${later} in ${was}, and after it in questions.json.`);
+}
+
+// optionsCheck checks the options of question:
+// writing-questions (SKILL.md:182-183: "has a question with more than 4 options"): at most 4,
+// as a decided question has its own finding in questionsCheck; and
+// writing-questions (SKILL.md:150-151: "Mark one option only, list it first"): of options that are
+// new or changed from earlier, the same question in the newest questions, at most one has
+// recommended: true, and that one is first. Whether one should be recommended is the reviewer's.
+function optionsCheck(run, which, question, earlier) {
+  if (!Array.isArray(question.options) || question.state === 'decided') return;
+  run.did('options');
+  const { options } = question;
+  if (options.length > 4) {
+    run.find(`Cut the options of ${short(which)} to 4.\n${which} has ${options.length}.`);
+  }
+  if (earlier && sameJson(options, earlier.options)) return;
+  const marked = options.flatMap((option, place) => (isObject(option) &&
+    option.recommended === true ? [place + 1] : []));
+  if (marked.length > 1) {
+    run.find(`Keep recommended on one option of ${short(which)} at most.\nOptions ` +
+      `${marked.join(', ')} of ${which} are marked.`);
+  } else if (marked.length === 1 && marked[0] !== 1) {
+    run.find(`List the recommended option of ${short(which)} first.\nOption ${marked[0]} of ` +
+      `${which} is the recommended one.`);
+  }
+}
+
 // outputForm checks the members of about of question, an output, as qory's questions format
 // has them, and returns whether each is right: only type, name and item; a type of lower-case
 // letters and digits in groups joined by single hyphens, at most 64 bytes; and a name of 1 to
@@ -386,21 +461,37 @@ function sameJson(a, b) {
 }
 
 // newQuestion checks the state of a question that the newest questions do not have:
-// writing-questions (SKILL.md:168-169: "adds an `open` question with a `decision`") and
-// writing-questions (SKILL.md:170-171: "adds a decided question whose `decision.run` is not"):
+// writing-questions (SKILL.md:170-171: "adds an `open` question with a `decision`") and
+// writing-questions (SKILL.md:172-173: "adds a decided question whose `decision.run` is not"):
 // open with no decision, or decided with a decision by the run that asked it. A decided
-// question with no decision has its finding in questionsCheck.
-function newQuestion(run, which, question) {
+// question with no decision has its finding in questionsCheck. With ours, the run's number
+// that a check in a run reads, or null:
+// writing-questions (SKILL.md:170: "whose `asked.run` is not the run's"): asked.run and
+// decision.run are that number. And
+// writing-questions (SKILL.md:167: "adds or changes an `answer`"): a new question has no answer.
+function newQuestion(run, which, question, ours) {
   run.did('new states');
   const decided = isObject(question.decision);
+  const asked = isObject(question.asked) ? question.asked.run : undefined;
+  const number = ours();
+  if (number !== null && !sameJson(asked, number)) {
+    run.find(`Set asked.run of the new ${short(which)} to the run's number, ${number}.\nThe ` +
+      `asked.run of ${which} is ${valueText(asked)}.`);
+  }
+  if ('answer' in question) {
+    run.find(`Remove the answer from the new ${short(which)}: only a member answers.\n` +
+      `${which} has an answer.`);
+  }
   if (question.state === 'open') {
     if ('decision' in question) {
       run.find(`Remove the decision from the new open ${short(which, 24)}, or set its state to ` +
         `decided.\nA new open question has no decision, and ${which} has one.`);
     }
   } else if (question.state === 'decided') {
-    const asked = isObject(question.asked) ? question.asked.run : undefined;
-    if (decided && !sameJson(question.decision.run, asked)) {
+    if (decided && number !== null && !sameJson(question.decision.run, number)) {
+      run.find(`Set decision.run of the new ${short(which)} to the run's number, ${number}.\n` +
+        `The decision.run of ${which} is ${valueText(question.decision.run)}.`);
+    } else if (decided && number === null && !sameJson(question.decision.run, asked)) {
       run.find(`Set decision.run of the new ${short(which)} to its asked.run.\nThe asked.run ` +
         `of ${which} is ${valueText(asked)}, and its decision.run is ` +
         `${valueText(question.decision.run)}.`);
@@ -412,11 +503,13 @@ function newQuestion(run, which, question) {
 }
 
 // keptQuestion compares a question with the same id in the newest questions, version number.
-function keptQuestion(run, which, earlier, question, number) {
+// ours returns the run's number, or null, as newQuestion reads it.
+function keptQuestion(run, which, earlier, question, number, ours) {
   run.did('kept questions');
   const was = `questions version ${number}`;
-  // writing-questions (SKILL.md:170-171: "or sets an existing question to `decided`") and
-  // writing-questions (SKILL.md:172: "removes, changes or adds a `decision`"): no question that
+  keptAnswer(run, which, earlier, question, was, ours);
+  // writing-questions (SKILL.md:172-173: "or sets an existing question to `decided`") and
+  // writing-questions (SKILL.md:174: "removes, changes or adds a `decision`"): no question that
   // exists becomes decided, and its decision stays as it is, or absent.
   if (question.state === 'decided' && earlier.state !== 'decided') {
     run.find(`Keep the state of ${short(which, 24)}, and decide in a new question.\n${was} has ` +
@@ -428,7 +521,7 @@ function keptQuestion(run, which, earlier, question, number) {
     else if (!('decision' in earlier)) what = `${was} has no decision of ${which}.`;
     run.find(`Keep the decision of ${short(which, 24)} as ${was} has it.\n${what}`);
   }
-  // writing-questions (SKILL.md:162-163: "or that has a `decision`, in any state"): a question
+  // writing-questions (SKILL.md:164-165: "or that has a `decision`, in any state"): a question
   // with a decision keeps its question and options.
   if ('decision' in earlier) {
     for (const key of ['question', 'options']) {
@@ -438,12 +531,55 @@ function keptQuestion(run, which, earlier, question, number) {
       }
     }
   }
-  // writing-questions (SKILL.md:164: "changes the `context` of a question that stays answered"):
+  // writing-questions (SKILL.md:166: "changes the `context` of a question that stays answered"):
   // a question that stays answered, or stays decided, keeps its context. A reopen may add to it.
   if ((earlier.state === 'answered' || earlier.state === 'decided') &&
     question.state === earlier.state && !sameJson(question.context, earlier.context)) {
     run.find(`Keep the context of ${short(which, 24)} as ${was} has it.\nA question that stays ` +
       `${earlier.state} keeps its context, and ${which} stays ${earlier.state}.`);
+  }
+}
+
+// keptAnswer checks that question keeps the answer and the history of earlier, as was has
+// them, or reopens it:
+// writing-questions (SKILL.md:167-169: "removes one other than by a reopen"). A reopen removes
+// the answer and adds it, unchanged and with reopened, at the end of history, whose earlier
+// entries stay; with ours, reopened.run is the run's number.
+function keptAnswer(run, which, earlier, question, was, ours) {
+  const who = short(which, 20);
+  if ('answer' in question) {
+    if (!('answer' in earlier)) {
+      run.find(`Remove the answer from ${who}: only a member answers.\n${was} has no answer ` +
+        `of ${which}.`);
+    } else if (!sameJson(question.answer, earlier.answer)) {
+      run.find(`Keep the answer of ${who} as ${was} has it: only a member answers.\nThe answer ` +
+        `of ${which} changed.`);
+    }
+  }
+  const before = Array.isArray(earlier.history) ? earlier.history : [];
+  if (!('answer' in earlier) || 'answer' in question) {
+    if (!sameJson(question.history, earlier.history)) {
+      run.find(`Keep the history of ${who} as ${was} has it: only a reopen adds to it.\nThe ` +
+        `history of ${which} changed.`);
+    }
+    return;
+  }
+  const history = Array.isArray(question.history) ? question.history : [];
+  const last = history[history.length - 1];
+  const moved = history.length === before.length + 1 &&
+    sameJson(history.slice(0, -1), before) && isObject(last) && isObject(last.reopened) &&
+    sameJson(Object.fromEntries(Object.entries(last).filter(([key]) => key !== 'reopened')),
+      earlier.answer);
+  if (!moved) {
+    run.find(`Put the answer of ${who}, unchanged, at the end of its history, with ` +
+      `reopened.\n${was} has an answer of ${which}, and ${which} has neither it nor that ` +
+      'history entry.');
+    return;
+  }
+  const number = ours();
+  if (number !== null && !sameJson(last.reopened.run, number)) {
+    run.find(`Set reopened.run in the history of ${who} to the run's number, ` +
+      `${number}.\nIt is ${valueText(last.reopened.run)}.`);
   }
 }
 

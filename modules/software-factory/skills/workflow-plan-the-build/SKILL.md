@@ -88,8 +88,8 @@ of a run whose input file has no `target`.
    2 for "Run plan as pass 2", so each pass of the step has 3 starts: the next round runs a
    step that did not end done as a new pass. Start ${qory:agents/plan-reviewer} with the input
    file's path, the artifact folder, the run's number, the notes, the line "Working folder:
-   read", the code explorer's report, unchanged, the path of the report file, and the lines
-   under "Checks:" that "Check before each review" lists. After each review, run the same call
+   read", the code explorer's report, unchanged, and the path of the report file, after the
+   check that "Check before each review" lists. After each review, run the same call
    again for the report that the reviewer wrote, as "The build ledger" lists, and do no step 7
    while it prints a line that starts with "Start plan-reviewer" or "Fix the blocking
    findings". Decide on each report as "Findings" lists. After each start of the planner,

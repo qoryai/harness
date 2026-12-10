@@ -46,29 +46,36 @@ Name each public page as a source you could not read, when you have no tool to f
 
 For the writer before it reports, and for a reviewer:
 
-When you review, the run gives you the lines of its checks script under "Checks:", as
-`reviewing-drafts` lists. In `questions.json`, the script checks that each id is there once
-and that `follows` lists only questions before it. It checks that a decided question has 2
-to 4 options, none with `recommended`, and a `decision`, and that each `decision.option` and
-`answer.option` is the title of an option. It checks that a new question is `open` with no
-`decision`, or `decided` with `decision.run` equal to `asked.run`. Against the newest
-questions, it checks that no question that exists became `decided` or had its `decision`
-added, changed or removed, that a question with a `decision` kept its `question` and
-`options`, and that a question that stayed answered or decided kept its `context`. In a new
-question, it checks that `question` is one sentence of 1 to 500 characters with no Markdown,
-that each `title` has 1 to 200 characters, each `explanation` 1 to 2000 and `context` 1 to
-20000, that `context` has at most 120 words and each `explanation` at most 2 sentences, and
-that a new decided question's id is above every id of the newest questions. It checks that a
-new open question has a `context`, that a new question has an `options` list, and that no id
-of an item, such as `q4`, or `step-2` when a module gives that prefix, stands with no words
-in quotes beside it in a new question's texts. It checks that each question has an `about`,
-and that a new or changed `about` is set to the work item or to an output that the run can
-read. An `item` is an id that the output has when a module reads the ids of its type, else 1
-to 32 characters on one line. It finds an option with a `proposal` in a question about the
-work item, and, in a new question, a `proposal` that is not text of 1 to 2000 characters. A
-`proposal` in a question about an output with no `item` is the wording of a new entry. It
-checks the characters of each text and the links of each `context`. Judge the rest of the
-check list.
+The run gives the writer each line of its checks script, so a break of a rule that the
+script checks is no finding of a review, as `reviewing-drafts` lists. In `questions.json`,
+the script checks that each id is there once and that `follows` lists only questions before
+it. It checks that a decided question has 2 to 4 options, none with `recommended`, and a
+`decision`, and that each `decision.option` and `answer.option` is the title of an option.
+It checks that a new question is `open` with no `decision`, or `decided` with `decision.run`
+equal to `asked.run`, and has no `answer`. Against the newest questions, it checks that each
+of their questions is still there, in their order and before each new question, that no
+question that exists became `decided` or had its `decision` added, changed or removed, that
+a question with a `decision` kept its `question` and `options`, and that a question that
+stayed answered or decided kept its `context`. It checks that no `answer` was added or
+changed, and that `history` changed only by a reopen, which moves the `answer`, unchanged,
+to the end of `history` with `reopened`. In a run, it checks that a new question's
+`asked.run` and `decision.run`, and the `reopened.run` of a reopen, are the run's number. It
+checks that each question has at most 4 options, and that of new or changed options at most
+one has `recommended`, listed first. It checks that a new or changed `question` is one
+sentence of 1 to 500 characters with no Markdown. A `question` that the newest questions
+have counts as reviewed. In a new question, it checks that each `title` has 1 to 200
+characters, each `explanation` 1 to 2000 and `context` 1 to 20000, that `context` has at
+most 120 words and each `explanation` at most 2 sentences, and that a new decided question's
+id is above every id of the newest questions. It checks that a new open question has a
+`context`, that a new question has an `options` list, and that no id of an item, such as
+`q4`, or `step-2` when a module gives that prefix, stands with no words in quotes beside it
+in a new question's texts. It checks that each question has an `about`, and that a new or
+changed `about` is set to the work item or to an output that the run can read. An `item` is
+an id that the output has when a module reads the ids of its type, else 1 to 32 characters
+on one line. It finds an option with a `proposal` in a question about the work item, and, in
+a new question, a `proposal` that is not text of 1 to 2000 characters. A `proposal` in a
+question about an output with no `item` is the wording of a new entry. It checks the
+characters of each text and the links of each `context`. Judge the rest of the check list.
 
 - Each `about` is set to what the question is about: the output and its entry when the
   question concerns one, else the work item.
@@ -100,7 +107,6 @@ check list.
   has no `follows`, no option marked `recommended: true`, and, by the rule "Decide or ask",
   a person must answer it. A point that the rule lets the run decide is a decided question,
   not an open one.
-- Each `question` is one sentence of 1 to 500 characters, on one line, with no Markdown.
 - Each `context` contains only what the person needs to answer that question.
 - Each new open or reopened question follows the rule for every ask, word for word: "If
   agent asks anything from a human, it 1. should be actionable 2. should have context, 3.
@@ -116,16 +122,14 @@ check list.
   4. Not top-down: the first sentence of the `context` is not the point, the fact that the
      answer depends on, such as a `context` that starts with history, a source or a detail
      and states that fact later or never. Terms, today and why now follow that fact.
-- Each question has at most 4 options: a push with 5 fails.
 - Each question offers an option where one can be offered, and none pads the list to
   reach a number. A question with no options is one where you cannot offer any.
 - One option of an open question is marked `recommended: true` where what you read favours
-  one, with the reason in its `explanation`, and it is listed first. No question has two.
+  one, with the reason in its `explanation`.
 - No option is an "other" option.
 - These are findings on a decided question, by the rule "Decide or ask":
   - a decision on a point that, by the rule, a person must answer;
   - a reason with no source that settled the point;
-  - fewer than 2 options;
   - a decision that changes or contradicts a person's answer, such as one that breaks a
     limit of an answer that gave the choice back.
 
@@ -133,18 +137,8 @@ check list.
   its `follows` lists the answered question and its reason cites the answer.
 - A question, open or decided, on a part that comes with the asked part, as the rule
   "Decide or ask" lists, is a finding, and so is an option that leaves such a part behind.
-- The run adds a decided question only as a new question, with the run's number in
-  `asked.run` and `decision.run`. No question that exists became `decided`.
-- The list keeps every question of the version before it in its order. The only changes add
-  a question at the end, withdraw an open or decided question, or reopen an answered
-  question. No `answer` was added or changed, and no question that exists had its
-  `decision` added, changed or removed. A question with a `decision` kept its `question`
-  and `options` in every state, and a question that stayed answered or decided kept its
-  `context`.
-- A new question has `state` `open` or `decided` and the run's number in `asked.run`, and
-  a new open question has no `decision`. An `at` of a new or reopened question is
-  `pending` in a draft until the run has its time, and a reviewer accepts that. A push
-  never contains `pending`.
-- A reopened question moved its `answer`, unchanged, to `history` with `reopened`, whose
-  `run` is the run's number, and its `context` contains what contradicts the answer, with
-  its source.
+- The only changes add a question, withdraw an open or decided question, or reopen an
+  answered question.
+- An `at` of a new or reopened question is `pending` in a draft until the run has its time,
+  and a reviewer accepts that. A push never contains `pending`.
+- A reopened question's `context` contains what contradicts the answer, with its source.

@@ -31,15 +31,12 @@ as the steps below ask for it.
    its sheets and pictures inside, so search it for the text you check, such as with
    Grep, and read only those lines.
 3. Choice against record. Each choice of how to build that the spec leaves open has a
-   decision. A line of "Checks:" on a "Rests on:" or "Question:" line is a finding for
-   `write-technical-decisions`.
-4. Checks of the criteria against demo scenarios. A line of "Checks:" on a planned demo or a
-   `Shows:` line, such as a missing scenario, or a scenario that is not removed and is extra
-   or lists other ids, is a finding for `write-demo-scenarios`. A check "Tests" for a
-   criterion that a person can see in the UI, or "Demo" for one that no one can see, is a
-   finding for `write-specs`. A ticket that changes what people see on a screen with no
-   check "Demo", or a ticket that changes nothing people see on a screen with one, is a
-   finding for `write-specs`. Each screen that a step cites is in `screens.json`.
+   decision.
+4. Checks of the criteria against demo scenarios. A check "Tests" for a criterion that a
+   person can see in the UI, or "Demo" for one that no one can see, is a finding for
+   `write-specs`. A ticket that changes what people see on a screen with no check "Demo", or
+   a ticket that changes nothing people see on a screen with one, is a finding for
+   `write-specs`.
 5. Criterion against page. Compare the `ac-N` ids that each screen lists with what its
    page shows. Where they differ, the criterion applies, and the mockup states that in
    the visible line that `designing-mockups` lists. A difference with no such line is a
@@ -65,9 +62,11 @@ only a person can settle goes to the workflow whose output depends on the answer
 
 ## Check list
 
-The run's Checks, on the newest record and scenarios, cover the criteria on each
-"Rests on:" line, the questions on each "Question:" line, and the match of planned demos
-and `Shows:` lines both ways; judge the rest.
+The run gives each line of the checks script on the newest record and scenarios to the
+workflow that writes that type, so a break of a rule that the script checks is no finding of
+a review, as `reviewing-drafts` lists. The script checks the criteria on each "Rests on:"
+line, the questions on each "Question:" line, the match of planned demos and `Shows:` lines
+both ways, and the screen of each step; judge the rest.
 
 - The newest spec and acceptance criteria have a version.
 - Each changed screen has a mockup screen, and each open choice a decision.

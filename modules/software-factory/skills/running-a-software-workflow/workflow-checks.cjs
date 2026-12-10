@@ -97,6 +97,47 @@ const IDS = ['ac', 'd', 'step', 'scenario', 'decision'];
 // source, such as criterion ac-3.
 const FINDING_KINDS = { criterion: 'criterion', scenario: 'scenario' };
 
+// The writers that list their decision on each open review comment under "Review comments",
+// each with the types of its outputs, and feedback, true for a writer that also starts for a
+// change from a person's feedback. Such a start reads no review comment:
+// workflow-triage-review (SKILL.md:164-166: "and no other source or note").
+const COMMENT_WRITERS = [
+  { agent: 'spec-writer', types: ['spec', 'acceptance-criteria'], feedback: true },
+  { agent: 'scenario-writer', types: ['demo-scenarios'], feedback: true },
+  { agent: 'decision-writer', types: ['decision-record'] },
+  { agent: 'designer', types: ['mockup'] },
+];
+
+// commentRule returns the rule of the list "Review comments" of writer, one of
+// COMMENT_WRITERS, which the report check runs with root, the artifact folder: each review
+// comment that openComments of core finds open on an output of the writer's types has an
+// item, whose id is the text before its first colon. Whether the decision fits, and the
+// round comments and the comments on other outputs whose words concern the writer's outputs,
+// stay with the reviewer. The rule checks nothing without root or the list, with no version
+// of the review comments, or, for a writer with feedback, when the report has the list
+// "Already so:", as listOf reads it: only a start for a change from a person's feedback has
+// that list, whichever run pushed the feedback.
+function commentRule(lib, writer) {
+  return {
+    agent: writer.agent,
+    heading: 'Review comments:',
+    check(items, root, listOf = () => null) {
+      if (!root || items === null) return [];
+      if (writer.feedback && listOf('Already so:') !== null) return [];
+      const open = lib.openComments(root, writer.types);
+      if (!open) return [];
+      const listed = new Set(items.map((item) => item.split(':')[0].replace(/`/g, '').trim()));
+      return open.comments.filter((comment) => !listed.has(comment.id)).map((comment) => {
+        const { artifact, version } = comment.on;
+        const on = Number.isInteger(version) ? `${artifact} version ${version}` : artifact;
+        const id = lib.brief(comment.id, 28);
+        return `List review comment ${id} under "Review comments", with your decision on it.\n` +
+          `${comment.id} is open in version ${open.number} of the review comments, on ${on}.`;
+      });
+    },
+  };
+}
+
 // workflowChecks returns the types, Blocked: lines and ledger of this skill. core is the
 // library of the checks script that loads this file.
 function workflowChecks(core) {
@@ -115,7 +156,8 @@ function workflowChecks(core) {
   Object.assign(lib, { criteria: spec.criteria, criterionMap: spec.criterionMap,
     criterionItems: spec.items, itemIds: IDS });
   const scenarios = require('./types/demo-scenarios.cjs')(lib);
-  Object.assign(lib, { scenarios: scenarios.scenarios, stepRows: scenarios.stepRows });
+  Object.assign(lib, { scenarios: scenarios.scenarios, stepRows: scenarios.stepRows,
+    mockupScreens: scenarios.mockupScreens });
   Object.assign(lib, require('./lib/check-commands.cjs')(lib));
   Object.assign(lib, require('./lib/build.cjs')(lib));
   Object.assign(lib, require('./lib/criteria-limit.cjs')(lib));
@@ -258,6 +300,16 @@ function workflowChecks(core) {
       what: 'the record of the track',
       check: (text) => lib.trackRecordOf(text).error || null,
     }],
+    // The rules of the lists of a report, which the report check runs with the artifact folder:
+    // the list "Version note:" of the scenario writer, the split item of the list "What only a
+    // person can settle" of the spec writer, the list "Review comments" of each writer of
+    // COMMENT_WRITERS, and the list "Left out:" of the feedback triager.
+    lists: [
+      scenarios.noteRule,
+      spec.splitRule,
+      ...COMMENT_WRITERS.map((writer) => commentRule(lib, writer)),
+      feedback.leftOutRule,
+    ],
     ids: IDS,
     // The readers of the items of a type, which the check of an about of a question reads:
     // the criterion ids of the acceptance criteria, and the point ids of the feedback.

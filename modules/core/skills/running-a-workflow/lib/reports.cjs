@@ -16,7 +16,7 @@ const { pointRules, pointText } = require('../types/points.cjs');
 const FINDING_FIELD = /^\s*(?:\d+[.)]\s+)?([A-Z][A-Za-z]*):(?:\s|$)/;
 
 // The "Blocked:" line that
-// running-a-workflow (SKILL.md:201-203: "One that starts with `needs <type>`") lists by its
+// running-a-workflow (SKILL.md:200-202: "One that starts with `needs <type>`") lists by its
 // start. A module adds the lines of its skills as the stops of its workflow-checks.cjs. Any
 // other Blocked: line that starts with "needs" matches none of them.
 const NEEDS = [/^needs (?!a\b)[a-z0-9-]+\.?$/];
@@ -234,7 +234,7 @@ const fullAgent = (agent) => (short(agent) === agent ? '' : `\nThe agent is ${ag
 // pointLines checks that each finding of all has one "Point:" line outside a code block,
 // which passes the rules of the text of a point, as pointText checks them, with the indented
 // lines that continue it joined.
-// reviewing-drafts (SKILL.md:110-127: "Point: one sentence that a member reads") lists them.
+// reviewing-drafts (SKILL.md:107-124: "Point: one sentence that a member reads") lists them.
 function pointLines(all, shape, agent, agents, rules) {
   const findings = [];
   const whole = fullAgent(agent);
@@ -283,16 +283,23 @@ function pointLines(all, shape, agent, agents, rules) {
   return findings;
 }
 
-// listLines checks the list heading of a report, whose heading is line at of list, against
-// shape.filled and shape.within. Its items are the lines up to the next blank line; a line
-// that does not start with "- " continues the item before it.
-function listLines(list, at, heading, agent, shape) {
+// listItems returns the items of the list of a report whose heading is line at of list, each
+// without its "- ": the lines up to the next blank line; a line that does not start with "- "
+// continues the item before it.
+function listItems(list, at) {
   const items = [];
   for (const line of list.slice(at + 1)) {
     if (!line.trim() || line.trim() === READ_HEADING) break;
     if (/^\s*- /.test(line)) items.push(line.replace(/^\s*- /, '').trim());
     else if (items.length) items[items.length - 1] += ` ${line.trim()}`;
   }
+  return items;
+}
+
+// listLines checks the list heading of a report, whose heading is line at of list, against
+// shape.filled and shape.within, with its items as listItems reads them.
+function listLines(list, at, heading, agent, shape) {
+  const items = listItems(list, at);
   const findings = [];
   if (shape.filled.has(heading) && items.some((item) => /^none\b/.test(item))) {
     findings.push(`Leave out the list "${heading}" in place of "- none".\nThe list ` +
@@ -384,7 +391,8 @@ function reportFacts(text, shape) {
 // checks against agents, the agent names, and the rules that pointRules reads from registry,
 // the registry of the plugin. A report that is not blocked lists each name of notes.names,
 // the role notes of the starts of agent that count for the report, under "Role notes read:",
-// and the notes file of those starts has not changed, as notesLines checks.
+// and the notes file of those starts has not changed, as notesLines checks. The rules of
+// registry.lists check the lists of agent.
 function reportCheck(text, agent, shape, agents = new Set(), stops = [], registry = {},
   notes = { names: [], changed: [] }, root = null) {
   const size = sizeLine(text, agent, shape);
@@ -444,6 +452,17 @@ function reportCheck(text, agent, shape, agents = new Set(), stops = [], registr
     } else {
       findings.push(...listLines(list, at, heading, agent, shape));
     }
+  }
+  // The rules of the lists of a report that a module adds: each gets the items of its list,
+  // or null when the report has no such list, root, the artifact folder, and listOf, which
+  // returns the items of another list of the report in the same way.
+  const listOf = (heading) => {
+    const at = headingAt(all, heading);
+    return at < 0 ? null : listItems(list, at);
+  };
+  for (const rule of registry.lists || []) {
+    if (rule.agent !== agent || !shape.lists.includes(rule.heading)) continue;
+    findings.push(...rule.check(listOf(rule.heading), root, listOf));
   }
   for (const field of shape.fields) {
     if (!list.some((line) => line.startsWith(field))) {

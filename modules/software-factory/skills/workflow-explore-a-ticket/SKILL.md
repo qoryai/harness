@@ -124,16 +124,16 @@ file: this report file is the one exception."
    first start, the last lists are `none`. The questions change when either newest list is
    not `none`.
 5. Review, as a required step: the proposal in every run, and the questions whenever they
-   change. First run the checks of the proposal before a review, as the section "Checks"
-   lists: the proposal reviewer starts only on a proposal that passes them. Start
-   ${qory:agents/proposal-reviewer}, and ${qory:agents/questions-reviewer} when the
-   questions changed. Give each the paths of the input file and the artifact folder, where
-   the draft files are, the run's number, any message that the pull fetched nothing and the
-   lines under "Checks:" that the section "Checks" lists, and never a summary or your
-   reasoning. Give only the proposal reviewer the code explorer's report, unchanged, as
-   step 3 gives it to the proposal writer, and the path of `declines.md`, when the writer's
-   report lists that file. Run `notes` before the start of the proposal reviewer, as the
-   section "Checks" lists.
+   change. First run the checks of the proposal before a review, and the check of the
+   questions when they changed, as the section "Checks" lists: each reviewer starts only on
+   a draft that passes them. Start ${qory:agents/proposal-reviewer}, and
+   ${qory:agents/questions-reviewer} when the questions changed. Give each the paths of the
+   input file and the artifact folder, where the draft files are, the run's number and any
+   message that the pull fetched nothing, and never a summary or your reasoning. Give only
+   the proposal reviewer the code explorer's report, unchanged, as step 3 gives it to the
+   proposal writer, the `Extensions:` line that the section "Checks" lists, and the path of
+   `declines.md`, when the writer's report lists that file. Run `notes` before the start of
+   the proposal reviewer, as the section "Checks" lists.
 6. Decide on each finding, as the section "Findings" lists.
 7. Push the proposal, with every wireframe that the writer's report lists, only when one of
    those files changed, as the section "Copy and compare the proposal" lists. Never push
@@ -246,8 +246,6 @@ start that `starts` printed as the last, start no writer of that artifact on a f
 "Unverified:" claim, except as the case of a finding marked `writer` and `sentence` in the
 next list lists. Then take each finding left by the first case that applies:
 
-- A finding that quotes a line of "Checks:" of the questions fails a push, so the run
-  escalates.
 - A finding marked `person`, whatever its other marks, becomes an open question. A
   reviewer marks `person` only when a person alone can settle the finding. A finding marked
   `writer` takes a later case, also when it is marked `direction`. Start the questions
@@ -256,15 +254,15 @@ next list lists. Then take each finding left by the first case that applies:
   person can settle, with the finding quoted as its source. Start no review for these
   items: `check` before the push still runs. The questions writer's report lists the id of
   each question it added under "Added:".
-- A finding marked `break` fails a push too, so the run escalates.
+- A finding marked `break` fails a push, so the run escalates.
 - A finding marked `writer`, `no direction`, `no break` and `sentence`: when the run does
   not escalate, start each writer whose drafts have such findings once, after the reviews
   of every draft end, with only the findings on its drafts quoted: first the proposal
-  writer, then the questions writer. When the second case starts the questions writer for
+  writer, then the questions writer. When the first case starts the questions writer for
   findings marked `person`, give it these findings in that same start, after the proposal
   writer's start. Tell each writer to change only the sentences that the findings quote,
   and to keep its lists unchanged. In that shared start, the questions writer also adds
-  the items of the second case. After these starts, skip steps 4 and 5, and start no
+  the items of the first case. After these starts, skip steps 4 and 5, and start no
   reviewer: `check` before the push still runs. When the run escalates, start no such
   writer: the run pushes no proposal, so the fix would be lost, and the next round's
   review finds the sentence again.
@@ -272,7 +270,7 @@ next list lists. Then take each finding left by the first case that applies:
 
 When the run escalates, push no proposal, and end with "The run could not settle its review
 findings, so it pushed no proposal.", as the section "Failures" lists. The open questions of
-the second case still reach the person, as `answer` points. When the run does not escalate,
+the first case still reach the person, as `answer` points. When the run does not escalate,
 go on with step 7: the run ends with those questions open, and with `passed`.
 
 A writer's start for a check before a push, as the section "Checks" lists, is still
@@ -314,6 +312,8 @@ work item waits for a member, who can start the run again.
 - The proposal still fails the checks of the proposal before a review after the proposal
   writer's second start, as the section "Checks" lists: "The run could not make its proposal
   pass its checks, so it pushed no proposal."
+- The questions still fail their check before a review after the questions writer's second
+  start, as the section "Checks" lists: "No proposal: the questions could not be written."
 - The checks script exits with 2 or 3, cannot run or is refused: "The run stopped at <the
   step>, because <the cause>." The step is the step of this skill that ran the script, in
   plain words, such as "the check of the proposal before its review". The cause is "the
@@ -506,14 +506,19 @@ or a script that cannot run, the section "Failures" lists the end.
   start of a reviewer, and you run no `starts` for them. When `check` still exits with 1
   after the writer's second start, start no reviewer, and end as the section "Failures"
   lists for the checks of the proposal. The proposal reviewer starts only on a proposal
-  whose `check` exits with 0: give it every line of that `check`, the `Extensions:` line
-  included, under "Checks:".
-- Before each start of the questions reviewer, run `check` on the questions, and give that
-  reviewer every line that the script printed, under "Checks:":
+  whose `check` exits with 0, and gets no other line of that `check`.
+- Before each start of the questions reviewer, run `check` on the questions:
 
   ```
   <script folder>/checks.cjs check questions <folder>/questions.json
   ```
+
+  After a `check` that exits with 1, start the questions writer again with every finding
+  line that the script printed, as for the proposal, at most 2 times before each review, and
+  run `check` again. When `check` still exits with 1 after the writer's second start, start
+  no reviewer, and end as the section "Failures" lists for the check of the questions. The
+  questions reviewer starts only on questions whose `check` exits with 0, and gets no line
+  of that `check`.
 
 - Before each push, after `compare`, run `check` with the type and each file that the push
   sends. When the prompt gives an input file, run

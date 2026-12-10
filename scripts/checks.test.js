@@ -225,6 +225,17 @@ test('proposal: its five sections, in order', () => {
   fails(push(root, 'proposal'), /^Give proposal.md the 5 sections of its type, in their order\. They are .* proposal\.md has .*## Solution/);
 });
 
+test('proposal: a version has at most 10 files', () => {
+  const root = fixture();
+  const svg = fs.readFileSync(path.join(root, 'delayed-order-reply.svg'), 'utf8');
+  const extra = Array.from({ length: 8 }, (_, at) => `extra-${at + 1}.svg`);
+  for (const name of extra) write(root, name, svg);
+  const given = [...FILES.proposal, ...extra];
+  exactly(push(root, 'proposal', given), 'Give the proposal at most 10 files: it has 11.\n' +
+    '  They are proposal.md, sources.json, targets.json and the wireframes.');
+  passes(push(root, 'proposal', given.slice(0, 10)));
+});
+
 // trackLines returns the edit of a proposal fixture whose ## Track has the given lines.
 const FAST_FILE = 'replies/delayed-order.md';
 const FAST_CHANGE = 'The hours "9:00 to 17:00" become "8:00 to 20:00" in the text of the saved ' +
@@ -405,6 +416,13 @@ test('proposal: a fenced line is no line of ## Track, as for the sections', () =
   const root = fastSource(fixture(['proposal.md', '## Track\n\nStandard track.\n',
     `## Track\n\n${track}\n\n## Commands\n\n${COMMANDS}\n`], FAST_SOURCE));
   passes(push(root, 'proposal'));
+  // In a session's check the track has no finding either. The code block has its own: it is
+  // under no part.
+  const found = checkFiles(root).findings.slice(0, -1);
+  assert.ok(found.includes('Put the code block at line 49 of proposal.md under the heading ' +
+    'of a part, or remove it. A part is a "###" heading under ## Proposed solution. Line 49 ' +
+    'is under "## Track".'), found.join('\n'));
+  assert.ok(!found.some((line) => /## Track of|track\./i.test(line)), found.join('\n'));
 });
 
 test('proposal: a standard proposal with ## Commands has the section finding and no other', () => {
@@ -555,6 +573,72 @@ test('proposal: check passes a fast track only when the newest review read it an
   const full = fixture();
   trackReviewed(full, 1, ['Standard track.'], trackRecord(['Standard track.'], 'changes-needed'));
   passes(checkFiles(full));
+});
+
+// explorerReport returns a report of the code explorer with each fact under "Facts:", or with
+// no "Facts:" for no fact.
+const explorerReport = (...facts) => ['What you searched:', '- reply in replies', '',
+  ...(facts.length ? ['Facts:', ...facts.map((one) => `- ${one}`), ''] : []),
+  'What the files cannot show:', '- The hours that the team wants.', '', 'done', ''].join('\n');
+
+// placed returns a fast-track proposal whose one changed file is item under ## Sources, with
+// the entry of sources.json that has the members of entry.
+function placed(item, entry) {
+  const root = fixture(trackLines(...fastLines(FAST_CHANGE.replace(FAST_FILE, item))),
+    ['proposal.md', 'No public page and no file.', `- ${item}`]);
+  write(root, 'sources.json', { sources: [{ kind: 'file', why: 'Has the reply.', ...entry }] });
+  return root;
+}
+
+test('proposal: check refuses a fast track with a changed file that no fact of the explorer names', () => {
+  const outside = (file) => new RegExp('^Write "Standard track\\." in proposal\\.md: a ' +
+    'changed file is in no fact of the code explorer\\. ' +
+    `"${file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" is in no line under "Facts:" of a ` +
+    'report of the code explorer in \\.reports/\\.$');
+  const draft = () => fast(...fastLines(FAST_CHANGE));
+  // With no report of the code explorer, the check skips the places, and a push reads none.
+  passes(checkFiles(draft()));
+  // A report that passed its check names the file, with backticks or without.
+  for (const fact of [`${FAST_FILE}:4: The reply states the hours.`,
+    `\`${FAST_FILE}:4-6\`: The reply states the hours.`]) {
+    const root = draft();
+    passes(reportIn(root, 'code-explorer', 'code-explorer-1.md', PICKED));
+    passes(reportIn(root, 'code-explorer', 'code-explorer-2.md', explorerReport(fact)));
+    passes(checkFiles(root));
+    // A later report keeps the places of an earlier one.
+    passes(reportIn(root, 'code-explorer', 'code-explorer-3.md', explorerReport()));
+    passes(checkFiles(root));
+  }
+  // A report with no passed check of its text counts no fact.
+  const unchecked = draft();
+  passes(reportIn(unchecked, 'code-explorer', 'code-explorer-1.md', explorerReport()));
+  fs.writeFileSync(path.join(unchecked, '.reports', 'code-explorer-2.md'),
+    explorerReport(`${FAST_FILE}:4: The reply states the hours.`));
+  fails(checkFiles(unchecked), outside(FAST_FILE));
+  // A report that names another file, or that has no "Facts:", refuses the fast track.
+  const other = draft();
+  passes(reportIn(other, 'code-explorer', 'code-explorer-1.md',
+    explorerReport('replies/other.md:4: The other reply.')));
+  fails(checkFiles(other), outside(FAST_FILE));
+  passes(push(other, 'proposal'));
+  const none = draft();
+  passes(reportIn(none, 'code-explorer', 'code-explorer-1.md', explorerReport()));
+  fails(checkFiles(none), outside(FAST_FILE));
+  // A file of a further repository is under .qory/repositories in a fact, and a file of a
+  // destination has its id.
+  const further = placed('web: src/reply.ts', { ref: 'src/reply.ts', container: 'web' });
+  passes(reportIn(further, 'code-explorer', 'code-explorer-1.md',
+    explorerReport('.qory/repositories/web/src/reply.ts:4: The reply.')));
+  passes(checkFiles(further));
+  const target = placed('web: src/reply.ts', { ref: 'src/reply.ts', container: 'web' });
+  passes(reportIn(target, 'code-explorer', 'code-explorer-1.md',
+    explorerReport('src/reply.ts:4: The reply of the target.')));
+  fails(checkFiles(target), outside('web: src/reply.ts'));
+  const id = 'tg_8k2m4n6p8q0r2s4t';
+  const destination = placed(`${id}: src/reply.ts`, { ref: 'src/reply.ts', container: id });
+  passes(reportIn(destination, 'code-explorer', 'code-explorer-1.md',
+    explorerReport(`${id}: src/reply.ts:4: The reply.`)));
+  passes(checkFiles(destination));
 });
 
 test('proposal: check takes the record only from the newest report that passed its check', () => {
@@ -1582,6 +1666,216 @@ test('spec: each part opens with a Rule, Today, After table', () => {
   fails(push(root, 'spec'), /^Open the part ".*" of spec\.md with a Rule, Today, After table\.$/);
 });
 
+// specInputs returns an inputs.json with the work item's and the ticket's addresses of the
+// testdata, and only the members that the checks of a spec read.
+const WORK_ITEM_URL = 'https://control.example.com/work-items/wi_3h8r5t2w9y6u4p1k';
+const TICKET_URL = 'https://helpdesk.example.com/tickets/CS-208';
+function specInputs(data = { work_item: { url: WORK_ITEM_URL }, ticket: { url: TICKET_URL } }) {
+  return inputsFile(JSON.stringify({ ...data, qory: { harness_extensions: {} } }));
+}
+function checkSpec(root, inputs) {
+  return call({ cwd: tmp, artifacts: [root] }, ['check', 'spec',
+    ...(inputs ? ['--inputs', inputs] : []), path.join(root, 'spec.md')]);
+}
+
+test('spec: the background links the proposal version to the work item, or follows the ticket', () => {
+  passes(checkSpec(fixture(), specInputs()));
+  passes(checkSpec(fixture(['spec.md', `(${WORK_ITEM_URL})`, `(${WORK_ITEM_URL}/)`]), specInputs()));
+  passes(checkSpec(fixture(['spec.md', /^This spec follows .*$/m,
+    'This spec follows the ticket. The ticket asks for the new hours.']), specInputs()));
+  const other = fixture(['spec.md', WORK_ITEM_URL, 'https://control.example.com/other']);
+  fails(checkSpec(other, specInputs()), /^Add the link to the work item to the first sentence of ## Background of spec\.md\. /);
+  // A link in the second sentence is no link of the first.
+  const later = fixture(['spec.md', /^This spec follows .*$/m,
+    `This spec follows the proposal, version 2. It is [the work item](${WORK_ITEM_URL}).`]);
+  fails(checkSpec(later, specInputs()), /^Add the link to the work item/);
+  // With no inputs, or inputs with no work item, nothing tells the address.
+  passes(checkSpec(other));
+  passes(checkSpec(other, specInputs({ ticket: { url: TICKET_URL } })));
+});
+
+test('spec: the background links the work item by a reference link, an autolink or a bare address', () => {
+  const first = /^This spec follows .*$/m;
+  const linked = (sentence) => fixture(['spec.md', first, sentence]);
+  // A full stop in the text of a link ends no sentence.
+  passes(checkSpec(linked(`This spec follows [the proposal, v. 2](${WORK_ITEM_URL}). It adds no more.`),
+    specInputs()));
+  passes(checkSpec(linked(`This spec follows [the proposal, v. 2][wi].\n\n[wi]: ${WORK_ITEM_URL}`),
+    specInputs()));
+  passes(checkSpec(linked(`This spec follows [the proposal][].\n\n[The  Proposal]: <${WORK_ITEM_URL}>`),
+    specInputs()));
+  passes(checkSpec(linked(`This spec follows the proposal, version 2, <${WORK_ITEM_URL}>.`), specInputs()));
+  passes(checkSpec(linked(`This spec follows the proposal, version 2, at ${WORK_ITEM_URL}.`), specInputs()));
+  // A reference with no definition, and a link in code, are no link.
+  fails(checkSpec(linked('This spec follows [the proposal, v. 2][wi].'), specInputs()),
+    /^Add the link to the work item to the first sentence of ## Background of spec\.md\. .* has no link\./);
+  fails(checkSpec(linked(`This spec follows the proposal, version 2, \`${WORK_ITEM_URL}\`.`), specInputs()),
+    /^Add the link to the work item/);
+  fails(checkSpec(linked(`This spec follows \`[the proposal, v. 2](${WORK_ITEM_URL})\`.`),
+    specInputs()), /^Add the link to the work item/);
+  // A definition in a code block defines no link.
+  fails(checkSpec(linked('This spec follows [the proposal, v. 2][wi].\n\n```\n' +
+    `[wi]: ${WORK_ITEM_URL}\n\`\`\``), specInputs()), /^Add the link to the work item/);
+  // A bare address in the second sentence is no link of the first.
+  fails(checkSpec(linked(`This spec follows the proposal, v. 2. It is at ${WORK_ITEM_URL}.`), specInputs()),
+    /^Add the link to the work item/);
+});
+
+test('spec: no Mermaid block in a part, and "Mockup screen:" as its first point', () => {
+  const mermaid = fixture(['spec.md', '- Stays: the rest',
+    '```mermaid\nflowchart LR\n  A --> B\n```\n\n- Stays: the rest']);
+  fails(push(mermaid, 'spec'), /^Remove the Mermaid block from the part "Saved reply for delayed orders" of spec\.md\. /);
+  passes(push(fixture(['spec.md', '- Stays: the rest', '```text\nA --> B\n```\n\n- Stays: the rest']), 'spec'));
+  const moved = fixture(['spec.md', '- Mockup screen: `delayed-order-reply`.\n- Stays: the rest',
+    '- Stays: the rest']);
+  const later = fixture(['spec.md', '- Mockup screen: `delayed-order-reply`.\n- Stays: the rest',
+    '- Stays: the rest\n- Mockup screen: `delayed-order-reply`.']);
+  fails(push(later, 'spec'), /^Put the point "Mockup screen:" first in the part "Saved reply for delayed orders" of spec\.md\. /);
+  passes(push(moved, 'spec'));
+});
+
+test('spec: a point "Mockup screen:" has exactly one screen id and no other word', () => {
+  const point = (text) => fixture(['spec.md', '- Mockup screen: `delayed-order-reply`.', text]);
+  // The id may have backticks and a full stop after it, as the pack script reads it.
+  for (const text of ['- Mockup screen: `delayed-order-reply`', '- Mockup screen: delayed-order-reply.',
+    '- Mockup screen:delayed-order-reply', `- Mockup screen: \`${'a'.repeat(32)}\`.`,
+    '- Mockup screen: `delayed-order-reply`.  ']) {
+    passes(push(point(text), 'spec'));
+  }
+  // Words after the id, two ids, no id, a name that is no id and an id of 33 characters.
+  const listed = push(point('- Mockup screen: `delayed-order-reply`, the list.'), 'spec');
+  assert.equal(listed.status, 1, listed.out);
+  // Each part with the point has the finding.
+  assert.deepEqual(listed.lines.slice(0, 3), ['Write one screen id after "Mockup screen:" in the ' +
+    'part "Saved reply for delayed orders".',
+  '  The point of spec.md is "Mockup screen: `delayed-order-reply`, the list.".',
+  '  Write it as "Mockup screen: `<screen id>`.", with an id of at most 32 lower-case letters, ' +
+    'digits and hyphens, and no other word.']);
+  for (const text of ['- Mockup screen: `delayed-order-reply` `orders`',
+    '- Mockup screen: delayed-order-reply orders', '- Mockup screen:', '- Mockup screen: ``.',
+    '- Mockup screen: Delayed order reply', '- Mockup screen: `delayed-order-reply.',
+    '- Mockup screen: Orders', '- Mockup screen: -orders',
+    `- Mockup screen: ${'a'.repeat(33)}`]) {
+    fails(push(point(text), 'spec'), /^Write one screen id after "Mockup screen:" in the part "Saved reply for delayed orders"\. /);
+  }
+  // The first line has at most 100 characters with a title of 32 characters or more.
+  const long = fixture(['spec.md', '### Saved reply for delayed orders',
+    `### ${'Saved reply for delayed orders '.repeat(2).trim()}`],
+  ['spec.md', '- Mockup screen: `delayed-order-reply`.', '- Mockup screen: two ids']);
+  const [first] = push(long, 'spec').lines;
+  assert.match(first, /^Write one screen id after "Mockup screen:" in the part "Saved reply.+"\.$/);
+  assert.ok(first.length <= 100, first);
+  // A point outside a part is read too, as the pack reads it, and one in a code block is not.
+  const outside = fixture(['spec.md', '## Changes\n', '- Mockup screen: none yet\n\n## Changes\n']);
+  assert.deepEqual(push(outside, 'spec').lines.slice(0, 2), ['Write one screen id after ' +
+    '"Mockup screen:" in spec.md.', '  The point of spec.md is "Mockup screen: none yet".']);
+  passes(push(fixture(['spec.md', '## Changes\n',
+    '```\n- Mockup screen: none yet\n```\n\n## Changes\n']), 'spec'));
+});
+
+test('spec: no image and no SVG, also inside code; a wireframe drawn in text stays with the reviewer', () => {
+  const part = (text) => fixture(['spec.md', '- Stays: the rest', `${text}\n\n- Stays: the rest`]);
+  // one asserts the finding as the only one.
+  const one = (result, pattern) => {
+    fails(result, pattern);
+    assert.equal(result.findings.length, 2, result.out);
+  };
+  one(push(part('<img src="https://docs.example.com/reply.png">'), 'spec'),
+    /^Remove `!\[` and `<img` from spec\.md, also inside code\. Line \d+ is "<img src=/);
+  one(push(part('`![Reply](reply.png)`'), 'spec'), /^Remove `!\[` and `<img` from spec\.md, also inside code\. /);
+  for (const svg of ['<svg viewBox="0 0 10 10"><rect width="4" height="4"/></svg>',
+    '```svg\n<SVG viewBox="0 0 10 10">\n</SVG>\n```', '```html\n<svg></svg>\n```']) {
+    one(push(part(svg), 'spec'), /^Remove `<svg` from spec\.md, also inside code\. Line \d+ is "<svg.*"\. The table is the picture of a part in a spec\.$/i);
+  }
+  passes(push(part('```text\n+--------+\n| Hours  |\n+--------+\n```'), 'spec'));
+});
+
+test('spec: each version in ### Versions is one number, and a waiting After has its form', () => {
+  const versions = (today, after) => fixture(['spec.md', '\n## Sources',
+    `\n### Versions\n\n| Rule | Today | After |\n|---|---|---|\n| Framework | ${today} | ${after} |\n` +
+    '\n## Sources']);
+  passes(push(versions('4.1.3', '4.2.0'), 'spec'));
+  passes(push(versions('v1.0rc1', '`1.0.0-rc.2`'), 'spec'));
+  passes(push(versions('4.1.3', 'Waits for the answer on the framework version.'), 'spec'));
+  // A package that the move adds or removes has no version on one side.
+  passes(push(versions('', '1.4.0'), 'spec'));
+  passes(push(versions('None', '1.4.0'), 'spec'));
+  passes(push(versions('2.0.1', '-'), 'spec'));
+  passes(push(versions('n/a', '1.0~rc1'), 'spec'));
+  // A part ### Versions of another shape, such as one on a product's own versions, gets the
+  // finding of its table only, and none on its versions.
+  const other = push(fixture(['spec.md', '\n## Sources', '\n### Versions\n\n| Release | Notes |\n' +
+    '|---|---|\n| ^4.2 | The newest release |\n\n## Sources']), 'spec');
+  exactly(other, 'Open the part "Versions" of spec.md with a Rule, Today, After table.');
+  fails(push(versions('4.1.3', '^4.2'), 'spec'),
+    /^Write the version after of "Framework" in spec\.md as one number, such as 4\.2\.0\. /);
+  fails(push(versions('4.x', '4.2.0'), 'spec'), /^Write the version today of "Framework"/);
+  fails(push(versions('>=4.1', '4.2.0'), 'spec'), /^Write the version today of "Framework"/);
+  fails(push(versions('~4.1.3', '4.2.0'), 'spec'), /^Write the version today of "Framework"/);
+  fails(push(versions('4.1.3', '4.2 \\|\\| 5.0'), 'spec'), /^Write the version after of "Framework"/);
+  fails(push(versions('4.1.3', '4.2.0 - 4.4.0'), 'spec'), /^Write the version after of "Framework"/);
+  fails(push(versions('4.1.3', 'the newest release inside its range'), 'spec'),
+    /^Write the version after of "Framework"/);
+  for (const range of ['4.2+', '4.2.0 or later', 'at least 4.2', 'the next major', '4.2 and up']) {
+    fails(push(versions('4.1.3', range), 'spec'), /^Write the version after of "Framework"/);
+  }
+  // The build mark of a version is no range.
+  passes(push(versions('1.0.0+build.4', '1.0.0+build.5'), 'spec'));
+  fails(push(fixture(['spec.md', 'Waits for the answer on the start date.',
+    'Waits for the answer to q3']), 'spec'),
+    /^Write the After of "Date from.*" in spec\.md as "Waits for the answer on <the point>\." /);
+});
+
+test('spec: no rule has the id of an item with no words in quotes beside it', () => {
+  const rule = 'Support hours in the reply';
+  fails(push(fixture(['spec.md', `| ${rule} |`, `| ${rule} of ac-2 |`]), 'spec'),
+    /^Remove the id ac-2 from the rule ".*" of spec\.md\. A member reads the rule: write in words what the id stands for\. The whole rule is "Support hours in the reply of ac-2"\.$/);
+  fails(push(fixture(['spec.md', 'Waits for the answer on the start date.',
+    'Waits for the answer on q3.']), 'spec'), /^Remove the id q3 from the rule ".*" of spec\.md\. .* The whole rule is "Date from which the reply lists the new hours"\.$/);
+  passes(push(fixture(['spec.md', `| ${rule} |`,
+    `| ${rule} of ac-2, "The reply lists the hours" |`]), 'spec'));
+  passes(push(fixture(['spec.md', `| ${rule} |`, `| ${rule} in UTF-8 and Q4 |`]), 'spec'));
+});
+
+test('spec: no rule has the path of a file with a folder', () => {
+  const rule = 'Support hours in the reply';
+  const ruled = (cell) => fixture(['spec.md', '| 9:00 to 17:00 |', `| ${cell} |`]);
+  fails(push(ruled('`replies/delayed-order.md`'), 'spec'),
+    /^Remove the path "replies\/delayed-order\.md" from the rule ".*" of spec\.md\. A member reads the rule: write in words what the file holds or does\. The whole rule is "Support hours in the reply"\.$/);
+  fails(push(ruled('web: src/cart.ts.'), 'spec'), /^Remove the path "src\/cart\.ts" from the rule /);
+  // A line or a range of lines after the path does not hide it.
+  for (const cell of ['src/cart.ts:12', 'web: src/cart.ts:12-14.', '`src/cart.ts:12`']) {
+    fails(push(ruled(cell), 'spec'), /^Remove the path "src\/cart\.ts" from the rule /);
+  }
+  fails(push(fixture(['spec.md', `| ${rule} |`, '| Hours in config/.env |']), 'spec'),
+    /^Remove the path "config\/\.env" from the rule "Hours in config\/\.env" of spec\.md\. [^.]*\.$/);
+  // A route, an address, a version, short forms, words with a / and a name with no folder
+  // pass: a route and a name with no folder stay with the reviewer.
+  for (const cell of ['/help/hours.html', '[the hours](https://docs.example.com/help/hours.html)',
+    'https://docs.example.com/a/b.html', 'docs.example.com/help/hours.html', '18.x/20.x',
+    'v1/v2.x', '1.5x/2.0x', '24/7.5h', 'and/or 8.5 hours', '8 a.m./8 p.m.', 'a.m./p.m.', 'U.S./U.K.',
+    'hours.md', 'from 9:00/17:30', 'src/Makefile', '`src/replies/`']) {
+    passes(push(ruled(cell), 'spec'));
+  }
+  // The reviewer has the paths that the script does not find.
+  assert.ok(fs.readFileSync(path.join(MODULES, 'software-factory/skills/checking-specs',
+    'SKILL.md'), 'utf8').replace(/\s+/g, ' ').includes('a file name with no folder ' +
+    'or one that starts with `/`, a path with no extension, such as `src/Makefile`, a folder, ' +
+    'such as `src/replies/`, a field name'));
+  // The rules of ### Versions are packages.
+  passes(push(fixture(['spec.md', '\n## Sources', '\n### Versions\n\n| Rule | Today | After |\n' +
+    '|---|---|---|\n| example/charts.js | 4.1.3 | 4.2.0 |\n\n## Sources']), 'spec'));
+});
+
+test('spec: ## Sources has no link to the work item or the ticket of the inputs', () => {
+  const listed = (addr) => fixture(['spec.md', 'No public page and no file.', `- [The page](${addr})`]);
+  fails(checkSpec(listed(TICKET_URL), specInputs()),
+    /^Remove the link to the ticket from ## Sources of spec\.md: Sources lists no ticket\. /);
+  fails(checkSpec(listed(`${WORK_ITEM_URL}/`), specInputs()), /^Remove the link to the work item/);
+  passes(checkSpec(listed('https://docs.example.com/hours'), specInputs()));
+  passes(checkSpec(listed(TICKET_URL)));
+});
+
 test('criteria: only the members summary and criteria, as the schema has them', () => {
   fails(push(fixture(editCriteria((data) => { data.background = 'More.'; })),
     'acceptance-criteria'), /^Remove the member "background" from acceptance-criteria\.json\. /);
@@ -1607,6 +1901,59 @@ test('scenarios: a starting state, the step table and a Shows: line', () => {
     /^Start scenario-1 with a line "Starting state/);
   fails(push(fixture(['demo-scenarios.md', /^Shows: ac-3\n/m, '']), 'demo-scenarios'),
     /^Put one line "Shows: <ac-N>, \.\.\." right after the table of scenario-2/);
+});
+
+test('scenarios: with a mockup, each step\'s Screen is a screen id of its newest version', () => {
+  // mockup writes version number of the mockup with a screens.json of the screen ids.
+  const mockup = (root, number, ids) => version(root, 'mockup', number, 'screens.json', {
+    start: ids[0],
+    screens: ids.map((id) => ({ id, title: id, file: `${id}.html`, criteria: [], links: [] })),
+  });
+  const root = fixture();
+  mockup(root, 1, ['delayed-order-reply', 'reply-list']);
+  const result = push(root, 'demo-scenarios');
+  passes(result);
+  assert.match(result.lines.at(-1), /mockup screens/);
+  // The newest version counts, and the backticks of a cell are no part of its id.
+  mockup(root, 2, ['reply-list']);
+  exactly(push(root, 'demo-scenarios'), [1, 2].map((step) => 'Set the Screen of step ' +
+    `${step} of scenario-1 to a screen id of the mockup.\n  The Screen is ` +
+    '"delayed-order-reply". Version 2 of the mockup has the screens reply-list.').join('\n') +
+    '\nSet the Screen of step 1 of scenario-2 to a screen id of the mockup.\n  The Screen is ' +
+    '"delayed-order-reply". Version 2 of the mockup has the screens reply-list.');
+  // With no mockup, as at the push, which reads only acceptance-criteria, a Screen is a name.
+  const named = fixture(['demo-scenarios.md', '`delayed-order-reply`', 'The saved reply']);
+  passes(push(named, 'demo-scenarios'));
+  mockup(named, 1, ['delayed-order-reply']);
+  fails(push(named, 'demo-scenarios'), /^Set the Screen of step 1 of scenario-1 to a screen id of the mockup\. The Screen is "The saved reply"\./);
+});
+
+test('scenarios: a check of the stored newest version finds a Screen the mockup dropped', () => {
+  // As Shape checks it: the newest version itself, each of its scenarios kept.
+  const root = fixture();
+  const stored = path.join(root, 'demo-scenarios', 'main', 'v1', 'demo-scenarios.md');
+  version(root, 'demo-scenarios', 1, 'demo-scenarios.md',
+    fs.readFileSync(path.join(root, 'demo-scenarios.md'), 'utf8'));
+  version(root, 'mockup', 1, 'screens.json', { start: 'reply-list', screens: [{ id: 'reply-list',
+    title: 'Replies', file: 'reply-list.html', criteria: [], links: [] }] });
+  fails(check(root, 'demo-scenarios', stored), /^Set the Screen of step 1 of scenario-2 to a screen id of the mockup\. The Screen is "delayed-order-reply"\. Version 1 of the mockup has the screens reply-list\.$/);
+  version(root, 'mockup', 2, 'screens.json', { start: 'delayed-order-reply', screens: [{
+    id: 'delayed-order-reply', title: 'Reply', file: 'delayed-order-reply.html', criteria: [],
+    links: [] }] });
+  passes(check(root, 'demo-scenarios', stored));
+});
+
+test('scenarios: no step has the id of an item with no words in quotes beside it', () => {
+  const step = 'The reply lists the support hours as 8:00 to 20:00.';
+  fails(push(fixture(['demo-scenarios.md', step, 'The reply meets ac-1.']), 'demo-scenarios'),
+    /^Remove the id ac-1 from step 1 of scenario-1\. A member reads the step: write in words what the id stands for\.$/);
+  fails(push(fixture(['demo-scenarios.md', 'Read the sentence after the hours.', 'Answer q3.']),
+    'demo-scenarios'), /^Remove the id q3 from step 2 of scenario-1\. /);
+  passes(push(fixture(['demo-scenarios.md', step, 'The reply meets AC-1, "The hours".']),
+    'demo-scenarios'));
+  // The Screen is a screen id or a name, and no id of an item.
+  passes(push(fixture(['demo-scenarios.md', '`delayed-order-reply` |\n| 2', 'step-1 |\n| 2']),
+    'demo-scenarios'));
 });
 
 test('scenarios: each scenario ends with Evidence: film or Evidence: pictures', () => {
@@ -2995,11 +3342,12 @@ test('words: a proposal counts its tables, its whole background, its code and it
 });
 
 test('words: a Mermaid block, a wireframe link and ## Sources count no word', () => {
-  const pictures = `### Pictures\n\n![${many(300)}](delayed-order-reply.svg)\n\n` +
+  // A part has at most one picture, so each picture has its part.
+  const pictures = `### Pictures\n\n![${many(300)}](delayed-order-reply.svg)\n\n### Flow\n\n` +
     `\`\`\`mermaid\nflowchart LR\n  A[${many(300)}] --> B[Done]\n\`\`\`\n\n- One point.\n\n`;
   const base = total(push(fixture(beforeSources(parts(5))), 'proposal'));
-  // The heading and the point of the part count: 1 and 2 words.
-  assert.equal(total(push(fixture(beforeSources(parts(5) + pictures)), 'proposal')), base + 3);
+  // The headings and the point of the parts count: 1, 1 and 2 words.
+  assert.equal(total(push(fixture(beforeSources(parts(5) + pictures)), 'proposal')), base + 4);
   passes(push(fixture(beforeSources(parts(2) + pictures)), 'proposal'));
 });
 
@@ -3339,6 +3687,48 @@ test('at most 3 points per part', () => {
   const proposal = fixture(['proposal.md', '- If the answer is to send nothing more',
     '- One.\n- Two.\n- Three.\n- If the answer is to send nothing more']);
   fails(push(proposal, 'proposal'), /^Cut the part "Customers who got the old hours" of proposal.md to 3 points\. The part "Customers who got the old hours" has 4\.$/);
+});
+
+test('at most 1 picture per part, at the start of the part', () => {
+  const diagram = '```mermaid\nflowchart LR\n  A[Reply] --> B[Customer]\n```';
+  const image = '![The saved reply for delayed orders, today and after the change](delayed-order-reply.svg)';
+  const two = fixture(['proposal.md', image, `${image}\n\n${diagram}`]);
+  // The pictures of a proposal are a rule for a writer: a push, which may be a version that
+  // a person uploads, has no such finding.
+  passes(push(two, 'proposal'));
+  fails(checkProposal(two), /^Cut the part "Saved reply for delayed orders" of proposal\.md to 1 picture\. The part "Saved reply for delayed orders" has 2, at lines \d+ and \d+\.$/);
+  // A part with a line where the parsers may differ, such as a lone list mark after a line of
+  // text, has no finding on its pictures: the reviewer judges that part.
+  const unsure = checkProposal(fixture(['proposal.md', image,
+    `${image}\n\n${diagram}\n\nThe reply changes.\n-\n`]));
+  assert.ok(!unsure.out.includes('to 1 picture'), unsure.out);
+  const late = fixture(['proposal.md', '### Customers who got the old hours\n\n',
+    '### Customers who got the old hours\n\nEach customer gets one corrected reply.\n\n']);
+  passes(push(late, 'proposal'));
+  fails(checkProposal(late), /^Put the picture at line \d+ of proposal\.md at the start of its part\. The part "Customers who got the old hours" starts with "Each customer gets one corrected reply\."\.$/);
+  // The line Destination: stays above the picture, and a code block or a table of other
+  // columns after the picture is no second picture.
+  const inputs = destinationsInputs(2);
+  const root = targeted();
+  passes(checkTargets(root, inputs));
+  const text = fs.readFileSync(path.join(root, 'proposal.md'), 'utf8');
+  write(root, 'proposal.md', text.replace(`${image}\n`, `${image}\n\n| Reply | Sent |\n|---|---|\n` +
+    '| Delayed order | Daily |\n\n```text\nSupport hours: 8:00 to 20:00\n```\n'));
+  passes(checkTargets(root, inputs));
+  write(root, 'proposal.md', text.replace(`${image}\n`, `The reply changes.\n\n${image}\n`));
+  fails(checkTargets(root, inputs), /^Put the picture at line \d+ of proposal\.md at the start of its part\. The part "Saved reply for delayed orders" starts with "The reply changes\."\. Keep the line "Destination: `tg_\w+`" above the picture\.$/);
+  // A spec counts its tables with the columns Today and After; the table that opens a part has
+  // its own finding.
+  const table = '| Rule | Today | After |\n|---|---|---|\n| 25 December | Not stated | Support is closed |';
+  const spec = push(fixture(['spec.md', `${table}\n`, `${table}\n\n${table}\n`]), 'spec');
+  fails(spec, /^Cut the part "25 December" of spec\.md to 1 picture\. The part "25 December" has 2, at lines \d+ and \d+\.$/);
+  const opened = push(fixture(['spec.md', `### 25 December\n\n${table}`,
+    `### 25 December\n\nThe day changes.\n\n${table}`]), 'spec');
+  assert.ok(!opened.out.includes('Put the picture'), opened.out);
+  // A Mermaid block in a spec has its own finding, and is no second picture.
+  const drawn = push(fixture(['spec.md', `${table}\n`, `${table}\n\n${diagram}\n`]), 'spec');
+  fails(drawn, /^Remove the Mermaid block from the part "25 December" of spec\.md\. /);
+  assert.ok(!drawn.out.includes('to 1 picture'), drawn.out);
 });
 
 test('criteria: one sentence of at most 25 words', () => {
@@ -3821,8 +4211,9 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
     'stop.'));
   assert.ok(shape.includes('A planner\'s fact that names the points of a stop ends the run as ' +
     'a "Stop:" line does in step 3, with the name of that stop and the line that ended the ' +
-    'stopped workflow. Any other planner\'s fact that needs that start ends the run with a ' +
-    '`run_again` point: "This run had no round left for a needed change to the <output>."'));
+    'stopped workflow. Any other planner\'s fact, and a line of a `check` of step 4, that ' +
+    'needs that start ends the run with a `run_again` point: "This run had no round left for ' +
+    'a needed change to the <output>."'));
   // Each small workflow of Shape gives the points of a stop to the questions writer and
   // reviewer, and starts them also when the lists did not change (F1, F8).
   const rule = 'When a higher workflow gives the points of a stop, quote them to the questions ' +
@@ -3913,8 +4304,8 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
         'newer versions changes.',
       'such as a value that a decided question settles and the spec leaves out',
       'The table of a `### Versions` part is one rule, with one criterion.',
-      'A range in place of a version, such as "the newest release inside its range", is a ' +
-        'finding.',
+      'that no version today or after in a `### Versions` part is a range, such as ^4.2, 4.2+, ' +
+        '"at least 4.2" or "the newest release"',
     ],
     'agents/spec-writer.md': [
       'tools: Read, Grep, Glob, Skill, Write, Edit, WebFetch, WebSearch',
@@ -4045,6 +4436,99 @@ test('decision record: Question: cites a decided or answered question of this ru
   fails(push(fixture(['decision-record.md', '`q6`', '`q4`']), 'decision-record'), /q4 is open/);
 });
 
+// openCiting returns a fixture whose decision-1 is open and cites the questions of cited.
+const openCiting = (cited) => fixture(
+  ['decision-record.md', '- Decision: The hours stay in the text of the reply.',
+    '- Decision: open until the questions are answered.'],
+  ['decision-record.md', '`q6`', cited],
+  ['decision-record.md', /^- Cost:.*\n?/m, ''],
+);
+
+test('decision record: an open decision cites a question with no recommended option', () => {
+  // q4 is open and recommends an option; q3 is open with no option.
+  exactly(push(openCiting('`q4`'), 'decision-record'), 'Write decision-1 as its question ' +
+    'recommends, or cite a question with no recommended option.\n  decision-1 is open, and q4 ' +
+    'recommends an option.');
+  fails(push(openCiting('`q4`, `q5`'), 'decision-record'), /^Write decision-1 as its question recommends, .* q4, q5 recommend an option\.$/);
+  passes(push(openCiting('`q3`'), 'decision-record'));
+  passes(push(openCiting('`q3`, `q4`'), 'decision-record'));
+  // A question that the newest questions do not have may be a new question of this run.
+  passes(push(openCiting('`q4`, `q9`'), 'decision-record'));
+});
+
+// checkDecisions runs the check of the decision record at the top of root, as a session does.
+// With show, the check runs inside the wall of a run, and `qory work-item show` prints show, or
+// exits 1 when show is null; started lists each call of qory.
+function checkDecisions(root, show) {
+  const started = [];
+  const spawn = (program, args) => {
+    started.push(args.join(' '));
+    return show === null ? { status: 1, stdout: '', stderr: 'No run.\n' }
+      : { status: 0, stdout: JSON.stringify(show), stderr: '' };
+  };
+  const result = call({ cwd: tmp, artifacts: [root], plugin: checkPlugin, spawn,
+    walled: () => show !== undefined },
+  ['check', 'decision-record', path.join(root, 'decision-record.md')]);
+  return { ...result, started };
+}
+
+test('decision record: in a run, an open decision cites a question that the run asked or reopened', () => {
+  const run = (number) => ({ run: { id: 'run_a', number } });
+  // q3 is open: run 1 asked it, and run 2 reopened it.
+  const root = openCiting('`q3`');
+  const asked = checkDecisions(root, run(1));
+  passes(asked);
+  assert.deepEqual(asked.started, ['work-item show']);
+  passes(checkDecisions(root, run(2)));
+  // q3 is still open in the newest questions, so a later run may cite it: no run can reopen
+  // an open question, and a second question on the same subject is a duplicate.
+  passes(checkDecisions(root, run(3)));
+  // The newest questions have q3 answered, and the draft has it open with no reopen of run 3.
+  const stale = openCiting('`q3`');
+  const stored = path.join(stale, 'questions', 'main', 'v1', 'questions.json');
+  const data = JSON.parse(fs.readFileSync(stored, 'utf8'));
+  data.questions.find((question) => question.id === 'q3').state = 'answered';
+  fs.writeFileSync(stored, JSON.stringify(data));
+  exactly(checkDecisions(stale, run(3)), 'Cite on "Question:" of decision-1 a question this run ' +
+    'asked or reopened, or one open before it.\n  q3 has asked.run 1, and the run\'s number is ' +
+    '3. No stored questions version has q3 open.');
+  passes(checkDecisions(stale, run(2)));
+  // An entry that is no object in the newest questions is skipped, with no crash.
+  fs.writeFileSync(stored, JSON.stringify({ questions: [null, ...data.questions] }));
+  fails(checkDecisions(stale, run(3)), /^Cite on "Question:" of decision-1 a question this run/);
+  // With no questions version, only a question of the run passes.
+  fs.rmSync(path.join(stale, 'questions'), { recursive: true });
+  fails(checkDecisions(stale, run(3)), /^Cite on "Question:" of decision-1 a question this run/);
+  // No work item, no number, a check outside a run and a push: no check of the number.
+  for (const show of [null, { run: { id: 'run_a' } }, undefined]) passes(checkDecisions(root, show));
+  passes(push(root, 'decision-record'));
+  // A decided decision reads no work item.
+  const decided = checkDecisions(fixture(), run(3));
+  passes(decided);
+  assert.deepEqual(decided.started, []);
+});
+
+test('decision record: "Rests on:" copies no sentence of a criterion it cites', () => {
+  const copy = (line) => fixture(['decision-record.md', '- Rests on: `ac-1`, `ac-2`, `ac-3`.',
+    `- Rests on: ${line}`]);
+  const FIX = /^Cut the criterion text from "Rests on:" of decision-1: list only the ac-N\. The line copies the text of ac-3\.$/;
+  fails(push(copy('`ac-3`: the reply states that support is closed on 25 December.'),
+    'decision-record'), FIX);
+  // Case and white space do not count, nor does the end of the sentence.
+  fails(push(copy('`ac-3` (The reply states that SUPPORT is\n  closed on 25 December)'),
+    'decision-record'), FIX);
+  // A few words of a criterion, or a sentence of a criterion it does not cite, stand.
+  passes(push(copy('`ac-3`, closed on 25 December.'), 'decision-record'));
+  passes(push(copy('`ac-1`: the reply states that support is closed on 25 December.'),
+    'decision-record'));
+});
+
+test('decision record: a file is its path, not a link', () => {
+  fails(push(fixture(['decision-record.md', '- Today: The ticket has no target.',
+    '- Today: [The reply](src/reply.ts) has the hours.']), 'decision-record'),
+    /^Fix the link "src\/reply\.ts": write an absolute https:\/\/ address\./);
+});
+
 test('scenarios: planned demos and Shows: lines match both ways', () => {
   fails(push(fixture([CRITERIA, 'Demo: Read the closed day', 'Demo: Read the open day']),
     'demo-scenarios'),
@@ -4056,6 +4540,103 @@ test('scenarios: planned demos and Shows: lines match both ways', () => {
 });
 
 // ---- Proposal sources ---------------------------------------------------------------------
+
+test('proposal: a picture or a code block is under the heading of a part', () => {
+  const image = '![The reply](delayed-order-reply.svg)';
+  const moved = (what, line, where) => `Put the ${what} at line ${line} of proposal.md under ` +
+    'the heading of a part, or remove it.\n  A part is a "###" heading under ## Proposed ' +
+    `solution. Line ${line} is ${where}.`;
+  const under = (heading, text) => fixture(['proposal.md', `${heading}\n`,
+    `${heading}\n\n${text}\n`]);
+  const lineOf = (root, text) => fs.readFileSync(path.join(root, 'proposal.md'), 'utf8')
+    .split('\n').indexOf(text.split('\n')[0]) + 1;
+  const table = '| Today | After |\n|---|---|\n| 9:00 | 8:00 |\n| 17:00 | 20:00 |';
+  for (const [text, what] of [[image, 'picture'], ['```mermaid\nflowchart LR\n  a --> b\n```',
+    'picture'], [table, 'picture'], ['```\nhours: 8\n```', 'code block']]) {
+    const root = under('## Background', text);
+    exactly(checkProposal(root), moved(what, lineOf(root, text), 'under "## Background"'));
+    // The rule is for a writer: a push, which may be a version that a person uploads, passes.
+    passes(push(root, 'proposal'));
+  }
+  // Above the first part of the proposed solution, and in ## Track.
+  const lead = under('## Proposed solution', '```\nhours: 8\n```');
+  exactly(checkProposal(lead), moved('code block', lineOf(lead, '```'), 'above the first part'));
+  const track = under('## Track', image);
+  fails(checkProposal(track), /^Put the picture at line \d+ of proposal\.md under the heading of a part, or remove it\. .* is under "## Track"\.$/);
+  // One finding per section, for its first picture or code block.
+  const two = under('## Background', `${image}\n\n${image}`);
+  assert.equal(checkProposal(two).findings.filter((line) => / under the heading of a part/.test(line)).length,
+    1);
+  // An image in a code span is no picture, and ## Sources keeps its own finding for a block.
+  passes(checkProposal(under('## Background', `The link is \`${image}\`.`)));
+  const sources = fixture(['proposal.md', '## Sources\n', '## Sources\n\n```\na\n```\n']);
+  assert.ok(!checkProposal(sources).findings.some((line) => /heading of a part/.test(line)));
+  const linked = fixture(['proposal.md', '## Sources\n\n', `## Sources\n\n- ${image}\n`]);
+  fails(checkProposal(linked), /^Put the picture at line \d+ .* is under "## Sources"\.$/);
+  passes(checkProposal(fixture()));
+  // A table is a picture only with both columns in its header row.
+  for (const other of ['| Today | Later |\n|---|---|\n| 9:00 | 8:00 |\n| 17:00 | 20:00 |',
+    '| Before | After |\n|---|---|\n| 9:00 | 8:00 |\n| 17:00 | 20:00 |',
+    '| Was | Is |\n|---|---|\n| Today | After |\n| 17:00 | 20:00 |']) {
+    assert.ok(!checkProposal(under('## Background', other)).findings
+      .some((line) => /heading of a part/.test(line)), other);
+  }
+  // ## Sources keeps its own finding for a table.
+  assert.ok(!checkProposal(under('## Sources', table)).findings
+    .some((line) => /heading of a part/.test(line)));
+  // An image above the first section.
+  const above = fixture(['proposal.md', '## Summary\n', `${image}\n\n## Summary\n`]);
+  fails(checkProposal(above), /^Put the picture at line 1 of proposal\.md under the heading of a part, or remove it\. .* Line 1 is above the first section\.$/);
+});
+
+test('proposal: sources.json and each wireframe are at the top of the artifact folder', () => {
+  const at = (mode, root, names) => (mode === 'check'
+    ? check(root, 'proposal', ...names.map((name) => path.join(root, name)))
+    : push(root, 'proposal', names));
+  // The draft of a session has sources.json, also with no source. A push may be a person's
+  // version, which has none.
+  const none = fixture();
+  fs.rmSync(path.join(none, 'sources.json'));
+  fails(at('check', none, ['proposal.md', 'delayed-order-reply.svg']),
+    /^Add sources\.json to the files of the proposal\. A proposal with no source has it too, as \{"sources": \[\]\}\.$/);
+  passes(at('push', none, ['proposal.md', 'delayed-order-reply.svg']));
+  // In a session, a file in another folder is no file at the top.
+  for (const [name, folder] of [['sources.json', 'data'], ['delayed-order-reply.svg', 'wires']]) {
+    const root = fixture();
+    fs.mkdirSync(path.join(root, folder));
+    fs.renameSync(path.join(root, name), path.join(root, folder, name));
+    const names = FILES.proposal.map((one) => (one === name ? `${folder}/${name}` : one));
+    exactly(at('check', root, names), `Put "${name}" at the top of the artifact folder, next ` +
+      'to proposal.md.\n  The file is in another folder.');
+    // A push has no artifact folder: qory gives it the files of the version.
+    passes(at('push', root, names));
+  }
+  // The first line stays within 100 characters with a long name of a wireframe.
+  const long = `${'wide-order-list-'.repeat(4).slice(0, 56)}.svg`;
+  assert.equal(long.length, 60);
+  const wide = fixture(['proposal.md', '(delayed-order-reply.svg)', `(${long})`]);
+  fs.mkdirSync(path.join(wide, 'wires'));
+  fs.renameSync(path.join(wide, 'delayed-order-reply.svg'), path.join(wide, 'wires', long));
+  const [first] = at('check', wide, ['proposal.md', 'sources.json', `wires/${long}`]).lines;
+  assert.match(first, /^Put "wide-order-list-.*" at the top of the artifact folder, next to proposal\.md\.$/);
+  assert.ok(first.length <= 100, first);
+  // targets.json has no such check.
+  const targets = fixture();
+  fs.mkdirSync(path.join(targets, 'data'));
+  write(path.join(targets, 'data'), 'targets.json', { targets: [] });
+  assert.ok(!at('check', targets, [...FILES.proposal, 'data/targets.json']).findings
+    .some((line) => /at the top of the artifact folder/.test(line)));
+  // end --offline asks for no sources.json.
+  const run = offlineRun();
+  fs.rmSync(path.join(run.artifacts, 'sources.json'));
+  const ended = offline(run);
+  assert.ok([0, 1].includes(ended.status), ended.out + ended.err);
+  assert.ok(!/Add sources\.json/.test(ended.out + ended.err), ended.out);
+  // It applies the rules for a writer to the draft of the run, such as an id in the prose.
+  const withId = offline(offlineRun({ edits: [['proposal.md',
+    'The change covers only this reply.', 'The change covers only this reply and ac-2.']] }));
+  assert.match(withId.out + withId.err, /Remove the id ac-2 from line 9 of proposal\.md\./);
+});
 
 test('proposal: ## Sources and sources.json list the same pages and files', () => {
   const root = fixture(['proposal.md', 'No public page and no file.', '- [Support hours](https://help.example.com/hours)\n- web: src/reply.ts']);
@@ -4205,6 +4786,85 @@ test('proposal: a nested item under ## Sources lists no source', () => {
   passes(push(sourced(`${PAGE}\n\n    - web: src/other.ts\n${FILE}`), 'proposal'));
 });
 
+test('proposal: an empty ## Sources, and a page as a bare address, are findings', () => {
+  const empty = fixture(['proposal.md', 'No public page and no file.', '']);
+  exactly(checkProposal(empty),
+    'Write ## Sources of proposal.md as "- " items, or only "No public page and no file.".\n' +
+    '  ## Sources has no line.');
+  const bare = sourced(`- https://help.example.com/hours\n${FILE}`);
+  exactly(checkProposal(bare),
+    'Write each page under ## Sources of proposal.md as a link on words that describe it.\n' +
+    '  The item is the bare address "https://help.example.com/hours".');
+  passes(push(sourced(`${PAGE}\n${FILE}`), 'proposal'));
+  // Both are rules for a writer: a push, which may be a version that a person uploads, has
+  // neither finding.
+  passes(push(empty, 'proposal'));
+  passes(push(bare, 'proposal'));
+});
+
+test('proposal: each entry of sources.json has kind, ref and why, and no other member', () => {
+  const page = { kind: 'page', ref: 'https://help.example.com/hours', why: 'Lists the hours.' };
+  const listed = (entry) => {
+    const root = fixture(['proposal.md', 'No public page and no file.', PAGE]);
+    write(root, 'sources.json', { sources: [entry] });
+    return root;
+  };
+  // An entry of another kind lists no page and no file under ## Sources.
+  const other = (entry) => {
+    const root = fixture();
+    write(root, 'sources.json', { sources: [{ kind: 'record', ref: 'case 12', why: 'A.', ...entry }] });
+    return root;
+  };
+  passes(push(listed(page), 'proposal'));
+  passes(push(listed({ ...page, locator: 'the table of hours' }), 'proposal'));
+  passes(push(other({}), 'proposal'));
+  passes(push(other({ kind: `k${'a'.repeat(31)}`, ref: 'r'.repeat(2048), why: 'é'.repeat(500) }), 'proposal'));
+  exactly(push(listed({ ...page, system: 'web' }), 'proposal'),
+    'Remove the member "system" from source 1 of sources.json.\n' +
+    '  A source has only kind, ref, container, locator and why.');
+  const finds = (entry, text) => exactly(push(other(entry), 'proposal'), text);
+  finds({ why: undefined }, 'Write the why of source 1 in sources.json as a text of 1 to 500 ' +
+    'characters: it is missing.');
+  finds({ why: 'w'.repeat(501) }, 'Write the why of source 1 in sources.json in 1 to 500 ' +
+    'characters: it has 501.');
+  // A why of only spaces counts as empty in a check. A push keeps the count of the contract,
+  // since a person may upload the version.
+  exactly(checkProposal(other({ why: '   ' })), 'Write the why of source 1 in sources.json in ' +
+    '1 to 500 characters: it has 0.');
+  passes(push(other({ why: '   ' }), 'proposal'));
+  finds({ ref: 'r'.repeat(2049) }, 'Write the ref of source 1 in sources.json in 1 to 2048 ' +
+    'characters: it has 2049.');
+  finds({ locator: '' }, 'Write the locator of source 1 in sources.json in 1 to 500 ' +
+    'characters: it has 0.');
+  finds({ container: 7 }, 'Write the container of source 1 in sources.json as a text of 1 to ' +
+    '200 characters: it is a number.');
+  finds({ kind: 'Record' }, 'Write the kind of source 1 in sources.json as a lower-case word, ' +
+    'such as file.\n  A kind starts with a letter, then letters, digits and hyphens. It is ' +
+    '"Record".');
+});
+
+test('proposal: no line of the prose has the id of an item with no words in quotes beside it', () => {
+  const line = 'The change covers only this reply.';
+  const withId = fixture(['proposal.md', line, 'The change covers only this reply and ac-2.']);
+  // The rule is for a writer: a push, which may be a version that a person uploads, passes.
+  passes(push(withId, 'proposal'));
+  fails(checkProposal(withId),
+  /^Remove the id ac-2 from line 9 of proposal\.md\. A member reads the line: write in words what the id stands for\.$/);
+  fails(checkProposal(fixture(['proposal.md', '### Start date', '### Start date of q3'])),
+    /^Remove the id q3 from line 43 of proposal\.md\. /);
+  fails(checkProposal(fixture(['proposal.md', 'The start date waits for an answer.',
+    'The start date waits for step-2.'])), /^Remove the id step-2 from line 3 of /);
+  // Words in quotes beside the id, an upper-case Q, a code block and ## Track pass.
+  passes(checkProposal(fixture(['proposal.md', line,
+    'The change covers only this reply and ac-2, "The reply lists the hours".'])));
+  passes(checkProposal(fixture(['proposal.md', line, 'The change covers only this reply in Q4.'])));
+  passes(checkProposal(fixture(['proposal.md', 'B --> C[Corrected reply lists the new hours]',
+    'B --> C[Corrected reply of ac-2]'])));
+  const track = checkProposal(fixture(['proposal.md', 'Standard track.',
+    'Standard track.\n\nAs in ac-2.']));
+  assert.ok(!track.out.includes('Remove the id'), track.out);
+});
+
 test('proposal: a break such as * * * under ## Sources lists no source', () => {
   const result = push(sourced(`${PAGE}\n\n* * *\n\n${FILE}`), 'proposal');
   assert.deepEqual(form(result), [SOURCE + 2, '* * *']);
@@ -4248,8 +4908,9 @@ test('each link is an absolute https:// address with a plain host', () => {
 });
 
 test('an image only where the skill allows it', () => {
+  // A spec allows none, also inside code, as a decision record.
   fails(push(fixture(['spec.md', '- Mockup screen:', '![Reply](reply.svg)\n\n- Mockup screen:']), 'spec'),
-    /^Remove the image "reply.svg" from spec.md/);
+    /^Remove `!\[` and `<img` from spec\.md, also inside code\. /);
   const root = fixture();
   fails(push(root, 'proposal', ['proposal.md', 'sources.json']),
     /^Remove the image "delayed-order-reply.svg" from proposal.md/);
@@ -4592,6 +5253,12 @@ test('points: core alone checks only question ids, and a module gives the other 
   assert.equal(bareId('The run could not meet AC-3 as approved.'), null);
   assert.equal(bareId('The run could not meet AC-3 as approved.', { prefixes: ['ac'] }), 'AC-3');
   assert.equal(bareId('The answer to q3 is missing.'), 'q3');
+  // A prefix of one letter is an id in lower case only: D-1 is also a day, and D-4821 a number.
+  for (const text of ['Ship on D-1 of the launch.', 'The order D-4821 is late.', 'Due in Q3.']) {
+    assert.equal(bareId(text, { prefixes: ['ac', 'd'] }), null, text);
+  }
+  assert.equal(bareId('Build d-1 first.', { prefixes: ['ac', 'd'] }), 'd-1');
+  assert.equal(bareId('Meet Ac-3 first.', { prefixes: ['ac', 'd'] }), 'Ac-3');
   // A plugin with only the skills of core passes the id of a software factory.
   const core = path.join(tmp, 'core-only');
   fs.cpSync(path.join(MODULES, 'core', 'skills'), path.join(core, 'skills'), { recursive: true });
@@ -5197,6 +5864,316 @@ test('report: the scenario writer reports a version note only for an empty file'
   const long = withNote([...head, ...Array(40).fill(line)]);
   fails(report(long, 'scenario-writer'),
     /^Cut the lines of "Version note:" to at most 4000 characters\. The lines of "Version note:" of scenario-writer have \d+\.$/);
+});
+
+test('report: the version note has the two lines, then one line per scenario of the newest version', () => {
+  const scenarios = WRITER_REPORT.replace('- spec.md', '- demo-scenarios.md')
+    .replace('Criteria:\n- ac-1: added', 'Scenarios:\n- scenario-1: removed; none');
+  const withNote = (lines) => scenarios.replace('\ndone', ['\nVersion note:',
+    ...lines.map((line) => `- ${line}`), '', 'done'].join('\n'));
+  // The template of writing-demo-scenarios starts with the two lines that the check compares.
+  const skill = fs.readFileSync(path.join(MODULES, 'software-factory', 'skills',
+    'writing-demo-scenarios', 'SKILL.md'), 'utf8');
+  const template = /Use this template:\n\n```text\n([^\n]+)\n([^\n]+)\n/.exec(skill);
+  const head = [template[1], template[2]];
+  assert.equal(head[0], 'No demo scenario is left, so this version of the demo scenarios is empty.');
+  const one = 'scenario-1, "Read the new hours": removed, because AC-1, "The reply lists the ' +
+    'hours", is now checked by tests.';
+  const two = 'scenario-2, "Read the closed day": removed, because AC-3, "The reply states the ' +
+    'closed day", is now checked by tests.';
+  // The draft at the top of the artifact folder is empty; version 1 has scenario-1 and
+  // scenario-2.
+  const root = withScenarios();
+  write(root, 'demo-scenarios.md', '');
+  const check = (text) => reportIn(root, 'scenario-writer', `scenario-writer-${++folders}.md`,
+    text);
+  passes(check(withNote([...head, one, two])));
+  fails(check(scenarios), /^Add the list "Version note:" to the report, as writing-demo-scenarios gives it\. demo-scenarios\.md is empty, and version 1 of the demo scenarios has scenarios\.$/);
+  fails(check(withNote([head[1], head[0], one, two])), /^Write line 1 of "Version note:" word for word as writing-demo-scenarios gives it\. Line 1 is "If no/);
+  fails(check(withNote([...head, two, one])), /^Write line 3 of "Version note:" as <id>, "<title>": removed, because <the reason>\. Line 3 is the line of scenario-1, which starts "scenario-1, "Read the new hours": removed, because", then the reason\./);
+  fails(check(withNote([...head, 'scenario-1, "Read the new hours": removed, because .', two])),
+    /^Write line 3 of "Version note:" as <id>/);
+  fails(check(withNote([...head, one])), /^Add line 4 to "Version note:", for scenario-2\. The line starts "scenario-2, "Read the closed day": removed, because"\. Version 1 of the demo scenarios has 2 scenarios\.$/);
+  fails(check(withNote([...head, one, two, two])), /^Cut "Version note:" to 4 lines: two lines, then one per scenario of version 1\. The list has 5 lines\.$/);
+  fails(check(withNote([...head, one.slice(0, -1), two])), /^End line 3 of "Version note:" with a full stop\./);
+  fails(check(withNote([...head, one, two.replace('AC-3', '`AC-3`')])), /^Remove each backtick from line 4 of "Version note:"\. The note has no Markdown\.$/);
+  // A draft with scenarios has no version note, and none needs one.
+  write(root, 'demo-scenarios.md', SCENARIOS);
+  passes(check(scenarios));
+  fails(check(withNote([...head, one, two])), /^Leave out the list "Version note:": demo-scenarios\.md is not empty\. Only an empty file has a version note\.$/);
+});
+
+test('report: each writer lists each open review comment on its outputs under "Review comments"', () => {
+  const comment = (id, on, state = 'open') => ({ id, on, text: 'Say it in fewer words.',
+    by: { name: 'Sam Example' }, at: '2026-10-17T11:00:00Z', state });
+  // Version 1 of the review comments: c7 and c8 open on the spec and the criteria, c9 closed,
+  // c10 a round comment, and c11 to c13 open on the proposal, the record and the mockup. The
+  // top review-comments.json of the testdata has none of these ids.
+  const root = fixture();
+  version(root, 'review-comments', 1, 'review-comments.json', { review_comments: [
+    comment('c7', { artifact: 'spec', version: 1 }),
+    comment('c8', { artifact: 'acceptance-criteria', version: 1 }),
+    comment('c9', { artifact: 'spec', version: 1 }, 'closed'),
+    comment('c10', { run: 2 }),
+    comment('c11', { artifact: 'proposal', version: 2 }),
+    comment('c12', { artifact: 'decision-record', version: 1 }),
+    comment('c13', { artifact: 'mockup', version: 1, screen: 'orders' }),
+    comment('c14', { artifact: 'demo-scenarios', version: 1 }),
+  ] });
+  const check = (agent, text) => reportIn(root, agent, `${agent}-${++folders}.md`, text);
+  const missing = (id, on) => new RegExp(`^List review comment ${id} under "Review comments", ` +
+    `with your decision on it\\. ${id} is open in version 1 of the review comments, on ${on}\\.$`);
+  const listed = (text, ...ids) => text.replace('Review comments:\n- none',
+    `Review comments:\n${ids.map((id) => `- ${id}: declined: the ticket rules it out`).join('\n')}`);
+  fails(check('spec-writer', WRITER_REPORT), missing('c7', 'spec version 1'));
+  fails(check('spec-writer', WRITER_REPORT), missing('c8', 'acceptance-criteria version 1'));
+  fails(check('spec-writer', listed(WRITER_REPORT, 'c7')), missing('c8', 'acceptance-criteria version 1'));
+  passes(check('spec-writer', listed(WRITER_REPORT, 'c7', 'c8')));
+  // Each other writer lists the open comments on its own outputs.
+  const scenarios = WRITER_REPORT.replace('- spec.md', '- demo-scenarios.md')
+    .replace('Criteria:\n- ac-1: added', 'Scenarios:\n- scenario-1: changed; ac-1');
+  const decisions = WRITER_REPORT.replace('- spec.md', '- decision-record.md')
+    .replace('Criteria:\n- ac-1: added', 'Decisions:\n- decision-1: added');
+  const mockup = WRITER_REPORT.replace('- spec.md', '- mockup-draft/screens.json')
+    .replace('Criteria:\n- ac-1: added', 'Screens:\n- orders: changed; ac-1\n\n' +
+      'Style sources:\n- none: the target has no style sheets');
+  for (const [agent, text, id, on] of [['scenario-writer', scenarios, 'c14', 'demo-scenarios'],
+    ['decision-writer', decisions, 'c12', 'decision-record'], ['designer', mockup, 'c13', 'mockup']]) {
+    fails(check(agent, text), missing(id, `${on} version 1`));
+    passes(check(agent, listed(text, id)));
+  }
+  // A comment that the draft at the top closed is no longer open.
+  const top = JSON.parse(fs.readFileSync(path.join(root, 'review-comments.json'), 'utf8'));
+  top.review_comments.push(comment('c7', { artifact: 'spec', version: 1 }, 'closed'),
+    comment('c8', { artifact: 'acceptance-criteria', version: 1 }, 'closed'));
+  write(root, 'review-comments.json', top);
+  passes(check('spec-writer', WRITER_REPORT));
+  // A start for a change from a person's feedback reads no review comment. Its report has the
+  // list "Already so:", so the lists of the spec writer and the scenario writer are not
+  // checked then, whichever run pushed the newest feedback.
+  const again = fixture();
+  version(again, 'review-comments', 1, 'review-comments.json', { review_comments: [
+    comment('c7', { artifact: 'spec', version: 1 }),
+    comment('c12', { artifact: 'decision-record', version: 1 }),
+    comment('c14', { artifact: 'demo-scenarios', version: 1 }),
+    comment('c-0123456789-0123456789-01234567', { artifact: 'decision-record', version: 1 })] });
+  const inAgain = (agent, text) => reportIn(again, agent, `${agent}-${++folders}.md`, text);
+  const already = (text) => text.replace('What only a person', `${ALREADY}What only a person`);
+  fails(inAgain('spec-writer', WRITER_REPORT), missing('c7', 'spec version 1'));
+  passes(inAgain('spec-writer', already(WRITER_REPORT)));
+  fails(inAgain('scenario-writer', scenarios), missing('c14', 'demo-scenarios version 1'));
+  passes(inAgain('scenario-writer', already(scenarios)));
+  // The decision writer has no such start, so its list is checked with that list too.
+  const result = inAgain('decision-writer', already(decisions));
+  fails(result, missing('c12', 'decision-record version 1'));
+  // The first line stays within 100 characters with an id of 32 characters.
+  const long = result.lines.find((line) => line.includes('c-0123'));
+  assert.match(long, /^List review comment c-0123\S+ under "Review comments", with your decision on it\.$/);
+  assert.ok(long.length <= 100, long);
+});
+
+test('report: with more than 7 criteria, the spec writer lists the split item', () => {
+  const root = fixture(editCriteria((data) => {
+    data.criteria.push(...[5, 6, 7, 8].map((n) => row(`ac-${n}`, 'The reply states the hours.')));
+  }));
+  const check = (text) => reportIn(root, 'spec-writer', `spec-writer-${++folders}.md`, text);
+  const keep = (n) => `Keep all ${n} criteria in this work item.`;
+  const split = WRITER_REPORT.replace('What only a person can settle:\n- none',
+    'What only a person can settle:\n- Add: Split the work item: hours, with ac-1 to ac-4; ' +
+    `old replies, with ac-5 to ac-8. Option: ${keep(8)}`);
+  passes(check(split));
+  const finding = ['List "Add: Split the work item: <the sub-items>" under "What only a ' +
+    'person can settle:".',
+  '  acceptance-criteria.json has 8 criteria that are not removed, and a work item has at ' +
+    'most 7.',
+  `  End the item with "Option: ${keep(8)}", the answer that keeps one work item.`,
+  '  A change from a person\'s feedback has the list "Already so:" and no split item.'];
+  const asked = (result) => {
+    assert.equal(result.status, 1, result.out);
+    assert.deepEqual(result.lines.slice(0, 4), finding);
+    assert.ok(finding[0].length <= 100, finding[0]);
+  };
+  asked(check(WRITER_REPORT));
+  // The item has its sub-items and ends with the option for the number of criteria.
+  for (const item of ['', ' hours, with ac-1 to ac-4', ` Option: ${keep(8)}`,
+    ` hours, with ac-1 to ac-4. Option: ${keep(7)}`,
+    ` hours, with ac-1 to ac-4. Option: ${keep(8)} Or not.`]) {
+    asked(check(WRITER_REPORT.replace('What only a person can settle:\n- none',
+      `What only a person can settle:\n- Add: Split the work item:${item}`)));
+  }
+  // A person who answered the option for at least that number settled the split.
+  const SPLIT_Q = { id: 'q1', question: 'Do you want to split the work item?',
+    about: { work_item: true }, context: 'The spec has 8 criteria.',
+    options: [{ title: 'Split it in two.', explanation: 'Two work items.' },
+      { title: keep(8), explanation: 'One work item.' }],
+    asked: { run: 1, at: '2026-11-25T09:00:00Z' } };
+  const answer = (option) => ({ option, by: { name: 'Sam Example' },
+    at: '2026-11-25T10:00:00Z' });
+  const withQuestions = (...versions) => {
+    const store = fixture(editCriteria((data) => {
+      data.criteria.push(...[5, 6, 7, 8].map((n) => row(`ac-${n}`, 'The reply states the hours.')));
+    }));
+    versions.forEach((question, place) => version(store, 'questions', place + 1,
+      'questions.json', { questions: [{ ...SPLIT_Q, ...question }] }));
+    return reportIn(store, 'spec-writer', `spec-writer-${++folders}.md`, WRITER_REPORT);
+  };
+  const kept = { state: 'answered', answer: answer(keep(8)) };
+  passes(withQuestions(kept));
+  passes(withQuestions({ state: 'answered', answer: answer(keep(9)),
+    options: [{ title: keep(9), explanation: 'One work item.' }] }));
+  // The option in quotes or backticks at the end of the item passes too.
+  for (const option of [`"${keep(8)}"`, `\u201c${keep(8)}\u201d`, `\`${keep(8)}\``]) {
+    passes(check(WRITER_REPORT.replace('What only a person can settle:\n- none',
+      'What only a person can settle:\n- Add: Split the work item: hours, with ac-1 to ' +
+      `ac-4. Option: ${option}`)));
+  }
+  // The title with no full stop at its end counts, and one with words around it does not.
+  const titled = (title) => withQuestions({ state: 'answered', answer: answer(title),
+    options: [{ title, explanation: 'One work item.' }] });
+  passes(titled(keep(8).slice(0, -1)));
+  asked(titled('Keep one work item.'));
+  asked(titled(`Do not keep all 8 criteria in this work item. Split it.`));
+  asked(titled(`${keep(8)} Or not.`));
+  asked(titled(`Split it, or: ${keep(8)}`));
+  // Of two questions, the second one answered with the option settles the split.
+  const two = fixture(editCriteria((data) => {
+    data.criteria.push(...[5, 6, 7, 8].map((n) => row(`ac-${n}`, 'The reply states the hours.')));
+  }));
+  version(two, 'questions', 1, 'questions.json', { questions: [
+    { ...SPLIT_Q, state: 'open' }, { ...SPLIT_Q, id: 'q2', ...kept }] });
+  passes(reportIn(two, 'spec-writer', `spec-writer-${++folders}.md`, WRITER_REPORT));
+  // Questions that cannot be read settle nothing, with exit 1 and no crash: an answered
+  // question with no answer, a stored file that does not parse, a version with no file and
+  // a broken index.json.
+  asked(withQuestions({ state: 'answered' }));
+  const broken = (change) => {
+    const store = fixture(editCriteria((data) => {
+      data.criteria.push(...[5, 6, 7, 8].map((n) => row(`ac-${n}`, 'The reply states the hours.')));
+    }));
+    version(store, 'questions', 1, 'questions.json', { questions: [{ ...SPLIT_Q, ...kept }] });
+    change(store);
+    return reportIn(store, 'spec-writer', `spec-writer-${++folders}.md`, WRITER_REPORT);
+  };
+  const stored = (store) => path.join(store, 'questions', 'main', 'v1', 'questions.json');
+  passes(broken(() => {}));
+  asked(broken((store) => fs.writeFileSync(stored(store), '{')));
+  asked(broken((store) => fs.rmSync(stored(store))));
+  asked(broken((store) => write(store, 'index.json', '{')));
+  // With 9 criteria, the item ends with the option for 9.
+  const nine = fixture(editCriteria((data) => {
+    data.criteria.push(...[5, 6, 7, 8, 9].map((n) => row(`ac-${n}`, 'The reply states the hours.')));
+  }));
+  const ends = (n) => reportIn(nine, 'spec-writer', `spec-writer-${++folders}.md`,
+    WRITER_REPORT.replace('What only a person can settle:\n- none', 'What only a person can ' +
+      `settle:\n- Add: Split the work item: hours, with ac-1 to ac-4. Option: ${keep(n)}`));
+  passes(ends(9));
+  fails(ends(8), /^List "Add: Split the work item: .* End the item with "Option: Keep all 9 criteria in this work item\."/);
+  // Another answer, a lower number, an open or reopened question, and an answer that only
+  // an older version has, settle nothing.
+  asked(withQuestions({ state: 'answered', answer: answer('Split it in two.') }));
+  asked(withQuestions({ state: 'answered', answer: answer(keep(7)),
+    options: [{ title: keep(7), explanation: 'One work item.' }] }));
+  asked(withQuestions({ state: 'open' }));
+  asked(withQuestions({ state: 'open', answer: answer(keep(8)) }));
+  asked(withQuestions(kept, { state: 'open', history: [{ ...answer(keep(8)),
+    reopened: { run: 2, at: '2026-11-26T09:00:00Z' } }] }));
+  // The questions writer has the rule that makes it copy the title of the option.
+  assert.ok(fs.readFileSync(path.join(MODULES, 'core/skills/writing-questions/SKILL.md'), 'utf8')
+    .replace(/\s+/g, ' ').includes('- When an item ends with "Option: <title>", offer an ' +
+      'option with that title, word for word.'));
+  // The title of the option is the one that the writer's skill and agent give.
+  const { KEEP_ALL } = require(path.join(MODULES, 'software-factory/skills/' +
+    'running-a-software-workflow/types/spec.cjs'))({ ...require(path.join(path.dirname(SCRIPT),
+    'lib', 'base.cjs')) });
+  assert.equal(KEEP_ALL, keep('<n>'));
+  for (const [file, items] of [['skills/writing-specs/SKILL.md', ', each with its criteria'],
+    ['agents/spec-writer.md', '']]) {
+    const text = fs.readFileSync(path.join(MODULES, 'software-factory', file), 'utf8')
+      .replace(/\s+/g, ' ');
+    assert.ok(text.includes(`Add: Split the work item: <the sub-items${items}>. Option: ` +
+      KEEP_ALL), file);
+  }
+  // A change from a person's feedback, whose report has "Already so:", asks no split.
+  passes(check(WRITER_REPORT.replace('Criteria:', 'Already so:\n- none\n\nCriteria:')));
+  // With 7 criteria that are not removed, or with no draft, no item is needed.
+  write(root, CRITERIA, criteriaText({ summary: 'The hours.', criteria: [
+    ...[1, 2, 3, 4, 5, 6, 7].map((n) => row(`ac-${n}`, 'The reply states the hours.')),
+    row('ac-8', 'The reply states the hours.', 'Tests', 'Merged into ac-1.')] }));
+  passes(check(WRITER_REPORT));
+  fs.rmSync(path.join(root, CRITERIA));
+  passes(check(WRITER_REPORT));
+});
+
+test('report: the triager lists each new source with no point under "Left out:", and no other', () => {
+  const source = (id, text) => ({ kind: 'note', id, at: '2026-11-25T09:00:00Z', by: 'Sam Example',
+    text });
+  const point = (id, from) => ({ id, source: from, quote: 'Show the total.', sort: 'fix',
+    change: 'Show the total.' });
+  // Version 1 has gd_old, with no point. The draft adds gd_1, which p2 cites, and gd_2, a
+  // thank-you with no point.
+  const root = fixture();
+  const old = { sources: [source('gd_old', 'Thank you.')], points: [] };
+  version(root, 'feedback', 1, 'feedback.json', old);
+  write(root, 'feedback.json', { sources: [...old.sources, source('gd_1', 'Show the total.'),
+    source('gd_2', 'Thanks.')], points: [point('p2', 'gd_1')] });
+  const triager = (...left) => ['What you read:', '- inputs.json', '', 'Files:',
+    '- feedback.json', '', 'Points:', '- fix: 1', '', 'What only a person can settle:', '- none',
+    '', 'Decided:', '- none', '', 'Left out:',
+    ...(left.length ? left.map((id) => (id.includes(' ') ? `- ${id}`
+      : `- ${id}: it asks for nothing`)) : ['- none']), '', 'done', ''].join('\n');
+  const check = (text) => reportIn(root, 'feedback-triager', `feedback-triager-${++folders}.md`,
+    text);
+  passes(check(triager('gd_2')));
+  // A new source with no point that the list drops.
+  fails(check(triager()), /^Add source gd_2 to "Left out:", with why it has no point\. feedback\.json has the new source gd_2, and no point cites it\.$/);
+  // An item that a point cites.
+  fails(check(triager('gd_2', 'gd_1')), /^Remove gd_1 from "Left out:": point p2 cites it\. "Left out:" lists only the new sources that no point cites\.$/);
+  // An item that is no new source: an old source, and no source at all.
+  fails(check(triager('gd_2', 'gd_old')), /^Remove gd_old from "Left out:": it is no new source of feedback\.json\. "Left out:" lists only the new sources that no point cites\.$/);
+  fails(check(triager('gd_2', 'gd_9')), /^Remove gd_9 from "Left out:": it is no new source of feedback\.json\./);
+  // The id of an item is the source id at its start, in each form that a triager writes.
+  for (const item of ['gd_2 (a thank-you): it asks for nothing', '**gd_2**: it asks for nothing',
+    '`gd_2`: it asks for nothing', 'gd_2, a thank-you, asks for nothing', 'gd_2']) {
+    passes(check(triager(item)));
+  }
+  // The ids of a review comment and of an escalation are read in the same way.
+  const kinds = fixture();
+  version(kinds, 'feedback', 1, 'feedback.json', old);
+  write(kinds, 'feedback.json', { sources: [...old.sources,
+    source('cm_0123456789abcdef', 'Thanks.'), source('es_1', 'Thanks.')], points: [] });
+  const inKinds = (...left) => reportIn(kinds, 'feedback-triager',
+    `feedback-triager-${++folders}.md`, triager(...left));
+  passes(inKinds('cm_0123456789abcdef (a thank-you): it asks for nothing',
+    'es_1 (a thank-you): it asks for nothing'));
+  fails(inKinds('es_1 (a thank-you): it asks for nothing'),
+    /^Add source cm_0123456789abcdef to "Left out:", with why it has no point\./);
+  fails(inKinds('cm_0123456789abcdef (a thank-you): it asks for nothing'),
+    /^Add source es_1 to "Left out:", with why it has no point\./);
+  // An item with no source id at its start is cut to 32 characters on the first line.
+  const long = check(triager('gd_2', `The note of ${'thanks '.repeat(20)}has no point: nothing`));
+  assert.equal(long.status, 1, long.out);
+  assert.equal(long.lines.length, 3, long.out);
+  assert.equal(long.lines[0], 'Remove The note of tha...s has no point from "Left out:": it is ' +
+    'no new source of feedback.json.');
+  assert.ok(long.lines[0].length <= 100, long.lines[0]);
+  // "- none" is no item: with each new source cited, the list has none.
+  const cited = fixture();
+  version(cited, 'feedback', 1, 'feedback.json', old);
+  write(cited, 'feedback.json', { sources: [...old.sources, source('gd_1', 'Show the total.')],
+    points: [point('p2', 'gd_1')] });
+  const inCited = (text) => reportIn(cited, 'feedback-triager',
+    `feedback-triager-${++folders}.md`, text);
+  passes(inCited(triager()));
+  // A stored version that cannot be read: check feedback reports it, and the list is not
+  // checked.
+  fs.rmSync(path.join(cited, 'feedback', 'main', 'v1', 'feedback.json'));
+  passes(inCited(triager('gd_9')));
+  // A draft that cannot be read is not checked here either.
+  write(root, 'feedback.json', '{ "sources": [');
+  passes(check(triager('gd_9')));
+  // With no draft, the list is not checked.
+  fs.rmSync(path.join(root, 'feedback.json'));
+  passes(check(triager()));
 });
 
 test('report: a file outside the reports folder exits 3', () => {
@@ -7152,6 +8129,36 @@ test('the check before a push runs as core writes it, --inputs right after the t
   assert.equal(got.status, 0, got.out);
 });
 
+// A draft that still fails its check after the writer's second start never reaches a reviewer:
+// the run pushes nothing and ends as the check before a push does.
+test('a draft that still fails its check after two writer starts starts no reviewer', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  const running = read('core/skills/running-a-workflow/SKILL.md');
+  assert.ok(running.includes('When it exits with 0, start the reviewer, and pass it no line of ' +
+    'the script. When it still exits with 1 after the agent\'s second start, start no ' +
+    'reviewer, push nothing more, and end as "Check before each push" lists for that case.'));
+  assert.ok(running.includes('When `check` still exits with 1 after the agent\'s second start, ' +
+    'push nothing more, and end as "Failures" lists for a later step, or, before the push of ' +
+    '`<output>`, with "The draft of the <output> still breaks its format rules, so the run ' +
+    'pushed no <output>."'));
+  const explore = read('software-factory/skills/workflow-explore-a-ticket/SKILL.md');
+  assert.ok(explore.includes('When `check` still exits with 1 after the writer\'s second ' +
+    'start, start no reviewer, and end as the section "Failures" lists for the check of the ' +
+    'questions. The questions reviewer starts only on questions whose `check` exits with 0'));
+  assert.ok(explore.split('## Failures')[1].split('## ')[0].includes('The questions still ' +
+    'fail their check before a review after the questions writer\'s second start, as the ' +
+    'section "Checks" lists: "No proposal: the questions could not be written."'));
+  const shape = read('software-factory/skills/workflow-shape-a-ticket/SKILL.md');
+  assert.ok(shape.includes('With such an item, start no `shape-reviewer`: do step 3 for only ' +
+    'the workflows with a pending item, then this step again. When no `check` printed a line, ' +
+    'start ${qory:agents/shape-reviewer}'));
+  assert.ok(shape.includes('For a line of a `check`, start no `shape-reviewer` and push ' +
+    'nothing more before that end.'));
+  for (const [name, text] of [['running', running], ['explore', explore]]) {
+    assert.doesNotMatch(text, /also when `check` still exits with 1|still with 1 after/, name);
+  }
+});
+
 test('commands: the kinds of a row are the keys of check_commands in qory.yaml', () => {
   const skill = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
   const read = (file) => JSON.parse(fs.readFileSync(path.join(skill, file), 'utf8'));
@@ -8234,7 +9241,7 @@ test('decision record: "no criterion yet." only on an open decision', () => {
   const open = fixture(
     ['decision-record.md', '- Decision: The hours stay in the text of the reply.', '- Decision: open until the questions are answered.'],
     ['decision-record.md', '- Rests on: `ac-1`, `ac-2`, `ac-3`.', '- Rests on: no criterion yet.'],
-    ['decision-record.md', '`q6`', '`q4`'],
+    ['decision-record.md', '`q6`', '`q3`'],
     ['decision-record.md', /^- Cost:.*\n?/m, ''],
   );
   passes(push(open, 'decision-record'));
@@ -10056,6 +11063,169 @@ test('questions: a question that stays answered or decided keeps its context, an
     /^Keep the context of q6 as questions version 2 has it\. A question that stays answered/);
 });
 
+// q7Of returns the question q7 of data.
+const q7Of = (data) => data.questions.find((question) => question.id === 'q7');
+
+test('questions: each question has at most 4 options, and a new or changed question one sentence', () => {
+  const five = (question) => question.options.push(...['C', 'D', 'E'].map((title) => (
+    { title, explanation: `Option ${title}.` })));
+  exactly(questionsAfter((byId, data) => { data.questions.push(q7()); five(q7Of(data)); }),
+    'Cut the options of q7 to 4.\n  q7 has 5.');
+  exactly(questionsAfter((byId) => { five(byId('q4')); }), 'Cut the options of q4 to 4.\n  q4 has 5.');
+  passes(questionsAfter((byId) => { byId('q4').options.push({ title: 'C', explanation: 'C.' }); }));
+  exactly(questionsAfter((byId) => { byId('q4').question = 'Which hours apply? From when?'; }),
+    'Write the question of q4 as one sentence.\n  The question of q4 has 2.');
+  // A question stored before this rule keeps its text.
+  passes(questionsAfter(() => {}, (byId) => { byId('q4').question = 'Which hours apply? From when?'; }));
+});
+
+test('questions: the newest questions keep their order, and none is removed', () => {
+  exactly(questionsAfter((byId, data) => { data.questions.splice(1, 1); }),
+    'Put q2 back in questions.json: withdraw a question, never remove it.\n  questions version 1 ' +
+    'has q2, and questions.json does not.');
+  exactly(questionsAfter((byId, data) => { data.questions.splice(3, 2, byId('q5'), byId('q4')); }),
+    'Keep the questions of questions version 1 in their order in questions.json.\n  q4 comes ' +
+    'before q5 in questions version 1, and after it in questions.json.');
+  passes(questionsAfter((byId, data) => { data.questions.push(q7()); }));
+  // A new question comes after the questions that exist.
+  exactly(questionsAfter((byId, data) => { data.questions.unshift(q7()); }),
+    'Put q7 at the end of questions.json, after the questions that exist.\n  q7 stands before ' +
+    'q6, which questions version 1 has.');
+  exactly(questionsAfter((byId, data) => { data.questions.splice(5, 0, q7(), q7({ id: 'q8' })); }),
+    'Put q7 at the end of questions.json, after the questions that exist.\n  q7 stands before ' +
+    'q6, which questions version 1 has.\nPut q8 at the end of questions.json, after the ' +
+    'questions that exist.\n  q8 stands before q6, which questions version 1 has.');
+});
+
+test('questions: no answer is added or changed, and a reopen moves the answer to history', () => {
+  const answer = { option: 'The reply', by: { name: 'Sam Example' }, at: '2026-10-19T08:00:00Z' };
+  exactly(questionsAfter((byId) => { byId('q4').answer = { ...answer, option: byId('q4').options[0].title }; }),
+    'Remove the answer from q4: only a member answers.\n  questions version 1 has no answer of q4.');
+  exactly(questionsAfter((byId) => { byId('q1').answer.note = 'Also the help page.'; }),
+    'Keep the answer of q1 as questions version 1 has it: only a member answers.\n  The answer ' +
+    'of q1 changed.');
+  exactly(questionsAfter((byId, data) => { data.questions.push(q7({ answer })); }),
+    'Remove the answer from the new q7: only a member answers.\n  q7 has an answer.');
+  exactly(questionsAfter((byId) => { byId('q3').history = []; }),
+    'Keep the history of q3 as questions version 1 has it: only a reopen adds to it.\n  The ' +
+    'history of q3 changed.');
+  // This run reopens q1: its answer moves, unchanged, to the end of its history.
+  const reopen = (change) => questionsAfter((byId) => {
+    const q1 = byId('q1');
+    const entry = { ...q1.answer, reopened: { run: 4, at: '2026-10-19T09:00:00Z' } };
+    delete q1.answer;
+    Object.assign(q1, { state: 'open', history: [entry] });
+    if (change) change(q1, entry);
+  });
+  passes(reopen());
+  const moved = 'Put the answer of q1, unchanged, at the end of its history, with reopened.\n  ' +
+    'questions version 1 has an answer of q1, and q1 has neither it nor that history entry.';
+  exactly(reopen((q1) => { delete q1.history; }), moved);
+  exactly(reopen((q1, entry) => { entry.option = 'Another'; }), moved);
+  exactly(reopen((q1, entry) => { delete entry.reopened; }), moved);
+  // A reopen keeps the earlier entries of history: q3, answered again in version 2, keeps its
+  // first entry.
+  const again = (byId) => {
+    Object.assign(byId('q3'), { state: 'answered', answer: { ...answer, option: null } });
+  };
+  const reopenQ3 = (change) => questionsAfter((byId) => {
+    const q3 = byId('q3');
+    const entry = { ...q3.answer, reopened: { run: 4, at: '2026-10-19T09:00:00Z' } };
+    delete q3.answer;
+    Object.assign(q3, { state: 'open', history: [...q3.history, entry] });
+    if (change) change(q3);
+  }, again);
+  passes(reopenQ3());
+  exactly(reopenQ3((q3) => { q3.history[0] = { ...q3.history[0], note: 'From 2026-10-15.' }; }),
+    'Put the answer of q3, unchanged, at the end of its history, with reopened.\n  questions ' +
+    'version 2 has an answer of q3, and q3 has neither it nor that history entry.');
+});
+
+test('questions: one recommended option at most, listed first, in new or changed options', () => {
+  const marked = (first, second) => q7({ options: [
+    { title: 'The reply', explanation: 'Only the reply lists them.', ...first },
+    { title: 'The help page', explanation: 'The reply links to it.', ...second }] });
+  const add = (question) => questionsAfter((byId, data) => { data.questions.push(question); });
+  exactly(add(marked({ recommended: true }, { recommended: true })),
+    'Keep recommended on one option of q7 at most.\n  Options 1, 2 of q7 are marked.');
+  exactly(add(marked({}, { recommended: true })),
+    'List the recommended option of q7 first.\n  Option 2 of q7 is the recommended one.');
+  passes(add(marked({ recommended: true }, {})));
+  passes(add(marked({}, {})));
+  // q4 has its recommended option first; moved second, it is a finding, unless stored so.
+  const second = (byId) => { byId('q4').options.reverse(); };
+  fails(questionsAfter(second), /^List the recommended option of q4 first\./);
+  passes(questionsAfter(() => {}, second));
+});
+
+// checkQuestions runs the check of data as questions.json at the top of root, as a session
+// does. With show, the check runs inside the wall of a run, and `qory work-item show` prints
+// show, or exits 1 when show is null; started lists each call of qory.
+function checkQuestions(root, data, show) {
+  write(root, 'questions.json', data);
+  const started = [];
+  const spawn = (program, args) => {
+    started.push(args.join(' '));
+    return show === null ? { status: 1, stdout: '', stderr: 'No run.\n' }
+      : { status: 0, stdout: JSON.stringify(show), stderr: '' };
+  };
+  const result = call({ cwd: tmp, artifacts: [root], spawn, walled: () => show !== undefined },
+    ['check', 'questions', path.join(root, 'questions.json')]);
+  return { ...result, started };
+}
+
+test('questions: in a run, a new question and a reopen have the run\'s number', () => {
+  const root = fixture();
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+  const run = (number) => ({ run: { id: 'run_a', number } });
+  // With no new question and no reopen, the check reads no work item.
+  const same = checkQuestions(root, data, run(5));
+  passes(same);
+  assert.deepEqual(same.started, []);
+  const asked = checkQuestions(root, { questions: [...data.questions, q7()] }, run(4));
+  passes(asked);
+  assert.deepEqual(asked.started, ['work-item show']);
+  exactly(checkQuestions(root, { questions: [...data.questions, q7()] }, run(5)),
+    'Set asked.run of the new q7 to the run\'s number, 5.\n  The asked.run of q7 is 4.');
+  exactly(checkQuestions(root, { questions: [...data.questions,
+    q7({ state: 'decided', decision: DECISION })] }, run(5)),
+  'Set asked.run of the new q7 to the run\'s number, 5.\n  The asked.run of q7 is 4.\n' +
+    'Set decision.run of the new q7 to the run\'s number, 5.\n  The decision.run of q7 is 4.');
+  // This run reopens q1 with reopened.run 4.
+  const reopened = JSON.parse(JSON.stringify(data));
+  const q1 = reopened.questions[0];
+  q1.history = [{ ...q1.answer, reopened: { run: 4, at: '2026-10-19T09:00:00Z' } }];
+  delete q1.answer;
+  q1.state = 'open';
+  passes(checkQuestions(root, reopened, run(4)));
+  exactly(checkQuestions(root, reopened, run(5)),
+    'Set reopened.run in the history of q1 to the run\'s number, 5.\n  It is 4.');
+  // No work item, no number or a number of 0, and a check outside a run: no check of the number.
+  for (const show of [null, { run: { id: 'run_a' } }, run(0), undefined]) {
+    passes(checkQuestions(root, { questions: [...data.questions, q7()] }, show));
+  }
+  // A push gets no run number from the check: qory checks it.
+  passes(questionsAfter((byId, all) => {
+    all.questions.push(q7({ asked: { run: 9, at: '2026-10-19T09:00:00Z' } }));
+  }));
+});
+
+test('questions: end --offline and a push read no run number', () => {
+  const { runNumber } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/context.cjs'));
+  const started = [];
+  const spawn = (program, args) => {
+    started.push(args.join(' '));
+    return { status: 0, stdout: JSON.stringify({ run: { id: 'run_a', number: 5 } }), stderr: '' };
+  };
+  const context = { mode: 'check', offline: false, walled: () => true, spawn, env: {},
+    plugin: null, workingFolder: null };
+  assert.equal(runNumber(context), 5);
+  assert.equal(runNumber({ ...context, offline: true }), null);
+  assert.equal(runNumber({ ...context, mode: 'push' }), null);
+  assert.equal(runNumber({ ...context, walled: () => false }), null);
+  assert.deepEqual(started, ['work-item show']);
+});
+
 test('questions: a new question has its limits of characters, one sentence and no Markdown', () => {
   const root = fixture();
   const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
@@ -10095,7 +11265,7 @@ test('a link title in single quotes or parentheses is no part of the address', (
   for (const title of ["'Work item'", '(Work item)', '"Work item"']) {
     passes(push(fixture(['spec.md', 'https://control.example.com/work-items/wi_3h8r5t2w9y6u4p1k', `https://control.example.com/work-items/wi_3h8r5t2w9y6u4p1k ${title}`]), 'spec'));
     fails(push(fixture(['spec.md', '- Mockup screen:', `![Reply](reply.svg ${title})\n\n- Mockup screen:`]), 'spec'),
-      /^Remove the image "reply.svg" from spec.md/);
+      /^Remove `!\[` and `<img` from spec\.md, also inside code\. /);
   }
 });
 

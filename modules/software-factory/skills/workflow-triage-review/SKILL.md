@@ -171,14 +171,14 @@ ${qory:agents/scenario-reviewer} for `demo-scenarios`. `<file>` is
    writer again with each finding quoted, then run `feedback amended` again. Start the
    writer at most twice for these findings. When it still exits with 1, do "A change that
    the run could not write". With 2 or 3, end as "Failures" lists for the checks script.
-5. Run `check <output>` as "Check before each review" lists, and count the start of
+5. Run `check <output>` as "Check before each review" lists. After each start of the writer
+   for a line of `check`, do step 4 again, then run `check` again. Count the start of
    `<reviewer>` as "Count the starts" lists, with `triage-review-<n>-<reviewer>-<decision>`
-   as `<name>`. Start `<reviewer>` with the input file's path, the artifact folder, the run's
-   number, the line "A change from a person's feedback:" and the group's JSON line after
-   it, the writer's list "Already so:" and the lines of the check. With a finding, start the
-   writer with each finding quoted, then do step 4 and this step again. When `starts`
-   exits with 1, or a finding stays after the third start, do "A change that the run could
-   not write".
+   as `<name>`. Start `<reviewer>` with the input file's path, the artifact folder, the
+   run's number, the line "A change from a person's feedback:" and the group's JSON line
+   after it, and the writer's list "Already so:". With a finding, start the writer with each
+   finding quoted, then do step 4 and this step again. When `starts` exits with 1, or a
+   finding stays after the third start, do "A change that the run could not write".
 6. Push once with the link: `<qory> artifact push <output> <folder>/<file> --decision
    <decision>`, also when the file has the same bytes as the newest version. "Push only
    what changed" does not apply to this push, because the link ends the points. Then take

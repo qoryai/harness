@@ -50,7 +50,7 @@ no other member, such as a state: the end of a point is read from the other outp
 
 Together, the points of a note cover each thing that the person asks for in it. A note in
 which the person asks for nothing, such as "Thank you.", gets no point: list it under "Left
-out:".
+out:". The check of your report compares that list with the new sources that no point cites.
 
 ## The sort
 

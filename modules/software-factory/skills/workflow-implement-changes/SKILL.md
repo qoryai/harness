@@ -347,13 +347,12 @@ built in the next round, from the changed plan.
    the starts" of `running-a-workflow` lists. `<n>` is the pass that `step begin` printed in
    step 3, such as 2 for "Run plan as pass 2", so each change to the plan has 3 starts.
    Start it with the input file's path, the artifact folder, the run's number, the notes,
-   the line "Working folder: read", the "Blocked:" line and the report of step 4,
-   unchanged, the path of the report file, and the lines under "Checks:" that "Check before
-   each review" lists. After each review, run the same call again for the report that the
-   reviewer wrote, as "The build ledger" lists, and do no step 7 while it prints a line that
-   starts with "Start plan-reviewer" or "Fix the blocking findings". Decide on each report
-   as "Findings" of `running-a-workflow` lists. After each start of the planner, do steps 5
-   and 6 again.
+   the line "Working folder: read", the "Blocked:" line and the report of step 4, unchanged,
+   and the path of the report file, after the check that "Check before each review" lists.
+   After each review, run the same call again for the report that the reviewer wrote, as
+   "The build ledger" lists, and do no step 7 while it prints a line that starts with "Start
+   plan-reviewer" or "Fix the blocking findings". Decide on each report as "Findings" of
+   `running-a-workflow` lists. After each start of the planner, do steps 5 and 6 again.
 7. Push the build plan, as "Check before each push" lists:
 
    ```
@@ -419,6 +418,26 @@ criterion for a screen change: `, or the path of the writer's "Blocked:" line.
      stay in the checkout, with no commit.
 - **The writer's line** `Blocked: needs a demo criterion for a screen change: <path>`: the
   writer changed no file. Do steps 2 and 3 of "Outside the Files".
+
+## The screen files of the change
+
+A screen file that `screens` finds is no finding of the review. So before "The submission"
+at "The end", check the whole change as `review-changes` runs `screens`, and keep each such
+file for the question to a member.
+
+1. Write the paths of the change to `<folder>/.notes/change-files.txt`, as step 2.4 of "A
+   step" writes them, with `qory.branch_base.commit` of the input file as `<base>`: the
+   commit where the work branch starts. When the input file has no such commit, skip this
+   section. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files
+   <folder>/.notes/change-files.txt --list <folder>/.notes/screen-files.txt`, with no step
+   id: it judges each path by the Files of every deliverable, as for the review. With 0,
+   skip the rest of this section. With 2 or 3, end as "Failures" of `running-a-workflow`
+   lists for the checks script.
+2. With 1, read `<folder>/.notes/screen-files.txt`: it has each line that starts with
+   `needs a demo criterion for a screen change: `, also after the 20 that the script
+   prints. Keep the path of each such line for "The end", as a path that a step kept
+   inside the Files. Start no agent for these lines: only a member adds a demo criterion or
+   decides that the change is undone.
 
 ## A criterion that a writer cannot meet, or an answer it cannot follow
 
@@ -506,8 +525,9 @@ and qory's submit step stops on a submission with no commit; skip it by
 
 ## The end
 
-When a step kept a screen file inside the Files, as "A screen file with no demo" lists, do
-"The submission". When no case of it ends the run, ask as "A screen change with no demo" of
+First do "The screen files of the change". When a step kept a screen file inside the Files,
+as "A screen file with no demo" or "The screen files of the change" lists, do "The
+submission". When no case of it ends the run, ask as "A screen change with no demo" of
 `running-a-software-workflow` lists, with each such path, in place of the rest of this
 section.
 

@@ -172,9 +172,9 @@ steps in place of its steps 3 and 4:
 "Check before each review" runs `check` with these types and files, each at the top of the
 artifact folder: `spec` with `spec.md`, `acceptance-criteria` with
 `acceptance-criteria.json`, `decision-record` with `decision-record.md`, `demo-scenarios`
-with `demo-scenarios.md`, and `build-plan` with `build-plan.md`. A mockup has no checks, and
-its reviewer gets no "Checks:". Nor does the reviewer of an acceptance lock: its draft has
-no SHA-256 until `checks.cjs lock` fills it and checks it.
+with `demo-scenarios.md`, and `build-plan` with `build-plan.md`. A mockup has no checks.
+Nor does the draft of an acceptance lock before its review: it has no SHA-256 until
+`checks.cjs lock` fills it and checks it.
 
 ## Types in plain words
 

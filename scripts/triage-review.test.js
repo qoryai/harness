@@ -1148,6 +1148,46 @@ test('feedback amended: a point with no item adds one criterion at the end', () 
     data), 'Restore the text outside the criteria in acceptance-criteria.json.');
 });
 
+test('feedback amended lets a draft fix a Screen that is no screen of the mockup', () => {
+  const data = changed((d) => {
+    d.points = [P1, { ...P2, quote: 'Raise the row limit', output: 'demo-scenarios',
+      item: 'scenario-1' }];
+  });
+  // root returns a store whose newest mockup has the screens ids, or none with no ids.
+  const root = (ids) => {
+    const folder = scenarioStore({ feedback: [{ data }], ...(ids ? { mockup: [{}] } : {}) });
+    if (ids) {
+      write(path.join(folder, 'mockup', 'main', 'v1', 'screens.json'), { start: ids[0],
+        screens: ids.map((id) => ({ id, title: id, file: `${id}.html`, criteria: [],
+          links: [] })) });
+    }
+    return folder;
+  };
+  const step = 'The reply lists the support hours as 8:00 to 20:00.';
+  const changedOne = edit(SCENARIOS, [step, 'The reply lists the hours as 8:00 to 20:00.']);
+  const closed = '25 December. | `delayed-order-reply` |';
+  const fixed = edit(changedOne, [closed, '25 December. | `reply-page` |']);
+  passes(amended(root(['reply-page']), fixed, 'demo-scenarios'));
+  const restore = 'Restore scenario-2 in demo-scenarios.md.';
+  // A Screen of the mockup stays, a new Screen is one of the mockup, and each other cell stays.
+  fails(amended(root(['reply-page', 'delayed-order-reply']), fixed, 'demo-scenarios'), restore);
+  fails(amended(root(['reply-page']), edit(changedOne, [closed, '25 December. | `no-page` |']),
+    'demo-scenarios'), restore);
+  fails(amended(root(['reply-page']), edit(fixed, ['closed on 25 December.',
+    'closed on 26 December.']), 'demo-scenarios'), restore);
+  // A line more at the end of another scenario is no fix of a Screen.
+  fails(amended(root(['reply-page']), `${changedOne}\nA note.\n`, 'demo-scenarios'), restore);
+  // A scenario whose point is marked already so may have its Screen fixed too, and no more.
+  const every = 'on weekends and public holidays too. | `delayed-order-reply` |';
+  const same = edit(SCENARIOS, [every, 'on weekends and public holidays too. | `reply-page` |']);
+  passes(amended(root(['reply-page']), same, 'demo-scenarios', '--same', 'p2'));
+  fails(amended(root(['reply-page']), edit(same, ['on weekends and', 'at weekends and']),
+    'demo-scenarios', '--same', 'p2'), 'Restore scenario-1 in demo-scenarios.md, or remove ' +
+    '--same p2.');
+  // With no mockup, a Screen is a name, and stays.
+  fails(amended(root(), fixed, 'demo-scenarios'), restore);
+});
+
 test('feedback amended checks the scenarios of a group of demo-scenarios by their sections', () => {
   const data = changed((d) => {
     d.points = [P1, { ...P2, quote: 'Raise the row limit', output: 'demo-scenarios',
@@ -2126,6 +2166,9 @@ test('the skill writes each group as one linked version that feedback amended an
       '`--same <id>` for each point on the writer\'s list "Already so:"',
     'Start the writer at most twice for these findings.',
     'with `triage-review-<n>-<reviewer>-<decision>` as `<name>`',
+    // A format fix can undo the change that the person asked for, so amended checks it again.
+    'After each start of the writer for a line of `check`, do step 4 again, then run `check` ' +
+      'again.',
     '`<qory> artifact push <output> <folder>/<file> --decision <decision>`, also when the file ' +
       'has the same bytes as the newest version.',
     'the line "A change from a person\'s feedback:" and the group\'s JSON line after it, ' +
@@ -2151,6 +2194,12 @@ test('the skill writes each group as one linked version that feedback amended an
     assert.ok(flat(read(`software-factory/agents/${agent}.md`)).includes('"A change from a ' +
       'person\'s feedback:"'), agent);
   }
+  // The scenario reviewer judges each Screen that the feedback writer changed.
+  assert.ok(flat(read('software-factory/skills/checking-demo-scenarios/SKILL.md')).includes(
+    'A changed Screen that is not the screen where the viewer sees what its step states, ' +
+    'as the mockup shows that screen, is a finding. 4. Judge nothing else of another scenario'));
+  assert.ok(flat(read('software-factory/agents/scenario-reviewer.md')).includes(
+    'and each Screen that the draft changed, also in another scenario.'));
   // The wording of a Change pick: the triager sorts it, the writer writes it, the reviewer
   // compares it, and the group of an answer changes only its question's criterion.
   assert.ok(flat(WORKFLOW).includes('- `wording`: only for a group of the acceptance criteria'));

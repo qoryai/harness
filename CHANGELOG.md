@@ -2514,6 +2514,33 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - The questions about a change of the lock and about a locked check that must change are
     gone, with their kinds `lock` and `criterion`, and the question about a criterion that
     the start commit already meets.
+- Reviewers no longer get or report the lines of a type's checks script: the session
+  starts the writer on each line before the review.
+- The checks of questions, spec, decision record, demo scenarios, walkthrough, build plan,
+  proposal, build report, freeze and the mockup pack now check the bookkeeping rules that
+  the reviewers used to check. The check and tamper reviews drop the findings that `lock`
+  and `run locked` already refuse.
+  - With more than 7 criteria, the split item of the spec writer's report ends with
+    `Option: Keep all <n> criteria in this work item.`. Once a person answered that option
+    for at least that number of criteria, the report needs no split item.
+  - The questions writer offers the option of an item that ends with "Option: <title>"
+    with that title, word for word.
+  - A point `Mockup screen:` of a spec has exactly one screen id and no other word. The
+    spec check and the mockup pack refuse any other form.
+  - In a session, the proposal check finds a picture or a code block under no part of the
+    proposed solution, a draft with no `sources.json`, and a `sources.json` or a wireframe
+    outside the top of the artifact folder.
+  - The rules for how an agent writes a proposal run only in a check, and never on a push,
+    which may be a version that a person uploads: the pictures of a part, an id of an item
+    in the prose, an empty `## Sources`, a page listed as a bare address, and a `why` of
+    only spaces.
+  - An id with a prefix of one letter, such as `d-1`, counts as the id of an item only in
+    lower case, as `q4` does: "D-1" and "order D-4821" are no ids.
+  - `freeze` skips its check that a deliverable changes its Files when one of them is in a
+    further repository.
+- `checks.cjs screens --files` takes `--list <file>` and writes each screen file with no
+  demo criterion, and each file that no screen rule matches, to that file. The run starts
+  no developer for these screen files: it keeps them for the question to a member.
 - Each agent that can write files writes its report to `.reports/<agent>-<n>.md` itself,
   at the path that the session passes at each start. When the agent wrote no such file,
   the session writes the report that the agent returned there, as before. The tool guard

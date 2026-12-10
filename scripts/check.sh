@@ -3285,8 +3285,8 @@ expect "the capture-demos tests pass" 0 "$ROOT" node --test scripts/capture-demo
 # push form of the checks script. $TMP/artifacts is a copy
 # with version 1 of the acceptance criteria and the questions, which the checks of the
 # decision record, the demo scenarios and the replies read. $TMP/questions is a copy whose
-# questions version 1 has only q1, q2 and q4, so that the limits of new questions run on the
-# other questions.
+# questions version 1 has only q1 and q2, so that the limits of new questions run on the
+# other questions, which come after them.
 PUSH=$ROOT/modules/software-factory/skills/running-a-software-workflow/workflow-checks.cjs
 CORE_PUSH=$ROOT/modules/core/scripts/push-check.cjs
 cp -R "$TESTDATA" "$TMP/artifacts" || exit 1
@@ -3302,7 +3302,7 @@ node -e '
 const fs = require("fs");
 const [from, to] = process.argv.slice(1);
 const data = JSON.parse(fs.readFileSync(from, "utf8"));
-data.questions = data.questions.filter((question) => ["q1", "q2", "q4"].includes(question.id));
+data.questions = data.questions.filter((question) => ["q1", "q2"].includes(question.id));
 fs.writeFileSync(to, JSON.stringify(data, null, 2));
 ' "$TESTDATA/questions.json" "$TMP/questions/questions/main/v1/questions.json" || exit 1
 expect "rule 9: the testdata's new questions pass their limits" 0 "$TMP/questions" node "$CORE_PUSH" \

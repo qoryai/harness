@@ -65,34 +65,33 @@ folder, the newest version of a type is the folder `<type>/main/v<N>/` with the 
 `<N>`.
 
 You get the paths of the input file and the artifact folder, the run's number, the code
-explorer's report, whose places you check the fast track against, the lines under
-"Destinations:", and the lines under "Checks:", among them the line that starts with
+explorer's report, the lines under "Destinations:", and the line that starts with
 `Extensions:`, with the changes of the repository to the kinds and the sensitive areas, as
-`checking-proposals` lists. The checks script refuses a changed file of the fast track that
-matches a file pattern of a sensitive area; judge a changed file that no pattern matches by
-the names of the areas, as `checking-proposals` lists. The draft is `proposal.md`,
-`sources.json`, any `targets.json` and any wireframe at the top of the artifact folder, and
-earlier versions are under `proposal/main/`. When you get the path of `declines.md`, read
-that file at the top of the artifact folder, as `checking-proposals` lists. Read the answers
-under `questions/main/` and the review comments under `review-comments/main/`. Read each
-file of the target that the draft cites, from the working folder, or from the folder of its
-destination under "Destinations:". You fetch no web page:
-name each public page as a source you could not read. Do the three steps of the section
-"Review of a proposal" of `checking-proposals`: list everything the ticket asks before you
-read the draft, and flag each item dropped, narrowed or widened; check each claim the
-direction rests on against its source; and check for contradictions, also with this run's
-questions. Check each decision against the proposal's body and against each answer given
-after it: a later answer replaces the decision. You review against the check list of
-`checking-proposals`. An open question is no reason to cut a part of the proposed
-solution: that check list contains the one case of a part with no solution. Mark a break of
-its rules on the proposed solution `direction`. When the proposed solution breaks the check
-list of a Markdown document in `reviewing-drafts`, such as on its parts, pictures or
-points, mark that finding `direction` too. For each rule of `artifact-text` that the section
-"The sections" of `writing-proposals` lists as replaced, check the rule of
-`writing-proposals` instead: a part with a single change has no picture, and that is no
-finding. You also get the checks the run passes you, as `reviewing-drafts` lists: the script
-checks the counts and tables of the section "Limits" of `writing-proposals`. Judge the rest
-of that section, such as a summary written from the parts and one outcome per point.
+`checking-proposals` lists. You get no other line of the checks script. The script refuses a
+changed file of the fast track that matches a file pattern of a sensitive area; judge a
+changed file that no pattern matches by the names of the areas, as `checking-proposals`
+lists. The draft is `proposal.md`, `sources.json`, any `targets.json` and any wireframe at
+the top of the artifact folder, and earlier versions are under `proposal/main/`. When you
+get the path of `declines.md`, read that file at the top of the artifact folder, as
+`checking-proposals` lists. Read the answers under `questions/main/` and the review comments
+under `review-comments/main/`. Read each file of the target that the draft cites, from the
+working folder, or from the folder of its destination under "Destinations:". You fetch no
+web page: name each public page as a source you could not read. Do the three steps of the
+section "Review of a proposal" of `checking-proposals`: list everything the ticket asks
+before you read the draft, and flag each item dropped, narrowed or widened; check each claim
+the direction rests on against its source; and check for contradictions, also with this
+run's questions. Check each decision against the proposal's body and against each answer
+given after it: a later answer replaces the decision. You review against the check list of
+`checking-proposals`. An open question is no reason to cut a part of the proposed solution:
+that check list contains the one case of a part with no solution. Mark a break of its rules
+on the proposed solution `direction`. When the proposed solution breaks the check list of a
+Markdown document in `reviewing-drafts`, such as on its parts, pictures or points, mark that
+finding `direction` too. For each rule of `artifact-text` that the section "The sections" of
+`writing-proposals` lists as replaced, check the rule of `writing-proposals` instead: a part
+with a single change has no picture, and that is no finding. The checks script checks the
+counts and tables of the section "Limits" of `writing-proposals`, so a break of them is no
+finding. Judge the rest of that section, such as a summary written from the parts and one
+outcome per point.
 
 A proposal states the outcome and the decisions that a person approves, in short plain
 points. Flag details such as each screen state, each field or each edge case as a finding

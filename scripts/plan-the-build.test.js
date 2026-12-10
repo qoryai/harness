@@ -400,8 +400,8 @@ test('exploring-code keeps the form of its Report, so checking-proposals still r
   const explorer = fenced(section(agent('code-explorer'), 'Expected output'));
   assert.equal(form, explorer);
   for (const heading of headings) assert.ok(form.includes(heading), heading);
-  // proposal-reviewer reads the places from "Facts:" of this report.
-  assert.match(skill('checking-proposals'), /report lists under "Facts:"/);
+  // The check of a proposal reads the places of the fast track from "Facts:" of this report.
+  assert.match(skill('checking-proposals'), /report lists each changed\sfile under\s"Facts:"/);
   assert.match(skill('exploring-code'), /\n## For a build plan\n/);
 });
 
@@ -500,9 +500,9 @@ test('planning-builds states the form of the Criteria cell, the Files rule and t
   assert.match(text, /line `App address: <url>`/);
   assert.match(text, /The Commands table keeps\s+its six columns/);
   assert.match(text, /at most 7 deliverables/);
-  // The reviewer's skill makes the App address line a finding, in step 7 of its review.
-  assert.match(skill('checking-build-plans'),
-    /\n7\. A `serve` row with a command needs the line `App address: <url>` in the Summary/);
+  // The checks script finds an App address line with no serve command, and the reverse.
+  assert.ok(skill('checking-build-plans').replace(/\s+/g, ' ').includes('the line `App ' +
+    'address:` with a `serve` command, and only with one'));
   // The reviewer's skill states the same Files rule and the same limit.
   assert.match(skill('checking-build-plans'), /The Files rule: each Check path of a test file is also in the Files/);
   // Catches: a helper folder above a file cell, such as tests/ with tests/mocks/orders.ts,
@@ -623,8 +623,9 @@ function listVersion(file, type, number, run) {
   fs.writeFileSync(file, JSON.stringify(index));
 }
 
-// work returns a new checkout with one commit, an artifact folder with the approved version 1
-// of the acceptance criteria, a store with the same, and a qory stub.
+// work returns a new checkout with one commit, which has the files src/part-<N>.ts of the
+// plans of planOf, an artifact folder with the approved version 1 of the acceptance criteria, a
+// store with the same, and a qory stub.
 function work() {
   const w = { repo: fresh('repo'), artifacts: fresh('artifacts'), store: fresh('store'),
     bin: fresh('bin') };
@@ -683,7 +684,11 @@ exit 9
   };
   git(w.repo, w.env, 'init', '-q');
   fs.writeFileSync(path.join(w.repo, 'README.md'), 'The shop.\n');
-  git(w.repo, w.env, 'add', 'README.md');
+  fs.mkdirSync(path.join(w.repo, 'src'));
+  for (const [at] of CHANGES.entries()) {
+    fs.writeFileSync(path.join(w.repo, 'src', `part-${at + 1}.ts`), 'export {};\n');
+  }
+  git(w.repo, w.env, 'add', 'README.md', 'src');
   git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Start');
   return w;
 }
@@ -1028,10 +1033,8 @@ test('the plan pins the criteria file, and a changed deliverable gets a new id',
     'or Check gets a new id, the next unused number above the highest id in the newest ' +
     '`build-plan`'), planning);
   const checking = flat(skill('checking-build-plans'));
-  assert.ok(checking.includes('A row that differs in its Change, Criteria, Files or Check ' +
-    'and keeps its id is a finding marked `writer`, `no direction` and `break`'), checking);
-  assert.ok(checking.includes('The fix is a new id, the next unused number above the ' +
-    'highest id in that version.'), checking);
+  assert.ok(checking.includes('a new id for a row that differs from the row of its id in the ' +
+    'newest version in its Change, Criteria, Files or Check'), checking);
 });
 
 // ---- The check of a plan in change mode -----------------------------------------------------
@@ -1070,8 +1073,10 @@ test('in change mode, the check of a plan finds a changed deliverable that lists
     added: [], removed: [], unchanged: ['ac-1', 'ac-3', 'ac-4'], tests: ['ac-2'], leaves: [],
     paths: [] };
   changed(w, record);
-  // The row of AC-2 changes: no finding. The row of AC-1 changes too: one finding.
-  fs.writeFileSync(file, planOf(3).replace('Write one row per order.', 'Write one row per item.'));
+  // The row of AC-2 changes, with a new id: no finding. The row of AC-1 changes too: one
+  // finding.
+  fs.writeFileSync(file, planOf(3).replace('| d-2 | Write one row per order.',
+    '| d-4 | Write one row per item.'));
   assert.equal(call('check', 'build-plan', file).status, 0);
   fs.writeFileSync(file, planOf(3).replace('Add the export service.', 'Add the CSV service.'));
   const refused = call('check', 'build-plan', file);
@@ -1089,7 +1094,8 @@ test('in change mode, the check of a plan finds a changed deliverable that lists
   }
   // With no record of change mode, or the mode full, the check finds nothing of this kind.
   fs.rmSync(path.join(w.repo, '.qory'), { recursive: true });
-  fs.writeFileSync(file, planOf(3).replace('Add the export service.', 'Add the CSV service.'));
+  fs.writeFileSync(file, planOf(3).replace('| d-1 | Add the export service.',
+    '| d-4 | Add the CSV service.'));
   assert.equal(call('check', 'build-plan', file).status, 0);
   changed(w, { mode: 'full', reason: 'no acceptance lock counts' });
   assert.equal(call('check', 'build-plan', file).status, 0);
@@ -1130,6 +1136,9 @@ test('in change mode, a new id passes after its old row lost a criterion', () =>
     /Restore d-1 of build-plan.md as the newest version has it\.\n/);
 });
 
+// With no record read, the one finding on a changed d-1 is the one of its id, not "Restore".
+const NEW_ID_ONLY = /^Give d-1 of build-plan\.md a new id above d-3: it differs from version 1\.\n/;
+
 test('in change mode, the check of a plan reads no record that has a second link', () => {
   const w = work();
   withPlan(w);
@@ -1141,9 +1150,10 @@ test('in change mode, the check of a plan reads no record that has a second link
     paths: [] });
   fs.writeFileSync(file, planOf(3).replace('Add the export service.', 'Add the CSV service.'));
   assert.equal(call('check', 'build-plan', file).status, 1);
-  // A second link to the record could rewrite it, so the check reads no record.
+  // A second link to the record could rewrite it, so the check reads no record: d-1 then gets
+  // only the finding of its id.
   fs.linkSync(path.join(w.repo, '.qory', 'build', 'changes.json'), path.join(w.repo, 'alias.json'));
-  assert.equal(call('check', 'build-plan', file).status, 0);
+  assert.match(call('check', 'build-plan', file).out, NEW_ID_ONLY);
 });
 
 test('in change mode, the check of a plan reads no record that is a link or lies below a link', () => {
@@ -1163,7 +1173,7 @@ test('in change mode, the check of a plan reads no record that is a link or lies
   fs.mkdirSync(elsewhere);
   fs.renameSync(record, path.join(elsewhere, 'changes.json'));
   fs.symlinkSync(path.join(elsewhere, 'changes.json'), record);
-  assert.equal(call('check', 'build-plan', file).status, 0);
+  assert.match(call('check', 'build-plan', file).out, NEW_ID_ONLY);
   // The folder .qory/build is a link to a folder that has the record.
   fs.rmSync(record);
   const build = path.dirname(record);
@@ -1171,7 +1181,7 @@ test('in change mode, the check of a plan reads no record that is a link or lies
   fs.renameSync(build, moved);
   fs.copyFileSync(path.join(elsewhere, 'changes.json'), path.join(moved, 'changes.json'));
   fs.symlinkSync(moved, build);
-  assert.equal(call('check', 'build-plan', file).status, 0);
+  assert.match(call('check', 'build-plan', file).out, NEW_ID_ONLY);
 });
 
 test('in change mode, a withdrawn acceptance-lock leaves the lock of the record in place', () => {
@@ -1516,6 +1526,9 @@ test('the example plan of planning-builds passes the check of build-plan, with i
     fs.readFileSync(path.join(testdata, 'demo-scenarios.md'), 'utf8'));
   const file = path.join(w.artifacts, 'build-plan.md');
   fs.writeFileSync(file, `${EXAMPLE}\n`);
+  // The saved reply exists; the job is a new file, as its Change says.
+  fs.mkdirSync(path.join(w.repo, 'replies'));
+  fs.writeFileSync(path.join(w.repo, 'replies', 'delayed-order.md'), 'The hours.\n');
   const result = call('check', 'build-plan', file);
   assert.equal(result.status, 0, result.out);
   assert.match(result.err, /; 3 deliverables; 0 findings\.\n$/);

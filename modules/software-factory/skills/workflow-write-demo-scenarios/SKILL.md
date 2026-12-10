@@ -41,9 +41,9 @@ the target also of a run whose input file has no `target`.
    did not change, the writer first. Any other fact or finding keeps the rule of that item.
 4. Start ${qory:agents/scenario-reviewer} with the same paths, the run's number, the notes,
    any such fact or finding, the writer's newest lists "What only a person can settle",
-   "Review comments" and, when the report has it, "Version note:", the lines under "Checks:"
-   that "Check before each review" lists and, when the writer's report lists it, the path of
-   `declines.md`. Decide on each report as "Findings" lists.
+   "Review comments" and, when the report has it, "Version note:", and, when the writer's
+   report lists it, the path of `declines.md`, after the check that "Check before each
+   review" lists. Decide on each report as "Findings" lists.
 5. Push the demo scenarios only when they changed, as "Push only what changed" lists, and
    never `declines.md`:
 

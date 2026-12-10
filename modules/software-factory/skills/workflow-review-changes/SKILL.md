@@ -194,21 +194,25 @@ each other member starts only when a path of the change matches its paths.
    Write those paths, one per line, to `<folder>/.notes/changed-files.txt`, which is
    `<paths>`. When the diff cannot be read, end as "Failures" lists, with "The review of
    the change did not start, because its diff could not be read."
-2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <paths>`. It prints a
-   line "needs a demo criterion for a screen change: <path>" for each screen file of the
-   change that no demo criterion covers. When no module has rules that find screens, or no
+2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <paths> --list
+   <folder>/.notes/screen-files.txt`. When no module has rules that find screens, or no
    rule matches any path of the change, it prints one line that starts with `Check the
-   review for screen changes: ` instead: the script checked no file, so the reviewer judges
-   the change from the diff. When a rule matches some paths of the change and no rule
-   matches others, it also prints such a line, which lists those others: the reviewer
-   judges them from the diff. With 0 or 1, keep each line that starts with `needs a
-   demo criterion for a screen change: ` or `Check the review for screen changes: `, and
-   pass those lines, unchanged, to `acceptance-reviewer` after the path of the input file
-   when step 3 starts it: they are the one thing that `acceptance-reviewer` gets besides
-   that path.
-   With 2 or 3, end as "Failures" lists for the checks script. With 1 and no such line,
-   end as "Points" lists, with "The run stopped at the check of the screen changes, because
-   its format checks could not load."
+   review for screen changes: `: the script checked no file, so the reviewer judges the
+   change from the diff. When a rule matches some paths of the change and no rule matches
+   others, it also prints such a line, which lists those others: the reviewer judges them
+   from the diff. With 0 or 1, keep the line that starts with `Check the review for screen
+   changes: `, and pass it, unchanged, to `acceptance-reviewer` after the path of the input
+   file when step 3 starts it. When that line ends with ", and <n> more.", pass the path
+   `<folder>/.notes/screen-files.txt` after it: that file lists every such path. Pass no
+   line `needs a demo criterion for a screen change: `: `implement-changes` checks the
+   whole change with `screens` before the review, and the run asks a member about each such
+   file, so it is no finding. The one exception is an input file with no
+   `qory.branch_base`, for which `implement-changes` skips that check: then pass each such
+   line too, and, with the line that ends with "with no demo criterion.", that line and
+   the path of the file. `acceptance-reviewer` gets nothing else besides the path of the
+   input file. With 2 or 3, end as "Failures" lists for the checks script. With 1 and none
+   of these lines, end as "Points" lists, with "The run stopped at the check of the screen
+   changes, because its format checks could not load."
 3. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`,
    with `<previous>` at the end. A member with an open finding in the file of `<previous>`
    starts, also when no path of the change matches its paths. Start each member of a

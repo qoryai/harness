@@ -2243,8 +2243,8 @@ test('check-reviewer refuses a command or check that uses a file outside the loc
   says(text, 'a check whose command or whose files change the setup of the tests is a ' +
     'finding marked `writer`, `no direction` and `break`');
   // A finding marked break fails the push, so the run locks nothing.
-  says(read(CORE, 'skills/running-a-workflow/SKILL.md'), 'A finding marked `break`, or one ' +
-    'that quotes a line of "Checks:", fails a push: push no <output>');
+  says(read(CORE, 'skills/running-a-workflow/SKILL.md'), 'A finding marked `break` fails a ' +
+    'push: push no <output>');
   // The report with such a finding passes the report check as check-reviewer.
   const w = work();
   const call = session(w);
@@ -2917,10 +2917,12 @@ test('the writer fits the steps of a check in the limit, over the paths of the p
     'criterion. One check may cover a criterion that has several check paths.');
   says(oneLine(skill('writing-acceptance-checks')), '`checks`: one entry for each check of ' +
     'each criterion planned as `Tests`, in the order of the criteria.');
+  // lock refuses a criterion planned as Tests with no check, so the review makes no finding.
+  says(oneLine(skill('checking-acceptance-checks')), '2. `lock` checks that each criterion ' +
+    'planned as `Tests` has an entry under `checks`, and each entry such a criterion, and ' +
+    'returns a break to the writer, so it is no finding.');
   const list = oneLine(section(skill('checking-acceptance-checks'), 'Check list'));
-  says(list, 'Each criterion planned as `Tests` has a check, and each check has such a ' +
-    'criterion.');
-  assert.doesNotMatch(list, /time limit|has an entry of it/);
+  assert.doesNotMatch(list, /time limit|has an entry of it|has such a criterion/);
 });
 
 // notes takes the role notes of the first paths first, so the checks come first in the file.

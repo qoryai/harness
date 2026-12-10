@@ -1,15 +1,16 @@
 // The check of the type build-report: build-report.md, with the sections of the standard
 // track or of the fast track, in order. The fast track has an opening before its first ##
 // heading, and the heading of its first section ends with the kind words of the change. In
-// a session of a run, with the build ledger of the artifact folder, it renders the sections
-// of the standard track again from the records (lib/report-build.cjs) and finds each section
-// that differs from the file byte for byte. At push time, outside the session, and in end
-// --offline, it checks the order alone.
+// a session of a run, with the build ledger of the artifact folder, it renders the report
+// again from the records (lib/report-build.cjs) and finds each part that differs from the file
+// byte for byte: each section of the standard track, and the opening and the sections of the
+// fast track, with the kind of ## Track of the approved proposal in qory.start_artifacts of
+// --inputs. At push time, outside the session, and in end --offline, it checks the order alone.
 //
-// shortcut: the fast track's sections are checked by their order alone, not by the records,
-// and its opening is not compared with anything; the proof of the kind runs in the session as
-// checkTrack, and the words of the opening are the writer's. Replace when the session renders
-// the fast track again from the records.
+// shortcut: the check runs no proof of the kind, which runs in the session as checkTrack, so
+// in a report of the fast track that went to a member, it compares only ## Not run and
+// ## Left out: the title and the results of its checks come from that proof. Replace when the
+// proof records its result.
 //
 // A report of the fast track with ## Escalation is that of a session that went to a member.
 // The check finds a title and a ### heading that differ from those of the track of
@@ -19,9 +20,11 @@
 
 module.exports = (lib) => {
   const {
-    NO_DRAFT, cut, escalationTitle, gatherReport, headings, lines, markdownText,
-    personRun, registryOf, renderReport, same, sectionTitles, sections, splitReport, whyHeading,
+    Context, NO_DRAFT, cut, escalationTitle, gatherReport, headings, lines, markdownText,
+    personRun, picturedPages, registryOf, renderFast, renderReport, same, sectionTitles,
+    sections, splitReport, whyHeading,
   } = lib;
+  const starts = require('../lib/start.cjs')(lib);
 
   const FILE = 'build-report.md';
   // The sections of the standard track (FULL), and those of the fast track (SHORT).
@@ -61,17 +64,84 @@ module.exports = (lib) => {
       run.tell('Summary, Review rounds and Counts were not checked: pass --inputs with the ' +
         'inputs.json of the session.');
     }
-    const want = splitReport(renderReport(data));
-    const have = splitReport(run.raw.get(FILE));
     const rounds = ['Summary', 'Review rounds', 'Counts'];
-    for (const title of FULL.filter((one) => inputs || !rounds.includes(one))) {
-      if (have.get(title) === want.get(title)) continue;
-      const a = want.get(title).split('\n');
+    differs(run, 'report-build', renderReport(data),
+      FULL.filter((one) => inputs || !rounds.includes(one)));
+  }
+
+  // differs finds each section of titles whose raw text differs from that of want, the text
+  // that the records render, with verb, the call of report-build that writes it again. With
+  // loose, the empty lines at the end of a section count for nothing: in a report of the fast
+  // track that went to a member, ## Escalation follows ## Left out, and want has no such
+  // section.
+  function differs(run, verb, want, titles, loose = false) {
+    const split = (text) => new Map([...splitReport(text)].map(([title, raw]) =>
+      [title, loose ? raw.replace(/\n+$/, '\n') : raw]));
+    const wanted = split(want);
+    const have = split(run.raw.get(FILE));
+    for (const title of titles) {
+      if (have.get(title) === wanted.get(title)) continue;
+      // The heading is cut so that the line has at most 100 characters.
+      const line = (name) => `Run ${verb} to write ## ${name} of ${FILE} again.`;
+      const again = line(cut(title, 100 - line('').length));
+      if (have.get(title) === undefined) {
+        run.find(`${again}\nThe report has no section with that heading.`);
+        continue;
+      }
+      const a = wanted.get(title).split('\n');
       const b = have.get(title).split('\n');
       let at = 0;
       while (at < a.length && a[at] === b[at]) at += 1;
-      run.find(`Run report-build to write ## ${title} of ${FILE} again.\nThe section differs ` +
-        `from the records at line ${at + 1} of the section.`);
+      run.find(`${again}\nThe section differs from the records at line ${at + 1} of the ` +
+        'section.');
+    }
+  }
+
+  // fastKind returns the kind words of ## Track of the approved proposal in
+  // qory.start_artifacts of --inputs, as report-build --fast takes them, or null without
+  // --inputs, with an empty qory.start_artifacts, or for a run that is not on the fast track.
+  function fastKind(context) {
+    if (!context.inputs) return null;
+    const { env } = context;
+    const start = starts.readStart(context.workingFolder, context.inputs, env);
+    if (!start.artifacts) return null;
+    const source = new Context(start.artifacts, 'check', env.HOME, start.artifacts);
+    source.inputs = context.inputs;
+    source.workingFolder = context.workingFolder;
+    const track = lib.proposalTrack(source, start.track);
+    return track && track.fast ? track.kind : null;
+  }
+
+  // renderedFast finds each part of a report of the fast track that differs from the render of
+  // the records (renderFast): the opening, the text before the first ## heading, and each
+  // section. With sent, a report that went to a member, it compares only ## Not run and
+  // ## Left out, as the shortcut at the top lists.
+  function renderedFast(run, sent) {
+    const { context } = run;
+    if (context.mode !== 'check' || context.offline || !context.workingFolder) return;
+    const kind = fastKind(context);
+    if (!kind) {
+      run.tell('Pass --inputs with inputs.json of a fast-track session: the fast-track ' +
+        'sections were not checked.');
+      return;
+    }
+    // renderFast reads no round, so the rounds of open-findings.json are not read.
+    const data = gatherReport({ context, cwd: context.workingFolder, env: context.env,
+      inputs: null, kinds: registryOf(context.plugin).finding_kinds });
+    if (!data) {
+      run.tell('The sections of the report were not checked: the artifact folder has no ' +
+        'build-ledger.json.');
+      return;
+    }
+    run.did('sections of the fast track from the records');
+    const verb = `report-build --fast${sent ? ' --escalate' : ''}`;
+    const want = renderFast(data, kind, null, picturedPages(context.root));
+    differs(run, verb, want, [...(sent ? [] : [`${CHECKS}${kind}`]), 'Not run',
+      'Left out'], sent);
+    const opening = (text) => text.slice(0, text.search(/^## /m));
+    if (!sent && opening(run.raw.get(FILE)) !== opening(want)) {
+      run.find(`Run ${verb} to write the opening of ${FILE} again.\nThe text before the ` +
+        'first ## heading differs from the records.');
     }
   }
 
@@ -110,6 +180,7 @@ module.exports = (lib) => {
         `\nIt has ${cut(headings(titles), 120)}.`);
     }
     if (same(titles, FULL)) rendered(run);
+    if (fast) renderedFast(run, stands.at(-1) === ESCALATION);
     if (fast && stands.at(-1) === ESCALATION) escalated(run, md);
     markdownText(run, FILE, md);
   }
