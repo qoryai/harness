@@ -295,6 +295,17 @@ test('judging-criteria reads the pushed verification of the review session', () 
     'the top of the artifact folder.'));
   assert.ok(skill.includes(
     'where `<file>` is `acceptance-criteria.json` or `acceptance-lock.json`'));
+  // The criteria are of the version that the verification states, as qory compares it.
+  assert.ok(skill.includes('- The `acceptance-criteria` of the version that the verification ' +
+    'checked and the newest `acceptance-lock`, from `<start>`'));
+  assert.ok(skill.includes('`<N>` is `criteria_version` of the verification for the criteria ' +
+    'and `newest_version` of the entry for the lock'));
+  assert.ok(!skill.includes('newest `acceptance-criteria`'));
+  const review = flat('skills', 'workflow-review-verification', 'SKILL.md');
+  assert.ok(review.includes('it reviews the newest verification of the stage, which the ' +
+    'session of `verify-a-ticket` pushed, and the change under it'));
+  assert.ok(review.includes('raises the findings of the newest verification of the stage and ' +
+    'sends the verdict of Verify.'));
   assert.ok(!skill.includes('`verification.json`, `acceptance-criteria.json`'));
   // With no verification of the commit, also when the file is of an earlier commit, qory
   // raises a finding: the reviewer writes an empty report, so no missing report raises

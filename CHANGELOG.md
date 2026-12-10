@@ -124,7 +124,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - The stack entry `review-verification` has `tier: thinking`, `access: read` and
     `review_group: verify-reviewers`. Its session reads a read-only copy of the commit,
     starts the two reviewers and runs `findings round`. It ends with "The review of the
-    verification found no blocking finding.", or with the last line of `findings round`. An
+    verification found no blocking finding.", with "No verification to review." when the
+    stage has no verification of the commit, or with the last line of `findings round`. An
     input file with no review session or no step results ends it with "The verification was
     not reviewed, because the input file has no review session or no step results."
   - After the review, qory posts the reports, raises one blocking finding for each

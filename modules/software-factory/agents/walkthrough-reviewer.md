@@ -72,7 +72,10 @@ and the acceptance criteria that the verification checked:
 `<start>/acceptance-criteria/<name>/v<N>/acceptance-criteria.json`. `<N>` is
 `criteria_version` of the draft `verification.json`. `<start>` is the folder in
 `qory.start_artifacts` of the input file, or the artifact folder when that member is `""`.
-`<name>` is the one folder of `<start>/acceptance-criteria`, or `main` when it has more.
+In `<start>/index.json`, take the entries of `acceptance-criteria` that have an
+`approved_version` and are not withdrawn: the version with the largest `number`, of those
+with no `cancelled` set to `true`, has no `withdrawn` set to `true`. `<name>` is `main`
+when one of them has the `name` `main` or none, else the `name` of the only one.
 Read each file that a line of the walkthrough cites, from the working folder. You fetch no
 web page. A refused tool call stays refused: do not retry it. Read through no link.
 
