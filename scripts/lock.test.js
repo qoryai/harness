@@ -3634,6 +3634,23 @@ test('lock --verify takes a newer lock of the same criteria version with no appr
   }
 });
 
+test('the workflow whose lock counts with no approval is the one that the stack names', () => {
+  // Catches: a stack whose pushed_by names another workflow than the constant of relocks, so
+  // that qory runs a lock that lock --verify sends to a member.
+  const stack = fs.readFileSync(path.join(__dirname, '..', 'stacks', 'software',
+    'qory-stack.yaml'), 'utf8');
+  const named = [...stack.matchAll(
+    /before_session: \{artifact: acceptance-lock,[^}]*\},\s*pushed_by: ([a-z0-9-]+)\}/g)]
+    .map((one) => one[1]);
+  assert.ok(named.length > 0, 'no before_session of acceptance-lock in the stack');
+  const type = fs.readFileSync(path.join(__dirname, '..', 'modules', 'software-factory',
+    'skills', 'running-a-software-workflow', 'types', 'acceptance-lock.cjs'), 'utf8');
+  const constant = /^const PUSHED_BY = '([a-z0-9-]+)';$/m.exec(type);
+  assert.ok(constant, 'no PUSHED_BY');
+  assert.deepEqual([...new Set(named)], [constant[1]]);
+  assert.equal(RELOCKER.workflow, constant[1]);
+});
+
 test('lock --verify refuses a --version that is not the approved one', () => {
   const root = stored(stored(artifacts(), 1, LOCK), 2, NEWER, { at: LATER });
   indexed(root, (index) => {
