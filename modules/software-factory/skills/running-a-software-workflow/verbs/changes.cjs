@@ -5,9 +5,10 @@
 // .qory/build/changes.json in the working folder:
 //   { mode, lock, criteria, target, changed, added, removed, unchanged, caused, tests, leaves,
 //     paths, commands, feedback }
-// mode is `changes` or `none` when a lock and a build plan count, else `full`, with `reason`
-// and, when a person's comment asks for other words of a criterion, `feedback`; no other
-// member. lock is the number of the lock, criteria its criteria version and
+// mode is `changes` or `none` when a lock and a build plan count, else `full`, with `reason`,
+// `target` when a criteria version counts, and, when a person's comment asks for other words
+// of a criterion, `feedback`; no other member. lock is the number of the lock, criteria
+// its criteria version and
 // target the version that the run compares it with. changed also has each criterion that the
 // two versions have alike and the newest build plan quotes with other words, or, after a
 // member undid its record, not at all. removed also has each criterion that the target has
@@ -173,15 +174,19 @@ module.exports = (lib) => {
   // shortcut: it reads the criteria in the artifact folder as they are, not a pulled copy,
   // because a full run has no pull of a lock to compare the file with; a file that an agent
   // wrote there can only add or drop a line, and the limit on the criteria checks the push.
+  // target is that version, or null: the version that the plan of a full run is made for,
+  // which is not the newest version when a run stored one that does not count.
   function fullAsks(io) {
+    let target = null;
     try {
       const context = new Context(artifactFolder(io), 'check', io.home);
       // With no target, criteriaText finds no file to read.
-      const target = criteriaTarget(context, 'the changes');
-      return feedbackAsks(io, context, liveIn(criteriaText(artifactFolder(io), target)));
+      target = criteriaTarget(context, 'the changes');
+      return { ...feedbackAsks(io, context, liveIn(criteriaText(artifactFolder(io), target))),
+        target };
     } catch (error) {
       if (!(error instanceof Missing)) throw error;
-      return { ids: [], lines: [] };
+      return { ids: [], lines: [], target };
     }
   }
 
@@ -201,7 +206,8 @@ module.exports = (lib) => {
     // words while it plans every criterion.
     const full = (reason) => {
       const asks = fullAsks(io);
-      return done({ mode: 'full', reason, ...(asks.ids.length ? { feedback: asks.ids } : {}) },
+      return done({ mode: 'full', reason, ...(asks.target === null ? {} : { target: asks.target }),
+        ...(asks.ids.length ? { feedback: asks.ids } : {}) },
         asks.ids.length ? [`${FEEDBACK}: ${asks.ids.join(', ')}.`, ...asks.lines] : [],
         `Full run: ${reason}.`);
     };

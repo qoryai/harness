@@ -2818,9 +2818,10 @@ const PLAN = ['## Deliverables', '', '| Id | Change | Criteria | Files | Check |
   ''].join('\n');
 
 // pushStore returns the folder that qory mounts for the push check of acceptance-lock: index.json
-// of root, and the newest version of the lock, of the acceptance criteria and of the questions
-// that no cancelled run wrote, and plan as version 1 of the build plan, or none when plan is
-// null. With byNumber, it is the newest version by number, cancelled or not, as in the
+// of root, and of the lock, of the acceptance criteria and of the questions the newest version
+// that no cancelled run wrote, and the approved version when it is another one, no withdrawal
+// and no version of a cancelled run, and plan as version 1 of the build plan, or none when
+// plan is null. With byNumber, it is the newest version by number, cancelled or not, as in the
 // push store of an older qory, whose push folder holds the newest version by number.
 function pushStore(root, byNumber = false, plan = PLAN) {
   const store = next('push');
@@ -2837,7 +2838,15 @@ function pushStore(root, byNumber = false, plan = PLAN) {
       .filter((number) => !skipped.has(number));
     if (!numbers.length) continue;
     const newest = `v${Math.max(...numbers)}`;
-    fs.cpSync(path.join(dir, newest), path.join(store, type, 'main', newest), { recursive: true });
+    const found = !byNumber && artifact && typeof artifact.approved_version === 'string'
+      ? artifact.versions.find((one) => one.id === artifact.approved_version) : null;
+    const served = found && found.cancelled !== true && found.withdrawn !== true
+      ? `v${found.number}` : null;
+    for (const folder of new Set([newest, served])) {
+      if (folder === null || !fs.existsSync(path.join(dir, folder))) continue;
+      fs.cpSync(path.join(dir, folder), path.join(store, type, 'main', folder),
+        { recursive: true });
+    }
   }
   if (plan !== null) writeJson(path.join(store, 'build-plan', 'main', 'v1', 'build-plan.md'), plan);
   return store;
@@ -3115,13 +3124,6 @@ function keptRefused(make, doc, lines) {
   assert.ok(!pushedOne.lines.some((line) => line.startsWith('Restore check')), pushedOne.out);
 }
 
-// newer returns the lines of a lock when index.json lists a criteria version above target: the
-// question about the newer criteria, the criteria that changed, and reason. A push, with
-// pushed set, has no line "Changed:": its store has only the newest criteria version.
-const newer = (target, changed, reason, pushed = false) => [
-  `Ask a question about the newer criteria, changed after version ${target}.`,
-  ...(pushed ? [] : [`  Changed: ${changed}.`]), `  ${reason}`];
-
 test('a second lock of the same approval relocks, and keeps the check of each unchanged criterion', () => {
   keptRefused(() => stored(artifacts(), 1, LOCK), SECOND, secondCheck(1));
   // The same lock again is the stored lock, not a second one.
@@ -3376,18 +3378,6 @@ test('a lock of a cancelled run does not hide the lock before it', () => {
   assert.ok(!full.lines.some((line) => line.startsWith('Restore check')), full.out);
 });
 
-test('after a cancelled lock, a person\'s upload newer than the lock that counts opens a lock', () => {
-  const doc = clone(LOCK);
-  doc.criteria.version = 2;
-  const make = () => criteriaVersion(stored(stored(artifacts(), 1, LOCK), 2, LOCK,
-    { cancelled: true, at: LATER }), 2, { writer: PERSON, at: LATEST });
-  for (const result of both(make, doc)) assert.equal(result.status, 0, result.out);
-  // An upload older than the lock that counts opens nothing.
-  const older = () => criteriaVersion(stored(stored(artifacts(), 1, LOCK, { at: LATER }), 2,
-    LOCK, { cancelled: true, at: LATEST }), 2, { writer: PERSON, at: LOCKED });
-  for (const result of both(older, doc)) assert.equal(result.status, 1, result.out);
-});
-
 test('lock pushes the next lock of the approval after a cancelled run\'s lock', () => {
   const root = stored(artifacts(), 1, LOCK, { cancelled: true });
   // The stub runs the push check of the type on the push store, as qory does.
@@ -3423,16 +3413,15 @@ function library() {
 const LIB = library();
 const contextOf = (root) => new LIB.Context(root, 'check', '/tmp');
 
-test('a criteria version of a cancelled run is no newest version, no upload and no approval', () => {
+test('a criteria version of a cancelled run is no newest version and no approval', () => {
   // Version 2 of a cancelled run is the newest version by number.
   const run = criteriaVersion(artifacts(), 2, { cancelled: true, at: LATER });
   assert.equal(contextOf(run).newest('acceptance-criteria', 'acceptance-criteria.json').number, 1);
-  assert.equal(LIB.newestCriteria(contextOf(run)), 1);
-  // A person's upload in a cancelled run is no upload.
+  // A person's upload that no gate approved is no target, in a cancelled run or not.
   const person = criteriaVersion(artifacts(), 2, { cancelled: true, writer: PERSON, at: LATER });
   assert.equal(LIB.criteriaTarget(contextOf(person), 'the lock'), 1);
   assert.equal(LIB.criteriaTarget(contextOf(criteriaVersion(artifacts(), 2,
-    { writer: PERSON, at: LATER })), 'the lock'), 2);
+    { writer: PERSON, at: LATER })), 'the lock'), 1);
   // An approval of a version that a cancelled run wrote is no approval.
   const approved = criteriaVersion(artifacts(), 2, { cancelled: true });
   indexed(approved, (index) => {
@@ -3997,18 +3986,26 @@ function linkedRoot({ decision = 'gd_1', decisionAt = LATEST, lockAt = LOCKED, e
 }
 
 // refused asserts that the check and the push of doc, on the folders that make returns, exit
-// with 1 and print the question about the newer criteria, then the reason second, then the
-// last line. The check lists the changed criteria between them; a push cannot.
-function refused(make, doc, second) {
-  both(make, doc).forEach((result, place) => {
+// with 1 and print the line to set the target, the sentence on the target, then the reason
+// third, and ask no question: the lock runs on the version that counts. With member, the
+// number of the target, no lock of the target opens, and the line is for a member.
+function refused(make, doc, third, member = false) {
+  for (const result of both(make, doc)) {
     assert.equal(result.status, 1, result.out);
     const lines = result.lines.slice(0, -1);
-    assert.match(lines[0],
-      /^Ask a question about the newer criteria, changed after version [0-9]+\.$/, result.out);
-    if (place === 0) assert.match(lines[1], /^ {2}Changed: .+\.$/, result.out);
-    assert.deepEqual(lines.slice(place === 0 ? 2 : 1),
-      [`  ${second[0].toUpperCase()}${second.slice(1)}`], result.out);
-  });
+    if (member) {
+      // No lock of the target opens: the line is for a member, with the reason second.
+      assert.deepEqual(lines, [`Report to a member: no lock opens for criteria version ${member}.`,
+        `  ${third[0].toUpperCase()}${third.slice(1)}`], result.out);
+      continue;
+    }
+    assert.match(lines[0], /^Set \/criteria\/version of acceptance-lock\.json to [0-9]+\.$/,
+      result.out);
+    assert.match(lines[1], new RegExp('^ {2}Version [0-9]+ is the (approved version of the ' +
+      'acceptance criteria|newest criteria version that a note links)\\.$'), result.out);
+    assert.deepEqual(lines.slice(2), [`  ${third[0].toUpperCase()}${third.slice(1)}`],
+      result.out);
+  }
 }
 
 // answerRefused asserts that the check and the push of doc refuse with the second line: the
@@ -4042,8 +4039,7 @@ test('a version that a record links opens a lock, and a run version with no link
     assert.doesNotMatch(result.out, /Ask a question about the newer criteria/);
   }
   // With no record, the approved version stays version 1, and no lock opens for version 2.
-  refused(make(false), docFor(2, REWORDED), 'the run stored version 2 after the approved ' +
-    'version 1.');
+  refused(make(false), docFor(2, REWORDED), 'Version 2 is not approved.');
   // The version counts only through the record: with none, the target stays version 1.
   const target = (root) => LIB.criteriaTarget(contextOf(root), 'the lock');
   assert.equal(target(make(true)()), 2);
@@ -4076,19 +4072,16 @@ test('a version linked to a note not later than the lock, which is served as app
       assert.doesNotMatch(result.out, /Ask a question/);
     }
     // While Qory Apiary serves version 1, the link decides as before: the note is not
-    // later than the lock, so the run asks.
+    // later than the lock, so version 1 stays the target.
     assert.equal(target(make({ served: false, again })()), 1);
     // A version with no link is not adopted, whatever is served besides.
     assert.equal(target(make({ served: false, again, link: { decision: null,
       decisionAt: null } })()), 1);
   }
-  for (const result of both(make({ served: false }), docFor(2, REWORDED))) {
-    assert.equal(result.status, 1, result.out);
-    assert.match(result.lines[0],
-      /^Ask a question about the newer criteria, changed after version 1\.$/);
-  }
+  refused(make({ served: false }), docFor(2, REWORDED), `Version 2 is linked to a note from ` +
+    `${BEFORE_ALL}, and acceptance-lock version 1 is from ${LOCKED}.`);
   refused(make({ served: false, link: { decision: null, decisionAt: null } }),
-    docFor(2, REWORDED), 'the run stored version 2 after the approved version 1.');
+    docFor(2, REWORDED), 'Version 2 is not approved.');
 });
 
 test('the version that restores the approved words after an undo opens a lock', () => {
@@ -4182,18 +4175,18 @@ test('a version that a note of any free-text kind links opens a lock after the n
   }
   // A run's version with no note opens nothing: the target stays at the approved version.
   refused(() => linkedRoot({ decision: null, decisionAt: null }), docFor(2),
-    'the run stored version 2 after the approved version 1.');
+    'Version 2 is not approved.');
 });
 
 test('a note that is not later than the newest lock opens no lock, and the line has both times', () => {
   const second = (note, lock) => `Version 2 is linked to a note from ${note}, and ` +
     `acceptance-lock version 1 is from ${lock}.`;
   // The note is earlier than the lock, or at the same time. Version 2 is older than the lock,
-  // so it is the target, and no lock of it opens: the run asks the question about the newer
-  // criteria, with the reason of the note.
+  // so it is the target, and no lock of it opens: the line is for a member, with the reason
+  // of the note.
   for (const note of [BEFORE_ALL, LATEST]) {
     refused(() => linkedRoot({ decisionAt: note, lockAt: LATEST }), docFor(2),
-      second(note, LATEST));
+      second(note, LATEST), 2);
   }
   // The same note after the lock that it opened: the lock of version 2 is newer than the note.
   const make = () => stored(linkedRoot(), 2, docFor(2), { at: AFTER_ALL });
@@ -4201,7 +4194,7 @@ test('a note that is not later than the newest lock opens no lock, and the line 
     secondCheck(2));
   // A time that does not parse is refused, in the note and in the lock.
   refused(() => linkedRoot({ decisionAt: 'not a time', lockAt: LATEST }), docFor(2),
-    'the run stored version 2 after the approved version 1.');
+    'Version 2 is not approved.');
   refused(() => linkedRoot({ lockAt: 'not a time' }), docFor(2),
     `Version 2 is linked to a note from ${LATEST}, and acceptance-lock version 1 is from ` +
     'not a time.');
@@ -4229,8 +4222,8 @@ test('a cancelled or withdrawn version that a note links counts for nothing', ()
     assert.equal(LIB.criteriaTarget(contextOf(make()), 'the lock'), 1);
     for (const result of both(make, docFor(2))) {
       assert.equal(result.status, 1, result.out);
-      assert.ok(result.lines[0].startsWith('Set /criteria/version of acceptance-lock.json to 1.') ||
-        result.lines[0].startsWith('Ask a question about the newer criteria'), result.out);
+      assert.ok(result.lines[0].startsWith('Set /criteria/version of acceptance-lock.json to 1.'),
+        result.out);
     }
   }
 });
@@ -4399,7 +4392,7 @@ test('a lock without the hash record needs an answer for every criterion, and fr
 });
 
 test('a push binds a changed or removed criterion with the hashes that the lock records', () => {
-  // The push store has criteria version 2 only: the lock of version 1 has the hash of ac-2.
+  // The lock of version 1 has the hash of ac-2, which the push compares version 2 with.
   const edit = (doc) => { doc.criteria.find((one) => one.id === 'ac-2').text += ' By noon.'; };
   const make = (...questions) => () => {
     const root = linkedRoot({ decision: 'an_1', edit });
@@ -4410,9 +4403,8 @@ test('a push binds a changed or removed criterion with the hashes that the lock 
   const [checked, pushed] = both(make(), docFor(2, edit));
   assert.equal(checked.status, 1, checked.out);
   assert.equal(pushed.status, 1, pushed.out);
-  assert.equal(pushed.lines[1], `  ${why}`);
-  assert.equal(pushed.lines[0], 'Ask a question about the newer criteria, changed after ' +
-    'version 1.');
+  assert.equal(pushed.lines[0], 'Set /criteria/version of acceptance-lock.json to 1.');
+  assert.equal(pushed.lines[2], `  ${why}`);
   // The lock of version 1 records the hash of each live criterion, and no text.
   assert.deepEqual(Object.keys(LOCK.criteria.sha256), ['ac-1', 'ac-2', 'ac-3', 'ac-4']);
   answerPasses(make(answered('ac-2', LATER)), docFor(2, edit));
@@ -5118,20 +5110,22 @@ test('changes with no changed criterion says so and writes mode none', () => {
 });
 
 test('changes is a full run with no lock, no build plan or no approved criteria', () => {
-  const no = (root, reason) => {
+  // The record has the target, the criteria version that the plan is made for, when one
+  // counts.
+  const no = (root, reason, target = { target: 1 }) => {
     const result = changes(root);
     exitsWith(result, 0);
     assert.deepEqual(result.lines, [`Full run: ${reason}.`]);
-    assert.deepEqual(result.record, { mode: 'full', reason });
+    assert.deepEqual(result.record, { mode: 'full', reason, ...target });
   };
   no(planned(artifacts()), 'no acceptance lock counts, so every criterion is new');
   no(twoRoot(undefined, undefined, false), 'the work item has no build plan, so every ' +
-    'criterion is new');
+    'criterion is new', { target: 2 });
   const unapproved = planned(twoRoot());
   indexed(unapproved, (index) => {
     index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = null;
   });
-  no(unapproved, 'no version of the acceptance criteria is approved');
+  no(unapproved, 'no version of the acceptance criteria is approved', {});
 });
 
 test('changes in a run pulls the criteria version of the lock', () => {

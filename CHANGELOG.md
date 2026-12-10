@@ -2519,13 +2519,30 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Build and Verify use the acceptance criteria version that Qory Apiary serves as approved,
+  and ask nothing about a newer version that does not count. This needs qory at commit
+  `1c88a419`, whose push check has the approved version in its store beside the newest one.
+  - Removed: the question about newer criteria with its options "Use the newer criteria"
+    and "Keep the approved criteria", its records under `.reports/questions/`, the `answer`
+    point that `check points` and the end check asked for, the line "Push version <N> again
+    with --decision <id>" of `feedback points`, and the end "Send the work item back to
+    Build." of `matrix`.
+  - A person's upload above the approved version no longer becomes the target. A newer
+    version counts only when a member's note links it, as before.
+  - The lock check names the target in its "Set /criteria/version" line, with the reason:
+    "Version <N> is not approved." When no lock can open for the target, the line starts
+    with "Report to a member".
+  - The push check of a demo script compares the script with the approved demo scenarios.
+    It reads no `source.sha256` of the script.
+  - A push whose store lacks the approved version, or a version that a note links, gets a
+    line that starts with "Report to a member". No agent fixes it: the run ends as
+    "Failures" lists.
+  - After the line "Full run:", `changes.json` has `target` when a criteria version counts.
 - An agent never asks again about what a person answered or accepted. A point that
   conflicts with an answer is no longer a reason to ask.
 - Agents that ask or review never raise again what a member accepted: approved versions,
   accepted findings, accepted escalations and the work item's track. `findings round`
   leaves a finding closed when a report repeats one that a person closed.
-- Verify sends the work item back to Build when the acceptance criteria are newer than the
-  version that Build used, in place of asking a member for a request for changes.
   - `matrix` exits 3 with the first line "Send the work item back to Build." The session
     of `verify-a-ticket` then starts no agent, pushes nothing, writes no `points.json` and
     ends with "Not verified: the acceptance criteria changed."
@@ -2923,18 +2940,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   member answers has no link, so its scenarios get no demo script and no film. When the
   store lacks the version, or a lock, the questions or the criteria version that the
   question rule reads for the link, the read exits 3 with the pull. In a run, the three
-  verbs pull what they read. The push check of `demo-script` still reads the newest version
-  when its store lacks the approved one. When no version is accepted yet, `film todo`
+  verbs pull what they read. When no version is accepted yet, `film todo`
   prints "End the run, and film nothing: ...", and `capture-demos` films nothing and ends
   passed, as with nothing to film. See the skill `workflow-capture-demos`.
 - `demo write` records in a demo script, as the optional `source.sha256`, the SHA-256 of the
-  scenarios file that it read. The push check of `demo-script` passes a script whose
-  `source.sha256` is the `sha256` that `index.json` lists for the approved version of the
-  demo scenarios, while a newer version is not the approved one. For such a script the push
-  check compares no title, Evidence line or step, and does not see whether the scenario
-  exists or is removed, because its store has only the files of the newest version. A script
-  with no hash, or with another hash, is compared with the newest version as before. See
-  `modules/software-factory/docs/artifact-checks.md`.
+  scenarios file that it read.
 - A setup fault in `capture-demos` returns the work item to Build with the points to fix.
   Verify's entry `capture-demos` in the `process.yaml` of `software-factory` has the
   return key `{stage: st_6ns22c4pav, limit: 2}`, the key of `review-verification`, and the

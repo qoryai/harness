@@ -26,9 +26,7 @@
 // (`rc_`) included: a review comment names no criterion. An answered question opens the
 // criterion of its about, when the answer is later than the newest approval of the criteria
 // and its pick changes, withdraws or keeps the criterion, as criteriaAnswered of lib/build.cjs
-// reads it: "Make it met another way" opens nothing. An answer "Keep the approved criteria"
-// opens a version with the criteria of the approved version that its question names, and
-// "Use the newer criteria" opens nothing: the push of the newer version changes nothing. A
+// reads it: "Make it met another way" opens nothing. A
 // record of a change of a kind with opens in the data of the registry, such as the criterion
 // of change-kinds.json (lib/change-records.cjs of core), opens the criterion of its about,
 // when the run decided it after the newest approval, and it is not withdrawn nor answered

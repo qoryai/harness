@@ -34,15 +34,13 @@ const TOOL_KINDS = Object.entries(JSON.parse(fs.readFileSync(TOOL_FILES, 'utf8')
 
 module.exports = (lib) => {
   const {
-    Context, Missing, approvedNumber, artifactFolder, askAbove, byPerson, criteria, criteriaFile,
+    Context, Missing, approvedNumber, artifactFolder, byPerson, criteria, criteriaFile,
     criteriaReads, criteriaTarget, criterionHash, criterionHashes, CRITERIA_HASHES, hashOf,
     inside, isObject, jsonFile, liveIn, linked, linkProblem, countedOf, lockReader,
-    newestCriteria, noCriteria, num, parseJson, plural, pullCriteria, quote, quoteBoth, readFile,
+    noCriteria, num, parseJson, plural, pullCriteria, quote, quoteBoth, readFile,
     short, timeOf,
     versionsOf,
   } = lib;
-  // The record of the questions that a check asks for (lib/due-questions.cjs).
-  const due = require('../lib/due-questions.cjs')(lib);
   // The run's cause: the criteria whose locked checks the writer may write again.
   const rewrites = require('../lib/rewrites.cjs')(lib);
   const ledger = require('../lib/ledger.cjs')(lib);
@@ -205,11 +203,10 @@ module.exports = (lib) => {
 
   // facts returns what every finding of the lock uses, for an approved criteria version.
   // `target` is the criteria version of criteriaTarget, the one that counts: the approved
-  // version, or the newest version that a person stored after it, or that a decision links
-  // after the newest lock. A new lock passes only at the target, so the fix of a finding is a
-  // lock of the target, and only when a lock of the target can pass (`reachable`). `top` is
-  // the newest criteria version in index.json, the one version that the push gets. `same` is
-  // true when the lock is the newest lock pushed again.
+  // version, or the newest version that a decision links after the newest lock. A new lock
+  // passes only at the target, so the fix of a finding is a lock of the target, and only when
+  // a lock of the target can pass (`reachable`). `same` is true when the lock is the newest
+  // lock pushed again.
   function facts(context, all, locks, approved, target, same) {
     const criteria = countedOf(context, 'acceptance-criteria');
     const entry = (number) => criteria.find((one) => one.number === number);
@@ -266,9 +263,7 @@ module.exports = (lib) => {
     const newest = newestOf(all);
     const reachable = opens(target, all) || (newest !== null && newest.criteria === target);
 
-    const top = newestCriteria(context);
-
-    return { locks, approved, criteria, target, entry, opens, newest, reachable, top, same,
+    return { locks, approved, criteria, target, entry, opens, newest, reachable, same,
       why: () => why(target, all), whyOf: (number) => why(number, all) || '' };
   }
 
@@ -277,8 +272,9 @@ module.exports = (lib) => {
   // - A push whose store lacks the newest lock gets a fault for the person who runs Qory.
   // - When the newest lock locks another version, and a note links the target that opens no
   //   lock, or no note gives a reason and a criterion of the target differs from the one that
-  //   the newest lock locks (criteriaMoved), the version does not count: the finding is the
-  //   question about the newer criteria of askAbove, with the reason of the note, if any.
+  //   the newest lock locks (criteriaMoved), no lock of the target opens and the newest lock
+  //   locks other criteria: the finding is a line for a member, with the reason of the note,
+  //   if any. No session and no agent fixes it.
   // - Else the criteria are the ones that the newest lock locks. A draft that keeps each check
   //   and support file of the newest lock (sameChecks) gets a line for the session to keep that
   //   lock; any other draft a line to lock the criteria version of the newest lock again, as
@@ -299,7 +295,9 @@ module.exports = (lib) => {
     const same = newest.criteria === version;
     const why = same ? '' : state.why();
     if (!same && (why || criteriaMoved(context, newest, state.target, data))) {
-      return [askAbove(context, 'lock that version', newest.criteria, state.target, why)];
+      return [`Report to a member: no lock opens for criteria version ${num(state.target)}.\n` +
+        (why || `acceptance-lock version ${num(newest.number)} locks version ` +
+          `${num(newest.criteria)}, and a criterion of version ${num(state.target)} differs.`)];
     }
     if (!sameChecks(newest.doc, data)) {
       const shown = num(version === null ? state.target : version);
@@ -368,23 +366,18 @@ module.exports = (lib) => {
       `${short(String(check.format ?? 'none'), 30)}.`;
   }
 
-  // asked finds findings in run, and records the questions that they ask for.
+  // asked finds findings in run.
   function asked(run, findings) {
     for (const finding of findings) run.find(finding);
-    due.record(run.context, 'acceptance-lock', due.fromFindings(findings));
   }
 
-  // targetWords returns the sentence on the target, with approved, with a person's upload or
-  // with a linked note as its reason.
+  // targetWords returns the sentence on the target, with approved or with a linked note as
+  // its reason.
   function targetWords(state) {
-    const { target, approved, entry } = state;
-    const version = entry(target);
-    if (target === approved) {
-      return `Version ${num(target)} is the approved version of the acceptance criteria.`;
-    }
-    return version && !byPerson(version) && linked(version)
-      ? `Version ${num(target)} is the newest criteria version that a note links.`
-      : `Version ${num(target)} is the newest criteria version that a person stored.`;
+    const { target, approved } = state;
+    return target === approved
+      ? `Version ${num(target)} is the approved version of the acceptance criteria.`
+      : `Version ${num(target)} is the newest criteria version that a note links.`;
   }
 
   // acceptanceLock adds one finding for a lock that fails the approval. With no approved
@@ -393,8 +386,8 @@ module.exports = (lib) => {
   // target that opens beside every lock in index.json. Every other lock gets one finding: the
   // fix to set the target, only when a lock of the target can pass, else the line of ask. A
   // new lock of the version that the newest lock locks passes on only when selfRelock finds
-  // nothing. A check and a push take the same branch: both use the newest criteria version in
-  // index.json, and both compare a new lock with the newest lock.
+  // nothing. A check and a push take the same branch: both use the target, whatever newer
+  // version index.json lists, and both compare a new lock with the newest lock.
   function acceptanceLock(run, files) {
     const { context } = run;
     context.requireIndex('acceptance-lock');
@@ -403,9 +396,6 @@ module.exports = (lib) => {
     // value, so they run before the schema check. Two criteria versions of one number, and a
     // lock that index.json and the store do not both have, exit 3 with the line to pull;
     // else, with no approved criteria version, UNAPPROVED is the one finding.
-    // The check records the questions that its lines ask for, and else none
-    // (lib/due-questions.cjs).
-    due.record(context, 'acceptance-lock', []);
     const target = criteriaTarget(context, 'the lock');
     const { all, same, locks } = history(context, files.get(FILE));
     const approved = approvedNumber(context, 'acceptance-criteria');
@@ -430,10 +420,7 @@ module.exports = (lib) => {
     const highest = highestOf(locks);
     const listed = Boolean(entry(version));
     const older = listed && highest !== null && version < highest.criteria;
-    if (state.top > target) {
-      asked(run, [askAbove(context, 'lock that version', target, state.top,
-        state.whyOf(state.top))]);
-    } else if (version === target || !reachable) {
+    if (version === target || !reachable) {
       asked(run, ask(context, state, data, version));
     } else if (!listed) {
       const cancelled = versionsOf(context.index, 'acceptance-criteria')
@@ -451,9 +438,10 @@ module.exports = (lib) => {
       run.find(`Set /criteria/version of ${FILE} to ${num(target)}.\n${targetWords(state)}\n` +
         `${FILE} has the older version ${num(version)}.`);
     } else {
-      // A version above the target, which a run stored.
+      // A version above the target, which no gate approved and no note that counts links: a
+      // linked version that opens no lock gets the reason of its note.
       run.find(`Set /criteria/version of ${FILE} to ${num(target)}.\n${targetWords(state)}\n` +
-        `No person stored version ${num(version)}.`);
+        `${state.whyOf(version) || `Version ${num(version)} is not approved.`}`);
     }
   }
 
@@ -647,32 +635,29 @@ module.exports = (lib) => {
     : context.newest('build-plan', 'build-plan.md'));
 
   // tests finds each check of a criterion that criteria version /criteria/version does not
-  // plan as Tests. It reads that version only when it is the newest criteria version in
-  // index.json, in a check as in a push, so a check and a push agree: the store of a push has
-  // only the newest version of the criteria. A check whose artifact folder has no file of the
-  // version gets the line to pull it first, and a push whose store has none the line to
-  // store the criteria.
+  // plan as Tests. It reads that version only when it is the target, in a check as in a
+  // push, so a check and a push agree: the newest lock pushed again, which locks another
+  // version, gets the line of ask, or the line to set the target. A check whose artifact
+  // folder has no file of the version gets the line to pull it first, and a push whose store
+  // has none the line of noCriteria.
   function tests(run, data, state) {
     run.did('criteria');
     const { context } = run;
     const { version } = data.criteria;
-    const { target, reachable, top } = state;
-    if (top !== version) {
-      if (top !== target) {
-        // A linked version that no lock opens for gets its reason, as the note that links it.
-        asked(run, [askAbove(context, 'lock that version', target, top, state.whyOf(top))]);
-      } else if (!reachable) {
+    const { target, reachable } = state;
+    if (target !== version) {
+      if (!reachable) {
         asked(run, ask(context, state, data, null));
       } else {
-        run.find(`Set /criteria/version of ${FILE} to ${num(top)}, the newest criteria ` +
-          `version.\nA push check reads only the newest version, and ${FILE} has version ` +
-          `${num(version)}.`);
+        run.find(`Set /criteria/version of ${FILE} to ${num(target)}.\n${targetWords(state)}\n` +
+          `${FILE} has version ${num(version)}.`);
       }
       return;
     }
     const file = criteriaFile(context, version);
     if (file === null) {
-      run.find(context.mode === 'push' ? noCriteria(FILE) : pullCriteria(version));
+      run.find(context.mode === 'push' ? noCriteria(FILE, context, version)
+        : pullCriteria(version));
       return;
     }
     const text = readFile(file, `acceptance-criteria version ${version}`)

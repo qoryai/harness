@@ -44,12 +44,10 @@ checkout is the target also of a run whose input file has no `target`.
    `<folder>/acceptance-criteria/main/v<T>/acceptance-criteria.json`, and, when the work
    item has one, the `spec.md` that the pull wrote. `<T>` is the `target` of
    `.qory/build/changes.json` in the working folder, which `changes` wrote: the criteria
-   version that the checks script reads the build plan against. After the line "Full run:",
-   that file has no `target`, and `<T>` is the largest `number` of the versions of
-   `acceptance-criteria` in `<folder>/index.json` with no `cancelled` set to `true`. That
-   version can be above the one that `check build-plan` reads; the check then prints a
-   line for a member, which ends the run as "Criteria newer than the approved ones" of
-   `running-a-software-workflow` lists, and the run pushes no plan. A newer target version
+   version that the checks script reads the build plan against, which can be below the
+   newest version. When that file has no `target`, no version of the criteria is approved,
+   and `<T>` is the largest `number` of the versions of `acceptance-criteria` in
+   `<folder>/index.json` with no `cancelled` set to `true`. A newer target version
    has other bytes, so `step begin` then runs `plan` as a new pass.
    With "Replay plan", start no agent and push nothing: the earlier plan stands, so go to
    "The end".

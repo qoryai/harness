@@ -1100,13 +1100,14 @@ test('a record of another run, a withdrawn record and a removal leave the approv
   assert.equal(other.push('acceptance-criteria', other.draft).status, 0);
   assert.equal(other.approved(), 'av_ac1');
   pulled(other.w);
-  // The run then builds on version 1: version 2 is newer than the approved criteria.
+  // The run then builds on version 1, and asks nothing about version 2: a plan with the
+  // words of version 2 gets the line to quote version 1.
   const plan = path.join(other.w.artifacts, 'build-plan.md');
   fs.writeFileSync(plan, NEW_WORDS(planOf(7)));
   const checked = other.call('check', 'build-plan', plan);
   assert.equal(checked.status, 1, checked.out);
-  assert.equal(checked.lines[0], 'Ask a question about the newer criteria, changed after ' +
-    'version 1.');
+  assert.equal(checked.lines[0], 'Quote AC-2 in d-2 of build-plan.md as its first sentence.');
+  assert.doesNotMatch(checked.out, /Ask a question/);
   // A withdrawn record opens nothing.
   const withdrawn = rewording();
   const gone = rewordRecord(withdrawn.call, earlier());
@@ -1615,7 +1616,8 @@ test('a full run lists the criterion whose words a comment asks to change too', 
   withFeedback(bare, feedback);
   assert.equal(changesOf(bare), FED + NO_LOCK);
   assert.deepEqual(record(bare), { mode: 'full',
-    reason: 'no acceptance lock counts, so every criterion is new', feedback: ['ac-2'] });
+    reason: 'no acceptance lock counts, so every criterion is new', target: 1,
+    feedback: ['ac-2'] });
   const locked = work();
   withLock(locked);
   withFeedback(locked, feedback);
@@ -1625,7 +1627,7 @@ test('a full run lists the criterion whose words a comment asks to change too', 
   const { output, item, ...fix } = WORDS_FIX;
   withFeedback(plain, { sources: [COMMENT], points: [fix] });
   assert.equal(changesOf(plain), NO_LOCK);
-  assert.deepEqual(Object.keys(record(plain)), ['mode', 'reason']);
+  assert.deepEqual(Object.keys(record(plain)), ['mode', 'reason', 'target']);
   assert.equal(changesOf(work()), NO_LOCK);
   // A later word on the criterion ends the point in a full run too.
   const ended = work();
@@ -2271,6 +2273,7 @@ test('in change mode, a new id passes after its old row lost a criterion', () =>
   entry.versions.push({ id: 'av_ac2', number: 2, writer: { kind: 'person', user_id: 'us_1' },
     at: '2026-11-19T10:00:00Z', files: [], approvals: [] });
   entry.newest_version = 2;
+  entry.approved_version = 'av_ac2';
   fs.writeFileSync(index, JSON.stringify(listed));
   changed(w, { mode: 'changes', lock: 1, criteria: 1, target: 2, changed: [], added: [],
     removed: ['ac-4'], unchanged: ['ac-1', 'ac-2', 'ac-3'], tests: [], leaves: ['ac-4'],

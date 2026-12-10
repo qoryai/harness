@@ -312,18 +312,24 @@ test('demo write records the hash of index.json, and the push check takes the sc
   const file = path.join(root, '.demo/scenario-1.json');
   const script = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.deepEqual(script.source, { version: 1, sha256: listedHash });
-  // The push store has index.json and the newest version only.
+  // The push store has index.json, the newest version and the approved version 1, which the
+  // push check reads.
   const store = fresh();
   fs.copyFileSync(path.join(root, 'index.json'), path.join(store, 'index.json'));
-  fs.cpSync(path.join(root, 'demo-scenarios/main/v2'),
-    path.join(store, 'demo-scenarios/main/v2'), { recursive: true });
+  for (const folder of ['v1', 'v2']) {
+    fs.cpSync(path.join(root, 'demo-scenarios/main', folder),
+      path.join(store, 'demo-scenarios/main', folder), { recursive: true });
+  }
   const push = (name) => call(store, ['push', 'demo-script', name], CORE,
     { cwd: store, artifacts: [] });
   const passed = push(file);
   assert.equal(passed.status, 0, passed.out + passed.err);
-  // The same script with no hash is compared with version 2, and fails on the title.
+  // The same script with no hash is compared with version 1 too, and one with the title of
+  // version 2 fails on the title.
   const bare = path.join(fresh(), 'scenario-1.json');
   fs.writeFileSync(bare, JSON.stringify({ ...script, source: { version: 1 } }));
+  assert.equal(push(bare).status, 0);
+  fs.writeFileSync(bare, JSON.stringify({ ...script, title: 'Read the hours' }));
   const failed = push(bare);
   assert.equal(failed.status, 1, failed.out + failed.err);
   assert.match(failed.out + failed.err,

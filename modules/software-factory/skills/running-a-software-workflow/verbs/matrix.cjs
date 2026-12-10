@@ -23,8 +23,8 @@
 // criteria_version is its number: the version that qory compares (launchCriteria of
 // lib/build.cjs). A run with no launch snapshot, or one whose version is unknown, exits 3.
 // The criteria, the demo-evidence and the build ledger are pulled from the run API, as lock
-// --verify pulls the lock, because an agent can change the local store: the criteria for the
-// stop that sends the work item back to Build for newer criteria. A pull of the criteria or
+// --verify pulls the lock, because an agent can change the local store: the criteria for
+// their target, which the rows are checked against. A pull of the criteria or
 // of the demo-evidence that fails stops matrix, so that no failed scenario is left out; a
 // ledger that cannot be pulled gives the family unknown. The records of `run
 // locked` are read from the artifact folder, where the guard denies an agent's write. The
@@ -257,7 +257,7 @@ module.exports = (lib) => {
         return null;
       }
     };
-    // The stop for newer criteria reads the target of the criteria, which reads the locks and
+    // The check of the criteria reads their target, which reads the locks and
     // the answered questions beside the criteria, so they are pulled too; a pull of the lock
     // that fails exits 3. A plain pull
     // fetches one version of the lock (the approved one, or the newest), so each other live

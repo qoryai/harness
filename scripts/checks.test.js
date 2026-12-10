@@ -10053,34 +10053,6 @@ function template(skill, start, end, fill = []) {
     text.slice(from, to + end.length));
 }
 
-test('lock questions: the question on newer criteria passes the checks', () => {
-  const skill = 'running-a-software-workflow';
-  const question = template(skill, '"Build with the newer', '?"').slice(1, -1);
-  const why = (criteria) => template(skill, '"**Why:** <criteria>, changed', '<M>."',
-    [['<criteria>', criteria], ['<M>', '1']]).slice(1, -1);
-  const option = (title) => ({ title, explanation: template(skill, `\`${title}\`, with the ` +
-    'explanation "', '."').split('"')[1] });
-  const point = template(skill, '"The acceptance criteria changed', 'approval."').slice(1, -1);
-  // Two quotes in full, and the cut of the longest case: ten criteria with long first
-  // sentences, each cut to its first 8 words and "...", which keeps all ids within 120 words.
-  const long = 'Each customer who got the reply with the old hours receives a corrected reply ' +
-    'that lists the new hours on every day of the week';
-  const cut = (text) => `${text.split(' ').slice(0, 8).join(' ')}...`;
-  const many = Array.from({ length: 10 }, (_, at) => `AC-${at + 1}, "${cut(long)}"`);
-  const contexts = [why(`AC-2, "${AC2}", and AC-4, "${AC4}"`),
-    why(`${many.slice(0, -1).join(', ')}, and ${many.at(-1)}`)];
-  assert.ok(contexts[1].split(/\s+/).length <= 120, contexts[1]);
-  for (const context of contexts) {
-    const root = blockedRun({ report: null, question: q7({ question,
-      about: { type: 'acceptance-criteria', name: 'main' }, context,
-      options: [{ ...option('Use the newer criteria'), recommended: true },
-        option('Keep the approved criteria')] }),
-    points: [{ text: point, action: 'answer', question: 'q7' }] });
-    passes(check(root, 'questions', path.join(root, 'questions.json')));
-    passes(check(root, 'points', path.join(root, 'points.json')));
-  }
-});
-
 test('lock questions: the point of a store that lacks the lock passes the check of points', () => {
   const skill = 'workflow-write-acceptance-checks';
   const text = template(skill, '"Qory lacks the newest acceptance lock', 'checks."')
@@ -10090,67 +10062,6 @@ test('lock questions: the point of a store that lacks the lock passes the check 
   const root = blockedRun({ report: null, question: null,
     points: [{ text, action: 'run_again', fix }] });
   passes(check(root, 'points', path.join(root, 'points.json')));
-});
-
-// recorded returns blockedRun with question, points and the record of the check of key with
-// the questions list, as the check of the lock or of the build plan writes it.
-// session is the folder of the record: 0 for a check with no QORY_SESSION.
-function recorded(key, list, { question = null, points = null, session = '0' } = {}) {
-  const root = blockedRun({ report: null, question, points });
-  fs.mkdirSync(path.join(root, '.reports', 'questions', session), { recursive: true });
-  write(root, `.reports/questions/${session}/${key}.json`, list);
-  return root;
-}
-
-test('lock questions: a recorded question needs its answer point, and the end needs points.json', () => {
-  const points = (root) => check(root, 'points', path.join(root, 'points.json'));
-  const missing = (what, key) => `Add an answer point for ${what}.\n  The check of ${key} ` +
-    'asked for a question about it.';
-  const again = [{ text: 'The run could not lock the checks.', action: 'run_again' }];
-  const answer = [{ text: 'The point.', action: 'answer', question: 'q7' }];
-  // The newer criteria need the question with Use and Keep, with no item.
-  const newer = q7({ question: 'Build with the newer acceptance criteria?',
-    about: { type: 'acceptance-criteria', name: 'main' },
-    context: `**Why:** AC-2, "${AC2}", changed after the approved version 1.`,
-    options: [{ title: 'Use the newer criteria', explanation: 'The build follows the changes.' },
-      { title: 'Keep the approved criteria', explanation: 'The changes are dropped.' }] });
-  const named = [{ kind: 'newer', version: 1, items: ['ac-2'] }];
-  exactly(points(recorded('build-plan', named, { question: blockedQuestion(),
-    points: answer })), missing('the newer criteria', 'build-plan'));
-  passes(points(recorded('build-plan', named, { question: newer, points: answer })));
-  // The question names the version and each changed criterion that the check recorded, which
-  // the answer reads: another version, or a criterion left out, is refused.
-  const wrong = (version, items) => points(recorded('build-plan', [{ kind: 'newer', version,
-    items }], { question: newer, points: answer }));
-  exactly(wrong(2, ['ac-2']), 'Name "after the approved version 2." in the context of q7.\n  The ' +
-    'check of build-plan asked about the criteria changed after that version, and the answer ' +
-    'counts only for what the question names.');
-  exactly(wrong(1, ['ac-2', 'ac-12']), 'Name AC-12 in the context of q7.\n  The check of ' +
-    'build-plan asked about the criteria changed after that version, and the answer counts ' +
-    'only for what the question names.');
-  passes(wrong(1, []));
-  // A record of another session binds no session.
-  passes(points(recorded('build-plan', named, { points: again, session: '2' })));
-  // The end check stops a session with a record and no points.json.
-  const root = recorded('build-plan', named);
-  started(root, {});
-  const result = end(root, stub().env);
-  assert.equal(result.status, 1, result.out);
-  assert.ok(result.lines.includes('Add an answer point for the newer criteria.'), result.out);
-  assert.ok(result.lines.includes('  The check of build-plan asked for a question about ' +
-    'it, and the session has no points.json.'), result.out);
-  // In a run, the end check reads the record of its own session only.
-  const inRun = recorded('build-plan', named, { session: '2' });
-  started(inRun, {});
-  const ended = (session) => end(inRun, { ...stub().env, QORY_SESSION: session }).lines
-    .includes('Add an answer point for the newer criteria.');
-  assert.equal(ended('2'), true);
-  assert.equal(ended('3'), false);
-  // A record of a kind that no check writes asks for nothing, such as the question about a
-  // locked check or about the lock that the run once asked.
-  for (const kind of [{ kind: 'criterion', item: 'ac-3' }, { kind: 'lock' }]) {
-    passes(points(recorded('acceptance-lock', [kind], { points: again })));
-  }
 });
 
 // A writer of a build step that cannot meet a criterion ends the run of implement-changes with
@@ -10745,43 +10656,7 @@ test('blocked criterion: a run_again point of a failed push passes only when the
   assert.deepEqual(outside.calls, []);
   assert.ok(BLOCKED_SKILL.includes('When the push of the questions fails, the point is ' +
     '`run_again`, as "Points" lists.'));
-  // The one text left is of the question about newer criteria.
   assert.ok(!BLOCKED_SKILL.includes('", was not sent.'));
-});
-
-test('newer criteria: a run_again point of a failed push passes only when the writer ' +
-  'added the question and Qory Apiary does not have it', () => {
-  const missing = 'Add an answer point for the newer criteria.\n  The check of build-plan asked ' +
-    'for a question about it.';
-  const notSent = { text: 'The question about the newer acceptance criteria was not sent.',
-    action: 'run_again' };
-  const newer = q7({ question: 'Build with the newer acceptance criteria?',
-    about: { type: 'acceptance-criteria', name: 'main' },
-    context: `**Why:** AC-2, "${AC2}", changed after the approved version 1.`,
-    options: [{ title: 'Use the newer criteria', explanation: 'The build follows the changes.' },
-      { title: 'Keep the approved criteria', explanation: 'The changes are dropped.' }] });
-  const run = ({ report = true, points = [notSent] } = {}) => {
-    const root = recorded('build-plan', [{ kind: 'newer', version: 1, items: ['ac-2'] }],
-      { question: newer, points });
-    if (report) writerReport(root, '- q7: Add: the newer criteria; follows: none');
-    return root;
-  };
-  // The writer added q7, and the pull shows no question about the newer criteria.
-  const failedPush = pulledPoints(run());
-  passes(failedPush.result);
-  assert.deepEqual(failedPush.calls, ['artifact pull questions']);
-  // Qory Apiary has the open question, the writer added none, the pull fails, or the check
-  // is outside a run: the answer point is still needed.
-  exactly(pulledPoints(run(), { stored: true }).result, missing);
-  exactly(pulledPoints(run({ report: false })).result, missing);
-  exactly(pulledPoints(run(), { failed: true }).result, missing);
-  exactly(pulledPoints(run(), { walled: false }).result, missing);
-  // Another run_again point names no failed push of this question.
-  exactly(pulledPoints(run({ points: PLAN_AGAIN })).result, missing);
-  const skill = fs.readFileSync(path.join(MODULES, 'software-factory/skills/' +
-    'running-a-software-workflow/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(skill.includes('write in its place one `run_again` point: "The question about the ' +
-    'newer acceptance criteria was not sent."'));
 });
 
 test('blocked answer: a run_again point of a failed push passes only when the writer ' +
@@ -15178,11 +15053,8 @@ test('Failures: an exit 1 of the checks script ends as Points, with no fault.jso
       'copies of the working folder." With 2 or more, end as "Failures" lists for the checks ' +
       'script.'],
     ['workflow-verify-a-ticket', 'With 1, end as "Points" lists, with "The run stopped at the ' +
-      'matrix of the verification, because its format checks could not load." With 3 and the ' +
-      'first line "Send the work item back to Build.", the acceptance criteria changed'],
-    ['workflow-verify-a-ticket', 'Write no `points.json`. End with the line "Not verified: ' +
-      'the acceptance criteria changed." With another status other than 0, end as "Failures" ' +
-      'lists for the checks script.'],
+      'matrix of the verification, because its format checks could not load." With another ' +
+      'status other than 0, end as "Failures" lists for the checks script.'],
     ['workflow-verify-a-ticket', 'With 1, end as "Points" lists, with "The run stopped at the ' +
       'check of the verification before its push, because the verification that the run ' +
       'wrote breaks its format rules." With 2 or 3, end as "Failures" lists for the checks ' +
@@ -18036,7 +17908,6 @@ test('index.json: a withdrawn main has no approved or counted version', () => {
     'check', tmp);
   assert.equal(build.approvedNumber(context, 'acceptance-criteria'), null);
   assert.deepEqual(build.countedOf(context, 'acceptance-criteria'), []);
-  assert.equal(build.newestCriteria(context), null);
   assert.equal(build.criteriaTarget(context, 'the build plan'), null);
   assert.equal(context.newest('acceptance-criteria', CRITERIA), null);
   // A later upload by a member lists the criteria again, without the withdrawal.
@@ -18045,7 +17916,7 @@ test('index.json: a withdrawn main has no approved or counted version', () => {
   assert.equal(build.approvedNumber(again, 'acceptance-criteria'), 1);
   assert.deepEqual(build.countedOf(again, 'acceptance-criteria').map((one) => one.number),
     [4, 2, 1]);
-  assert.equal(build.criteriaTarget(again, 'the build plan'), 4);
+  assert.equal(build.criteriaTarget(again, 'the build plan'), 1);
 });
 
 test('end --offline: a withdrawal is no base version', () => {

@@ -133,7 +133,8 @@ member's answer, and Qory Apiary serves that version as the approved one. The li
 only that criterion for the answer (`undoCovers` in
 `skills/running-a-software-workflow/lib/build.cjs`). `feedback amended` and the check of
 the criteria in the run compare the words with that earlier version. A push check cannot:
-its store has only the newest criteria. `plan-the-build` then finds the criterion under
+its store has only the approved criteria and the newest ones. `plan-the-build` then finds
+the criterion under
 "Changed:" of `changes` and plans it again: when the newest lock locks the reworded
 criteria, and also with only an earlier lock, while the newest build plan quotes the
 criterion with other words than the criteria have

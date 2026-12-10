@@ -468,51 +468,13 @@ rest. Your workflow lists the step to end first. Then:
    `escalate`, and end with "Answer the question on the screen change, so that Build can go
    on: <paths>." in place of the text of the first point.
 
-## Criteria newer than the approved ones
+## The criteria version that counts
 
-In a Build workflow, a line of a check or of `lock` that starts with "Ask a question about the
-newer criteria, changed after version <M>." ends the run as this section lists: index.json
-lists acceptance criteria newer than version `<M>`, the version that counts, and no member's
-word covers the change. Give the line to no agent, whatever your workflow lists for a line
-of that check. A line "Changed: <ids>" follows it, with the ids of the criteria that the
-newer version changes, removes or adds, which a push cannot list: with no such line, run the
-check of that type again, and use its lines. Your workflow lists the step to end first.
-Then:
-
-1. Unless the newest `questions` has an open question with an option titled `Use the newer
-   criteria`, start `questions-writer` as "Points" of `running-a-workflow` lists, with the
-   line "Working folder: read" and one "Add:" item. The item quotes the lines. The question
-   of the item has these members:
-   - `question`: "Build with the newer acceptance criteria?"
-   - `context`: "**Why:** <criteria>, changed after the approved version <M>.", where
-     `<criteria>` are the ids of the line "Changed:", each in upper case with the first
-     sentence of the criterion in the newest acceptance criteria, as "Stops on the spec"
-     reads it, such as `AC-2, "<first sentence>", and AC-4, "<first sentence>"`. A removed
-     criterion has the first sentence of version `<M>`. With "Changed: none.", the context
-     is "**Why:** The acceptance criteria changed after the approved version <M>."
-   - `about`: `{"type": "acceptance-criteria", "name": "main"}`, with no `item`: the
-     question is about the whole criteria.
-   - `options`, exactly two, each with a `title` and an `explanation`: `Use the newer
-     criteria`, with the explanation "The build follows the changes.", and `Keep the
-     approved criteria`, with the explanation "The changes are dropped." The questions
-     writer decides which option is `recommended`.
-
-   Name every id of the line "Changed:", and `<M>` as written: the answer counts only for the
-   criteria and the version that the question names, and `check points` checks both. While the
-   context has more than 120 words, cut each quote to its first 8 words and "...", then to its
-   first 3 words and "...", then to its first word and "...".
-2. Write one `answer` point on the question that the questions writer lists under "Added:",
-   or on the open question: "The acceptance criteria changed after their approval." When the
-   push of the questions fails, write in its place one `run_again` point: "The question about
-   the newer acceptance criteria was not sent." Then end as "Points" lists, with `escalate`.
-
-`check points` exits with 1 for such a line with no `answer` point on such a question, and
-the end check stops a session that ends with such a line and no `points.json`. The check
-takes the `run_again` point only when the writer's newest report lists the question under
-"Added:", and a pull of the questions in the run shows no open question with the option `Use
-the newer criteria`. The next run
-of triage-review in Build pushes the version that the answer picks, linked to the answer, so
-the newest criteria count.
+Each check reads the acceptance criteria version that Qory Apiary serves as approved, or a
+newer version that a member's note links. When `index.json` lists a newer version that does
+not count, the checks still read the version that counts: go on, and ask no question about
+the newer version. A line of a check that starts with "Report to a member" and is about the
+criteria is a fault that no agent fixes: start no agent, and end as "Failures" lists.
 
 ## Change mode
 

@@ -62,7 +62,7 @@ The stage has no verification of the commit in three cases:
 of the newest `acceptance-lock.json` in the folder `qory.start_artifacts`. Read the two
 files to know.
 The session of `verify-a-ticket` then pushed none for the commit and its acceptance
-criteria, such as after a locked file that differs or newer acceptance criteria. Go on:
+criteria, such as after a locked file that differs. Go on:
 `verification-reviewer` then writes a report with no finding, and qory raises a finding for
 the missing verification.
 

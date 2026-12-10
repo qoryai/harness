@@ -159,15 +159,6 @@ one at a gate:
 Sort any other thing that the member asks for in the note beside the option as "The sort"
 lists.
 
-## A pick on newer criteria
-
-Build asks a question about acceptance criteria newer than the approved ones, with the options
-"Use the newer criteria" and "Keep the approved criteria". Its `about` has no `item`. An answer
-whose text is the title of one of them gets no point: the run pushes the criteria version that
-the member picked. List it under "Left out:" with "the run pushes the criteria that the member
-picked". Sort any other thing that the member asks for in the note beside the option as "The
-sort" lists.
-
 ## A question that an earlier run did not push
 
 A line "Not asked: <point>, <question>" is a point of the newest `feedback` whose question is
@@ -244,8 +235,7 @@ changes or removes one that tests check, is a `fix`, as "The sort" lists. "Chang
 Give no option the title "Change AC-N", "Withdraw AC-N" or "Make it met another way": those
 are the options of the question of Build about a criterion that it cannot meet. Give none
 the title "Add AC-N" or "Undo the screen change" either: those are the options of the
-question of Build about a screen change. Give none the title "Use the newer criteria" or
-"Keep the approved criteria": those are the options of the question about newer criteria.
+question of Build about a screen change.
 Give none the title of the second option of a record of a change.
 
 ## The fast track
