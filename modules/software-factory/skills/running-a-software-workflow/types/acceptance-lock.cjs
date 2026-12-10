@@ -974,6 +974,43 @@ module.exports = (lib) => {
       { text: JSON.stringify(data), again: 'lock again' }).findings;
   }
 
+  // rewrote returns { last, doc, ids } for data, a draft in the artifact folder folder: last is
+  // the newest lock in the index of folder, doc its document, and ids the set of the criteria
+  // that did not change, by their hash, and whose check the draft does not keep (keeps): the
+  // checks that the draft writes again. With no such lock, ids is empty. io is the io of lock.
+  function rewrote(data, folder, io) {
+    const none = { last: null, doc: null, ids: new Set() };
+    if (!io || !isObject(data) || !Array.isArray(data.checks)) return none;
+    const context = new Context(folder, 'check', io.home);
+    if (!context.index) return none;
+    let last;
+    try {
+      last = newestOf(history(context, JSON.stringify(data)).all);
+    } catch (error) {
+      // The check of the draft reports a store that lacks a lock.
+      if (error instanceof Missing) return none;
+      throw error;
+    }
+    const doc = last && isObject(last.doc) ? last.doc : null;
+    if (!doc || !Array.isArray(doc.checks)) return none;
+    const old = doc.checks.filter(isObject);
+    const ids = new Set(data.checks.filter((check) => isObject(check) &&
+      old.some((one) => one.criterion === check.criterion &&
+        one.criterion_sha256 === check.criterion_sha256) &&
+      !old.some((one) => one.criterion === check.criterion && keeps(one, check)))
+      .map((check) => check.criterion));
+    return { last, doc, ids };
+  }
+
+  // relocked records, once the push stored data as the new lock, each criterion that did not
+  // change and whose check the new lock changes (rewrote), so that the end check finds each
+  // one that no record of a change of the kind check has (lib/blocked-criterion.cjs). The
+  // index of folder is the one before the push, so its newest lock is the lock that data
+  // replaces.
+  function relocked(data, folder, io) {
+    rewrites.recordRelock(folder, io.env, [...rewrote(data, folder, io).ids]);
+  }
+
   // rewritten returns a finding for each check of a criterion that did not change, that a
   // draft writes again, and whose file the draft locks with the bytes that the start commit of
   // its repository has, when the newest lock records other bytes: a session before this run
@@ -984,25 +1021,7 @@ module.exports = (lib) => {
   // finding: the check review judges them (unreviewed). io is the io of lock, folder the
   // artifact folder.
   function rewritten(data, folder, io) {
-    if (!io || !isObject(data) || !Array.isArray(data.checks)) return [];
-    const context = new Context(folder, 'check', io.home);
-    if (!context.index) return [];
-    let last;
-    try {
-      last = newestOf(history(context, JSON.stringify(data)).all);
-    } catch (error) {
-      // The check of the draft reports a store that lacks a lock.
-      if (error instanceof Missing) return [];
-      throw error;
-    }
-    const doc = last && isObject(last.doc) ? last.doc : null;
-    if (!doc || !Array.isArray(doc.checks)) return [];
-    const old = doc.checks.filter(isObject);
-    const ids = new Set(data.checks.filter((check) => isObject(check) &&
-      old.some((one) => one.criterion === check.criterion &&
-        one.criterion_sha256 === check.criterion_sha256) &&
-      !old.some((one) => one.criterion === check.criterion && keeps(one, check)))
-      .map((check) => check.criterion));
+    const { last, doc, ids } = rewrote(data, folder, io);
     if (!ids.size || io.inputs === null || io.inputs === undefined) return [];
     const start = starts.readStart(io.cwd, io.inputs, io.env);
     const top = fs.realpathSync(io.cwd);
@@ -2379,7 +2398,8 @@ module.exports = (lib) => {
     reviewer: null,
     check: acceptanceLock,
     lock: { files: lockedFiles, folder: lockFolder, record: recordPlan, verify: verifyPlan,
-      fill: fillLock, gate, writable, refused, source: pinnedSource, relocks },
+      fill: fillLock, gate, stored: relocked, writable, refused, source: pinnedSource,
+      relocks },
     // The step manifest of a lock and the test of its rules, which the tests call alone.
     manifest: { of: manifestOf, problem: manifestProblem },
   };

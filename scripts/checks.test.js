@@ -10463,6 +10463,148 @@ test('a change an agent made: the end check finds each change with no record in 
     assert.ok(BLOCKED_SKILL.includes('## A change an agent made In a Build workflow'));
   });
 
+test('a change an agent made: a record covers only a change of its kind', () => {
+  // The check writer lists ac-4 under "Changed:": its record has the kind check. A record that
+  // the criterion is met another way is no word on its check.
+  const run = (agent, records) => {
+    const root = answerRun({ report: `${agent}-1.md`, ask: false, points: null,
+      text: CHANGED.replace(/- q1:[^]*?\n(?=- ac-4)/, '') });
+    const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+    data.questions.push(...records);
+    write(root, 'questions.json', data);
+    started(root, {});
+    return [end(root, stub().env), endFrom(root, harnessHome())];
+  };
+  const line = (kind) => 'Record the change of ac-4 in the questions.\n' +
+    `  ${kind === 'check' ? 'acceptance-check-writer' : 'software-developer'}-1.md lists it ` +
+    `under Changed:, and no record of a change of the kind ${kind} in the questions has it.`;
+  const has = (result, text) => result.out.includes(text);
+  for (const [agent, kind, other] of [['acceptance-check-writer', 'check', 'criterion'],
+    ['software-developer', 'criterion', 'check']]) {
+    for (const result of run(agent, [record(onCriterion(other))])) {
+      assert.ok(has(result, line(kind)), result.out);
+    }
+    for (const result of run(agent, [record(onCriterion(kind))])) {
+      assert.ok(!has(result, 'Record the change of ac-4'), result.out);
+    }
+  }
+});
+
+// A report of the check writer that keeps the check of ac-4 with the claim that the start
+// commit already meets it, and the record of a criterion already met.
+const CLAIMED = 'What you read:\n- a\n\nFiles:\n- checks/reply.test.js\n\nChecks:\n' +
+  '- ac-4: kept: the start commit already meets ac-4: the reply job sends the corrected ' +
+  'reply.\n\ndone\n';
+const KEPT_FOR_CAUSE = CLAIMED.replace('the start commit already meets ac-4: the reply job ' +
+  'sends the corrected reply.', 'the check still reads the corrected reply.');
+const MET_KIND = CHANGE_KINDS.find((one) => one.kind === 'already_met');
+const metRecord = (change = (one) => one) => record((one) => change({
+  ...onCriterion('already_met', MET_KIND.question.replace('<ID>', 'AC-4')
+    .replace('<words>', AC4_WORDS))(one),
+  options: [{ title: MET_KIND.change.replace('<ID>', 'AC-4').replace('<words>', AC4_WORDS),
+    explanation: MET_KIND.why }, { ...MET_KIND.second }],
+  decision: { ...one.decision, changed: 'already_met', reason: MET_KIND.why,
+    option: MET_KIND.change.replace('<ID>', 'AC-4').replace('<words>', AC4_WORDS) } }));
+
+// endedWith returns the end check of an artifact folder that setup fills, with the questions
+// of the testdata and records.
+function endedWith(records, setup) {
+  const root = answerRun({ report: null, ask: false, points: null });
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+  data.questions.push(...records);
+  write(root, 'questions.json', data);
+  setup(root);
+  started(root, {});
+  return end(root, stub().env);
+}
+
+test('a criterion already met: the end check finds a claim of the check writer with no record',
+  () => {
+    const MET_LINE = 'Record that ac-4 was already met in the questions.';
+    const claim = (text = CLAIMED, name = 'acceptance-check-writer-1.md') => (root) =>
+      write(root, `.reports/${name}`, text);
+    const ledger = (state) => (root) => write(root, '.reports/build-ledger.json',
+      { steps: [{ id: 'plan', state: 'done' }, { id: 'checks', state: 'done' },
+        { id: 'checks', state }, { id: 'deliverable:d-1', state: 'failed' }] });
+    const both = (...steps) => (root) => steps.forEach((step) => step(root));
+    const none = endedWith([], claim());
+    assert.equal(none.status, 1, none.out);
+    assert.ok(none.out.includes(`${MET_LINE}\n  acceptance-check-writer-1.md keeps its check ` +
+      'with that claim, and no record of a change of the kind already_met in the questions ' +
+      'has it.'), none.out);
+    // The record of the kind already_met covers the claim, and a record of another kind about
+    // the same criterion does not.
+    assert.ok(!endedWith([metRecord()], claim()).out.includes(MET_LINE));
+    for (const kind of ['check', 'criterion']) {
+      const other = endedWith([record(onCriterion(kind))], claim());
+      assert.ok(other.out.includes(MET_LINE), other.out);
+    }
+    // The claim is due once the step checks ended done: step end checks done passes only with
+    // a clean review of the claim. A step that failed, or that still runs, leaves it unjudged.
+    assert.ok(endedWith([], both(claim(), ledger('done'))).out.includes(MET_LINE));
+    for (const state of ['failed', 'running']) {
+      const open = endedWith([], both(claim(), ledger(state)));
+      assert.ok(!open.out.includes(MET_LINE), open.out);
+    }
+    // A later report of the writer with no claim ends it: the writer wrote the check again.
+    const later = endedWith([], both(claim(), claim(CLAIMED.replace(/- ac-4: kept:.*\n/,
+      '- ac-4: checks/reply.test.js; command: npm test; failed with 1; record r1; "1 failed"\n'),
+    'acceptance-check-writer-2.md')));
+    assert.ok(!later.out.includes(MET_LINE), later.out);
+    // A check kept for a cause changes nothing that a member approved: it needs no record.
+    const kept = endedWith([], claim(KEPT_FOR_CAUSE));
+    assert.ok(!/Record (that|the change)/.test(kept.out), kept.out);
+    // A member who answers "It isn't met yet" ends the record for a claim made after the
+    // answer, and not for the claim that the record is about.
+    const answered = (at) => endedWith([metRecord((one) => ({ ...one, state: 'answered',
+      answer: { option: MET_KIND.second.title, note: 'The reply lacks the new hours.',
+        by: { name: 'Sam Example' }, at } }))], claim());
+    assert.ok(!answered('2099-01-01T00:00:00Z').out.includes(MET_LINE));
+    assert.ok(answered('2001-01-01T00:00:00Z').out.includes(MET_LINE));
+    // The claim of an agent of another role is no claim of the check writer.
+    const other = endedWith([], claim(CLAIMED, 'software-developer-1.md'));
+    assert.ok(!other.out.includes(MET_LINE), other.out);
+    // The skills name the record and where the run knows it.
+    assert.ok(BLOCKED_SKILL.includes('`<kind>` is `already_met`, and "Record:" and "Why:" are ' +
+      'the `change` and the `why` of the kind, as they are.'));
+    assert.ok(BLOCKED_SKILL.includes('A check kept for a cause, `- <ac-N>: kept: <why>`, ' +
+      'changes nothing that a member approved and needs no record.'));
+  });
+
+test('a changed check: the end check finds a check that a stored lock changed with no record',
+  () => {
+    const LOCK_LINE = 'Record the change of the check of ac-4 in the questions.';
+    const relock = (root, ids = ['ac-4']) => {
+      fs.mkdirSync(path.join(root, '.reports/relocks/run-1'), { recursive: true });
+      write(root, '.reports/relocks/run-1/2.json', ids);
+    };
+    const none = endedWith([], relock);
+    assert.equal(none.status, 1, none.out);
+    assert.ok(none.out.includes(`${LOCK_LINE}\n  A lock of the run changed that check, and no ` +
+      'record of a change of the kind check in the questions has it.'), none.out);
+    // A record of the kind check covers it, and a record of another kind does not.
+    assert.ok(!endedWith([record(onCriterion('check'))], relock).out.includes(LOCK_LINE));
+    assert.ok(endedWith([record(onCriterion('criterion'))], relock).out.includes(LOCK_LINE));
+    assert.ok(endedWith([metRecord()], relock).out.includes(LOCK_LINE));
+    // The item that the check writer lists under "Changed:" and the record of the lock are one
+    // change of one kind: one line.
+    const listed = endedWith([], (root) => {
+      relock(root);
+      write(root, '.reports/acceptance-check-writer-1.md',
+        CHANGED.replace(/- q1:[^]*?\n(?=- ac-4)/, ''));
+    });
+    assert.equal(listed.out.split('of ac-4 in the questions.').length, 2, listed.out);
+    // A check that a member undid, and that a later lock changed again, needs a new record.
+    const undone = (at) => endedWith([record((one) => ({ ...onCriterion('check')(one),
+      state: 'answered', answer: { option: UNDO.title, by: { name: 'Sam Example' }, at } }))],
+    relock);
+    assert.ok(!undone('2099-01-01T00:00:00Z').out.includes(LOCK_LINE));
+    assert.ok(undone('2001-01-01T00:00:00Z').out.includes(LOCK_LINE));
+    // A record of the lock with no criterion lists no change.
+    const empty = endedWith([], (root) => relock(root, []));
+    assert.ok(!/Record the change/.test(empty.out), empty.out);
+  });
+
 // The point of the end check on a blocked answer, which its third check writes to points.json.
 test('blocked answer: the third end check of a session with the line and no points.json ' +
   'writes its point', () => {

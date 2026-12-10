@@ -155,10 +155,15 @@ item, and the run ends with `escalate`:
 
 - A locked check that the run must write again is agent work, not a question. A check whose
   build plan's new test command makes it pass or give no result, a check that does not fail
-  on the start commit, an open finding and a `run_again` point that name its criterion are
+  on the start commit, an open finding and a `run_again` point that name its criterion, and
+  a member's pick of "Undo this change" or "It isn't met yet" on the record of a check are
   causes of the run (`skills/running-a-software-workflow/lib/rewrites.cjs`): the check writer
-  writes that check again, and the run locks it again by itself. Without a cause, `lock`
-  refuses a changed check of an unchanged criterion. It refuses a draft that keeps, as it
+  writes that check again, and the run locks it again by itself. The run records each check
+  that it wrote again as a decided question of the kind `check`, which the member reads in
+  the work item's decisions; `lock` notes each such check when it stores the lock, and the
+  end check stops a session that has no record of one
+  (`skills/running-a-software-workflow/SKILL.md`, "A change an agent made"). Without a cause,
+  `lock` refuses a changed check of an unchanged criterion. It refuses a draft that keeps, as it
   is, a change of a locked check that an earlier session made at the start commit, and it
   locks a changed check only after the check review of the draft. Such a lock keeps its
   criteria version and needs no approval: qory runs the newest lock of the approved criteria
@@ -170,8 +175,12 @@ item, and the run ends with `escalate`:
   check.
 - A criterion that the start commit already meets: its locked check passes there. The check
   writer makes sure that the check tests the criterion and keeps it, and `check-reviewer`
-  judges that claim: `step end checks done` needs its clean report. Then the run goes on with
-  no question
+  judges that claim: `step end checks done` needs its clean report. Then the run asks no
+  question and records the criterion as a decided question of the kind `already_met`, so
+  that no claim passes with no word to the member: the end check stops a session whose step
+  `checks` ended `done` with the claim and no such record. A member who answers "It isn't
+  met yet" writes what is missing; `triage-review` sorts the answer as a fix, and until
+  Build built it, the criterion is a cause of the run
   (`skills/workflow-write-acceptance-checks/SKILL.md`, "A locked check that does not fail").
 - A cause of the run, such as a finding of Verify that names a criterion, makes its locked
   check a candidate: the writer writes it again, or keeps it when it still tests the

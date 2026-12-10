@@ -356,9 +356,14 @@ each change, so that the member sees it in the work item's decisions:
    `change-records.json`.
    - A criterion that the planner, the developer or the debugger met another way: `<kind>`
      is `criterion`.
-   - A criterion whose check the check writer wrote another way: `<kind>` is `check`.
-   - A criterion listed as `- <ac-N>: Already met.`: `<kind>` is `already_met`, and "Record:"
-     and "Why:" are the `change` and the `why` of the kind, as they are.
+   - A criterion that the check writer lists: `<kind>` is `check`. Its check shows the
+     criterion another way, or the criterion did not change and the writer wrote its locked
+     check again.
+   - A criterion whose check the check writer's newest report keeps as `- <ac-N>: kept: the
+     start commit already meets <ac-N>: <what it checked>`, once the check review of that
+     claim is clean, as "A locked check that does not fail" of `write-acceptance-checks`
+     lists: `<kind>` is `already_met`, and "Record:" and "Why:" are the `change` and the
+     `why` of the kind, as they are. No list "Changed:" has such a criterion.
    - For each kind of a criterion: `<about>` is `{"type": "acceptance-criteria", "name":
      "main", "item": "<ac-N>"}`, and the line "Follows:" is left out.
    - For an answer: `<kind>` is `answer`, `<about>` is the `about` of the question in the
@@ -371,10 +376,16 @@ each change, so that the member sees it in the work item's decisions:
 
 `check questions` refuses a record of a change whose form breaks its kind. The end check
 stops a session whose agents list a change in any report that no record in the questions
-covers: one whose `follows` lists the question, or whose `about.item` is the criterion. A
-withdrawn record covers nothing, and one whose second option a member picked covers only a
-change listed before that answer. With such a finding, record the change as step 1 lists,
-then run `end` again: the finding gives no point.
+covers: one whose `follows` lists the question, or whose `about.item` is the criterion and
+whose `decision.changed` is the kind of the change. It finds the same way, with no list
+"Changed:", a check of a criterion that did not change and that a `lock` of the run stored
+with other bytes, which needs a record of the kind `check`, and, once the step `checks`
+ended `done`, a check that the check writer's newest report keeps with the claim that the
+start commit already meets its criterion, which needs a record of the kind `already_met`. A
+check kept for a cause, `- <ac-N>: kept: <why>`, changes nothing that a member approved and
+needs no record. A withdrawn record covers nothing, and one whose second option a member
+picked covers only a change made before that answer. With such a finding, record the change
+as step 1 lists, then run `end` again: the finding gives no point.
 
 ## A blocked answer
 

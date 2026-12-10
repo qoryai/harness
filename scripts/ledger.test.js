@@ -3414,7 +3414,11 @@ test('ledger: the causes of a run add up, and read the run_again points of a req
   const fake = { ...base, isObject: (value) => value !== null && typeof value === 'object' &&
     !Array.isArray(value), writeJson: (file, data) => fs.writeFileSync(file, JSON.stringify(data)),
   walled: () => true, qoryPath: () => 'qory', workItemShow: () => ({ item }),
-  lockCache: { workItem: (io, verb, read) => read() } };
+  lockCache: { workItem: (io, verb, read) => read() },
+  // The work item has no feedback and no build ledger, so no pick and no failed step is a
+  // cause.
+  Context: class { newest() { return null; } },
+  storedFeedback: () => ({ sources: [], points: [] }) };
   const rewrites = require(path.join(MODULES,
     'software-factory/skills/running-a-software-workflow/lib/rewrites.cjs'))(fake);
   const root = fresh('causes');

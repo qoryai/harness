@@ -274,7 +274,10 @@ criterion as a cause of the run, so the writer may write the check again.
    review is clean. A finding on a claim sends the check back to the writer, as step 1
    lists, within its two starts; with no start of the writer or the reviewer left, end as
    "Failures" lists. Once the review is clean, the criterion is already met: this is where
-   the run knows it. The check stays locked as it is: ask no one about it.
+   the run knows it. The check stays locked as it is: ask no one about it, and record it for
+   the member before step 10, as "A change an agent made" of `running-a-software-workflow`
+   lists for the kind `already_met`. A member who reads the record can answer "It isn't met
+   yet"; the next round then gets the criterion as a cause of the run.
 3. When the writer wrote a check again, do steps 5 to 8 of "The order of the run" again,
    then "The run on the start commit" with the criteria of the checks that it wrote again.
    When such a check is still wrong after the second start of the writer, end as
@@ -331,9 +334,10 @@ starts with `needs a change to the answer of` as "A blocked answer" lists there,
 starts with `needs` ends it as "Stops on the spec" lists there, and any other "Blocked:" line ends
 it as "Failures" lists. After `step begin` and before `step end checks done`, run `step end checks
 failed` before you end the run on a failure or a finding. When `step begin` prints "Start no new
-step", end as "The build ledger" lists. When the writer's newest report lists a change under
+step", end as "The build ledger" lists. When a writer's report lists a change under
 "Changed:", do "A change an agent made" of `running-a-software-workflow` before `step end
-checks done`.
+checks done`. After a `lock` of this run stored a lock, do it also before an end with `step end
+checks failed`: the stored lock has each check that the writer wrote again.
 
 The run goes round, as "Points" of `running-a-workflow` lists. Besides the ends that it names
 there, these are ends where the starts of an agent ran out: step 5 when `scope` still exits with 1

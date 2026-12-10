@@ -192,9 +192,12 @@ Write under "Changed:" each criterion and each member's answer that you met anot
 than as given, as `- <id>: <what changed> Why: <why>`, with the criterion id, such as `ac-3`,
 or the question id, such as `q4`. What changed and why are one sentence each, of at most 25
 words, for a member: no file name and no id of a question, such as `- q4: The export writes
-JSON, not CSV. Why: The export service writes JSON only.` The run records each item for the
-member, who can pick another way in the decisions. Leave out "Changed:" when you met each
-one as given.
+JSON, not CSV. Why: The export service writes JSON only.` List there too each locked check
+of a criterion that did not change, and that you wrote again for a line under "Causes of the
+run:" or a line "Write the check of <ac-N> again": what the new check tests that the locked
+one did not, and why. The run records each item for the member, who can pick another way in
+the decisions. Leave out "Changed:" when you met each one as given and wrote no locked check
+again. A check that you kept is no item of "Changed:".
 
 Only `blocked` has one "Blocked:" line, in one of these eight forms. The last line is one
 word. Put any other line, such as a list of sources, before the last line.
