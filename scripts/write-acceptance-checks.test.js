@@ -1426,6 +1426,78 @@ test('a kept check of a cause that is then green twice needs a new review of the
   claimHeld(next, call, judged, locks(w));
 });
 
+test('changes ranks and limits the lines of the open findings, and stops on a refused file', () => {
+  const w = work();
+  const first = session(w);
+  begin(w, first);
+  writeChecks(w, first);
+  assert.equal(lockChecks(w, first).locked.status, 0);
+  const next = { ...w, artifacts: fresh('artifacts') };
+  fs.cpSync(w.store, next.artifacts, { recursive: true });
+  next.inputs = startOf(w);
+  const finding = (id, fields) => ({ id, stage: 'verify', severity: 'non-blocking',
+    state: 'open', source: { kind: 'reviewer', name: 'acceptance-verifier' }, disputed: false,
+    replies: [], quote: 'the export', point: 'AC-2 is not met.', problem: 'No header line.',
+    fix: 'Write the header line.', proof: 'failing input: an export of 1 order.', ...fields });
+  const open = path.join(w.home, 'open-findings.json');
+  const changes = (findings, round = { round: 1 }) => {
+    fs.writeFileSync(open, JSON.stringify({ ...round, findings }));
+    return session(next)('changes');
+  };
+  try {
+    // Catches: lines in the order of the file, with a blocking finding after another one.
+    const ranked = changes([finding('f1', {}), finding('f2', { severity: 'blocking' })]);
+    assert.deepEqual(ranked.lines.slice(0, 3), ['Causes of the run: ac-2.',
+      'Fix first: f2 (blocking, from acceptance-verifier): AC-2 is not met.',
+      'Fix first: f1 (non-blocking, from acceptance-verifier): AC-2 is not met.']);
+    // Catches: a line for each of 201 findings. The last one, the only one that names ac-1,
+    // has no line, and ac-1 is still a cause.
+    const many = Array.from({ length: 201 }, (_, at) => finding(`f${at + 1}`,
+      at === 200 ? { point: 'AC-1 is not met.' } : {}));
+    const limited = changes(many);
+    assert.equal(limited.status, 0, limited.out + limited.err);
+    assert.equal(limited.lines[0], 'Causes of the run: ac-1, ac-2.');
+    // A verb prints fewer lines than that, so the limit is read from openCauses.
+    const base = require(path.join(CORE, 'skills/running-a-workflow/lib/base.cjs'));
+    const { readOpen } = require(path.join(CORE, 'skills/running-a-workflow/lib/findings.cjs'));
+    const causes = require(path.join(SOFTWARE,
+      'skills/running-a-software-workflow/lib/rewrites.cjs'))({ ...base, readOpen })
+      .openCauses({ registry: () => ({ finding_kinds: new Map([['reviewer', 'reviewer']]) }) },
+        path.join(w.home, 'inputs.json'));
+    assert.equal(causes.length, 201);
+    assert.equal(causes[199].line, 'Fix first: f200 (non-blocking, from reviewer ' +
+      'acceptance-verifier): AC-2 is not met.');
+    assert.deepEqual(causes[200], { ids: ['ac-1'],
+      line: `Fix first: 1 more findings in ${base.fullQuote(open)}` });
+    // Catches: a file that readOpen refuses that gives no cause, so that the run ends passed
+    // with the finding hidden. A finding of a source kind that no module adds stands beside
+    // a valid one, and a file has no round.
+    for (const [refused, said] of [
+      [changes([finding('f7', {}), finding('f8', { source: { kind: 'scanner', name: 's' } })]),
+        'Add the module that adds source kind scanner to the harness.'],
+      [changes([finding('f7', {})], {}), 'End the run: it cannot read the open-findings.json ' +
+        'that qory wrote.']]) {
+      assert.equal(refused.status, 3, refused.out + refused.err);
+      assert.ok(`${refused.out}${refused.err}`.includes(said), refused.out + refused.err);
+      assert.ok(!refused.out.includes('No criterion changed'), refused.out);
+    }
+    // step begin of the checks stops on such a file too. Its file is beside --inputs.
+    const beside = path.join(path.dirname(next.inputs), 'open-findings.json');
+    fs.copyFileSync(open, beside);
+    const call = session(next);
+    assert.equal(call('resume').status, 0);
+    const begun = call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs',
+      next.inputs, path.join(next.artifacts, 'build-plan/main/v1/build-plan.md'));
+    assert.equal(begun.status, 3, begun.out + begun.err);
+    // With no file, no finding is a cause.
+    fs.rmSync(open);
+    assert.deepEqual(session(next)('changes').lines, ['No criterion changed since ' +
+      'acceptance-lock version 1.']);
+  } finally {
+    fs.rmSync(open, { force: true });
+  }
+});
+
 test('a check with two results on the start commit goes to the reviewer with both runs', () => {
   const run = oneLine(section(WORKFLOW, 'The run on the start commit'));
   says(run, 'Do step 6 for it, and give the reviewer also, for each such check, the lines ' +
