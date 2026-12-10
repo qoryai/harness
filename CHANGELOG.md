@@ -2467,10 +2467,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - In a session, the proposal check finds a picture or a code block under no part of the
     proposed solution, a draft with no `sources.json`, and a `sources.json` or a wireframe
     outside the top of the artifact folder.
-  - The rules for how an agent writes a proposal run only in a check, and no longer on a
-    push, which may be a version that a person uploads: the pictures of a part, an id of an
-    item in the prose, an empty `## Sources`, a page listed as a bare address, and a `why`
-    of only spaces.
+  - The rules for how an agent writes a proposal run only in a check, and never on a push,
+    which may be a version that a person uploads: the pictures of a part, an id of an item
+    in the prose, an empty `## Sources`, a page listed as a bare address, and a `why` of
+    only spaces.
   - An id with a prefix of one letter, such as `d-1`, counts as the id of an item only in
     lower case, as `q4` does: "D-1" and "order D-4821" are no ids.
   - `freeze` skips its check that a deliverable changes its Files when one of them is in a
