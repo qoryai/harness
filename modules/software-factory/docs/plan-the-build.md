@@ -104,8 +104,9 @@ begin` gets the feedback as one more file, so a done plan does not replay.
   and the end check finds a session that leaves it out
   (`skills/running-a-software-workflow/lib/added-due.cjs`). A comment that changes or
   removes a criterion that a demo checks, or asks for other evidence, still ends in a
-  question to a member: this route changes no demo scenario. So does a comment on a criterion whose change by a run a member undid. A note
-  with an id keeps `triage-review`'s version with `--decision`.
+  question to a member: this route changes no demo scenario. So does a comment on a criterion
+  whose change by a run a member undid. A note with an id keeps `triage-review`'s version with
+  `--decision`.
 - The line comes until Build built the point, or the newest questions have a later word on
   the criterion than the comment: a run's record of a change of its words, also one that a
   member undid, or a member's answer to a question about it. So an applied or undone

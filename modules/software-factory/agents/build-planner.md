@@ -86,8 +86,9 @@ When the criterion already says it, change nothing for it. A line "Fix first: p<
 id, the `text` that the person asks for and the `check` `Tests`, and plan it. A line "Fix
 first: p<N>: Remove <ac-N>: <change>" removes that criterion: mark it removed, with what
 the person asked as the reason, and take it out of the plan. List each under "Changed:".
-No other "Fix first:" line changes a criterion, whatever it names. When the build cannot meet the words
-that the person asks for, report `Blocked: needs a change to criterion <ac-N>: <the change>`.
+No other "Fix first:" line changes a criterion, whatever it names. When the build cannot meet
+the words that the person asks for, report `Blocked: needs a change to criterion <ac-N>: <the
+change>`.
 
 When you start again, change the draft for the findings, and repeat the list of your newest
 report, changed for this start.
@@ -109,19 +110,18 @@ report, changed for this start.
   the copy that the run made: write words that the build can meet and that keep what the
   member asked for, plan against them, and list the change under "Changed:". Change the
   `text` of that criterion only: no check, no id, no other criterion, and no other byte.
-  Never remove a criterion, but for a line "Fix first: p<N>: Remove <ac-N>:". When a demo checks the criterion, change its `text` the same
-  way and never its `check`: the run then changes its demo scenario. Only when no such
-  words exist, report `Blocked: needs a change to criterion <ac-N>: <the change>`, with
-  the wording that the build can meet as `<the change>`; when no wording and no other way
-  meets it at all, write `none: <what blocks it>` as `<the change>`. A member can have
-  undone an earlier change of a criterion: the newest `questions.json` then has an answered
-  question about it, of the form "What changed for <AC-N>, ...?", with the answer "Undo
-  this change". When you would change the words of such a criterion, change none, and
-  report the line with the wording that the build can meet as `<the change>`. If the plan
-  needs a
-  criterion that does not exist, report `Blocked: needs a new criterion: <the change>`. If
-  it needs a change to the spec, report `Blocked: needs a change to the spec: <the change>`.
-  With a "Blocked:" line, write no file.
+  Never remove a criterion, but for a line "Fix first: p<N>: Remove <ac-N>:". When a demo checks
+  the criterion, change its `text` the same way and never its `check`: the run then changes its
+  demo scenario. Only when no such words exist, report `Blocked: needs a change to criterion
+  <ac-N>: <the change>`, with the wording that the build can meet as `<the change>`; when no
+  wording and no other way meets it at all, write `none: <what blocks it>` as `<the change>`. A
+  member can have undone an earlier change of a criterion: the newest `questions.json` then has
+  an answered question about it, of the form "What changed for <AC-N>, ...?", with the answer
+  "Undo this change". When you would change the words of such a criterion, change none, and
+  report the line with the wording that the build can meet as `<the change>`. If the plan needs
+  a criterion that does not exist, report `Blocked: needs a new criterion: <the change>`. If it
+  needs a change to the spec, report `Blocked: needs a change to the spec: <the change>`. With a
+  "Blocked:" line, write no file.
 - If the plan cannot follow a member's answer as given, meet its intent another way, and list
   the change under "Changed:". Only when no way exists, report
   `Blocked: needs a change to the answer of <question id>: <what blocks it>`, with the id of
