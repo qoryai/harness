@@ -7278,6 +7278,49 @@ test('an answer after the approval opens the criterion of its question', () => {
     new RegExp(`^${AGAIN}The check could not read the questions`));
 });
 
+test('a record of a changed criterion after the approval opens that criterion', () => {
+  const root = fixture();
+  indexed(root, (index) => {
+    const entry = index.artifacts.find((one) => one.type === 'acceptance-criteria').versions[0];
+    entry.approvals = [{ by: { name: 'Sam Example' }, stage_id: 'st_p9w5cvh311',
+      at: '2026-10-18T10:00:00Z' }];
+  });
+  const what = 'AC-2 now says "every day", not "on weekdays".';
+  const why = 'The service is open every day.';
+  const questions = (at, changed = 'criterion', more = {}) => ({ questions: [{ id: 'q9',
+    question: 'What changed for AC-2, "The reply lists the opening hours"?',
+    about: { type: 'acceptance-criteria', name: 'main', item: 'ac-2' },
+    options: [{ title: what, explanation: why },
+      { title: 'Undo this change', explanation: 'Sends this back to be redone.' }],
+    state: 'decided', asked: { run: 3, at },
+    decision: { option: what, reason: why, changed, run: 3, at }, ...more }] });
+  version(root, 'questions', 'main', 1, 'questions.json', questions('2026-10-18T12:00:00Z'));
+  listed(root, 'questions', 1, 'av_q1');
+  accepted(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }));
+  // A record before the approval, or of another kind, opens nothing.
+  version(root, 'questions', 'main', 1, 'questions.json', questions('2026-10-18T09:00:00Z'));
+  fails(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }),
+    UNTICKED('ac-2'));
+  version(root, 'questions', 'main', 1, 'questions.json',
+    questions('2026-10-18T12:00:00Z', 'check'));
+  fails(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }),
+    UNTICKED('ac-2'));
+  // A withdrawn record, and one that a member answered with its second option, open nothing.
+  version(root, 'questions', 'main', 1, 'questions.json',
+    questions('2026-10-18T12:00:00Z', 'criterion', { state: 'withdrawn' }));
+  fails(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }),
+    UNTICKED('ac-2'));
+  const answered = (option) => questions('2026-10-18T12:00:00Z', 'criterion', {
+    state: 'answered', answer: { option, by: { name: 'Sam Example' }, at: '2026-10-18T13:00:00Z' },
+  });
+  version(root, 'questions', 'main', 1, 'questions.json', answered('Undo this change'));
+  fails(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }),
+    UNTICKED('ac-2'));
+  // A member who picked the change keeps it open.
+  version(root, 'questions', 'main', 1, 'questions.json', answered(what));
+  accepted(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }));
+});
+
 test('an answer on newer criteria lets a push keep or use them in a locked stage', () => {
   const root = fixture();
   indexed(root, (index) => {

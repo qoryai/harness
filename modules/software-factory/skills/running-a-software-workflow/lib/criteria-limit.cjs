@@ -21,7 +21,14 @@
 // and its pick changes, withdraws or keeps the criterion, as criteriaAnswered of lib/build.cjs
 // reads it: "Make it met another way" opens nothing. An answer "Keep the approved criteria"
 // opens a version with the criteria of the approved version that its question names, and
-// "Use the newer criteria" opens nothing: the push of the newer version changes nothing.
+// "Use the newer criteria" opens nothing: the push of the newer version changes nothing. A
+// record of a change of a kind with opens in the data of the registry, such as the criterion
+// of change-kinds.json (lib/change-records.cjs of core), opens the criterion of its about,
+// when the run decided it after the newest approval, and it is not withdrawn nor answered
+// with its second option: the version that the record links counts as ticked (1220, the
+// criteria half).
+// shortcut: a record opens its criterion for every push until the next approval, as an
+// answer does; replace it when a push names the record that links it.
 'use strict';
 
 const fs = require('node:fs');
@@ -29,6 +36,8 @@ const path = require('node:path');
 
 const { CRITERION_ID } = require('./criterion.cjs');
 const { criteriaLocked } = require('./criteria-locked.cjs');
+// The kinds of a record of a change of this module, for a check with no registry.
+const OWN_KINDS = require('../change-kinds.json');
 
 // The kinds of note whose `criteria` are ticks.
 const TICKING = ['request_changes', 'move', 'escalation'];
@@ -101,6 +110,30 @@ module.exports = (lib) => {
     return times.length ? Math.max(...times) : Infinity;
   }
 
+  // recordedSince returns the criteria of the records of a change of a kind with opens in the
+  // newest questions, decided after since, the time of the newest approval. A withdrawn record,
+  // and one that a member answered with its second option, open nothing, as in the end check
+  // of lib/blocked-criterion.cjs.
+  function recordedSince(context, since) {
+    const opening = lib.changeKindsOf(context.plugin, OWN_KINDS)
+      .filter((kind) => kind.opens === true);
+    const opens = (one) => opening.find((kind) => kind.kind === one.decision.changed);
+    const found = context.newest('questions', 'questions.json');
+    try {
+      const data = JSON.parse(found ? found.text : '{}');
+      return new Set((Array.isArray(data.questions) ? data.questions : [])
+        .filter((one) => lib.isObject(one) && lib.isObject(one.decision) &&
+          opens(one) && lib.isObject(one.about) &&
+          one.about.type === 'acceptance-criteria' && typeof one.about.item === 'string' &&
+          lib.timeOf(one.decision.at) > since && one.state !== 'withdrawn' &&
+          !(one.state === 'answered' && lib.isObject(one.answer) &&
+            one.answer.option === lib.changeSecond(opens(one)).title))
+        .map((one) => one.about.item));
+    } catch {
+      return new Set();
+    }
+  }
+
   // listed returns ids in words: "ac-2", "ac-2 and ac-4", "ac-2, ac-4 and ac-6", and from 4
   // ids on the first two and "and <n> more", so that a first line stays short.
   function listed(ids, all = false) {
@@ -165,6 +198,9 @@ module.exports = (lib) => {
     const answers = lib.criteriaAnswered(context, approvedSince(context),
       { entry: null, hashes });
     open = open.filter((id) => !answers.has(id));
+    if (!open.length) return;
+    const recorded = recordedSince(context, approvedSince(context));
+    open = open.filter((id) => !recorded.has(id));
     if (!open.length) return;
     const them = open.length === 1 ? 'it' : 'them';
     // The whole list has a line of its own, because a line of a finding is cut at 200

@@ -144,10 +144,10 @@ Read the round comments before the output comments, as `replying-to-comments` li
   rule says to ask becomes an open question with no `follows` and no option marked
   `recommended: true`, because a run that can recommend an option decides the point.
 - Never withdraw an open question only to ask it again as a new question.
-- An answer settles what it states: never ask it again, and build on it, unless what you
-  read contradicts it. An answer that states limits and gives the choice back, such as "Keep
-  the current PostgreSQL. What do you recommend for the report tables?", settles only those
-  limits: choose inside them, as the rule "Decide or ask" of `writing-questions` lists.
+- An answer settles what it states: never ask it again, and build on it. An answer that
+  states limits and gives the choice back, such as "Keep the current PostgreSQL. What do you
+  recommend for the report tables?", settles only those limits: choose inside them, as the
+  rule "Decide or ask" of `writing-questions` lists.
 
 ## What a member accepted
 

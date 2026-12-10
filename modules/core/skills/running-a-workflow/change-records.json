@@ -1,0 +1,14 @@
+{
+  "undo": {
+    "title": "Undo this change",
+    "explanation": "Sends this back to be redone from what was approved or answered."
+  },
+  "words": 25,
+  "kinds": [
+    {
+      "kind": "answer",
+      "follows": true,
+      "question": "What changed from the answer \"<words>\"?"
+    }
+  ]
+}

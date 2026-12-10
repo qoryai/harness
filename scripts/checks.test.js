@@ -135,7 +135,7 @@ function call(deps, argv) {
   let out = '';
   let err = '';
   const first = watch();
-  const status = main(argv, {
+  const status = (deps.main || main)(argv, {
     out: { write: (text) => { out += text; } },
     err: { write: (text) => { err += text; } },
     plugin: OUTSIDE_PLUGIN,
@@ -4008,6 +4008,256 @@ test('questions: a decided question has 2 to 4 options, none recommended, and it
     /^Set decision.option of q6/);
   fails(push(fixture(['questions.json', '"option": "The same hours"', '"option": "Other hours"']), 'questions'),
     /^Set answer.option of q1/);
+});
+
+// The data of the records of a change: the undo option and the kind of an answer of core, and
+// the kinds of a criterion of software-factory.
+const CHANGE_DATA = require(path.join(MODULES, 'core/skills/running-a-workflow/change-records.json'));
+const CHANGE_KINDS = require(path.join(MODULES,
+  'software-factory/skills/running-a-software-workflow/change-kinds.json'));
+const UNDO = CHANGE_DATA.undo;
+const escapeText = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// record returns a record of a change, as writing-questions "Record a change" lists it: q7,
+// decided by run 2, an answer met another way, with what changed and why, then the undo
+// option; change edits it.
+function record(change = (one) => one) {
+  const what = 'The export runs at night, not on each save.';
+  const why = 'A save takes 2 seconds longer with the export.';
+  return change({
+    id: 'q7', question: 'What changed from the answer "The same hours"?', about: { work_item: true },
+    options: [{ title: what, explanation: why }, { ...UNDO }],
+    state: 'decided', asked: { run: 2, at: '2026-10-17T12:00:00Z' },
+    decision: { option: what, reason: why, changed: 'answer', run: 2, at: '2026-10-17T12:00:00Z' },
+    follows: ['q1'],
+  });
+}
+
+// onCriterion turns a record into one of kind about ac-4, with question as its question.
+const AC4_WORDS = 'Each customer gets a corrected reply';
+const onCriterion = (kind, question = `What changed for AC-4, "${AC4_WORDS}"?`) => (one) => ({
+  ...one, follows: undefined, question,
+  about: { type: 'acceptance-criteria', name: 'main', item: 'ac-4' },
+  decision: { ...one.decision, changed: kind } });
+
+// pushRecord pushes the testdata questions with one more question, made by record and change.
+function pushRecord(change) {
+  const root = fixture();
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+  data.questions.push(record(change));
+  write(root, 'questions.json', data);
+  return push(root, 'questions');
+}
+
+test('questions: a record of a change has its kind, the change, its reason and the undo option', () => {
+  passes(pushRecord());
+  // A record of a criterion and of a check: about the item, with its words in the question.
+  passes(pushRecord(onCriterion('criterion')));
+  passes(pushRecord(onCriterion('check', `What changed in the check of AC-4, "${AC4_WORDS}"?`)));
+  // The kind names its form: a check record asks about the check.
+  fails(pushRecord(onCriterion('check')),
+    /^Write the question of the record q7 as What changed in the check of AC-4, "<words>"\? It is /);
+  // Each record has its kind, and only a record has one. The finding lists the kinds of the data.
+  const kinds = [...CHANGE_DATA.kinds, ...CHANGE_KINDS].map((one) => one.kind).join(', ');
+  fails(pushRecord((one) => ({ ...one, decision: { ...one.decision, changed: undefined } })),
+    new RegExp(`^Set decision\\.changed of the record q7 to the kind of its change\\. It is missing, and the kinds are ${kinds}\\.$`));
+  fails(pushRecord((one) => ({ ...one, decision: { ...one.decision, changed: 'reword' } })),
+    /^Set decision\.changed of the record q7 to the kind of its change\. It is "reword"/);
+  fails(pushRecord((one) => ({ ...one, options: [one.options[0], { title: 'Keep it', explanation: 'Nothing changes.' }] })),
+    /^Write option 2 of the record q7 as its second option, with no other member\./);
+  // A decided question with a kind and no second option is a record that breaks its form.
+  fails(pushRecord((one) => ({ ...one, options: [one.options[0]] })),
+    /^Give the record q7 2 options: the change, then Undo this change\. It has 1\.$/);
+  fails(pushRecord((one) => ({ ...one, options: [one.options[0], { ...one.options[1], explanation: 'Undo it.' }] })),
+    new RegExp(`^Write option 2 of the record q7 as its second option, with no other member\\. It has the title "${escapeText(UNDO.title)}" and the explanation "${escapeText(UNDO.explanation)}"\\.$`));
+  fails(pushRecord((one) => ({ ...one, decision: { ...one.decision, reason: 'Other words.' } })),
+    /^Write the change as option 1 of the record q7, with the reason as its explanation\. The decision picks option 1/);
+  fails(pushRecord((one) => ({ ...one, question: 'What changed?' })),
+    /^Write the question of the record q7 as What changed from the answer "<words>"\? It is What changed\?\.$/);
+  fails(pushRecord((one) => ({ ...one, follows: ['q4'] })),
+    /^List in follows of the record q7 only the answered question it meets\. A change of the kind answer meets that answer another way\.$/);
+  fails(pushRecord((one) => ({ ...one, about: { type: 'acceptance-criteria', name: 'main' }, follows: undefined,
+    decision: { ...one.decision, changed: 'criterion' } })),
+    /^Set about of the record q7 to an item of acceptance-criteria\. A change of the kind criterion is about the item that changed\.$/);
+  // The words of an answer or a criterion may have double quotes.
+  const quoted = 'The button reads "Save"';
+  passes(pushRecord(onCriterion('criterion', `What changed for AC-4, "${quoted}"?`)));
+  passes(pushRecord((one) => ({ ...one, question: `What changed from the answer "${quoted}"?` })));
+});
+
+test('questions: a record of a change meets no question rule of a module', () => {
+  // An answer about a point of feedback is met another way: the record has the about of the
+  // answered question, and the rule of a question of a point does not read it.
+  const root = fixture();
+  version(root, 'feedback', 1, 'feedback.json', { sources: [{ id: 'an_01', kind: 'answer',
+    text: 'The same hours' }], points: [{ id: 'p1', source: 'an_01', quote: 'The same hours',
+    sort: 'question', change: 'It can mean the hours of today or of the week.',
+    question: 'q1' }] });
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+  data.questions.push(record((one) => ({ ...one,
+    about: { type: 'feedback', name: 'main', item: 'p1' } })));
+  write(root, 'questions.json', data);
+  passes(push(root, 'questions'));
+});
+
+test('questions: what a record of a change says is one short sentence each, for a member', () => {
+  const said = (what, why = 'A save takes 2 seconds longer with the export.', kind = (one) => one) =>
+    pushRecord((one) => ({ ...kind(one), options: [{ title: what, explanation: why }, one.options[1]],
+      decision: { ...kind(one).decision, option: what, reason: why } }));
+  fails(said(`The export ${many(25)}.`), /^Cut the change in the record q7 to 25 words\. It has 27\.$/);
+  fails(said('The export runs at night. It ran on save.'), /^Write the change in the record q7 as one sentence\. It has 2\.$/);
+  fails(said('The export runs at night'), /^End the change in the record q7 with a full stop\.$/);
+  fails(said('The export in src/export.ts runs at night.'), /^Remove the file name from the change in the record q7\./);
+  fails(said('The export of app/orders/page runs at night.'), /^Remove the file name from the change in the record q7\./);
+  fails(said('The export runs at night.', 'The answer to q3 asks for it.'), /^Remove the code from the reason of the record q7\./);
+  fails(said('The export runs at night.', 'AC-4 asks for it.'), /^Quote the words of AC-4 beside it in the reason of the record q7\.$/);
+  // A version, a time, a name with a capital, a unit, a short form, a web domain and a word
+  // with an underscore are no file names and no codes.
+  passes(said('The export uses Node.js 22.1 at 1.5 seconds per save.'));
+  passes(said('The export runs 24/7 at 90 km/h, i.e. as CSV/JSON on example.com.'));
+  passes(said('The export keeps is_active as it was.'));
+  // A record of a criterion names its own criterion bare: its question quotes the words.
+  passes(said('AC-4 now says "within 2 seconds", not "at once".',
+    'The service answers in about 1 second.', onCriterion('criterion')));
+  fails(said('AC-3 now says "within 2 seconds".', 'The service answers in about 1 second.',
+    onCriterion('criterion')), /^Quote the words of AC-3 beside it in the change in the record q7\.$/);
+});
+
+// Each kind of a record of a change passes qory's questions schema, read from the folder
+// QORY_SOURCE as the report schema is: the schema has decision.changed from qory 1d0e1747 on.
+test('questions: a record of each kind passes the questions schema of qory', () => {
+  const file = path.join(process.env.QORY_SOURCE || '',
+    'contracts/harness/v1/questions.schema.json');
+  if (!process.env.QORY_SOURCE || !fs.existsSync(file)) {
+    throw new Error('Set QORY_SOURCE to a folder with qory\'s contracts at 81da0bc3 or later.\n' +
+      `The test reads ${file}.`);
+  }
+  // lib/schema.cjs reads no keyword such as contains, which this schema has, so the test reads
+  // the members of the question, the decision, the option and the about of the schema: each
+  // member is a property, each required one is there, each enum holds the value, and each
+  // pattern matches it.
+  const defs = JSON.parse(fs.readFileSync(file, 'utf8')).$defs;
+  const members = (value, def, where) => {
+    const out = [];
+    const props = def.properties || {};
+    for (const key of Object.keys(value)) {
+      if (def.additionalProperties === false && !(key in props)) out.push(`${where}.${key}`);
+      const own = props[key];
+      if (own && Array.isArray(own.enum) && !own.enum.includes(value[key])) {
+        out.push(`${where}.${key} = ${value[key]}`);
+      }
+      if (own && own.pattern && !new RegExp(own.pattern, 'u').test(value[key])) {
+        out.push(`${where}.${key} = ${value[key]}`);
+      }
+    }
+    for (const key of def.required || []) if (!(key in value)) out.push(`${where} needs ${key}`);
+    return out;
+  };
+  const errors = (one) => [...members(one, defs.question, 'question'),
+    ...members(one.decision, defs.decision, 'decision'),
+    ...one.options.flatMap((option, at) => members(option, defs.option, `option ${at + 1}`))];
+  assert.ok(defs.decision.properties.changed, 'qory\'s schema has decision.changed');
+  const records = [record(), record(onCriterion('criterion')), record(onCriterion('check',
+    `What changed in the check of AC-4, "${AC4_WORDS}"?`))];
+  const met = CHANGE_KINDS.find((one) => one.kind === 'already_met');
+  const words = (text) => text.replace('<ID>', 'AC-4').replace('<words>', AC4_WORDS);
+  records.push(record((one) => ({ ...onCriterion('already_met', words(met.question))(one),
+    options: [{ title: words(met.change), explanation: met.why }, { ...met.second }],
+    decision: { ...one.decision, changed: 'already_met', option: words(met.change),
+      reason: met.why } })));
+  for (const one of records) {
+    assert.deepEqual(errors(JSON.parse(JSON.stringify(one))), [], one.decision.changed);
+  }
+  // The harness checks the name of each kind against the pattern of qory, and each kind of the
+  // data fits it.
+  const { KIND_NAME } = require(path.join(path.dirname(SCRIPT), 'lib', 'change-records.cjs'));
+  assert.equal(KIND_NAME.source, defs.decision.properties.changed.pattern);
+  for (const { kind } of [...CHANGE_DATA.kinds, ...CHANGE_KINDS]) assert.match(kind, KIND_NAME);
+});
+
+// kindPlugin returns a plugin with core and a skill notes whose workflow-checks.cjs adds the
+// type notes and, as data alone, the kinds of a change of its change-kinds.json, kinds. The
+// trusted list of the plugin's core has the hash of the skill, as a stack ships it, and main
+// is the script of that core: the check of the questions loads the registry with its list.
+function kindPlugin(kinds) {
+  const plugin = corePlugin();
+  const skill = path.join(plugin, 'skills', 'notes');
+  fs.mkdirSync(skill);
+  fs.writeFileSync(path.join(skill, 'change-kinds.json'), `${JSON.stringify(kinds, null, 2)}\n`);
+  fs.writeFileSync(path.join(skill, 'workflow-checks.cjs'), "module.exports = () => ({ types: [{ " +
+    "type: 'notes', main: 'notes.md', words: 'notes', reviewer: null, check() {} }], " +
+    "changeKinds: require('./change-kinds.json') });\n");
+  const list = path.join(plugin, 'skills', 'running-a-workflow', 'trusted-checks.json');
+  const shipped = JSON.parse(fs.readFileSync(list, 'utf8'));
+  fs.writeFileSync(list, `${JSON.stringify({ ...shipped, sha256: trusting(skill) }, null, 2)}\n`);
+  const own = require(path.join(plugin, 'skills', 'running-a-workflow', 'checks.cjs')).main;
+  return { plugin, trusted: trusting(skill), main: own };
+}
+
+test('questions: a module adds a kind of a change by data alone, and its record passes', () => {
+  const kind = { kind: 'reworded_note', type: 'notes', question: 'What changed in <ID>, "<words>"?',
+    second: { title: 'Keep the note as it was', explanation: 'Write in the note what to keep.' } };
+  const { plugin, trusted, main: own } = kindPlugin([kind]);
+  const root = fixture();
+  write(root, 'notes.md', '# Notes\n\n- n-2: The reply names the shop.\n');
+  const words = 'The reply names the shop';
+  const fifth = record((one) => ({ ...one, follows: undefined,
+    question: `What changed in N-2, "${words}"?`,
+    about: { type: 'notes', name: 'main', item: 'n-2' },
+    options: [one.options[0], { ...kind.second }],
+    decision: { ...one.decision, changed: 'reworded_note' } }));
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+  data.questions.push(fifth);
+  write(root, 'questions.json', data);
+  const deps = { cwd: tmp, artifacts: [root], plugin, trusted, main: own };
+  passes(call(deps, ['check', 'questions', path.join(root, 'questions.json')]));
+  // The finding of a wrong kind lists the kinds of the data, the new one included.
+  data.questions[data.questions.length - 1].decision.changed = 'reworded';
+  write(root, 'questions.json', data);
+  fails(call(deps, ['check', 'questions', path.join(root, 'questions.json')]),
+    /^Set decision\.changed of the record q7 to the kind of its change\. It is "reworded", and the kinds are answer, reworded_note\.$/);
+});
+
+test('registry: a kind of a change whose name breaks the form of qory stops the check', () => {
+  for (const name of ['Reworded', 'reworded-note', '1st', 'x'.repeat(33)]) {
+    const { plugin, trusted } = kindPlugin([{ kind: name, type: 'notes',
+      question: 'What changed in <ID>, "<words>"?' }]);
+    const root = fixture();
+    const result = call({ cwd: tmp, artifacts: [root], plugin, trusted },
+      ['check', 'questions', path.join(root, 'questions.json')]);
+    assert.equal(result.status, 3, result.out);
+    assert.match(result.out, /^Rename the kind \S+ of a change in notes\.\n  A kind is a to z, then at most 31 of a to z, 0 to 9 and _\.$/m);
+  }
+  // A name that core or an earlier kind has would never be used: kindOf takes the first.
+  const kind = (name) => ({ kind: name, type: 'notes', question: 'What changed in <ID>, "<words>"?' });
+  for (const kinds of [[kind('answer')], [kind('reworded_note'), kind('reworded_note')]]) {
+    const { plugin, trusted } = kindPlugin(kinds);
+    const root = fixture();
+    const result = call({ cwd: tmp, artifacts: [root], plugin, trusted },
+      ['check', 'questions', path.join(root, 'questions.json')]);
+    assert.equal(result.status, 3, result.out);
+    assert.match(result.out, new RegExp(`^Rename the kind ${kinds[0].kind} of a change in notes\\.\\n  Core or a skill already has a kind of that name\\.$`, 'm'));
+  }
+});
+
+test('questions: a record of a criterion already met states the fixed words of its kind', () => {
+  const met = CHANGE_KINDS.find((one) => one.kind === 'already_met');
+  const what = met.change.replace('<ID>', 'AC-4').replace('<words>', AC4_WORDS);
+  const question = met.question.replace('<ID>', 'AC-4').replace('<words>', AC4_WORDS);
+  const metRecord = (option, why, second = met.second) => pushRecord((one) => ({
+    ...onCriterion('already_met', question)(one),
+    options: [{ title: option, explanation: why }, { ...second }],
+    decision: { ...one.decision, changed: 'already_met', option, reason: why } }));
+  // The fixed words pass, with the second option of the kind.
+  passes(metRecord(what, met.why));
+  // The undo option of core is not its second option.
+  fails(metRecord(what, met.why, UNDO), new RegExp('^Write option 2 of the record q7 as its ' +
+    `second option, with no other member\\. It has the title "${escapeText(met.second.title)}"`));
+  // Another reason, or other words, break the fixed words.
+  fails(metRecord(what, 'The code did it already.'), new RegExp('^Write the fixed reason of ' +
+    `the record q7\\. It is "${escapeText(met.why)}"$`));
+  fails(metRecord('AC-4 was met before.', met.why),
+    /^Write the change of the record q7 in the fixed words of already_met\./);
 });
 
 test('review comments: each id once, and on of an output comment names a version of index.json', () => {
@@ -9982,71 +10232,66 @@ const ANSWER_POINT = { action: 'answer', question: 'q1',
   text: `The build cannot follow the answer "The same hours": ${ANSWER_CAUSE}.` };
 const PLAN_AGAIN = [{ text: 'The run could not plan the build.', action: 'run_again' }];
 
-// answerRun returns an artifact folder with the report name that has text, q1 reopened by run 4
-// as "A blocked answer" of running-a-software-workflow lists when reopen is true, and points.json
-// with points, or none.
-function answerRun({ report = 'build-planner-1.md', text = BLOCKED_ANSWER, reopen = true,
+// answerRun returns an artifact folder with the report name that has text, and with q7, a new
+// open question of run 4 that follows q1 and says what blocks its answer, as "A blocked
+// answer" of running-a-software-workflow lists, when ask is true, and points.json with points,
+// or none.
+function answerRun({ report = 'build-planner-1.md', text = BLOCKED_ANSWER, ask = true,
   points = [ANSWER_POINT] } = {}) {
   const root = fixture();
   fs.mkdirSync(path.join(root, '.reports'), { recursive: true });
   if (report) write(root, `.reports/${report}`, text);
   const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
-  if (reopen) {
-    const q1 = data.questions.find((question) => question.id === 'q1');
-    const { answer } = q1;
-    delete q1.answer;
-    Object.assign(q1, { state: 'open',
-      history: [{ ...answer, reopened: { run: 4, at: '2026-10-19T09:00:00Z' } }],
-      context: `**Asked again:** The build cannot follow the earlier answer: ${ANSWER_CAUSE}.` +
-        `\n\n**Earlier answer:** The same hours. ${answer.note}\n\n**Checked:** ` +
-        'config/hours.yaml lists the hours of each holiday.' });
+  if (ask) {
+    data.questions.push({ id: 'q7', question: 'Which hours does the reply list on public holidays?',
+      about: { work_item: true },
+      context: `**Why:** The reply cannot list the same hours: ${ANSWER_CAUSE}.\n\n**Checked:** ` +
+        'config/hours.yaml lists the hours of each holiday.',
+      options: [{ title: 'The holiday hours',
+        explanation: 'The reply lists the hours of each holiday.' }],
+      state: 'open', asked: { run: 4, at: '2026-10-19T09:00:00Z' }, follows: ['q1'] });
   }
   write(root, 'questions.json', data);
   if (points) write(root, 'points.json', points);
   return root;
 }
 
-test('blocked answer: the skill reopens the question, with the reason and an answer point', () => {
-  for (const text of ['`Reopen <question id>: <the cause>`',
-    'Write in the item the three paragraphs, filled in, and the rule on 120 words that ' +
-      'follows them: the writer reopens the question and adds the paragraphs to the end of ' +
-      'its `context`:',
-    '`**Asked again:** The build cannot follow the earlier answer: <the cause>.`',
-    '`**Earlier answer:** <the whole answer>`',
-    '`**Checked:** <the files, the command and its result>.`, one sentence of at most 25 words.',
-    'without its full stop. `<the whole answer>` is the `option` of the answer and a full ' +
-      'stop, then its `note`, whole;',
-    'When the context then has more than 120 words, the writer removes the three paragraphs ' +
-      'of each earlier reopen, oldest first,',
-    '"The build cannot follow the answer "<answer>": <the cause>."',
-    'Its `question` is the id that the writer lists as `reopened` under "Withdrawn or ' +
-      'reopened:"',
+test('blocked answer: the skill asks one new question that follows the answered one', () => {
+  for (const text of ['The run never asks the\nquestion again: one new question says what ' +
+      'blocks the answer.',
+    'The writer adds a question whose\n   `follows` lists the answered question, and whose ' +
+      '`context` has a paragraph that starts\n   with `**Why:**`, with what blocks the answer, ' +
+      'and one that starts with `**Checked:**`,\n   with what the agent checked. The question ' +
+      'asks what to do now, never whether the member\n   still wants the answer.',
+    '"The build cannot follow\n   the answer "<answer>": <the cause>."',
     'Then end as "Points" lists, with `escalate`.']) {
-    assert.ok(BLOCKED_SKILL.split(' ## A blocked answer ')[1].split(' ## ')[0].includes(text),
-      text);
+    assert.ok(BLOCKED_SKILL.split(' ## A blocked answer ')[1].split(' ## ')[0]
+      .includes(text.replace(/\s+/g, ' ')), text);
   }
+  assert.ok(!BLOCKED_SKILL.includes('Asked again'));
   const points = (root) => check(root, 'points', path.join(root, 'points.json'));
   const questions = (root) => check(root, 'questions', path.join(root, 'questions.json'));
-  // The reopen of q1 and the answer point on it pass.
-  const root = answerRun();
+  // The new q7 and the answer point on it pass.
+  const root = answerRun({ points: [{ ...ANSWER_POINT, question: 'q7' }] });
   passes(questions(root));
   passes(points(root));
   // No answer point, and a point on another question, fail.
-  const missing = 'Add an answer point for q1.\n  build-planner-1.md has a Blocked: line for it.';
+  const missing = 'Add an answer point for a new question that follows q1.\n  build-planner-1.md ' +
+    'has a Blocked: line for it.';
   exactly(points(answerRun({ points: PLAN_AGAIN })), missing);
   exactly(points(answerRun({ points: [{ ...ANSWER_POINT, question: 'q3' }] })), missing);
-  // A point on q1 that the run did not reopen fails the check of core: q1 is answered.
-  fails(points(answerRun({ reopen: false })),
+  // A point on q1 itself fails the check of core: q1 is answered, so never asked again.
+  fails(points(answerRun({ ask: false })),
     /^Set the question of point 1 to the id of an open question/);
   // A line on an id that no question has, or on a question with no member's answer, ends as
   // "Failures" lists, with no answer point: q2 is withdrawn, q4 open and never answered, and
   // q6 decided by a run.
   for (const id of ['q9', 'q2', 'q4', 'q6']) {
     passes(points(answerRun({ text: BLOCKED_ANSWER.replace('of q1:', `of ${id}:`),
-      reopen: false, points: PLAN_AGAIN })));
+      ask: false, points: PLAN_AGAIN })));
   }
-  // An answered question that the run did not reopen still needs its point.
-  exactly(points(answerRun({ reopen: false, points: PLAN_AGAIN })), missing);
+  // An answered question with no new question that follows it still needs its point.
+  exactly(points(answerRun({ ask: false, points: PLAN_AGAIN })), missing);
   // A later report of the same agent with no such line ends the line of the earlier one.
   const later = answerRun({ points: PLAN_AGAIN });
   write(later, '.reports/build-planner-2.md', 'What you read:\n- a\n\ndone\n');
@@ -10056,16 +10301,18 @@ test('blocked answer: the skill reopens the question, with the reason and an ans
   for (const report of ['acceptance-check-writer-1.md', 'software-developer-1.md',
     'software-debugger-2.md']) {
     const failed = answerRun({ report, points: PLAN_AGAIN });
-    const line = `Add an answer point for q1.\n  ${report} has a Blocked: line for it.`;
+    const line = `Add an answer point for a new question that follows q1.\n  ${report} has a ` +
+      'Blocked: line for it.';
     exactly(fromHome(home, () => points(failed)), line);
     exactly(fromHome(null, () => points(failed)), line);
-    fromHome(home, () => passes(points(answerRun({ report }))));
+    fromHome(home, () => passes(points(answerRun({ report,
+      points: [{ ...ANSWER_POINT, question: 'q7' }] }))));
   }
   // A criterion and an answer in one run each need their point.
   const both = blockedRun({ report: 'build-planner-1.md' });
   write(both, '.reports/software-developer-1.md', BLOCKED_ANSWER);
-  exactly(points(both), 'Add an answer point for q1.\n  software-developer-1.md has a ' +
-    'Blocked: line for it.');
+  exactly(points(both), 'Add an answer point for a new question that follows q1.\n  ' +
+    'software-developer-1.md has a Blocked: line for it.');
 });
 
 test('blocked answer: the report check takes the line, and the end check stops a session ' +
@@ -10073,7 +10320,8 @@ test('blocked answer: the report check takes the line, and the end check stops a
   for (const agent of ['build-planner', 'acceptance-check-writer', 'software-developer',
     'software-debugger']) {
     assert.ok(fs.readFileSync(path.join(MODULES, `software-factory/agents/${agent}.md`), 'utf8')
-      .includes('\nBlocked: needs a change to the answer of <question id>: <the change>\n'), agent);
+      .includes('\nBlocked: needs a change to the answer of <question id>: <what blocks it>\n'),
+    agent);
     const root = answerRun({ report: null, points: null });
     started(root, {});
     passes(reportIn(root, agent, `${agent}-1.md`, BLOCKED_ANSWER));
@@ -10094,6 +10342,127 @@ test('blocked answer: the report check takes the line, and the end check stops a
   }
 });
 
+// CHANGED is a report of a developer that met the answer to q1 and ac-4 another way. The item
+// of q1 goes on in a second line.
+const CHANGED = 'What you read:\n- a\n\nChanged:\n- q1: The reply lists the holiday hours.\n' +
+  '  Why: Support is open on public holidays.\n- ac-4: The reply goes out by mail, not by ' +
+  'chat. Why: The chat has no corrected replies.\n\nLeft out: none\ndone\n';
+
+test('a change an agent made: the end check finds each change with no record in the questions',
+  () => {
+    const run = (records) => {
+      const root = answerRun({ report: 'software-developer-1.md', text: CHANGED, ask: false,
+        points: null });
+      const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+      data.questions.push(...records);
+      write(root, 'questions.json', data);
+      started(root, {});
+      return end(root, stub().env);
+    };
+    const line = (id) => `Record the change of ${id} in the questions.`;
+    const none = run([]);
+    assert.equal(none.status, 1, none.out);
+    assert.ok(none.lines.includes(line('q1')) && none.lines.includes(line('ac-4')), none.out);
+    assert.ok(none.lines.includes('  software-developer-1.md lists it under Changed:, and no ' +
+      'record of a change in the questions has it.'), none.out);
+    // A record that follows q1 covers q1, and one about ac-4 covers ac-4.
+    const both = run([record(), record((one) => ({ ...onCriterion('criterion')(one), id: 'q8' }))]);
+    assert.ok(!both.lines.includes(line('q1')) && !both.lines.includes(line('ac-4')), both.out);
+    // A change with no record is work of the session alone (1220.3): no member reads it. With
+    // no other finding, the third end check lists its line for the session, writes no
+    // points.json and sends no verdict.
+    const third = (checked, options = {}, plugin = RUN_PLUGIN) => {
+      const root = answerRun({ report: checked ? null : 'software-developer-1.md', text: CHANGED,
+        ask: false, points: null });
+      if (checked) {
+        passes(reportIn(root, 'acceptance-check-writer', 'acceptance-check-writer-1.md',
+          CHANGED.replace('Changed:', 'Files:\n- checks/reply.test.js\n\nChanged:')));
+      }
+      started(root, {});
+      const first = end(root, stub().env, plugin);
+      fs.writeFileSync(path.join(root, '.reports', 'end.json'), JSON.stringify({ failures: 2 }));
+      const qory = stub(0, options);
+      return { root, qory, first, ended: end(root, qory.env, plugin) };
+    };
+    const alone = third(true);
+    assert.match(alone.first.lines.at(-1),
+      /: 2 findings; check 1 of 3\. .* At check 3, end sends no verdict\.$/,
+      alone.first.out);
+    assert.equal(alone.ended.status, 0, alone.ended.out);
+    assert.ok(alone.ended.lines.includes(line('q1')), alone.ended.out);
+    assert.match(alone.ended.lines.at(-1),
+      /: 2 findings; check 3 of 3, so end sends no verdict\.$/, alone.ended.out);
+    assert.ok(!fs.existsSync(path.join(alone.root, 'points.json')));
+    assert.deepEqual(verdicts(alone.qory.args), []);
+    // In the last round no round follows, so a workflow that judges escalates with the one
+    // line that the module has for it, and with no word of the change.
+    const home = path.join(tmp, `run-home-${++folders}`);
+    composed.runHome(home, { run_id: 'run-1',
+      workflow: { name: 'write-acceptance-checks', judges: true } });
+    const last = third(true, { stage: { round: 3, rounds: 3 } },
+      composed.pluginAt(home, PLUGIN_FOLDER));
+    assert.equal(last.ended.status, 0, last.ended.out);
+    assert.ok(last.ended.lines.includes(line('q1')), last.ended.out);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(last.root, 'points.json'), 'utf8')),
+      [{ text: 'The acceptance checks could not be written.', action: 'run_again' }], last.ended.out);
+    assert.equal(verdicts(last.qory.args).length, 1, last.ended.out);
+    // With a finding that has a point, here a report with no check, the run escalates with
+    // that point alone.
+    const mixed = third(false);
+    assert.match(mixed.first.lines.at(-1), /At check 3, the run ends with the verdict escalate\.$/,
+      mixed.first.out);
+    assert.equal(mixed.ended.status, 0, mixed.ended.out);
+    assert.ok(mixed.ended.lines.includes(line('q1')), mixed.ended.out);
+    const texts = JSON.parse(fs.readFileSync(path.join(mixed.root, 'points.json'), 'utf8'))
+      .map((point) => point.text);
+    assert.equal(texts.length, 1, texts.join('\n'));
+    assert.ok(!/Decisions|record of a change|Changed:/.test(texts[0]), texts[0]);
+    assert.equal(verdicts(mixed.qory.args).length, 1, mixed.ended.out);
+    // A withdrawn record covers nothing.
+    const withdrawn = run([record((one) => ({ ...one, state: 'withdrawn' }))]);
+    assert.ok(withdrawn.lines.includes(line('q1')), withdrawn.out);
+    // A record whose undo option a member picked covers a report written before the answer,
+    // and not one written after it: the run made the change again.
+    const undone = (at) => run([record((one) => ({ ...one, state: 'answered',
+      answer: { option: UNDO.title, by: { name: 'Sam Example' }, at } }))]);
+    assert.ok(!undone('2099-01-01T00:00:00Z').lines.includes(line('q1')));
+    assert.ok(undone('2001-01-01T00:00:00Z').lines.includes(line('q1')));
+    // A record that a member has answered since still counts.
+    const answered = run([record((one) => ({ ...one, state: 'answered',
+      answer: { option: one.options[0].title, by: { name: 'Sam Example' },
+        at: '2026-10-18T09:00:00Z' } }))]);
+    assert.ok(!answered.lines.includes(line('q1')), answered.out);
+    // A list "Changed:" with "- none" lists no change.
+    const root = answerRun({ report: 'software-developer-1.md', ask: false, points: null,
+      text: 'What you read:\n- a\n\nChanged:\n- none\n\nLeft out: none\ndone\n' });
+    started(root, {});
+    const nothing = end(root, stub().env);
+    assert.ok(!nothing.lines.some((one) => one.startsWith('Record the change')), nothing.out);
+    // A decided question with no kind and no second option is no record.
+    const plain = run([record((one) => ({ ...one, options: [one.options[0],
+      { title: 'Keep it', explanation: 'Nothing changes.' }],
+    decision: { ...one.decision, changed: undefined } }))]);
+    assert.ok(plain.lines.includes(line('q1')), plain.out);
+    // Every report of an agent counts: a later start that changed nothing ends no change. An
+    // id in upper case counts as its id.
+    const later = answerRun({ report: 'software-developer-1.md', ask: false, points: null,
+      text: CHANGED.replace('- ac-4:', '- AC-4:') });
+    write(later, '.reports/software-developer-2.md', 'What you read:\n- a\n\nLeft out: none\ndone\n');
+    started(later, {});
+    const both2 = end(later, stub().env);
+    assert.ok(both2.lines.includes(line('q1')) && both2.lines.includes(line('ac-4')), both2.out);
+    // Each agent of Build lists its changes under Changed:, which the skill records.
+    for (const agent of ['build-planner', 'acceptance-check-writer', 'software-developer',
+      'software-debugger']) {
+      const text = fs.readFileSync(path.join(MODULES, `software-factory/agents/${agent}.md`),
+        'utf8');
+      assert.ok(text.includes('\nChanged:\n- <ac-N or question id>: <what changed> Why: <why>\n'),
+        agent);
+      assert.ok(text.replace(/\s+/g, ' ').includes('meet its intent another way'), agent);
+    }
+    assert.ok(BLOCKED_SKILL.includes('## A change an agent made In a Build workflow'));
+  });
+
 // The point of the end check on a blocked answer, which its third check writes to points.json.
 test('blocked answer: the third end check of a session with the line and no points.json ' +
   'writes its point', () => {
@@ -10103,23 +10472,24 @@ test('blocked answer: the third end check of a session with the line and no poin
   const third = end(root, stub().env);
   assert.match(third.lines.at(-1), /; check 3 of 3, so the run ends: /, third.out);
   assert.ok(JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8')).some((point) =>
-    point.text === 'The run didn\'t ask again about an answer the build can\'t follow.'),
+    point.text === 'The run stopped on an answer the build can\'t follow and didn\'t ask ' +
+      'what to do.'),
   third.out);
 });
 
 // ---- A push of the questions that fails after a blocked criterion or answer --------------
 
-// The run_again points of "A blocked criterion" and "A blocked answer" for a failed push.
-const AGAIN_AC = { text: `The question about AC-3, "${AC3}", was not sent.`,
-  action: 'run_again' };
-const AGAIN_ANSWER = { text: 'The question about "The same hours" was not sent again.',
-  action: 'run_again' };
+// The run_again points of "A blocked criterion" and "A blocked answer" for a failed push: a
+// blocked answer keeps the text of its answer point, as "Points" of running-a-workflow lists.
+const AGAIN_AC = { text: `AC-3, "${AC3}", cannot be met as approved: the code has no such ` +
+  'state.', action: 'run_again' };
+const AGAIN_ANSWER = { text: ANSWER_POINT.text, action: 'run_again' };
 
 // writerReport writes the newest report of the questions writer in root, with the lists
-// "Added:" and "Withdrawn or reopened:".
-function writerReport(root, added = '- none', reopened = '- none') {
+// "Added:" and "Withdrawn:".
+function writerReport(root, added = '- none', withdrawn = '- none') {
   write(root, '.reports/questions-writer-1.md', 'What you read:\n- a\n\nAdded:\n' +
-    `${added}\n\nWithdrawn or reopened:\n${reopened}\n\ndone\n`);
+    `${added}\n\nWithdrawn:\n${withdrawn}\n\ndone\n`);
 }
 
 // pulledPoints runs check points on root, in a walled run unless walled is false. The pull of
@@ -10179,10 +10549,12 @@ test('blocked criterion: a run_again point of a failed push passes only when the
   exactly(pulledPoints(run(), { timedOut: true }).result, missing);
   // The text of the point for another criterion names no failed push of ac-3.
   exactly(pulledPoints(run({ points: [{ ...AGAIN_AC,
-    text: `The question about AC-2, "${AC3}", was not sent.` }] })).result, missing);
+    text: `AC-2, "${AC3}", cannot be met as approved: the code has no such state.` }] }))
+    .result, missing);
   // The point names AC-3 with no words of it: the rule of a point of core refuses it.
-  fails(pulledPoints(run({ points: [{ ...AGAIN_AC, text: 'The question about AC-3 was not ' +
-    'sent.' }] })).result, /^Quote the words of AC-3 beside it in the text of point 1\.$/);
+  fails(pulledPoints(run({ points: [{ ...AGAIN_AC, text: 'AC-3 cannot be met as approved: ' +
+    'the code has no such state.' }] })).result,
+  /^Quote the words of AC-3 beside it in the text of point 1\.$/);
   // The writer added no question: the session skipped it. No pull runs.
   const skipped = pulledPoints(run({ report: false }));
   exactly(skipped.result, missing);
@@ -10194,8 +10566,10 @@ test('blocked criterion: a run_again point of a failed push passes only when the
   const outside = pulledPoints(run(), { walled: false });
   exactly(outside.result, missing);
   assert.deepEqual(outside.calls, []);
-  assert.ok(BLOCKED_SKILL.includes('write in its place one `run_again` point: "The question ' +
-    'about AC-3, "<first sentence>", was not sent."'));
+  assert.ok(BLOCKED_SKILL.includes('When the push of the questions fails, the point is ' +
+    '`run_again`, as "Points" lists.'));
+  // The one text left is of the question about newer criteria.
+  assert.ok(!BLOCKED_SKILL.includes('", was not sent.'));
 });
 
 test('newer criteria: a run_again point of a failed push passes only when the writer ' +
@@ -10234,31 +10608,33 @@ test('newer criteria: a run_again point of a failed push passes only when the wr
 });
 
 test('blocked answer: a run_again point of a failed push passes only when the writer ' +
-  'reopened the question and Qory Apiary still has it answered', () => {
-  const missing = 'Add an answer point for q1.\n  build-planner-1.md has a Blocked: line for it.';
+  'added a question that follows it and Qory Apiary does not have it', () => {
+  const missing = 'Add an answer point for a new question that follows q1.\n  build-planner-1.md ' +
+    'has a Blocked: line for it.';
   const run = ({ report = true, points = [AGAIN_ANSWER] } = {}) => {
     const root = answerRun({ points });
-    if (report) writerReport(root, '- none', '- q1: reopened');
+    if (report) writerReport(root, '- q7: Add: Which hours does the reply list?; follows: q1');
     return root;
   };
-  // The writer reopened q1, and the pull shows it still answered: the push failed.
+  // The writer added q7, which follows q1, and the pull does not have q7: the push failed. The
+  // stored q5, which follows q1 too, changes nothing.
   const failedPush = pulledPoints(run());
   passes(failedPush.result);
   assert.deepEqual(failedPush.calls, ['artifact pull questions']);
   assert.deepEqual(failedPush.timeouts, [5000]);
   exactly(pulledPoints(run(), { timedOut: true }).result, missing);
-  // With no questions in the store, Qory Apiary has no answer of q1 to keep: the point is
-  // still needed.
-  exactly(pulledPoints(run(), { empty: true }).result, missing);
-  // Qory Apiary has q1 open again: the answer point is still needed.
+  // A store with no questions does not have q7: the push failed.
+  passes(pulledPoints(run(), { empty: true }).result);
+  // Qory Apiary has q7: the answer point is still needed.
   exactly(pulledPoints(run(), { stored: true }).result, missing);
-  // The writer reopened nothing: the session skipped it. No pull runs.
+  // The writer added nothing, or a question that follows another one: the session skipped it.
+  // No pull runs.
   const skipped = pulledPoints(run({ report: false }));
   exactly(skipped.result, missing);
   assert.deepEqual(skipped.calls, []);
-  const withdrawn = run({ report: false });
-  writerReport(withdrawn, '- none', '- q1: withdrawn');
-  exactly(pulledPoints(withdrawn).result, missing);
+  const other = run({ report: false });
+  writerReport(other, '- q7: Add: Which hours does the reply list?; follows: q3');
+  exactly(pulledPoints(other).result, missing);
   // A run_again point that names no failed push, a pull that fails, and a check outside a run
   // pass nothing.
   exactly(pulledPoints(run({ points: PLAN_AGAIN })).result, missing);
@@ -10266,8 +10642,7 @@ test('blocked answer: a run_again point of a failed push passes only when the wr
   const outside = pulledPoints(run(), { walled: false });
   exactly(outside.result, missing);
   assert.deepEqual(outside.calls, []);
-  assert.ok(BLOCKED_SKILL.split(' ## A blocked answer ')[1].includes('write in its place one ' +
-    '`run_again` point: "The question about "<answer>" was not sent again."'));
+  assert.ok(!BLOCKED_SKILL.includes('was not sent again'));
 });
 
 // rolesHome returns a harness home whose roles.json has rows, each { role, agent, ... } with
@@ -11040,17 +11415,18 @@ test('questions: a question with a decision keeps its question and options in ev
   passes(questionsAfter((byId) => { byId('q4').options[1].explanation = 'Another explanation.'; }));
 });
 
-test('questions: a question that stays answered or decided keeps its context, and a reopen adds to it', () => {
+test('questions: a question that stays answered or decided keeps its context, and none is reopened', () => {
   fails(questionsAfter((byId) => { byId('q6').context = 'More context.'; }),
     /^Keep the context of q6 as questions version 1 has it\. A question that stays decided keeps its context, and q6 stays decided\.$/);
   fails(questionsAfter((byId) => { byId('q1').context = 'More context.'; }),
     /^Keep the context of q1 as questions version 1 has it\. A question that stays answered keeps its context, and q1 stays answered\.$/);
   // Withdrawn, a decided question may change its context.
   passes(questionsAfter((byId) => { Object.assign(byId('q6'), { state: 'withdrawn', context: 'Settled by a note.' }); }));
-  // A member answered the decided q6 in version 2, and this run reopens it with context added.
+  // A member answered the decided q6 in version 2. A reopen, in the old form, is refused: what a
+  // person answered is never asked again (1220.1).
   const answer = { option: "In the reply's text", by: { name: 'Sam Example' }, at: '2026-10-18T11:00:00Z' };
   const stored = (byId) => Object.assign(byId('q6'), { state: 'answered', answer });
-  passes(questionsAfter((byId) => {
+  const reopened = questionsAfter((byId) => {
     const q6 = byId('q6');
     delete q6.answer;
     Object.assign(q6, {
@@ -11058,7 +11434,12 @@ test('questions: a question that stays answered or decided keeps its context, an
       history: [{ ...answer, reopened: { run: 4, at: '2026-10-19T09:00:00Z' } }],
       context: 'A note of 2026-10-19 asks for one shared setting.',
     });
-  }, stored));
+  }, stored);
+  fails(reopened, /^Keep q6 answered, with its answer, as questions version 2 has it\. A question that a person answered is never asked again: ask a new question that follows it\.$/);
+  fails(reopened, /^Keep the history of q6 as questions version 2 has it\. The history of q6 changed\.$/);
+  // A changed answer is refused too.
+  fails(questionsAfter((byId) => { byId('q6').answer = { ...answer, option: 'In a file' }; }, stored),
+    /^Keep the answer of q6 as questions version 2 has it: only a member answers\./);
   fails(questionsAfter((byId) => { byId('q6').context = 'More context.'; }, stored),
     /^Keep the context of q6 as questions version 2 has it\. A question that stays answered/);
 });
@@ -11097,7 +11478,7 @@ test('questions: the newest questions keep their order, and none is removed', ()
     'questions that exist.\n  q8 stands before q6, which questions version 1 has.');
 });
 
-test('questions: no answer is added or changed, and a reopen moves the answer to history', () => {
+test('questions: no answer is added or changed, and a reopen is refused', () => {
   const answer = { option: 'The reply', by: { name: 'Sam Example' }, at: '2026-10-19T08:00:00Z' };
   exactly(questionsAfter((byId) => { byId('q4').answer = { ...answer, option: byId('q4').options[0].title }; }),
     'Remove the answer from q4: only a member answers.\n  questions version 1 has no answer of q4.');
@@ -11107,9 +11488,13 @@ test('questions: no answer is added or changed, and a reopen moves the answer to
   exactly(questionsAfter((byId, data) => { data.questions.push(q7({ answer })); }),
     'Remove the answer from the new q7: only a member answers.\n  q7 has an answer.');
   exactly(questionsAfter((byId) => { byId('q3').history = []; }),
-    'Keep the history of q3 as questions version 1 has it: only a reopen adds to it.\n  The ' +
-    'history of q3 changed.');
-  // This run reopens q1: its answer moves, unchanged, to the end of its history.
+    'Keep the history of q3 as questions version 1 has it.\n  The history of q3 changed.');
+  // A reopen moved the answer of q1, unchanged, to the end of its history. It is refused: what
+  // a person answered is never asked again (1220.1), so the answer and the history stay.
+  const refused = 'Keep q1 answered, with its answer, as questions version 1 has it.\n  A ' +
+    'question that a person answered is never asked again: ask a new question that follows it.';
+  const history = 'Keep the history of q1 as questions version 1 has it.\n  The history of q1 ' +
+    'changed.';
   const reopen = (change) => questionsAfter((byId) => {
     const q1 = byId('q1');
     const entry = { ...q1.answer, reopened: { run: 4, at: '2026-10-19T09:00:00Z' } };
@@ -11117,28 +11502,9 @@ test('questions: no answer is added or changed, and a reopen moves the answer to
     Object.assign(q1, { state: 'open', history: [entry] });
     if (change) change(q1, entry);
   });
-  passes(reopen());
-  const moved = 'Put the answer of q1, unchanged, at the end of its history, with reopened.\n  ' +
-    'questions version 1 has an answer of q1, and q1 has neither it nor that history entry.';
-  exactly(reopen((q1) => { delete q1.history; }), moved);
-  exactly(reopen((q1, entry) => { entry.option = 'Another'; }), moved);
-  exactly(reopen((q1, entry) => { delete entry.reopened; }), moved);
-  // A reopen keeps the earlier entries of history: q3, answered again in version 2, keeps its
-  // first entry.
-  const again = (byId) => {
-    Object.assign(byId('q3'), { state: 'answered', answer: { ...answer, option: null } });
-  };
-  const reopenQ3 = (change) => questionsAfter((byId) => {
-    const q3 = byId('q3');
-    const entry = { ...q3.answer, reopened: { run: 4, at: '2026-10-19T09:00:00Z' } };
-    delete q3.answer;
-    Object.assign(q3, { state: 'open', history: [...q3.history, entry] });
-    if (change) change(q3);
-  }, again);
-  passes(reopenQ3());
-  exactly(reopenQ3((q3) => { q3.history[0] = { ...q3.history[0], note: 'From 2026-10-15.' }; }),
-    'Put the answer of q3, unchanged, at the end of its history, with reopened.\n  questions ' +
-    'version 2 has an answer of q3, and q3 has neither it nor that history entry.');
+  exactly(reopen(), `${refused}\n${history}`);
+  // The answer removed with no entry in history is refused too.
+  exactly(reopen((q1) => { delete q1.history; }), refused);
 });
 
 test('questions: one recommended option at most, listed first, in new or changed options', () => {
@@ -11174,11 +11540,11 @@ function checkQuestions(root, data, show) {
   return { ...result, started };
 }
 
-test('questions: in a run, a new question and a reopen have the run\'s number', () => {
+test('questions: in a run, a new question has the run\'s number, and a reopen is refused', () => {
   const root = fixture();
   const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
   const run = (number) => ({ run: { id: 'run_a', number } });
-  // With no new question and no reopen, the check reads no work item.
+  // With no new question, the check reads no work item.
   const same = checkQuestions(root, data, run(5));
   passes(same);
   assert.deepEqual(same.started, []);
@@ -11191,15 +11557,18 @@ test('questions: in a run, a new question and a reopen have the run\'s number', 
     q7({ state: 'decided', decision: DECISION })] }, run(5)),
   'Set asked.run of the new q7 to the run\'s number, 5.\n  The asked.run of q7 is 4.\n' +
     'Set decision.run of the new q7 to the run\'s number, 5.\n  The decision.run of q7 is 4.');
-  // This run reopens q1 with reopened.run 4.
+  // A reopen of q1 is refused whatever its reopened.run, and the check reads no run number
+  // for it.
   const reopened = JSON.parse(JSON.stringify(data));
   const q1 = reopened.questions[0];
   q1.history = [{ ...q1.answer, reopened: { run: 4, at: '2026-10-19T09:00:00Z' } }];
   delete q1.answer;
   q1.state = 'open';
-  passes(checkQuestions(root, reopened, run(4)));
-  exactly(checkQuestions(root, reopened, run(5)),
-    'Set reopened.run in the history of q1 to the run\'s number, 5.\n  It is 4.');
+  for (const number of [4, 5]) {
+    const refused = checkQuestions(root, reopened, run(number));
+    fails(refused, /^Keep q1 answered, with its answer, as questions version 1 has it\./);
+    assert.deepEqual(refused.started, []);
+  }
   // No work item, no number or a number of 0, and a check outside a run: no check of the number.
   for (const show of [null, { run: { id: 'run_a' } }, run(0), undefined]) {
     passes(checkQuestions(root, { questions: [...data.questions, q7()] }, show));

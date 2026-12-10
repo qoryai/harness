@@ -1760,11 +1760,13 @@ test('a person\'s word: the planner gets the newest questions and follows each a
     'path of the newest `questions.json`. Each member\'s answer in it is a person\'s word, as ' +
     'the acceptance criteria are: the plan follows it.'), planner);
   assert.ok(flat(section(agent('build-planner'), 'Stop conditions')).includes('If the plan ' +
-    'cannot follow a member\'s answer, report `Blocked: needs a change to the answer of ' +
-    '<question id>: <the change>`, with the id of the question, such as `q4`. `<the change>` ' +
-    'is the fact that stops the work, such as "the export service writes JSON only".'));
+    'cannot follow a member\'s answer as given, meet its intent another way, and list the ' +
+    'change under "Changed:". Only when no way exists, report `Blocked: needs a change to the ' +
+    'answer of <question id>: <what blocks it>`, with the id of the question, such as `q4`. ' +
+    '`<what blocks it>` is the fact that stops the work, such as "the export service writes ' +
+    'JSON only".'));
   assert.match(section(agent('build-planner'), 'Expected output'),
-    /\nBlocked: needs a change to the answer of <question id>: <the change>\n/);
+    /\nBlocked: needs a change to the answer of <question id>: <what blocks it>\n/);
   assert.ok(planner.includes('in one of these eight forms'));
   const review = flat(section(skill('checking-build-plans'), 'Review of a build plan'));
   assert.ok(review.includes('each member\'s answer in the newest `questions`'), review);
@@ -1779,8 +1781,8 @@ test('a person\'s word: the planner gets the newest questions and follows each a
     'no version yet: go on.'));
 });
 
-test('blocked answer: a Blocked: line of build-planner on an answer reopens its question, with ' +
-  'an answer point', () => {
+test('blocked answer: a Blocked: line of build-planner on an answer asks one new question ' +
+  'that follows it, with an answer point', () => {
   const w = work();
   const call = session(w);
   begin(w, call);
@@ -1803,23 +1805,25 @@ test('blocked answer: a Blocked: line of build-planner on an answer reopens its 
   assert.equal(call('report', 'build-planner', blocked).status, 0);
   const points = path.join(w.artifacts, 'points.json');
   const file = path.join(w.artifacts, 'questions.json');
-  // A run_again point alone fails: the run asks the question again.
+  // A run_again point alone fails: the run asks a new question.
   fs.writeFileSync(points, JSON.stringify([{ text: 'The run could not plan the build.',
     action: 'run_again' }]));
   const refused = call('check', 'points', points);
   assert.equal(refused.status, 1, refused.out);
-  assert.equal(refused.lines[0], 'Add an answer point for q1.');
-  // The reopen of q1, with the paragraphs of "A blocked answer", and the answer point pass.
-  const { answer: moved, ...rest } = stored;
-  fs.writeFileSync(file, JSON.stringify({ questions: [{ ...rest, state: 'open',
-    history: [{ ...moved, reopened: { run: 1, at: T } }],
-    context: `${stored.context}\n\n**Asked again:** The build cannot follow the earlier ` +
-      `answer: ${cause}.\n\n**Earlier answer:** CSV.\n\n**Checked:** src/export.ts writes ` +
-      'JSON only.' }] }));
+  assert.equal(refused.lines[0], 'Add an answer point for a new question that follows q1.');
+  // q1 stays answered. A new q2 that follows it, with the paragraphs of "A blocked answer",
+  // and the answer point on q2 pass.
+  fs.writeFileSync(file, JSON.stringify({ questions: [stored, { id: 'q2',
+    question: 'Which file does the export write, now that the shop writes JSON only?',
+    about: { work_item: true },
+    context: `**Why:** The export cannot write CSV: ${cause}.\n\n**Checked:** src/export.ts ` +
+      'writes JSON only.',
+    options: [{ title: 'JSON', explanation: 'Programs read it.' }],
+    state: 'open', asked: { run: 1, at: T }, follows: ['q1'] }] }));
   const asked = call('check', 'questions', file);
   assert.equal(asked.status, 0, asked.out);
   fs.writeFileSync(points, JSON.stringify([{ text: `The build cannot follow the answer "CSV": ` +
-    `${cause}.`, action: 'answer', question: 'q1' }]));
+    `${cause}.`, action: 'answer', question: 'q2' }]));
   const answered = call('check', 'points', points);
   assert.equal(answered.status, 0, answered.out);
 });

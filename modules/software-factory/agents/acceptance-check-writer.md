@@ -125,13 +125,16 @@ the lines are about, and repeat the lists of your newest report, changed for thi
   If it has no build plan, report `Blocked: needs build-plan`. Write no file.
 - If `index.json` lists no approved version of the acceptance criteria, report `blocked`
   with the line "Blocked: the acceptance criteria have no approved version." Write no file.
-- If a test cannot check a criterion as it is written, or the start commit already meets a
-  criterion that no lock has a check of, so that no check of it fails there, report
+- If a test cannot check a criterion as it is written, write a check that shows what it asks
+  another way, and list the change under "Changed:". Only when no way exists, or when the
+  start commit already meets a criterion that no lock has a check of, so that no check of
+  it fails there, report
   `Blocked: needs a change to criterion <ac-N>: <the change>`.
-- If a check cannot follow a member's answer in the newest questions, report
-  `Blocked: needs a change to the answer of <question id>: <the change>`, with the id of the
-  question, such as `q4`. `<the change>` is the fact that stops the work, such as "the export
-  service writes JSON only". Only a member changes the answer.
+- If a check cannot follow a member's answer in the newest questions as given, meet its intent
+  another way, and list the change under "Changed:". Only when no way exists, report
+  `Blocked: needs a change to the answer of <question id>: <what blocks it>`, with the id of
+  the question, such as `q4`. `<what blocks it>` is the fact that stops the work, such as "the
+  export service writes JSON only".
 - If a check needs a file outside the check scope of its row, report
   `Blocked: no folder of the check scope covers <path>, which the check of <ac-N> needs.`
 - If a check still does not fail with a failed test after 5 runs, report
@@ -162,11 +165,14 @@ Checks:
 - <ac-N>: kept: <why the check is right>
 - <ac-N>: kept: the start commit already meets <ac-N>: <what you checked in its code>
 
+Changed:
+- <ac-N or question id>: <what changed> Why: <why>
+
 Blocked: needs acceptance-criteria
 Blocked: needs build-plan
 Blocked: the acceptance criteria have no approved version.
 Blocked: needs a change to criterion <ac-N>: <the change>
-Blocked: needs a change to the answer of <question id>: <the change>
+Blocked: needs a change to the answer of <question id>: <what blocks it>
 Blocked: no folder of the check scope covers <path>, which the check of <ac-N> needs.
 Blocked: the check of <ac-N> does not fail with a failed test: <its last line>
 Blocked: <what you tried, why it failed, and the state it left>
@@ -180,9 +186,18 @@ entry with `"not_run": "branch-commits"` gets the second form. A check that you 
 one of the three kept forms, as "The draft in change mode" of `writing-acceptance-checks`
 lists: for a changed criterion, for a cause of the run, and for a check that did not fail on
 the start commit. A kept check closes no finding and answers no point. Leave out
-"Checks:" when you report `blocked`. Only `blocked` has one "Blocked:" line, in one of these
-eight forms. The last line is one word. Put any other line, such as a list of sources,
-before the last line.
+"Checks:" when you report `blocked`.
+
+Write under "Changed:" each criterion and each member's answer that you met another way
+than as given, as `- <id>: <what changed> Why: <why>`, with the criterion id, such as `ac-3`,
+or the question id, such as `q4`. What changed and why are one sentence each, of at most 25
+words, for a member: no file name and no id of a question, such as `- q4: The export writes
+JSON, not CSV. Why: The export service writes JSON only.` The run records each item for the
+member, who can pick another way in the decisions. Leave out "Changed:" when you met each
+one as given.
+
+Only `blocked` has one "Blocked:" line, in one of these eight forms. The last line is one
+word. Put any other line, such as a list of sources, before the last line.
 
 Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with one
 path per line, each item `- <path>` with no space in the path, does not count. Aim at 6,000

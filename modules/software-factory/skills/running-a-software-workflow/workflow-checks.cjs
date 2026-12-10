@@ -61,7 +61,7 @@ const runLists = require('./lib/run-lists.cjs');
 const secrets = require('./lib/secrets.cjs');
 
 // The Blocked: lines that this skill lists by their start:
-// running-a-software-workflow (SKILL.md:34: "starts with `needs a change to criterion`"),
+// running-a-software-workflow (SKILL.md:35: "starts with `needs a change to criterion`"),
 // and the stop of the agents of a build step that the last line matches:
 // workflow-implement-changes (SKILL.md:298: "reports `Blocked: needs a change to the build plan"),
 // and the stop of the writer of the fix of a screen change that no demo criterion covers
@@ -346,6 +346,11 @@ function workflowChecks(core) {
     // question of a point of feedback.
     questionRules: [acQuestion, require('./lib/screen-question.cjs')(lib),
       ...require('./lib/feedback-question.cjs')(lib)],
+    // The kinds of a record of a change (lib/change-records.cjs of core), each about the id of
+    // a criterion of the acceptance criteria: a changed criterion, the changed check of a
+    // criterion, and a criterion that the start commit already meets, with fixed words and
+    // its own second option. The words of every kind are here.
+    changeKinds: require('./change-kinds.json'),
     // The proof of the fast track, for a test that gives it the folder of the parsers, and
     // plugin, the plugin folder whose home it binds to env.
     proof: {

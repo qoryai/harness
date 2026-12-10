@@ -103,7 +103,6 @@ Decisions:
 
 What only a person can settle:
 - Add <new question id>: <what to ask, with its source>
-- Reopen <question id>: <what contradicts its answer, with its source>
 
 Decided:
 - <new question id>: <the point>; options: <2 to 4, each with what it does>;

@@ -2263,7 +2263,7 @@ test('a criterion line fails its report in the step small-change, with the line 
 const ANSWER_LINE = 'What you read:\n- proposal.md\n\nBlocked: needs a change to the answer of ' +
   'q2: the shop opens each order in the same tab.\nblocked\n';
 
-test('an answer line in the step small-change ends the step failed and asks again', () => {
+test('an answer line in the step small-change ends the step failed and asks anew', () => {
   contains(section(WORKFLOW, 'The step'), 'One whose `Blocked:` line starts with `Blocked: ' +
     'needs a change to the answer of` ends the run as "A blocked answer" of ' +
     '`running-a-software-workflow` lists: its step 1 is `step end <step> failed --report ' +

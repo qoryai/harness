@@ -1,0 +1,24 @@
+[
+  {
+    "kind": "criterion",
+    "type": "acceptance-criteria",
+    "opens": true,
+    "question": "What changed for <ID>, \"<words>\"?"
+  },
+  {
+    "kind": "check",
+    "type": "acceptance-criteria",
+    "question": "What changed in the check of <ID>, \"<words>\"?"
+  },
+  {
+    "kind": "already_met",
+    "type": "acceptance-criteria",
+    "question": "Was <ID>, \"<words>\", already met?",
+    "change": "<ID>, \"<words>\", was already met.",
+    "why": "The product already does this.",
+    "second": {
+      "title": "It isn't met yet",
+      "explanation": "Write in the note what is missing."
+    }
+  }
+]

@@ -1,6 +1,6 @@
 ---
 name: running-a-software-workflow
-description: Load in the main session of a small or high-level workflow of the software factory, after running-a-workflow, and never in an agent. Contains the further repositories, the stops on the spec and its criteria, a criterion that Build cannot meet, an answer that Build cannot follow, a screen change with no demo, Change mode, the files that each check takes, the plain words of each type, and the steps of the build ledger.
+description: Load in the main session of a small or high-level workflow of the software factory, after running-a-workflow, and never in an agent. Contains the further repositories, the stops on the spec and its criteria, a criterion that Build cannot meet, a change that an agent of Build made, an answer that Build cannot follow, a screen change with no demo, Change mode, the files that each check takes, the plain words of each type, and the steps of the build ledger.
 ---
 
 # Running a software workflow
@@ -8,8 +8,9 @@ description: Load in the main session of a small or high-level workflow of the s
 This skill adds to `running-a-workflow` the parts of a run that use the words of software.
 Each section names the section of `running-a-workflow` that it adds to.
 
-Give the line "Working folder: read" at each start of `questions-writer`, whatever its
-reason: the checkout is the target also of a run whose input file has no `target`.
+Give the line "Working folder: read" at each start of `questions-writer`,
+`questions-reviewer` and `reply-writer`, whatever its reason: the checkout is the target also
+of a run whose input file has no `target`.
 
 ## Further repositories
 
@@ -310,8 +311,8 @@ as a member approved it.
    acceptance criteria, without its full stop, as "Stops on the spec" reads it.
 3. Write one `answer` point for each criterion, on its question: "AC-3, "<first
    sentence>", cannot be met as approved: <the cause>." When the push of the questions
-   fails, write in its place one `run_again` point: "The question about AC-3, "<first
-   sentence>", was not sent." Then end as "Points" lists, with `escalate`.
+   fails, the point is `run_again`, as "Points" lists. Then end as "Points" lists, with
+   `escalate`.
 
 `check points` exits with 1 for a blocked criterion with no `answer` point on such a
 question, and the end check stops a session that ends with such a line and no
@@ -320,49 +321,92 @@ criterion ends the line. The check takes the `run_again` point only when the wri
 report lists the question under "Added:", and a pull of the questions in the run shows no
 open question about the criterion.
 
+## A change an agent made
+
+In a Build workflow, the agent of `planner`, `check-writer`, `developer` or `debugger` meets a
+criterion or a member's answer another way when it cannot meet it as given, and lists each
+such change in its report under "Changed:", as `- <id>: <what changed> Why: <why>`, where
+`<id>` is a criterion id, such as `ac-3`, or a question id, such as `q4`. The run records
+each change, so that the member sees it in the work item's decisions:
+
+1. Before `step end` of the step that ran the agent, start `questions-writer` as "Questions
+   and replies" of `running-a-workflow` lists, with the line "Working folder: read", the
+   newest list "Decided" and one more item for each change of the agent's reports in this
+   session that the newest questions have no record of, in this form, which the questions
+   writer reads as the record of a change:
+
+   ```text
+   Record: <what changed>
+   Why: <why>
+   Changed: <kind>
+   About: <about>
+   Question: <question>
+   Follows: <question id>
+   Second: <title>
+   Second why: <explanation>
+   ```
+
+   The words of each kind are data: `change-kinds.json` in the folder of this skill has each
+   kind of a criterion, and `change-records.json` in the folder of `running-a-workflow` has
+   the kind of an answer and the second option of a kind that has none of its own.
+   `<question>` is the `question` of the kind, with `<ID>` the criterion id in upper case and
+   `<words>` the first sentence of the criterion in the newest acceptance criteria, without
+   its full stop, as "Stops on the spec" reads it, or, for an answer, the answer. `<title>`
+   and `<explanation>` are the `second` of the kind, else the `undo` of
+   `change-records.json`.
+   - A criterion that the planner, the developer or the debugger met another way: `<kind>`
+     is `criterion`.
+   - A criterion whose check the check writer wrote another way: `<kind>` is `check`.
+   - A criterion listed as `- <ac-N>: Already met.`: `<kind>` is `already_met`, and "Record:"
+     and "Why:" are the `change` and the `why` of the kind, as they are.
+   - For each kind of a criterion: `<about>` is `{"type": "acceptance-criteria", "name":
+     "main", "item": "<ac-N>"}`, and the line "Follows:" is left out.
+   - For an answer: `<kind>` is `answer`, `<about>` is the `about` of the question in the
+     newest `questions`, and `<question id>` is its id. `<answer>` is the `option` of the
+     answer; with no `option`, the first sentence of its `note` without its full stop: with
+     more than 20 words, its first 20 words and "...".
+2. Take the time and push the questions as "Questions and replies" lists, then run `step
+   end`. With a finding of `check questions` on a record, start the agent again with the
+   finding quoted, and tell it to change nothing but its list "Changed:".
+
+`check questions` refuses a record of a change whose form breaks its kind. The end check
+stops a session whose agents list a change in any report that no record in the questions
+covers: one whose `follows` lists the question, or whose `about.item` is the criterion. A
+withdrawn record covers nothing, and one whose second option a member picked covers only a
+change listed before that answer. With such a finding, record the change as step 1 lists,
+then run `end` again: the finding gives no point.
+
 ## A blocked answer
 
 In a Build workflow, a "Blocked:" line of the agent of `planner`, `check-writer`,
 `developer` or `debugger` that starts with `needs a change to the answer of <question id>`
-ends the run as this section lists, in place of "Stops on the spec": the agent cannot do its
-work and follow a member's answer to that question. Only a member changes an answer, so the
-run asks the question again.
+ends the run as this section lists, in place of "Stops on the spec": the agent cannot follow
+a member's answer to that question, nor meet its intent another way. The run never asks the
+question again: one new question says what blocks the answer.
 
 1. Run `step end <id> failed` for the step that ran the agent, as your workflow lists.
 2. Read the question of each such line in the newest `questions`. When it has none with that
    id that is `answered`, or `open` with an entry in `history`, end as "Failures" lists.
 3. Start `questions-writer` as "Points" of `running-a-workflow` lists, with the line
-   "Working folder: read" and, under "What only a person can settle", one item
-   `Reopen <question id>: <the cause>` for each such question whose `state` is `answered`.
-   The item quotes the "Blocked:" line and what the agent checked: the files, the command and
-   its result. Write in the item the three paragraphs, filled in, and the rule on 120 words
-   that follows them: the writer reopens the question and adds the paragraphs to the end of
-   its `context`:
-   - `**Asked again:** The build cannot follow the earlier answer: <the cause>.`
-   - `**Earlier answer:** <the whole answer>`
-   - `**Checked:** <the files, the command and its result>.`, one sentence of at most 25
-     words.
+   "Working folder: read" and one "Add:" item for each such question that no open question
+   in the newest `questions` follows. The item quotes the "Blocked:" line and what the agent
+   checked: the files, the command and its result. The writer adds a question whose
+   `follows` lists the answered question, and whose `context` has a paragraph that starts
+   with `**Why:**`, with what blocks the answer, and one that starts with `**Checked:**`,
+   with what the agent checked. The question asks what to do now, never whether the member
+   still wants the answer.
+4. Write one `answer` point for each such question, on the question that the writer lists
+   under "Added:" for it, or on the open question that follows it: "The build cannot follow
+   the answer "<answer>": <the cause>." `<answer>` is as step 1 of "A change an agent made"
+   lists it, and `<the cause>` is what the "Blocked:" line states after the colon that
+   follows the id, without its full stop. Then end as "Points" lists, with `escalate`.
 
-   `<the cause>` is what the "Blocked:" line states after the colon that follows the id,
-   without its full stop. `<the whole answer>` is the `option` of the answer and a full
-   stop, then its `note`, whole; with no `option`, the `note` alone. When the context then
-   has more than 120 words, the writer removes the three paragraphs of each earlier reopen,
-   oldest first, until it has 120 words or fewer, or none is left. A question that is `open`
-   already gets no item.
-4. Write one `answer` point for each such question: "The build cannot follow the answer
-   "<answer>": <the cause>." Its `question` is the id that the writer lists as `reopened`
-   under "Withdrawn or reopened:", or the id of a question that was `open` already. When the
-   push of the questions fails, write in its place one `run_again` point: "The question
-   about "<answer>" was not sent again." `<answer>` is the `option` of the answer, or of
-   the last entry of `history` for an `open` question; with no `option`, the first sentence
-   of its `note` without its full stop: with more than 20 words, its first 20 words and
-   "...". Then end as "Points" lists, with `escalate`.
-
-`check points` exits with 1 for a blocked answer with no `answer` point on its question,
-and the end check stops a session that ends with such a line and no `points.json`. Only the
-newest report of each agent counts. The check takes the `run_again` point only when the
-writer's newest report lists the question as `reopened`, and a pull of the questions in the
-run shows it still `answered`.
+`check points` exits with 1 for a blocked answer with no `answer` point on an open question
+that follows its question, and the end check stops a session that ends with such a line and
+no `points.json`. Only the newest report of each agent counts. When the push of the
+questions fails, the point is `run_again`, as "Points" lists, and the check takes it only
+when the writer's newest report lists such a question under "Added:", and a pull of the
+questions in the run does not have it.
 
 ## A screen change with no demo
 

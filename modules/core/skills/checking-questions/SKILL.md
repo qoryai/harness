@@ -29,7 +29,7 @@ A reviewer reads the input file, the newest version of each artifact and any dra
 questions rest on, at the top of the artifact folder, so that it can check that nothing
 there settles a question. An answer's words are in its `option` and its
 `note`, and `history` has the earlier answers.
-Search for the words of each new or reopened question, and read what the search finds: the
+Search for the words of each new question, and read what the search finds: the
 working folder when the input file has `target` or you got the line "Working folder: read",
 and the folder of each line "Also search: <folder>" that you got, also when the input file
 has no `target`, such as the copied folder of a destination. Make no full map of a folder.
@@ -57,9 +57,9 @@ of their questions is still there, in their order and before each new question, 
 question that exists became `decided` or had its `decision` added, changed or removed, that
 a question with a `decision` kept its `question` and `options`, and that a question that
 stayed answered or decided kept its `context`. It checks that no `answer` was added or
-changed, and that `history` changed only by a reopen, which moves the `answer`, unchanged,
-to the end of `history` with `reopened`. In a run, it checks that a new question's
-`asked.run` and `decision.run`, and the `reopened.run` of a reopen, are the run's number. It
+changed, that a question that a person answered stayed answered, and that no `history`
+changed: it refuses a reopen. In a run, it checks that a new question's `asked.run` and
+`decision.run` are the run's number. It
 checks that each question has at most 4 options, and that of new or changed options at most
 one has `recommended`, listed first. It checks that a new or changed `question` is one
 sentence of 1 to 500 characters with no Markdown. A `question` that the newest questions
@@ -79,17 +79,19 @@ characters of each text and the links of each `context`. Judge the rest of the c
 
 - Each `about` is set to what the question is about: the output and its entry when the
   question concerns one, else the work item.
-- Each new open or reopened question is one only a person can answer: nothing in the input
+- Each new open question is one only a person can answer: nothing in the input
   file, the newest artifacts, the target's files or a public page that a draft cites settles
   it, and by the rule "Decide or ask" of `writing-questions`, a person must answer it.
-- Each new open or reopened question is one that a person must answer before the work can go
+- Each new open question is one that a person must answer before the work can go
   on, and it clarifies what the ticket asks, or what a review comment raises.
-- When the artifact folder has the draft that the questions rest on, each new open or
-  reopened question asks where that draft has a gap, or asks a person to confirm a choice in
-  it. An option marked `recommended: true`, or a decided question's `decision.option`, is
+- When the artifact folder has the draft that the questions rest on, each new open question
+  asks where that draft has a gap, or asks a person to confirm a choice in it. An option
+  marked `recommended: true`, or a decided question's `decision.option`, is
   the one that the draft follows.
-- No question asks again what an answer settles, unless what you read contradicts the
-  answer. A comment older than the answer does not contradict it.
+- No question asks again what an answer settles. When an answer cannot be followed as
+  given, the run meets its intent another way and records the change, or one new question,
+  whose `follows` lists the answered question, says what blocks the answer, as
+  `writing-questions` lists. No question asks whether the person still wants the answer.
 - No new open question asks a person for a choice that an answer gave back to the run. The
   run decides that choice inside the answer's limits, in a new decided question whose
   `follows` lists the answered question, as the rule "Decide or ask" lists.
@@ -108,7 +110,7 @@ characters of each text and the links of each `context`. Judge the rest of the c
   a person must answer it. A point that the rule lets the run decide is a decided question,
   not an open one.
 - Each `context` contains only what the person needs to answer that question.
-- Each new open or reopened question follows the rule for every ask, word for word: "If
+- Each new open question follows the rule for every ask, word for word: "If
   agent asks anything from a human, it 1. should be actionable 2. should have context, 3.
   should be easy to understand 4. should be top-down." Each of these is a finding:
   1. Not actionable: the person cannot answer with what is in front of them, because the
@@ -134,11 +136,11 @@ characters of each text and the links of each `context`. Judge the rest of the c
     limit of an answer that gave the choice back.
 
   A decision inside the limits of an answer that gave the choice back is no finding when
-  its `follows` lists the answered question and its reason cites the answer.
+  its `follows` lists the answered question and its reason cites the answer. Nor is a record
+  of a change that meets an answer another way, as "Record a change" of `writing-questions`
+  lists: its `follows` lists the answered question, and it does not ask the answer again.
 - A question, open or decided, on a part that comes with the asked part, as the rule
   "Decide or ask" lists, is a finding, and so is an option that leaves such a part behind.
-- The only changes add a question, withdraw an open or decided question, or reopen an
-  answered question.
-- An `at` of a new or reopened question is `pending` in a draft until the run has its time,
-  and a reviewer accepts that. A push never contains `pending`.
-- A reopened question's `context` contains what contradicts the answer, with its source.
+- The only changes add a question, or withdraw an open or decided question.
+- An `at` of a new question is `pending` in a draft until the run has its time, and a
+  reviewer accepts that. A push never contains `pending`.

@@ -8,7 +8,7 @@ Paths are relative to `modules/software-factory/`.
 ## The member's answer to the limit of 7
 
 The explanation of option 2 contains "the build report records your answer and its date"
-(`skills/running-a-software-workflow/SKILL.md:83-84`, `:150-151`). No code writes the
+(`skills/running-a-software-workflow/SKILL.md:84-85`, `:151-152`). No code writes the
 answer into the build report: `lib/report-build.cjs` and `verbs/report-build.cjs` of
 `skills/running-a-software-workflow/` read no such note.
 
@@ -18,7 +18,7 @@ read the newest such answer as the limit (`skills/planning-builds/SKILL.md:118-1
 `skills/running-a-software-workflow/lib/member-allowance.cjs:1-3`).
 
 The session ends the ledger step `plan` as `failed`
-(`skills/running-a-software-workflow/SKILL.md:70`). The ledger schema has the escalation
+(`skills/running-a-software-workflow/SKILL.md:71`). The ledger schema has the escalation
 reason `plan-limit`, but no code writes it
 (`skills/running-a-software-workflow/schemas/build-ledger.schema.json:253`).
 
@@ -32,16 +32,22 @@ Each start of the build planner gets the path of the newest `questions.json`, in
 words, and a plan that does not follow one is a blocking finding
 (`skills/checking-build-plans/SKILL.md:23-30`).
 
-When the planner, the check writer, the developer or the debugger cannot follow an answer,
-it reports `Blocked: needs a change to the answer of <question id>: <the change>`, on the
-Standard track and on the Fast track. The run reopens that question, adds the reason and
-the earlier answer to its context, and ends with an `answer` point on it and `escalate`
-(`skills/running-a-software-workflow/SKILL.md:323-365`). The checks script refuses
-`points.json` without that point while the question is answered or reopened. It takes a
-`run_again` point in its place only when the questions writer's newest report lists the
-reopen and a fresh `qory artifact pull questions` shows the question still answered: the
-push of the questions failed. The end check stops a session that ends with the line and no
-`points.json` (`skills/running-a-software-workflow/lib/blocked-criterion.cjs:98-207`).
+When the planner, the check writer, the developer or the debugger cannot follow an answer as
+given, it meets its intent another way and lists the change under "Changed:". The run records
+each change as a decided question with its kind in `decision.changed` and a second option,
+which the member sees in the work item's decisions, before the step ends
+(`skills/running-a-software-workflow/SKILL.md`, "A change an agent made"). The end check stops
+a session whose agents list a change in any report that no record has. When no way meets the
+answer's intent, the agent reports `Blocked: needs a change to the answer of <question id>:
+<what blocks it>`, on the Standard track and on the Fast track. The run never asks the answered
+question again: it adds one new question whose `follows` lists it and whose context says what
+blocks the answer, and ends with an `answer` point on it and `escalate` ("A blocked answer"
+there). The checks script refuses `points.json` without that point while the answered question
+has no open question that follows it. It takes a `run_again` point in its place only when the
+questions writer's newest report lists such a question under "Added:" and a fresh `qory
+artifact pull questions` does not have it: the push of the questions failed. The end check
+stops a session that ends with the line and no `points.json`
+(`skills/running-a-software-workflow/lib/blocked-criterion.cjs`).
 
 The member's new answer reaches Build as feedback (`docs/process.md:97`). When no criterion
 changed since the acceptance lock, `plan-the-build` plans nothing

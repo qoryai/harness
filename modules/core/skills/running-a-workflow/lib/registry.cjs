@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const base = require('./base.cjs');
+const changeRecords = require('./change-records.cjs');
 const context = require('./context.cjs');
 const markdown = require('./markdown.cjs');
 const plugin = require('./plugin.cjs');
@@ -55,6 +56,14 @@ const reviewComments = require('../types/review-comments.cjs');
 //   same question in the newest questions, or undefined; check returns a list of findings,
 //   each text of two lines, the fix first, or an empty list. The check reads nothing of what
 //   a rule checks;
+// - changeKinds: the kinds of a record of a change that the outputs of the module have, each
+//   { kind, type, question }, which lib/change-records.cjs reads: kind, the decision.changed of
+//   a record, a to z, then at most 31 of a to z, 0 to 9 and _ (KIND_NAME), about an item of an
+//   output of type, and the form of its question, with <ID> and <words>. A kind may also have
+//   second, its own second option { title, explanation }, change and why, its fixed words, and
+//   other members that the checks of modules read, such as opens. A name of another form, or
+//   one that core or another skill has, stops the check. changeKindsOf of the library gives
+//   the checks every kind, so a kind that one module adds also counts in another;
 // - ledger: the rules of the ledger of steps, which verbs/ledger.cjs lists. One skill at most
 //   adds them;
 // - suite: the state of the result of the full suite, which findings round reads. One skill at
@@ -101,6 +110,9 @@ const LIBRARY = Object.freeze({
   // markdown.cjs exports another plain, which replaces plain of base.cjs above.
   plainText: base.plain,
   draftFile: require('./drafts.cjs').draftFile,
+  isChangeRecord: changeRecords.isRecord,
+  changeSecond: changeRecords.secondOf,
+  changeKindsOf,
   lockReader: require('../verbs/lock.cjs').lockReader,
   lockCache: require('./lock-cache.cjs'),
   readOpen: require('./findings.cjs').readOpen,
@@ -254,6 +266,22 @@ function skillsFolders(pluginFolder) {
   return folders.map((folder) => path.join(folder, 'skills'));
 }
 
+// changeKindsOf returns the kinds of a record of a change that the registry of pluginFolder
+// has, the kinds of core first, so that a check of a module also reads the kinds that another
+// module adds. A registry that loads without the module that asks gives none of own. With no
+// plugin folder, or a registry that cannot load, it returns the kinds of core and own, the
+// kinds of the module that asks.
+function changeKindsOf(pluginFolder, own = []) {
+  if (pluginFolder) {
+    try {
+      return [...changeRecords.DATA.kinds, ...loadRegistry(pluginFolder).changeKinds];
+    } catch {
+      // The kinds of core and own below.
+    }
+  }
+  return [...changeRecords.DATA.kinds, ...own];
+}
+
 // part returns what the file workflow-checks.cjs adds. A file that throws, that exports no
 // function, or whose function returns no object is a fault of the harness, not of the
 // input: the Error names the file, and the verbs report it as a crash.
@@ -296,9 +324,9 @@ function part(file) {
 function loadRegistry(pluginFolder, trusted = readTrusted()) {
   const registry = {
     types: [], stops: [], verbs: {}, records: [], lists: [], ids: [], items: [],
-    questionRules: [], points: [], ledger: null, suite: null, trees: [], end: null, inputs: null,
-    finding_kinds: null, phraseFiles: [], ends_without_verdict: [], unfinished: {},
-    loop_ends_with: {},
+    questionRules: [], changeKinds: [], points: [], ledger: null, suite: null, trees: [],
+    end: null, inputs: null, finding_kinds: null, phraseFiles: [], ends_without_verdict: [],
+    unfinished: {}, loop_ends_with: {},
   };
   const kinds = [];
   const seen = new Set();
@@ -332,6 +360,24 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
     if (Array.isArray(added.ids)) registry.ids.push(...added.ids);
     if (Array.isArray(added.items)) registry.items.push(...added.items);
     if (Array.isArray(added.questionRules)) registry.questionRules.push(...added.questionRules);
+    if (Array.isArray(added.changeKinds)) {
+      for (const one of added.changeKinds) {
+        const name = base.isObject(one) ? one.kind : undefined;
+        const skill = base.short(base.plainLine(path.basename(path.dirname(file))), 33);
+        const shown = typeof name === 'string' ? base.short(base.plainLine(name), 40) : 'none';
+        if (typeof name !== 'string' || !changeRecords.KIND_NAME.test(name)) {
+          throw new base.Missing(`Rename the kind ${shown} of a change in ${skill}.\nA kind is ` +
+            'a to z, then at most 31 of a to z, 0 to 9 and _.');
+        }
+        // A second kind of one name would never be used: kindOf takes the first.
+        if ([...changeRecords.DATA.kinds, ...registry.changeKinds].some((kind) =>
+          kind.kind === name)) {
+          throw new base.Missing(`Rename the kind ${shown} of a change in ${skill}.\nCore or ` +
+            'a skill already has a kind of that name.');
+        }
+        registry.changeKinds.push(one);
+      }
+    }
     if (Array.isArray(added.points)) registry.points.push(...added.points);
     if (Array.isArray(added.ends_without_verdict)) {
       registry.ends_without_verdict.push(...added.ends_without_verdict

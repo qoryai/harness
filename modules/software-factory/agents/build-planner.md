@@ -86,15 +86,17 @@ report, changed for this start.
 - If `index.json` lists no approved version of the acceptance criteria, report `blocked`
   with the line "Blocked: the acceptance criteria have no approved version." Write no
   file.
-- If a criterion cannot be built as it is written, report
+- If a criterion cannot be built as it is written, plan a way that does what it asks, and
+  list the change under "Changed:". Only when no way exists, report
   `Blocked: needs a change to criterion <ac-N>: <the change>`. If the plan needs a criterion
   that does not exist, report `Blocked: needs a new criterion: <the change>`. If it needs a
   change to the spec, report `Blocked: needs a change to the spec: <the change>`. Write no
   file.
-- If the plan cannot follow a member's answer, report
-  `Blocked: needs a change to the answer of <question id>: <the change>`, with the id of the
-  question, such as `q4`. `<the change>` is the fact that stops the work, such as "the export
-  service writes JSON only". Write no file. Only a member changes the answer.
+- If the plan cannot follow a member's answer as given, meet its intent another way, and list
+  the change under "Changed:". Only when no way exists, report
+  `Blocked: needs a change to the answer of <question id>: <what blocks it>`, with the id of
+  the question, such as `q4`. `<what blocks it>` is the fact that stops the work, such as "the
+  export service writes JSON only". Write no file.
 - If a deliverable changes a file that members see on a screen, such as a page, and no
   criterion that is not removed has a check that starts with `Demo: `, report
   `Blocked: needs a demo criterion for a screen change: <path>`, with the path of that file.
@@ -121,16 +123,27 @@ Files:
 Over the limit:
 - <d-N>: <the Change cell>; criteria: <the Criteria cell>
 
+Changed:
+- <ac-N or question id>: <what changed> Why: <why>
+
 Blocked: needs acceptance-criteria
 Blocked: the acceptance criteria have no approved version.
 Blocked: needs a change to criterion <ac-N>: <the change>
 Blocked: needs a new criterion: <the change>
 Blocked: needs a change to the spec: <the change>
-Blocked: needs a change to the answer of <question id>: <the change>
+Blocked: needs a change to the answer of <question id>: <what blocks it>
 Blocked: needs a demo criterion for a screen change: <path>
 Blocked: <what you tried, why it failed, and the state it left>
 <done or blocked>
 ```
+
+Write under "Changed:" each criterion and each member's answer that you met another way
+than as given, as `- <id>: <what changed> Why: <why>`, with the criterion id, such as `ac-3`,
+or the question id, such as `q4`. What changed and why are one sentence each, of at most 25
+words, for a member: no file name and no id of a question, such as `- q4: The export writes
+JSON, not CSV. Why: The export service writes JSON only.` The run records each item for the
+member, who can pick another way in the decisions. Leave out "Changed:" when you met each one
+as given.
 
 Write `- none` under "Over the limit:" when the plan has 7 deliverables or fewer, or no
 more than a member allowed. With more, list every deliverable there, in the order of the
