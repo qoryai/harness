@@ -10348,6 +10348,72 @@ const CHANGED = 'What you read:\n- a\n\nChanged:\n- q1: The reply lists the holi
   '  Why: Support is open on public holidays.\n- ac-4: The reply goes out by mail, not by ' +
   'chat. Why: The chat has no corrected replies.\n\nLeft out: none\ndone\n';
 
+test('a demo scenario that is due: the end check of plan-the-build finds it until the ' +
+  'scenarios are pushed', () => {
+  // Catches: criteria with new words and a scenario with the earlier ones after a failed push
+  // of the scenarios, and an undo of the change of a demo that no agent acts on.
+  const at = '2026-10-19T09:00:00Z';
+  const what = 'The demo now reads the hours of every day.';
+  const scene = (more = {}) => ({ id: 'q20',
+    question: 'What changed in the demo "Read the new hours"?',
+    about: { type: 'demo-scenarios', name: 'main', item: 'scenario-1' },
+    options: [{ title: what, explanation: 'The criterion it shows changed.' },
+      { title: 'Undo this change', explanation: 'Sends this back to be redone.' }],
+    state: 'decided', asked: { run: 4, at },
+    decision: { option: what, reason: 'The criterion it shows changed.', changed: 'demo',
+      run: 4, at }, ...more });
+  const undone = (answered) => scene({ state: 'answered', answer: { option: 'Undo this change',
+    by: { name: 'Sam Example' }, at: answered } });
+  // run ends a session of workflow whose stored questions have records, and whose newest
+  // demo scenarios were stored at the time scenes.
+  const run = (records, scenes, workflow = 'plan-the-build') => {
+    const root = fixture();
+    started(root, {});
+    version(root, 'questions', 1, 'questions.json', { questions: records });
+    const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+    index.artifacts.find((one) => one.type === 'demo-scenarios').versions[0].at = scenes;
+    write(root, 'index.json', index);
+    return end(root, stub().env, composed.runHome(path.join(tmp, `due-home-${++folders}`),
+      { run_id: 'run-1', ...(workflow ? { workflow: { name: workflow } } : {}) }));
+  };
+  const LINE = 'Write scenario-1 again from its criteria, and push the demo scenarios.';
+  const found = (result) => result.lines.includes(LINE);
+  const before = '2026-10-19T08:00:00Z';
+  const after = '2026-10-19T10:00:00Z';
+  // The record is later than the newest scenarios, or of their time: the scenario is due.
+  const due = run([scene()], before);
+  assert.equal(due.status, 1, due.out);
+  assert.ok(found(due), due.out);
+  assert.ok(due.lines.includes('  The questions have a change of scenario-1, and no version ' +
+    'of the demo scenarios is later than it: workflow-plan-the-build, "A criterion that a ' +
+    'demo checks".'), due.out);
+  assert.ok(found(run([scene()], at)));
+  assert.ok(found(run([scene({ decision: { ...scene().decision, at: 'soon' } })], after)));
+  // Scenarios stored after the record end it.
+  assert.ok(!found(run([scene()], after)));
+  // A member undid the change of the demo: the scenario is due again until scenarios are
+  // stored after the answer.
+  assert.ok(found(run([undone('2026-10-19T11:00:00Z')], after)));
+  assert.ok(!found(run([undone('2026-10-19T09:30:00Z')], after)));
+  // A member who kept the change makes none due after the scenarios of the record.
+  assert.ok(!found(run([scene({ state: 'answered', answer: { option: what,
+    by: { name: 'Sam Example' }, at: '2026-10-19T11:00:00Z' } })], after)));
+  // A withdrawn record, a record of another kind, one about another type, and one with no
+  // item make none due, also with no later scenarios.
+  for (const record of [
+    scene({ state: 'withdrawn' }),
+    scene({ decision: { ...scene().decision, changed: 'criterion' } }),
+    scene({ about: { type: 'acceptance-criteria', name: 'main', item: 'ac-1' } }),
+    scene({ about: { type: 'demo-scenarios', name: 'main' } })]) {
+    assert.ok(!run([record], before).lines.some((line) => /^Write \S+ again from/.test(line)),
+      JSON.stringify(record));
+  }
+  // Only a session of plan-the-build writes the scenario of a record.
+  for (const workflow of ['write-acceptance-checks', 'implement-changes', null]) {
+    assert.ok(!found(run([scene()], before, workflow)), String(workflow));
+  }
+});
+
 test('a change an agent made: the end check finds each change with no record in the questions',
   () => {
     const run = (records) => {

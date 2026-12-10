@@ -60,12 +60,21 @@ removal, and no change of its check
 
 For a criterion that a demo checks, the run changes the demo scenario too. It records that
 change with a second record, of the kind `demo` of `change-kinds.json`, about the demo
-scenarios, and the limit opens the criterion only with both records. After the criteria,
+scenarios, and the limit opens the criterion only with both records: the record of the
+demo is about the scenario whose title the check of the criterion has, and the run of the
+criterion's record decided it. After the criteria,
 the scenario writer changes the scenario, the scenario reviewer reads it, and the run
 pushes the demo scenarios, which Qory Apiary serves as approved through that record
 (`skills/workflow-plan-the-build/SKILL.md`, "A criterion that a demo checks"). When the
 scenarios cannot be pushed, the run ends as a failure with the new words in the criteria
-and the earlier ones in the scenario: no later run finds that by itself.
+and the earlier ones in the scenario. The check at the end of each session of
+`plan-the-build` then finds the scenario, while the questions have the record of its change
+and no later version of the demo scenarios
+(`skills/running-a-software-workflow/lib/demo-due.cjs`), and the session writes it again
+from its criteria. The same holds after a member picked "Undo this change" on the record
+of the demo alone: the criterion keeps its words, as its record stands, so the scenario is
+written again from the criterion as it is. A record always has its second option
+(`change-records.cjs` of core), so the undo cannot be taken away.
 
 A criterion that no words can keep stays a "Blocked:" line and the question with three
 options. One that no wording and no other way can meet has `none:` in that line, and the

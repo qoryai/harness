@@ -25,6 +25,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - `checks.cjs changes` prints "Feedback changes:" before "Full run:" too, and
     `changes.json` then has `feedback`, so the planner of a first plan changes the words
     that a comment asks for.
+  - The record of a demo opens only the criterion whose check has the title of its scenario,
+    and only when the run of the criterion's record decided it. The push check of the
+    acceptance criteria reads the demo scenarios for it.
+  - The check at the end of a session of `plan-the-build` finds a demo scenario whose
+    recorded change no version of the demo scenarios follows: after a failed push of the
+    scenarios, and after a member undid the change of the demo. The session writes the
+    scenario again from its criteria and pushes the scenarios, also with unchanged text.
   - The planner rewords a criterion that a demo checks too, and never its check. The run
     records the change of its demo scenario with a record of the new kind `demo`, about
     the demo scenarios, and the limit opens such a criterion only with that record. After

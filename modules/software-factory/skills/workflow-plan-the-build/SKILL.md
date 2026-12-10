@@ -271,7 +271,8 @@ no such scenario, run `step end plan failed` and end as "Failures" lists.
    `plan-the-build-<n>-scenario-reviewer` as `<name>`, and start it with the input file's
    path, the artifact folder, the run's number, and the same line and JSON line. With a
    finding, start the writer with each finding quoted, and do this step again.
-4. Push the scenarios when they changed, with no `--decision`: the record links them.
+4. Push the scenarios, also when the writer changed nothing, with no `--decision`: the
+   record links them, and the check at the end finds a record with no later version.
 
    ```
    <qory> artifact push demo-scenarios <folder>/demo-scenarios.md
@@ -280,6 +281,16 @@ no such scenario, run `step end plan failed` and end as "Failures" lists.
 When a finding stays after the third start of the reviewer, `starts` exits with 1, or the
 push fails, run `step end plan failed` and end as "Failures" lists: the criteria then have
 the new words and the scenario the earlier ones, and the session's last line says so.
+
+The check at the end of each session of `plan-the-build` prints "Write scenario-N again
+from its criteria, and push the demo scenarios." while the questions have the record of a
+change of that scenario and no later version of the demo scenarios: an earlier session did
+not push them, or a member picked "Undo this change" on the record of the demo. The
+criteria keep their words in both cases. Do steps 2 to 4 for that scenario, also after "No
+criterion changed": the JSON line has one point for each criterion of version `<T>` whose
+`check` is `Demo: ` and the title of the scenario, with `null` as `before` and its row as
+`after`, so the writer writes the scenario again from the criteria as they are. Then end
+again.
 
 ## No criterion changed
 

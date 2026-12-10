@@ -166,6 +166,7 @@ function workflowChecks(core) {
   Object.assign(lib, require('./lib/feedback.cjs')(lib));
   Object.assign(lib, require('./lib/amended.cjs')(lib));
   const blocked = require('./lib/blocked-criterion.cjs')(lib);
+  const demoDue = require('./lib/demo-due.cjs')(lib);
   Object.assign(lib, { blockedCriteria: blocked.blocked });
   const acQuestion = require('./lib/ac-question.cjs')(lib);
   const dueQuestions = require('./lib/due-questions.cjs')(lib);
@@ -301,7 +302,8 @@ function workflowChecks(core) {
     },
     // The checks at the end of a Build session: no change outside a commit, no Blocked: line
     // on a criterion or an answer and no question that a check asked for
-    // (lib/due-questions.cjs) without points.json, and in every session, no inputs.json or
+    // (lib/due-questions.cjs) without points.json, in a session of plan-the-build no demo
+    // scenario that is due (lib/demo-due.cjs), and in every session, no inputs.json or
     // qory.key_shapes that cannot be used, since then no scan for keys can run. With that
     // finding, the check of the changes outside a commit does not run: it shows their paths
     // only with the key shapes of the deployment.
@@ -311,7 +313,7 @@ function workflowChecks(core) {
     end: withIo((io) => {
       const keys = keyShapesEnd(io);
       return [...(keys.length ? [] : uncommitted(io)), ...blocked.end(io),
-        ...dueQuestions.end(io), ...keys];
+        ...demoDue.end(io), ...dueQuestions.end(io), ...keys];
     }),
     // The rules of points.json: an answer point for each criterion and each answer with a
     // Blocked: line, or a run_again point of a failed push, which it checks by a pull of the

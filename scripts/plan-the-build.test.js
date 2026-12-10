@@ -620,11 +620,13 @@ function listVersion(file, type, number, run, decision) {
     index.artifacts.push(entry);
   }
   // A criteria version has the time of its push, so that it is later than the record of the
-  // change that it stores.
+  // change that it stores, and so has a version of the demo scenarios after the first.
   const path = require('node:path');
+  const pushed = type === 'acceptance-criteria' ||
+    (type === 'demo-scenarios' && Number(number) > 1);
   const stored = { id: `av_${type}${number}`, number: Number(number),
     writer: { kind: 'run', run_id: run || 'run-0' },
-    at: type === 'acceptance-criteria' ? new Date().toISOString() : '2026-11-18T10:00:00Z' };
+    at: pushed ? new Date().toISOString() : '2026-11-18T10:00:00Z' };
   if (decision) {
     const notes = JSON.parse(fs.readFileSync(path.join(path.dirname(file), 'notes.json'), 'utf8'));
     stored.decision = decision;
@@ -682,7 +684,7 @@ printf '%s\\n' "$*" >> '${w.log}'
 case "$1 $2" in
 'artifact push')
   case "$3" in
-  build-ledger|build-plan|acceptance-criteria) program='${PUSH}';;
+  build-ledger|build-plan|acceptance-criteria|demo-scenarios) program='${PUSH}';;
   questions) program='${CORE_PUSH}';;
   *) exit 9;;
   esac
@@ -938,7 +940,7 @@ function rewordRecord(call, at, more = {}) {
 // folder, as a pull does.
 function pulled(w) {
   fs.copyFileSync(path.join(w.store, 'index.json'), path.join(w.artifacts, 'index.json'));
-  for (const type of ['acceptance-criteria', 'questions']) {
+  for (const type of ['acceptance-criteria', 'questions', 'demo-scenarios']) {
     if (fs.existsSync(path.join(w.store, type))) {
       fs.cpSync(path.join(w.store, type), path.join(w.artifacts, type), { recursive: true });
     }
@@ -1069,6 +1071,38 @@ test('a record of another run, a withdrawn record and a removal leave the approv
   assert.equal(removal.approved(), 'av_acceptance-criteria2');
 });
 
+// library returns the Context of core and due of lib/demo-due.cjs, loaded as the checks
+// script loads them.
+function library() {
+  const core = path.join(CORE, 'skills/running-a-workflow/lib');
+  const skill = path.join(SOFTWARE, 'skills/running-a-software-workflow');
+  const { changeKindsOf, changeSecond } = require(path.join(core, 'registry.cjs')).LIBRARY;
+  const lib = { ...['base', 'context', 'markdown', 'plugin', 'run-id']
+    .reduce((all, name) => ({ ...all, ...require(path.join(core, `${name}.cjs`)) }), {}),
+  changeKindsOf, changeSecond };
+  Object.assign(lib, require(path.join(skill, 'lib/documents.cjs'))(lib));
+  Object.assign(lib, require(path.join(skill, 'lib/build.cjs'))(lib));
+  return { Context: lib.Context, demoDue: require(path.join(skill, 'lib/demo-due.cjs'))(lib).due };
+}
+
+// SCENES returns demo scenarios with scenario-1, which shows ac-2 with words.
+const SCENES = (words) => `## Summary
+
+One scenario shows the export file.
+
+### scenario-1: The export file
+
+Starting state: the member \`sam@example.com\` signs in. The order list is open.
+
+| Step | Action | What the viewer sees | Screen |
+|---|---|---|---|
+| 1 | Open the export file. | The file has one row ${words}. | \`export-file\` |
+
+Shows: ac-2
+
+Evidence: pictures
+`;
+
 test('the planner rewords a criterion that a demo checks: the push needs the record of ' +
   'its demo, and the skill changes the scenario', () => {
   // Catches: a criterion that a demo checks with new words and a scenario that no step of
@@ -1080,7 +1114,7 @@ test('the planner rewords a criterion that a demo checks: the push needs the rec
   const { w, call, draft, push, record, approved } = rewording();
   for (const root of [w.artifacts, w.store]) {
     version(root, 'acceptance-criteria', 1, 'acceptance-criteria.json', demoed(CRITERIA_JSON));
-    version(root, 'demo-scenarios', 1, 'demo-scenarios.md', '## Scenario 1: The export file\n');
+    version(root, 'demo-scenarios', 1, 'demo-scenarios.md', SCENES('per order'));
     listVersion(path.join(root, 'index.json'), 'demo-scenarios', 1, 'run-0');
   }
   fs.writeFileSync(draft, demoed(CRITERIA_JSON).replace('per order.', 'per order line.'));
@@ -1106,6 +1140,41 @@ test('the planner rewords a criterion that a demo checks: the push needs the rec
   const stored = push('acceptance-criteria', draft);
   assert.equal(stored.status, 0, stored.err);
   assert.equal(approved(), 'av_acceptance-criteria2');
+  // The record of a demo that another run decided, or about another scenario, ties nothing.
+  for (const other of [{ ...scene, decision: { ...scene.decision, run: 99 } },
+    { ...scene, about: { ...scene.about, item: 'scenario-2' } }]) {
+    const again = rewording();
+    for (const root of [again.w.artifacts, again.w.store]) {
+      version(root, 'acceptance-criteria', 1, 'acceptance-criteria.json', demoed(CRITERIA_JSON));
+      version(root, 'demo-scenarios', 1, 'demo-scenarios.md', SCENES('per order'));
+      listVersion(path.join(root, 'index.json'), 'demo-scenarios', 1, 'run-0');
+    }
+    fs.writeFileSync(path.join(again.w.artifacts, 'questions.json'),
+      JSON.stringify({ questions: [first, other] }));
+    if (again.push('questions', path.join(again.w.artifacts, 'questions.json')).status !== 0) {
+      continue;
+    }
+    fs.writeFileSync(again.draft, demoed(CRITERIA_JSON).replace('per order.', 'per order line.'));
+    assert.notEqual(again.push('acceptance-criteria', again.draft).status, 0);
+  }
+  // The scenario is due from the record on: the criteria have the new words, and no version
+  // of the demo scenarios is later than the record. The push of the scenarios ends it, also
+  // with the text that the newest version has.
+  pulled(w);
+  const lib = library();
+  const due = () => lib.demoDue(new lib.Context(w.artifacts, 'check', '/tmp'), null);
+  assert.deepEqual(due(), ['scenario-1']);
+  const scenes = path.join(w.artifacts, 'demo-scenarios.md');
+  fs.writeFileSync(scenes, SCENES('per order line'));
+  const sent = push('demo-scenarios', scenes);
+  assert.equal(sent.status, 0, sent.err);
+  assert.equal(sent.out, 'Pushed demo-scenarios version 2.\n');
+  pulled(w);
+  assert.deepEqual(due(), []);
+  const log = read(w.log).split('\n').filter((line) => line.startsWith('artifact push'))
+    .map((line) => line.split(' ')[2]);
+  assert.deepEqual(log.slice(-4),
+    ['questions', 'acceptance-criteria', 'acceptance-criteria', 'demo-scenarios']);
   const kinds = JSON.parse(read(SOFTWARE, 'skills/running-a-software-workflow/change-kinds.json'));
   assert.deepEqual(kinds.find((one) => one.kind === 'demo'), { kind: 'demo',
     type: 'demo-scenarios', question: 'What changed in the demo "<words>"?' });
@@ -1121,10 +1190,13 @@ test('the planner rewords a criterion that a demo checks: the push needs the rec
   const places = ['1. Record the change of the scenario with the record of the criterion',
     '2. After the criteria are pushed, copy the newest `demo-scenarios`',
     'Start ${qory:agents/scenario-writer}', '3. Run `check demo-scenarios',
-    '${qory:agents/scenario-reviewer}', '4. Push the scenarios when they changed, with no ' +
-    '`--decision`: the record links them.', '<qory> artifact push demo-scenarios ' +
-    '<folder>/demo-scenarios.md', 'the criteria then have the new words and the scenario ' +
-    'the earlier ones']
+    '${qory:agents/scenario-reviewer}', '4. Push the scenarios, also when the writer ' +
+    'changed nothing, with no `--decision`: the record links them', '<qory> artifact push ' +
+    'demo-scenarios <folder>/demo-scenarios.md', 'the criteria then have the new words and ' +
+    'the scenario the earlier ones', 'The check at the end of each session of ' +
+    '`plan-the-build` prints "Write scenario-N again from its criteria, and push the demo ' +
+    'scenarios."', 'a member picked "Undo this change" on the record of the demo', 'with ' +
+    '`null` as `before` and its row as `after`']
     .map((one) => shown.indexOf(one));
   assert.ok(places.every((at, n) => at >= 0 && (n === 0 || at > places[n - 1])),
     JSON.stringify(places));
