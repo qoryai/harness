@@ -78,6 +78,50 @@ function says(text, phrase) {
 
 // ---- The skills, the agents and the stack --------------------------------------------------
 
+test('the texts say where the end check reads a changed check and a criterion already met',
+  () => {
+    // Catches: a text that still has the end check read the writer's words or a note for
+    // these two records, so that the session waits for a list "Changed:" that never comes.
+    const change = section(skill('running-a-software-workflow'), 'A change an agent made');
+    says(change, 'A criterion whose locked checks passed in `run locked` on the start commit, ' +
+      'as "The run on the start commit" of `write-acceptance-checks` lists: `<kind>` is ' +
+      '`already_met`');
+    says(change, 'The end check finds two changes with no list "Changed:", from what the ' +
+      'tools stored:');
+    says(change, 'The newest lock of a run has other bytes for the check of a criterion that ' +
+      'did not change than the newest lock with an approval has. It needs a record of the ' +
+      'kind `check`.');
+    says(change, 'a lock of an earlier round of the same unfinished work has none, and a fix ' +
+      'of its check needs no record.');
+    says(change, '`step end checks done` writes each criterion whose locked checks passed in ' +
+      '`run locked` on the start commit to its row of the build ledger. Each one needs a ' +
+      'record of the kind `already_met`, whatever the report of the check writer says.');
+    says(change, 'The record stays due in a later session and in the next round, until the ' +
+      'questions have it.');
+    says(change, 'An agent that fills two roles may have a record of the kind of either role.');
+    says(change, 'For a changed check that no report lists, start the check writer again ' +
+      'with the finding quoted, and tell it to change nothing but its list "Changed:": the ' +
+      'record takes its words from that item.');
+    const start = section(WORKFLOW, 'The run on the start commit');
+    says(start, 'The lock has it with `"already_met": true`, and the check reviewer judged ' +
+      'its claim before the lock.');
+    says(start, 'criterion whose checks passed to its row of the build ledger as already met.');
+    const writer = agent('acceptance-check-writer');
+    says(writer, 'write its entry with `"already_met": true` in place of `failed_with`, and ' +
+      'list it as `- <ac-N>: kept: the start commit already meets <ac-N>: <what you checked ' +
+      'in its code>`. The check reviewer judges the claim from that item, and `run locked` ' +
+      'must then pass the check on the start commit.');
+    says(writer, 'Its item has the criterion id, then what the new check tests that the ' +
+      'locked one did not, and why.');
+    const process = read(SOFTWARE, 'docs', 'process.md');
+    says(process, 'the end check compares the newest lock of the run with the newest lock ' +
+      'that has an approval, and stops a session that has no record of a check that changed ' +
+      'since.');
+    says(read(CORE, 'skills', 'writing-questions', 'SKILL.md'),
+      '- adds, changes or removes an `answer`; - changes the state of a question that a ' +
+      'member answered;');
+  });
+
 test('the skill starts the writer, then the reviewer', () => {
   const at = ['agents/check-writer', 'agents/check-reviewer']
     .map((name) => WORKFLOW.search(new RegExp(`Start \\$\\{qory:${name}\\}`)));
@@ -1806,7 +1850,7 @@ test('a later session has the result of a kept check, and runs the check of a ca
     // later ends the step checks of a session after a new build plan, which keeps each check
     // of lock 1 under the new command and runs no locked check, with findings as the open
     // findings of the round.
-    const later = (findings) => {
+    const later = (findings, changed = false) => {
       const { w, next, call } = relocked({ lockFirst: doneMet, text: PLAN.replace(
         '| targeted | `node check-runner.cjs` |', '| targeted | `node ./check-runner.cjs` |') });
       const opens = [path.dirname(next.inputs), w.home].map((folder) =>
@@ -1830,6 +1874,14 @@ test('a later session has the result of a kept check, and runs the check of a ca
           'from acceptance-lock version 1\n- ac-2: tests/header.check.cjs; kept from ' +
           'acceptance-lock version 1\n\ndone\n');
         assert.equal(call('report', 'acceptance-check-writer', kept).status, 0);
+        if (changed) {
+          // Lock 1 gets other bytes for the check of ac-1, so that lock 2 does not keep it.
+          const file = path.join(next.artifacts, 'acceptance-lock', 'main', 'v1',
+            'acceptance-lock.json');
+          const old = JSON.parse(fs.readFileSync(file, 'utf8'));
+          old.checks[0].sha256 = 'a'.repeat(64);
+          fs.writeFileSync(file, JSON.stringify(old));
+        }
         const end = () => call('step', 'end', 'checks', 'done', '--report', kept,
           '--attempt', 'acceptance-check-writer,check-writer,thinking', '--pushed',
           'acceptance-lock/main/2');
@@ -1848,6 +1900,11 @@ test('a later session has the result of a kept check, and runs the check of a ca
     assert.equal(carried.ended.status, 0, carried.ended.out);
     const row = ledgerRow(carried.next);
     assert.deepEqual([row.state, row.lock, row.already_met], ['done', 2, ['ac-2']]);
+    // A check that lock 2 does not keep from lock 1 has no result of the first session.
+    const other = later([], true);
+    assert.equal(other.ended.status, 1, other.ended.out);
+    assert.ok(other.ended.out.includes('No run locked of this session has a result of the ' +
+      'check of ac-1 in acceptance-lock version 2 on the start commit.'), other.ended.out);
     // A finding names ac-2: the step does not end before its check ran in this session.
     const caused = later([finding]);
     assert.equal(caused.ended.status, 1, caused.ended.out);
@@ -1855,6 +1912,34 @@ test('a later session has the result of a kept check, and runs the check of a ca
       'the step again.\n  No run locked of this session has a result of the check of ac-2 in ' +
       'acceptance-lock version 2 on the start commit.'), caused.ended.out);
   });
+
+test('step end checks done counts only a result of the lock that counts, on its commit', () => {
+  // Catches: a result of run locked for another lock version, whose command can differ, or
+  // on another commit, whose files can differ, that ends the step as the result of this lock.
+  const w = work();
+  const call = session(w);
+  metLock(w, call);
+  call('run', 'locked', '--inputs', w.inputs);
+  const folder = path.join(w.artifacts, '.reports', 'runs');
+  const files = fs.readdirSync(folder).filter((name) => name.endsWith('.json'))
+    .map((name) => path.join(folder, name))
+    .filter((file) => /"kind": ?"locked"/.test(fs.readFileSync(file, 'utf8')));
+  const texts = files.map((file) => fs.readFileSync(file, 'utf8'));
+  assert.ok(files.length > 0);
+  const end = () => call('step', 'end', 'checks', 'done', '--report',
+    path.join(w.artifacts, '.reports', 'acceptance-check-writer-1.md'), '--attempt',
+    'acceptance-check-writer,check-writer,thinking', '--pushed', 'acceptance-lock/main/1');
+  for (const change of [{ lock: 9 }, { commit: 'b'.repeat(40) }]) {
+    files.forEach((file, at) => fs.writeFileSync(file,
+      JSON.stringify({ ...JSON.parse(texts[at]), ...change })));
+    const ended = end();
+    assert.equal(ended.status, 1, ended.out);
+    assert.ok(ended.out.includes('Run the locked checks on the start commit, then end the ' +
+      'step again.'), ended.out);
+  }
+  files.forEach((file, at) => fs.writeFileSync(file, texts[at]));
+  assert.equal(end().status, 0);
+});
 
 test('a check locked as already met that fails on the start commit goes back to its writer',
   () => {
@@ -1871,6 +1956,14 @@ test('a check locked as already met that fails on the start commit goes back to 
     assert.ok(ran.out.includes('Fix the code until the locked check of ac-1 passes.'));
     assert.ok(causesOf(w, call).includes('ac-2'));
     assert.ok(!causesOf(w, call).includes('ac-1'));
+    // The step does not end done with a check that is locked as already met and failed.
+    const ended = call('step', 'end', 'checks', 'done', '--report',
+      path.join(w.artifacts, '.reports', 'acceptance-check-writer-1.md'), '--pushed',
+      'acceptance-lock/main/1');
+    assert.equal(ended.status, 1, ended.out);
+    assert.ok(ended.out.includes('Write the check of ac-2 again, then end the step again.\n' +
+      '  It is locked as already met, and it did not pass in its last run on the start ' +
+      'commit.'), ended.out);
   });
 
 test('a locked check that failed becomes already met only with its review', () => {

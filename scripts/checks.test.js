@@ -10691,6 +10691,7 @@ test('a changed check: the end check compares the newest lock with the newest ap
       state: 'answered', answer: { option: UNDO.title, by: { name: 'Sam Example' }, at } }))],
     locks([check('a'), APPROVED], [check('b'), {}]));
     assert.ok(!undone('2099-01-01T00:00:00Z').out.includes(LOCK_LINE));
+    assert.ok(!undone('2026-11-18T10:00:01Z').out.includes(LOCK_LINE));
     assert.ok(undone('2001-01-01T00:00:00Z').out.includes(LOCK_LINE));
   });
 
