@@ -1142,6 +1142,124 @@ test('in change mode, changes run again after a reword names the reworded criter
   assert.equal(written.target, 2);
 });
 
+// ---- A comment that changes the words of a criterion ----------------------------------------
+
+// A comment of a person with no id that a version can link to, and the fix point that the
+// triage of the run sorted it into: it changes the words of ac-2.
+const COMMENT_AT = '2026-11-20T09:00:00Z';
+const COMMENT = { kind: 'comment', id: 'cm_0123456789abcdef', at: COMMENT_AT,
+  by: 'Sam Example', text: 'Write one row per order line.' };
+const WORDS_FIX = { id: 'p1', source: COMMENT.id, quote: COMMENT.text, sort: 'fix',
+  output: 'acceptance-criteria', item: 'ac-2', change: 'Write one row for each order line.' };
+const FED = 'Feedback changes: ac-2.\nFix first: p1: Write one row for each order line.\n';
+const NONE = 'No criterion changed since acceptance-lock version 1.\n';
+
+// fed returns a work with a plan, a lock of criteria version 1 and a feedback with points.
+// questions, when given, are the newest questions, and steps the rows of the build ledger.
+function fed(points, { questions = null, steps = null, sources = [COMMENT] } = {}) {
+  const w = work();
+  withPlan(w);
+  withLock(w);
+  const index = path.join(w.artifacts, 'index.json');
+  version(w.artifacts, 'feedback', 1, 'feedback.json', JSON.stringify({ sources, points }));
+  listVersion(index, 'feedback', 1, 'run-0');
+  if (questions) {
+    version(w.artifacts, 'questions', 1, 'questions.json', JSON.stringify({ questions }));
+    listVersion(index, 'questions', 1, 'run-0');
+  }
+  if (steps) {
+    version(w.artifacts, 'build-ledger', 1, 'build-ledger.json', JSON.stringify({ steps }));
+    listVersion(index, 'build-ledger', 1, 'run-0');
+  }
+  return w;
+}
+
+test('changes lists the criterion whose words a comment asks to change, with its fix point', () => {
+  // Catches: a plan-the-build that ends at "No criterion changed" while a person's comment
+  // asks for other words of a criterion, so that no planner applies it.
+  const w = fed([WORDS_FIX]);
+  assert.equal(changesOf(w), FED + NONE);
+  const record = JSON.parse(read(w.repo, '.qory', 'build', 'changes.json'));
+  // The mode stays as the criteria give it: write-acceptance-checks writes no check for it.
+  assert.deepEqual([record.mode, record.feedback, record.tests, record.caused],
+    ['none', ['ac-2'], [], []]);
+  // Two points on one criterion give it once, each with its line.
+  const twice = fed([WORDS_FIX, { ...WORDS_FIX, id: 'p2', change: 'Name the rows lines.' }]);
+  assert.equal(changesOf(twice), 'Feedback changes: ac-2.\nFix first: p1: Write one row for ' +
+    'each order line.\nFix first: p2: Name the rows lines.\n' + NONE);
+  // With a criterion that changed since the lock, the line follows the lines of change mode.
+  const moved = fed([{ ...WORDS_FIX, item: 'ac-1', change: 'Save a TSV file.' }]);
+  version(moved.artifacts, 'acceptance-criteria', 2, 'acceptance-criteria.json',
+    CRITERIA_JSON.replace('one row per order.', 'one row per order line.'));
+  const index = path.join(moved.artifacts, 'index.json');
+  const listed = JSON.parse(read(index));
+  const criteria = listed.artifacts.find((one) => one.type === 'acceptance-criteria');
+  criteria.versions.push({ ...criteria.versions[0], id: 'av_ac2', number: 2 });
+  Object.assign(criteria, { approved_version: 'av_ac2', newest_version: 2 });
+  fs.writeFileSync(index, JSON.stringify(listed));
+  assert.equal(changesOf(moved), 'Changed: ac-2.\nChecks to write: ac-2.\nFeedback changes: ' +
+    'ac-1.\nFix first: p1: Save a TSV file.\nChanges since acceptance-lock version 1: 1 ' +
+    'changed, 0 added, 0 removed.\n');
+});
+
+test('changes lists no criterion for a fix point that changes no words, or that has ended', () => {
+  // Catches: a planner that starts for a fix inside the approved criteria, for a point of
+  // another sort, or for a criterion that the criteria lack, that is removed or that a demo
+  // checks; and a point that starts the planner again after its change is recorded.
+  const { output, item, ...plain } = WORDS_FIX;
+  assert.equal(changesOf(fed([plain])), NONE);
+  assert.equal(changesOf(fed([{ ...WORDS_FIX, item: 'ac-9' }])), NONE);
+  assert.equal(changesOf(fed([{ ...WORDS_FIX, output: 'demo-scenarios', item: 'scenario-2' }])),
+    NONE);
+  for (const sort of ['criterion-change', 'question', 'outside']) {
+    assert.equal(changesOf(fed([{ ...WORDS_FIX, sort }])), NONE, sort);
+  }
+  // A point whose source the feedback lacks has no time to count from.
+  assert.equal(changesOf(fed([WORDS_FIX], { sources: [] })), NONE);
+  // A removed criterion, and one that a demo checks.
+  for (const change of [{ removed: { reason: 'Not needed.' } }, { check: 'Demo: The export' }]) {
+    const w = fed([WORDS_FIX]);
+    const doc = JSON.parse(CRITERIA_JSON);
+    Object.assign(doc.criteria[1], change);
+    version(w.artifacts, 'acceptance-criteria', 1, 'acceptance-criteria.json',
+      `${JSON.stringify(doc, null, 2)}\n`);
+    assert.equal(changesOf(w), NONE, JSON.stringify(change));
+  }
+  // Build built the fix: a done row fix:p1 of the ledger ends the point, a failed row does not.
+  const row = (state) => ({ id: 'fix:p1', workflow: 'implement-changes', pass: 1, state,
+    inputs: H, replays: 0 });
+  assert.equal(changesOf(fed([WORDS_FIX], { steps: [row('done')] })), NONE);
+  assert.equal(changesOf(fed([WORDS_FIX], { steps: [row('failed')] })), FED + NONE);
+  // A later word on the criterion ends the point: the record of a run's change of its words,
+  // also when a member undid it, and a member's answer to a question about it.
+  const call = { run: 'run-7' };
+  const after = '2026-11-20T09:00:01Z';
+  const undone = { state: 'answered', answer: { option: UNDO, by: { name: 'Sam Example' },
+    at: after } };
+  const asked = { id: 'q1', question: 'What do you want to do with AC-2, "The file has one ' +
+    'row per order"?', about: { type: 'acceptance-criteria', name: 'main', item: 'ac-2' },
+  options: [{ title: 'Change AC-2', explanation: 'x' }, { title: 'Keep it', explanation: 'y' }],
+  state: 'answered', asked: { run: 7, at: COMMENT_AT },
+  answer: { option: 'Change AC-2', by: { name: 'Sam Example' }, at: after } };
+  for (const question of [rewordRecord(call, after), rewordRecord(call, after, undone),
+    rewordRecord(call, T, undone), asked]) {
+    assert.equal(changesOf(fed([WORDS_FIX], { questions: [question] })), NONE,
+      JSON.stringify(question));
+  }
+  // An earlier record, a record of the time of the comment, a withdrawn record, a record of a
+  // change of the check, a record about another criterion and an open question end none.
+  const other = rewordRecord(call, after);
+  for (const question of [rewordRecord(call, T), rewordRecord(call, COMMENT_AT),
+    rewordRecord(call, after, { state: 'withdrawn' }),
+    { ...other, decision: { ...other.decision, changed: 'check' } },
+    { ...other, about: { ...other.about, item: 'ac-1' } },
+    { ...other, about: { ...other.about, type: 'feedback', item: 'p1' } },
+    { ...asked, state: 'open', answer: undefined }]) {
+    assert.equal(changesOf(fed([WORDS_FIX], { questions: [question] })), FED + NONE,
+      JSON.stringify(question));
+  }
+});
+
 // answeredWith stores, as a member's answer does, the questions of w with the record first
 // answered with the option of that title, and the note an_1 of the answer in notes.json of
 // the store. It returns the time of the answer.

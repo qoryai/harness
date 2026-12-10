@@ -11,7 +11,7 @@
 //
 // feedback points: prints each point that has not ended, for the steps that build it:
 // "Fix first: <id>: <change>" for a fix with no done row fix:<id> in the newest build ledger
-// after its newest row revert that counts, as standing of lib/feedback.cjs reads it with the
+// after its newest row revert that counts, as openFixes of lib/feedback.cjs reads it with the
 // head of the working folder,
 // then "Words of <id>: <words>" with the words of its quote that a text of the run quotes,
 // and one JSON group per source and output for the criterion changes, as criterionGroups of
@@ -40,9 +40,8 @@ module.exports = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
   const { Context, FEEDBACK_OUTPUTS, NEWER_OPTIONS, aboutPoint, amended,
     artifactFolder, criteriaTarget, criterionGroups, isObject, Missing, lists, newestCriteria,
-    pairingOrder, parseJson, plainLine, plural, questionsOf, restoreOf, sourcesOf, standing,
-    storedFeedback,
-    wordsOf, workItemNotes } = lib;
+    openFixes, pairingOrder, parseJson, plainLine, plural, questionsOf, restoreOf, sourcesOf,
+    storedFeedback, wordsOf, workItemNotes } = lib;
 
   // stored returns the list key of the newest version of type, in its file, or none.
   function stored(context, type, key) {
@@ -176,10 +175,7 @@ module.exports = (lib) => {
 
   function points(io, context, rest, fast) {
     const data = storedFeedback(context);
-    const done = new Set(standing(stored(context, 'build-ledger', 'steps'),
-      git.head(io.cwd, io.env)).filter((step) => step.state === 'done').map((step) => step.id));
-    const fixes = data.points.filter((point) => point.sort === 'fix' &&
-      !done.has(`fix:${point.id}`));
+    const fixes = openFixes(context, data, git.head(io.cwd, io.env));
     const groups = criterionGroups(context, data, fast);
     const pushes = newerPushes(context, data, fast);
     return print(io, [

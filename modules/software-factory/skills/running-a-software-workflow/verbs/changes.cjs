@@ -4,7 +4,7 @@
 // criteriaTarget returns (lib/build.cjs), prints the ids and writes
 // .qory/build/changes.json in the working folder:
 //   { mode, lock, criteria, target, changed, added, removed, unchanged, caused, tests, leaves,
-//     paths, commands }
+//     paths, commands, feedback }
 // mode is `changes` or `none` when a lock and a build plan count, else `full`, with `reason`
 // and no other member. lock is the number of the lock, criteria its criteria version and
 // target the version that the run compares it with. caused lists the criteria planned as
@@ -19,7 +19,13 @@
 // the lock whose command or format is not that of the targeted row of its path in the newest
 // build plan, the command filled with the path (checkRow of lib/plan.cjs). Such a lock is
 // older than its plan, and the run locks again, also with no criterion that changed; mode
-// stays as the criteria give it. The workflows print it, and the check of a
+// stays as the criteria give it. feedback lists the criteria planned as Tests whose words a
+// person's comment asks to change: the `item` of each fix point of the newest feedback that
+// Build has not built (openFixes of lib/feedback.cjs), until the newest questions have a later
+// word on that criterion, as feedbackAsks reads it. plan-the-build then starts its planner,
+// which changes those words, also with no criterion that changed; mode stays as the criteria
+// give it, so write-acceptance-checks writes no check for it. The workflows print it, and the
+// check of a
 // build plan in a session reads it; the tool guard reads none of it: `lock.writable` of the
 // type acceptance-lock decides the lift from the lock, the criteria and the causes of the run
 // (lib/rewrites.cjs).
@@ -30,6 +36,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { FILE } = require('../lib/change-record.cjs');
+const git = require('../lib/git.cjs');
+// The kinds of a record of a change of this module, for a run with no registry.
+const OWN_KINDS = require('../change-kinds.json');
+
+// The start of the line of the criteria whose words a person's comment asks to change.
+const FEEDBACK = 'Feedback changes';
 
 module.exports = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
@@ -75,6 +87,39 @@ module.exports = (lib) => {
     }
   }
 
+  // feedbackAsks returns { ids, lines } of the fix points of the newest feedback that change
+  // the words of a criterion of live, the live criteria of the target: each point that Build
+  // has not built, with the output acceptance-criteria and the item of a criterion planned as
+  // Tests. ids has those criteria, and lines the "Fix first:" line of each point, as `feedback
+  // points` prints it. A point counts until the newest questions have a later word on its
+  // criterion than its source: a record of a change of a kind that opens a criterion, which
+  // a run decided after the time of the source, also one that a member undid, or a member's
+  // answer to a question about the criterion after that time. A withdrawn question is no word.
+  // shortcut: a criteria version that a member's note links after the source ends no point,
+  // because a version has no list of the criteria it changed; replace it when it has one.
+  function feedbackAsks(io, context, live) {
+    const data = lib.storedFeedback(context);
+    const tests = new Set(live.filter((one) => one.check === 'Tests').map((one) => one.id));
+    const newest = context.newest('questions', 'questions.json');
+    const questions = newest ? lib.parseJson(newest.text, `questions version ${newest.number}`,
+      'questions').questions.filter(lib.isObject) : [];
+    const opening = lib.changeKindsOf(io.plugin, OWN_KINDS).filter((kind) => kind.opens === true)
+      .map((kind) => kind.kind);
+    const later = (item, since) => questions.some((one) => one.state !== 'withdrawn' &&
+      lib.isObject(one.about) && one.about.type === 'acceptance-criteria' &&
+      one.about.item === item &&
+      ((lib.isObject(one.decision) && opening.includes(one.decision.changed) &&
+        lib.timeOf(one.decision.at) > since) ||
+       (lib.isObject(one.answer) && lib.timeOf(one.answer.at) > since)));
+    const points = lib.openFixes(context, data, git.head(io.cwd, io.env)).filter((point) => {
+      const source = data.sources.find((one) => one.id === point.source);
+      return point.output === 'acceptance-criteria' && tests.has(point.item) && source &&
+        !later(point.item, lib.timeOf(source.at));
+    });
+    return { ids: [...new Set(points.map((point) => point.item))],
+      lines: points.map((point) => `Fix first: ${point.id}: ${point.change}`) };
+  }
+
   function run(io) {
     const { lockType, readLock, pull, workingFolder } = lockReader;
     const def = lockType(io);
@@ -86,7 +131,8 @@ module.exports = (lib) => {
     };
     // The mode is full when nothing is locked, or no build plan exists to keep.
     // shortcut: with no lock that counts, the run redoes every criterion, because there is
-    // no locked criteria version to compare with; replace it when a run can name a base.
+    // no locked criteria version to compare with; replace it when a run can name a base. Such
+    // a run lists no criterion of feedbackAsks either: the developer gets the fix point.
     const full = (reason) => done({ mode: 'full', reason }, [], `Full run: ${reason}.`);
     // It pulls the lock, and writes it to the cache of the lock, so a cache that an agent's
     // process wrote cannot change the mode.
@@ -167,17 +213,21 @@ module.exports = (lib) => {
     }).map((check) => check.criterion))];
     const none = !diff.changed.length && !diff.added.length && !diff.removed.length &&
       !caused.length;
+    const asks = feedbackAsks(io, context, live);
     const record = { mode: none ? 'none' : 'changes', lock: lock.number, criteria: was, target,
       changed: diff.changed, added: diff.added, removed: diff.removed,
-      unchanged: diff.unchanged, caused, tests, leaves, paths, commands };
+      unchanged: diff.unchanged, caused, tests, leaves, paths, commands, feedback: asks.ids };
     const words = `acceptance-lock version ${lock.number}`;
-    const relock = commands.length ? [`Commands to lock again: ${commands.join(', ')}.`] : [];
-    if (none) return done(record, relock, `No criterion changed since ${words}.`);
-    const lines = [['Changed', diff.changed], ['Added', diff.added],
+    const under = { 'Causes of the run': why, [FEEDBACK]: asks.lines };
+    const listed = (rows) => rows.filter(([, ids]) => ids.length).flatMap(([name, ids]) =>
+      [`${name}: ${ids.join(', ')}.`, ...(under[name] || [])]);
+    if (none) {
+      return done(record, listed([['Commands to lock again', commands], [FEEDBACK, asks.ids]]),
+        `No criterion changed since ${words}.`);
+    }
+    const lines = listed([['Changed', diff.changed], ['Added', diff.added],
       ['Removed', diff.removed], ['Causes of the run', caused], ['Checks to write', tests],
-      ['Checks to drop', leaves], ['Commands to lock again', commands]]
-      .filter(([, ids]) => ids.length).flatMap(([name, ids]) => [`${name}: ${ids.join(', ')}.`,
-        ...(name === 'Causes of the run' ? why : [])]);
+      ['Checks to drop', leaves], ['Commands to lock again', commands], [FEEDBACK, asks.ids]]);
     return done(record, lines, `Changes since ${words}: ${diff.changed.length} changed, ` +
       `${diff.added.length} added, ${diff.removed.length} removed.`);
   }
