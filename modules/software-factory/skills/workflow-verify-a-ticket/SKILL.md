@@ -89,6 +89,10 @@ report and no submission text. Start no agent that is not one of the two walkthr
      the line of the files, or alone when no locked file differs. When no line contains a
      path or a repository, use "The stored acceptance lock differs from its record, so the
      change was not verified."
+   - With 1 and the first line "Write the acceptance-lock again: the stored acceptance-lock
+     version <V> counts as no lock.", no file differs: the stored lock is out of date. Do
+     the same, and end with the line "The acceptance lock is out of date, so the change was
+     not verified." in place of the lines above.
    - With 3 and the first line "Pass --version <M> once acceptance-lock version <M> is
      approved.", where `<M>` is not `<N>`, or with 3 and the first two lines "Pass --version
      the approved acceptance-lock version." and "Version <N> is the approved one, not <M>.",

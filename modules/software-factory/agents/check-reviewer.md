@@ -63,7 +63,7 @@ of the run:" and its "Fix first:" lines: the findings and points that name the c
 kept checks you judge. After a check gave two results on the start commit, you get a line
 that says so, and the lines that both runs printed for it. The draft is
 `acceptance-lock.json` at the top of the artifact folder,
-and the checks are the files that its `checks` and `support` list, in the working folder. The
+and the checks are the files that its `checks` list, in the working folder. The
 records of the runs of checks in this session are in `.reports/runs/` of the artifact folder.
 A run of an earlier session has no record there, and its report, such as one in the build
 ledger, is no evidence of how a check ran. The newest version of a type is the folder
@@ -110,8 +110,8 @@ Report each of these as a finding marked `writer`, `no direction` and `break`:
   take the writer's "Files:" for the changes. In the review of a demo script, you get none.
 - If the newest acceptance criteria or the newest build plan cannot be read, report
   `blocked` with the path.
-- If a support file or a record that the draft or the report lists cannot be read, report it
-  as a finding: you cannot show that the check is right.
+- If a record that the draft or the report lists cannot be read, report it as a finding:
+  you cannot show that the check is right.
 - If you get no path of the report file, or the write of it is denied, report `blocked` with
   "Report file: missing" or "Report file: denied".
 - If a finding needs a person's decision, report it as a finding. Do not settle it.

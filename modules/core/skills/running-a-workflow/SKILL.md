@@ -695,10 +695,12 @@ workflow lists. On Claude Code, the allow rule matches these forms:
   change in a request for changes: the <type> already locks X version 1."
 - When a line of `lock` starts with "Ask a question", only a member's answer settles it.
   Push nothing more, and end the run as the skill of your workflow lists for that line.
-- Run `lock --verify` from the working folder. It exits with 0 when every locked
-  file has its locked bytes, or when no lock counts. It exits with 1 when a locked file
-  changed, with one line per file. Then follow the skill of your workflow for that case,
-  and start no agent to edit a locked file.
+- Run `lock --verify` from the working folder. It exits with 0 when every locked file has
+  its locked bytes, or when index.json lists no lock. It exits with 1 when a locked file
+  changed, with one line per file. Then follow the skill of your workflow for that case, and
+  start no agent to edit a locked file. It also exits with 1, with the first line "Write the
+  <type> again: the stored <type> version <N> counts as no lock.", when the schema of the
+  type refuses the stored lock: the next lock is a first lock.
 
 In the run whose work the lock binds, `lock` and `lock --verify` warn early and prove
 nothing: an agent of the run can change the folders that they read. The verify that binds

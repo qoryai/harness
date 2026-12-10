@@ -165,11 +165,11 @@ such as `run locked ac-1 ac-2`, it runs the checks of those criteria only. Run a
 check with `run locked <criterion>`: the tool guard denies `run targeted` and `probe` with
 the path of a locked file.
 
-1. Before any check runs, each locked file, the file of each check and each support file,
-   must have the SHA-256 of the lock. When one is missing or differs, no check runs and
-   the call is red: restore the file. The script hashes the file of each check and the
-   support files again just before that check runs, and every locked file after the last
-   check: a change makes the call red, and no later check runs.
+1. Before any check runs, each locked file, the file of each check, must have the SHA-256
+   of the lock. When one is missing or differs, no check runs and the call is red: restore
+   the file. The script hashes the file of each check again just before that check runs,
+   and every locked file after the last check: a change makes the call red, and no later
+   check runs.
 2. Each check runs once, in the top folder of its repository, with no path and no rerun,
    with the limit of the targeted checks. Its command is the command of the targeted row
    whose Test files match its path, filled with that path. A check whose command in the

@@ -259,7 +259,7 @@ no full commit id, or when a git call that compares the files with that commit f
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
-records (`skills/running-a-software-workflow/lib/report-build.cjs:384-432`):
+records (`skills/running-a-software-workflow/lib/report-build.cjs:386-434`):
 
 - `## Summary`: `Commit: <HEAD>. Review rounds: <N>.`, where `<N>` is
   the highest round number.
@@ -269,12 +269,12 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:384-432`):
   `done`, or `None.`.
 - `## Review rounds`: the rounds of the previous report whose number is below the current
   round, then the current round. With no `open-findings.json`, every round of the previous
-  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:387-393`).
+  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:389-395`).
 
 A list `Left out:` in the report of a ledger row ends at the next line that starts with `#`.
 A line after its items that is no item makes the list unreadable, and `## Left out` then
 shows a placeholder line for that row and none of the items of that list
-(`skills/running-a-software-workflow/lib/report-build.cjs:207-223`, `:368-381`).
+(`skills/running-a-software-workflow/lib/report-build.cjs:207-223`, `:370-383`).
 
 In a session, `check build-report` renders the report again from the same records and
 finds each part that differs. On the fast track it takes the kind from `## Track` of the
@@ -298,7 +298,7 @@ That version must be the approved version of the snapshot, whose file it reads, 
 `criteria_version` is its number: the version that qory compares. A run with no launch
 snapshot, or one whose version is unknown, exits 3
 (`skills/running-a-software-workflow/verbs/matrix.cjs:280-282`, `:341`,
-`skills/running-a-software-workflow/lib/build.cjs:1171-1291`). It writes
+`skills/running-a-software-workflow/lib/build.cjs:1184-1305`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state of each matrix
 row, the criteria not verified and the failed scenarios
 (`skills/running-a-software-workflow/verbs/matrix.cjs:344-347`). `check verification`

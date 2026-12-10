@@ -117,20 +117,22 @@ test('checking-tampering reads the files outside the lock and each new skip mark
   assert.ok(flat.includes('Nor is a file with `binary` set to `true` and `where` set to ' +
     '`check`, or with `tree_config` or `unread` set to `true`: `run locked` already marks the ' +
     'criteria of the checks beside it as not met.'));
-  // A file that the lock leaves free, or that put-back.json leaves out beside a check folder
-  // or in a folder of helpers at the top folder, is read too.
+  // A file that the lock does not list, or that put-back.json leaves out beside a check
+  // folder or in a folder of helpers at the top folder, is read too.
   assert.ok(flat.includes('Read the same way each other path that the diff changes and the ' +
     'lock does not list, when it is a file of a test tool, such as a config of the test ' +
     'runner, a dependency list or a lockfile; when it lies below a folder of ' +
-    '`folders_above` other than `.`, such as a mocks or a support folder beside a check ' +
+    '`folders_above` other than `.`, such as a mocks or a fixtures folder beside a check ' +
     'folder; or when its only use is the tests, in any other folder, such as a `helpers` ' +
     'folder at the top folder beside the folder of the checks.'));
-  assert.ok(flat.includes('The lock leaves free each file of the start commit that is a file ' +
-    'of a test tool, such as a config of the test runner, a dependency list or a lockfile, or ' +
-    'that a Files cell of the build plan names or holds as a folder'));
-  // Catches: a lock that frees each file named like a test tool file, and a list of what the
-  // second run skips that leaves out the test-only files in other folders, which step 3 reads.
-  assert.ok(flat.includes('The lock leaves a file of a test tool of the start commit free'));
+  // Catches: a review that takes a helper for a locked file, which `run locked` would stop
+  // at, and a list of what the second run skips that leaves out the test-only files in other
+  // folders, which step 3 reads.
+  assert.ok(flat.includes('The lock lists no other file that a locked check runs or imports, ' +
+    'such as a helper, a fixture, a setup file or a config of the test runner'));
+  assert.ok(flat.includes('The lock lists no such file, and `files` lists none of the last ' +
+    'two kinds.'));
+  assert.ok(!/`support`|support file/.test(flat));
   assert.ok(flat.includes('The second run does not cover a folder above, a folder beside a ' +
     'check folder, a file whose only use is the tests in any other folder, a file that a ' +
     'Files cell names or holds, or a skip mark.'));
@@ -144,6 +146,24 @@ test('checking-tampering reads the files outside the lock and each new skip mark
   assert.ok(read('agents', 'tamper-reviewer.md').replace(/\s+/g, ' ').includes('the version ' +
     'of the acceptance lock that `source.json` of `qory.step_results` names cannot be read'));
 });
+
+// wholeLock returns doc, a lock of a test, with the members that the schema of the type asks
+// for and the test leaves out: the format of each check, and a step manifest with a step of
+// each check and a put-back of the folder tests, beside the members that doc has of them.
+function wholeLock(doc) {
+  const checks = doc.checks.map((one) => ({ format: 'junit', ...one }));
+  const seen = {};
+  const steps = checks.map((one) => {
+    seen[one.criterion] = (seen[one.criterion] || 0) + 1;
+    return { id: `${one.criterion}-${seen[one.criterion]}`,
+      ...(one.repository ? { repository: one.repository } : {}), command: one.command,
+      result_file: 'out/junit.xml', minutes: 5, read_only: [] };
+  });
+  const given = doc.step_manifest || {};
+  const putBack = { base: [{ commit: doc.commit }], folders: [{ path: 'tests' }], keep: [],
+    steps: steps.map((one) => one.id), ...given.put_back };
+  return { ...doc, checks, step_manifest: { steps, ...given, put_back: putBack } };
+}
 
 // PUT_BACK is a `<step_results>/second/put-back.json` in the shape that the tamper review
 // reads: the run's repository, with one file of each kind, and one further repository.
@@ -552,9 +572,9 @@ function work({ records = [], ledger = null, evidence = {}, plugin = layout(), f
   const index = JSON.parse(fs.readFileSync(path.join(store, 'index.json'), 'utf8'));
   index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac1';
   // The lock, which matrix pulls to compute the base of the second run again.
-  const lockText = JSON.stringify({ criteria: { version: 1 }, start_commit: commit, commit,
-    checks: [{ criterion: 'ac-4', path: 'tests/ac-4.test.js', sha256: LOCKED_SHA,
-      command: 'node t.js', failed_with: 1 }], ...lock });
+  const lockText = JSON.stringify(wholeLock({ criteria: { version: 1 }, start_commit: commit,
+    commit, checks: [{ criterion: 'ac-4', path: 'tests/ac-4.test.js', sha256: LOCKED_SHA,
+      command: 'node t.js', failed_with: 1 }], ...lock }));
   write(path.join(store, 'acceptance-lock', 'main', 'v1', 'acceptance-lock.json'), lockText);
   index.artifacts.push({ type: 'acceptance-lock', name: 'main', stage_id: 'st_6ns22c4pav',
     approved_version: 'av_lock1', newest_version: 1, changed_after_approval: false,
@@ -724,6 +744,18 @@ test('matrix: the run ID is qory.run_id of the home, never QORY_RUN_ID', () => {
     assert.equal(counted.status, 0, counted.out + counted.err);
     assert.equal(stateOf4(other), null, JSON.stringify(env));
   }
+});
+
+test('matrix: a stored lock that the schema of its type refuses counts as no lock', () => {
+  // Catches: a matrix that counts the green record of a lock with a member that the schema
+  // does not have, which no check review read in that form.
+  const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    lock: { earlier: [] } });
+  const result = matrix(wk);
+  assert.equal(result.status, 3, result.out + result.err);
+  assert.deepEqual(result.lines.slice(0, 2), ['Write the acceptance-lock again: the stored ' +
+    'acceptance-lock version 1 counts as no lock.', '  The stored acceptance-lock version 1 ' +
+    'does not pass the schema of its type.']);
 });
 
 test('matrix: a failed locked check or a failed demo is not met, and the draft passes check', () => {
@@ -1305,10 +1337,11 @@ function answerServed(store) {
     .map((one) => [one.id, crypto.createHash('sha256')
       .update(JSON.stringify([one.text, one.check])).digest('hex')]));
   write(dir('acceptance-criteria', 'main', 'v2', 'acceptance-criteria.json'), second);
-  write(dir('acceptance-lock', 'main', 'v1', 'acceptance-lock.json'),
-    { criteria: { version: 1, sha256: hashes(first) }, checks: [] });
-  write(dir('acceptance-lock', 'main', 'v2', 'acceptance-lock.json'),
-    { criteria: { version: 2, sha256: hashes(second) }, checks: [] });
+  const lockOf = (version, doc) => wholeLock({ criteria: { version, sha256: hashes(doc) },
+    start_commit: 'a'.repeat(40), commit: 'a'.repeat(40), checks: [{ criterion: 'ac-4',
+      path: 'tests/ac-4.test.js', sha256: LOCKED_SHA, command: 'node t.js', failed_with: 1 }] });
+  write(dir('acceptance-lock', 'main', 'v1', 'acceptance-lock.json'), lockOf(1, first));
+  write(dir('acceptance-lock', 'main', 'v2', 'acceptance-lock.json'), lockOf(2, second));
   write(dir('questions', 'main', 'v1', 'questions.json'), { questions: [{ id: 'q-1',
     question: 'Which change?', about: { type: 'acceptance-criteria', name: 'main',
       item: 'ac-4' }, state: 'answered',
@@ -1527,9 +1560,9 @@ test('matrix: a launch snapshot that it cannot read exits 3 with the cause', () 
   for (const [why, options, lines] of [
     ['a relative qory.start_artifacts', { start: { start_artifacts: 'start' } },
       [AGAIN, `  qory.start_artifacts in inputs.json is not an absolute path${UNKNOWN}`]],
-    ['a lock with no criteria.version', { lock: { criteria: {} } },
-      ['Report to a member: acceptance-lock version 1, which qory ran, names no criteria ' +
-        'version.', '  Its criteria.version is no whole number from 1.']],
+    ['a lock that the schema of its type refuses', { lock: { criteria: {} } },
+      ['Write the acceptance-lock again: the stored acceptance-lock version 1 counts as no ' +
+        'lock.', '  The stored acceptance-lock version 1 does not pass the schema of its type.']],
     ['no index.json', { launch: (folder) => fs.rmSync(path.join(folder, 'index.json')) },
       [AGAIN, `  The launch snapshot has no index.json${UNKNOWN}`]],
     // Version 1 is approved, and the newest version withdraws the criteria.
@@ -1842,6 +1875,11 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
     'no agent, push nothing, and run no verdict command. qory then finds no verification of ' +
     'the commit after the review, and sends `changes-requested`. End with the line "<k> ' +
     'locked files differ from the acceptance lock, so the change was not verified: <paths>."'));
+  // A stored lock that counts as no lock: the same, with the line of a lock out of date.
+  assert.ok(flat.includes('With 1 and the first line "Write the acceptance-lock again: the ' +
+    'stored acceptance-lock version <V> counts as no lock.", no file differs: the stored ' +
+    'lock is out of date. Do the same, and end with the line "The acceptance lock is out of ' +
+    'date, so the change was not verified." in place of the lines above.'));
 });
 
 test('the skill starts no reviewer and records no verdict: the review session runs next', () => {

@@ -103,7 +103,7 @@ run whose input file has no `target`.
    Start ${qory:agents/check-writer} with the input file's path, the artifact folder, the
    line "Working folder: read", the run's number, the notes, the "Further repositories" line,
    the paths of the checks, and any finding or line to fix. It writes the checks and their
-   support files in the working folder, runs each check on the start commit, and drafts
+   helpers in the working folder, runs each check on the start commit, and drafts
    `acceptance-lock.json` at the top of the artifact folder. When `run targeted` stops with
    the line "Write each check with "not_run": "branch-commits", and run none: Verify runs
    each check first.", the writer writes the checks and drafts each new one with `"not_run":

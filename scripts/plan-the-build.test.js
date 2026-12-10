@@ -507,8 +507,8 @@ test('planning-builds states the form of the Criteria cell, the Files rule and t
   assert.match(skill('checking-build-plans'), /The Files rule: each Check path of a test file is also in the Files/);
   // Catches: a helper folder above a file cell, such as tests/ with tests/mocks/orders.ts,
   // which the scope check of the step checks refuses to the check writer (lib/plan.cjs
-  // checkScope); a lock rule that frees a file the writer adds; and a folder cell wider than
-  // its step needs, which frees each file of the start in it.
+  // checkScope); and a folder cell wider than its step needs, which Verify's second run keeps
+  // whole as the change has it.
   const flat = (words) => words.replace(/\s+/g, ' ');
   // Catches: a helper folder that holds a helper of the start commit, which the folder cell
   // frees, and a wider-cell finding on that helper folder.
@@ -518,9 +518,12 @@ test('planning-builds states the form of the Criteria cell, the Files rule and t
   for (const sentence of ['the Files also list a folder for the new helpers and fixtures of ' +
     `the check: ${helperFolder}`,
   'A folder cell covers every file in it, existing and new. List the narrowest folder that a ' +
-    'step changes, such as `tests/support/`, not `tests/`.', 'The lock holds no file of the ' +
-    'start commit that a Files cell names or holds, or that is a file of a test tool',
-  'a lockfile, whatever the Files list, unless the newest lock holds it.']) {
+    'step changes, such as `tests/support/`, not `tests/`: Verify runs each locked check a ' +
+    'second time, and there it keeps each file that a Files cell names or holds as the change ' +
+    'has it, and puts each other file in the folder of a check back as on its base commit.',
+  'The acceptance lock holds only the files of the checks. Build\'s test review and the ' +
+    'tamper review of Verify read each change to a helper, a fixture, a setup file or a ' +
+    'config of the test runner.']) {
     assert.ok(flat(text).includes(sentence), sentence);
   }
   assert.ok(flat(skill('checking-build-plans')).includes(helperFolder));
@@ -1058,7 +1061,11 @@ function withLock(w) {
   const lock = { criteria: { version: 1 }, start_commit: 'a'.repeat(40), commit: 'b'.repeat(40),
     checks: [{ criterion: 'ac-1', path: 'tests/part-1.test.ts',
       command: 'npm test -- tests/part-1.test.ts', format: 'junit', failed_with: 1, sha256: H,
-      criterion_sha256: H }] };
+      criterion_sha256: H }],
+    step_manifest: { steps: [{ id: 'ac-1-1', command: 'npm test -- tests/part-1.test.ts',
+      result_file: 'out/junit.xml', minutes: 5, read_only: [{ path: 'tests/part-1.test.ts' }] }],
+    put_back: { base: [{ commit: 'b'.repeat(40) }], folders: [{ path: 'tests' }], keep: [],
+      steps: ['ac-1-1'] } } };
   version(w.artifacts, 'acceptance-lock', 1, 'acceptance-lock.json', JSON.stringify(lock));
   listVersion(path.join(w.artifacts, 'index.json'), 'acceptance-lock', 1, 'run-0');
 }

@@ -15,7 +15,7 @@
 // changes, also when no criterion changed. leaves lists the criteria of the lock
 // that the target does not plan as Tests, whose checks leave the draft. paths lists the
 // check files of the changed Tests criteria, each as the lock lists it, except a path that
-// another locked check or a support file has too. commands lists the criteria of each check of
+// another locked check has too. commands lists the criteria of each check of
 // the lock whose command or format is not that of the targeted row of its path in the newest
 // build plan, the command filled with the path (checkRow of lib/plan.cjs). Such a lock is
 // older than its plan, and the run locks again, also with no criterion that changed; mode
@@ -148,13 +148,13 @@ module.exports = (lib) => {
     const planned = new Set(live.filter((one) => one.check === 'Tests').map((one) => one.id));
     const locked = lock.data.checks.map((check) => check.criterion);
     const leaves = [...new Set(locked.filter((id) => !planned.has(id)))];
-    // A path that a check of another criterion or a support file has too is no path to lift:
+    // A path that a check of another criterion has too is no path to lift:
     // the file has tests of a criterion that did not change.
     const rewrite = new Set(diff.changed.filter((id) => planned.has(id)));
-    const kept = new Set(lock.files.filter((file) => !lock.data.checks.includes(file.entry) ||
-      !rewrite.has(file.entry.criterion)).map(pathOf));
-    const paths = [...new Set(lock.files.filter((file) => lock.data.checks.includes(file.entry) &&
-      rewrite.has(file.entry.criterion)).map(pathOf))].filter((one) => !kept.has(one));
+    const kept = new Set(lock.files.filter((file) => !rewrite.has(file.entry.criterion))
+      .map(pathOf));
+    const paths = [...new Set(lock.files.filter((file) => rewrite.has(file.entry.criterion))
+      .map(pathOf))].filter((one) => !kept.has(one));
     // The command and the format of each check are compared as text with those of the
     // targeted row of its path in the newest build plan; a path of no row or of two rows, or
     // a row with no command, builds none, and no new lock would change it.

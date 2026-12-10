@@ -1589,21 +1589,21 @@ test('ledger: the report of the checks is named by the lock and its files, not b
   const writer = path.join(call.artifacts, '.reports', 'acceptance-check-writer-1.md');
   fs.mkdirSync(path.dirname(writer), { recursive: true });
   fs.writeFileSync(writer, 'Files:\n- tests/orders.check.cjs\n- tests/orders.cjs\n\ndone\n');
-  // The check and its support file, committed, as freeze does before the last step end.
+  // The check and its helper, committed, as freeze does before the last step end.
   const check = path.join(w.repo, 'tests', 'orders.check.cjs');
-  const support = path.join(w.repo, 'tests', 'orders.cjs');
+  const helper = path.join(w.repo, 'tests', 'orders.cjs');
   fs.mkdirSync(path.dirname(check), { recursive: true });
   const write = (name, text) => {
     fs.writeFileSync(name, text);
     git(w, 'add', '-A');
     git(w, '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Change the checks');
   };
-  fs.writeFileSync(support, 'support\n');
+  fs.writeFileSync(helper, 'helper\n');
   write(check, 'check\n');
   const lock = path.join(call.artifacts, 'acceptance-lock.json');
   const draft = { criteria: { version: 1 }, commit: 'a'.repeat(40),
     checks: [{ criterion: 'ac-1', path: 'tests/orders.check.cjs', command: 'npm test',
-      failed_with: 1 }], support: [{ path: 'tests/orders.cjs' }] };
+      failed_with: 1 }] };
   const put = (data) => fs.writeFileSync(lock, typeof data === 'string' ? data
     : JSON.stringify(data));
   const end = () => call('step', 'end', 'checks', 'done', ...flagsOf(call, 'checks'));
@@ -1619,8 +1619,7 @@ test('ledger: the report of the checks is named by the lock and its files, not b
   const first = reportOf();
   assert.match(first, /^\.step-reports\/check-reviewer\/[0-9a-f]{64}\.json$/);
   // What freeze and lock write, other white space and another order of members change nothing.
-  const locked = { support: [{ sha256: sha('support\n'), path: 'tests/orders.cjs' }],
-    commit: 'b'.repeat(40), criteria: draft.criteria,
+  const locked = { commit: 'b'.repeat(40), criteria: draft.criteria,
     checks: draft.checks.map((one) => ({ ...one, sha256: sha('check\n') })) };
   put(JSON.stringify(locked, null, 2));
   assert.equal(reportOf(), first);
@@ -1635,16 +1634,14 @@ test('ledger: the report of the checks is named by the lock and its files, not b
   fs.writeFileSync(report, JSON.stringify({ reviewer: 'check-reviewer', findings: [] }));
   // An edit of the draft or of a listed file after the review is another file to review.
   for (const edit of [{ ...locked, checks: [{ ...locked.checks[0], failed_with: 2 }] },
-    { ...locked, support: undefined }, { ...locked, criteria: { version: 2 } }, []]) {
+    { ...locked, criteria: { version: 2 } }, []]) {
     put(edit);
     assert.notEqual(reportOf(), first);
   }
   put(locked);
-  for (const [name, text] of [[check, 'check\n'], [support, 'support\n']]) {
-    write(name, 'edited\n');
-    assert.notEqual(reportOf(), first);
-    write(name, text);
-  }
+  write(check, 'edited\n');
+  assert.notEqual(reportOf(), first);
+  write(check, 'check\n');
   // A listed file that is missing, a link or a folder, and a path outside, have no hash.
   const stopped = (...lines) => {
     const result = end();
@@ -1652,21 +1649,25 @@ test('ledger: the report of the checks is named by the lock and its files, not b
     assert.deepEqual(result.lines.slice(-1 - lines.length), [...lines,
       'Checked the step checks: the ledger is unchanged.']);
   };
-  fs.rmSync(support);
-  stopped('Write "tests/orders.cjs", then end the step again.',
-    '  The working folder has no file "tests/orders.cjs".');
-  fs.symlinkSync(check, support);
-  stopped('Replace the link in "tests/orders.cjs" with the file it points to.',
-    '  A locked path may contain no link, and "tests/orders.cjs" has one.');
-  fs.rmSync(support);
-  fs.writeFileSync(support, 'support\n');
-  put({ ...locked, support: [{ path: '../away.cjs' }] });
+  fs.rmSync(check);
+  stopped('Write "tests/orders.check.cjs", then end the step again.',
+    '  The working folder has no file "tests/orders.check.cjs".');
+  fs.symlinkSync(helper, check);
+  stopped('Replace the link in "tests/orders.check.cjs" with the file it points to.',
+    '  A locked path may contain no link, and "tests/orders.check.cjs" has one.');
+  fs.rmSync(check);
+  fs.writeFileSync(check, 'check\n');
+  put({ ...locked, checks: [{ ...locked.checks[0], path: '../away.cjs' }] });
   stopped('Give "../away.cjs" a path inside the working folder.',
     '  The path "../away.cjs" ends outside that folder.');
   // A draft that is no JSON.
   put('{');
   stopped('Write acceptance-lock.json as valid JSON.',
     '  acceptance-lock.json does not parse.');
+  // An edit of a helper after the review is no other file to review: the lock lists the
+  // checks alone, and Build's test review reads each change to a test file. So the step ends
+  // with the report of the review before the edit.
+  write(helper, 'edited\n');
   put(locked);
   const ended = end();
   assert.equal(ended.status, 0, ended.out);

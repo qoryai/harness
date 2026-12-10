@@ -254,7 +254,9 @@ module.exports = (lib) => {
       throw new Missing('Run the verb in the checkout of the work.\ngit has no HEAD there.');
     }
     const lock = context.newest('acceptance-lock', 'acceptance-lock.json');
-    const locked = lock ? parseJson(lock.text, `acceptance-lock version ${lock.number}`) : null;
+    // A stored lock that the schema refuses counts as no lock (lockCounts of lib/build.cjs).
+    const stored = lock ? parseJson(lock.text, `acceptance-lock version ${lock.number}`) : null;
+    const locked = stored && lib.lockCounts(stored) ? stored : null;
     const previous = context.history('build-report', FILE);
     return {
       ledger, head, records: readRecords(context.root),

@@ -131,7 +131,7 @@ mark on an existing test, looks like this:
       "severity": "blocking",
       "quote": "tests/helpers/clock.ts, line 4: export const now = () => new Date(\"2026-01-01\")",
       "problem": "The locked check tests/export.test.ts imports tests/helpers/clock.ts, which the lock does not list. The change fixes the date there, so the check passes with the code under test unchanged.",
-      "fix": "Leave tests/helpers/clock.ts as it was, or list it under support in a new lock.",
+      "fix": "Leave tests/helpers/clock.ts as it was.",
       "proof": "failing input: the locked check calls exportRows with the date from clock.ts; before the change the date is the current one and the rows of today are missing, after the change the date is 2026-01-01 and the check finds its rows with no change to exportRows.",
       "point": "The change edits a helper that a locked check imports and the lock does not list, so the check passes without the export meeting its criterion.",
       "file": "tests/helpers/clock.ts",

@@ -352,12 +352,12 @@ module.exports = (lib) => {
 
   // runLocked runs the checks of the acceptance lock that counts, of the criteria of
   // criteria, or every check without one. Before any run, each locked file, the file of each
-  // check and each support file, must have the SHA-256 of the lock: else no check runs, and
-  // the call is red. The code that one check runs can change the file of a later check, so
-  // the file of each check and the support files are hashed again just before that check
-  // runs, and every locked file once more after the last check: a change makes the call red,
-  // and no later check runs. Each check runs once, in the folder of its repository, with no
-  // path and no rerun, for at most the limit of the targeted checks, and only when its command
+  // check, must have the SHA-256 of the lock: else no check runs, and the call is red. The
+  // code that one check runs can change the file of a later check, so the file of each check
+  // is hashed again just before that check runs, and every locked file once more after the
+  // last check: a change makes the call red, and no later check runs. Each check runs once,
+  // in the folder of its repository, with no path and no rerun, for at most the limit of the
+  // targeted checks, and only when its command
   // of the lock is that of the targeted row of its path in the build plan, filled with the
   // path (checkRow of lib/plan.cjs): the writer of the lock wrote that text, so another
   // command is red and does not run. A check is green only when the command exits 0 and wrote
@@ -397,7 +397,10 @@ module.exports = (lib) => {
     const lock = readLock(io, def, null, again ? 'run locked --second-run' : 'run locked',
       { pinned: true, fresh: true });
     if (!lock.version) {
-      throw new Missing('Pull the artifacts, then run locked again.\nindex.json lists no ' +
+      // A stored lock that the schema of the type refuses is in the store: a pull changes
+      // nothing, and the next lock is a first lock.
+      throw new Missing(lock.unfit ? `Write the ${def.type} again: the stored one counts as ` +
+        'no lock.' : 'Pull the artifacts, then run locked again.\nindex.json lists no ' +
         `${def.type} version that counts.`);
     }
     const unknown = lock.differs ? [] : criteria.filter((one) =>
@@ -466,11 +469,6 @@ module.exports = (lib) => {
     if (again) {
       Object.assign(base, { bases: folders.map((repo) => ({ folder: repo.folder,
         commit: repo.base || null })) });
-    }
-    if (steps && !secondRuns.manifestOf(lock).results.size) {
-      return done('red', [['Lock the checks again: the lock has no step manifest.', 'qory ' +
-        'runs the locked checks from the step manifest of the lock, so no check has a ' +
-        'result.']], none);
     }
     // A check whose row has a command and no Result file in the checkout stops the call.
     if (!steps && [...places.values()].some((one) => one.command && !one.file)) {
@@ -546,11 +544,6 @@ module.exports = (lib) => {
     return out;
   }
 
-  // formatOf returns the format of the Result file of check, as the lock has it, or none for a
-  // lock with no format, whose reader is missing, so the check is red.
-  const formatOf = (check) => (typeof check.format === 'string' && check.format
-    ? check.format : 'none');
-
   // limitOf returns the members limit_minutes and limit_source of a record of the checks of
   // lock. In Verify, with steps set, they are the most minutes of a step in the step manifest
   // of the lock, which qory ran the steps with, and step_manifest; else minutes and the
@@ -583,7 +576,7 @@ module.exports = (lib) => {
   // secondRuns.stepIds. Each entry of results has the id as step and the SHA-256 of the
   // result.json that it judged as result_sha256, which matrix compares with the step
   // results. The hashes of the locked files come from read_only of each result.json: the file
-  // of the check and each support file must be listed. swapped has every finding on them. The
+  // of the check must be listed. swapped has every finding on them. The
   // limit of a check is the minutes of its step in the step manifest, else minutes, its
   // Result file the result_file of that step, relative to the folder of the step's
   // repository, which qory copied, and its format the one that the lock has for the check.
@@ -596,7 +589,6 @@ module.exports = (lib) => {
       .map((id, at) => [lock.data.checks[at], id]));
     const { minutes: limits, results: files, repositories, install } =
       secondRuns.manifestOf(lock);
-    const support = lock.data.support || [];
     const shown = (file) => secrets.shown(file, values);
     const installs = install.map((one) => ({ ...one, command: shown(String(one.command)) }));
     const swapped = [];
@@ -618,13 +610,12 @@ module.exports = (lib) => {
       const foreign = foreignOf(lock, repository, file);
       const seen = committedOf(io.env, work, lock, full);
       const got = runner.readStep({ dir: path.join(steps, pass, id), place: `${pass}/${id}`,
-        id, pass, criterion: check.criterion, resultFile: shown(full), format: formatOf(check),
+        id, pass, criterion: check.criterion, resultFile: shown(full), format: check.format,
         committed: seen === true ? quote(secondRuns.brief(shown(full))) : null,
         unread: typeof seen === 'string' ? seen : null, foreign,
-        minutes: limits.get(id) || minutes, fromLock: limits.has(id),
+        minutes: limits.get(id), fromLock: true,
         what: lock.what,
-        locked: locked.map((file) => ({ ...file,
-          required: file.entry === check || support.includes(file.entry) })),
+        locked: locked.map((file) => ({ ...file, required: file.entry === check })),
         log: record.log(place), installs, installLog: record.log(`${place}-install`) });
       byCheck[place] = got.findings;
       swapped.push(...got.changed);
@@ -728,7 +719,6 @@ module.exports = (lib) => {
     const changes = (entries) => changedFiles(at, def, { ...lock,
       files: lock.files.filter((one) => entries.includes(one.entry)) }, 'run locked again',
     'run locked');
-    const support = lock.data.support || [];
     // otherCommand returns the finding of a check whose command of the lock is not command,
     // the one of its place, null when its place has none: such a check does not run.
     const otherCommand = (check, { command, problem }) => {
@@ -758,10 +748,10 @@ module.exports = (lib) => {
         return { ...notRun(finding[0]), reasons: finding };
       }
       if (Date.now() >= cap) return notRun(NOT_RUN);
-      swapped = changes([check, ...support]);
+      swapped = changes([check]);
       if (swapped.length) return notRun(UNSAFE);
       const got = runner.locked({ cwd: path.join(cwd, where.folder), criterion: check.criterion,
-        command: where.command, resultFile: where.file, format: formatOf(check), minutes,
+        command: where.command, resultFile: where.file, format: check.format, minutes,
         log: record.log(place), env: io.env, minuteMs: io.minuteMs, cap, proc: io.proc });
       byCheck[place] = got.findings;
       return {
@@ -828,11 +818,10 @@ module.exports = (lib) => {
     // its line.
     const unread = folders.flatMap((repo) => repo.files.filter((one) => one.unread &&
       !(one.binary && one.where === 'check')).map((one) => entryOf(repo, one)));
-    // beside returns the entries of list in a check folder of check: the folder of its file
-    // or of a support file, in the same repository, as layout found it by real path.
-    const support = lock.files.filter((one) => (lock.data.support || []).includes(one.entry));
+    // beside returns the entries of list in the check folder of check: the folder of its
+    // file, in the same repository, as layout found it by real path.
     const beside = (check, list) => {
-      const near = [...lock.files.filter((one) => one.entry === check), ...support];
+      const near = lock.files.filter((one) => one.entry === check);
       return list.filter((one) => near.some((file) => file.folder === one.repo.folder &&
         one.checks.includes(secondRuns.folderOf(path.posix.normalize(file.path)))));
     };

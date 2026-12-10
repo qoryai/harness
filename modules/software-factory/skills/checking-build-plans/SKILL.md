@@ -42,15 +42,16 @@ document" of `reviewing-drafts`, with its parts, pictures and word limit. The re
    that tests there use some: the narrowest folder, at or below the first folder of the Check
    path, that holds no file of the start commit that a check uses; a new folder fits, such as
    `tests/support/` when it is new, never `tests/`. A folder cell covers every file in it,
-   existing and new, and the acceptance lock holds each other file of the start commit that
-   a check uses. A missing path is a finding marked `writer`, `no direction` and `no break`.
+   existing and new, and Verify's second run of the locked checks keeps each such file as
+   the change has it. A missing path is a finding marked `writer`, `no direction` and
+   `no break`.
    So is a folder cell wider than the Change of its step needs, other than that helper
    folder, such as `tests/` when the step changes only files in `tests/support/`. So is
    a folder cell with a file cell of any row below it, other than a Check path, when the
    check writer may need to add files there, such as `tests/` with `tests/mocks/orders.ts`:
    the scope check gives the check writer no such folder, and `tests/support/` fits. The
-   scope check before the push refuses a locked check or a support file of a check that no
-   Files cell lists.
+   scope check before the push refuses a check, a helper or a fixture that no Files cell
+   lists.
 5. Each command is one that the explorer's report or a file shows. Read the file and line of
    each `found:` Source: a command that the line does not state, or one that no source
    shows, is a finding. A `targeted` row has Test files that match the test files of its

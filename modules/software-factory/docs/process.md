@@ -165,6 +165,10 @@ item, and the run ends with `escalate`:
   version that a run of write-acceptance-checks pushed before Verify, and `lock --verify`
   takes it in place of the approved lock (`skills/workflow-verify-a-ticket/SKILL.md`, step
   4). A lock that a person stores still needs its approval.
+- A stored lock that the schema of its type refuses: it counts as no lock. The run writes a
+  first lock, with its check review, and that lock needs its approval: it does not count by
+  the approval of the refused one. `lock --verify` exits 1 on the refused lock, and the tool
+  guard locks no file for it.
 - A criterion reworded in a version that counts: its locked check stays when
   `check-reviewer` finds that it still tests the new words, else the writer writes a new
   check.
