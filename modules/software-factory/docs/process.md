@@ -82,7 +82,9 @@ The sequence (`process.yaml:91-118`):
    that still does not fail on the start commit: it records the step `checks` as failed, and
    `changes` of the next round lists each check that the stored lock changed as a cause of
    the run, with the points as its lines "Fix first:"
-   (`skills/running-a-software-workflow/lib/rewrites.cjs`, `unfinished`).
+   (`skills/running-a-software-workflow/lib/rewrites.cjs`, `unfinished`). A member's accept
+   of the escalation of that step ends the cause: the run reads it from the work item's
+   notes, by the stage and the time of the accept (`accepted`).
 3. A loop of at most 3 rounds of `implement-changes` and `review-changes`.
 
 `implement-changes` ends `changes-requested` when a step fails and the session committed

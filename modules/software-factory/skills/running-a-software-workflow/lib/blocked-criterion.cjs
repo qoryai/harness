@@ -416,8 +416,9 @@ module.exports = (lib) => {
   // end returns a result of the check at the end for each change that no record of a change
   // in the questions of root has, and, when the session has no points.json, for each blocked
   // criterion and answer: it ends with the questions and the points. A change is an item of a
-  // list "Changed:" (changes), a check that a stored lock changed (relocked), or a claim that
-  // the start commit already meets a criterion (claims); each criterion and kind has one
+  // list "Changed:" (changes), a check that the run changed since the newest approved lock
+  // (relocked), or a criterion that the start commit already meets, as the done row checks
+  // of the build ledger states (claims); each criterion and kind has one
   // result. A change with no record is work of the session alone (1220.3): its result has a
   // line for the session, which records the change and ends again, and no point, so no
   // points.json that end writes has it. At the third failed check, end escalates with the

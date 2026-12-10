@@ -376,3 +376,5 @@ fail" leave it, `changes` of the next round prints no "No criterion changed": it
 criterion whose check the stored lock changed under "Causes of the run:", with each point
 of the last round as a line "Fix first:". The writer fixes each check that a line is about
 and keeps the others, the check reviewer judges both, and the run locks the checks again.
+When a member accepted the escalation of that step, `changes` lists none of them: the member
+took the checks as they are, and only a step that fails after the accept is a cause again.

@@ -259,6 +259,29 @@ module.exports = (lib) => {
     }
   }
 
+  // accepted reports whether a member accepted the escalation of row, a failed row checks
+  // of the build ledger: the work item of `qory work-item show` has a note of the kind
+  // escalation with resolution "accepted", for the stage of the run, whose time is not
+  // before the end of the row. The note has no run, so the stage and the time tie it to the
+  // row: a work item has one open escalation at a time, and a step that fails after the
+  // accept ends after it. Outside the wall of a run, or with a work item that cannot be
+  // read, it reports false: the checks stay causes.
+  function accepted(io, row) {
+    const ended = Date.parse(row.ended_at);
+    if (!(io.walled || lib.walled)() || Number.isNaN(ended)) return false;
+    let item;
+    try {
+      ({ item } = lib.lockCache.workItem(io, 'step begin',
+        () => lib.workItemShow(lib.qoryPath(), io.env || process.env, io.spawn)));
+    } catch {
+      return false;
+    }
+    const stage = isObject(item) && isObject(item.stage) ? item.stage.id : null;
+    return typeof stage === 'string' && Array.isArray(item.notes) && item.notes.some((one) =>
+      isObject(one) && one.kind === 'escalation' && one.resolution === 'accepted' &&
+      one.stage_id === stage && Date.parse(one.at) >= ended);
+  }
+
   // unfinished returns { ids, line } for the checks of a step checks that failed after the run
   // stored a lock, or []: the newest row checks of the build ledger of root that stands is
   // failed, and the newest lock, version number with the document data, is newer than the
@@ -269,14 +292,16 @@ module.exports = (lib) => {
   // with no older lock, or when the store lacks it. The step failed on work of the agents,
   // such as a review finding left or a check that does not fail on the start commit, and no
   // criterion changed since the stored lock, so without this cause the next round would end
-  // with nothing done. With no number, it reads the newest lock of root.
+  // with nothing done. A failed row whose escalation a member accepted (accepted) is no
+  // cause: the member took the checks as they are. With no number, it reads the newest lock
+  // of root.
   function unfinished(io, root, number = null, data = null) {
     const context = new lib.Context(root, 'check', io.home);
     const steps = ledgerSteps(context, root);
     if (!steps.some((row) => row.id === 'checks' && row.state === 'failed')) return [];
     const rows = lib.standing(steps, git.head(io.cwd, io.env))
       .filter((row) => row.id === 'checks');
-    if (!rows.length || rows.at(-1).state !== 'failed') return [];
+    if (!rows.length || rows.at(-1).state !== 'failed' || accepted(io, rows.at(-1))) return [];
     let lock = { number, data };
     if (number === null) {
       const newest = context.newest('acceptance-lock', 'acceptance-lock.json');

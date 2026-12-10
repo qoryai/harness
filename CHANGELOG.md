@@ -2520,8 +2520,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   each `run_again` point of the verdict as a line "Fix first:", and the run locks the
   checks again by itself. A second call of `changes` in the session, after `step
   begin checks`, prints the same causes. A done step `checks` that kept the lock counts
-  with that lock, so a later failed step is compared with it. Before, these ends ran
-  `escalate`, and a later run ended with "No criterion changed".
+  with that lock, so a later failed step is compared with it. When a member accepted the
+  escalation of the failed step, its checks are no cause: the run reads the accept from
+  the work item's notes, and only a step that fails after it is a cause again. Before,
+  these ends ran `escalate`, and a later run ended with "No criterion changed".
 - When the push of the question about newer acceptance criteria fails, the `run_again`
   point keeps the text of its answer point, "The acceptance criteria changed after their
   approval." Before, it was "The question about the newer acceptance criteria was not

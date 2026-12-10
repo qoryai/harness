@@ -172,6 +172,9 @@ test('the skill starts the writer, then the reviewer', () => {
   says(section(WORKFLOW, 'Failures'), '`changes` of the next round prints no "No criterion ' +
     'changed": it lists each criterion whose check the stored lock changed under "Causes of ' +
     'the run:", with each point of the last round as a line "Fix first:".');
+  says(section(WORKFLOW, 'Failures'), 'When a member accepted the escalation of that step, ' +
+    '`changes` lists none of them: the member took the checks as they are, and only a step ' +
+    'that fails after the accept is a cause again.');
   says(section(WORKFLOW, 'The order of the run'), 'With a review finding left that gets a ' +
     'point, as "Findings" of `running-a-workflow` lists, run `step end checks failed` with ' +
     'the writer\'s last report in its place, as "Failures" lists.');
@@ -1386,12 +1389,18 @@ test('the round after a step checks that failed with its lock stored does the ch
     // still does not fail on the start commit.
     // inWall returns the lines of changes inside the wall of a run whose newest verdict went
     // round with two points.
-    const inWall = (next) => {
-      const item = { stage: { id: 'st_build' }, verdict: { verdict: 'changes-requested',
-        version: { id: 'av_v9' }, points: [
-          { text: 'The check of AC-2 reads no header line.', action: 'run_again' },
-          { text: 'The run pushed acceptance lock with review findings left.',
-            action: 'run_again' }] } };
+    const POINTS = { stage: { id: 'st_build' }, verdict: { verdict: 'changes-requested',
+      version: { id: 'av_v9' }, points: [
+        { text: 'The check of AC-2 reads no header line.', action: 'run_again' },
+        { text: 'The run pushed acceptance lock with review findings left.',
+          action: 'run_again' }] } };
+    // noted is a work item with no verdict and one note of an escalation of Build that a
+    // member resolved after the step ended, with change on the note.
+    const noted = (change = {}) => ({ stage: { id: 'st_build' }, notes: [{ id: 'es_1',
+      kind: 'escalation', stage_id: 'st_build', by: { name: 'Dana' }, note: null,
+      resolution: 'accepted', criteria: [], artifact_version_id: null,
+      at: '2099-01-01T00:00:00Z', ...change }] });
+    const inWall = (next, item = POINTS) => {
       // changes pulls, so the store lists the verdict too.
       const files = [next.artifacts, next.store].map((folder) => path.join(folder, 'index.json'));
       const texts = files.map((file) => fs.readFileSync(file, 'utf8'));
@@ -1409,7 +1418,7 @@ test('the round after a step checks that failed with its lock stored does the ch
       for (const [at, file] of files.entries()) fs.writeFileSync(file, texts[at]);
       return lines;
     };
-    const round = (state) => {
+    const round = (state, items = []) => {
       const w = work();
       const first = session(w);
       begin(w, first);
@@ -1426,6 +1435,7 @@ test('the round after a step checks that failed with its lock stored does the ch
       const call = session(next);
       const lines = call('changes').lines;
       const walled = inWall(next);
+      const notes = items.map((item) => inWall(next, item));
       const resumed = call('resume');
       assert.equal(resumed.status, 0, resumed.out);
       const begun = call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs',
@@ -1434,10 +1444,12 @@ test('the round after a step checks that failed with its lock stored does the ch
         path.join(next.artifacts, 'build-plan/main/v1/build-plan.md'));
       const input = path.join(next.artifacts, '.reports', 'rewrites', call.run, '0',
         'input.json');
-      return { lines, walled, begun, next, call, input: fs.existsSync(input)
+      return { lines, walled, notes, begun, next, call, input: fs.existsSync(input)
         ? JSON.parse(fs.readFileSync(input, 'utf8')) : null };
     };
-    const failed = round('failed');
+    const failed = round('failed', [noted(), noted({ resolution: undefined }),
+      noted({ stage_id: 'st_verify' }), noted({ at: '2001-01-01T00:00:00Z' }),
+      noted({ kind: 'request_changes' }), { stage: { id: 'st_build' }, notes: null }]);
     assert.deepEqual(failed.lines, ['Causes of the run: ac-1, ac-2.',
       'Fix first: The step checks failed after the run stored acceptance-lock version 1: ' +
         'judge each of these checks again.',
@@ -1449,6 +1461,11 @@ test('the round after a step checks that failed with its lock stored does the ch
       'Fix first: The check of AC-2 reads no header line.',
       'Fix first: The run pushed acceptance lock with review findings left.',
       failed.lines[1], 'Checks to write: ac-1, ac-2.', failed.lines[3]]);
+    // A member accepted the escalation of the failed step: its checks are no cause. A note
+    // with no accept, of another stage, from before the step ended or of another kind, and
+    // a work item with no notes, leave them causes.
+    assert.deepEqual(failed.notes[0], ['No criterion changed since acceptance-lock version 1.']);
+    for (const lines of failed.notes.slice(1)) assert.deepEqual(lines, failed.lines);
     // step begin runs the step as a new pass and records both criteria as causes, so the
     // tool guard lifts their checks for the writer.
     assert.equal(failed.begun.lines[0], 'Run checks as pass 2: start its agent, then run step ' +
