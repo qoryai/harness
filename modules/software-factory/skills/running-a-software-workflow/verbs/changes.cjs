@@ -7,7 +7,8 @@
 //     paths, commands, feedback }
 // mode is `changes` or `none` when a lock and a build plan count, else `full`, with `reason`
 // and no other member. lock is the number of the lock, criteria its criteria version and
-// target the version that the run compares it with. caused lists the criteria planned as
+// target the version that the run compares it with. changed also has each criterion that the
+// two versions have alike and the newest build plan quotes with other words. caused lists the criteria planned as
 // Tests that a cause of the run names, as step begin of the step checks records them
 // (lib/rewrites.cjs): an open finding, such as one of Verify, or a run_again point of a request
 // for changes. tests lists the changed and added criteria planned as Tests, which need a new
@@ -180,6 +181,20 @@ module.exports = (lib) => {
     const before = was === target ? after : textOf(was);
     const diff = criteriaDiff(before, after);
     const live = liveIn(after);
+    // A criterion that the lock and the target have alike, and that the newest build plan
+    // quotes with other words, counts as changed: the plan was made for words that the
+    // criteria no longer have, such as those of a change that a member undid after the
+    // plan and before a new lock. It counts until a build plan quotes the words of the
+    // target, so the plan that follows them ends it.
+    const plan = context.newest('build-plan', 'build-plan.md');
+    for (const one of plan ? live.filter((each) => diff.unchanged.includes(each.id)) : []) {
+      lib.wrongQuotes({ find: () => {
+        diff.unchanged = diff.unchanged.filter((id) => id !== one.id);
+        diff.changed = [...diff.changed, one.id];
+      } }, plan.text, new Map([[one.id, one]]), 'the build plan');
+    }
+    const order = live.map((one) => one.id);
+    diff.changed.sort((a, b) => order.indexOf(a) - order.indexOf(b));
     const touched = new Set([...diff.changed, ...diff.added]);
     // In a run, the causes are read as step begin of the step checks reads them: the open
     // findings beside inputs.json of the harness home, and the newest verdict of the work item.
@@ -208,7 +223,6 @@ module.exports = (lib) => {
     // The command and the format of each check are compared as text with those of the
     // targeted row of its path in the newest build plan; a path of no row or of two rows, or
     // a row with no command, builds none, and no new lock would change it.
-    const plan = context.newest('build-plan', 'build-plan.md');
     const table = plan ? { version: plan.number, commands: commandsOf(plan.text) } : null;
     const commands = [...new Set(lock.data.checks.filter((check) => {
       const got = table ? lib.checkRow(table, check) : {};

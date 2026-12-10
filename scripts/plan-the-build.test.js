@@ -1132,6 +1132,31 @@ test('the planner rewords a criterion that a demo checks: the push needs the rec
     '"demo-scenarios", "name": "main", "item": "<scenario-N>"}`'), made.slice(0, 200));
 });
 
+test('changes counts a criterion that the plan quotes with other words as changed', () => {
+  // Catches: after a member undid a reword, with only a lock older than the reword, a run
+  // that ends at "No criterion changed" and keeps the plan of the reworded words.
+  const w = work();
+  withPlan(w);
+  withLock(w);
+  assert.equal(changesOf(w), NONE);
+  const index = path.join(w.artifacts, 'index.json');
+  const plan = (number, text) => {
+    version(w.artifacts, 'build-plan', number, 'build-plan.md', text);
+    listVersion(index, 'build-plan', number, 'run-0');
+  };
+  // The plan of version 2 was made for the reworded ac-2; the criteria have the approved
+  // words again, as the lock has them.
+  plan(2, NEW_WORDS(planOf(3)));
+  assert.equal(changesOf(w), 'Changed: ac-2.\nChecks to write: ac-2.\nChanges since ' +
+    'acceptance-lock version 1: 1 changed, 0 added, 0 removed.\n');
+  const record = JSON.parse(read(w.repo, '.qory', 'build', 'changes.json'));
+  assert.deepEqual([record.mode, record.changed, record.unchanged],
+    ['changes', ['ac-2'], ['ac-1', 'ac-3', 'ac-4']]);
+  // The plan that quotes the words of the criteria ends it.
+  plan(3, planOf(3));
+  assert.equal(changesOf(w), NONE);
+});
+
 test('a newer criteria version whose link fails is not built on', () => {
   // Catches: a run that adopts a newer version of a run because it names a note or an
   // answer, while no member's word covers its change (1220 (f): nothing adopts it).
@@ -1205,8 +1230,9 @@ test('the skill and the planner state the order of a reword, and what stays with
   assert.ok(reword.includes('Only a member withdraws a criterion.'), reword);
   assert.ok(reword.includes('A member can undo the change where they approve the stage. ' +
     '`triage-review` of the next run then pushes the criteria with the approved words of ' +
-    'that criterion. `changes` of step 2 lists it under "Changed:" when the newest lock ' +
-    'locks the reworded criteria.'), reword);
+    'that criterion. `changes` of step 1 lists it under "Changed:" while the newest lock ' +
+    'or the newest build plan has the reworded words, so the run plans it again. The ' +
+    'planner rewords that criterion no more.'), reword.slice(-400));
   const planner = flat(agent('build-planner'));
   const states = (words) => assert.ok(planner.includes(words), words);
   states('When no way does what its words ask, change its words in ' +
@@ -1356,6 +1382,8 @@ test('a comment on a criterion: the push needs the record, and the record ends t
   fs.rmSync(path.join(w.artifacts, 'acceptance-lock'), { recursive: true });
   pulled(w);
   withPlan(w);
+  // The plan that followed the new words: a plan with the earlier ones is planned again.
+  version(w.artifacts, 'build-plan', 1, 'build-plan.md', NEW_WORDS(planOf(3)));
   withLock(w, 2);
   withFeedback(w, { sources: [COMMENT], points: [WORDS_FIX] });
   assert.equal(changesOf(w), 'No criterion changed since acceptance-lock version 1.\n');

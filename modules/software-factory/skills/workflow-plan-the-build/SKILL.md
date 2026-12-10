@@ -236,8 +236,9 @@ that no words can keep, and one whose change a member undid. Only a member withd
 criterion.
 
 A member can undo the change where they approve the stage. `triage-review` of the next run
-then pushes the criteria with the approved words of that criterion. `changes` of step 2
-lists it under "Changed:" when the newest lock locks the reworded criteria.
+then pushes the criteria with the approved words of that criterion. `changes` of step 1
+lists it under "Changed:" while the newest lock or the newest build plan has the reworded
+words, so the run plans it again. The planner rewords that criterion no more.
 
 ## A criterion that a demo checks
 
