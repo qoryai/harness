@@ -2451,6 +2451,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- At its third failed check, the end check sends no verdict when no finding has a point for
+  a member: it writes no `points.json`, and the session ends with no verdict, so the loop
+  runs the next round. Before, it sent `escalate` with an empty list, which qory refused.
+  `end --offline` writes no `points.json` there and exits 0.
+- In the last round of a loop, that end escalates with one point, the workflow's line of
+  what it could not finish, such as "The plan could not be finished." A module gives the
+  lines under `unfinished` of its `workflow-checks.cjs`, and the software factory has one
+  for each workflow. With no line, or no round to read, the end sends no verdict.
+- Explore runs in a loop of at most 3 rounds. A run that could not write its proposal
+  because of the agents' work runs again as the next round, and a member sees it only after
+  the last round. A failure of the setup, and a finding that only a person can settle,
+  escalate at once as before. This needs a Qory Apiary that leaves a loop on Explore's
+  proposal.
 - Each agent that can write files writes its report to `.reports/<agent>-<n>.md` itself,
   at the path that the session passes at each start. When the agent wrote no such file,
   the session writes the report that the agent returned there, as before. The tool guard
