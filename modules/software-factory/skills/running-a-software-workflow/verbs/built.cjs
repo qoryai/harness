@@ -31,9 +31,11 @@
 // step no later row of that session ended done: the report of such a row has a line "Blocked:
 // needs a change to criterion <ac-N>: <the change>", "Blocked: needs a change to the answer of
 // <question id>: <what blocks it>" or "Blocked: needs a demo criterion for a screen change:
-// <path>" of a developer or the debugger. With --screens, it reads only the lines "needs a
+// <path>" of a developer or the debugger, or a line "Blocked: needs a file that the plan does
+// not list: <path>" that screens <step> wrote. With --screens, it reads only the lines "needs a
 // demo criterion for a screen change: <path>" of that file, which screens --list wrote for
-// the paths of the change. For each criterion, each answer and the screen files together it
+// the paths of the change. For each criterion, each answer, the screen files together and the
+// files that the plan does not list together it
 // writes one point go_back to .reports/go-back.json, checks it as check points checks a point,
 // runs `<qory> run verdict changes-requested --points` with that file, prints each point and
 // the line of the verdict, and exits 1. Qory Apiary starts the stage again only where the
@@ -71,6 +73,9 @@ const ANSWER_STOP = new RegExp(`${STOPPED}needs a change to the answer of ` +
   '`?([a-z0-9-]{1,32})`?:[ \\t]*(\\S.*)$');
 const SCREEN_LINE = /^needs a demo criterion for a screen change: (\S.*)$/;
 const SCREEN_STOP = new RegExp(`${STOPPED}${SCREEN_LINE.source.slice(1)}`);
+// The line of screens <step> for a screen file that the step changed outside its Files
+// (verbs/screens.cjs, OUTSIDE_LINE), which the session restores before the step ends failed.
+const FILE_STOP = new RegExp(`${STOPPED}needs a file that the plan does not list: (\\S.*)$`);
 // The most paths of screen files in the text of a point, and the most points of a verdict.
 const SCREEN_PATHS = 3;
 const MAX_POINTS = 20;
@@ -365,12 +370,12 @@ const make = (lib) => {
     throw new Missing('Send this line to the harness maintainers.', [finding.split('\n')[0]]);
   }
 
-  // stopsOf returns { criteria, answers, screens } of the Blocked: lines of rows, the rows of
-  // one session: the reason of each criterion id and of each question id, and the paths of the
-  // screen files, each once, from the report of each failed row whose step no later row ended
+  // stopsOf returns { criteria, answers, screens, files } of the Blocked: lines of rows, the
+  // rows of one session: the reason of each criterion id and of each question id, the paths
+  // of the screen files, and the paths of the files that the plan does not list, each once, from the report of each failed row whose step no later row ended
   // done.
   function stopsOf(rows) {
-    const out = { criteria: new Map(), answers: new Map(), screens: [] };
+    const out = { criteria: new Map(), answers: new Map(), screens: [], files: [] };
     rows.forEach((row, at) => {
       if (row.state !== 'failed' || row.id === 'plan' || typeof row.report !== 'string' ||
         rows.slice(at + 1).some((one) => one.id === row.id && one.state === 'done')) return;
@@ -383,6 +388,8 @@ const make = (lib) => {
         }
         if (answer && !out.answers.has(answer[1])) out.answers.set(answer[1], plainOf(answer[2]));
         if (screen && !out.screens.includes(screen[1])) out.screens.push(screen[1]);
+        const file = FILE_STOP.exec(line);
+        if (file && !out.files.includes(file[1])) out.files.push(file[1]);
       }
     });
     return out;
@@ -444,7 +451,13 @@ const make = (lib) => {
   // screenTexts returns the texts of the point of the screen files paths: the first with the
   // first SCREEN_PATHS paths, the last with none.
   function screenTexts(paths) {
-    const start = 'The change alters a screen that has no demo in the acceptance criteria';
+    return pathTexts('The change alters a screen that has no demo in the acceptance criteria',
+      paths);
+  }
+
+  // pathTexts returns the texts of a point that starts with start and lists paths: the first
+  // with the first SCREEN_PATHS paths, the last with none.
+  function pathTexts(start, paths) {
     const rest = paths.length - SCREEN_PATHS;
     const shown = paths.slice(0, SCREEN_PATHS).map((one) => one.replace(CONTROL_ALL, ' '))
       .join(', ');
@@ -536,11 +549,14 @@ const make = (lib) => {
     if (screens === null) known(root, current);
     const stops = screens === null
       ? stopsOf(lastSession(rowsOf(root), current.run, current.session))
-      : { criteria: new Map(), answers: new Map(), screens: screenFile(io, screens) };
+      : { criteria: new Map(), answers: new Map(), screens: screenFile(io, screens),
+        files: [] };
     const points = [
       ...[...stops.criteria].map(([id, reason]) => criterionTexts(io, root, id, reason)),
       ...[...stops.answers].map(([id, reason]) => answerTexts(io, root, id, reason)),
       ...(stops.screens.length ? [screenTexts(stops.screens)] : []),
+      ...(stops.files.length ? [pathTexts('The change needs a file that the plan does not ' +
+        'list', stops.files)] : []),
     ].slice(0, MAX_POINTS).map((texts) => pointOf(io, texts, 'go_back'));
     if (!points.length) {
       io.out.write(screens === null

@@ -1751,18 +1751,20 @@ test('a plan change that adds a screen file with no live Demo: ends with the scr
     'a path of the Files of the plan is a screen file that no demo criterion covers: push ' +
     'nothing, run `step end plan failed`, as "The build ledger" lists, with the planner\'s ' +
     'last report, and print each line of `screens` that starts with `needs a demo criterion ' +
-    'for a screen change: ` in your output. Then do step 3 of "Outside the Files" of "A screen ' +
-    'file with no demo", with the paths of those lines',
+    'for a screen change: ` in your output. Then ask as "A screen change with no demo" of ' +
+    '`running-a-software-workflow` lists, with the paths of those lines, do no later step, ' +
+    'and skip "The submission"',
   '6. Run `<skill folder>/checks.cjs step end plan done`',
   'A screen file of step 5 ends the run as step 5 lists. When the plan does not change');
   // Step 5 no longer sends a screen file to the ending of a plan that does not change.
   const five = oneLine(change).split('5. Run')[1].split('6. Run')[0];
   assert.doesNotMatch(five, /could not change|plan that does not change|step 8/);
-  // Step 3 of "Outside the Files" asks the question and skips "The submission".
+  // Step 3 of "Outside the Files" asks no member: the plan can list the file.
   inOrder(section(WORKFLOW, 'A screen file with no demo'), '- **Outside the Files:**',
-    '3. Ask as "A screen change with no demo" of `running-a-software-workflow` lists, with ' +
-      'these paths: the restored change is in no commit, so no later session can read it. Do ' +
-      'no later step, and skip "The submission".');
+    '3. The plan can list the file, so the work goes back to it, as "Back to the plan" of ' +
+      '`running-a-software-workflow` lists: ask no member');
+  assert.doesNotMatch(oneLine(section(WORKFLOW, 'A screen file with no demo')),
+    /A screen change with no demo/);
   const offer = oneLine(section(skill('running-a-software-workflow'),
     'A screen change with no demo'));
   assert.ok(offer.includes('after a change to the build plan in implement-changes "**Why:** ' +
@@ -1909,10 +1911,12 @@ test('a screen file outside the Files: the paths are restored, and the step ends
   contains(screen, 'Each case has its paths: those of the lines of `screens` that start with ' +
     '`needs a demo criterion for a screen change: `, or the path of the writer\'s "Blocked:" ' +
     'line.');
-  contains(screen, 'Run `step end <id> failed --report <file>`');
-  contains(screen, 'Ask as "A screen change with no demo" of `running-a-software-workflow` ' +
-    'lists, with these paths: the restored change is in no commit, so no later session can ' +
-    'read it. Do no later step, and skip "The submission".');
+  contains(screen, 'Run `step end <id> failed --report <folder>/.reports/outside-files.md`, ' +
+    'with one `--attempt` per start of an attempt of the step. `screens <id>` wrote that ' +
+    'file: one line `Blocked: needs a file that the plan does not list: <path>` for each ' +
+    'such path.');
+  contains(screen, 'ask no member, and end as steps 2 and 3 of "A criterion that a writer ' +
+    'cannot meet, or an answer it cannot follow" list.');
   const w = work();
   const call = session(w);
   const screens = screensOf(w, call);
@@ -1951,6 +1955,12 @@ test('a screen file outside the Files: the paths are restored, and the step ends
   assert.equal(read(w.repo, 'src/orders.cjs'), LINES);
   assert.equal(git(w.repo, w.env, 'status', '--porcelain', '--', 'app'), '');
   assert.equal(screens(stepPaths(w).file).status, 0);
+  // screens wrote the path to the report of the step, and the call after the restore, which
+  // finds no such path, keeps it. At the end of this test the step ends failed with that
+  // report, the row keeps the line, and go-back of the review session writes the point.
+  const outside = path.join(w.artifacts, '.reports', 'outside-files.md');
+  assert.equal(read(outside),
+    'Blocked: needs a file that the plan does not list: app/orders/page.tsx\n');
   // A changed file that git tracks comes back as it was at the base.
   writeFile(w, 'app/orders/page.tsx', 'export default function Orders() { return null; }\n');
   git(w.repo, w.env, 'add', '-A');
@@ -1982,13 +1992,19 @@ test('a screen file outside the Files: the paths are restored, and the step ends
   assert.equal(read(w.repo, 'app/i/page.tsx'), 'export default function Index() { return 1; }\n');
   git(w.repo, w.env, 'reset', '-q', base);
   fs.rmSync(path.join(w.repo, 'app'), { recursive: true, force: true });
-  // The step ends failed, with the report of the developer.
+  // The step ends failed, with the report that screens wrote.
   const written = report(w, 'software-developer', writerReport(['src/orders.cjs',
     'app/orders/page.tsx'], 'The export writes one line per order.'));
   assert.equal(call('report', 'software-developer', written).status, 0);
-  const ended = call('step', 'end', id, 'failed', '--report', written, '--attempt', DEVELOPER);
+  const ended = call('step', 'end', id, 'failed', '--report', outside, '--attempt', DEVELOPER);
   assert.equal(ended.status, 0, ended.out);
-  assert.equal(newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1).state, 'failed');
+  const row = newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1);
+  assert.deepEqual([row.state, row.report], ['failed', read(outside)]);
+  const back = session(w, call, '2')('go-back', '--inputs', w.inputs);
+  assert.equal(back.status, 1, back.out + back.err);
+  assert.deepEqual(JSON.parse(read(path.join(w.artifacts, '.reports', 'go-back.json'))),
+    [{ text: 'The change needs a file that the plan does not list: app/orders/page.tsx.',
+      action: 'go_back' }]);
 });
 
 test('a screen file inside the Files: the step goes on, and the end is the question', () => {

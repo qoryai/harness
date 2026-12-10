@@ -346,7 +346,8 @@ point.
 - In step 4, give the planner those lines, as step 1 lists, and tell it that each states
   what the plan must change: a criterion that the build cannot meet as approved blocks the
   plan, an answer that the build cannot follow is one that the plan cannot follow as given,
-  and a screen file with no demo criterion is a file of a deliverable. Its stop conditions
+  a screen file with no demo criterion is a file of a deliverable, and a file that the plan
+  does not list is one to add to the Files of the deliverable that needs it. Its stop conditions
   list what it does for each. After "No criterion changed since", tell it to change only
   the deliverables that those points concern.
 - When the planner changed no criterion and no plan and reports no "Blocked:" line, go on to

@@ -256,7 +256,11 @@ rewords the criterion, plans another way, or reports that it is blocked, which e
 planner's question. `fixes` exits with 3 when it cannot read that verdict.
 
 A screen file that a step changed outside the Files of its plan is restored and is in no
-commit, so no later session can read it: `implement-changes` still asks the member there.
+commit. `checks.cjs screens <id>` writes its path to `.reports/outside-files.md`, the step
+ends failed with that file as its report, and the row of the build ledger keeps the line
+`Blocked: needs a file that the plan does not list: <path>`. `go-back` reads it there and
+writes the point "The change needs a file that the plan does not list: <path>.", so the
+plan can list the file: the run asks no member.
 
 ### Outputs and the gate
 

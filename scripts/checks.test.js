@@ -10318,11 +10318,9 @@ const RUN_SCREENS = 'Run checks.cjs go-back with --screens, as "The reviewers" o
 test('blocked-criterion: the points of the end check of a review-changes session pass the ' +
   'check of points', () => {
   for (const [options, text] of [
-    [{ rows: [STOPPED_ROW] }, 'The build needs a change to its plan, and the review did not ' +
-      'ask for one.'],
+    [{ rows: [STOPPED_ROW] }, 'The build needs a change to its plan.'],
     [{ screens: 'needs a demo criterion for a screen change: src/pages/orders.html\n' },
-      'A changed screen has no demo in the acceptance criteria, and the review did not ask ' +
-      'for a change to the plan.']]) {
+      'A changed screen has no demo in the acceptance criteria.']]) {
     assert.ok(reviewEnd(options).status === 1);
     const root = blockedRun({ report: null, points: null });
     write(root, 'points.json', [{ text, action: 'run_again' }]);
@@ -10351,6 +10349,21 @@ test('blocked-criterion: the end check of a review-changes session asks for go-b
     const result = reviewEnd({ rows: [STOPPED_ROW], ...went });
     assert.ok(!result.lines.includes(RUN_GO_BACK), result.out);
   }
+  // The marks and the report of screens beside the reports are no finding of the end check.
+  const clean = (() => {
+    const base = reviewEnd({ rows: [] });
+    const root = blockedRun({ report: null, points: null });
+    started(root, {});
+    write(root, '.reports/outside-files.md', 'Blocked: needs a file that the plan does not ' +
+      'list: app/a.tsx\n');
+    write(root, '.reports/outside-files.md.session', { run: 'run_9f4n2', session: 1 });
+    write(root, '.reports/go-back.json.session', { run: 'run_9f4n2', session: 1 });
+    return [base, endFrom(root, harnessHome())];
+  })();
+  assert.deepEqual(clean[1].findings, clean[0].findings, clean[1].out);
+  // A row whose report has the line of a file that the plan does not list asks for it too.
+  assert.ok(reviewEnd({ rows: [{ ...STOPPED_ROW, report: 'Blocked: needs a file that the ' +
+    'plan does not list: app/orders/page.tsx\n' }] }).lines.includes(RUN_GO_BACK));
   // The points of go-back of an earlier session of the run, or with no mark, are stale: with
   // a verdict of this session that has no go_back point, the session did not go back.
   for (const mark of [1, null]) {

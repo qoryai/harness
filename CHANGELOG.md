@@ -35,8 +35,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     `check points` refuses a `go_back` point that no such "Blocked:" line backs.
   - `go-back` and `built` record `changes-requested` with no point when qory refuses the
     points, so the session never ends as passed.
-  - The same lines of the planner, and a screen file that a step changed outside the Files
-    of its plan, still end with a question to a member.
+  - A screen file that a step changed outside the Files of its plan no longer ends with a
+    question to a member: the session restores it, `screens <id>` writes
+    `.reports/outside-files.md`, the step ends failed with that report, and `go-back` sends
+    Build back with the point "The change needs a file that the plan does not list:
+    <path>."
+  - The same lines of the planner still end with a question to a member.
   - The acceptance reviewer gets no line of a screen file that `screens` found: the review
     session goes back for it. Before, it was a finding of the review only for an input with
     no `qory.branch_base`.

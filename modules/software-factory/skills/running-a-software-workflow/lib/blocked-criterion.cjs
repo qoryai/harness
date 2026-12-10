@@ -374,7 +374,8 @@ module.exports = (lib) => {
     if (goBack(home).name !== 'review-changes') return [];
     const stops = facts.stops(io, io.root);
     const stopped = Boolean(stops) &&
-      (stops.criteria.size + stops.answers.size + stops.screens.length) > 0;
+      (stops.criteria.size + stops.answers.size + stops.screens.length +
+        stops.files.length) > 0;
     let screens = [];
     const list = path.join(io.root, SCREEN_LIST);
     if (facts.mine(io, list)) {
@@ -399,13 +400,12 @@ module.exports = (lib) => {
       line: 'Run checks.cjs go-back --inputs <inputs>, as step 3 of workflow-review-changes ' +
         'lists.\nA step of the last implement-changes session stopped on a change that only ' +
         'the plan makes, and this session recorded no go_back point.',
-      point: 'The build needs a change to its plan, and the review did not ask for one.',
+      point: 'The build needs a change to its plan.',
     }] : [{
       line: 'Run checks.cjs go-back with --screens, as "The reviewers" of ' +
         `workflow-review-changes lists.\n${SCREEN_LIST} has a screen file that needs a demo ` +
         'criterion, and this session recorded no go_back point.',
-      point: 'A changed screen has no demo in the acceptance criteria, and the review did ' +
-        'not ask for a change to the plan.',
+      point: 'A changed screen has no demo in the acceptance criteria.',
     }];
   }
 

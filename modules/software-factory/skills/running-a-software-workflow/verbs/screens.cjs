@@ -45,7 +45,11 @@
 // exit 0 or 1, so that the acceptance review judges them from the diff. Exit 3 when an input
 // cannot be read, or when the Deliverables table of the draft has no row.
 //
-// screens writes only the file of --list, when it is given: one line per screen file that is
+// With a step, screens also writes .reports/outside-files.md of the artifact folder when a
+// screen file of the step is below no folder cell of its Files: one line "Blocked: needs a
+// file that the plan does not list: <path>" for each, as writeOutside lists.
+//
+// Besides that, screens writes only the file of --list, when it is given: one line per screen file that is
 // not covered, as the line of exit 1, then one line "no screen rule matches: <path>" per path
 // that no rule matches, each list whole, so that a reader gets the paths after the first MOST.
 // It writes the file at each exit 0 or 1, empty when there is no such path.
@@ -80,6 +84,10 @@ const uncoveredLine = (file) => `needs a demo criterion for a screen change: ${f
 // The start of the lines of files that screens did not check, which the acceptance review judges.
 const REVIEW = 'Check the review for screen changes: ';
 
+// The report of the screen files that a step changed outside its Files, and its line for one
+// path, which stopsOf of built.cjs reads from the row of the failed step.
+const OUTSIDE_FILE = path.join('.reports', 'outside-files.md');
+const OUTSIDE_LINE = 'Blocked: needs a file that the plan does not list: ';
 // The line of the file of --list for a path that no rule matches.
 const unknownLine = (file) => `no screen rule matches: ${file}`;
 
@@ -229,9 +237,31 @@ module.exports = (lib) => {
     const outside = open.filter((file) => !covers(folders, file));
     const inside = open.filter((file) => covers(folders, file));
     const missing = inside.length && !hasDemo(io) ? [...outside, ...inside] : outside;
+    if (step) writeOutside(io, outside);
     const words = plan.fast ? 'the fast track, which has no build plan'
       : plan.none ? 'no build plan' : `build plan version ${plan.version}`;
     return { missing, words };
+  }
+
+  // writeOutside adds a line OUTSIDE_LINE for each path of outside, the screen files of a step
+  // below no folder cell of its Files, to OUTSIDE_FILE of the artifact folder, each path once.
+  // The session restores those paths, so no commit has them, and gives the file to step end
+  // failed as the report: the row of the ledger then keeps the lines, and go-back of the
+  // review session reads them (verbs/built.cjs). The file keeps the lines of the earlier calls
+  // of this session, since a call after the restore finds no such path, and starts again in
+  // another session, as the mark of built.cjs tells them apart.
+  function writeOutside(io, outside) {
+    if (!outside.length) return;
+    const { mark, mine } = require('./built.cjs').facts(lib);
+    const file = path.join(artifactFolder(io), OUTSIDE_FILE);
+    let kept = [];
+    if (mine(io, file)) {
+      kept = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean);
+    }
+    const lines = [...new Set([...kept, ...outside.map((one) => OUTSIDE_LINE + plainText(one))])];
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, lines.map((line) => `${line}\n`).join(''));
+    mark(io, file);
   }
 
   // writeList writes the file of --list of given, when it is given: the line of each path of
