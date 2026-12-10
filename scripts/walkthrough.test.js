@@ -301,6 +301,25 @@ test('the agents of the walkthrough have their tier, tools, guardrails and stops
     .includes('on the verified commit, with the risk on merge'));
 });
 
+test('the agents of the walkthrough read the criteria that the verification checked', () => {
+  // Catches: an agent that reads the newest criteria, while check walkthrough judges
+  // ## Criteria against the version that matrix wrote as criteria_version (criteriaVersion of
+  // lib/build.cjs), so that the check refuses the rows of a newer version.
+  for (const name of ['walkthrough-writer', 'walkthrough-reviewer']) {
+    const text = read('agents', `${name}.md`).replace(/\s+/g, ' ');
+    assert.ok(text.includes('the acceptance criteria that the verification checked: ' +
+      '`<start>/acceptance-criteria/<name>/v<N>/acceptance-criteria.json`. `<N>` is ' +
+      '`criteria_version` of the draft `verification.json`. `<start>` is the folder in ' +
+      '`qory.start_artifacts` of the input file, or the artifact folder when that member is ' +
+      '`""`. In `<start>/index.json`, take the entries of `acceptance-criteria` that have an ' +
+      '`approved_version` and are not withdrawn: the version with the largest `number`, of ' +
+      'those with no `cancelled` set to `true`, has no `withdrawn` set to `true`. Of them, ' +
+      'take the entry whose `name` is `main`, missing or empty, else the one entry. ' +
+      '`<name>` is its `name`, or `main` when it has none.'), name);
+    assert.doesNotMatch(text, /newest `acceptance-criteria`/, name);
+  }
+});
+
 test('the skills of the walkthrough state the layout and cite the limits of the check', () => {
   const writing = read('skills', 'writing-walkthroughs', 'SKILL.md');
   const checking = read('skills', 'checking-walkthroughs', 'SKILL.md');

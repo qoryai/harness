@@ -866,9 +866,10 @@ module.exports = (lib) => {
   // that line reads gets the line to pull it in place of the question. A push has no ids: its
   // store has only the newest criteria version, it cannot pull, and the run asks after the
   // check, which comes before each push. step is the action after a pull, such as "lock that
-  // version". With asks false, in the checks of Verify, the first line asks a member for a
-  // request for changes, as before the question: Verify has no run that pushes the version
+  // version". With asks false, in the checks of Verify, the first line sends the work item
+  // back to Build, and the next line has the reason: Verify has no run that pushes the version
   // that an answer picks.
+  const BACK = 'Send the work item back to Build.';
   function askAbove(context, step, target, newest, detail = '', asks = true) {
     const why = target === approvedNumber(context, 'acceptance-criteria')
       ? `the approved version ${num(target)}` : `version ${num(target)}, which a member wrote`;
@@ -899,8 +900,8 @@ module.exports = (lib) => {
       ? `the run stored version ${num(newest)} after ${why}`
       : `no member wrote the newer criteria version ${num(newest)}`);
     if (!asks) {
-      return `${pull || 'Ask a member to write the change in a request for changes.'}\n` +
-        `Then ${step}: ${reason}.`;
+      return pull === null ? `${BACK}\n${reason[0].toUpperCase()}${reason.slice(1)}.`
+        : `${pull}\nThen ${step}: ${reason}.`;
     }
     const ids = pull === null && context.mode !== 'push'
       ? newerIds(context, target, newest) : null;
@@ -957,13 +958,28 @@ module.exports = (lib) => {
   // criteriaText returns the number and the text of the target of criteriaTarget, which
   // build-plan, verification and walkthrough read in a check and in a push, or null after one
   // finding. Each of the three checks calls it before any other finding, so that the line
-  // for a member comes in the first check. With no index.json, or two criteria versions of
-  // one number, the check exits 3 with the line of pullAgain. With no approved version, the
-  // finding is to write the type after a person approves the criteria. When index.json lists
-  // a newer version than the target, the push gets that version in place of the target, and
-  // a check and a push both get the line of askAbove. what is the type in words, such as
-  // "the build plan".
+  // for a member comes in the first check. what is the type in words, such as "the build
+  // plan". criteriaStop gives the findings before the file is read.
   function criteriaText(run, what) {
+    const { context } = run;
+    const target = criteriaStop(run, what);
+    if (target === null) return null;
+    const file = criteriaFile(context, target);
+    if (file === null) {
+      run.find(context.mode === 'push' ? noCriteria(what) : pullCriteria(target));
+      return null;
+    }
+    return { number: target, text: readFile(file, `acceptance-criteria version ${target}`)
+      .replace(/\r\n?/g, '\n') };
+  }
+
+  // criteriaStop returns the target of criteriaTarget, or null after one finding. With no
+  // index.json, or two criteria versions of one number, the check exits 3 with the line of
+  // pullAgain. With no approved version, the finding is to write the type after a person
+  // approves the criteria. When index.json lists a newer version than the target, the push
+  // gets that version in place of the target, and a check and a push both get the line of
+  // askAbove.
+  function criteriaStop(run, what) {
     const { context } = run;
     run.did('criteria');
     // The check of the build plan records the question that its line asks for, and else none
@@ -986,13 +1002,7 @@ module.exports = (lib) => {
       if (plan) due.record(context, 'build-plan', due.fromFindings([line]));
       return null;
     }
-    const file = criteriaFile(context, target);
-    if (file === null) {
-      run.find(context.mode === 'push' ? noCriteria(what) : pullCriteria(target));
-      return null;
-    }
-    return { number: target, text: readFile(file, `acceptance-criteria version ${target}`)
-      .replace(/\r\n?/g, '\n') };
+    return target;
   }
 
   // criterionList returns the criteria of a Criteria cell, each as the id and the criterion's
@@ -1150,6 +1160,128 @@ module.exports = (lib) => {
     return found ? liveIn(found.text) : null;
   }
 
+  // launchCriteria returns { number, text } of the acceptance criteria that qory compares
+  // criteria_version of a verification with: the version that the lock qory ran before the
+  // session locks, criteria.version of that lock, which qory's pinnedLock holds equal to the
+  // approved version of the launch snapshot of session 1 (beforeSessionVersion of qory's
+  // cmd/beforesession.go), and the text of that version from the launch snapshot. It reads
+  // only the inputs.json of the harness home, which no agent can write: the lock is the
+  // version that source.json of qory.step_results names, read from the folder of
+  // qory.start_artifacts with the SHA-256 of source.json. In index.json of that folder, of the
+  // artifacts of acceptance-criteria that are not withdrawn and that have an
+  // approved_version, it takes the one named main, or else the only one, and its version whose
+  // id is that approved_version and that is no withdrawal, as qory does; a cancelled run's
+  // version counts. That version must be the one that the lock locks. It returns null outside
+  // a run, with no inputs.json in the home, and for a run with no launch snapshot, whose
+  // qory.start_artifacts is "" or missing. Anything else that it cannot read, or two versions
+  // that differ, throws Missing for verb.
+  function launchCriteria(io, verb) {
+    const starts = require('./start.cjs')(lib);
+    const qory = starts.homeQory(io, verb);
+    const folder = qory === null ? '' : qory.start_artifacts;
+    if (folder === undefined || folder === '') return null;
+    const unknown = (why) => new Missing('Start the run again from the work item.',
+      [`${why}, so the version of the acceptance criteria that the run reads is unknown.`]);
+    if (typeof folder !== 'string' || !path.isAbsolute(folder)) {
+      throw unknown('qory.start_artifacts in inputs.json is not an absolute path');
+    }
+    const session = starts.sessionOf(io, verb);
+    if (!session || !session.folder) {
+      throw unknown('inputs.json has no qory.step_results, the results of the lock that qory ran');
+    }
+    const source = require('./second-run.cjs')(lib).sourceOf(session.folder, 'acceptance-lock',
+      'acceptance-lock.json');
+    const ran = `acceptance-lock version ${source.version}`;
+    const lockFile = path.join(folder, 'acceptance-lock', 'main', `v${source.version}`,
+      'acceptance-lock.json');
+    const bytes = fs.existsSync(lockFile) ? fs.readFileSync(lockFile) : null;
+    if (!bytes || crypto.createHash('sha256').update(bytes).digest('hex') !== source.sha256) {
+      throw new Missing(`Report to a member: the launch snapshot lacks ${ran}, which qory ran.`,
+        ['It has no such lock with the SHA-256 of source.json of the step results, so the ' +
+          'version of the acceptance criteria that the run reads is unknown.']);
+    }
+    const lock = parseJson(bytes.toString('utf8'), lockFile);
+    const number = isObject(lock) && isObject(lock.criteria) ? lock.criteria.version : null;
+    if (!Number.isInteger(number) || number < 1) {
+      throw new Missing(`Report to a member: ${ran}, which qory ran, names no criteria ` +
+        'version.', ['Its criteria.version is no whole number from 1.']);
+    }
+    const file = path.join(folder, 'index.json');
+    if (!fs.existsSync(file)) throw unknown('The launch snapshot has no index.json');
+    const index = parseJson(readFile(file, 'index.json of the launch snapshot'), file,
+      'artifacts');
+    // withdrawn: the newest version that no cancelled run wrote is a withdrawal, as qory reads
+    // it.
+    const withdrawn = (artifact) => {
+      const stored = artifact.versions.filter((one) => isObject(one) && one.cancelled !== true);
+      return stored.length > 0 && stored.reduce((a, b) => (b.number > a.number ? b : a))
+        .withdrawn === true;
+    };
+    const approved = index.artifacts.filter((one) => isObject(one) &&
+      one.type === 'acceptance-criteria' && Array.isArray(one.versions) &&
+      typeof one.approved_version === 'string' && !withdrawn(one));
+    const chosen = approved.find((one) => (one.name || 'main') === 'main' ||
+      approved.length === 1);
+    if (!chosen) {
+      throw unknown(approved.length
+        ? `The launch snapshot has ${approved.length} approved acceptance criteria, and none ` +
+          'is named main'
+        : 'The launch snapshot has no approved acceptance criteria');
+    }
+    const version = chosen.versions.find((one) => isObject(one) &&
+      one.id === chosen.approved_version && one.withdrawn !== true);
+    const name = chosen.name || 'main';
+    if (!version || !Number.isInteger(version.number) || version.number < 1 ||
+      path.basename(name) !== name || name === '..') {
+      throw unknown('The launch snapshot has no approved version of the acceptance criteria');
+    }
+    if (version.number !== number) {
+      throw new Missing('Report to a member: the lock that qory ran is of other acceptance ' +
+        'criteria than the approved ones.', [`It locks version ${number}, and the launch ` +
+        `snapshot approves version ${version.number}, so the version that the verification ` +
+        'checks is unknown.']);
+    }
+    const text = path.join(folder, 'acceptance-criteria', name, `v${version.number}`,
+      'acceptance-criteria.json');
+    if (!fs.existsSync(text)) {
+      throw unknown(`The launch snapshot has no file of acceptance criteria version ` +
+        `${version.number}`);
+    }
+    return { number: version.number, text: readFile(text,
+      `acceptance-criteria version ${version.number} of the launch snapshot`)
+      .replace(/\r\n?/g, '\n') };
+  }
+
+  // criteriaVersion returns { number, live } of the criteria that a verification is judged
+  // against, or null after one finding: in a check, and in matrix, the version of
+  // launchCriteria for io and verb, as qory reads it, after the findings of criteriaStop;
+  // without a launch snapshot, or in a push, whose container has none, the version that
+  // criteriaText reads. With need, a run with no launch snapshot throws Missing for verb.
+  // criteriaTarget is above the snapshot's version when a person stored a newer version that
+  // no gate approved, when a linked version passes the link rule here and the snapshot's
+  // approval is older, as for one stored after the launch, and when the approval in
+  // index.json moved after the launch. It is below it when the one artifact of the criteria
+  // has a name other than main, or a cancelled run wrote the approved version: qory takes
+  // both, and approvedNumber takes neither. The rows and criteria_version follow the
+  // snapshot; criteriaStop still sends the work item back to Build for a newer version that
+  // criteriaTarget does not count.
+  function criteriaVersion(run, what, io, verb, need = false) {
+    const { context } = run;
+    const launched = context.mode === 'check' && !context.offline
+      ? launchCriteria(io, verb) : null;
+    if (launched === null && need) {
+      throw new Missing(`Run ${verb} in a run that Qory Apiary started from the work item.`,
+        ['inputs.json of the harness home names no launch snapshot, so the version of the ' +
+          'acceptance criteria that the run reads is unknown.']);
+    }
+    if (launched === null) {
+      const found = criteriaText(run, what);
+      return found ? { number: found.number, live: liveIn(found.text) } : null;
+    }
+    if (criteriaStop(run, what) === null) return null;
+    return { number: launched.number, live: liveIn(launched.text) };
+  }
+
   return {
     COMMIT, MATRIX_RECORD, SCENARIO_JSON, brief, short, shown, full, commandsTable, jsonFile,
     newestNamed, scenarioFile, sectionTitles,
@@ -1159,6 +1291,6 @@ module.exports = (lib) => {
     pullAgain, criteriaTarget, criteriaReads, criteriaFile, acceptedNumber,
     newestCriteria, askAbove, noCriteria, linkProblem, lockDoc,
     pullCriteria, criterionList, criterionWords, wrongWords, wrongQuotes, liveIn, criteriaDiff,
-    liveCriteria,
+    liveCriteria, criteriaVersion, launchCriteria,
   };
 };

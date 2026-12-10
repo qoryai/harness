@@ -68,9 +68,17 @@ artifact folder, and the working folder is the checkout of the change at that co
 
 The draft is `walkthrough.md` at the top of the artifact folder. Read the list of the changed
 files at `.reports/changed-files.json` in the artifact folder, the draft `verification.json`
-and the newest `acceptance-criteria` under the artifact folder. Read each file that a line
-of the walkthrough cites, from the working folder. You fetch no web page. A refused tool
-call stays refused: do not retry it. Read through no link.
+and the acceptance criteria that the verification checked:
+`<start>/acceptance-criteria/<name>/v<N>/acceptance-criteria.json`. `<N>` is
+`criteria_version` of the draft `verification.json`. `<start>` is the folder in
+`qory.start_artifacts` of the input file, or the artifact folder when that member is `""`.
+In `<start>/index.json`, take the entries of `acceptance-criteria` that have an
+`approved_version` and are not withdrawn: the version with the largest `number`, of those
+with no `cancelled` set to `true`, has no `withdrawn` set to `true`. Of them, take the
+entry whose `name` is `main`, missing or empty, else the one entry. `<name>` is its `name`,
+or `main` when it has none.
+Read each file that a line of the walkthrough cites, from the working folder. You fetch no
+web page. A refused tool call stays refused: do not retry it. Read through no link.
 
 ## Stop conditions
 

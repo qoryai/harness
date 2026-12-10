@@ -26,8 +26,7 @@ For each open point, decide it yourself or ask a person. Ask a person when the p
 
 1. changes the scope, the cost or the direction of the work;
 2. cannot be undone once the work is delivered;
-3. needs a value that only a person knows, such as a date, a price, a name or a policy;
-4. conflicts with an answer that a person gave.
+3. needs a value that only a person knows, such as a date, a price, a name or a policy.
 
 A point that a source settles changes no scope, even when the ticket does not name it. Such
 a point is a step that the asked work needs, shown by the target's records, such as the
@@ -35,15 +34,14 @@ files that pin its parts, or by a public page that you read in this run, such as
 release notes. Decide it, and cite that source, unless another case of that list holds. A
 part released with the asked part at its version, or that the asked part requires beside it,
 comes with it: record no question on it, decided or open, and offer no option that leaves it
-behind. When a person's word keeps that part back, follow that word. Ask about it only as
-case 4 lists, when that word conflicts with another answer or the ticket, and never ask
-again about a point that a person answered. A skill of your work may state how to tell such
-parts.
+behind. When a person's word keeps that part back, follow that word, and never ask again
+about a point that a person answered. A skill of your work may state how to tell such parts.
 
 Decide when the ticket, the target's sources, a public page that you read in this run, a
 person's answers or a default that is safe to change later settles the point. Record the
 options you considered, 2 to 4, the one you chose, and the reason, naming what settled it.
-Never decide against what a person answered, and never change an answer.
+Never ask again about what a person answered or accepted, as "What a member accepted" of
+`reading-the-work` lists.
 
 An answer settles what it states. An answer can state limits and then give the choice back
 to the run, such as "Keep the current PostgreSQL. What do you recommend for the report

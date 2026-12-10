@@ -13,9 +13,10 @@
 // "Reviewer <name> wrote no report." A suite result that failed or did not run, by the rule
 // that a skill adds to the registry, or one that cannot be read, is one blocking finding of
 // full-suite. Open after the round: the reviewer's open findings in --previous that its valid
-// report neither repeats nor closes, and the findings of the report. It prints a line per open
-// finding, blocking ones first, with its proof on the next line, and exits 1 while a finding
-// is blocking, else 0. The exit only reports: qory sends the verdict. It writes no file.
+// report neither repeats nor closes, and the findings of the report, but a repeat of a finding
+// that a person closed, which stays closed. It prints a line per open finding, blocking ones
+// first, with its proof on the next line, and exits 1 while a finding is blocking, else 0.
+// The exit only reports: qory sends the verdict. It writes no file.
 'use strict';
 
 const fs = require('node:fs');
@@ -294,9 +295,11 @@ function reviewerFindings(file, name, mine = []) {
   const closes = (data.closes || []).map((one) => one.id);
   const repeats = data.findings.filter((one) => one.id !== undefined).map((one) => one.id);
   // A repeat keeps the severity that the finding has in --previous, as Qory Apiary keeps it,
-  // and a close of a finding that a run closed before closes nothing.
+  // a repeat of a finding that a person closed leaves it closed, as qory keeps it, and a close
+  // of a finding that a run closed before closes nothing.
   const stored = new Map(mine.map((one) => [one.id, one]));
-  const reported = data.findings.map((one) => ({ reviewer: name, id: one.id ?? null,
+  const reported = data.findings.filter((one) => one.id === undefined ||
+    !stored.get(one.id).person).map((one) => ({ reviewer: name, id: one.id ?? null,
     severity: one.id === undefined ? one.severity : stored.get(one.id).severity,
     point: plain(one.point), proof: plain(one.proof),
     file: one.file === undefined ? null : plain(one.file), line: one.line ?? null }));

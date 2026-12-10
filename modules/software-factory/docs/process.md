@@ -119,8 +119,10 @@ item, and the run ends with `escalate`:
   question for the work item, before any question per criterion: use the newer criteria or keep
   the approved ones (`skills/running-a-software-workflow/SKILL.md`, "Criteria newer than the
   approved ones"). triage-review pushes the version that the answer picks, linked to the
-  answer: the newest version, or the approved version that the question names, again. The
-  checks of Verify ask a member for a request for changes, as before.
+  answer: the newest version, or the approved version that the question names, again. In
+  Verify, `matrix` exits with 3 and the run pushes no verification, so qory sends
+  `changes-requested` and the work item goes back to Build
+  (`skills/workflow-verify-a-ticket/SKILL.md`, step 6).
 - A change of the lock: a new lock keeps the locked checks and changes their commit, a file
   that they use or the setup they run in. The run asks one question: lock again with the
   change, or undo it (`skills/workflow-write-acceptance-checks/SKILL.md`, "A change of the

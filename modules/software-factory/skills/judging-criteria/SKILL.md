@@ -17,18 +17,20 @@ shows what the state says.
 ## What the review reads
 
 - The verification: the file at `qory.review_session.verification`, a read-only copy of the
-  newest version that the session of `verify-a-ticket` pushed, which `matrix` wrote. qory
-  reads the same bytes for the findings of the round. Read no `verification` from
+  newest verification of the stage, which `matrix` wrote. It is of an earlier commit when
+  the session of `verify-a-ticket` pushed none for `qory.review_session.commit`. qory reads
+  the same bytes for the findings of the round. Read no `verification` from
   `qory.start_artifacts` and none at the top of the artifact folder.
-- The newest `acceptance-criteria` and the newest `acceptance-lock`, from `<start>`, the
-  folder in `qory.start_artifacts` of the input file. When `qory.start_artifacts` is `""`,
-  the run pulled no artifacts at the start, and `<start>` is `/tmp/qory-artifacts`, the
-  artifact folder of the run. For each type, read
+- The `acceptance-criteria` of the version that the verification checked and the newest
+  `acceptance-lock`, from `<start>`, the folder in `qory.start_artifacts` of the input
+  file. When `qory.start_artifacts` is `""`, the run pulled no artifacts at the start, and
+  `<start>` is `/tmp/qory-artifacts`, the artifact folder of the run. For each type, read
   `<start>/index.json`, leave out each withdrawn entry (the version with the largest
   `number` in `versions`, of those with no `cancelled` set to `true`, has `withdrawn` set to
   `true`), and take the entry left whose `name` is `main`, missing or empty, else the one
-  entry left. `<N>` is its `newest_version`, and `<name>` is its `name`, or `main` when it
-  has none. Read `<start>/<type>/<name>/v<N>/<file>`, where `<file>` is
+  entry left. `<N>` is `criteria_version` of the verification for the criteria and
+  `newest_version` of the entry for the lock, and `<name>` is the `name` of the entry, or
+  `main` when it has none. Read `<start>/<type>/<name>/v<N>/<file>`, where `<file>` is
   `acceptance-criteria.json` or `acceptance-lock.json`.
 - For each row whose `evidence` starts with `Demo video: ` or `Pictures: `, the newest
   `demo-evidence` of the scenario that it names, `scenario-N`. Read `<start>/index.json` as
@@ -42,14 +44,18 @@ shows what the state says.
   findings" of `reviewing-changes` lists. The member is missing when the stage has no
   finding of a reviewer, open or closed by a run.
 
-The verification cannot be read when `qory.review_session` has no `verification`, or when
-its file does not exist, is a link, or is no JSON. A file of `<start>` cannot be read when
-`<start>/index.json` or its file does not exist or cannot be read, when no entry is left,
-when `newest_version` is null, when more than one entry is left and none has the name
-`main`, or when `<name>` is no folder name. A folder name has only letters, digits, `.`, `_`
-and `-`, and is not `.` or `..`. When the verification, `qory.start_artifacts`, one of the
-two files of `<start>`, or the `demo-evidence` of a scenario that a row names cannot be
-read, stop and write no file.
+The stage has no verification of the commit in three cases: `qory.review_session` has no
+`verification`; `target_version` of that file is not `qory.review_session.commit`; or
+`criteria_version` of that file is not `criteria.version` of the acceptance lock of
+`<start>`, so the file is of other acceptance criteria. Then write the report with an empty
+`findings` list and read nothing more, since qory raises a finding for that.
+The verification cannot be read when its file does not exist, is a link, or is no JSON. A
+file of `<start>` cannot be read when `<start>/index.json` or its file does not exist or
+cannot be read, when no entry is left, when `newest_version` of the lock is null, when more
+than one entry is left and none has the name `main`, or when `<name>` is no folder name. A
+folder name has only letters, digits, `.`, `_` and `-`, and is not `.` or `..`. When the
+verification, `qory.start_artifacts`, one of the two files of `<start>`, or the
+`demo-evidence` of a scenario that a row names cannot be read, stop and write no file.
 
 ## Lowering a state
 

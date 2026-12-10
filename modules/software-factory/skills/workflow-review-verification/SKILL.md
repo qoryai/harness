@@ -1,14 +1,15 @@
 ---
 name: workflow-review-verification
-description: "Review the verification of a Verify run as a review session: start tamper-reviewer and verification-reviewer, the members of the group role verify-reviewers, each of which writes one report into the report folder, and print the findings of the round from the reports and the earlier findings. The session runs after the session of verify-a-ticket, on a read-only copy of the commit. qory posts the reports, raises the findings of the pushed verification and sends the verdict of Verify. Use in a headless run of the workflow review-verification."
+description: "Review the verification of a Verify run as a review session: start tamper-reviewer and verification-reviewer, the members of the group role verify-reviewers, each of which writes one report into the report folder, and print the findings of the round from the reports and the earlier findings. The session runs after the session of verify-a-ticket, on a read-only copy of the commit. qory posts the reports, raises the findings of the newest verification of the stage and sends the verdict of Verify. Use in a headless run of the workflow review-verification."
 ---
 
 # Review a verification
 
 This workflow requires subagents. The session is a review session: it reviews the
-verification that the session of `verify-a-ticket` pushed, and the change under it, on a
-read-only copy of the commit. Its working folder is empty. It changes no file, pushes no
-artifact and records no verdict: qory sends the verdict of Verify after it.
+newest verification of the stage, which the session of `verify-a-ticket` pushed, and the
+change under it, on a read-only copy of the commit. Its working folder is empty. It changes
+no file, pushes no artifact and records no verdict: qory sends the verdict of Verify after
+it.
 
 - ${qory:skills/run-artifacts}: before step 1, in every run.
 - ${qory:skills/running-a-workflow}: before step 1, in every run. There, `<workflow>` is
@@ -55,10 +56,15 @@ not one of the two reviewers. The tool guard lets a reviewer write only
    results."
 3. Do "The reviewers", then "The round".
 
-The member `qory.review_session.verification` is missing when the session of
-`verify-a-ticket` pushed no verification, such as after a locked file that differs. Go on:
-`verification-reviewer` then writes no report, which is one blocking finding of the round,
-and qory raises the finding "Verify stored no verification for this commit."
+The stage has no verification of the commit in three cases:
+`qory.review_session.verification` is missing; `target_version` of that file is not
+`qory.review_session.commit`; or `criteria_version` of that file is not `criteria.version`
+of the newest `acceptance-lock.json` in the folder `qory.start_artifacts`. Read the two
+files to know.
+The session of `verify-a-ticket` then pushed none for the commit and its acceptance
+criteria, such as after a locked file that differs or newer acceptance criteria. Go on:
+`verification-reviewer` then writes a report with no finding, and qory raises a finding for
+the missing verification.
 
 ## The reviewers
 
@@ -89,7 +95,8 @@ a line per finding, with its proof on the next line. Each earlier finding of a r
 that its report neither repeats nor closes stays open.
 
 - With 0, run no verdict, and end with "The review of the verification found no blocking
-  finding."
+  finding." When the stage has no verification of the commit, end with "No verification to
+  review." instead.
 - With 1, run no verdict, and end with the last line of `findings round`.
 - With 2 or 3, end as "Failures" lists for the checks script.
 

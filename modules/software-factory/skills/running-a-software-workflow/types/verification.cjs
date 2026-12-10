@@ -1,8 +1,9 @@
 // The check of the type verification: verification.json, against
 // schemas/verification.schema.json, the verification format of qory's contract, and the rules
-// that the schema cannot state: target_version is a full commit id, each live criterion of
-// the criteria version that criteriaTarget of lib/build.cjs returns is in matrix or in
-// not_verified, once, the evidence of a met criterion with a demo check names its scenario,
+// that the schema cannot state: target_version is a full commit id, criteria_version is the
+// version of the acceptance criteria that the lock that qory ran locks, which qory requires,
+// each live criterion of that version is in matrix or in not_verified, once (criteriaVersion
+// of lib/build.cjs), the evidence of a met criterion with a demo check names its scenario,
 // and, in a check, no state is above the record that the verb matrix wrote, and each failed
 // scenario of that record is in failed_scenarios.
 'use strict';
@@ -11,8 +12,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 module.exports = (lib) => {
-  const { COMMIT, MATRIX_RECORD, characters, isObject, jsonFile, liveCriteria, paths,
-    short, wrongQuotes } = lib;
+  const { COMMIT, MATRIX_RECORD, characters, criteriaVersion, isObject, jsonFile, paths, short,
+    wrongQuotes } = lib;
 
   const FILE = 'verification.json';
 
@@ -126,8 +127,11 @@ module.exports = (lib) => {
   // verification reads the criteria first: a finding of that read is the one finding, so that
   // the line for a member comes before any finding of the format.
   function verification(run, files) {
-    const live = liveCriteria(run, 'the verification');
-    if (!live) return;
+    const { context } = run;
+    const judged = criteriaVersion(run, 'the verification',
+      { plugin: context.plugin, env: context.env || process.env }, 'check verification');
+    if (!judged) return;
+    const { live } = judged;
     const data = jsonFile(run, 'verification', FILE, files.get(FILE));
     if (!data) return;
     // The contract's grammar of target_version fits a version of any target; the target of a
@@ -138,13 +142,31 @@ module.exports = (lib) => {
         `${short(data.target_version, 80)}, and a full id is 40 or 64 lower-case hexadecimal ` +
         'digits.');
     }
+    // criteria_version is the version that the rows are judged against, the one that the lock
+    // that qory ran locks, which qory compares, or without a snapshot the version of
+    // criteriaText.
+    // shortcut: a push and end --offline read no launch snapshot, as their containers have
+    // none. They compare no criteria_version, and check the criteria of the rows only when
+    // criteria_version is the version that their store has; the check in the session compared
+    // both. Replace it when qory mounts the snapshot there.
+    const snapshotless = context.mode === 'push' || context.offline;
+    if (!snapshotless) {
+      run.did('criteria version');
+      if (data.criteria_version !== judged.number) {
+        run.find(`Run matrix again, or set criteria_version of ${FILE} to ${judged.number}.\n` +
+          `It is ${data.criteria_version}, and the run reads version ${judged.number} of the ` +
+          'acceptance criteria.');
+      }
+    }
     const all = entries(data);
-    criteriaOnce(run, all, live);
-    // A criterion quoted in an evidence or a reason, whatever the form of the text.
-    run.did('quotes');
-    const byId = new Map(live.map((criterion) => [criterion.id, criterion]));
-    for (const entry of all) wrongQuotes(run, entry.text, byId, `${entry.where} of ${FILE}`);
-    demoForm(run, data, byId);
+    if (!snapshotless || data.criteria_version === judged.number) {
+      criteriaOnce(run, all, live);
+      // A criterion quoted in an evidence or a reason, whatever the form of the text.
+      run.did('quotes');
+      const byId = new Map(live.map((criterion) => [criterion.id, criterion]));
+      for (const entry of all) wrongQuotes(run, entry.text, byId, `${entry.where} of ${FILE}`);
+      demoForm(run, data, byId);
+    }
     aboveRecord(run, data);
     for (const entry of all) {
       characters(run, FILE, entry.where, entry.text);
