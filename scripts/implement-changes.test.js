@@ -2206,6 +2206,10 @@ test('the end checks the whole change with screens and keeps each screen file, w
   fs.writeFileSync(list, 'an earlier list\n');
   assert.equal(screens(file, null, ['--list', list]).status, 0);
   assert.equal(read(list), '');
+  // A path of --list that is not absolute is in the working folder.
+  assert.equal(screens(file, null, ['--list', 'screen-files.txt']).status, 0);
+  assert.equal(read(path.join(w.repo, 'screen-files.txt')), '');
+  fs.rmSync(path.join(w.repo, 'screen-files.txt'));
   // --list goes once, with its file, and its folder exists.
   for (const args of [['--list', list, '--list', list], ['--list']]) {
     const wrong = screens(file, null, args);

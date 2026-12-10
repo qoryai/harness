@@ -128,8 +128,8 @@ cases, a deliverable whose Files the diff does not change is a finding of step 3
    When the input file has no `qory.branch_base`, `implement-changes` did not run the
    script on the whole change, so the session also copies each line `needs a demo criterion
    for a screen change: <path>` of the script into your prompt. The script found that file:
-   write its finding, and do not judge it from the diff. When the line "<n> more screen
-   files with no demo criterion." follows them, the path of a file follows it: read that
+   write its finding, and do not judge it from the diff. When the line that ends with
+   "with no demo criterion." follows them, the path of a file follows it: read that
    file, and take the path of each of its lines `needs a demo criterion for a screen
    change: <path>`.
 

@@ -7170,7 +7170,10 @@ test('the checks script runs each verb of a review session there', () => {
     // review-changes lists the screen files of the change, with the input file of the home.
     `screens --inputs ${inHome} --files ${folder}/.notes/changed-files.txt`,
     `screens --inputs ${path.join(next('session-in'), 'in', 'inputs.json')} --files ` +
-      `${folder}/.notes/changed-files.txt`];
+      `${folder}/.notes/changed-files.txt`,
+    // It writes the whole list of the screen files to a file of the notes folder.
+    `screens --inputs ${inHome} --files ${folder}/.notes/changed-files.txt --list ` +
+      `${folder}/.notes/screen-files.txt`];
   for (const verb of verbs) {
     assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} ${verb}`)), null, verb);
   }
@@ -7183,6 +7186,9 @@ test('the checks script runs each verb of a review session there', () => {
   // ARTIFACT_VERBS. A shell command that runs there and is no checks verb is denied.
   assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} files`, undefined, folder)), null);
   assert.ok(review.call(bashAs('node writer.js', undefined, folder)));
+  // acceptance-reviewer reads that list.
+  assert.equal(review.call(claude('Read', { file_path: `${folder}/.notes/screen-files.txt` },
+    'harness:acceptance-reviewer')), null);
   // tamper-reviewer reads .reports/check-folders.json, which run locked --second-run writes,
   // and no agent writes it.
   const folders = path.join(folder, '.reports', 'check-folders.json');

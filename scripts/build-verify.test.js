@@ -5402,7 +5402,8 @@ test('walkthrough: a source at the end of a file line is a path:line or a matrix
   passes(check(withList(), 'walkthrough', ending('')), 'walkthrough');
   for (const text of ['`HOURS`', 'returns `:ok`.', 'moves it to `Billing::Export`',
     'links `https://help.example.com/hours`', 'adds a matrix row', 'sorts matrix row cells',
-    'sets `app.config:timeout`', 'sets `app.config:timeout`.']) {
+    'sets `app.config:timeout`', 'sets `app.config:timeout`.', 'sets `app.config:LOG_LEVEL`',
+    'sets `settings.py:LOGGING`.', 'calls `a.b:Load`']) {
     passes(check(withList(), 'walkthrough', ending(text)), 'walkthrough');
   }
 });

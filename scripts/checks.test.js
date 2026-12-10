@@ -1734,7 +1734,8 @@ test('spec: a point "Mockup screen:" has exactly one screen id and no other word
   const point = (text) => fixture(['spec.md', '- Mockup screen: `delayed-order-reply`.', text]);
   // The id may have backticks and a full stop after it, as the pack script reads it.
   for (const text of ['- Mockup screen: `delayed-order-reply`', '- Mockup screen: delayed-order-reply.',
-    '- Mockup screen:delayed-order-reply', `- Mockup screen: \`${'a'.repeat(32)}\`.`]) {
+    '- Mockup screen:delayed-order-reply', `- Mockup screen: \`${'a'.repeat(32)}\`.`,
+    '- Mockup screen: `delayed-order-reply`.  ']) {
     passes(push(point(text), 'spec'));
   }
   // Words after the id, two ids, no id, a name that is no id and an id of 33 characters.
@@ -1749,6 +1750,7 @@ test('spec: a point "Mockup screen:" has exactly one screen id and no other word
   for (const text of ['- Mockup screen: `delayed-order-reply` `orders`',
     '- Mockup screen: delayed-order-reply orders', '- Mockup screen:', '- Mockup screen: ``.',
     '- Mockup screen: Delayed order reply', '- Mockup screen: `delayed-order-reply.',
+    '- Mockup screen: Orders', '- Mockup screen: -orders',
     `- Mockup screen: ${'a'.repeat(33)}`]) {
     fails(push(point(text), 'spec'), /^Write one screen id after "Mockup screen:" in the part "Saved reply for delayed orders"\. /);
   }
@@ -1759,6 +1761,12 @@ test('spec: a point "Mockup screen:" has exactly one screen id and no other word
   const [first] = push(long, 'spec').lines;
   assert.match(first, /^Write one screen id after "Mockup screen:" in the part "Saved reply.+"\.$/);
   assert.ok(first.length <= 100, first);
+  // A point outside a part is read too, as the pack reads it, and one in a code block is not.
+  const outside = fixture(['spec.md', '## Changes\n', '- Mockup screen: none yet\n\n## Changes\n']);
+  assert.deepEqual(push(outside, 'spec').lines.slice(0, 2), ['Write one screen id after ' +
+    '"Mockup screen:" in spec.md.', '  The point of spec.md is "Mockup screen: none yet".']);
+  passes(push(fixture(['spec.md', '## Changes\n',
+    '```\n- Mockup screen: none yet\n```\n\n## Changes\n']), 'spec'));
 });
 
 test('spec: no image and no SVG, also inside code; a wireframe drawn in text stays with the reviewer', () => {
@@ -4476,8 +4484,11 @@ test('decision record: in a run, an open decision cites a question that the run 
   fs.writeFileSync(stored, JSON.stringify(data));
   exactly(checkDecisions(stale, run(3)), 'Cite on "Question:" of decision-1 a question this run ' +
     'asked or reopened, or one open before it.\n  q3 has asked.run 1, and the run\'s number is ' +
-    '3. The newest questions version does not have q3 open.');
+    '3. No stored questions version has q3 open.');
   passes(checkDecisions(stale, run(2)));
+  // An entry that is no object in the newest questions is skipped, with no crash.
+  fs.writeFileSync(stored, JSON.stringify({ questions: [null, ...data.questions] }));
+  fails(checkDecisions(stale, run(3)), /^Cite on "Question:" of decision-1 a question this run/);
   // With no questions version, only a question of the run passes.
   fs.rmSync(path.join(stale, 'questions'), { recursive: true });
   fails(checkDecisions(stale, run(3)), /^Cite on "Question:" of decision-1 a question this run/);
@@ -4556,6 +4567,19 @@ test('proposal: a picture or a code block is under the heading of a part', () =>
   const linked = fixture(['proposal.md', '## Sources\n\n', `## Sources\n\n- ${image}\n`]);
   fails(checkProposal(linked), /^Put the picture at line \d+ .* is under "## Sources"\.$/);
   passes(checkProposal(fixture()));
+  // A table is a picture only with both columns in its header row.
+  for (const other of ['| Today | Later |\n|---|---|\n| 9:00 | 8:00 |\n| 17:00 | 20:00 |',
+    '| Before | After |\n|---|---|\n| 9:00 | 8:00 |\n| 17:00 | 20:00 |',
+    '| Was | Is |\n|---|---|\n| Today | After |\n| 17:00 | 20:00 |']) {
+    assert.ok(!checkProposal(under('## Background', other)).findings
+      .some((line) => /heading of a part/.test(line)), other);
+  }
+  // ## Sources keeps its own finding for a table.
+  assert.ok(!checkProposal(under('## Sources', table)).findings
+    .some((line) => /heading of a part/.test(line)));
+  // An image above the first section.
+  const above = fixture(['proposal.md', '## Summary\n', `${image}\n\n## Summary\n`]);
+  fails(checkProposal(above), /^Put the picture at line 1 of proposal\.md under the heading of a part, or remove it\. .* Line 1 is above the first section\.$/);
 });
 
 test('proposal: sources.json and each wireframe are at the top of the artifact folder', () => {
@@ -4580,6 +4604,27 @@ test('proposal: sources.json and each wireframe are at the top of the artifact f
     // A push has no artifact folder: qory gives it the files of the version.
     passes(at('push', root, names));
   }
+  // The first line stays within 100 characters with a long name of a wireframe.
+  const long = `${'wide-order-list-'.repeat(4).slice(0, 56)}.svg`;
+  assert.equal(long.length, 60);
+  const wide = fixture(['proposal.md', '(delayed-order-reply.svg)', `(${long})`]);
+  fs.mkdirSync(path.join(wide, 'wires'));
+  fs.renameSync(path.join(wide, 'delayed-order-reply.svg'), path.join(wide, 'wires', long));
+  const [first] = at('check', wide, ['proposal.md', 'sources.json', `wires/${long}`]).lines;
+  assert.match(first, /^Put "wide-order-list-.*" at the top of the artifact folder, next to proposal\.md\.$/);
+  assert.ok(first.length <= 100, first);
+  // targets.json has no such check.
+  const targets = fixture();
+  fs.mkdirSync(path.join(targets, 'data'));
+  write(path.join(targets, 'data'), 'targets.json', { targets: [] });
+  assert.ok(!at('check', targets, [...FILES.proposal, 'data/targets.json']).findings
+    .some((line) => /at the top of the artifact folder/.test(line)));
+  // end --offline may read a person's version: no sources.json is no finding there.
+  const run = offlineRun();
+  fs.rmSync(path.join(run.artifacts, 'sources.json'));
+  const ended = offline(run);
+  assert.ok([0, 1].includes(ended.status), ended.out + ended.err);
+  assert.ok(!/Add sources\.json/.test(ended.out + ended.err), ended.out);
 });
 
 test('proposal: ## Sources and sources.json list the same pages and files', () => {
@@ -5945,6 +5990,53 @@ test('report: with more than 7 criteria, the spec writer lists the split item', 
   passes(withQuestions(kept));
   passes(withQuestions({ state: 'answered', answer: answer(keep(9)),
     options: [{ title: keep(9), explanation: 'One work item.' }] }));
+  // The option in quotes or backticks at the end of the item passes too.
+  for (const option of [`"${keep(8)}"`, `\u201c${keep(8)}\u201d`, `\`${keep(8)}\``]) {
+    passes(check(WRITER_REPORT.replace('What only a person can settle:\n- none',
+      'What only a person can settle:\n- Add: Split the work item: hours, with ac-1 to ' +
+      `ac-4. Option: ${option}`)));
+  }
+  // The title with no full stop at its end counts, and one with words around it does not.
+  const titled = (title) => withQuestions({ state: 'answered', answer: answer(title),
+    options: [{ title, explanation: 'One work item.' }] });
+  passes(titled(keep(8).slice(0, -1)));
+  asked(titled('Keep one work item.'));
+  asked(titled(`Do not keep all 8 criteria in this work item. Split it.`));
+  asked(titled(`${keep(8)} Or not.`));
+  asked(titled(`Split it, or: ${keep(8)}`));
+  // Of two questions, the second one answered with the option settles the split.
+  const two = fixture(editCriteria((data) => {
+    data.criteria.push(...[5, 6, 7, 8].map((n) => row(`ac-${n}`, 'The reply states the hours.')));
+  }));
+  version(two, 'questions', 1, 'questions.json', { questions: [
+    { ...SPLIT_Q, state: 'open' }, { ...SPLIT_Q, id: 'q2', ...kept }] });
+  passes(reportIn(two, 'spec-writer', `spec-writer-${++folders}.md`, WRITER_REPORT));
+  // Questions that cannot be read settle nothing, with exit 1 and no crash: an answered
+  // question with no answer, a stored file that does not parse, a version with no file and
+  // a broken index.json.
+  asked(withQuestions({ state: 'answered' }));
+  const broken = (change) => {
+    const store = fixture(editCriteria((data) => {
+      data.criteria.push(...[5, 6, 7, 8].map((n) => row(`ac-${n}`, 'The reply states the hours.')));
+    }));
+    version(store, 'questions', 1, 'questions.json', { questions: [{ ...SPLIT_Q, ...kept }] });
+    change(store);
+    return reportIn(store, 'spec-writer', `spec-writer-${++folders}.md`, WRITER_REPORT);
+  };
+  const stored = (store) => path.join(store, 'questions', 'main', 'v1', 'questions.json');
+  passes(broken(() => {}));
+  asked(broken((store) => fs.writeFileSync(stored(store), '{')));
+  asked(broken((store) => fs.rmSync(stored(store))));
+  asked(broken((store) => write(store, 'index.json', '{')));
+  // With 9 criteria, the item ends with the option for 9.
+  const nine = fixture(editCriteria((data) => {
+    data.criteria.push(...[5, 6, 7, 8, 9].map((n) => row(`ac-${n}`, 'The reply states the hours.')));
+  }));
+  const ends = (n) => reportIn(nine, 'spec-writer', `spec-writer-${++folders}.md`,
+    WRITER_REPORT.replace('What only a person can settle:\n- none', 'What only a person can ' +
+      `settle:\n- Add: Split the work item: hours, with ac-1 to ac-4. Option: ${keep(n)}`));
+  passes(ends(9));
+  fails(ends(8), /^List "Add: Split the work item: .* End the item with "Option: Keep all 9 criteria in this work item\."/);
   // Another answer, a lower number, an open or reopened question, and an answer that only
   // an older version has, settle nothing.
   asked(withQuestions({ state: 'answered', answer: answer('Split it in two.') }));
@@ -5954,6 +6046,10 @@ test('report: with more than 7 criteria, the spec writer lists the split item', 
   asked(withQuestions({ state: 'open', answer: answer(keep(8)) }));
   asked(withQuestions(kept, { state: 'open', history: [{ ...answer(keep(8)),
     reopened: { run: 2, at: '2026-11-26T09:00:00Z' } }] }));
+  // The questions writer has the rule that makes it copy the title of the option.
+  assert.ok(fs.readFileSync(path.join(MODULES, 'core/skills/writing-questions/SKILL.md'), 'utf8')
+    .replace(/\s+/g, ' ').includes('- When an item ends with "Option: <title>", offer an ' +
+      'option with that title, word for word.'));
   // The title of the option is the one that the writer's skill and agent give.
   const { KEEP_ALL } = require(path.join(MODULES, 'software-factory/skills/' +
     'running-a-software-workflow/types/spec.cjs'))({ ...require(path.join(path.dirname(SCRIPT),
@@ -6002,13 +6098,26 @@ test('report: the triager lists each new source with no point under "Left out:",
   // An item that a point cites.
   fails(check(triager('gd_2', 'gd_1')), /^Remove gd_1 from "Left out:": point p2 cites it\. "Left out:" lists only the new sources that no point cites\.$/);
   // An item that is no new source: an old source, and no source at all.
-  fails(check(triager('gd_2', 'gd_old')), /^Remove gd_old from "Left out:": it is no new source of feedback\.json\./);
+  fails(check(triager('gd_2', 'gd_old')), /^Remove gd_old from "Left out:": it is no new source of feedback\.json\. "Left out:" lists only the new sources that no point cites\.$/);
   fails(check(triager('gd_2', 'gd_9')), /^Remove gd_9 from "Left out:": it is no new source of feedback\.json\./);
   // The id of an item is the source id at its start, in each form that a triager writes.
   for (const item of ['gd_2 (a thank-you): it asks for nothing', '**gd_2**: it asks for nothing',
     '`gd_2`: it asks for nothing', 'gd_2, a thank-you, asks for nothing', 'gd_2']) {
     passes(check(triager(item)));
   }
+  // The ids of a review comment and of an escalation are read in the same way.
+  const kinds = fixture();
+  version(kinds, 'feedback', 1, 'feedback.json', old);
+  write(kinds, 'feedback.json', { sources: [...old.sources,
+    source('cm_0123456789abcdef', 'Thanks.'), source('es_1', 'Thanks.')], points: [] });
+  const inKinds = (...left) => reportIn(kinds, 'feedback-triager',
+    `feedback-triager-${++folders}.md`, triager(...left));
+  passes(inKinds('cm_0123456789abcdef (a thank-you): it asks for nothing',
+    'es_1 (a thank-you): it asks for nothing'));
+  fails(inKinds('es_1 (a thank-you): it asks for nothing'),
+    /^Add source cm_0123456789abcdef to "Left out:", with why it has no point\./);
+  fails(inKinds('cm_0123456789abcdef (a thank-you): it asks for nothing'),
+    /^Add source es_1 to "Left out:", with why it has no point\./);
   // An item with no source id at its start is cut to 32 characters on the first line.
   const long = check(triager('gd_2', `The note of ${'thanks '.repeat(20)}has no point: nothing`));
   assert.equal(long.status, 1, long.out);

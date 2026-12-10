@@ -117,8 +117,32 @@ module.exports = (lib) => {
   // it, and no other word.
   const SCREEN_POINT = /^Mockup screen:[ \t]*(`?)[a-z0-9][a-z0-9-]{0,31}\1\.?$/;
 
+  // screenPoints finds each point "Mockup screen:" of list, the lines of spec.md, that is not
+  // SCREEN_POINT, as checking-specs (SKILL.md:73-76: "with exactly one screen id") lists. It
+  // reads each point outside a code block, in any section, as the pack reads them, and names
+  // the ### part of ## Changes that has the point, or spec.md for a point in no part.
+  function screenPoints(run, list) {
+    for (const section of sections(list, 2)) {
+      const units = section.title === 'Changes' ? sections(section.lines, 3)
+        : [{ title: null, lines: section.lines }];
+      for (const unit of units) {
+        const shown = unit.title === null ? null : brief(unit.title, 32);
+        for (const line of unit.lines.filter(isPoint)) {
+          const point = line.text.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '');
+          if (!point.startsWith('Mockup screen:') || SCREEN_POINT.test(point.trim())) continue;
+          run.find('Write one screen id after "Mockup screen:" in ' +
+            `${shown === null ? 'spec.md' : `the part ${quote(shown)}`}.\n` +
+            `The point of spec.md is ${quote(brief(point, 60))}.\nWrite it as "Mockup ` +
+            'screen: `<screen id>`.", with an id of at most 32 lower-case letters, digits ' +
+            'and hyphens, and no other word.' + (shown === null || shown === unit.title ? ''
+            : `\nThe whole title is ${quote(unit.title)}.`));
+        }
+      }
+    }
+  }
+
   // checking-specs (SKILL.md:73-76: "has it as its first point"): no Mermaid block in a part,
-  // a point "Mockup screen:" first when the part has one, with exactly one screen id, and in a
+  // a point "Mockup screen:" first when the part has one, and in a
   // part ### Versions no range as a version today or after. Whether a part changes a screen,
   // and which packages move, are the reviewer's.
   function changePart(run, unit, found) {
@@ -135,13 +159,6 @@ module.exports = (lib) => {
       !said[0].startsWith('Mockup screen:')) {
       run.find(`Put the point "Mockup screen:" first in the part ${quote(shown)} of spec.md.` +
         `\nIts first point is ${quote(brief(said[0], 40))}.${whole}`);
-    }
-    for (const point of said.filter((one) => one.startsWith('Mockup screen:'))) {
-      if (SCREEN_POINT.test(point.trim())) continue;
-      run.find(`Write one screen id after "Mockup screen:" in the part ${quote(shown)}.\n` +
-        `The point of spec.md is ${quote(brief(point, 60))}.\nWrite it as "Mockup screen: ` +
-        '`<screen id>`.", with an id of at most 32 lower-case letters, digits and hyphens, ' +
-        `and no other word.${whole}`);
     }
     if (unit.title !== 'Versions' || !found) return;
     for (const row of found.rows) {
@@ -291,6 +308,7 @@ module.exports = (lib) => {
     summary(run, 'spec.md', md);
     wordLimit(run, 'spec.md', md, true);
     points(run, 'spec.md', list, 'Changes');
+    screenPoints(run, list);
     // writing-specs (SKILL.md:29-31: "opens each part, as its picture"): one table with the
     // columns Today and After per part. The table that opens the part, and no Mermaid block or
     // image, have their own findings.
@@ -413,12 +431,14 @@ module.exports = (lib) => {
 
   // The start of the split item of the spec writer's list "What only a person can settle", and
   // the title of the option that keeps the work item whole, with the number of criteria in
-  // place of <n>. A test checks that writing-specs has both.
+  // place of <n>. A test checks that writing-specs has both. A title with no full stop at its
+  // end counts too, and so does an item that has the option in quotes or backticks.
   const SPLIT = 'Add: Split the work item:';
   const SETTLE = '"What only a person can settle:"';
   const KEEP_ALL = 'Keep all <n> criteria in this work item.';
   const keepAll = (count) => KEEP_ALL.replace('<n>', count);
-  const KEPT_ALL = new RegExp(`^${KEEP_ALL.replace('.', '\\.').replace('<n>', '([1-9][0-9]*)')}$`);
+  const KEPT_ALL = new RegExp(`^${KEEP_ALL.replace('.', '\\.?').replace('<n>', '([1-9][0-9]*)')}$`);
+  const unquoted = (item) => item.replace(/["\u201c\u201d`]/g, '');
 
   // allowed returns the most criteria that a person allowed for the work item in root, the
   // artifact folder: the highest <n> of an answered question of the newest questions version
@@ -468,8 +488,9 @@ module.exports = (lib) => {
     }
     const kept = criteria(text).filter((criterion) => !criterion.removed).length;
     const option = `Option: ${keepAll(kept)}`;
-    if (kept <= 7 || items.some((item) => item.startsWith(SPLIT) && item.endsWith(option) &&
-      item.slice(SPLIT.length, -option.length).trim()) || allowed(root) >= kept) return [];
+    if (kept <= 7 || items.map(unquoted).some((item) => item.startsWith(SPLIT) &&
+      item.endsWith(option) && item.slice(SPLIT.length, -option.length).trim()) ||
+      allowed(root) >= kept) return [];
     return [`List "${SPLIT} <the sub-items>" under ${SETTLE}.\n` +
       `${FILE} has ${kept} criteria that are not removed, and a work item has at most 7.\n` +
       `End the item with "${option}", the answer that keeps one work item.\n` +

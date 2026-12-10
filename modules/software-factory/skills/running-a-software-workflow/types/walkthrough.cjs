@@ -60,7 +60,7 @@ module.exports = (lib) => {
   // "matrix row" and one word that starts with ac or a digit. Such a source has the form of
   // sourced. A line with no such end has no finding here: whether it needs a source, and
   // whether the source shows the change, is the reviewer's.
-  const SOURCE_END = /^\(?`[^\s`:]*[/.][^\s`:]*:[0-9L][^\s`]*`\)?\.?$/;
+  const SOURCE_END = /^\(?`[^\s`:]*[/.][^\s`:]*:L?[0-9][^\s`]*`\)?\.?$/;
   const MATRIX_END = /(?:^|\s)\(?matrix row\s+(?:ac|[0-9])\S*$/i;
 
   // text returns the trimmed lines of list that are not blank and not in a code block.

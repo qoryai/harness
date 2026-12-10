@@ -1376,18 +1376,29 @@ test('a point "Mockup screen:" of the newest spec has exactly one screen id', ()
     ['- Mockup screen: Start', 'Mockup screen: Start'],
     ['- Mockup screen: `start.', 'Mockup screen: `start.'],
     [`- Mockup screen: ${'a'.repeat(33)}`, `Mockup screen: ${'a'.repeat(33)}`],
+    // Each list marker, and a point indented by 2 spaces.
+    ['* Mockup screen: two ids', 'Mockup screen: two ids'],
+    ['1. Mockup screen: two ids', 'Mockup screen: two ids'],
+    ['  - Mockup screen: two ids', 'Mockup screen: two ids'],
   ]) {
     const failed = packed(point);
     assert.equal(failed.status, 1, point);
-    assert.equal(failed.out, 'Stop with "Blocked: needs spec": this point of the spec has not '
-      + `exactly one screen id: spec/main/v1/spec.md, "${shown}".\nPacked nothing: 1 finding.\n`);
+    assert.equal(failed.out, 'Stop with "Blocked: needs spec": this point of the spec does not '
+      + `have exactly one screen id: spec/main/v1/spec.md, "${shown}".\nPacked nothing: 1 `
+      + 'finding.\n');
   }
+  // The same screen id in two parts, with no page, is one finding.
+  withVersions(where, { 'spec/v1/spec.md': ['## Changes', '', '### Reply', '',
+    '- Mockup screen: `export`.', '', '### List', '', '- Mockup screen: `export`.', '']
+    .join('\n') });
+  assert.equal(run(where, packArgs(where)).out, 'Add a page for this screen of the spec: '
+    + 'spec/main/v1/spec.md, "export".\nPacked nothing: 1 finding.\n');
   // The designer stops on that line, because only the spec writer changes the spec.
   const designer = fs.readFileSync(path.join(__dirname, '..', 'modules', 'software-factory',
     'agents', 'designer.md'), 'utf8').replace(/\s+/g, ' ');
   assert.ok(designer.includes('If `pack-mockups.cjs` prints a line that starts with `Stop with '
-    + '"Blocked: needs spec"`, because a `Mockup screen:` point of the spec has not exactly one '
-    + 'screen id: `Blocked: needs spec`.'));
+    + '"Blocked: needs spec"`, because a `Mockup screen:` point of the spec does not have '
+    + 'exactly one screen id: `Blocked: needs spec`.'));
 });
 
 test('an index.json that lists no version of the spec that counts, or that cannot be read, '

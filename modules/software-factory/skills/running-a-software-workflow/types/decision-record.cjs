@@ -371,8 +371,8 @@ module.exports = (lib) => {
         const asked = isObject(question.asked) ? question.asked.run : undefined;
         run.find(`Cite on "Question:" of ${idOf(decision.id)} a question this run asked or ` +
           `reopened, or one open before it.\n${cited[place]} has asked.run ` +
-          `${valueText(asked)}, and the run's number is ${number}. The newest questions ` +
-          `version does not have ${cited[place]} open.${whole(decision.id)}`);
+          `${valueText(asked)}, and the run's number is ${number}. No stored questions ` +
+          `version has ${cited[place]} open.${whole(decision.id)}`);
       }
       // checking-decisions (SKILL.md:90-91: "for an open decision, one"): an open decision
       // cites a question that recommends no option. Only when each cited question is there and

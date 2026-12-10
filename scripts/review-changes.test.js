@@ -153,7 +153,7 @@ test('the session runs screens and passes the line of the files that the script 
     // With no base, implement-changes skips its check, so the reviewer gets the lines.
     'The one exception is an input file with no `qory.branch_base`, for which ' +
     '`implement-changes` skips that check: then pass each such line too, and, with the line ' +
-    '"<n> more screen files with no demo criterion.", that line and the path of the file.',
+    'that ends with "with no demo criterion.", that line and the path of the file.',
     // screens exits 0 to 3, or 1 with no line when Node cannot load the checks script.
     'With 2 or 3, end as "Failures" lists for the checks script. With 1 and none of these ' +
     'lines, end as "Points" lists, with "The run stopped at the check of the screen changes, ' +

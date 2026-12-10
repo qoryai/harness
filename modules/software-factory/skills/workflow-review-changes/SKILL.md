@@ -191,8 +191,8 @@ each other member starts only when a path of the change matches its paths.
    whole change with `screens` before the review, and the run asks a member about each such
    file, so it is no finding. The one exception is an input file with no
    `qory.branch_base`, for which `implement-changes` skips that check: then pass each such
-   line too, and, with the line "<n> more screen files with no demo criterion.", that line
-   and the path of the file. A reviewer gets nothing else besides the path of the input
+   line too, and, with the line that ends with "with no demo criterion.", that line and
+   the path of the file. A reviewer gets nothing else besides the path of the input
    file. With 2 or 3, end as "Failures" lists for the checks script. With 1 and none of
    these lines, end as "Points" lists, with "The run stopped at the check of the screen
    changes, because its format checks could not load."

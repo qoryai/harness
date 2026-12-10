@@ -86,7 +86,7 @@ in the order of the ids, and no backtick. Judge the rest of the check list.
 ## Review of a change from a person's feedback
 
 When the run gives you the line "A change from a person's feedback:" and one JSON group,
-judge only the scenarios of its points:
+judge only the scenarios of its points, and each Screen that the draft changed:
 
 1. Read each point's `quote`. A scenario that does not show what the quote or the row after
    states is a finding.

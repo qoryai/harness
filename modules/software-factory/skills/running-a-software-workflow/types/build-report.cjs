@@ -121,7 +121,7 @@ module.exports = (lib) => {
     if (context.mode !== 'check' || context.offline || !context.workingFolder) return;
     const kind = fastKind(context);
     if (!kind) {
-      run.tell('Pass --inputs with the inputs.json of a fast-track session: the fast-track ' +
+      run.tell('Pass --inputs with inputs.json of a fast-track session: the fast-track ' +
         'sections were not checked.');
       return;
     }

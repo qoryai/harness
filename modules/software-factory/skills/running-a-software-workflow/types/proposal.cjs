@@ -701,7 +701,7 @@ module.exports = (lib) => {
     for (const name of files.keys()) {
       if ((name !== 'sources.json' && !WIREFRAME.test(name)) ||
         lexists(path.join(run.context.root, name))) continue;
-      run.find(`Put ${short(name, 40)} at the top of the artifact folder, next to ` +
+      run.find(`Put ${short(name, 36)} at the top of the artifact folder, next to ` +
         'proposal.md.\nThe file is in another folder.');
     }
   }

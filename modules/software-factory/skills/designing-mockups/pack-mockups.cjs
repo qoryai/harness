@@ -2988,7 +2988,7 @@ function pack(options, deps) {
   // Only the spec writer changes the spec, so the designer stops on such a point.
   for (const point of spec ? spec.wrong : []) {
     collect(findings, () => finding('Stop with "Blocked: needs spec": this point of the spec '
-      + 'has not exactly one screen id', spec.place, point));
+      + 'does not have exactly one screen id', spec.place, point));
   }
   for (const id of spec ? spec.ids.filter((one) => !ids.has(one)) : []) {
     collect(findings, () => finding('Add a page for this screen of the spec', spec.place, id));
