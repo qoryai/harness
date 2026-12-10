@@ -4009,6 +4009,12 @@ test('criteriaTarget counts a linked version by the lock before it, and stays af
   const none = artifacts();
   criteriaVersion(none, 2, { at: LATER, decision: 'gd_1', decision_at: LATEST });
   assert.equal(target(none), 2);
+  // A lock that the schema of its type refuses counts as no lock: the note that is not later
+  // than it, which leaves the target at 1 beside a lock that counts, gives the target 2.
+  const refusedLock = (doc) => criteriaVersion(stored(artifacts(), 1, doc, { at: LOCKED }), 2,
+    { at: LATER, decision: 'gd_1', decision_at: LOCKED });
+  assert.equal(target(refusedLock(docFor(1))), 1);
+  assert.equal(target(refusedLock({ ...docFor(1), earlier: [] })), 2);
 });
 
 // ---- The question rule for the answer to a question ---------------------------------------
