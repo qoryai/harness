@@ -201,6 +201,10 @@ member is asked first: the member sees the change where they approve the stage.
 A criterion that the planner cannot reword stays a "Blocked:" line, as "Failures" lists: one
 that a demo checks, and one that no words can keep. Only a member withdraws a criterion.
 
+A member can undo the change where they approve the stage. `triage-review` of the next run
+then pushes the criteria with the approved words of that criterion, and `changes` of step 2
+lists it under "Changed:": plan it as approved, and do not change its words again.
+
 ## No criterion changed
 
 When `changes` prints "No criterion changed since acceptance-lock version <N>.", run no

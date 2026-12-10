@@ -2113,6 +2113,12 @@ test('the undo of a reword is a criterion change on the criterion of its record'
   passes(sortedUndo('criterion-change'));
   fails(sortedUndo('fix'), 'Add a criterion-change point on ac-4 for an_1.');
   assert.ok(sortedUndo('fix').lines.includes('  The member picked Undo this change in q3.'));
+  // The triager reads that line in its skill, and the session in step 2 of the workflow.
+  assert.ok(flat(SORTING).includes('When a line "Restore of <id>: <criterion>" follows the ' +
+    'source, the run changed the words of that criterion, and the second option gets one ' +
+    '`criterion-change` in place of the `fix`'));
+  assert.ok(flat(WORKFLOW).includes('A line "Restore of <id>: <criterion>" is the criterion ' +
+    'whose approved words the answer puts back'));
   // On another criterion, the point is a question, as for any answer.
   const other = undoPoint('criterion-change');
   other.points[2].item = 'ac-3';

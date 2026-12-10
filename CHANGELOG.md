@@ -17,7 +17,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     is earlier than it, and opens no second change.
   - A criteria version that a record links is the approved version with no approval of its
     own. Answers and records then count from the time it was stored.
-  - Not yet: a pick of "Undo this change" on such a record restores no words.
+  - A member who picks "Undo this change" on such a record gets the approved words back:
+    `triage-review` sorts the pick as a change of that criterion and pushes the criteria
+    with the words of the version before the reword, linked to the answer.
 - The check of the acceptance criteria limits a change in a stage whose criteria are
   locked: a run may change only the criteria that a member ticked under a request for
   changes, a move or an escalation, or answered a question about. Before, any note let a

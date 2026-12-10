@@ -57,10 +57,20 @@ Qory Apiary serves as the approved version because the record of the same run li
 check lets only `plan-the-build` change a criterion on a record, and only its words: no
 removal, and no criterion that a demo checks
 (`skills/running-a-software-workflow/lib/criteria-limit.cjs`). Those stay a "Blocked:" line
-and a question. A member who picks "Undo this change" on such a record gets a `fix` point as
-for any record; no step restores the earlier words of the criterion yet.
+and a question.
+
+A member who picks "Undo this change" on such a record gets the approved words back. In the
+next run, `triage-review` sorts the pick as a change of that criterion, when the run of the
+record stored a criteria version with other words for it and the newest criteria still have
+those words (`restoreOf` in `skills/running-a-software-workflow/lib/amended.cjs`). It pushes
+the criteria with that criterion as the version before the reword has it, linked to the
+member's answer, and Qory Apiary serves that version as the approved one. The limit opens
+the criterion for that answer alone, and only to those words (`undoCovers` in
+`skills/running-a-software-workflow/lib/build.cjs`). `plan-the-build` then finds the
+criterion under "Changed:" of `changes`, against the lock of the reworded version, and plans
+it again. A record whose run stored no criteria version keeps its one `fix` point.
 
 The member's new answer reaches Build as feedback (`docs/process.md:97`). When no criterion
 changed since the acceptance lock, `plan-the-build` plans nothing
-(`skills/workflow-plan-the-build/SKILL.md:206-210`), so the plan does not change for the new
+(`skills/workflow-plan-the-build/SKILL.md:210-214`), so the plan does not change for the new
 answer.
