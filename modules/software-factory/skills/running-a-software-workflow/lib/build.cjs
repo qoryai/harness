@@ -579,16 +579,45 @@ module.exports = (lib) => {
     return null;
   }
 
+  // linkingRuns returns the `writer.run_id` of each run whose criteria versions Qory Apiary
+  // links to a record: the runs that decided a record of a change about the criteria in the
+  // newest questions, not withdrawn, also one that a member answered
+  // (Apiary.Explore.Questions.linked/1). It returns undefined when recordRun cannot tell
+  // the run of one of them, or the questions cannot be read.
+  function linkingRuns(context) {
+    const found = context.newest('questions', 'questions.json');
+    let list;
+    try {
+      list = JSON.parse(found ? found.text : '{}').questions;
+    } catch {
+      return undefined;
+    }
+    const runs = new Set();
+    for (const one of Array.isArray(list) ? list.filter(isObject) : []) {
+      if (one.state === 'withdrawn' || !isObject(one.decision) ||
+        typeof one.decision.changed !== 'string' || !isObject(one.about) ||
+        one.about.type !== 'acceptance-criteria' ||
+        (one.about.name || 'main') !== 'main') continue;
+      const run = recordRun(context, one);
+      if (run === undefined) return undefined;
+      if (run !== null) runs.add(run);
+    }
+    return runs;
+  }
+
   // undoBase returns { number, own } for record, a record that undoes reports: own are the
   // numbers of the criteria versions that count and that the run of the record wrote with no
   // `decision`, which Qory Apiary links to the record alone
-  // (Apiary.Explore.Questions.linked/1), and number that of the newest version that counts
-  // below them, which has the words that a member approved. A version of that run with a
-  // `decision` is a member's change, which triage-review pushed in an earlier session of
-  // the run: the undo keeps it.
+  // (Apiary.Explore.Questions.linked/1), and number that of the newest version below them
+  // that a person approved or that Qory Apiary served as approved, which has the words
+  // that a member approved: a version with an approval, one with the `decision` of a note,
+  // or one of a run of linkingRuns. A version of a run with no record, such as a session
+  // whose push of the record failed, was never served, and is no base. A version of the run
+  // of the record with a `decision` is a member's change, which triage-review pushed in an
+  // earlier session of the run: the undo keeps it.
   // It returns null when the run wrote no criteria version, or none is below them: the run
   // then met the criterion another way, and the undo changes no criteria. It returns
-  // undefined when recordRun cannot tell the run.
+  // undefined when recordRun cannot tell the run, or linkingRuns the runs.
   function undoBase(context, record) {
     const run = recordRun(context, record);
     if (!run) return run;
@@ -596,8 +625,14 @@ module.exports = (lib) => {
     const own = versions.filter((one) => !byPerson(one) && isObject(one.writer) &&
       one.writer.run_id === run && typeof one.decision !== 'string')
       .map((one) => one.number);
-    const below = versions.map((one) => one.number).filter((number) => number < Math.min(...own));
-    return own.length && below.length ? { number: Math.max(...below), own } : null;
+    if (!own.length) return null;
+    const runs = linkingRuns(context);
+    if (runs === undefined) return undefined;
+    const served = (one) => (Array.isArray(one.approvals) && one.approvals.some(isObject)) ||
+      linked(one) || (!byPerson(one) && isObject(one.writer) && runs.has(one.writer.run_id));
+    const below = versions.filter((one) => one.number < Math.min(...own) && served(one))
+      .map((one) => one.number);
+    return below.length ? { number: Math.max(...below), own } : null;
   }
 
   // undoCovers returns a function of an id: whether record, which undoes reports, counts

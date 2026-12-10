@@ -10,7 +10,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The build planner rewords an approved criterion that blocks the plan, and
   `plan-the-build` stores the change with no question to a member: the record of the
-  change first, then the criteria, which the record links.
+  change first, then the criteria, which the record links. For a criterion that a person's
+  comment adds, the criteria come first and the record after.
+  - `check questions` refuses a new decided question whose `decision.at` is later than the
+    largest `at` of `index.json`, and the limit counts no such record: a record that a run
+    dated ahead opened its criterion again after each version.
   - The limit on a locked stage lets a record of a change open the words of its criterion
     for `plan-the-build` only, read from the inputs of the push or the check. A record
     alone opens no removal. The record that a version links is earlier than it, and opens no
@@ -22,20 +26,28 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - A person's comment that adds a criterion, or removes one that tests check, is applied
     and recorded. `triage-review` sorts it as a `fix` point with the new member `criterion`
     (`add` or `remove`), `plan-the-build` changes the criteria, and the limit opens that one
-    addition or that one removal, with its record, for `plan-the-build` only. The end check
+    addition or that one removal, with its record, for `plan-the-build` only, until a
+    person approves the criteria after the comment. The end check
     of `plan-the-build` finds a new criterion with no record, also when the session did not
     pull after its push: it then reads the criteria from Qory Apiary. Before, such a comment
     became a question. The record of a removal opens the removal alone, and no other words
-    for that criterion.
+    for that criterion. Once the version after the addition, or after that record, is
+    approved, one later record opens the words of the criterion.
+  - After a failed push of the record of an added criterion, the next run pushes the criteria
+    again, also with the same bytes, and then the record: Qory Apiary links a version only to
+    a record of the run that pushed it. `checks.cjs changes` lists the point of the comment
+    until the approved version has the criterion.
   - A member who picks "Undo this change" on the record of such an addition or removal gets
     the criteria back as they were. `triage-review` sorts the pick as a change of that
     criterion and pushes the criteria, linked to the answer: the added criterion is removed,
     or the removed criterion is back with its id and its words. A removed criterion comes
     back only by that undo. After the undo, `checks.cjs changes` lists a criterion that the
     newest build plan still quotes after its removal under "Removed:", and one that the plan
-    lacks under "Changed:", so the run plans again. On the Fast track, the undo is a fix. The undo of a
-    record that a later run decided for an added criterion, after a failed push of the
-    questions, still changes no criteria.
+    lacks under "Changed:", so the run plans again. On the Fast track, the undo is a fix. The
+    undo puts back the newest version below the run's that a person approved or that Qory
+    Apiary served as approved, never a version of a session whose record was not stored.
+    `feedback amended` takes the removal of an added criterion only with the reason "A
+    member undid the change that added it."
   - A member's change of a criterion after a comment on it ends the point of the comment:
     `checks.cjs changes` lists it under "Feedback changes:" no more, so the planner never
     rewords over the member's later words.

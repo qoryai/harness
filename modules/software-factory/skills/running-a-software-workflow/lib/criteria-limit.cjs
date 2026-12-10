@@ -1,80 +1,100 @@
 // The limit on a change of the acceptance criteria in a stage where they are locked: the check
 // of acceptance-criteria lets a version change only the criteria that a member ticked under a
-// note, or answered a question about. lib/criteria-locked.cjs decides whether the stage is
-// locked, from the work item's stage: in a push check, stage.json, which qory writes beside
-// notes.json in its working folder; in a check inside the wall of a run, `stage` of
-// `qory work-item show`, which the check reads with the notes only when the criteria changed.
-// With no stage, the check works as before. A check outside a run, and end --offline, read no
-// stage.
+// note, or answered a question about, and for one workflow those of a record of a change.
 //
-// The rule, for the version against N, the newest stored version, which the push store has:
-// each live criterion of N whose text or check the version changes, or that the version
-// removes, needs a tick or an answer. A criterion that the version adds needs an opening
-// too: a point of the newest feedback that adds a criterion, which the run sorted from a
-// member's note or answer, as addedBy counts them, one criterion for each. No tick, no
-// answer about another criterion and no record opens it: Qory Apiary takes a record only
-// about a criterion that a stored version has. A removed criterion that the version brings
-// back counts as added, and the check of the ids refuses it (idHistory of
-// lib/documents.cjs), but for a member's undo of the record of its removal: that answer
-// opens its return with the words that it had, as undoneBack reads it. Ticks
-// are the union of `criteria` of each request for changes, move and escalation among the
-// notes: Qory Apiary sends the member on those kinds only, and `[]` once a run of the stage
-// ended with a result (docs/contract/run-api.md of Qory Apiary, "GET work-item"). So the
-// ticks belong to the round, and each push is checked against the version before it: N is
-// the approved version, a version that a person stored, or one that passed this check at its
-// push. A note of another kind opens nothing, an answer or a Run another round comment
-// (`rc_`) included: a review comment names no criterion. An answered question opens the
-// criterion of its about, when the answer is later than the newest approval of the criteria
-// and its pick changes, withdraws or keeps the criterion, as criteriaAnswered of lib/build.cjs
-// reads it: "Make it met another way" opens nothing. A
-// record of a change of a kind with opens in the data of the registry, such as the criterion
-// of change-kinds.json (lib/change-records.cjs of core), opens the criterion of its about,
-// when the run decided it after the newest approval, and it is not withdrawn nor answered
-// with its second option: the version that the record links counts as ticked (1220, the
-// criteria half). A record that a member answered with its second option, the undo, opens
+// When it applies. lib/criteria-locked.cjs decides whether the stage is locked, from the work
+// item's stage: in a push check, stage.json, which qory writes beside notes.json in its
+// working folder; in a check inside the wall of a run, `stage` of `qory work-item show`, which
+// the check reads with the notes only when the criteria changed. With no stage, the check
+// works as before. A check outside a run, and end --offline, read no stage.
+//
+// The base. The version is compared with N, the newest stored version, which the push store
+// has: the approved version, a version that a person stored, or one that passed this check
+// at its push. Each live criterion of N whose text or check the version changes, or that the
+// version removes, needs a tick, an answer or a record. Each criterion that the version adds
+// needs an opening too.
+//
+// A tick. Ticks are the union of `criteria` of each request for changes, move and escalation
+// among the notes: Qory Apiary sends the member on those kinds only, and `[]` once a run of
+// the stage ended with a result (docs/contract/run-api.md of Qory Apiary, "GET work-item").
+// So the ticks belong to the round. A note of another kind opens nothing, an answer or a Run
+// another round comment (`rc_`) included: a review comment names no criterion.
+//
+// An answer. An answered question opens the criterion of its about, when the answer is later
+// than the newest approval of the criteria and its pick changes, withdraws or keeps the
+// criterion, as criteriaAnswered of lib/build.cjs reads it: "Make it met another way" opens
+// nothing.
+//
+// An added criterion. It opens by a point of the newest feedback that adds a criterion,
+// which the run sorted from a member's note or answer, as addedBy counts them, one criterion
+// for each. No tick, no answer about another criterion and no record opens it: Qory Apiary
+// takes a record only about a criterion that a stored version has. In a push of RECORDED_BY,
+// a fix point that adds a criterion (`criterion: add`, which the run sorted from a person's
+// comment) opens the one of its item, with Tests as its check. The record of that criterion
+// follows its version, and the end check finds a session that leaves it out
+// (lib/added-due.cjs).
+//
+// A removed criterion that comes back. It counts as added, and the check of the ids refuses
+// it (idHistory of lib/documents.cjs), but for a member's undo of the record of its removal:
+// that answer opens its return with the words that it had, as undoneBack reads it.
+//
+// A record of a change. A record of a kind with opens in the data of the registry, such as
+// the criterion of change-kinds.json (lib/change-records.cjs of core), opens a change of the
+// words of the criterion of its about, when the run decided it after the newest approval, no
+// later than the largest `at` of index.json, and it is not withdrawn nor answered with its
+// second option: the version that the record links counts as ticked (1220, the criteria
+// half). It opens only in a push or a check of RECORDED_BY, the one workflow whose run
+// changes a criterion that blocks the work, as qory.workflow.name of the inputs has it (the
+// writer of types/build-plan.cjs reads the same name): with no inputs, or inputs with another
+// name or none, a record opens nothing.
+// shortcut: a record opens its criterion for every push until the next approval or linked
+// version, as an answer does, also a push of a later run, whose version the record does not
+// link; replace it when a push check has the number of its run.
+//
+// The time of a record. Qory Apiary serves the version that a record links as the approved
+// version, with no approval of its own (docs/contract/run-api.md of Qory Apiary, "GET
+// artifacts"): for such a version, the answers and the records count from the time that it
+// was stored. A run takes the time of a record with no push of its own as the largest `at`
+// of index.json (run-artifacts, "The time of a version"), so the record that the version
+// links is earlier than it and opens no second change, and a later record of the session can
+// have its time, to the second: that one counts. The run writes that time, so check
+// questions of core refuses a new decision that is later than the largest `at`, and a record
+// that is later opens nothing here.
+//
+// A record and a removal. A record opens the removal of its criterion only with a fix point
+// of the newest feedback that removes that criterion (`criterion: remove`), when the record
+// is later than that comment and no demo checks the criterion: an agent that finds no way to
+// meet a criterion asks "Withdraw AC-N?" (lib/ac-question.cjs). Such a record opens the
+// removal alone, and no change of the words of that criterion.
+//
+// A point that has ended. A fix point with `criterion` counts only while its source is later
+// than the newest approval of the criteria by a person: the points stay in the feedback from
+// version to version. The record of an added criterion, and each record after a comment that
+// removes one, opens no change of the words while the earliest of them is recent. Once it is
+// older than the approved version, one later record opens the words.
+//
+// A criterion that a demo checks. A criterion whose check, before or after the change, is a
+// demo opens only with the same check on both sides, and only when the questions also have a
+// record, as recent and not undone, of a kind whose type is SHOWN_BY, which the same run
+// decided about the scenario of that check: the one whose title in the newest demo scenarios
+// is the text of the check after "Demo: ". The run then changes the demo scenario with the
+// criterion, and Qory Apiary links the new scenarios to that record, as it links the
+// criteria to the first (workflow-plan-the-build, "A criterion that a demo checks"). With no
+// such record, a run would leave a scenario that shows the earlier words: the demo scenarios
+// follow a criterion by themselves only through a member's feedback (ripples of
+// lib/amended.cjs).
+//
+// An undone record. A record that a member answered with its second option, the undo, opens
 // its criterion as an answer does, for any workflow, when the answer is later than the newest
 // approval, and only to the words of the version before the versions of the record's run:
 // the approved words come back, and a removal or other words stay closed (undoCovers of
 // lib/build.cjs, with what a push store cannot compare). The undo of the record of a
 // criterion that the run of the record added opens its removal, and the undo of the record
 // of a removal opens the return of that criterion, in the same way. Once Qory Apiary serves
-// the restoring version as approved, the answer is older than it and opens nothing more.
-// A record that is not undone opens a change of the words of its criterion,
-// and its removal only with a fix point of the newest feedback that removes that criterion
-// (`criterion: remove`, which the run sorted from a person's comment), when the record is
-// later than that comment and no demo checks the criterion: an agent that finds no way to
-// meet a criterion asks "Withdraw AC-N?" (lib/ac-question.cjs). Such a record opens the
-// removal alone, and no change of the words of that criterion. A fix point that adds a
-// criterion (`criterion: add`) opens the one of its item, with Tests as its check, in a
-// push of RECORDED_BY: the record of that criterion follows its version, since Qory Apiary
-// takes a record only about a stored criterion, and the end check finds a session that
-// leaves it out (lib/added-due.cjs). That record is later than the version, so it opens
-// no change of the words of the criterion. A criterion whose check, before or
-// after the change, is a demo opens only with the same check on both sides, and only when
-// the questions also have a record, as recent and not undone, of a kind whose type is
-// SHOWN_BY, which the same run decided about the scenario of that check: the one whose
-// title in the newest demo scenarios is the text of the check after "Demo: ". The run then
-// changes the demo scenario with the criterion, and Qory Apiary
-// links the new scenarios to that record, as it links the criteria to the first
-// (workflow-plan-the-build, "A criterion that a demo checks"). With no such record, a run
-// would leave a scenario that shows the earlier words: the demo scenarios follow a
-// criterion by themselves only through a member's feedback (ripples of lib/amended.cjs).
-// A criterion that a member got back by the undo of a record stays closed to every later
-// record, whatever its time: a person undid the change, so the run asks about that
-// criterion and rewords it no more. It opens only in a push or a check
-// of RECORDED_BY, the one workflow whose run changes a criterion that blocks the work, as
-// qory.workflow.name of the inputs has it (the writer of types/build-plan.cjs reads the same
-// name): with no inputs, or inputs with another name or none, a record opens nothing.
-// Qory Apiary serves the version that a record links as the approved version, with no
-// approval of its own (docs/contract/run-api.md of Qory Apiary, "GET artifacts"): for such a
-// version, the answers and the records count from the time that it was stored. A run takes
-// the time of a record with no push of its own as the largest `at` of index.json
-// (run-artifacts, "The time of a version"), so the record that the version links is earlier
-// than it and opens no second change, and a later record of the session can have its time,
-// to the second: that one counts.
-// shortcut: a record opens its criterion for every push until the next approval or linked
-// version, as an answer does, also a push of a later run, whose version the record does not
-// link; replace it when a push check has the number of its run.
+// the restoring version as approved, the answer is older than it and opens nothing more. A
+// criterion that a member got back by the undo of a record stays closed to every later
+// record, whatever its time: a person undid the change, so the run asks about that criterion
+// and rewords it no more.
 'use strict';
 
 const fs = require('node:fs');
@@ -497,8 +517,8 @@ module.exports = (lib) => {
       'also change the words of a criterion, once the questions have the record of that ' +
       'change, but never a criterion whose change a member undid.\nFor a criterion that a ' +
       'demo checks, the questions also need the record of the change of its demo scenario, ' +
-      `and its check stays as it is.\n${RECORDED_BY} removes a criterion only with that ` +
-      'record and a fix point of a person\'s comment that removes it.\n' +
+      `and its check stays as it is.\n${RECORDED_BY} removes a criterion only with the ` +
+      'record of the removal and a fix point of a person\'s comment that removes it.\n' +
       `This version changes ${listed(open, true)}.`);
   }
 

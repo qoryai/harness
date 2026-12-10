@@ -546,6 +546,8 @@ const CRITERIA_JSON = `${JSON.stringify({
   criteria: CRITERIA.map(([id, text]) => ({ id, text, check: 'Tests' })),
 }, null, 2)}\n`;
 const T = '2026-11-18T10:00:00Z';
+// The time at which a person approved criteria version 1 of work.
+const APPROVED_AT = '2026-11-18T09:30:00Z';
 const H = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 
 const quoted = (id) => {
@@ -677,8 +679,9 @@ function work() {
     bin: fresh('bin') };
   const index = { version: 1, artifacts: [{ type: 'acceptance-criteria', name: 'main',
     stage_id: 'st_1', approved_version: 'av_ac1', newest_version: 1, changed_after_approval: false,
-    versions: [{ id: 'av_ac1', number: 1, writer: { kind: 'run', run_id: 'run_0' }, at: T,
-      files: [], approvals: [] }] }] };
+    versions: [{ id: 'av_ac1', number: 1, writer: { kind: 'run', run_id: 'run_0' },
+      at: '2026-11-18T09:00:00Z', files: [],
+      approvals: [{ by: { name: 'Sam Example' }, stage_id: 'st_1', at: APPROVED_AT }] }] }] };
   for (const root of [w.artifacts, w.store]) {
     fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
     version(root, 'acceptance-criteria', 1, 'acceptance-criteria.json', CRITERIA_JSON);
@@ -1149,7 +1152,8 @@ function library() {
   changeKindsOf, changeSecond };
   Object.assign(lib, require(path.join(skill, 'lib/documents.cjs'))(lib));
   Object.assign(lib, require(path.join(skill, 'lib/build.cjs'))(lib));
-  return { Context: lib.Context, demoDue: require(path.join(skill, 'lib/demo-due.cjs'))(lib).due };
+  return { Context: lib.Context, demoDue: require(path.join(skill, 'lib/demo-due.cjs'))(lib).due,
+    undoBase: lib.undoBase };
 }
 
 // SCENES returns demo scenarios with scenario-1, which shows ac-2 with words.
@@ -1476,12 +1480,17 @@ test('changes lists the criterion that a comment adds or removes, with the word 
     // a criterion that they lack, give no line.
     assert.equal(changesOf(fed([{ ...add, item: 'ac-2' }])), NONE);
     assert.equal(changesOf(fed([{ ...add, criterion: undefined }])), NONE);
-    // The record of the new criterion, which follows its version, ends the line.
+    // A record of the new criterion ends no line while the target lacks the criterion: Qory
+    // Apiary links a version only to a record of the run that pushed it. A member's answer
+    // to that record ends the line.
     const record = { id: 'q5', question: 'What changed for AC-9, "The hours"?',
       about: { type: 'acceptance-criteria', name: 'main', item: 'ac-9' }, state: 'decided',
       decision: { option: 'AC-9 is new.', reason: 'A comment asked for it.',
         changed: 'criterion', run: 1, at: '2026-11-20T10:00:00Z' } };
-    assert.equal(changesOf(fed([add], { questions: [record] })), NONE);
+    assert.equal(changesOf(fed([add], { questions: [record] })),
+      'Feedback changes: ac-9.\nFix first: p1: Add ac-9: List the hours.\n' + NONE);
+    assert.equal(changesOf(fed([add], { questions: [{ ...record, state: 'answered',
+      answer: { option: 'Undo this change', at: '2026-11-20T11:00:00Z' } }] })), NONE);
   });
 
 test('changes lists the criterion whose words a comment asks to change, with its fix point', () => {
@@ -1950,6 +1959,74 @@ test('a comment adds a criterion and a member undoes it: triage-review removes i
   version(w.artifacts, 'build-plan', 2, 'build-plan.md', planOf(3));
   listVersion(path.join(w.artifacts, 'index.json'), 'build-plan', 2, 'run-0');
   assert.match(changesOf(w), /^No criterion changed since acceptance-lock version 1\.$/m);
+});
+
+test('the push of the record of an added criterion fails: the next run pushes the criteria ' +
+  'again and records the change, and a member\'s undo removes the criterion', () => {
+  // Catches: a record of a later run that links no criteria version, so that Qory Apiary
+  // keeps the version without the criterion while the questions show it as added, and an
+  // undo that then changes nothing or takes the unlinked version as the approved words.
+  const { w, draft, push, approved } = rewording();
+  const added = JSON.parse(CRITERIA_JSON);
+  added.criteria.push({ id: 'ac-5', text: 'The file has a row for the hours of the phone line.',
+    check: 'Tests' });
+  commented(w, { item: 'ac-5', criterion: 'add', change: 'Add a row for the hours.' });
+  fs.writeFileSync(draft, jsonOf(added));
+  const listsPoint = () => {
+    withPlan(w);
+    withLock(w);
+    return /^Fix first: p1: Add ac-5: Add a row for the hours\.$/m.test(changesOf(w));
+  };
+  // The first run pushes the criteria, and its push of the record fails: Qory Apiary serves
+  // version 1, and `changes` lists the point.
+  assert.equal(push('acceptance-criteria', draft).out, 'Pushed acceptance-criteria version 2.\n');
+  assert.equal(approved(), 'av_ac1');
+  pulled(w);
+  assert.equal(listsPoint(), true);
+  // The next run pushes the criteria again, with the bytes of version 2: the push check
+  // passes them, and version 3 is of this run. Until its record, version 1 is served.
+  const next = session(w);
+  const again = qory(w, next, 'artifact', 'push', 'acceptance-criteria', draft);
+  assert.equal(again.status, 0, again.err);
+  assert.equal(again.out, 'Pushed acceptance-criteria version 3.\n');
+  assert.equal(approved(), 'av_ac1');
+  pulled(w);
+  assert.equal(listsPoint(), true);
+  const largest = JSON.parse(read(w.artifacts, 'index.json')).artifacts
+    .flatMap((one) => one.versions.map((each) => each.at)).sort().at(-1);
+  const first = recordOn(next, largest, 'ac-5', 'The file has a row for the hours of the ' +
+    'phone line', 'AC-5 is new: the file has a row for the hours of the phone line.');
+  fs.writeFileSync(path.join(w.artifacts, 'questions.json'), JSON.stringify({ questions: [first] }));
+  const recorded = qory(w, next, 'artifact', 'push', 'questions',
+    path.join(w.artifacts, 'questions.json'));
+  assert.equal(recorded.status, 0, recorded.err);
+  // The record links version 3, which Qory Apiary serves, and the point has ended.
+  assert.equal(approved(), 'av_acceptance-criteria3');
+  pulled(w);
+  assert.equal(listsPoint(), false);
+  // A member undoes the record. Its base is version 1, which a person approved: version 2
+  // was never served.
+  answeredWith(w, first, UNDO);
+  const { Context, undoBase } = library();
+  const answer = JSON.parse(read(w.artifacts, 'questions', 'main', 'v2', 'questions.json'))
+    .questions[0];
+  assert.deepEqual(undoBase(new Context(w.artifacts, 'check', null), answer),
+    { number: 1, own: [3] });
+  // triage-review pushes the criteria with ac-5 removed, linked to the answer, and no other
+  // words for it.
+  const linked = linkedPush(w, next, draft);
+  const words = JSON.parse(jsonOf(added));
+  words.criteria[4].text = 'The file has two rows for the hours of the phone line.';
+  assert.match(linked(jsonOf(words)).err, /^Leave ac-5 as version 3 has it, /);
+  const gone = JSON.parse(jsonOf(added));
+  gone.criteria[4].removed = { reason: 'A member undid the change that added it.' };
+  const removed = linked(jsonOf(gone));
+  assert.equal(removed.status, 0, removed.err);
+  assert.equal(removed.out, 'Pushed acceptance-criteria version 4.\n');
+  assert.equal(approved(), 'av_acceptance-criteria4');
+  pulled(w);
+  // The undone point starts no planner again.
+  assert.equal(listsPoint(), false);
 });
 
 test('a comment removes a criterion and a member undoes it: triage-review brings it back, ' +

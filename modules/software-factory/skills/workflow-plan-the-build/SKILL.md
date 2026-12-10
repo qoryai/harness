@@ -203,11 +203,14 @@ planner rewords" for them, with this order of the pushes:
 
 - **Remove:** as a reword. Record the change first, then push the criteria.
 - **Add:** push the criteria first, in steps 3 and 4 of "A criterion that the planner rewords",
-  and pull. Then record the change for the new criterion, push the questions and pull again, all
-  before `check build-plan`. Qory Apiary takes a record only about a criterion that a stored
-  version has, and counts the new criteria once the questions have the record. When the push of
-  the questions fails, push again, at most twice, then run `step end plan failed` and end as
-  "Failures" lists: the next run records the change first.
+  and pull. Push them also when the newest version has the same bytes, which is the one
+  exception here to "Push only what changed" of `running-a-workflow`: an earlier run whose push
+  of the questions failed stored that version, and Qory Apiary counts the new criteria only in
+  a version that the run of the record pushed. Then record the change for the new criterion,
+  push the questions and pull again, all before `check build-plan`. Qory Apiary takes a record
+  only about a criterion that a stored version has. When the push of the questions fails, push
+  again, at most twice, then run `step end plan failed` and end as "Failures" lists. `changes`
+  of the next run lists the point again, and that run does both pushes, in this order.
 
 The limit lets the run add only the criterion of such a point, with `Tests` as its check, and
 remove only the criterion of such a point, with its record. The record of a removal opens
@@ -222,9 +225,8 @@ of the next run then pushes the criteria with the added criterion removed, or wi
 removed criterion back as it was. `changes` lists the first under "Removed:" and the second
 under "Changed:" or "Added:" while the newest lock or the newest build plan differs, so the
 run plans again. No record opens that criterion again, and a removed criterion comes back
-only by that undo. When a later run decided the record of an added criterion, after a
-failed push of the questions, the undo of that record changes no criteria: the developer
-gets it as a fix.
+only by that undo. The undo of the record of a run that pushed no criteria version changes
+no criteria: the developer gets it as a fix.
 
 ## A criterion that the planner rewords
 
@@ -238,6 +240,9 @@ where they approve the stage.
    <T>.", the planner changed no criterion: go on to step 5.
 2. Record the change first. Do "A change an agent made" of `running-a-software-workflow` now,
    for each item under "Changed:" of the planner's newest report, and push the questions.
+   Leave out a criterion that the planner added for a line "Add <ac-N>:": its record follows
+   step 4, as "A person's comment that adds or removes a criterion" lists, and with no other
+   item, skip this step.
    Qory Apiary counts the new criteria only when the questions already have the record that
    this run decided. For a criterion whose `check` starts with `Demo: `, add the record of
    step 1 of "A criterion that a demo checks" to the same push. Then pull.

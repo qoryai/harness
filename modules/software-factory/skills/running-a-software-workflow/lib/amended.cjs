@@ -37,6 +37,9 @@ module.exports = (lib) => {
   // the blank line between the criterion and the steps of its demo in its proposal.
   const ADD = /^Add (AC-[1-9][0-9]*): /;
   const PARTS = /\n[ \t]*\n/;
+  // The reason of `removed` of a criterion that a run added and a member undid, as
+  // workflow-triage-review gives it to the writer. A member reads it in the criteria.
+  const UNDONE_ADDITION = 'A member undid the change that added it.';
   // A table row, as its text up to the last cell and the last cell.
   const LAST_CELL = /^([ \t]*\|.*\|)([^|]*)\|[ \t]*$/;
 
@@ -529,11 +532,15 @@ module.exports = (lib) => {
             `${answer.restore.number} does not have it.`);
           return;
         }
+        if (now.value.removed.reason !== UNDONE_ADDITION) {
+          findings.push(`Set the reason of removed of ${old.id} in ${file} to the next ` +
+            `line.\n${UNDONE_ADDITION}`);
+          return;
+        }
       } else if (answer && answer.restore &&
         !isDeepStrictEqual(now.value, answer.restore.value)) {
-        findings.push(`Write ${old.id} in ${file} as version ${answer.restore.number} has it.` +
-          `
-The answer of ${decision} undoes the change of ${old.id}, and version ` +
+        findings.push(`Write ${old.id} in ${file} as version ${answer.restore.number} has ` +
+          `it.\nThe answer of ${decision} undoes the change of ${old.id}, and version ` +
           `${answer.restore.number} has the words that a member approved.`);
         return;
       }

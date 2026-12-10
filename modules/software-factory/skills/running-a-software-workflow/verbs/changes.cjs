@@ -132,14 +132,15 @@ module.exports = (lib) => {
   // criterion than its source: a record of a change of a kind that opens a criterion, which
   // a run decided after the time of the source, also one that a member undid, or a member's
   // answer to a question about the criterion after that time. A withdrawn question is no word.
+  // For a point that adds a criterion, only the answer is such a word.
   // A member's change of the criterion after that time is a later word too, as memberWord
   // reads it. The questions, the criteria versions and the build ledger are read only when a
   // point has such an item, so that a run with no such point reads none of them.
   function feedbackAsks(io, context, live) {
     const data = lib.storedFeedback(context);
     const tests = new Set(live.filter((one) => one.check === 'Tests').map((one) => one.id));
-    // A point that adds a criterion (`criterion: add`) counts while no live criterion has
-    // its item: its record, which follows the version with the criterion, is the later word.
+    // A point that adds a criterion (`criterion: add`) counts while no live criterion of the
+    // target has its item, whatever record the questions have.
     const has = new Set(live.map((one) => one.id));
     const asking = new Set(data.points.filter((point) =>
       point.output === 'acceptance-criteria' && (point.criterion === 'add'
@@ -151,15 +152,18 @@ module.exports = (lib) => {
       'questions').questions.filter(lib.isObject) : [];
     const opening = lib.changeKindsOf(io.plugin, OWN_KINDS).filter((kind) => kind.opens === true)
       .map((kind) => kind.kind);
-    const later = (item, since) => questions.some((one) => one.state !== 'withdrawn' &&
+    // A record ends no point that adds a criterion: Qory Apiary links a version only to a
+    // record of the run that pushed it, so after a failed push of the record, the record of a
+    // later run leaves the target without the criterion until that run pushes the criteria.
+    const later = (point, since) => questions.some((one) => one.state !== 'withdrawn' &&
       lib.isObject(one.about) && one.about.type === 'acceptance-criteria' &&
-      one.about.item === item &&
-      ((lib.isObject(one.decision) && opening.includes(one.decision.changed) &&
-        lib.timeOf(one.decision.at) > since) ||
+      one.about.item === point.item &&
+      ((point.criterion !== 'add' && lib.isObject(one.decision) &&
+        opening.includes(one.decision.changed) && lib.timeOf(one.decision.at) > since) ||
        (lib.isObject(one.answer) && lib.timeOf(one.answer.at) > since)));
     const points = lib.openFixes(context, data, git.head(io.cwd, io.env)).filter((point) => {
       const source = data.sources.find((one) => one.id === point.source);
-      return asking.has(point.id) && source && !later(point.item, lib.timeOf(source.at)) &&
+      return asking.has(point.id) && source && !later(point, lib.timeOf(source.at)) &&
         !memberWord(context, point.item, lib.timeOf(source.at));
     });
     return { ids: [...new Set(points.map((point) => point.item))],

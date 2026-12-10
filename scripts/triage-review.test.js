@@ -68,8 +68,12 @@ function store(types = {}) {
       if (data !== undefined) {
         write(path.join(root, type, 'main', `v${place + 1}`, `${type}.json`), data);
       }
+      // A person approved version 1 of the criteria: the undo of a record takes as its base
+      // only a version that a person approved or that Qory Apiary served as approved.
+      const approved = type === 'acceptance-criteria' && place === 0
+        ? { approvals: [{ by: SAM, automatic: false, stage_id: 'st_1', at: AT }] } : {};
       return { id: `av_${type}_${place + 1}`, number: place + 1, at: AT,
-        writer: { kind: 'run', run_id: 'run_1' }, ...members };
+        writer: { kind: 'run', run_id: 'run_1' }, ...approved, ...members };
     }),
   }));
   write(path.join(root, 'index.json'), { artifacts });
@@ -2364,6 +2368,11 @@ test('the undo of an addition is a criterion change that removes the added crite
     'that added ac-5, and version 1 does not have it.'));
   fails(amendedFor(root, edit(NO_AC5, ['hours of the phone line', 'hours of each line'])),
     'Keep the id, text and check of ac-5, and add only removed.');
+  // The reason is the one sentence of the skill, which a member reads in the criteria.
+  const reasoned = amendedFor(root, edit(NO_AC5, ['A member undid the change that added it.',
+    'Not needed.']));
+  fails(reasoned, 'Set the reason of removed of ac-5 in acceptance-criteria.json to the next line.');
+  assert.ok(reasoned.lines.includes('  A member undid the change that added it.'));
   fails(amendedFor(root, edit(NO_AC5, [AC4, AC4_NEW])),
     'Restore ac-4 in acceptance-criteria.json.');
   // The check of the criteria takes the draft, and the linked version ends the group.
@@ -2379,12 +2388,25 @@ test('the undo of an addition is a criterion change that removes the added crite
     ['hours of the phone line', 'hours of each phone line']), ...BY_SAM });
   assert.deepEqual(restoreLine(later), []);
   passes(check(undoOn('ac-5', 'fix'), { notes: [GD1, AN1], types: later }));
-  // The record of a later run, after a failed push of the record: the run of the record
-  // wrote no criteria version, so the pick stays a fix and changes no criteria.
+  // Run 2 pushed version 2 and its push of the record failed, so Qory Apiary never served
+  // version 2. Run 3 decided the record. While run 3 wrote no criteria version, the pick
+  // stays a fix and changes no criteria.
   const recovered = madeTypes('ac-5', WITH_AC5);
   recovered.questions[0].writer = { kind: 'run', run_id: 'run_3' };
   assert.deepEqual(restoreLine(recovered), []);
   passes(check(undoOn('ac-5', 'fix'), { notes: [GD1, AN1], types: recovered }));
+  // Run 3 pushed the criteria again as version 3 before its record: the undo removes ac-5,
+  // and its base is version 1, the newest that a person approved, not version 2.
+  recovered['acceptance-criteria'].push({ data: WITH_AC5,
+    writer: { kind: 'run', run_id: 'run_3' } });
+  assert.deepEqual(restoreLine(recovered), ['Restore of an_1: ac-5']);
+  passes(check(undoOn('ac-5', 'criterion-change'), { notes: [GD1, AN1], types: recovered }));
+  passes(amendedFor(store({ ...recovered,
+    feedback: [{ data: undoOn('ac-5', 'criterion-change') }] }), NO_AC5));
+  // With other words of ac-5 in version 2, the base is still version 1.
+  recovered['acceptance-criteria'][1].data = edit(WITH_AC5,
+    ['hours of the phone line', 'hours of each phone line']);
+  assert.deepEqual(restoreLine(recovered), ['Restore of an_1: ac-5']);
 });
 
 test('the undo of a removal is a criterion change that brings the criterion back', () => {

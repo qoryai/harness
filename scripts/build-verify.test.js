@@ -7728,8 +7728,8 @@ test('a record removes a criterion only with a fix point of a comment that remov
   storeRecord(root, recordsOf('2026-10-19T13:00:00Z', ['ac-4']));
   accepted(limit(without(['ac-4'])));
   const told = limit(without(['ac-3'])).lines;
-  assert.ok(told.includes('  plan-the-build removes a criterion only with that record and a ' +
-    'fix point of a person\'s comment that removes it.'), told.join('\n'));
+  assert.ok(told.includes('  plan-the-build removes a criterion only with the record of the ' +
+    'removal and a fix point of a person\'s comment that removes it.'), told.join('\n'));
   assert.ok(told.every((line) => line.length <= 200), told.join('\n'));
   // Another workflow, another criterion and a second criterion stay closed.
   fails(limit(without(['ac-4']), 'triage-review'), UNTICKED('ac-4'));
