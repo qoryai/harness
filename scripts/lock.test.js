@@ -3992,6 +3992,30 @@ function answerPasses(make, doc) {
   for (const result of both(make, doc)) assert.equal(result.status, 0, result.out);
 }
 
+test('a version that a record links opens a lock, and a run version with no link does not', () => {
+  // Qory Apiary serves the criteria version that a record of a change links as
+  // approved_version: a version of a run with no decision and no approval.
+  const make = (served) => () => {
+    const root = linkedRoot({ decision: null, decisionAt: null, edit: REWORDED });
+    if (served) {
+      indexed(root, (index) => {
+        index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version =
+          'av_acceptance-criteria2';
+      });
+    }
+    return root;
+  };
+  answerPasses(make(true), docFor(2, REWORDED));
+  // The lock of the version before it no longer passes: the linked version is the target.
+  for (const result of both(make(true), docFor(1))) {
+    assert.equal(result.status, 1, result.out);
+    assert.doesNotMatch(result.out, /Ask a question about the newer criteria/);
+  }
+  // With no record, the approved version stays version 1, and no lock opens for version 2.
+  refused(make(false), docFor(2, REWORDED), 'the run stored version 2 after the approved ' +
+    'version 1.');
+});
+
 test('a version that a note of any free-text kind links opens a lock after the newest lock', () => {
   for (const decision of ['gd_1', 'es_9', 'rc_3']) {
     for (const result of both(() => linkedRoot({ decision }), docFor(2))) {

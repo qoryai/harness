@@ -7150,9 +7150,19 @@ const reworded = (ids, doc = criteriaDoc()) => {
   return out;
 };
 
+// workflowInputs writes an inputs.json whose workflow has name, or none for null, and returns its
+// path, for --inputs of a check.
+function workflowInputs(name) {
+  const file = path.join(tmp, `inputs-${++folders}.json`);
+  write(tmp, path.basename(file), { qory: name === null ? {} : { workflow: { name } } });
+  return file;
+}
+
 // pushCriteria runs the push check of doc on the push store of root, with notes.json and
 // stage.json in the store unless they are undefined; stage may also be the text of the file.
-function pushCriteria(root, doc, { notes, stage } = {}) {
+// workflow is the name of the workflow in the inputs of the push, or undefined for a push
+// with no --inputs.
+function pushCriteria(root, doc, { notes, stage, workflow } = {}) {
   const store = pushStore(root, 'acceptance-criteria');
   if (notes !== undefined) write(store, 'notes.json', notes);
   if (stage !== undefined) write(store, 'stage.json', stage);
@@ -7160,7 +7170,9 @@ function pushCriteria(root, doc, { notes, stage } = {}) {
   fs.mkdirSync(folder);
   write(folder, 'acceptance-criteria.json', doc);
   return call({ cwd: store, artifacts: [] },
-    ['push', 'acceptance-criteria', path.join(folder, 'acceptance-criteria.json')]);
+    ['push', 'acceptance-criteria',
+      ...(workflow === undefined ? [] : ['--inputs', workflowInputs(workflow)]),
+      path.join(folder, 'acceptance-criteria.json')]);
 }
 
 // stored stores doc in root as criteria version number, which a run linked to the note id.
@@ -7278,47 +7290,125 @@ test('an answer after the approval opens the criterion of its question', () => {
     new RegExp(`^${AGAIN}The check could not read the questions`));
 });
 
-test('a record of a changed criterion after the approval opens that criterion', () => {
-  const root = fixture();
+// RECORD returns the questions with one record of a change of ac-2, decided at the time at
+// by run 3, of the kind changed, with the members of more.
+const RECORD_WHAT = 'AC-2 now says "every day", not "on weekdays".';
+const RECORD = (at, changed = 'criterion', more = {}) => ({ questions: [{ id: 'q9',
+  question: 'What changed for AC-2, "The reply lists the opening hours"?',
+  about: { type: 'acceptance-criteria', name: 'main', item: 'ac-2' },
+  options: [{ title: RECORD_WHAT, explanation: 'The service is open every day.' },
+    { title: 'Undo this change', explanation: 'Sends this back to be redone.' }],
+  state: 'decided', asked: { run: 3, at },
+  decision: { option: RECORD_WHAT, reason: 'The service is open every day.', changed, run: 3,
+    at }, ...more }] });
+
+// storeRecord stores questions as version 1 of the questions of root.
+function storeRecord(root, questions) {
+  version(root, 'questions', 'main', 1, 'questions.json', questions);
+  if (!JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8')).artifacts
+    .some((one) => one.type === 'questions')) listed(root, 'questions', 1, 'av_q1');
+}
+
+// approvedAt gives the approved criteria version of root one approval of a person at the time.
+function approvedAt(root, at) {
   indexed(root, (index) => {
     const entry = index.artifacts.find((one) => one.type === 'acceptance-criteria').versions[0];
-    entry.approvals = [{ by: { name: 'Sam Example' }, stage_id: 'st_p9w5cvh311',
-      at: '2026-10-18T10:00:00Z' }];
+    entry.approvals = [{ by: { name: 'Sam Example' }, stage_id: 'st_p9w5cvh311', at }];
   });
-  const what = 'AC-2 now says "every day", not "on weekdays".';
-  const why = 'The service is open every day.';
-  const questions = (at, changed = 'criterion', more = {}) => ({ questions: [{ id: 'q9',
-    question: 'What changed for AC-2, "The reply lists the opening hours"?',
-    about: { type: 'acceptance-criteria', name: 'main', item: 'ac-2' },
-    options: [{ title: what, explanation: why },
-      { title: 'Undo this change', explanation: 'Sends this back to be redone.' }],
-    state: 'decided', asked: { run: 3, at },
-    decision: { option: what, reason: why, changed, run: 3, at }, ...more }] });
-  version(root, 'questions', 'main', 1, 'questions.json', questions('2026-10-18T12:00:00Z'));
-  listed(root, 'questions', 1, 'av_q1');
-  accepted(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }));
+}
+
+const BY_PLAN = { notes: [], stage: LOCKED_STAGE, workflow: 'plan-the-build' };
+
+test('a record of a changed criterion after the approval opens that criterion', () => {
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  storeRecord(root, RECORD('2026-10-18T12:00:00Z'));
+  accepted(pushCriteria(root, reworded(['ac-2']), BY_PLAN));
+  // The record opens its criterion alone.
+  fails(pushCriteria(root, reworded(['ac-2', 'ac-3']), BY_PLAN), UNTICKED('ac-3'));
   // A record before the approval, or of another kind, opens nothing.
-  version(root, 'questions', 'main', 1, 'questions.json', questions('2026-10-18T09:00:00Z'));
-  fails(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }),
-    UNTICKED('ac-2'));
-  version(root, 'questions', 'main', 1, 'questions.json',
-    questions('2026-10-18T12:00:00Z', 'check'));
-  fails(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }),
-    UNTICKED('ac-2'));
+  storeRecord(root, RECORD('2026-10-18T09:00:00Z'));
+  fails(pushCriteria(root, reworded(['ac-2']), BY_PLAN), UNTICKED('ac-2'));
+  storeRecord(root, RECORD('2026-10-18T12:00:00Z', 'check'));
+  fails(pushCriteria(root, reworded(['ac-2']), BY_PLAN), UNTICKED('ac-2'));
   // A withdrawn record, and one that a member answered with its second option, open nothing.
-  version(root, 'questions', 'main', 1, 'questions.json',
-    questions('2026-10-18T12:00:00Z', 'criterion', { state: 'withdrawn' }));
-  fails(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }),
-    UNTICKED('ac-2'));
-  const answered = (option) => questions('2026-10-18T12:00:00Z', 'criterion', {
+  storeRecord(root, RECORD('2026-10-18T12:00:00Z', 'criterion', { state: 'withdrawn' }));
+  fails(pushCriteria(root, reworded(['ac-2']), BY_PLAN), UNTICKED('ac-2'));
+  const answered = (option) => RECORD('2026-10-18T12:00:00Z', 'criterion', {
     state: 'answered', answer: { option, by: { name: 'Sam Example' }, at: '2026-10-18T13:00:00Z' },
   });
-  version(root, 'questions', 'main', 1, 'questions.json', answered('Undo this change'));
-  fails(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }),
-    UNTICKED('ac-2'));
+  storeRecord(root, answered('Undo this change'));
+  fails(pushCriteria(root, reworded(['ac-2']), BY_PLAN), UNTICKED('ac-2'));
   // A member who picked the change keeps it open.
-  version(root, 'questions', 'main', 1, 'questions.json', answered(what));
-  accepted(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }));
+  storeRecord(root, answered(RECORD_WHAT));
+  accepted(pushCriteria(root, reworded(['ac-2']), BY_PLAN));
+});
+
+test('a record opens a criterion only for plan-the-build, and never its removal', () => {
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  storeRecord(root, RECORD('2026-10-18T12:00:00Z'));
+  const limit = (workflow, doc = reworded(['ac-2'])) => pushCriteria(root, doc,
+    { notes: [], stage: LOCKED_STAGE, workflow });
+  accepted(limit('plan-the-build'));
+  // Another workflow, inputs that name none, and a push with no inputs fail closed.
+  for (const workflow of ['write-acceptance-checks', 'implement-changes', 'triage-review',
+    'shape-a-ticket', null, undefined]) {
+    fails(limit(workflow), UNTICKED('ac-2'));
+  }
+  assert.ok(limit('triage-review').lines.includes('  plan-the-build may also change the ' +
+    'words or the check of a criterion once the questions have the record of that change.'));
+  // Inputs that cannot be read, or whose workflow is no map, open nothing either.
+  const store = pushStore(root, 'acceptance-criteria');
+  write(store, 'notes.json', []);
+  write(store, 'stage.json', LOCKED_STAGE);
+  write(store, 'acceptance-criteria.json', reworded(['ac-2']));
+  for (const bytes of ['{ not json', '{"qory":{"workflow":"plan-the-build"}}',
+    '{"qory":{"workflow":{"name":["plan-the-build"]}}}']) {
+    fs.writeFileSync(path.join(store, 'in.json'), bytes);
+    fails(call({ cwd: store, artifacts: [] }, ['push', 'acceptance-criteria', '--inputs',
+      path.join(store, 'in.json'), path.join(store, 'acceptance-criteria.json')]),
+    UNTICKED('ac-2'));
+  }
+  // Only a member withdraws a criterion: the record opens no removal of it.
+  const removed = criteriaDoc((list) => {
+    criterionOf(list, 'ac-2').removed = { reason: 'Dropped.' };
+  });
+  fails(limit('plan-the-build', removed), UNTICKED('ac-2'));
+  // A tick still opens the removal, also for plan-the-build.
+  accepted(pushCriteria(root, removed, { notes: [NOTE('gd_a', ['ac-2'])], stage: LOCKED_STAGE,
+    workflow: 'plan-the-build' }));
+});
+
+test('a version that a record links is the approved one, and later records count from it', () => {
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  // Run 3 recorded the change of ac-2 and pushed version 2, which Qory Apiary serves as the
+  // approved version: it has no approval and no decision.
+  const second = reworded(['ac-2']);
+  version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', second);
+  listed(root, 'acceptance-criteria', 2, 'av_ac2', { at: '2026-10-18T12:30:00Z' });
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac2';
+  });
+  const again = (doc = second) => {
+    const out = clone(doc);
+    criterionOf(out.criteria, 'ac-2').text = 'The reply lists the hours of every day.';
+    return out;
+  };
+  // The record of version 2 is older than it, so it opens no further change.
+  storeRecord(root, RECORD('2026-10-18T12:00:00Z'));
+  fails(pushCriteria(root, again(), BY_PLAN), UNTICKED('ac-2'));
+  // A record after version 2 opens the criterion again, also one with its time to the second.
+  for (const at of ['2026-10-18T14:00:00Z', '2026-10-18T12:30:00Z']) {
+    storeRecord(root, RECORD(at));
+    accepted(pushCriteria(root, again(), BY_PLAN));
+  }
+  // A linked version with a time that does not parse counts no record.
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').versions[0].at = 'soon';
+  });
+  fails(pushCriteria(root, again(), BY_PLAN), UNTICKED('ac-2'));
 });
 
 test('an answer on newer criteria lets a push keep or use them in a locked stage', () => {
