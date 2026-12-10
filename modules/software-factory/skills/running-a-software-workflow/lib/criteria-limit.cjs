@@ -33,10 +33,17 @@
 // lib/build.cjs, with what a push store cannot compare). Once Qory Apiary serves the
 // restoring version as approved, the answer is older than it and opens nothing more.
 // A record that is not undone opens a change of the words of its criterion,
-// never its removal: only a member withdraws a criterion. It opens no criterion whose check,
-// before or after the change, is a demo: the demo scenarios follow a criterion only through a
-// member's feedback (ripples of lib/amended.cjs), so a run would leave a scenario that shows
-// the earlier words. It opens only in a push or a check
+// never its removal: only a member withdraws a criterion. A criterion whose check, before or
+// after the change, is a demo opens only with the same check on both sides, and only when
+// the questions also have a record, as recent and not undone, of a kind whose type is
+// SHOWN_BY: the run then changes the demo scenario with the criterion, and Qory Apiary
+// links the new scenarios to that record, as it links the criteria to the first
+// (workflow-plan-the-build, "A criterion that a demo checks"). With no such record, a run
+// would leave a scenario that shows the earlier words: the demo scenarios follow a
+// criterion by themselves only through a member's feedback (ripples of lib/amended.cjs).
+// A criterion that a member got back by the undo of a record stays closed to every later
+// record, whatever its time: a person undid the change, so the run asks about that
+// criterion and rewords it no more. It opens only in a push or a check
 // of RECORDED_BY, the one workflow whose run changes a criterion that blocks the work, as
 // qory.workflow.name of the inputs has it (the writer of types/build-plan.cjs reads the same
 // name): with no inputs, or inputs with another name or none, a record opens nothing.
@@ -67,6 +74,10 @@ const RECORDED_BY = 'plan-the-build';
 
 // The start of the check of a criterion that a demo checks.
 const DEMO = 'Demo: ';
+
+// The type of the output that shows a criterion with such a check: a record of a change of a
+// kind of this type lets a record open that criterion.
+const SHOWN_BY = 'demo-scenarios';
 
 // The kinds of note whose `criteria` are ticks.
 const TICKING = ['request_changes', 'move', 'escalation'];
@@ -157,41 +168,50 @@ module.exports = (lib) => {
       got.qory.workflow.name === RECORDED_BY;
   }
 
-  // recordedSince returns the criteria of the records of a change of a kind with opens in the
-  // newest questions, decided after since, the time of the newest approval. A withdrawn record,
-  // and one that a member answered with its second option, open nothing, as in the end check
-  // of lib/blocked-criterion.cjs. Outside RECORDED_BY, no record opens a criterion.
+  // recordedSince returns { ids, shown } of the records of a change in the newest questions,
+  // decided after since, the time of the newest approval. ids has the criteria of the records
+  // of a kind with opens in the data of the registry, and shown is true when a record of a
+  // kind whose type is SHOWN_BY is among them. A withdrawn record, and one that a member
+  // answered with its second option, count for nothing, as in the end check of
+  // lib/blocked-criterion.cjs; and a criterion of such an answered record of a kind with
+  // opens, of any time, is in no ids: the member undid a change of it. Outside RECORDED_BY, no
+  // record opens a criterion.
   function recordedSince(context, since) {
-    if (!recorder(context)) return new Set();
-    const opening = lib.changeKindsOf(context.plugin, OWN_KINDS)
-      .filter((kind) => kind.opens === true);
-    const opens = (one) => opening.find((kind) => kind.kind === one.decision.changed);
+    const none = { ids: new Set(), shown: false };
+    if (!recorder(context)) return none;
+    const kinds = lib.changeKindsOf(context.plugin, OWN_KINDS);
+    const kindOf = (one) => kinds.find((kind) => kind.kind === one.decision.changed);
     const found = context.newest('questions', 'questions.json');
     try {
       const data = JSON.parse(found ? found.text : '{}');
-      return new Set((Array.isArray(data.questions) ? data.questions : [])
-        .filter((one) => lib.isObject(one) && lib.isObject(one.decision) &&
-          opens(one) && lib.isObject(one.about) &&
-          one.about.type === 'acceptance-criteria' && typeof one.about.item === 'string' &&
-          lib.timeOf(one.decision.at) > since && one.state !== 'withdrawn' &&
-          !(one.state === 'answered' && lib.isObject(one.answer) &&
-            one.answer.option === lib.changeSecond(opens(one)).title))
-        .map((one) => one.about.item));
+      const records = (Array.isArray(data.questions) ? data.questions : [])
+        .filter((one) => lib.isObject(one) && lib.isObject(one.decision) && kindOf(one) &&
+          lib.isObject(one.about) && one.state !== 'withdrawn');
+      const undone = (one) => one.state === 'answered' && lib.isObject(one.answer) &&
+        one.answer.option === lib.changeSecond(kindOf(one)).title;
+      const opening = records.filter((one) => kindOf(one).opens === true &&
+        one.about.type === 'acceptance-criteria' && typeof one.about.item === 'string');
+      const closed = new Set(opening.filter(undone).map((one) => one.about.item));
+      const recent = (one) => lib.timeOf(one.decision.at) > since && !undone(one);
+      return { ids: new Set(opening.filter(recent).map((one) => one.about.item)
+        .filter((id) => !closed.has(id))),
+      shown: records.some((one) => kindOf(one).type === SHOWN_BY &&
+        one.about.type === SHOWN_BY && recent(one)) };
     } catch {
-      return new Set();
+      return none;
     }
   }
 
-  // demos returns the ids of the criteria of text, an acceptance-criteria.json, whose check
-  // is a demo, or none when text is no such document.
+  // demos returns the check of each criterion of text, an acceptance-criteria.json, whose
+  // check is a demo, by its id, or none when text is no such document.
   function demos(text) {
     try {
       const data = JSON.parse(text);
-      return new Set((Array.isArray(data.criteria) ? data.criteria : [])
+      return new Map((Array.isArray(data.criteria) ? data.criteria : [])
         .filter((one) => lib.isObject(one) && typeof one.check === 'string' &&
-          one.check.startsWith(DEMO)).map((one) => one.id));
+          one.check.startsWith(DEMO)).map((one) => [one.id, one.check]));
     } catch {
-      return new Set();
+      return new Map();
     }
   }
 
@@ -260,12 +280,16 @@ module.exports = (lib) => {
       { entry: null, hashes });
     open = open.filter((id) => !answers.has(id));
     if (!open.length) return;
-    // A record opens no removal, as hashes has the live criteria of the version, and no
-    // criterion that a demo checks.
+    // A record opens no removal, as hashes has the live criteria of the version. It opens a
+    // criterion that a demo checks only with its check as it was, and with a record of the
+    // change of its demo scenario.
     const recorded = recordedSince(context, approvedSince(context));
-    const shown = new Set([...demos(newest.text), ...demos(text)]);
-    open = open.filter((id) => !(recorded.has(id) && Object.hasOwn(hashes, id) &&
-      !shown.has(id)));
+    const was = demos(newest.text);
+    const now = demos(text);
+    const follows = (id) => (!was.has(id) && !now.has(id)) ||
+      (recorded.shown && was.get(id) === now.get(id));
+    open = open.filter((id) => !(recorded.ids.has(id) && Object.hasOwn(hashes, id) &&
+      follows(id)));
     if (!open.length) return;
     const them = open.length === 1 ? 'it' : 'them';
     // The whole list has a line of its own, because a line of a finding is cut at 200
@@ -274,8 +298,11 @@ module.exports = (lib) => {
       'about each: a member\'s answer lets the run change it.\nIn this stage a run may change ' +
       'only the criteria a member ticked under a request for changes, a move or an escalation, ' +
       `or answered a question about. A new tick counts in the next run.\n${RECORDED_BY} may ` +
-      'also change the words of a criterion that no demo checks, once the questions have the ' +
-      `record of that change.\nThis version changes ${listed(open, true)}.`);
+      'also change the words of a criterion, once the questions have the record of that ' +
+      'change, but never a criterion whose change a member undid.\nFor a criterion that a ' +
+      'demo checks, the questions also need the record of the change of its demo scenario, ' +
+      'and its check stays as it is.\n' +
+      `This version changes ${listed(open, true)}.`);
   }
 
   return { criteriaLimit };

@@ -6,6 +6,11 @@
     "question": "What changed for <ID>, \"<words>\"?"
   },
   {
+    "kind": "demo",
+    "type": "demo-scenarios",
+    "question": "What changed in the demo \"<words>\"?"
+  },
+  {
     "kind": "check",
     "type": "acceptance-criteria",
     "question": "What changed in the check of <ID>, \"<words>\"?"

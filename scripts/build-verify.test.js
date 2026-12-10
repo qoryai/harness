@@ -7365,9 +7365,13 @@ test('a record opens a criterion only for plan-the-build, and never its removal'
     'shape-a-ticket', null, undefined]) {
     fails(limit(workflow), UNTICKED('ac-4'));
   }
-  assert.ok(limit('triage-review').lines.includes('  plan-the-build may also change the ' +
-    'words of a criterion that no demo checks, once the questions have the record of that ' +
-    'change.'));
+  const told = limit('triage-review').lines;
+  assert.ok(told.includes('  plan-the-build may also change the words of a criterion, once ' +
+    'the questions have the record of that change, but never a criterion whose change a ' +
+    'member undid.'), told.join('\n'));
+  assert.ok(told.includes('  For a criterion that a demo checks, the questions also need the ' +
+    'record of the change of its demo scenario, and its check stays as it is.'));
+  assert.ok(told.every((line) => line.length <= 200), told.join('\n'));
   // Inputs that cannot be read, or whose workflow is no map, open nothing either.
   const store = pushStore(root, 'acceptance-criteria');
   write(store, 'notes.json', []);
@@ -7385,8 +7389,8 @@ test('a record opens a criterion only for plan-the-build, and never its removal'
     criterionOf(list, 'ac-4').removed = { reason: 'Dropped.' };
   });
   fails(limit('plan-the-build', removed), UNTICKED('ac-4'));
-  // A criterion that a demo checks, before or after the change, stays closed: no run changes
-  // the demo scenarios with it.
+  // A criterion that a demo checks, before or after the change, stays closed with the record
+  // of its change alone: no run changed the demo scenario with it.
   const demo = (id) => ({ questions: RECORD('2026-10-18T12:00:00Z').questions
     .map((one) => ({ ...one, about: { ...one.about, item: id } })) });
   storeRecord(root, demo('ac-2'));
@@ -7440,6 +7444,105 @@ test('a version that a record links is the approved one, and later records count
     index.artifacts.find((one) => one.type === 'acceptance-criteria').versions[0].at = 'soon';
   });
   fails(pushCriteria(root, again(), BY_PLAN), UNTICKED('ac-4'));
+});
+
+// SCENE returns the record of a change of the demo scenario scenario-1 that run 3 decided at
+// the time at, with the members of more.
+const SCENE_WHAT = 'The demo now reads the hours of every day.';
+const SCENE = (at, more = {}) => ({ id: 'q10', question: 'What changed in the demo "Read it"?',
+  about: { type: 'demo-scenarios', name: 'main', item: 'scenario-1' },
+  options: [{ title: SCENE_WHAT, explanation: 'The criterion it shows changed.' },
+    { title: 'Undo this change', explanation: 'Sends this back to be redone.' }],
+  state: 'decided', asked: { run: 3, at },
+  decision: { option: SCENE_WHAT, reason: 'The criterion it shows changed.', changed: 'demo',
+    run: 3, at }, ...more });
+
+test('a record opens a criterion that a demo checks only with the record of its demo', () => {
+  // Catches: a reworded criterion whose demo scenario still shows the earlier words, and a
+  // run that changes what proves a criterion: its check.
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  const at = '2026-10-18T12:00:00Z';
+  const onDemo = { ...RECORD(at).questions[0],
+    about: { type: 'acceptance-criteria', name: 'main', item: 'ac-2' } };
+  const both = (scene) => storeRecord(root, { questions: [onDemo, ...(scene ? [scene] : [])] });
+  const limit = (doc = reworded(['ac-2']), workflow = 'plan-the-build') =>
+    pushCriteria(root, doc, { notes: [], stage: LOCKED_STAGE, workflow });
+  both(SCENE(at));
+  accepted(limit());
+  accepted(checkCriteria(root, reworded(['ac-2']), { stage: LOCKED_STAGE, notes: [] },
+    'plan-the-build'));
+  // The two records open the criterion of the first alone, and for plan-the-build alone.
+  fails(limit(reworded(['ac-2', 'ac-3'])), UNTICKED('ac-3'));
+  fails(limit(reworded(['ac-2']), 'triage-review'), UNTICKED('ac-2'));
+  // The check of the criterion stays: another demo, tests in its place, and a demo in place
+  // of tests are no change of words.
+  const other = reworded(['ac-2']);
+  criterionOf(other.criteria, 'ac-2').check = 'Demo: Another title';
+  fails(limit(other), UNTICKED('ac-2'));
+  const tested = reworded(['ac-2']);
+  criterionOf(tested.criteria, 'ac-2').check = 'Tests';
+  fails(limit(tested), UNTICKED('ac-2'));
+  both(SCENE(at));
+  storeRecord(root, { questions: [RECORD(at).questions[0], SCENE(at)] });
+  const filmed = reworded(['ac-4']);
+  criterionOf(filmed.criteria, 'ac-4').check = 'Demo: Read it';
+  fails(limit(filmed), UNTICKED('ac-4'));
+  // The record of the demo counts as the first does: not before the approval, not withdrawn,
+  // not undone, only of a kind of the demo scenarios, and only about them.
+  for (const scene of [null, SCENE('2026-10-18T09:00:00Z'), SCENE(at, { state: 'withdrawn' }),
+    SCENE(at, { state: 'answered', answer: { option: 'Undo this change',
+      by: { name: 'Sam Example' }, at: '2026-10-18T13:00:00Z' } }),
+    { ...SCENE(at), decision: { ...SCENE(at).decision, changed: 'check' } },
+    { ...SCENE(at), about: { type: 'acceptance-criteria', name: 'main', item: 'ac-3' } }]) {
+    both(scene);
+    fails(limit(), UNTICKED('ac-2'));
+  }
+  // A member who picked the change of the demo keeps the criterion open.
+  both(SCENE(at, { state: 'answered', answer: { option: SCENE_WHAT,
+    by: { name: 'Sam Example' }, at: '2026-10-18T13:00:00Z' } }));
+  accepted(limit());
+});
+
+test('a criterion whose change a member undid stays closed to every later record', () => {
+  // Catches: a planner that rewords by record a criterion again after a person undid that.
+  const root = undoRoot();
+  version(root, 'acceptance-criteria', 'main', 3, 'acceptance-criteria.json', criteriaDoc());
+  listed(root, 'acceptance-criteria', 3, 'av_ac3', { at: '2026-10-18T13:30:00Z',
+    decision: 'an_1', decision_at: '2026-10-18T13:00:00Z' });
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac3';
+  });
+  const first = JSON.parse(fs.readFileSync(path.join(root, 'questions', 'main', 'v2',
+    'questions.json'), 'utf8')).questions[0];
+  const again = (item, more = {}) => ({ ...RECORD('2026-10-18T15:00:00Z').questions[0],
+    id: 'q11', about: { type: 'acceptance-criteria', name: 'main', item }, ...more });
+  const store = (...questions) => version(root, 'questions', 'main', 2, 'questions.json',
+    { questions });
+  // A new record of run 3, decided after the restoring version, opens nothing for ac-4.
+  store(first, again('ac-4'));
+  fails(pushCriteria(root, reworded(['ac-4']), BY_PLAN), UNTICKED('ac-4'));
+  fails(checkCriteria(root, reworded(['ac-4']), { stage: LOCKED_STAGE, notes: [] },
+    'plan-the-build'), UNTICKED('ac-4'));
+  // Also after a later approval of the restoring version: the undo closes it for good.
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').versions
+      .find((one) => one.number === 3).approvals = [{ by: { name: 'Sam Example' },
+      stage_id: 'st_p9w5cvh311', at: '2026-10-18T14:00:00Z' }];
+  });
+  fails(pushCriteria(root, reworded(['ac-4']), BY_PLAN), UNTICKED('ac-4'));
+  // It closes that criterion alone, and only while the undone record is not withdrawn or
+  // the member kept the change.
+  store(first, again('ac-2'), SCENE('2026-10-18T15:00:00Z'));
+  accepted(pushCriteria(root, reworded(['ac-2']), BY_PLAN));
+  store({ ...first, state: 'withdrawn' }, again('ac-4'));
+  accepted(pushCriteria(root, reworded(['ac-4']), BY_PLAN));
+  store({ ...first, answer: { ...first.answer, option: RECORD_WHAT } }, again('ac-4'));
+  accepted(pushCriteria(root, reworded(['ac-4']), BY_PLAN));
+  // A member's tick or answer still opens it: only a record does not.
+  store(first, again('ac-4'));
+  accepted(pushCriteria(root, reworded(['ac-4']), { notes: [NOTE('gd_a', ['ac-4'])],
+    stage: LOCKED_STAGE, workflow: 'plan-the-build' }));
 });
 
 // undoRoot returns a folder in which a person approved criteria version 1, run 3 recorded its
