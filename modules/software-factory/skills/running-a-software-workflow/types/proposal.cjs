@@ -774,9 +774,9 @@ module.exports = (lib) => {
     run.did('sources');
     sourceForm(run, list);
     const json = files.get('sources.json');
-    // writing-proposals (SKILL.md:26-28: "`sources.json` next to it"): a version has the file,
-    // also with no source.
-    if (json === undefined) {
+    // writing-proposals (SKILL.md:26-28: "`sources.json` next to it"): the draft of a session
+    // has the file, also with no source. A push may be a person's version, which has none.
+    if (json === undefined && run.context.mode === 'check' && !run.context.offline) {
       run.find('Add sources.json to the files of the proposal.\nA proposal with no source has ' +
         'it too, as {"sources": []}.');
     }

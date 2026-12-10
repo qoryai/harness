@@ -4562,13 +4562,13 @@ test('proposal: sources.json and each wireframe are at the top of the artifact f
   const at = (mode, root, names) => (mode === 'check'
     ? check(root, 'proposal', ...names.map((name) => path.join(root, name)))
     : push(root, 'proposal', names));
-  // A version has sources.json, also with no source.
+  // The draft of a session has sources.json, also with no source. A push may be a person's
+  // version, which has none.
   const none = fixture();
   fs.rmSync(path.join(none, 'sources.json'));
-  for (const mode of ['check', 'push']) {
-    fails(at(mode, none, ['proposal.md', 'delayed-order-reply.svg']),
-      /^Add sources\.json to the files of the proposal\. A proposal with no source has it too, as \{"sources": \[\]\}\.$/);
-  }
+  fails(at('check', none, ['proposal.md', 'delayed-order-reply.svg']),
+    /^Add sources\.json to the files of the proposal\. A proposal with no source has it too, as \{"sources": \[\]\}\.$/);
+  passes(at('push', none, ['proposal.md', 'delayed-order-reply.svg']));
   // In a session, a file in another folder is no file at the top.
   for (const [name, folder] of [['sources.json', 'data'], ['delayed-order-reply.svg', 'wires']]) {
     const root = fixture();

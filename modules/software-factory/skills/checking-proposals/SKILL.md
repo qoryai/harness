@@ -231,8 +231,8 @@ questions. It checks the reply phrases of rule 21 of `simple-communication` in e
 most 3 points per part, at most 1 picture per part at its start or under its line
 `Destination:`, that each image is a wireframe of the version, and each link. It checks that
 each picture and code block is under the heading of a part of the proposed solution, that
-the version has `sources.json`, and that `sources.json` and each wireframe are next to
-`proposal.md` at the top of the artifact folder. It checks that
+the draft of a session has `sources.json`, and that `sources.json` and each wireframe are
+next to `proposal.md` at the top of the artifact folder. It checks that
 `## Sources` has only list items or only the line "No public page and no file.", that
 `## Sources` and `sources.json` list the same pages and files, that each page there is a
 link, and that no `file` ref has a `..` part. It checks that no line of the summary, the
