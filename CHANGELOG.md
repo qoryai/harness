@@ -19,6 +19,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     adds one, from a member's note or answer: one new criterion for each such point. Before,
     the limit let any push add criteria, also beside a record of another criterion. The
     push check of the acceptance criteria now reads the feedback.
+  - A member's change of a criterion after a comment on it ends the point of the comment:
+    `checks.cjs changes` lists it under "Feedback changes:" no more, so the planner never
+    rewords over the member's later words.
   - The planner rewords a criterion that a demo checks too, and never its check. The run
     records the change of its demo scenario with a record of the new kind `demo`, about
     the demo scenarios, and the limit opens such a criterion only with that record. After

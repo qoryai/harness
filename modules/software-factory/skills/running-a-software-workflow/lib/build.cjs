@@ -1401,7 +1401,7 @@ module.exports = (lib) => {
     newestNamed, scenarioFile, sectionTitles,
     inOrder, sectionTable, commitLine, verifiedCommit, approvedNumber, approved, num, byPerson,
     versionsOf, countedOf, timeOf, linked, criterionHash, criterionHashes, CRITERIA_HASHES,
-    hashOf, changedIds, criteriaAnswered: answered, undoes, undoBase, NEWER_OPTIONS, liveLocks,
+    hashOf, hashesOf, changedIds, criteriaAnswered: answered, undoes, undoBase, NEWER_OPTIONS, liveLocks,
     pullAgain, criteriaTarget, criteriaReads, criteriaFile, acceptedNumber,
     newestCriteria, askAbove, noCriteria, linkProblem, lockDoc,
     pullCriteria, criterionList, criterionWords, wrongWords, wrongQuotes, liveIn, criteriaDiff,

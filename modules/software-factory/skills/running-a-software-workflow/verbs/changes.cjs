@@ -89,6 +89,32 @@ module.exports = (lib) => {
     }
   }
 
+  // memberWord reports whether a member changed the criterion item after since, a time in
+  // milliseconds: a criteria version that counts, which a person stored after since or which
+  // a run linked to a member's note or answer of a time after since, has the criterion with
+  // another hash than the version that counts before it, or lacks it. The planner then never
+  // rewords over the member's words. A version whose criteria cannot be read, or the one
+  // before it, counts as such a change. A version that a record links has no `decision`: its
+  // record is the later word.
+  function memberWord(context, item, since) {
+    const versions = context.counts('acceptance-criteria').slice()
+      .sort((a, b) => a.number - b.number);
+    const hash = (version) => {
+      const hashes = lib.hashesOf(context, version.number);
+      return hashes === null ? null : String(lib.hashOf(hashes, item));
+    };
+    return versions.some((version, place) => {
+      const person = lib.isObject(version.writer) && version.writer.kind === 'person';
+      const linked = typeof version.decision === 'string' && version.decision !== '';
+      if (!place || (!person && !linked)) return false;
+      if (!(lib.timeOf(person ? version.at : version.decision_at ?? version.at) > since)) {
+        return false;
+      }
+      const [now, was] = [hash(version), hash(versions[place - 1])];
+      return now === null || was === null || now !== was;
+    });
+  }
+
   // feedbackAsks returns { ids, lines } of the fix points of the newest feedback that change
   // the words of a criterion of live, the live criteria of the target: each point that Build
   // has not built, with the output acceptance-criteria and the item of a criterion planned as
@@ -97,10 +123,9 @@ module.exports = (lib) => {
   // criterion than its source: a record of a change of a kind that opens a criterion, which
   // a run decided after the time of the source, also one that a member undid, or a member's
   // answer to a question about the criterion after that time. A withdrawn question is no word.
-  // The questions and the build ledger are read only when a point has such an item, so that a
-  // run with no such point reads neither.
-  // shortcut: a criteria version that a member's note links after the source ends no point,
-  // because a version has no list of the criteria it changed; replace it when it has one.
+  // A member's change of the criterion after that time is a later word too, as memberWord
+  // reads it. The questions, the criteria versions and the build ledger are read only when a
+  // point has such an item, so that a run with no such point reads none of them.
   function feedbackAsks(io, context, live) {
     const data = lib.storedFeedback(context);
     const tests = new Set(live.filter((one) => one.check === 'Tests').map((one) => one.id));
@@ -120,7 +145,8 @@ module.exports = (lib) => {
        (lib.isObject(one.answer) && lib.timeOf(one.answer.at) > since)));
     const points = lib.openFixes(context, data, git.head(io.cwd, io.env)).filter((point) => {
       const source = data.sources.find((one) => one.id === point.source);
-      return asking.has(point.id) && source && !later(point.item, lib.timeOf(source.at));
+      return asking.has(point.id) && source && !later(point.item, lib.timeOf(source.at)) &&
+        !memberWord(context, point.item, lib.timeOf(source.at));
     });
     return { ids: [...new Set(points.map((point) => point.item))],
       lines: points.map((point) => `Fix first: ${point.id}: ${point.change}`) };

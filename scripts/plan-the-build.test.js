@@ -1463,6 +1463,57 @@ test('changes lists no criterion for a fix point that changes no words, or that 
   }
 });
 
+test('a member\'s change of a criterion after the comment ends the point of the comment', () => {
+  // Catches: a planner that rewords a criterion for a comment over the words that the member
+  // gave it later, in a version of the member or in one that a run linked to the member's note.
+  const after = '2026-11-20T09:00:01Z';
+  // second stores criteria version 2 with text as the approved version, listed with fields.
+  const second = (text, fields) => {
+    const w = fed([WORDS_FIX]);
+    version(w.artifacts, 'acceptance-criteria', 2, 'acceptance-criteria.json', text);
+    const index = path.join(w.artifacts, 'index.json');
+    const listed = JSON.parse(read(index));
+    const criteria = listed.artifacts.find((one) => one.type === 'acceptance-criteria');
+    criteria.versions.push({ ...criteria.versions[0], id: 'av_ac2', number: 2, ...fields });
+    Object.assign(criteria, { approved_version: 'av_ac2', newest_version: 2 });
+    fs.writeFileSync(index, JSON.stringify(listed));
+    return w;
+  };
+  const changed = (id) => `Changed: ${id}.\nChecks to write: ${id}.\n`;
+  const END = 'Changes since acceptance-lock version 1: 1 changed, 0 added, 0 removed.\n';
+  const words = CRITERIA_JSON.replace('one row per order.', 'one row per order line.');
+  const linked = { decision: 'gd_0123456789abcdef', decision_at: after, at: after };
+  const person = { writer: { kind: 'person', name: 'Sam Example' }, at: after };
+  // The member's note, or the member's own version, changed ac-2 after the comment.
+  assert.equal(changesOf(second(words, linked)), changed('ac-2') + END);
+  assert.equal(changesOf(second(words, person)), changed('ac-2') + END);
+  // The note or the version is not later than the comment: the comment is the later word.
+  for (const fields of [{ ...linked, decision_at: COMMENT_AT }, { ...linked, decision_at: T },
+    { ...person, at: COMMENT_AT }]) {
+    assert.equal(changesOf(second(words, fields)), changed('ac-2') + FED + END,
+      JSON.stringify(fields));
+  }
+  // A version of a run with no link is no word of a member, also with a time after.
+  assert.equal(changesOf(second(words, { at: after })), changed('ac-2') + FED + END);
+  assert.equal(changesOf(second(words, { at: after, decision: '' })),
+    changed('ac-2') + FED + END);
+  // The member changed another criterion: the comment on ac-2 still counts.
+  const other = CRITERIA_JSON.replace(CRITERIA[0][1], `${CRITERIA[0][1]} Always.`);
+  assert.equal(changesOf(second(other, linked)), changed('ac-1') + FED + END);
+  // A version whose file the folder lacks counts as a change of the member.
+  const lost = second(other, linked);
+  const index = path.join(lost.artifacts, 'index.json');
+  const listed = JSON.parse(read(index));
+  const criteria = listed.artifacts.find((one) => one.type === 'acceptance-criteria');
+  criteria.versions.push({ ...criteria.versions[0], id: 'av_ac3', number: 3, at: after });
+  Object.assign(criteria, { approved_version: 'av_ac3', newest_version: 3 });
+  fs.writeFileSync(index, JSON.stringify(listed));
+  version(lost.artifacts, 'acceptance-criteria', 3, 'acceptance-criteria.json', other);
+  assert.equal(changesOf(lost), changed('ac-1') + FED + END);
+  fs.rmSync(path.join(lost.artifacts, 'acceptance-criteria', 'main', 'v2'), { recursive: true });
+  assert.equal(changesOf(lost), changed('ac-1') + END);
+});
+
 test('the skill gives a comment on the words of a criterion to the planner, and asks no ' +
   'member', () => {
   // Catches: a session that replays the earlier plan and starts no planner for the comment,

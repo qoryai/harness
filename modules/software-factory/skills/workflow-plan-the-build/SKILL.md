@@ -189,7 +189,8 @@ changes the words, and the run records the change.
   the change and pushes the criteria.
 - When the planner changed no criterion and reports no "Blocked:" line, the criterion
   already says what the person asks: go on to step 5. `changes` prints the line no more once
-  the questions have the record of the change, or Build built the point.
+  the questions have the record of the change, a member changed the criterion after the
+  comment, or Build built the point.
 - A "Blocked:" line of the planner that starts with `needs a change to criterion` ends the
   run as "Failures" lists: the build cannot meet the words that the person asks for, so a
   member decides.
