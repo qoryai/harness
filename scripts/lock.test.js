@@ -1550,6 +1550,33 @@ function notesLock(files, more = {}) {
     ['lock', file]), calls: qory.calls() };
 }
 
+test('lock --verify of a type with no counts exits 3 on a stored lock with no SHA-256', () => {
+  // Catches: core's reader without its own test of the list, which a type with lock.counts
+  // never reaches: a wrong fix for a bad hash, a clean verify of no file, or a throw.
+  const line = 'Pull notes-lock version 1 again: the stored lock lists a file with no SHA-256.';
+  const { plugin, trusted } = notesPlugin();
+  const verifyNotes = (doc) => {
+    const work = next('plain');
+    writeJson(path.join(work, 'notes.md'), 'a note\n');
+    const root = next('notes');
+    writeJson(path.join(root, 'index.json'), { artifacts: [] });
+    const text = JSON.stringify(doc);
+    writeJson(path.join(root, 'notes-lock', 'main', 'v1', 'notes-lock.json'), text);
+    listed(root, 'notes-lock', 1, { files: [{ filename: 'notes-lock.json',
+      content_type: 'application/json', size: Buffer.byteLength(text), sha256: sha(text) }] });
+    return call({ cwd: work, artifacts: [root], plugin, trusted, env: fakeQory().env },
+      ['lock', '--verify']);
+  };
+  exitsWith(verifyNotes({ files: [{ path: 'notes.md', sha256: sha('a note\n') }] }), 0);
+  for (const doc of [{ files: [{ path: 'notes.md' }] },
+    { files: [{ path: 'notes.md', sha256: 'f'.repeat(63) }] },
+    { files: [{ path: 'notes.md', sha256: 'F'.repeat(64) }] }, { files: [] }, {}]) {
+    const result = verifyNotes(doc);
+    assert.equal(result.status, 3, `${JSON.stringify(doc)}: ${result.out}`);
+    assert.equal(result.lines[0], line, JSON.stringify(doc));
+  }
+});
+
 // TYPE_DEFECT is the line of a problem from lock.files that is not 1 to 5 lines of text.
 const TYPE_DEFECT = 'Fix lock.files of type notes-lock: a problem it returned is not 1 to 5 ' +
   'lines of text.';

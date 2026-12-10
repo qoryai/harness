@@ -6910,6 +6910,13 @@ test('run locked: a stored lock that the schema of its type refuses counts as no
   assert.equal(build.status, 3, build.out);
   assert.equal(build.lines[0], 'Write the acceptance-lock again: the stored one counts as no ' +
     'lock.');
+  // In a run too, on each call: run locked reads the lock fresh, not from the cache of the run.
+  const run = verifyRun(dir, { steps: false });
+  for (const round of [1, 2]) {
+    const cached = call(dir, ['run', 'locked'], run);
+    assert.equal(cached.status, 3, `${round}: ${cached.out}`);
+    assert.equal(cached.lines[0], build.lines[0], String(round));
+  }
   // With no lock, a pull is the fix.
   const unlocked = call(checkout(), ['run', 'locked']);
   assert.equal(unlocked.status, 3, unlocked.out);

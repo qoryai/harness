@@ -50,7 +50,8 @@ const { checkFiles } = require('../lib/drafts.cjs');
 const lockCache = require('../lib/lock-cache.cjs');
 const { runId } = require('../lib/run-id.cjs');
 
-// A version number of --version.
+// A SHA-256 as the lock lists it, and a version number of --version.
+const HASH = /^[0-9a-f]{64}$/;
 const VERSION = /^[1-9][0-9]{0,8}$/;
 
 // The bytes that one read of a listed file takes, so that a large file needs no large buffer.
@@ -591,6 +592,10 @@ function readPinned(io, def, number, verb, source) {
   const data = parseJson(bytes.toString('utf8'), def.main);
   if (unfit(def, data)) throw refuses(def, what);
   const files = filesOf(io, def, data, 'lock --verify');
+  // A type with counts never reaches this: counts refuses such a version first.
+  if (!files || !files.length || !files.every((one) => HASH.test(one.entry.sha256 || ''))) {
+    throw new Missing(`Report to a member: ${what} lists a file with no SHA-256.`);
+  }
   return { version: { number: chosen }, what, number: chosen, data, files, store };
 }
 
@@ -621,7 +626,8 @@ const verbName = (verb) => (verb === 'verify' ? 'lock --verify' : verb);
 // change the store during the call, so a check that reads it warns early; the verify of a
 // later run on another machine, as Verify runs it, is the one that binds.
 // It returns { version: null } when no version counts, and { version: null, unfit: true }
-// when the newest one does not count for its type (unfit), which lock --verify refuses;
+// when the newest one does not count for its type (unfit), which lock --verify refuses. The
+// cache of a run keeps no such mark: a read with fresh, as run locked reads, has it;
 // { what, differs: true } when the stored lock file differs from index.json; else
 // { what, number, data, files, store }, with
 // data the parsed lock, files its listed files, each with a SHA-256, and store the folder it
@@ -651,12 +657,12 @@ function cachedLock(io, def, verb, fresh) {
   if (!scope) return read();
   const keep = (lock) => {
     if (lock.differs) return undefined;
-    if (!lock.version) return lock;
+    if (!lock.version) return { version: null };
     const { version, what, number, data, store } = lock;
     return { version, what, number, data, store };
   };
   const load = (kept) => (kept.version ? { ...kept,
-    files: filesOf(io, def, kept.data, 'lock --verify') } : kept);
+    files: filesOf(io, def, kept.data, 'lock --verify') } : { version: null });
   return lockCache.cached(scope, `lock/${def.type}`, read, { fresh, keep, load });
 }
 
@@ -728,6 +734,10 @@ function readStore(io, def, number, verb, inRun) {
     throw refuses(def, what);
   }
   const files = filesOf(io, def, data, 'lock --verify');
+  // A type with counts never reaches this: counts refuses such a version first.
+  if (!files || !files.length || !files.every((one) => HASH.test(one.entry.sha256 || ''))) {
+    throw new Missing(`Pull ${what} again: the stored lock lists a file with no SHA-256.`);
+  }
   return { version, what, number: chosen, data, files, store };
 }
 
