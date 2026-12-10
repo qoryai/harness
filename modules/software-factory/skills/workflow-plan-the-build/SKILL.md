@@ -24,8 +24,8 @@ skill: put `running-a-workflow` in place of the last name of the folder that you
 states for this skill.
 
 Give the line "Working folder: read" at each start of the code explorer, the planner, the
-plan reviewer and the questions writer, whatever its reason: the checkout is the target also
-of a run whose input file has no `target`.
+plan reviewer, the scenario writer and the questions writer, whatever its reason: the
+checkout is the target also of a run whose input file has no `target`.
 
 ## The order of the run
 
