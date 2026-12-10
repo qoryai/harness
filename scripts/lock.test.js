@@ -4200,6 +4200,99 @@ const answered = (item, at, extra = {}) => ({ id: `q-${item}`, question: 'Which 
   options: [{ title: 'A', explanation: 'The change.', proposal: 'The changed criterion.' }],
   answer: { option: 'A', by: { name: 'Sam Example' }, at }, ...extra });
 
+test('a lock of the approved version below the version that the newest lock locks goes to ' +
+  'a member', () => {
+  // Lock 2 locks criteria version 2, which rewords ac-4, and Qory Apiary serves version 1.
+  const make = () => stored(linkedRoot({ decision: null, decisionAt: null, edit: REWORDED }), 2,
+    docFor(2, REWORDED), { at: LATEST });
+  for (const result of both(make, docFor(1))) {
+    assert.equal(result.status, 1, result.out);
+    assert.deepEqual(result.lines.slice(0, -1), ['Report to a member: no lock opens for ' +
+      'criteria version 1.', '  acceptance-lock version 2 locks version 2, and a criterion of ' +
+      'version 1 differs.'], result.out);
+  }
+});
+
+// linkOf returns what linkProblem returns for criteria version 2 of root against lock, the
+// document of acceptance-lock version 1, with questions as questions version 1.
+function linkOf(root, lock, ...questions) {
+  if (questions.length) questionsVersion(root, 1, questions);
+  const context = contextOf(root);
+  const version = context.counts('acceptance-criteria').find((one) => one.number === 2);
+  const at = context.counts('acceptance-lock').find((one) => one.number === 1).at;
+  return LIB.linkProblem(context, version, { number: 1, at, time: Date.parse(at), criteria: 1,
+    doc: lock }, Date.parse(at));
+}
+
+test('the question rule binds each criterion that the version changes, by the hashes of ' +
+  'the lock', () => {
+  const unbound = (ids, first) => `Version 2 changes ${ids}, and no answer after ` +
+    `acceptance-lock version 1 changes, withdraws or keeps ${first}.`;
+  const linked = (edit) => linkedRoot({ decision: 'an_1', edit });
+  // An added criterion binds nothing.
+  const add = (doc) => doc.criteria.push({ id: 'ac-5', text: 'The reply has a footer.',
+    check: 'Demo: Read the footer' });
+  assert.equal(linkOf(linked(add), docFor(1)), null);
+  // A removed criterion, and one whose check changes from a demo to tests, are bound.
+  const swap = (doc) => {
+    doc.criteria.find((one) => one.id === 'ac-4').removed = { reason: 'The hours changed.' };
+    doc.criteria.find((one) => one.id === 'ac-2').check = 'Tests';
+  };
+  assert.equal(linkOf(linked(swap), docFor(1)), unbound('ac-2, ac-4', 'ac-2'));
+  assert.equal(linkOf(linked(swap), docFor(1), answered('ac-4', LATER)),
+    unbound('ac-2', 'ac-2'));
+  assert.equal(linkOf(linked(swap), docFor(1), answered('ac-2', LATER),
+    answered('ac-4', LATER)), null);
+  // A Demo criterion that the version rewords, removes or checks another way is bound.
+  for (const edit of [
+    (doc) => { doc.criteria.find((one) => one.id === 'ac-2').text += ' Within a day.'; },
+    (doc) => { doc.criteria.find((one) => one.id === 'ac-2').removed = { reason: 'Not needed.' }; },
+    (doc) => { doc.criteria.find((one) => one.id === 'ac-2').check = 'Demo: Another'; }]) {
+    assert.equal(linkOf(linked(edit), docFor(1)), unbound('ac-2', 'ac-2'));
+    assert.equal(linkOf(linked(edit), docFor(1), answered('ac-2', LATER)), null);
+  }
+  // A question about another type or another name is no question about the criterion.
+  for (const about of [{ type: 'build-plan', name: 'main', item: 'ac-4' },
+    { type: 'acceptance-criteria', name: 'other', item: 'ac-4' }]) {
+    assert.equal(linkOf(linked(REWORDED), docFor(1), { ...answered('ac-4', LATER), about }),
+      unbound('ac-4', 'ac-4'));
+  }
+  // A lock with no hash record, or with /criteria/sha256 empty, binds every criterion.
+  const every = ['ac-1', 'ac-2', 'ac-3', 'ac-4'].map((id) => answered(id, LATER));
+  const bare = clone(LOCK);
+  delete bare.criteria.sha256;
+  delete bare.checks[0].criterion_sha256;
+  const empty = { ...docFor(1), criteria: { ...docFor(1).criteria, sha256: {} } };
+  for (const lock of [bare, empty]) {
+    assert.equal(linkOf(linked(null), lock), unbound('ac-1, ac-2, ac-3 and more', 'ac-1'));
+    assert.equal(linkOf(linked(null), lock, ...every), null);
+  }
+  // A value of /criteria/sha256 that is no hash makes the member count as none, and a check
+  // of a criterion that the member lacks counts as changed.
+  for (const value of ['not a hash', 7]) {
+    const lock = clone(LOCK);
+    lock.criteria.sha256 = { ...LOCK.criteria.sha256, 'ac-4': value };
+    assert.equal(linkOf(linked(null), lock), unbound('ac-1, ac-2, ac-3 and more', 'ac-1'));
+    assert.equal(linkOf(linked(null), lock, ...every), null);
+  }
+  const partial = clone(LOCK);
+  delete partial.criteria.sha256['ac-4'];
+  assert.equal(linkOf(linked(null), partial), unbound('ac-4', 'ac-4'));
+  // A free-text note binds no criterion, whatever the version changes.
+  assert.equal(linkOf(linkedRoot({ decision: 'gd_1', edit: swap }), docFor(1)), null);
+  // A pick that keeps the criterion as approved, with no proposal and no note, binds nothing;
+  // a note of the member does.
+  const pick = (answer) => ({ ...answered('ac-4', LATER),
+    options: [{ title: 'A', explanation: 'The change.', proposal: 'The changed criterion.' },
+      { title: 'B', explanation: 'The criterion as it is.' }],
+    answer: { by: { name: 'Sam Example' }, at: LATER, ...answer } });
+  assert.equal(linkOf(linked(REWORDED), docFor(1), pick({ option: 'B' })),
+    unbound('ac-4', 'ac-4'));
+  assert.equal(linkOf(linked(REWORDED), docFor(1), pick({ option: 'B', note: 'Within a day.' })),
+    null);
+  assert.equal(linkOf(linked(REWORDED), docFor(1), pick({ note: 'Within a day.' })), null);
+});
+
 test('a lock again of the locked version that changes only its commits passes as a self-relock',
   () => {
   // The run locks its checks again by itself: a new commit or start commit of the same checks
