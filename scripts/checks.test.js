@@ -10637,6 +10637,12 @@ test('a criterion already met: the end check finds it in the done row checks wit
       store(root, 'build-ledger', 9, { steps: [] }, false);
     });
     assert.ok(stored.out.includes(MET_LINE), stored.out);
+    // A newer version of a cancelled run counts for nothing.
+    const cancelled = endedWith([], (root) => {
+      store(root, 'build-ledger', 1, { steps: [done] });
+      store(root, 'build-ledger', 2, { steps: [] }, { cancelled: true });
+    });
+    assert.ok(cancelled.out.includes(MET_LINE), cancelled.out);
     // A stored ledger whose file differs from index.json is a line of the end check.
     const forged = endedWith([], (root) => {
       store(root, 'build-ledger', 1, { steps: [done] });
@@ -13130,19 +13136,9 @@ function verdicts(args) {
 // A run that recorded no verdict, so end checks the folder, and no qory from PATH runs.
 const RUN_ENV = stub().env;
 
-// pulls returns a spawn that answers each `artifact pull` of a lock, a verification or a
-// build ledger with root, as qory prints the folder of its store: the end check reads those
-// versions from a pull of its call, and the folder is as the test wrote it. As a pull does,
-// it writes an index.json when the folder has none.
-const pulls = (root) => (program, args, options) => {
-  if (args[0] !== 'artifact' || args[1] !== 'pull' ||
-    !['acceptance-lock', 'verification', 'build-ledger'].includes(args[2])) {
-    return viaSh(program, args, options);
-  }
-  const index = path.join(root, 'index.json');
-  if (!fs.existsSync(index)) fs.writeFileSync(index, JSON.stringify({ artifacts: [] }));
-  return { status: 0, stdout: `${root}${path.sep}\n`, stderr: '' };
-};
+// pulls returns the spawn of an end check on root: pullsOf of scripts/sh-fakes.js answers its
+// pulls of the lock and the build ledger, and viaSh starts every other program.
+const pulls = (root) => require('./sh-fakes.js').pullsOf(root, viaSh);
 
 function end(root, env = RUN_ENV, plugin = RUN_PLUGIN) {
   return call({ cwd: tmp, plugin, env }, ['end', root]);

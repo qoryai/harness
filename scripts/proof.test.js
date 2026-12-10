@@ -118,6 +118,9 @@ function call(dir, argv, deps = {}) {
     env: ENV,
     home: tmp,
     firstLine: first.firstLine,
+    // The end check pulls the lock and the build ledger: pullsOf answers with its folder.
+    ...(argv[0] === 'end' && path.isAbsolute(argv[1] || '')
+      ? { spawn: require('./sh-fakes.js').pullsOf(argv[1]) } : {}),
     ...deps,
   });
   first.check(status, err);
