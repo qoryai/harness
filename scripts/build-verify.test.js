@@ -7608,7 +7608,7 @@ test('a record opens a criterion that a demo checks only with the record of its 
   both(SCENE(at));
   storeRecord(root, { questions: [RECORD(at).questions[0], SCENE(at)] });
   const filmed = reworded(['ac-4']);
-  criterionOf(filmed.criteria, 'ac-4').check = 'Demo: Read it';
+  criterionOf(filmed.criteria, 'ac-4').check = 'Demo: Read the new hours';
   fails(limit(filmed), UNTICKED('ac-4'));
   // The record of the demo counts as the first does: not before the approval, not withdrawn,
   // not undone, only of a kind of the demo scenarios, and only about them.
@@ -7620,6 +7620,35 @@ test('a record opens a criterion that a demo checks only with the record of its 
     both(scene);
     fails(limit(), UNTICKED('ac-2'));
   }
+  // The record of the demo is tied to the criterion: it is about the scenario of the check
+  // of that criterion, and the run of the record of the criterion decided it.
+  for (const scene of [
+    { ...SCENE(at), about: { type: 'demo-scenarios', name: 'main', item: 'scenario-2' } },
+    { ...SCENE(at), about: { type: 'demo-scenarios', name: 'main' } },
+    { ...SCENE(at), decision: { ...SCENE(at).decision, run: 4 } }]) {
+    both(scene);
+    fails(limit(), UNTICKED('ac-2'));
+  }
+  // So the record of the demo of one criterion opens no other criterion that a demo checks.
+  const third = { ...onDemo, id: 'q11',
+    about: { type: 'acceptance-criteria', name: 'main', item: 'ac-3' } };
+  storeRecord(root, { questions: [onDemo, third, SCENE(at)] });
+  accepted(limit());
+  fails(limit(reworded(['ac-3'])), UNTICKED('ac-3'));
+  fails(limit(reworded(['ac-2', 'ac-3'])), UNTICKED('ac-3'));
+  // With no demo scenarios to read, or a removed scenario, no record of a demo ties.
+  both(SCENE(at));
+  const scenes = path.join(root, 'demo-scenarios', 'main', 'v1', 'demo-scenarios.md');
+  const text = fs.readFileSync(scenes, 'utf8');
+  fs.writeFileSync(scenes, text.replace('### scenario-1: Read the new hours',
+    '### scenario-1: Read the hours'));
+  fails(limit(), UNTICKED('ac-2'));
+  const from = text.indexOf('### scenario-1');
+  fs.writeFileSync(scenes, `${text.slice(0, from)}### scenario-1: Read the new hours\n\n` +
+    `Removed, because the reply is gone.\n\n${text.slice(text.indexOf('### scenario-2'))}`);
+  fails(limit(), UNTICKED('ac-2'));
+  fs.writeFileSync(scenes, text);
+  accepted(limit());
   // A member who picked the change of the demo keeps the criterion open.
   both(SCENE(at, { state: 'answered', answer: { option: SCENE_WHAT,
     by: { name: 'Sam Example' }, at: '2026-10-18T13:00:00Z' } }));

@@ -42,7 +42,9 @@
 // never its removal: only a member withdraws a criterion. A criterion whose check, before or
 // after the change, is a demo opens only with the same check on both sides, and only when
 // the questions also have a record, as recent and not undone, of a kind whose type is
-// SHOWN_BY: the run then changes the demo scenario with the criterion, and Qory Apiary
+// SHOWN_BY, which the same run decided about the scenario of that check: the one whose
+// title in the newest demo scenarios is the text of the check after "Demo: ". The run then
+// changes the demo scenario with the criterion, and Qory Apiary
 // links the new scenarios to that record, as it links the criteria to the first
 // (workflow-plan-the-build, "A criterion that a demo checks"). With no such record, a run
 // would leave a scenario that shows the earlier words: the demo scenarios follow a
@@ -176,14 +178,15 @@ module.exports = (lib) => {
 
   // recordedSince returns { ids, shown } of the records of a change in the newest questions,
   // decided after since, the time of the newest approval. ids has the criteria of the records
-  // of a kind with opens in the data of the registry, and shown is true when a record of a
-  // kind whose type is SHOWN_BY is among them. A withdrawn record, and one that a member
+  // of a kind with opens in the data of the registry, each with the runs that decided such a
+  // record, and shown the scenarios of the records of a kind whose type is SHOWN_BY, each
+  // with its runs. A withdrawn record, and one that a member
   // answered with its second option, count for nothing, as in the end check of
   // lib/blocked-criterion.cjs; and a criterion of such an answered record of a kind with
   // opens, of any time, is in no ids: the member undid a change of it. Outside RECORDED_BY, no
   // record opens a criterion.
   function recordedSince(context, since) {
-    const none = { ids: new Set(), shown: false };
+    const none = { ids: new Map(), shown: new Map() };
     if (!recorder(context)) return none;
     const kinds = lib.changeKindsOf(context.plugin, OWN_KINDS);
     const kindOf = (one) => kinds.find((kind) => kind.kind === one.decision.changed);
@@ -192,19 +195,42 @@ module.exports = (lib) => {
       const data = JSON.parse(found ? found.text : '{}');
       const records = (Array.isArray(data.questions) ? data.questions : [])
         .filter((one) => lib.isObject(one) && lib.isObject(one.decision) && kindOf(one) &&
-          lib.isObject(one.about) && one.state !== 'withdrawn');
+          lib.isObject(one.about) && typeof one.about.item === 'string' &&
+          one.state !== 'withdrawn');
       const undone = (one) => one.state === 'answered' && lib.isObject(one.answer) &&
         one.answer.option === lib.changeSecond(kindOf(one)).title;
       const opening = records.filter((one) => kindOf(one).opens === true &&
-        one.about.type === 'acceptance-criteria' && typeof one.about.item === 'string');
+        one.about.type === 'acceptance-criteria');
       const closed = new Set(opening.filter(undone).map((one) => one.about.item));
       const recent = (one) => lib.timeOf(one.decision.at) > since && !undone(one);
-      return { ids: new Set(opening.filter(recent).map((one) => one.about.item)
-        .filter((id) => !closed.has(id))),
-      shown: records.some((one) => kindOf(one).type === SHOWN_BY &&
-        one.about.type === SHOWN_BY && recent(one)) };
+      // runsOf returns the runs of the records of list by the item of each.
+      const runsOf = (list) => {
+        const out = new Map();
+        for (const one of list) {
+          out.set(one.about.item, (out.get(one.about.item) || new Set()).add(one.decision.run));
+        }
+        return out;
+      };
+      return { ids: runsOf(opening.filter((one) => recent(one) &&
+        !closed.has(one.about.item))),
+      shown: runsOf(records.filter((one) => kindOf(one).type === SHOWN_BY &&
+        one.about.type === SHOWN_BY && recent(one))) };
     } catch {
       return none;
+    }
+  }
+
+  // scenarioOf returns the id of the scenario with the title of each check of a demo: the
+  // scenarios of the newest demo scenarios that are not removed, by "Demo: " and their
+  // title. With no demo scenarios that can be read, it has none.
+  function scenarioOf(context) {
+    try {
+      const found = context.newest(SHOWN_BY, 'demo-scenarios.md');
+      return new Map((found ? lib.scenarios(found.text) : [])
+        .filter((one) => one.id && !one.removed).map((one) => [`${DEMO}${one.title}`, one.id]));
+    } catch (error) {
+      if (!(error instanceof lib.Missing)) throw error;
+      return new Map();
     }
   }
 
@@ -335,12 +361,15 @@ module.exports = (lib) => {
     if (!open.length) return;
     // A record opens no removal, as hashes has the live criteria of the version. It opens a
     // criterion that a demo checks only with its check as it was, and with a record of the
-    // change of its demo scenario.
+    // change of the scenario of that check, which a run of the record of the criterion decided.
     const recorded = recordedSince(context, approvedSince(context));
     const was = demos(newest.text);
     const now = demos(text);
+    const scenes = recorded.shown.size ? scenarioOf(context) : new Map();
+    const tied = (id) => [...(recorded.shown.get(scenes.get(now.get(id))) || [])]
+      .some((run) => recorded.ids.get(id).has(run));
     const follows = (id) => (!was.has(id) && !now.has(id)) ||
-      (recorded.shown && was.get(id) === now.get(id));
+      (was.get(id) === now.get(id) && tied(id));
     open = open.filter((id) => !(recorded.ids.has(id) && Object.hasOwn(hashes, id) &&
       follows(id)));
     if (!open.length) return;
