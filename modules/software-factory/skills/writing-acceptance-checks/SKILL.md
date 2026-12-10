@@ -226,7 +226,9 @@ the draft from the newest lock in `<folder>/acceptance-lock/main/v<N>/acceptance
   of it. The check reviewer judges it against the new words.
 - A line "Write the check of <ac-N> again: <cause>" can name the check of a criterion that
   did not change. Write that check again, at its path or at a new one, so that it fails on
-  the start commit, and give its entry the new values.
+  the start commit, and give its entry the new values. When the line says that the check
+  did not fail on the start commit, and the code of the start commit already does what the
+  criterion asks, keep the check and list the claim.
 - A "Fix first:" line under "Causes of the run:" names the check of a criterion that did not
   change, through a finding or a point. That check may need to change, or the code may: a
   finding such as "AC-4 is not met" is often about the code. When the check still tests

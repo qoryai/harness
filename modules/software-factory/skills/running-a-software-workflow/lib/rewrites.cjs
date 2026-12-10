@@ -17,14 +17,17 @@
 //   checks reads it;
 // - lock: each criterion whose kept check proves nothing with the build plan's new command
 //   (rerunKept of types/acceptance-lock.cjs);
-// - run-locked: each criterion whose locked check did not fail with a failed test in a run
-//   locked of the session (verbs/run.cjs), only in a session that recorded its input causes:
-//   a session of the step checks, never one of Build, where a green check is the goal.
+// - run-locked-<n>: each criterion whose locked check did not fail with a failed test in the
+//   n-th such call of run locked of the session (verbs/run.cjs), only in a session that
+//   recorded its input causes: a session of the step checks, never one of Build, where a
+//   green check is the goal. Each such call has its record, so that the path of the check
+//   review changes with each one (reviewSha of lib/ledger.cjs).
 // The record of input is written also with no criterion, so that it marks such a session.
 // A later record of the same key adds its criteria: a cause stays for the session, also after
 // the writer wrote the check again and a later run no longer names its criterion. The writer
 // may keep the check of a cause as it is: the check review then judges why, and its report
-// counts only for the session and its causes (reviewSha of lib/ledger.cjs). An agent
+// counts only for the session, its causes and its calls of run locked that did not fail
+// (reviewSha of lib/ledger.cjs). An agent
 // cannot write .reports/**.json (the tool guard of the core checks), and qory writes
 // open-findings.json read-only.
 // shortcut: a criterion counts when a text of a finding or a point has its id, such as ac-4 or
@@ -42,6 +45,9 @@ const FOLDER = path.join('.reports', 'rewrites');
 const ID = /(?<![\w-])ac-[1-9][0-9]*(?![\w-])/gi;
 // The file of the open findings that qory writes beside inputs.json.
 const OPEN = 'open-findings.json';
+
+// The record of one call of run locked.
+const CALL = /^run-locked-[1-9][0-9]*\.json$/;
 
 // A run id that names a folder.
 const RUN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -92,54 +98,81 @@ module.exports = (lib) => {
     writeJson(file, [...new Set([...before, ...idsIn(ids)])].sort());
   }
 
-  // causes returns the set of the criteria of every record of the session of env in root.
-  function causes(root, env) {
+  // records returns [name, criteria] of every record of the session of env in root; a record
+  // that cannot be read has no criterion.
+  function records(root, env) {
     const folder = folderOf(root, env);
-    if (folder === null) return new Set();
+    if (folder === null) return [];
     let names;
     try {
       names = fs.readdirSync(folder).filter((name) => name.endsWith('.json'));
     } catch {
-      return new Set();
+      return [];
     }
-    return new Set(names.flatMap((name) => {
+    return names.map((name) => {
       try {
         const list = JSON.parse(fs.readFileSync(path.join(folder, name), 'utf8'));
-        return Array.isArray(list) ? idsIn(list) : [];
+        return [name, Array.isArray(list) ? idsIn(list) : []];
       } catch {
-        return [];
+        return [name, []];
       }
-    }));
+    });
+  }
+
+  // causes returns the set of the criteria of every record of the session of env in root.
+  const causes = (root, env) => new Set(records(root, env).flatMap(([, ids]) => ids));
+
+  // recordCall records ids, the criteria whose locked checks did not fail with a failed test
+  // in one call of run locked, as the next record run-locked-<n> of the session of env in
+  // root. With no ids, it writes nothing.
+  function recordCall(root, env, ids) {
+    const before = records(root, env).filter(([name]) => CALL.test(name)).length;
+    record(root, env, `run-locked-${before + 1}`, ids);
+  }
+
+  // calls returns, for each criterion, the number of records of the session of env in root
+  // that have it: it grows with each record of recordCall that has the criterion.
+  function calls(root, env) {
+    const counts = new Map();
+    for (const [, ids] of records(root, env)) {
+      for (const id of ids) counts.set(id, (counts.get(id) || 0) + 1);
+    }
+    return counts;
   }
 
   // openCauses returns { ids, line } for each open finding of the file beside inputs that
-  // names a criterion in its point, problem or fix: the criteria, and a "Fix first:" line as
-  // `findings open` of the core checks prints it. It returns [] when there is no such file or
-  // it cannot be read.
-  function openCauses(inputs) {
+  // names a criterion in its point, problem or fix: the criteria, and its "Fix first:" line as
+  // `findings open` of the core checks prints it, the blocking findings first, at most
+  // MAX_FINDING_LINES of them, and one entry with the criteria of the rest. The file is read
+  // with readOpen of the core checks and the finding kinds of the registry of io. It returns
+  // [] when there is no such file or readOpen refuses it.
+  function openCauses(io, inputs) {
     if (typeof inputs !== 'string' || !inputs) return [];
     try {
       const file = path.join(path.dirname(path.resolve(inputs)), OPEN);
       if (!fs.lstatSync(file).isFile()) return [];
       const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-      const found = isObject(data) && Array.isArray(data.findings) ? data.findings : [];
-      return found.filter(isObject).map((one) => {
-        const from = isObject(one.source) && typeof one.source.name === 'string'
-          ? `, from ${one.source.name}` : '';
-        const where = typeof one.file === 'string' && one.file
-          ? `, ${one.file}${Number.isInteger(one.line) ? `:${one.line}` : ''}` : '';
-        const head = `${typeof one.id === 'string' ? one.id : 'finding'} (` +
-          `${typeof one.severity === 'string' ? one.severity : 'open'}${from}${where})`;
-        return { ids: idsIn([one.point, one.problem, one.fix]),
-          line: fixLine(`${head}: ${typeof one.point === 'string' ? one.point : one.problem}`) };
-      }).filter((one) => one.ids.length);
+      const found = lib.readOpen(data, OPEN, io.registry().finding_kinds).findings
+        .map((one, at) => ({ ...one, ids: idsIn([data.findings[at].point,
+          data.findings[at].problem, data.findings[at].fix]) }))
+        .filter((one) => one.state === 'open' && one.ids.length);
+      const ranked = [...found.filter((one) => one.severity === 'blocking'),
+        ...found.filter((one) => one.severity !== 'blocking')];
+      const shown = ranked.slice(0, lib.MAX_FINDING_LINES).map((one) => {
+        const where = one.file ? `, ${one.file}${one.line ? `:${one.line}` : ''}` : '';
+        return { ids: one.ids, line: fixLine(`${one.id} (${one.severity}, from ${one.from}` +
+          `${one.disputed ? ', disputed' : ''}${where}): ${one.point}`) };
+      });
+      const rest = ranked.slice(shown.length);
+      return rest.length ? [...shown, { ids: idsIn(rest.flatMap((one) => one.ids)),
+        line: fixLine(`${rest.length} more findings in ${lib.fullQuote(file)}`) }] : shown;
     } catch {
       return [];
     }
   }
 
-  // openIds returns the criteria of openCauses of inputs.
-  const openIds = (inputs) => openCauses(inputs).flatMap((one) => one.ids);
+  // openIds returns the criteria of openCauses of io and inputs.
+  const openIds = (io, inputs) => openCauses(io, inputs).flatMap((one) => one.ids);
 
   // pointCauses returns { ids, line } for each run_again point of the work item's newest
   // verdict that names a criterion, when that verdict is changes-requested and index.json of
@@ -185,7 +218,7 @@ module.exports = (lib) => {
   // recordInput records the input causes of a step begin of the step checks, with io, the io
   // of the verb, in the artifact folder root, with inputs, the argument --inputs.
   function recordInput(io, root, inputs) {
-    record(root, io.env, 'input', [...openIds(inputs), ...pointIds(io, root)], true);
+    record(root, io.env, 'input', [...openIds(io, inputs), ...pointIds(io, root)], true);
   }
 
   // checking reports whether the session of env recorded its input causes in root: a session
@@ -196,6 +229,6 @@ module.exports = (lib) => {
   };
 
   return { record, causes, recordInput, checking, idsIn, openIds, pointIds, openCauses,
-    pointCauses, sessionOf };
+    pointCauses, sessionOf, recordCall, calls };
 };
 Object.assign(module.exports, { FOLDER });

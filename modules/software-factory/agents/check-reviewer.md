@@ -60,7 +60,9 @@ writer's newest report, unchanged, and "Changed paths:", the output of `git stat
 that the run ran in the working folder, with no line of a path under `.qory/`. You run
 neither command: use that list for the changes. In change mode you also get the line "Causes
 of the run:" and its "Fix first:" lines: the findings and points that name the criteria whose
-kept checks you judge. The draft is `acceptance-lock.json` at the top of the artifact folder,
+kept checks you judge. After a check gave two results on the start commit, you get a line
+that says so, and the lines that both runs printed for it. The draft is
+`acceptance-lock.json` at the top of the artifact folder,
 and the checks are the files that its `checks` and `support` list, in the working folder. The
 records of the runs of checks in this session are in `.reports/runs/` of the artifact folder.
 A run of an earlier session has no record there, and its report, such as one in the build

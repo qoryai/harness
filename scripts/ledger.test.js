@@ -3299,10 +3299,18 @@ test('ledger: step begin of the checks records the criteria of the open findings
   try {
     // qory writes the open findings beside inputs.json; a finding of Verify names AC-4, and a
     // review finding ac-2 in its fix.
-    fs.writeFileSync(open, JSON.stringify({ findings: [
-      { point: 'Acceptance criterion AC-4 is not met.', problem: 'The reply keeps the old hours.' },
-      { point: 'The check is weak.', fix: 'Write the check of ac-2 again.' },
-      { point: 'No criterion, as in ac-12x or xac-3.' }] }));
+    // The file has the form that qory writes: readOpen of the core checks reads it.
+    const finding = (id, fields) => ({ id, stage: 'verify', severity: 'blocking', state: 'open',
+      source: { kind: 'reviewer', name: 'acceptance-verifier' }, disputed: false, replies: [],
+      quote: 'the reply', problem: 'It is wrong.', fix: 'Fix it.',
+      proof: 'failing input: a reply.', ...fields });
+    fs.writeFileSync(open, JSON.stringify({ round: 1, findings: [
+      finding('f1', { point: 'Acceptance criterion AC-4 is not met.',
+        problem: 'The reply keeps the old hours.' }),
+      finding('f2', { point: 'The check is weak.', fix: 'Write the check of ac-2 again.' }),
+      finding('f3', { point: 'No criterion, as in ac-12x or xac-3.' }),
+      // A finding that is no longer open is no cause.
+      finding('f4', { state: 'fixed', point: 'AC-7 is not met.' })] }));
     // A step of another id records nothing.
     assert.equal(call('step', 'begin', 'plan', 'implement-changes', ...w.inputs).status, 0);
     assert.equal(fs.existsSync(record), false);

@@ -289,12 +289,12 @@ module.exports = (lib) => {
   // reviewSha returns the SHA-256 in the path of the report of the check review of text, a
   // draft of the lock with the lockSha sha, in the artifact folder root: sha, or, when a cause
   // of the run of the session (lib/rewrites.cjs) names a criterion of a check of the draft, the
-  // SHA-256 of sha, the run, the session and those criteria. A check of a cause that the
-  // writer keeps changes no byte of the draft, so the review of an earlier session, or of
-  // this session before `run locked` recorded the cause, does not count for it.
-  // shortcut: a cause that the session already has gives no new path, so the review of a
-  // check that the writer wrote again and then keeps, after a second run that did not fail,
-  // is asked only by the workflow skill; replace it when the review reads the writer's report.
+  // SHA-256 of sha, the run, the session, and each such criterion with the number of records
+  // of the session that have it, which grows with each call of run locked of the session in
+  // which its check did not fail. A check of a cause that the writer keeps changes no byte of
+  // the draft, so the review of an earlier session, or of this session before such a call of
+  // run locked, does not count for it: each claim that the start commit meets a criterion
+  // follows such a call, and so gets its review.
   function reviewSha(io, root, sha, text) {
     const session = rewrites.sessionOf(io.env);
     let data = null;
@@ -307,7 +307,9 @@ module.exports = (lib) => {
     const causes = rewrites.causes(root, io.env);
     const named = [...new Set(data.checks.filter(isObject).map((check) => check.criterion)
       .filter((id) => typeof id === 'string' && causes.has(id.toLowerCase())))].sort();
-    return named.length ? sha256(`${sha}\n${session}\n${named.join(',')}`) : sha;
+    const calls = rewrites.calls(root, io.env);
+    return named.length ? sha256(`${sha}\n${session}\n${named.map((id) =>
+      `${id}:${calls.get(id.toLowerCase()) || 0}`).join(',')}`) : sha;
   }
 
   // unpassed returns { findings, report, sha, answer } of row: sha is the SHA-256 of its file,

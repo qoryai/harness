@@ -148,9 +148,10 @@ run whose input file has no `target`.
    checks done` for the path of the report file, as "The build ledger" lists, also when no
    file changed. The SHA-256 in the path covers the draft, but for `commit`, each `sha256`,
    each `command` and each `format`, which `lock` writes, and the files that it lists, so
-   any other edit of them needs a new review. It also covers the session and each cause of
-   the run that names a criterion of the draft, so a kept check of a cause needs a review of
-   this session, and a new one after `run locked` records a cause. When it prints a line
+   any other edit of them needs a new review. It also covers the session, each cause of the
+   run that names a criterion of the draft, and each `run locked` in which the check of such
+   a criterion did not fail, so a kept check of a cause needs a review of this session, and
+   a new one after each such `run locked`. When it prints a line
    on the draft or on a listed file, such as "Write acceptance-lock.json as valid JSON." or
    `Write "tests/orders.check.cjs", then end the step again.`, do with it as step 8 lists
    for a line of `lock`.
@@ -159,9 +160,10 @@ run whose input file has no `target`.
    `running-a-workflow` lists, so that it gets the role notes of the checks first.
    Start ${qory:agents/check-reviewer} with the input file's path, the artifact folder, the
    line "Working folder: read", the run's number, the notes, the path of the report file, the
-   writer's newest report, unchanged, the two outputs under "Changed paths:", and in change
+   writer's newest report, unchanged, the two outputs under "Changed paths:", in change
    mode the line "Causes of the run:" and the "Fix first:" lines of `changes` under it,
-   quoted, with no other change. Give it no "Checks:": the draft has no `sha256` until `lock`
+   quoted, and the lines that step 2 of "The run on the start commit" lists for a check with
+   two results, with no other change. Give it no "Checks:": the draft has no `sha256` until `lock`
    fills it, so you run no `check` on it. After each review, run the same call again for the
    report that the reviewer wrote, as "The build ledger" lists, and do no step 7 or 8 while
    it prints a line that starts with "Start check-reviewer" or "Fix the blocking findings".
@@ -244,7 +246,9 @@ run".
    judged wrong 2 times: do "A locked check that does not fail" for each such check. When
    each is right in the second run, go to step 10: `run locked` recorded the criterion of
    the first run as a cause, so `step end` there asks for a review of the draft first. Do
-   step 6 for it.
+   step 6 for it, and give the reviewer also, for each such check, the lines that both runs
+   printed for it, quoted, and the line "The check of <id> gave two results on the start
+   commit."
 
 ## A locked check that does not fail
 
@@ -259,12 +263,10 @@ criterion as a cause of the run, so the writer may write the check again.
    <id>: <what it checked>` is the writer's claim that the check tests its criterion, and
    that the code of the start commit already does what the criterion asks. Before the run
    goes on, do step 6 of "The order of the run" for the writer's report: the check reviewer
-   judges each such claim. The first time that `run locked` records a criterion as a cause,
-   `step end checks done` prints a new path of the report, and does not end the step before
-   that review is clean. For a check that the writer wrote again in this section and then
-   keeps, the path stays as it is: start the reviewer all the same, and tell it to judge the
-   claim. A finding on a claim sends the check back to the writer, as step 1 lists,
-   within its two starts; with no start of the writer or the reviewer left, end as
+   judges each such claim. `step end checks done` prints a new path of the report after
+   each `run locked` in which the check did not fail, and does not end the step before that
+   review is clean. A finding on a claim sends the check back to the writer, as step 1
+   lists, within its two starts; with no start of the writer or the reviewer left, end as
    "Failures" lists. Once the review is clean, the criterion is already met: this is where
    the run knows it. The check stays locked as it is: ask no one about it.
 3. When the writer wrote a check again, do steps 5 to 8 of "The order of the run" again,

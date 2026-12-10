@@ -56,6 +56,12 @@ form of the check:
 A why that does not hold is a finding marked `writer`, `no direction` and `break`: the
 writer writes the check again. A kept check closes no finding and answers no point.
 
+With the line "The check of <id> gave two results on the start commit.", you get the lines
+that both runs printed for that check. A check must give one result for one commit. Read
+the check and those lines for what differs between the runs, such as a time, an order, a
+port or a file that an earlier run left. A check whose result depends on it is a finding
+marked `writer`, `no direction` and `break`.
+
 1. Before you read the checks, list what a person asked for in the ticket, the notes, a
    person's answer to a question about a criterion, and the newest approved acceptance
    criteria. A quote that differs from its source is a finding.

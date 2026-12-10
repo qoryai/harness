@@ -93,9 +93,8 @@ item, and the run ends with `escalate`:
   check.
 - A criterion that the start commit already meets: its locked check passes there. The check
   writer makes sure that the check tests the criterion and keeps it, and `check-reviewer`
-  judges that claim: `step end checks done` needs its clean report, but for a check that
-  the writer wrote again in the same session, where only the workflow skill asks for the
-  review. Then the run goes on with no question
+  judges that claim: `step end checks done` needs its clean report. Then the run goes on with
+  no question
   (`skills/workflow-write-acceptance-checks/SKILL.md`, "A locked check that does not fail").
 - A cause of the run, such as a finding of Verify that names a criterion, makes its locked
   check a candidate: the writer writes it again, or keeps it when it still tests the

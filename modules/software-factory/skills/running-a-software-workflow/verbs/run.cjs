@@ -438,7 +438,7 @@ module.exports = (lib) => {
     // of the checks may write it again (lib/rewrites.cjs), in a session of the step checks
     // only. In Verify, qory ran the checks.
     if (!steps && rewrites.checking(lib.artifactFolder(io), io.env)) {
-      rewrites.record(lib.artifactFolder(io), io.env, 'run-locked', results
+      rewrites.recordCall(lib.artifactFolder(io), io.env, results
         .filter((one) => ![NOT_RUN, UNSAFE].includes(one.reasons[0]) && (one.state === 'green' ||
           !String(one.reasons[0]).startsWith(FAILED_TEST)))
         .map((one) => one.criterion));

@@ -134,7 +134,7 @@ module.exports = (lib) => {
     // In a run, the causes are read as step begin of the step checks reads them: the open
     // findings beside inputs.json of the harness home, and the newest verdict of the work item.
     const home = inRun && io.plugin ? lib.pluginHome(io.plugin) : null;
-    const sources = inRun ? [...rewrites.openCauses(home && path.join(home, 'inputs.json')),
+    const sources = inRun ? [...rewrites.openCauses(io, home && path.join(home, 'inputs.json')),
       ...rewrites.pointCauses(io, artifactFolder(io))] : [];
     const named = new Set(sources.flatMap((one) => one.ids));
     const caused = live.filter((one) => one.check === 'Tests' && named.has(one.id) &&
