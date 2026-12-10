@@ -532,8 +532,61 @@ test('a criterion change in a comment is a question, also in a comment with an i
     points: [{ ...P2, id: 'p1', source: key, quote: 'Raise the limit to 100.' }] };
   const comment = (id) => note(id, 'answer', 'Raise the limit to 100.');
   for (const id of [null, 'xx_4']) {
-    fails(check(data, { notes: [comment(id)] }), 'Set the sort of point p1 to question.');
+    fails(check(data, { notes: [comment(id)] }), 'Set the sort of point p1 to question, or ' +
+      'to fix when it only changes the words of a criterion.');
   }
+});
+
+test('a comment that changes the words of a criterion that tests check is a fix with its item',
+  () => {
+  // Catches: a question to a member about words that the build planner can change and
+  // record; and a fix with an item for a change that only a member decides, or that this run
+  // writes itself.
+  const text = 'Send the corrected reply within one day.';
+  const key = commentKey(AT, text);
+  const fix = (more = {}) => ({ sources: [sourceOf(key, 'comment', text)],
+    points: [{ id: 'p1', source: key, quote: text, sort: 'fix', output: 'acceptance-criteria',
+      item: 'ac-4', change: 'Send the corrected reply within one day.', ...more }] });
+  const notes = [note(null, 'answer', text)];
+  passes(check(fix(), { notes }));
+  passes(push(fix({ reply: 'The run changes the criterion and builds it.' }), { notes }));
+  // `feedback points` prints it as any fix, and no group of criterion changes.
+  assert.deepEqual(points(store({ feedback: [{ data: fix() }] })).lines,
+    ['Fix first: p1: Send the corrected reply within one day.',
+      'Words of p1: Send the corrected reply within one day',
+      'Open points: 1 to fix; 0 groups of criterion changes.']);
+  // A criterion that a demo checks, and a removed one, stay a question to a member.
+  fails(check(fix({ item: 'ac-2' }), { notes }), 'Set the sort of point p1 to question.');
+  assert.ok(check(fix({ item: 'ac-2' }), { notes }).lines
+    .includes('  A demo checks ac-2, so a member decides the change of its words.'));
+  const removed = JSON.parse(CRITERIA);
+  removed.criteria[3].removed = { reason: 'A member withdrew it.' };
+  const gone = check(fix(), { notes,
+    types: { 'acceptance-criteria': [{ data: JSON.stringify(removed) }] } });
+  fails(gone, 'Set the sort of point p1 to question.');
+  assert.ok(gone.lines.includes('  ac-4 is removed, so a member decides whether it comes back.'));
+  // A criterion that the criteria lack, an item with no output, and a scenario.
+  fails(check(fix({ item: 'ac-9' }), { notes }),
+    'Set the item of point p1 to a criterion that the criteria have.');
+  for (const more of [{ output: undefined }, { item: undefined },
+    { output: 'demo-scenarios', item: 'scenario-1' }]) {
+    fails(check(fix(more), { notes }),
+      'Give point p1 the output acceptance-criteria and its item, or neither.');
+  }
+  // A source with an id that a version can link to keeps the route of a criterion change.
+  for (const [id, kind, as] of [['gd_1', 'request_changes', 'note'], ['rc_1', 'answer', 'note'],
+    ['es_1', 'escalation', 'note']]) {
+    const linked = fix({ source: id });
+    linked.sources = [sourceOf(id, as, text)];
+    fails(check(linked, { notes: [note(id, kind, text)] }),
+      'Set the sort of point p1 to criterion-change.');
+  }
+  // The Fast track changes no criteria.
+  fails(check(fix(), { notes, plugin: trackHome('fast-track') }),
+    'Set the sort of point p1 to outside.');
+  // A point of an earlier version stays as it is.
+  const kept = fix({ item: 'ac-2' });
+  passes(check(kept, { notes, types: { feedback: [{ data: kept }] } }));
 });
 
 test('the comment of Run another round is a note by its id rc_, which a version can link to', () => {

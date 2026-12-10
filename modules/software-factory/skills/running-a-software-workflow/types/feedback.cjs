@@ -20,9 +20,10 @@ module.exports = (lib) => {
   const FILE = 'feedback.json';
   const POINT_ID = /^p[1-9][0-9]{0,2}$/;
   const PREFIX = { 'acceptance-criteria': 'ac-', 'demo-scenarios': 'scenario-' };
-  // The members that only some sorts have.
-  const MEMBERS = { fix: [], [lib.OUTSIDE_SORT]: [], 'criterion-change': ['output', 'item'],
-    question: ['output', 'item', 'question'] };
+  // The members that only some sorts have. A fix has an output and an item only when it
+  // changes the words of one criterion, as wordsFix checks.
+  const MEMBERS = { fix: ['output', 'item'], [lib.OUTSIDE_SORT]: [],
+    'criterion-change': ['output', 'item'], question: ['output', 'item', 'question'] };
   const MAX_SENTENCES = 3;
   // The options of the questions of Build, by their titles, and the sort of the point that a
   // pick of each needs. The question about a criterion that Build cannot meet as approved,
@@ -135,6 +136,51 @@ module.exports = (lib) => {
   const runTrack = (context) =>
     starts.runTrack({ plugin: context.plugin, env: context.env }, 'check feedback');
 
+  // wordsFix checks a new fix point, named which, that has an output or an item: a fix that
+  // changes the words of one criterion, which the build planner of plan-the-build changes with
+  // a record of the change (`changes` of verbs/changes.cjs lists the criterion). It is the
+  // route of a comment or a reply, whose id no version can link to: any other source has an
+  // id, and its change of a criterion is a criterion-change, which this run writes. The
+  // criterion is live and planned as Tests: a record opens no criterion that a demo checks
+  // (lib/criteria-limit.cjs), so a member decides that change in a question. On the Fast
+  // track, a change of a criterion is outside. With no criteria to read, the check of the
+  // item in points finds a wrong id.
+  function wordsFix(run, point, which, source, fast) {
+    if (point.output !== 'acceptance-criteria' || point.item === undefined) {
+      run.find(`Give ${which} the output acceptance-criteria and its item, or neither.\nA ` +
+        'fix has both only when it changes the words of one criterion: the item is that ' +
+        'criterion.');
+      return;
+    }
+    if (fast) {
+      run.find(`Set the sort of ${which} to outside.\nThe run is on the Fast track, which ` +
+        'changes no criteria: such a change is outside.');
+      return;
+    }
+    if (source && !source.id.startsWith('cm_')) {
+      run.find(`Set the sort of ${which} to criterion-change.\nIts source has an id that a ` +
+        'version of the criteria can link to, so this run writes the change.');
+      return;
+    }
+    let stored = null;
+    try {
+      stored = lib.newestNamed(run.context, 'acceptance-criteria', 'main',
+        'acceptance-criteria.json');
+    } catch (error) {
+      // The check of the criteria reports a store that lacks a version.
+      if (!(error instanceof lib.Missing)) throw error;
+    }
+    if (!stored) return;
+    const criterion = lib.liveIn(stored.text).find((one) => one.id === point.item);
+    if (criterion && criterion.check !== 'Tests') {
+      run.find(`Set the sort of ${which} to question.\nA demo checks ${point.item}, so a ` +
+        'member decides the change of its words.');
+    } else if (!criterion && lib.criteria(stored.text).some((one) => one.id === point.item)) {
+      run.find(`Set the sort of ${which} to question.\n${point.item} is removed, so a member ` +
+        'decides whether it comes back.');
+    }
+  }
+
   // members checks the members of point, named which, by its sort. A point of the sort
   // OUTSIDE_SORT is new, as added is true, only in a run on the fast track, and a new point of
   // the sort criterion-change only in a run on another track or with no track: on the fast
@@ -155,6 +201,10 @@ module.exports = (lib) => {
     const { context } = run;
     const track = added ? runTrack(context) : undefined;
     const fast = track === lib.TRACK_LISTS.track;
+    if (added && point.sort === 'fix' &&
+      (point.output !== undefined || point.item !== undefined)) {
+      wordsFix(run, point, which, source, fast);
+    }
     if (added && point.sort === lib.OUTSIDE_SORT && track !== undefined && !fast) {
       run.find(`Set the sort of ${which} to fix, criterion-change or question.\nThe run is on ` +
         'the Standard track, which builds every change.');
@@ -170,8 +220,9 @@ module.exports = (lib) => {
       }
       // Only a note with an id of Qory Apiary can be the decision of a version.
       if (source && source.id.startsWith('cm_')) {
-        run.find(`Set the sort of ${which} to question.\nIts source is a comment with no id, ` +
-          'so no version can link to it, and the answer to the question is the link.');
+        run.find(`Set the sort of ${which} to question, or to fix when it only changes the ` +
+          'words of a criterion.\nIts source is a comment with no id, so no version can link ' +
+          'to it: the answer to the question is the link, and a fix needs none.');
       }
     }
     if (point.sort !== 'question') return;
