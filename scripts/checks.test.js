@@ -12462,18 +12462,19 @@ test('end: with no point in the last round, the run escalates with one line', ()
     noPointEnd(root, qory, placed, session);
     return { first, third: noPointEnd(root, qory, placed, session) };
   };
-  // withNotes adds a version of the type notes to index.json of root.
-  const withNotes = (root) => {
+  // withNotes adds the type notes to index.json of root, with one version, or with none
+  // when notes is 'none'.
+  const withNotes = (root, notes) => {
     const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
     index.artifacts.push({ type: 'notes', name: 'main', newest_version: 1,
-      versions: [{ number: 1 }] });
+      versions: notes === 'none' ? [] : [{ number: 1 }] });
     write(root, 'index.json', index);
   };
   const escalates = (workflow, options, label, pointed = false, notes = false) => {
     const placed = noPointPlugin(workflow, UNFINISHED);
     const root = fixture();
     if (pointed) write(root, 'pointed', '');
-    if (notes) withNotes(root);
+    if (notes) withNotes(root, notes);
     const qory = stub(0, options);
     const { first, third } = ends(root, qory, placed);
     assert.match(first.lines.at(-1), /At check 3, the run ends with the verdict escalate\.$/,
@@ -12494,7 +12495,7 @@ test('end: with no point in the last round, the run escalates with one line', ()
     notes = false } = {}) => {
     const placed = noPointPlugin(workflow, UNFINISHED, judges);
     const root = fixture();
-    if (notes) withNotes(root);
+    if (notes) withNotes(root, notes);
     qory = qory || stub(0, options);
     const { first, third } = ends(root, qory, placed, session);
     assert.match(first.lines.at(-1), /At check 3, end sends no verdict\.$/, label);
@@ -12517,6 +12518,8 @@ test('end: with no point in the last round, the run escalates with one line', ()
     true, { notes: true });
   silent('bad', { stage: { round: 1, rounds: 3 } }, 'notes, and a type that is no text',
     true, { notes: true });
+  silent('write-notes', { stage: { round: 1, rounds: 3 } }, 'notes with no version', true,
+    { notes: 'none' });
   // An earlier round, and a round or a limit that end cannot read.
   for (const [stage, label] of [[{ round: 2, rounds: 3 }, 'round 2 of 3'],
     [{ round: null, rounds: null }, 'no round'], [{ round: 3 }, 'no member rounds'],
