@@ -1068,6 +1068,54 @@ test('a record of another run, a withdrawn record and a removal leave the approv
   assert.equal(removal.approved(), 'av_acceptance-criteria2');
 });
 
+test('a newer criteria version whose link fails is not built on', () => {
+  // Catches: a run that adopts a newer version of a run because it names a note or an
+  // answer, while no member's word covers its change (1220 (f): nothing adopts it).
+  const make = (link, questions = null) => {
+    const w = work();
+    withPlan(w);
+    withLock(w);
+    const index = path.join(w.artifacts, 'index.json');
+    version(w.artifacts, 'acceptance-criteria', 2, 'acceptance-criteria.json',
+      CRITERIA_JSON.replace('one row per order.', 'one row per order line.'));
+    const listed = JSON.parse(read(index));
+    const criteria = listed.artifacts.find((one) => one.type === 'acceptance-criteria');
+    criteria.versions.push({ ...criteria.versions[0], id: 'av_ac2', number: 2,
+      at: '2026-11-20T10:00:00Z', ...link });
+    criteria.newest_version = 2;
+    fs.writeFileSync(index, JSON.stringify(listed));
+    if (questions) {
+      version(w.artifacts, 'questions', 1, 'questions.json', JSON.stringify({ questions }));
+      listVersion(index, 'questions', 1, 'run-0');
+    }
+    return w;
+  };
+  const after = '2026-11-20T09:00:00Z';
+  const asked = { id: 'q1', question: 'What do you want to do with AC-3, "The file has a ' +
+    'header row"?', about: { type: 'acceptance-criteria', name: 'main', item: 'ac-3' },
+  options: [{ title: 'Change AC-3', explanation: 'x', proposal: 'The file has a header.' },
+    { title: 'Keep it', explanation: 'y' }],
+  state: 'answered', asked: { run: 7, at: T },
+  answer: { option: 'Change AC-3', by: { name: 'Sam Example' }, at: after } };
+  const target = (w) => JSON.parse(read(w.repo, '.qory', 'build', 'changes.json')).target;
+  // A member's request for changes after the lock links version 2: the run builds on it.
+  const linked = make({ decision: 'gd_0123456789abcdef', decision_at: after });
+  assert.match(changesOf(linked), /^Changed: ac-2\.$/m);
+  assert.equal(target(linked), 2);
+  // The link fails, and the run keeps the approved version 1: no link at all; a note that
+  // is older than the lock; a note of a kind that opens nothing; an answer that no question
+  // has; and an answer about another criterion than the one that the version changes.
+  for (const [link, questions] of [[{}],
+    [{ decision: 'gd_0123456789abcdef', decision_at: '2026-11-17T09:00:00Z' }],
+    [{ decision: 'cm_0123456789abcdef', decision_at: after }],
+    [{ decision: 'an_0123456789abcdef', decision_at: after }],
+    [{ decision: 'an_0123456789abcdef', decision_at: after }, [asked]]]) {
+    const w = make(link, questions);
+    assert.equal(changesOf(w), NONE, JSON.stringify(link));
+    assert.equal(target(w), 1);
+  }
+});
+
 test('the skill and the planner state the order of a reword, and what stays with a member', () => {
   const flat = (text) => text.replace(/\s+/g, ' ').trim();
   const text = skill('workflow-plan-the-build');

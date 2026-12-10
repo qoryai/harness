@@ -7284,6 +7284,15 @@ test('an answer after the approval opens the criterion of its question', () => {
   version(root, 'questions', 'main', 1, 'questions.json', questions('2026-10-18T09:00:00Z'));
   fails(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }),
     UNTICKED('ac-2'));
+  // Only an answered question opens its criterion: one that is withdrawn or open again, with
+  // the answer still in it, opens nothing.
+  for (const state of ['withdrawn', 'open']) {
+    const kept = questions('2026-10-18T12:00:00Z');
+    kept.questions[0].state = state;
+    version(root, 'questions', 'main', 1, 'questions.json', kept);
+    fails(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }),
+      UNTICKED('ac-2'));
+  }
   // A store that lacks the questions that index.json lists cannot tell the answers.
   fs.rmSync(path.join(root, 'questions'), { recursive: true });
   fails(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }),
@@ -7499,6 +7508,12 @@ test('a kept change, a withdrawn record, another kind and an old pick open nothi
   // The first option keeps the change. For plan-the-build the record itself would open the
   // criterion, so the push is one of triage-review.
   closed(undoRoot({ answer: { option: RECORD_WHAT } }));
+  // A note is the member's feedback, whatever option it sits beside: with a note beside the
+  // first option, the answer opens the criterion as any answer with a note does (1220, ruled).
+  const noted = undoRoot({ answer: { option: RECORD_WHAT, note: 'Say "on working days".' } });
+  accepted(pushCriteria(noted, otherWords(), BY_TRIAGE));
+  accepted(checkCriteria(noted, otherWords(), IN_TRIAGE, 'triage-review'));
+  fails(pushCriteria(noted, reworded(['ac-3']), BY_TRIAGE), UNTICKED('ac-3'));
   closed(undoRoot({ more: { state: 'withdrawn' } }));
   // A record of a kind with no opens in the data changes no criteria.
   closed(undoRoot({ changed: 'check' }));

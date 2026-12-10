@@ -4044,6 +4044,10 @@ test('a version that a record links opens a lock, and a run version with no link
   // With no record, the approved version stays version 1, and no lock opens for version 2.
   refused(make(false), docFor(2, REWORDED), 'the run stored version 2 after the approved ' +
     'version 1.');
+  // The version counts only through the record: with none, the target stays version 1.
+  const target = (root) => LIB.criteriaTarget(contextOf(root), 'the lock');
+  assert.equal(target(make(true)()), 2);
+  assert.equal(target(make(false)()), 1);
 });
 
 test('the version that restores the approved words after an undo opens a lock', () => {
