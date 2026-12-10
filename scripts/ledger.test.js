@@ -3456,6 +3456,9 @@ test('ledger: a step checks that failed after it stored a lock makes its checks 
   // A step that ended done after the failed one ends the cause.
   assert.deepEqual(unfinished([row('done', 1), row('failed'), row('done', 2)], 2, changed,
     { number: 1, checks: both }), []);
+  // So does one that kept the lock and pushed none: only the newest row counts.
+  assert.deepEqual(unfinished([row('done', 1), row('failed'), row('done')], 2, changed,
+    { number: 1, checks: both }), []);
 });
 
 test('ledger: the causes of a run add up, and read the run_again points of a request for changes', () => {
