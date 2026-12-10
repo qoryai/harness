@@ -220,6 +220,9 @@ function workflowChecks(core) {
     // a draft or a report that still fails at the end is work of the agents, which the next
     // round does again, and a member sees it only after the last round.
     ends_without_verdict: ['triage-review', 'explore-a-ticket'],
+    // Qory Apiary leaves Explore's loop once the take in has a proposal, so no round follows
+    // an Explore run of a work item that has one.
+    loop_ends_with: { 'explore-a-ticket': 'proposal' },
     // What each workflow could not finish, in one line for a member. When the third failed end
     // check has no point for a member in the last round of the loop, the run escalates with
     // this line as its one point. triage-review writes the same line itself in that round.
