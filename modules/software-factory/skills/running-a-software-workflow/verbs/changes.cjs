@@ -227,9 +227,8 @@ module.exports = (lib) => {
     if (!countedOf(context, 'build-plan').length) {
       return full('the work item has no build plan, so every criterion is new');
     }
-    // shortcut: in a run, criteriaTarget reads index.json, the lock documents and the criteria
-    // versions of the artifact folder as they are, not pulled copies, so a file that an agent
-    // wrote there can move the target. changedRows of build-plan runs only in a session check,
+    // shortcut: in a run, criteriaTarget reads the index.json of the artifact folder as it
+    // is, not a pulled copy, so a file that an agent wrote there can move the target. changedRows of build-plan runs only in a session check,
     // where it compares the lock and target of the record with those that the check reads; a
     // push has no record. Replace it when criteriaTarget reads a pulled store.
     const target = criteriaTarget(context, 'the changes');

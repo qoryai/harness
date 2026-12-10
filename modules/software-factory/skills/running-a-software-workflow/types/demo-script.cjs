@@ -7,11 +7,9 @@ module.exports = (lib) => {
     scenarios, scriptFindings, sha256, SCENARIO_JSON } = lib;
 
   // approvedScenario returns the scenario of id in the approved demo scenarios, or null after a
-  // finding. A check in a session reads only the version that a person accepted, as approved
-  // reads it with accepted. The push check reads the approved version, which its store has
-  // beside the newest one, and the newest version only when none is approved. It cannot read
-  // a link: its store has no criteria, lock or questions. So a push refuses a script of a
-  // version above the approved one that a note links, which a check in a session accepts.
+  // finding. A check in a session reads only the approved version, as approved reads it with
+  // accepted. The push check reads the approved version, which its store has beside the
+  // newest one, and the newest version only when none is approved.
   function approvedScenario(run, file, id) {
     const version = approved(run.context, 'demo-scenarios', 'demo-scenarios.md',
       { accepted: run.context.mode !== 'push' });

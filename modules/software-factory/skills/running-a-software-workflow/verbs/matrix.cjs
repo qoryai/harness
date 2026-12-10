@@ -257,13 +257,12 @@ module.exports = (lib) => {
         return null;
       }
     };
-    // The check of the criteria reads their target, which reads the locks and
-    // the answered questions beside the criteria, so they are pulled too; a pull of the lock
-    // that fails exits 3. A plain pull
-    // fetches one version of the lock (the approved one, or the newest), so each other live
-    // lock of index.json that the store lacks is pulled by its number: the target compares an
-    // answer with the lock before the version.
-    // shortcut: it pulls every live lock, one call each; replace it when a pull takes a list.
+    // relocked reads the locks, so they are pulled; a pull of the lock that fails exits 3. A
+    // plain pull fetches one version of the lock (the approved one, or the newest), so each
+    // other live lock of index.json that the store lacks is pulled by its number.
+    // shortcut: it pulls every live lock, one call each, and the questions, which the target
+    // of the criteria read before it became the approved version alone; replace it when
+    // relocked lists the versions that it reads.
     const locks = new Context(pull(io, 'acceptance-lock', null, 'matrix'), 'check', io.home);
     for (const one of liveLocks(locks)) {
       if (lockDoc(locks, one.number) === null) pull(io, 'acceptance-lock', one.number, 'matrix');

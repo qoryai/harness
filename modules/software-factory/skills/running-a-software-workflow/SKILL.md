@@ -472,10 +472,9 @@ rest. Your workflow lists the step to end first. Then:
 
 ## The criteria version that counts
 
-Each check reads the acceptance criteria version that Qory Apiary serves as approved, or a
-newer version that a member's note links. When `index.json` lists a newer version that does
-not count, the checks still read the version that counts: go on, and ask no question about
-the newer version. A line of a check that starts with "Report to a member" and is about the
+Each check reads the acceptance criteria version that Qory Apiary serves as approved. When
+`index.json` lists a newer version, the checks still read the approved version: go on, and
+ask no question about the newer version. A line of a check that starts with "Report to a member" and is about the
 criteria is a fault that no agent fixes: start no agent, and end as "Failures" lists.
 
 ## Change mode

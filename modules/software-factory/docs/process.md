@@ -179,8 +179,8 @@ item, and the run ends with `escalate`:
   The finding stays open for Build either way
   (`skills/writing-acceptance-checks/SKILL.md`, "The draft in change mode").
 - Criteria newer than the version that counts: each check, `lock` and `matrix` of Verify
-  read the version that Qory Apiary serves as approved, or a newer version that a member's
-  note links, and the run asks nothing about the newer version
+  read the version that Qory Apiary serves as approved, and the run asks nothing about a
+  newer version
   (`skills/running-a-software-workflow/SKILL.md`, "The criteria version that counts"). A
   push check reads the approved version in its store, beside the newest one.
 - A lock whose command or format differs from the build plan gets a line for the session, a

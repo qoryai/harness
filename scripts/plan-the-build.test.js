@@ -1301,9 +1301,9 @@ test('changes counts a criterion that the plan quotes with other words as change
   assert.equal(changesOf(w), NONE);
 });
 
-test('a newer criteria version whose link fails is not built on', () => {
+test('a newer criteria version that Qory Apiary does not serve is not built on', () => {
   // Catches: a run that adopts a newer version of a run because it names a note or an
-  // answer, while no member's word covers its change (1220 (f): nothing adopts it).
+  // answer, while Qory Apiary serves the version before it (1220 (f): nothing adopts it).
   const make = (link, questions = null) => {
     const w = work();
     withPlan(w);
@@ -1331,14 +1331,12 @@ test('a newer criteria version whose link fails is not built on', () => {
   state: 'answered', asked: { run: 7, at: T },
   answer: { option: 'Change AC-3', by: { name: 'Sam Example' }, at: after } };
   const target = (w) => JSON.parse(read(w.repo, '.qory', 'build', 'changes.json')).target;
-  // A member's request for changes after the lock links version 2: the run builds on it.
-  const linked = make({ decision: 'gd_0123456789abcdef', decision_at: after });
-  assert.match(changesOf(linked), /^Changed: ac-2\.$/m);
-  assert.equal(target(linked), 2);
-  // The link fails, and the run keeps the approved version 1: no link at all; a note that
-  // is older than the lock; a note of a kind that opens nothing; an answer that no question
+  // Version 1 stays the approved version, whatever version 2 has: no link at all; a note
+  // after the lock or older than it; a note of another kind; an answer that no question
   // has; and an answer about another criterion than the one that the version changes.
+  // Only Qory Apiary counts a link, and then it serves the version as approved.
   for (const [link, questions] of [[{}],
+    [{ decision: 'gd_0123456789abcdef', decision_at: after }],
     [{ decision: 'gd_0123456789abcdef', decision_at: '2026-11-17T09:00:00Z' }],
     [{ decision: 'cm_0123456789abcdef', decision_at: after }],
     [{ decision: 'an_0123456789abcdef', decision_at: after }],

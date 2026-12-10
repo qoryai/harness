@@ -203,7 +203,7 @@ const ANSWER = { decision: 'an_1', decision_at: AT };
 const each = (number, ...ids) => [`Write the demo script of ${ids.join(', ')}, from version ` +
   `${number} of the demo scenarios.`];
 
-test('demo check and demo write read only the demo scenarios that a person accepted', () => {
+test('demo check and demo write read only the approved demo scenarios', () => {
   // Build proposed scenario-3 before any person answered: version 2 has no link.
   const bare = proposed();
   assert.deepEqual(call(bare, ['demo', 'check']).lines, each(1, 'scenario-1', 'scenario-2'));
@@ -212,18 +212,12 @@ test('demo check and demo write read only the demo scenarios that a person accep
   assert.deepEqual(written.lines, ['Write a script for a scenario of the approved demo ' +
     'scenarios.', '  scenario-3 is not one of them, or it is removed.', 'Wrote no demo script.']);
   assert.equal(fs.existsSync(path.join(bare, '.demo', 'scenario-3.json')), false);
-  // A link to a note that no criteria version has, or to one whose kind is not a person's
-  // note, counts for nothing.
+  // A link of version 2 counts for nothing while Qory Apiary serves version 1, also with
+  // the same link on a criteria version.
   assert.deepEqual(call(proposed(ANSWER), ['demo', 'check']).lines,
     each(1, 'scenario-1', 'scenario-2'));
-  assert.deepEqual(call(proposed(ANSWER, { decision: 'an_2', decision_at: AT }),
-    ['demo', 'check']).lines, each(1, 'scenario-1', 'scenario-2'));
-  const kind = { decision: 'xx_1', decision_at: AT };
-  assert.deepEqual(call(proposed(kind, kind), ['demo', 'check']).lines,
-    each(1, 'scenario-1', 'scenario-2'));
-  // The criteria version of the same answer passed: version 2 is read.
   assert.deepEqual(call(proposed(ANSWER, ANSWER), ['demo', 'check']).lines,
-    each(2, 'scenario-1', 'scenario-2', 'scenario-3'));
+    each(1, 'scenario-1', 'scenario-2'));
   // With no approved version and no link, there is no scenario to script.
   assert.deepEqual(call(proposed({}, null, false), ['demo', 'check']).lines,
     ['No demo script to write: the approved demo scenarios have no scenario.']);
@@ -247,14 +241,14 @@ function pulls(root, status = 0) {
     } } };
 }
 
-test('demo check in a run pulls the index and the accepted version before it reads them', () => {
+test('demo check in a run pulls the index and the approved version before it reads them', () => {
+  // The approved version is pulled, whatever link the newest version has.
   const linked = proposed(ANSWER, ANSWER);
   const run = pulls(linked);
   assert.deepEqual(call(linked, CHECK, RUN, run.deps).lines,
-    each(2, 'scenario-1', 'scenario-2', 'scenario-3'));
+    each(1, 'scenario-1', 'scenario-2'));
   assert.deepEqual(run.calls, ['artifact pull demo-scenarios',
-    'artifact pull demo-scenarios --version 2']);
-  // The approved version is pulled when the newest version does not count.
+    'artifact pull demo-scenarios --version 1']);
   const bare = proposed();
   const older = pulls(bare);
   assert.deepEqual(call(bare, CHECK, RUN, older.deps).lines,
@@ -272,16 +266,6 @@ test('demo check in a run pulls the index and the accepted version before it rea
   assert.equal(lacked.status, 3, lacked.out);
   assert.equal((lacked.out + lacked.err).split('\n')[0],
     'Run `qory artifact pull demo-scenarios --version 1`, then run the verb again.');
-  // A store that lacks the lock before the linked criteria version gets the pull of that lock.
-  const unlocked = proposed(ANSWER, ANSWER);
-  const locked = JSON.parse(fs.readFileSync(path.join(unlocked, 'index.json'), 'utf8'));
-  locked.artifacts.push(listing('acceptance-lock', 'main', 1));
-  locked.artifacts.at(-1).versions[0].at = '2026-11-15T08:00:00Z';
-  fs.writeFileSync(path.join(unlocked, 'index.json'), JSON.stringify(locked));
-  const unread = call(unlocked, ['demo', 'check']);
-  assert.equal(unread.status, 3, unread.out);
-  assert.equal((unread.out + unread.err).split('\n')[0],
-    'Run `qory artifact pull acceptance-lock --version 1`, then run the verb again.');
   // A work item with no demo scenarios has nothing to script, and one pull.
   const none = fresh();
   fs.writeFileSync(path.join(none, 'index.json'), JSON.stringify({ artifacts: [] }));

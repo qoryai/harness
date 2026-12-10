@@ -15,13 +15,6 @@ approved (`approvedScenario` in `skills/running-a-software-workflow/types/demo-s
 is not approved changes nothing for a script written from the approved one. The check reads
 no `source.sha256` of the script.
 
-## A version that a note links
-
-A check in a session also accepts a version above the approved one that a member's note
-links. The push check cannot read a link: its store has no criteria, lock or questions for
-it. So it refuses a script of such a version until Qory Apiary serves the version as
-approved.
-
 ## A store that lacks the approved version
 
 When `index.json` names an approved version and the store has no folder for it, the push

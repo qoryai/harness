@@ -1032,7 +1032,7 @@ test('film todo: a rerun lists the scenario with no evidence for the commit, and
     ['To film: none.', 'To withdraw: none.']);
 });
 
-test('film todo lists only a scenario of the demo scenarios that a person accepted', () => {
+test('film todo lists only a scenario of the approved demo scenarios', () => {
   // Version 1 of the demo scenarios is approved. Version 2 adds scenario-5, and the store has
   // a demo script of scenario-1 and of scenario-5.
   const added = SCENARIO_TEXT.replace('### scenario-4:', `${SCENARIO_TEXT.slice(
@@ -1065,12 +1065,10 @@ test('film todo lists only a scenario of the demo scenarios that a person accept
   // Build proposed scenario-5 before any person answered: version 2 has no link, so the
   // scenario gets no film, though it has a script.
   assert.equal(todo({}).out.split('\n')[0], 'To film: scenario-1.');
-  // A link to a note that no criteria version has counts for nothing.
+  // A link of version 2 counts for nothing while Qory Apiary serves version 1, also with the
+  // same link on a criteria version.
   assert.equal(todo(answer).out.split('\n')[0], 'To film: scenario-1.');
-  assert.equal(todo(answer, { decision: 'an_2', decision_at: at }).out.split('\n')[0],
-    'To film: scenario-1.');
-  // The criteria version of the same answer passed: scenario-5 is filmed.
-  assert.equal(todo(answer, answer).out.split('\n')[0], 'To film: scenario-1, scenario-5.');
+  assert.equal(todo(answer, answer).out.split('\n')[0], 'To film: scenario-1.');
   // With no approved version and no link, nothing is filmed, and a pull changes nothing.
   const none = todo({}, null, false);
   assert.equal(none.status, 3, none.out + none.err);

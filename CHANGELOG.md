@@ -970,17 +970,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   criterion, every other agent and the main session stay denied, and so does every file when the
   target cannot be read. `lock.writable` of the type `acceptance-lock` decides this from the
   lock and the criteria, and the guard reads no `changes.json`; it keeps every file locked when
-  the type has no `lock.writable` or the function throws. In a run, the lift pulls, each by
-  version number, what `criteriaTarget` reads: the version of the questions that `index.json`
-  counts, each lock that it compares a linked version with, each criteria version that an answer
-  links, and the target version. It reads only the versions that these pulls returned, and in
+  the type has no `lock.writable` or the function throws. In a run, the lift pulls
+  the target version by its number. It reads only the versions that these pulls returned, and in
   them only the files that `index.json` lists for the version, so a file or folder in
   `.qory/artifacts` that no pull returned or the entry does not list counts for nothing, and it
   reads `index.json` again after the last pull. A pull that fails or has no time left, or an
   `index.json` that changed during the pulls, lifts nothing, and the deny of the locked file
-  then has a third line with the cause and the command to run again. A person's version, a
-  version linked to another kind of note, a version that no lock is older than, and the approved
-  version need no pull beyond the target version. Outside a run it reads the artifact folder,
+  then has a third line with the cause and the command to run again. Outside a run it reads the artifact folder,
   which an agent can write. A check of a criterion that left Tests stays locked. A forged
   `.qory/build/changes.json` can steer what `plan-the-build` plans: `keptFiles` and
   `lock --verify` reject a wrong result. The check of a build plan reads no `changes.json` that
@@ -1000,22 +996,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   removes, a Demo criterion included, needs an answered question about it after the lock;
   a lock without `/criteria/sha256` counts every criterion as changed. A free-text note
   binds to no criterion, a known gap. The check and the push of `acceptance-lock` apply the
-  same rule, and `criteriaTarget` uses the same test, so a refused link is never the target.
-- `build-plan`, `verification` and `walkthrough` read `acceptance-lock` and `questions`, as
-  `acceptance-lock` does, and count a version that is linked to an answer by the same rule:
-  the question rule passes, or the newest acceptance lock locks that version. A plan can
-  then be written for a version that an answer opens before its lock exists, and `changes`
-  lists the criteria that the answer changes. A check and a push give the same result for
-  the same facts, with one exception: a push store has the newest lock only, so a push
-  fails closed whenever the lock before the version is not the newest lock (for example
-  while acceptance-lock is withdrawn), where a check that pulled that lock passes. When the
-  store lacks the lock that the rule compares, or the questions that `index.json` lists, a
-  check has the pull as its first line (`Run \`qory artifact
-  pull acceptance-lock --version <N>\`, then check again.`) and a push reports the reason.
-  The newest lock opens the version that it locks only while acceptance-lock is not
-  withdrawn. The question rule reads the locks that no cancelled run wrote and that are no
-  withdrawal, also while the lock is withdrawn. `matrix` pulls the lock, each live lock
-  that the store lacks by its number, and the questions beside the criteria.
+  same rule.
 - An acceptance lock has `/criteria/sha256`, an object of the SHA-256 of the text and the
   check of each live criterion of the locked version, by criterion id. `lock` fills it, and
   the check recomputes it. The question rule compares it with the criteria version that is
@@ -2538,15 +2519,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     point that `check points` and the end check asked for, the line "Push version <N> again
     with --decision <id>" of `feedback points`, and the end "Send the work item back to
     Build." of `matrix`.
-  - A person's upload above the approved version no longer becomes the target. A newer
-    version counts only when a member's note links it, as before.
+  - No version above the approved one is the target. Qory Apiary serves a version that a
+    note or a record links as the approved version, so `build-plan`, `verification`,
+    `walkthrough` and the lock read no link, no lock and no question to find the target.
   - The lock check names the target in its "Set /criteria/version" line, with the reason:
     "Version <N> is not approved." When no lock can open for the target, the line starts
     with "Report to a member".
   - The push check of a demo script compares the script with the approved demo scenarios.
     It reads no `source.sha256` of the script.
-  - A push whose store lacks the approved version, or a version that a note links, gets a
-    line that starts with "Report to a member". No agent fixes it: the run ends as
+  - A push whose store lacks the approved version gets a line that starts with "Report to
+    a member". No agent fixes it: the run ends as
     "Failures" lists.
   - After the line "Full run:", `changes.json` has `target` when a criteria version counts.
 - An agent never asks again about what a person answered or accepted. A point that
@@ -2944,14 +2926,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   writes both, and the schema of `build-ledger` allows them. A row written before has
   neither.
 - `demo check`, `demo write`, `film todo` and the check of `demo-script` in a session read
-  only a version of the demo scenarios that a person accepted: the approved version, or a
-  newer version whose `decision` is the `decision` of a criteria version above the approved
-  one whose link to a note passes. Before, they read the newest version when no version was
-  approved or the store lacked the approved one. A version that Build proposes before a
-  member answers has no link, so its scenarios get no demo script and no film. When the
-  store lacks the version, or a lock, the questions or the criteria version that the
-  question rule reads for the link, the read exits 3 with the pull. In a run, the three
-  verbs pull what they read. When no version is accepted yet, `film todo`
+  only the approved version of the demo scenarios. Before, they read the newest version
+  when no version was approved or the store lacked the approved one. A version that Build
+  proposes before a member answers is not approved, so its scenarios get no demo script and
+  no film. When the store lacks the approved version, the read exits 3 with the pull. In a
+  run, the three verbs pull what they read. When no version is approved yet, `film todo`
   prints "End the run, and film nothing: ...", and `capture-demos` films nothing and ends
   passed, as with nothing to film. See the skill `workflow-capture-demos`.
 - `demo write` records in a demo script, as the optional `source.sha256`, the SHA-256 of the

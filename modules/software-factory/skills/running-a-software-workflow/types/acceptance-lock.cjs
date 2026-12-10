@@ -35,7 +35,7 @@ const TOOL_KINDS = Object.entries(JSON.parse(fs.readFileSync(TOOL_FILES, 'utf8')
 module.exports = (lib) => {
   const {
     Context, Missing, approvedNumber, artifactFolder, byPerson, criteria, criteriaFile,
-    criteriaReads, criteriaTarget, criterionHash, criterionHashes, CRITERIA_HASHES, hashOf,
+    criteriaTarget, criterionHash, criterionHashes, CRITERIA_HASHES, hashOf,
     inside, isObject, jsonFile, liveIn, linked, linkProblem, countedOf, lockReader,
     noCriteria, num, parseJson, plural, pullCriteria, quote, quoteBoth, readFile,
     short, timeOf,
@@ -81,8 +81,8 @@ module.exports = (lib) => {
   // The index is the run API's (docs/contract/run-api.md of Qory Apiary, "GET artifacts"): each
   // version has `at`, the time it was stored, and `writer`, of kind person for a person's
   // upload. A version is linked when it has a `decision`, the id of a person's note, and
-  // `decision_at`, the time of that note. A criteria version opens a lock above the approval or
-  // a second lock when a person stored it after the newest lock, or when it is linked to a note
+  // `decision_at`, the time of that note. The approved criteria version opens a second lock
+  // when a person stored it after the newest lock, or when it is linked to a note
   // that is newer than the newest lock and whose id has a kind that the lock knows:
   //   gd_, es_ and rc_ are free text, which the check cannot bind to a criterion; in a stage
   //   whose criteria are locked, the push check of the criteria let such a version change
@@ -90,8 +90,8 @@ module.exports = (lib) => {
   //   an_ is the answer to a question, which the question rule binds to each criterion that
   //   the version changes or removes;
   //   any other kind is refused.
-  // criteriaTarget computes the lock's target. A version's `note` never counts, because the
-  // run that stores a version writes the note.
+  // The lock's target is the approved version (criteriaTarget of lib/build.cjs). A version's
+  // `note` never counts, because the run that stores a version writes the note.
 
   // time returns the milliseconds of an `at` of index.json, or NaN for none.
   const time = timeOf;
@@ -202,8 +202,8 @@ module.exports = (lib) => {
   }
 
   // facts returns what every finding of the lock uses, for an approved criteria version.
-  // `target` is the criteria version of criteriaTarget, the one that counts: the approved
-  // version, or the newest version that a decision links after the newest lock. A new lock
+  // `target` is the criteria version of criteriaTarget, the one that counts: the version
+  // that Qory Apiary serves as approved. A new lock
   // passes only at the target, so the fix of a finding is a lock of the target, and only when
   // a lock of the target can pass (`reachable`). `same` is true when the lock is the newest
   // lock pushed again.
@@ -221,9 +221,6 @@ module.exports = (lib) => {
     // linkedWhy returns null when version, linked to a note, opens a lock beside the locks of
     // list, else the reason that it does not. A new lock follows every lock, so the reason
     // compares the version with the newest lock of list.
-    // shortcut: the reason shows the newest lock; the target of a reader is the lock before
-    // the version (lockBefore of lib/build.cjs). Replace it when a lock check must fail on a
-    // version older than the newest lock and needs the pull of that other lock.
     function linkedWhy(version, list) {
       return linkProblem(context, version, newestOf(list), latest(list));
     }
@@ -264,7 +261,7 @@ module.exports = (lib) => {
     const reachable = opens(target, all) || (newest !== null && newest.criteria === target);
 
     return { locks, approved, criteria, target, entry, opens, newest, reachable, same,
-      why: () => why(target, all), whyOf: (number) => why(number, all) || '' };
+      why: () => why(target, all) };
   }
 
   // ask returns the findings for data, a lock of version, or of the target when version is
@@ -371,13 +368,9 @@ module.exports = (lib) => {
     for (const finding of findings) run.find(finding);
   }
 
-  // targetWords returns the sentence on the target, with approved or with a linked note as
-  // its reason.
+  // targetWords returns the sentence on the target: it is the approved version.
   function targetWords(state) {
-    const { target, approved } = state;
-    return target === approved
-      ? `Version ${num(target)} is the approved version of the acceptance criteria.`
-      : `Version ${num(target)} is the newest criteria version that a note links.`;
+    return `Version ${num(state.target)} is the approved version of the acceptance criteria.`;
   }
 
   // acceptanceLock adds one finding for a lock that fails the approval. With no approved
@@ -438,10 +431,9 @@ module.exports = (lib) => {
       run.find(`Set /criteria/version of ${FILE} to ${num(target)}.\n${targetWords(state)}\n` +
         `${FILE} has the older version ${num(version)}.`);
     } else {
-      // A version above the target, which no gate approved and no note that counts links: a
-      // linked version that opens no lock gets the reason of its note.
+      // A version above the target, which Qory Apiary does not serve as approved.
       run.find(`Set /criteria/version of ${FILE} to ${num(target)}.\n${targetWords(state)}\n` +
-        `${state.whyOf(version) || `Version ${num(version)} is not approved.`}`);
+        `Version ${num(version)} is not approved.`);
     }
   }
 
@@ -2230,13 +2222,11 @@ module.exports = (lib) => {
   // targetOf returns { number, live } of the criteria version that criteriaTarget returns, with
   // live the map of each live criterion by id to { hash, tests }, or null when no version is
   // approved, the version has no file, or no criterion. In a run, a pull writes index.json and
-  // the folder of its type, and the folders of earlier pulls and of agents stay. So it pulls,
-  // each by number, what criteriaTarget reads (criteriaReads): the questions, each lock, each
-  // criteria version that an answer links, and then the target version. The Context reads only
-  // the versions that these pulls returned (context.pulled), and in them only the files that
-  // index.json lists, never a folder on disk. After the last pull it reads index.json again:
-  // when that list needs a version that no pull returned, or the target differs, nothing
-  // lifts. A pull that fails throws. Outside a run, the artifact folder is the store.
+  // the folder of its type, and the folders of earlier pulls and of agents stay. So it pulls
+  // the target version by number. The Context reads only the versions that these pulls
+  // returned (context.pulled), and in them only the files that index.json lists, never a
+  // folder on disk. A pull that fails throws. Outside a run, the artifact folder is the
+  // store.
   function targetOf(io) {
     const inRun = Boolean(starts.runId(io, 'lock'));
     const pulled = new Set();
@@ -2251,27 +2241,16 @@ module.exports = (lib) => {
       if (inRun) context.pulled = pulled;
       return context;
     };
-    if (inRun) {
-      const reads = criteriaReads(read());
-      if (reads.questions !== null) store = pull('questions', reads.questions);
-      for (const number of reads.locks) store = pull('acceptance-lock', number);
-      for (const number of reads.criteria) store = pull('acceptance-criteria', number);
-    }
     const number = criteriaTarget(read(), 'the lock');
     if (number === null) return null;
     if (inRun && !pulled.has(`acceptance-criteria/main/${number}`)) {
       store = pull('acceptance-criteria', number);
     }
     const context = read();
-    if (inRun) {
-      const again = criteriaReads(context);
-      const missing = (type, list) => list.some((one) => !pulled.has(`${type}/main/${one}`));
-      if ((again.questions !== null && missing('questions', [again.questions])) ||
-        missing('acceptance-lock', again.locks) || missing('acceptance-criteria', again.criteria) ||
-        criteriaTarget(context, 'the lock') !== number) {
-        throw new Missing('Run `qory artifact pull acceptance-criteria`, then write again.\n' +
-          'index.json changed during the pulls.');
-      }
+    // The pull of the target wrote index.json again: a target that moved lifts nothing.
+    if (inRun && criteriaTarget(context, 'the lock') !== number) {
+      throw new Missing('Run `qory artifact pull acceptance-criteria`, then write again.\n' +
+        'index.json changed during the pulls.');
     }
     const file = criteriaFile(context, number);
     if (file === null) return null;

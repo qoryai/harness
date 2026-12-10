@@ -185,18 +185,17 @@ module.exports = (lib) => {
     }
   }
 
-  // acceptedScenarios returns the number and the text of the demo scenarios that a person
-  // accepted, as approved of lib/build.cjs reads them with accepted, or null for none, and
+  // acceptedScenarios returns the number and the text of the approved demo scenarios, as
+  // approved of lib/build.cjs reads them with accepted, or null for none, and
   // sha256, the SHA-256 of the bytes of the file that it read, as `files[].sha256` of
   // index.json has it for a file that a pull wrote with no character changed. demo and film
   // call it. In a run it pulls what that read needs, each by number, and reads only
   // the versions that these pulls returned (context.pulled), so a file that an agent wrote in
-  // the artifact folder counts for nothing: the index, what criteriaReads lists for a link (the
-  // questions, the locks and the criteria versions), and then the accepted version. A pull
+  // the artifact folder counts for nothing: the index, and then the approved version. A pull
   // that fails exits 3. Outside a run, the artifact folder is the store. The call is in a run
   // when inputs.json of the harness home has qory.run_id (runId of core), whatever
   // QORY_RUN_ID is; verb is the verb of the line for a home that cannot be read.
-  // shortcut: it pulls on each call, 2 calls of qory or more; replace it when a pull takes a
+  // shortcut: it pulls on each call, 2 calls of qory; replace it when a pull takes a
   // list of versions.
   function acceptedScenarios(io, verb = 'demo') {
     const type = 'demo-scenarios';
@@ -219,11 +218,7 @@ module.exports = (lib) => {
       return dir;
     };
     let store = pull(type, null);
-    const reads = lib.criteriaReads(read(store, pulled));
-    if (reads.questions !== null) store = pull('questions', reads.questions);
-    for (const number of reads.locks) store = pull('acceptance-lock', number);
-    for (const number of reads.criteria) store = pull('acceptance-criteria', number);
-    const { number } = lib.acceptedNumber(read(store, pulled), type);
+    const number = lib.approvedNumber(read(store, pulled), type);
     if (number !== null) store = pull(type, number);
     return accepted(read(store, pulled));
   }
