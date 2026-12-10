@@ -216,8 +216,10 @@ function workflowChecks(core) {
     // triage-review sorts the feedback in a loop whose entry has {feedback: new}. Its verdict
     // changes-requested would count the feedback as handled, so Qory Apiary would pass the
     // loop over with the feedback unsorted. When a draft still fails its check at the end, it
-    // ends with no verdict, and the loop runs it again.
-    ends_without_verdict: ['triage-review'],
+    // ends with no verdict, and the loop runs it again. explore-a-ticket runs in a loop too:
+    // a draft or a report that still fails at the end is work of the agents, which the next
+    // round does again, and a member sees it only after the last round.
+    ends_without_verdict: ['triage-review', 'explore-a-ticket'],
     // What each workflow could not finish, in one line for a member. When the third failed end
     // check has no point for a member in the last round of the loop, the run escalates with
     // this line as its one point. triage-review writes the same line itself in that round.

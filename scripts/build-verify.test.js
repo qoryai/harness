@@ -1428,6 +1428,10 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
   const offer = yaml.indexOf(
     '\n      gate: {kind: person, approvers: members, tracks: [standard, fast-track]}\n');
   assert.ok(offer > 0 && offer < yaml.indexOf('\n    - id: st_6ns22c4pav\n'));
+  // Explore runs in a loop of 3 rounds too, and its description says so.
+  assert.deepEqual(stageOf('Explore').sequence,
+    [{ loop: { rounds: 3, body: [{ workflow: 'explore-a-ticket' }] } }]);
+  assert.match(stageOf('Explore').description, /leaves open, in at most 3 rounds\. /);
   assert.deepEqual(stageOf('Build').sequence[0], { loop: { rounds: 3, body: [
     { workflow: 'triage-review', when: { feedback: 'new' } }] } });
   assert.deepEqual(stageOf('Build').sequence.slice(1, 3), ['plan-the-build',

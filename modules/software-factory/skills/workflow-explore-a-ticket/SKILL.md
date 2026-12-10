@@ -272,7 +272,8 @@ next list lists. Then take each finding left by the first case that applies:
 
 When the run escalates, push no proposal, and end with "The run could not settle its review
 findings, so it pushed no proposal.", as the section "Failures" lists. The open questions of
-the second case still reach the person, as `answer` points. When the run does not escalate,
+the second case still reach the person, as `answer` points. With no such question, that end
+goes round, as the section "Failures" lists. When the run does not escalate,
 go on with step 7: the run ends with those questions open, and with `passed`.
 
 A writer's start for a check before a push, as the section "Checks" lists, is still
@@ -289,8 +290,9 @@ only with `writer`, `no direction` and `no break`: a finding marked `sentence` w
 other marks has an unknown mark. A skill that an agent cannot load reaches you as
 `blocked`.
 
-Before the first push, push nothing and end with one of these lines. With no proposal, the
-work item waits for a member, who can start the run again.
+Before the first push, push nothing and end with one of these lines. With no proposal, an
+end that is work of the agents runs this workflow again, as the next round of its loop, and
+after every other end the work item waits for a member, who can start the run again.
 
 - `run-artifacts` cannot be loaded: "The run could not load the rules it needs, so it pushed
   no proposal."
@@ -336,10 +338,26 @@ When the push of the proposal is still refused after the third attempt, which
 Each end before the first push, and the end of a refused push of the proposal, push no
 proposal because of a failure. So do the end "The run could not settle its review findings,
 so it pushed no proposal." of the section "Findings", and the end of the section "A run with
-no number". Each of these ends records the verdict `escalate` with a first point: its `text`
-is the line that ends the run, and its `action` is `run_again`. The line of the checks script
-with `qory.outbox` in the input file records no verdict: it goes to `fault.json`, except
-where "Failures" of `running-a-workflow` ends the run as "Points" lists.
+no number". Each of these ends has a first point: its `text` is the line that ends the run,
+and its `action` is `run_again`. The line of the checks script with `qory.outbox` in the
+input file records no verdict: it goes to `fault.json`, except where "Failures" of
+`running-a-workflow` ends the run as "Points" lists.
+
+The run goes round, as "Points" of `running-a-workflow` lists. Three ends are work of the
+agents, and each records `changes-requested` when every point is `run_again` and no finding
+left is marked `person`:
+
+- "The run could not make its proposal pass its checks, so it pushed no proposal."
+- "<The work> did not finish, because <the cause>, so the run pushed no proposal.", when the
+  agent returned no report, its report still broke its format rules after two fixes, or a
+  finding has a missing or unknown mark.
+- "The run could not settle its review findings, so it pushed no proposal."
+
+Qory Apiary then runs this workflow again, as the next round of its loop, and after the last
+round it escalates to a member. In that round, run `fixes` before the first agent starts, as
+"Points to fix first" of `running-a-workflow` lists. Every other end of this list records
+`escalate`, and so does each of the three with an `answer` point or a finding marked
+`person`: a member decides.
 
 After the end of the section "Findings", each question that the section added gets one more
 point, with the `action` `answer` and the question's id as `question`. Its `text` is the
@@ -369,8 +387,9 @@ first, such as:
 Run `<script folder>/checks.cjs check points <folder>/points.json`, and with 1, copy the
 `Point:` line or the fixed line again, at most twice. When `check` still exits with 1, write
 `points.json` again with the first point only. Then run
-`<qory> run verdict escalate --points <folder>/points.json`, and end with the line that ends
-the run.
+`<qory> run verdict changes-requested --points <folder>/points.json` for an end that goes
+round, and `<qory> run verdict escalate --points <folder>/points.json` for every other, and
+end with the line that ends the run.
 
 After the proposal's push, push nothing more and end with "The run stopped after it pushed
 the proposal, so its questions or replies are missing. Start the run again." When you pushed
@@ -552,10 +571,12 @@ or a script that cannot run, the section "Failures" lists the end.
   on: fix each one as this section lists, push what changed, and end again. At its third
   failed check, the hook adds one `run_again` point for each kind of problem to
   `points.json`, runs `<qory> run verdict escalate --points` itself, and the session ends.
-  With `fault.json` in the folder and `qory.outbox` in the input file, the hook checks only
-  that file, writes it to the outbox folder, runs no verdict, and lets the session end. After
-  an end through `points.json`, the hook checks only `points.json` and runs
-  `<qory> run verdict escalate --points` too, so the run gets the verdict even when the
+  In a round before the last of the loop, when the session recorded no verdict and wrote no
+  `points.json`, the hook writes none and runs no verdict, so the loop runs this workflow
+  again. With `fault.json` in the folder and `qory.outbox` in the input file, the hook
+  checks only that file, writes it to the outbox folder, runs no verdict, and lets the
+  session end. After an end through `points.json`, the hook checks only `points.json` and
+  runs `<qory> run verdict escalate --points` too, so the run gets the verdict even when the
   session recorded none. When that command fails, the session still ends. When the session
   recorded a verdict other than `passed` and the folder has `points.json`, the hook checks
   nothing and runs no verdict. Beside a verdict `passed` of the session, `points.json` is

@@ -12338,8 +12338,19 @@ test('end: a listed workflow ends with no verdict at the third failed check', ()
       assert.match(verdicts(own.args)[0], ESCALATED, label);
     }
   }
-  // The registry of the software factory lists triage-review alone.
-  assert.deepEqual(loadRegistry(PLUGIN_FOLDER).ends_without_verdict, ['triage-review']);
+  // explore-a-ticket runs in a loop too: before the last round, its session ends with no
+  // verdict, and in the last round it escalates.
+  const explore = homeOf('explore-a-ticket');
+  for (const [stage, quiet] of [[ROUND_2, true], [{ round: 3, rounds: 3 }, false]]) {
+    const looped = folder(null);
+    const own = stub(0, { stage });
+    passes(ends(looped, inSession(own, '1'), explore));
+    assert.equal(verdicts(own.args).length, quiet ? 0 : 1, JSON.stringify(stage));
+    assert.equal(fs.existsSync(path.join(looped, 'points.json')), !quiet, JSON.stringify(stage));
+  }
+  // The registry of the software factory lists these two workflows.
+  assert.deepEqual(loadRegistry(PLUGIN_FOLDER).ends_without_verdict,
+    ['triage-review', 'explore-a-ticket']);
 });
 
 // noPointPlugin returns the plugin folder of a new home whose inputs.json has workflow as the

@@ -28,12 +28,15 @@ process:
       name: Explore
       description: >-
         Agents read the ticket and its comments, read the destinations that the ticket
-        concerns, and write questions for members about what the ticket leaves open. The
-        stage ends with a proposal: the general direction for solving the ticket and the
-        destinations it changes.
+        concerns, and write questions for members about what the ticket leaves open, in at
+        most 3 rounds. The stage ends with a proposal: the general direction for solving the
+        ticket and the destinations it changes.
       inputs: []
       sequence:
-        - workflow: explore-a-ticket
+        - loop:
+            rounds: 3
+            body:
+              - workflow: explore-a-ticket
       outputs:
         - type: proposal
           required: true
