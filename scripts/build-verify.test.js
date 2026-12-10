@@ -7223,14 +7223,11 @@ test('a note with no criteria, with [], or of another kind opens no criterion', 
   }
 });
 
-test('the ticks of several notes add up, and an added criterion is no change', () => {
+test('the ticks of several notes add up', () => {
   const root = fixture();
   accepted(pushCriteria(root, reworded(['ac-1', 'ac-3']),
     { notes: [NOTE('gd_a', ['ac-1']), NOTE('es_b', ['ac-3'], 'escalation')],
       stage: LOCKED_STAGE }));
-  const added = criteriaDoc((list) => list.push({ id: 'ac-5',
-    text: 'The reply lists the hours of the phone line.', check: 'Tests' }));
-  accepted(pushCriteria(root, added, { notes: [], stage: LOCKED_STAGE }));
   fails(pushCriteria(root, reworded(['ac-1', 'ac-2', 'ac-3', 'ac-4']),
     { notes: [], stage: LOCKED_STAGE }),
     UNTICKED('ac-1, ac-2 and 2 more'));
@@ -7238,6 +7235,131 @@ test('the ticks of several notes add up, and an added criterion is no change', (
   assert.match(pushCriteria(root, reworded(['ac-1', 'ac-2', 'ac-3', 'ac-4']),
     { notes: [], stage: LOCKED_STAGE }).out,
   /^ {2}This version changes ac-1, ac-2, ac-3 and ac-4\.$/m);
+});
+
+// ADDED is the start of the finding of a version that adds criteria with no opening.
+const ADDED = (ids) => new RegExp(`^Take out ${ids}, or ask a question about (it|each): a ` +
+  'member\'s answer adds it\\. In this stage a run adds one criterion for each point of ' +
+  `the feedback that adds one.* This version adds ${ids}\\.`);
+
+// withAdded returns doc with one new criterion for each id of ids at its end.
+const withAdded = (ids, doc = criteriaDoc()) => {
+  const out = clone(doc);
+  for (const id of ids) {
+    out.criteria.push({ id, text: `The reply lists the hours of line ${id}.`, check: 'Tests' });
+  }
+  return out;
+};
+
+// storeFeedback stores a feedback with one source, the note gd_a, and points as version 1 of
+// the feedback of root.
+function storeFeedback(root, points) {
+  version(root, 'feedback', 'main', 1, 'feedback.json', {
+    sources: [{ kind: 'note', id: 'gd_a', at: '2026-10-19T09:00:00Z', by: 'Sam Example',
+      text: 'Add the hours of the phone line.' }],
+    points: points.map((point, at) => ({ id: `p${at + 1}`, source: 'gd_a',
+      quote: 'Add the hours of the phone line.', sort: 'criterion-change',
+      output: 'acceptance-criteria', change: 'Add the hours of the phone line.', ...point })) });
+  if (!JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8')).artifacts
+    .some((one) => one.type === 'feedback')) listed(root, 'feedback', 1, 'av_f1');
+}
+
+test('an added criterion needs an opening of its own, also beside a record or a tick', () => {
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  const open = { notes: [], stage: LOCKED_STAGE };
+  // With no feedback, no run adds a criterion, whatever its workflow.
+  fails(pushCriteria(root, withAdded(['ac-5']), open), ADDED('ac-5'));
+  fails(pushCriteria(root, withAdded(['ac-5']), BY_PLAN), ADDED('ac-5'));
+  const told = pushCriteria(root, withAdded(['ac-5', 'ac-6']), open).lines;
+  assert.match(told.map((line) => line.trim()).join(' '), ADDED('ac-5 and ac-6'));
+  assert.ok(told.every((line) => line.length <= 200), told.join('\n'));
+  // The record of a reword of ac-4 opens ac-4, and no criterion that rides on its push:
+  // neither a new one, nor the removal or the reword of another.
+  storeRecord(root, RECORD('2026-10-18T12:00:00Z'));
+  accepted(pushCriteria(root, reworded(['ac-4']), BY_PLAN));
+  const rides = pushCriteria(root, withAdded(['ac-5'], reworded(['ac-4'])), BY_PLAN);
+  fails(rides, ADDED('ac-5'));
+  assert.doesNotMatch(rides.out, /Leave ac-/);
+  const gone = reworded(['ac-4']);
+  criterionOf(gone.criteria, 'ac-3').removed = { reason: 'Dropped.' };
+  const removal = pushCriteria(root, gone, BY_PLAN);
+  fails(removal, UNTICKED('ac-3'));
+  assert.match(removal.out, /^ {2}This version changes ac-3\.$/m);
+  // A record about the new criterion opens nothing either.
+  storeRecord(root, { questions: RECORD('2026-10-18T12:00:00Z').questions
+    .map((one) => ({ ...one, about: { ...one.about, item: 'ac-5' } })) });
+  fails(pushCriteria(root, withAdded(['ac-5']), BY_PLAN), ADDED('ac-5'));
+  // A tick opens its criterion, and no new one beside it.
+  const ticked = { notes: [NOTE('gd_a', ['ac-1'])], stage: LOCKED_STAGE };
+  accepted(pushCriteria(root, reworded(['ac-1']), ticked));
+  const both = pushCriteria(root, withAdded(['ac-5'], reworded(['ac-1', 'ac-2'])), ticked);
+  fails(both, ADDED('ac-5'));
+  fails(both, UNTICKED('ac-2'));
+  // A check in a run finds the same.
+  const show = { stage: LOCKED_STAGE, notes: [] };
+  fails(checkCriteria(root, withAdded(['ac-5']), show, 'plan-the-build'), ADDED('ac-5'));
+  // Where the criteria are not locked, such as in Shape, and with no version to compare
+  // with, a run adds criteria as before.
+  accepted(pushCriteria(root, withAdded(['ac-5']), { notes: [], stage: STAGE(false) }));
+  accepted(pushCriteria(root, withAdded(['ac-5']), { notes: [] }));
+  // A version that a person stored is the one to compare with: its new criterion is no
+  // addition of the run.
+  version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json',
+    withAdded(['ac-5']));
+  listed(root, 'acceptance-criteria', 2, 'av_ac2', { at: '2026-10-19T08:00:00Z' });
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').versions[0].writer =
+      { kind: 'person', name: 'Sam Example' };
+  });
+  accepted(pushCriteria(root, withAdded(['ac-5']), open));
+  fails(pushCriteria(root, withAdded(['ac-5', 'ac-6']), open), ADDED('ac-6'));
+});
+
+test('a point of the feedback that adds a criterion opens one new criterion', () => {
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  const open = { notes: [NOTE('gd_a', [])], stage: LOCKED_STAGE };
+  storeFeedback(root, [{}]);
+  accepted(pushCriteria(root, withAdded(['ac-5']), open));
+  // One point adds one criterion: the second new one has no opening.
+  fails(pushCriteria(root, withAdded(['ac-5', 'ac-6']), open), ADDED('ac-6'));
+  storeFeedback(root, [{}, {}]);
+  accepted(pushCriteria(root, withAdded(['ac-5', 'ac-6']), open));
+  // A point on a criterion that the version has, a point of another sort and a point on
+  // the demo scenarios add none.
+  for (const point of [{ item: 'ac-4' }, { sort: 'outside' }, { sort: 'question' },
+    { output: 'demo-scenarios' }]) {
+    storeFeedback(root, [point]);
+    fails(pushCriteria(root, withAdded(['ac-5']), open), ADDED('ac-5'));
+  }
+  // A group that waits for an answer adds none, nor one that a version ended.
+  storeFeedback(root, [{}]);
+  storeRecord(root, { questions: [{ id: 'q7', question: 'Which hours does the line have?',
+    about: { type: 'feedback', name: 'main', item: 'p1' },
+    options: [{ title: 'Day', explanation: 'Open by day.' },
+      { title: 'Night', explanation: 'Open by night.' }],
+    state: 'open', asked: { run: 3, at: '2026-10-19T09:30:00Z' } }] });
+  fails(pushCriteria(root, withAdded(['ac-5']), open), ADDED('ac-5'));
+  storeRecord(root, { questions: [] });
+  accepted(pushCriteria(root, withAdded(['ac-5']), open));
+  stored(root, 2, withAdded(['ac-5']), 'gd_a');
+  fails(pushCriteria(root, withAdded(['ac-5', 'ac-6']), open), ADDED('ac-6'));
+});
+
+test('a removed criterion never comes back, with a record, a tick or a point', () => {
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  const without = criteriaDoc((list) => {
+    criterionOf(list, 'ac-4').removed = { reason: 'Dropped.' };
+  });
+  stored(root, 2, without, 'gd_0');
+  storeRecord(root, RECORD('2026-10-19T13:00:00Z'));
+  storeFeedback(root, [{ item: 'ac-4' }]);
+  const back = pushCriteria(root, criteriaDoc(), { notes: [NOTE('gd_a', ['ac-4'])],
+    stage: LOCKED_STAGE, workflow: 'plan-the-build' });
+  fails(back, ADDED('ac-4'));
+  fails(back, /^Keep ac-4 removed in acceptance-criteria\.json\./);
 });
 
 test('two pushes in one round are each checked against the version before', () => {

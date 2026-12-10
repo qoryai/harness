@@ -9,7 +9,13 @@
 //
 // The rule, for the version against N, the newest stored version, which the push store has:
 // each live criterion of N whose text or check the version changes, or that the version
-// removes, needs a tick or an answer. A criterion that the version adds is no change. Ticks
+// removes, needs a tick or an answer. A criterion that the version adds needs an opening
+// too: a point of the newest feedback that adds a criterion, which the run sorted from a
+// member's note or answer, as addedBy counts them, one criterion for each. No tick, no
+// answer about another criterion and no record opens it: Qory Apiary takes a record only
+// about a criterion that a stored version has. A removed criterion that the version brings
+// back counts as added, and the check of the ids refuses it for every run (idHistory of
+// lib/documents.cjs). Ticks
 // are the union of `criteria` of each request for changes, move and escalation among the
 // notes: Qory Apiary sends the member on those kinds only, and `[]` once a run of the stage
 // ended with a result (docs/contract/run-api.md of Qory Apiary, "GET work-item"). So the
@@ -215,6 +221,39 @@ module.exports = (lib) => {
     }
   }
 
+  // addedBy returns the number of criteria that the newest feedback lets a version add to
+  // text, the newest acceptance-criteria.json: the points of a criterion change of the
+  // acceptance criteria with no item, or with one that text does not have, whose change has
+  // not ended, and whose source waits for no answer on the criteria (changeEnded and
+  // waitingOn of lib/amended.cjs, as criterionGroups reads a group; this reads no earlier
+  // version, which a push store lacks). Each adds one criterion, as feedback amended checks
+  // it, with the id that an answer "Add AC-5: ..." names. With no feedback or no questions
+  // that can be read, it is 0.
+  // shortcut: the limit counts the points and does not compare the id or the words of a new
+  // criterion with its point, which feedback amended does in the run; replace it when a push
+  // check has the link of its version.
+  function addedBy(context, text) {
+    const known = new Set(lib.criteria(text).map((one) => one.id));
+    try {
+      const data = lib.storedFeedback(context);
+      const found = context.newest('questions', 'questions.json');
+      const questions = found ? lib.parseJson(found.text, `questions version ${found.number}`,
+        'questions').questions.filter(lib.isObject) : [];
+      const adding = data.points.filter((point) => point.sort === 'criterion-change' &&
+        point.output === 'acceptance-criteria' && !known.has(point.item) &&
+        !lib.changeEnded(context, point));
+      return adding.filter((point) => {
+        const source = data.sources.find((one) => one.id === point.source);
+        const group = { decision: point.source, at: source && source.at,
+          output: point.output, points: adding.filter((one) => one.source === point.source) };
+        return source && !lib.waitingOn(group, data, questions).length;
+      }).length;
+    } catch (error) {
+      if (!(error instanceof lib.Missing)) throw error;
+      return 0;
+    }
+  }
+
   // listed returns ids in words: "ac-2", "ac-2 and ac-4", "ac-2, ac-4 and ac-6", and from 4
   // ids on the first two and "and <n> more", so that a first line stays short.
   function listed(ids, all = false) {
@@ -256,7 +295,10 @@ module.exports = (lib) => {
     const before = lib.criterionHashes(newest.text.replace(/\r\n?/g, '\n'));
     const hashes = lib.criterionHashes(text.replace(/\r\n?/g, '\n'));
     const changed = lib.changedIds(before, hashes);
-    if (!changed.length) return;
+    // A criterion that the version adds: changedIds leaves it out, as the lock and the diff
+    // of a build need it.
+    const added = Object.keys(hashes).filter((id) => !Object.hasOwn(before, id));
+    if (!changed.length && !added.length) return;
     if (!push) {
       read = fromShow(context);
       if (!locked()) return;
@@ -269,7 +311,7 @@ module.exports = (lib) => {
     }
     const ticked = ticksOf(notes.notes);
     let open = changed.filter((id) => !ticked.has(id));
-    if (!open.length) return;
+    if (!open.length && !added.length) return;
     if (lib.countedOf(context, 'questions').length &&
       context.newest('questions', 'questions.json') === null) {
       run.find(`${step}\nThe check could not read the questions, so it cannot tell which ` +
@@ -279,6 +321,17 @@ module.exports = (lib) => {
     const answers = lib.criteriaAnswered(context, approvedSince(context),
       { entry: null, hashes });
     open = open.filter((id) => !answers.has(id));
+    // Each added criterion needs an opening of its own: one of the points that add a
+    // criterion, in the order of the file.
+    const fresh = added.slice(added.length ? addedBy(context, newest.text) : 0);
+    if (fresh.length) {
+      const it = fresh.length === 1 ? 'it' : 'each';
+      run.find(`Take out ${listed(fresh)}, or ask a question about ${it}: a member's answer ` +
+        'adds it.\nIn this stage a run adds one criterion for each point of the feedback ' +
+        'that adds one, from a member\'s note or answer. A tick or a record of a change ' +
+        'adds none.\n' +
+        `This version adds ${listed(fresh, true)}.`);
+    }
     if (!open.length) return;
     // A record opens no removal, as hashes has the live criteria of the version. It opens a
     // criterion that a demo checks only with its check as it was, and with a record of the

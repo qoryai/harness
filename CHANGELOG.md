@@ -15,6 +15,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     for `plan-the-build` only, read from the inputs of the push or the check. A record
     opens no removal. The record that a version links is earlier than it, and opens no
     second change.
+  - A version that adds a criterion in a locked stage needs a point of the feedback that
+    adds one, from a member's note or answer: one new criterion for each such point. Before,
+    the limit let any push add criteria, also beside a record of another criterion. The
+    push check of the acceptance criteria now reads the feedback.
   - The planner rewords a criterion that a demo checks too, and never its check. The run
     records the change of its demo scenario with a record of the new kind `demo`, about
     the demo scenarios, and the limit opens such a criterion only with that record. After

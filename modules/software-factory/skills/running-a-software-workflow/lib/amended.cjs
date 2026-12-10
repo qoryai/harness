@@ -598,6 +598,6 @@ The answer of ${decision} undoes the change of ${old.id}, and version ` +
       draft.gaps.every((gap, place) => gapOk(gap, place));
   }
 
-  return { aboutPoint, changeEnded, criterionGroups, amended, restoreOf,
+  return { aboutPoint, changeEnded, waitingOn, criterionGroups, amended, restoreOf,
     FEEDBACK_OUTPUTS: ORDER };
 };
