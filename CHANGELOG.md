@@ -22,6 +22,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - A member's change of a criterion after a comment on it ends the point of the comment:
     `checks.cjs changes` lists it under "Feedback changes:" no more, so the planner never
     rewords over the member's later words.
+  - `checks.cjs changes` prints "Feedback changes:" before "Full run:" too, and
+    `changes.json` then has `feedback`, so the planner of a first plan changes the words
+    that a comment asks for.
   - The planner rewords a criterion that a demo checks too, and never its check. The run
     records the change of its demo scenario with a record of the new kind `demo`, about
     the demo scenarios, and the limit opens such a criterion only with that record. After

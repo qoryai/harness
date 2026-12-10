@@ -6,7 +6,8 @@
 //   { mode, lock, criteria, target, changed, added, removed, unchanged, caused, tests, leaves,
 //     paths, commands, feedback }
 // mode is `changes` or `none` when a lock and a build plan count, else `full`, with `reason`
-// and no other member. lock is the number of the lock, criteria its criteria version and
+// and, when a person's comment asks for other words of a criterion, `feedback`; no other
+// member. lock is the number of the lock, criteria its criteria version and
 // target the version that the run compares it with. changed also has each criterion that the
 // two versions have alike and the newest build plan quotes with other words. caused lists the
 // criteria planned as Tests that a cause of the run names, as step begin of the step checks
@@ -152,6 +153,25 @@ module.exports = (lib) => {
       lines: points.map((point) => `Fix first: ${point.id}: ${point.change}`) };
   }
 
+  // fullAsks returns what feedbackAsks returns for a full run, which has no lock that counts
+  // or no build plan: the live criteria are those of the version that criteriaTarget returns,
+  // read in the artifact folder. With no such version, or one that cannot be read, it has
+  // none, and the developer gets the fix point.
+  // shortcut: it reads the criteria in the artifact folder as they are, not a pulled copy,
+  // because a full run has no pull of a lock to compare the file with; a file that an agent
+  // wrote there can only add or drop a line, and the limit on the criteria checks the push.
+  function fullAsks(io) {
+    try {
+      const context = new Context(artifactFolder(io), 'check', io.home);
+      // With no target, criteriaText finds no file to read.
+      const target = criteriaTarget(context, 'the changes');
+      return feedbackAsks(io, context, liveIn(criteriaText(artifactFolder(io), target)));
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+      return { ids: [], lines: [] };
+    }
+  }
+
   function run(io) {
     const { lockType, readLock, pull, workingFolder } = lockReader;
     const def = lockType(io);
@@ -164,8 +184,14 @@ module.exports = (lib) => {
     // The mode is full when nothing is locked, or no build plan exists to keep.
     // shortcut: with no lock that counts, the run redoes every criterion, because there is
     // no locked criteria version to compare with; replace it when a run can name a base. Such
-    // a run lists no criterion of feedbackAsks either: the developer gets the fix point.
-    const full = (reason) => done({ mode: 'full', reason }, [], `Full run: ${reason}.`);
+    // A full run lists the criteria of feedbackAsks too, so that the planner changes their
+    // words while it plans every criterion.
+    const full = (reason) => {
+      const asks = fullAsks(io);
+      return done({ mode: 'full', reason, ...(asks.ids.length ? { feedback: asks.ids } : {}) },
+        asks.ids.length ? [`${FEEDBACK}: ${asks.ids.join(', ')}.`, ...asks.lines] : [],
+        `Full run: ${reason}.`);
+    };
     // It pulls the lock, and writes it to the cache of the lock, so a cache that an agent's
     // process wrote cannot change the mode.
     const lock = readLock(io, def, null, 'run changes', { fresh: true });

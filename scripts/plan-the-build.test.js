@@ -1463,6 +1463,46 @@ test('changes lists no criterion for a fix point that changes no words, or that 
   }
 });
 
+test('a full run lists the criterion whose words a comment asks to change too', () => {
+  // Catches: a first plan, or a plan after a lock that no longer counts, that plans the words
+  // that a person asked to change, with no line for the planner.
+  const feedback = { sources: [COMMENT], points: [WORDS_FIX] };
+  const NO_LOCK = 'Full run: no acceptance lock counts, so every criterion is new.\n';
+  const NO_PLAN = 'Full run: the work item has no build plan, so every criterion is new.\n';
+  const record = (w) => JSON.parse(read(w.repo, '.qory', 'build', 'changes.json'));
+  const bare = work();
+  withFeedback(bare, feedback);
+  assert.equal(changesOf(bare), FED + NO_LOCK);
+  assert.deepEqual(record(bare), { mode: 'full',
+    reason: 'no acceptance lock counts, so every criterion is new', feedback: ['ac-2'] });
+  const locked = work();
+  withLock(locked);
+  withFeedback(locked, feedback);
+  assert.equal(changesOf(locked), FED + NO_PLAN);
+  // With no such point, the record has no member feedback, as before.
+  const plain = work();
+  const { output, item, ...fix } = WORDS_FIX;
+  withFeedback(plain, { sources: [COMMENT], points: [fix] });
+  assert.equal(changesOf(plain), NO_LOCK);
+  assert.deepEqual(Object.keys(record(plain)), ['mode', 'reason']);
+  assert.equal(changesOf(work()), NO_LOCK);
+  // A later word on the criterion ends the point in a full run too.
+  const ended = work();
+  withFeedback(ended, feedback);
+  version(ended.artifacts, 'questions', 1, 'questions.json', JSON.stringify({ questions:
+    [rewordRecord({ run: 'run-7' }, '2026-11-20T09:00:01Z')] }));
+  listVersion(path.join(ended.artifacts, 'index.json'), 'questions', 1, 'run-0');
+  assert.equal(changesOf(ended), NO_LOCK);
+  // With no approved criteria, there is no version to read the criterion in.
+  const open = work();
+  withFeedback(open, feedback);
+  const index = path.join(open.artifacts, 'index.json');
+  const listed = JSON.parse(read(index));
+  listed.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = null;
+  fs.writeFileSync(index, JSON.stringify(listed));
+  assert.equal(changesOf(open), NO_LOCK);
+});
+
 test('a member\'s change of a criterion after the comment ends the point of the comment', () => {
   // Catches: a planner that rewords a criterion for a comment over the words that the member
   // gave it later, in a version of the member or in one that a run linked to the member's note.

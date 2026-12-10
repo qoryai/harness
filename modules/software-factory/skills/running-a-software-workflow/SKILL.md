@@ -523,7 +523,8 @@ last line of its output is one of these three. Of the build plan it reads only t
 version exists and the targeted rows of the newest version (Test files, command and format):
 
 - "Full run: <reason>." There is no lock that counts, no build plan or no approved criteria.
-  Do the workflow whole, as you would without this section.
+  Do the workflow whole, as you would without this section. A line "Feedback changes:"
+  before it is the line of the next case.
 - "No criterion changed since acceptance-lock version <N>." Run no `step begin`, start no
   agent, push nothing, and read no stop of the build plan, such as a missing check path:
   the workflow ends as its section "No criterion changed" lists. A build plan that is
@@ -535,7 +536,7 @@ version exists and the targeted rows of the newest version (Test files, command 
   reply, with the line "Fix first: p<N>: <change>" of each such point of the feedback under
   it: `plan-the-build` then starts its planner, as its section "A person's comment on a
   criterion" lists, and `write-acceptance-checks` does nothing for the line. The line is
-  also printed after the lines of the next case.
+  also printed before "Full run:" and after the lines of the next case.
 - "Changes since acceptance-lock version <N>: <a> changed, <b> added, <c> removed." The
   lines before it list the ids as "Changed: ac-2, ac-4.", "Added: ac-5.", "Removed: ac-3.",
   "Causes of the run: ac-1.", "Checks to write: ac-1, ac-2, ac-5.", "Checks to drop: ac-3."

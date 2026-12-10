@@ -186,7 +186,8 @@ changes the words, and the run records the change.
   `feedback.json`, and tell it to change only the deliverables that list those criteria, as
   in change mode. It changes the words of each criterion on the line as the person asks, and
   lists each change under "Changed:". "A criterion that the planner rewords" then records
-  the change and pushes the criteria.
+  the change and pushes the criteria. After the line "Full run:", the planner plans every
+  criterion, and changes the words of those on the line.
 - When the planner changed no criterion and reports no "Blocked:" line, the criterion
   already says what the person asks: go on to step 5. `changes` prints the line no more once
   the questions have the record of the change, a member changed the criterion after the
