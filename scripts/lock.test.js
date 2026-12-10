@@ -3408,8 +3408,10 @@ test('lock pushes the next lock of the approval after a cancelled run\'s lock', 
 function library() {
   const core = path.join(MODULES, 'core/skills/running-a-workflow/lib');
   const skill = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
+  const { changeKindsOf, changeSecond } = require(path.join(core, 'registry.cjs')).LIBRARY;
   const lib = { ...['base', 'context', 'markdown', 'plugin', 'run-id']
-    .reduce((all, name) => ({ ...all, ...require(path.join(core, `${name}.cjs`)) }), {}) };
+    .reduce((all, name) => ({ ...all, ...require(path.join(core, `${name}.cjs`)) }), {}),
+  changeKindsOf, changeSecond };
   Object.assign(lib, require(path.join(skill, 'lib/documents.cjs'))(lib));
   const spec = require(path.join(skill, 'types/spec.cjs'))(lib);
   Object.assign(lib, { criteria: spec.criteria, criterionMap: spec.criterionMap });
@@ -4042,6 +4044,70 @@ test('a version that a record links opens a lock, and a run version with no link
   // With no record, the approved version stays version 1, and no lock opens for version 2.
   refused(make(false), docFor(2, REWORDED), 'the run stored version 2 after the approved ' +
     'version 1.');
+});
+
+test('the version that restores the approved words after an undo opens a lock', () => {
+  // Run r recorded its change of ac-4 in questions version 1, wrote criteria version 2 with
+  // it, and locked it. A member then picked the undo, and a run stored version 3, linked to
+  // that answer, which Qory Apiary serves as the approved version. edit is the change of
+  // version 3 from the words of version 1, and answer replaces members of the answer.
+  const run = { writer: { kind: 'run', run_id: 'run_r' } };
+  const at3 = '2026-11-15T14:00:00Z';
+  const what = 'AC-4 now says "within one day", not "that lists the new hours".';
+  const why = 'The reply goes out once a day.';
+  const record = { id: 'q1', question: 'What changed for AC-4, "Each customer"?',
+    about: { type: 'acceptance-criteria', name: 'main', item: 'ac-4' },
+    options: [{ title: what, explanation: why },
+      { title: 'Undo this change', explanation: 'Sends this back to be redone.' }],
+    state: 'decided', asked: { run: 4, at: LOCKED },
+    decision: { option: what, reason: why, changed: 'criterion', run: 4, at: LOCKED } };
+  const make = (edit = null, answer = {}, served = 3) => () => {
+    const root = stored(artifacts(), 1, docFor(1), { at: LOCKED });
+    criteriaVersion(root, 2, { at: LATER, ...run }, REWORDED);
+    stored(root, 2, docFor(2, REWORDED), { at: LATEST });
+    listed(root, 'questions', 1, run);
+    writeJson(path.join(root, 'questions', 'main', 'v1', 'questions.json'),
+      { questions: [record] });
+    questionsVersion(root, 2, [{ ...record, state: 'answered', answer: {
+      option: 'Undo this change', by: { name: 'Sam Example' }, at: AFTER_ALL, ...answer } }]);
+    criteriaVersion(root, 3, { at: at3, decision: 'an_1', decision_at: AFTER_ALL }, edit);
+    indexed(root, (index) => {
+      index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version =
+        `av_acceptance-criteria${served}`;
+    });
+    return root;
+  };
+  answerPasses(make(), docFor(3));
+  // The question rule binds the link where index.json still has version 2 as the approved
+  // one: the undo counts for ac-4 with the words of version 1.
+  const target = (root) => LIB.criteriaTarget(contextOf(root), 'the lock');
+  assert.equal(target(make(null, {}, 2)()), 3);
+  answerPasses(make(null, {}, 2), docFor(3));
+  // Other words in version 3 are no undo: a store that has version 1 refuses the link. A
+  // push store lacks version 1, and there the link to the answer counts.
+  const other = (doc) => {
+    doc.criteria.find((one) => one.id === 'ac-4').text = 'Each customer gets a new reply.';
+  };
+  const unbound = '  Version 3 changes ac-4, and no answer after acceptance-lock version 2 ' +
+    'changes, withdraws or keeps ac-4.';
+  assert.equal(target(make(other, {}, 2)()), 2);
+  const [checked, pushed] = both(make(other, {}, 2), docFor(3, other));
+  assert.equal(checked.status, 1, checked.out);
+  assert.ok(checked.lines.includes(unbound), checked.out);
+  assert.equal(pushed.status, 0, pushed.out);
+  // A pick of the first option, and a pick that is not later than the lock, bind nothing.
+  for (const answer of [{ option: what }, { at: LATEST }]) {
+    assert.equal(target(make(null, answer, 2)()), 2);
+    for (const result of both(make(null, answer, 2), docFor(3))) {
+      assert.equal(result.status, 1, result.out);
+      assert.ok(result.lines.includes(unbound), result.out);
+    }
+  }
+  // A removal of the criterion is no undo.
+  const removal = (doc) => {
+    doc.criteria.find((one) => one.id === 'ac-4').removed = { reason: 'Undone.' };
+  };
+  assert.equal(target(make(removal, {}, 2)()), 2);
 });
 
 test('a version that a note of any free-text kind links opens a lock after the newest lock', () => {

@@ -15,6 +15,8 @@ const { SCHEMAS } = require('./template.cjs');
 const dueQuestions = require('./due-questions.cjs');
 
 const { NEWER_OPTIONS } = dueQuestions;
+// The kinds of a record of a change of this module, for a check with no registry.
+const OWN_KINDS = require('../change-kinds.json');
 
 module.exports = (lib) => {
   const {
@@ -494,6 +496,8 @@ module.exports = (lib) => {
   // A question with no item and a pick of NEWER_OPTIONS counts for version, { entry, hashes }:
   // entry is the entry of index.json of the version, or null for the draft of a push, and
   // hashes its criterionHashes (newerCovers). With no version, it counts for none.
+  // A record of a change that a member answered with its second option, the undo, counts for
+  // its item in version only when version puts the approved words back (undoCovers).
   // It reads the stored version, never a draft at the top of the artifact folder, which an
   // agent can write. The time of an answer can be trusted: the questions store of Qory Apiary
   // does not accept a run's write of an `answer` or its `answer.at` (a new question arrives open
@@ -515,7 +519,104 @@ module.exports = (lib) => {
       NEWER_OPTIONS.includes(one.answer.option)).map((one) => newerCovers(context, one, version));
     const ids = new Set(given.filter((one) => typeof one.about.item === 'string' && picks(one))
       .map((one) => one.about.item));
-    return { has: (id) => ids.has(id) || covers.some((cover) => cover(id)) };
+    const undos = version === null ? [] : given.filter((one) => undoes(context, one))
+      .map((one) => undoCovers(context, one, version));
+    return { has: (id) => ids.has(id) || covers.some((cover) => cover(id)) ||
+      undos.some((cover) => cover(id)) };
+  }
+
+  // undoes reports whether question is a record of a change of a criterion, of a kind with
+  // opens in the data of the registry (change-kinds.json), that a member answered with its
+  // second option, the undo. A withdrawn record is no such answer.
+  function undoes(context, question) {
+    if (!isObject(question) || question.state !== 'answered' || !isObject(question.answer) ||
+      !isObject(question.decision) || !isObject(question.about) ||
+      question.about.type !== 'acceptance-criteria' ||
+      (question.about.name || 'main') !== 'main' ||
+      typeof question.about.item !== 'string') return false;
+    const kind = lib.changeKindsOf(context.plugin, OWN_KINDS).find((one) =>
+      one.opens === true && one.kind === question.decision.changed);
+    return Boolean(kind) && question.answer.option === lib.changeSecond(kind).title;
+  }
+
+  // recordRun returns the `writer.run_id` of the run that decided record, a record of a
+  // change: the writer of the lowest version of the questions that has the record with its
+  // `decision.run`. Qory Apiary stores a new decided question only from the run whose number
+  // is its `decision.run` (Apiary.Explore.Questions.check_run/3), and index.json has no
+  // number of a run. It returns null when no version has the record or its writer is no run,
+  // and undefined when the store lacks a version below the first that has it, as a push
+  // store does.
+  function recordRun(context, record) {
+    const versions = versionsOf(context.index, 'questions')
+      .filter((one) => one.withdrawn !== true).sort((a, b) => a.number - b.number);
+    for (const one of versions) {
+      const file = storedFile(context, 'questions', one.number, 'questions.json');
+      if (file === null) return undefined;
+      let list;
+      try {
+        list = JSON.parse(fs.readFileSync(file, 'utf8')).questions;
+      } catch {
+        return undefined;
+      }
+      if (Array.isArray(list) && list.some((each) => isObject(each) && each.id === record.id &&
+        isObject(each.decision) && each.decision.run === record.decision.run)) {
+        return isObject(one.writer) && typeof one.writer.run_id === 'string'
+          ? one.writer.run_id : null;
+      }
+    }
+    return null;
+  }
+
+  // undoBase returns { number, own } for record, a record that undoes reports: own are the
+  // numbers of the criteria versions that count and that the run of the record wrote, which
+  // Qory Apiary links to the record (Apiary.Explore.Questions.linked/1), and number that of
+  // the newest version that counts below them, which has the words that a member approved.
+  // It returns null when the run wrote no criteria version, or none is below them: the run
+  // then met the criterion another way, and the undo changes no criteria. It returns
+  // undefined when recordRun cannot tell the run.
+  function undoBase(context, record) {
+    const run = recordRun(context, record);
+    if (!run) return run;
+    const versions = countedOf(context, 'acceptance-criteria');
+    const own = versions.filter((one) => !byPerson(one) && isObject(one.writer) &&
+      one.writer.run_id === run).map((one) => one.number);
+    const below = versions.map((one) => one.number).filter((number) => number < Math.min(...own));
+    return own.length && below.length ? { number: Math.max(...below), own } : null;
+  }
+
+  // undoCovers returns a function of an id: whether record, which undoes reports, counts
+  // for that criterion of version, { entry, hashes }. It counts for the criterion of the
+  // record alone, and only while the version has it live, with the hash that it has in the
+  // version of undoBase: the approved words, and no other change. A removal is no undo.
+  // shortcut: a store that cannot tell that version, or lacks its criteria and a lock that
+  // records them, such as a push store, cannot compare the words. There the record counts
+  // for a stored version only when the version links the answer, as newerCovers reads the
+  // link, and for the draft of a push only while the approved version is one that a record
+  // links: a run wrote it, later than the record, with no approval and no `decision`. The
+  // session compares the words before the push (`feedback amended`, and the check of the
+  // criteria in a run, whose store has each version); replace it when a push store has the
+  // version before a record's.
+  function undoCovers(context, record, version) {
+    const { entry, hashes } = version;
+    const id = record.about.item;
+    const none = () => false;
+    const own = (one) => one === id;
+    if (!Object.hasOwn(hashes, id)) return none;
+    const base = undoBase(context, record);
+    if (base === null) return none;
+    const compared = base ? hashesOf(context, base.number) : null;
+    if (compared !== null) return compared[id] === hashes[id] ? own : none;
+    if (entry !== null) {
+      return typeof entry.decision === 'string' && ANSWER.test(entry.decision) &&
+        secondOf(entry.decision_at) === secondOf(record.answer.at) ? own : none;
+    }
+    const number = approvedNumber(context, 'acceptance-criteria');
+    const approvedEntry = versionsOf(context.index, 'acceptance-criteria')
+      .find((one) => one.number === number);
+    const approvals = approvedEntry && Array.isArray(approvedEntry.approvals)
+      ? approvedEntry.approvals : [];
+    return approvedEntry && !byPerson(approvedEntry) && !linked(approvedEntry) &&
+      !approvals.length && timeOf(approvedEntry.at) >= timeOf(record.decision.at) ? own : none;
   }
 
   // picks returns whether the answer of question changes, withdraws or keeps the criterion of
@@ -842,12 +943,15 @@ module.exports = (lib) => {
   // the store, or null when the store has no such file, no pull returned it (context.pulled),
   // or the entry of the version in index.json does not list the file.
   function criteriaFile(context, number) {
-    if (context.has && (!context.has('acceptance-criteria', 'main', number) ||
-      !context.listed('acceptance-criteria', 'main', number, 'acceptance-criteria.json'))) {
-      return null;
-    }
-    const file = path.join(context.store, 'acceptance-criteria', 'main', `v${number}`,
-      'acceptance-criteria.json');
+    return storedFile(context, 'acceptance-criteria', number, 'acceptance-criteria.json');
+  }
+
+  // storedFile returns the path of the file name of version number of the main artifact of
+  // type in the store, or null, as criteriaFile reads it.
+  function storedFile(context, type, number, name) {
+    if (context.has && (!context.has(type, 'main', number) ||
+      !context.listed(type, 'main', number, name))) return null;
+    const file = path.join(context.store, type, 'main', `v${number}`, name);
     return fs.existsSync(file) ? file : null;
   }
 
@@ -1295,7 +1399,7 @@ module.exports = (lib) => {
     newestNamed, scenarioFile, sectionTitles,
     inOrder, sectionTable, commitLine, verifiedCommit, approvedNumber, approved, num, byPerson,
     versionsOf, countedOf, timeOf, linked, criterionHash, criterionHashes, CRITERIA_HASHES,
-    hashOf, changedIds, criteriaAnswered: answered, NEWER_OPTIONS, liveLocks,
+    hashOf, changedIds, criteriaAnswered: answered, undoes, undoBase, NEWER_OPTIONS, liveLocks,
     pullAgain, criteriaTarget, criteriaReads, criteriaFile, acceptedNumber,
     newestCriteria, askAbove, noCriteria, linkProblem, lockDoc,
     pullCriteria, criterionList, criterionWords, wrongWords, wrongQuotes, liveIn, criteriaDiff,

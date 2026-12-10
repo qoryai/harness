@@ -26,7 +26,13 @@
 // of change-kinds.json (lib/change-records.cjs of core), opens the criterion of its about,
 // when the run decided it after the newest approval, and it is not withdrawn nor answered
 // with its second option: the version that the record links counts as ticked (1220, the
-// criteria half). Such a record opens a change of the words of its criterion,
+// criteria half). A record that a member answered with its second option, the undo, opens
+// its criterion as an answer does, for any workflow, when the answer is later than the newest
+// approval, and only to the words of the version before the versions of the record's run:
+// the approved words come back, and a removal or other words stay closed (undoCovers of
+// lib/build.cjs, with what a push store cannot compare). Once Qory Apiary serves the
+// restoring version as approved, the answer is older than it and opens nothing more.
+// A record that is not undone opens a change of the words of its criterion,
 // never its removal: only a member withdraws a criterion. It opens no criterion whose check,
 // before or after the change, is a demo: the demo scenarios follow a criterion only through a
 // member's feedback (ripples of lib/amended.cjs), so a run would leave a scenario that shows

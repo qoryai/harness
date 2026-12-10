@@ -7433,6 +7433,115 @@ test('a version that a record links is the approved one, and later records count
   fails(pushCriteria(root, again(), BY_PLAN), UNTICKED('ac-4'));
 });
 
+// undoRoot returns a folder in which a person approved criteria version 1, run 3 recorded its
+// change of ac-4 in questions version 1 and wrote criteria version 2 with it, which Qory
+// Apiary serves as approved, and a member picked the second option of the record in questions
+// version 2. changed is the kind of the record, answer replaces members of its answer, and
+// more those of the question of version 2.
+const RUN_3 = { writer: { kind: 'run', run_id: 'run_3r5t1' } };
+function undoRoot({ changed = 'criterion', answer = {}, more = {} } = {}) {
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  const record = RECORD('2026-10-18T12:00:00Z', changed);
+  version(root, 'questions', 'main', 1, 'questions.json', record);
+  listed(root, 'questions', 1, 'av_q1', { at: '2026-10-18T12:00:10Z', ...RUN_3 });
+  version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json',
+    reworded(['ac-4']));
+  listed(root, 'acceptance-criteria', 2, 'av_ac2', { at: '2026-10-18T12:30:00Z', ...RUN_3 });
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac2';
+  });
+  version(root, 'questions', 'main', 2, 'questions.json', { questions: [{
+    ...record.questions[0], state: 'answered', answer: { option: 'Undo this change',
+      by: { name: 'Sam Example' }, at: '2026-10-18T13:00:00Z', ...answer }, ...more }] });
+  listed(root, 'questions', 2, 'av_q2', { at: '2026-10-18T13:00:00Z',
+    writer: { kind: 'person', name: 'Sam Example' } });
+  return root;
+}
+
+// BY_TRIAGE is a push of triage-review in a stage that locks the criteria, and IN_TRIAGE what
+// `work-item show` prints for its check in a run.
+const BY_TRIAGE = { notes: [], stage: LOCKED_STAGE, workflow: 'triage-review' };
+const IN_TRIAGE = { stage: LOCKED_STAGE, notes: [] };
+// otherWords returns the testdata criteria with other words for ac-4 than version 1 or 2 has.
+const otherWords = () => criteriaDoc((list) => {
+  criterionOf(list, 'ac-4').text = 'Each customer receives a corrected reply within one day.';
+});
+
+test('the undo of a recorded change opens its criterion, and only to the approved words', () => {
+  const root = undoRoot();
+  // The push and the check of the approved words pass, for the workflow that sorts the pick.
+  accepted(pushCriteria(root, criteriaDoc(), BY_TRIAGE));
+  accepted(checkCriteria(root, criteriaDoc(), IN_TRIAGE, 'triage-review'));
+  // The pick opens the criterion of its record alone.
+  const also = criteriaDoc((list) => {
+    criterionOf(list, 'ac-3').text = 'The reply states that support is closed on 1 January.';
+  });
+  fails(pushCriteria(root, also, BY_TRIAGE), UNTICKED('ac-3'));
+  fails(checkCriteria(root, also, IN_TRIAGE, 'triage-review'), UNTICKED('ac-3'));
+  // Other words are no undo: the check in a run, whose store has version 1, refuses them.
+  fails(checkCriteria(root, otherWords(), IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+  // A push store has the newest criteria only, so the push cannot compare the words.
+  accepted(pushCriteria(root, otherWords(), BY_TRIAGE));
+  // A removal is no undo, in a push or a check.
+  const removed = criteriaDoc((list) => {
+    criterionOf(list, 'ac-4').removed = { reason: 'Undone.' };
+  });
+  fails(pushCriteria(root, removed, BY_TRIAGE), UNTICKED('ac-4'));
+  fails(checkCriteria(root, removed, IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+});
+
+test('a kept change, a withdrawn record, another kind and an old pick open nothing', () => {
+  const closed = (root) => {
+    fails(pushCriteria(root, criteriaDoc(), BY_TRIAGE), UNTICKED('ac-4'));
+    fails(checkCriteria(root, criteriaDoc(), IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+  };
+  // The first option keeps the change. For plan-the-build the record itself would open the
+  // criterion, so the push is one of triage-review.
+  closed(undoRoot({ answer: { option: RECORD_WHAT } }));
+  closed(undoRoot({ more: { state: 'withdrawn' } }));
+  // A record of a kind with no opens in the data changes no criteria.
+  closed(undoRoot({ changed: 'check' }));
+  // A pick that is older than the version that the record links.
+  closed(undoRoot({ answer: { at: '2026-10-18T12:20:00Z' } }));
+  // A pick that is older than a later approval of that version.
+  const approved = undoRoot();
+  indexed(approved, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').versions
+      .find((one) => one.number === 2).approvals = [{ by: { name: 'Sam Example' },
+      stage_id: 'st_p9w5cvh311', at: '2026-10-18T14:00:00Z' }];
+  });
+  closed(approved);
+  // The run of the record wrote no criteria version: it met the criterion in code.
+  const inCode = undoRoot();
+  indexed(inCode, (index) => {
+    const entry = index.artifacts.find((one) => one.type === 'acceptance-criteria');
+    entry.versions = entry.versions.filter((one) => one.number === 1);
+    entry.approved_version = 'av_ac1';
+    entry.newest_version = 1;
+  });
+  fs.rmSync(path.join(inCode, 'acceptance-criteria', 'main', 'v2'), { recursive: true });
+  fails(pushCriteria(inCode, reworded(['ac-4']), BY_TRIAGE), UNTICKED('ac-4'));
+  fails(checkCriteria(inCode, reworded(['ac-4']), IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+});
+
+test('after the restoring version, the same pick opens no second change', () => {
+  const root = undoRoot();
+  // The run of triage-review stored version 3 with the approved words, linked to the answer:
+  // Qory Apiary serves it as the approved version.
+  version(root, 'acceptance-criteria', 'main', 3, 'acceptance-criteria.json', criteriaDoc());
+  listed(root, 'acceptance-criteria', 3, 'av_ac3', { at: '2026-10-18T13:30:00Z',
+    decision: 'an_1', decision_at: '2026-10-18T13:00:00Z' });
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac3';
+  });
+  for (const doc of [reworded(['ac-4']), otherWords()]) {
+    fails(pushCriteria(root, doc, BY_TRIAGE), UNTICKED('ac-4'));
+    fails(checkCriteria(root, doc, IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+    fails(pushCriteria(root, doc, BY_PLAN), UNTICKED('ac-4'));
+  }
+});
+
 test('an answer on newer criteria lets a push keep or use them in a locked stage', () => {
   const root = fixture();
   indexed(root, (index) => {
