@@ -2255,6 +2255,20 @@ test('a helper is no locked file: lock --verify and run locked pass a changed on
     "'use strict';\nmodule.exports = { orders: () => [] };\n");
   const verify = call('lock', '--verify');
   assert.equal(verify.status, 0, verify.out);
+  const ran = call('run', 'locked', '--inputs', w.inputs);
+  assert.match(ran.lines.at(-1), /^Ran 2 locked checks of acceptance-lock version 1 on /,
+    ran.out);
+  // A changed check is a changed locked file: run locked runs no check then, and the skill
+  // ends the run as Failures lists.
+  writeFile(w, 'tests/lines.check.cjs', `${CHECK_1}// changed\n`);
+  const changed = call('lock', '--verify');
+  assert.equal(changed.status, 1, changed.out);
+  assert.equal(changed.lines[0], 'Restore "tests/lines.check.cjs".');
+  const none = call('run', 'locked', '--inputs', w.inputs);
+  assert.equal(none.status, 1, none.out);
+  assert.match(none.lines.at(-1), /^Ran no locked check on [0-9a-f]+/);
+  assert.match(oneLine(section(WORKFLOW, 'The run on the start commit')),
+    /When the last line starts with "Ran no locked check", no check ran/);
 });
 
 test('the writer gives each check a path that matches the Test files of a targeted row', () => {

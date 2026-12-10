@@ -18,7 +18,7 @@ with the mark of the check. So a process left running by accident does not chang
 during a later check (`skills/running-a-software-workflow/lib/supervise.cjs:1-15`).
 
 Before the lock, `check-reviewer` of `write-acceptance-checks` reviews the checks and
-their commands, as `skills/checking-acceptance-checks/SKILL.md:65-112` lists. It reads
+their commands, as `skills/checking-acceptance-checks/SKILL.md:65-118` lists. It reads
 files and no run, so no check here looks at what code under test does to a locked file
 during a check.
 

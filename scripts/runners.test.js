@@ -6486,8 +6486,8 @@ test('run locked --second-run: a file committed in a check folder of another cas
   assert.deepEqual(copies(), []);
 });
 
-test('run locked --second-run: a file committed in a check folder of another Unicode form is put ' +
-  'back', { skip: foldsNames('n_\u00e9', 'n_e\u0301') ? false : NO_FOLD }, () => {
+test('run locked --second-run: a file committed below a check folder in another Unicode form ' +
+  'stops the second run', { skip: foldsNames('n_\u00e9', 'n_e\u0301') ? false : NO_FOLD }, () => {
   // Catches: a first run that counts as clean with a file whose committed folder name has
   // the decomposed form of the name on disk. git lists such a file as untracked, so the
   // first run is not clean, in a further repository too, and the second run stops. The

@@ -981,7 +981,7 @@ module.exports = (lib) => {
     const top = fs.realpathSync(io.cwd);
     const files = lockedFiles(doc, io.env || {}, 'lock', io) || [];
     const found = [];
-    for (const file of files.slice(0, doc.checks.length)) {
+    for (const file of files) {
       if (file.problem || !ids.has(file.entry.criterion)) continue;
       const draft = data.checks.find((check) => isObject(check) &&
         check.criterion === file.entry.criterion && check.path === file.entry.path &&

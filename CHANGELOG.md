@@ -696,8 +696,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   with no locked file. The lock schema requires `step_manifest` after the other members, so
   a bad `commit` of a draft is its first finding.
 - The push check of `acceptance-lock` takes `--clone <folder>`, a read-only clone of the
-  pushed commit, and fails a lock whose check file or support file differs from its
-  SHA-256 there, or is missing there. It reads the files without following a link and runs
+  pushed commit, and fails a lock whose check file differs from its SHA-256 there, or is
+  missing there. It reads the files without following a link and runs
   nothing from the clone. A file with `repository` is read in the clone of that further
   repository, at `.qory/repositories/<path>`. Without `--clone` it compares no file.
 - A role note can name the roles `planner` and `check-writer`. `plan-the-build` gives such a
@@ -887,8 +887,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   criteria, the run is full, as before.
 - The tool guard lifts a locked check file for the acceptance check writer when the lock that
   counts lists it, and every check at that file is a check of a criterion that the newer target
-  criteria version changed or no longer has. A support file, a file with a check of an unchanged
-  criterion, every other agent and the main session stay denied, and so does every file when the
+  criteria version changed or no longer has. A file with a check of an unchanged criterion,
+  every other agent and the main session stay denied, and so does every file when the
   target cannot be read. `lock.writable` of the type `acceptance-lock` decides this from the
   lock and the criteria, and the guard reads no `changes.json`; it keeps every file locked when
   the type has no `lock.writable` or the function throws. In a run, the lift pulls, each by
@@ -912,8 +912,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Each check of an acceptance lock has `criterion_sha256`, the SHA-256 of the text and the
   check of its criterion in the criteria version that the lock locks. `lock` fills it, and
   the push check recomputes it. A new lock keeps `sha256`, `path`, `command` and
-  `failed_with` of the check of each criterion with the same `criterion_sha256`, and a
-  support file that changes gets a new path.
+  `failed_with` of the check of each criterion with the same `criterion_sha256`.
 - A criteria version that a person's note links, with a `decision` and a `decision_at`,
   opens a new acceptance lock when `decision_at` is later than the newest lock. The
   prefixes `gd_`, `es_` and `rc_` are free text, `an_` is the answer to a question, and any
@@ -943,7 +942,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   linked to an answer, so a push needs no older criteria text. The schema stays at
   version 1, and a lock made before the member counts every criterion as changed.
 - A new acceptance lock keeps the checks of each criterion that did not change, as a whole
-  list, and keeps every support file of the newest lock at its path and hash. When the
+  list. When the
   push store lacks the newest lock, the check fails closed.
 - The workflow `triage-review`, which sorts the feedback that a person gave on a change into
   points: a fix, a change of a criterion, or a question. With it come the skills
@@ -1664,10 +1663,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   demo script, it runs the checks with no app check. A locked check that does not fail with
   a failed test in two runs ends the run with one question per check, about the criterion,
   with the check, the criterion and what both runs printed. `check-reviewer` reports, with
-  the mark `break`, which here means that the run must not push the lock, a command or a
-  check that runs or imports a file whose only use is the tests and that the lock lists
-  neither as a check nor under `support[]`, a changed test setup, a skip, xfail or only
-  mark, and each changed path that the writer's "Files:" lacks. `scope` and `freeze` take
+  the mark `break`, which here means that the run must not push the lock, a changed test
+  setup, a skip, xfail or only mark, and each changed path that the writer's "Files:"
+  lacks. `scope` and `freeze` take
   the step `checks`, with only the check scope of each deliverable with a check path: its
   Check path, and each folder of its Files that is the first folder of the Check path or
   lies below it (`src/` and `src/test/resources/` for `src/test/java/x/FooTest.java`),
@@ -1688,7 +1686,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   checks and the app, in the same report form as before. Each Criteria cell of the plan is
   `AC-<N>, "<the criterion's first sentence>"`. Each Check path of a test file is also in
   the Files of its row, so the push step of qory, which runs `checks.cjs scope --plan`
-  before the first push, lets the locked checks and their support files in. A plan with a
+  before the first push, lets the locked checks in. A plan with a
   `serve` row has the line `App address: <url>` in its Summary. A plan of more than 7 deliverables is not pushed: the run asks one question about the
   criteria of the first 7 changes and of the others, with an option to build the first 7
   and take in the rest as a new work item, and ends with `qory run verdict escalate`. When
@@ -2014,7 +2012,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   each type's push check. A type of the checks script may set its file size limit and mark
   files that the check does not read as text.
 - `checks.cjs lock <file>` and `checks.cjs lock --verify [--version <N>]`, the lock on the
-  acceptance checks. `lock` writes the SHA-256 of each check and support file that the draft
+  acceptance checks. `lock` writes the SHA-256 of each check that the draft
   `acceptance-lock.json` lists into it, checks it, and pushes it. The push check of
   `acceptance-lock` refuses a second lock for the same approval, however the lock is
   pushed. `lock --verify` exits 1 when a listed file is missing, cannot be read, is a link,
@@ -2454,8 +2452,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The acceptance lock holds only the files of the checks. The member `support` is gone: a
   lock lists no helper, fixture, setup file or config of a test tool. Build's test review
-  and the tamper review of Verify read each change to such a file. The entries of this
-  section and of the two beside it that describe support files no longer apply.
+  and the tamper review of Verify read each change to such a file.
   - `lock` refuses a draft that has `support`, with "Remove the member "support" from
     acceptance-lock.json." It no longer asks for a helper that an earlier writer left, and
     no longer refuses a helper that a Files cell names or holds or that is a file of a test
@@ -4012,31 +4009,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The acceptance lock no longer contradicts the build plan. Before, the check writer locked
   every test-only file that a check loads, runner configs included, while the plan let a
   step change the same files, so a work item whose build changes a test file or a test
-  setting could not pass. Now `lock` refuses a support file of the start commit that is a
-  file of a test tool, a runner config, a dependency list or a lockfile by the globs of
-  `test-tool-files.json` of `running-a-software-workflow`, or that a Files cell of the
-  build plan names or holds: a folder cell covers every file in it, existing and new. The
-  planner lists the narrowest folder that a step changes, such as `tests/support/`, not
-  `tests/`, and the plan reviewer reports a wider one. The planner gives the writer's new
-  helpers the narrowest folder that holds no file of the start commit that a check uses, a
-  new folder such as `tests/support/`, never `tests/`, and the reviewer reports no wider
-  cell for it. No file cell lies below that folder other than a Check path, such as
-  `tests/mocks/orders.ts`: the scope check refuses the writer's files in a folder that has
-  one. A helper or a fixture that the writer adds stays locked, also in a folder
-  cell or with the name of a file of a test tool, and so does each other file of the start
-  commit that a check uses and a support file that the newest lock holds. So does a helper
-  that an earlier writer left on the start commit, when the base commit lacks it and the
-  build ledger has no step of Build: a done checks step made the commit that added it, or
-  qory's "Changes left by run N" or the "checks" commit of `freeze checks` added it on the
-  commit where a checks step began or ended, or on such a "checks" commit. A helper of a
-  person's commit stays free. In a
-  folder cell or a check folder, `lock` asks for a writer's helper with "Add <path> to
-  support.", the writer adds it,
-  and the check reviewer reports no `support` entry that a Files cell names or holds, as
-  `lock` judges it. The tamper review
-  of Verify reads the change of each free file, of each
-  changed file in a folder beside a check folder, and of each changed file whose only use
-  is the tests.
+  setting could not pass. Now the lock holds only the files of the checks. The planner lists
+  the narrowest folder that a step changes, such as `tests/support/`, not `tests/`, and the
+  plan reviewer reports a wider one. The planner gives the writer's new helpers the narrowest
+  folder that holds no file of the start commit that a check uses, a new folder such as
+  `tests/support/`, never `tests/`, and the reviewer reports no wider cell for it. No file
+  cell lies below that folder other than a Check path, such as `tests/mocks/orders.ts`: the
+  scope check refuses the writer's files in a folder that has one. The tamper review of
+  Verify reads the change of each changed file in a folder beside a check folder, and of
+  each changed file whose only use is the tests.
 - The end check counts only the verdict of the session that runs it. Every session of a run
   has the run's id, so a `passed` from an earlier session made a later session's
   `points.json` read as left over, and end dropped its points. With `QORY_SESSION` set, end

@@ -1429,6 +1429,17 @@ test('the guard locks no file of a stored lock that the schema of its type refus
 
 // ---- A hard link to a locked file ---------------------------------------------------------------
 
+test('the guard keeps a lifted check locked when its file is also the file of a kept check', () => {
+  // Catches: a write through the lifted path of a changed criterion's check whose file is a
+  // hard link of the check of an unchanged criterion, which changes the locked bytes of both.
+  const one = liftCase();
+  assert.equal(one.call(writeOf(one.a)), null);
+  fs.rmSync(one.b);
+  fs.linkSync(one.a, one.b);
+  firstLine(one.call(writeOf(one.b)), 'Leave the locked file as it is');
+  firstLine(one.call(writeOf(one.a)), 'Leave the locked file as it is');
+});
+
 test('the guard denies a write to a hard link of a locked file, also after the lift ended', () => {
   const one = liftCase();
   const notes = path.join(one.dir, 'notes.txt');

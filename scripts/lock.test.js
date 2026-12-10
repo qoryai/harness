@@ -573,6 +573,11 @@ test('lock writes the step manifest of checks in two repositories, with the base
   stored(upper, 1, written);
   exitsWith(verify(upper, work, [], furtherRun(root, work, { [WEB]: base },
     { server: upper, store: next('store') })), 0);
+  // Beside the lock of the draft, the respelled repository is the same file: the lock keeps
+  // its check, as no changed check of an unchanged criterion, and it needs no review.
+  const kept = lock(server, work, spelled, furtherRun(server, work, { [WEB]: base }), false,
+    false);
+  exitsWith(kept, 0);
   // Outside a run, the start commit of a further repository is unknown.
   const outside = lock(artifacts(), work, draft);
   exitsWith(outside, 3);

@@ -151,10 +151,10 @@ module.exports = (lib) => {
     // A path that a check of another criterion has too is no path to lift:
     // the file has tests of a criterion that did not change.
     const rewrite = new Set(diff.changed.filter((id) => planned.has(id)));
-    const kept = new Set(lock.files.filter((file) => !lock.data.checks.includes(file.entry) ||
-      !rewrite.has(file.entry.criterion)).map(pathOf));
-    const paths = [...new Set(lock.files.filter((file) => lock.data.checks.includes(file.entry) &&
-      rewrite.has(file.entry.criterion)).map(pathOf))].filter((one) => !kept.has(one));
+    const kept = new Set(lock.files.filter((file) => !rewrite.has(file.entry.criterion))
+      .map(pathOf));
+    const paths = [...new Set(lock.files.filter((file) => rewrite.has(file.entry.criterion))
+      .map(pathOf))].filter((one) => !kept.has(one));
     // The command and the format of each check are compared as text with those of the
     // targeted row of its path in the newest build plan; a path of no row or of two rows, or
     // a row with no command, builds none, and no new lock would change it.
