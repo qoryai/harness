@@ -31,9 +31,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     the criteria back as they were. `triage-review` sorts the pick as a change of that
     criterion and pushes the criteria, linked to the answer: the added criterion is removed,
     or the removed criterion is back with its id and its words. A removed criterion comes
-    back only by that undo. `checks.cjs changes` lists a criterion that the newest build
-    plan still quotes after its removal under "Removed:", and one that the plan lacks under
-    "Changed:", so the run plans again. On the Fast track, the undo is a fix. The undo of a
+    back only by that undo. After the undo, `checks.cjs changes` lists a criterion that the
+    newest build plan still quotes after its removal under "Removed:", and one that the plan
+    lacks under "Changed:", so the run plans again. On the Fast track, the undo is a fix. The undo of a
     record that a later run decided for an added criterion, after a failed push of the
     questions, still changes no criteria.
   - A member's change of a criterion after a comment on it ends the point of the comment:

@@ -9,9 +9,10 @@
 // and, when a person's comment asks for other words of a criterion, `feedback`; no other
 // member. lock is the number of the lock, criteria its criteria version and
 // target the version that the run compares it with. changed also has each criterion that the
-// two versions have alike and the newest build plan quotes with other words, or not at all.
-// removed also has each criterion that the target has as removed and the newest build plan
-// quotes. caused lists the
+// two versions have alike and the newest build plan quotes with other words, or, after a
+// member undid its record, not at all. removed also has each criterion that the target has
+// as removed, after a member undid its record, and that the newest build plan quotes.
+// caused lists the
 // criteria planned as Tests that a cause of the run names, as step begin of the step checks
 // records them
 // (lib/rewrites.cjs): an open finding, such as one of Verify, or a run_again point of a request
@@ -250,23 +251,28 @@ module.exports = (lib) => {
     // quotes with other words, counts as changed: the plan was made for words that the
     // criteria no longer have, such as those of a change that a member undid after the
     // plan and before a new lock. It counts until a build plan quotes the words of the
-    // target, so the plan that follows them ends it. So does such a criterion that the
-    // newest build plan does not quote: the plan was made while the criterion was removed,
-    // and a member undid that removal. A criterion that the target has as removed, and that
-    // the newest build plan quotes, counts as removed: the plan was made while the criteria
-    // had it, such as one that a run added and a member undid.
+    // target, so the plan that follows them ends it. For a criterion whose record a member
+    // undid (undoes of lib/build.cjs), the plan also counts when it does not follow the
+    // undo: such a criterion that the newest build plan does not quote counts as changed,
+    // since the plan was made while it was removed, and one that the target has as removed
+    // and the plan quotes counts as removed, since the plan was made while a run had added
+    // it.
     const plan = context.newest('build-plan', 'build-plan.md');
     const quoted = plan ? lib.quotedIds(plan.text) : new Set();
+    const asked = plan ? context.newest('questions', 'questions.json') : null;
+    const undone = new Set((asked ? lib.parseJson(asked.text,
+      `questions version ${asked.number}`, 'questions').questions : [])
+      .filter((one) => lib.undoes(context, one)).map((one) => one.about.item));
     for (const one of plan ? live.filter((each) => diff.unchanged.includes(each.id)) : []) {
       const moved = () => {
         diff.unchanged = diff.unchanged.filter((id) => id !== one.id);
         diff.changed = [...diff.changed.filter((id) => id !== one.id), one.id];
       };
-      if (!quoted.has(one.id)) moved();
+      if (undone.has(one.id) && !quoted.has(one.id)) moved();
       lib.wrongQuotes({ find: moved }, plan.text, new Map([[one.id, one]]), 'the build plan');
     }
-    const gone = criteria(after).filter((one) => one.removed && quoted.has(one.id) &&
-      !diff.removed.includes(one.id)).map((one) => one.id);
+    const gone = criteria(after).filter((one) => one.removed && undone.has(one.id) &&
+      quoted.has(one.id) && !diff.removed.includes(one.id)).map((one) => one.id);
     diff.removed = [...diff.removed, ...new Set(gone)];
     const order = live.map((one) => one.id);
     diff.changed.sort((a, b) => order.indexOf(a) - order.indexOf(b));
