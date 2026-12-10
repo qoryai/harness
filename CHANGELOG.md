@@ -2501,12 +2501,24 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The end of `running-a-workflow` limits the session's last text, the result on the Run
   page: the lines of the case, only facts that the commands and reports show, no internal
   word, and no claim about what people or a later round will do.
-- Release's stage description in `process.yaml` of software-factory no longer says "draft":
-  Build sends the change to each repository for review, and a member reviews it there and
-  merges it.
-- `.github/workflows/check.yml` builds qory, and reads its contracts, at `86a40e85`, in
+- The type `pull-request` of software-factory has no member `draft`, in `process.yaml` and in
+  `schemas/pull-request.schema.json`, and `report-build` writes `{title, text, steps}`. The
+  adapter of the destination decides whether the change opens as a draft. Before, the schema
+  required `"draft": true`, and `report-build` wrote it. A pull request with `draft` now fails
+  the schema, which allows no other member.
+- Release in `process.yaml` of software-factory has `hands_over: true`, and no earlier stage
+  has the key: the change is handed over for people to review from Release on. Before, no
+  stage had the key. qory takes the key from commit `bedd06bc` on.
+- The build report's Summary reads "Commit: <sha>. Review rounds: <N>.": the change goes out as
+  still being worked on until Release. Before, it ended with "Ready for review.".
+- The stage descriptions of Build and Release in `process.yaml` of software-factory are short.
+  Build: "Agents plan, make and review the change. It is sent as work in progress." Release:
+  "The change is handed over for review." Before, both said that the change is sent for review,
+  and Build's described its rounds and the Fast track.
+- `.github/workflows/check.yml` builds qory, and reads its contracts, at `bedd06bc`, in
   place of `d5a9b169`: a qory that writes `outputs.json`, reads `fault.json`, allows the
-  check writer's listing and search forms and takes `audience` on an artifact type.
+  check writer's listing and search forms, takes `audience` on an artifact type, takes
+  `hands_over` on a stage, and stores a `pull-request` with no `draft`.
 - On the fast track, Build sorts a member's feedback before it changes the code, as on the
   standard track. `triage-review` runs on new feedback on both tracks, and on a fast-track
   item the triager sorts each point by the kind of `## Track` of the approved version of the
@@ -3055,7 +3067,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - `process.yaml` has no `submit:`. The stage Build lists `pull-request` as a required
     output. The type has `size_limit: 786432`.
   - `report-build` always writes the outbox file
-    `<outbox>/pull-request/pull-request.json`, as `{title, text, steps, draft}`. With no
+    `<outbox>/pull-request/pull-request.json`, as `{title, text, steps}`. With no
     usable `qory.outbox` in the file of `--inputs`, it writes no file and exits 3 with a fix
     line. An
     output of more than 786432 bytes, the size limit of the type, exits 3 with the fix to
@@ -3065,13 +3077,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     when the variable was set, with at most 262144 bytes. The variable, the folder and that
     limit of the output are gone. The limit of 262144 bytes of `.reports/submission.md`
     stays.
-  - `steps` is a list of `{commit, step}`, oldest first, with no upper limit. `draft` is
-    always `true`: qory sends the pull request after the gate of the stage passes, so the
-    draft opens after the review passes. Before, `report-build` wrote `true` for a stage
-    with no reviewers and `false` for one with reviewers.
-  - `process.yaml` sets `deliver: {send: after_gate}` on the type, and the schema has
-    `"const": true` for `draft`: a `pull-request` with `draft: false` is refused. The
-    schema refers to the primitives `line`, `title`, `text` and `reference` of qory's
+  - `steps` is a list of `{commit, step}`, oldest first, with no upper limit.
+  - `process.yaml` sets `deliver: {send: after_gate}` on the type. The schema refers to
+    the primitives `line`, `title`, `text` and `reference` of qory's
     `primitives.schema.json` by its `$id`, as `$ref`s under `$defs`, in the file and in
     `process.yaml`. Before, it wrote them out. The module has qory's file beside its
     schemas, and `scripts/check.sh` compares it with the file at `QORY_SOURCE`. The checks
