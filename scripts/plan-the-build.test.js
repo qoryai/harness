@@ -1061,7 +1061,11 @@ function withLock(w) {
   const lock = { criteria: { version: 1 }, start_commit: 'a'.repeat(40), commit: 'b'.repeat(40),
     checks: [{ criterion: 'ac-1', path: 'tests/part-1.test.ts',
       command: 'npm test -- tests/part-1.test.ts', format: 'junit', failed_with: 1, sha256: H,
-      criterion_sha256: H }] };
+      criterion_sha256: H }],
+    step_manifest: { steps: [{ id: 'ac-1-1', command: 'npm test -- tests/part-1.test.ts',
+      result_file: 'out/junit.xml', minutes: 5, read_only: [{ path: 'tests/part-1.test.ts' }] }],
+    put_back: { base: [{ commit: 'b'.repeat(40) }], folders: [{ path: 'tests' }], keep: [],
+      steps: ['ac-1-1'] } } };
   version(w.artifacts, 'acceptance-lock', 1, 'acceptance-lock.json', JSON.stringify(lock));
   listVersion(path.join(w.artifacts, 'index.json'), 'acceptance-lock', 1, 'run-0');
 }

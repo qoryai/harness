@@ -2467,9 +2467,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - The step manifest lists only the check files as read-only, and the second run of Verify
     puts back only the folders of the checks. A further repository that has helpers and no
     check is no part of the put-back.
-  - A lock stored with `support` is not read in that form: `lock --verify` refuses it with
-    "Lock the checks again: the step manifest differs from the lock." when its list has a
-    file. Take such a work item in again.
+  - A stored lock that the schema of its type refuses counts as no lock, as one stored with
+    `support` does. `changes` prints "Full run: no acceptance lock counts, so every
+    criterion is new.", so `write-acceptance-checks` writes a first lock, with its check
+    review, and no check is kept from the refused lock. `lock --verify` exits 1 on such a
+    lock with "Lock the checks again: the stored acceptance-lock version <N> counts as no
+    lock.", `run locked` of Verify exits 3 with that line, and `matrix` verifies no
+    criterion by its checks. The tool guard locks no file for it, and a newer lock does not
+    take its approval.
   - An edit of a helper after the check review needs no new review: the report of the
     check review is named by the lock and the check files.
   - The check reviewer no longer has a rule on files outside the lock, and the tamper

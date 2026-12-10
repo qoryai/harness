@@ -347,6 +347,18 @@ function verify(root, work, extra = [], qory = fakeQory(), install = false) {
   return { ...result, calls: qory.calls() };
 }
 
+// UNFIT is what lock --verify prints for a stored lock version 1 that the schema of the type
+// refuses: such a lock counts as no lock, and no verify passes it.
+const UNFIT = ['Lock the checks again: the stored acceptance-lock version 1 counts as no lock.',
+  '  The stored acceptance-lock version 1 does not pass the schema of its type.',
+  'Verified nothing: the stored acceptance-lock counts as no lock.'];
+
+// unfit asserts that result, of lock --verify, refuses the stored lock as UNFIT.
+function unfit(result, why = '') {
+  assert.equal(result.status, 1, `${why}: ${result.out}`);
+  assert.deepEqual(result.lines, UNFIT, why);
+}
+
 function exitsWith(result, status, pattern) {
   assert.equal(result.status, status, result.out + result.err);
   if (pattern) assert.ok(result.lines.some((line) => pattern.test(line)), result.out);
@@ -2231,24 +2243,26 @@ test('lock --verify fails on a step manifest that the lock and its build plan do
     assert.deepEqual(result.lines, [...lines,
       'Verified acceptance-lock version 1: 1 locked file, 1 finding.']);
   };
+  // A lock with no manifest fails the schema of the type, so it counts as no lock, and lock
+  // --verify refuses it.
   const { step_manifest: _, ...bare } = LOCK;
-  fails(bare, ['Lock the checks again: the lock has no step manifest.',
-    '  qory runs the locked checks from the step manifest of the lock.']);
-  // A changed locked file comes before the finding of the manifest.
-  const work = working();
-  writeJson(path.join(work, CHECK_PATH), 'changed\n');
-  const changed = verify(stored(artifacts(), 1, bare), work);
-  assert.equal(changed.status, 1, changed.out);
-  assert.deepEqual(changed.lines.map((line) => line.split(':')[0]), [
-    `Restore "${CHECK_PATH}".`,
-    `  The bytes of "${CHECK_PATH}" differ from acceptance-lock version 1.`,
-    'Lock the checks again', '  qory runs the locked checks from the step manifest of the lock.',
-    'Verified acceptance-lock version 1'].map((line) => line.split(':')[0]));
+  unfit(verify(stored(artifacts(), 1, bare), working()), 'no manifest');
   // A manifest with no put_back has the fix of that rule, once.
   const unput = clone(LOCK);
   delete unput.step_manifest.put_back;
   fails(unput, ['Lock the checks again: the step manifest has no put_back.',
     '  qory runs the second run from put_back, which the lock writes.']);
+  // A changed locked file comes before the finding of the manifest.
+  const work = working();
+  writeJson(path.join(work, CHECK_PATH), 'changed\n');
+  const moved = clone(LOCK);
+  moved.step_manifest.steps[0].command = 'true';
+  const changed = verify(stored(artifacts(), 1, moved), work);
+  assert.equal(changed.status, 1, changed.out);
+  assert.deepEqual(changed.lines.slice(0, 3).map((line) => line.split(':')[0]), [
+    `Restore "${CHECK_PATH}".`,
+    `  The bytes of "${CHECK_PATH}" differ from acceptance-lock version 1.`,
+    'Lock the checks again']);
   const { build_plan: __, ...unplanned } = LOCK;
   fails(unplanned, ['Lock the checks again: the lock records no build plan.',
     '  The step manifest of the lock comes from the Result file and the Files of that plan.']);
@@ -2270,11 +2284,11 @@ test('lock --verify fails on a step manifest that the lock and its build plan do
   timed.step_manifest.steps[0].minutes = 61;
   fails(timed, ['Lock the checks again: the steps of the step manifest have 61 minutes.',
     '  A step runs for 1 to 60 minutes.']);
-  // A manifest that breaks the schema or a rule of qory has that rule's lines.
+  // A manifest that breaks the schema makes the lock count as no lock, and one that breaks a
+  // rule of qory has that rule's lines.
   const zero = clone(LOCK);
   zero.step_manifest.steps[0].minutes = 0;
-  fails(zero, ['Lock the checks again: the step manifest breaks a rule that qory checks.',
-    '  Set /steps/0/minutes of the step manifest to at least 1.', '  It is 0.']);
+  unfit(verify(stored(artifacts(), 1, zero), working()), '0 minutes');
   const resultLocked = clone(LOCK);
   resultLocked.step_manifest.steps[0].result_file = CHECK_PATH;
   fails(resultLocked, ['Lock the checks again: the step manifest breaks a rule that qory ' +
@@ -2318,13 +2332,11 @@ test('lock --verify fails on a further base that is no ancestor of the repositor
   assert.equal(headless.status, 1, headless.out);
   assert.equal(headless.lines[0], 'Restore the history of "example-org/shop" on its HEAD, then ' +
     'verify again.');
-  // A base that is no commit fails the schema, and git never reads it as a name or option.
+  // A base that is no commit fails the schema, so the lock counts as no lock, and git never
+  // reads the base as a name or option.
   for (const base of ['HEAD', '--all']) {
-    const named = verify(stored(artifacts(), 1, withFurther(LOCK, 'example-org/shop',
-      CHECK_PATH, base)), work);
-    assert.equal(named.status, 1, named.out);
-    assert.equal(named.lines[0], 'Lock the checks again: the step manifest breaks a rule ' +
-      'that qory checks.', named.out);
+    unfit(verify(stored(artifacts(), 1, withFurther(LOCK, 'example-org/shop', CHECK_PATH,
+      base)), work), base);
   }
 });
 
@@ -2479,13 +2491,14 @@ test('lock --verify fails on a removed locked file, a link and a folder in its p
   exitsWith(verify(stored(artifacts(), 1, LOCK), folder), 1, /with a regular file/);
 });
 
-test('lock --verify fails on a stored lock with a path outside the working folder', () => {
+test('lock --verify refuses a stored lock with a path outside the working folder', () => {
+  // The schema refuses the repository, so the lock counts as no lock, and no file is read.
   const work = working();
   writeJson(path.join(path.dirname(work), 'outside.ts'), 'x');
   const doc = clone(LOCK);
   doc.checks.push({ ...LOCK.checks[0], repository: 'one/../../../..', path: 'outside.ts',
     sha256: sha('x') });
-  exitsWith(verify(stored(artifacts(), 1, doc), work), 1, /a path inside the working folder/);
+  unfit(verify(stored(artifacts(), 1, doc), work));
 });
 
 test('lock --verify reads the newest lock that no cancelled run wrote', () => {
@@ -3331,7 +3344,8 @@ test('lock pushes the next lock of the approval after a cancelled run\'s lock', 
 function library() {
   const core = path.join(MODULES, 'core/skills/running-a-workflow/lib');
   const skill = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
-  const lib = { ...['base', 'context', 'markdown', 'plugin', 'run-id']
+  const lib = { schema: require(path.join(core, 'schema.cjs')),
+    ...['base', 'context', 'markdown', 'plugin', 'run-id']
     .reduce((all, name) => ({ ...all, ...require(path.join(core, `${name}.cjs`)) }), {}) };
   Object.assign(lib, require(path.join(skill, 'lib/documents.cjs'))(lib));
   const spec = require(path.join(skill, 'types/spec.cjs'))(lib);
@@ -3657,15 +3671,13 @@ test('lock --verify exits 3 when the store has no lock file or a link in its pla
   assert.equal(link.lines[0], line);
 });
 
-test('lock --verify exits 3 when a listed file of the stored lock has no SHA-256', () => {
-  const line = 'Pull acceptance-lock version 1 again: the stored lock lists a file with no SHA-256.';
+test('lock --verify refuses a stored lock whose listed file has no SHA-256', () => {
+  // The schema refuses each of them, so the lock counts as no lock.
   for (const sha256 of [undefined, 'f'.repeat(63), 'F'.repeat(64), `${'a'.repeat(64)}\n`]) {
     const doc = clone(LOCK);
     if (sha256 === undefined) delete doc.checks[0].sha256;
     else doc.checks[0].sha256 = sha256;
-    const result = verify(stored(artifacts(), 1, doc), working());
-    assert.equal(result.status, 3, `${sha256}: ${result.out}`);
-    assert.equal(result.lines[0], line, sha256);
+    unfit(verify(stored(artifacts(), 1, doc), working()), String(sha256));
   }
 });
 
@@ -4719,8 +4731,8 @@ test('changes lists the criteria whose command is not the one the newest build p
   const none = changes(planned(twoRoot(() => {}), PLAN.replace('`npm test --`', 'none')));
   assert.deepEqual(none.lines, ['No criterion changed since acceptance-lock version 1.']);
   assert.deepEqual(none.record.commands, []);
-  // A lock whose checks have the commands of the plan and no format, as a lock before formats,
-  // is locked again too: the format of the row differs.
+  // A lock whose checks have the commands of the plan and no format fails the schema of the
+  // type, so it counts as no lock, and the run writes a first lock.
   const unformatted = (doc) => {
     for (const check of doc.checks) delete check.format;
     return doc;
@@ -4728,8 +4740,8 @@ test('changes lists the criteria whose command is not the one the newest build p
   assert.ok(twoLock(1).checks.every((check) => check.format === 'junit'));
   const format = changes(planned(twoRoot(() => {}, unformatted)));
   exitsWith(format, 0);
-  assert.deepEqual(format.lines, ['Commands to lock again: ac-4, ac-2.',
-    'No criterion changed since acceptance-lock version 1.']);
+  assert.deepEqual(format.lines, ['Full run: no acceptance lock counts, so every criterion ' +
+    'is new.']);
 });
 
 test('changes reads the target that an answer opens before lock 2, and no other', () => {
@@ -4772,28 +4784,52 @@ test('changes with no changed criterion says so and writes mode none', () => {
   assert.equal(summary.record.mode, 'none');
 });
 
-test('a stored lock with a list of support files is refused in Verify, and none locks again',
-  () => {
-  // States what happens to a lock that was stored when a lock had a `support` list: the
-  // harness has no code for it. lock --verify refuses it, changes reports no change, and a
-  // draft with the list gets the line of the schema. Such a work item is taken in again.
-  const earlier = { ...clone(LOCK), support: [{ path: HELPER_PATH, sha256: sha(HELPER_TEXT) }] };
-  earlier.step_manifest.steps[0].read_only.push({ path: HELPER_PATH });
-  earlier.step_manifest.put_back.folders.push({ path: '.' });
-  earlier.step_manifest.put_back.keep = [{ path: 'src/reply.ts' },
-    { path: 'checks/orders.json' }, { path: 'docs' }];
-  const make = () => stored(artifacts(), 1, earlier);
-  const refused = verify(make(), working());
-  exitsWith(refused, 1);
-  assert.equal(refused.lines[0], 'Lock the checks again: the step manifest differs from the ' +
-    'lock.');
-  const none = changes(make());
-  exitsWith(none, 0);
-  assert.deepEqual(none.lines, ['No criterion changed since acceptance-lock version 1.']);
-  const kept = lock(make(), working(), clone(earlier), fakeQory(), false, false);
-  exitsWith(kept, 1);
-  assert.equal(kept.lines[0], 'Remove the member "support" from acceptance-lock.json.');
-  assert.deepEqual(kept.calls, []);
+test('a stored lock that the schema refuses counts as no lock: the next is a first lock', () => {
+  // Catches: a stored lock with a member that the schema of the type does not have, which
+  // lock --verify passes, which changes reads as the lock of the work item, so that no run
+  // locks again, or beside which a copy locks with no review of its checks.
+  const make = () => stored(artifacts(), 1, { ...clone(LOCK), earlier: [] });
+  unfit(verify(make(), working()));
+  const full = changes(make());
+  exitsWith(full, 0);
+  assert.deepEqual(full.lines, ['Full run: no acceptance lock counts, so every criterion is ' +
+    'new.']);
+  assert.equal(full.record.mode, 'full');
+  // The review cannot be skipped: with no report of check-reviewer, lock pushes nothing.
+  const skipped = lock(make(), working(), clone(LOCK), fakeQory(), false, false);
+  exitsWith(skipped, 1);
+  assert.deepEqual(skipped.lines.slice(0, 2), ['Start check-reviewer on acceptance-lock.json, ' +
+    'then lock again.', '  Reviewer check-reviewer wrote no report.']);
+  assert.deepEqual(skipped.calls, []);
+  // With the review, the draft locks as the first lock of the work item.
+  const first = lock(make(), working(), clone(LOCK));
+  exitsWith(first, 0);
+  assert.deepEqual(first.calls, [`artifact push acceptance-lock ${first.file}`]);
+  // The first lock is version 2, and no gate has approved it: it does not count by the
+  // approval of the refused version 1, so Verify sends it to a member, as any first lock.
+  const second = stored(make(), 2, clone(LOCK), { at: LATER, writer: RELOCKER });
+  indexed(second, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-lock').approved_version =
+      'av_acceptance-lock1';
+  });
+  const unapproved = verify(second, working(), ['--version', '2']);
+  exitsWith(unapproved, 3);
+  assert.deepEqual(unapproved.lines.slice(0, 2),
+    [PASS_VERSION, '  Version 1 is the approved one, not 2.']);
+  // In Verify, where qory ran the refused version, lock --verify refuses it as well.
+  const work = working();
+  commitAll(work);
+  const root = make();
+  const { qory } = verifyOf(root, work);
+  unfit(verify(root, work, [], qory), 'the version that qory ran');
+  unfit(verify(root, work, ['--version', '1'], qory), 'the version that the call names');
+  // A stored lock that the schema passes is the lock of the work item, as before: the same
+  // draft is a lock of the locked version, which needs no review, and changes compares with it.
+  const valid = () => stored(artifacts(), 1, LOCK);
+  exitsWith(verify(valid(), working()), 0);
+  exitsWith(lock(valid(), working(), clone(LOCK), fakeQory(), false, false), 0);
+  assert.deepEqual(changes(valid()).lines, ['No criterion changed since acceptance-lock ' +
+    'version 1.']);
 });
 
 test('changes is a full run with no lock, no build plan or no approved criteria', () => {
@@ -4921,9 +4957,8 @@ test('lock: a new check has failed_with on the base, and not_run off it, under t
     ['another workflow, not_run', { base: C2, workflow: { name: 'implement-changes' } },
       notRun(DRAFT, 'ac-4'), NEEDS_RUN],
   ];
-  for (const [what, options, draft, finding] of cases) {
+  const judge = (root, [what, options, draft, finding]) => {
     const work = working();
-    const root = artifacts();
     const result = lock(root, work, draft, branchQory(work, root, options));
     if (finding) {
       exitsWith(result, 1);
@@ -4933,6 +4968,12 @@ test('lock: a new check has failed_with on the base, and not_run off it, under t
       exitsWith(result, 0);
       assert.deepEqual(readJson(result.file).checks[0].not_run, draft.checks[0].not_run, what);
     }
+  };
+  for (const one of cases) judge(artifacts(), one);
+  // A stored lock that the schema of its type refuses counts as no lock: beside it, a check
+  // is new, and the rule is the same.
+  for (const one of cases.slice(2, 4)) {
+    judge(stored(artifacts(), 1, { ...clone(LOCK), earlier: [] }), one);
   }
   // With no inputs.json in the harness home, a new check needs failed_with, as before.
   const plain = lock(artifacts(), working(), notRun(DRAFT, 'ac-4'));

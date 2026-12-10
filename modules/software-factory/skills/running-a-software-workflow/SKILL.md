@@ -507,7 +507,8 @@ last line of its output is one of these three. Of the build plan it reads only t
 version exists and the targeted rows of the newest version (Test files, command and format):
 
 - "Full run: <reason>." There is no lock that counts, no build plan or no approved criteria.
-  Do the workflow whole, as you would without this section.
+  A stored lock that the schema of its type refuses counts as no lock. Do the workflow
+  whole, as you would without this section.
 - "No criterion changed since acceptance-lock version <N>." Run no `step begin`, start no
   agent, push nothing, and read no stop of the build plan, such as a missing check path:
   the workflow ends as its section "No criterion changed" lists. A build plan that is

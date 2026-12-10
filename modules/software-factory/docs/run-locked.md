@@ -38,7 +38,7 @@ In Verify, qory hashes the `read_only` places of each step before and after the 
 binds them read-only in the step container (`qory cmd/steprun.go:186-194`,
 `qory internal/stepclone/stepclone.go:1-7`). The step manifest of the lock lists every
 locked file as a `read_only` place
-(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1335-1344`). A file beside
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1341-1350`). A file beside
 the checks that is not locked has neither a hash nor a read-only bind: a check can change
 it and restore it, and no hash or review shows the change.
 
@@ -60,7 +60,7 @@ session pushes.
 ## Files that the lock leaves free
 
 The lock holds only the file of each check
-(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1180-1181`). It holds no
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1186-1187`). It holds no
 helper, fixture, setup file, config of the test runner, dependency list or lockfile, whether
 the start commit has the file or the check writer adds it. The build may change such a
 file, and no hash shows the change. In the second run, a further repository that has helpers
@@ -80,7 +80,7 @@ and no check is no part of the put-back.
   names or holds. Elsewhere, only Build's review and the tamper review read its change.
 - The second run keeps, as the change has them, each file that a Files cell names and each
   file below a folder cell
-  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1327-1334`). Any other file
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1333-1340`). Any other file
   that the build changes in a check folder is put back as on its base commit. A locked check
   that needs that change gives another result in the second run, which is a finding. A
   folder cell at or above a check folder keeps the whole check folder, so the second run
@@ -102,7 +102,7 @@ files beside the checks put back as on their base commit
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. A lock that records no `build_plan` fails `lock --verify` with "Lock the checks
   again: the lock records no build plan."
-  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1899-1903`).
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1905-1909`).
 
 ## The cache of the lock
 

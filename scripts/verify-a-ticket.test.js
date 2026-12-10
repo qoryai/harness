@@ -147,6 +147,24 @@ test('checking-tampering reads the files outside the lock and each new skip mark
     'of the acceptance lock that `source.json` of `qory.step_results` names cannot be read'));
 });
 
+// wholeLock returns doc, a lock of a test, with the members that the schema of the type asks
+// for and the test leaves out: the format of each check, and a step manifest with a step of
+// each check and a put-back of the folder tests, beside the members that doc has of them.
+function wholeLock(doc) {
+  const checks = doc.checks.map((one) => ({ format: 'junit', ...one }));
+  const seen = {};
+  const steps = checks.map((one) => {
+    seen[one.criterion] = (seen[one.criterion] || 0) + 1;
+    return { id: `${one.criterion}-${seen[one.criterion]}`,
+      ...(one.repository ? { repository: one.repository } : {}), command: one.command,
+      result_file: 'out/junit.xml', minutes: 5, read_only: [] };
+  });
+  const given = doc.step_manifest || {};
+  const putBack = { base: [{ commit: doc.commit }], folders: [{ path: 'tests' }], keep: [],
+    steps: steps.map((one) => one.id), ...given.put_back };
+  return { ...doc, checks, step_manifest: { steps, ...given, put_back: putBack } };
+}
+
 // PUT_BACK is a `<step_results>/second/put-back.json` in the shape that the tamper review
 // reads: the run's repository, with one file of each kind, and one further repository.
 const PUT_BACK = { repositories: [
@@ -554,9 +572,9 @@ function work({ records = [], ledger = null, evidence = {}, plugin = layout(), f
   const index = JSON.parse(fs.readFileSync(path.join(store, 'index.json'), 'utf8'));
   index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac1';
   // The lock, which matrix pulls to compute the base of the second run again.
-  const lockText = JSON.stringify({ criteria: { version: 1 }, start_commit: commit, commit,
-    checks: [{ criterion: 'ac-4', path: 'tests/ac-4.test.js', sha256: LOCKED_SHA,
-      command: 'node t.js', failed_with: 1 }], ...lock });
+  const lockText = JSON.stringify(wholeLock({ criteria: { version: 1 }, start_commit: commit,
+    commit, checks: [{ criterion: 'ac-4', path: 'tests/ac-4.test.js', sha256: LOCKED_SHA,
+      command: 'node t.js', failed_with: 1 }], ...lock }));
   write(path.join(store, 'acceptance-lock', 'main', 'v1', 'acceptance-lock.json'), lockText);
   index.artifacts.push({ type: 'acceptance-lock', name: 'main', stage_id: 'st_6ns22c4pav',
     approved_version: 'av_lock1', newest_version: 1, changed_after_approval: false,
@@ -726,6 +744,18 @@ test('matrix: the run ID is qory.run_id of the home, never QORY_RUN_ID', () => {
     assert.equal(counted.status, 0, counted.out + counted.err);
     assert.equal(stateOf4(other), null, JSON.stringify(env));
   }
+});
+
+test('matrix: a stored lock that the schema of its type refuses counts as no lock', () => {
+  // Catches: a matrix that counts the green record of a lock with a member that the schema
+  // does not have, which no check review read in that form.
+  const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    lock: { earlier: [] } });
+  const result = matrix(wk);
+  assert.equal(result.status, 0, result.out + result.err);
+  assert.deepEqual(verification(wk).not_verified.map((one) => [one.criterion, one.reason]),
+    [['ac-4', 'No record of run locked can be checked against the step results of the run: ' +
+      'The stored acceptance-lock version 1 does not pass the schema of its type.']]);
 });
 
 test('matrix: a failed locked check or a failed demo is not met, and the draft passes check', () => {
@@ -1307,10 +1337,11 @@ function answerServed(store) {
     .map((one) => [one.id, crypto.createHash('sha256')
       .update(JSON.stringify([one.text, one.check])).digest('hex')]));
   write(dir('acceptance-criteria', 'main', 'v2', 'acceptance-criteria.json'), second);
-  write(dir('acceptance-lock', 'main', 'v1', 'acceptance-lock.json'),
-    { criteria: { version: 1, sha256: hashes(first) }, checks: [] });
-  write(dir('acceptance-lock', 'main', 'v2', 'acceptance-lock.json'),
-    { criteria: { version: 2, sha256: hashes(second) }, checks: [] });
+  const lockOf = (version, doc) => wholeLock({ criteria: { version, sha256: hashes(doc) },
+    start_commit: 'a'.repeat(40), commit: 'a'.repeat(40), checks: [{ criterion: 'ac-4',
+      path: 'tests/ac-4.test.js', sha256: LOCKED_SHA, command: 'node t.js', failed_with: 1 }] });
+  write(dir('acceptance-lock', 'main', 'v1', 'acceptance-lock.json'), lockOf(1, first));
+  write(dir('acceptance-lock', 'main', 'v2', 'acceptance-lock.json'), lockOf(2, second));
   write(dir('questions', 'main', 'v1', 'questions.json'), { questions: [{ id: 'q-1',
     question: 'Which change?', about: { type: 'acceptance-criteria', name: 'main',
       item: 'ac-4' }, state: 'answered',

@@ -460,8 +460,24 @@ module.exports = (lib) => {
   // check reads them: those that no cancelled run wrote and that are no withdrawal, also while
   // acceptance-lock is withdrawn, because a lock protects approved checks, and a withdrawal
   // never takes it back. countedOf returns none for a withdrawn main.
-  const liveLocks = (context) => versionsOf(context.index, 'acceptance-lock')
-    .filter((one) => one.cancelled !== true && one.withdrawn !== true);
+  // When the schema of the type refuses the newest of them, as lockCounts reads it, no lock
+  // counts, so it returns none; a lock that the store lacks is not read.
+  const liveLocks = (context) => {
+    const live = versionsOf(context.index, 'acceptance-lock')
+      .filter((one) => one.cancelled !== true && one.withdrawn !== true);
+    if (!live.length) return live;
+    const doc = lockDoc(context, Math.max(...live.map((one) => one.number)));
+    return doc !== null && !lockCounts(doc) ? [] : live;
+  };
+
+  // lockCounts reports whether doc, a stored acceptance lock, passes the schema of the type.
+  // A stored lock that the schema refuses counts as no lock for each reader: the work item
+  // then gets a first lock, with its review, as a work item with no lock does.
+  let lockSchema = null;
+  function lockCounts(doc) {
+    lockSchema = lockSchema || schema.load(SCHEMAS, 'acceptance-lock');
+    return schema.errors(lockSchema, doc, 'acceptance-lock.json').length === 0;
+  }
 
   // The ids of a `decision` that are free text, and the id of an answer to a question.
   const FREE = /^(?:gd|es|rc)_/;
@@ -1297,7 +1313,7 @@ module.exports = (lib) => {
     versionsOf, countedOf, timeOf, linked, criterionHash, criterionHashes, CRITERIA_HASHES,
     hashOf, changedIds, criteriaAnswered: answered, NEWER_OPTIONS, liveLocks,
     pullAgain, criteriaTarget, criteriaReads, criteriaFile, acceptedNumber,
-    newestCriteria, askAbove, noCriteria, linkProblem, lockDoc,
+    newestCriteria, askAbove, noCriteria, linkProblem, lockDoc, lockCounts,
     pullCriteria, criterionList, criterionWords, wrongWords, wrongQuotes, liveIn, criteriaDiff,
     liveCriteria, criteriaVersion, launchCriteria,
   };

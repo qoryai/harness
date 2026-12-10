@@ -193,6 +193,12 @@ module.exports = (lib) => {
       lock.doc = doc;
       return lock;
     });
+    // A newest lock that the schema of the type refuses counts as no lock (lockCounts of
+    // lib/build.cjs), so the draft is a first lock: it keeps no check, and it needs its review.
+    const top = all.find((one) => one.number === newest);
+    if (top && top.doc !== null && !lib.lockCounts(top.doc)) {
+      return { all: [], same: false, locks: [] };
+    }
     return { all, same, locks: all.filter((one) => !(same && one.number === newest)) };
   }
 
@@ -1959,7 +1965,9 @@ module.exports = (lib) => {
       if (bytes === null) return null;
       try {
         const doc = JSON.parse(bytes.toString('utf8'));
-        return isObject(doc) && isObject(doc.criteria) && Number.isInteger(doc.criteria.version)
+        // A lock that the schema refuses locks nothing, so no lock rides on its approval.
+        return isObject(doc) && isObject(doc.criteria) &&
+          Number.isInteger(doc.criteria.version) && lib.lockCounts(doc)
           ? doc.criteria.version : null;
       } catch {
         return null;
@@ -2117,7 +2125,8 @@ module.exports = (lib) => {
     reviewer: null,
     check: acceptanceLock,
     lock: { files: lockedFiles, folder: lockFolder, record: recordPlan, verify: verifyPlan,
-      fill: fillLock, gate, writable, refused, source: pinnedSource, relocks },
+      fill: fillLock, gate, writable, refused, source: pinnedSource, relocks,
+      counts: lib.lockCounts },
     // The step manifest of a lock and the test of its rules, which the tests call alone.
     manifest: { of: manifestOf, problem: manifestProblem },
   };

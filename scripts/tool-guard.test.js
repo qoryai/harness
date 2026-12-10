@@ -376,6 +376,18 @@ const AC1 = crit('ac-1', 'The reply lists the hours.');
 const AC4 = crit('ac-4', 'A customer gets a corrected reply.');
 const AC4_NEW = crit('ac-4', 'A customer gets a corrected reply with the new hours.');
 
+// wholeLock returns doc, a lock of a test, with the members that the schema of the type asks
+// for and the test leaves out: the format of each check, and a step manifest with a step of
+// each check that puts the folder of the checks back.
+function wholeLock(doc) {
+  const checks = doc.checks.map((one) => ({ format: 'junit', ...one }));
+  const steps = checks.map((one, at) => ({ id: `${one.criterion}-${at + 1}`,
+    command: one.command, result_file: 'out/junit.xml', minutes: 5,
+    read_only: [{ path: one.path }] }));
+  return { ...doc, checks, step_manifest: { steps, put_back: { base: [{ commit: doc.commit }],
+    folders: [{ path: 'checks' }], keep: [], steps: steps.map((one) => one.id) } } };
+}
+
 // liftStore returns a folder that stands for Qory Apiary's artifacts: criteria version 1, and
 // criteria version 2, which a person wrote. Version `locked` of the criteria is the one that
 // acceptance-lock version 1 locks; the lock has a check of ac-4 at CHECK_PATH and a check of
@@ -455,7 +467,7 @@ function liftStore({ v1 = [AC1, AC4], v2 = [AC1, AC4_NEW], v2By = 'person', appr
     versions: [{ id: 'av_lock1', number: 1, writer: { kind: 'run', run_id: 'run_7c3k1' },
       cancelled: false, stage_id: 'st_6ns22c4pav', note: null, at: '2026-11-15T09:00:00Z',
       approvals: [], files: [put('acceptance-lock', 1, 'acceptance-lock.json',
-        JSON.stringify(lock, null, 2))] }] });
+        JSON.stringify(wholeLock(lock), null, 2))] }] });
   if (lock2) {
     // A newer lock that locks version 2, with a check of ac-4 and a check of ac-1.
     const second = { ...lock, criteria: { version: 2, sha256: Object.fromEntries(
@@ -468,7 +480,7 @@ function liftStore({ v1 = [AC1, AC4], v2 = [AC1, AC4_NEW], v2By = 'person', appr
     artifact.versions.push({ id: 'av_lock2', number: 2, writer: { kind: 'run', run_id: 'run_7c3k2' },
       cancelled: false, stage_id: 'st_6ns22c4pav', note: null, at: '2026-11-17T09:00:00Z',
       approvals: [], files: [put('acceptance-lock', 2, 'acceptance-lock.json',
-        JSON.stringify(second, null, 2))] });
+        JSON.stringify(wholeLock(second), null, 2))] });
   }
   for (const one of index.artifacts) {
     for (const entry of one.versions.filter((each) => unlisted.includes(one.type) ||
@@ -1398,13 +1410,19 @@ test('the guard denies a write of the record by the writer', () => {
     'Leave .qory/build/ as it is');
 });
 
-test('the guard locks the check alone of a stored lock that lists support files', () => {
-  // Catches: a lock that an earlier harness stored, with a `support` list, that the guard
-  // cannot read, so that it denies each write, or whose helper it still locks.
-  const home = harnessHome();
-  const script = path.join(home, 'hooks', 'tool-guard-claude.cjs');
-  const store = server({ support: [{ path: HELPER_PATH, sha256: sha(CHECK_TEXT) }] });
-  const lock = lockedFiles({ root: WORK, env: fakeQory(store), script, spawn: viaSh });
+test('the guard locks no file of a stored lock that the schema of its type refuses', () => {
+  // Catches: a stored lock with a member that the schema does not have, which the guard
+  // reads as the lock of the work item, so that the writer of the first lock cannot write
+  // its checks, or which the guard cannot read, so that it denies each write.
+  const script = path.join(harnessHome(), 'hooks', 'tool-guard-claude.cjs');
+  // Each read starts with no cache of the lock in WORK, which an earlier read leaves.
+  const read = (store) => {
+    lockCache.invalidate(fs.realpathSync(WORK));
+    return lockedFiles({ root: WORK, env: fakeQory(store), script, spawn: viaSh });
+  };
+  assert.deepEqual(read(server({ earlier: [] })), { files: [] });
+  // A stored lock that the schema passes locks its check.
+  const lock = read(server());
   assert.deepEqual(lock.checks.map((entry) => path.relative(WORK, entry.file)), [CHECK_PATH],
     JSON.stringify(lock));
 });
@@ -2020,14 +2038,14 @@ function patchedHome(from, to, ...more) {
 
 // server returns a folder that stands for Qory Apiary's artifacts: the testdata and version 1
 // of acceptance-lock, which locks CHECK_PATH.
-function server({ support } = {}) {
+function server(more = {}) {
   const root = next('server');
   fs.cpSync(TESTDATA, root, { recursive: true });
   const lock = { criteria: { version: 1 }, start_commit: '5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e',
     commit: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678',
     checks: [{ criterion: 'ac-4', path: CHECK_PATH, command: `npm test -- ${CHECK_PATH}`,
-      failed_with: 1, sha256: sha(CHECK_TEXT) }], ...(support ? { support } : {}) };
-  const text = JSON.stringify(lock, null, 2);
+      failed_with: 1, sha256: sha(CHECK_TEXT) }] };
+  const text = JSON.stringify({ ...wholeLock(lock), ...more }, null, 2);
   const file = path.join(root, 'acceptance-lock', 'main', 'v1', 'acceptance-lock.json');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, text);

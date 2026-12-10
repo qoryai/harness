@@ -3134,9 +3134,9 @@ const planSha = (dir, number) => {
 // repository, format }, with format junit unless it is set, and none when it is null; a
 // file gets the SHA-256 of its bytes in dir at the call, or sha
 // when set. commit is the lock's commit, else 40 times b. buildPlan is the
-// build-plan version of the lock, with the SHA-256 of its file in the artifact folder. With
-// keep, a list of { repository, path }, the lock has a step manifest whose put_back.keep is
-// keep and whose put_back.steps is again, else the id of every check, and whose steps have
+// build-plan version of the lock, with the SHA-256 of its file in the artifact folder. The
+// lock has a step manifest whose put_back.keep is keep, a list of { repository, path }, else
+// none, and whose put_back.steps is again, else the id of every check, and whose steps have
 // minutes, else 5, and resultFile, else out/junit.xml.
 function lockOf(dir, versions) {
   const index = JSON.parse(fs.readFileSync(path.join(dir, '.qory/artifacts/index.json'), 'utf8'));
@@ -3152,21 +3152,19 @@ function lockOf(dir, versions) {
       ...(one.buildPlan ? { build_plan: { version: one.buildPlan,
         sha256: planSha(dir, one.buildPlan) } } : {}),
     };
-    if (one.keep) {
-      const seen = {};
-      const ids = one.checks.map((check) => {
-        seen[check.criterion] = (seen[check.criterion] || 0) + 1;
-        return `${check.criterion}-${seen[check.criterion]}`;
-      });
-      lock.step_manifest = {
-        steps: one.checks.map((check, place) => ({ id: ids[place], command: check.command,
-          result_file: one.resultFile || 'out/junit.xml', minutes: one.minutes || 5,
-          read_only: [] })),
-        put_back: { base: [{ commit: lock.commit }], folders: [{ path: '.' }], keep: one.keep,
-          steps: one.again || ids },
-        ...(one.install ? { install: one.install } : {}),
-      };
-    }
+    const seen = {};
+    const ids = one.checks.map((check) => {
+      seen[check.criterion] = (seen[check.criterion] || 0) + 1;
+      return `${check.criterion}-${seen[check.criterion]}`;
+    });
+    lock.step_manifest = {
+      steps: one.checks.map((check, place) => ({ id: ids[place], command: check.command,
+        result_file: one.resultFile || 'out/junit.xml', minutes: one.minutes || 5,
+        read_only: [] })),
+      put_back: { base: [{ commit: lock.commit }], folders: [{ path: '.' }], keep: one.keep || [],
+        steps: one.again || ids },
+      ...(one.install ? { install: one.install } : {}),
+    };
     write(dir, `.qory/artifacts/acceptance-lock/main/v${at + 1}/acceptance-lock.json`,
       JSON.stringify(lock));
     return { id: `lock_${at + 1}`, number: at + 1, writer: { kind: 'run', run_id: 'run_1' },
@@ -3176,6 +3174,14 @@ function lockOf(dir, versions) {
   index.artifacts.push({ type: 'acceptance-lock', name: 'main', approved_version: null,
     newest_version: listed.length, versions: listed.reverse() });
   write(dir, '.qory/artifacts/index.json', JSON.stringify(index));
+}
+
+// stepOf returns the lock of file with the members of fields set in the first step of its
+// step manifest, and a member of fields that is undefined left out.
+function stepOf(file, fields) {
+  const lock = JSON.parse(fs.readFileSync(file, 'utf8'));
+  Object.assign(lock.step_manifest.steps[0], fields);
+  return lock;
 }
 
 // lockedCheckout returns a checkout with the checks of ac-1 and ac-2 committed and locked, and
@@ -6885,19 +6891,32 @@ test('run locked in Verify: a failed test, zero tests, a skip, no result file, a
     'counts.');
 });
 
-test('run locked in Verify: a check of the lock with no format is red, read as no format',
-  () => {
-  // Catches: the result of a check with no format read as JUnit, which passes it.
+test('run locked: a stored lock that the schema of its type refuses counts as no lock', () => {
+  // Catches: a lock that the schema refuses, here for a check with no format and for a step
+  // manifest with no step, whose checks run locked runs or judges as those of a valid lock.
   const dir = checkout();
   commitFiles(dir, 'checks', { 'tests/ac1.test.js': "if (require('../src/a.js').add(2, 2) " +
     "!== 4) throw new Error('ac-1');\n" });
   lockOf(dir, [{ checks: [{ criterion: 'ac-1', path: 'tests/ac1.test.js',
     command: 'node tool/runner.js tests/ac1.test.js', format: null }] }]);
+  const refusal = 'Lock the checks again: the stored acceptance-lock version 1 counts as no ' +
+    'lock.';
+  // In Verify, qory ran that version, and the session judges no result of it.
   const got = inVerify(dir, {});
-  assert.equal(got.status, 1, got.out);
-  assert.equal(got.lines[0], 'Ask a workspace member to fix the check for ac-1: Qory ' +
-    'can\'t read its "none" results.');
-  assert.equal(lastRecord(dir).checks[0].state, 'red');
+  assert.equal(got.status, 3, got.out);
+  assert.equal(got.lines[0], refusal);
+  // Elsewhere, no lock counts, so no check runs.
+  const build = call(dir, ['run', 'locked']);
+  assert.equal(build.status, 3, build.out);
+  assert.deepEqual(build.lines.slice(0, 2), ['Pull the artifacts, then run locked again.',
+    '  index.json lists no acceptance-lock version that counts.']);
+  const bare = lockedCheckout({}, null);
+  const file = path.join(bare, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')),
+    step_manifest: { steps: [] } }));
+  const none = inVerify(bare, {});
+  assert.equal(none.status, 3, none.out + none.err);
+  assert.equal(none.lines[0], refusal);
 });
 
 test('run locked in Verify: a stopped step, a Result file that qory did not copy and an OOM ' +
@@ -7120,8 +7139,7 @@ test('run locked in Verify: a Result file that the commit under review has is re
   const { dir: top, web } = furtherCheckout();
   const file = path.join(top, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
   const lock = JSON.parse(fs.readFileSync(file, 'utf8'));
-  lock.step_manifest = { steps: [{ id: 'ac-1-1',
-    result_file: '.qory/repositories/example-org/web/out/r.xml' }] };
+  lock.step_manifest.steps[0].result_file = '.qory/repositories/example-org/web/out/r.xml';
   fs.writeFileSync(file, JSON.stringify(lock));
   assert.equal(inVerify(top, {}).status, 0);
   commitFiles(web, 'plant', { 'out/r.xml': junitOf() });
@@ -7131,8 +7149,8 @@ test('run locked in Verify: a Result file that the commit under review has is re
     'the commit: the locked checks write it.');
   // Catches: the Result file of a step of a further repository read from the top folder. qory
   // runs such a step in the folder of its repository, so its Result file is relative to it.
-  lock.step_manifest = { steps: [{ id: 'ac-1-1', repository: 'example-org/web',
-    result_file: 'out/r.xml' }] };
+  Object.assign(lock.step_manifest.steps[0], { repository: 'example-org/web',
+    result_file: 'out/r.xml' });
   fs.writeFileSync(file, JSON.stringify(lock));
   const relative = inVerify(top, {});
   assert.equal(relative.status, 1, relative.out);
@@ -7165,9 +7183,8 @@ test('run locked in Verify: a Result file that the commit under review has is re
   }
   const { dir: outer, web: inner } = furtherCheckout();
   const doc = path.join(outer, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
-  fs.writeFileSync(doc, JSON.stringify({ ...JSON.parse(fs.readFileSync(doc, 'utf8')),
-    step_manifest: { steps: [{ id: 'ac-1-1',
-      result_file: '.qory/repositories/example-org/web/out/r.xml' }] } }));
+  fs.writeFileSync(doc, JSON.stringify(stepOf(doc,
+    { result_file: '.qory/repositories/example-org/web/out/r.xml' })));
   linked(inner, 'out', 'r.xml');
   const furtherLink = inVerify(outer, {});
   assert.equal(furtherLink.status, 1, furtherLink.out);
@@ -7180,25 +7197,16 @@ test('run locked in Verify: a Result file with // is found in the commit under r
   const dir = lockedCheckout();
   commitFiles(dir, 'plant', { 'out/junit.xml': junitOf() });
   const file = path.join(dir, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
-  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')),
-    step_manifest: { steps: [{ id: 'ac-1-1', result_file: 'out//junit.xml' }] } }));
+  fs.writeFileSync(file, JSON.stringify(stepOf(file, { result_file: 'out//junit.xml' })));
   const got = inVerify(dir, {});
   assert.equal(got.status, 1, got.out);
   assert.equal(got.lines[0], 'Remove "out//junit.xml" from the commit: the locked checks ' +
     'write it.');
-  // A / at the end, which git ls-tree reads as a folder, is left out.
-  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')),
-    step_manifest: { steps: [{ id: 'ac-1-1', result_file: 'out/junit.xml/' }] } }));
-  const slash = inVerify(dir, {});
-  assert.equal(slash.status, 1, slash.out);
-  assert.equal(slash.lines[0], 'Remove "out/junit.xml/" from the commit: the locked checks ' +
-    'write it.');
   // In a further repository, the path with // has the folder of the repository.
   const { dir: top, web } = furtherCheckout();
   const doc = path.join(top, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
-  fs.writeFileSync(doc, JSON.stringify({ ...JSON.parse(fs.readFileSync(doc, 'utf8')),
-    step_manifest: { steps: [{ id: 'ac-1-1',
-      result_file: '.qory//repositories/example-org/web/out/r.xml' }] } }));
+  fs.writeFileSync(doc, JSON.stringify(stepOf(doc,
+    { result_file: '.qory//repositories/example-org/web/out/r.xml' })));
   assert.equal(inVerify(top, {}).status, 0);
   commitFiles(web, 'plant', { 'out/r.xml': junitOf() });
   const further = inVerify(top, {});
@@ -7239,8 +7247,7 @@ test('run locked in Verify: a step of a repository with no locked file is red', 
     [{ result_file: '.qory/repositories/example-org/none/out/r.xml' }, '  .qory/repositories/' +
       'example-org/none/out/r.xml lies in no repository of a locked file, so the check has no ' +
       'result.']]) {
-    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')),
-      step_manifest: { steps: [{ id: 'ac-1-1', ...step }] } }));
+    fs.writeFileSync(file, JSON.stringify(stepOf(file, { repository: undefined, ...step })));
     const got = inVerify(dir, {});
     assert.equal(got.status, 1, got.out);
     assert.deepEqual(got.lines.slice(0, 2), [first, cause]);
@@ -7250,9 +7257,8 @@ test('run locked in Verify: a step of a repository with no locked file is red', 
   // The name of the repository matches byte for byte, as lock --verify compares it.
   const { dir: top } = furtherCheckout();
   const doc = path.join(top, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
-  const stepIn = (repository) => fs.writeFileSync(doc, JSON.stringify({
-    ...JSON.parse(fs.readFileSync(doc, 'utf8')), step_manifest: { steps: [{ id: 'ac-1-1',
-      repository, result_file: '.qory/repositories/example-org/web/out/r.xml' }] } }));
+  const stepIn = (repository) => fs.writeFileSync(doc, JSON.stringify(stepOf(doc,
+    { repository, result_file: '.qory/repositories/example-org/web/out/r.xml' })));
   stepIn('example-org/web');
   assert.equal(inVerify(top, {}).status, 0);
   stepIn('Example-Org/web');
@@ -7350,8 +7356,7 @@ test('run locked in Verify: a failed git look-up of a Result file in the top fol
   // Result file with no folder above it never looks up again.
   const dir = lockedCheckout();
   const file = path.join(dir, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
-  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')),
-    step_manifest: { steps: [{ id: 'ac-1-1', result_file: 'r.xml' }] } }));
+  fs.writeFileSync(file, JSON.stringify(stepOf(file, { result_file: 'r.xml' })));
   const real = childProcess.execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' })
     .trim();
   const run = verifyRun(dir);
@@ -7372,9 +7377,8 @@ test('run locked in Verify: a further repository whose HEAD git cannot read is r
   // repository lacks, so committed bytes can pass as a fresh result.
   const { dir, web } = furtherCheckout();
   const file = path.join(dir, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
-  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')),
-    step_manifest: { steps: [{ id: 'ac-1-1',
-      result_file: '.qory/repositories/example-org/web/out/r.xml' }] } }));
+  fs.writeFileSync(file, JSON.stringify(stepOf(file,
+    { result_file: '.qory/repositories/example-org/web/out/r.xml' })));
   assert.equal(inVerify(dir, {}).status, 0);
   // HEAD on a branch with no commit.
   fs.writeFileSync(path.join(web, '.git/HEAD'), 'ref: refs/heads/none\n');
@@ -7894,9 +7898,7 @@ test('run locked in Verify: the limit of a check is the minutes of its step in t
   // the step with, and a fix that names a setting that the session cannot change.
   const timeout = { 'ac-1-1': { exit: null, signal: 15, timed_out: true } };
   for (const [minutes, cause, limit] of [
-    [7, 'the 7 minutes that the lock gives its step', [7, 'step_manifest']],
-    // A step with no whole number of minutes has the limit of the settings.
-    ['7', 'its limit of 5 minutes', [5, 'inputs.json']]]) {
+    [7, 'the 7 minutes that the lock gives its step', [7, 'step_manifest']]]) {
     const dir = lockedCheckout({ keep: [], minutes });
     const got = inVerify(dir, timeout);
     assert.equal(got.status, 1, got.out);
@@ -7946,7 +7948,7 @@ test('run locked --second-run in Verify: judges the second results, and makes no
   const unlisted = againCheckout({ keep: [] }).dir;
   const lock = path.join(unlisted, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
   const data = JSON.parse(fs.readFileSync(lock, 'utf8'));
-  data.step_manifest.put_back.steps = [];
+  data.step_manifest.put_back.steps = ['ac-2-1'];
   fs.writeFileSync(lock, JSON.stringify(data));
   const quiet = verifyRun(unlisted);
   stepResults(unlisted, quiet.folder, 'first');
@@ -8014,15 +8016,6 @@ test('run locked in Verify: reads no build plan, and takes each Result file from
     assert.deepEqual(red.lines.slice(0, 2), ['Report to a member: the locked check of ac-1 ' +
       'wrote no results to the Result file.', '  out/step.xml is the Result file of the step, ' +
       'so no test counts.']);
-    // A lock with no Result file in its step manifest gives no result.
-    const bare = lockedCheckout({}, null);
-    const file = path.join(bare, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
-    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-    data.step_manifest = { steps: [] };
-    fs.writeFileSync(file, JSON.stringify(data));
-    const none = inVerify(bare, {});
-    assert.equal(none.status, 1, none.out + none.err);
-    assert.equal(none.lines[0], 'Lock the checks again: the lock has no step manifest.');
   });
 
 test('run locked --second-run in Verify: reads no build plan', () => {

@@ -22,6 +22,8 @@
 // source(io, verb), which a type may leave out, returns null, or { version, sha256 }: the
 // version of the type that qory ran before the session, and the SHA-256 of its main file,
 // which a read with pinned set reads in its place (readPinned).
+// counts(data), which a type may leave out, reports whether data, a stored version, counts:
+// a version that the schema of its type refuses does not, and is read as no lock (unfit).
 //
 // lock <file> fills entry.sha256 of each listed file from the working folder, calls fill of the
 // type with the parsed draft, the artifact folder and io, whose inputs is the path of
@@ -588,11 +590,27 @@ function readPinned(io, def, number, verb, source) {
       `${source.sha256.slice(0, 12)}.`]);
   }
   const data = parseJson(bytes.toString('utf8'), def.main);
+  if (unfit(def, data)) throw refuses(what);
   const files = filesOf(io, def, data, 'lock --verify');
   if (!files || !files.length || !files.every((one) => HASH.test(one.entry.sha256 || ''))) {
     throw new Missing(`Report to a member: ${what} lists a file with no SHA-256.`);
   }
   return { version: { number: chosen }, what, number: chosen, data, files, store };
+}
+
+// unfit reports whether data, a stored version of def, does not count, as def.lock.counts
+// reports it. A read with no number then returns no lock; lock --verify, and a read of a
+// version that the call or qory names, throw refuses(what), so that no verify and no verb of
+// Verify takes such a version for a valid lock.
+const unfit = (def, data) => typeof def.lock.counts === 'function' && !def.lock.counts(data);
+
+// refuses returns the Missing for what, a stored version that does not count. verifyLock
+// prints it as a finding and exits 1; any other verb exits 3 with it.
+function refuses(what) {
+  const error = new Missing(`Lock the checks again: the stored ${what} counts as no lock.`,
+    [`The stored ${what} does not pass the schema of its type.`]);
+  error.unfit = true;
+  return error;
 }
 
 // verbName returns the command of verb in a line: lock --verify for verify, else verb.
@@ -606,7 +624,8 @@ const verbName = (verb) => (verb === 'verify' ? 'lock --verify' : verb);
 // starts can write, so a verb whose result binds the build sets fresh. The agent can still
 // change the store during the call, so a check that reads it warns early; the verify of a
 // later run on another machine, as Verify runs it, is the one that binds.
-// It returns { version: null } when no version counts; { what, differs: true } when the
+// It returns { version: null } when no version counts, also when the newest one does not
+// count for its type (unfit), which lock --verify refuses; { what, differs: true } when the
 // stored lock file differs from index.json; else { what, number, data, files, store }, with
 // data the parsed lock, files its listed files, each with a SHA-256, and store the folder it
 // was read from. Any other fault exits 3.
@@ -707,6 +726,10 @@ function readStore(io, def, number, verb, inRun) {
     return { version, what, differs: true };
   }
   const data = parseJson(bytes.toString('utf8'), def.main);
+  if (unfit(def, data)) {
+    if (number === null && verb !== 'verify') return { version: null };
+    throw refuses(what);
+  }
   const files = filesOf(io, def, data, 'lock --verify');
   if (!files || !files.length || !files.every((one) => HASH.test(one.entry.sha256 || ''))) {
     throw new Missing(`Pull ${what} again: the stored lock lists a file with no SHA-256.`);
@@ -720,7 +743,15 @@ function verifyLock(io, def, number) {
   // A version that the call names is no entry of the cache, and the pull of index.json can
   // show a newer lock that counts, so the cache goes.
   if (number !== null) forget(io, 'verify');
-  const lock = readLock(io, def, number, 'verify', { pinned: true, fresh: true });
+  let lock;
+  try {
+    lock = readLock(io, def, number, 'verify', { pinned: true, fresh: true });
+  } catch (error) {
+    if (!(error instanceof Missing) || error.unfit !== true) throw error;
+    io.print([[error.message, ...error.more].join('\n')],
+      `Verified nothing: the stored ${def.type} counts as no lock.`);
+    return 1;
+  }
   if (!lock.version) {
     io.print([], `Verified nothing: index.json lists no ${def.type} version that counts.`);
     return 0;
