@@ -21,7 +21,9 @@ runtimes were checked by hand. Paths are relative to `modules/core/`.
 - At its third failed check, the end check writes no `points.json` and sends no `escalate`
   when no finding has a point, such as a change that no question records: those findings are
   work of the session alone, and the session ends with no verdict
-  (`skills/running-a-workflow/verbs/end.cjs`, `end`).
+  (`skills/running-a-workflow/verbs/end.cjs`, `end`). `end --offline` writes no
+  `points.json` there either, and exits 0 (`skills/running-a-workflow/lib/offline.cjs`,
+  `offline`).
 - In the last round of the loop of the stage, when `work-item show` gives a round of the
   stage at or above its `rounds`, that end escalates in place of no verdict, with one point:
   the line that the registry has under `unfinished` for the workflow of the session

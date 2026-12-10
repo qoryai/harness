@@ -14545,6 +14545,30 @@ test('end --offline: exit 0 when the drafts and the reviewers\' reports pass', (
   assert.deepEqual(outFiles(run), []);
 });
 
+// A finding with no point is work of the session alone. No check of this checkout gives
+// end --offline such a finding alone, so a preload takes the point of each finding away.
+test('end --offline: with no point to write, it writes no points.json and exits 0', () => {
+  const run = offlineRun({ edits: [['spec.md', '## Background', '## Context']] });
+  const preload = path.join(tmp, `no-point-preload-${++folders}.cjs`);
+  const lib = path.join(fs.realpathSync(path.dirname(OFFLINE_SCRIPT)), 'lib', 'end.cjs');
+  fs.writeFileSync(preload, `const end = require(${JSON.stringify(lib)});\n` +
+    'const { endList } = end;\n' +
+    'end.endList = (kept, found) =>\n' +
+    '  endList(kept, found.map((one) => ({ ...one, point: null })));\n');
+  const ran = spawnSync(process.execPath, ['--require', preload, OFFLINE_SCRIPT, ...run.args],
+    { cwd: tmp, env: { HOME: '/tmp', PATH: process.env.PATH }, encoding: 'utf8' });
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.match(ran.stdout, /^Fix the \d+ findings? of the spec draft/);
+  assert.match(ran.stderr, new RegExp('^Checked the drafts and reports after the session: ' +
+    '\\d+ findings; none has a point, so it wrote no points\\.json\\.$', 'm'));
+  assert.deepEqual(outFiles(run), []);
+  // Without the preload, the same run writes its point and exits 1.
+  const plain = spawnSync(process.execPath, [OFFLINE_SCRIPT, ...run.args],
+    { cwd: tmp, env: { HOME: '/tmp', PATH: process.env.PATH }, encoding: 'utf8' });
+  assert.equal(plain.status, 1, plain.stderr);
+  assert.deepEqual(outFiles(run), ['points.json']);
+});
+
 test('end --offline: a finding fails at once, with exit 1 and points.json in --out', () => {
   const run = offlineRun({ edits: [['spec.md', '## Background', '## Context']] });
   const result = offline(run);
