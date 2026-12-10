@@ -120,9 +120,9 @@ module.exports = (lib) => {
   // (pinnedLock of qory, cmd/steplock.go), Verify stores no lock, and both times are the
   // time at which Qory Apiary stored the version, to the second, so that lock is the one
   // Verify ran. A lock of the same second as the verification counts as stored after it.
-  // qory also holds the lock to the workflow that pushes it (`writer.workflow`). The index
-  // names that workflow for no version here, so each lock of a run counts. That opens
-  // nothing: qory lets only a session of write-acceptance-checks push a lock.
+  // qory also holds the lock to the workflow that pushes it (`writer.workflow`). No type and
+  // no verb of the checks names that workflow, so each lock of a run counts here. That
+  // opens nothing: qory lets only a session of write-acceptance-checks push a lock.
   // With no live verification, or no such lock, it returns null. With later set, it also
   // returns null, with no further pull, when lock itself is stored before the verification:
   // then the run stored no lock since. A verification with no time or no whole

@@ -244,7 +244,7 @@ module.exports = (lib) => {
   // folder does not have yet: then the rows are those of .reports/build-ledger.json, which
   // that call wrote. With neither, it throws the Missing of the stored version.
   // shortcut: this read, causes and unfinished take the artifact folder as it is, with no pull
-  // of their call. That holds while resume writes the ledger from its pull and no agent can
+  // of their call, which holds while resume writes the ledger from its pull and no agent can
   // write .reports/**.json; replace it when these reads pull the build ledger themselves.
   function ledgerSteps(context, root) {
     try {

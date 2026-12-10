@@ -1575,7 +1575,7 @@ test('the round after a step checks that failed with its lock stored does the ch
     stores('2026-11-18T12:00:00Z');
     assert.deepEqual(changed(), DUE);
     // A verification that was stored between the locks ran on lock 1, as a return from
-    // Verify leaves it: the change is one to a check that a person has seen, and its record
+    // Verify leaves it: the change is one to a check that Verify ran, and its record
     // is due. No lock has an approval, as Qory Apiary serves the index in Build, and the
     // artifact folder is as the pulls of the session left it.
     stores('2026-11-18T11:00:00Z');
