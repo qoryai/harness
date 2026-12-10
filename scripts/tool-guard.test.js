@@ -393,10 +393,10 @@ const AC4_NEW = crit('ac-4', 'A customer gets a corrected reply with the new hou
 // `person` or `run`;
 // unhashed lists the ids of checks that have no criterion_sha256; hashFrom is the list of
 // criteria whose hashes the lock records, when they are not those of version `locked`. `link` is
-// the id of an answer (`an_1`) that version 2 is linked to, after the lock, and that version 3,
-// the list v3 of criteria, is linked to too. `answers` lists the ids of the criteria that a
-// member answered a question about, after the lock. `recorded` puts the hash of each criterion
-// of the locked version in the lock, as `criteria.sha256`, which the question rule compares.
+// the id of a note that version 2 is linked to, after the lock, and that version 3, the list
+// v3 of criteria, is linked to too. `answers` stores questions that a member answered about
+// those criteria, after the lock, and `recorded` puts the hash of each criterion of the
+// locked version in the lock, as `criteria.sha256`: the lift reads neither.
 // v3Linked false leaves version 3 with no link; lock2 adds a newer lock that locks version 2.
 // linkAt is the time of version 2 when link is set; v3By is the kind of the writer of version 3,
 // `run` or `person`. unlisted is a list of types, or
@@ -950,16 +950,16 @@ test('the guard pulls only what the target needs, and gives a writer the command
   // nothing.
   assert.equal(plain.call(writeOf(plain.a)), null);
   assert.equal(fs.readFileSync(log, 'utf8').trim().split('\n').length, 4);
-  // A note that is no answer links the target: no lock document and no questions are read, so
-  // none is pulled.
+  // A note links the approved version: the lift pulls the lock and the approved version, and
+  // no questions.
   const noted = path.join(working(), 'pulls.log');
   const free = liftCase({ v2By: 'run', link: 'gd_1' }, { log: noted });
   assert.equal(free.call(writeOf(free.a)), null);
   assert.deepEqual(fs.readFileSync(noted, 'utf8').trim().split('\n'), [
     'artifact pull acceptance-lock', 'artifact pull acceptance-lock --version 1',
     'artifact pull acceptance-criteria', 'artifact pull acceptance-criteria --version 2']);
-  // No lock is older than version 2, which an answer links: it counts with no read of a lock
-  // or of the questions, so none is pulled beyond the two of the lock read.
+  // An answer links the approved version, with answered questions in the store: the pulls
+  // are the same four.
   const earlyLog = path.join(working(), 'pulls.log');
   const early = liftCase({ v2By: 'run', link: 'an_1', recorded: true, answers: ['ac-4'],
     linkAt: '2026-11-14T09:00:00Z' }, { log: earlyLog });

@@ -542,5 +542,5 @@ module.exports = (lib) => {
     };
   }
 
-  return { criteriaLimit, undoneBack };
+  return { criteriaLimit, undoneBack, gateApproved };
 };

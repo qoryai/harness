@@ -1489,6 +1489,15 @@ test('changes lists the criterion that a comment adds or removes, with the word 
       'Feedback changes: ac-9.\nFix first: p1: Add ac-9: List the hours.\n' + NONE);
     assert.equal(changesOf(fed([add], { questions: [{ ...record, state: 'answered',
       answer: { option: 'Undo this change', at: '2026-11-20T11:00:00Z' } }] })), NONE);
+    // A person approved the criteria after the comment: the limit opens nothing for the
+    // point any more, so `changes` lists it no more.
+    const passed = fed([add, { ...WORDS_FIX, id: 'p2', criterion: 'remove', change: 'Drop it.' }]);
+    const file = path.join(passed.artifacts, 'index.json');
+    const index = JSON.parse(read(file));
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').versions[0].approvals
+      .push({ by: { name: 'Sam Example' }, stage_id: 'st_1', at: '2026-11-21T09:00:00Z' });
+    fs.writeFileSync(file, JSON.stringify(index));
+    assert.equal(changesOf(passed), NONE);
   });
 
 test('changes lists the criterion whose words a comment asks to change, with its fix point', () => {

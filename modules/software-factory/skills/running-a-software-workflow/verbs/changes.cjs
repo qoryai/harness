@@ -163,6 +163,10 @@ module.exports = (lib) => {
        (lib.isObject(one.answer) && lib.timeOf(one.answer.at) > since)));
     const points = lib.openFixes(context, data, git.head(io.cwd, io.env)).filter((point) => {
       const source = data.sources.find((one) => one.id === point.source);
+      // A point with `criterion` has ended once a person approved the criteria after its
+      // comment, as the limit counts it (gateApproved of lib/criteria-limit.cjs).
+      if (point.criterion && source &&
+        !(lib.timeOf(source.at) > lib.gateApproved(context))) return false;
       return asking.has(point.id) && source && !later(point, lib.timeOf(source.at)) &&
         !memberWord(context, point.item, lib.timeOf(source.at));
     });
