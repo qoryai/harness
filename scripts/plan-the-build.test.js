@@ -617,9 +617,29 @@ function listVersion(file, type, number, run) {
     entry = { type, name: 'main', approved_version: null, newest_version: null, versions: [] };
     index.artifacts.push(entry);
   }
+  // A criteria version has the time of its push, so that it is later than the record of the
+  // change that it stores.
   entry.versions.push({ id: `av_${type}${number}`, number: Number(number),
-    writer: { kind: 'run', run_id: run || 'run-0' }, at: '2026-11-18T10:00:00Z' });
+    writer: { kind: 'run', run_id: run || 'run-0' },
+    at: type === 'acceptance-criteria' ? new Date().toISOString() : '2026-11-18T10:00:00Z' });
   entry.newest_version = Math.max(...entry.versions.map((one) => one.number));
+  // Qory Apiary serves a criteria version as approved when the newest questions have a
+  // record of a change, not withdrawn, that the run of the push decided about the criteria
+  // (Apiary.Explore.Questions.linked/1 of Qory Apiary): the stub does the same, with the
+  // number of the run as the digits of its id.
+  if (type === 'acceptance-criteria') {
+    const path = require('node:path');
+    const base = path.join(path.dirname(file), 'questions', 'main');
+    const newest = fs.existsSync(base) ? Math.max(...fs.readdirSync(base)
+      .map((name) => Number(name.slice(1)))) : 0;
+    const asked = newest ? JSON.parse(fs.readFileSync(path.join(base, `v${newest}`,
+      'questions.json'), 'utf8')).questions : [];
+    if (asked.some((one) => one.state !== 'withdrawn' && one.decision && one.about &&
+      one.decision.run === Number(String(run).replace(/\D/g, '')) &&
+      one.about.type === type && (one.about.name || 'main') === 'main')) {
+      entry.approved_version = `av_${type}${number}`;
+    }
+  }
   fs.writeFileSync(file, JSON.stringify(index));
 }
 
@@ -648,7 +668,7 @@ printf '%s\\n' "$*" >> '${w.log}'
 case "$1 $2" in
 'artifact push')
   case "$3" in
-  build-ledger|build-plan) program='${PUSH}';;
+  build-ledger|build-plan|acceptance-criteria) program='${PUSH}';;
   questions) program='${CORE_PUSH}';;
   *) exit 9;;
   esac
@@ -875,6 +895,209 @@ test('only plan-the-build and implement-changes push a build plan: another workf
   assert.equal(moved.err.split('\n')[0], 'Keep the Id, Change, Criteria and Check of d-2, and ' +
     'each path of its Files.');
   assert.equal(versions(), 3);
+});
+
+// ---- A criterion that the planner rewords --------------------------------------------------
+
+// A stage of Build, where the criteria are locked.
+const BUILD_STAGE = { id: 'st_1', name: 'Build', slug: 'build', round: 1, rounds: 3,
+  state: 'running', criteria_locked: true };
+
+// rewordRecord returns the record of the change of ac-2 that the run of call decided at the
+// time at: a decided question of the kind criterion, with the second option of the data.
+function rewordRecord(call, at, more = {}) {
+  const what = 'AC-2 now says "per order line", not "per order".';
+  const why = 'An order with two products has two lines in the export.';
+  const run = Number(call.run.replace(/\D/g, ''));
+  return { id: 'q1', question: 'What changed for AC-2, "The file has one row per order"?',
+    about: { type: 'acceptance-criteria', name: 'main', item: 'ac-2' },
+    options: [{ title: what, explanation: why },
+      { ...JSON.parse(read(CORE, 'skills/running-a-workflow/change-records.json')).undo }],
+    state: 'decided', asked: { run, at },
+    decision: { option: what, reason: why, changed: 'criterion', run, at }, ...more };
+}
+
+// pulled copies the index, the criteria and the questions of the store of w into its artifact
+// folder, as a pull does.
+function pulled(w) {
+  fs.copyFileSync(path.join(w.store, 'index.json'), path.join(w.artifacts, 'index.json'));
+  for (const type of ['acceptance-criteria', 'questions']) {
+    if (fs.existsSync(path.join(w.store, type))) {
+      fs.cpSync(path.join(w.store, type), path.join(w.artifacts, type), { recursive: true });
+    }
+  }
+}
+
+// rewording returns a work in a session of plan-the-build in a stage that locks the criteria,
+// after step begin, with the draft of the criteria at the top of the artifact folder: the copy
+// of version 1 with the words of ac-2 changed by the planner.
+function rewording() {
+  const w = work();
+  fs.writeFileSync(path.join(w.store, 'notes.json'), '[]');
+  fs.writeFileSync(path.join(w.store, 'stage.json'), JSON.stringify(BUILD_STAGE));
+  pushInputs(w, { workflow: { name: 'plan-the-build', judges: true } });
+  const call = session(w);
+  begin(w, call);
+  const draft = path.join(w.artifacts, 'acceptance-criteria.json');
+  fs.writeFileSync(draft, CRITERIA_JSON.replace('one row per order.', 'one row per order line.'));
+  const push = (type, file) => qory(w, call, 'artifact', 'push', type, file);
+  const record = (...questions) => {
+    const file = path.join(w.artifacts, 'questions.json');
+    fs.writeFileSync(file, JSON.stringify({ questions }));
+    const stored = push('questions', file);
+    assert.equal(stored.status, 0, stored.err);
+    pulled(w);
+  };
+  const approved = () => JSON.parse(read(w.store, 'index.json')).artifacts
+    .find((one) => one.type === 'acceptance-criteria').approved_version;
+  return { w, call, draft, push, record, approved };
+}
+
+const NEW_WORDS = (text) => text.replaceAll('one row per order"', 'one row per order line"');
+const earlier = () => new Date(Date.now() - 5000).toISOString();
+
+test('the planner rewords a criterion: the record first, then the criteria, and the plan ' +
+  'follows the new words', () => {
+  const { w, call, draft, push, record, approved } = rewording();
+  // With no record, the push check refuses the change, and the approved version stays.
+  const refused = push('acceptance-criteria', draft);
+  assert.notEqual(refused.status, 0, refused.err);
+  assert.match(refused.err, /^Leave ac-2 as version 1 has it, or ask a question about each: /);
+  assert.equal(approved(), 'av_ac1');
+  // With the record of this run in the questions, the push stores version 2, and Qory Apiary
+  // serves it as the approved version.
+  const first = rewordRecord(call, earlier());
+  record(first);
+  const stored = push('acceptance-criteria', draft);
+  assert.equal(stored.status, 0, stored.err);
+  assert.equal(stored.out, 'Pushed acceptance-criteria version 2.\n');
+  assert.equal(approved(), 'av_acceptance-criteria2');
+  pulled(w);
+  // The plan is checked against version 2: the earlier words are a finding.
+  const plan = path.join(w.artifacts, 'build-plan.md');
+  fs.writeFileSync(plan, planOf(7));
+  const old = call('check', 'build-plan', plan);
+  assert.equal(old.status, 1, old.out);
+  assert.deepEqual(old.lines.slice(0, 2), ['Quote AC-2 in d-2 of build-plan.md as its first ' +
+    'sentence.', '  The first sentence of AC-2 is "The file has one row per order line".']);
+  fs.writeFileSync(plan, NEW_WORDS(planOf(7)));
+  const checked = call('check', 'build-plan', plan);
+  assert.equal(checked.status, 0, checked.out);
+  // The planner's report lists the criteria file and the change, in the shape of its agent.
+  const told = call('report', 'build-planner', report(w, 'build-planner-1',
+    'What you read:\n- /tmp/qory-artifacts/in/inputs.json\n\nFiles:\n- build-plan.md\n' +
+    '- acceptance-criteria.json\n\nOver the limit:\n- none\n\nChanged:\n- ac-2: AC-2 now ' +
+    'says "per order line", not "per order". Why: An order with two products has two lines ' +
+    'in the export.\n\ndone\n'));
+  assert.equal(told.status, 0, told.out);
+  // The step that began on version 1 goes on to its review, with no new step begin.
+  const named = call('step', 'end', 'plan', 'done');
+  assert.equal(named.status, 0, named.out);
+  assert.match(named.lines[0], /^Start plan-reviewer on build-plan\.md, then run step end/);
+  // The record opens no second change: it is not later than version 2.
+  fs.writeFileSync(draft, read(draft).replace('per order line.', 'per line of an order.'));
+  const second = push('acceptance-criteria', draft);
+  assert.notEqual(second.status, 0, second.err);
+  assert.match(second.err, /^Leave ac-2 as version 2 has it, or ask a question about each: /);
+  // The questions take a further record after the criteria changed.
+  record(first, { ...rewordRecord(call, new Date(Date.now() + 5000).toISOString()),
+    id: 'q2' });
+  const third = push('acceptance-criteria', draft);
+  assert.equal(third.status, 0, third.err);
+  assert.equal(approved(), 'av_acceptance-criteria3');
+});
+
+test('a record of another run, a withdrawn record and a removal leave the approved criteria', () => {
+  // A record that another run decided links no version of this run: the push check opens the
+  // criterion, as it has no number of the run, and Qory Apiary keeps the approved version.
+  const other = rewording();
+  other.record({ ...rewordRecord(other.call, earlier()), asked: { run: 900, at: earlier() },
+    decision: { ...rewordRecord(other.call, earlier()).decision, run: 900 } });
+  assert.equal(other.push('acceptance-criteria', other.draft).status, 0);
+  assert.equal(other.approved(), 'av_ac1');
+  pulled(other.w);
+  // The run then builds on version 1: version 2 is newer than the approved criteria.
+  const plan = path.join(other.w.artifacts, 'build-plan.md');
+  fs.writeFileSync(plan, NEW_WORDS(planOf(7)));
+  const checked = other.call('check', 'build-plan', plan);
+  assert.equal(checked.status, 1, checked.out);
+  assert.equal(checked.lines[0], 'Ask a question about the newer criteria, changed after ' +
+    'version 1.');
+  // A withdrawn record opens nothing.
+  const withdrawn = rewording();
+  const gone = rewordRecord(withdrawn.call, earlier());
+  withdrawn.record(gone);
+  withdrawn.record({ ...gone, state: 'withdrawn' });
+  assert.notEqual(withdrawn.push('acceptance-criteria', withdrawn.draft).status, 0);
+  assert.equal(withdrawn.approved(), 'av_ac1');
+  // A record opens no removal, and no push of another workflow.
+  const removal = rewording();
+  removal.record(rewordRecord(removal.call, earlier()));
+  const doc = JSON.parse(CRITERIA_JSON);
+  doc.criteria[1].removed = { reason: 'The build cannot meet it.' };
+  fs.writeFileSync(removal.draft, `${JSON.stringify(doc, null, 2)}\n`);
+  const removed = removal.push('acceptance-criteria', removal.draft);
+  assert.notEqual(removed.status, 0, removed.err);
+  assert.match(removed.err, /^Leave ac-2 as version 1 has it/);
+  fs.writeFileSync(removal.draft, CRITERIA_JSON.replace('per order.', 'per order line.'));
+  pushInputs(removal.w, { workflow: { name: 'implement-changes', judges: false } });
+  assert.notEqual(removal.push('acceptance-criteria', removal.draft).status, 0);
+  pushInputs(removal.w, { workflow: { name: 'plan-the-build', judges: true } });
+  assert.equal(removal.push('acceptance-criteria', removal.draft).status, 0);
+  assert.equal(removal.approved(), 'av_acceptance-criteria2');
+});
+
+test('the skill and the planner state the order of a reword, and what stays with a member', () => {
+  const flat = (text) => text.replace(/\s+/g, ' ').trim();
+  const text = skill('workflow-plan-the-build');
+  const order = flat(section(text, 'The order of the run'));
+  assert.ok(order.includes('copy `acceptance-criteria` with `<T>` in place of its newest ' +
+    'version'), order);
+  assert.ok(order.includes('After each start of the planner, do "A criterion that the planner ' +
+    'rewords" before step 5.'), order);
+  const reword = flat(section(text, 'A criterion that the planner rewords'));
+  // The record is stored before the criteria, the check runs with the inputs before the push,
+  // and `changes` runs again after it.
+  const places = ['2. Record the change first.', 'and push the questions.', 'Then pull. 3. Run ' +
+    '`check acceptance-criteria --inputs <input file> <folder>/acceptance-criteria.json`',
+  '4. Push the criteria, with no `--decision`: the record links them.',
+  '<qory> artifact push acceptance-criteria <folder>/acceptance-criteria.json',
+  '5. Pull, then run `<skill folder>/checks.cjs changes` again.',
+  'Run no second `step begin`: the step goes on.'].map((one) => reword.indexOf(one));
+  assert.ok(places.every((at, n) => at >= 0 && (n === 0 || at > places[n - 1])),
+    JSON.stringify(places));
+  assert.ok(reword.includes('Start the planner at most twice for the findings of steps 3 and ' +
+    '4. With a finding left, run `step end plan failed`, push nothing more, and end as ' +
+    '"Failures" lists.'), reword);
+  assert.ok(reword.includes('Only a member withdraws a criterion.'), reword);
+  const planner = flat(agent('build-planner'));
+  assert.ok(planner.includes('When no way does what its words ask, and its check is `Tests`, ' +
+    'change its words in `acceptance-criteria.json` at the top of the artifact folder'), planner);
+  assert.ok(planner.includes('Change the `text` of that criterion only: no check, no id, no ' +
+    'other criterion, and no other byte. Never remove a criterion. Only when no such words ' +
+    'exist, or a demo checks the criterion, report `Blocked: needs a change to criterion ' +
+    '<ac-N>: <the change>`.'), planner);
+  // The words of the limit name the same workflow and the same rule.
+  assert.ok(read(SOFTWARE, 'skills/running-a-software-workflow/lib/criteria-limit.cjs')
+    .includes("const RECORDED_BY = 'plan-the-build';"));
+});
+
+test('in change mode, changes run again after a reword names the reworded criterion', () => {
+  const { w, call, draft, push, record } = rewording();
+  withPlan(w);
+  withLock(w);
+  assert.equal(changesOf(w), 'No criterion changed since acceptance-lock version 1.\n');
+  record(rewordRecord(call, earlier()));
+  assert.equal(push('acceptance-criteria', draft).status, 0);
+  // The pull brings version 2; the plan and the lock stay as they were.
+  pulled(w);
+  withPlan(w);
+  withLock(w);
+  const out = changesOf(w);
+  assert.match(out, /^Changed: ac-2\b/m, out);
+  const written = JSON.parse(read(w.repo, '.qory', 'build', 'changes.json'));
+  assert.equal(written.mode, 'changes');
+  assert.equal(written.target, 2);
 });
 
 // ---- A session of 7 deliverables, and one of 8 ---------------------------------------------

@@ -111,6 +111,15 @@ test('an edit from the main session is denied, on Claude Code and on Codex', () 
   const artifacts = path.join(WORK, '.qory', 'artifacts');
   assert.equal(guard(claude('Write', { file_path: path.join(artifacts, 'points.json') })), null);
   assert.equal(guard(codex('apply_patch', patch('.qory/artifacts/points.json'))), null);
+  // The build planner writes its plan there, and the criteria copy when it rewords a
+  // criterion that blocks the plan (workflow-plan-the-build, "A criterion that the planner
+  // rewords").
+  for (const name of ['build-plan.md', 'acceptance-criteria.json']) {
+    assert.equal(guard(claude('Write', { file_path: path.join(artifacts, name), content: 'x' },
+      'harness:build-planner')), null);
+    assert.equal(guard(claude('Edit', { file_path: path.join(artifacts, name), old_string: 'a',
+      new_string: 'b' }, 'harness:build-planner')), null);
+  }
   // A shell command of the main session is no edit.
   assert.equal(guard(claude('Bash', { command: 'echo x > src/reply.ts' })), null);
 });
