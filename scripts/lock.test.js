@@ -3634,6 +3634,33 @@ test('lock --verify takes a newer lock of the same criteria version with no appr
   }
 });
 
+test('lock --verify reads the lock of a criteria version that a record links as any new lock', () => {
+  // A run changed a criterion and recorded it: Qory Apiary serves criteria version 2 as the
+  // approved one, and the run locked its checks again. That lock is of another criteria
+  // version than the approved lock, so it counts once the gate of Build approves it, as the
+  // lock after a member's change of a criterion does.
+  const root = criteriaVersion(stored(stored(artifacts(), 1, LOCK), 2, NEWER,
+    { at: LATER, writer: RELOCKER }), 2, { at: LATER });
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version =
+      'av_acceptance-criteria2';
+    index.artifacts.find((one) => one.type === 'acceptance-lock').approved_version =
+      'av_acceptance-lock1';
+  });
+  const before = verify(root, working(), ['--version', '1']);
+  exitsWith(before, 3);
+  assert.deepEqual(before.lines.slice(0, 2),
+    ['Pass --version 2 once acceptance-lock version 2 is approved.', '  Version 1 is older.']);
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-lock').approved_version =
+      'av_acceptance-lock2';
+  });
+  const after = verify(root, working(), ['--version', '2']);
+  exitsWith(after, 0);
+  assert.equal(after.lines.at(-1), 'Verified acceptance-lock version 2: 2 locked files, ' +
+    '0 findings.');
+});
+
 test('the workflow whose lock counts with no approval is the one that the stack names', () => {
   // Catches: a stack whose pushed_by names another workflow than the constant of relocks, so
   // that qory runs a lock that lock --verify sends to a member.

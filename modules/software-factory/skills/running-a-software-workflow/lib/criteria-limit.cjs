@@ -26,14 +26,18 @@
 // of change-kinds.json (lib/change-records.cjs of core), opens the criterion of its about,
 // when the run decided it after the newest approval, and it is not withdrawn nor answered
 // with its second option: the version that the record links counts as ticked (1220, the
-// criteria half). Such a record opens a change of the words or the check of its criterion,
-// never its removal: only a member withdraws a criterion. It opens only in a push or a check
+// criteria half). Such a record opens a change of the words of its criterion,
+// never its removal: only a member withdraws a criterion. It opens no criterion whose check,
+// before or after the change, is a demo: the demo scenarios follow a criterion only through a
+// member's feedback (ripples of lib/amended.cjs), so a run would leave a scenario that shows
+// the earlier words. It opens only in a push or a check
 // of RECORDED_BY, the one workflow whose run changes a criterion that blocks the work, as
 // qory.workflow.name of the inputs has it (the writer of types/build-plan.cjs reads the same
 // name): with no inputs, or inputs with another name or none, a record opens nothing.
 // Qory Apiary serves the version that a record links as the approved version, with no
 // approval of its own (docs/contract/run-api.md of Qory Apiary, "GET artifacts"): for such a
-// version, the answers and the records count from the time that it was stored.
+// version, the answers and the records count from the time that it was stored: the record
+// that it links is not later, so it opens no second change.
 // shortcut: a record opens its criterion for every push until the next approval or linked
 // version, as an answer does, also a push of a later run, whose version the record does not
 // link; replace it when a push check has the number of its run.
@@ -51,6 +55,9 @@ const OWN_KINDS = require('../change-kinds.json');
 // RECORDED_BY is the workflow of this module whose record of a change opens a criterion: every
 // change of a criterion that blocks Build comes back through it.
 const RECORDED_BY = 'plan-the-build';
+
+// The start of the check of a criterion that a demo checks.
+const DEMO = 'Demo: ';
 
 // The kinds of note whose `criteria` are ticks.
 const TICKING = ['request_changes', 'move', 'escalation'];
@@ -110,10 +117,9 @@ module.exports = (lib) => {
   // approvedSince returns the time in milliseconds from which an answer or a record opens a
   // criterion: the newest approval of the approved criteria version, or -Infinity with no
   // approved version. An approved version with no approval is one that a note or a record
-  // links, which Qory Apiary serves as approved: its time is when it was stored, less one
-  // millisecond, so that a record with the time of that version, to the second, still counts.
-  // An approval or a version with no time that parses gives Infinity, so that then no answer
-  // opens a criterion.
+  // links, which Qory Apiary serves as approved: its time is when it was stored. An approval
+  // or a version with no time that parses gives Infinity, so that then no answer opens a
+  // criterion.
   // shortcut: an answer opens its criterion for every push until the next approval, also in a
   // later round, because a question records when it was answered but not in which round, while
   // a tick belongs to one round; replace it when an answer has a round.
@@ -126,7 +132,7 @@ module.exports = (lib) => {
       .filter(lib.isObject);
     if (!approvals.length) {
       const stored = lib.timeOf(entry.at);
-      return Number.isNaN(stored) ? Infinity : stored - 1;
+      return Number.isNaN(stored) ? Infinity : stored;
     }
     const times = approvals.map((one) => lib.timeOf(one.at))
       .filter((time) => !Number.isNaN(time));
@@ -161,6 +167,19 @@ module.exports = (lib) => {
           !(one.state === 'answered' && lib.isObject(one.answer) &&
             one.answer.option === lib.changeSecond(opens(one)).title))
         .map((one) => one.about.item));
+    } catch {
+      return new Set();
+    }
+  }
+
+  // demos returns the ids of the criteria of text, an acceptance-criteria.json, whose check
+  // is a demo, or none when text is no such document.
+  function demos(text) {
+    try {
+      const data = JSON.parse(text);
+      return new Set((Array.isArray(data.criteria) ? data.criteria : [])
+        .filter((one) => lib.isObject(one) && typeof one.check === 'string' &&
+          one.check.startsWith(DEMO)).map((one) => one.id));
     } catch {
       return new Set();
     }
@@ -231,9 +250,12 @@ module.exports = (lib) => {
       { entry: null, hashes });
     open = open.filter((id) => !answers.has(id));
     if (!open.length) return;
-    // A record opens no removal: hashes has the live criteria of the version.
+    // A record opens no removal, as hashes has the live criteria of the version, and no
+    // criterion that a demo checks.
     const recorded = recordedSince(context, approvedSince(context));
-    open = open.filter((id) => !(recorded.has(id) && Object.hasOwn(hashes, id)));
+    const shown = new Set([...demos(newest.text), ...demos(text)]);
+    open = open.filter((id) => !(recorded.has(id) && Object.hasOwn(hashes, id) &&
+      !shown.has(id)));
     if (!open.length) return;
     const them = open.length === 1 ? 'it' : 'them';
     // The whole list has a line of its own, because a line of a finding is cut at 200
@@ -242,8 +264,8 @@ module.exports = (lib) => {
       'about each: a member\'s answer lets the run change it.\nIn this stage a run may change ' +
       'only the criteria a member ticked under a request for changes, a move or an escalation, ' +
       `or answered a question about. A new tick counts in the next run.\n${RECORDED_BY} may ` +
-      'also change the words or the check of a criterion once the questions have the record ' +
-      `of that change.\nThis version changes ${listed(open, true)}.`);
+      'also change the words of a criterion that no demo checks, once the questions have the ' +
+      `record of that change.\nThis version changes ${listed(open, true)}.`);
   }
 
   return { criteriaLimit };
