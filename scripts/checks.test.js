@@ -14955,8 +14955,12 @@ test('The end: the result on the Run page claims only what the records show', ()
   const locked = text.slice(text.indexOf('\n## Locked files\n')).replace(/\s+/g, ' ');
   assert.ok(locked.includes('Name a version of the lock in the words of its type, as "Points" ' +
     'lists for `<type>`, with no version number and no words such as "the lock that counts".'));
-  assert.ok(locked.includes('becomes "Write the change in a request for changes: the <type> ' +
-    'already locks X version 1."'));
+  assert.ok(locked.includes('"Ask a member to approve X, then lock the checks: no version is ' +
+    'approved." becomes "Approve X: no version is approved."'));
+  // No lock prints the line of a second lock of a version any more: the run locks again by
+  // itself.
+  assert.ok(!locked.includes('request for changes'));
+  assert.ok(!locked.includes('Then lock that version'));
   assert.ok(!locked.includes('Call a version of the lock "the lock"'));
 });
 

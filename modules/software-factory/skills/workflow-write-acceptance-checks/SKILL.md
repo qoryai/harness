@@ -222,7 +222,9 @@ run whose input file has no `target`.
    `acceptance-check-writer`, and `--pushed acceptance-lock/main/<N>`, with the version
    `<N>` that the last `lock` stored. Steps 5, 6, 8 and 9 can start the writer more than 3
    times: then give the last 3. A check with `not_run` is locked with no run, and its first
-   run is in Verify. Then do "The end".
+   run is in Verify. With a review finding left that gets a point, as "Findings" of
+   `running-a-workflow` lists, run `step end checks failed` with the writer's last report in
+   its place, as "Failures" lists. Then do "The end".
 
 ## The run on the start commit
 
@@ -342,12 +344,21 @@ checks failed`: the stored lock has each check that the writer wrote again.
 The run goes round, as "Points" of `running-a-workflow` lists. Besides the ends that it names
 there, these are ends where the starts of an agent ran out: step 5 when `scope` still exits with 1
 after the writer's two starts, step 8 when `lock` exits with 1 and no start of the reviewer is
-left, and the end of "The build ledger" of `running-a-software-workflow` when no start of the
-check reviewer is left. Before such an end, after `step end checks failed`, run `git stash push
+left, the end of "The build ledger" of `running-a-software-workflow` when no start of the
+check reviewer is left, and the ends of "A locked check that does not fail" when a check is
+still wrong after the writer's second start, or when no start of the writer or the reviewer
+is left. Before such an end, after `step end checks failed`, run `git stash push
 --include-untracked -- ':/' ':!/.qory'`, as `step begin` prints it after a failed step, so that
 the checkout keeps no file of the failed step: qory would commit such a file after the session.
 Such an end records its verdict with `<qory> run verdict changes-requested --points
 <folder>/points.json`, and any other end through "Points" with `<qory> run verdict escalate
---points <folder>/points.json`. The end "The run pushed acceptance lock with review findings
-left." of "Findings" of `running-a-workflow` does not go round: after the lock, only a member
-opens a new lock.
+--points <folder>/points.json`.
+
+The end "The run pushed acceptance lock with review findings left." of "Findings" of
+`running-a-workflow` goes round too, when no finding left is marked `person`. Step 10 then
+records `checks` as failed, so the next round runs it as a new pass. After a step `checks`
+that failed with a lock stored, as that end and the ends of "A locked check that does not
+fail" leave it, `changes` of the next round prints no "No criterion changed": it lists each
+criterion whose check the stored lock changed under "Causes of the run:", with each point
+of the last round as a line "Fix first:". The writer fixes each check that a line is about
+and keeps the others, the check reviewer judges both, and the run locks the checks again.

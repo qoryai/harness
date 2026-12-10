@@ -10,10 +10,11 @@
 // target the version that the run compares it with. caused lists the criteria planned as
 // Tests that a cause of the run names, as step begin of the step checks records them
 // (lib/rewrites.cjs): an open finding, such as one of Verify, a run_again point of a request
-// for changes, or a member's pick of the second option of a record of a change of a check.
-// tests lists the changed and added criteria planned as Tests, which need a new
-// check, and those of caused, whose checks the writer writes again; with caused, mode is
-// changes, also when no criterion changed. leaves lists the criteria of the lock
+// for changes, a member's pick of the second option of a record of a change of a check, or a
+// step checks that failed after the run stored the lock. tests lists the changed and added
+// criteria planned as Tests, which need a new check, and those of caused, whose checks the
+// writer writes again; with caused, mode is changes, also when no criterion changed. leaves
+// lists the criteria of the lock
 // that the target does not plan as Tests, whose checks leave the draft. paths lists the
 // check files of the changed Tests criteria, each as the lock lists it, except a path that
 // another locked check or a support file has too. commands lists the criteria of each check of
@@ -134,11 +135,15 @@ module.exports = (lib) => {
     const touched = new Set([...diff.changed, ...diff.added]);
     // In a run, the causes are read as step begin of the step checks reads them: the open
     // findings beside inputs.json of the harness home, the newest verdict of the work item,
-    // and the fix points of the picks on a record of a change of a check.
+    // and the fix points of the picks on a record of a change of a check. After a step checks
+    // that failed with the lock stored, the checks that the lock changed are causes, and each
+    // run_again point of the verdict is a line for them, also one that names no criterion.
     const home = inRun && io.plugin ? lib.pluginHome(io.plugin) : null;
+    const left = inRun ? rewrites.unfinished(io, artifactFolder(io), lock.number, lock.data) : [];
     const sources = inRun ? [...rewrites.openCauses(io, home && path.join(home, 'inputs.json')),
-      ...rewrites.pointCauses(io, artifactFolder(io)),
-      ...rewrites.pickCauses(io, artifactFolder(io))] : [];
+      ...rewrites.pointCauses(io, artifactFolder(io), left.length > 0)
+        .map((one) => (one.ids.length ? one : { ...one, ids: left[0].ids })),
+      ...rewrites.pickCauses(io, artifactFolder(io)), ...left] : [];
     const named = new Set(sources.flatMap((one) => one.ids));
     const caused = live.filter((one) => one.check === 'Tests' && named.has(one.id) &&
       !touched.has(one.id)).map((one) => one.id);

@@ -106,8 +106,10 @@ test('the skill starts the writer, then the reviewer', () => {
   says(section(WORKFLOW, 'Failures'), 'The run goes round, as "Points" of `running-a-workflow` ' +
     'lists. Besides the ends that it names there, these are ends where the starts of an agent ' +
     'ran out: step 5 when `scope` still exits with 1 after the writer\'s two starts, step 8 ' +
-    'when `lock` exits with 1 and no start of the reviewer is left, and the end of "The build ' +
-    'ledger" of `running-a-software-workflow` when no start of the check reviewer is left.');
+    'when `lock` exits with 1 and no start of the reviewer is left, the end of "The build ' +
+    'ledger" of `running-a-software-workflow` when no start of the check reviewer is left, ' +
+    'and the ends of "A locked check that does not fail" when a check is still wrong after ' +
+    'the writer\'s second start, or when no start of the writer or the reviewer is left.');
   // The checkout keeps no file of the failed step, which qory would commit after the session.
   says(section(WORKFLOW, 'Failures'), 'Before such an end, after `step end checks failed`, run ' +
     '`git stash push --include-untracked -- \':/\' \':!/.qory\'`, as `step begin` prints it ' +
@@ -117,10 +119,20 @@ test('the skill starts the writer, then the reviewer', () => {
   says(section(WORKFLOW, 'Failures'), 'Such an end records its verdict with `<qory> run ' +
     'verdict changes-requested --points <folder>/points.json`, and any other end through ' +
     '"Points" with `<qory> run verdict escalate --points <folder>/points.json`.');
-  // After the lock, a member decides on the findings left: only a member opens a new lock.
+  // After the lock, findings left are work of the agents: the run locks again by itself in
+  // the next round. A finding for a person still escalates.
   says(section(WORKFLOW, 'Failures'), 'The end "The run pushed acceptance lock with review ' +
-    'findings left." of "Findings" of `running-a-workflow` does not go round: after the lock, ' +
-    'only a member opens a new lock.');
+    'findings left." of "Findings" of `running-a-workflow` goes round too, when no finding ' +
+    'left is marked `person`. Step 10 then records `checks` as failed, so the next round runs ' +
+    'it as a new pass.');
+  says(section(WORKFLOW, 'Failures'), '`changes` of the next round prints no "No criterion ' +
+    'changed": it lists each criterion whose check the stored lock changed under "Causes of ' +
+    'the run:", with each point of the last round as a line "Fix first:".');
+  says(section(WORKFLOW, 'The order of the run'), 'With a review finding left that gets a ' +
+    'point, as "Findings" of `running-a-workflow` lists, run `step end checks failed` with ' +
+    'the writer\'s last report in its place, as "Failures" lists.');
+  assert.ok(!WORKFLOW.includes('only a member opens'));
+  assert.ok(!read(SOFTWARE, 'docs', 'process.md').includes('only a member opens a new lock'));
 });
 
 test('the skill reads the criteria, and ends with run_again for a Tests criterion, no path', () => {
@@ -1276,6 +1288,101 @@ test('a pick of the second option of a record of a check is a cause until its fi
       'cause of the run.');
   });
 
+test('the round after a step checks that failed with its lock stored does the checks again',
+  () => {
+    // Catches: a round that ends passed with "No criterion changed" after the round before
+    // locked its checks and went round on a review finding left, or on a locked check that
+    // still does not fail on the start commit.
+    // inWall returns the lines of changes inside the wall of a run whose newest verdict went
+    // round with two points.
+    const inWall = (next) => {
+      const item = { stage: { id: 'st_build' }, verdict: { verdict: 'changes-requested',
+        version: { id: 'av_v9' }, points: [
+          { text: 'The check of AC-2 reads no header line.', action: 'run_again' },
+          { text: 'The run pushed acceptance lock with review findings left.',
+            action: 'run_again' }] } };
+      // changes pulls, so the store lists the verdict too.
+      const files = [next.artifacts, next.store].map((folder) => path.join(folder, 'index.json'));
+      const texts = files.map((file) => fs.readFileSync(file, 'utf8'));
+      for (const [at, file] of files.entries()) {
+        const index = JSON.parse(texts[at]);
+        index.artifacts.push({ type: 'verdict', name: 'main', newest_version: 1,
+          approved_version: null,
+          versions: [{ id: 'av_v9', number: 1, stage_id: 'st_build' }] });
+        fs.writeFileSync(file, JSON.stringify(index));
+      }
+      const spawn = (program, args, options) => (args.join(' ') === 'work-item show'
+        ? { status: 0, stdout: JSON.stringify(item), stderr: '' }
+        : viaSh(program, args, options));
+      const { lines } = session(next, { walled: () => true, spawn })('changes');
+      for (const [at, file] of files.entries()) fs.writeFileSync(file, texts[at]);
+      return lines;
+    };
+    const round = (state) => {
+      const w = work();
+      const first = session(w);
+      begin(w, first);
+      const kept = listBoth(w, writeChecks(w, first));
+      assert.equal(lockChecks(w, first).locked.status, 0);
+      const ended = first('step', 'end', 'checks', state, '--report', kept,
+        ...(state === 'done' ? ['--attempt', 'acceptance-check-writer,check-writer,thinking',
+          '--pushed', 'acceptance-lock/main/1'] : []));
+      assert.equal(ended.status, 0, ended.out);
+      const next = { ...w, artifacts: fresh('artifacts') };
+      fs.cpSync(w.store, next.artifacts, { recursive: true });
+      next.inputs = startOf(w);
+      const call = session(next);
+      const lines = call('changes').lines;
+      const walled = inWall(next);
+      const resumed = call('resume');
+      assert.equal(resumed.status, 0, resumed.out);
+      const begun = call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs',
+        next.inputs, path.join(next.artifacts,
+          'acceptance-criteria/main/v1/acceptance-criteria.json'),
+        path.join(next.artifacts, 'build-plan/main/v1/build-plan.md'));
+      const input = path.join(next.artifacts, '.reports', 'rewrites', call.run, '0',
+        'input.json');
+      return { lines, walled, begun, next, call, input: fs.existsSync(input)
+        ? JSON.parse(fs.readFileSync(input, 'utf8')) : null };
+    };
+    const failed = round('failed');
+    assert.deepEqual(failed.lines, ['Causes of the run: ac-1, ac-2.',
+      'Fix first: The step checks failed after the run stored acceptance-lock version 1: ' +
+        'judge each of these checks again.',
+      'Checks to write: ac-1, ac-2.',
+      'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.']);
+    // Inside the wall, each run_again point of the round's verdict is a line too, also one
+    // that names no criterion: it is about the checks of the stored lock.
+    assert.deepEqual(failed.walled, ['Causes of the run: ac-1, ac-2.',
+      'Fix first: The check of AC-2 reads no header line.',
+      'Fix first: The run pushed acceptance lock with review findings left.',
+      failed.lines[1], 'Checks to write: ac-1, ac-2.', failed.lines[3]]);
+    // step begin runs the step as a new pass and records both criteria as causes, so the
+    // tool guard lifts their checks for the writer.
+    assert.equal(failed.begun.lines[0], 'Run checks as pass 2: start its agent, then run step ' +
+      'end.', failed.begun.out);
+    assert.deepEqual(failed.input, ['ac-1', 'ac-2']);
+    // The writer of that round writes the check of ac-2 again and keeps the other, and the
+    // run locks again by itself: no member opens the lock.
+    const { next, call } = failed;
+    writeFile(next, 'tests/header.check.cjs', `${CHECK_2}// The header line comes first.\n`);
+    const draft = JSON.parse(fs.readFileSync(path.join(next.artifacts, 'acceptance-lock',
+      'main', 'v1', 'acceptance-lock.json'), 'utf8'));
+    delete draft.checks[1].sha256;
+    fs.writeFileSync(path.join(next.artifacts, 'acceptance-lock.json'), JSON.stringify(draft));
+    const again = lockChecks(next, call).locked;
+    assert.equal(again.status, 0, again.out);
+    assert.equal(again.lines.at(-1),
+      'Locked 3 files in acceptance-lock: Pushed acceptance-lock version 2.');
+    // A step that ended done leaves nothing to do again: a point that names no criterion is
+    // no cause by itself.
+    const done = round('done');
+    assert.deepEqual(done.lines, ['No criterion changed since acceptance-lock version 1.']);
+    assert.deepEqual(done.walled, ['Causes of the run: ac-2.',
+      'Fix first: The check of AC-2 reads no header line.', 'Checks to write: ac-2.',
+      'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.']);
+  });
+
 // CLEAN is a report of check-reviewer with no finding, and wrongCheck one with a blocking
 // finding on quote.
 const CLEAN = JSON.stringify({ reviewer: 'check-reviewer', findings: [] });
@@ -1572,8 +1679,12 @@ test('changes ranks and limits the lines of the open findings, and stops on a re
   const w = work();
   const first = session(w);
   begin(w, first);
-  writeChecks(w, first);
+  const kept = listBoth(w, writeChecks(w, first));
   assert.equal(lockChecks(w, first).locked.status, 0);
+  // The step ends done: a step that a session left open after its lock is a cause by itself.
+  assert.equal(first('step', 'end', 'checks', 'done', '--report', kept, '--attempt',
+    'acceptance-check-writer,check-writer,thinking', '--pushed', 'acceptance-lock/main/1')
+    .status, 0);
   const next = { ...w, artifacts: fresh('artifacts') };
   fs.cpSync(w.store, next.artifacts, { recursive: true });
   next.inputs = startOf(w);

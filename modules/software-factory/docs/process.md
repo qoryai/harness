@@ -77,8 +77,12 @@ The sequence (`process.yaml:91-118`):
    `round_limit`, for a member. A run with no verdict runs the entry again too.
    `plan-the-build` also goes round after it pushed its plan with review findings left: it
    records the step `plan` as failed, so the next round plans again from the pushed plan,
-   with the findings' points as its lines "Fix first:". `write-acceptance-checks` escalates
-   after it locked checks with review findings left: only a member opens a new lock.
+   with the findings' points as its lines "Fix first:". `write-acceptance-checks` goes round
+   the same way after it locked checks with review findings left, or with a locked check
+   that still does not fail on the start commit: it records the step `checks` as failed, and
+   `changes` of the next round lists each check that the stored lock changed as a cause of
+   the run, with the points as its lines "Fix first:"
+   (`skills/running-a-software-workflow/lib/rewrites.cjs`, `unfinished`).
 3. A loop of at most 3 rounds of `implement-changes` and `review-changes`.
 
 `implement-changes` ends `changes-requested` when a step fails and the session committed

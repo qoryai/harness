@@ -3404,12 +3404,67 @@ test('ledger: step begin of the checks records the criteria of the open findings
   }
 });
 
+test('ledger: a step checks that failed after it stored a lock makes its checks causes', () => {
+  // Catches: a round that ends with "No criterion changed" after the round before stored a
+  // lock and left a review finding or a check that does not fail, and a check that the failed
+  // step did not change as a cause.
+  const base = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/base.cjs'));
+  const check = (criterion, sha) => ({ criterion, path: `tests/${criterion}.test.js`,
+    sha256: sha.repeat(64) });
+  const row = (state, pushed) => ({ id: 'checks', state,
+    ...(pushed ? { pushed: [{ type: 'acceptance-lock', name: 'main', version: pushed }] } : {}) });
+  // unfinished returns the causes with the rows steps in the stored build ledger, the newest
+  // lock number with checks, and the lock before in the artifact folder.
+  const unfinished = (steps, number, checks, before = null) => {
+    const root = fresh('unfinished');
+    if (before) {
+      const folder = path.join(root, 'acceptance-lock', 'main', `v${before.number}`);
+      fs.mkdirSync(folder, { recursive: true });
+      fs.writeFileSync(path.join(folder, 'acceptance-lock.json'),
+        JSON.stringify({ checks: before.checks }));
+    }
+    const stored = { 'build-ledger': { number: 1, text: JSON.stringify({ steps }) },
+      'acceptance-lock': { number, text: JSON.stringify({ checks }) } };
+    const fake = { ...base, isObject: (value) => value !== null && typeof value === 'object' &&
+      !Array.isArray(value), Context: class { newest(type) { return stored[type] || null; } },
+    standing: (rows) => rows, parseJson: (text) => JSON.parse(text) };
+    const rewrites = require(path.join(MODULES,
+      'software-factory/skills/running-a-software-workflow/lib/rewrites.cjs'))(fake);
+    const all = rewrites.unfinished({ env: {}, cwd: root }, root);
+    assert.deepEqual(all, rewrites.unfinished({ env: {}, cwd: root }, root, number, { checks }));
+    return all;
+  };
+  const both = [check('ac-1', 'a'), check('ac-2', 'b')];
+  const line = (number) => 'Fix first: The step checks failed after the run stored ' +
+    `acceptance-lock version ${number}: judge each of these checks again.`;
+  // The first lock of the work item, and the step failed: each check is a cause.
+  assert.deepEqual(unfinished([row('failed')], 1, both),
+    [{ ids: ['ac-1', 'ac-2'], line: line(1) }]);
+  // The step ended done, or the work item has no step checks: no cause.
+  assert.deepEqual(unfinished([row('done', 1)], 1, both), []);
+  assert.deepEqual(unfinished([{ id: 'plan', state: 'failed' }], 1, both), []);
+  // A later step that failed stored no lock after the lock of the done step: no cause, since
+  // changes finds the same work again.
+  assert.deepEqual(unfinished([row('done', 1), row('failed')], 1, both), []);
+  // It stored lock 2, which changed the check of ac-2 alone.
+  const changed = [check('ac-1', 'a'), check('ac-2', 'c')];
+  assert.deepEqual(unfinished([row('done', 1), row('failed')], 2, changed,
+    { number: 1, checks: both }), [{ ids: ['ac-2'], line: line(2) }]);
+  // The store lacks the older lock: every check is a cause.
+  assert.deepEqual(unfinished([row('done', 1), row('failed')], 2, changed),
+    [{ ids: ['ac-1', 'ac-2'], line: line(2) }]);
+  // A step that ended done after the failed one ends the cause.
+  assert.deepEqual(unfinished([row('done', 1), row('failed'), row('done', 2)], 2, changed,
+    { number: 1, checks: both }), []);
+});
+
 test('ledger: the causes of a run add up, and read the run_again points of a request for changes', () => {
   const lib = path.join(MODULES, 'core/skills/running-a-workflow/lib');
   const base = require(path.join(lib, 'base.cjs'));
   const item = { stage: { id: 'st_build' }, verdict: { verdict: 'changes-requested',
     version: { id: 'av_v2' }, points: [
       { text: 'The locked check of AC-3 passes before the build.', action: 'run_again' },
+      { text: 'A check reads no header.', action: 'run_again' },
       { text: 'AC-5 needs an answer.', action: 'answer', question: 'q1' }] } };
   const fake = { ...base, isObject: (value) => value !== null && typeof value === 'object' &&
     !Array.isArray(value), writeJson: (file, data) => fs.writeFileSync(file, JSON.stringify(data)),
@@ -3442,6 +3497,11 @@ test('ledger: the causes of a run add up, and read the run_again points of a req
   // writer: the answer point names ac-5 but is no cause.
   assert.deepEqual(rewrites.pointCauses({ env }, root), [{ ids: ['ac-3'],
     line: 'Fix first: The locked check of AC-3 passes before the build.' }]);
+  // After a step checks that failed with its lock stored, changes takes every run_again
+  // point, also one that names no criterion.
+  assert.deepEqual(rewrites.pointCauses({ env }, root, true), [{ ids: ['ac-3'],
+    line: 'Fix first: The locked check of AC-3 passes before the build.' },
+  { ids: [], line: 'Fix first: A check reads no header.' }]);
   // A later record adds its criteria and keeps the ones before; an empty one keeps them all.
   rewrites.record(root, env, 'input', ['ac-1']);
   rewrites.record(root, env, 'input', []);

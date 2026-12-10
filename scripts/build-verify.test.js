@@ -3917,14 +3917,6 @@ test('build-ledger: each row of the newest version stays, but a running row may 
 
 const lockFile = (doc) => ['acceptance-lock.json', doc];
 
-// REQUEST is the first line of the finding of a lock when no criterion's checks differ from
-// those of the newest lock, and only a member's decision opens a new lock.
-const REQUEST = 'Ask a member to write the change in a request for changes.';
-
-// ASK starts the finding of a lock when the newest lock already locks the version, or when no
-// person stored a criteria version after it: REQUEST, then a line with the step and the reason.
-const ASK = `${REQUEST}\nThen lock that version`;
-
 // NEWER is the first line of the finding when index.json lists a criteria version above
 // target: the run asks a member a question about the newer criteria.
 const NEWER_START = 'Ask a question about the newer criteria, changed after version ';
@@ -4058,7 +4050,7 @@ test('build-plan: a refused link leaves the target at the approved version, and 
 test('acceptance-lock: the criteria version is approved, and no newer than the approval', () => {
   both(unapproved, LOCK_DOC, (result) => exactly(result, UNAPPROVED));
   // A run's version 2 above the approval: the push gets only version 2, so a check and a
-  // push get the line that starts with REQUEST.
+  // push get the line that starts with NEWER_START.
   const doc = clone(LOCK_DOC);
   doc.criteria.version = 2;
   const run = () => criteriaVersion(fixture(), 2, { at: LATER });
@@ -4385,8 +4377,8 @@ function twoLocks() {
 
 // follow runs the lock doc in mode on a new folder of make, then the lock with the criteria
 // version in the fix of the finding, until the lock passes or gets a line that starts with
-// REQUEST or is UNAPPROVED. It returns each finding in order and the end: pass, ask or
-// unapproved.
+// "Ask a question about " or is UNAPPROVED. It returns each finding in order and the end:
+// pass, ask or unapproved.
 function follow(make, mode, doc) {
   const seen = [];
   let current = clone(doc);
@@ -4398,9 +4390,7 @@ function follow(make, mode, doc) {
     assert.equal(result.findings.length, 2, result.out);
     const line = result.findings[0];
     seen.push(line);
-    if (line.startsWith(REQUEST) || line.startsWith('Ask a question about ')) {
-      return { seen, end: 'ask' };
-    }
+    if (line.startsWith('Ask a question about ')) return { seen, end: 'ask' };
     // A check that differs from the check of the newest lock, for a criterion that did not
     // change, is refused whatever the version.
     if (line.startsWith('Restore check 1 ')) return { seen, end: 'restore' };
@@ -4712,7 +4702,7 @@ test('acceptance-lock: with no lock, only a lock of the target passes', () => {
   }
   both(person, lockOf(LOCK_DOC, 998), (result) => passes(result, 'acceptance-lock'));
   // A run's version 999 after the approval: the push gets only version 999, so a check and a
-  // push of every lock get the line that starts with REQUEST.
+  // push of every lock get the line that starts with NEWER_START.
   const run = () => big({ approved: 997, persons: { 995: EARLIER }, folders: [995, 996, 997, 999] });
   for (const number of [995, 996, 997, 999]) {
     both(run, lockOf(LOCK_DOC, number), (result) => exactly(result, askMounted(997, 999)));

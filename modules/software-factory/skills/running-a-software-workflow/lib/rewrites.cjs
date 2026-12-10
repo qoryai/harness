@@ -17,7 +17,9 @@
 //   checks reads it; and the criterion of each record of a change whose second option a
 //   member picked, when the kind of the record has rechecks in change-kinds.json, such as "It
 //   isn't met yet" of a criterion already met, while Build has not built the fix point that
-//   triage-review sorted the pick into (pickCauses);
+//   triage-review sorted the pick into (pickCauses); and each criterion whose check a lock
+//   changed that the run stored in a step checks that then failed, so that the next round
+//   does that work again, though no criterion changed since that lock (unfinished);
 // - lock: each criterion whose kept check proves nothing with the build plan's new command
 //   (rerunKept of types/acceptance-lock.cjs);
 // - run-locked-<n>: each criterion whose locked check did not fail with a failed test in the
@@ -244,8 +246,9 @@ module.exports = (lib) => {
   // "Fix first:" line as `fixes` of the core checks prints it. It reads the work item only
   // inside the wall of a run, as walled of the core checks or io.walled reports it, through
   // the cache of lib/lock-cache.cjs of the core checks; io.spawn replaces spawnSync, as for
-  // `fixes`.
-  function pointCauses(io, root) {
+  // `fixes`. With every, it returns each run_again point, one that names no criterion with
+  // no ids.
+  function pointCauses(io, root, every = false) {
     if (!(io.walled || lib.walled)()) return [];
     let item;
     try {
@@ -273,11 +276,85 @@ module.exports = (lib) => {
     if (!listed) return [];
     return verdict.points.filter((one) => isObject(one) && one.action === 'run_again' &&
       typeof one.text === 'string').map((one) => ({ ids: idsIn([one.text]),
-      line: fixLine(one.text) })).filter((one) => one.ids.length);
+      line: fixLine(one.text) })).filter((one) => every || one.ids.length);
   }
 
   // pointIds returns the criteria of pointCauses of io and root.
   const pointIds = (io, root) => pointCauses(io, root).flatMap((one) => one.ids);
+
+  // storedList returns the objects of the list key of the newest version of type in context,
+  // or [] with no version.
+  function storedList(context, type, key) {
+    const newest = context.newest(type, `${type}.json`);
+    return newest ? lib.parseJson(newest.text, `${type} version ${newest.number}`, key)[key]
+      .filter(isObject) : [];
+  }
+
+  // ledgerSteps returns the rows of the build ledger of root: those of the newest stored
+  // version. After a step call of the session, index.json lists a version that the artifact
+  // folder does not have yet: then the rows are those of .reports/build-ledger.json, which
+  // that call wrote. With neither, it throws the Missing of the stored version.
+  function ledgerSteps(context, root) {
+    try {
+      return storedList(context, 'build-ledger', 'steps');
+    } catch (error) {
+      if (!(error instanceof lib.Missing)) throw error;
+      try {
+        const rows = JSON.parse(fs.readFileSync(path.join(root, '.reports',
+          'build-ledger.json'), 'utf8')).steps;
+        if (Array.isArray(rows)) return rows.filter(isObject);
+      } catch {
+        // No file of the session either.
+      }
+      throw error;
+    }
+  }
+
+  // unfinished returns { ids, line } for the checks of a step checks that failed after the run
+  // stored a lock, or []: the newest row checks of the build ledger of root that stands is
+  // failed, and the newest lock, version number with the document data, is newer than the
+  // lock that the newest done row checks pushed. ids has the criterion of each check of that
+  // lock that the older lock does not have with the same path and SHA-256, and of every check
+  // with no older lock, or when the store lacks it. The step failed on work of the agents,
+  // such as a review finding left or a check that does not fail on the start commit, and no
+  // criterion changed since the stored lock, so without this cause the next round would end
+  // with nothing done. With no number, it reads the newest lock of root.
+  function unfinished(io, root, number = null, data = null) {
+    const context = new lib.Context(root, 'check', io.home);
+    const steps = ledgerSteps(context, root);
+    if (!steps.some((row) => row.id === 'checks' && row.state === 'failed')) return [];
+    const rows = lib.standing(steps, git.head(io.cwd, io.env))
+      .filter((row) => row.id === 'checks');
+    if (!rows.length || rows.at(-1).state !== 'failed') return [];
+    let lock = { number, data };
+    if (number === null) {
+      const newest = context.newest('acceptance-lock', 'acceptance-lock.json');
+      if (!newest) return [];
+      lock = { number: newest.number, data: lib.parseJson(newest.text,
+        `acceptance-lock version ${newest.number}`, 'checks') };
+    }
+    const done = Math.max(0, ...rows.filter((row) => row.state === 'done')
+      .flatMap((row) => (Array.isArray(row.pushed) ? row.pushed : []))
+      .filter((one) => isObject(one) && one.type === 'acceptance-lock')
+      .map((one) => one.version));
+    if (!(lock.number > done)) return [];
+    let before = [];
+    try {
+      before = JSON.parse(fs.readFileSync(path.join(root, 'acceptance-lock', 'main', `v${done}`,
+        'acceptance-lock.json'), 'utf8')).checks.filter(isObject);
+    } catch {
+      // No older lock to compare with: every check is a cause.
+    }
+    const ids = idsIn(lock.data.checks.filter((check) => isObject(check) &&
+      !before.some((old) => old.criterion === check.criterion && old.path === check.path &&
+        old.repository === check.repository && old.sha256 === check.sha256))
+      .map((check) => check.criterion));
+    return ids.length ? [{ ids, line: fixLine('The step checks failed after the run stored ' +
+      `acceptance-lock version ${lock.number}: judge each of these checks again.`) }] : [];
+  }
+
+  // unfinishedIds returns the criteria of unfinished of io and root.
+  const unfinishedIds = (io, root) => unfinished(io, root).flatMap((one) => one.ids);
 
   // pickCauses returns { ids, line } for each fix point of the newest feedback of root that
   // Build has not built, as `feedback points` lists them, and whose source is a member's
@@ -292,14 +369,9 @@ module.exports = (lib) => {
     const data = lib.storedFeedback(context);
     const fixes = data.points.filter((point) => point.sort === 'fix');
     if (!fixes.length) return [];
-    const listOf = (type, key) => {
-      const newest = context.newest(type, `${type}.json`);
-      return newest ? lib.parseJson(newest.text, `${type} version ${newest.number}`, key)[key]
-        .filter(isObject) : [];
-    };
-    const done = new Set(lib.standing(listOf('build-ledger', 'steps'), git.head(io.cwd, io.env))
-      .filter((step) => step.state === 'done').map((step) => step.id));
-    const questions = listOf('questions', 'questions');
+    const done = new Set(lib.standing(ledgerSteps(context, root),
+      git.head(io.cwd, io.env)).filter((step) => step.state === 'done').map((step) => step.id));
+    const questions = storedList(context, 'questions', 'questions');
     const answers = lib.questionsOf(data.sources, questions);
     const kinds = lib.changeKindsOf(io.plugin, OWN_KINDS);
     return fixes.filter((point) => !done.has(`fix:${point.id}`)).flatMap((point) => {
@@ -321,7 +393,7 @@ module.exports = (lib) => {
   // of the verb, in the artifact folder root, with inputs, the argument --inputs.
   function recordInput(io, root, inputs) {
     record(root, io.env, 'input', [...openIds(io, inputs), ...pointIds(io, root),
-      ...pickIds(io, root)], true);
+      ...pickIds(io, root), ...unfinishedIds(io, root)], true);
   }
 
   // checking reports whether the session of env recorded its input causes in root: a session
@@ -332,6 +404,6 @@ module.exports = (lib) => {
   };
 
   return { record, causes, recordInput, checking, idsIn, openIds, pointIds, openCauses,
-    pointCauses, pickCauses, sessionOf, recordCall, calls, recordRelock, relocks };
+    pointCauses, pickCauses, unfinished, sessionOf, recordCall, calls, recordRelock, relocks };
 };
 Object.assign(module.exports, { FOLDER });

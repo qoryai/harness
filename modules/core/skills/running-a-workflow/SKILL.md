@@ -686,13 +686,11 @@ workflow lists. On Claude Code, the allow rule matches these forms:
   nothing more, and end the run as "Points" lists, with one `run_again` point. Write its
   text for the member from that line and the indented lines after it, in plain words:
   first the action, addressed to the member, then the reason, after a colon or on a later
-  line. Leave out the step after "then" or "Then": the run takes it. Name a version of the
+  line. Leave out the step after "then": the run takes it. Name a version of the
   lock in the words of its type, as "Points" lists for `<type>`, with no version number and
   no words such as "the lock that counts". Keep each other version number. "Ask a member to
   approve X, then lock the checks: no version is approved." becomes "Approve X: no version
-  is approved." "Ask a member to write the change in a request for changes." with the line
-  "Then lock that version: <type> version 1 already locks X version 1." becomes "Write the
-  change in a request for changes: the <type> already locks X version 1."
+  is approved."
 - When a line of `lock` starts with "Ask a question", only a member's answer settles it.
   Push nothing more, and end the run as the skill of your workflow lists for that line.
 - Run `lock --verify` from the working folder. It exits with 0 when every locked
