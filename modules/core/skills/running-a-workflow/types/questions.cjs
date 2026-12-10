@@ -62,8 +62,8 @@ function outputs(context, types) {
 // 1 to 32 characters on one line, as qory's questions format requires. A question with an
 // option that has a proposal has an output as about: with an item, the proposal is the new
 // wording of that entry, and with none, the wording of a new entry of the output:
-// writing-questions (SKILL.md:91-99: "the wording of a new entry"), and
-// writing-questions (SKILL.md:185-186, 192: "with a `proposal` in a question about the work").
+// writing-questions (SKILL.md:89-97: "the wording of a new entry"), and
+// writing-questions (SKILL.md:183-184, 190: "with a `proposal` in a question about the work").
 // For an output, each rule that a module registered for the type of the output, in
 // registry.questionRules, then checks the question, with the context and earlier.
 function aboutCheck(run, which, question, earlier, readable) {
@@ -165,7 +165,7 @@ function questionsCheck(run, files) {
   };
   all.forEach((question) => {
     const which = label(question, 'question', places.get(question) + 1);
-    // writing-questions (SKILL.md:87-88, 111-112, 177-178: "a number that no question"):
+    // writing-questions (SKILL.md:85-86, 109-110, 175-176: "a number that no question"):
     // each id once, and follows lists only earlier ids.
     run.did('ids and follows');
     if (seen.has(question.id)) run.find('Give each question in questions.json a different id.\n' +
@@ -178,7 +178,7 @@ function questionsCheck(run, files) {
     }
     seen.add(question.id);
     aboutCheck(run, which, question, old.get(question.id), readable);
-    // writing-questions (SKILL.md:113-122, 175-176: "the options the run considered, 2 to 4"): a
+    // writing-questions (SKILL.md:111-120, 173-174: "the options the run considered, 2 to 4"): a
     // decided question has 2 to 4 options, none recommended, and a decision; a chosen option is the
     // title of an option.
     run.did('decided questions');
@@ -202,7 +202,7 @@ function questionsCheck(run, files) {
           `options.\n${key}.option of ${which} is ${quote(chosen.option)}, the title of none.`);
       }
     }
-    // writing-questions (SKILL.md:89, 139, 147: "plain text on one line with no tab:"): members
+    // writing-questions (SKILL.md:87, 137, 145: "plain text on one line with no tab:"): members
     // read question, context, title and explanation; question and title have no tab, and title
     // no line feed.
     if (typeof question.question === 'string') {
@@ -228,7 +228,7 @@ function questionsCheck(run, files) {
         characters(run, 'questions.json', `proposal of ${where}`, option.proposal);
       }
     });
-    // writing-questions (SKILL.md:63-64: "in at most 2 sentences and at most 40 words"):
+    // writing-questions (SKILL.md:61-62: "in at most 2 sentences and at most 40 words"):
     // a reason that the newest questions do not have. A reason stored before this rule passes.
     const reason = isObject(question.decision) ? question.decision.reason : undefined;
     const earlier = old.get(question.id);
@@ -252,7 +252,7 @@ function questionsCheck(run, files) {
       return;
     }
     newQuestion(run, which, question);
-    // writing-questions (SKILL.md:89-106, 147-149: "one sentence of 1 to 500 characters"):
+    // writing-questions (SKILL.md:87-104, 145-147: "one sentence of 1 to 500 characters"):
     // in a new question, question is one sentence of 1 to 500 characters with no Markdown, context
     // 1 to 20000 characters and at most 120 words, title 1 to 200 characters, and explanation 1 to
     // 2000 characters and at most 2 sentences.
@@ -269,7 +269,7 @@ function questionsCheck(run, files) {
           `mark.\nThe question of ${which} has a Markdown mark.`);
       }
     }
-    // writing-questions (SKILL.md:100-108: "the fact that the answer depends on"): a new open
+    // writing-questions (SKILL.md:98-106: "the fact that the answer depends on"): a new open
     // question has a context with a character other than a space, and a list of options,
     // empty when it asks for a value.
     run.did('asks');
@@ -303,7 +303,7 @@ function questionsCheck(run, files) {
           `${where} has ${count}.`);
       }
     });
-    // writing-questions (SKILL.md:104-106: "Write the words of the item in quotes"): words in
+    // writing-questions (SKILL.md:102-104: "Write the words of the item in quotes"): words in
     // quotes beside the id of an item, in each text that members read.
     run.did('ids');
     const texts = [['the question', question.question], ['the context', question.context],
@@ -321,7 +321,7 @@ function questionsCheck(run, files) {
           `${what} of ${which}.`);
       }
     }
-    // writing-questions (SKILL.md:59-63: "`q` and a number above every id in the newest"): a
+    // writing-questions (SKILL.md:57-61: "`q` and a number above every id in the newest"): a
     // decided question's id is q and a number above every id in the newest questions.
     if (question.state !== 'decided' || !previous) return;
     run.did('ids of decided questions');
@@ -386,8 +386,8 @@ function sameJson(a, b) {
 }
 
 // newQuestion checks the state of a question that the newest questions do not have:
-// writing-questions (SKILL.md:170-171: "adds an `open` question with a `decision`") and
-// writing-questions (SKILL.md:172-173: "adds a decided question whose `decision.run` is not"):
+// writing-questions (SKILL.md:168-169: "adds an `open` question with a `decision`") and
+// writing-questions (SKILL.md:170-171: "adds a decided question whose `decision.run` is not"):
 // open with no decision, or decided with a decision by the run that asked it. A decided
 // question with no decision has its finding in questionsCheck.
 function newQuestion(run, which, question) {
@@ -415,8 +415,8 @@ function newQuestion(run, which, question) {
 function keptQuestion(run, which, earlier, question, number) {
   run.did('kept questions');
   const was = `questions version ${number}`;
-  // writing-questions (SKILL.md:172-173: "or sets an existing question to `decided`") and
-  // writing-questions (SKILL.md:174: "removes, changes or adds a `decision`"): no question that
+  // writing-questions (SKILL.md:170-171: "or sets an existing question to `decided`") and
+  // writing-questions (SKILL.md:172: "removes, changes or adds a `decision`"): no question that
   // exists becomes decided, and its decision stays as it is, or absent.
   if (question.state === 'decided' && earlier.state !== 'decided') {
     run.find(`Keep the state of ${short(which, 24)}, and decide in a new question.\n${was} has ` +
@@ -428,7 +428,7 @@ function keptQuestion(run, which, earlier, question, number) {
     else if (!('decision' in earlier)) what = `${was} has no decision of ${which}.`;
     run.find(`Keep the decision of ${short(which, 24)} as ${was} has it.\n${what}`);
   }
-  // writing-questions (SKILL.md:164-165: "or that has a `decision`, in any state"): a question
+  // writing-questions (SKILL.md:162-163: "or that has a `decision`, in any state"): a question
   // with a decision keeps its question and options.
   if ('decision' in earlier) {
     for (const key of ['question', 'options']) {
@@ -438,7 +438,7 @@ function keptQuestion(run, which, earlier, question, number) {
       }
     }
   }
-  // writing-questions (SKILL.md:166: "changes the `context` of a question that stays answered"):
+  // writing-questions (SKILL.md:164: "changes the `context` of a question that stays answered"):
   // a question that stays answered, or stays decided, keeps its context. A reopen may add to it.
   if ((earlier.state === 'answered' || earlier.state === 'decided') &&
     question.state === earlier.state && !sameJson(question.context, earlier.context)) {
