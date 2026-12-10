@@ -13,7 +13,7 @@ answer into the build report: `lib/report-build.cjs` and `verbs/report-build.cjs
 `skills/running-a-software-workflow/` read no such note.
 
 The answer still sets the limit for the next round: the session passes the notes to the
-planner (`skills/workflow-plan-the-build/SKILL.md:63-64`), and the planner and the check
+planner (`skills/workflow-plan-the-build/SKILL.md:65-66`), and the planner and the check
 read the newest such answer as the limit (`skills/planning-builds/SKILL.md:118-121`,
 `skills/running-a-software-workflow/lib/member-allowance.cjs:1-3`).
 
@@ -26,9 +26,9 @@ reason `plan-limit`, but no code writes it
 
 Each start of the build planner gets the path of the newest `questions.json`, in
 `plan-the-build` and in a change to the build plan by `implement-changes`
-(`skills/workflow-plan-the-build/SKILL.md:66-68`,
+(`skills/workflow-plan-the-build/SKILL.md:68-70`,
 `skills/workflow-implement-changes/SKILL.md:323-325`). The planner follows each answer
-(`agents/build-planner.md:63-67`). The plan reviewer counts the answers among the person's
+(`agents/build-planner.md:65-69`). The plan reviewer counts the answers among the person's
 words, and a plan that does not follow one is a blocking finding
 (`skills/checking-build-plans/SKILL.md:23-30`).
 
@@ -49,7 +49,18 @@ artifact pull questions` does not have it: the push of the questions failed. The
 stops a session that ends with the line and no `points.json`
 (`skills/running-a-software-workflow/lib/blocked-criterion.cjs`).
 
+When no plan does what the words of an approved criterion ask, the planner changes the words
+in a copy of the criteria (`agents/build-planner.md`, "Stop conditions"), and the session
+stores the change with no question to a member: the record first, then the criteria, which
+Qory Apiary serves as the approved version because the record of the same run links them
+(`skills/workflow-plan-the-build/SKILL.md`, "A criterion that the planner rewords"). The push
+check lets only `plan-the-build` change a criterion on a record, and only its words: no
+removal, and no criterion that a demo checks
+(`skills/running-a-software-workflow/lib/criteria-limit.cjs`). Those stay a "Blocked:" line
+and a question. A member who picks "Undo this change" on such a record gets a `fix` point as
+for any record; no step restores the earlier words of the criterion yet.
+
 The member's new answer reaches Build as feedback (`docs/process.md:97`). When no criterion
 changed since the acceptance lock, `plan-the-build` plans nothing
-(`skills/workflow-plan-the-build/SKILL.md:167-171`), so the plan does not change for the new
+(`skills/workflow-plan-the-build/SKILL.md:206-210`), so the plan does not change for the new
 answer.

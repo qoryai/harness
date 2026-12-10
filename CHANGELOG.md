@@ -8,6 +8,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The build planner rewords an approved criterion that blocks the plan, and
+  `plan-the-build` stores the change with no question to a member: the record of the
+  change first, then the criteria, which the record links.
+  - The limit on a locked stage lets a record of a change open the words of its criterion
+    for `plan-the-build` only, read from the inputs of the push or the check. A record
+    opens no removal, no criterion that a demo checks, and no second change after the
+    version that it links.
+  - A criteria version that a record links is the approved version with no approval of its
+    own. Answers and records then count from the time it was stored.
+  - Not yet: a pick of "Undo this change" on such a record restores no words.
 - The check of the acceptance criteria limits a change in a stage whose criteria are
   locked: a run may change only the criteria that a member ticked under a request for
   changes, a move or an escalation, or answered a question about. Before, any note let a

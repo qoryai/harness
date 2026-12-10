@@ -356,6 +356,9 @@ each change, so that the member sees it in the work item's decisions:
    `change-records.json`.
    - A criterion that the planner, the developer or the debugger met another way: `<kind>`
      is `criterion`.
+   - A criterion whose words the planner changed in plan-the-build: `<kind>` is `criterion`
+     too. Record it before the criteria are pushed, as "A criterion that the planner
+     rewords" of `workflow-plan-the-build` lists: the record links the new version.
    - A criterion whose check the check writer wrote another way: `<kind>` is `check`.
    - A criterion listed as `- <ac-N>: Already met.`: `<kind>` is `already_met`, and "Record:"
      and "Why:" are the `change` and the `why` of the kind, as they are.
