@@ -68,7 +68,7 @@ stops it.
 
 `step begin` and `step end done` list changed files with a `git status` that applies the
 `ignore` setting of each submodule, so they miss a change that the setting hides
-(`skills/running-a-software-workflow/lib/ledger.cjs:115-130`, `:277`, `:471`). `scope`
+(`skills/running-a-software-workflow/lib/ledger.cjs:117-132`, `:279`, `:473`). `scope`
 runs `git status` with `--ignore-submodules=none` and finds such a change
 (`skills/running-a-software-workflow/lib/git.cjs:180-183`).
 
@@ -259,10 +259,15 @@ no full commit id, or when a git call that compares the files with that commit f
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
-records (`skills/running-a-software-workflow/lib/report-build.cjs:386-434`):
+records (`skills/running-a-software-workflow/lib/report-build.cjs:386-443`):
 
 - `## Summary`: `Commit: <HEAD>. Review rounds: <N>.`, where `<N>` is
   the highest round number.
+- `## Checks`: a table with one row for each locked check. `Start` is its result on the
+  start commit: `green` when the lock has the check with `"already_met": true` or the
+  newest done row `checks` of the ledger has its criterion in `already_met`, else `red`
+  when the lock has `failed_with` above 0, else `unknown`. `Head` is its result in the
+  newest clean record of `run locked` on the head.
 - `## Counts`: a table with `Replayed steps`, the sum of `replays` of the ledger rows;
   `Review rounds`, as in the summary; and `Returns`, the rounds with a blocking finding.
 - `## Not run`: a line `- <step>, pass <N>: <state>` for each ledger row that is not

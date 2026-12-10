@@ -175,7 +175,8 @@ function store(item, type, size = 1, stage = null) {
 }
 
 // note adds feedback to the work item at the next time of its clock: a member's note, answer
-// or comment, or the return of a run of a later stage. With shown, an entry of the notes of
+// or comment, or a run's return of the work item to the stage, also to the stage of its own
+// entry, a Move back on an escalation included. With shown, an entry of the notes of
 // `work-item show`, item.notes keeps it for the runs that read them.
 function note(item, shown = null) {
   item.clock += 1;

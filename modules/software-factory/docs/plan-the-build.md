@@ -20,7 +20,7 @@ read the newest such answer as the limit (`skills/planning-builds/SKILL.md:116-1
 The session ends the ledger step `plan` as `failed`
 (`skills/running-a-software-workflow/SKILL.md:71`). The ledger schema has the escalation
 reason `plan-limit`, but no code writes it
-(`skills/running-a-software-workflow/schemas/build-ledger.schema.json:253`).
+(`skills/running-a-software-workflow/schemas/build-ledger.schema.json:266`).
 
 ## The members' answers
 
@@ -49,7 +49,7 @@ artifact pull questions` does not have it: the push of the questions failed. The
 stops a session that ends with the line and no `points.json`
 (`skills/running-a-software-workflow/lib/blocked-criterion.cjs`).
 
-The member's new answer reaches Build as feedback (`docs/process.md:97`). When no criterion
+The member's new answer reaches Build as feedback (`docs/process.md:104`). When no criterion
 changed since the acceptance lock, `plan-the-build` plans nothing
 (`skills/workflow-plan-the-build/SKILL.md:167-171`), so the plan does not change for the new
 answer.

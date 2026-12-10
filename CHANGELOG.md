@@ -314,7 +314,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `fix` "Pick Switch to Standard to build this change on the Standard track."
 
 - Build's stage in the `process.yaml` of `software-factory` lists the workflow
-  `triage-review` first, as the one entry of a loop of 1 round. The entry has
+  `triage-review` first, as the one entry of a loop of 3 rounds. The entry has
   `when: {feedback: new}`. Qory Apiary starts the session only on new feedback, which a
   member's note or a return by a run of Verify makes. With no new feedback it passes the
   loop over. Before, no run started `triage-review`.
@@ -770,13 +770,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   as `run targeted <path>` does, with the same checkout, time limit and record in
   `.reports/runs/`, and writes the exit of a red run as its `failed_with`; off the base it
   writes `"not_run": "branch-commits"` in its place. So the diff of the locks shows the new
-  command and the run it rests on, and a relock with only new commands needs no writer. A
-  green run, and a run that did not happen, exit 1 with "Ask a member to write the change
-  in a request for changes.", as a relock that changes more than its commands, and the
-  second line has what the member writes: "In that request, change ac-3, so that its check
-  is written again: ...". With either, the lock writes
-  nothing. For such a check alone, the compare with the newest lock, in the
-  check of a kept criterion and of a relock, leaves out `failed_with` and `not_run`.
+  command and the run it rests on, and a relock with only new commands needs no writer. A green run,
+  and a run that gave no result, exit 1 with "Write the check of <ac-N> again: its locked check …
+  with the build plan's new command.", and the writer writes that check again. The opposite
+  holds for a check locked as already met: it must pass with the new command, and a run
+  that is not green exits 1 with the same line. With either, the lock
+  writes nothing. For such a check alone, the compare with the newest lock, in the check of a kept
+  criterion and of a relock, leaves out `failed_with` and `not_run`.
 - `run locked` runs each check with the command of its row, in the top folder of its
   repository, and reads the Result file of that row in the check's `format`; in Verify, the
   Result file of its step. A check whose command is not that of its row is red with "Lock
@@ -815,11 +815,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `{ command, result_file, format, exit, state }` per row, and no `command`.
 - Build's stage in the `process.yaml` of `software-factory` runs its workflows as sessions
   of one run (`shared_run: true`): `triage-review` on new feedback, then `plan-the-build`,
-  then `write-acceptance-checks`, each with the one condition `unless: {track: fast-track}`,
-  the first on its loop, then a loop of at most 3 rounds of
-  `implement-changes` and `review-changes`. Each of `plan-the-build` and
-  `write-acceptance-checks` ends `passed` and pushes
-  nothing when no criterion changed since the newest acceptance lock. Build needs a
+  then `write-acceptance-checks`, each on its own loop of at most 3 rounds, then a loop of
+  at most 3 rounds of `implement-changes` and `review-changes`. Each of these loops but the first
+  has the one condition `unless: {track: fast-track}`. A last loop, of at most 2 rounds of
+  `make-a-small-change` and `review-a-small-change`, has `when: {track: fast-track}`. Each of
+  `plan-the-build` and `write-acceptance-checks` ends `passed` and pushes nothing when no
+  criterion changed since the newest acceptance lock and the run has no cause. Build needs a
   `proposal`, a `spec` and `acceptance-criteria`, and reads `demo-scenarios` when they
   exist. Its outputs are `pull-request` and `build-report`, both required, and `questions`,
   `build-plan`, `acceptance-lock`, `build-ledger`, `demo-script` and `screenshot`, which are
@@ -1437,8 +1438,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   ledger and the build report, and the session ends with no point and starts no later step.
   When the session ran no `step end done`, the run has no commit, and the session ends with
   one `run_again` point, "The run stopped, because the checks still fail after 3 changes to
-  <the step>.", and `escalate`. A writer's line
-  `Blocked: needs a change to the build plan: <the change>` ends the session with one
+  <the step>.", and `changes-requested`, so the next round builds the step again. A writer's
+  line `Blocked: needs a change to the build plan: <the change>` ends the session with one
   `answer` point, and `checks.cjs report` accepts that line. A screen change with no demo
   and a criterion that the writer cannot meet end with a question, as their entries list.
   Any other `blocked` report ends the run as "Failures" of `running-a-workflow` lists.
@@ -1657,11 +1658,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   runs `freeze checks`, sets `commit` to the commit of the checks, and runs `checks.cjs
   lock`, which pushes `acceptance-lock`. Then it runs `checks.cjs preflight`, when the plan
   starts the app and `index.json` lists a demo script, and `checks.cjs run locked`; with no
-  demo script, it runs the checks with no app check. A locked check that does not fail with
-  a failed test in two runs ends the run with one question per check, about the criterion,
-  with the check, the criterion and what both runs printed. `check-reviewer` reports, with
-  the mark `break`, which here means that the run must not push the lock, a changed test
-  setup, a skip, xfail or only mark, and each changed path that the writer's "Files:"
+  demo script, it runs the checks with no app check. A locked check that does not fail with a
+  failed test in two runs goes back to its writer, with what both runs printed. When it is
+  still wrong after the writer's second start, the run goes round. `check-reviewer` reports,
+  with the mark `break`, which here means that the run must not push the lock, a changed
+  test setup, a skip, xfail or only mark, and each changed path that the writer's "Files:"
   lacks. `scope` and `freeze` take
   the step `checks`, with only the check scope of each deliverable with a check path: its
   Check path, and each folder of its Files that is the first folder of the Check path or
@@ -1684,14 +1685,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `AC-<N>, "<the criterion's first sentence>"`. Each Check path of a test file is also in
   the Files of its row, so the push step of qory, which runs `checks.cjs scope --plan`
   before the first push, lets the locked checks in. A plan with a
-  `serve` row has the line `App address: <url>` in its Summary. A plan of more than 7 deliverables is not pushed: the run asks one question about the
-  criteria of the first 7 changes and of the others, with an option to build the first 7
-  and take in the rest as a new work item, and ends with `qory run verdict escalate`. When
-  every criterion of the later changes is also in the first 7, option 1 builds the first 7
-  changes and takes in the other changes as a new work item, which it lists by their Change
-  cells. A list in the question that passes 200 characters in the title of option 1 or 120
-  words in the context loses items from its end and ends with "and <m> more". Nothing
-  records the member's answer in the build report yet, although the second option says so,
+  `serve` row has the line `App address: <url>` in its Summary. A plan of more than 7 deliverables
+  is not pushed: the run asks one question about the criteria of the first 7 changes and of the
+  others, with an option to build the first 7 and take in the rest as a new work item, and ends with
+  `qory run verdict escalate`. When every criterion of the later changes is also in the first 7,
+  option 1 builds the first 7 changes and takes in the other changes as a new work item, which it
+  lists by their Change cells. A list in the question that passes 200 characters in the title of
+  option 1 or 120 words in the context loses items from its end and ends with "and <m> more".
+  Nothing records the member's answer in the build report yet, although the second option says so,
   and the planner of the next round does not read the answer: a later change reads it.
   The ledger records the step as `failed`, with no escalation reason: nothing records the
   reason `plan-limit` yet.
@@ -1936,8 +1937,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   inputs file that qory writes. A workflow whose stack entry sets `judges: false` runs no
   `qory run verdict passed` at its end, and a later workflow of the stage judges the change;
   `running-a-workflow` states this in "The end". An end through "Points" still runs
-  `escalate`, and so does `checks.cjs end` with `points.json`, whatever `inputs.json`
-  contains. Every other workflow runs `passed`.
+  `escalate`, or `changes-requested` when the run goes round, and `checks.cjs end` with
+  `points.json` runs `escalate`, whatever `inputs.json` contains. Every other workflow runs
+  `passed`.
 - The tool guard limits the main session of a reviewer of a change. When the `inputs.json`
   that qory writes at `$QORY_HARNESS_HOME` has the member `qory.review`, the session writes
   at one path, `qory.review.report`, with a `Write`, and no other file: not `points.json`, a
@@ -2010,10 +2012,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   files that the check does not read as text.
 - `checks.cjs lock <file>` and `checks.cjs lock --verify [--version <N>]`, the lock on the
   acceptance checks. `lock` writes the SHA-256 of each check that the draft
-  `acceptance-lock.json` lists into it, checks it, and pushes it. The push check of
-  `acceptance-lock` refuses a second lock for the same approval, however the lock is
-  pushed. `lock --verify` exits 1 when a listed file is missing, cannot be read, is a link,
-  is no regular file or has another SHA-256 than the lock that counts. In a run it pulls
+  `acceptance-lock.json` lists into it, checks it, and pushes it. `lock` refuses a later
+  lock for the same approval that changes the check of an unchanged criterion with no
+  cause of the run. `lock --verify` exits 1 when a listed file is missing, cannot be read, is a
+  link, is no regular file or has another SHA-256 than the lock that counts. In a run it pulls
   `index.json` and the lock first, and compares the stored lock with the SHA-256 in
   `index.json`, so a lock that an agent changed in the store before the call counts for
   nothing. A path that leads outside the working folder or passes a link is refused. Both
@@ -2028,9 +2030,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   cancelled run wrote: such a lock no longer blocks the next lock of the same approval, and
   no such version is the newest version, the approved criteria version or a person's
   upload. When a push store has a cancelled lock and not the earlier lock that counts,
-  only a person's upload after that lock opens a new lock. A store that has a version of a
-  type but not the newest version that counts exits 3 with the line to pull that type, and
-  the base of `end --offline` leaves out each version of a cancelled run.
+  only a person's upload after that lock, or a version that a free-text note after that lock
+  links, opens a new lock. A store that has a version of a type but not the newest version that
+  counts exits 3 with the line to pull that type, and the base of `end --offline` leaves out each
+  version of a cancelled run.
 - `running-a-software-workflow`, a skill of `software-factory` that the session of a small
   workflow of that module loads after `running-a-workflow`. It contains the `find` of
   further repositories, the "Blocked:" lines on the spec, and the types that the session
@@ -2184,16 +2187,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     without it. In the same version, the run pushes `sources.json`, every page and file it
     used with the reason for each, for the agent of the next stage. A later run edits a copy
     of the newest proposal, and pushes a version only when a file changed.
-  - `questions`: the run adds questions, withdraws open questions that no longer matter,
-    and reopens an answered question when what it reads contradicts the answer. It
-    keeps every question and never writes an answer. Each question is one sentence with
-    0 to 4 options, and any open question makes the work item wait for answers.
+  - `questions`: the run adds questions, and withdraws open questions that no longer
+    matter. When it cannot follow an answer as given, it records the change, or, with no way to meet
+    the answer, asks one new question that follows the answered one. It keeps every question and
+    never writes an answer. Each question is one sentence with 0 to 4 options, and any open question
+    makes the work item wait for answers.
   - `review-comments`: the run adds one reply to each open review comment, with the
     outcome `changed`, `answered`, `asked` or `declined`, and closes the review comment.
     With `asked`, the reply has the id of the question the run added for a person.
 
-  The run writes its number, from `qory work-item show`, into each question it adds or
-  reopens and into each reply.
+  The run writes its number, from `qory work-item show`, into each question it adds and
+  into each reply.
 
   `modules/software-factory/testdata/` has an input file and a newest version of each of
   the three artifacts.
@@ -2478,6 +2482,105 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - The check reviewer no longer has a rule on files outside the lock, and the tamper
     reviewer takes the entries of `checks` alone. The planner keeps the rule of the
     narrowest folder, for the second run of Verify.
+- An agent of Build that meets an answer or a criterion another way records the change as
+  a decided question, with the kind of the change in `decision.changed`. The member reads
+  it in the work item's decisions and can pick its second option, "Undo this change". The
+  end check stops a session whose agents list a change under "Changed:" that no record
+  has. Before, the agent stopped with a `Blocked:` line, and the run asked a member.
+- A blocked answer asks one new question that says what blocks it, and whose `follows`
+  lists the answered question. The run never reopens an answered question, and `check
+  questions` refuses a reopen. Before, the run reopened the question.
+- A criterion that the start commit already meets is recorded, not asked, with or without
+  an earlier lock. The record has the kind `already_met`, and its second option is "It
+  isn't met yet", with a note on what is missing.
+  - A criterion that no lock has a check of gets a check that passes on the start commit.
+    Its entry in `acceptance-lock.json` has `"already_met": true` in place of `failed_with`;
+    the schema of `acceptance-lock` and its copy in `process.yaml` take that third form.
+    Before, the check writer reported `Blocked: needs a change to criterion <ac-N>`, and
+    the run asked a member.
+  - The member `already_met` is the claim, and it is part of the draft that the check
+    reviewer judges: `lock` takes the entry only after the clean check review of that
+    draft. A kept check that had `failed_with` becomes `already_met` only the same way.
+  - `run locked` on the start commit, in the step `checks`, prints "Keep the check of
+    <ac-N>: it passed, and it is locked as already met on the start commit." for such a
+    check, and "Write the check of <ac-N> again: it is locked as already met and did not
+    pass on the start commit." when it fails there, which makes it a cause of the run.
+  - The fact is the result of `run locked`, not the words of a report. `step end checks
+    done` writes two members to its row of the build ledger: `lock`, the lock version that
+    counts at its end, and `already_met`, each criterion whose locked checks passed on the
+    start commit. The schema of `build-ledger` and its copy in `process.yaml` have both.
+    A work item on a process that was saved before this change has the older schemas,
+    which are closed: Qory Apiary refuses a lock with `already_met` and a ledger row with
+    `lock` or `already_met` there. A run composes the harness of the saved process, which
+    writes neither, so such a work item works as before, with no record of these kinds.
+    The end check asks for the record of each criterion in `already_met` of the newest
+    done row `checks`, in a later session and in the next round too.
+  - `step end checks done` needs a result of `run locked` for each check that the lock
+    changed since the last done step `checks`, and for each check of a cause of the run.
+    With one missing it prints "Run the locked checks on the start commit, then end the
+    step again." A check locked as already met that did not pass gives "Write the check of
+    <ac-N> again, then end the step again." A check kept from the lock that the newest
+    stored verification ran on needs no result, unless a cause names it: Verify ran it.
+  - `step end checks done` and the end check read the lock that counts, each older lock,
+    the verification and a stored build ledger from pulls of their own call, and hold each
+    file to the SHA-256 of `index.json` of that pull. A version folder or an `index.json`
+    that an agent wrote counts for nothing. A version that cannot be read gives a line
+    that starts with "Run `qory artifact pull", and the step or the session does not end.
+    So each end check of a run of `software-factory` now runs `qory artifact pull
+    acceptance-lock`, and `qory artifact pull build-ledger` in a session with no ledger.
+  - The build report shows "green" in the column "Start" of such a check, where a check
+    with no `failed_with` showed "unknown", and of a check whose criterion the newest done
+    row `checks` has in `already_met`.
+- The kinds of a record of a change come from a registry. `change-records.json` of `core`
+  has the kind `answer` and the fixed words of a record. A module lists its kinds in
+  `change-kinds.json`, and its checks pass them as `changeKinds`: `software-factory` adds
+  `criterion`, `check` and `already_met`. A kind named twice is refused.
+- `write-acceptance-checks` starts the records of the kinds `check` and `already_met`.
+  - The end check compares the lock of the run with the lock that the newest stored
+    verification ran on: the newest lock that a run stored before that verification, by
+    the times of `index.json`, with the criteria version that the verification judged. A
+    criterion that did not change and whose check differs needs a record of the kind
+    `check`. With no verification, no record is due: a lock of an earlier round of the
+    same Build is the run's own work. The check writer lists each changed check under
+    "Changed:".
+  - A criterion whose locked checks passed on the start commit needs a record of the kind
+    `already_met`, whatever the check writer's report says about the check. The end check
+    stops a session without it. Before, the run went on with no word to the member.
+  - A record covers only a change of its kind: the end check compares `decision.changed`.
+  - A check that the run keeps for a cause, and that fails on the start commit, needs no
+    record.
+  - An agent that `roles.json` binds to two roles has both: a record of the kind of either
+    role covers a criterion that it lists under "Changed:".
+  - A member's pick of "It isn't met yet", or of "Undo this change" on the record of a
+    check, is sorted as a fix by `triage-review`. Until Build built that fix, `changes`
+    lists its criterion under "Causes of the run:" with the line "Fix first: p<N>:
+    <change>", so the writer writes the check again. A kind takes part with `rechecks:
+    true` in `change-kinds.json`.
+- `write-acceptance-checks` goes round, as the other workflows of Build do. Its ends that
+  are work of the agents end `changes-requested`: a lock with review findings left, when no
+  finding is marked `person`, and a locked check that still does not fail on the start
+  commit. A step `checks` that failed after the run stored a lock is a cause of the next
+  round: `changes` lists each check that the lock changed under "Causes of the run:", with
+  each `run_again` point of the verdict as a line "Fix first:", and the run locks the
+  checks again by itself. A second call of `changes` in the session, after `step
+  begin checks`, prints the same causes. A done step `checks` that kept the lock counts
+  with that lock, so a later failed step is compared with it. When a member accepted the
+  escalation of the failed step, its checks are no cause: the run reads the accept from
+  the work item's notes, where it must be the first escalation of the stage that a member
+  resolved after the step ended, and only a step that fails after it is a cause again. Before,
+  these ends ran `escalate`, and a later run ended with "No criterion changed".
+- When the push of the question about newer acceptance criteria fails, the `run_again`
+  point keeps the text of its answer point, "The acceptance criteria changed after their
+  approval." Before, it was "The question about the newer acceptance criteria was not
+  sent."
+- The check of a decision record takes an open question only when the run asked it or the
+  stored questions have it open. Its finding starts "Cite on "Question:" of <id> a question
+  this run asked, or one open before it." Before, a question that the run reopened counted
+  too. "What a push fails on" of `writing-questions` no longer lists when a reopen passes.
+- "Locked files" of `running-a-workflow` no longer has the example of the lock line "Then
+  lock that version", which no lock prints.
+- `docs/process.md` says that feedback is also a run's return of the work item to Build,
+  a Move back on an escalation included. Before, it named only a run of a later stage.
 - An agent never asks again about what a person answered or accepted. A point that
   conflicts with an answer is no longer a reason to ask.
 - Agents that ask or review never raise again what a member accepted: approved versions,
@@ -2528,7 +2631,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     finding or the point stays open for Build either way.
   - A locked check that does not fail on the start commit goes back to its writer. When
     the code of the start commit already does what the criterion asks, the writer keeps
-    the check with that claim, the check reviewer judges the claim, and the run goes on.
+    the check with that claim, the check reviewer judges the claim, and the run records
+    the criterion as already met and goes on.
   - `lock` needs the check review of each draft that changes a check, and of a draft that
     keeps the check of a cause. The path of the review report covers the session, the
     causes that name a criterion of the draft, and each `run locked` in which such a check
@@ -2747,10 +2851,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   too, as Forager's list has them at Forager `9f21389843e3`.
 - A proposal that moves packages to newer versions states the direction with its evidence,
   and stops there: a Today/After table of each package that the ticket asks to move and each
-  package that it declares the project must provide beside it, and one point on a blocker, such as "No blocker found in
-  the 4.2.0 release notes and requirements." Before, it could list every package, the
-  other packages "at the newest release inside their ranges", and the changes of behaviour
-  (`writing-proposals`, `checking-proposals`). A version move always takes the standard
+  package that it declares the project must provide beside it, and one point on a blocker,
+  such as "No blocker found in the 4.2.0 release notes and requirements." Before, it could list
+  every package, the other packages "at the newest release inside their ranges", and the changes of
+  behaviour (`writing-proposals`, `checking-proposals`). A version move always takes the standard
   track.
 - The spec of such a move lists every change: a `### Versions` part with a row per package
   that moves, from and to, each other change it needs, such as a renamed setting, and each
@@ -2971,9 +3075,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   path of the check. A kept check is compared with the newest lock without its command.
   A lock that differs from the newest lock only in its commands passes when it has the
   same criteria version and the same checks, and each command is the one the newest build
-  plan builds; any other change needs a criteria version that a member stores. Every check
-  of a draft with `--inputs`, the one that `lock` runs, `check` and the end check, reads
-  the build plan of `qory.start_artifacts` that `lock` writes the commands from. The
+  plan builds; any other change needs a criteria version that a member stores, or a cause of the
+  run. Every check of a draft with `--inputs`, the one that `lock` runs, `check` and the end
+  check, reads the build plan of `qory.start_artifacts` that `lock` writes the commands from. The
   reviewed hash of the draft leaves the commands out, as `lock` writes them. Before, the
   writer wrote each command, and a kept check kept the command of the newest lock.
 - `changes` prints "Commands to lock again: <ids>." when a check of the newest lock has a
@@ -3065,14 +3169,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   quote or a control character. The verb prints `Fix <file>: …`. Other verbs and the tool
   guard work as before. The rule is rule 21 of `simple-communication`, and
   `writing-proposals` has no section "Refused phrases".
-- The first line of a lock finding that no lock of the target can pass is "Ask a member to
-  write the change in a request for changes.", where it was "Ask a member to upload the
-  acceptance criteria they accept as a new version." The question of a locked check that
-  does not fail has the same wording in its first option. The first line for withdrawn
-  acceptance criteria is "Ask a member to approve the criteria again, then lock the checks:
-  the approval is withdrawn.", and the finding of a check of a build plan, verification or
-  walkthrough is "Write <what> after a member approves the acceptance criteria again."
-  `acceptance-lock` reads `questions` besides `acceptance-criteria`.
+- No lock finding asks a member to upload the acceptance criteria as a new version any
+  more: a locked check that the run must write again is work of the agents, and the run locks again
+  by itself. The first line for withdrawn acceptance criteria is "Ask a member to approve the
+  criteria again, then lock the checks: the approval is withdrawn.", and the finding of a check of a
+  build plan, verification or walkthrough is "Write <what> after a member approves the acceptance
+  criteria again." `acceptance-lock` reads `questions` besides `acceptance-criteria`.
 - The scan for keys of `scope`, `freeze` and the pull request text reads its key shapes from
   `key-shapes.json`, a copy of Forager's default list, plus the shapes that the deployment
   adds in the file of `qory.key_shapes`, whose shapes each set `word_start`, as Forager's
@@ -3401,7 +3503,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   component prop (`label`, `title`, `text`, `message`, `description`, `placeholder`), the
   message of `console.log` and its like, of `print` and `logging.info` and its like in
   Python, of `new` or `throw` of an `…Error` in TypeScript and JavaScript, of `raise` of an
-  `…Error` or `…Exception` in Python, or the default text of `t` and `i18n.t`. Before, each string passed unless a deny rule found it code. A string in a
+  `…Error` or `…Exception` in Python, or the default text of `t` and `i18n.t`.
+  Before, each string passed unless a deny rule found it code. A string in a
   constant, an object, a condition, a concatenation or a template with a substitution now
   takes the standard track, and so does the text of `gettext` and `_`, which is also their
   key. The deny list of links, markup, templates, SQL, shell syntax and paths still applies
@@ -4377,10 +4480,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   glob word with a separate `fs.globSync` call, and the hook outlasted its timeout of 10 s,
   which lets the call run on Cursor and Copilot CLI. Equal globs share one call, and a
   command whose globs need more than 256 different calls, match more than 100,000 paths in
-  all, or take more than 600 ms in all, checked between the calls, is denied with the first line "Leave .reports/ to
-  checks.cjs, and name other files with no `$`, backtick, eval or glob." and the limit on the
-  second line. A command of 256 different globs `a<n>*` in a folder of 1,000 files takes
-  0.36 s at load 19. A brace is counted before `fs.globSync` runs, as the patterns that it
+  all, or take more than 600 ms in all, checked between the calls, is denied with the first line
+  "Leave .reports/ to checks.cjs, and name other files with no `$`, backtick, eval or glob." and
+  the limit on the second line. A command of 256 different globs `a<n>*` in a folder of 1,000 files
+  takes 0.36 s at load 19. A brace is counted before `fs.globSync` runs, as the patterns that it
   makes: `ls f{1..100000}.txt` took 31.6 s and `ls {1..9}{1..9}{1..9}{1..9}{1..9}` 12.1 s,
   and the hook outlasted its timeout. A command is denied when its braces make more than
   4,096 patterns in all, where a pattern with a wildcard counts 256 (`f{1..16}*` is at the
@@ -4406,8 +4509,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   for each name and, for each name, `length^stars` times 0.5 ns for 2 `*` or 0.08 ns for 3 `*`,
   which is 25 to 100 % more than the measured times. A command whose sum passes 250 ms is denied
   with "Use a narrower glob:" on the second line, and so is a part with 3 `*` in a folder of
-  more than 20,000 names. The deny of the 12,000 names takes 10 to 141 ms. The folders that a part scans are
-  all the folders among the matches of the part before it: the guard took the first 2,001 matches and then dropped the
+  more than 20,000 names. The deny of the 12,000 names takes 10 to 141 ms.
+  The folders that a part scans are all the folders among the matches of the
+  part before it: the guard took the first 2,001 matches and then dropped the
   files, so 2,100 files that sort before 100 folders (`a00000` to `a02099` and `z000` to `z099`,
   each folder with 120 names of 254 characters) hid every folder, and `*/*a*a*c` took 15.4 s.
   The check of each match costs 0.26 s for 100,000 files at load 25, and a part over 2,000
@@ -4420,8 +4524,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   (the stars were added across the alternatives and not reset at `/`); each pair of braces
   counts as its largest alternative, counted from the text before the braces, so
   `x{*a,*b}y{*c,*d}*e*` has 4 `*` and `{*a*a*c,b}` is limited by the work estimate, which
-  multiplies by the number of alternatives. A part with fewer than 2 `*` read no names and had no limit: `ls {a..p}*` (16 alternatives) took
-  0.67 s on 50,000 names, over the 600 ms that the guard allows. Every part with a `*`, `?`
+  multiplies by the number of alternatives. A part with fewer than 2 `*` read
+  no names and had no limit: `ls {a..p}*` (16 alternatives) took 0.67 s on 50,000
+  names, over the 600 ms that the guard allows. Every part with a `*`, `?`
   or `[` costs 2.2 microseconds for each name and 0.6 microseconds for each alternative
   after the first, within the same 250 ms of one call: `ls {a..p}*` is denied in 0.04 s,
   while `{a,b,c,d,f}*`, `*`, `.r*`, `*/*.json`, `a*c`, `f*` and `a*b*c` pass in the same
@@ -4454,8 +4559,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   other than 0, or prints bad output. `ls \*\*\*\*\*\*\*\*\*\*` (a backslash and a star, 10 times)
   never returned, because `fs.globSync` reads a backslash as a path separator: a glob with a
   backslash and a `*`, `?` or `[` is denied before any call to `fs.globSync` (inside the child);
-  a word of braces only, as `echo a\{b,c}`, never reaches it and passes. 76 of the patterns of 6 characters of
-  `\ { } , * a` hung. `{a}2,}` repeated 30 times, followed by `*`, made 2^29 words for
+  a word of braces only, as `echo a\{b,c}`, never reaches it and passes. 76 of the patterns of 6
+  characters of `\ { } , * a` hung. `{a}2,}` repeated 30 times, followed by `*`, made 2^29 words for
   `fs.globSync` and counted 1 for the guard, so a `; echo x > .rep*/x.json` after it ran at the
   hook timeout of 10 s; the count of braces is now the larger of the guard's reading and the one
   of minimatch (in 60,000 random strings of 4 alphabets, none counted below minimatch). A
@@ -4498,19 +4603,21 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   line "Send fewer or smaller arguments in one tool call." and the second line "The input of this
   call is more than 16 MiB, ...". A child process, without NODE_OPTIONS in its environment, reads
   stdin and stops at 16 MiB + 1 byte, so the memory stays near 16 MiB, and an input that does not
-  end by 8 s after the start of the hook gets the 8 s deny, not the kill of the runtime at 10 s. Before, the hook read and parsed such an input
-  in full. The reports guards also deny an input that is not a JSON object (text, an empty input,
+  end by 8 s after the start of the hook gets the 8 s deny, not the kill of
+  the runtime at 10 s. Before, the hook read and parsed such an input in full. The reports
+  guards also deny an input that is not a JSON object (text, an empty input,
   an array), with the first line "Send the call again."; before, it was read as no call and the
   call ran. Outside a run, nothing changes.
 - The reports guards of Gemini CLI, Cursor and Copilot CLI deny a call that they cannot read,
   and read a call nested 3,000 levels deep. Such a call overflowed the stack of the function
   that collects the strings of the arguments, and the adapter exited 1. On Cursor and Gemini
-  CLI, an exit code other than 0 and 2 does not block the call ([Cursor](https://cursor.com/docs/agent/hooks),
-  [Gemini CLI](https://geminicli.com/docs/hooks/)). That function walks a list, not a
-  recursion, and each adapter calls `safeDecide`, which denies the call, with the first line
-  "Send a smaller call: the guard failed on this call and blocks it.", when `decide` throws
-  in a run. Cursor exits 2, as on any deny. A crash outside `decide`, such as running out of memory, is outside
-  what the adapter can catch. `reportsJson` returns `false` for a value that is no string.
+  CLI, an exit code other than 0 and 2 does not block the call
+  ([Cursor](https://cursor.com/docs/agent/hooks), [Gemini CLI](https://geminicli.com/docs/hooks/)).
+  That function walks a list, not a recursion, and each adapter calls `safeDecide`, which denies the
+  call, with the first line "Send a smaller call: the guard failed on this call and blocks it.",
+  when `decide` throws in a run. Cursor exits 2, as on any deny. A crash outside `decide`, such as
+  running out of memory, is outside what the adapter can catch. `reportsJson` returns `false` for a
+  value that is no string.
 - The reports guard denies a write to `.reportſ/end.json` and `.reports/end.json.locK`, and a
   shell command that names `.reportſ/`. On a disk that ignores case, as the default disk of
   macOS does, U+017F (long s) is `s` and U+212A (Kelvin sign) is `k`, so these are the paths
@@ -4535,8 +4642,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `*** Add File: lk` and a carriage return and `X/x.json`, passed when the guard read only the
   broader line; so did a link named with a leading space and `*** Add File:  lk/x.json`.
   U+0085 (NEL) before `*** Add File: l1/x.json` passed when the guard used the `\s` of
-  JavaScript, which lacks it. The guard reads each path two ways: as the kernel opens it, with each `..`
-  applied to the folder that the part before it resolves to, and as a tool that cuts each `..`
+  JavaScript, which lacks it. The guard reads each path two ways: as the kernel opens it, with each
+  `..` applied to the folder that the part before it resolves to, and as a tool that cuts each `..`
   out of the text before it opens the file; the second reading joins the path to the working
   folder and follows each link of the result. A deny by either reading counts. With
   `lnk -> deep/d1/d2` and `l2 -> art/.reports`, the kernel opens `lnk/../l2/x.json` as
@@ -4551,10 +4658,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   to what `fs.realpathSync` returns for it, because a tool may resolve against any of them:
   with the working folder `lnk -> deep/d1/d2`, `d2/y -> other/inner` and
   `deep/d1/l4 -> .reports`, `y/../../l4/x.json` is `l4/x.json` next to `lnk` for the kernel
-  and the text, and `deep/d1/l4/x.json` against the folder that the link leads to. The cut runs in one pass; `path.posix.normalize`
-  took 26 s on 990 KB of `../`. The paths of one call share 16,384 steps, one for
-  each part of a path, `.` and `..` too; a call that needs more is denied with "Write fewer
-  files in one call, each with a short path and no link." A path through more than 40 links,
+  and the text, and `deep/d1/l4/x.json` against the folder that the link leads to. The cut runs in
+  one pass; `path.posix.normalize` took 26 s on 990 KB of `../`. The paths of one call share 16,384
+  steps, one for each part of a path, `.` and `..` too; a call that needs more is denied with "Write
+  fewer files in one call, each with a short path and no link." A path through more than 40 links,
   or through a link loop, is denied with "Remove the link loop from the path."
 - The tool guard and the reports guard read a line of 250,000 spaces in under 5 ms (0.2 ms
   for the patch line and 4 ms for the shell command, measured). Three regular expressions

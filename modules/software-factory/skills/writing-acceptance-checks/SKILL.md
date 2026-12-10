@@ -115,9 +115,16 @@ Give each such Bash call the timeout 3600000 ms, and run no other command in the
   failed because the outcome of the criterion is missing. The last line of the run has the id of the
   record, "The output and the record are in .reports/runs/, as <id>.": read
   `.reports/runs/<id>.json` of the artifact folder, and its `exit` is the value of `failed_with`.
-- Every other result is wrong: a green run, a missing tool, zero tests, a skipped test, no
-  result file, a time-out, or a failure that an error of the check causes, such as a syntax
-  error or a wrong import of a helper. Fix the check, and run it again.
+- Every other result is wrong, but for the green run of the next item: a green run, a
+  missing tool, zero tests, a skipped test, no result file, a time-out, or a failure that
+  an error of the check causes, such as a syntax error or a wrong import of a helper. Fix the check, and run it again.
+- One green run is right: the check tests what its criterion asks, and the code of the start
+  commit already does it. Read that code first. A check that would pass whatever the code
+  does is wrong. Keep such a check with `"already_met": true` in its entry, in place of
+  `failed_with`, and list the claim in your report, as "The draft in change mode" lists
+  its form. The entry of a locked check that you keep stays as it is, unless your input
+  has the line "Write the check of <ac-N> again: its locked check passed with the build
+  plan's new command.": then it takes `"already_met": true` too.
 - A failed test that passes when it runs alone makes the run green: make the check fail
   alone too.
 - A run whose check failed a test, with no skipped test, time-out or other fault, and no
@@ -185,7 +192,12 @@ Write `acceptance-lock.json` at the top of the artifact folder, as JSON in this 
   the criteria.
   `failed_with` is the `exit` of the record of the last run of that check. A check that did
   not run, as "When the checkout can have Build's commits" lists, has `"not_run":
-  "branch-commits"` and no `failed_with`.
+  "branch-commits"` and no `failed_with`. A new check that passes because the start commit
+  already meets its criterion has `"already_met": true` and no `failed_with`: `lock` takes
+  it only after the check reviewer's clean review of the draft, and the reviewer judges it
+  from your claim in the report. `run locked` must then pass the check on the start commit,
+  and the run records the criterion for the member as already met. Where a check has `not_run`, no
+  check ran, so no check gets `already_met`.
 - Write no `sha256`, no `criterion_sha256`, no `/criteria/sha256` and no `repository`: the
   lock fills each `sha256`, each `criterion_sha256` and `/criteria/sha256`.
 - Write no `build_plan` and no `step_manifest`: `lock` sets `build_plan` to `{"version":
@@ -203,8 +215,8 @@ the draft from the newest lock in `<folder>/acceptance-lock/main/v<N>/acceptance
 
 - Set `criteria.version`, `start_commit` and `commit` as the draft above lists them.
 - Copy the `checks` entry of each other criterion, with its `criterion`, `path`, `command`,
-  and `failed_with` or `not_run`, as it is. Run none of these checks again: `lock` runs
-  each one whose command changed.
+  and `failed_with`, `not_run` or `already_met`, as it is. Run none of these checks again:
+  `lock` runs each one whose command changed.
 - Leave out the `checks` entry of each criterion on "Checks to drop:".
 - For each criterion of "Checks to write:" whose check you do not keep, as the items after
   this one list, write the check as the sections above list it, and add its entry. You may
@@ -234,8 +246,9 @@ in one of these forms:
 
 - for a changed criterion: `- <id>: <path>; kept from acceptance-lock version <N>`;
 - for a cause of the run: `- <id>: kept: <why the check is right>`;
-- for a check that did not fail on the start commit: `- <id>: kept: the start commit
-  already meets <id>: <what you checked in its code>`.
+- for a check that did not fail on the start commit, a locked one or a new one with
+  `"already_met": true`: `- <id>: kept: the start commit already meets <id>: <what you
+  checked in its code>`.
 
 The check reviewer judges each kept check and its why.
 

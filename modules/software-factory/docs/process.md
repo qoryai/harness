@@ -77,8 +77,15 @@ The sequence (`process.yaml:86-113`):
    `round_limit`, for a member. A run with no verdict runs the entry again too.
    `plan-the-build` also goes round after it pushed its plan with review findings left: it
    records the step `plan` as failed, so the next round plans again from the pushed plan,
-   with the findings' points as its lines "Fix first:". `write-acceptance-checks` escalates
-   after it locked checks with review findings left: only a member opens a new lock.
+   with the findings' points as its lines "Fix first:". `write-acceptance-checks` goes round
+   the same way after it locked checks with review findings left, or with a locked check
+   that still does not fail on the start commit: it records the step `checks` as failed, and
+   `changes` of the next round lists each check that the stored lock changed as a cause of
+   the run, with the points as its lines "Fix first:"
+   (`skills/running-a-software-workflow/lib/rewrites.cjs`, `unfinished`). A member's accept
+   of the escalation of that step ends the cause: the run reads it from the work item's
+   notes: the first escalation of the stage that a member resolved after the step ended
+   must be the accept (`accepted`).
 3. A loop of at most 3 rounds of `implement-changes` and `review-changes`.
 
 `implement-changes` ends `changes-requested` when a step fails and the session committed
@@ -96,7 +103,7 @@ Feedback is any of these:
 - the note of Request changes, and the note of a move;
 - an answer, a review comment or a reply, the comment of Run another round included;
 - the note of an escalation that a member resolved other than by accepting it;
-- a return of the work item to Build by a run of a later stage.
+- a run's return of the work item to Build, a Move back on an escalation included.
 
 A run of the entry that ends `passed` or `changes-requested` handles each such note or
 return older than its start. A run that stopped, escalated or gave no verdict handles
@@ -150,15 +157,24 @@ again:
 
 ### Questions on the acceptance criteria
 
-A choice that only a member can make on the acceptance criteria is a question on the work
-item, and the run ends with `escalate`:
+The agents settle the cases in this list, and the run asks no question. When they write a locked
+check again, or keep a check of a criterion that is already met, the run records it for the member:
 
 - A locked check that the run must write again is agent work, not a question. A check whose
   build plan's new test command makes it pass or give no result, a check that does not fail
-  on the start commit, an open finding and a `run_again` point that name its criterion are
+  on the start commit, an open finding and a `run_again` point that name its criterion, and
+  a member's pick of "Undo this change" or "It isn't met yet" on the record of a check are
   causes of the run (`skills/running-a-software-workflow/lib/rewrites.cjs`): the check writer
-  writes that check again, and the run locks it again by itself. Without a cause, `lock`
-  refuses a changed check of an unchanged criterion. It refuses a draft that keeps, as it
+  writes that check again, and the run locks it again by itself. The run records each check
+  that it wrote again as a decided question of the kind `check`, which the member reads in
+  the work item's decisions; the end check compares the lock of the run with the lock
+  that the newest stored verification ran on, and stops a session that has no record of a
+  check that changed since. It finds that lock from what Qory Apiary stored: the newest
+  lock that a run stored before that verification, for the criteria version that the
+  verification judged. With no verification, no record is due: a lock of an earlier round
+  of the same Build is the run's own work, so a fix of its check is the run's own redo
+  (`skills/running-a-software-workflow/SKILL.md`, "A change an agent made"). Without a cause,
+  `lock` refuses a changed check of an unchanged criterion. It refuses a draft that keeps, as it
   is, a change of a locked check that an earlier session made at the start commit, and it
   locks a changed check only after the check review of the draft. Such a lock keeps its
   criteria version and needs no approval: qory runs the newest lock of the approved criteria
@@ -172,16 +188,32 @@ item, and the run ends with `escalate`:
 - A criterion reworded in a version that counts: its locked check stays when
   `check-reviewer` finds that it still tests the new words, else the writer writes a new
   check.
-- A criterion that the start commit already meets: its locked check passes there. The check
-  writer makes sure that the check tests the criterion and keeps it, and `check-reviewer`
-  judges that claim: `step end checks done` needs its clean report. Then the run goes on with
-  no question
+- A criterion that the start commit already meets: its check passes there, with or without
+  an earlier lock. The check writer makes sure that the check tests the criterion and keeps
+  it, and `check-reviewer` judges that claim: `step end checks done` needs its clean
+  report. The run asks no question. It records the criterion as a decided question of the
+  kind `already_met`, so that the member reads each claim. The fact is the result of `run
+  locked` on the start commit, not the words of a report: `step end checks done` writes
+  each criterion whose locked checks passed there to its row of the build ledger, and the
+  end check stops a session whose questions lack the record. The record stays due in the
+  next round. A member who answers "It isn't met yet" writes what is missing;
+  `triage-review` sorts the answer as a fix, and until Build built it, the criterion is a
+  cause of the run
   (`skills/workflow-write-acceptance-checks/SKILL.md`, "A locked check that does not fail").
+  A new check of such a criterion has `"already_met": true` in place of `failed_with` in
+  its entry of the lock. That member is part of the draft that `check-reviewer` judges, so
+  `lock` takes it only with a clean review of that draft. `run locked` on the start commit
+  then takes the green run as right, and sends a check that fails there back to its
+  writer. No `Blocked:` line and no question reach a member.
 - A cause of the run, such as a finding of Verify that names a criterion, makes its locked
   check a candidate: the writer writes it again, or keeps it when it still tests the
   criterion, and `check-reviewer` judges why: `lock` needs its clean report of the session.
   The finding stays open for Build either way
   (`skills/writing-acceptance-checks/SKILL.md`, "The draft in change mode").
+
+A choice that only a member can make on the acceptance criteria is a question on the work
+item, and the run ends with `escalate`:
+
 - Criteria newer than the version that counts: a check or `lock` lists the criteria that
   changed, also a reworded criterion whose check is the locked one, and the run asks one
   question for the work item: use the newer criteria or keep

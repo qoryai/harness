@@ -14,7 +14,12 @@
 //   --inputs (a finding of Verify, or of a review of Build), and each criterion that a
 //   run_again point of the work item's newest verdict names, when that verdict is
 //   changes-requested of the current stage (a go-back cause), as verbs/fixes.cjs of the core
-//   checks reads it;
+//   checks reads it; and the criterion of each record of a change whose second option a
+//   member picked, when the kind of the record has rechecks in change-kinds.json, such as "It
+//   isn't met yet" of a criterion already met, while Build has not built the fix point that
+//   triage-review sorted the pick into (pickCauses); and each criterion whose check a lock
+//   changed that the run stored in a step checks that then failed, so that the next round
+//   does that work again, though no criterion changed since that lock (unfinished);
 // - lock: each criterion whose kept check proves nothing with the build plan's new command
 //   (rerunKept of types/acceptance-lock.cjs);
 // - run-locked-<n>: each criterion whose locked check did not fail with a failed test in the
@@ -37,7 +42,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const git = require('./git.cjs');
 const { SESSION } = require('./due-questions.cjs');
+// The kinds of a record of a change of this module, for a call with no registry.
+const OWN_KINDS = require('../change-kinds.json');
 
 // The folder of the records, under the artifact folder.
 const FOLDER = path.join('.reports', 'rewrites');
@@ -187,8 +195,9 @@ module.exports = (lib) => {
   // "Fix first:" line as `fixes` of the core checks prints it. It reads the work item only
   // inside the wall of a run, as walled of the core checks or io.walled reports it, through
   // the cache of lib/lock-cache.cjs of the core checks; io.spawn replaces spawnSync, as for
-  // `fixes`.
-  function pointCauses(io, root) {
+  // `fixes`. With every, it returns each run_again point, one that names no criterion with
+  // no ids.
+  function pointCauses(io, root, every = false) {
     if (!(io.walled || lib.walled)()) return [];
     let item;
     try {
@@ -216,16 +225,179 @@ module.exports = (lib) => {
     if (!listed) return [];
     return verdict.points.filter((one) => isObject(one) && one.action === 'run_again' &&
       typeof one.text === 'string').map((one) => ({ ids: idsIn([one.text]),
-      line: fixLine(one.text) })).filter((one) => one.ids.length);
+      line: fixLine(one.text) })).filter((one) => every || one.ids.length);
   }
 
   // pointIds returns the criteria of pointCauses of io and root.
   const pointIds = (io, root) => pointCauses(io, root).flatMap((one) => one.ids);
 
+  // storedList returns the objects of the list key of the newest version of type in context,
+  // or [] with no version.
+  function storedList(context, type, key) {
+    const newest = context.newest(type, `${type}.json`);
+    return newest ? lib.parseJson(newest.text, `${type} version ${newest.number}`, key)[key]
+      .filter(isObject) : [];
+  }
+
+  // ledgerSteps returns the rows of the build ledger of root: those of the newest stored
+  // version. After a step call of the session, index.json lists a version that the artifact
+  // folder does not have yet: then the rows are those of .reports/build-ledger.json, which
+  // that call wrote. With neither, it throws the Missing of the stored version.
+  // shortcut: this read, causes and unfinished take the artifact folder as it is, with no pull
+  // of their call, which holds while resume writes the ledger from its pull and no agent can
+  // write .reports/**.json; replace it when these reads pull the build ledger themselves.
+  function ledgerSteps(context, root) {
+    try {
+      return storedList(context, 'build-ledger', 'steps');
+    } catch (error) {
+      if (!(error instanceof lib.Missing)) throw error;
+      try {
+        const rows = JSON.parse(fs.readFileSync(path.join(root, '.reports',
+          'build-ledger.json'), 'utf8')).steps;
+        if (Array.isArray(rows)) return rows.filter(isObject);
+      } catch {
+        // No file of the session either.
+      }
+      throw error;
+    }
+  }
+
+  // accepted reports whether a member accepted the escalation of row, a failed row checks
+  // of the build ledger that is the newest row checks (unfinished): of the notes of the
+  // kind escalation of the work item of `qory work-item show`, for the stage of the run,
+  // whose time is not before the end of the row, the first by its time has the resolution
+  // "accepted". The note has no run, so the stage and the time tie it to the row: a work
+  // item has one open escalation at a time, so the first one that a member resolved after
+  // the row ended is the one of that step, and a later accept of an escalation of another
+  // session of the stage ends nothing. A step that fails after the accept ends after it.
+  // Outside the wall of a run, or with a work item that cannot be read, it reports false:
+  // the checks stay causes.
+  // shortcut: an escalation of another session that a member resolved between the end of
+  // the row and the escalation of its step would take its place, which fails closed unless
+  // that one was accepted; replace it when the note has the run of its escalation.
+  function accepted(io, row) {
+    const ended = Date.parse(row.ended_at);
+    if (!(io.walled || lib.walled)() || Number.isNaN(ended)) return false;
+    let item;
+    try {
+      ({ item } = lib.lockCache.workItem(io, 'step begin',
+        () => lib.workItemShow(lib.qoryPath(), io.env || process.env, io.spawn)));
+    } catch {
+      return false;
+    }
+    const stage = isObject(item) && isObject(item.stage) ? item.stage.id : null;
+    if (typeof stage !== 'string' || !Array.isArray(item.notes)) return false;
+    const first = item.notes.filter((one) => isObject(one) && one.kind === 'escalation' &&
+      one.stage_id === stage && Date.parse(one.at) >= ended)
+      .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0];
+    return Boolean(first) && first.resolution === 'accepted';
+  }
+
+  // unfinished returns { ids, line } for the checks of a step checks that failed after the run
+  // stored a lock, or []: the newest row checks of the build ledger of root that stands is
+  // failed, and the newest lock, version number with the document data, is newer than the
+  // lock that counts at the end of the newest done row checks: its member lock, which step
+  // end writes also for a step that kept the lock and pushed none, else the lock that it
+  // pushed. ids has the criterion of each check of that
+  // lock that the older lock does not have with the same path and SHA-256, and of every check
+  // with no older lock, or when the store lacks it. The step failed on work of the agents,
+  // such as a review finding left or a check that does not fail on the start commit, and no
+  // criterion changed since the stored lock, so without this cause the next round would end
+  // with nothing done. A failed row whose escalation a member accepted (accepted) is no
+  // cause: the member took the checks as they are. With no number, it reads the newest lock
+  // of root.
+  function unfinished(io, root, number = null, data = null) {
+    const context = new lib.Context(root, 'check', io.home);
+    const steps = ledgerSteps(context, root);
+    if (!steps.some((row) => row.id === 'checks' && row.state === 'failed')) return [];
+    const rows = lib.standing(steps, git.head(io.cwd, io.env))
+      .filter((row) => row.id === 'checks');
+    if (!rows.length || rows.at(-1).state !== 'failed' || accepted(io, rows.at(-1))) return [];
+    let lock = { number, data };
+    if (number === null) {
+      const newest = context.newest('acceptance-lock', 'acceptance-lock.json');
+      if (!newest) return [];
+      lock = { number: newest.number, data: lib.parseJson(newest.text,
+        `acceptance-lock version ${newest.number}`, 'checks') };
+    }
+    const done = Math.max(0, ...rows.filter((row) => row.state === 'done')
+      .flatMap((row) => (Number.isInteger(row.lock) ? [row.lock]
+        : (Array.isArray(row.pushed) ? row.pushed : []).filter((one) => isObject(one) &&
+          one.type === 'acceptance-lock').map((one) => one.version))));
+    if (!(lock.number > done)) return [];
+    let before = [];
+    try {
+      before = JSON.parse(fs.readFileSync(path.join(root, 'acceptance-lock', 'main', `v${done}`,
+        'acceptance-lock.json'), 'utf8')).checks.filter(isObject);
+    } catch {
+      // No older lock to compare with: every check is a cause.
+    }
+    const ids = idsIn(lock.data.checks.filter((check) => isObject(check) &&
+      !before.some((old) => old.criterion === check.criterion && old.path === check.path &&
+        old.repository === check.repository && old.sha256 === check.sha256))
+      .map((check) => check.criterion));
+    return ids.length ? [{ ids, line: unfinishedLine(lock.number) }] : [];
+  }
+
+  // unfinishedLine returns the "Fix first:" line of the causes of unfinished, for the newest
+  // lock, version number.
+  const unfinishedLine = (number) => fixLine('The step checks failed after the run stored ' +
+    `acceptance-lock version ${number}: judge each of these checks again.`);
+
+  // inputIds returns the input causes that step begin checks recorded for the session of env
+  // in root (recordInput), or null when the session has no such record.
+  function inputIds(root, env) {
+    const folder = folderOf(root, env);
+    if (folder === null) return null;
+    try {
+      const list = JSON.parse(fs.readFileSync(path.join(folder, 'input.json'), 'utf8'));
+      return Array.isArray(list) ? idsIn(list) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // unfinishedIds returns the criteria of unfinished of io and root.
+  const unfinishedIds = (io, root) => unfinished(io, root).flatMap((one) => one.ids);
+
+  // pickCauses returns { ids, line } for each fix point of the newest feedback of root that
+  // Build has not built, as `feedback points` lists them, and whose source is a member's
+  // answer that picks the second option of a record of a change about a criterion, when the
+  // kind of the record has rechecks: the member does not take the check as it is, such as
+  // "It isn't met yet" of a criterion already met. ids has the criterion of the record, its
+  // about.item, and line is the "Fix first:" line of the point. The cause ends with the done
+  // row fix:<id> of the point. A feedback or a build ledger that cannot be read throws
+  // Missing, so that the verb exits 3.
+  function pickCauses(io, root) {
+    const context = new lib.Context(root, 'check', io.home);
+    const data = lib.storedFeedback(context);
+    const fixes = data.points.filter((point) => point.sort === 'fix');
+    if (!fixes.length) return [];
+    const done = new Set(lib.standing(ledgerSteps(context, root),
+      git.head(io.cwd, io.env)).filter((step) => step.state === 'done').map((step) => step.id));
+    const questions = storedList(context, 'questions', 'questions');
+    const answers = lib.questionsOf(data.sources, questions);
+    const kinds = lib.changeKindsOf(io.plugin, OWN_KINDS);
+    return fixes.filter((point) => !done.has(`fix:${point.id}`)).flatMap((point) => {
+      const answer = answers.get(point.source);
+      const record = answer && questions.find((one) => one.id === answer.question);
+      const kind = record && isObject(record.decision) &&
+        kinds.find((one) => one.kind === record.decision.changed);
+      const item = record && isObject(record.about) ? record.about.item : undefined;
+      if (!kind || kind.rechecks !== true || answer.option !== lib.changeSecond(kind).title ||
+        !idsIn([item]).includes(item)) return [];
+      return [{ ids: [item], line: fixLine(`${point.id}: ${point.change}`) }];
+    });
+  }
+
+  // pickIds returns the criteria of pickCauses of io and root.
+  const pickIds = (io, root) => pickCauses(io, root).flatMap((one) => one.ids);
+
   // recordInput records the input causes of a step begin of the step checks, with io, the io
   // of the verb, in the artifact folder root, with inputs, the argument --inputs.
   function recordInput(io, root, inputs) {
-    record(root, io.env, 'input', [...openIds(io, inputs), ...pointIds(io, root)], true);
+    record(root, io.env, 'input', [...openIds(io, inputs), ...pointIds(io, root),
+      ...pickIds(io, root), ...unfinishedIds(io, root)], true);
   }
 
   // checking reports whether the session of env recorded its input causes in root: a session
@@ -236,6 +408,7 @@ module.exports = (lib) => {
   };
 
   return { record, causes, recordInput, checking, idsIn, openIds, pointIds, openCauses,
-    pointCauses, sessionOf, recordCall, calls };
+    pointCauses, pickCauses, unfinished, unfinishedLine, inputIds, sessionOf, recordCall,
+    calls };
 };
 Object.assign(module.exports, { FOLDER });

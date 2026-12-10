@@ -140,7 +140,9 @@ function call(deps, argv) {
     err: { write: (text) => { err += text; } },
     plugin: OUTSIDE_PLUGIN,
     firstLine: first.firstLine,
-    spawn: viaSh,
+    // The end check pulls the lock and the build ledger: pulls answers with its folder.
+    spawn: argv[0] === 'end' && typeof argv[1] === 'string' && path.isAbsolute(argv[1])
+      ? pulls(argv[1]) : viaSh,
     ...deps,
   });
   first.check(status, err);
@@ -4722,9 +4724,9 @@ function checkDecisions(root, show) {
   return { ...result, started };
 }
 
-test('decision record: in a run, an open decision cites a question that the run asked or reopened', () => {
+test('decision record: in a run, an open decision cites a question that the run asked', () => {
   const run = (number) => ({ run: { id: 'run_a', number } });
-  // q3 is open: run 1 asked it, and run 2 reopened it.
+  // q3 is open: run 1 asked it, and its history has a reopen of run 2, in the old form.
   const root = openCiting('`q3`');
   const asked = checkDecisions(root, run(1));
   passes(asked);
@@ -4733,16 +4735,20 @@ test('decision record: in a run, an open decision cites a question that the run 
   // q3 is still open in the newest questions, so a later run may cite it: no run can reopen
   // an open question, and a second question on the same subject is a duplicate.
   passes(checkDecisions(root, run(3)));
-  // The newest questions have q3 answered, and the draft has it open with no reopen of run 3.
+  // The newest questions have q3 answered, and the draft has it open: run 3 did not ask it.
   const stale = openCiting('`q3`');
   const stored = path.join(stale, 'questions', 'main', 'v1', 'questions.json');
   const data = JSON.parse(fs.readFileSync(stored, 'utf8'));
   data.questions.find((question) => question.id === 'q3').state = 'answered';
   fs.writeFileSync(stored, JSON.stringify(data));
-  exactly(checkDecisions(stale, run(3)), 'Cite on "Question:" of decision-1 a question this run ' +
-    'asked or reopened, or one open before it.\n  q3 has asked.run 1, and the run\'s number is ' +
-    '3. No stored questions version has q3 open.');
-  passes(checkDecisions(stale, run(2)));
+  const cite = (number) => 'Cite on "Question:" of decision-1 a question this run asked, or ' +
+    `one open before it.\n  q3 has asked.run 1, and the run's number is ${number}. No stored ` +
+    'questions version has q3 open.';
+  exactly(checkDecisions(stale, run(3)), cite(3));
+  // A reopen counts for no run: no run reopens a question, and the check of the questions
+  // refuses a draft that does. Before, run 2 passed here by the reopen in the history.
+  exactly(checkDecisions(stale, run(2)), cite(2));
+  passes(checkDecisions(stale, run(1)));
   // An entry that is no object in the newest questions is skipped, with no crash.
   fs.writeFileSync(stored, JSON.stringify({ questions: [null, ...data.questions] }));
   fails(checkDecisions(stale, run(3)), /^Cite on "Question:" of decision-1 a question this run/);
@@ -10463,6 +10469,322 @@ test('a change an agent made: the end check finds each change with no record in 
     assert.ok(BLOCKED_SKILL.includes('## A change an agent made In a Build workflow'));
   });
 
+test('a change an agent made: a record covers only a change of its kind', () => {
+  // The check writer lists ac-4 under "Changed:": its record has the kind check. A record that
+  // the criterion is met another way is no word on its check.
+  const run = (agent, records) => {
+    const root = answerRun({ report: `${agent}-1.md`, ask: false, points: null,
+      text: CHANGED.replace(/- q1:[^]*?\n(?=- ac-4)/, '') });
+    const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+    data.questions.push(...records);
+    write(root, 'questions.json', data);
+    started(root, {});
+    return [end(root, stub().env), endFrom(root, harnessHome())];
+  };
+  const line = (kind) => 'Record the change of ac-4 in the questions.\n' +
+    `  ${kind === 'check' ? 'acceptance-check-writer' : 'software-developer'}-1.md lists it ` +
+    `under Changed:, and no record of a change of the kind ${kind} in the questions has it.`;
+  const has = (result, text) => result.out.includes(text);
+  for (const [agent, kind, other] of [['acceptance-check-writer', 'check', 'criterion'],
+    ['software-developer', 'criterion', 'check']]) {
+    for (const result of run(agent, [record(onCriterion(other))])) {
+      assert.ok(has(result, line(kind)), result.out);
+    }
+    for (const result of run(agent, [record(onCriterion(kind))])) {
+      assert.ok(!has(result, 'Record the change of ac-4'), result.out);
+    }
+  }
+});
+
+test('a change an agent made: an agent of two roles, and one of no role', () => {
+  // Catches: an agent that roles.json binds as planner and as check writer, whose change of a
+  // check then needs a record of the kind criterion alone; and an agent of no role, in an end
+  // check with no home, whose change then needs a kind.
+  const run = (agent, records, home) => {
+    const root = answerRun({ report: `${agent}-1.md`, ask: false, points: null,
+      text: CHANGED.replace(/- q1:[^]*?\n(?=- ac-4)/, '') });
+    const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+    data.questions.push(...records);
+    write(root, 'questions.json', data);
+    started(root, {});
+    return home ? endFrom(root, home) : end(root, stub().env);
+  };
+  const both = () => boundHome([{ role: 'planner', agent: 'both-agent' },
+    { role: 'check-writer', agent: 'both-agent' }]);
+  const two = run('both-agent', [], both());
+  assert.ok(two.out.includes('Record the change of ac-4 in the questions.\n  both-agent-1.md ' +
+    'lists it under Changed:, and no record of a change of the kind check or criterion in ' +
+    'the questions has it.'), two.out);
+  // The change has one line, though the agent fills two roles.
+  assert.equal(two.out.split('Record the change of ac-4').length, 2, two.out);
+  for (const kind of ['check', 'criterion']) {
+    unasked(run('both-agent', [record(onCriterion(kind))], both()));
+  }
+  assert.ok(run('both-agent', [metRecord()], both()).out.includes('Record the change of ac-4'));
+  // With no home, the report of an agent that fills no role counts, and its change has no
+  // kind: a record of any kind about the criterion covers it.
+  for (const kind of ['check', 'criterion']) {
+    unasked(run('some-helper', [record(onCriterion(kind))]));
+  }
+});
+
+// A report of the check writer that keeps the check of ac-4 with the claim that the start
+// commit already meets it, and the record of a criterion already met.
+const CLAIMED = 'What you read:\n- a\n\nFiles:\n- checks/reply.test.js\n\nChecks:\n' +
+  '- ac-4: kept: the start commit already meets ac-4: the reply job sends the corrected ' +
+  'reply.\n\ndone\n';
+const MET_KIND = CHANGE_KINDS.find((one) => one.kind === 'already_met');
+const metRecord = (change = (one) => one) => record((one) => change({
+  ...onCriterion('already_met', MET_KIND.question.replace('<ID>', 'AC-4')
+    .replace('<words>', AC4_WORDS))(one),
+  options: [{ title: MET_KIND.change.replace('<ID>', 'AC-4').replace('<words>', AC4_WORDS),
+    explanation: MET_KIND.why }, { ...MET_KIND.second }],
+  decision: { ...one.decision, changed: 'already_met', reason: MET_KIND.why,
+    option: MET_KIND.change.replace('<ID>', 'AC-4').replace('<words>', AC4_WORDS) } }));
+
+// endedWith returns the end check of an artifact folder that setup fills, with the questions
+// of the testdata and records.
+function endedWith(records, setup) {
+  const root = answerRun({ report: null, ask: false, points: null });
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+  data.questions.push(...records);
+  write(root, 'questions.json', data);
+  setup(root);
+  started(root, {});
+  // The end check reads the lock as lock --verify does, which needs the list of the run.
+  return end(root, { ...stub().env, QORY_RUN_REPOSITORIES: 'example-org/shop' });
+}
+
+// put writes data as file of root, with its folders.
+const put = (root, file, data) => {
+  fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+  write(root, file, data);
+};
+// store writes data as version number of type in root, with its file and its line in
+// index.json, as a pull leaves a stored version. entry has further members of the line, and
+// with entry false the version has a folder and no line.
+function store(root, type, number, data, entry = {}) {
+  const file = `${type}/main/v${number}/${type}.json`;
+  put(root, file, data);
+  if (entry === false) return;
+  let index = { artifacts: [] };
+  try {
+    index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  } catch {
+    // The folder has no index yet.
+  }
+  let artifact = index.artifacts.find((one) => one.type === type);
+  if (!artifact) {
+    artifact = { type, name: 'main', approved_version: null, versions: [] };
+    index.artifacts.push(artifact);
+  }
+  artifact.versions.push({ id: `av_${type}${number}`, number,
+    writer: { kind: 'run', run_id: 'run-0' }, at: '2026-11-18T10:00:00Z', approvals: [],
+    files: [{ filename: `${type}.json`, sha256: require('node:crypto').createHash('sha256')
+      .update(fs.readFileSync(path.join(root, file))).digest('hex') }], ...entry });
+  artifact.newest_version = number;
+  write(root, 'index.json', index);
+}
+// NO_FINDING is the last line of an end check with nothing to fix.
+const NO_FINDING = 'Checked the drafts and reports at the end: 0 findings.';
+// unasked checks that ended, an end check that has findings of its drafts, printed its last
+// line and asks for no record of a change.
+const unasked = (ended) => {
+  assert.match(ended.lines.at(-1), /^Checked the drafts and reports at the end: /, ended.out);
+  assert.deepEqual(ended.lines.filter((line) => line.startsWith('Record ')), [], ended.out);
+};
+// clean checks that ended, an end check, found nothing.
+const clean = (ended) => assert.deepEqual([ended.status, ended.lines.at(-1)], [0, NO_FINDING],
+  ended.out);
+
+test('a criterion already met: the end check finds it in the done row checks with no record',
+  () => {
+    // Catches: a criterion whose check passed on the start commit that passes with no record,
+    // because the fact was read from the words of a report.
+    const MET_LINE = 'Record that ac-4 was already met in the questions.';
+    const done = { id: 'checks', state: 'done', ended_at: '2026-11-01T00:00:00Z', lock: 1,
+      already_met: ['ac-4'] };
+    const ledger = (...steps) => (root) => write(root, '.reports/build-ledger.json', { steps });
+    const none = endedWith([], ledger({ id: 'plan', state: 'done' }, done));
+    assert.equal(none.status, 1, none.out);
+    assert.ok(none.out.includes(`${MET_LINE}\n  Its check passed on the start commit, and no ` +
+      'record of a change of the kind already_met in the questions has it.'), none.out);
+    // The record of the kind already_met about the criterion covers it. A record of another
+    // kind does not, nor does one of that kind about another criterion.
+    clean(endedWith([metRecord()], ledger(done)));
+    for (const other of [record(onCriterion('check')), record(onCriterion('criterion')),
+      metRecord((one) => ({ ...one, about: { ...one.about, item: 'ac-5' } }))]) {
+      const ended = endedWith([other], ledger(done));
+      assert.ok(ended.out.includes(MET_LINE), ended.out);
+    }
+    // The newest done row counts, also after a row that failed or that still runs: the
+    // record stays due in a later session and in the next round.
+    for (const state of ['failed', 'running']) {
+      const later = endedWith([], ledger(done, { id: 'checks', state, already_met: [] }));
+      assert.ok(later.out.includes(MET_LINE), later.out);
+    }
+    // A later done row with no such criterion ends it: its check then failed on the start
+    // commit. A row that is not done states no fact, and neither does a ledger with no row.
+    clean(endedWith([], ledger(done, { ...done, already_met: [] })));
+    clean(endedWith([], ledger({ ...done, state: 'failed' })));
+    clean(endedWith([], ledger({ id: 'plan', state: 'done', already_met: ['ac-4'] })));
+    clean(endedWith([], () => {}));
+    // A session with no ledger of its own reads the newest stored version that index.json
+    // lists, never a folder that it does not list, which an agent could have written.
+    const stored = endedWith([], (root) => {
+      store(root, 'build-ledger', 1, { steps: [] });
+      store(root, 'build-ledger', 2, { steps: [done] });
+      store(root, 'build-ledger', 9, { steps: [] }, false);
+    });
+    assert.ok(stored.out.includes(MET_LINE), stored.out);
+    // A newer version of a cancelled run counts for nothing.
+    const cancelled = endedWith([], (root) => {
+      store(root, 'build-ledger', 1, { steps: [done] });
+      store(root, 'build-ledger', 2, { steps: [] }, { cancelled: true });
+    });
+    assert.ok(cancelled.out.includes(MET_LINE), cancelled.out);
+    // A stored ledger whose file differs from index.json is a line of the end check.
+    const forged = endedWith([], (root) => {
+      store(root, 'build-ledger', 1, { steps: [done] });
+      put(root, 'build-ledger/main/v1/build-ledger.json', { steps: [] });
+    });
+    assert.ok(forged.out.includes('Run `qory artifact pull build-ledger --version 1`, then ' +
+      'end again.\n  The stored build-ledger.json of build-ledger version 1 differs from ' +
+      'index.json.'), forged.out);
+    // No report states the fact: the claim of a report with no such row asks for no record.
+    const worded = endedWith([], (root) => write(root, '.reports/acceptance-check-writer-1.md',
+      CLAIMED));
+    assert.ok(!worded.out.includes(MET_LINE), worded.out);
+    // A member who answers "It isn't met yet" ends the record for a step that ended after the
+    // answer, and not for the step that the record is about.
+    const answered = (at) => endedWith([metRecord((one) => ({ ...one, state: 'answered',
+      answer: { option: MET_KIND.second.title, note: 'The reply lacks the new hours.',
+        by: { name: 'Sam Example' }, at } }))], ledger(done));
+    // The draft of the questions has findings of its own on an answered record, so the end
+    // is not clean.
+    assert.ok(!answered('2099-01-01T00:00:00Z').out.includes(MET_LINE));
+    assert.ok(answered('2001-01-01T00:00:00Z').out.includes(MET_LINE));
+    // The skill names the record.
+    assert.ok(BLOCKED_SKILL.includes('`<kind>` is `already_met`, and "Record:" and "Why:" are ' +
+      'the `change` and the `why` of the kind, as they are.'));
+  });
+
+test('a changed check: the end check compares the lock of the run with the one Verify ran',
+  () => {
+    // Catches: a record that rests on a note of the session, which a real push, a stopped
+    // session or a new folder loses; a record that rests on an approval of a lock, which
+    // no run in Build sees; a record for the run's own redo of a lock that no verification
+    // ran on; and a record for a check of a criterion that changed.
+    const LOCK_LINE = 'Record the change of the check of ac-4 in the questions.';
+    const check = (sha, criterion = 'c') => ({ criterion: 'ac-4', path: 'checks/reply.test.js',
+      command: 'npm test', sha256: sha.repeat(64), failed_with: 1,
+      criterion_sha256: criterion.repeat(64) });
+    const at = (hour) => ({ at: `2026-11-18T${String(hour).padStart(2, '0')}:00:00Z` });
+    // locks stores each [check, entry] as the next lock version of root, on criteria version
+    // 1 unless the entry names another, and seen stores a verification of criteria version
+    // 1 with entry.
+    const locks = (...versions) => (root) => versions.forEach(([one, entry = {}], place) => {
+      const { criteria = 1, ...rest } = entry;
+      store(root, 'acceptance-lock', place + 1, { criteria: { version: criteria },
+        commit: 'c'.repeat(40), checks: [one] }, rest);
+    });
+    const seen = (entry, number = 1, criteria = 1) => (root) => store(root, 'verification',
+      number, { criteria_version: criteria }, entry);
+    const all = (...steps) => (root) => steps.forEach((step) => step(root));
+    const changed = all(locks([check('a'), at(10)], [check('b'), at(12)]), seen(at(11)));
+    const none = endedWith([], changed);
+    assert.equal(none.status, 1, none.out);
+    assert.ok(none.out.includes(`${LOCK_LINE}\n  The run changed that check since the lock ` +
+      'that Verify ran, and no record of a change of the kind check in the questions has it.'),
+    none.out);
+    // A record of the kind check covers it, and a record of another kind does not.
+    unasked(endedWith([record(onCriterion('check'))], changed));
+    assert.ok(endedWith([record(onCriterion('criterion'))], changed).out.includes(LOCK_LINE));
+    assert.ok(endedWith([metRecord()], changed).out.includes(LOCK_LINE));
+    // With no verification, lock 1 is of the same unfinished Build: its fix is the run's own
+    // redo. A verification of a cancelled run or a withdrawn one is none.
+    const both = locks([check('a'), at(10)], [check('b'), at(12)]);
+    clean(endedWith([], both));
+    clean(endedWith([], all(both, seen({ ...at(11), cancelled: true }))));
+    clean(endedWith([], all(both, seen({ ...at(11), withdrawn: true }))));
+    // The lock of the run is compared with the lock that Verify ran, not with the lock
+    // before it.
+    clean(endedWith([], all(locks([check('a'), at(10)], [check('b'), at(12)],
+      [check('a'), at(13)]), seen(at(11)))));
+    const third = endedWith([], all(locks([check('a'), at(10)], [check('a'), at(12)],
+      [check('b'), at(13)]), seen(at(11))));
+    assert.ok(third.out.includes(LOCK_LINE), third.out);
+    // Verify ran the newest lock that was stored before its verification: lock 2 here, so
+    // the change from lock 1 to lock 2 is none, and the change to lock 3 is one.
+    clean(endedWith([], all(both, seen(at(13)))));
+    const since = endedWith([], all(locks([check('a'), at(10)], [check('a'), at(11)],
+      [check('b'), at(13)]), seen(at(12))));
+    assert.ok(since.out.includes(LOCK_LINE), since.out);
+    // The newest verification counts.
+    clean(endedWith([], all(both, seen(at(11)), seen(at(13), 2))));
+    // Verify ran the lock of the criteria version that it judged: a lock of another version,
+    // a lock of a cancelled run, a withdrawn one and one that a person wrote are not it.
+    clean(endedWith([], all(both, seen(at(11), 1, 2))));
+    const skipped = (entry) => endedWith([], all(locks([check('b'), at(9)],
+      [check('a'), { ...at(10), ...entry }], [check('b'), at(12)]), seen(at(11))));
+    assert.ok(endedWith([], all(locks([check('a'), at(9)], [check('b'), at(10)],
+      [check('b'), at(12)]), seen(at(11)))).status === 0);
+    for (const entry of [{ criteria: 2 }, { cancelled: true }, { withdrawn: true },
+      { writer: { kind: 'person', name: 'Sam Example' } }]) {
+      clean(skipped(entry));
+    }
+    assert.ok(skipped({}).out.includes(LOCK_LINE));
+    // A lock that a person stored as the one that counts is no change of the run.
+    clean(endedWith([], all(locks([check('a'), at(10)],
+      [check('b'), { ...at(12), writer: { kind: 'person', name: 'Sam Example' } }]),
+    seen(at(11)))));
+    // A criterion that changed has its own record: its new check is no change of a check.
+    clean(endedWith([], all(locks([check('a'), at(10)], [check('b', 'd'), at(12)]),
+      seen(at(11)))));
+    // An approval of a lock changes nothing: no run in Build sees one.
+    const APPROVED = { approvals: [{ by: null, automatic: true, at: '2026-11-18T12:30:00Z' }] };
+    assert.ok(endedWith([], all(locks([check('a'), at(10)],
+      [check('b'), { ...at(12), ...APPROVED }]), seen(at(11)))).out.includes(LOCK_LINE));
+    clean(endedWith([], locks([check('a'), { ...at(10), ...APPROVED }], [check('b'), at(12)])));
+    // A version that cannot be read is a line, never no change: a lock file that differs
+    // from index.json, a verification with no criteria_version, and a version with no time.
+    const lines = (setup) => endedWith([], all(changed, setup)).out;
+    assert.ok(lines((root) => put(root, 'acceptance-lock/main/v1/acceptance-lock.json',
+      { checks: [check('b')] })).includes('Run `qory artifact pull acceptance-lock --version ' +
+      '1`, then end again.\n  The stored acceptance-lock.json of acceptance-lock version 1 ' +
+      'differs from index.json.'));
+    assert.ok(lines((root) => put(root, 'acceptance-lock/main/v2/acceptance-lock.json',
+      { checks: [check('a')] })).includes('Run `qory artifact pull acceptance-lock`, then end ' +
+      'again.\n  The stored acceptance-lock.json of acceptance-lock version 2 differs from ' +
+      'index.json.'));
+    assert.ok(endedWith([], all(both, (root) => store(root, 'verification', 1, {}, at(11))))
+      .out.includes('Run `qory artifact pull verification --version 1`, then end again.\n  ' +
+        'verification.json of verification version 1 has no whole number criteria_version.'));
+    assert.ok(endedWith([], all(both, seen({ at: null }))).out.includes('Run `qory artifact ' +
+      'pull`, then end again.\n  index.json has no time of verification version 1.'));
+    // A lock of a run with no time is a line too: the baseline never moves to an older lock.
+    const timeless = endedWith([], all(locks([check('b'), at(9)], [check('a'), { at: null }],
+      [check('b'), at(12)]), seen(at(11))));
+    assert.ok(timeless.out.includes('Run `qory artifact pull`, then end again.\n  index.json ' +
+      'has no time of acceptance-lock version 2.'), timeless.out);
+    // The item that the check writer lists under "Changed:" and the changed lock are one
+    // change of one kind: one line.
+    const listed = endedWith([], (root) => {
+      changed(root);
+      write(root, '.reports/acceptance-check-writer-1.md',
+        CHANGED.replace(/- q1:[^]*?\n(?=- ac-4)/, ''));
+    });
+    assert.equal(listed.out.split('of ac-4 in the questions.').length, 2, listed.out);
+    // A check that a member undid, and that a later lock changed again, needs a new record:
+    // the time of the lock is the one of its line in index.json.
+    const undone = (time) => endedWith([record((one) => ({ ...onCriterion('check')(one),
+      state: 'answered', answer: { option: UNDO.title, by: { name: 'Sam Example' },
+        at: time } }))], changed);
+    unasked(undone('2099-01-01T00:00:00Z'));
+    unasked(undone('2026-11-18T12:00:01Z'));
+    assert.ok(undone('2001-01-01T00:00:00Z').out.includes(LOCK_LINE));
+  });
+
 // The point of the end check on a blocked answer, which its third check writes to points.json.
 test('blocked answer: the third end check of a session with the line and no points.json ' +
   'writes its point', () => {
@@ -10568,15 +10890,15 @@ test('blocked criterion: a run_again point of a failed push passes only when the
   assert.deepEqual(outside.calls, []);
   assert.ok(BLOCKED_SKILL.includes('When the push of the questions fails, the point is ' +
     '`run_again`, as "Points" lists.'));
-  // The one text left is of the question about newer criteria.
-  assert.ok(!BLOCKED_SKILL.includes('", was not sent.'));
+  assert.ok(!BLOCKED_SKILL.includes('was not sent.'));
 });
 
 test('newer criteria: a run_again point of a failed push passes only when the writer ' +
   'added the question and Qory Apiary does not have it', () => {
   const missing = 'Add an answer point for the newer criteria.\n  The check of build-plan asked ' +
     'for a question about it.';
-  const notSent = { text: 'The question about the newer acceptance criteria was not sent.',
+  // The point of a failed push keeps the text of its answer point, as for a blocked criterion.
+  const notSent = { text: 'The acceptance criteria changed after their approval.',
     action: 'run_again' };
   const newer = q7({ question: 'Build with the newer acceptance criteria?',
     about: { type: 'acceptance-criteria', name: 'main' },
@@ -10603,8 +10925,12 @@ test('newer criteria: a run_again point of a failed push passes only when the wr
   exactly(pulledPoints(run({ points: PLAN_AGAIN })).result, missing);
   const skill = fs.readFileSync(path.join(MODULES, 'software-factory/skills/' +
     'running-a-software-workflow/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(skill.includes('write in its place one `run_again` point: "The question about the ' +
-    'newer acceptance criteria was not sent."'));
+  assert.ok(skill.includes('or on the open question: "The acceptance criteria changed after ' +
+    'their approval." When the push of the questions fails, the point is `run_again`, as ' +
+    '"Points" lists.'));
+  // The text that said the question was not sent passes nothing.
+  exactly(pulledPoints(run({ points: [{ action: 'run_again',
+    text: 'The question about the newer acceptance criteria was not sent.' }] })).result, missing);
 });
 
 test('blocked answer: a run_again point of a failed push passes only when the writer ' +
@@ -12815,6 +13141,10 @@ function verdicts(args) {
 // A run that recorded no verdict, so end checks the folder, and no qory from PATH runs.
 const RUN_ENV = stub().env;
 
+// pulls returns the spawn of an end check on root: pullsOf of scripts/sh-fakes.js answers its
+// pulls of the lock and the build ledger, and viaSh starts every other program.
+const pulls = (root) => require('./sh-fakes.js').pullsOf(root, viaSh);
+
 function end(root, env = RUN_ENV, plugin = RUN_PLUGIN) {
   return call({ cwd: tmp, plugin, env }, ['end', root]);
 }
@@ -14813,8 +15143,12 @@ test('The end: the result on the Run page claims only what the records show', ()
   const locked = text.slice(text.indexOf('\n## Locked files\n')).replace(/\s+/g, ' ');
   assert.ok(locked.includes('Name a version of the lock in the words of its type, as "Points" ' +
     'lists for `<type>`, with no version number and no words such as "the lock that counts".'));
-  assert.ok(locked.includes('becomes "Write the change in a request for changes: the <type> ' +
-    'already locks X version 1."'));
+  assert.ok(locked.includes('"Ask a member to approve X, then lock the checks: no version is ' +
+    'approved." becomes "Approve X: no version is approved."'));
+  // No lock prints the line of a second lock of a version any more: the run locks again by
+  // itself.
+  assert.ok(!locked.includes('request for changes'));
+  assert.ok(!locked.includes('Then lock that version'));
   assert.ok(!locked.includes('Call a version of the lock "the lock"'));
 });
 

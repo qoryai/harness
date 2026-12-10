@@ -418,9 +418,17 @@ module.exports = (lib) => {
       id: row.id.replace(/^fix:/, ''),
       word: row.reply.kind, text: row.reply.reason })), ...(data.points || [])],
     data.machine)]);
+    // Start is the result of the check on the start commit: green for a check that the lock
+    // has as already met, and for a check of a criterion that the newest done row checks
+    // has in already_met, which passed in run locked there whatever its lock entry says;
+    // else red for a check that failed there, and unknown for one that did not run.
+    const met = new Set((rows.findLast((row) => row.id === 'checks' &&
+      row.state === 'done') || {}).already_met || []);
     out.push(['Checks', [
       ...(checks.length ? [...table(['Check', 'Start', 'Head'], checks.map((check) => [
-        `${check.criterion}: ${check.path}`, check.failed_with > 0 ? 'red' : 'unknown',
+        `${check.criterion}: ${check.path}`,
+        check.already_met === true || met.has(check.criterion) ? 'green'
+          : check.failed_with > 0 ? 'red' : 'unknown',
         stateAt(records, head, check)])), ''] : ['None.', '']),
       'Full suite: unknown.']]);
     out.push(['Counts', table(['Count', 'Value'], [

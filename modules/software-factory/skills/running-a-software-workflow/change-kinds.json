@@ -8,11 +8,13 @@
   {
     "kind": "check",
     "type": "acceptance-criteria",
+    "rechecks": true,
     "question": "What changed in the check of <ID>, \"<words>\"?"
   },
   {
     "kind": "already_met",
     "type": "acceptance-criteria",
+    "rechecks": true,
     "question": "Was <ID>, \"<words>\", already met?",
     "change": "<ID>, \"<words>\", was already met.",
     "why": "The product already does this.",

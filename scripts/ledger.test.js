@@ -99,7 +99,8 @@ function work() {
   // and each pull adds a line to the file locks with the locks under .reports at that time. A
   // pull copies the versions and index.json into the artifact folder that ARTIFACTS names, and
   // fails with the file fail-pull. With no version, it copies no version, as qory at the
-  // pinned commit does.
+  // pinned commit does. A pull of a lock or of a verification prints the artifact folder,
+  // which stays as the test wrote it, with an index.json when it has none.
   fs.writeFileSync(w.qory, `#!/bin/sh
 printf '%s\\n' "$*" >> '${w.args}'
 case "$1 $2 $3" in
@@ -125,6 +126,12 @@ case "$1 $2 $3" in
   [ -d '${w.store}/build-ledger' ] && cp -R '${w.store}/build-ledger' "$ARTIFACTS/"
   cp '${w.store}/index.json' "$ARTIFACTS/index.json"
   echo "$ARTIFACTS/"
+  exit 0;;
+'artifact pull acceptance-lock'|'artifact pull verification')
+  dir="\${ARTIFACTS:-$(git rev-parse --show-toplevel)/.qory/artifacts}"
+  mkdir -p "$dir" && cd "$dir" || exit 1
+  [ -f index.json ] || echo '{"artifacts":[]}' > index.json
+  pwd
   exit 0;;
 'work-item show'*)
   [ -e '${w.bin}/fail-show' ] && { echo 'Sign in to qory first.' >&2; exit 4; }
@@ -187,8 +194,10 @@ function withInputs(argv, file) {
 let runs = 0;
 function session(w, { cwd = w.repo, plugin = PLUGIN,
   artifacts = fresh('artifacts'), run = `run-${++runs}`, number, lockWait } = {}) {
+  // step end of the step checks pulls the lock with the qory on PATH, the stub.
   const env = { ...w.env, ARTIFACTS: artifacts, QORY_RUN_ID: run,
-    QORY_RUN_REPOSITORIES: 'example-org/shop', QORY_HARNESS_HOME: DECOY };
+    QORY_RUN_REPOSITORIES: 'example-org/shop', QORY_HARNESS_HOME: DECOY,
+    PATH: `${w.bin}${path.delimiter}${process.env.PATH}` };
   delete env.QORY_SESSION;
   if (number !== undefined) env.QORY_SESSION = number;
   const call = (...argv) => {
@@ -1434,6 +1443,23 @@ test('ledger: an output file in an outbox folder under .qory is no edit of a ste
   assert.equal(call('step', 'end', 'plan', 'done', '--report', report(call, 'build-planner-1',
     'done\n')).status, 0);
   assert.equal(begin(call, w, 'checks').status, 0);
+});
+
+test('ledger: the schema of a row has lock and already_met, as its copy in process.yaml', () => {
+  // Catches: a row of step end checks done that the push check or Qory Apiary refuses, and
+  // a copy of the schema in the process that lacks a member.
+  const row = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'modules',
+    'software-factory', 'skills', 'running-a-software-workflow', 'schemas',
+    'build-ledger.schema.json'), 'utf8')).$defs.step;
+  assert.equal(row.additionalProperties, false);
+  assert.deepEqual(row.properties.lock, { type: 'integer', minimum: 1 });
+  assert.deepEqual(row.properties.already_met, { type: 'array', maxItems: 512,
+    uniqueItems: true, items: { type: 'string', pattern: '^ac-[1-9][0-9]*$' } });
+  for (const name of ['lock', 'already_met']) assert.ok(!row.required.includes(name), name);
+  const flat = fs.readFileSync(path.join(__dirname, '..', 'modules', 'software-factory',
+    'process.yaml'), 'utf8').replace(/\s+/g, '');
+  assert.ok(flat.includes(`"lock":${JSON.stringify(row.properties.lock)},"already_met":` +
+    JSON.stringify(row.properties.already_met)));
 });
 
 test('ledger: step end done needs a clean checkout and a head that follows the base', () => {
@@ -3405,17 +3431,90 @@ test('ledger: step begin of the checks records the criteria of the open findings
   }
 });
 
+test('ledger: a step checks that failed after it stored a lock makes its checks causes', () => {
+  // Catches: a round that ends with "No criterion changed" after the round before stored a
+  // lock and left a review finding or a check that does not fail, and a check that the failed
+  // step did not change as a cause.
+  const base = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/base.cjs'));
+  const check = (criterion, sha) => ({ criterion, path: `tests/${criterion}.test.js`,
+    sha256: sha.repeat(64) });
+  const row = (state, pushed, lock) => ({ id: 'checks', state, ...(lock ? { lock } : {}),
+    ...(pushed ? { pushed: [{ type: 'acceptance-lock', name: 'main', version: pushed }] } : {}) });
+  // unfinished returns the causes with the rows steps in the stored build ledger, the newest
+  // lock number with checks, and the lock before in the artifact folder.
+  const unfinished = (steps, number, checks, before = null) => {
+    const root = fresh('unfinished');
+    for (const one of [].concat(before || [])) {
+      const folder = path.join(root, 'acceptance-lock', 'main', `v${one.number}`);
+      fs.mkdirSync(folder, { recursive: true });
+      fs.writeFileSync(path.join(folder, 'acceptance-lock.json'),
+        JSON.stringify({ checks: one.checks }));
+    }
+    const env = {};
+    const stored = { 'build-ledger': { number: 1, text: JSON.stringify({ steps }) },
+      'acceptance-lock': { number, text: JSON.stringify({ checks }) } };
+    const fake = { ...base, isObject: (value) => value !== null && typeof value === 'object' &&
+      !Array.isArray(value), Context: class { newest(type) { return stored[type] || null; } },
+    standing: (rows) => rows, parseJson: (text) => JSON.parse(text) };
+    const rewrites = require(path.join(MODULES,
+      'software-factory/skills/running-a-software-workflow/lib/rewrites.cjs'))(fake);
+    const all = rewrites.unfinished({ env, cwd: root }, root);
+    assert.deepEqual(all, rewrites.unfinished({ env, cwd: root }, root, number, { checks }));
+    return all;
+  };
+  const both = [check('ac-1', 'a'), check('ac-2', 'b')];
+  const line = (number) => 'Fix first: The step checks failed after the run stored ' +
+    `acceptance-lock version ${number}: judge each of these checks again.`;
+  // The first lock of the work item, and the step failed: each check is a cause.
+  assert.deepEqual(unfinished([row('failed')], 1, both),
+    [{ ids: ['ac-1', 'ac-2'], line: line(1) }]);
+  // The step ended done, or the work item has no step checks: no cause.
+  assert.deepEqual(unfinished([row('done', 1)], 1, both), []);
+  assert.deepEqual(unfinished([{ id: 'plan', state: 'failed' }], 1, both), []);
+  // A later step that failed stored no lock after the lock of the done step: no cause, since
+  // changes finds the same work again.
+  assert.deepEqual(unfinished([row('done', 1), row('failed')], 1, both), []);
+  // It stored lock 2, which changed the check of ac-2 alone.
+  const changed = [check('ac-1', 'a'), check('ac-2', 'c')];
+  assert.deepEqual(unfinished([row('done', 1), row('failed')], 2, changed,
+    { number: 1, checks: both }), [{ ids: ['ac-2'], line: line(2) }]);
+  // The store lacks the older lock: every check is a cause.
+  assert.deepEqual(unfinished([row('done', 1), row('failed')], 2, changed),
+    [{ ids: ['ac-1', 'ac-2'], line: line(2) }]);
+  // A step that ended done after the failed one ends the cause.
+  assert.deepEqual(unfinished([row('done', 1), row('failed'), row('done', 2)], 2, changed,
+    { number: 1, checks: both }), []);
+  // So does one that kept the lock and pushed none: only the newest row counts.
+  assert.deepEqual(unfinished([row('done', 1), row('failed'), row('done')], 2, changed,
+    { number: 1, checks: both }), []);
+  // A lock that a failed step pushed is no lock of a done step.
+  assert.deepEqual(unfinished([row('done', 1), row('failed', 2), row('failed')], 2, changed,
+    { number: 1, checks: both }), [{ ids: ['ac-2'], line: line(2) }]);
+  // A done step that kept lock 2 and pushed none has it as its lock: a later failed step
+  // with lock 3 is compared with lock 2, whose check of ac-2 the done step judged.
+  const third = [check('ac-1', 'd'), check('ac-2', 'c')];
+  const rows = [row('done', 1), row('failed'), row('done', null, 2), row('failed')];
+  assert.deepEqual(unfinished(rows, 3, third,
+    [{ number: 1, checks: both }, { number: 2, checks: changed }]),
+  [{ ids: ['ac-1'], line: line(3) }]);
+});
+
 test('ledger: the causes of a run add up, and read the run_again points of a request for changes', () => {
   const lib = path.join(MODULES, 'core/skills/running-a-workflow/lib');
   const base = require(path.join(lib, 'base.cjs'));
   const item = { stage: { id: 'st_build' }, verdict: { verdict: 'changes-requested',
     version: { id: 'av_v2' }, points: [
       { text: 'The locked check of AC-3 passes before the build.', action: 'run_again' },
+      { text: 'A check reads no header.', action: 'run_again' },
       { text: 'AC-5 needs an answer.', action: 'answer', question: 'q1' }] } };
   const fake = { ...base, isObject: (value) => value !== null && typeof value === 'object' &&
     !Array.isArray(value), writeJson: (file, data) => fs.writeFileSync(file, JSON.stringify(data)),
   walled: () => true, qoryPath: () => 'qory', workItemShow: () => ({ item }),
-  lockCache: { workItem: (io, verb, read) => read() } };
+  lockCache: { workItem: (io, verb, read) => read() },
+  // The work item has no feedback and no build ledger, so no pick and no failed step is a
+  // cause.
+  Context: class { newest() { return null; } },
+  storedFeedback: () => ({ sources: [], points: [] }) };
   const rewrites = require(path.join(MODULES,
     'software-factory/skills/running-a-software-workflow/lib/rewrites.cjs'))(fake);
   const root = fresh('causes');
@@ -3439,6 +3538,11 @@ test('ledger: the causes of a run add up, and read the run_again points of a req
   // writer: the answer point names ac-5 but is no cause.
   assert.deepEqual(rewrites.pointCauses({ env }, root), [{ ids: ['ac-3'],
     line: 'Fix first: The locked check of AC-3 passes before the build.' }]);
+  // After a step checks that failed with its lock stored, changes takes every run_again
+  // point, also one that names no criterion.
+  assert.deepEqual(rewrites.pointCauses({ env }, root, true), [{ ids: ['ac-3'],
+    line: 'Fix first: The locked check of AC-3 passes before the build.' },
+  { ids: [], line: 'Fix first: A check reads no header.' }]);
   // A later record adds its criteria and keeps the ones before; an empty one keeps them all.
   rewrites.record(root, env, 'input', ['ac-1']);
   rewrites.record(root, env, 'input', []);

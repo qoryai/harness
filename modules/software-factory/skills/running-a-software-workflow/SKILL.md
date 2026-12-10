@@ -356,9 +356,13 @@ each change, so that the member sees it in the work item's decisions:
    `change-records.json`.
    - A criterion that the planner, the developer or the debugger met another way: `<kind>`
      is `criterion`.
-   - A criterion whose check the check writer wrote another way: `<kind>` is `check`.
-   - A criterion listed as `- <ac-N>: Already met.`: `<kind>` is `already_met`, and "Record:"
-     and "Why:" are the `change` and the `why` of the kind, as they are.
+   - A criterion that the check writer lists: `<kind>` is `check`. Its check shows the
+     criterion another way, or the criterion did not change and the writer wrote its locked
+     check again.
+   - A criterion whose locked checks passed in `run locked` on the start commit, as "The run
+     on the start commit" of `write-acceptance-checks` lists: `<kind>` is `already_met`, and
+     "Record:" and "Why:" are the `change` and the `why` of the kind, as they are. No list
+     "Changed:" has such a criterion.
    - For each kind of a criterion: `<about>` is `{"type": "acceptance-criteria", "name":
      "main", "item": "<ac-N>"}`, and the line "Follows:" is left out.
    - For an answer: `<kind>` is `answer`, `<about>` is the `about` of the question in the
@@ -371,10 +375,32 @@ each change, so that the member sees it in the work item's decisions:
 
 `check questions` refuses a record of a change whose form breaks its kind. The end check
 stops a session whose agents list a change in any report that no record in the questions
-covers: one whose `follows` lists the question, or whose `about.item` is the criterion. A
-withdrawn record covers nothing, and one whose second option a member picked covers only a
-change listed before that answer. With such a finding, record the change as step 1 lists,
-then run `end` again: the finding gives no point.
+covers: one whose `follows` lists the question, or whose `about.item` is the criterion and
+whose `decision.changed` is the kind of the change. An agent that fills two roles may
+have a record of the kind of either role.
+
+The end check finds two changes with no list "Changed:", from what the tools stored:
+
+- A changed check. The lock of the run has other bytes or another result (`failed_with`,
+  `already_met`) for the check of a criterion that did not change than the lock that the
+  newest stored verification ran on. Verify ran that check, so the change needs a record
+  of the kind `check`. With no verification stored, no record is due: a lock of an
+  earlier round of the same Build is the run's own work, and a fix of its check needs no
+  record. The end check pulls both locks and the verification by itself; when it prints
+  a line that starts with "Run `qory artifact pull", run that command, then `end` again.
+- A criterion already met. `step end checks done` writes each criterion whose locked checks
+  passed in `run locked` on the start commit to its row of the build ledger. Each one needs
+  a record of the kind `already_met`, whatever the report of the check writer says. The
+  record stays due in a later session and in the next round, until the questions have it.
+
+A check that the run keeps for a cause, and that fails on the start commit as before,
+changes nothing that a member has seen and needs no record. A withdrawn record covers
+nothing, and one whose second
+option a member picked covers only a change made before that answer. With such a finding,
+record the change as step 1 lists, then run `end` again: the finding gives no point. For a
+changed check that no report lists, start the check writer again with the finding quoted,
+and tell it to change nothing but its list "Changed:": the record takes its words from
+that item.
 
 ## A blocked answer
 
@@ -484,8 +510,8 @@ Then:
    first 3 words and "...", then to its first word and "...".
 2. Write one `answer` point on the question that the questions writer lists under "Added:",
    or on the open question: "The acceptance criteria changed after their approval." When the
-   push of the questions fails, write in its place one `run_again` point: "The question about
-   the newer acceptance criteria was not sent." Then end as "Points" lists, with `escalate`.
+   push of the questions fails, the point is `run_again`, as "Points" lists. Then end as
+   "Points" lists, with `escalate`.
 
 `check points` exits with 1 for such a line with no `answer` point on such a question, and
 the end check stops a session that ends with such a line and no `points.json`. The check
@@ -519,10 +545,13 @@ version exists and the targeted rows of the newest version (Test files, command 
 - "Changes since acceptance-lock version <N>: <a> changed, <b> added, <c> removed." The
   lines before it list the ids as "Changed: ac-2, ac-4.", "Added: ac-5.", "Removed: ac-3.",
   "Causes of the run: ac-1.", "Checks to write: ac-1, ac-2, ac-5.", "Checks to drop: ac-3."
-  and "Commands to lock again: ac-1.", each only when it has an id. A cause of the run is an
-  open finding or a `run_again` point of a request for changes that names the check of a
-  criterion that did not change: the writer writes its check again or keeps it, and the
-  check reviewer judges which, also when no criterion changed. Under "Causes of the run:",
+  and "Commands to lock again: ac-1.", each only when it has an id. A cause of the run is the
+  check of a criterion that did not change and that the run must judge again: an open
+  finding or a `run_again` point of a request for changes names it, a member picked "Undo
+  this change" or "It isn't met yet" on its record, it did not fail on the start commit,
+  or the step `checks` failed after the run stored its lock. The writer writes its check
+  again or keeps it, and the check reviewer judges which, also when no criterion changed.
+  Under "Causes of the run:",
   each such finding or point has its line, as "Fix first: <finding or point>".
   A check to drop is the check of a criterion that is removed or no longer planned as
   `Tests`. Quote these lines when your workflow lists passing the ids to an agent.

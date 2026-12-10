@@ -521,6 +521,19 @@ artifact_types:
                 "type": "string",
                 "maxLength": 8192
               },
+              "lock": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "already_met": {
+                "type": "array",
+                "maxItems": 512,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^ac-[1-9][0-9]*$"
+                }
+              },
               "reply": {
                 "type": "object",
                 "required": [
@@ -806,6 +819,11 @@ artifact_types:
                 "required": [
                   "not_run"
                 ]
+              },
+              {
+                "required": [
+                  "already_met"
+                ]
               }
             ],
             "additionalProperties": false,
@@ -848,6 +866,9 @@ artifact_types:
               },
               "not_run": {
                 "const": "branch-commits"
+              },
+              "already_met": {
+                "const": true
               }
             }
           },

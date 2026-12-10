@@ -7,9 +7,9 @@
 // same session replaces the record, and a record of another session binds no session. The rule
 // of points.json checks the point of each, and the check at the end finds a session that ends
 // with a record and no points.json. When the push of the questions failed, a `run_again` point
-// NOT_SENT takes the place of the answer point, as lib/blocked-criterion.cjs takes it for a
-// blocked criterion: the writer's newest report lists the question under "Added:", and a
-// fresh pull of the questions shows that Qory Apiary does not have it.
+// with the text of the answer point, NEWER_POINT, takes its place, as lib/blocked-criterion.cjs
+// takes it for a blocked criterion: the writer's newest report lists the question under
+// "Added:", and a fresh pull of the questions shows that Qory Apiary does not have it.
 'use strict';
 
 const fs = require('node:fs');
@@ -17,9 +17,10 @@ const path = require('node:path');
 
 // The folder of the records, under the artifact folder.
 const FOLDER = path.join('.reports', 'questions');
-// The text of the run_again point of a failed push of the question about the newer criteria,
-// as "Criteria newer than the approved ones" of running-a-software-workflow lists it.
-const NOT_SENT = 'The question about the newer acceptance criteria was not sent.';
+// The text of the answer point of the question about the newer criteria, as "Criteria newer
+// than the approved ones" of running-a-software-workflow lists it. After a failed push of the
+// question, the run_again point has the same text, as "Points" of running-a-workflow lists.
+const NEWER_POINT = 'The acceptance criteria changed after their approval.';
 
 // The titles of the two options of the question about criteria newer than the target
 // (askAbove of lib/build.cjs): its about is the criteria with no item, so an answer of either
@@ -136,8 +137,8 @@ module.exports = (lib) => {
 
   // points checks list, the points of points.json in a check of context: each recorded
   // question needs an answer point on an open question that asks it, or the run_again point
-  // NOT_SENT when the push of that question failed (sent), and a question about the newer
-  // criteria names what its record has.
+  // NEWER_POINT when the push of that question failed (unsent), and a question about the
+  // newer criteria names what its record has.
   function points(run, list, context) {
     const found = due(context.root, context.env);
     if (!found.length) return;
@@ -164,14 +165,14 @@ module.exports = (lib) => {
     }
   }
 
-  // unsent reports whether list has the run_again point NOT_SENT for a failed push: the newest
+  // unsent reports whether list has the run_again point NEWER_POINT for a failed push: the newest
   // report of the questions writer lists under "Added:" a question of questions that asks
   // about the newer criteria, and a fresh pull shows that Qory Apiary has no such question.
   // Otherwise the session skipped the question, or Qory Apiary has it, and the answer point is
   // still needed.
   function unsent(list, questions, context) {
     if (!list.some((point) => isObject(point) && point.action === 'run_again' &&
-      point.text === NOT_SENT)) return false;
+      point.text === NEWER_POINT)) return false;
     const added = writerLists(context.root, 'Added:');
     if (![...added.keys()].some((id) => asks(questions.get(id)))) return false;
     const apiary = stored(context);
@@ -191,4 +192,4 @@ module.exports = (lib) => {
 
   return { record, fromFindings, points, end };
 };
-Object.assign(module.exports, { NEWER_OPTIONS, NOT_SENT, SESSION });
+Object.assign(module.exports, { NEWER_OPTIONS, NEWER_POINT, SESSION });

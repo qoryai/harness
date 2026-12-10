@@ -494,19 +494,31 @@ module.exports = (lib) => {
       .map((one) => one.criterion);
     const skipped = notRun(NOT_RUN);
     const unsafe = notRun(UNSAFE);
-    const failed = results.flatMap((one, at) => (one.state !== 'green' &&
-      ![NOT_RUN, UNSAFE].includes(one.reasons[0]) ? byCheck[at] : []));
+    // In a session of the step checks, a check that the lock has as already met must pass on
+    // the start commit: its line says so when it passes, and when it does not, the writer
+    // writes it again. In Build and in Verify it is a check as any other.
+    const checking = !steps && rewrites.checking(lib.artifactFolder(io), io.env);
+    const met = (at) => checking && checks[at].already_met === true;
+    const ranAt = (one) => ![NOT_RUN, UNSAFE].includes(one.reasons[0]);
+    const failed = results.flatMap((one, at) => (one.state === 'green' || !ranAt(one) ? []
+      : met(at) ? [[`Write the check of ${one.criterion} again: it is locked as already ` +
+        'met and did not pass on the start commit.', ...byCheck[at].flat().slice(1)]]
+        : byCheck[at]));
+    const metHeld = results.flatMap((one, at) => (one.state === 'green' && met(at)
+      ? [`Keep the check of ${one.criterion}: it passed, and it is locked as already met on ` +
+        'the start commit.'] : []));
     // Each check that ran and did not fail with a failed test is a cause of the run: the writer
     // of the checks may write it again (lib/rewrites.cjs), in a session of the step checks
-    // only. In Verify, qory ran the checks.
-    if (!steps && rewrites.checking(lib.artifactFolder(io), io.env)) {
+    // only. In Verify, qory ran the checks. A check that the lock has as already met is a
+    // cause when it did not pass.
+    if (checking) {
       rewrites.recordCall(lib.artifactFolder(io), io.env, results
-        .filter((one) => ![NOT_RUN, UNSAFE].includes(one.reasons[0]) && (one.state === 'green' ||
-          !String(one.reasons[0]).startsWith(FAILED_TEST)))
+        .filter((one, at) => ranAt(one) && (met(at) ? one.state !== 'green'
+          : one.state === 'green' || !String(one.reasons[0]).startsWith(FAILED_TEST)))
         .map((one) => one.criterion));
     }
     return done(red.length || swapped.length ? 'red' : 'green',
-      [...swapped, ...failed, ...notRunLines(skipped, unsafe)],
+      [...swapped, ...failed, ...metHeld, ...notRunLines(skipped, unsafe)],
       `Ran ${plural(results.length, 'locked check')} of ${lock.what} ${where}: ` +
       `${results.length - red.length} green, ${red.length} red` +
       `${swapped.length ? `, and ${plural(swapped.length, 'finding')} on the files of ` +
