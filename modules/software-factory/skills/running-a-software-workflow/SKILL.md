@@ -367,10 +367,15 @@ each change, so that the member sees it in the work item's decisions:
    - A criterion whose words the planner changed in plan-the-build: `<kind>` is `criterion`
      too. Record it before the criteria are pushed, as "A criterion that the planner
      rewords" of `workflow-plan-the-build` lists: the record links the new version.
+   - The demo scenario of a criterion that a demo checks, whose words the planner changed
+     in plan-the-build: one more record, whose `<kind>` is `demo`. `<about>` is `{"type":
+     "demo-scenarios", "name": "main", "item": "<scenario-N>"}`, `<words>` is the title of
+     that scenario, "Record:" says what the demo shows now, and "Why:" that the criterion
+     it shows changed, each in one sentence.
    - A criterion whose check the check writer wrote another way: `<kind>` is `check`.
    - A criterion listed as `- <ac-N>: Already met.`: `<kind>` is `already_met`, and "Record:"
      and "Why:" are the `change` and the `why` of the kind, as they are.
-   - For each kind of a criterion: `<about>` is `{"type": "acceptance-criteria", "name":
+   - For each other kind of a criterion: `<about>` is `{"type": "acceptance-criteria", "name":
      "main", "item": "<ac-N>"}`, and the line "Follows:" is left out.
    - For an answer: `<kind>` is `answer`, `<about>` is the `about` of the question in the
      newest `questions`, and `<question id>` is its id. `<answer>` is the `option` of the

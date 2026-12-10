@@ -207,12 +207,14 @@ where they approve the stage.
 2. Record the change first. Do "A change an agent made" of `running-a-software-workflow` now,
    for each item under "Changed:" of the planner's newest report, and push the questions.
    Qory Apiary counts the new criteria only when the questions already have the record that
-   this run decided. Then pull.
+   this run decided. For a criterion whose `check` starts with `Demo: `, add the record of
+   step 1 of "A criterion that a demo checks" to the same push. Then pull.
 3. Run `check acceptance-criteria --inputs <input file> <folder>/acceptance-criteria.json`,
    as "Check before each push" of `running-a-workflow` lists. A line that starts with "Leave
    ac-" names a criterion that the planner may not change: one with no record, one that a
-   demo checks, or one that it removed. With a finding, start the planner again with each
-   finding quoted, and do this section again.
+   demo checks with no record of its demo or with another check, one whose change a member
+   undid, or one that it removed. With a finding, start the planner again with each finding
+   quoted, and do this section again.
 4. Push the criteria, with no `--decision`: the record links them.
 
    ```
@@ -226,14 +228,55 @@ where they approve the stage.
 5. Pull, then run `<skill folder>/checks.cjs changes` again. The pushed version is now
    `<T>`: `check build-plan` reads the plan against it, and each later start of an agent
    gets its path and the lines of this `changes`. Run no second `step begin`: the step goes
-   on. Then go on to step 5 of "The order of the run".
+   on. For a criterion whose `check` starts with `Demo: `, do steps 2 to 4 of "A criterion
+   that a demo checks" now. Then go on to step 5 of "The order of the run".
 
 A criterion that the planner cannot reword stays a "Blocked:" line, as "Failures" lists: one
-that a demo checks, and one that no words can keep. Only a member withdraws a criterion.
+that no words can keep, and one whose change a member undid. Only a member withdraws a
+criterion.
 
 A member can undo the change where they approve the stage. `triage-review` of the next run
 then pushes the criteria with the approved words of that criterion. `changes` of step 2
 lists it under "Changed:" when the newest lock locks the reworded criteria.
+
+## A criterion that a demo checks
+
+When the planner changed the words of a criterion whose `check` starts with `Demo: `, the
+run changes the demo scenario that shows it too. `<scenario-N>` is the id of the scenario
+in the newest `demo-scenarios` whose title is the text of that `check` after `Demo: `. With
+no such scenario, run `step end plan failed` and end as "Failures" lists.
+
+1. Record the change of the scenario with the record of the criterion, as "A change an
+   agent made" of `running-a-software-workflow` lists for the kind `demo`. The push check
+   of the criteria refuses the new words of such a criterion without this record.
+2. After the criteria are pushed, copy the newest `demo-scenarios`, as "Copy the newest
+   version" lists. Start ${qory:agents/scenario-writer} with the input file's path, the
+   artifact folder, the line "Working folder: read", the run's number, the line "A change
+   from a person's feedback:" and one JSON line after it, and no other source or note:
+
+   ```
+   {"output": "demo-scenarios", "points": [{"id": "<ac-N>", "item": "<scenario-N>",
+   "quote": {"before": {"text": "<text>", "check": "<check>"}, "after": {"text": "<text>",
+   "check": "<check>"}}}]}
+   ```
+
+   It has one point for each such criterion: `before` is its row in version `<T>` of step 2
+   of "The order of the run", and `after` its row in the version that the run pushed.
+3. Run `check demo-scenarios <folder>/demo-scenarios.md`, as "Check before each review"
+   lists, and start the writer again with each finding quoted, at most twice. Then count
+   the start of ${qory:agents/scenario-reviewer} as "Count the starts" lists, with
+   `plan-the-build-<n>-scenario-reviewer` as `<name>`, and start it with the input file's
+   path, the artifact folder, the run's number, and the same line and JSON line. With a
+   finding, start the writer with each finding quoted, and do this step again.
+4. Push the scenarios when they changed, with no `--decision`: the record links them.
+
+   ```
+   <qory> artifact push demo-scenarios <folder>/demo-scenarios.md
+   ```
+
+When a finding stays after the third start of the reviewer, `starts` exits with 1, or the
+push fails, run `step end plan failed` and end as "Failures" lists: the criteria then have
+the new words and the scenario the earlier ones, and the session's last line says so.
 
 ## No criterion changed
 

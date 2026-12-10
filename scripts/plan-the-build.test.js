@@ -1068,6 +1068,70 @@ test('a record of another run, a withdrawn record and a removal leave the approv
   assert.equal(removal.approved(), 'av_acceptance-criteria2');
 });
 
+test('the planner rewords a criterion that a demo checks: the push needs the record of ' +
+  'its demo, and the skill changes the scenario', () => {
+  // Catches: a criterion that a demo checks with new words and a scenario that no step of
+  // the run changes.
+  const demoed = (text) => text.replace('"text": "The file has one row per order.",\n' +
+    '      "check": "Tests"', '"text": "The file has one row per order.",\n' +
+    '      "check": "Demo: The export file"');
+  assert.notEqual(demoed(CRITERIA_JSON), CRITERIA_JSON);
+  const { w, call, draft, push, record, approved } = rewording();
+  for (const root of [w.artifacts, w.store]) {
+    version(root, 'acceptance-criteria', 1, 'acceptance-criteria.json', demoed(CRITERIA_JSON));
+    version(root, 'demo-scenarios', 1, 'demo-scenarios.md', '## Scenario 1: The export file\n');
+    listVersion(path.join(root, 'index.json'), 'demo-scenarios', 1, 'run-0');
+  }
+  fs.writeFileSync(draft, demoed(CRITERIA_JSON).replace('per order.', 'per order line.'));
+  const first = rewordRecord(call, earlier());
+  const what = 'The demo now shows one row for each order line.';
+  const why = 'The criterion that it shows changed.';
+  const scene = { ...first, id: 'q2', question: 'What changed in the demo "The export file"?',
+    about: { type: 'demo-scenarios', name: 'main', item: 'scenario-1' },
+    options: [{ title: what, explanation: why }, first.options[1]],
+    decision: { ...first.decision, option: what, reason: why, changed: 'demo' } };
+  // The record of the criterion alone does not open it.
+  record(first);
+  const refused = push('acceptance-criteria', draft);
+  assert.notEqual(refused.status, 0, refused.err);
+  assert.match(refused.err, /^Leave ac-2 as version 1 has it/);
+  assert.equal(approved(), 'av_ac1');
+  // The questions check takes the record of the demo in the words of its kind, and the push
+  // of the criteria then passes; another check of the criterion never does.
+  record(first, scene);
+  fs.writeFileSync(draft, CRITERIA_JSON.replace('per order.', 'per order line.'));
+  assert.notEqual(push('acceptance-criteria', draft).status, 0);
+  fs.writeFileSync(draft, demoed(CRITERIA_JSON).replace('per order.', 'per order line.'));
+  const stored = push('acceptance-criteria', draft);
+  assert.equal(stored.status, 0, stored.err);
+  assert.equal(approved(), 'av_acceptance-criteria2');
+  const kinds = JSON.parse(read(SOFTWARE, 'skills/running-a-software-workflow/change-kinds.json'));
+  assert.deepEqual(kinds.find((one) => one.kind === 'demo'), { kind: 'demo',
+    type: 'demo-scenarios', question: 'What changed in the demo "<words>"?' });
+  // The skill records the demo with the criterion, and writes, reviews and pushes the
+  // scenario after the criteria, in that order.
+  const flat = (text) => text.replace(/\s+/g, ' ').trim();
+  const text = skill('workflow-plan-the-build');
+  const reword = flat(section(text, 'A criterion that the planner rewords'));
+  assert.ok(reword.includes('For a criterion whose `check` starts with `Demo: `, add the ' +
+    'record of step 1 of "A criterion that a demo checks" to the same push.'), reword);
+  assert.ok(reword.includes('do steps 2 to 4 of "A criterion that a demo checks" now.'));
+  const shown = flat(section(text, 'A criterion that a demo checks'));
+  const places = ['1. Record the change of the scenario with the record of the criterion',
+    '2. After the criteria are pushed, copy the newest `demo-scenarios`',
+    'Start ${qory:agents/scenario-writer}', '3. Run `check demo-scenarios',
+    '${qory:agents/scenario-reviewer}', '4. Push the scenarios when they changed, with no ' +
+    '`--decision`: the record links them.', '<qory> artifact push demo-scenarios ' +
+    '<folder>/demo-scenarios.md', 'the criteria then have the new words and the scenario ' +
+    'the earlier ones']
+    .map((one) => shown.indexOf(one));
+  assert.ok(places.every((at, n) => at >= 0 && (n === 0 || at > places[n - 1])),
+    JSON.stringify(places));
+  const made = flat(section(skill('running-a-software-workflow'), 'A change an agent made'));
+  assert.ok(made.includes('one more record, whose `<kind>` is `demo`. `<about>` is `{"type": ' +
+    '"demo-scenarios", "name": "main", "item": "<scenario-N>"}`'), made.slice(0, 200));
+});
+
 test('a newer criteria version whose link fails is not built on', () => {
   // Catches: a run that adopts a newer version of a run because it names a note or an
   // answer, while no member's word covers its change (1220 (f): nothing adopts it).
