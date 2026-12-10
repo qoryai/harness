@@ -415,10 +415,14 @@ test('proposal: a fenced line is no line of ## Track, as for the sections', () =
   const track = `\`\`\`text\nStandard track.\n\`\`\`\n\n${FAST_LINE}\n${FAST_REASON}`;
   const root = fastSource(fixture(['proposal.md', '## Track\n\nStandard track.\n',
     `## Track\n\n${track}\n\n## Commands\n\n${COMMANDS}\n`], FAST_SOURCE));
-  // The track has no finding. The code block has its own: it is under no part.
-  exactly(push(root, 'proposal'), 'Put the code block at line 49 of proposal.md under the ' +
-    'heading of a part, or remove it.\n  A part is a "###" heading under ## Proposed ' +
-    'solution. Line 49 is under "## Track".');
+  passes(push(root, 'proposal'));
+  // In a session's check the track has no finding either. The code block has its own: it is
+  // under no part.
+  const found = checkFiles(root).findings.slice(0, -1);
+  assert.ok(found.includes('Put the code block at line 49 of proposal.md under the heading ' +
+    'of a part, or remove it. A part is a "###" heading under ## Proposed solution. Line 49 ' +
+    'is under "## Track".'), found.join('\n'));
+  assert.ok(!found.some((line) => /## Track of|track\./i.test(line)), found.join('\n'));
 });
 
 test('proposal: a standard proposal with ## Commands has the section finding and no other', () => {
@@ -3689,15 +3693,19 @@ test('at most 1 picture per part, at the start of the part', () => {
   const diagram = '```mermaid\nflowchart LR\n  A[Reply] --> B[Customer]\n```';
   const image = '![The saved reply for delayed orders, today and after the change](delayed-order-reply.svg)';
   const two = fixture(['proposal.md', image, `${image}\n\n${diagram}`]);
-  fails(push(two, 'proposal'), /^Cut the part "Saved reply for delayed orders" of proposal\.md to 1 picture\. The part "Saved reply for delayed orders" has 2, at lines \d+ and \d+\.$/);
+  // The pictures of a proposal are a rule for a writer: a push, which may be a version that
+  // a person uploads, has no such finding.
+  passes(push(two, 'proposal'));
+  fails(checkProposal(two), /^Cut the part "Saved reply for delayed orders" of proposal\.md to 1 picture\. The part "Saved reply for delayed orders" has 2, at lines \d+ and \d+\.$/);
   // A part with a line where the parsers may differ, such as a lone list mark after a line of
   // text, has no finding on its pictures: the reviewer judges that part.
-  const unsure = push(fixture(['proposal.md', image,
-    `${image}\n\n${diagram}\n\nThe reply changes.\n-\n`]), 'proposal');
+  const unsure = checkProposal(fixture(['proposal.md', image,
+    `${image}\n\n${diagram}\n\nThe reply changes.\n-\n`]));
   assert.ok(!unsure.out.includes('to 1 picture'), unsure.out);
   const late = fixture(['proposal.md', '### Customers who got the old hours\n\n',
     '### Customers who got the old hours\n\nEach customer gets one corrected reply.\n\n']);
-  fails(push(late, 'proposal'), /^Put the picture at line \d+ of proposal\.md at the start of its part\. The part "Customers who got the old hours" starts with "Each customer gets one corrected reply\."\.$/);
+  passes(push(late, 'proposal'));
+  fails(checkProposal(late), /^Put the picture at line \d+ of proposal\.md at the start of its part\. The part "Customers who got the old hours" starts with "Each customer gets one corrected reply\."\.$/);
   // The line Destination: stays above the picture, and a code block or a table of other
   // columns after the picture is no second picture.
   const inputs = destinationsInputs(2);
@@ -4547,9 +4555,9 @@ test('proposal: a picture or a code block is under the heading of a part', () =>
   for (const [text, what] of [[image, 'picture'], ['```mermaid\nflowchart LR\n  a --> b\n```',
     'picture'], [table, 'picture'], ['```\nhours: 8\n```', 'code block']]) {
     const root = under('## Background', text);
-    for (const result of [checkProposal(root), push(root, 'proposal')]) {
-      exactly(result, moved(what, lineOf(root, text), 'under "## Background"'));
-    }
+    exactly(checkProposal(root), moved(what, lineOf(root, text), 'under "## Background"'));
+    // The rule is for a writer: a push, which may be a version that a person uploads, passes.
+    passes(push(root, 'proposal'));
   }
   // Above the first part of the proposed solution, and in ## Track.
   const lead = under('## Proposed solution', '```\nhours: 8\n```');
@@ -4776,13 +4784,19 @@ test('proposal: a nested item under ## Sources lists no source', () => {
 });
 
 test('proposal: an empty ## Sources, and a page as a bare address, are findings', () => {
-  exactly(push(fixture(['proposal.md', 'No public page and no file.', '']), 'proposal'),
+  const empty = fixture(['proposal.md', 'No public page and no file.', '']);
+  exactly(checkProposal(empty),
     'Write ## Sources of proposal.md as "- " items, or only "No public page and no file.".\n' +
     '  ## Sources has no line.');
-  exactly(push(sourced(`- https://help.example.com/hours\n${FILE}`), 'proposal'),
+  const bare = sourced(`- https://help.example.com/hours\n${FILE}`);
+  exactly(checkProposal(bare),
     'Write each page under ## Sources of proposal.md as a link on words that describe it.\n' +
     '  The item is the bare address "https://help.example.com/hours".');
   passes(push(sourced(`${PAGE}\n${FILE}`), 'proposal'));
+  // Both are rules for a writer: a push, which may be a version that a person uploads, has
+  // neither finding.
+  passes(push(empty, 'proposal'));
+  passes(push(bare, 'proposal'));
 });
 
 test('proposal: each entry of sources.json has kind, ref and why, and no other member', () => {
@@ -4810,9 +4824,11 @@ test('proposal: each entry of sources.json has kind, ref and why, and no other m
     'characters: it is missing.');
   finds({ why: 'w'.repeat(501) }, 'Write the why of source 1 in sources.json in 1 to 500 ' +
     'characters: it has 501.');
-  // A why of only spaces counts as empty.
-  finds({ why: '   ' }, 'Write the why of source 1 in sources.json in 1 to 500 ' +
-    'characters: it has 0.');
+  // A why of only spaces counts as empty in a check. A push keeps the count of the contract,
+  // since a person may upload the version.
+  exactly(checkProposal(other({ why: '   ' })), 'Write the why of source 1 in sources.json in ' +
+    '1 to 500 characters: it has 0.');
+  passes(push(other({ why: '   ' }), 'proposal'));
   finds({ ref: 'r'.repeat(2049) }, 'Write the ref of source 1 in sources.json in 1 to 2048 ' +
     'characters: it has 2049.');
   finds({ locator: '' }, 'Write the locator of source 1 in sources.json in 1 to 500 ' +
@@ -4826,22 +4842,23 @@ test('proposal: each entry of sources.json has kind, ref and why, and no other m
 
 test('proposal: no line of the prose has the id of an item with no words in quotes beside it', () => {
   const line = 'The change covers only this reply.';
-  fails(push(fixture(['proposal.md', line, 'The change covers only this reply and ac-2.']),
-    'proposal'),
+  const withId = fixture(['proposal.md', line, 'The change covers only this reply and ac-2.']);
+  // The rule is for a writer: a push, which may be a version that a person uploads, passes.
+  passes(push(withId, 'proposal'));
+  fails(checkProposal(withId),
   /^Remove the id ac-2 from line 9 of proposal\.md\. A member reads the line: write in words what the id stands for\.$/);
-  fails(push(fixture(['proposal.md', '### Start date', '### Start date of q3']), 'proposal'),
+  fails(checkProposal(fixture(['proposal.md', '### Start date', '### Start date of q3'])),
     /^Remove the id q3 from line 43 of proposal\.md\. /);
-  fails(push(fixture(['proposal.md', 'The start date waits for an answer.',
-    'The start date waits for step-2.']), 'proposal'), /^Remove the id step-2 from line 3 of /);
+  fails(checkProposal(fixture(['proposal.md', 'The start date waits for an answer.',
+    'The start date waits for step-2.'])), /^Remove the id step-2 from line 3 of /);
   // Words in quotes beside the id, an upper-case Q, a code block and ## Track pass.
-  passes(push(fixture(['proposal.md', line,
-    'The change covers only this reply and ac-2, "The reply lists the hours".']), 'proposal'));
-  passes(push(fixture(['proposal.md', line, 'The change covers only this reply in Q4.']),
-    'proposal'));
-  passes(push(fixture(['proposal.md', 'B --> C[Corrected reply lists the new hours]',
-    'B --> C[Corrected reply of ac-2]']), 'proposal'));
-  const track = push(fixture(['proposal.md', 'Standard track.', 'Standard track.\n\nAs in ac-2.']),
-    'proposal');
+  passes(checkProposal(fixture(['proposal.md', line,
+    'The change covers only this reply and ac-2, "The reply lists the hours".'])));
+  passes(checkProposal(fixture(['proposal.md', line, 'The change covers only this reply in Q4.'])));
+  passes(checkProposal(fixture(['proposal.md', 'B --> C[Corrected reply lists the new hours]',
+    'B --> C[Corrected reply of ac-2]'])));
+  const track = checkProposal(fixture(['proposal.md', 'Standard track.',
+    'Standard track.\n\nAs in ac-2.']));
   assert.ok(!track.out.includes('Remove the id'), track.out);
 });
 

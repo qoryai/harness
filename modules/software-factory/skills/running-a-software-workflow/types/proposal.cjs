@@ -386,14 +386,15 @@ module.exports = (lib) => {
   // sourceForm checks that each ## Sources section of a proposal has only blank lines and list
   // items, or only the line NO_SOURCE, as sourceLines reads them:
   // writing-proposals (SKILL.md:394-397: "write only this line under the heading") states it.
-  // A section with only blank lines has neither.
-  function sourceForm(run, list) {
+  // A section with only blank lines has neither: that is a finding only with written, in a
+  // check, since a push may be a version that a person uploads.
+  function sourceForm(run, list, written) {
     for (const part of sourceLines(list)) {
       const wrong = part.find((line) => line.kind === 'wrong');
       if (wrong) {
         run.find(`Write ## Sources of proposal.md as "- " items, or only "${NO_SOURCE}".\nLine ` +
           `${wrong.number} is ${quote(wrong.text)}.`);
-      } else if (part.every((line) => line.kind === 'blank')) {
+      } else if (written && part.every((line) => line.kind === 'blank')) {
         run.find(`Write ## Sources of proposal.md as "- " items, or only "${NO_SOURCE}".\n` +
           '## Sources has no line.');
       }
@@ -750,7 +751,12 @@ module.exports = (lib) => {
     const fast = trackForm(run, list);
     proposalLimits(run, list);
     points(run, 'proposal.md', list, 'Proposed solution');
-    itemIds(run, list);
+    // The rules for how an agent writes a proposal run only in a check, of a session or at the
+    // end of a run: a push may be a version that a person uploads, and such a rule never
+    // refuses it. The rules of the stored version, such as its sections, its limits, its
+    // links and the members of sources.json, run in both.
+    const written = run.context.mode === 'check';
+    if (written) itemIds(run, list);
     // writing-proposals (SKILL.md:478-480: "Link it from the proposed solution by its file name"):
     // an image links a wireframe of the same version by its file name.
     // artifact-text (SKILL.md:36-37: "The one exception is a file of the same artifact version")
@@ -759,9 +765,11 @@ module.exports = (lib) => {
     // writing-proposals (SKILL.md:417-420: "Then the part goes on with its picture"): the picture
     // comes right under the line Destination: of a part that has one. A part with a single
     // change has its sentence in place of a picture.
-    pictures(run, 'proposal.md', list, 'Proposed solution',
-      { images, opening: (text) => text.startsWith('Destination:') });
-    inParts(run, list);
+    if (written) {
+      pictures(run, 'proposal.md', list, 'Proposed solution',
+        { images, opening: (text) => text.startsWith('Destination:') });
+      inParts(run, list);
+    }
     atTop(run, files);
     markdownText(run, 'proposal.md', md, { images });
     for (const [name, text] of files) {
@@ -772,7 +780,7 @@ module.exports = (lib) => {
     // file ref has .qory/repositories, a .. part or a machine path, only
     // checking-proposals (SKILL.md:47-51: "never contains `.qory/repositories`") states.
     run.did('sources');
-    sourceForm(run, list);
+    sourceForm(run, list, written);
     const json = files.get('sources.json');
     // writing-proposals (SKILL.md:26-28: "`sources.json` next to it"): the draft of a session
     // has the file, also with no source. A push may be a person's version, which has none.
@@ -790,7 +798,7 @@ module.exports = (lib) => {
         run.find(`Write ${where} of sources.json as an object: it is ${jsonKind(entry)}.`);
         return;
       }
-      sourceMembers(run, where, entry);
+      sourceMembers(run, where, entry, written);
       for (const [key, value] of Object.entries(entry)) {
         if (typeof value === 'string') {
           characters(run, 'sources.json', `${key} of ${where}`, value, { oneLine: true });
@@ -832,7 +840,7 @@ module.exports = (lib) => {
     }
     // writing-proposals (SKILL.md:382: "a Markdown link on words that describe the page"): an
     // item of a page that is its bare address.
-    for (const ref of pages) {
+    for (const ref of written ? pages : []) {
       if (listed.get(ref) === false) {
         run.find('Write each page under ## Sources of proposal.md as a link on words that ' +
           `describe it.\nThe item is the bare address ${quote(ref)}.`);
@@ -928,7 +936,7 @@ module.exports = (lib) => {
   // SOURCE_MEMBERS: no other member, each a text of 1 to its most characters, counted as
   // Unicode characters, kind, ref and why present, and the form of kind. characters checks
   // that each text is on one line.
-  function sourceMembers(run, where, entry) {
+  function sourceMembers(run, where, entry, written) {
     const names = [...SOURCE_MEMBERS.keys()].join(', ');
     for (const key of Object.keys(entry).filter((one) => !SOURCE_MEMBERS.has(one))) {
       run.find(`Remove the member ${quote(brief(key, 24))} from ${where} of sources.json.\n` +
@@ -942,8 +950,9 @@ module.exports = (lib) => {
           `characters: it is ${jsonKind(value)}.`);
         continue;
       }
-      // A why of only spaces says nothing, so it counts as empty.
-      const size = key === 'why' && !value.trim() ? 0 : [...value].length;
+      // A why of only spaces says nothing, so it counts as empty with written, in a check. A
+      // push keeps the count of the contract, since a person may upload the version.
+      const size = written && key === 'why' && !value.trim() ? 0 : [...value].length;
       if (size < 1 || size > most) {
         run.find(`Write the ${key} of ${where} in sources.json in 1 to ${most} characters: it ` +
           `has ${size}.`);
