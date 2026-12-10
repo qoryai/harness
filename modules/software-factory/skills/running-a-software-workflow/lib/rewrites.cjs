@@ -260,12 +260,18 @@ module.exports = (lib) => {
   }
 
   // accepted reports whether a member accepted the escalation of row, a failed row checks
-  // of the build ledger: the work item of `qory work-item show` has a note of the kind
-  // escalation with resolution "accepted", for the stage of the run, whose time is not
-  // before the end of the row. The note has no run, so the stage and the time tie it to the
-  // row: a work item has one open escalation at a time, and a step that fails after the
-  // accept ends after it. Outside the wall of a run, or with a work item that cannot be
-  // read, it reports false: the checks stay causes.
+  // of the build ledger that is the newest row checks (unfinished): of the notes of the
+  // kind escalation of the work item of `qory work-item show`, for the stage of the run,
+  // whose time is not before the end of the row, the first by its time has the resolution
+  // "accepted". The note has no run, so the stage and the time tie it to the row: a work
+  // item has one open escalation at a time, so the first one that a member resolved after
+  // the row ended is the one of that step, and a later accept of an escalation of another
+  // session of the stage ends nothing. A step that fails after the accept ends after it.
+  // Outside the wall of a run, or with a work item that cannot be read, it reports false:
+  // the checks stay causes.
+  // shortcut: an escalation of another session that a member resolved between the end of
+  // the row and the escalation of its step would take its place, which fails closed unless
+  // that one was accepted; replace it when the note has the run of its escalation.
   function accepted(io, row) {
     const ended = Date.parse(row.ended_at);
     if (!(io.walled || lib.walled)() || Number.isNaN(ended)) return false;
@@ -277,9 +283,11 @@ module.exports = (lib) => {
       return false;
     }
     const stage = isObject(item) && isObject(item.stage) ? item.stage.id : null;
-    return typeof stage === 'string' && Array.isArray(item.notes) && item.notes.some((one) =>
-      isObject(one) && one.kind === 'escalation' && one.resolution === 'accepted' &&
-      one.stage_id === stage && Date.parse(one.at) >= ended);
+    if (typeof stage !== 'string' || !Array.isArray(item.notes)) return false;
+    const first = item.notes.filter((one) => isObject(one) && one.kind === 'escalation' &&
+      one.stage_id === stage && Date.parse(one.at) >= ended)
+      .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0];
+    return Boolean(first) && first.resolution === 'accepted';
   }
 
   // unfinished returns { ids, line } for the checks of a step checks that failed after the run

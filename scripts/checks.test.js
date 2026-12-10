@@ -140,7 +140,9 @@ function call(deps, argv) {
     err: { write: (text) => { err += text; } },
     plugin: OUTSIDE_PLUGIN,
     firstLine: first.firstLine,
-    spawn: viaSh,
+    // The end check pulls the lock and the build ledger: pulls answers with its folder.
+    spawn: argv[0] === 'end' && typeof argv[1] === 'string' && path.isAbsolute(argv[1])
+      ? pulls(argv[1]) : viaSh,
     ...deps,
   });
   first.check(status, err);
@@ -10516,15 +10518,13 @@ test('a change an agent made: an agent of two roles, and one of no role', () => 
   // The change has one line, though the agent fills two roles.
   assert.equal(two.out.split('Record the change of ac-4').length, 2, two.out);
   for (const kind of ['check', 'criterion']) {
-    const covered = run('both-agent', [record(onCriterion(kind))], both());
-    assert.ok(!covered.out.includes('Record the change of ac-4'), covered.out);
+    clean(run('both-agent', [record(onCriterion(kind))], both()));
   }
   assert.ok(run('both-agent', [metRecord()], both()).out.includes('Record the change of ac-4'));
   // With no home, the report of an agent that fills no role counts, and its change has no
   // kind: a record of any kind about the criterion covers it.
   for (const kind of ['check', 'criterion']) {
-    const covered = run('some-helper', [record(onCriterion(kind))]);
-    assert.ok(!covered.out.includes('Record the change of ac-4'), covered.out);
+    clean(run('some-helper', [record(onCriterion(kind))]));
   }
 });
 
@@ -10551,7 +10551,8 @@ function endedWith(records, setup) {
   write(root, 'questions.json', data);
   setup(root);
   started(root, {});
-  return end(root, stub().env);
+  // The end check reads the lock as lock --verify does, which needs the list of the run.
+  return end(root, { ...stub().env, QORY_RUN_REPOSITORIES: 'example-org/shop' });
 }
 
 // put writes data as file of root, with its folders.
@@ -10559,6 +10560,31 @@ const put = (root, file, data) => {
   fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
   write(root, file, data);
 };
+// store writes data as version number of type in root, with its file and its line in
+// index.json, as a pull leaves a stored version. entry has further members of the line, and
+// with entry false the version has a folder and no line.
+function store(root, type, number, data, entry = {}) {
+  const file = `${type}/main/v${number}/${type}.json`;
+  put(root, file, data);
+  if (entry === false) return;
+  let index = { artifacts: [] };
+  try {
+    index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  } catch {
+    // The folder has no index yet.
+  }
+  let artifact = index.artifacts.find((one) => one.type === type);
+  if (!artifact) {
+    artifact = { type, name: 'main', approved_version: null, versions: [] };
+    index.artifacts.push(artifact);
+  }
+  artifact.versions.push({ id: `av_${type}${number}`, number,
+    writer: { kind: 'run', run_id: 'run-0' }, at: '2026-11-18T10:00:00Z', approvals: [],
+    files: [{ filename: `${type}.json`, sha256: require('node:crypto').createHash('sha256')
+      .update(fs.readFileSync(path.join(root, file))).digest('hex') }], ...entry });
+  artifact.newest_version = number;
+  write(root, 'index.json', index);
+}
 // NO_FINDING is the last line of an end check with nothing to fix.
 const NO_FINDING = 'Checked the drafts and reports at the end: 0 findings.';
 // clean checks that ended, an end check, found nothing.
@@ -10597,12 +10623,22 @@ test('a criterion already met: the end check finds it in the done row checks wit
     clean(endedWith([], ledger({ ...done, state: 'failed' })));
     clean(endedWith([], ledger({ id: 'plan', state: 'done', already_met: ['ac-4'] })));
     clean(endedWith([], () => {}));
-    // A session with no ledger of its own reads the newest stored version of the folder.
+    // A session with no ledger of its own reads the newest stored version that index.json
+    // lists, never a folder that it does not list, which an agent could have written.
     const stored = endedWith([], (root) => {
-      put(root, 'build-ledger/main/v1/build-ledger.json', { steps: [] });
-      put(root, 'build-ledger/main/v2/build-ledger.json', { steps: [done] });
+      store(root, 'build-ledger', 1, { steps: [] });
+      store(root, 'build-ledger', 2, { steps: [done] });
+      store(root, 'build-ledger', 9, { steps: [] }, false);
     });
     assert.ok(stored.out.includes(MET_LINE), stored.out);
+    // A stored ledger whose file differs from index.json is a line of the end check.
+    const forged = endedWith([], (root) => {
+      store(root, 'build-ledger', 1, { steps: [done] });
+      put(root, 'build-ledger/main/v1/build-ledger.json', { steps: [] });
+    });
+    assert.ok(forged.out.includes('Run `qory artifact pull build-ledger --version 1`, then ' +
+      'end again.\n  The stored build-ledger.json of build-ledger version 1 differs from ' +
+      'index.json.'), forged.out);
     // No report states the fact: the claim of a report with no such row asks for no record.
     const worded = endedWith([], (root) => write(root, '.reports/acceptance-check-writer-1.md',
       CLAIMED));
@@ -10621,62 +10657,99 @@ test('a criterion already met: the end check finds it in the done row checks wit
       'the `change` and the `why` of the kind, as they are.'));
   });
 
-test('a changed check: the end check compares the newest lock with the newest approved one',
+test('a changed check: the end check compares the lock of the run with the one Verify ran',
   () => {
     // Catches: a record that rests on a note of the session, which a real push, a stopped
-    // session or a new folder loses; a record for the run's own redo of a lock that nobody
-    // approved; and a record for a check of a criterion that changed.
+    // session or a new folder loses; a record that rests on an approval of a lock, which
+    // no run in Build sees; a record for the run's own redo of a lock that no verification
+    // ran on; and a record for a check of a criterion that changed.
     const LOCK_LINE = 'Record the change of the check of ac-4 in the questions.';
     const check = (sha, criterion = 'c') => ({ criterion: 'ac-4', path: 'checks/reply.test.js',
       command: 'npm test', sha256: sha.repeat(64), failed_with: 1,
       criterion_sha256: criterion.repeat(64) });
-    // locks writes each [check, entry] as the next lock version of root: its file, and, with
-    // an entry, its line in index.json. A version with no entry is one that a push of the
-    // session stored.
-    const locks = (...versions) => (root) => {
-      const listed = [];
-      versions.forEach(([one, entry], at) => {
-        put(root, `acceptance-lock/main/v${at + 1}/acceptance-lock.json`, { checks: [one] });
-        if (entry) {
-          listed.push({ id: `av_lock${at + 1}`, number: at + 1,
-            writer: { kind: 'run', run_id: 'run-0' }, at: '2026-11-18T10:00:00Z',
-            approvals: [], ...entry });
-        }
-      });
-      let index = { artifacts: [] };
-      try {
-        index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
-      } catch {
-        // The folder has no index yet.
-      }
-      index.artifacts.push({ type: 'acceptance-lock', name: 'main', approved_version: null,
-        newest_version: Math.max(...listed.map((one) => one.number)), versions: listed });
-      write(root, 'index.json', index);
-    };
-    const APPROVED = { approvals: [{ by: null, automatic: true, at: '2026-11-18T11:00:00Z' }] };
-    const changed = locks([check('a'), APPROVED], [check('b')]);
+    const at = (hour) => ({ at: `2026-11-18T${hour}:00:00Z` });
+    // locks stores each [check, entry] as the next lock version of root, on criteria version
+    // 1 unless the entry names another, and seen stores a verification of criteria version
+    // 1 with entry.
+    const locks = (...versions) => (root) => versions.forEach(([one, entry = {}], place) => {
+      const { criteria = 1, ...rest } = entry;
+      store(root, 'acceptance-lock', place + 1, { criteria: { version: criteria },
+        commit: 'c'.repeat(40), checks: [one] }, rest);
+    });
+    const seen = (entry, number = 1, criteria = 1) => (root) => store(root, 'verification',
+      number, { criteria_version: criteria }, entry);
+    const all = (...steps) => (root) => steps.forEach((step) => step(root));
+    const changed = all(locks([check('a'), at(10)], [check('b'), at(12)]), seen(at(11)));
     const none = endedWith([], changed);
     assert.equal(none.status, 1, none.out);
-    assert.ok(none.out.includes(`${LOCK_LINE}\n  The run changed that check since the newest ` +
-      'approved lock, and no record of a change of the kind check in the questions has it.'),
+    assert.ok(none.out.includes(`${LOCK_LINE}\n  The run changed that check since the lock ` +
+      'that Verify ran, and no record of a change of the kind check in the questions has it.'),
     none.out);
     // A record of the kind check covers it, and a record of another kind does not.
-    assert.ok(!endedWith([record(onCriterion('check'))], changed).out.includes(LOCK_LINE));
+    clean(endedWith([record(onCriterion('check'))], changed));
     assert.ok(endedWith([record(onCriterion('criterion'))], changed).out.includes(LOCK_LINE));
     assert.ok(endedWith([metRecord()], changed).out.includes(LOCK_LINE));
-    // A lock with no approval is of the same unfinished work: its fix is the run's own redo.
-    clean(endedWith([], locks([check('a'), {}], [check('b')])));
-    clean(endedWith([], locks([check('a'), { ...APPROVED, cancelled: true }], [check('b')])));
-    // The newest lock is compared with the approved one, not with the lock before it.
-    clean(endedWith([], locks([check('a'), APPROVED], [check('b'), {}], [check('a')])));
-    const third = endedWith([], locks([check('a'), APPROVED], [check('a'), {}], [check('b')]));
+    // With no verification, lock 1 is of the same unfinished Build: its fix is the run's own
+    // redo. A verification of a cancelled run or a withdrawn one is none.
+    const both = locks([check('a'), at(10)], [check('b'), at(12)]);
+    clean(endedWith([], both));
+    clean(endedWith([], all(both, seen({ ...at(11), cancelled: true }))));
+    clean(endedWith([], all(both, seen({ ...at(11), withdrawn: true }))));
+    // The lock of the run is compared with the lock that Verify ran, not with the lock
+    // before it.
+    clean(endedWith([], all(locks([check('a'), at(10)], [check('b'), at(12)],
+      [check('a'), at(13)]), seen(at(11)))));
+    const third = endedWith([], all(locks([check('a'), at(10)], [check('a'), at(12)],
+      [check('b'), at(13)]), seen(at(11))));
     assert.ok(third.out.includes(LOCK_LINE), third.out);
-    // An approved newest lock, and one that a person stored, are no change of the run.
-    clean(endedWith([], locks([check('a'), APPROVED], [check('b'), APPROVED])));
-    clean(endedWith([], locks([check('a'), APPROVED],
-      [check('b'), { writer: { kind: 'person', name: 'Sam Example' } }])));
+    // Verify ran the newest lock that was stored before its verification: lock 2 here, so
+    // the change from lock 1 to lock 2 is none, and the change to lock 3 is one.
+    clean(endedWith([], all(both, seen(at(13)))));
+    const since = endedWith([], all(locks([check('a'), at(10)], [check('a'), at(11)],
+      [check('b'), at(13)]), seen(at(12))));
+    assert.ok(since.out.includes(LOCK_LINE), since.out);
+    // The newest verification counts.
+    clean(endedWith([], all(both, seen(at(11)), seen(at(13), 2))));
+    // Verify ran the lock of the criteria version that it judged: a lock of another version,
+    // a lock of a cancelled run, a withdrawn one and one that a person wrote are not it.
+    clean(endedWith([], all(both, seen(at(11), 1, 2))));
+    const skipped = (entry) => endedWith([], all(locks([check('b'), at(9)],
+      [check('a'), { ...at(10), ...entry }], [check('b'), at(12)]), seen(at(11))));
+    assert.ok(endedWith([], all(locks([check('a'), at(9)], [check('b'), at(10)],
+      [check('b'), at(12)]), seen(at(11)))).status === 0);
+    for (const entry of [{ criteria: 2 }, { cancelled: true }, { withdrawn: true },
+      { writer: { kind: 'person', name: 'Sam Example' } }]) {
+      clean(skipped(entry));
+    }
+    assert.ok(skipped({}).out.includes(LOCK_LINE));
+    // A lock that a person stored as the one that counts is no change of the run.
+    clean(endedWith([], all(locks([check('a'), at(10)],
+      [check('b'), { ...at(12), writer: { kind: 'person', name: 'Sam Example' } }]),
+    seen(at(11)))));
     // A criterion that changed has its own record: its new check is no change of a check.
-    clean(endedWith([], locks([check('a'), APPROVED], [check('b', 'd')])));
+    clean(endedWith([], all(locks([check('a'), at(10)], [check('b', 'd'), at(12)]),
+      seen(at(11)))));
+    // An approval of a lock changes nothing: no run in Build sees one.
+    const APPROVED = { approvals: [{ by: null, automatic: true, at: '2026-11-18T12:30:00Z' }] };
+    assert.ok(endedWith([], all(locks([check('a'), at(10)],
+      [check('b'), { ...at(12), ...APPROVED }]), seen(at(11)))).out.includes(LOCK_LINE));
+    clean(endedWith([], locks([check('a'), { ...at(10), ...APPROVED }], [check('b'), at(12)])));
+    // A version that cannot be read is a line, never no change: a lock file that differs
+    // from index.json, a verification with no criteria_version, and one with no time.
+    const lines = (setup) => endedWith([], all(changed, setup)).out;
+    assert.ok(lines((root) => put(root, 'acceptance-lock/main/v1/acceptance-lock.json',
+      { checks: [check('b')] })).includes('Run `qory artifact pull acceptance-lock --version ' +
+      '1`, then end again.\n  The stored acceptance-lock.json of acceptance-lock version 1 ' +
+      'differs from index.json.'));
+    assert.ok(lines((root) => put(root, 'acceptance-lock/main/v2/acceptance-lock.json',
+      { checks: [check('a')] })).includes('Run `qory artifact pull acceptance-lock`, then end ' +
+      'again.\n  The stored acceptance-lock.json of acceptance-lock version 2 differs from ' +
+      'index.json.'));
+    assert.ok(endedWith([], all(both, (root) => store(root, 'verification', 1, {}, at(11))))
+      .out.includes('Run `qory artifact pull verification --version 1`, then end again.\n  ' +
+        'verification.json of verification version 1 has no whole number criteria_version.'));
+    assert.ok(endedWith([], all(both, seen({ at: null }))).out.includes('Run `qory artifact ' +
+      'pull`, then end again.\n  index.json has no time of verification version 1.'));
     // The item that the check writer lists under "Changed:" and the changed lock are one
     // change of one kind: one line.
     const listed = endedWith([], (root) => {
@@ -10687,11 +10760,13 @@ test('a changed check: the end check compares the newest lock with the newest ap
     assert.equal(listed.out.split('of ac-4 in the questions.').length, 2, listed.out);
     // A check that a member undid, and that a later lock changed again, needs a new record:
     // the time of the lock is the one of its line in index.json.
-    const undone = (at) => endedWith([record((one) => ({ ...onCriterion('check')(one),
-      state: 'answered', answer: { option: UNDO.title, by: { name: 'Sam Example' }, at } }))],
-    locks([check('a'), APPROVED], [check('b'), {}]));
-    assert.ok(!undone('2099-01-01T00:00:00Z').out.includes(LOCK_LINE));
-    assert.ok(!undone('2026-11-18T10:00:01Z').out.includes(LOCK_LINE));
+    const undone = (time) => endedWith([record((one) => ({ ...onCriterion('check')(one),
+      state: 'answered', answer: { option: UNDO.title, by: { name: 'Sam Example' },
+        at: time } }))], changed);
+    const draftOnly = (ended) => assert.deepEqual(ended.lines.filter((line) =>
+      line.startsWith('Record ')), [], ended.out);
+    draftOnly(undone('2099-01-01T00:00:00Z'));
+    draftOnly(undone('2026-11-18T12:00:01Z'));
     assert.ok(undone('2001-01-01T00:00:00Z').out.includes(LOCK_LINE));
   });
 
@@ -13050,6 +13125,20 @@ function verdicts(args) {
 
 // A run that recorded no verdict, so end checks the folder, and no qory from PATH runs.
 const RUN_ENV = stub().env;
+
+// pulls returns a spawn that answers each `artifact pull` of a lock, a verification or a
+// build ledger with root, as qory prints the folder of its store: the end check reads those
+// versions from a pull of its call, and the folder is as the test wrote it. As a pull does,
+// it writes an index.json when the folder has none.
+const pulls = (root) => (program, args, options) => {
+  if (args[0] !== 'artifact' || args[1] !== 'pull' ||
+    !['acceptance-lock', 'verification', 'build-ledger'].includes(args[2])) {
+    return viaSh(program, args, options);
+  }
+  const index = path.join(root, 'index.json');
+  if (!fs.existsSync(index)) fs.writeFileSync(index, JSON.stringify({ artifacts: [] }));
+  return { status: 0, stdout: `${root}${path.sep}\n`, stderr: '' };
+};
 
 function end(root, env = RUN_ENV, plugin = RUN_PLUGIN) {
   return call({ cwd: tmp, plugin, env }, ['end', root]);

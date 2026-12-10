@@ -99,7 +99,8 @@ function work() {
   // and each pull adds a line to the file locks with the locks under .reports at that time. A
   // pull copies the versions and index.json into the artifact folder that ARTIFACTS names, and
   // fails with the file fail-pull. With no version, it copies no version, as qory at the
-  // pinned commit does.
+  // pinned commit does. A pull of a lock or of a verification prints the artifact folder,
+  // which stays as the test wrote it, with an index.json when it has none.
   fs.writeFileSync(w.qory, `#!/bin/sh
 printf '%s\\n' "$*" >> '${w.args}'
 case "$1 $2 $3" in
@@ -125,6 +126,12 @@ case "$1 $2 $3" in
   [ -d '${w.store}/build-ledger' ] && cp -R '${w.store}/build-ledger' "$ARTIFACTS/"
   cp '${w.store}/index.json' "$ARTIFACTS/index.json"
   echo "$ARTIFACTS/"
+  exit 0;;
+'artifact pull acceptance-lock'|'artifact pull verification')
+  dir="\${ARTIFACTS:-$(git rev-parse --show-toplevel)/.qory/artifacts}"
+  mkdir -p "$dir" && cd "$dir" || exit 1
+  [ -f index.json ] || echo '{"artifacts":[]}' > index.json
+  pwd
   exit 0;;
 'work-item show'*)
   [ -e '${w.bin}/fail-show' ] && { echo 'Sign in to qory first.' >&2; exit 4; }
@@ -187,8 +194,10 @@ function withInputs(argv, file) {
 let runs = 0;
 function session(w, { cwd = w.repo, plugin = PLUGIN,
   artifacts = fresh('artifacts'), run = `run-${++runs}`, number, lockWait } = {}) {
+  // step end of the step checks pulls the lock with the qory on PATH, the stub.
   const env = { ...w.env, ARTIFACTS: artifacts, QORY_RUN_ID: run,
-    QORY_RUN_REPOSITORIES: 'example-org/shop', QORY_HARNESS_HOME: DECOY };
+    QORY_RUN_REPOSITORIES: 'example-org/shop', QORY_HARNESS_HOME: DECOY,
+    PATH: `${w.bin}${path.delimiter}${process.env.PATH}` };
   delete env.QORY_SESSION;
   if (number !== undefined) env.QORY_SESSION = number;
   const call = (...argv) => {
@@ -1434,6 +1443,23 @@ test('ledger: an output file in an outbox folder under .qory is no edit of a ste
   assert.equal(call('step', 'end', 'plan', 'done', '--report', report(call, 'build-planner-1',
     'done\n')).status, 0);
   assert.equal(begin(call, w, 'checks').status, 0);
+});
+
+test('ledger: the schema of a row has lock and already_met, as its copy in process.yaml', () => {
+  // Catches: a row of step end checks done that the push check or Qory Apiary refuses, and
+  // a copy of the schema in the process that lacks a member.
+  const row = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'modules',
+    'software-factory', 'skills', 'running-a-software-workflow', 'schemas',
+    'build-ledger.schema.json'), 'utf8')).$defs.step;
+  assert.equal(row.additionalProperties, false);
+  assert.deepEqual(row.properties.lock, { type: 'integer', minimum: 1 });
+  assert.deepEqual(row.properties.already_met, { type: 'array', maxItems: 512,
+    uniqueItems: true, items: { type: 'string', pattern: '^ac-[1-9][0-9]*$' } });
+  for (const name of ['lock', 'already_met']) assert.ok(!row.required.includes(name), name);
+  const flat = fs.readFileSync(path.join(__dirname, '..', 'modules', 'software-factory',
+    'process.yaml'), 'utf8').replace(/\s+/g, '');
+  assert.ok(flat.includes(`"lock":${JSON.stringify(row.properties.lock)},"already_met":` +
+    JSON.stringify(row.properties.already_met)));
 });
 
 test('ledger: step end done needs a clean checkout and a head that follows the base', () => {

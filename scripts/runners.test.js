@@ -1743,6 +1743,15 @@ const { LIBRARY: CORE } = require(path.join(MODULES,
 const keyShapes = require(path.join(SKILL, 'lib/key-shapes.cjs'));
 const submission = require(path.join(SKILL, 'lib/submission-text.cjs'))(CORE);
 const workflow = require(path.join(SKILL, 'workflow-checks.cjs'))(CORE);
+// endIo returns io with what the end check of the module needs to read the stored lock and
+// ledger, as the verb end gives it: the registry of the types, and a spawn that answers each
+// pull with io.root, where index.json lists no artifact.
+const endIo = (io) => ({ ...io, registry: () => ({ types: workflow.types }),
+  spawn: (program, args) => {
+    assert.deepEqual(args.slice(0, 2), ['artifact', 'pull']);
+    fs.writeFileSync(path.join(io.root, 'index.json'), JSON.stringify({ artifacts: [] }));
+    return { status: 0, stdout: `${io.root}${path.sep}\n`, stderr: '' };
+  } });
 const DEFAULT_SHAPES = JSON.parse(fs.readFileSync(keyShapes.DEFAULT_FILE, 'utf8')).shapes;
 
 // harnessHome makes a new harness home with an inputs.json of qory and the JSON files of files,
@@ -2134,8 +2143,8 @@ test('repository settings: a schema loads with $id as text, and no other $id', (
 });
 
 test('key shapes: a file passes the rules of Forager\'s mask.Merge, or is one end finding', () => {
-  const end = (home, extra = {}) => workflow.end({ cwd: tmp, root: harnessHome({}), failed: 0,
-    plugin: pluginIn(home), env: { ...extra } });
+  const end = (home, extra = {}) => workflow.end(endIo({ cwd: tmp, root: harnessHome({}),
+    failed: 0, plugin: pluginIn(home), env: { ...extra } }));
   const fix = 'Start the run again with qory, which writes key-shapes.json: the scan for keys ' +
     'cannot run.';
   const at = (pointer) => `"k.json", which fails key-shapes.schema.json at ${pointer}`;
@@ -2202,8 +2211,8 @@ test('key shapes: a file passes the rules of Forager\'s mask.Merge, or is one en
 });
 
 test('key shapes: the point of the end check passes the check of points', () => {
-  const [found] = workflow.end({ cwd: tmp, root: harnessHome({}), failed: 0,
-    plugin: pluginIn(harnessHome({ key_shapes: 'missing.json' })), env: {} });
+  const [found] = workflow.end(endIo({ cwd: tmp, root: harnessHome({}), failed: 0,
+    plugin: pluginIn(harnessHome({ key_shapes: 'missing.json' })), env: {} }));
   const dir = path.join(tmp, `points-${++homes}`);
   fs.mkdirSync(dir);
   const file = path.join(dir, 'points.json');
@@ -2219,8 +2228,8 @@ test('key shapes: a broken list is the only end finding, before the changes left
   const inputs = inputsFile({ qory: {} });
   fs.writeFileSync(path.join(path.dirname(inputs), 'outputs.json'),
     JSON.stringify([{ type: 'pull-request', required: true, schema: null }]));
-  const end = (home) => workflow.end({ cwd: dir, root: harnessHome({}), failed: 0, inputs,
-    plugin: pluginIn(home), env: { ...ENV } });
+  const end = (home) => workflow.end(endIo({ cwd: dir, root: harnessHome({}), failed: 0,
+    inputs, plugin: pluginIn(home), env: { ...ENV } }));
   // With a list that works, the change of the writable checkout is the finding.
   const left = end(harnessHome({}));
   assert.equal(left.length, 1);
@@ -9494,6 +9503,23 @@ test('report-build: a check locked as already met has Start green', () => {
   assert.ok(text.includes('| ac-1: tests/ac1.test.js | red | unknown |'), text);
   assert.ok(text.includes('| ac-2: tests/ac2.test.js | green | unknown |'), text);
 });
+
+test('report-build: a criterion that the done row checks has as already met has Start green',
+  () => {
+    // Catches: a kept check with failed_with that passed on the start commit, and whose
+    // criterion the run records as already met, shown as red at the start.
+    const { dir, ledger } = buildRepo();
+    const { report, ...first } = ledger.steps[0];
+    assert.equal(first.state, 'done');
+    ledger.steps.unshift({ ...first, id: 'checks', kind: 'checks', commit: first.base,
+      lock: 1, already_met: ['ac-2'] });
+    write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
+    const made = bcall(dir, ['report-build']);
+    assert.equal(made.status, 0, made.out + made.err);
+    const text = reportOf(dir);
+    assert.ok(text.includes('| ac-1: tests/ac1.test.js | red | unknown |'), text);
+    assert.ok(text.includes('| ac-2: tests/ac2.test.js | green | unknown |'), text);
+  });
 
 test('report-build: the checks column reads the newest clean record of the head, and the counts sum the replays', () => {
   const { dir, ledger } = buildRepo();

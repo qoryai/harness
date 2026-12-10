@@ -64,8 +64,8 @@ const PULL_MS = 5000;
 module.exports = (lib) => {
   const { isObject } = lib;
   const { agentOf, homeOf } = require('./roles.cjs')(lib);
-  const { rewritten, lockNumbers, readLock, lockVersions, approvedLock } =
-    require('./kept-checks.cjs');
+  const { rewritten } = require('./kept-checks.cjs');
+  const locks = require('./stored-locks.cjs')(lib);
 
   // blocked returns each criterion of a Blocked: line in the newest report of the agent of
   // each role, as newestReports reads them, with the name of that report: a later start of the
@@ -147,55 +147,52 @@ module.exports = (lib) => {
     return out;
   }
 
-  // relocked returns { id, at, kind } for each criterion that did not change and whose check
-  // the newest lock of root differs from that of the newest lock with an approval: a change
-  // of the kind check. The locks are the versions in the artifact folder (lockNumbers), and
-  // index.json there, which a pull writes, lists each pulled version with its writer, its
-  // time and its approvals. A lock gets an approval when its stage passed its gate, or when a
-  // member accepted the escalation that ended it, so a lock with one is a lock that a person
-  // approved or that a gate has shown. A lock of an earlier round of the same unfinished work
-  // has none, and a fix of it is the run's own redo, with no record. The newest lock is the
-  // run's: a version that the index does not list, which a push of this session stored, or
-  // one that a run wrote. at is its time in the index, or now for a version of this session.
-  // With no approved lock, or with the newest lock approved, no change is due.
-  function relocked(root) {
-    const newest = lockNumbers(root).at(-1);
-    if (newest === undefined) return [];
-    const versions = lockVersions(root);
-    const approved = approvedLock(versions);
-    if (approved === undefined || approved >= newest) return [];
-    const listed = versions.find((one) => one.number === newest);
-    if (listed && !(isObject(listed.writer) && listed.writer.kind === 'run')) return [];
-    const [old, now] = [readLock(root, approved), readLock(root, newest)];
-    if (!old || !now) return [];
-    const at = listed ? Date.parse(listed.at) : Date.now();
-    return rewritten(old.checks, now.checks).map((id) => ({ id: String(id).toLowerCase(), at,
-      kind: 'check' }));
+  // faulted runs read, which reads stored versions as lib/stored-locks.cjs does, and returns
+  // what it returns, or [{ fault }] with the lines of a read that exits 3: the end check
+  // shows them as a result, so a version that cannot be read never reads as no change.
+  function faulted(read) {
+    try {
+      return read();
+    } catch (error) {
+      if (!(error instanceof lib.Missing)) throw error;
+      return [{ fault: [error.message, ...(error.more || [])].join('\n') }];
+    }
   }
 
-  // ledgerRows returns the rows of the build ledger of root: those of
-  // .reports/build-ledger.json, which resume and each step call of the session write, else of
-  // the newest version in the folder build-ledger/main, else none.
-  function ledgerRows(root) {
-    const rows = (file) => {
-      try {
-        const { steps } = JSON.parse(fs.readFileSync(file, 'utf8'));
-        return Array.isArray(steps) ? steps.filter(isObject) : null;
-      } catch {
-        return null;
-      }
-    };
-    const own = rows(path.join(root, '.reports', 'build-ledger.json'));
-    if (own) return own;
-    const folder = path.join(root, 'build-ledger', 'main');
-    let newest;
+  // relocked returns { id, at, kind } for each criterion that did not change and whose check
+  // in the lock that counts differs from that of the baseline: a change of the kind check.
+  // The baseline is the lock that the newest stored verification ran on (baseline of
+  // lib/stored-locks.cjs): Verify ran its checks and a person has seen them. Both locks are
+  // read from pulls of this call in a run. A lock of an earlier round of the same Build,
+  // which no verification ran on, is no baseline, and a fix of it is the run's own redo,
+  // with no record. at is the time at which the lock that counts was stored.
+  // With no verification, with no lock stored since the baseline, or with a lock that a
+  // person wrote as the one that counts, no change is due.
+  const relocked = (io) => faulted(() => {
+    const lock = locks.counted(io, 'end');
+    if (!lock || !(isObject(lock.entry.writer) && lock.entry.writer.kind === 'run')) return [];
+    const base = locks.baseline(io, lock, 'end', true);
+    if (!base || base.number === lock.number) return [];
+    const at = Date.parse(lock.entry.at);
+    return rewritten(base.data.checks, lock.data.checks).map((id) => ({
+      id: String(id).toLowerCase(), at, kind: 'check' }));
+  });
+
+  // ledgerRows returns the rows of the build ledger of the session of io: those of
+  // .reports/build-ledger.json in io.root, which resume and each step call of the session
+  // write and the tool guard keeps from every other write, else those of the newest stored
+  // version, as newestDoc of lib/stored-locks.cjs reads it, else none.
+  function ledgerRows(io) {
+    const rows = (data) => (isObject(data) && Array.isArray(data.steps)
+      ? data.steps.filter(isObject) : null);
+    let own = null;
     try {
-      newest = fs.readdirSync(folder).map((name) => /^v([1-9][0-9]{0,8})$/.exec(name))
-        .filter(Boolean).map((found) => Number(found[1])).sort((a, b) => a - b).at(-1);
+      own = rows(JSON.parse(fs.readFileSync(path.join(io.root, '.reports',
+        'build-ledger.json'), 'utf8')));
     } catch {
-      return [];
+      own = null;
     }
-    return (newest && rows(path.join(folder, `v${newest}`, 'build-ledger.json'))) || [];
+    return own || rows(locks.newestDoc(io, 'build-ledger', 'build-ledger.json', 'end')) || [];
   }
 
   // claims returns { id, at, kind } for each criterion that the start commit already meets: a
@@ -206,13 +203,13 @@ module.exports = (lib) => {
   // row. No report counts: the writer's line about such a check is for the check reviewer.
   // The row stays the newest done one in a later session and in the next round, so the
   // record stays due until it exists.
-  function claims(root) {
-    const row = ledgerRows(root).findLast((one) => one.id === 'checks' && one.state === 'done');
+  const claims = (io) => faulted(() => {
+    const row = ledgerRows(io).findLast((one) => one.id === 'checks' && one.state === 'done');
     if (!row || !Array.isArray(row.already_met)) return [];
     const at = Date.parse(row.ended_at);
     return row.already_met.filter((id) => typeof id === 'string')
       .map((id) => ({ id: id.toLowerCase(), at, kind: 'already_met' }));
-  }
+  });
 
   // records returns the questions of root that are records of a change, in any state, as
   // lib/change-records.cjs of core tells them by kinds, the kinds of the registry. It reads
@@ -399,7 +396,7 @@ module.exports = (lib) => {
     }
     if (!name) {
       return `Record the change of the check of ${id} in the questions.\nThe run changed ` +
-        `that check since the newest approved lock, and ${lacks}`;
+        `that check since the lock that Verify ran, and ${lacks}`;
     }
     return `Record the change of ${id} in the questions.\n${name} lists it under Changed:, ` +
       `and ${lacks}`;
@@ -408,10 +405,12 @@ module.exports = (lib) => {
   // end returns a result of the check at the end for each change that no record of a change
   // in the questions of root has, and, when the session has no points.json, for each blocked
   // criterion and answer: it ends with the questions and the points. A change is an item of a
-  // list "Changed:" (changes), a check that the run changed since the newest approved lock
+  // list "Changed:" (changes), a check that the run changed since the lock that Verify ran
   // (relocked), or a criterion that the start commit already meets, as the done row checks
   // of the build ledger states (claims); each criterion and kind has one
-  // result. A change with no record is work of the session alone (1220.3): its result has a
+  // result. A stored version that relocked or claims cannot read is a result with its line
+  // and no point, so the session pulls and ends again. A change with no record is work of
+  // the session alone (1220.3): its result has a
   // line for the session, which records the change and ends again, and no point, so no
   // points.json that end writes has it. At the third failed check, end escalates with the
   // points of the other results, and with no point at all the session ends with no verdict.
@@ -420,8 +419,10 @@ module.exports = (lib) => {
   // can tell the session of a record.
   function end(io) {
     const home = homeOf(io.plugin);
-    const unrecorded = [...changes(io.root, home), ...relocked(io.root),
-      ...claims(io.root)];
+    const read = [...relocked(io), ...claims(io)];
+    const faults = [...new Set(read.filter((one) => one.fault).map((one) => one.fault))]
+      .map((line) => ({ line, point: null }));
+    const unrecorded = [...changes(io.root, home), ...read.filter((one) => !one.fault)];
     const kinds = unrecorded.length ? lib.changeKindsOf(io.plugin, OWN_KINDS) : [];
     const kept = unrecorded.length ? records(io.root, kinds) : [];
     const seen = new Set();
@@ -429,7 +430,8 @@ module.exports = (lib) => {
       .filter((change) => !kept.some((one) => covers(one, change, kinds)))
       .filter((change) => !seen.has(`${change.id} ${change.kind}`) &&
         seen.add(`${change.id} ${change.kind}`))
-      .map((change) => ({ line: missing(change), point: null }));
+      .map((change) => ({ line: missing(change), point: null }))
+      .concat(faults);
     if (fs.existsSync(path.join(io.root, 'points.json'))) return missed;
     const result = (point) => ([item, name]) => ({
       line: `Add an answer point for ${item}.\n${name} has a Blocked: line for it, and the ` +

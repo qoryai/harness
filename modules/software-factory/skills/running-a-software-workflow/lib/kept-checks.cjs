@@ -3,7 +3,6 @@
 // changed (lib/blocked-criterion.cjs).
 'use strict';
 
-const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 
@@ -49,49 +48,4 @@ function rewritten(old, checks) {
     .map((check) => check.criterion))];
 }
 
-// lockNumbers returns the numbers of the lock versions in root, the artifact folder, lowest
-// first: the folders acceptance-lock/main/v<N>, which a pull writes and where qory keeps each
-// version that a push of the session stored. index.json lists only the pulled ones.
-function lockNumbers(root) {
-  try {
-    return fs.readdirSync(path.join(root, 'acceptance-lock', 'main'))
-      .map((name) => /^v([1-9][0-9]{0,8})$/.exec(name)).filter(Boolean)
-      .map((found) => Number(found[1])).sort((a, b) => a - b);
-  } catch {
-    return [];
-  }
-}
-
-// readLock returns lock version number of root, or null when it cannot be read.
-function readLock(root, number) {
-  try {
-    const data = JSON.parse(fs.readFileSync(path.join(root, 'acceptance-lock', 'main',
-      `v${number}`, 'acceptance-lock.json'), 'utf8'));
-    return isObject(data) ? data : null;
-  } catch {
-    return null;
-  }
-}
-
-// lockVersions returns the lock versions that index.json of root lists, which a pull writes:
-// each with its number, its writer, its time and its approvals. With no index, or none
-// that lists a lock, it returns none.
-function lockVersions(root) {
-  try {
-    const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
-    return index.artifacts.find((one) => isObject(one) &&
-      one.type === 'acceptance-lock' && one.name === 'main').versions.filter(isObject);
-  } catch {
-    return [];
-  }
-}
-
-// approvedLock returns the number of the newest lock of versions, of lockVersions, that has
-// an approval and is not cancelled or withdrawn, or undefined. A lock gets an approval when
-// its stage passed its gate, or when a member accepted the escalation that ended it.
-const approvedLock = (versions) => versions.filter((one) => one.cancelled !== true &&
-  one.withdrawn !== true && Array.isArray(one.approvals) && one.approvals.length > 0 &&
-  Number.isInteger(one.number)).map((one) => one.number).sort((a, b) => a - b).at(-1);
-
-module.exports = { spelled, KEPT, RESULT, keeps, rewritten, lockNumbers, readLock,
-  lockVersions, approvedLock };
+module.exports = { spelled, KEPT, RESULT, keeps, rewritten };
