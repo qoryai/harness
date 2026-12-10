@@ -10324,6 +10324,9 @@ test('blocked-criterion: the end check of a review-changes session asks for go-b
     const result = reviewEnd({ rows: [STOPPED_ROW], ...went });
     assert.ok(!result.lines.includes(RUN_GO_BACK), result.out);
   }
+  // The points of go-back beside a verdict passed are no go-back.
+  assert.ok(reviewEnd({ rows: [STOPPED_ROW], verdict: { verdict: 'passed' }, points: true })
+    .lines.includes(RUN_GO_BACK));
   // No row stopped so, or a later row ended the step done: nothing is asked.
   for (const rows of [[], [{ ...STOPPED_ROW, report: 'Change: none' }],
     [STOPPED_ROW, { ...STOPPED_ROW, state: 'done' }]]) {
