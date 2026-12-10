@@ -224,8 +224,9 @@ function workflowChecks(core) {
     // an Explore run of a work item that has one.
     loop_ends_with: { 'explore-a-ticket': 'proposal' },
     // What each workflow could not finish, in one line for a member. When the third failed end
-    // check has no point for a member in the last round of the loop, the run escalates with
-    // this line as its one point. triage-review writes the same line itself in that round.
+    // check has no point for a member, the session recorded no verdict, its workflow judges
+    // and no round follows, the run escalates with this line as its one point. triage-review
+    // writes the same line itself in its last round.
     unfinished: {
       'explore-a-ticket': 'The proposal could not be written.',
       'write-specs': 'The spec could not be written.',

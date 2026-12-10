@@ -127,7 +127,7 @@ The sessions it checks:
 - With no `inputs.json`, in another stage, or with a stack of core alone, it finds
   nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:259-272`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:260-273`).
 
 The changes that count:
 
@@ -164,14 +164,14 @@ The finding and the count:
   one point in place of no verdict, the line of the workflow under `unfinished` of the
   registry, such as "The plan could not be finished." for `plan-the-build`, only when the
   session recorded no verdict, the workflow judges and no round follows. Each workflow of
-  the stack has one line (`skills/running-a-software-workflow/workflow-checks.cjs:229-246`).
+  the stack has one line (`skills/running-a-software-workflow/workflow-checks.cjs:230-247`).
   - `implement-changes`, `make-a-small-change` and `verify-a-ticket` have `judges: false`
     in the stack, so the end check never sends their lines: the review session that follows
     them judges.
   - A stage with no loop, as Shape and Verify, has no limit of rounds, so no round follows
     there and the line goes out.
   - Explore's loop ends once the work item has a proposal, as `loop_ends_with` of the
-    registry lists (`:225-227`), so its line goes out then in any round.
+    registry lists (`:223-225`), so its line goes out then in any round.
 
 ## The verb revert-attempt
 

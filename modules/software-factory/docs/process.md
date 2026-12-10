@@ -21,20 +21,32 @@ Paths are relative to `modules/software-factory/`. `qory <path>` is a file of qo
 
 ## Explore
 
-Explore's sequence is one loop of at most 3 rounds with the one entry `explore-a-ticket`
-(`process.yaml:36-39`). Qory Apiary leaves the loop when the run's take in has a proposal,
-or when the run recorded `passed`. A run with neither runs the entry again, as the next
-round, and after the third round the stage ends with `round_limit`, for a member.
+Explore's sequence is one loop of 3 rounds with the one entry `explore-a-ticket`
+(`process.yaml:36-39`). Qory Apiary leaves the loop when the take in has a proposal, from
+this run or an earlier one, or when the run recorded `passed`. A run with neither runs the
+entry again, as the next round. A plain answer to questions also starts the next round, so
+a run can be in round 4 of 3. At the limit the stage ends with `round_limit`, and the
+member sees only how many rounds ran: Qory Apiary shows no point of an Explore run that did
+not escalate.
 
-- An end that is work of the agents records `changes-requested` when every point is
-  `run_again` and no finding left is marked `person`: a proposal that still fails its
-  checks after the writer's second start, an agent that returned no report or whose report
-  or finding still breaks its rules, and review findings that the run could not settle
-  (`skills/workflow-explore-a-ticket/SKILL.md`, "Failures").
-- At the third failed end check, the session ends with no verdict before the last round,
-  because the registry lists `explore-a-ticket` under `ends_without_verdict`. In the last
-  round the end check escalates, with the points of its findings, or with "The proposal
-  could not be written." when no finding has a point.
+- An end that is work of the agents goes round, with `changes-requested`, only when every
+  point is `run_again`, no finding left is marked `person`, the work item had no proposal
+  version after the first pull, and `stage.round` of `work-item show` is below
+  `stage.rounds`. These ends are a proposal that still fails its checks after the writer's
+  second start, an agent that returned no report or whose report or finding still breaks
+  its rules, and review findings that the run could not settle. In every other case such an
+  end records `escalate` with the same points, so the member reads what blocks: with a
+  proposal version, in the last round or a later one, and when the round or its limit is
+  null (`skills/workflow-explore-a-ticket/SKILL.md`, "Failures").
+- Each round runs `checks.cjs fixes` first and passes its "Fix first:" lines to the proposal
+  writer and the proposal reviewer. The end on review findings has one `run_again` point
+  for each finding left, so the next round reads them.
+- At the third failed end check, the session ends with no verdict in a round before the
+  last when the work item has no proposal, because the registry lists `explore-a-ticket`
+  under `ends_without_verdict` and names `proposal` for it under `loop_ends_with`
+  (`skills/running-a-software-workflow/workflow-checks.cjs:222-225`). In the last round, or
+  with a proposal, the end check escalates with the points of its findings, or with "The
+  proposal could not be written." when no finding has a point.
 - Every other end escalates at once: a failure of the setup of the run, such as a pull, a
   copy of a destination or a push that fails, a start that fails, an agent that stopped
   with a "Blocked:" line, and a finding that only a person can settle. Open questions wait
@@ -114,11 +126,18 @@ sorted: <why>." when `questions.json` fails, with what in the feedback is unclea
 check escalates there too. Qory Apiary takes points only with a verdict: a run with no
 verdict in the last round would leave the member only the point of `round_limit`.
 
-In every workflow, a third failed end check whose findings have no point for a member ends
-with no verdict, and the loop runs the next round. In the last round, the end check escalates
-with one point, the line of the workflow of what it could not finish, such as "The plan
-could not be finished." (`skills/running-a-software-workflow/workflow-checks.cjs`,
-`unfinished`). When the round and its limit cannot be read, that end has no verdict.
+In every workflow, a third failed end check whose findings have no point for a member sends
+no verdict, and in a loop the next round runs. The end check escalates there with one point,
+the line of the workflow of what it could not finish, such as "The plan could not be
+finished." (`skills/running-a-software-workflow/workflow-checks.cjs`, `unfinished`), only
+when the session recorded no verdict, the workflow judges and no round follows:
+
+- A verdict that the session recorded stands.
+- `implement-changes`, `make-a-small-change` and `verify-a-ticket` have `judges: false` in
+  the stack, so their lines never go out: the review session after them judges.
+- No round follows the last round of a loop or a later one, a stage with no loop, where Qory
+  Apiary sends round 1 and no limit of rounds, as Shape and Verify, and Explore's loop once
+  the work item has a proposal. A stage with no round at all sends no verdict.
 
 Open questions keep the stage in the state `waiting_answers`. The answers start the stage
 again:
