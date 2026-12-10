@@ -4722,9 +4722,9 @@ function checkDecisions(root, show) {
   return { ...result, started };
 }
 
-test('decision record: in a run, an open decision cites a question that the run asked or reopened', () => {
+test('decision record: in a run, an open decision cites a question that the run asked', () => {
   const run = (number) => ({ run: { id: 'run_a', number } });
-  // q3 is open: run 1 asked it, and run 2 reopened it.
+  // q3 is open: run 1 asked it, and its history has a reopen of run 2, in the old form.
   const root = openCiting('`q3`');
   const asked = checkDecisions(root, run(1));
   passes(asked);
@@ -4733,16 +4733,20 @@ test('decision record: in a run, an open decision cites a question that the run 
   // q3 is still open in the newest questions, so a later run may cite it: no run can reopen
   // an open question, and a second question on the same subject is a duplicate.
   passes(checkDecisions(root, run(3)));
-  // The newest questions have q3 answered, and the draft has it open with no reopen of run 3.
+  // The newest questions have q3 answered, and the draft has it open: run 3 did not ask it.
   const stale = openCiting('`q3`');
   const stored = path.join(stale, 'questions', 'main', 'v1', 'questions.json');
   const data = JSON.parse(fs.readFileSync(stored, 'utf8'));
   data.questions.find((question) => question.id === 'q3').state = 'answered';
   fs.writeFileSync(stored, JSON.stringify(data));
-  exactly(checkDecisions(stale, run(3)), 'Cite on "Question:" of decision-1 a question this run ' +
-    'asked or reopened, or one open before it.\n  q3 has asked.run 1, and the run\'s number is ' +
-    '3. No stored questions version has q3 open.');
-  passes(checkDecisions(stale, run(2)));
+  const cite = (number) => 'Cite on "Question:" of decision-1 a question this run asked, or ' +
+    `one open before it.\n  q3 has asked.run 1, and the run's number is ${number}. No stored ` +
+    'questions version has q3 open.';
+  exactly(checkDecisions(stale, run(3)), cite(3));
+  // A reopen counts for no run: no run reopens a question, and the check of the questions
+  // refuses a draft that does. Before, run 2 passed here by the reopen in the history.
+  exactly(checkDecisions(stale, run(2)), cite(2));
+  passes(checkDecisions(stale, run(1)));
   // An entry that is no object in the newest questions is skipped, with no crash.
   fs.writeFileSync(stored, JSON.stringify({ questions: [null, ...data.questions] }));
   fails(checkDecisions(stale, run(3)), /^Cite on "Question:" of decision-1 a question this run/);

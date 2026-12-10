@@ -200,9 +200,9 @@ A push fails, and Qory Apiary stores nothing, when the version does one of these
 - changes the `question` or `options`, `recommended` included, of a question that stays
   answered, or that has a `decision`, in any state;
 - changes the `context` of a question that stays answered or stays decided;
-- adds or changes an `answer`, or removes one other than by a reopen;
-- changes `history` other than by a reopen that moves the answer unchanged;
-- reopens a question with a `reopened.run` that is not the run's number;
+- adds, changes or removes an `answer`;
+- changes the state of a question that a member answered;
+- changes `history`;
 - adds a question that is not `open` or `decided`, or whose `asked.run` is not the run's
   number, or adds an `open` question with a `decision`;
 - adds a decided question whose `decision.run` is not the run's number, or sets an

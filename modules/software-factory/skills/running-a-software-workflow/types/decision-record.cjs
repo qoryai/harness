@@ -194,14 +194,10 @@ module.exports = (lib) => {
   const recommends = (question) => Array.isArray(question.options) &&
     question.options.some((option) => isObject(option) && option.recommended === true);
 
-  // askedIn reports whether the run whose number is number asked question, by asked.run, or
-  // reopened it, by reopened.run of the last entry of its history.
-  function askedIn(question, number) {
-    const history = Array.isArray(question.history) ? question.history : [];
-    const last = history[history.length - 1];
-    return (isObject(question.asked) && question.asked.run === number) ||
-      (isObject(last) && isObject(last.reopened) && last.reopened.run === number);
-  }
+  // askedIn reports whether the run whose number is number asked question, by asked.run. No
+  // run reopens a question: the check of the questions refuses it.
+  const askedIn = (question, number) => isObject(question.asked) &&
+    question.asked.run === number;
 
   // waitingIds returns the ids of the questions that are open in the newest questions version
   // of context: each still waits for a person's answer, whichever run asked it.
@@ -356,9 +352,9 @@ module.exports = (lib) => {
         }
         found.push(question);
       }
-      // checking-decisions (SKILL.md:92-94: "this run asked or reopened"): in a run, each open
+      // checking-decisions (SKILL.md:92-94: "that this run asked"): in a run, each open
       // question that an open decision cites is open in the newest questions, or is one that
-      // the run asked or reopened.
+      // the run asked.
       for (const [place, question] of found.entries()) {
         if (!decision.open || !question || question.state !== 'open' ||
           cited.indexOf(cited[place]) !== place) continue;
@@ -369,8 +365,8 @@ module.exports = (lib) => {
         if (!waiting) waiting = waitingIds(run.context);
         if (waiting.has(cited[place])) continue;
         const asked = isObject(question.asked) ? question.asked.run : undefined;
-        run.find(`Cite on "Question:" of ${idOf(decision.id)} a question this run asked or ` +
-          `reopened, or one open before it.\n${cited[place]} has asked.run ` +
+        run.find(`Cite on "Question:" of ${idOf(decision.id)} a question this run asked, or ` +
+          `one open before it.\n${cited[place]} has asked.run ` +
           `${valueText(asked)}, and the run's number is ${number}. No stored questions ` +
           `version has ${cited[place]} open.${whole(decision.id)}`);
       }

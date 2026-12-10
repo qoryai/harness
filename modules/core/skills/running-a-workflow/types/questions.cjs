@@ -479,7 +479,8 @@ function sameJson(a, b) {
 // that a check in a run reads, or null:
 // writing-questions (SKILL.md:206: "whose `asked.run` is not the run's"): asked.run and
 // decision.run are that number. And
-// writing-questions (SKILL.md:203: "adds or changes an `answer`"): a new question has no answer.
+// writing-questions (SKILL.md:203: "adds, changes or removes an `answer`"): a new question
+// has no answer.
 function newQuestion(run, which, question, ours) {
   run.did('new states');
   const decided = isObject(question.decision);
