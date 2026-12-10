@@ -359,12 +359,10 @@ each change, so that the member sees it in the work item's decisions:
    - A criterion that the check writer lists: `<kind>` is `check`. Its check shows the
      criterion another way, or the criterion did not change and the writer wrote its locked
      check again.
-   - A criterion whose check the check writer's newest report keeps as `- <ac-N>: kept: the
-     start commit already meets <ac-N>: <what it checked>`, once the check review of that
-     claim is clean, as "A locked check that does not fail" of `write-acceptance-checks`
-     lists, or once `lock` stored its new check with `"already_met": true`: `<kind>` is
-     `already_met`, and "Record:" and "Why:" are the `change` and the
-     `why` of the kind, as they are. No list "Changed:" has such a criterion.
+   - A criterion whose locked checks passed in `run locked` on the start commit, as "The run
+     on the start commit" of `write-acceptance-checks` lists: `<kind>` is `already_met`, and
+     "Record:" and "Why:" are the `change` and the `why` of the kind, as they are. No list
+     "Changed:" has such a criterion.
    - For each kind of a criterion: `<about>` is `{"type": "acceptance-criteria", "name":
      "main", "item": "<ac-N>"}`, and the line "Follows:" is left out.
    - For an answer: `<kind>` is `answer`, `<about>` is the `about` of the question in the
@@ -378,16 +376,28 @@ each change, so that the member sees it in the work item's decisions:
 `check questions` refuses a record of a change whose form breaks its kind. The end check
 stops a session whose agents list a change in any report that no record in the questions
 covers: one whose `follows` lists the question, or whose `about.item` is the criterion and
-whose `decision.changed` is the kind of the change. It finds the same way, with no list
-"Changed:", a check of a criterion that did not change and that a `lock` of the run stored
-with other bytes, which needs a record of the kind `check`, and, once the step `checks`
-ended `done`, a check that the check writer's newest report keeps with the claim that the
-start commit already meets its criterion, and a check that a `lock` of the run stored with
-`"already_met": true` for the first time, which need a record of the kind `already_met`. A
-check kept for a cause, `- <ac-N>: kept: <why>`, changes nothing that a member approved and
-needs no record. A withdrawn record covers nothing, and one whose second option a member
-picked covers only a change made before that answer. With such a finding, record the change
-as step 1 lists, then run `end` again: the finding gives no point.
+whose `decision.changed` is the kind of the change. An agent that fills two roles may
+have a record of the kind of either role.
+
+The end check finds two changes with no list "Changed:", from what the tools stored:
+
+- A changed check. The newest lock of a run has other bytes for the check of a criterion
+  that did not change than the newest lock with an approval has. It needs a record of the
+  kind `check`. A lock gets an approval when its stage passed its gate, so a lock of an
+  earlier round of the same unfinished work has none, and a fix of its check needs no
+  record.
+- A criterion already met. `step end checks done` writes each criterion whose locked checks
+  passed in `run locked` on the start commit to its row of the build ledger. Each one needs
+  a record of the kind `already_met`, whatever the report of the check writer says. The
+  record stays due in a later session and in the next round, until the questions have it.
+
+A check kept for a cause that fails on the start commit changes nothing that a member
+approved and needs no record. A withdrawn record covers nothing, and one whose second
+option a member picked covers only a change made before that answer. With such a finding,
+record the change as step 1 lists, then run `end` again: the finding gives no point. For a
+changed check that no report lists, start the check writer again with the finding quoted,
+and tell it to change nothing but its list "Changed:": the record takes its words from
+that item.
 
 ## A blocked answer
 

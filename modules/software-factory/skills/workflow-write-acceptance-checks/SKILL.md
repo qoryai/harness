@@ -197,10 +197,7 @@ run whose input file has no `target`.
    of the reviewer left, start no writer, and end as "Failures" lists. A line that starts
    with "Write the check of <criterion> again" is about a kept check that proves nothing with
    the build plan's new command: the writer writes that check again, and `lock` lets the
-   change through, as the line is a cause of the run. A line that starts with "Set
-   failed_with in check <N>" and ends with "or keep the check with a claim." is about a new
-   check that passes on the start commit: the writer lists its claim, or writes the check
-   so that it fails. A line that starts with "Ask a question
+   change through, as the line is a cause of the run. A line that starts with "Ask a question
    about the newer criteria" ends the run as "Criteria newer than the approved ones" of
    `running-a-software-workflow` lists. A line that starts with "Fix the setup" is a fault of
    the setup that no writer fixes: start no writer, and end as "Failures" lists. A line that
@@ -252,6 +249,11 @@ run".
    `running-a-software-workflow` lists for the kind `already_met`. A check with the line
    "Write the check of <criterion> again: it is locked as already met and did not pass on
    the start commit." is wrong.
+   `step end checks done` of step 10 reads the results of this command. It needs a result
+   in this session for each check that the lock changed since the last step `checks` that
+   ended `done`, and for each check of a cause of the run; with one missing it prints "Run
+   the locked checks on the start commit, then end the step again." It writes each
+   criterion whose checks passed to its row of the build ledger as already met.
    When it exits with 3 and its first line is "Run no check on this checkout: Verify runs
    the locked checks first.", go to step 10: the checkout can have Build's commits, so no
    check runs on it. When the last line starts with "Ran no locked check", no check ran,
@@ -286,7 +288,9 @@ criterion as a cause of the run, so the writer may write the check again.
    review is clean. A finding on a claim sends the check back to the writer, as step 1
    lists, within its two starts; with no start of the writer or the reviewer left, end as
    "Failures" lists. Once the review is clean, the criterion is already met: this is where
-   the run knows it. The check stays locked as it is: ask no one about it, and record it for
+   the run knows it. The fact is the result of `run locked`, whatever words the report has,
+   and the end check asks for the record of each such criterion. The check stays locked as
+   it is: ask no one about it, and record it for
    the member before step 10, as "A change an agent made" of `running-a-software-workflow`
    lists for the kind `already_met`. A member who reads the record can answer "It isn't met
    yet"; the next round then gets the criterion as a cause of the run.
@@ -366,8 +370,8 @@ Such an end records its verdict with `<qory> run verdict changes-requested --poi
 
 The end "The run pushed acceptance lock with review findings left." of "Findings" of
 `running-a-workflow` goes round too, when no finding left is marked `person`. Step 10 then
-records `checks` as failed, so the next round runs it as a new pass. After a step `checks`
-that failed with a lock stored, as that end and the ends of "A locked check that does not
+records `checks` as failed, so the next round runs it as a new pass. When the step `checks`
+failed after the run stored a lock, as that end and the ends of "A locked check that does not
 fail" leave it, `changes` of the next round prints no "No criterion changed": it lists each
 criterion whose check the stored lock changed under "Causes of the run:", with each point
 of the last round as a line "Fix first:". The writer fixes each check that a line is about

@@ -98,8 +98,9 @@ Read an answer by its members:
   missing. With `option` set to `null`, it is the member's answer.
 - `by` and `at`: the member who answered, and when.
 
-Each entry of `history` is an earlier answer with the same members, plus `reopened`: the run
-that reopened the question, and when.
+Each entry of `history` is an earlier answer with the same members. An entry of a question
+that an earlier version of the harness reopened also has `reopened`: the run that reopened
+the question, and when. No run reopens a question.
 
 ## Read a review comment
 

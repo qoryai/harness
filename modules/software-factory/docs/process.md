@@ -154,8 +154,8 @@ again:
 
 ### Questions on the acceptance criteria
 
-A choice that only a member can make on the acceptance criteria is a question on the work
-item, and the run ends with `escalate`:
+The agents settle the cases in this list, and the run asks no question. When they write a locked
+check again, or keep a check of a criterion that is already met, the run records it for the member:
 
 - A locked check that the run must write again is agent work, not a question. A check whose
   build plan's new test command makes it pass or give no result, a check that does not fail
@@ -164,8 +164,10 @@ item, and the run ends with `escalate`:
   causes of the run (`skills/running-a-software-workflow/lib/rewrites.cjs`): the check writer
   writes that check again, and the run locks it again by itself. The run records each check
   that it wrote again as a decided question of the kind `check`, which the member reads in
-  the work item's decisions; `lock` notes each such check when it stores the lock, and the
-  end check stops a session that has no record of one
+  the work item's decisions; the end check compares the newest lock of the run with the
+  newest lock that has an approval, and stops a session that has no record of a check that
+  changed since. A lock of an earlier round of the same unfinished work has no approval,
+  so a fix of its check is the run's own redo, with no record
   (`skills/running-a-software-workflow/SKILL.md`, "A change an agent made"). Without a cause,
   `lock` refuses a changed check of an unchanged criterion. It refuses a draft that keeps, as it
   is, a change of a locked check that an earlier session made at the start commit, and it
@@ -177,29 +179,32 @@ item, and the run ends with `escalate`:
 - A criterion reworded in a version that counts: its locked check stays when
   `check-reviewer` finds that it still tests the new words, else the writer writes a new
   check.
-- A criterion that the start commit already meets: its locked check passes there. The check
-  writer makes sure that the check tests the criterion and keeps it, and `check-reviewer`
-  judges that claim: `step end checks done` needs its clean report. Then the run asks no
-  question and records the criterion as a decided question of the kind `already_met`, so
-  that no claim passes with no word to the member: the end check stops a session whose step
-  `checks` ended `done` with the claim and no such record. A member who answers "It isn't
-  met yet" writes what is missing; `triage-review` sorts the answer as a fix, and until
-  Build built it, the criterion is a cause of the run
+- A criterion that the start commit already meets: its check passes there, with or without
+  an earlier lock. The check writer makes sure that the check tests the criterion and keeps
+  it, and `check-reviewer` judges that claim: `step end checks done` needs its clean
+  report. The run asks no question. It records the criterion as a decided question of the
+  kind `already_met`, so that the member reads each claim. The fact is the result of `run
+  locked` on the start commit, not the words of a report: `step end checks done` writes
+  each criterion whose locked checks passed there to its row of the build ledger, and the
+  end check stops a session whose questions lack the record. The record stays due in the
+  next round. A member who answers "It isn't met yet" writes what is missing;
+  `triage-review` sorts the answer as a fix, and until Build built it, the criterion is a
+  cause of the run
   (`skills/workflow-write-acceptance-checks/SKILL.md`, "A locked check that does not fail").
-  The rule is the same for a criterion that no lock has a check of. Its new check passes
-  on the start commit, so its entry in the lock has `"already_met": true` in place of
-  `failed_with`. `lock` takes such an entry only when the writer's newest report keeps the
-  check with the claim, and only after the clean check review that each new check needs; a
-  passing check with no claim stays refused, and a review that is older than the report with
-  the claim does not count. `run locked` on the start commit then takes
-  the green run as right, and sends a check that fails there back to its writer. `lock`
-  notes the criterion, so the end check asks for the record also when a later report of
-  the writer no longer has the claim. No `Blocked:` line and no question reach a member.
+  A new check of such a criterion has `"already_met": true` in place of `failed_with` in
+  its entry of the lock. That member is part of the draft that `check-reviewer` judges, so
+  `lock` takes it only with a clean review of that draft. `run locked` on the start commit
+  then takes the green run as right, and sends a check that fails there back to its
+  writer. No `Blocked:` line and no question reach a member.
 - A cause of the run, such as a finding of Verify that names a criterion, makes its locked
   check a candidate: the writer writes it again, or keeps it when it still tests the
   criterion, and `check-reviewer` judges why: `lock` needs its clean report of the session.
   The finding stays open for Build either way
   (`skills/writing-acceptance-checks/SKILL.md`, "The draft in change mode").
+
+A choice that only a member can make on the acceptance criteria is a question on the work
+item, and the run ends with `escalate`:
+
 - Criteria newer than the version that counts: a check or `lock` lists the criteria that
   changed, also a reworded criterion whose check is the locked one, and the run asks one
   question for the work item: use the newer criteria or keep

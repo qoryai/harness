@@ -205,8 +205,9 @@ Write `acceptance-lock.json` at the top of the artifact folder, as JSON in this 
   not run, as "When the checkout can have Build's commits" lists, has `"not_run":
   "branch-commits"` and no `failed_with`. A new check that passes because the start commit
   already meets its criterion has `"already_met": true` and no `failed_with`: `lock` takes
-  it only with your claim in the report and the check reviewer's clean review, and the run
-  records the criterion for the member as already met. Where a check has `not_run`, no
+  it only after the check reviewer's clean review of the draft, and the reviewer judges it
+  from your claim in the report. `run locked` must then pass the check on the start commit,
+  and the run records the criterion for the member as already met. Where a check has `not_run`, no
   check ran, so no check gets `already_met`.
 - `support`: each support file. Leave `support` out when there is none.
 - Write no `sha256`, no `criterion_sha256`, no `/criteria/sha256` and no `repository`: the

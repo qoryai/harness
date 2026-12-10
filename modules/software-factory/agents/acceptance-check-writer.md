@@ -133,8 +133,8 @@ the lines are about, and repeat the lists of your newest report, changed for thi
   change that breaks the outcome would fail it. Then keep the check, write its entry with
   `"already_met": true` in place of `failed_with`, and list it as `- <ac-N>: kept: the start
   commit already meets <ac-N>: <what you checked in its code>`. The check reviewer judges
-  the claim, and `lock` refuses the entry without that item. Ask no one about it, and
-  report no `Blocked:` line for it.
+  the claim from that item, and `run locked` must then pass the check on the start commit.
+  Ask no one about it, and report no `Blocked:` line for it.
 - If a check cannot follow a member's answer in the newest questions as given, meet its intent
   another way, and list the change under "Changed:". Only when no way exists, report
   `Blocked: needs a change to the answer of <question id>: <what blocks it>`, with the id of
@@ -201,10 +201,10 @@ or the question id, such as `q4`. What changed and why are one sentence each, of
 words, for a member: no file name and no id of a question, such as `- q4: The export writes
 JSON, not CSV. Why: The export service writes JSON only.` List there too each locked check
 of a criterion that did not change, and that you wrote again for a line under "Causes of the
-run:" or a line "Write the check of <ac-N> again": what the new check tests that the locked
-one did not, and why. The run records each item for the member, who can pick another way in
-the decisions. Leave out "Changed:" when you met each one as given and wrote no locked check
-again. A check that you kept is no item of "Changed:".
+run:" or a line "Write the check of <ac-N> again". Its item has the criterion id, then what
+the new check tests that the locked one did not, and why. The run records each item for the
+member, who can pick another way in the decisions. Leave out "Changed:" when you met each one
+as given and wrote no locked check again. A check that you kept is no item of "Changed:".
 
 Only `blocked` has one "Blocked:" line, in one of these eight forms. The last line is one
 word. Put any other line, such as a list of sources, before the last line.
