@@ -540,12 +540,12 @@ module.exports = (lib) => {
   }
 
   // recordRun returns the `writer.run_id` of the run that decided record, a record of a
-  // change: the writer of the lowest version of the questions that has the record with its
-  // `decision.run`. Qory Apiary stores a new decided question only from the run whose number
-  // is its `decision.run` (Apiary.Explore.Questions.check_run/3), and index.json has no
-  // number of a run. It returns null when no version has the record or its writer is no run,
-  // and undefined when the store lacks a version below the first that has it, as a push
-  // store does.
+  // change: the writer of the lowest version of the questions that has a question with its
+  // id. Qory Apiary stores a new decided question only from the run whose number is its
+  // `decision.run`, and sets no known question to decided
+  // (Apiary.Explore.Questions.check_run/3), and index.json has no number of a run. It
+  // returns null when no version has the record or its writer is no run, and undefined when
+  // the store lacks a version below the first that has it, as a push store does.
   function recordRun(context, record) {
     const versions = versionsOf(context.index, 'questions')
       .filter((one) => one.withdrawn !== true).sort((a, b) => a.number - b.number);
@@ -558,8 +558,7 @@ module.exports = (lib) => {
       } catch {
         return undefined;
       }
-      if (Array.isArray(list) && list.some((each) => isObject(each) && each.id === record.id &&
-        isObject(each.decision) && each.decision.run === record.decision.run)) {
+      if (Array.isArray(list) && list.some((each) => isObject(each) && each.id === record.id)) {
         return isObject(one.writer) && typeof one.writer.run_id === 'string'
           ? one.writer.run_id : null;
       }
@@ -591,11 +590,12 @@ module.exports = (lib) => {
   // shortcut: a store that cannot tell that version, or lacks its criteria and a lock that
   // records them, such as a push store, cannot compare the words. There the record counts
   // for a stored version only when the version links the answer, as newerCovers reads the
-  // link, and for the draft of a push only while the approved version is one that a record
-  // links: a run wrote it, later than the record, with no approval and no `decision`. The
-  // session compares the words before the push (`feedback amended`, and the check of the
-  // criteria in a run, whose store has each version); replace it when a push store has the
-  // version before a record's.
+  // link, and for the draft of a push only while the approved version is not older than
+  // the record: the criteria then changed after the record, by its run or by another. So
+  // a push can count other words, or an undo of a record whose run wrote no criteria,
+  // which a check refuses. The session compares the words before the push (`feedback
+  // amended`, and the check of the criteria in a run, whose store has each version);
+  // replace it when a push store has the version before a record's.
   function undoCovers(context, record, version) {
     const { entry, hashes } = version;
     const id = record.about.item;
@@ -613,10 +613,8 @@ module.exports = (lib) => {
     const number = approvedNumber(context, 'acceptance-criteria');
     const approvedEntry = versionsOf(context.index, 'acceptance-criteria')
       .find((one) => one.number === number);
-    const approvals = approvedEntry && Array.isArray(approvedEntry.approvals)
-      ? approvedEntry.approvals : [];
-    return approvedEntry && !byPerson(approvedEntry) && !linked(approvedEntry) &&
-      !approvals.length && timeOf(approvedEntry.at) >= timeOf(record.decision.at) ? own : none;
+    return approvedEntry && timeOf(approvedEntry.at) >= timeOf(record.decision.at)
+      ? own : none;
   }
 
   // picks returns whether the answer of question changes, withdraws or keeps the criterion of

@@ -4061,7 +4061,7 @@ test('the version that restores the approved words after an undo opens a lock', 
       { title: 'Undo this change', explanation: 'Sends this back to be redone.' }],
     state: 'decided', asked: { run: 4, at: LOCKED },
     decision: { option: what, reason: why, changed: 'criterion', run: 4, at: LOCKED } };
-  const make = (edit = null, answer = {}, served = 3) => () => {
+  const make = (edit = null, answer = {}, served = 3, link = {}) => () => {
     const root = stored(artifacts(), 1, docFor(1), { at: LOCKED });
     criteriaVersion(root, 2, { at: LATER, ...run }, REWORDED);
     stored(root, 2, docFor(2, REWORDED), { at: LATEST });
@@ -4070,7 +4070,8 @@ test('the version that restores the approved words after an undo opens a lock', 
       { questions: [record] });
     questionsVersion(root, 2, [{ ...record, state: 'answered', answer: {
       option: 'Undo this change', by: { name: 'Sam Example' }, at: AFTER_ALL, ...answer } }]);
-    criteriaVersion(root, 3, { at: at3, decision: 'an_1', decision_at: AFTER_ALL }, edit);
+    criteriaVersion(root, 3, { at: at3, decision: 'an_1', decision_at: AFTER_ALL, ...link },
+      edit);
     indexed(root, (index) => {
       index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version =
         `av_acceptance-criteria${served}`;
@@ -4103,6 +4104,10 @@ test('the version that restores the approved words after an undo opens a lock', 
       assert.ok(result.lines.includes(unbound), result.out);
     }
   }
+  // In a push store, a version that links another answer than the undo is not bound by it.
+  const elsewhere = both(make(other, {}, 2, { decision: 'an_2', decision_at: at3 }),
+    docFor(3, other));
+  assert.deepEqual(elsewhere.map((result) => result.status), [1, 1]);
   // A removal of the criterion is no undo.
   const removal = (doc) => {
     doc.criteria.find((one) => one.id === 'ac-4').removed = { reason: 'Undone.' };

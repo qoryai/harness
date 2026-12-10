@@ -7523,6 +7523,17 @@ test('a kept change, a withdrawn record, another kind and an old pick open nothi
   fs.rmSync(path.join(inCode, 'acceptance-criteria', 'main', 'v2'), { recursive: true });
   fails(pushCriteria(inCode, reworded(['ac-4']), BY_TRIAGE), UNTICKED('ac-4'));
   fails(checkCriteria(inCode, reworded(['ac-4']), IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+  // After a version that a member's note linked, later than the record and older than the
+  // pick, the check still refuses: its store shows that the run wrote no criteria. A push
+  // store does not show it, so the push passes there.
+  version(inCode, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', criteriaDoc());
+  listed(inCode, 'acceptance-criteria', 2, 'av_ac2', { at: '2026-10-18T12:40:00Z',
+    decision: 'gd_a', decision_at: '2026-10-18T12:35:00Z' });
+  indexed(inCode, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac2';
+  });
+  fails(checkCriteria(inCode, reworded(['ac-4']), IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+  accepted(pushCriteria(inCode, reworded(['ac-4']), BY_TRIAGE));
 });
 
 test('after the restoring version, the same pick opens no second change', () => {
