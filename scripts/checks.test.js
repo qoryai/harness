@@ -10714,15 +10714,15 @@ test('blocked criterion: a run_again point of a failed push passes only when the
   assert.deepEqual(outside.calls, []);
   assert.ok(BLOCKED_SKILL.includes('When the push of the questions fails, the point is ' +
     '`run_again`, as "Points" lists.'));
-  // The one text left is of the question about newer criteria.
-  assert.ok(!BLOCKED_SKILL.includes('", was not sent.'));
+  assert.ok(!BLOCKED_SKILL.includes('was not sent.'));
 });
 
 test('newer criteria: a run_again point of a failed push passes only when the writer ' +
   'added the question and Qory Apiary does not have it', () => {
   const missing = 'Add an answer point for the newer criteria.\n  The check of build-plan asked ' +
     'for a question about it.';
-  const notSent = { text: 'The question about the newer acceptance criteria was not sent.',
+  // The point of a failed push keeps the text of its answer point, as for a blocked criterion.
+  const notSent = { text: 'The acceptance criteria changed after their approval.',
     action: 'run_again' };
   const newer = q7({ question: 'Build with the newer acceptance criteria?',
     about: { type: 'acceptance-criteria', name: 'main' },
@@ -10749,8 +10749,12 @@ test('newer criteria: a run_again point of a failed push passes only when the wr
   exactly(pulledPoints(run({ points: PLAN_AGAIN })).result, missing);
   const skill = fs.readFileSync(path.join(MODULES, 'software-factory/skills/' +
     'running-a-software-workflow/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(skill.includes('write in its place one `run_again` point: "The question about the ' +
-    'newer acceptance criteria was not sent."'));
+  assert.ok(skill.includes('or on the open question: "The acceptance criteria changed after ' +
+    'their approval." When the push of the questions fails, the point is `run_again`, as ' +
+    '"Points" lists.'));
+  // The text that said the question was not sent passes nothing.
+  exactly(pulledPoints(run({ points: [{ action: 'run_again',
+    text: 'The question about the newer acceptance criteria was not sent.' }] })).result, missing);
 });
 
 test('blocked answer: a run_again point of a failed push passes only when the writer ' +
