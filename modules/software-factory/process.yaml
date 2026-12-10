@@ -15,7 +15,7 @@ process:
       name: Standard
       description: >-
         Shape writes a spec and acceptance criteria. Build then plans, tests and reviews
-        the change in up to 3 rounds.
+        the change.
     - id: fast-track
       name: Fast track
       description: >-

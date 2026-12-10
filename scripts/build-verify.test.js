@@ -671,7 +671,7 @@ test('process.yaml declares the tracks standard and fast-track, and Explore\'s g
   assert.ok(declared, 'tracks sits between machine and stages');
   assert.equal(declared[1].replace(/\s+/g, ' ').trim(),
     '- id: standard name: Standard description: >- Shape writes a spec and acceptance ' +
-    'criteria. Build then plans, tests and reviews the change in up to 3 rounds. ' +
+    'criteria. Build then plans, tests and reviews the change. ' +
     '- id: fast-track name: Fast track description: >- For a small change to a text, a ' +
     'button name or the look (colour, typography, spacing, borders, corner radius or ' +
     'shadows) that keeps what the product does. The work item skips Shape and Verify\'s ' +
@@ -1435,6 +1435,12 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
   for (const name of ['Explore', 'Build']) {
     assert.doesNotMatch(stageOf(name).description, /\d rounds/, name);
   }
+  // Nor does a track's description or the module's README.
+  const tracks = yaml.slice(yaml.indexOf('\n  tracks:\n'), yaml.indexOf('\n  stages:\n'));
+  assert.ok(tracks.includes('- id: fast-track'));
+  assert.doesNotMatch(tracks, /\d rounds/);
+  const readme = fs.readFileSync(path.join(MODULES, 'software-factory/README.md'), 'utf8');
+  assert.doesNotMatch(readme, /\d\s+rounds/);
   assert.deepEqual(stageOf('Build').sequence[0], { loop: { rounds: 3, body: [
     { workflow: 'triage-review', when: { feedback: 'new' } }] } });
   assert.deepEqual(stageOf('Build').sequence.slice(1, 3), ['plan-the-build',

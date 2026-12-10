@@ -2467,8 +2467,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   round is left; else it escalates with its points, as before. A failure of the setup, and
   a finding that only a person can settle, escalate at once as before. Each round runs
   `fixes` first. This needs a Qory Apiary that leaves a loop on Explore's proposal.
-- The descriptions of Build no longer say "in at most 3 rounds" and "in at most 2 rounds":
-  an answer and Another round each run one more round.
+- The descriptions of Build and of the Standard track, and the module's README, no longer
+  count the rounds ("in at most 3 rounds", "in at most 2 rounds", "in up to 3 rounds"): an
+  answer and Another round each run one more round.
 - Each agent that can write files writes its report to `.reports/<agent>-<n>.md` itself,
   at the path that the session passes at each start. When the agent wrote no such file,
   the session writes the report that the agent returned there, as before. The tool guard
