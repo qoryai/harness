@@ -381,16 +381,16 @@ session starts with the changed plan, also after **Run another round**.
 
 ## A screen file with no demo
 
-A screen file is a changed file that people see. When no demo criterion covers it, only a
-member decides between a new criterion checked by `Demo:` and undoing the change, so the
-run asks as "A screen change with no demo" of `running-a-software-workflow` lists. Each
-case has its paths: those of the lines of `screens` that start with `needs a demo
-criterion for a screen change: `, or the path of the writer's "Blocked:" line.
+A screen file is a changed file that people see. When no demo criterion covers it, the
+acceptance criteria must change before the review can pass. Each case has its paths: those
+of the lines of `screens` that start with `needs a demo criterion for a screen change: `, or
+the path of the writer's "Blocked:" line.
 
 - **Inside the Files:** a path below a Files cell that ends in `/`, of the deliverable of
   the step, or of any deliverable for a fix: the Files by which `scope <id>` judges the
-  step, which `screens <id>` reads too. Keep the path for "The end", and go on with the
-  step: it can end done, and the later steps run.
+  step, which `screens <id>` reads too. Go on with the step: it can end done, and the later
+  steps run. `review-changes` runs `screens` on the whole change, and sends the work back to
+  the plan for the file, as "Back to the plan" of `running-a-software-workflow` lists.
 - **Outside the Files:** any other path of a line of `screens` that starts with `needs a
   demo criterion for a screen change: `. The step changed a screen that the build plan does
   not list for it.
@@ -413,31 +413,13 @@ criterion for a screen change: `, or the path of the writer's "Blocked:" line.
      the Files that this step 1 has not taken, do this step 1 for those paths.
   2. Run `step end <id> failed --report <file>`, with the newest report of the agent and
      one `--attempt` per start of an attempt of the step.
-  3. Ask as "A screen change with no demo" lists, with these paths and each path kept for
-     "The end". Do no later step, and skip "The submission". The other changes of the step
-     stay in the checkout, with no commit.
+  3. Ask as "A screen change with no demo" of `running-a-software-workflow` lists, with
+     these paths: the restored change is in no commit, so no later session can read it. Do
+     no later step, and skip "The submission". The other changes of the step stay in the
+     checkout, with no commit.
 - **The writer's line** `Blocked: needs a demo criterion for a screen change: <path>`: the
-  writer changed no file. Do steps 2 and 3 of "Outside the Files".
-
-## The screen files of the change
-
-A screen file that `screens` finds is no finding of the review. So before "The submission"
-at "The end", check the whole change as `review-changes` runs `screens`, and keep each such
-file for the question to a member.
-
-1. Write the paths of the change to `<folder>/.notes/change-files.txt`, as step 2.4 of "A
-   step" writes them, with `qory.branch_base.commit` of the input file as `<base>`: the
-   commit where the work branch starts. When the input file has no such commit, skip this
-   section. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files
-   <folder>/.notes/change-files.txt --list <folder>/.notes/screen-files.txt`, with no step
-   id: it judges each path by the Files of every deliverable, as for the review. With 0,
-   skip the rest of this section. With 2 or 3, end as "Failures" of `running-a-workflow`
-   lists for the checks script.
-2. With 1, read `<folder>/.notes/screen-files.txt`: it has each line that starts with
-   `needs a demo criterion for a screen change: `, also after the 20 that the script
-   prints. Keep the path of each such line for "The end", as a path that a step kept
-   inside the Files. Start no agent for these lines: only a member adds a demo criterion or
-   decides that the change is undone.
+  writer changed no file. End as "A criterion that a writer cannot meet, or an answer it
+  cannot follow" lists for its two lines.
 
 ## A criterion that a writer cannot meet, or an answer it cannot follow
 
@@ -448,13 +430,17 @@ A developer or the debugger reports `Blocked: needs a change to criterion <ac-N>
 when the step cannot meet that criterion as a member approved it, nor another way, and
 `Blocked: needs a change to the answer of <question id>: <what blocks it>` when the step cannot
 follow a member's answer to that question, nor meet its intent another way. The writer changed
-no file. Run `step end <id> failed --report <file>`, with that report and one `--attempt` per
-start of an attempt of the step, then end as "A blocked criterion" of
-`running-a-software-workflow` lists, or, for an answer, as "A blocked answer" lists there. Do
-no later step, and skip "The submission". When a step kept a screen file inside the Files, as
-"A screen file with no demo" lists, the start of `questions-writer` also has the item of step 1
-of "A screen change with no demo" of `running-a-software-workflow`, with each such path, and
-its point of step 2 comes after the points of the criteria or the answer.
+no file. The plan must change, so the work goes back to it, as "Back to the plan" of
+`running-a-software-workflow` lists:
+
+1. Run `step end <id> failed --report <file>`, with that report and one `--attempt` per
+   start of an attempt of the step. The build ledger keeps the line of the report for the
+   session of `review-changes`, which records the verdict.
+2. Do no later step, and skip "The submission". Each step that ended done has its commit,
+   which qory pushes after the session.
+3. Start no `questions-writer`, write no `points.json` and run no `<qory> run verdict`: a
+   session of this workflow records no request for changes. End with "The build stopped at
+   <id>, because the plan must change first."
 
 ## The submission
 
@@ -527,12 +513,6 @@ and qory's submit step stops on a submission with no commit; skip it by
    started this section.
 
 ## The end
-
-First do "The screen files of the change". When a step kept a screen file inside the Files,
-as "A screen file with no demo" or "The screen files of the change" lists, do "The
-submission". When no case of it ends the run, ask as "A screen change with no demo" of
-`running-a-software-workflow` lists, with each such path, in place of the rest of this
-section.
 
 When every step ended done or replayed, or failed as the fix of a `non-blocking` finding
 that step 2 of "A change to the build plan" left, do "The submission", then "The end" of

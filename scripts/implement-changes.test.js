@@ -226,7 +226,13 @@ test('the session starts only the developer, the debugger, the planner, the plan
     'Write no `points.json`, run no verdict command, and do no later step: `review-changes` ' +
       'runs next, and the next round builds the step.',
     'Its verdict is `changes-requested`: the starts of the step ran out, and the next round ' +
-      'builds it again.'];
+      'builds it again.',
+    // A step that needs a change of the plan: the review records the go-back, never this
+    // session.
+    'The build ledger keeps the line of the report for the session of `review-changes`, ' +
+      'which records the verdict.',
+    'Start no `questions-writer`, write no `points.json` and run no `<qory> run verdict`: a ' +
+      'session of this workflow records no request for changes.'];
   for (const one of sentences) contains(WORKFLOW, one);
   assert.equal(line.match(/verdict/gi).length, sentences.length, 'a new sentence on a verdict');
   contains(section(WORKFLOW, 'The end'), 'then "The end" of `running-a-workflow`');
@@ -1741,8 +1747,9 @@ test('a plan change that adds a screen file with no live Demo: ends with the scr
   assert.doesNotMatch(five, /could not change|plan that does not change|step 8/);
   // Step 3 of "Outside the Files" asks the question and skips "The submission".
   inOrder(section(WORKFLOW, 'A screen file with no demo'), '- **Outside the Files:**',
-    '3. Ask as "A screen change with no demo" lists, with these paths and each path kept for ' +
-      '"The end". Do no later step, and skip "The submission".');
+    '3. Ask as "A screen change with no demo" of `running-a-software-workflow` lists, with ' +
+      'these paths: the restored change is in no commit, so no later session can read it. Do ' +
+      'no later step, and skip "The submission".');
   const offer = oneLine(section(skill('running-a-software-workflow'),
     'A screen change with no demo'));
   assert.ok(offer.includes('after a change to the build plan in implement-changes "**Why:** ' +
@@ -1890,8 +1897,9 @@ test('a screen file outside the Files: the paths are restored, and the step ends
     '`needs a demo criterion for a screen change: `, or the path of the writer\'s "Blocked:" ' +
     'line.');
   contains(screen, 'Run `step end <id> failed --report <file>`');
-  contains(screen, 'Ask as "A screen change with no demo" lists, with these paths and each ' +
-    'path kept for "The end". Do no later step, and skip "The submission".');
+  contains(screen, 'Ask as "A screen change with no demo" of `running-a-software-workflow` ' +
+    'lists, with these paths: the restored change is in no commit, so no later session can ' +
+    'read it. Do no later step, and skip "The submission".');
   const w = work();
   const call = session(w);
   const screens = screensOf(w, call);
@@ -1974,13 +1982,12 @@ test('a screen file inside the Files: the step goes on, and the end is the quest
   const screen = section(WORKFLOW, 'A screen file with no demo');
   contains(screen, '**Inside the Files:** a path below a Files cell that ends in `/`, of the ' +
     'deliverable of the step, or of any deliverable for a fix: the Files by which `scope ' +
-    '<id>` judges the step, which `screens <id>` reads too. Keep the path for "The end", and ' +
-    'go on with the step: it can end done, and the later steps run.');
-  contains(section(WORKFLOW, 'The end'), 'When a step kept a screen file inside the Files, as ' +
-    '"A screen file with no demo" or "The screen files of the change" lists, do "The ' +
-    'submission". When no case of it ends the run, ' +
-    'ask as "A screen change with no demo" of `running-a-software-workflow` lists, with each ' +
-    'such path, in place of the rest of this section.');
+    '<id>` judges the step, which `screens <id>` reads too. Go on with the step: it can end ' +
+    'done, and the later steps run. `review-changes` runs `screens` on the whole change, and ' +
+    'sends the work back to the plan for the file, as "Back to the plan" of ' +
+    '`running-a-software-workflow` lists.');
+  // The session asks no member for such a file, and keeps no path for its end.
+  assert.doesNotMatch(oneLine(section(WORKFLOW, 'The end')), /screen/);
   const w = work();
   const call = session(w);
   const screens = screensOf(w, call);
@@ -2175,25 +2182,9 @@ test('a step that undoes a screen change, as a member asked, ends in one round',
 });
 
 test('the end checks the whole change with screens and keeps each screen file, with no start', () => {
-  const whole = section(WORKFLOW, 'The screen files of the change');
-  // The check of the whole change runs before the submission, with no step id, from the
-  // commit where the work branch starts, as the review reads the change.
-  inOrder(section(WORKFLOW, 'The end'), 'First do "The screen files of the change".',
-    'do "The submission"');
-  contains(whole, 'as step 2.4 of "A step" writes them, with `qory.branch_base.commit` of the ' +
-    'input file as `<base>`: the commit where the work branch starts. When the input file has ' +
-    'no such commit, skip this section.');
-  contains(whole, 'Run `<skill folder>/checks.cjs screens --inputs <inputs> --files ' +
-    '<folder>/.notes/change-files.txt --list <folder>/.notes/screen-files.txt`, with no step ' +
-    'id: it judges each path by the Files of every deliverable, as for the review.');
-  contains(whole, 'With 1, read `<folder>/.notes/screen-files.txt`: it has each line that ' +
-    'starts with `needs a demo criterion for a screen change: `, also after the 20 that the ' +
-    'script prints. Keep the path of each such line for "The end", as a path that a step kept ' +
-    'inside the Files.');
-  // A report with one "Blocked:" line per path fails its check, so no agent starts here.
-  contains(whole, 'Start no agent for these lines: only a member adds a demo criterion or ' +
-    'decides that the change is undone.');
-  assert.doesNotMatch(oneLine(whole), /start the developer/);
+  // The session of review-changes runs screens on the whole change, with no step id, and
+  // sends the work back to the plan for each screen file: this workflow has no such check.
+  assert.doesNotMatch(WORKFLOW, /## The screen files of the change|change-files\.txt/);
   assert.doesNotMatch(oneLine(agent('software-developer')), /lines of `screens`/);
   const w = work();
   const cut = git(w.repo, w.env, 'rev-parse', 'HEAD');
@@ -2279,8 +2270,9 @@ test('a writer\'s line on a screen file, a criterion or an answer ends the step 
     'criterion` or `Blocked: needs a change to the answer of` as "A criterion that a writer ' +
     'cannot meet, or an answer it cannot follow" lists.');
   contains(section(WORKFLOW, 'A screen file with no demo'), '**The writer\'s line** `Blocked: ' +
-    'needs a demo criterion for a screen change: <path>`: the writer changed no file. Do steps ' +
-    '2 and 3 of "Outside the Files".');
+    'needs a demo criterion for a screen change: <path>`: the writer changed no file. End as ' +
+    '"A criterion that a writer cannot meet, or an answer it cannot follow" lists for its two ' +
+    'lines.');
   const criterion = section(WORKFLOW,
     'A criterion that a writer cannot meet, or an answer it cannot follow');
   contains(criterion, 'and `Blocked: needs a change to the answer of <question id>: <what ' +
@@ -2289,16 +2281,17 @@ test('a writer\'s line on a screen file, a criterion or an answer ends the step 
   contains(criterion, 'When the newest report of a developer or the debugger lists a change ' +
     'under "Changed:", do "A change an agent made" of `running-a-software-workflow` before ' +
     '`step end <id> done`.');
-  contains(criterion, 'then end as "A blocked criterion" of `running-a-software-workflow` ' +
-    'lists, or, for an answer, as "A blocked answer" lists there. Do no later step, and skip ' +
-    '"The submission".');
+  contains(criterion, 'The plan must change, so the work goes back to it, as "Back to the ' +
+    'plan" of `running-a-software-workflow` lists:');
+  inOrder(criterion, '1. Run `step end <id> failed --report <file>`, with that report and one ' +
+    '`--attempt` per start of an attempt of the step.',
+  '2. Do no later step, and skip "The submission". Each step that ended done has its commit, ' +
+    'which qory pushes after the session.',
+  '3. Start no `questions-writer`, write no `points.json` and run no `<qory> run verdict`',
+  'End with "The build stopped at <id>, because the plan must change first."');
   contains(section(WORKFLOW, 'The submission'), 'in "A change to the build plan". A screen ' +
     'file outside the Files or on a writer\'s line, a criterion that a writer cannot meet or ' +
     'an answer it cannot follow,');
-  contains(criterion, 'When a step kept a screen file inside the Files, as "A screen file ' +
-    'with no demo" lists, the start of `questions-writer` also has the item of step 1 of "A ' +
-    'screen change with no demo" of `running-a-software-workflow`, with each such path, and ' +
-    'its point of step 2 comes after the points of the criteria or the answer.');
   for (const name of ['software-developer', 'software-debugger']) {
     const text = agent(name);
     // The condition is for a step of implement-changes only: the fast track, whose step is

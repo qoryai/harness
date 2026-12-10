@@ -114,7 +114,8 @@ test('the skill prints the round once with the earlier findings, and qory sends 
     'verdict: `changes-requested` while a blocking finding of the stage is open, else ' +
     '`passed`.');
   // Only an earlier exit records a verdict, and never passed: the command of "Changes
-  // requested", and the verdict that built records in step 3.
+  // requested", and the verdicts that go-back and built record: each other phrase states
+  // that `qory run verdict` failed in one of them.
   assert.doesNotMatch(WORKFLOW, /changes-requested --points|run verdict passed|## The end/);
   assert.equal(WORKFLOW.match(/run verdict/g).length, 2);
   says(round, 'A reviewer that wrote no valid report is one blocking finding');
@@ -149,37 +150,36 @@ test('the session runs screens and passes the line of the files that the script 
     // The line lists at most 20 paths, and the file of --list has each of them.
     'When that line ends with ", and <n> more.", pass the path ' +
     '`<folder>/.notes/screen-files.txt` after it: that file lists every such path.',
-    'Pass no line `needs a demo criterion for a screen change: `: `implement-changes` checks ' +
-    'the whole change with `screens` before the review, and the run asks a member about each ' +
-    'such file, so it is no finding.',
-    // With no base, implement-changes skips its check, so the reviewer gets the lines.
-    'The one exception is an input file with no `qory.branch_base`, for which ' +
-    '`implement-changes` skips that check: then pass each such line too, and, with the line ' +
-    'that ends with "with no demo criterion.", that line and the path of the file.',
+    // A screen file that the script finds sends the work back to the plan: no reviewer starts.
+    'With 1 and a line `needs a demo criterion for a screen change: `, a screen file of the ' +
+    'change has no demo criterion, so the plan must change: run `<skill folder>/checks.cjs ' +
+    'go-back --inputs <inputs> --screens <folder>/.notes/screen-files.txt`.',
+    'With 1, it recorded `changes-requested` with one `go_back` point, or printed that `qory ' +
+    'run verdict` failed: start no reviewer, run no verdict, and end with the first line that ' +
+    'it printed, the point.',
+    'With 0, 2 or 3, end as "Failures" lists for the checks script. So pass no such line to a ' +
+    'reviewer: it is no finding.',
     '`acceptance-reviewer` gets nothing else besides the path of the input file.',
     // screens exits 0 to 3, or 1 with no line when Node cannot load the checks script.
-    'With 2 or 3, end as "Failures" lists for the checks script. With 1 and none of these ' +
-    'lines, end as "Points" lists, with "The run stopped at the check of the screen changes, ' +
-    'because its format checks could not load."',
+    'With 2 or 3 of `screens`, end as "Failures" lists for the checks script. With 1 and none ' +
+    'of these lines, end as "Points" lists, with "The run stopped at the check of the screen ' +
+    'changes, because its format checks could not load."',
     '3. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`');
-  assert.equal(WORKFLOW.match(/checks\.cjs screens/g).length, 1);
+  assert.equal(WORKFLOW.match(/checks\.cjs screens --/g).length, 1);
   const checking = skill('checking-acceptance');
   const steps = section(checking, 'Review of the acceptance');
   inOrder(steps, '7. Screen changes with no demo criterion. A screen file that `checks.cjs ' +
-    'screens` finds is no finding: `implement-changes` runs that script on the whole change ' +
-    'before the review.',
+    'screens` finds is no finding: the session of `review-changes` runs that script on the ' +
+    'whole change, and sends the work back to the plan for such a file before it starts you.',
     'the session of `review-changes` copies its line that starts with `Check the review for ' +
     'screen changes: ` into your prompt, after the path of the input file.',
     'With no line `Check the review for screen changes: `, judge no file from the diff for a ' +
     'new finding of this step.',
-    'When the input file has no `qory.branch_base`, `implement-changes` did not run the ' +
-    'script on the whole change, so the session also copies each line `needs a demo criterion ' +
-    'for a screen change: <path>` of the script into your prompt. The script found that file: ' +
-    'write its finding, and do not judge it from the diff.',
     '8. A change that meets every criterion and builds every deliverable, with no finding of ' +
     'step 7, gets an empty `findings` list.');
-  says(section(checking, 'Check list'), 'Each line `needs a demo criterion for a screen ' +
-    'change: ` of your prompt, or of the file whose path follows them, has a `blocking` finding.');
+  // The reviewer gets no line of a screen file that the script found, so nothing of the
+  // skill tells it to write a finding for one.
+  assert.doesNotMatch(checking, /needs a demo criterion for a screen change: ` of your prompt/);
   const sorted = section(checking, 'Blocking in this area');
   const [blocking, rest] = oneLine(sorted).split('- `non-blocking`: ');
   says(blocking, '- `blocking`: a screen file of step 7, one finding per file, with its path ' +
@@ -187,9 +187,8 @@ test('the session runs screens and passes the line of the files that the script 
   assert.doesNotMatch(rest, /step 7/);
   // An earlier finding of the script follows the lines of the prompt; a judged one is judged
   // again in a review session, and a session of qory.review gets no line, so it stays open.
-  says(steps, 'Repeat one whose proof is a `failing check` when your prompt or the file has ' +
-    'the line of the script for its `file`, and close it as `dismissed` otherwise: the run ' +
-    'asks a member about that file.');
+  says(steps, 'Close one whose proof is a `failing check` as `dismissed`: the script found ' +
+    'its `file`, and the run sends the work back to the plan for such a file.');
   says(steps, 'Judge the `file` of each other earlier finding of this step from the diff ' +
     'again, and repeat it or close it as `fixed`.');
   says(steps, 'In a session that qory starts for this review alone, you get no line, so ' +
@@ -202,12 +201,9 @@ test('the session runs screens and passes the line of the files that the script 
   const judging = skill('judging-findings');
   says(judging, 'the session passes none, except the lines that step 7 of ' +
     '`checking-acceptance` lists for the review of the acceptance, and the path');
-  says(judging, 'The one exception is the `failing check` of step 7 of ' +
-    '`checking-acceptance`, which cites a line of the script that the session passes.');
-  says(blocking, 'For a line `needs a demo criterion for a screen change: `, the script found ' +
-    'the file, so the proof is a `failing check`: "failing check: `checks.cjs screens` printed ' +
-    '"needs a demo criterion for a screen change: <path>" for the paths of the change." Its ' +
-    'source is the line of your prompt or of the file, not `output_tail`.');
+  assert.doesNotMatch(judging, /The one exception is the `failing check` of step 7/);
+  says(blocking, 'You judge the file after the line `Check the review for screen changes: `, ' +
+    'so the proof is a `failing input`');
   says(blocking, 'The `point` is "The change alters a screen that the acceptance criteria plan ' +
     'no demo for: <path>."');
   says(blocking, 'The `fix` is "Either a member adds a demo of the screen in <path> to the ' +
@@ -1190,7 +1186,15 @@ const STOP = 'Blocked: needs a change to the build plan: add src/jobs/header.cjs
 test('the session runs built before the ledger check, and starts no reviewer on exit 1', () => {
   const order = section(WORKFLOW, 'The order of the run');
   inOrder(order, '3. When `work-item show` printed a `run.id`, run ' +
-    '`<skill folder>/checks.cjs built --inputs <inputs>` from the working folder.',
+    '`<skill folder>/checks.cjs go-back --inputs <inputs>` from the working folder, then ' +
+    '`<skill folder>/checks.cjs built --inputs <inputs>`.',
+  // go-back comes first: a step that stopped on a criterion is also a session that built
+  // nothing, or an open step, and each of those would end as a point run_again.
+  'When `go-back` exits with 1, a step of that session stopped on a criterion that it cannot ' +
+    'meet, an answer that it cannot follow or a screen file with no demo criterion: the plan ' +
+    'must change.',
+  'Run no `built`, start no reviewer, run no verdict, and end with the lines that `go-back` ' +
+    'printed before its last line, the points.',
   'With 1, that session built nothing: `built` recorded `changes-requested` with one point, or ' +
     'printed that `qory run verdict` failed. Start no reviewer, run no verdict, and end with ' +
     'the first line that `built` printed, the point.',

@@ -36,9 +36,10 @@ checkout is the target also of a run whose input file has no `target`.
    `running-a-software-workflow`. Then run `<skill folder>/checks.cjs resume` once, as "The
    build ledger" of that skill lists. Then do "The revert of a Fast track attempt". Then run
    `<skill folder>/checks.cjs changes` once, as "Change mode" of that skill lists. With the
-   line "No criterion changed since" and no line "Feedback changes:", do "No criterion
-   changed" and go no further in this list. With a line "Feedback changes:", also do "A
-   person's comment on a criterion" in steps 2 to 4.
+   line "No criterion changed since", no line "Feedback changes:" and no line "Went back:"
+   of `fixes`, do "No criterion changed" and go no further in this list. With a line
+   "Feedback changes:", also do "A person's comment on a criterion" in steps 2 to 4. With a
+   line "Went back:", also do "After a go-back" in steps 2 to 4.
 2. Run `step begin` for the step `plan` of the workflow `plan-the-build`, as "The build
    ledger" lists. Its files are the `acceptance-criteria.json` of the target version,
    `<folder>/acceptance-criteria/main/v<T>/acceptance-criteria.json`, and, when the work
@@ -327,10 +328,34 @@ criterion changed": the JSON line has one point for each criterion of version `<
 `after`, so the writer writes the scenario again from the criteria as they are. Then end
 again.
 
+## After a go-back
+
+A line "Went back: <path>" of `fixes` in step 1 means that Build started again at this
+workflow: a later workflow of the stage ended with a request to go back, because the plan or
+a criterion must change, as "Back to the plan" of `running-a-software-workflow` lists.
+`<path>` is the file of that verdict, and each line "Fix first:" above the line "Went back:"
+is one of its points. `triage-review` ran first and sorted any new feedback; it changes no
+point.
+
+- In step 2, give `step begin` one more file: `<path>`. A done `plan` then replays only for
+  the same go-back, so a later round of this run, and a later run before the gate of Build,
+  plan it once.
+- In step 3, give the code explorer those lines "Fix first:" too, and ask for the criteria,
+  the answers and the files that they name. After "No criterion changed since", ask for
+  those only.
+- In step 4, give the planner those lines, as step 1 lists, and tell it that each states
+  what the plan must change: a criterion that the build cannot meet as approved blocks the
+  plan, an answer that the build cannot follow is one that the plan cannot follow as given,
+  and a screen file with no demo criterion is a file of a deliverable. Its stop conditions
+  list what it does for each. After "No criterion changed since", tell it to change only
+  the deliverables that those points concern.
+- When the planner changed no criterion and no plan and reports no "Blocked:" line, go on to
+  step 5: the plan stands.
+
 ## No criterion changed
 
 When `changes` prints "No criterion changed since acceptance-lock version <N>." and no line
-"Feedback changes:", run no `step begin`, start no agent, and push nothing. The build plan
+"Feedback changes:", and `fixes` printed no line "Went back:", run no `step begin`, start no agent, and push nothing. The build plan
 stays as it is, also when it is newer than the lock. When the run is alone, run `<qory> run
 verdict passed`, and end with "No criterion changed since acceptance-lock version <N>, so
 the run changed no plan and wrote no checks." Under a higher workflow, return that line as

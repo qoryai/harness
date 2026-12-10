@@ -62,7 +62,11 @@ checkout is the target also of a run whose input file has no `target`.
      step 9.
    - With none of those three lines, in any other case, nothing is open. Start no agent,
      push nothing, run `<qory> run verdict passed`, and end with "The run found no new
-     feedback, so it changed nothing."
+     feedback, so it changed nothing." This is also the end after a go-back with no new
+     feedback, as "Back to the plan" of `running-a-software-workflow` lists: the points of
+     the verdict that sent Build back are no feedback, so this run sorts none of them and
+     writes none again. They stay in the `inputs` of the work item, where `plan-the-build`
+     of this run reads them with `fixes`.
    - With 2 or 3, end as "Failures" of `running-a-workflow` lists for the checks script.
 3. Start ${qory:agents/feedback-triager} with the input file's path, the artifact folder,
    the line "Working folder: read", the run's number, each line that step 2 printed,

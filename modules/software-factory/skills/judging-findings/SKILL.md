@@ -70,9 +70,7 @@ The values:
 - A suite that failed, did not run or did not start is one `blocking` finding that the run
   writes. Write none for it.
 - A `failing check` proof of yours cites the lines of `output_tail` of `suite_result` that
-  show a check fail: the name of the check and what its output shows. The one exception
-  is the `failing check` of step 7 of `checking-acceptance`, which cites a line of the
-  script that the session passes.
+  show a check fail: the name of the check and what its output shows.
 - A green suite proves nothing about a problem that no check covers. Prove such a problem
   with a `failing input`.
 

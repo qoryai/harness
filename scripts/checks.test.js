@@ -10227,6 +10227,57 @@ test('blocked-criterion: the end check stops a session with the line and no poin
     'in no harness home.');
 });
 
+// "Back to the plan" of running-a-software-workflow: the line of a check writer in
+// write-acceptance-checks, and of a developer or the debugger in implement-changes, sends the
+// stage back to its plan. Only the session of write-acceptance-checks records that point.
+test('blocked-criterion: the end check asks for a go_back point only in the session that ' +
+  'records it, and for no point where the review records it', () => {
+  const homeOf = (name) => {
+    const home = harnessHome();
+    fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run-1',
+      workflow: { name, judges: name !== 'implement-changes' } } }));
+    return home;
+  };
+  const ended = (agent, workflow) => {
+    const root = blockedRun({ report: null, points: null });
+    started(root, {});
+    passes(reportIn(root, agent, `${agent}-1.md`, BLOCKED));
+    return endFrom(root, homeOf(workflow));
+  };
+  const ANSWER_LINE = 'Add an answer point for ac-3.';
+  const BACK_LINE = 'Add a go_back point for ac-3.';
+  // A session of implement-changes records no verdict, and the session of review-changes
+  // records the point with go-back: neither needs a points.json for the line.
+  for (const workflow of ['implement-changes', 'review-changes']) {
+    for (const agent of ['software-developer', 'software-debugger']) {
+      const result = ended(agent, workflow);
+      assert.ok(!result.lines.includes(ANSWER_LINE) && !result.lines.includes(BACK_LINE),
+        `${workflow} ${agent}\n${result.out}`);
+    }
+    // The planner changes the plan there, and its line keeps its question, as does the line
+    // of an agent that does not run in the workflow.
+    for (const agent of ['build-planner', 'acceptance-check-writer']) {
+      assert.ok(ended(agent, workflow).lines.includes(ANSWER_LINE), `${workflow} ${agent}`);
+    }
+  }
+  // The session of write-acceptance-checks records the go_back point of its check writer.
+  const writer = ended('acceptance-check-writer', 'write-acceptance-checks');
+  assert.equal(writer.status, 1, writer.out);
+  assert.ok(writer.lines.includes(BACK_LINE), writer.out);
+  assert.ok(writer.lines.includes('  acceptance-check-writer-1.md has a Blocked: line for ' +
+    'it, and the session has no points.json.'), writer.out);
+  assert.ok(!writer.lines.includes(ANSWER_LINE), writer.out);
+  for (const agent of ['build-planner', 'software-developer']) {
+    assert.ok(ended(agent, 'write-acceptance-checks').lines.includes(ANSWER_LINE), agent);
+  }
+  // Any other workflow, and one with no name, keeps the question for every role.
+  for (const workflow of ['plan-the-build', 'make-a-small-change', undefined]) {
+    for (const agent of ['acceptance-check-writer', 'software-developer']) {
+      assert.ok(ended(agent, workflow).lines.includes(ANSWER_LINE), `${workflow} ${agent}`);
+    }
+  }
+});
+
 // ---- A member's answer that an agent of Build cannot follow (blocked answer) --------------
 
 // BLOCKED_ANSWER is the line of a report of a Build agent that cannot follow the answer to q1
@@ -13705,6 +13756,27 @@ test('end: points.json beside a stored verdict passed ends nothing and keeps no 
   const points = JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8'));
   assert.ok(points.length > 0);
   assert.ok(points.every((point) => point.text !== AGAIN_POINT.text));
+});
+
+// A request to go back is a recorded verdict as any other: the session ended through "Points".
+test('end: points.json beside a verdict changes-requested with a go_back point has ended', () => {
+  const root = fixture();
+  // The run drafts no proposal, as a run of Build: a verdict that is not escalate is compared
+  // with the track of a proposal draft.
+  for (const file of ['proposal.md', 'sources.json', 'delayed-order-reply.svg']) {
+    fs.rmSync(path.join(root, file));
+  }
+  started(root, {});
+  older(root);
+  const point = { text: 'AC-3, "The reply states the hours", cannot be met as approved: the ' +
+    'reply has no such field.', action: 'go_back' };
+  write(root, 'points.json', [point]);
+  const went = trackQory({ verdict: 'changes-requested', points: [point] });
+  const result = end(root, went.env);
+  assert.equal(result.status, 0, result.out);
+  assert.deepEqual(result.lines, ['Checked nothing: the run has points.json and stored ' +
+    'version 2 of verdict, so it has ended.']);
+  assert.deepEqual(verdicts(went.args), []);
 });
 
 test('end: points.json beside a verdict passed: the track is still compared', () => {

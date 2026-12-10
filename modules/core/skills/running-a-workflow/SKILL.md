@@ -274,12 +274,16 @@ Each point has these members, and no other:
   only its words: an id alone means nothing to the member. The path of a file that the
   member must change in the target, such as `config/hours.yaml`, may stay.
 - `action`: `answer` when the member answers a question, and `run_again` when another
-  round can fix what is wrong.
+  round can fix what is wrong. `go_back` only where the workflow you follow lists it: the
+  stage must start again at its first workflow, because an earlier workflow of the stage
+  must change its output. It comes only with `changes-requested`, so never beside an
+  `answer` point. A member reads its text when the stage went back as often as its process
+  allows.
 - `question`: only with `answer`, the id of an open question in `questions.json` at the top
   of the artifact folder, the draft that the run pushes before the verdict: the question
   that the point asks the member to answer.
-- `fix`: only with `run_again`, and only where this skill or the workflow you follow lists
-  one: the step for the member, by the rules of `text`, as one sentence that states the
+- `fix`: only with `run_again` or `go_back`, and only where this skill or the workflow you
+  follow lists one: the step for the member, by the rules of `text`, as one sentence that states the
   step.
 
 With more than 20 points, keep 19: the `answer` points first, each with its `question`,
@@ -313,6 +317,9 @@ other verdict, as "The end" lists:
   and that round fixes the points first, as "Points to fix first" lists. At the loop's limit
   of rounds, Qory Apiary escalates to a member, with the stage's open findings, or with the
   run's points when it has none.
+- `changes-requested` also when the workflow you follow lists the end with a `go_back`
+  point: Qory Apiary then starts the stage again at its first workflow, in a new run, where
+  the process gives the workflow a `return`, and runs the next round where it gives none.
 - `escalate` in every other case, such as an `answer` point: a member decides.
 
 Run `<qory> run verdict <verdict> --points <folder>/points.json`, as one of these two
@@ -361,6 +368,17 @@ lists its version with the id of the current stage, `stage.id`. Then the script 
 line that starts with "Fix first:" for each `run_again` point, then one line on what it
 checked, and exits with 0. Otherwise it prints no line that starts with "Fix first:" and
 exits with 0, 2 or 3.
+
+After a run returned the work item to the start of its stage, the input `verdict` of
+`work-item show` whose `from` is `return` is the verdict of that run. `fixes` reads it too,
+also when a later session of the stage recorded `passed`: when its version has the id of the
+current stage and it is `changes-requested`, the script prints one line that starts with "Fix
+first:" for each of its `go_back` points, then for each of its `run_again` points, ahead of
+the lines of the newest verdict, and after them the line "Went back: <path>" with the path of
+the file of that verdict. Your workflow lists what it does with that line. When `fixes` cannot
+read that verdict, it exits with 3 and prints "The verdict that returned the work item": run
+`<qory> artifact pull` and `fixes` once more, and when it prints that again, end as "Failures"
+lists for the checks script. No round goes on without the points of a return.
 
 With no line that starts with "Fix first:", or when `fixes` cannot run or is refused, the
 round goes on as your workflow's skill lists, with no point to fix first, and "Failures"

@@ -2135,11 +2135,24 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
   const first = flat(section(text, 'The order of the run'));
   const head = first.slice(0, first.indexOf(' 2. Run `step begin`'));
   assert.ok(head.includes('`<skill folder>/checks.cjs changes` once'), head);
-  assert.ok(head.includes('With the line "No criterion changed since" and no line "Feedback ' +
-    'changes:", do "No criterion changed" and go no further in this list.'), head);
+  assert.ok(head.includes('With the line "No criterion changed since", no line "Feedback ' +
+    'changes:" and no line "Went back:" of `fixes`, do "No criterion changed" and go no ' +
+    'further in this list.'), head);
   const none = flat(section(text, 'No criterion changed'));
   assert.ok(none.includes('When `changes` prints "No criterion changed since ' +
-    'acceptance-lock version <N>." and no line "Feedback changes:", run no `step begin`'), none);
+    'acceptance-lock version <N>." and no line "Feedback changes:", and `fixes` printed no ' +
+    'line "Went back:", run no `step begin`'), none);
+  // After a go-back the planner starts also with no changed criterion, and the file of the
+  // verdict makes the step plan a new pass once.
+  assert.ok(head.includes('With a line "Went back:", also do "After a go-back" in steps 2 to ' +
+    '4.'), head);
+  const back = flat(section(text, 'After a go-back'));
+  assert.ok(back.includes('In step 2, give `step begin` one more file: `<path>`. A done ' +
+    '`plan` then replays only for the same go-back'), back);
+  assert.ok(back.includes('`triage-review` ran first and sorted any new feedback; it changes ' +
+    'no point.'), back);
+  assert.ok(back.includes('In step 4, give the planner those lines, as step 1 lists, and ' +
+    'tell it that each states what the plan must change'), back);
   assert.ok(none.includes('run no `step begin`, start no agent, and push nothing. The build ' +
     'plan stays as it is, also when it is newer than the lock.'), none);
   assert.ok(none.includes('When the run is alone, run `<qory> run verdict passed`, and end ' +

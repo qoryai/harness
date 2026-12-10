@@ -103,12 +103,14 @@ process:
             rounds: 3
             body:
               - workflow: write-acceptance-checks
+                return: {stage: st_6ns22c4pav, limit: 2}
           unless: {track: fast-track}
         - loop:
             rounds: 3
             body:
               - workflow: implement-changes
               - workflow: review-changes
+                return: {stage: st_6ns22c4pav, limit: 2}
           unless: {track: fast-track}
         - loop:
             rounds: 2
