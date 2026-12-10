@@ -2226,6 +2226,27 @@ test('the undo of the change of a demo scenario is a criterion change on that sc
     assert.ok(point(other).lines.includes('Add a criterion-change point on scenario-1 for ' +
       'an_1.'), JSON.stringify(other));
   }
+  // The session then writes the scenario in the group of the answer: feedback points prints
+  // the group, and feedback amended takes a draft that changes scenario-1, and no other.
+  const sorted = undoPoint('fix');
+  Object.assign(sorted.points[2], change, { change: 'Write the scenario again from its ' +
+    'criteria as they are.' });
+  const root = scenarioStore({ ...types, feedback: [{ data: sorted }] });
+  const groups = points(root).lines.filter((line) => line.startsWith('{'))
+    .map((line) => JSON.parse(line));
+  const group = groups.find((one) => one.decision === 'an_1');
+  assert.deepEqual([group.output, group.points.map((point) => [point.id, point.item])],
+    ['demo-scenarios', [['p3', 'scenario-1']]], JSON.stringify(groups));
+  const answerGroup = (draft, ...more) => {
+    write(path.join(root, 'demo-scenarios.md'), draft);
+    return run(root, [], ['feedback', 'amended', 'demo-scenarios', '--decision', 'an_1', ...more]);
+  };
+  passes(answerGroup(edit(SCENARIOS, ['The hours apply every day, on weekends and public ' +
+    'holidays too.', 'The hours apply every day.'])));
+  fails(answerGroup(SCENARIOS), 'Change scenario-1 in demo-scenarios.md, or add --same p3.');
+  passes(answerGroup(SCENARIOS, '--same', 'p3'));
+  assert.equal(answerGroup(edit(SCENARIOS, ['The reply states that support is closed on 25 ' +
+    'December.', 'The reply states the closed day.'])).status, 1);
   // On the Fast track, which changes no demo scenarios, it is the fix.
   const fast = trackHome('fast-track');
   const data = undoPoint('fix');
