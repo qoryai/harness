@@ -104,7 +104,7 @@ nothing. In a stage with `shared_run: true`, each session counts from its start.
 
 With no such feedback, Qory Apiary passes over the loop and counts no round.
 `triage-review` records `passed` and the sequence goes on
-(`skills/workflow-triage-review/SKILL.md:62`, `:113`), or it ends with `escalate` and its
+(`skills/workflow-triage-review/SKILL.md:64`, `:116`), or it ends with `escalate` and its
 points for a member, as "Failures" of `running-a-workflow` lists
 (`skills/workflow-triage-review/SKILL.md:12`).
 The session records no `changes-requested`, also when the starts of an agent run out: that
@@ -221,7 +221,7 @@ the work item has `demo-scenarios`, then `verify-a-ticket`, then `review-verific
 (`process.yaml:168-176`).
 
 `capture-demos` and `review-verification` each have the return key
-`{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:170`, `:174`). When either
+`{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:170`, `:175`). When either
 entry ends `changes-requested`, Qory Apiary returns the work item to Build, at its first
 entry. `capture-demos` ends so after a setup fault
 (`skills/workflow-capture-demos/SKILL.md:201`). Qory Apiary counts the returns of each
