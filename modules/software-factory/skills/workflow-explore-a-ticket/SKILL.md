@@ -354,8 +354,8 @@ left is marked `person`:
 - "The run could not settle its review findings, so it pushed no proposal."
 
 Qory Apiary then runs this workflow again, as the next round of its loop, and after the last
-round it escalates to a member. In that round, run `fixes` before the first agent starts, as
-"Points to fix first" of `running-a-workflow` lists. Every other end of this list records
+round it escalates to a member. In each round, run `fixes` before the first agent starts, as
+"Points to fix first" of `running-a-workflow` lists. Every other end of this section records
 `escalate`, and so does each of the three with an `answer` point or a finding marked
 `person`: a member decides.
 
