@@ -7418,13 +7418,14 @@ test('a version that a record links is the approved one, and later records count
   // The record of version 2 is older than it, so it opens no further change.
   storeRecord(root, RECORD('2026-10-18T12:00:00Z'));
   fails(pushCriteria(root, again(), BY_PLAN), UNTICKED('ac-4'));
-  // So is a record with the time of version 2, to the second: it is the record that the
-  // version links, and it opens no second change.
-  storeRecord(root, RECORD('2026-10-18T12:30:00Z'));
+  storeRecord(root, RECORD('2026-10-18T12:29:59Z'));
   fails(pushCriteria(root, again(), BY_PLAN), UNTICKED('ac-4'));
-  // A record after version 2 opens the criterion again.
-  storeRecord(root, RECORD('2026-10-18T14:00:00Z'));
-  accepted(pushCriteria(root, again(), BY_PLAN));
+  // A record after version 2 opens the criterion again, also one with the time of version 2,
+  // to the second: a run takes the time of a record as the largest `at` of index.json.
+  for (const at of ['2026-10-18T14:00:00Z', '2026-10-18T12:30:00Z']) {
+    storeRecord(root, RECORD(at));
+    accepted(pushCriteria(root, again(), BY_PLAN));
+  }
   // A linked version with a time that does not parse counts no record.
   indexed(root, (index) => {
     index.artifacts.find((one) => one.type === 'acceptance-criteria').versions[0].at = 'soon';

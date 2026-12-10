@@ -994,14 +994,18 @@ test('the planner rewords a criterion: the record first, then the criteria, and 
   const named = call('step', 'end', 'plan', 'done');
   assert.equal(named.status, 0, named.out);
   assert.match(named.lines[0], /^Start plan-reviewer on build-plan\.md, then run step end/);
-  // The record opens no second change: it is not later than version 2.
+  // The record opens no second change: it is earlier than version 2.
   fs.writeFileSync(draft, read(draft).replace('per order line.', 'per line of an order.'));
   const second = push('acceptance-criteria', draft);
   assert.notEqual(second.status, 0, second.err);
   assert.match(second.err, /^Leave ac-2 as version 2 has it, or ask a question about each: /);
-  // The questions take a further record after the criteria changed.
-  record(first, { ...rewordRecord(call, new Date(Date.now() + 5000).toISOString()),
-    id: 'q2' });
+  // The questions take a further record after the criteria changed. Its time is the largest
+  // `at` of index.json, as the run takes it: the time of version 2.
+  const largest = JSON.parse(read(w.artifacts, 'index.json')).artifacts
+    .flatMap((one) => one.versions.map((each) => each.at)).sort().at(-1);
+  assert.equal(largest, JSON.parse(read(w.artifacts, 'index.json')).artifacts[0].versions
+    .find((one) => one.number === 2).at);
+  record(first, { ...rewordRecord(call, largest), id: 'q2' });
   const third = push('acceptance-criteria', draft);
   assert.equal(third.status, 0, third.err);
   assert.equal(approved(), 'av_acceptance-criteria3');
@@ -1094,8 +1098,25 @@ test('in change mode, changes run again after a reword names the reworded criter
   pulled(w);
   withPlan(w);
   withLock(w);
+  // The plan follows the new words in a row with a new id. A record of change mode that
+  // `changes` wrote before the reword is out of date, and the check says so; after the
+  // second `changes`, the check passes.
+  changed(w, { mode: 'changes', lock: 1, criteria: 1, target: 1, changed: ['ac-1'], added: [],
+    removed: [], unchanged: ['ac-2', 'ac-3', 'ac-4'], tests: ['ac-1'], leaves: [], paths: [] });
+  const plan = path.join(w.artifacts, 'build-plan.md');
+  fs.writeFileSync(plan, NEW_WORDS(planOf(3)).replace('| d-2 |', '| d-4 |'));
+  const stale = call('check', 'build-plan', plan);
+  assert.equal(stale.status, 1, stale.out);
+  assert.equal(stale.lines[0], 'Run checks.cjs changes again: its record is out of date.');
   const out = changesOf(w);
   assert.match(out, /^Changed: ac-2\b/m, out);
+  const fresh = call('check', 'build-plan', plan);
+  assert.equal(fresh.status, 0, fresh.out);
+  // A changed row that lists no changed criterion is still a finding.
+  fs.writeFileSync(plan, NEW_WORDS(planOf(3)).replace('| d-2 |', '| d-4 |')
+    .replace('Add the export service.', 'Add the CSV service.'));
+  assert.match(call('check', 'build-plan', plan).out,
+    /Restore d-1 of build-plan.md as the newest version has it\.\n/);
   const written = JSON.parse(read(w.repo, '.qory', 'build', 'changes.json'));
   assert.equal(written.mode, 'changes');
   assert.equal(written.target, 2);

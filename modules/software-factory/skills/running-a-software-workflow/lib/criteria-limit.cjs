@@ -36,8 +36,11 @@
 // name): with no inputs, or inputs with another name or none, a record opens nothing.
 // Qory Apiary serves the version that a record links as the approved version, with no
 // approval of its own (docs/contract/run-api.md of Qory Apiary, "GET artifacts"): for such a
-// version, the answers and the records count from the time that it was stored: the record
-// that it links is not later, so it opens no second change.
+// version, the answers and the records count from the time that it was stored. A run takes
+// the time of a record with no push of its own as the largest `at` of index.json
+// (run-artifacts, "The time of a version"), so the record that the version links is earlier
+// than it and opens no second change, and a later record of the session can have its time,
+// to the second: that one counts.
 // shortcut: a record opens its criterion for every push until the next approval or linked
 // version, as an answer does, also a push of a later run, whose version the record does not
 // link; replace it when a push check has the number of its run.
@@ -117,9 +120,10 @@ module.exports = (lib) => {
   // approvedSince returns the time in milliseconds from which an answer or a record opens a
   // criterion: the newest approval of the approved criteria version, or -Infinity with no
   // approved version. An approved version with no approval is one that a note or a record
-  // links, which Qory Apiary serves as approved: its time is when it was stored. An approval
-  // or a version with no time that parses gives Infinity, so that then no answer opens a
-  // criterion.
+  // links, which Qory Apiary serves as approved: its time is when it was stored, less one
+  // millisecond, so that a record with the time of that version, to the second, counts. An
+  // approval or a version with no time that parses gives Infinity, so that then no answer
+  // opens a criterion.
   // shortcut: an answer opens its criterion for every push until the next approval, also in a
   // later round, because a question records when it was answered but not in which round, while
   // a tick belongs to one round; replace it when an answer has a round.
@@ -132,7 +136,7 @@ module.exports = (lib) => {
       .filter(lib.isObject);
     if (!approvals.length) {
       const stored = lib.timeOf(entry.at);
-      return Number.isNaN(stored) ? Infinity : stored;
+      return Number.isNaN(stored) ? Infinity : stored - 1;
     }
     const times = approvals.map((one) => lib.timeOf(one.at))
       .filter((time) => !Number.isNaN(time));

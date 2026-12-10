@@ -13,8 +13,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   change first, then the criteria, which the record links.
   - The limit on a locked stage lets a record of a change open the words of its criterion
     for `plan-the-build` only, read from the inputs of the push or the check. A record
-    opens no removal, no criterion that a demo checks, and no second change after the
-    version that it links.
+    opens no removal and no criterion that a demo checks. The record that a version links
+    is earlier than it, and opens no second change.
   - A criteria version that a record links is the approved version with no approval of its
     own. Answers and records then count from the time it was stored.
   - Not yet: a pick of "Undo this change" on such a record restores no words.
