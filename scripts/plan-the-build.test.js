@@ -608,8 +608,9 @@ function version(root, type, number, file, text) {
 }
 
 // listVersion adds version number of type, which the run run wrote, to the index.json at file,
-// as qory lists a stored version. The qory stub runs it after each push.
-function listVersion(file, type, number, run) {
+// as qory lists a stored version. The qory stub runs it after each push. decision is the id
+// of the note of `--decision`, whose time notes.json beside file has, or none.
+function listVersion(file, type, number, run, decision) {
   const fs = require('node:fs');
   const index = JSON.parse(fs.readFileSync(file, 'utf8'));
   let entry = index.artifacts.find((one) => one.type === type);
@@ -619,26 +620,38 @@ function listVersion(file, type, number, run) {
   }
   // A criteria version has the time of its push, so that it is later than the record of the
   // change that it stores.
-  entry.versions.push({ id: `av_${type}${number}`, number: Number(number),
+  const path = require('node:path');
+  const stored = { id: `av_${type}${number}`, number: Number(number),
     writer: { kind: 'run', run_id: run || 'run-0' },
-    at: type === 'acceptance-criteria' ? new Date().toISOString() : '2026-11-18T10:00:00Z' });
+    at: type === 'acceptance-criteria' ? new Date().toISOString() : '2026-11-18T10:00:00Z' };
+  if (decision) {
+    const notes = JSON.parse(fs.readFileSync(path.join(path.dirname(file), 'notes.json'), 'utf8'));
+    stored.decision = decision;
+    stored.decision_at = notes.find((one) => one.id === decision).at;
+  }
+  entry.versions.push(stored);
   entry.newest_version = Math.max(...entry.versions.map((one) => one.number));
-  // Qory Apiary serves a criteria version as approved when the newest questions have a
-  // record of a change, not withdrawn, that the run of the push decided about the criteria
-  // (Apiary.Explore.Questions.linked/1 of Qory Apiary): the stub does the same, with the
-  // number of the run as the digits of its id.
+  // Qory Apiary serves as approved the highest criteria version that is linked and above each
+  // version that an approval lists (artifact_change/2 of Apiary.Stages): linked to a person's
+  // note, its `decision`, or to a record of a change in the newest questions, not withdrawn,
+  // also when a member answered it, that the run of the push decided about the criteria
+  // (Apiary.Explore.Questions.linked/1). The stub does the same, with the number of a run as
+  // the digits of its id.
   if (type === 'acceptance-criteria') {
-    const path = require('node:path');
     const base = path.join(path.dirname(file), 'questions', 'main');
     const newest = fs.existsSync(base) ? Math.max(...fs.readdirSync(base)
       .map((name) => Number(name.slice(1)))) : 0;
     const asked = newest ? JSON.parse(fs.readFileSync(path.join(base, `v${newest}`,
       'questions.json'), 'utf8')).questions : [];
-    if (asked.some((one) => one.state !== 'withdrawn' && one.decision && one.about &&
-      one.decision.run === Number(String(run).replace(/\D/g, '')) &&
-      one.about.type === type && (one.about.name || 'main') === 'main')) {
-      entry.approved_version = `av_${type}${number}`;
-    }
+    const recorded = (one) => asked.some((each) => each.state !== 'withdrawn' &&
+      each.decision && typeof each.decision.changed === 'string' && each.about &&
+      each.decision.run === Number(String(one.writer.run_id).replace(/\D/g, '')) &&
+      each.about.type === type && (each.about.name || 'main') === 'main');
+    const listed = Math.max(0, ...entry.versions.filter((one) => (one.approvals || []).length)
+      .map((one) => one.number));
+    const linked = entry.versions.filter((one) => one.number > listed &&
+      (typeof one.decision === 'string' || recorded(one))).map((one) => one.number);
+    if (linked.length) entry.approved_version = `av_${type}${Math.max(...linked)}`;
   }
   fs.writeFileSync(file, JSON.stringify(index));
 }
@@ -684,7 +697,10 @@ case "$1 $2" in
   for dir in "$3"/main/v*; do [ -d "$dir" ] && n=$((n + 1)); done
   n=$((n + 1))
   mkdir -p "$3/main/v$n" && cp "$4" "$3/main/v$n/$(basename "$4")"
-  '${process.execPath}' '${path.join(w.bin, 'index.js')}' '${w.store}/index.json' "$3" "$n" "$QORY_RUN_ID"
+  decision=''
+  [ "$5" = '--decision' ] && decision="$6"
+  '${process.execPath}' '${path.join(w.bin, 'index.js')}' '${w.store}/index.json' "$3" "$n" \\
+    "$QORY_RUN_ID" "$decision"
   echo "Pushed $3 version $n."
   exit 0;;
 'artifact pull')
@@ -1122,6 +1138,122 @@ test('in change mode, changes run again after a reword names the reworded criter
   assert.equal(written.target, 2);
 });
 
+// answeredWith stores, as a member's answer does, the questions of w with the record first
+// answered with the option of that title, and the note an_1 of the answer in notes.json of
+// the store. It returns the time of the answer.
+function answeredWith(w, first, title) {
+  const at = new Date(Math.floor(Date.now() / 1000) * 1000 + 1000).toISOString();
+  const folder = path.join(w.store, 'questions', 'main');
+  const number = fs.readdirSync(folder).length + 1;
+  version(w.store, 'questions', number, 'questions.json', JSON.stringify({ questions: [{
+    ...first, state: 'answered', answer: { option: title, by: { name: 'Sam Example' }, at } }] }));
+  listVersion(path.join(w.store, 'index.json'), 'questions', number, 'run-0');
+  const file = path.join(w.store, 'index.json');
+  const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+  index.artifacts.find((one) => one.type === 'questions').versions.at(-1).writer =
+    { kind: 'person', name: 'Sam Example' };
+  fs.writeFileSync(file, JSON.stringify(index));
+  fs.writeFileSync(path.join(w.store, 'notes.json'), JSON.stringify([{ id: 'an_1',
+    kind: 'answer', stage_id: 'st_1', by: { name: 'Sam Example' }, note: title, at }]));
+  pulled(w);
+  return at;
+}
+
+const UNDO = JSON.parse(read(CORE, 'skills/running-a-workflow/change-records.json')).undo.title;
+
+test('a reword, its undo and the restore: the approved words come back, and Build uses ' +
+  'them', () => {
+  const { w, call, draft, push, record, approved } = rewording();
+  // The run of plan-the-build records its change of ac-2 and pushes version 2.
+  const first = rewordRecord(call, earlier());
+  record(first);
+  assert.equal(push('acceptance-criteria', draft).status, 0);
+  assert.equal(approved(), 'av_acceptance-criteria2');
+  // A member picks "Undo this change" on the record. The record still links version 2.
+  answeredWith(w, first, UNDO);
+  assert.equal(approved(), 'av_acceptance-criteria2');
+  // The next run sorts the pick in triage-review, whose push has the restored criteria. The
+  // store of the stub has every version, so the push compares the words: other words, a
+  // second criterion and a removal are refused, and version 2 stays approved.
+  pushInputs(w, { workflow: { name: 'triage-review', judges: false } });
+  const linked = (text) => {
+    fs.writeFileSync(draft, text);
+    return qory(w, call, 'artifact', 'push', 'acceptance-criteria', draft, '--decision', 'an_1');
+  };
+  const removed = JSON.parse(CRITERIA_JSON);
+  removed.criteria[1].removed = { reason: 'Undone.' };
+  for (const text of [CRITERIA_JSON.replace('one row per order.', 'one row per product.'),
+    `${JSON.stringify(removed, null, 2)}\n`]) {
+    const refused = linked(text);
+    assert.notEqual(refused.status, 0, refused.err);
+    assert.match(refused.err, /^Leave ac-2 as version 2 has it, or ask a question about each: /);
+  }
+  const both = linked(CRITERIA_JSON.replace('Export saves a CSV file.', 'Export saves a file.'));
+  assert.notEqual(both.status, 0, both.err);
+  assert.match(both.err, /^Leave ac-1 as version 2 has it, or ask a question about each: /);
+  assert.equal(approved(), 'av_acceptance-criteria2');
+  // The approved words pass, and Qory Apiary serves version 3, linked to the answer.
+  const restored = linked(CRITERIA_JSON);
+  assert.equal(restored.status, 0, restored.err);
+  assert.equal(restored.out, 'Pushed acceptance-criteria version 3.\n');
+  assert.equal(approved(), 'av_acceptance-criteria3');
+  pulled(w);
+  const entry = JSON.parse(read(w.artifacts, 'index.json')).artifacts
+    .find((one) => one.type === 'acceptance-criteria').versions.find((one) => one.number === 3);
+  assert.equal(entry.decision, 'an_1');
+  // The same pick opens no second change, for triage-review or for plan-the-build.
+  for (const name of ['triage-review', 'plan-the-build']) {
+    pushInputs(w, { workflow: { name, judges: true } });
+    const again = linked(read(w.store, 'acceptance-criteria/main/v2/acceptance-criteria.json'));
+    assert.notEqual(again.status, 0, again.err);
+    assert.match(again.err, /^Leave ac-2 as version 3 has it, or ask a question about each: /);
+  }
+  assert.equal(approved(), 'av_acceptance-criteria3');
+  // Build uses version 3: `changes` names the criterion against the lock of version 2, and
+  // the plan is checked against the approved words.
+  withPlan(w);
+  withLock(w, 2);
+  const out = changesOf(w);
+  assert.match(out, /^Changed: ac-2\b/m, out);
+  assert.equal(JSON.parse(read(w.repo, '.qory', 'build', 'changes.json')).target, 3);
+  const plan = path.join(w.artifacts, 'build-plan.md');
+  fs.writeFileSync(plan, NEW_WORDS(planOf(3)).replace('| d-2 |', '| d-4 |'));
+  const old = call('check', 'build-plan', plan);
+  assert.equal(old.status, 1, old.out);
+  assert.deepEqual(old.lines.slice(0, 2), ['Quote AC-2 in d-4 of build-plan.md as its first ' +
+    'sentence.', '  The first sentence of AC-2 is "The file has one row per order".']);
+  fs.writeFileSync(plan, planOf(3).replace('| d-2 |', '| d-4 |'));
+  const checked = call('check', 'build-plan', plan);
+  assert.equal(checked.status, 0, checked.out);
+});
+
+test('a kept change and an undo with no reworded version open no push of triage-review', () => {
+  // A member who picks the change keeps it: the restored words are refused.
+  const kept = rewording();
+  const first = rewordRecord(kept.call, earlier());
+  kept.record(first);
+  assert.equal(kept.push('acceptance-criteria', kept.draft).status, 0);
+  answeredWith(kept.w, first, first.options[0].title);
+  pushInputs(kept.w, { workflow: { name: 'triage-review', judges: false } });
+  fs.writeFileSync(kept.draft, CRITERIA_JSON);
+  const refused = qory(kept.w, kept.call, 'artifact', 'push', 'acceptance-criteria', kept.draft,
+    '--decision', 'an_1');
+  assert.notEqual(refused.status, 0, refused.err);
+  assert.match(refused.err, /^Leave ac-2 as version 2 has it, or ask a question about each: /);
+  assert.equal(kept.approved(), 'av_acceptance-criteria2');
+  // The run met the criterion in code and pushed no criteria: the undo changes none.
+  const inCode = rewording();
+  const record = rewordRecord(inCode.call, earlier());
+  inCode.record(record);
+  answeredWith(inCode.w, record, UNDO);
+  pushInputs(inCode.w, { workflow: { name: 'triage-review', judges: false } });
+  const stopped = qory(inCode.w, inCode.call, 'artifact', 'push', 'acceptance-criteria',
+    inCode.draft, '--decision', 'an_1');
+  assert.notEqual(stopped.status, 0, stopped.err);
+  assert.match(stopped.err, /^Leave ac-2 as version 1 has it, or ask a question about each: /);
+  assert.equal(inCode.approved(), 'av_ac1');
+});
+
 // ---- A session of 7 deliverables, and one of 8 ---------------------------------------------
 
 // planned runs a session that stores build-plan version 1 and ends passed, and returns its
@@ -1297,10 +1429,10 @@ function withPlan(w) {
   listVersion(path.join(w.artifacts, 'index.json'), 'build-plan', 1, 'run-0');
 }
 
-// withLock stores acceptance-lock version 1, which locks criteria version 1, in the artifact
-// folder of w.
-function withLock(w) {
-  const lock = { criteria: { version: 1 }, start_commit: 'a'.repeat(40), commit: 'b'.repeat(40),
+// withLock stores acceptance-lock version 1, which locks criteria version 1, or the version
+// criteria, in the artifact folder of w.
+function withLock(w, criteria = 1) {
+  const lock = { criteria: { version: criteria }, start_commit: 'a'.repeat(40), commit: 'b'.repeat(40),
     checks: [{ criterion: 'ac-1', path: 'tests/part-1.test.ts',
       command: 'npm test -- tests/part-1.test.ts', format: 'junit', failed_with: 1, sha256: H,
       criterion_sha256: H }] };
