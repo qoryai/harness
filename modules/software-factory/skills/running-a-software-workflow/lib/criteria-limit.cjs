@@ -178,6 +178,30 @@ module.exports = (lib) => {
     return times.length ? Math.max(...times) : Infinity;
   }
 
+  // newestAt returns the largest `at` of index.json in milliseconds, of a version or of one
+  // of its approvals, or -Infinity with no index.json or no `at` that parses. A run takes the
+  // time of a record from there, and check questions of core refuses a new decision that is
+  // later. A record in the store that is later all the same opens nothing: its time would
+  // stay later than every version to come.
+  function newestAt(context) {
+    const list = (value) => (Array.isArray(value) ? value.filter(lib.isObject) : []);
+    const times = list(context.index && context.index.artifacts)
+      .flatMap((artifact) => list(artifact.versions))
+      .flatMap((version) => [version, ...list(version.approvals)])
+      .map((one) => lib.timeOf(one.at)).filter((time) => !Number.isNaN(time));
+    return Math.max(-Infinity, ...times);
+  }
+
+  // gateApproved returns the time in milliseconds of the newest approval of a person among
+  // the criteria versions that count, -Infinity with none, or Infinity when one has no time
+  // that parses. A point of the feedback counts in asked only when its source is later.
+  function gateApproved(context) {
+    const times = lib.countedOf(context, 'acceptance-criteria')
+      .flatMap((one) => (Array.isArray(one.approvals) ? one.approvals : []))
+      .filter(lib.isObject).map((one) => lib.timeOf(one.at));
+    return times.some(Number.isNaN) ? Infinity : Math.max(-Infinity, ...times);
+  }
+
   // recorder reports whether the workflow of the inputs of context is RECORDED_BY.
   function recorder(context) {
     if (!context.inputs) return false;
@@ -186,8 +210,9 @@ module.exports = (lib) => {
       got.qory.workflow.name === RECORDED_BY;
   }
 
-  // recordedSince returns { ids, shown } of the records of a change in the newest questions,
-  // decided after since, the time of the newest approval. ids has the criteria of the records
+  // recordedSince returns { ids, shown, seen, every } of the records of a change in the
+  // newest questions, decided after since, the time of the newest approval, and no later than
+  // newestAt. ids has the criteria of the records
   // of a kind with opens in the data of the registry, each with the runs that decided such a
   // record, and shown the scenarios of the records of a kind whose type is SHOWN_BY, each
   // with its runs. A withdrawn record, and one that a member
@@ -196,8 +221,9 @@ module.exports = (lib) => {
   // opens, of any time, is in no ids: the member undid a change of it. Outside RECORDED_BY, no
   // record opens a criterion.
   function recordedSince(context, since) {
-    const none = { ids: new Map(), shown: new Map(), seen: new Map() };
+    const none = { ids: new Map(), shown: new Map(), seen: new Map(), every: new Map() };
     if (!recorder(context)) return none;
+    const top = newestAt(context);
     const kinds = lib.changeKindsOf(context.plugin, OWN_KINDS);
     const kindOf = (one) => kinds.find((kind) => kind.kind === one.decision.changed);
     const found = context.newest('questions', 'questions.json');
@@ -212,7 +238,8 @@ module.exports = (lib) => {
       const opening = records.filter((one) => kindOf(one).opens === true &&
         one.about.type === 'acceptance-criteria');
       const closed = new Set(opening.filter(undone).map((one) => one.about.item));
-      const recent = (one) => lib.timeOf(one.decision.at) > since && !undone(one);
+      const recent = (one) => lib.timeOf(one.decision.at) > since &&
+        lib.timeOf(one.decision.at) <= top && !undone(one);
       // runsOf returns the runs of the records of list by the item of each.
       const runsOf = (list) => {
         const out = new Map();
@@ -231,9 +258,16 @@ module.exports = (lib) => {
         seen.set(one.about.item, { times: [...had.times, time],
           last: Math.max(had.last, time) });
       }
-      return { ids: runsOf(live), seen,
-      shown: runsOf(records.filter((one) => kindOf(one).type === SHOWN_BY &&
-        one.about.type === SHOWN_BY && recent(one))) };
+      // every has the time of each record of a criterion, recent or not, NaN for a time
+      // that does not parse.
+      const every = new Map();
+      for (const one of opening) {
+        every.set(one.about.item, [...(every.get(one.about.item) || []),
+          lib.timeOf(one.decision.at)]);
+      }
+      return { ids: runsOf(live), seen, every,
+        shown: runsOf(records.filter((one) => kindOf(one).type === SHOWN_BY &&
+          one.about.type === SHOWN_BY && recent(one))) };
     } catch {
       return none;
     }
@@ -303,19 +337,23 @@ module.exports = (lib) => {
   // RECORDED_BY: the fix points of the acceptance criteria that a run sorted from a person's
   // note with `criterion` (types/feedback.cjs). adds has the item of each point that adds a
   // criterion, and removes the item of each point that removes one, with the time of its
-  // source, the newest when several points remove it. A point whose source has no time that
-  // parses, any other workflow, and a feedback that cannot be read, give none.
+  // source, the newest when several points remove it. A point stays in the feedback from
+  // version to version, so one whose source is not later than gateApproved gives none: a
+  // person approved the criteria after that comment, with the criterion or without it. A
+  // point whose source has no time that parses, any other workflow, and a feedback that
+  // cannot be read, give none.
   function asked(context) {
     const none = { adds: new Set(), removes: new Map() };
     if (!recorder(context)) return none;
     try {
       const data = lib.storedFeedback(context);
       const out = { adds: new Set(), removes: new Map() };
+      const gate = gateApproved(context);
       for (const point of data.points) {
         const source = data.sources.find((one) => one.id === point.source);
         const time = source ? lib.timeOf(source.at) : NaN;
         if (point.sort !== 'fix' || point.output !== 'acceptance-criteria' ||
-          typeof point.item !== 'string' || Number.isNaN(time)) continue;
+          typeof point.item !== 'string' || !(time > gate)) continue;
         if (point.criterion === 'add') out.adds.add(point.item);
         if (point.criterion === 'remove') {
           out.removes.set(point.item, Math.max(time, out.removes.get(point.item) ?? time));
@@ -419,7 +457,8 @@ module.exports = (lib) => {
     // A record alone opens no removal, as hashes has the live criteria of the version. It opens a
     // criterion that a demo checks only with its check as it was, and with a record of the
     // change of the scenario of that check, which a run of the record of the criterion decided.
-    const recorded = recordedSince(context, approvedSince(context));
+    const since = approvedSince(context);
+    const recorded = recordedSince(context, since);
     const scenes = recorded.shown.size ? scenarioOf(context) : new Map();
     const tied = (id) => [...(recorded.shown.get(scenes.get(now.get(id))) || [])]
       .some((run) => recorded.ids.get(id).has(run));
@@ -428,10 +467,19 @@ module.exports = (lib) => {
     // The record of a criterion that a point added is later than the version that added
     // it, so it opens no change of its words: a second record does. A record that is later
     // than a comment that removes the criterion is the record of that removal, and opens
-    // no change of its words either.
-    const spare = (id) => recorded.seen.get(id).times.filter((time) =>
-      !(asks.removes.has(id) && time > asks.removes.get(id))).length >
-      (asks.adds.has(id) ? 1 : 0);
+    // no change of its words either. Both hold only while that record is recent: once the
+    // earliest record of the criterion, or the earliest after the comment, is older than
+    // the approved version, each recent record is of a later change, and counts. A record
+    // with no time that parses is never older.
+    const recentFirst = (times) => times.length > 0 && times.every((time) => !(time <= since));
+    const spare = (id) => {
+      const every = recorded.every.get(id) || [];
+      const removed = asks.removes.has(id) &&
+        recentFirst(every.filter((time) => !(time <= asks.removes.get(id))));
+      return recorded.seen.get(id).times.filter((time) =>
+        !(removed && time > asks.removes.get(id))).length >
+        (asks.adds.has(id) && recentFirst(every) ? 1 : 0);
+    };
     // A removal opens for the record with a point of a person's comment that removes that
     // criterion, when the record is later than the comment and tests check the criterion.
     const removal = (id) => asks.removes.has(id) && !was.has(id) &&

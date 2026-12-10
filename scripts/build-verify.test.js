@@ -7449,6 +7449,131 @@ test('a version that a record links is the approved one, and later records count
   fails(pushCriteria(root, again(), BY_PLAN), UNTICKED('ac-4'));
 });
 
+test('a record that is later than every time of index.json opens nothing', () => {
+  // Catches: a run that dates a record ahead, so that it stays later than each version that
+  // it links and opens its criterion again and again.
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  const second = reworded(['ac-4']);
+  version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', second);
+  listed(root, 'acceptance-criteria', 2, 'av_ac2', { at: '2026-10-18T12:30:00Z' });
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac2';
+  });
+  const again = clone(second);
+  criterionOf(again.criteria, 'ac-4').text = 'The reply lists the hours of every day.';
+  // The largest `at` of index.json is T, of the questions.
+  storeRecord(root, RECORD('2099-01-01T00:00:00Z'));
+  fails(pushCriteria(root, again, BY_PLAN), UNTICKED('ac-4'));
+  storeRecord(root, RECORD(new Date(Date.parse(T) + 1000).toISOString()));
+  fails(pushCriteria(root, again, BY_PLAN), UNTICKED('ac-4'));
+  storeRecord(root, RECORD(T));
+  accepted(pushCriteria(root, again, BY_PLAN));
+  // The time of an approval counts as the time of a version does.
+  storeRecord(root, RECORD('2026-12-01T00:00:00Z'));
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'demo-scenarios').versions[0].approvals =
+      [{ by: { name: 'Sam Example' }, stage_id: 'st_p9w5cvh311', at: '2026-12-01T00:00:00Z' }];
+  });
+  accepted(pushCriteria(root, again, BY_PLAN));
+});
+
+test('a point that an approval of the criteria is later than adds and removes nothing', () => {
+  // Catches: a comment that a person made before they approved the criteria, which stays in
+  // the feedback and opens the removal, or the addition, in a later run.
+  const root = fixture();
+  byComment(root, [{ item: 'ac-4', criterion: 'remove' }, { item: 'ac-5', criterion: 'add' }]);
+  storeRecord(root, recordsOf('2026-10-21T13:00:00Z', ['ac-4']));
+  // The comment is of 2026-10-19T09:00:00Z. An approval before it leaves both points.
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  accepted(pushCriteria(root, noAc4(), BY_PLAN));
+  accepted(pushCriteria(root, withAdded(['ac-5']), BY_PLAN));
+  // An approval at the time of the comment or later, or one with no time, ends both.
+  for (const at of ['2026-10-19T09:00:00Z', '2026-10-20T10:00:00Z', 'soon']) {
+    approvedAt(root, at);
+    fails(pushCriteria(root, noAc4(), BY_PLAN), UNTICKED('ac-4'));
+    fails(pushCriteria(root, withAdded(['ac-5']), BY_PLAN), ADDED('ac-5'));
+  }
+  // A point whose source has no time that parses adds and removes nothing.
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  for (const at of ['soon', undefined]) {
+    const file = path.join(root, 'feedback', 'main', 'v1', 'feedback.json');
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    data.sources[0].at = at;
+    fs.writeFileSync(file, JSON.stringify(data));
+    fails(pushCriteria(root, noAc4(), BY_PLAN), UNTICKED('ac-4'));
+    fails(pushCriteria(root, withAdded(['ac-5']), BY_PLAN), ADDED('ac-5'));
+  }
+});
+
+test('undoneBack lets no removed criterion back when the questions cannot be read', () => {
+  class Missing extends Error {}
+  const reading = (error) => require(path.join(MODULES, 'software-factory/skills/' +
+    'running-a-software-workflow/lib/criteria-limit.cjs'))({ Missing,
+    criterionHashes: () => ({}), approvedNumber: () => null,
+    criteriaAnswered: () => { throw error; } }).undoneBack({}, '{}', '{}');
+  assert.equal(reading(new Missing('The questions cannot be read.'))('ac-4'), false);
+  // Any other error is a fault of the check, and stays one.
+  assert.throws(() => reading(new TypeError('fault'))('ac-4'), TypeError);
+});
+
+test('a criterion that a comment added opens to one record once its version is approved', () => {
+  // Catches: a reword of a criterion that a comment added, refused for ever because the
+  // record of its addition is counted against each later record.
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  byComment(root, [{ item: 'ac-5', criterion: 'add' }]);
+  const serve = (number, at) => {
+    version(root, 'acceptance-criteria', 'main', number, 'acceptance-criteria.json',
+      withAdded(['ac-5']));
+    listed(root, 'acceptance-criteria', number, `av_ac${number}`, { at });
+    indexed(root, (index) => {
+      index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version =
+        `av_ac${number}`;
+    });
+  };
+  serve(2, '2026-10-19T12:30:00Z');
+  const other = withAdded(['ac-5']);
+  criterionOf(other.criteria, 'ac-5').text = 'The reply lists the hours of the phone line.';
+  // The record of the addition, at the time of version 2, opens no other words.
+  const first = recordsOf('2026-10-19T12:30:00Z', ['ac-5']).questions;
+  storeRecord(root, { questions: first });
+  fails(pushCriteria(root, other, BY_PLAN), UNTICKED('ac-5'));
+  // After version 3, the record of the addition is older than the approved version: one
+  // later record opens the words, and the record of the addition alone still does not.
+  serve(3, '2026-10-20T12:30:00Z');
+  fails(pushCriteria(root, other, BY_PLAN), UNTICKED('ac-5'));
+  const later = { ...recordsOf('2026-10-21T12:30:00Z', ['ac-5']).questions[0], id: 'q10' };
+  storeRecord(root, { questions: [...first, later] });
+  accepted(pushCriteria(root, other, BY_PLAN));
+  // An earliest record with no time that parses is never older.
+  storeRecord(root, { questions: [{ ...first[0], decision: { ...first[0].decision, at: 'soon' } },
+    later] });
+  fails(pushCriteria(root, other, BY_PLAN), UNTICKED('ac-5'));
+});
+
+test('a record after a comment that removes a criterion opens its words once it is old', () => {
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  // The comment is of 2026-10-19T09:00:00Z.
+  byComment(root, [{ item: 'ac-4', criterion: 'remove' }]);
+  const first = recordsOf('2026-10-19T13:00:00Z', ['ac-4']).questions;
+  const later = { ...recordsOf('2026-10-21T12:30:00Z', ['ac-4']).questions[0], id: 'q10' };
+  // While the record of the removal is recent, a second record opens no words either.
+  storeRecord(root, { questions: [...first, later] });
+  fails(pushCriteria(root, reworded(['ac-4']), BY_PLAN), UNTICKED('ac-4'));
+  // A version that kept ac-4 is approved after that record: the later record is of a change
+  // of the words.
+  version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', criteriaDoc());
+  listed(root, 'acceptance-criteria', 2, 'av_ac2', { at: '2026-10-20T12:30:00Z' });
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac2';
+  });
+  accepted(pushCriteria(root, reworded(['ac-4']), BY_PLAN));
+  storeRecord(root, { questions: first });
+  fails(pushCriteria(root, reworded(['ac-4']), BY_PLAN), UNTICKED('ac-4'));
+});
+
 // SCENE returns the record of a change of the demo scenario scenario-1 that run 3 decided at
 // the time at, with the members of more.
 const SCENE_WHAT = 'The demo now reads the hours of every day.';
@@ -7649,6 +7774,11 @@ test('a criterion whose change a member undid stays closed to every later record
     id: 'q11', about: { type: 'acceptance-criteria', name: 'main', item }, ...more });
   const store = (...questions) => version(root, 'questions', 'main', 2, 'questions.json',
     { questions });
+  // The questions with the new record are stored after it.
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'questions').versions
+      .find((one) => one.number === 2).at = '2026-10-18T15:00:10Z';
+  });
   // A new record of run 3, decided after the restoring version, opens nothing for ac-4.
   store(first, again('ac-4'));
   fails(pushCriteria(root, reworded(['ac-4']), BY_PLAN), UNTICKED('ac-4'));

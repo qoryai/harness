@@ -624,9 +624,11 @@ function listVersion(file, type, number, run, decision) {
   const path = require('node:path');
   const pushed = type === 'acceptance-criteria' ||
     (type === 'demo-scenarios' && Number(number) > 1);
+  // A feedback version is stored after the comment that it sorts, COMMENT_AT.
+  const fixed = type === 'feedback' ? '2026-11-20T10:00:00Z' : '2026-11-18T10:00:00Z';
   const stored = { id: `av_${type}${number}`, number: Number(number),
     writer: { kind: 'run', run_id: run || 'run-0' },
-    at: pushed ? new Date().toISOString() : '2026-11-18T10:00:00Z' };
+    at: pushed ? new Date().toISOString() : fixed };
   if (decision) {
     const notes = JSON.parse(fs.readFileSync(path.join(path.dirname(file), 'notes.json'), 'utf8'));
     stored.decision = decision;
@@ -981,7 +983,11 @@ function rewording() {
 }
 
 const NEW_WORDS = (text) => text.replaceAll('one row per order"', 'one row per order line"');
-const earlier = () => new Date(Date.now() - 5000).toISOString();
+// The time of a record that a run decides before its first push: the largest `at` of the
+// index.json of work, which check questions takes as the latest time of a new decision.
+const earlier = () => T;
+// The same after a feedback version: the time that listVersion gives each of them.
+const FED_AT = '2026-11-20T10:00:00Z';
 
 test('the planner rewords a criterion: the record first, then the criteria, and the plan ' +
   'follows the new words', () => {
@@ -1510,10 +1516,15 @@ test('a comment on a criterion: the push needs the record, and the record ends t
   // Catches: words of a comment that reach the criteria with no record for the member, and a
   // planner that starts again for a comment that it already applied.
   const { w, call, draft, push, record, approved } = rewording();
+  // Qory Apiary has the feedback too, so the index.json of a push has its time.
+  const feedback = JSON.stringify({ sources: [COMMENT], points: [WORDS_FIX] });
+  version(w.store, 'feedback', 1, 'feedback.json', feedback);
+  listVersion(path.join(w.store, 'index.json'), 'feedback', 1, 'run-0');
+  pulled(w);
   const all = () => {
     withPlan(w);
     withLock(w);
-    withFeedback(w, { sources: [COMMENT], points: [WORDS_FIX] });
+    version(w.artifacts, 'feedback', 1, 'feedback.json', feedback);
   };
   all();
   assert.equal(changesOf(w), FED + NONE);
@@ -1524,7 +1535,7 @@ test('a comment on a criterion: the push needs the record, and the record ends t
   assert.equal(approved(), 'av_ac1');
   // With the record of the run, the criteria are stored and served as approved, and `changes`
   // lists the criterion as changed, and the comment no more.
-  record(rewordRecord(call, earlier()));
+  record(rewordRecord(call, FED_AT));
   assert.equal(push('acceptance-criteria', draft).status, 0);
   assert.equal(approved(), 'av_acceptance-criteria2');
   pulled(w);
@@ -1539,7 +1550,7 @@ test('a comment on a criterion: the push needs the record, and the record ends t
   // The plan that followed the new words: a plan with the earlier ones is planned again.
   version(w.artifacts, 'build-plan', 1, 'build-plan.md', NEW_WORDS(planOf(3)));
   withLock(w, 2);
-  withFeedback(w, { sources: [COMMENT], points: [WORDS_FIX] });
+  version(w.artifacts, 'feedback', 1, 'feedback.json', feedback);
   assert.equal(changesOf(w), 'No criterion changed since acceptance-lock version 1.\n');
 });
 
@@ -1947,7 +1958,7 @@ test('a comment removes a criterion and a member undoes it: triage-review brings
   // that keeps a plan with no row for the criterion.
   const { w, call, draft, push, record, approved } = rewording();
   commented(w, { item: 'ac-4', criterion: 'remove', change: 'Drop the criterion.' });
-  const first = recordOn(call, earlier(), 'ac-4',
+  const first = recordOn(call, FED_AT, 'ac-4',
     JSON.parse(CRITERIA_JSON).criteria[3].text.replace(/\.$/, ''),
     'The run removed this criterion.');
   record(first);

@@ -9555,7 +9555,8 @@ function q7(changes) {
   };
 }
 
-const DECISION = { option: 'The reply', reason: 'The ticket asks for the reply.', run: 4, at: '2026-10-19T09:00:00Z' };
+// The decision of run 4 at the largest `at` of the testdata's index.json.
+const DECISION = { option: 'The reply', reason: 'The ticket asks for the reply.', run: 4, at: '2026-10-18T09:50:00Z' };
 
 test('questions: a new question is open with no decision, or decided by the run that asked it', () => {
   const add = (question) => questionsAfter((byId, data) => { data.questions.push(question); });
@@ -9570,8 +9571,51 @@ test('questions: a new question is open with no decision, or decided by the run 
   // Numbers compare by value: a decision.run of 4.0 is run 4.
   passes(questionsAfter((byId, data) => {
     data.questions.push(q7({ state: 'decided', decision: DECISION }));
-    return JSON.stringify(data).replace('"run":4,"at":"2026-10-19T09:00:00Z"}}', '"run":4.0,"at":"2026-10-19T09:00:00Z"}}');
+    return JSON.stringify(data).replace('"run":4,"at":"2026-10-18T09:50:00Z"}}', '"run":4.0,"at":"2026-10-18T09:50:00Z"}}');
   }));
+});
+
+test('questions: a new decision is no later than the largest `at` of index.json', () => {
+  const decided = (at, change = () => {}) => questionsAfter((byId, data) => {
+    data.questions.push(q7({ state: 'decided', decision: { ...DECISION, at } }));
+    change(data);
+  });
+  passes(decided('2026-10-18T09:50:00Z'));
+  passes(decided('2026-10-17T09:00:00Z'));
+  exactly(decided('2026-10-18T09:50:01Z'),
+    'Set decision.at of the new q7 to the largest `at` of index.json, 2026-10-18T09:50:00Z.\n' +
+    '  The decision.at of q7 is "2026-10-18T09:50:01Z", which is later.');
+  // The time of an approval counts as the time of a version does.
+  const late = fixture();
+  const all = JSON.parse(fs.readFileSync(path.join(late, 'questions.json'), 'utf8'));
+  all.questions.push(q7({ state: 'decided',
+    decision: { ...DECISION, at: '2026-10-18T09:50:01Z' } }));
+  write(late, 'questions.json', all);
+  const listed = JSON.parse(fs.readFileSync(path.join(late, 'index.json'), 'utf8'));
+  listed.artifacts[0].versions[0].approvals = [{ by: { name: 'Sam Example' },
+    stage_id: listed.artifacts[0].stage_id, at: '2026-10-18T09:50:01Z' }];
+  write(late, 'index.json', listed);
+  passes(push(late, 'questions'));
+  fails(decided('2099-01-01T00:00:00Z'), /^Set decision\.at of the new q7 to the largest `at`/);
+  // A decision that the newest questions have keeps its time, whatever it is.
+  passes(questionsAfter(() => {}, (byId) => {
+    Object.assign(byId('q6'), q7({ id: 'q6', state: 'decided',
+      decision: { ...DECISION, at: '2099-01-01T00:00:00Z' } }));
+  }));
+  // An index.json with no `at` that is a time allows no time of a decision.
+  const root = fixture();
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+  data.questions.push(q7({ state: 'decided', decision: DECISION }));
+  write(root, 'questions.json', data);
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  for (const artifact of index.artifacts) {
+    for (const one of [...artifact.versions, ...artifact.versions.flatMap((each) =>
+      each.approvals || [])]) one.at = 'soon';
+  }
+  write(root, 'index.json', index);
+  exactly(push(root, 'questions'),
+    'Set decision.at of the new q7 to the largest `at` of index.json.\n' +
+    '  The decision.at of q7 is "2026-10-18T09:50:00Z", and index.json has no `at` that is a time.');
 });
 
 // The question of a criterion that cannot be met as approved, with its context first.
@@ -9655,7 +9699,7 @@ test('questions: an answer that gives the choice back leads to a new decided que
       option: null,
       note: 'Keep the current PostgreSQL. What do you recommend for the report tables?',
       by: { name: 'Sam Example' },
-      at: '2026-10-18T11:00:00Z',
+      at: '2026-10-18T09:40:00Z',
     },
   });
   version(root, 'questions', 2, 'questions.json', data);
@@ -9668,13 +9712,13 @@ test('questions: an answer that gives the choice back leads to a new decided que
       { title: 'One table for all reports', explanation: 'Every report shares one table with a month column.' },
     ],
     state: 'decided',
-    asked: { run: 4, at: '2026-10-19T09:00:00Z' },
+    asked: { run: 4, at: '2026-10-18T09:50:00Z' },
     follows: ['q7'],
     decision: {
       option: 'One table per report month',
       reason: 'The answer to q7 keeps PostgreSQL and asks for a recommendation, and one table per month removes an old month in one step.',
       run: 4,
-      at: '2026-10-19T09:00:00Z',
+      at: '2026-10-18T09:50:00Z',
     },
   };
   write(root, 'questions.json', { questions: [...data.questions, q8] });
