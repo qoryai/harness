@@ -1144,12 +1144,19 @@ test('the skill and the planner state the order of a reword, and what stays with
     'that criterion. `changes` of step 2 lists it under "Changed:" when the newest lock ' +
     'locks the reworded criteria.'), reword);
   const planner = flat(agent('build-planner'));
-  assert.ok(planner.includes('When no way does what its words ask, and its check is `Tests`, ' +
-    'change its words in `acceptance-criteria.json` at the top of the artifact folder'), planner);
-  assert.ok(planner.includes('Change the `text` of that criterion only: no check, no id, no ' +
-    'other criterion, and no other byte. Never remove a criterion. Only when no such words ' +
-    'exist, or a demo checks the criterion, report `Blocked: needs a change to criterion ' +
-    '<ac-N>: <the change>`.'), planner);
+  const states = (words) => assert.ok(planner.includes(words), words);
+  states('When no way does what its words ask, change its words in ' +
+    '`acceptance-criteria.json` at the top of the artifact folder');
+  states('Change the `text` of that criterion only: no check, no id, no other criterion, and ' +
+    'no other byte. Never remove a criterion. When a demo checks the criterion, change its ' +
+    '`text` the same way and never its `check`: the run then changes its demo scenario. ' +
+    'Only when no such words exist, report `Blocked: needs a change to criterion <ac-N>: ' +
+    '<the change>`');
+  // No wording at all is the withdraw question, and an undone criterion is reworded no more.
+  states('when no wording and no other way meets it at all, write `none: <what blocks it>` ' +
+    'as `<the change>`.');
+  states('Report that line too, and change no words, for a criterion whose earlier change a ' +
+    'member undid');
   // The words of the limit name the same workflow and the same rule.
   assert.ok(read(SOFTWARE, 'skills/running-a-software-workflow/lib/criteria-limit.cjs')
     .includes("const RECORDED_BY = 'plan-the-build';"));
@@ -2404,6 +2411,33 @@ test('blocked-criterion: a Blocked: line of build-planner on a criterion ends wi
     'code has no such state.', action: 'answer', question: 'q1' }]));
   const answered = call('check', 'points', points);
   assert.equal(answered.status, 0, answered.out);
+  // A criterion that nothing can meet: the question "Withdraw AC-N?" with two options, the
+  // withdrawal first, passes the questions check, and its answer point passes.
+  const withdraw = { ...question, question: `Withdraw ${quoted}?`,
+    options: [question.options[2], question.options[1]] };
+  const ask = (one) => {
+    fs.writeFileSync(file, JSON.stringify({ questions: [one] }));
+    return call('check', 'questions', file);
+  };
+  assert.equal(ask(withdraw).status, 0, ask(withdraw).out);
+  assert.equal(call('check', 'points', points).status, 0);
+  // It proposes no change, has the withdrawal first, and names the criterion of its about.
+  const two = `Give q1 2 options: Withdraw AC-N, then Make it met another way.`;
+  for (const options of [question.options, question.options.slice(1),
+    [question.options[2]], [question.options[2], question.options[0]]]) {
+    const wrong = ask({ ...withdraw, options });
+    assert.equal(wrong.status, 1, wrong.out);
+    assert.ok(wrong.lines.includes(two), wrong.out);
+  }
+  const other = ask({ ...withdraw, question: `Withdraw AC-9, "${sentence.replace(/\.$/, '')}"?` });
+  assert.equal(other.status, 1, other.out);
+  assert.ok(other.lines.includes(`Write ${name} in the question of q1, as about.item is ` +
+    `${id}.`), other.out);
+  // A session with only the wrong form has no question on the criterion: the point fails.
+  ask({ ...withdraw, options: question.options.slice(1) });
+  assert.equal(call('check', 'points', points).status, 1);
+  const text = flat(section(skill('running-a-software-workflow'), 'A blocked criterion'));
+  assert.ok(text.includes('`question`: "Withdraw AC-3, "<first sentence>"?"'), text);
 });
 
 // ---- A member's answer in the plan (blocked answer) ----------------------------------------

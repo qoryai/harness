@@ -4,6 +4,9 @@
 // proposed wording in `proposal`, "Make it met another way" and "Withdraw AC-N". Apiary adds
 // the fourth, an answer of the person's, so the question has no option for it. N is the number
 // of `about.item`. Its `context` is two Markdown paragraphs, `**Why:**` and `**Checked:**`.
+// A criterion that no wording and no other way can meet has the question "Withdraw AC-N?"
+// in its place, with two of those options and no "Change AC-N": "Withdraw AC-N" first, then
+// "Make it met another way" (running-a-software-workflow, "A blocked criterion").
 // The rule reads a new question in a check when the newest report of the agent of planner,
 // check-writer, developer or debugger, as roles.json binds it, has the Blocked: line for the
 // criterion of its about, as lib/blocked-criterion.cjs reads them; a report of another agent
@@ -72,24 +75,34 @@ module.exports = (lib) => {
     const finds = [];
     const options = (Array.isArray(question.options) ? question.options : []).filter(isObject);
     if (!applies(question, options, info)) return finds;
-    if (!Array.isArray(question.options) || question.options.length !== 3) {
-      const count = Array.isArray(question.options) ? question.options.length : 0;
-      finds.push(`Give ${who} 3 options: Change AC-N, Make it met another way and Withdraw ` +
-        `AC-N.\n${who} has ${count}.`);
-    }
     const kinds = { Change: [], Another: [], Withdraw: [] };
     options.forEach((option, place) => {
       const got = kindOf(option.title);
       if (got) kinds[got.kind].push({ option, place, number: got.number });
     });
+    // The question "Withdraw AC-N?" has two options and no change to propose.
+    const withdraws = typeof question.question === 'string' &&
+      /^Withdraw AC-[1-9][0-9]*(?![0-9])/.test(question.question);
+    const count = Array.isArray(question.options) ? question.options.length : 0;
+    if (withdraws) {
+      if (count !== 2 || kinds.Change.length || kinds.Withdraw.length !== 1 ||
+        kinds.Withdraw[0].place !== 0) {
+        finds.push(`Give ${who} 2 options: Withdraw AC-N, then Make it met another way.\n` +
+          `${who} asks whether to withdraw the criterion, and has ${count}.`);
+      }
+      delete kinds.Change;
+    } else if (count !== 3) {
+      finds.push(`Give ${who} 3 options: Change AC-N, Make it met another way and Withdraw ` +
+        `AC-N.\n${who} has ${count}.`);
+    }
     for (const [kind, found] of Object.entries(kinds)) {
       if (found.length !== 1) {
         finds.push(`Give ${who} 1 option with the title "${LABELS[kind]}".\n${who} has ` +
           `${found.length}.`);
       }
     }
-    const [change] = kinds.Change;
-    if (kinds.Change.length === 1 &&
+    const [change] = kinds.Change || [];
+    if (change && kinds.Change.length === 1 &&
       (typeof change.option.proposal !== 'string' || change.option.proposal.trim() === '')) {
       finds.push(`Write the proposed wording of the criterion in proposal of option ` +
         `${change.place + 1} of ${who}.\nThe option has no proposal.`);
@@ -102,7 +115,13 @@ module.exports = (lib) => {
         `It is ${valueOf(item)}.`);
       return finds;
     }
-    for (const { place, number } of [...kinds.Change, ...kinds.Withdraw]) {
+    const numbered = [...(kinds.Change || []), ...kinds.Withdraw];
+    const asked = withdraws ? Number(/[1-9][0-9]*/.exec(question.question)[0]) : null;
+    if (asked !== null && asked !== Number(found[1])) {
+      finds.push(`Write AC-${found[1]} in the question of ${who}, as about.item is ${item}.\n` +
+        `The question has AC-${asked}.`);
+    }
+    for (const { place, number } of numbered) {
       if (number !== Number(found[1])) {
         finds.push(`Write AC-${found[1]} in the title of option ${place + 1} of ${who}, as ` +
           `about.item is ${item}.\nThe title has AC-${number}.`);

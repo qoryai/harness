@@ -290,7 +290,7 @@ as a member approved it.
 1. Run `step end <id> failed` for the step that ran the agent, as your workflow lists.
 2. Start `questions-writer` as "Points" of `running-a-workflow` lists, with the line
    "Working folder: read" and one "Add:" item for each such criterion that has no open
-   question with the three answers in the newest `questions`, with `about.item` set to its
+   question with those answers in the newest `questions`, with `about.item` set to its
    id. The item quotes the "Blocked:" line and what the agent checked: the files, the command
    and its result. Write in the item the members below, filled in, with the two paragraphs of
    `context` and the rule on 120 words: the writer adds a question with these members:
@@ -309,6 +309,14 @@ as a member approved it.
    Qory Apiary adds a fourth answer that the person writes, so the question has no option
    for it. `<first sentence>` is the first sentence of the criterion in the newest
    acceptance criteria, without its full stop, as "Stops on the spec" reads it.
+
+   When the line of the planner starts with `needs a change to criterion <ac-N>: none:`,
+   no wording and no other way meets the criterion, so there is no change to propose. The
+   question then has these members in place of those above, and the same `context` and
+   `about`:
+   - `question`: "Withdraw AC-3, "<first sentence>"?"
+   - `options`, exactly two, with the titles and explanations of options 3 and 2 above, in
+     that order: `Withdraw AC-3, "<first sentence>"`, then `Make it met another way`.
 3. Write one `answer` point for each criterion, on its question: "AC-3, "<first
    sentence>", cannot be met as approved: <the cause>." When the push of the questions
    fails, the point is `run_again`, as "Points" lists. Then end as "Points" lists, with

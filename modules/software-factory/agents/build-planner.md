@@ -100,13 +100,19 @@ report, changed for this start.
   with the line "Blocked: the acceptance criteria have no approved version." Write no
   file.
 - If a criterion cannot be built as it is written, plan a way that does what it asks, and
-  list the change under "Changed:". When no way does what its words ask, and its check is
-  `Tests`, change its words in `acceptance-criteria.json` at the top of the artifact folder,
+  list the change under "Changed:". When no way does what its words ask, change its
+  words in `acceptance-criteria.json` at the top of the artifact folder,
   the copy that the run made: write words that the build can meet and that keep what the
   member asked for, plan against them, and list the change under "Changed:". Change the
   `text` of that criterion only: no check, no id, no other criterion, and no other byte.
-  Never remove a criterion. Only when no such words exist, or a demo checks the criterion,
-  report `Blocked: needs a change to criterion <ac-N>: <the change>`. If the plan needs a
+  Never remove a criterion. When a demo checks the criterion, change its `text` the same
+  way and never its `check`: the run then changes its demo scenario. Only when no such
+  words exist, report `Blocked: needs a change to criterion <ac-N>: <the change>`, with
+  the wording that the build can meet as `<the change>`; when no wording and no other way
+  meets it at all, write `none: <what blocks it>` as `<the change>`. Report that line too,
+  and change no words, for a criterion whose earlier change a member undid: one that the
+  newest `questions.json` has an answered question about, of the form "What changed for
+  <AC-N>, ...?", with the answer "Undo this change". If the plan needs a
   criterion that does not exist, report `Blocked: needs a new criterion: <the change>`. If
   it needs a change to the spec, report `Blocked: needs a change to the spec: <the change>`.
   With a "Blocked:" line, write no file.
