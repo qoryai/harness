@@ -4050,6 +4050,47 @@ test('a version that a record links opens a lock, and a run version with no link
   assert.equal(target(make(false)()), 1);
 });
 
+test('a version linked to a note not later than the lock, which is served as approved, ' +
+  'opens a lock, also made again', () => {
+  // Criteria version 2 is above the approval of version 1 and linked to a note that is not
+  // later than lock 1. Qory Apiary serves it as approved_version, so Build uses it and asks
+  // nothing: before the first lock of version 2, and when that lock is made again.
+  const make = ({ served = true, again = false, link = {} } = {}) => () => {
+    const root = linkedRoot({ decisionAt: BEFORE_ALL, edit: REWORDED, ...link });
+    if (again) stored(root, 2, docFor(2, REWORDED), { at: LATEST });
+    if (served) {
+      indexed(root, (index) => {
+        index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version =
+          'av_acceptance-criteria2';
+      });
+    }
+    return root;
+  };
+  const target = (root) => LIB.criteriaTarget(contextOf(root), 'the lock');
+  for (const again of [false, true]) {
+    answerPasses(make({ again }), docFor(2, REWORDED));
+    assert.equal(target(make({ again })()), 2);
+    // The lock of the version before it is no lock of the target, and asks nothing either.
+    for (const result of both(make({ again }), docFor(1))) {
+      assert.equal(result.status, 1, result.out);
+      assert.doesNotMatch(result.out, /Ask a question/);
+    }
+    // While Qory Apiary serves version 1, the link decides as before: the note is not
+    // later than the lock, so the run asks.
+    assert.equal(target(make({ served: false, again })()), 1);
+    // A version with no link is not adopted, whatever is served besides.
+    assert.equal(target(make({ served: false, again, link: { decision: null,
+      decisionAt: null } })()), 1);
+  }
+  for (const result of both(make({ served: false }), docFor(2, REWORDED))) {
+    assert.equal(result.status, 1, result.out);
+    assert.match(result.lines[0],
+      /^Ask a question about the newer criteria, changed after version 1\.$/);
+  }
+  refused(make({ served: false, link: { decision: null, decisionAt: null } }),
+    docFor(2, REWORDED), 'the run stored version 2 after the approved version 1.');
+});
+
 test('the version that restores the approved words after an undo opens a lock', () => {
   // Run r recorded its change of ac-4 in questions version 1, wrote criteria version 2 with
   // it, and locked it. A member then picked the undo, and a run stored version 3, linked to
