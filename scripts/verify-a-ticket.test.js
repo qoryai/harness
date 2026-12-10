@@ -620,11 +620,13 @@ exit 1
   const full = records.map((record, at) => ({ id: `record-${at}`, verb: 'run', kind: 'locked',
     run_id: 'run_1', criteria: [], lock: 1, commit, clean: true, build_plan: 1,
     at: '2026-11-21T10:00:00Z', state: 'green', reasons: [], ...record }));
-  const first = full.filter((one) => one.run_id === 'run_1' && one.lock === 1 &&
+  // The second run is of the first run of lock 1, or of the lock that second names.
+  const secondLock = [].concat(second || [])[0] && [].concat(second)[0].lock || 1;
+  const first = full.filter((one) => one.run_id === 'run_1' && one.lock === secondLock &&
     one.commit === commit && !one.second_run).pop();
   for (const fields of second && first ? [].concat(second) : []) {
     full.push({ id: `record-${full.length}`, verb: 'run', kind: 'locked', run_id: 'run_1',
-      criteria: [], lock: 1, commit, clean: true, build_plan: 1, at: '2026-11-21T10:00:09Z',
+      criteria: [], lock: secondLock, commit, clean: true, build_plan: 1, at: '2026-11-21T10:00:09Z',
       second_run: true, first: first.id, state: 'green', reasons: [],
       checks: (Array.isArray(first.checks) ? first.checks : []).map((one) => ({
         criterion: one.criterion, path: one.path, command: one.command, state: one.state,
@@ -1606,6 +1608,72 @@ test('matrix: newer criteria with no member\'s word send the work item back to B
   assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
 });
 
+// relockServed adds to store, the folder of a work(), lock 2, which locks criteria version 1
+// again, as the run of write-acceptance-checks does by itself, with lock 1 still approved.
+function relockServed(store) {
+  const dir = (...names) => path.join(store, ...names);
+  const text = fs.readFileSync(dir('acceptance-lock', 'main', 'v1', 'acceptance-lock.json'),
+    'utf8');
+  const doc = JSON.parse(text);
+  const again = JSON.stringify({ ...doc, checks: doc.checks.map((one) => ({ ...one,
+    failed_with: 2 })) });
+  write(dir('acceptance-lock', 'main', 'v2', 'acceptance-lock.json'), again);
+  const index = JSON.parse(fs.readFileSync(dir('index.json'), 'utf8'));
+  const lock = index.artifacts.find((one) => one.type === 'acceptance-lock');
+  lock.versions.unshift({ ...lock.versions[0], id: 'av_lock2', number: 2,
+    at: '2026-11-21T12:00:00Z', writer: { kind: 'run', run_id: 'run_7c3k1',
+      workflow: 'write-acceptance-checks' }, files: [{ filename: 'acceptance-lock.json',
+      sha256: crypto.createHash('sha256').update(again).digest('hex') }] });
+  lock.newest_version = 2;
+  write(dir('index.json'), index);
+}
+
+test('matrix: it takes a newer lock of the approved criteria version with no approval', () => {
+  // Catches: a lock that the run made again by itself, which qory runs, refused as not
+  // approved, so Verify could never verify a check that the run wrote again.
+  const wk = work({ served: relockServed, records: [{ lock: 2,
+    checks: [check('ac-4', 'green')] }], second: { lock: 2 } });
+  // qory ran lock 2, the newest lock of the approved criteria version, so its results name it.
+  const file = path.join(wk.store, 'acceptance-lock', 'main', 'v2', 'acceptance-lock.json');
+  write(path.join(wk.steps, 'source.json'), { artifact: 'acceptance-lock', version: 2,
+    file: 'acceptance-lock.json',
+    sha256: crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') });
+  const result = call(wk, ['matrix', '--version', '2']);
+  assert.equal(result.status, 0, result.out + result.err);
+  const written = verification(wk);
+  assert.deepEqual(written.not_verified.filter((one) => one.criterion === 'ac-4'), [],
+    JSON.stringify(written));
+  assert.equal(written.matrix.find((one) => one.criterion === 'ac-4').state, 'met');
+  // Results that name lock 1, the approved one, are no results of lock 2.
+  write(path.join(wk.steps, 'source.json'), { artifact: 'acceptance-lock', version: 1,
+    file: 'acceptance-lock.json', sha256: crypto.createHash('sha256').update(fs.readFileSync(
+      path.join(wk.store, 'acceptance-lock', 'main', 'v1', 'acceptance-lock.json')))
+      .digest('hex') });
+  assert.equal(call(wk, ['matrix', '--version', '2']).status, 0);
+  assert.ok(verification(wk).not_verified.some((one) => one.criterion === 'ac-4'));
+});
+
+test('matrix: a newer lock of the approved criteria version by a person needs its approval', () => {
+  // Catches: a lock that a person stored, taken as one that the run made again, which qory
+  // never runs.
+  const byPerson = (store) => {
+    relockServed(store);
+    const file = path.join(store, 'index.json');
+    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+    index.artifacts.find((one) => one.type === 'acceptance-lock').versions[0].writer =
+      { kind: 'person', name: 'Sam Example' };
+    write(file, index);
+  };
+  const wk = work({ served: byPerson, records: [{ lock: 2,
+    checks: [check('ac-4', 'green')] }], second: { lock: 2 } });
+  const result = call(wk, ['matrix', '--version', '2']);
+  assert.equal(result.status, 3, result.out + result.err);
+  assert.deepEqual(result.lines.slice(0, 2), [
+    'Pass --version the approved acceptance-lock version.',
+    '  Version 1 is the approved one, not 2.']);
+  assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
+});
+
 test('matrix: it refuses a lock version that is not the approved one', () => {
   const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
   const other = call(wk, ['matrix', '--version', '2']);
@@ -1695,7 +1763,7 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
     '4. Run `<skill folder>/checks.cjs lock --verify --version <V>`',
     '5. Run `<skill folder>/checks.cjs run locked --inputs <inputs>`',
     '5a. Run `<skill folder>/checks.cjs run locked --second-run --inputs <inputs>`',
-    '6. Run `<skill folder>/checks.cjs matrix --version <N>`',
+    '6. Run `<skill folder>/checks.cjs matrix --version <V>`',
     '7. Run `<skill folder>/checks.cjs check verification <folder>/verification.json`',
     '8. Push the draft', '9. Do "The walkthrough", then "The end".');
   // The only command that runs lock --verify has --version <V>: the version that source.json
@@ -1711,7 +1779,8 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
   assert.ok(oneLine(steps).includes('When the file cannot be read, or when its `version` is ' +
     'no whole number from 1, end as "Failures"'));
   assert.ok(oneLine(steps).includes('it checks the SHA-256 of version `<V>`, and that it is the ' +
-    'approved version.'));
+    'approved version, or a newer lock of the criteria version of the approved one: ' +
+    'write-acceptance-checks made that lock again by itself, and it needs no approval.'));
   // No run id, no step results: nothing starts. The session is no review session.
   assert.ok(oneLine(steps).includes('printed no `run.id`, or the input file has no ' +
     '`qory.step_results` or no `qory.start_artifacts`, start nothing and end as "Failures" ' +
@@ -1745,7 +1814,7 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
     'With 3 and the first line "Pass --version <M> once acceptance-lock version <M> is ' +
       'approved.", where `<M>` is not `<N>`, or with 3 and the first two lines "Pass ' +
       '--version the approved acceptance-lock version." and "Version <N> is the approved ' +
-      'one, not <M>.", a newer lock version that is not approved exists.',
+      'one, not <M>.", a newer lock version of other criteria that is not approved exists.',
     'With "Pass --version <N> once acceptance-lock version <N> is approved.", qory ran a ' +
       'version older than the approved one.',
     'With 2, 4, or 3 with other lines, end as "Failures" lists for the checks script.']) {

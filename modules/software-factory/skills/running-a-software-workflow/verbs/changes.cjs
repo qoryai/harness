@@ -3,12 +3,16 @@
 // the criteria version that lock locks, compares it with the criteria version that
 // criteriaTarget returns (lib/build.cjs), prints the ids and writes
 // .qory/build/changes.json in the working folder:
-//   { mode, lock, criteria, target, changed, added, removed, unchanged, tests, leaves, paths,
-//     commands }
+//   { mode, lock, criteria, target, changed, added, removed, unchanged, caused, tests, leaves,
+//     paths, commands }
 // mode is `changes` or `none` when a lock and a build plan count, else `full`, with `reason`
 // and no other member. lock is the number of the lock, criteria its criteria version and
-// target the version that the run compares it with. tests lists the changed and added
-// criteria planned as Tests, which need a new check. leaves lists the criteria of the lock
+// target the version that the run compares it with. caused lists the criteria planned as
+// Tests that a cause of the run names, as step begin of the step checks records them
+// (lib/rewrites.cjs): an open finding, such as one of Verify, or a run_again point of a request
+// for changes. tests lists the changed and added criteria planned as Tests, which need a new
+// check, and those of caused, whose checks the writer writes again; with caused, mode is
+// changes, also when no criterion changed. leaves lists the criteria of the lock
 // that the target does not plan as Tests, whose checks leave the draft. paths lists the
 // check files of the changed Tests criteria, each as the lock lists it, except a path that
 // another locked check or a support file has too. commands lists the criteria of each check of
@@ -17,7 +21,8 @@
 // older than its plan, and the run locks again, also with no criterion that changed; mode
 // stays as the criteria give it. The workflows print it, and the check of a
 // build plan in a session reads it; the tool guard reads none of it: `lock.writable` of the
-// type acceptance-lock decides the lift from the lock and the criteria.
+// type acceptance-lock decides the lift from the lock, the criteria and the causes of the run
+// (lib/rewrites.cjs).
 'use strict';
 
 const crypto = require('node:crypto');
@@ -28,6 +33,7 @@ const { FILE } = require('../lib/change-record.cjs');
 
 module.exports = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
+  const rewrites = require('../lib/rewrites.cjs')(lib);
   const {
     Context, Missing, artifactFolder, commandsOf, countedOf, criteria, criteriaDiff,
     criteriaFile, criteriaTarget, liveIn, lockReader, readFile, writeJson,
@@ -125,8 +131,20 @@ module.exports = (lib) => {
     const diff = criteriaDiff(before, after);
     const live = liveIn(after);
     const touched = new Set([...diff.changed, ...diff.added]);
-    const tests = live.filter((one) => one.check === 'Tests' && touched.has(one.id))
-      .map((one) => one.id);
+    // In a run, the causes are read as step begin of the step checks reads them: the open
+    // findings beside inputs.json of the harness home, and the newest verdict of the work item.
+    const home = inRun && io.plugin ? lib.pluginHome(io.plugin) : null;
+    const sources = inRun ? [...rewrites.openCauses(io, home && path.join(home, 'inputs.json')),
+      ...rewrites.pointCauses(io, artifactFolder(io))] : [];
+    const named = new Set(sources.flatMap((one) => one.ids));
+    const caused = live.filter((one) => one.check === 'Tests' && named.has(one.id) &&
+      !touched.has(one.id)).map((one) => one.id);
+    // The "Fix first:" line of each finding or point that names a cause, so the writer knows
+    // what is wrong with each check.
+    const why = [...new Set(sources.filter((one) => one.ids.some((id) => caused.includes(id)))
+      .map((one) => one.line))];
+    const tests = live.filter((one) => one.check === 'Tests' && (touched.has(one.id) ||
+      named.has(one.id))).map((one) => one.id);
     const planned = new Set(live.filter((one) => one.check === 'Tests').map((one) => one.id));
     const locked = lock.data.checks.map((check) => check.criterion);
     const leaves = [...new Set(locked.filter((id) => !planned.has(id)))];
@@ -147,17 +165,19 @@ module.exports = (lib) => {
       return Boolean(got.command) && (got.command !== check.command ||
         got.row.format !== check.format);
     }).map((check) => check.criterion))];
-    const none = !diff.changed.length && !diff.added.length && !diff.removed.length;
+    const none = !diff.changed.length && !diff.added.length && !diff.removed.length &&
+      !caused.length;
     const record = { mode: none ? 'none' : 'changes', lock: lock.number, criteria: was, target,
       changed: diff.changed, added: diff.added, removed: diff.removed,
-      unchanged: diff.unchanged, tests, leaves, paths, commands };
+      unchanged: diff.unchanged, caused, tests, leaves, paths, commands };
     const words = `acceptance-lock version ${lock.number}`;
     const relock = commands.length ? [`Commands to lock again: ${commands.join(', ')}.`] : [];
     if (none) return done(record, relock, `No criterion changed since ${words}.`);
     const lines = [['Changed', diff.changed], ['Added', diff.added],
-      ['Removed', diff.removed], ['Checks to write', tests],
+      ['Removed', diff.removed], ['Causes of the run', caused], ['Checks to write', tests],
       ['Checks to drop', leaves], ['Commands to lock again', commands]]
-      .filter(([, ids]) => ids.length).map(([name, ids]) => `${name}: ${ids.join(', ')}.`);
+      .filter(([, ids]) => ids.length).flatMap(([name, ids]) => [`${name}: ${ids.join(', ')}.`,
+        ...(name === 'Causes of the run' ? why : [])]);
     return done(record, lines, `Changes since ${words}: ${diff.changed.length} changed, ` +
       `${diff.added.length} added, ${diff.removed.length} removed.`);
   }

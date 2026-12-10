@@ -68,7 +68,7 @@ stops it.
 
 `step begin` and `step end done` list changed files with a `git status` that applies the
 `ignore` setting of each submodule, so they miss a change that the setting hides
-(`skills/running-a-software-workflow/lib/ledger.cjs:114-129`, `:274`, `:438`). `scope`
+(`skills/running-a-software-workflow/lib/ledger.cjs:115-130`, `:277`, `:471`). `scope`
 runs `git status` with `--ignore-submodules=none` and finds such a change
 (`skills/running-a-software-workflow/lib/git.cjs:180-183`).
 
@@ -278,11 +278,11 @@ launch snapshot, the folder of `qory.start_artifacts`, with the SHA-256 of `sour
 That version must be the approved version of the snapshot, whose file it reads, and
 `criteria_version` is its number: the version that qory compares. A run with no launch
 snapshot, or one whose version is unknown, exits 3
-(`skills/running-a-software-workflow/verbs/matrix.cjs:266-268`, `:325`,
+(`skills/running-a-software-workflow/verbs/matrix.cjs:280-282`, `:341`,
 `skills/running-a-software-workflow/lib/build.cjs:1163-1283`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state of each matrix
 row, the criteria not verified and the failed scenarios
-(`skills/running-a-software-workflow/verbs/matrix.cjs:328-331`). `check verification`
+(`skills/running-a-software-workflow/verbs/matrix.cjs:344-347`). `check verification`
 reads that record: the commit must equal `target_version`, and no state may be above the
 state in the record (`skills/running-a-software-workflow/types/verification.cjs:98-124`).
 It also finds a `criteria_version` other than that version, which qory refuses. A push and

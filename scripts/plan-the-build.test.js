@@ -176,7 +176,8 @@ test('each change of the plan is reviewed again, also after the last review', ()
       'changed file counts as the skill of your workflow lists. The reviewed content changed ' +
       'when the path in the line "The report of this file is <path>." differs from the path ' +
       'that the call before the start printed. For `checks`, the reviewed content also ' +
-      'includes the files that the lock lists. Then run the call again.',
+      'includes the files that the lock lists, and the session and the causes of the run that ' +
+      'name a criterion of the draft. Then run the call again.',
   'When the line is still there after two such starts, run `step end <id> failed`',
   'a line that starts with "Fix the blocking findings" means that the report file has a ' +
     'blocking finding: push, lock and run nothing.']) {

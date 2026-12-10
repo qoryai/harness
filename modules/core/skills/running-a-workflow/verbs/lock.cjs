@@ -362,6 +362,8 @@ function lockFile(io, def, draft) {
     return 1;
   }
   if (typeof def.lock.record === 'function') def.lock.record(data, root, io);
+  // The filled draft stays in <file> by design, also when a later check refuses it: the check
+  // below reads it from disk, and the end check reads the draft that lock filled and pushed.
   writeJson(draft, data);
   const checked = checkFiles('check', root, def, [draft], io.home, io.plugin, root, null,
     { phraseFiles: io.registry().phraseFiles, workingFolder: path.resolve(io.cwd),
@@ -397,12 +399,13 @@ function lockFile(io, def, draft) {
 // Qory Apiary, "GET artifacts") sets `cancelled` to true on each version that a cancelled run
 // wrote. A number that index.json does not list, that a cancelled run wrote, or that is older
 // than the newest version that counts exits 3: an older lock is a lock that a newer one
-// replaced, so the newer one is approved first. readLock refuses, with approvedOnly, a
-// number that is not the version that approved_version of the lock is set to. A withdrawn
-// lock exits 3 with the line for a member, with or without number: a lock protects approved
-// checks, so a withdrawal never reads as no lock, and an agent that withdraws it verifies
-// nothing.
-function counted(context, def, number) {
+// replaced, so the newer one is approved first, unless the newest version replaces it with
+// no approval of its own (replaces): then counted returns the newest version. readLock
+// refuses, with approvedOnly, a number that is not the version that approved_version of the
+// lock is set to, or replaced by it. A withdrawn lock exits 3 with the line for a member,
+// with or without number: a lock protects approved checks, so a withdrawal never reads as no
+// lock, and an agent that withdraws it verifies nothing. io reads what replaces needs.
+function counted(context, def, number, io = null) {
   notWithdrawn(context, def);
   const artifact = context.index.artifacts.find((one) => one.type === def.type &&
     (one.name || 'main') === 'main');
@@ -422,6 +425,7 @@ function counted(context, def, number) {
       'nothing.']);
   }
   if (chosen.number < newest.number) {
+    if (replaces(io, context, def, chosen, newest)) return newest;
     throw new Missing(`Pass --version ${newest.number} once ${def.type} version ` +
       `${newest.number} is approved.\nVersion ${number} is older.`);
   }
@@ -437,9 +441,19 @@ function notWithdrawn(context, def) {
   }
 }
 
+// replaces reports whether newer, an entry of index.json of def in context, replaces older, an
+// earlier entry, with no approval of its own, as lock.relocks of the type reports it with io,
+// such as a lock that a run made again of the same version of what it locks. A type with no
+// lock.relocks, or a call with no io, replaces nothing.
+function replaces(io, context, def, older, newer) {
+  return Boolean(io) && typeof def.lock.relocks === 'function' &&
+    def.lock.relocks(io, context, older, newer) === true;
+}
+
 // approvedOnly throws Missing, as counted does, when number is not the version that
-// approved_version of the main artifact of def.type is set to, or when that is none.
-function approvedOnly(context, def, number) {
+// approved_version of the main artifact of def.type is set to, or one that replaces it
+// (replaces), or when that is none.
+function approvedOnly(context, def, number, io = null) {
   const artifact = context.index.artifacts.find((one) => one.type === def.type &&
     (one.name || 'main') === 'main');
   const approved = artifact && artifact.approved_version !== null
@@ -448,7 +462,9 @@ function approvedOnly(context, def, number) {
   if (!approved || approved.cancelled === true || approved.withdrawn === true) {
     throw new Missing(instead, [`${def.type} has no approved version.`]);
   }
-  if (approved.number !== number) {
+  const version = artifact.versions.find((one) => one.number === number);
+  if (approved.number !== number && !(version && version.cancelled !== true &&
+    replaces(io, context, def, approved, version))) {
     throw new Missing(instead, [`Version ${approved.number} is the approved one, not ${number}.`]);
   }
 }
@@ -463,13 +479,13 @@ function indexed(version, file) {
 // repulled returns the entry of version chosen, of id, in the index.json of the second pull
 // of verifyLock: the same version, which no cancelled run wrote, and no newer version that
 // counts. Any other index exits 3, because the version changed between the two pulls.
-function repulled(context, def, chosen, id) {
+function repulled(context, def, chosen, id, io = null) {
   const changed = () => new Missing(`Verify the lock again: ${def.type} version ${chosen} ` +
     'changed in index.json during the pull.');
   if (!context.index) throw changed();
   let version;
   try {
-    version = counted(context, def, chosen);
+    version = counted(context, def, chosen, io);
   } catch (error) {
     if (error instanceof Missing) throw changed();
     throw error;
@@ -486,8 +502,8 @@ const sha256Of = (bytes) => crypto.createHash('sha256').update(bytes).digest('he
 // lists it.
 function gate(io, def, number, verb) {
   const context = indexOf(io, def, verb);
-  counted(context, def, number);
-  approvedOnly(context, def, number);
+  counted(context, def, number, io);
+  approvedOnly(context, def, number, io);
 }
 
 // indexOf returns the Context of the index.json of a pull of def in a run, or of the artifact
@@ -667,14 +683,14 @@ function readStore(io, def, number, verb, inRun) {
     throw new Missing(`Run \`qory artifact pull\`, then ${verb} again.\n${store} has no ` +
       'index.json.');
   }
-  let version = counted(context, def, number);
+  let version = counted(context, def, number, io);
   if (!version) return { version: null };
-  if (number !== null) approvedOnly(context, def, number);
+  if (number !== null) approvedOnly(context, def, number, io);
   const { number: chosen, id } = version;
   if (inRun) {
     store = pull(io, def.type, chosen, verb);
     context = new Context(store, 'check', io.home);
-    version = repulled(context, def, chosen, id);
+    version = repulled(context, def, chosen, id, io);
   }
   const what = `${def.type} version ${chosen}`;
   const file = path.join(store, def.type, 'main', `v${chosen}`, def.main);

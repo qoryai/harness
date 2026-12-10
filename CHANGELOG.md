@@ -2482,6 +2482,38 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     rows, or `## Criteria`, only when the verification has the version of their store.
   - The walkthrough writer and reviewer read the criteria of the version in
     `criteria_version`, from the launch snapshot.
+- A run of `write-acceptance-checks` locks its acceptance checks again by itself, with no
+  question to a member. `lock` stores a new lock of the criteria version that the newest
+  lock locks when the build plan's command, the commit or the step manifest changes, or
+  when a cause of the run names a criterion.
+  - A cause of the run is an open finding of `open-findings.json` or a `run_again` point of
+    a request for changes that names a criterion, a line of `lock` on a kept check that
+    proves nothing with a new command, or a `run locked` in which a locked check did not
+    fail. The causes are records of the session under `.reports/rewrites/`. The tool guard
+    lets only the check writer change the locked check of such a criterion, and `lock`
+    refuses any other change of a locked check.
+  - `changes` prints the line "Causes of the run:" with the "Fix first:" line of each
+    finding or point, lists those criteria under "Checks to write:", and the workflow
+    passes the lines to the check writer and the check reviewer. It reads the findings as
+    `findings open` does. With an `open-findings.json` that cannot be read, `changes` and
+    `step begin checks` exit 3.
+  - A cause makes the locked check a candidate. The check writer writes it again, or keeps
+    it and lists `- <ac-N>: kept: <why>`, and the check reviewer judges the why. The
+    finding or the point stays open for Build either way.
+  - A locked check that does not fail on the start commit goes back to its writer. When
+    the code of the start commit already does what the criterion asks, the writer keeps
+    the check with that claim, the check reviewer judges the claim, and the run goes on.
+  - `lock` needs the check review of each draft that changes a check, and of a draft that
+    keeps the check of a cause. The path of the review report covers the session, the
+    causes that name a criterion of the draft, and each `run locked` in which such a check
+    did not fail, so `lock` and `step end checks done` need a new review after each one.
+  - A check with two results on the start commit goes to the check reviewer with the lines
+    of both runs.
+  - `lock --verify` and `matrix` take a newer lock of the approved criteria version with no
+    approval of its own, only when a run of `write-acceptance-checks` wrote it.
+  - The questions about a change of the lock and about a locked check that must change are
+    gone, with their kinds `lock` and `criterion`, and the question about a criterion that
+    the start commit already meets.
 - Each agent that can write files writes its report to `.reports/<agent>-<n>.md` itself,
   at the path that the session passes at each start. When the agent wrote no such file,
   the session writes the report that the agent returned there, as before. The tool guard

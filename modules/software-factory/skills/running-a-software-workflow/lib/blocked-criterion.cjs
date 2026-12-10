@@ -238,7 +238,7 @@ module.exports = (lib) => {
   // fix of a point of feedback.
   const FAST_STEP = /^(?:small-change|fix:p[1-9][0-9]*)$/;
 
-  return { blocked, points, end, stop };
+  return { blocked, points, end, stop, writerLists, stored };
 };
 
 // The roles, for the test that lib/roles.cjs checks the name of each of their agents.

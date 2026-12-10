@@ -127,15 +127,6 @@ the member picked. List it under "Left out:" with "the run pushes the criteria t
 picked". Sort any other thing that the member asks for in the note beside the option as "The
 sort" lists.
 
-## A pick on a change of the lock
-
-Build asks a question about a change of the acceptance lock, with the options "Lock again
-with the change" and "Undo the change". Its `about` is the acceptance lock. An answer "Lock
-again with the change" gets no point: the run pushes the criteria again. List it under "Left
-out:" with "the run pushes the criteria again". An answer "Undo the change" is a `fix`: its
-`change` restores what the context of the question names as changed, so the locked checks
-hold as they were.
-
 ## A question that an earlier run did not push
 
 A line "Not asked: <point>, <question>" is a point of the newest `feedback` whose question is
@@ -212,8 +203,6 @@ are the options of the question of Build about a criterion that it cannot meet. 
 the title "Add AC-N" or "Undo the screen change" either: those are the options of the
 question of Build about a screen change. Give none the title "Use the newer criteria" or
 "Keep the approved criteria": those are the options of the question about newer criteria.
-Give none the title "Lock again with the change" or "Undo the change" either: those are the
-options of the question about a change of the lock.
 
 ## The fast track
 

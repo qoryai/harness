@@ -106,37 +106,50 @@ again:
 A choice that only a member can make on the acceptance criteria is a question on the work
 item, and the run ends with `escalate`:
 
-- A locked check that must change: after a lock is stored, the build plan's new test command
-  makes a check pass or give no result, or the checks of a criterion differ from the locked
-  ones. `lock` prints one line per criterion, and the run asks one question per criterion:
-  change the criterion, make it met another way, or withdraw it
-  (`skills/workflow-write-acceptance-checks/SKILL.md`, "A locked check that must change").
+- A locked check that the run must write again is agent work, not a question. A check whose
+  build plan's new test command makes it pass or give no result, a check that does not fail
+  on the start commit, an open finding and a `run_again` point that name its criterion are
+  causes of the run (`skills/running-a-software-workflow/lib/rewrites.cjs`): the check writer
+  writes that check again, and the run locks it again by itself. Without a cause, `lock`
+  refuses a changed check of an unchanged criterion. It refuses a draft that keeps, as it
+  is, a change of a locked check that an earlier session made at the start commit, and it
+  locks a changed check only after the check review of the draft. Such a lock keeps its
+  criteria version and needs no approval: qory runs the newest lock of the approved criteria
+  version that a run of write-acceptance-checks pushed before Verify, and `lock --verify`
+  takes it in place of the approved lock (`skills/workflow-verify-a-ticket/SKILL.md`, step
+  4). A lock that a person stores still needs its approval.
 - A criterion reworded in a version that counts: its locked check stays when
   `check-reviewer` finds that it still tests the new words, else the writer writes a new
-  check. Only words that no check can test end in the question per criterion above.
+  check.
+- A criterion that the start commit already meets: its locked check passes there. The check
+  writer makes sure that the check tests the criterion and keeps it, and `check-reviewer`
+  judges that claim: `step end checks done` needs its clean report. Then the run goes on with
+  no question
+  (`skills/workflow-write-acceptance-checks/SKILL.md`, "A locked check that does not fail").
+- A cause of the run, such as a finding of Verify that names a criterion, makes its locked
+  check a candidate: the writer writes it again, or keeps it when it still tests the
+  criterion, and `check-reviewer` judges why: `lock` needs its clean report of the session.
+  The finding stays open for Build either way
+  (`skills/writing-acceptance-checks/SKILL.md`, "The draft in change mode").
 - Criteria newer than the version that counts: a check or `lock` lists the criteria that
   changed, also a reworded criterion whose check is the locked one, and the run asks one
-  question for the work item, before any question per criterion: use the newer criteria or keep
+  question for the work item: use the newer criteria or keep
   the approved ones (`skills/running-a-software-workflow/SKILL.md`, "Criteria newer than the
   approved ones"). triage-review pushes the version that the answer picks, linked to the
   answer: the newest version, or the approved version that the question names, again. In
   Verify, `matrix` exits with 3 and the run pushes no verification, so qory sends
   `changes-requested` and the work item goes back to Build
   (`skills/workflow-verify-a-ticket/SKILL.md`, step 6).
-- A change of the lock: a new lock keeps the locked checks and changes their commit, a file
-  that they use or the setup they run in. The run asks one question: lock again with the
-  change, or undo it (`skills/workflow-write-acceptance-checks/SKILL.md`, "A change of the
-  lock"). triage-review pushes the criteria again, linked to an answer "Lock again with the
-  change", so a new lock opens; "Undo the change" is a fix point for implement-changes. A
-  lock whose command or format differs from the build plan gets a line for the session, and a
-  lock that changes nothing a line to keep the stored lock.
+- A lock whose command or format differs from the build plan gets a line for the session, a
+  lock whose step manifest is not the one of the build plan a line to lock the draft again,
+  and a lock that changes nothing a line to keep the stored lock.
 
-`check points` needs an `answer` point on each such question, and the end check stops a session
-that ends without one: the checks record the questions in `.reports/questions/`, by session
-(`skills/running-a-software-workflow/lib/due-questions.cjs`). A question on newer criteria must
-name the approved version and each changed criterion that the check recorded. A lock with no
-build plan, and a run of a kept check that cannot start, still end with a `run_again` point. A
-push whose store lacks the newest lock fails for the person who runs Qory.
+`check points` needs an `answer` point on the question about newer criteria, and the end check stops
+a session that ends without one: the checks record the questions in `.reports/questions/`, by
+session (`skills/running-a-software-workflow/lib/due-questions.cjs`). A question on newer criteria
+must name the approved version and each changed criterion that the check recorded. A lock with no
+build plan, and a run of a kept check that cannot start, still end with a `run_again` point. A push
+whose store lacks the newest lock fails for the person who runs Qory.
 
 A linked criteria version counts after a lock only when each criterion that it changes has
 an answer after that lock that changes or withdraws it, picks an option with a proposal, or

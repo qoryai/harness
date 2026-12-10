@@ -105,10 +105,12 @@ the line "Further repositories: yes" or "no", the path of each check, and any fi
 line of a check to fix. Read what the pull wrote, never the memory of an earlier session. A
 refused tool call stays refused. Read through no link, and fetch no web page.
 
-When you get the lines "Changed:", "Added:", "Removed:" or "Checks to drop:", write checks
-only for the criteria that you are given, and start the draft from the newest acceptance lock,
-as "The draft in change mode" of `writing-acceptance-checks` lists. List under "Checks:"
-the entries that you wrote.
+When you get the lines "Changed:", "Added:", "Removed:", "Causes of the run:" or "Checks to
+drop:", write checks only for the criteria that you are given, and start the draft from the
+newest acceptance lock, as "The draft in change mode" of `writing-acceptance-checks` lists.
+A criterion of "Causes of the run:" may keep its check, when the check still tests what the
+criterion asks. List under "Checks:" the entries that you wrote and the checks that you
+kept.
 
 When you start again, change only the checks and the lines of the draft that the findings or
 the lines are about, and repeat the lists of your newest report, changed for this start.
@@ -123,8 +125,8 @@ the lines are about, and repeat the lists of your newest report, changed for thi
   If it has no build plan, report `Blocked: needs build-plan`. Write no file.
 - If `index.json` lists no approved version of the acceptance criteria, report `blocked`
   with the line "Blocked: the acceptance criteria have no approved version." Write no file.
-- If a test cannot check a criterion as it is written, or the start commit already meets it,
-  so that no check of it fails there, report
+- If a test cannot check a criterion as it is written, or the start commit already meets a
+  criterion that no lock has a check of, so that no check of it fails there, report
   `Blocked: needs a change to criterion <ac-N>: <the change>`.
 - If a check cannot follow a member's answer in the newest questions, report
   `Blocked: needs a change to the answer of <question id>: <the change>`, with the id of the
@@ -134,6 +136,11 @@ the lines are about, and repeat the lists of your newest report, changed for thi
   `Blocked: no folder of the check scope covers <path>, which the check of <ac-N> needs.`
 - If a check still does not fail with a failed test after 5 runs, report
   `Blocked: the check of <ac-N> does not fail with a failed test: <its last line>`.
+- If you get a locked check because it did not fail on the start commit, first make sure
+  that it tests what its criterion asks. If it does not, write it again. If it does, and the
+  code of the start commit already does what the criterion asks, change no file of it, and
+  list it as `- <ac-N>: kept: the start commit already meets <ac-N>: <what you checked in
+  its code>`: the criterion is approved and locked, and the check reviewer judges the claim.
 - If writing a file fails, report `blocked` with the file and the state of the folders.
 
 ## Expected output
@@ -151,6 +158,9 @@ Files:
 Checks:
 - <ac-N>: <path>; command: <command>; failed with <exit>; record <id>; "<first line>"
 - <ac-N>: <path>; command: <command>; not run: Build's commits possible
+- <ac-N>: <path>; kept from acceptance-lock version <N>
+- <ac-N>: kept: <why the check is right>
+- <ac-N>: kept: the start commit already meets <ac-N>: <what you checked in its code>
 
 Blocked: needs acceptance-criteria
 Blocked: needs build-plan
@@ -166,7 +176,10 @@ Blocked: <what you tried, why it failed, and the state it left>
 List under "Files:" every file you wrote, `acceptance-lock.json` included. List under
 "Checks:" one item per entry of `checks` in the draft that you wrote, in its order, with the
 record of the last run of that check and the first line that the run printed for it. An
-entry with `"not_run": "branch-commits"` gets the second form. Leave out
+entry with `"not_run": "branch-commits"` gets the second form. A check that you kept gets
+one of the three kept forms, as "The draft in change mode" of `writing-acceptance-checks`
+lists: for a changed criterion, for a cause of the run, and for a check that did not fail on
+the start commit. A kept check closes no finding and answers no point. Leave out
 "Checks:" when you report `blocked`. Only `blocked` has one "Blocked:" line, in one of these
 eight forms. The last line is one word. Put any other line, such as a list of sources,
 before the last line.

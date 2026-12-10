@@ -25,6 +25,7 @@ module.exports = (lib) => {
   const {
     FINDINGS_BYTES, MAX_BYTES, Missing, isObject, quote, reviewerFindings, schema, sha256,
   } = lib;
+  const rewrites = require('./rewrites.cjs')(lib);
 
   const TYPE = 'build-ledger';
   const LOADED = schema.load(SCHEMAS, TYPE);
@@ -173,7 +174,7 @@ module.exports = (lib) => {
   // listed path and each Result file counts by its path from the top, as changesOf of
   // lib/plan.cjs reads a Result file. A path under .qory/, which the harness writes, and a
   // Result file of the build plan, the output of a check, count as none. The writer gets the
-  // line from workflow-write-acceptance-checks (SKILL.md:141-145: "Undo each change that no").
+  // line from workflow-write-acceptance-checks (SKILL.md:154-158: "Undo each change that no").
   function unlisted(io, base, root) {
     const diff = git(io, ['diff', '--name-only', '--no-renames', '-z', base]);
     const shown = git(io, ['rev-parse', '--show-toplevel']);
@@ -261,8 +262,10 @@ module.exports = (lib) => {
   // A step begins only on a checkout with no change, so after a crash the changes and the
   // commits after its base are the crashed step's, when its row is the newest row before
   // this session's rows: the session then starts at that base, and its first row gets the
-  // lines of a failed step.
+  // lines of a failed step. For the step checks, start first records the input causes of the
+  // run (lib/rewrites.cjs), before any start of the writer of the checks.
   function start(io, { ledger, mine, origin: first, crashed = [], id, inputs }) {
+    if (id === 'checks') rewrites.recordInput(io, lib.artifactFolder(io), inputs);
     const top = head(io);
     if (typeof first !== 'string' || !COMMIT.test(first)) {
       throw new Missing('Run checks.cjs resume, then step begin again.\n.reports/ledger.json has ' +
@@ -372,19 +375,48 @@ module.exports = (lib) => {
     return { sha: sha256(JSON.stringify(sorted(data))), problems };
   }
 
+  // reviewSha returns the SHA-256 in the path of the report of the check review of text, a
+  // draft of the lock with the lockSha sha, in the artifact folder root: sha, or, when a cause
+  // of the run of the session (lib/rewrites.cjs) names a criterion of a check of the draft, the
+  // SHA-256 of sha, the run, the session, and each such criterion with the number of records
+  // of the session that have it, which grows with each call of run locked of the session in
+  // which its check did not fail. A check of a cause that the writer keeps changes no byte of
+  // the draft, so the review of an earlier session, or of this session before such a call of
+  // run locked, does not count for it: each claim that the start commit meets a criterion
+  // follows such a call, and so gets its review.
+  function reviewSha(io, root, sha, text) {
+    const session = rewrites.sessionOf(io.env);
+    let data = null;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      // lockSha reports a text that is no JSON.
+    }
+    if (session === null || !isObject(data) || !Array.isArray(data.checks)) return sha;
+    const causes = rewrites.causes(root, io.env);
+    const named = [...new Set(data.checks.filter(isObject).map((check) => check.criterion)
+      .filter((id) => typeof id === 'string' && causes.has(id.toLowerCase())))].sort();
+    const calls = rewrites.calls(root, io.env);
+    return named.length ? sha256(`${sha}\n${session}\n${named.map((id) =>
+      `${id}:${calls.get(id.toLowerCase()) || 0}`).join(',')}`) : sha;
+  }
+
   // unpassed returns { findings, report, sha, answer } of row: sha is the SHA-256 of its file,
   // report the path of its report from root, the artifact folder, each null with no such file,
   // and findings are those of a file with no valid report of its reviewer, or with a blocking
-  // finding. answer is true when the findings only state the review to run or to fix: the file
-  // to review can be read.
-  function unpassed(io, row, root) {
+  // finding. The report of a lock is at the path of reviewSha. answer is true when the findings
+  // only state the review to run or to fix: the file to review can be read. lock passes
+  // text, the draft that it locks, in place of the file, and again, the command to run again.
+  function unpassed(io, row, root, { text = null, again = `run step end ${row.id} done again` }
+    = {}) {
     // shortcut: any agent with a shell can write the report with a script, as for .reports, and
     // on Gemini CLI, Cursor and Copilot CLI any agent can; replace when qory runs these
     // reviewers as sessions.
     const found = reviewed(row.id);
     if (!found) return { findings: [], report: null, sha: null };
     const { reviewer, file } = found;
-    const bytes = lib.lockReader.fileBytes(root, file, MAX_BYTES);
+    const bytes = text !== null ? Buffer.from(text)
+      : lib.lockReader.fileBytes(root, file, MAX_BYTES);
     if (bytes === null) {
       return { report: null, sha: null, findings: [`Write ${file} in the artifact folder, then ` +
         `end the step again.\n${path.join(root, file)} is missing, is a link, or is not a ` +
@@ -396,7 +428,8 @@ module.exports = (lib) => {
       return { report: null, sha: null,
         findings: problems.map((one) => [].concat(one).join('\n')) };
     }
-    const report = `.step-reports/${reviewer}/${sha}.json`;
+    const key = row.kind === 'checks' ? reviewSha(io, root, sha, bytes.toString('utf8')) : sha;
+    const report = `.step-reports/${reviewer}/${key}.json`;
     // reviewerFindings reads the last part of the path only, so place reads the folders.
     const linked = lib.lockReader.place(root, { path: report }).problem;
     const blocking = linked ? [{ proof: null, point: `Reviewer ${reviewer} wrote no valid ` +
@@ -406,7 +439,7 @@ module.exports = (lib) => {
     if (!blocking.length) return { findings: [], report, sha, answer: true };
     // A finding with no proof is the reader's: the report is missing or invalid.
     const line = blocking[0].proof === null
-      ? `Start ${reviewer} on ${file}, then run step end ${row.id} done again.\n` +
+      ? `Start ${reviewer} on ${file}, then ${again}.\n` +
         blocking[0].point
       : `Fix the blocking findings on ${file}, then start ${reviewer} again.\n` +
         `${lib.plural(blocking.length, 'blocking finding')} in the report, such as: ` +
@@ -433,7 +466,7 @@ module.exports = (lib) => {
       ? reply(row.id, report ?? null, reported) : {};
     if (answer.finding) findings.push(answer.finding);
     // A call of the checks step with no --report records nothing, and the checks are frozen
-    // after their review (workflow-write-acceptance-checks, SKILL.md:159-164), so an edit
+    // after their review (workflow-write-acceptance-checks, SKILL.md:174-179), so an edit
     // that no step committed is no finding of it: the call with --report checks the edits.
     const files = row.kind === 'checks' && !reported ? [] : changed(io);
     if (files.length) {
@@ -638,6 +671,8 @@ module.exports = (lib) => {
     model: (io, agent) => lib.agentModel(io.plugin, agent, io.env),
     finish,
     point,
+    // The review of a file of a step, which lock of types/acceptance-lock.cjs reads too.
+    unpassed,
     // The build plan of the point: from the folder of --artifacts, or of qory.start_artifacts
     // in the inputs.json of --inputs, as lib/start.cjs reads it.
     pin: (io, { inputs, artifacts }) => {

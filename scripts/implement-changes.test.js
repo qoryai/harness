@@ -808,6 +808,13 @@ function lockFirst(w, call) {
   fs.writeFileSync(file, JSON.stringify({ criteria: { version: 1 }, start_commit: w.start,
     commit: commit[1], checks: [{ criterion: 'ac-1', path: 'tests/lines.check.cjs',
       command: 'node check-runner.cjs tests/lines.check.cjs', failed_with: 1 }] }, null, 2));
+  // The new check needs a clear report of check-reviewer before the lock.
+  const asked = call('lock', file, '--inputs', w.inputs);
+  assert.equal(asked.lines[0], 'Start check-reviewer on acceptance-lock.json, then lock again.',
+    asked.out);
+  const report = path.join(w.artifacts, /The report of this file is (\S+)\./.exec(asked.out)[1]);
+  fs.mkdirSync(path.dirname(report), { recursive: true });
+  fs.writeFileSync(report, JSON.stringify({ reviewer: 'check-reviewer', findings: [] }));
   const locked = call('lock', file, '--inputs', w.inputs);
   assert.equal(locked.status, 0, locked.out);
   fs.rmSync(file);

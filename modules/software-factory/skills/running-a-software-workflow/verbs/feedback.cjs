@@ -36,7 +36,7 @@ const git = require('../lib/git.cjs');
 
 module.exports = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
-  const { Context, FEEDBACK_OUTPUTS, LOCK_OPTIONS, NEWER_OPTIONS, aboutPoint, amended,
+  const { Context, FEEDBACK_OUTPUTS, NEWER_OPTIONS, aboutPoint, amended,
     artifactFolder, criteriaTarget, criterionGroups, isObject, Missing, lists, newestCriteria,
     pairingOrder, parseJson, plainLine, plural, questionsOf, sourcesOf, standing, storedFeedback,
     wordsOf, workItemNotes } = lib;
@@ -134,15 +134,12 @@ module.exports = (lib) => {
 
   // newerPushes returns the line of each answer source of data when no criteria version that
   // counts links the source: "Push version <N> again with --decision <id>.". The push of
-  // those bytes, linked to the answer, makes that version count. It reads two questions:
-  // - about the acceptance criteria with no item, whose pick is one of NEWER_OPTIONS, the
-  //   question about criteria newer than the target (askAbove of lib/build.cjs). N is the
-  //   newest criteria version for "Use the newer criteria", and for "Keep the approved
-  //   criteria" version <M> of "after the approved version <M>." in its context, or the target
-  //   when the context names none.
-  // - about the acceptance lock, whose pick is "Lock again with the change" (LOCK_OPTIONS), the
-  //   question about a change of the lock. N is the target: a version newer than the lock,
-  //   linked to an answer, opens a new lock.
+  // those bytes, linked to the answer, makes that version count. It reads the question about
+  // the acceptance criteria with no item, whose pick is one of NEWER_OPTIONS, the question
+  // about criteria newer than the target (askAbove of lib/build.cjs). N is the newest criteria
+  // version for "Use the newer criteria", and for "Keep the approved criteria" version <M> of
+  // "after the approved version <M>." in its context, or the target when the context names
+  // none.
   // fast is set in a run on the fast track, which changes no criteria.
   function newerPushes(context, data, fast) {
     if (fast) return [];
@@ -161,8 +158,6 @@ module.exports = (lib) => {
         const named = /after the approved version ([1-9][0-9]*)\./.exec(
           typeof found.context === 'string' ? found.context : '');
         number = named ? Number(named[1]) : target();
-      } else if (about.type === 'acceptance-lock' && option === LOCK_OPTIONS[0]) {
-        number = target();
       } else {
         continue;
       }

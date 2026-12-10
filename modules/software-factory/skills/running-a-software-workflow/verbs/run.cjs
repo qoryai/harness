@@ -74,6 +74,7 @@ module.exports = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
   const secondRuns = require('../lib/second-run.cjs')(lib);
   const branches = require('../lib/branch-commits.cjs')(lib);
+  const rewrites = require('../lib/rewrites.cjs')(lib);
 
   // short returns the first 12 digits of a commit, or the words for none.
   const short = (commit) => (commit ? commit.slice(0, 12) : 'a checkout with no commit');
@@ -497,6 +498,15 @@ module.exports = (lib) => {
     const unsafe = notRun(UNSAFE);
     const failed = results.flatMap((one, at) => (one.state !== 'green' &&
       ![NOT_RUN, UNSAFE].includes(one.reasons[0]) ? byCheck[at] : []));
+    // Each check that ran and did not fail with a failed test is a cause of the run: the writer
+    // of the checks may write it again (lib/rewrites.cjs), in a session of the step checks
+    // only. In Verify, qory ran the checks.
+    if (!steps && rewrites.checking(lib.artifactFolder(io), io.env)) {
+      rewrites.recordCall(lib.artifactFolder(io), io.env, results
+        .filter((one) => ![NOT_RUN, UNSAFE].includes(one.reasons[0]) && (one.state === 'green' ||
+          !String(one.reasons[0]).startsWith(FAILED_TEST)))
+        .map((one) => one.criterion));
+    }
     return done(red.length || swapped.length ? 'red' : 'green',
       [...swapped, ...failed, ...notRunLines(skipped, unsafe)],
       `Ran ${plural(results.length, 'locked check')} of ${lock.what} ${where}: ` +
@@ -551,6 +561,8 @@ module.exports = (lib) => {
       limit_source: 'step_manifest' } : { limit_minutes: minutes, limit_source: limit.source };
   }
 
+  // The start of the finding of a locked check whose test failed (failed of lib/runner.cjs).
+  const FAILED_TEST = 'Fix the code until ';
   // The first reason of a check that did not run.
   const NOT_RUN = 'not run: the call ran out of time';
   const UNSAFE = 'not run: a locked file changed during the call';

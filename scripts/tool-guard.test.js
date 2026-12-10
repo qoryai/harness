@@ -577,6 +577,30 @@ test('the guard keeps a check locked when its criterion is unchanged, left Tests
   firstLine(bare.call(writeOf(bare.a)), LOCKED_START);
 });
 
+test('the guard lifts the check of an unchanged criterion that a cause of the run names, for the writer', () => {
+  // ac-4 did not change, so its check is locked, until a record of the session names ac-4 as
+  // a cause of the run (lib/rewrites.cjs of software-factory), such as an open finding.
+  const one = liftCase({ v2: [AC1, AC4] });
+  firstLine(one.call(writeOf(one.a)), LOCKED_START);
+  // The record is the one that run locked and lock write, with the code that they use.
+  const rewrites = require(path.join(__dirname, '..', 'modules', 'software-factory', 'skills',
+    'running-a-software-workflow', 'lib', 'rewrites.cjs'))({
+    isObject: (value) => value !== null && typeof value === 'object' && !Array.isArray(value),
+    writeJson: (file, data) => fs.writeFileSync(file, JSON.stringify(data)) });
+  const caused = liftCase({ v2: [AC1, AC4] });
+  rewrites.record(caused.store, { QORY_RUN_ID: RUN.QORY_RUN_ID }, 'run-locked', ['ac-4']);
+  assert.equal(caused.call(writeOf(caused.a)), null);
+  // The check of ac-1, which no cause names, stays locked, and so does ac-4 for any other agent
+  // and for the main session.
+  firstLine(caused.call(writeOf(caused.b)), LOCKED_START);
+  firstLine(caused.call(writeOf(caused.a, 'harness:implementer')), LOCKED_START);
+  firstLine(caused.call(writeOf(caused.a, null)), LOCKED_START);
+  // A record of another session, or of another run with the same session number, binds no
+  // session.
+  firstLine(caused.call(writeOf(caused.a), 'claude', { QORY_SESSION: '2' }), LOCKED_START);
+  firstLine(caused.call(writeOf(caused.a), 'claude', { QORY_RUN_ID: 'run-2' }), LOCKED_START);
+});
+
 test('the guard keeps a path locked when another check or a support file is there', () => {
   // The check of ac-1 is at the path of the check of ac-4: its criterion did not change.
   const shared = liftCase({ checks: [['ac-4', CHECK_PATH], ['ac-1', CHECK_PATH]] });

@@ -234,9 +234,10 @@ or 4 otherwise, end as "Failures" lists for the checks script.
      since that review; a review of a changed file counts as the skill of your workflow
      lists. The reviewed content changed when the path in the line "The report of this file
      is <path>." differs from the path that the call before the start printed. For `checks`,
-     the reviewed content also includes the files that the lock lists. Then run the call
-     again. When the line is still there after two such starts, run `step end <id> failed`,
-     and end as "Failures" lists.
+     the reviewed content also includes the files that the lock lists, and the session and
+     the causes of the run that name a criterion of the draft. Then run the call again. When
+     the line is still there after two such starts, run `step end <id> failed`, and end as
+     "Failures" lists.
    - After a review, a line that starts with "Fix the blocking findings" means that the
      report file has a blocking finding: push, lock and run nothing. The file needs a fix of
      its writer and a new review, as your workflow lists for a finding marked `break`.
@@ -438,11 +439,15 @@ Then:
    context has more than 120 words, cut each quote to its first 8 words and "...", then to its
    first 3 words and "...", then to its first word and "...".
 2. Write one `answer` point on the question that the questions writer lists under "Added:",
-   or on the open question: "The acceptance criteria changed after their approval." Then end
-   as "Points" lists, with `escalate`.
+   or on the open question: "The acceptance criteria changed after their approval." When the
+   push of the questions fails, write in its place one `run_again` point: "The question about
+   the newer acceptance criteria was not sent." Then end as "Points" lists, with `escalate`.
 
 `check points` exits with 1 for such a line with no `answer` point on such a question, and
-the end check stops a session that ends with such a line and no `points.json`. The next run
+the end check stops a session that ends with such a line and no `points.json`. The check
+takes the `run_again` point only when the writer's newest report lists the question under
+"Added:", and a pull of the questions in the run shows no open question with the option `Use
+the newer criteria`. The next run
 of triage-review in Build pushes the version that the answer picks, linked to the answer, so
 the newest criteria count.
 
@@ -468,8 +473,12 @@ version exists and the targeted rows of the newest version (Test files, command 
   locks again as its section "Commands to lock again" lists.
 - "Changes since acceptance-lock version <N>: <a> changed, <b> added, <c> removed." The
   lines before it list the ids as "Changed: ac-2, ac-4.", "Added: ac-5.", "Removed: ac-3.",
-  "Checks to write: ac-2, ac-5.", "Checks to drop: ac-3." and "Commands to lock again:
-  ac-1.", each only when it has an id.
+  "Causes of the run: ac-1.", "Checks to write: ac-1, ac-2, ac-5.", "Checks to drop: ac-3."
+  and "Commands to lock again: ac-1.", each only when it has an id. A cause of the run is an
+  open finding or a `run_again` point of a request for changes that names the check of a
+  criterion that did not change: the writer writes its check again or keeps it, and the
+  check reviewer judges which, also when no criterion changed. Under "Causes of the run:",
+  each such finding or point has its line, as "Fix first: <finding or point>".
   A check to drop is the check of a criterion that is removed or no longer planned as
   `Tests`. Quote these lines when your workflow lists passing the ids to an agent.
 
