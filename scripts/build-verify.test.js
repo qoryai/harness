@@ -710,7 +710,7 @@ test('process.yaml: the description of Build names the Fast track, and the file 
   assert.ok(build, 'the stage Build has a description');
   const text = build[1].replace(/\s+/g, ' ').trim();
   assert.ok(text.endsWith(' On the Fast track, one session makes the change and one short ' +
-    'review reads it, in at most 2 rounds.'));
+    'review reads it.'));
   assert.ok(text.length <= 500, `${text.length} characters`);
   assert.match(yaml, /\n {4}- id: fast-track\n {6}name: Fast track\n/);
 });
@@ -1428,10 +1428,13 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
   const offer = yaml.indexOf(
     '\n      gate: {kind: person, approvers: members, tracks: [standard, fast-track]}\n');
   assert.ok(offer > 0 && offer < yaml.indexOf('\n    - id: st_6ns22c4pav\n'));
-  // Explore runs in a loop of 3 rounds too, and its description says so.
+  // Explore runs in a loop of 3 rounds too. No description counts the rounds: an answer
+  // and Another round each run one more.
   assert.deepEqual(stageOf('Explore').sequence,
     [{ loop: { rounds: 3, body: [{ workflow: 'explore-a-ticket' }] } }]);
-  assert.match(stageOf('Explore').description, /leaves open, in at most 3 rounds\. /);
+  for (const name of ['Explore', 'Build']) {
+    assert.doesNotMatch(stageOf(name).description, /\d rounds/, name);
+  }
   assert.deepEqual(stageOf('Build').sequence[0], { loop: { rounds: 3, body: [
     { workflow: 'triage-review', when: { feedback: 'new' } }] } });
   assert.deepEqual(stageOf('Build').sequence.slice(1, 3), ['plan-the-build',
@@ -6523,11 +6526,11 @@ test('process.yaml describes Build and its approval as approved', () => {
       '. Changes go to your repositories through the destination you connect.\n\n' +
       'You connect: where work comes from, where changes go, and a model.',
     'Agents plan the change and write acceptance checks that fail on the code as it is. Then ' +
-      'they change the code and review it, in at most 3 rounds. Before ' +
+      'they change the code and review it. Before ' +
       'each review, the full test suite runs. The stage ends with a build report. When the ' +
       'review is clean, or a member accepts an escalation, Qory Apiary sends the change for ' +
       'review to the destination you connect. On the Fast track, one session makes the ' +
-      'change and one short review reads it, in at most 2 rounds.',
+      'change and one short review reads it.',
     'Build sends the change to each repository for review. A member reviews it there and ' +
       'merges it. The stage ends when the destination has the change for each repository.',
   ]);
