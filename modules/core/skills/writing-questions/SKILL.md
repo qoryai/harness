@@ -152,6 +152,8 @@ Members read each `question`, each `context`, and each option's `title` and `exp
   option, mark that option, because the draft that the questions rest on follows it. Mark
   one option only, list it first, and put the reason in its `explanation`. `recommended` is
   optional: leave it out on the other options.
+- When an item ends with "Option: <title>", offer an option with that title, word for
+  word.
 - A person can always give another answer, so offer no option such as "other".
 
 ## What a push fails on

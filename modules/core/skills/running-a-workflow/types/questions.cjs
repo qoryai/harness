@@ -64,7 +64,7 @@ function outputs(context, types) {
 // option that has a proposal has an output as about: with an item, the proposal is the new
 // wording of that entry, and with none, the wording of a new entry of the output:
 // writing-questions (SKILL.md:91-99: "the wording of a new entry"), and
-// writing-questions (SKILL.md:185-186, 192: "with a `proposal` in a question about the work").
+// writing-questions (SKILL.md:187-188, 194: "with a `proposal` in a question about the work").
 // For an output, each rule that a module registered for the type of the output, in
 // registry.questionRules, then checks the question, with the context and earlier.
 function aboutCheck(run, which, question, earlier, readable) {
@@ -174,7 +174,7 @@ function questionsCheck(run, files) {
   };
   all.forEach((question) => {
     const which = label(question, 'question', places.get(question) + 1);
-    // writing-questions (SKILL.md:87-88, 111-112, 177-178: "a number that no question"):
+    // writing-questions (SKILL.md:87-88, 111-112, 179-180: "a number that no question"):
     // each id once, and follows lists only earlier ids.
     run.did('ids and follows');
     if (seen.has(question.id)) run.find('Give each question in questions.json a different id.\n' +
@@ -187,7 +187,7 @@ function questionsCheck(run, files) {
     }
     seen.add(question.id);
     aboutCheck(run, which, question, old.get(question.id), readable);
-    // writing-questions (SKILL.md:113-122, 175-176: "the options the run considered, 2 to 4"): a
+    // writing-questions (SKILL.md:113-122, 177-178: "the options the run considered, 2 to 4"): a
     // decided question has 2 to 4 options, none recommended, and a decision; a chosen option is the
     // title of an option.
     run.did('decided questions');
@@ -349,7 +349,7 @@ function questionsCheck(run, files) {
 
 // keptOrder checks that all, the questions of the draft, keep each question of stored, the
 // newest questions, version number, in their order, and that each new question comes after
-// them: writing-questions (SKILL.md:161-162: "or adds a question anywhere but after them").
+// them: writing-questions (SKILL.md:163-164: "or adds a question anywhere but after them").
 function keptOrder(run, all, stored, number) {
   run.did('kept questions');
   const was = `questions version ${number}`;
@@ -383,7 +383,7 @@ function keptOrder(run, all, stored, number) {
 }
 
 // optionsCheck checks the options of question:
-// writing-questions (SKILL.md:182-183: "has a question with more than 4 options"): at most 4,
+// writing-questions (SKILL.md:184-185: "has a question with more than 4 options"): at most 4,
 // as a decided question has its own finding in questionsCheck; and
 // writing-questions (SKILL.md:152-153: "Mark one option only, list it first"): of options that are
 // new or changed from earlier, the same question in the newest questions, at most one has
@@ -461,14 +461,14 @@ function sameJson(a, b) {
 }
 
 // newQuestion checks the state of a question that the newest questions do not have:
-// writing-questions (SKILL.md:170-171: "adds an `open` question with a `decision`") and
-// writing-questions (SKILL.md:172-173: "adds a decided question whose `decision.run` is not"):
+// writing-questions (SKILL.md:172-173: "adds an `open` question with a `decision`") and
+// writing-questions (SKILL.md:174-175: "adds a decided question whose `decision.run` is not"):
 // open with no decision, or decided with a decision by the run that asked it. A decided
 // question with no decision has its finding in questionsCheck. With ours, the run's number
 // that a check in a run reads, or null:
-// writing-questions (SKILL.md:170: "whose `asked.run` is not the run's"): asked.run and
+// writing-questions (SKILL.md:172: "whose `asked.run` is not the run's"): asked.run and
 // decision.run are that number. And
-// writing-questions (SKILL.md:167: "adds or changes an `answer`"): a new question has no answer.
+// writing-questions (SKILL.md:169: "adds or changes an `answer`"): a new question has no answer.
 function newQuestion(run, which, question, ours) {
   run.did('new states');
   const decided = isObject(question.decision);
@@ -508,8 +508,8 @@ function keptQuestion(run, which, earlier, question, number, ours) {
   run.did('kept questions');
   const was = `questions version ${number}`;
   keptAnswer(run, which, earlier, question, was, ours);
-  // writing-questions (SKILL.md:172-173: "or sets an existing question to `decided`") and
-  // writing-questions (SKILL.md:174: "removes, changes or adds a `decision`"): no question that
+  // writing-questions (SKILL.md:174-175: "or sets an existing question to `decided`") and
+  // writing-questions (SKILL.md:176: "removes, changes or adds a `decision`"): no question that
   // exists becomes decided, and its decision stays as it is, or absent.
   if (question.state === 'decided' && earlier.state !== 'decided') {
     run.find(`Keep the state of ${short(which, 24)}, and decide in a new question.\n${was} has ` +
@@ -521,7 +521,7 @@ function keptQuestion(run, which, earlier, question, number, ours) {
     else if (!('decision' in earlier)) what = `${was} has no decision of ${which}.`;
     run.find(`Keep the decision of ${short(which, 24)} as ${was} has it.\n${what}`);
   }
-  // writing-questions (SKILL.md:164-165: "or that has a `decision`, in any state"): a question
+  // writing-questions (SKILL.md:166-167: "or that has a `decision`, in any state"): a question
   // with a decision keeps its question and options.
   if ('decision' in earlier) {
     for (const key of ['question', 'options']) {
@@ -531,7 +531,7 @@ function keptQuestion(run, which, earlier, question, number, ours) {
       }
     }
   }
-  // writing-questions (SKILL.md:166: "changes the `context` of a question that stays answered"):
+  // writing-questions (SKILL.md:168: "changes the `context` of a question that stays answered"):
   // a question that stays answered, or stays decided, keeps its context. A reopen may add to it.
   if ((earlier.state === 'answered' || earlier.state === 'decided') &&
     question.state === earlier.state && !sameJson(question.context, earlier.context)) {
@@ -542,7 +542,7 @@ function keptQuestion(run, which, earlier, question, number, ours) {
 
 // keptAnswer checks that question keeps the answer and the history of earlier, as was has
 // them, or reopens it:
-// writing-questions (SKILL.md:167-169: "removes one other than by a reopen"). A reopen removes
+// writing-questions (SKILL.md:169-171: "removes one other than by a reopen"). A reopen removes
 // the answer and adds it, unchanged and with reopened, at the end of history, whose earlier
 // entries stay; with ours, reopened.run is the run's number.
 function keptAnswer(run, which, earlier, question, was, ours) {
