@@ -204,12 +204,12 @@ one that removes it. Do "A person's comment on a criterion" and "A criterion tha
 planner rewords" for them, with this order of the pushes:
 
 - **Remove:** as a reword. Record the change first, then push the criteria.
-- **Add:** push the criteria first, in steps 3 and 4 of "A criterion that the planner
-  rewords", and pull. Then record the change for the new criterion, push the questions and
-  pull again, all before `check build-plan`. Qory Apiary takes a record only about a criterion that a
-  stored version has, and counts the new criteria once the questions have the record.
-  When the push of the questions fails, push again, at most twice, then run `step end plan
-  failed` and end as "Failures" lists: the next run records the change first.
+- **Add:** push the criteria first, in steps 3 and 4 of "A criterion that the planner rewords",
+  and pull. Then record the change for the new criterion, push the questions and pull again, all
+  before `check build-plan`. Qory Apiary takes a record only about a criterion that a stored
+  version has, and counts the new criteria once the questions have the record. When the push of
+  the questions fails, push again, at most twice, then run `step end plan failed` and end as
+  "Failures" lists: the next run records the change first.
 
 The limit lets the run add only the criterion of such a point, with `Tests` as its check, and
 remove only the criterion of such a point, with its record. The check at the end of the
