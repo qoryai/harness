@@ -65,7 +65,7 @@ they exist (`process.yaml:80-90`). `demo-scenarios` is an input because `impleme
 reads the approved scenarios, and Qory Apiary reads the inputs of a stage from its `inputs`
 list (see "Gates and approvals").
 
-The sequence (`process.yaml:91-118`):
+The sequence (`process.yaml:91-120`):
 
 1. A loop of at most 3 rounds with the one entry `triage-review`, which has
    `when: {feedback: new}`, on both tracks.
@@ -207,29 +207,73 @@ linked to it, and only with the criteria that the question named
 are locked, the push check of the criteria reads the same answers
 (`skills/running-a-software-workflow/lib/criteria-limit.cjs`).
 
+### Going back to the plan
+
+`write-acceptance-checks` and `review-changes` each have the return key
+`{stage: st_6ns22c4pav, limit: 2}`, Build's own id (`process.yaml:106`, `:113`). Both are
+entries of a loop. There, Qory Apiary returns the work item only when the run's verdict
+`changes-requested` has a point with the action `go_back`: the run ends, and Build starts
+again at its first entry, as a new run with a new checkout and each loop at round 1. Any
+other `changes-requested`, and a run with no verdict, goes round the loop as before. Qory
+Apiary counts the returns of each entry apart, and at the third the stage escalates with the
+cause `return_limit`: the member reads "Went back 2 times, the limit." and the `go_back`
+points of the last run. So the text of such a point is written for a person
+(`skills/running-a-software-workflow/SKILL.md`, "Back to the plan").
+
+A run goes back only for work that the plan must do again:
+
+- The check writer, a developer or the debugger cannot meet a criterion as approved, nor
+  another way, and reports `Blocked: needs a change to criterion <ac-N>`.
+- One of them cannot follow a member's answer, nor meet its intent another way, and reports
+  `Blocked: needs a change to the answer of <question id>`.
+- The change has a screen file that no demo criterion covers: `checks.cjs screens` prints it
+  for the change in `review-changes`, or the writer of a fix reports it.
+
+A session of `write-acceptance-checks` records the verdict with the points. A session of
+`implement-changes` records no verdict, as `judges: false` sets: it ends the step failed with
+the report, and the session of `review-changes` after it runs `checks.cjs go-back`, which
+reads the line from the build ledger and records the verdict before a reviewer starts
+(`skills/running-a-software-workflow/verbs/built.cjs`). `check points` and the end check ask
+for the `go_back` point only in the session that records it
+(`skills/running-a-software-workflow/lib/blocked-criterion.cjs`). The same lines of the
+planner, and of a developer on the Fast track, still end with a question to a member.
+
+After the return, `{feedback: new}` is met, so `triage-review` runs first. It sorts new
+feedback, if any, and changes no point. The verdict of the return stays in the work item's
+`inputs` with `"from": "return"` until Build's gate passes, also after `triage-review`
+recorded `passed`. `checks.cjs fixes` of `plan-the-build` reads it there, pulls that version
+of `verdict`, and prints its points as "Fix first:" lines and the line "Went back: <path>".
+With that line the planner starts also when no criterion changed since the lock, and
+`step begin` gets the file of the verdict, so one go-back is planned once. The planner then
+rewords the criterion, plans another way, or reports that it is blocked, which ends with the
+planner's question. `fixes` exits with 3 when it cannot read that verdict.
+
+A screen file that a step changed outside the Files of its plan is restored and is in no
+commit, so no later session can read it: `implement-changes` still asks the member there.
+
 ### Outputs and the gate
 
 Build's outputs are `pull-request` and `build-report`, both required, and `questions`,
 `build-plan`, `acceptance-lock`, `build-ledger`, `demo-script`, `screenshot` and
-`feedback`, which are optional (`process.yaml:119-137`).
+`feedback`, which are optional (`process.yaml:121-139`).
 
-Build's gate has the kind `none` (`process.yaml:138`). Qory Apiary records the stage's
+Build's gate has the kind `none` (`process.yaml:140`). Qory Apiary records the stage's
 approval with no member after a clean review, or with the member who accepts an
 escalation (`process.yaml:5`). A stage with an open blocking finding stays at its gate,
 a gate `none` too.
 
 Qory Apiary sends the pull request to the destination after that approval: `pull-request` has
-`deliver: {send: after_gate}` (`process.yaml:221`), and Qory Apiary sends such a type when
+`deliver: {send: after_gate}` (`process.yaml:223`), and Qory Apiary sends such a type when
 an approval at a gate covers the version.
 
 ## Verify and its returns
 
-Verify has `shared_run: true` (`process.yaml:148`). Its sessions are `capture-demos`, when
+Verify has `shared_run: true` (`process.yaml:150`). Its sessions are `capture-demos`, when
 the work item has `demo-scenarios`, then `verify-a-ticket`, then `review-verification`
-(`process.yaml:168-176`).
+(`process.yaml:170-178`).
 
 `capture-demos` and `review-verification` each have the return key
-`{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:170`, `:175`). When either
+`{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:172`, `:177`). When either
 entry ends `changes-requested`, Qory Apiary returns the work item to Build, at its first
 entry. `capture-demos` ends so after a setup fault
 (`skills/workflow-capture-demos/SKILL.md:201`). Qory Apiary counts the returns of each
@@ -265,12 +309,12 @@ is `{track: fast-track}`.
   proposal alone.
 - Build's loop of `implement-changes` and `review-changes` has `unless`. A second loop has
   `when`: at most 2 rounds of `make-a-small-change` and `review-a-small-change`
-  (`process.yaml:107-118`). The condition of a loop is a key of its entry, beside `loop`. A
+  (`process.yaml:108-120`). The condition of a loop is a key of its entry, beside `loop`. A
   clean review leaves the loop. A second review with a blocking finding open ends
   `changes-requested` (`skills/workflow-review-a-small-change/SKILL.md:96-98`), and the
   stage ends with `round_limit`, for a member.
 - The loops of `plan-the-build` and `write-acceptance-checks` have `unless`
-  (`process.yaml:97-106`). A fast-track Build runs neither, also when the work item has
+  (`process.yaml:97-107`). A fast-track Build runs neither, also when the work item has
   acceptance criteria, and also after Request changes at Verify's gate. The loop of
   `triage-review` has no track condition: on the fast track, it sorts a member's note into
   points before `make-a-small-change` reads them.
@@ -278,7 +322,7 @@ is `{track: fast-track}`.
   loop that no condition passes over: the loop of the track.
 - Verify's inputs `spec` and `acceptance-criteria` have `unless`, and so have the entries
   `verify-a-ticket` and `review-verification` and the output `verification`
-  (`process.yaml:149-188`). `capture-demos` has no track condition: it runs only with
+  (`process.yaml:151-190`). `capture-demos` has no track condition: it runs only with
   `demo-scenarios`, which Shape makes. So on a work item that skipped Shape, Verify runs no
   workflow, fails no check of an output, and stays at its gate. A member checks the change
   and approves it.
@@ -290,7 +334,7 @@ is `{track: fast-track}`.
 ## Gates and approvals
 
 Release runs no workflow. Each stage but Build ends with a gate at which a member approves
-the result (`process.yaml:43`, `:68`, `:189`, `:198`).
+the result (`process.yaml:43`, `:68`, `:191`, `:200`).
 
 Each stage has a `description`: one paragraph of plain text, at most 500 characters, on
 what the stage does and what exists when it ends.
@@ -305,7 +349,7 @@ these inputs to a run is not checked here.
 In this template, Build's approval at its gate `none` covers the newest version of each of
 Build's outputs that a workflow of Build wrote. A version with a `decision` is left out.
 Verify has five of Build's outputs as inputs: `pull-request`, `acceptance-lock`,
-`build-ledger`, `build-plan` and `demo-script` (`process.yaml:149-167`). So Verify reads
+`build-ledger`, `build-plan` and `demo-script` (`process.yaml:151-169`). So Verify reads
 the approved version of each.
 
 A member can approve a stage, or request changes, only while the stage is at its gate, not
@@ -318,7 +362,7 @@ Qory Apiary's states are `running`, `waiting_inputs`, `waiting_answers`,
 ## The schemas of custom types
 
 For a custom type, `process.yaml` has the same JSON Schema as
-`skills/running-a-software-workflow/schemas/<type>.schema.json` (`process.yaml:222`).
+`skills/running-a-software-workflow/schemas/<type>.schema.json` (`process.yaml:224`).
 
 Qory Apiary checks a run's version of a custom structured type against the `json_schema`
 of the run's process version: the schema that the harness file had when that version was

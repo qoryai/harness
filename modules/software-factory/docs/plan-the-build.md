@@ -49,6 +49,11 @@ artifact pull questions` does not have it: the push of the questions failed. The
 stops a session that ends with the line and no `points.json`
 (`skills/running-a-software-workflow/lib/blocked-criterion.cjs`).
 
+That question is the planner's. When the check writer, a developer or the debugger reports
+either line, the run asks no member: Build goes back to `plan-the-build` with a `go_back`
+point, and the planner gets the point as a "Fix first:" line (`process.md`, "Going back to the
+plan").
+
 When no plan does what the words of an approved criterion ask, the planner changes the words
 in a copy of the criteria (`agents/build-planner.md`, "Stop conditions"), and the session
 stores the change with no question to a member: the record first, then the criteria, which
