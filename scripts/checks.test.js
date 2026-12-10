@@ -10518,13 +10518,13 @@ test('a change an agent made: an agent of two roles, and one of no role', () => 
   // The change has one line, though the agent fills two roles.
   assert.equal(two.out.split('Record the change of ac-4').length, 2, two.out);
   for (const kind of ['check', 'criterion']) {
-    clean(run('both-agent', [record(onCriterion(kind))], both()));
+    unasked(run('both-agent', [record(onCriterion(kind))], both()));
   }
   assert.ok(run('both-agent', [metRecord()], both()).out.includes('Record the change of ac-4'));
   // With no home, the report of an agent that fills no role counts, and its change has no
   // kind: a record of any kind about the criterion covers it.
   for (const kind of ['check', 'criterion']) {
-    clean(run('some-helper', [record(onCriterion(kind))]));
+    unasked(run('some-helper', [record(onCriterion(kind))]));
   }
 });
 
@@ -10587,6 +10587,12 @@ function store(root, type, number, data, entry = {}) {
 }
 // NO_FINDING is the last line of an end check with nothing to fix.
 const NO_FINDING = 'Checked the drafts and reports at the end: 0 findings.';
+// unasked checks that ended, an end check that has findings of its drafts, printed its last
+// line and asks for no record of a change.
+const unasked = (ended) => {
+  assert.match(ended.lines.at(-1), /^Checked the drafts and reports at the end: /, ended.out);
+  assert.deepEqual(ended.lines.filter((line) => line.startsWith('Record ')), [], ended.out);
+};
 // clean checks that ended, an end check, found nothing.
 const clean = (ended) => assert.deepEqual([ended.status, ended.lines.at(-1)], [0, NO_FINDING],
   ended.out);
@@ -10686,7 +10692,7 @@ test('a changed check: the end check compares the lock of the run with the one V
       'that Verify ran, and no record of a change of the kind check in the questions has it.'),
     none.out);
     // A record of the kind check covers it, and a record of another kind does not.
-    clean(endedWith([record(onCriterion('check'))], changed));
+    unasked(endedWith([record(onCriterion('check'))], changed));
     assert.ok(endedWith([record(onCriterion('criterion'))], changed).out.includes(LOCK_LINE));
     assert.ok(endedWith([metRecord()], changed).out.includes(LOCK_LINE));
     // With no verification, lock 1 is of the same unfinished Build: its fix is the run's own
@@ -10763,10 +10769,8 @@ test('a changed check: the end check compares the lock of the run with the one V
     const undone = (time) => endedWith([record((one) => ({ ...onCriterion('check')(one),
       state: 'answered', answer: { option: UNDO.title, by: { name: 'Sam Example' },
         at: time } }))], changed);
-    const draftOnly = (ended) => assert.deepEqual(ended.lines.filter((line) =>
-      line.startsWith('Record ')), [], ended.out);
-    draftOnly(undone('2099-01-01T00:00:00Z'));
-    draftOnly(undone('2026-11-18T12:00:01Z'));
+    unasked(undone('2099-01-01T00:00:00Z'));
+    unasked(undone('2026-11-18T12:00:01Z'));
     assert.ok(undone('2001-01-01T00:00:00Z').out.includes(LOCK_LINE));
   });
 

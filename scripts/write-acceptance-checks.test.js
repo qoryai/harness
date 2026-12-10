@@ -119,9 +119,11 @@ test('the texts say where the end check reads a changed check and a criterion al
     says(writer, 'Its item has the criterion id, then what the new check tests that the ' +
       'locked one did not, and why.');
     const process = read(SOFTWARE, 'docs', 'process.md');
-    says(process, 'the end check compares the newest lock of the run with the newest lock ' +
-      'that has an approval, and stops a session that has no record of a check that changed ' +
-      'since.');
+    says(process, 'the end check compares the lock of the run with the lock that the newest ' +
+      'stored verification ran on, and stops a session that has no record of a check that ' +
+      'changed since.');
+    says(process, 'the newest lock that a run stored before that verification, for the ' +
+      'criteria version that the verification judged. With no verification, no record is due');
     says(read(CORE, 'skills', 'writing-questions', 'SKILL.md'),
       '- adds, changes or removes an `answer`; - changes the state of a question that a ' +
       'member answered;');
