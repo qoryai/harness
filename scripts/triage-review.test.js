@@ -2208,6 +2208,16 @@ test('the group of an undo has the approved words, and feedback amended takes on
   // The version that links the answer ends the group.
   pushed(root, CRITERIA, { decision: 'an_1', decision_at: LATER });
   assert.equal(groupOfAnswer(root), undefined);
+  // A change that a member asked for, which an earlier session of the same run pushed with
+  // its note, stays: the undo restores the words of that version, not of the one before it.
+  const asked = edit(CRITERIA, [AC4, AC4_NEW]);
+  const after = store(undoTypes({ feedback: undoPoint('criterion-change'),
+    criteria: [{ data: CRITERIA }, { data: asked, ...RUN_2, decision: 'gd_1', decision_at: AT },
+      { data: REWORDED, ...RUN_2 }] }));
+  assert.equal(groupOfAnswer(after).wording, JSON.parse(`{${AC4_NEW}}`).text);
+  passes(amendedFor(after, asked));
+  fails(amendedFor(after, CRITERIA), 'Write ac-4 in acceptance-criteria.json as version 2 has ' +
+    'it.');
 });
 
 // pushed adds to root a version of the acceptance criteria with text, from a run, with the

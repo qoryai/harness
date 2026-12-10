@@ -1093,8 +1093,8 @@ test('the skill and the planner state the order of a reword, and what stays with
   assert.ok(reword.includes('Only a member withdraws a criterion.'), reword);
   assert.ok(reword.includes('A member can undo the change where they approve the stage. ' +
     '`triage-review` of the next run then pushes the criteria with the approved words of ' +
-    'that criterion, and `changes` of step 2 lists it under "Changed:": plan it as ' +
-    'approved, and do not change its words again.'), reword);
+    'that criterion. `changes` of step 2 lists it under "Changed:" when the newest lock ' +
+    'locks the reworded criteria.'), reword);
   const planner = flat(agent('build-planner'));
   assert.ok(planner.includes('When no way does what its words ask, and its check is `Tests`, ' +
     'change its words in `acceptance-criteria.json` at the top of the artifact folder'), planner);

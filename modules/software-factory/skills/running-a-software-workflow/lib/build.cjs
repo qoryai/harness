@@ -567,9 +567,12 @@ module.exports = (lib) => {
   }
 
   // undoBase returns { number, own } for record, a record that undoes reports: own are the
-  // numbers of the criteria versions that count and that the run of the record wrote, which
-  // Qory Apiary links to the record (Apiary.Explore.Questions.linked/1), and number that of
-  // the newest version that counts below them, which has the words that a member approved.
+  // numbers of the criteria versions that count and that the run of the record wrote with no
+  // `decision`, which Qory Apiary links to the record alone
+  // (Apiary.Explore.Questions.linked/1), and number that of the newest version that counts
+  // below them, which has the words that a member approved. A version of that run with a
+  // `decision` is a member's change, which triage-review pushed in an earlier session of
+  // the run: the undo keeps it.
   // It returns null when the run wrote no criteria version, or none is below them: the run
   // then met the criterion another way, and the undo changes no criteria. It returns
   // undefined when recordRun cannot tell the run.
@@ -578,7 +581,8 @@ module.exports = (lib) => {
     if (!run) return run;
     const versions = countedOf(context, 'acceptance-criteria');
     const own = versions.filter((one) => !byPerson(one) && isObject(one.writer) &&
-      one.writer.run_id === run).map((one) => one.number);
+      one.writer.run_id === run && typeof one.decision !== 'string')
+      .map((one) => one.number);
     const below = versions.map((one) => one.number).filter((number) => number < Math.min(...own));
     return own.length && below.length ? { number: Math.max(...below), own } : null;
   }

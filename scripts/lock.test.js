@@ -4104,6 +4104,20 @@ test('the version that restores the approved words after an undo opens a lock', 
       assert.ok(result.lines.includes(unbound), result.out);
     }
   }
+  // Build then plans the criterion again: `changes`, in a run, names it against the lock of
+  // the reworded version, also while no gate approved that lock.
+  const relocked = planned(make()());
+  indexed(relocked, (index) => {
+    const locks = index.artifacts.find((one) => one.type === 'acceptance-lock');
+    locks.approved_version = 'av_acceptance-lock1';
+    locks.versions.find((one) => one.number === 2).writer = RELOCKER;
+  });
+  const listed3 = changes(relocked, fakeQory({ run: true, server: relocked,
+    store: next('store') }));
+  exitsWith(listed3, 0);
+  assert.equal(listed3.lines[0], 'Changed: ac-4.');
+  assert.deepEqual([listed3.record.lock, listed3.record.criteria, listed3.record.target],
+    [2, 2, 3]);
   // In a push store, a version that links another answer than the undo is not bound by it.
   const elsewhere = both(make(other, {}, 2, { decision: 'an_2', decision_at: at3 }),
     docFor(3, other));

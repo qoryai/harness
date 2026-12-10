@@ -65,10 +65,14 @@ record stored a criteria version with other words for it and the newest criteria
 those words (`restoreOf` in `skills/running-a-software-workflow/lib/amended.cjs`). It pushes
 the criteria with that criterion as the version before the reword has it, linked to the
 member's answer, and Qory Apiary serves that version as the approved one. The limit opens
-the criterion for that answer alone, and only to those words (`undoCovers` in
-`skills/running-a-software-workflow/lib/build.cjs`). `plan-the-build` then finds the
-criterion under "Changed:" of `changes`, against the lock of the reworded version, and plans
-it again. A record whose run stored no criteria version keeps its one `fix` point.
+only that criterion for the answer (`undoCovers` in
+`skills/running-a-software-workflow/lib/build.cjs`). `feedback amended` and the check of
+the criteria in the run compare the words with that earlier version. A push check cannot:
+its store has only the newest criteria. When the newest lock locks the reworded criteria,
+`plan-the-build` then finds the criterion under "Changed:" of `changes` and plans it again.
+With only an earlier lock, `changes` prints "No criterion changed", and the stored plan
+keeps the reworded words. A record whose run stored no criteria version keeps its one `fix`
+point.
 
 The member's new answer reaches Build as feedback (`docs/process.md:97`). When no criterion
 changed since the acceptance lock, `plan-the-build` plans nothing
