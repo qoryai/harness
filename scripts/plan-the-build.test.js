@@ -1158,8 +1158,8 @@ test('the planner rewords a criterion that a demo checks: the push needs the rec
   pulled(w);
   assert.deepEqual(due(), []);
   assert.ok(section(skill('workflow-plan-the-build'), 'A criterion that a demo checks')
-    .replace(/\s+/g, ' ').includes('<folder>/demo-scenarios.md ``` Then pull: the check at the end reads the ' +
-      'pushed version in the artifact folder.'));
+    .replace(/\s+/g, ' ').includes('<folder>/demo-scenarios.md ``` Then pull: the check ' +
+      'at the end reads the pushed version in the artifact folder.'));
   const log = read(w.log).split('\n').filter((line) => line.startsWith('artifact push'))
     .map((line) => line.split(' ')[2]);
   assert.deepEqual(log.slice(-4),
