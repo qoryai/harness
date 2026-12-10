@@ -15,7 +15,7 @@ process:
       name: Standard
       description: >-
         Shape writes a spec and acceptance criteria. Build then plans, tests and reviews
-        the change in up to 3 rounds.
+        the change.
     - id: fast-track
       name: Fast track
       description: >-
@@ -33,7 +33,10 @@ process:
         destinations it changes.
       inputs: []
       sequence:
-        - workflow: explore-a-ticket
+        - loop:
+            rounds: 3
+            body:
+              - workflow: explore-a-ticket
       outputs:
         - type: proposal
           required: true
@@ -68,11 +71,11 @@ process:
       name: Build
       description: >-
         Agents plan the change and write acceptance checks that fail on the code as it is.
-        Then they change the code and review it, in at most 3 rounds. Before each review,
+        Then they change the code and review it. Before each review,
         the full test suite runs. The stage ends with a build report. When the review is
         clean, or a member accepts an escalation, Qory Apiary sends the change for review
         to the destination you connect. On the Fast track, one session makes the change and
-        one short review reads it, in at most 2 rounds.
+        one short review reads it.
       shared_run: true
       inputs:
         - type: proposal

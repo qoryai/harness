@@ -192,8 +192,10 @@
 // finding fails at once. Then it writes points.json to --out, with one point run_again for
 // each kind of problem, as end writes at its third check, at most 20, and exits 1. Its
 // point for a draft with no report of its reviewer is REVIEW_NONE, where end writes
-// REPORT_NONE. points.json is the only file it writes. Exit status: 0 with no finding; 1
-// with findings and points.json; 2 for a missing or wrong argument, an empty --run
+// REPORT_NONE. When no finding has a point, since each is work of the session alone, it
+// writes no points.json and exits 0, as end sends no verdict there. points.json is the only
+// file it writes. Exit status: 0 with no finding, or with findings and no point; 1 with
+// findings and points.json; 2 for a missing or wrong argument, an empty --run
 // included; 3 when an input is missing or unreadable, such as an index.json of the store
 // that contradicts itself or a verdict file with another verdict; 4 when the script
 // crashes, with the fix and the error on stderr. When Node cannot load the script, it exits

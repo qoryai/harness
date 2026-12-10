@@ -2541,6 +2541,25 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `checks.cjs screens --files` takes `--list <file>` and writes each screen file with no
   demo criterion, and each file that no screen rule matches, to that file. The run starts
   no developer for these screen files: it keeps them for the question to a member.
+- At its third failed check, the end check sends no verdict when no finding has a point for
+  a member: it writes no `points.json` and sends nothing, and in a loop the next round
+  runs. Before, it sent `escalate` with an empty list, which qory refused. `end --offline`
+  writes no `points.json` there and exits 0.
+- That end escalates with one point, the workflow's line of what it could not finish, such
+  as "The plan could not be finished.", only when the session recorded no verdict, the
+  workflow judges, and no round follows: the last round of a loop, a stage with no loop, or
+  a loop that Qory Apiary leaves. A module gives the lines under `unfinished` of its
+  `workflow-checks.cjs`, and the artifact type that ends a workflow's loop under
+  `loop_ends_with`. The software factory has a line for each workflow. With no line, or no
+  round to read, the end sends no verdict.
+- Explore runs in a loop of 3 rounds. A run that could not write its proposal because of
+  the agents' work runs again as the next round while the work item has no proposal and a
+  round is left; else it escalates with its points, as before. A failure of the setup, and
+  a finding that only a person can settle, escalate at once as before. Each round runs
+  `fixes` first. This needs a Qory Apiary that leaves a loop on Explore's proposal.
+- The descriptions of Build and of the Standard track, and the module's README, no longer
+  count the rounds ("in at most 3 rounds", "in at most 2 rounds", "in up to 3 rounds"): an
+  answer and Another round each run one more round.
 - Each agent that can write files writes its report to `.reports/<agent>-<n>.md` itself,
   at the path that the session passes at each start. When the agent wrote no such file,
   the session writes the report that the agent returned there, as before. The tool guard

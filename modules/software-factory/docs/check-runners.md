@@ -122,12 +122,12 @@ The sessions it checks:
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:34-38`, `:106-109`).
 - These are the Build sessions of `triage-review` on both tracks, and of
   `plan-the-build`, `write-acceptance-checks` and `implement-changes` on the standard
-  track (`process.yaml:88-108`). Not checked: which other fast-track sessions match, since
+  track (`process.yaml:91-111`). Not checked: which other fast-track sessions match, since
   that depends on the members that qory writes.
 - With no `inputs.json`, in another stage, or with a stack of core alone, it finds
   nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:275-288`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:302-315`).
 
 The changes that count:
 
@@ -158,8 +158,20 @@ The finding and the count:
 - Its point is `The Build session ended <n> times with changes it did not commit, so the
   suite and the review could not check them.` At the third failed end check, the run ends
   with the verdict escalate, or with no verdict in `triage-review` before the last round of
-  its loop, as the registry lists it under `ends_without_verdict`
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:610-629`).
+  its loop, as the registry lists it under `ends_without_verdict`. A third failed end check
+  whose findings have no point sends no verdict in every workflow
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:659-709`). It escalates with
+  one point in place of no verdict, the line of the workflow under `unfinished` of the
+  registry, such as "The plan could not be finished." for `plan-the-build`, only when the
+  session recorded no verdict, the workflow judges and no round follows. Each workflow of
+  the stack has one line (`skills/running-a-software-workflow/workflow-checks.cjs:272-289`).
+  - `implement-changes`, `make-a-small-change` and `verify-a-ticket` have `judges: false`
+    in the stack, so the end check never sends their lines: the review session that follows
+    them judges.
+  - A stage with no loop, as Shape and Verify, has no limit of rounds, so no round follows
+    there and the line goes out.
+  - Explore's loop ends once the work item has a proposal, as `loop_ends_with` of the
+    registry lists (`:265-267`), so its line goes out then in any round.
 
 ## The verb revert-attempt
 

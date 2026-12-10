@@ -43,7 +43,7 @@ reopen and a fresh `qory artifact pull questions` shows the question still answe
 push of the questions failed. The end check stops a session that ends with the line and no
 `points.json` (`skills/running-a-software-workflow/lib/blocked-criterion.cjs:98-207`).
 
-The member's new answer reaches Build as feedback (`docs/process.md:63`). When no criterion
+The member's new answer reaches Build as feedback (`docs/process.md:97`). When no criterion
 changed since the acceptance lock, `plan-the-build` plans nothing
 (`skills/workflow-plan-the-build/SKILL.md:167-171`), so the plan does not change for the new
 answer.

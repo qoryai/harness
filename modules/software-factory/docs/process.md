@@ -12,26 +12,60 @@ Paths are relative to `modules/software-factory/`. `qory <path>` is a file of qo
   most one condition, `when` or `unless`. Qory Apiary fails the save of a process whose
   item has both, with the error `condition_both`.
 - A condition `{track: <id>}` is valid only when an earlier stage's gate offers that track.
-  Explore's gate offers `standard` and `fast-track` (`process.yaml:40`), so every later
+  Explore's gate offers `standard` and `fast-track` (`process.yaml:43`), so every later
   stage may have a condition on either.
 - `when` skips the item while its condition is not met, and `unless` while it is met. A
   skipped input is not waited for, and a skipped output is not required.
 - A skipped workflow entry starts no run. A loop that its condition skips, or whose every
   entry is skipped, is passed over once, and no round is counted.
 
+## Explore
+
+Explore's sequence is one loop of 3 rounds with the one entry `explore-a-ticket`
+(`process.yaml:36-39`). Qory Apiary leaves the loop when the take in has a proposal, from
+this run or an earlier one, or when the run recorded `passed`. A run with neither runs the
+entry again, as the next round. A plain answer to questions also starts the next round, so
+a run can be in round 4 of 3. At the limit the stage ends with `round_limit`, and the
+member sees only how many rounds ran: Qory Apiary shows no point of an Explore run that did
+not escalate.
+
+- An end that is work of the agents goes round, with `changes-requested`, only when every
+  point is `run_again`, no finding left is marked `person`, the work item had no proposal
+  version after the first pull, and `stage.round` of `work-item show` is below
+  `stage.rounds`. These ends are a proposal that still fails its checks after the writer's
+  second start, questions that still fail their check after the questions writer's second
+  start, an agent that returned no report or whose report or finding still breaks its
+  rules, and review findings that the run could not settle. In every other case such an
+  end records `escalate` with the same points, so the member reads what blocks: with a
+  proposal version, in the last round or a later one, and when the round or its limit is
+  null (`skills/workflow-explore-a-ticket/SKILL.md`, "Failures").
+- Each round runs `checks.cjs fixes` first and passes its "Fix first:" lines to the proposal
+  writer and the proposal reviewer. The end on review findings has one `run_again` point
+  for each finding left, so the next round reads them.
+- At the third failed end check, the session ends with no verdict in a round before the
+  last when the work item has no proposal, because the registry lists `explore-a-ticket`
+  under `ends_without_verdict` and names `proposal` for it under `loop_ends_with`
+  (`skills/running-a-software-workflow/workflow-checks.cjs:264-267`). In the last round, or
+  with a proposal, the end check escalates with the points of its findings, or with "The
+  proposal could not be written." when no finding has a point.
+- Every other end escalates at once: a failure of the setup of the run, such as a pull, a
+  copy of a destination or a push that fails, a start that fails, an agent that stopped
+  with a "Blocked:" line, and a finding that only a person can settle. Open questions wait
+  for answers as before.
+
 ## Build
 
-Build has `shared_run: true` (`process.yaml:76`): its workflows run as sessions of one run,
+Build has `shared_run: true` (`process.yaml:79`): its workflows run as sessions of one run,
 on one machine, and every entry has the same machine type. After each session, qory sends
 the next-session request, and the answer starts the next session or ends the run
 (`qory docs/run.md:3296-3305`).
 
 Build needs `proposal`, `spec` and `acceptance-criteria`, and reads `demo-scenarios` when
-they exist (`process.yaml:77-87`). `demo-scenarios` is an input because `implement-changes`
+they exist (`process.yaml:80-90`). `demo-scenarios` is an input because `implement-changes`
 reads the approved scenarios, and Qory Apiary reads the inputs of a stage from its `inputs`
 list (see "Gates and approvals").
 
-The sequence (`process.yaml:88-115`):
+The sequence (`process.yaml:91-118`):
 
 1. A loop of at most 3 rounds with the one entry `triage-review`, which has
    `when: {feedback: new}`, on both tracks.
@@ -92,6 +126,19 @@ feedback could not be sorted." when `feedback.json` fails, and "The feedback cou
 sorted: <why>." when `questions.json` fails, with what in the feedback is unclear. The end
 check escalates there too. Qory Apiary takes points only with a verdict: a run with no
 verdict in the last round would leave the member only the point of `round_limit`.
+
+In every workflow, a third failed end check whose findings have no point for a member sends
+no verdict, and in a loop the next round runs. The end check escalates there with one point,
+the line of the workflow of what it could not finish, such as "The plan could not be
+finished." (`skills/running-a-software-workflow/workflow-checks.cjs`, `unfinished`), only
+when the session recorded no verdict, the workflow judges and no round follows:
+
+- A verdict that the session recorded stands.
+- `implement-changes`, `make-a-small-change` and `verify-a-ticket` have `judges: false` in
+  the stack, so their lines never go out: the review session after them judges.
+- No round follows the last round of a loop or a later one, a stage with no loop, where Qory
+  Apiary sends round 1 and no limit of rounds, as Shape and Verify, and Explore's loop once
+  the work item has a proposal. A stage with no round at all sends no verdict.
 
 Open questions keep the stage in the state `waiting_answers`. The answers start the stage
 again:
@@ -164,25 +211,25 @@ are locked, the push check of the criteria reads the same answers
 
 Build's outputs are `pull-request` and `build-report`, both required, and `questions`,
 `build-plan`, `acceptance-lock`, `build-ledger`, `demo-script`, `screenshot` and
-`feedback`, which are optional (`process.yaml:116-134`).
+`feedback`, which are optional (`process.yaml:119-137`).
 
-Build's gate has the kind `none` (`process.yaml:135`). Qory Apiary records the stage's
+Build's gate has the kind `none` (`process.yaml:138`). Qory Apiary records the stage's
 approval with no member after a clean review, or with the member who accepts an
 escalation (`process.yaml:5`). A stage with an open blocking finding stays at its gate,
 a gate `none` too.
 
 Qory Apiary sends the pull request to the destination after that approval: `pull-request` has
-`deliver: {send: after_gate}` (`process.yaml:218`), and Qory Apiary sends such a type when
+`deliver: {send: after_gate}` (`process.yaml:221`), and Qory Apiary sends such a type when
 an approval at a gate covers the version.
 
 ## Verify and its returns
 
-Verify has `shared_run: true` (`process.yaml:145`). Its sessions are `capture-demos`, when
+Verify has `shared_run: true` (`process.yaml:148`). Its sessions are `capture-demos`, when
 the work item has `demo-scenarios`, then `verify-a-ticket`, then `review-verification`
-(`process.yaml:165-173`).
+(`process.yaml:168-176`).
 
 `capture-demos` and `review-verification` each have the return key
-`{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:167`, `:172`). When either
+`{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:170`, `:175`). When either
 entry ends `changes-requested`, Qory Apiary returns the work item to Build, at its first
 entry. `capture-demos` ends so after a setup fault
 (`skills/workflow-capture-demos/SKILL.md:201`). Qory Apiary counts the returns of each
@@ -210,20 +257,20 @@ request under `## Left out` (`:75-88`).
 ## The fast track
 
 A work item is on the fast track when a member picks that track at Explore's gate. Shape has
-`unless: {track: fast-track}` and is passed over (`process.yaml:66`). Each condition below
+`unless: {track: fast-track}` and is passed over (`process.yaml:69`). Each condition below
 is `{track: fast-track}`.
 
-- Build's inputs `spec` and `acceptance-criteria` have `unless` (`process.yaml:80-85`).
+- Build's inputs `spec` and `acceptance-criteria` have `unless` (`process.yaml:83-88`).
   Qory Apiary does not wait for a skipped input, so Build starts on a work item with a
   proposal alone.
 - Build's loop of `implement-changes` and `review-changes` has `unless`. A second loop has
   `when`: at most 2 rounds of `make-a-small-change` and `review-a-small-change`
-  (`process.yaml:104-115`). The condition of a loop is a key of its entry, beside `loop`. A
+  (`process.yaml:107-118`). The condition of a loop is a key of its entry, beside `loop`. A
   clean review leaves the loop. A second review with a blocking finding open ends
   `changes-requested` (`skills/workflow-review-a-small-change/SKILL.md:96-98`), and the
   stage ends with `round_limit`, for a member.
 - The loops of `plan-the-build` and `write-acceptance-checks` have `unless`
-  (`process.yaml:94-103`). A fast-track Build runs neither, also when the work item has
+  (`process.yaml:97-106`). A fast-track Build runs neither, also when the work item has
   acceptance criteria, and also after Request changes at Verify's gate. The loop of
   `triage-review` has no track condition: on the fast track, it sorts a member's note into
   points before `make-a-small-change` reads them.
@@ -231,7 +278,7 @@ is `{track: fast-track}`.
   loop that no condition passes over: the loop of the track.
 - Verify's inputs `spec` and `acceptance-criteria` have `unless`, and so have the entries
   `verify-a-ticket` and `review-verification` and the output `verification`
-  (`process.yaml:146-185`). `capture-demos` has no track condition: it runs only with
+  (`process.yaml:149-188`). `capture-demos` has no track condition: it runs only with
   `demo-scenarios`, which Shape makes. So on a work item that skipped Shape, Verify runs no
   workflow, fails no check of an output, and stays at its gate. A member checks the change
   and approves it.
@@ -243,7 +290,7 @@ is `{track: fast-track}`.
 ## Gates and approvals
 
 Release runs no workflow. Each stage but Build ends with a gate at which a member approves
-the result (`process.yaml:40`, `:65`, `:186`, `:195`).
+the result (`process.yaml:43`, `:68`, `:189`, `:198`).
 
 Each stage has a `description`: one paragraph of plain text, at most 500 characters, on
 what the stage does and what exists when it ends.
@@ -258,7 +305,7 @@ these inputs to a run is not checked here.
 In this template, Build's approval at its gate `none` covers the newest version of each of
 Build's outputs that a workflow of Build wrote. A version with a `decision` is left out.
 Verify has five of Build's outputs as inputs: `pull-request`, `acceptance-lock`,
-`build-ledger`, `build-plan` and `demo-script` (`process.yaml:146-164`). So Verify reads
+`build-ledger`, `build-plan` and `demo-script` (`process.yaml:149-167`). So Verify reads
 the approved version of each.
 
 A member can approve a stage, or request changes, only while the stage is at its gate, not
@@ -271,7 +318,7 @@ Qory Apiary's states are `running`, `waiting_inputs`, `waiting_answers`,
 ## The schemas of custom types
 
 For a custom type, `process.yaml` has the same JSON Schema as
-`skills/running-a-software-workflow/schemas/<type>.schema.json` (`process.yaml:219`).
+`skills/running-a-software-workflow/schemas/<type>.schema.json` (`process.yaml:222`).
 
 Qory Apiary checks a run's version of a custom structured type against the `json_schema`
 of the run's process version: the schema that the harness file had when that version was
