@@ -569,8 +569,9 @@ test('a comment that changes the words of a criterion that tests check is a fix 
   fails(gone, 'Set the sort of point p1 to question.');
   assert.ok(gone.lines.includes('  ac-4 is removed, so a member decides whether it comes back.'));
   // A criterion that the criteria lack, an item with no output, and a scenario.
-  fails(check(fix({ item: 'ac-9' }), { notes }),
-    'Set the item of point p1 to a criterion that the criteria have.');
+  const unknown = check(fix({ item: 'ac-9' }), { notes });
+  fails(unknown, 'Set the item of point p1 to a criterion that the criteria have.');
+  assert.ok(!unknown.lines.includes('Set the sort of point p1 to question.'), unknown.out);
   for (const more of [{ output: undefined }, { item: undefined },
     { output: 'demo-scenarios', item: 'scenario-1' }]) {
     fails(check(fix(more), { notes }),

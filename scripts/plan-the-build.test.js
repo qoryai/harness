@@ -1249,8 +1249,9 @@ test('changes lists no criterion for a fix point that changes no words, or that 
   const { output, item, ...plain } = WORDS_FIX;
   assert.equal(changesOf(fed([plain])), NONE);
   assert.equal(changesOf(fed([{ ...WORDS_FIX, item: 'ac-9' }])), NONE);
-  assert.equal(changesOf(fed([{ ...WORDS_FIX, output: 'demo-scenarios', item: 'scenario-2' }])),
-    NONE);
+  for (const item of ['scenario-2', 'ac-2']) {
+    assert.equal(changesOf(fed([{ ...WORDS_FIX, output: 'demo-scenarios', item }])), NONE);
+  }
   for (const sort of ['criterion-change', 'question', 'outside']) {
     assert.equal(changesOf(fed([{ ...WORDS_FIX, sort }])), NONE, sort);
   }
@@ -1287,13 +1288,15 @@ test('changes lists no criterion for a fix point that changes no words, or that 
       JSON.stringify(question));
   }
   // An earlier record, a record of the time of the comment, a withdrawn record, a record of a
-  // change of the check, a record about another criterion and an open question end none.
+  // change of the check, a record about another criterion or another type, an answer before
+  // the comment and an open question end none.
   const other = rewordRecord(call, after);
   for (const question of [rewordRecord(call, T), rewordRecord(call, COMMENT_AT),
     rewordRecord(call, after, { state: 'withdrawn' }),
     { ...other, decision: { ...other.decision, changed: 'check' } },
     { ...other, about: { ...other.about, item: 'ac-1' } },
-    { ...other, about: { ...other.about, type: 'feedback', item: 'p1' } },
+    { ...other, about: { ...other.about, type: 'spec' } },
+    { ...asked, answer: { ...asked.answer, at: T } },
     { ...asked, state: 'open', answer: undefined }]) {
     assert.equal(changesOf(fed([WORDS_FIX], { questions: [question] })), FED + NONE,
       JSON.stringify(question));
