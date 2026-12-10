@@ -13,7 +13,7 @@ answer into the build report: `lib/report-build.cjs` and `verbs/report-build.cjs
 `skills/running-a-software-workflow/` read no such note.
 
 The answer still sets the limit for the next round: the session passes the notes to the
-planner (`skills/workflow-plan-the-build/SKILL.md:69-70`), and the planner and the check
+planner (`skills/workflow-plan-the-build/SKILL.md:67-68`), and the planner and the check
 read the newest such answer as the limit (`skills/planning-builds/SKILL.md:118-121`,
 `skills/running-a-software-workflow/lib/member-allowance.cjs:1-3`).
 
@@ -26,7 +26,7 @@ reason `plan-limit`, but no code writes it
 
 Each start of the build planner gets the path of the newest `questions.json`, in
 `plan-the-build` and in a change to the build plan by `implement-changes`
-(`skills/workflow-plan-the-build/SKILL.md:72-74`,
+(`skills/workflow-plan-the-build/SKILL.md:70-72`,
 `skills/workflow-implement-changes/SKILL.md:323-325`). The planner follows each answer
 (`agents/build-planner.md:65-69`). The plan reviewer counts the answers among the person's
 words, and a plan that does not follow one is a blocking finding
@@ -149,5 +149,5 @@ tick or answer still opens it.
 
 The member's new answer reaches Build as feedback (`docs/process.md:97`). When no criterion
 changed since the acceptance lock, `plan-the-build` plans nothing
-(`skills/workflow-plan-the-build/SKILL.md:318-323`), so the plan does not change for the new
+(`skills/workflow-plan-the-build/SKILL.md:316-321`), so the plan does not change for the new
 answer.

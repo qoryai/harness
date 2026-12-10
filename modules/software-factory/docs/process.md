@@ -45,7 +45,7 @@ not escalate.
 - At the third failed end check, the session ends with no verdict in a round before the
   last when the work item has no proposal, because the registry lists `explore-a-ticket`
   under `ends_without_verdict` and names `proposal` for it under `loop_ends_with`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:266-269`). In the last round, or
+  (`skills/running-a-software-workflow/workflow-checks.cjs:265-268`). In the last round, or
   with a proposal, the end check escalates with the points of its findings, or with "The
   proposal could not be written." when no finding has a point.
 - Every other end escalates at once: a failure of the setup of the run, such as a pull, a
@@ -104,7 +104,7 @@ nothing. In a stage with `shared_run: true`, each session counts from its start.
 
 With no such feedback, Qory Apiary passes over the loop and counts no round.
 `triage-review` records `passed` and the sequence goes on
-(`skills/workflow-triage-review/SKILL.md:62`, `:114`), or it ends with `escalate` and its
+(`skills/workflow-triage-review/SKILL.md:62`, `:113`), or it ends with `escalate` and its
 points for a member, as "Failures" of `running-a-workflow` lists
 (`skills/workflow-triage-review/SKILL.md:12`).
 The session records no `changes-requested`, also when the starts of an agent run out: that
@@ -221,7 +221,7 @@ the work item has `demo-scenarios`, then `verify-a-ticket`, then `review-verific
 (`process.yaml:168-176`).
 
 `capture-demos` and `review-verification` each have the return key
-`{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:170`, `:175`). When either
+`{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:170`, `:174`). When either
 entry ends `changes-requested`, Qory Apiary returns the work item to Build, at its first
 entry. `capture-demos` ends so after a setup fault
 (`skills/workflow-capture-demos/SKILL.md:201`). Qory Apiary counts the returns of each

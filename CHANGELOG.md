@@ -2099,8 +2099,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The check of `acceptance-lock` and the reads of each type leave out each version that a
   cancelled run wrote: such a lock no longer blocks the next lock of the same approval, and
   no such version is the newest version, the approved criteria version or a person's
-  upload. When a push store has a cancelled lock and not the earlier lock that counts,
-  only a person's upload after that lock opens a new lock. A store that has a version of a
+  upload. A store that has a version of a
   type but not the newest version that counts exits 3 with the line to pull that type, and
   the base of `end --offline` leaves out each version of a cancelled run.
 - `running-a-software-workflow`, a skill of `software-factory` that the session of a small

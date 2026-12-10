@@ -1447,6 +1447,12 @@ test('matrix: it writes the approved version of the launch snapshot, not a newer
   fs.cpSync(wk.server, pushed, { recursive: true });
   const push = call({ ...wk, dir: pushed }, ['push', 'verification', file]);
   assert.equal(push.status, 0, push.out + push.err);
+  // A push store that lacks the approved version is a fault for a member, and no question.
+  fs.rmSync(path.join(pushed, 'acceptance-criteria', 'main', 'v1'), { recursive: true });
+  const lacks = call({ ...wk, dir: pushed }, ['push', 'verification', file]);
+  assert.equal(lacks.status, 1, lacks.out + lacks.err);
+  assert.equal(lacks.lines[0], 'Report to a member: the push store lacks acceptance-criteria ' +
+    'version 1, the approved version.');
   // A criteria_version of the newest version is refused.
   write(file, { ...doc, criteria_version: 2 });
   const newest = call(wk, ['check', 'verification', file]);
