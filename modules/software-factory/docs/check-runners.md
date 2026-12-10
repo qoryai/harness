@@ -127,7 +127,7 @@ The sessions it checks:
 - With no `inputs.json`, in another stage, or with a stack of core alone, it finds
   nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:302-315`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:303-317`).
 
 The changes that count:
 
@@ -164,7 +164,7 @@ The finding and the count:
   one point in place of no verdict, the line of the workflow under `unfinished` of the
   registry, such as "The plan could not be finished." for `plan-the-build`, only when the
   session recorded no verdict, the workflow judges and no round follows. Each workflow of
-  the stack has one line (`skills/running-a-software-workflow/workflow-checks.cjs:272-289`).
+  the stack has one line (`skills/running-a-software-workflow/workflow-checks.cjs:273-290`).
   - `implement-changes`, `make-a-small-change` and `verify-a-ticket` have `judges: false`
     in the stack, so the end check never sends their lines: the review session that follows
     them judges.

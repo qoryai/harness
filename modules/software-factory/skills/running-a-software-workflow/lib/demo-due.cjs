@@ -63,14 +63,18 @@ module.exports = (lib) => {
 
   // end returns a result of the check at the end for each scenario that is due, in a
   // session of WORKFLOW in a run: the inputs.json of the harness home of io names the
-  // workflow. Any other session, and a store that cannot be read, has none.
+  // workflow. Any other session, and a store that cannot be read, has none; nor has a
+  // session whose inputs.json or key shapes cannot be used, which the end check finds
+  // by itself (keyShapesEnd of workflow-checks.cjs).
   function end(io) {
     const home = io.plugin ? lib.pluginHome(io.plugin) : null;
     if (!home) return [];
-    const got = readQory(home, path.join(home, 'inputs.json'), io.env);
-    if (!got.qory || !isMap(got.qory.workflow) || got.qory.workflow.name !== WORKFLOW) return [];
     let ids = [];
     try {
+      const got = readQory(home, path.join(home, 'inputs.json'), io.env);
+      if (!got.qory || !isMap(got.qory.workflow) || got.qory.workflow.name !== WORKFLOW) {
+        return [];
+      }
       ids = due(new lib.Context(io.root, 'check', io.home), io.plugin);
     } catch (error) {
       if (!(error instanceof lib.Missing)) throw error;

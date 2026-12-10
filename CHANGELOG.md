@@ -32,6 +32,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     recorded change no version of the demo scenarios follows: after a failed push of the
     scenarios, and after a member undid the change of the demo. The session writes the
     scenario again from its criteria and pushes the scenarios, also with unchanged text.
+    `triage-review` sorts the undo of a demo's change as a `criterion-change` of
+    `demo-scenarios` on that scenario, and writes it again in the group of the answer.
   - The planner rewords a criterion that a demo checks too, and never its check. The run
     records the change of its demo scenario with a record of the new kind `demo`, about
     the demo scenarios, and the limit opens such a criterion only with that record. After

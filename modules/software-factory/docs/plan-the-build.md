@@ -143,5 +143,5 @@ tick or answer still opens it.
 
 The member's new answer reaches Build as feedback (`docs/process.md:97`). When no criterion
 changed since the acceptance lock, `plan-the-build` plans nothing
-(`skills/workflow-plan-the-build/SKILL.md:284-289`), so the plan does not change for the new
+(`skills/workflow-plan-the-build/SKILL.md:298-303`), so the plan does not change for the new
 answer.
