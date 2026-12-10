@@ -94,8 +94,10 @@ because your session ended with no report.
 These cases are no reason to stop:
 
 - The stage has no verification of the commit: `qory.review_session` has no
-  `verification`, or `target_version` of that file is not `commit`. qory raises a finding
-  for that. Write the report with an empty `findings` list, and read nothing else.
+  `verification`, `target_version` of that file is not `commit`, or `criteria_version` of
+  that file is not `criteria.version` of the acceptance lock, as `judging-criteria` lists.
+  qory raises a finding for that. Write the report with an empty `findings` list, and read
+  nothing more.
 - With no `previous_findings` in `qory.review_session`, the stage has no earlier finding of
   a reviewer: go on. The same holds when its file has no finding of your role. Judge the
   matrix from the files alone.

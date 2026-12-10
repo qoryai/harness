@@ -56,11 +56,15 @@ not one of the two reviewers. The tool guard lets a reviewer write only
    results."
 3. Do "The reviewers", then "The round".
 
-The stage has no verification of the commit when `qory.review_session.verification` is
-missing, or when `target_version` of that file is not `qory.review_session.commit`: read
-it. The session of `verify-a-ticket` then pushed none for the commit, such as after a
-locked file that differs or newer acceptance criteria. Go on: `verification-reviewer` then
-writes a report with no finding, and qory raises a finding for the missing verification.
+The stage has no verification of the commit in three cases:
+`qory.review_session.verification` is missing; `target_version` of that file is not
+`qory.review_session.commit`; or `criteria_version` of that file is not `criteria.version`
+of the newest `acceptance-lock.json` in the folder `qory.start_artifacts`. Read the two
+files to know.
+The session of `verify-a-ticket` then pushed none for the commit and its acceptance
+criteria, such as after a locked file that differs or newer acceptance criteria. Go on:
+`verification-reviewer` then writes a report with no finding, and qory raises a finding for
+the missing verification.
 
 ## The reviewers
 

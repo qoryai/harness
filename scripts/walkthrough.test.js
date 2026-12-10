@@ -313,9 +313,9 @@ test('the agents of the walkthrough read the criteria that the verification chec
       '`qory.start_artifacts` of the input file, or the artifact folder when that member is ' +
       '`""`. In `<start>/index.json`, take the entries of `acceptance-criteria` that have an ' +
       '`approved_version` and are not withdrawn: the version with the largest `number`, of ' +
-      'those with no `cancelled` set to `true`, has no `withdrawn` set to `true`. `<name>` ' +
-      'is `main` when one of them has the `name` `main` or none, else the `name` of the ' +
-      'only one.'), name);
+      'those with no `cancelled` set to `true`, has no `withdrawn` set to `true`. Of them, ' +
+      'take the entry whose `name` is `main`, missing or empty, else the one entry. ' +
+      '`<name>` is its `name`, or `main` when it has none.'), name);
     assert.doesNotMatch(text, /newest `acceptance-criteria`/, name);
   }
 });

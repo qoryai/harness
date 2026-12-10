@@ -44,10 +44,11 @@ shows what the state says.
   findings" of `reviewing-changes` lists. The member is missing when the stage has no
   finding of a reviewer, open or closed by a run.
 
-The stage has no verification of the commit when `qory.review_session` has no
-`verification`, or when `target_version` of that file is not `qory.review_session.commit`.
-Then write the report with an empty `findings` list and read nothing else, since qory
-raises a finding for that.
+The stage has no verification of the commit in three cases: `qory.review_session` has no
+`verification`; `target_version` of that file is not `qory.review_session.commit`; or
+`criteria_version` of that file is not `criteria.version` of the acceptance lock of
+`<start>`, so the file is of other acceptance criteria. Then write the report with an empty
+`findings` list and read nothing more, since qory raises a finding for that.
 The verification cannot be read when its file does not exist, is a link, or is no JSON. A
 file of `<start>` cannot be read when `<start>/index.json` or its file does not exist or
 cannot be read, when no entry is left, when `newest_version` of the lock is null, when more

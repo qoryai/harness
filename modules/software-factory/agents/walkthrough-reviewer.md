@@ -74,8 +74,9 @@ and the acceptance criteria that the verification checked:
 `qory.start_artifacts` of the input file, or the artifact folder when that member is `""`.
 In `<start>/index.json`, take the entries of `acceptance-criteria` that have an
 `approved_version` and are not withdrawn: the version with the largest `number`, of those
-with no `cancelled` set to `true`, has no `withdrawn` set to `true`. `<name>` is `main`
-when one of them has the `name` `main` or none, else the `name` of the only one.
+with no `cancelled` set to `true`, has no `withdrawn` set to `true`. Of them, take the
+entry whose `name` is `main`, missing or empty, else the one entry. `<name>` is its `name`,
+or `main` when it has none.
 Read each file that a line of the walkthrough cites, from the working folder. You fetch no
 web page. A refused tool call stays refused: do not retry it. Read through no link.
 

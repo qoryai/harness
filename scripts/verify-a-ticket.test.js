@@ -311,10 +311,14 @@ test('judging-criteria reads the pushed verification of the review session', () 
   // raises a finding: the reviewer writes an empty report, so no missing report raises
   // another one, and no finding judges the matrix of another commit. Only the agent decides
   // it: no verb of the checks script reads qory.review_session.verification.
-  assert.ok(skill.includes('The stage has no verification of the commit when ' +
-    '`qory.review_session` has no `verification`, or when `target_version` of that file is ' +
-    'not `qory.review_session.commit`. Then write the report with an empty `findings` list ' +
-    'and read nothing else, since qory raises a finding for that.'));
+  // A file of the commit and of other criteria than the lock locks is none too: qory raises
+  // its finding for it, by criteria.version of the lock that it ran.
+  assert.ok(skill.includes('The stage has no verification of the commit in three cases: ' +
+    '`qory.review_session` has no `verification`; `target_version` of that file is not ' +
+    '`qory.review_session.commit`; or `criteria_version` of that file is not ' +
+    '`criteria.version` of the acceptance lock of `<start>`, so the file is of other ' +
+    'acceptance criteria. Then write the report with an empty `findings` list and read ' +
+    'nothing more, since qory raises a finding for that.'));
   assert.ok(skill.includes('The verification cannot be read when its file does not exist, is ' +
     'a link, or is no JSON.'));
   assert.ok(skill.includes(
@@ -323,9 +327,10 @@ test('judging-criteria reads the pushed verification of the review session', () 
   assert.ok(agent.includes('- The file of `verification` of `qory.review_session` cannot be ' +
     'read'));
   assert.ok(agent.includes('- The stage has no verification of the commit: ' +
-    '`qory.review_session` has no `verification`, or `target_version` of that file is not ' +
-    '`commit`. qory raises a finding for that. Write the report with an empty `findings` ' +
-    'list, and read nothing else.'));
+    '`qory.review_session` has no `verification`, `target_version` of that file is not ' +
+    '`commit`, or `criteria_version` of that file is not `criteria.version` of the ' +
+    'acceptance lock, as `judging-criteria` lists. qory raises a finding for that. Write ' +
+    'the report with an empty `findings` list, and read nothing more.'));
   assert.ok(agent.includes('`verification`, when it exists, is the path of a read-only copy ' +
     'of the newest verification of the stage.'));
   assert.ok(!agent.includes('newest version of the verification'));
@@ -1853,9 +1858,11 @@ test('review-verification: no review session or no step results starts nothing',
   // With no verification of the commit the review still runs, and qory's finding is the one
   // finding: verification-reviewer writes a report with none, so no missing report raises
   // another. A verification of an earlier commit, which qory gives in a later round, is none.
-  assert.ok(oneLine(steps).includes('The stage has no verification of the commit when ' +
-    '`qory.review_session.verification` is missing, or when `target_version` of that file ' +
-    'is not `qory.review_session.commit`: read it.'));
+  assert.ok(oneLine(steps).includes('The stage has no verification of the commit in three ' +
+    'cases: `qory.review_session.verification` is missing; `target_version` of that file is ' +
+    'not `qory.review_session.commit`; or `criteria_version` of that file is not ' +
+    '`criteria.version` of the newest `acceptance-lock.json` in the folder ' +
+    '`qory.start_artifacts`. Read the two files to know.'));
   assert.ok(oneLine(steps).includes('Go on: `verification-reviewer` then writes a report with ' +
     'no finding, and qory raises a finding for the missing verification.'));
   assert.ok(!oneLine(steps).includes('which is one blocking finding of the round'));
