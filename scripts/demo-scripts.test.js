@@ -280,10 +280,9 @@ test('demo check in a run pulls the index and the approved version before it rea
     'Run `qory artifact pull demo-scenarios`, then run the verb again.');
 });
 
-test('demo write records the hash of index.json, and the push check takes the script', () => {
-  // One fixture has both: index.json lists the SHA-256 of the file of the approved version 1,
-  // as the run API does, and demo write hashes the file that it read. Version 2, with no
-  // link, renames scenario-1.
+test('demo write records the approved version, and the push check takes the script', () => {
+  // index.json lists the SHA-256 of the file of the approved version 1, as the run API does.
+  // Version 2, with no link, renames scenario-1.
   const root = proposed();
   const renamed = THREE.replace('scenario-1: Read the new hours', 'scenario-1: Read the hours');
   fs.writeFileSync(path.join(root, 'demo-scenarios/main/v2/demo-scenarios.md'), renamed);
@@ -295,7 +294,7 @@ test('demo write records the hash of index.json, and the push check takes the sc
   assert.equal(call(root, ['demo', 'write', 'scenario-1']).status, 0);
   const file = path.join(root, '.demo/scenario-1.json');
   const script = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.deepEqual(script.source, { version: 1, sha256: listedHash });
+  assert.deepEqual(script.source, { version: 1 });
   // The push store has index.json, the newest version and the approved version 1, which the
   // push check reads.
   const store = fresh();

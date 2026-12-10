@@ -15092,10 +15092,12 @@ test('Failures: an exit 1 of the checks script ends as Points, with no fault.jso
     ['workflow-verify-a-ticket', 'With 1, end as "Points" lists, with "The run stopped at the ' +
       'matrix of the verification, because its format checks could not load." With another ' +
       'status other than 0, end as "Failures" lists for the checks script.'],
-    ['workflow-verify-a-ticket', 'With 1, end as "Points" lists, with "The run stopped at the ' +
-      'check of the verification before its push, because the verification that the run ' +
-      'wrote breaks its format rules." With 2 or 3, end as "Failures" lists for the checks ' +
-      'script.'],
+    ['workflow-verify-a-ticket', 'With any other 1, end as "Points" lists, with "The run ' +
+      'stopped at the check of the verification before its push, because the verification ' +
+      'that the run wrote breaks its format rules." With 2 or 3, end as "Failures" lists for ' +
+      'the checks script.'],
+    ['workflow-verify-a-ticket', 'With 1 and a first line that starts with "Pull version", ' +
+      'run `<qory> artifact pull acceptance-criteria` and the check once more.'],
   ]) {
     assert.ok(skill(name).includes(text), `${name}: ${text}`);
   }

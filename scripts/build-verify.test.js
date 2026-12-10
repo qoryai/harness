@@ -3329,19 +3329,6 @@ test('build-plan: another table before the table that the check reads', () => {
 const NO_SCENARIO = (n) => `Write scenario-${n}.json for a scenario of the approved demo ` +
   `scenarios.\nscenario-${n} is not one of them, or it is removed.`;
 
-// scenariosHash sets the sha256 that index.json lists for demo-scenarios.md of version number
-// in root to the SHA-256 of that file, as the run API lists it, and returns it.
-function scenariosHash(root, number) {
-  const hash = crypto.createHash('sha256').update(fs.readFileSync(path.join(root,
-    'demo-scenarios', 'main', `v${number}`, 'demo-scenarios.md'))).digest('hex');
-  indexed(root, (index) => {
-    index.artifacts.find((one) => one.type === 'demo-scenarios').versions
-      .find((one) => one.number === number).files = [{ filename: 'demo-scenarios.md',
-      content_type: 'text/markdown', size: 1024, sha256: hash }];
-  });
-  return hash;
-}
-
 // approveScenarios sets the approved version of the demo scenarios of root to the id.
 function approveScenarios(root, id = 'av_demo1') {
   indexed(root, (index) => {
@@ -3444,17 +3431,14 @@ test('the push check of demo-script reads the approved scenarios beside a newer 
   const changed = () => root(scenarios.replace('scenario-1: Read the new hours',
     'scenario-1: Read the hours'));
   passes(push(changed(), 'demo-script', scriptFile(second, 'scenario-2.json')), 'demo-script');
-  for (const source of [{ version: 2 }, { version: 7 }, { version: 2, sha256: 'f'.repeat(64) }]) {
+  for (const source of [{ version: 2 }, { version: 7 }]) {
     passes(push(changed(), 'demo-script', scriptFile({ ...SCRIPT_DOC, source })), 'demo-script');
   }
-  // A script of version 3 gets the title of version 2, also with the hash of version 3.
+  // A script of version 3 gets the title of version 2.
   const title = new RegExp('^Set /title of scenario-1.json to the title of scenario-1\\. ' +
     'That title is "Read the new hours"');
-  const hashed = changed();
-  for (const source of [{ version: 3 }, { version: 3, sha256: scenariosHash(hashed, 3) }]) {
-    fails(push(hashed, 'demo-script', scriptFile({ ...SCRIPT_DOC, title: 'Read the hours',
-      source })), title);
-  }
+  fails(push(changed(), 'demo-script', scriptFile({ ...SCRIPT_DOC, title: 'Read the hours',
+    source: { version: 3 } })), title);
   // A scenario that only version 3 has is no scenario of the approved version.
   const added = root(`${scenarios}\n${scenarios.slice(scenarios.indexOf('### scenario-2:'))
     .replace('scenario-2: Read the closed day', 'scenario-3: Read the closed day again')}`);
