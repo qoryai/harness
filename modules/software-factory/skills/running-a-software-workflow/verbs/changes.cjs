@@ -95,11 +95,16 @@ module.exports = (lib) => {
   // criterion than its source: a record of a change of a kind that opens a criterion, which
   // a run decided after the time of the source, also one that a member undid, or a member's
   // answer to a question about the criterion after that time. A withdrawn question is no word.
+  // The questions and the build ledger are read only when a point has such an item, so that a
+  // run with no such point reads neither.
   // shortcut: a criteria version that a member's note links after the source ends no point,
   // because a version has no list of the criteria it changed; replace it when it has one.
   function feedbackAsks(io, context, live) {
     const data = lib.storedFeedback(context);
     const tests = new Set(live.filter((one) => one.check === 'Tests').map((one) => one.id));
+    const asking = new Set(data.points.filter((point) =>
+      point.output === 'acceptance-criteria' && tests.has(point.item)).map((point) => point.id));
+    if (!asking.size) return { ids: [], lines: [] };
     const newest = context.newest('questions', 'questions.json');
     const questions = newest ? lib.parseJson(newest.text, `questions version ${newest.number}`,
       'questions').questions.filter(lib.isObject) : [];
@@ -113,8 +118,7 @@ module.exports = (lib) => {
        (lib.isObject(one.answer) && lib.timeOf(one.answer.at) > since)));
     const points = lib.openFixes(context, data, git.head(io.cwd, io.env)).filter((point) => {
       const source = data.sources.find((one) => one.id === point.source);
-      return point.output === 'acceptance-criteria' && tests.has(point.item) && source &&
-        !later(point.item, lib.timeOf(source.at));
+      return asking.has(point.id) && source && !later(point.item, lib.timeOf(source.at));
     });
     return { ids: [...new Set(points.map((point) => point.item))],
       lines: points.map((point) => `Fix first: ${point.id}: ${point.change}`) };

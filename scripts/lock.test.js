@@ -4993,7 +4993,8 @@ test('changes lists the added, changed and removed criteria, and the paths of th
     'Changes since acceptance-lock version 1: 1 changed, 1 added, 1 removed.']);
   assert.deepEqual(result.record, { mode: 'changes', lock: 1, criteria: 1, target: 2,
     changed: ['ac-4'], added: ['ac-5'], removed: ['ac-2'], unchanged: ['ac-1', 'ac-3'],
-    caused: [], tests: ['ac-4', 'ac-5'], leaves: ['ac-2'], paths: [CHECK_PATH], commands: [] });
+    caused: [], tests: ['ac-4', 'ac-5'], leaves: ['ac-2'], paths: [CHECK_PATH], commands: [],
+    feedback: [] });
 });
 
 test('changes lists the criteria whose command is not the one the newest build plan builds', () => {

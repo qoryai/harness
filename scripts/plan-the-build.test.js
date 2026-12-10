@@ -1248,6 +1248,7 @@ test('changes lists no criterion for a fix point that changes no words, or that 
   // checks; and a point that starts the planner again after its change is recorded.
   const { output, item, ...plain } = WORDS_FIX;
   assert.equal(changesOf(fed([plain])), NONE);
+  assert.equal(changesOf(fed([WORDS_FIX, { ...plain, id: 'p2' }])), FED + NONE);
   assert.equal(changesOf(fed([{ ...WORDS_FIX, item: 'ac-9' }])), NONE);
   for (const item of ['scenario-2', 'ac-2']) {
     assert.equal(changesOf(fed([{ ...WORDS_FIX, output: 'demo-scenarios', item }])), NONE);
