@@ -1092,9 +1092,9 @@ test('with no criterion changed since the lock, the skill ends before any plan s
     'criterion changed since acceptance-lock version <N>, so the run changed no plan and ' +
     'wrote no checks."');
   // A lock whose commands the build plan no longer builds is locked again, with no agent.
-  says(first, 'With a line "Commands to lock again:" or "Members to drop:" too, do "Commands ' +
-    'to lock again" in its place.');
-  says(none, 'and no line "Commands to lock again:" or "Members to drop:", read no build plan');
+  says(first, 'With a line "Commands to lock again:" too, do "Commands to lock again" in its ' +
+    'place.');
+  says(none, 'and no line "Commands to lock again:", read no build plan');
   const again = oneLine(section(WORKFLOW, 'Commands to lock again'));
   says(again, 'Start no agent, write no check and run no `step begin`.');
   says(again, 'as a copy of `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`');
@@ -1103,16 +1103,6 @@ test('with no criterion changed since the lock, the skill ends before any plan s
   says(again, 'When the run is alone, run `<qory> run verdict passed`, and end with "No ' +
     'criterion changed. The plan\'s test command changed, so the run locked the checks again ' +
     'with it."');
-  // Catches: a lock of an earlier form, with a member that a lock no longer has, that no run
-  // locks again, so that Verify refuses it each time; and a copy that keeps the member.
-  says(again, 'With "Members to drop:", lock version `<N>` has a top-level member that a lock ' +
-    'no longer has, and `lock --verify` of Verify refuses such a lock.');
-  says(again, 'without each top-level member that "Members to drop:" names, and nothing else ' +
-    'changed');
-  says(again, 'With no line "Commands to lock again:", end with "No criterion changed. The ' +
-    'run locked the checks again."');
-  says(oneLine(section(skill('writing-acceptance-checks'), 'The draft in change mode')),
-    'Leave out each top-level member that a line "Members to drop:" names');
   says(order, 'Run `<skill folder>/checks.cjs lock <folder>/acceptance-lock.json --inputs ' +
     '<inputs>` from the working folder');
   // The run: the lock is stored, then a newer build plan exists and no criterion changed.

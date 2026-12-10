@@ -206,8 +206,6 @@ the draft from the newest lock in `<folder>/acceptance-lock/main/v<N>/acceptance
   and `failed_with` or `not_run`, as it is. Run none of these checks again: `lock` runs
   each one whose command changed.
 - Leave out the `checks` entry of each criterion on "Checks to drop:".
-- Leave out each top-level member that a line "Members to drop:" names: the newest lock has
-  it, and a lock no longer does.
 - For each criterion of "Checks to write:" whose check you do not keep, as the items after
   this one list, write the check as the sections above list it, and add its entry. You may
   rewrite a file that the newest lock lists as the check of these criteria alone, at its

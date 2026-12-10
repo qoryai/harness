@@ -38,8 +38,8 @@ run whose input file has no `target`.
    build ledger" of that skill lists, and `<skill folder>/checks.cjs changes` once, as
    "Change mode" of that skill lists. With the line "No criterion changed since", do "No
    criterion changed" and go no further in this list: read no build plan and run no later
-   step. With a line "Commands to lock again:" or "Members to drop:" too, do "Commands to
-   lock again" in its place.
+   step. With a line "Commands to lock again:" too, do "Commands to lock again" in its
+   place.
 2. Read the newest build plan and the newest acceptance criteria:
    - The plan: take `<N>`, the `newest_version` of `build-plan` in `index.json`, and read
      `<folder>/build-plan/main/v<N>/build-plan.md` with `grep -a -n -- '' <path>`, as
@@ -116,9 +116,8 @@ run whose input file has no `target`.
 
    In change mode, give the writer only the criteria of "Checks to write:" and the check
    paths of their rows, and the lines "Changed:", "Added:", "Removed:", "Causes of the run:"
-   with the "Fix first:" lines under it, "Checks to drop:" and "Members to drop:" of
-   `changes`, quoted. A "Fix first:" line is the finding or the point that makes its
-   criterion a cause. The writer
+   with the "Fix first:" lines under it, and "Checks to drop:" of `changes`, quoted. A "Fix
+   first:" line is the finding or the point that makes its criterion a cause. The writer
    drafts `acceptance-lock.json` as a copy of the newest lock, with `criteria.version` set to
    the criteria version that `changes` read as the target: each check of an unchanged
    criterion stays whole, with its hashes, the check of each criterion on "Checks to drop:"
@@ -285,9 +284,8 @@ criterion as a cause of the run, so the writer may write the check again.
 ## No criterion changed
 
 When `changes` prints "No criterion changed since acceptance-lock version <N>." and no line
-"Commands to lock again:" or "Members to drop:", read no build plan, run no `step begin`,
-start no agent, and push nothing: the lock stays as it is, also when the build plan is newer
-than the lock.
+"Commands to lock again:", read no build plan, run no `step begin`, start no agent, and
+push nothing: the lock stays as it is, also when the build plan is newer than the lock.
 When the run is alone, run `<qory> run verdict passed`, and end with "No criterion changed
 since acceptance-lock version <N>, so the run changed no plan and wrote no checks." Under a
 higher workflow, return that line as the report.
@@ -295,31 +293,26 @@ higher workflow, return that line as the report.
 ## Commands to lock again
 
 When `changes` prints "No criterion changed since acceptance-lock version <N>." and a line
-"Commands to lock again:" or "Members to drop:", the run locks the checks again by itself.
-With "Commands to lock again:", the command or the format of the targeted row of a check's
-path in the build plan differs from those of the check in lock version `<N>`. With "Members
-to drop:", lock version `<N>` has a top-level member that a lock no longer has, and `lock
---verify` of Verify refuses such a lock. Start no agent, write no check and run no `step
-begin`. Write `<folder>/acceptance-lock.json` as a copy of
+"Commands to lock again:", the command or the format of the targeted row of a check's path
+in the build plan differs from those of the check in lock version `<N>`. Start no agent,
+write no check and run no `step begin`. Write `<folder>/acceptance-lock.json` as a copy of
 `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`, with Read and Write, with
 `criteria.version` set to `target` of `.qory/build/changes.json` in the working folder,
-the criteria version that `changes` read as the target, without each top-level member that
-"Members to drop:" names, and nothing else changed. Run
+the criteria version that `changes` read as the target, and nothing else changed. Run
 `lock` as step 8 lists. It writes the command of each check from the build plan, and runs
 each check whose command changed with that command, as `run targeted` does, and writes the
 result of that run, so the new lock differs from version `<N>` only in its commands, those
-results, its criteria version and the members dropped. Run no check yourself. When it exits
-with 1, push nothing more. A line that starts with "Write the check of <criterion> again"
-sends the run to step 2 of "The order of the run": do steps 2 to 10 in change mode, with
-those criteria as the criteria of "Checks to write:". Otherwise start no writer: a line
-that starts with "Ask a member" ends the run as "Locked files" of `running-a-workflow`
-lists, a line that starts with "Ask a question about the newer criteria", "Fix the setup"
-or "Push again" as step 8 lists for it, a line that starts with "Keep acceptance-lock
-version" as "No criterion changed" lists, and any other line ends it as "Failures" lists.
-When the run is alone, run `<qory> run verdict passed`, and end with "No criterion changed.
-The plan's test command changed, so the run locked the checks again with it." With no line
-"Commands to lock again:", end with "No criterion changed. The run locked the checks
-again." Under a higher workflow, return that line as the report.
+results and its criteria version. Run no check yourself. When it exits with 1, push nothing
+more. A line that starts with "Write the check of <criterion> again" sends the run to step 2
+of "The order of the run": do steps 2 to 10 in change mode, with those criteria as the
+criteria of "Checks to write:". Otherwise start no writer: a line that starts with "Ask a
+member" ends the run as "Locked files" of `running-a-workflow` lists, a line that starts with
+"Ask a question about the newer criteria", "Fix the setup" or "Push again" as step 8 lists
+for it, a line that starts with "Keep acceptance-lock version" as "No criterion changed"
+lists, and any other line ends it as "Failures" lists. When the
+run is alone, run `<qory> run verdict passed`, and end with "No criterion changed. The plan's
+test command changed, so the run locked the checks again with it." Under a higher workflow,
+return that line as the report.
 
 ## No check to write
 

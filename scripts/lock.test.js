@@ -4699,8 +4699,7 @@ test('changes lists the added, changed and removed criteria, and the paths of th
     'Changes since acceptance-lock version 1: 1 changed, 1 added, 1 removed.']);
   assert.deepEqual(result.record, { mode: 'changes', lock: 1, criteria: 1, target: 2,
     changed: ['ac-4'], added: ['ac-5'], removed: ['ac-2'], unchanged: ['ac-1', 'ac-3'],
-    caused: [], tests: ['ac-4', 'ac-5'], leaves: ['ac-2'], paths: [CHECK_PATH], commands: [],
-    drop: [] });
+    caused: [], tests: ['ac-4', 'ac-5'], leaves: ['ac-2'], paths: [CHECK_PATH], commands: [] });
 });
 
 test('changes lists the criteria whose command is not the one the newest build plan builds', () => {
@@ -4773,83 +4772,25 @@ test('changes with no changed criterion says so and writes mode none', () => {
   assert.equal(summary.record.mode, 'none');
 });
 
-// EARLIER is a lock as a harness stored it when a lock had a `support` list: LOCK with the
-// helper in that list, and the step manifest that the list gave, with the helper read-only,
-// its folder a check folder, and each Files cell kept.
-const EARLIER = { ...clone(LOCK), support: [{ path: HELPER_PATH, sha256: sha(HELPER_TEXT) }] };
-EARLIER.step_manifest.steps[0].read_only.push({ path: HELPER_PATH });
-EARLIER.step_manifest.put_back.folders.push({ path: '.' });
-EARLIER.step_manifest.put_back.keep = [{ path: 'src/reply.ts' }, { path: 'checks/orders.json' },
-  { path: 'docs' }];
-
-test('a stored lock with a list of support files is locked again without it', () => {
-  // Catches: a work item whose lock an earlier harness stored, which lock --verify refuses in
-  // each Verify while no run locks again; a relock that needs a review or a member; and a
-  // copy of that lock, with the list, that locks.
-  const make = () => stored(artifacts(), 1, EARLIER);
+test('a stored lock with a list of support files is refused in Verify, and none locks again',
+  () => {
+  // States what happens to a lock that was stored when a lock had a `support` list: the
+  // harness has no code for it. lock --verify refuses it, changes reports no change, and a
+  // draft with the list gets the line of the schema. Such a work item is taken in again.
+  const earlier = { ...clone(LOCK), support: [{ path: HELPER_PATH, sha256: sha(HELPER_TEXT) }] };
+  earlier.step_manifest.steps[0].read_only.push({ path: HELPER_PATH });
+  earlier.step_manifest.put_back.folders.push({ path: '.' });
+  earlier.step_manifest.put_back.keep = [{ path: 'src/reply.ts' },
+    { path: 'checks/orders.json' }, { path: 'docs' }];
+  const make = () => stored(artifacts(), 1, earlier);
   const refused = verify(make(), working());
   exitsWith(refused, 1);
   assert.equal(refused.lines[0], 'Lock the checks again: the step manifest differs from the ' +
     'lock.');
-  // changes sends the run to lock again, with no criterion that changed.
   const none = changes(make());
   exitsWith(none, 0);
-  assert.deepEqual(none.lines, ['Members to drop: support.',
-    'No criterion changed since acceptance-lock version 1.']);
-  assert.deepEqual([none.record.mode, none.record.drop], ['none', ['support']]);
-  // With a changed criterion, the line comes with the lines of the changes.
-  const mixed = changes(planned(twoRoot(MIXED, (doc) => ({ ...doc, support: [] }))));
-  exitsWith(mixed, 0);
-  assert.deepEqual(mixed.lines.slice(-2), ['Members to drop: support.',
-    'Changes since acceptance-lock version 1: 1 changed, 1 added, 1 removed.']);
-  assert.deepEqual(changes(planned(twoRoot(MIXED))).record.drop, []);
-  // The copy without the list locks with no review of the checks, and its step manifest has
-  // the check alone.
-  const { support: _, ...copy } = clone(EARLIER);
-  const root = make();
-  const relocked = lock(root, working(), copy, fakeQory(), false, false);
-  exitsWith(relocked, 0);
-  assert.deepEqual(relocked.calls, [`artifact push acceptance-lock ${relocked.file}`]);
-  const written = readJson(relocked.file);
-  assert.deepEqual(written, LOCK);
-  exitsWith(pushed(written, { root: make(), plan: planText(1) }), 0);
-  // The new lock, which a run of write-acceptance-checks stored, passes lock --verify with no
-  // approval, and changes asks for no further lock.
-  stored(root, 2, written, { at: LATER, writer: RELOCKER });
-  indexed(root, (index) => {
-    index.artifacts.find((one) => one.type === 'acceptance-lock').approved_version =
-      'av_acceptance-lock1';
-  });
-  exitsWith(verify(root, working()), 0);
-  assert.deepEqual(changes(root).lines, ['No criterion changed since acceptance-lock version 2.']);
-  // With a newer criteria version that changes no criterion, the copy takes the target of
-  // changes as its criteria version, and locks too: no line keeps the stored lock. A version
-  // that a run stored after the approval, with no note, gets the question about it.
-  const QUESTION = 'Ask a question about the newer criteria, changed after version 1.';
-  for (const [fields, approve, target, line] of [
-    [{ at: LATER, decision: 'gd_1', decision_at: LATEST }, false, 2, null],
-    [{ at: LATER, writer: { kind: 'person', user_id: 'u_1' } }, false, 2, null],
-    [{ at: LATER }, true, 2, null], [{ at: LATER }, false, 1, QUESTION]]) {
-    const newer = () => {
-      const store = criteriaVersion(make(), 2, fields, (doc) => { doc.summary = 'Another.'; });
-      if (approve) {
-        indexed(store, (index) => {
-          index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version =
-            'av_acceptance-criteria2';
-        });
-      }
-      return store;
-    };
-    const seen = changes(newer());
-    assert.deepEqual([seen.lines[0], seen.record.target], ['Members to drop: support.', target]);
-    const again = lock(newer(), working(), { ...copy, criteria: { version: target } },
-      fakeQory(), false, false);
-    assert.equal(again.status, line === null ? 0 : 1, again.out);
-    assert.equal(again.lines[0], line === null ? 'Locked 1 file in acceptance-lock: Stored ' +
-      'acceptance-lock version 1.' : line, again.out);
-  }
-  // The copy with the list gets the line of the schema, and nothing is pushed.
-  const kept = lock(make(), working(), clone(EARLIER), fakeQory(), false, false);
+  assert.deepEqual(none.lines, ['No criterion changed since acceptance-lock version 1.']);
+  const kept = lock(make(), working(), clone(earlier), fakeQory(), false, false);
   exitsWith(kept, 1);
   assert.equal(kept.lines[0], 'Remove the member "support" from acceptance-lock.json.');
   assert.deepEqual(kept.calls, []);

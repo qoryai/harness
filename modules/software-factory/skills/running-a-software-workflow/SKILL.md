@@ -513,18 +513,16 @@ version exists and the targeted rows of the newest version (Test files, command 
   the workflow ends as its section "No criterion changed" lists. A build plan that is
   newer than the lock stays as it is. A line before it, such as "Commands to lock again:
   ac-1, ac-2.", lists the criteria whose locked command or format is not that of the
-  targeted row of the check's path, filled with the path, and a line "Members to drop:
-  <name>." lists the top-level members of the lock that a lock no longer has:
-  `write-acceptance-checks` then locks again as its section "Commands to lock again" lists.
+  targeted row of the check's path, filled with the path: `write-acceptance-checks` then
+  locks again as its section "Commands to lock again" lists.
 - "Changes since acceptance-lock version <N>: <a> changed, <b> added, <c> removed." The
   lines before it list the ids as "Changed: ac-2, ac-4.", "Added: ac-5.", "Removed: ac-3.",
-  "Causes of the run: ac-1.", "Checks to write: ac-1, ac-2, ac-5.", "Checks to drop: ac-3.",
-  "Commands to lock again: ac-1." and "Members to drop: <name>.", each only when it has an
-  entry. A cause of the run is an open finding or a `run_again` point of a request for
-  changes that names the check of a criterion that did not change: the writer writes its
-  check again or keeps it, and the check reviewer judges which, also when no criterion
-  changed. Under "Causes of the run:", each such finding or point has its line, as "Fix
-  first: <finding or point>".
+  "Causes of the run: ac-1.", "Checks to write: ac-1, ac-2, ac-5.", "Checks to drop: ac-3."
+  and "Commands to lock again: ac-1.", each only when it has an id. A cause of the run is an
+  open finding or a `run_again` point of a request for changes that names the check of a
+  criterion that did not change: the writer writes its check again or keeps it, and the
+  check reviewer judges which, also when no criterion changed. Under "Causes of the run:",
+  each such finding or point has its line, as "Fix first: <finding or point>".
   A check to drop is the check of a criterion that is removed or no longer planned as
   `Tests`. Quote these lines when your workflow lists passing the ids to an agent.
 
