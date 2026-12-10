@@ -774,7 +774,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   writes `"not_run": "branch-commits"` in its place. So the diff of the locks shows the new
   command and the run it rests on, and a relock with only new commands needs no writer. A green run,
   and a run that gave no result, exit 1 with "Write the check of <ac-N> again: its locked check …
-  with the build plan's new command.", and the writer writes that check again. With either, the lock
+  with the build plan's new command.", and the writer writes that check again. The opposite
+  holds for a check locked as already met: it must pass with the new command, and a run
+  that is not green exits 1 with the same line. With either, the lock
   writes nothing. For such a check alone, the compare with the newest lock, in the check of a kept
   criterion and of a relock, leaves out `failed_with` and `not_run`.
 - `run locked` runs each check with the command of its row, in the top folder of its
@@ -2481,32 +2483,46 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     done` writes two members to its row of the build ledger: `lock`, the lock version that
     counts at its end, and `already_met`, each criterion whose locked checks passed on the
     start commit. The schema of `build-ledger` and its copy in `process.yaml` have both.
+    A work item on a process that was saved before this change has the older schemas,
+    which are closed: Qory Apiary refuses a lock with `already_met` and a ledger row with
+    `lock` or `already_met` there. A run composes the harness of the saved process, which
+    writes neither, so such a work item works as before, with no record of these kinds.
     The end check asks for the record of each criterion in `already_met` of the newest
     done row `checks`, in a later session and in the next round too.
-  - `step end checks done` needs a result of `run locked` in the session for each check
-    that the lock changed since the last done step `checks`, and for each check of a cause
-    of the run. With one missing it prints "Run the locked checks on the start commit,
-    then end the step again." A check locked as already met that did not pass gives "Write
-    the check of <ac-N> again, then end the step again." A check kept from the newest lock
-    with an approval needs no result, unless a cause names it: its stage passed its gate
-    with it, or a member accepted it.
+  - `step end checks done` needs a result of `run locked` for each check that the lock
+    changed since the last done step `checks`, and for each check of a cause of the run.
+    With one missing it prints "Run the locked checks on the start commit, then end the
+    step again." A check locked as already met that did not pass gives "Write the check of
+    <ac-N> again, then end the step again." A check kept from the lock that the newest
+    stored verification ran on needs no result, unless a cause names it: Verify ran it.
+  - `step end checks done` and the end check read the lock that counts, each older lock,
+    the verification and a stored build ledger from pulls of their own call, and hold each
+    file to the SHA-256 of `index.json` of that pull. A version folder or an `index.json`
+    that an agent wrote counts for nothing. A version that cannot be read gives a line
+    that starts with "Run `qory artifact pull", and the step or the session does not end.
+    So each end check of a run of `software-factory` now runs `qory artifact pull
+    acceptance-lock`, and `qory artifact pull build-ledger` in a session with no ledger.
   - The build report shows "green" in the column "Start" of such a check, where a check
-    with no `failed_with` showed "unknown".
+    with no `failed_with` showed "unknown", and of a check whose criterion the newest done
+    row `checks` has in `already_met`.
 - The kinds of a record of a change come from a registry. `change-records.json` of `core`
   has the kind `answer` and the fixed words of a record. A module lists its kinds in
   `change-kinds.json`, and its checks pass them as `changeKinds`: `software-factory` adds
   `criterion`, `check` and `already_met`. A kind named twice is refused.
 - `write-acceptance-checks` starts the records of the kinds `check` and `already_met`.
-  - The end check compares the newest lock that a run stored with the newest lock that has
-    an approval, both read from the lock versions in the artifact folder. A criterion that
-    did not change and whose check differs needs a record of the kind `check`. A lock of an
-    earlier round of the same unfinished work has no approval, so a fix of its check needs
-    no record. The check writer lists each changed check under "Changed:".
+  - The end check compares the lock of the run with the lock that the newest stored
+    verification ran on: the newest lock that a run stored before that verification, by
+    the times of `index.json`, with the criteria version that the verification judged. A
+    criterion that did not change and whose check differs needs a record of the kind
+    `check`. With no verification, no record is due: a lock of an earlier round of the
+    same Build is the run's own work. The check writer lists each changed check under
+    "Changed:".
   - A criterion whose locked checks passed on the start commit needs a record of the kind
     `already_met`, whatever the check writer's report says about the check. The end check
     stops a session without it. Before, the run went on with no word to the member.
   - A record covers only a change of its kind: the end check compares `decision.changed`.
-  - A check kept for a cause that fails on the start commit needs no record.
+  - A check that the run keeps for a cause, and that fails on the start commit, needs no
+    record.
   - An agent that `roles.json` binds to two roles has both: a record of the kind of either
     role covers a criterion that it lists under "Changed:".
   - A member's pick of "It isn't met yet", or of "Undo this change" on the record of a
@@ -2524,7 +2540,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   begin checks`, prints the same causes. A done step `checks` that kept the lock counts
   with that lock, so a later failed step is compared with it. When a member accepted the
   escalation of the failed step, its checks are no cause: the run reads the accept from
-  the work item's notes, and only a step that fails after it is a cause again. Before,
+  the work item's notes, where it must be the first escalation of the stage that a member
+  resolved after the step ended, and only a step that fails after it is a cause again. Before,
   these ends ran `escalate`, and a later run ended with "No criterion changed".
 - When the push of the question about newer acceptance criteria fails, the `run_again`
   point keeps the text of its answer point, "The acceptance criteria changed after their

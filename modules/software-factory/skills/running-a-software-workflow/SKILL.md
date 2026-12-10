@@ -381,18 +381,21 @@ have a record of the kind of either role.
 
 The end check finds two changes with no list "Changed:", from what the tools stored:
 
-- A changed check. The newest lock of a run has other bytes for the check of a criterion
-  that did not change than the newest lock with an approval has. It needs a record of the
-  kind `check`. A lock gets an approval when its stage passed its gate, so a lock of an
-  earlier round of the same unfinished work has none, and a fix of its check needs no
-  record.
+- A changed check. The lock of the run has other bytes for the check of a criterion that
+  did not change than the lock that the newest stored verification ran on. Verify ran
+  that check, and a member has seen it, so the change needs a record of the kind `check`.
+  With no verification stored, no record is due: a lock of an earlier round of the same
+  Build is the run's own work, and a fix of its check needs no record. The end check
+  pulls both locks and the verification by itself; when it prints a line that starts with
+  "Run `qory artifact pull", run that command, then `end` again.
 - A criterion already met. `step end checks done` writes each criterion whose locked checks
   passed in `run locked` on the start commit to its row of the build ledger. Each one needs
   a record of the kind `already_met`, whatever the report of the check writer says. The
   record stays due in a later session and in the next round, until the questions have it.
 
-A check kept for a cause that fails on the start commit changes nothing that a member
-approved and needs no record. A withdrawn record covers nothing, and one whose second
+A check that the run keeps for a cause, and that fails on the start commit as before,
+changes nothing that a member has seen and needs no record. A withdrawn record covers
+nothing, and one whose second
 option a member picked covers only a change made before that answer. With such a finding,
 record the change as step 1 lists, then run `end` again: the finding gives no point. For a
 changed check that no report lists, start the check writer again with the finding quoted,
@@ -541,10 +544,13 @@ version exists and the targeted rows of the newest version (Test files, command 
 - "Changes since acceptance-lock version <N>: <a> changed, <b> added, <c> removed." The
   lines before it list the ids as "Changed: ac-2, ac-4.", "Added: ac-5.", "Removed: ac-3.",
   "Causes of the run: ac-1.", "Checks to write: ac-1, ac-2, ac-5.", "Checks to drop: ac-3."
-  and "Commands to lock again: ac-1.", each only when it has an id. A cause of the run is an
-  open finding or a `run_again` point of a request for changes that names the check of a
-  criterion that did not change: the writer writes its check again or keeps it, and the
-  check reviewer judges which, also when no criterion changed. Under "Causes of the run:",
+  and "Commands to lock again: ac-1.", each only when it has an id. A cause of the run is the
+  check of a criterion that did not change and that the run must judge again: an open
+  finding or a `run_again` point of a request for changes names it, a member picked "Undo
+  this change" or "It isn't met yet" on its record, it did not fail on the start commit,
+  or the step `checks` failed after the run stored its lock. The writer writes its check
+  again or keeps it, and the check reviewer judges which, also when no criterion changed.
+  Under "Causes of the run:",
   each such finding or point has its line, as "Fix first: <finding or point>".
   A check to drop is the check of a criterion that is removed or no longer planned as
   `Tests`. Quote these lines when your workflow lists passing the ids to an agent.

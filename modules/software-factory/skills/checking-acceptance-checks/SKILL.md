@@ -41,8 +41,8 @@ them as they stand, that is a finding marked `writer`, `no direction` and `break
 writer writes a new check of the criterion.
 
 A check that the writer's report lists as `- <id>: kept: <why>` is a locked check that the
-writer did not change, or a new check whose entry has `"already_met": true`. Judge the why against the goal of the criterion, not against the
-form of the check:
+writer did not change, or a new check whose entry has `"already_met": true`. Judge the why
+against the goal of the criterion, not against the form of the check:
 
 - For a cause of the run, the "Fix first:" line of the finding or point that names the
   criterion is in your input. The why holds when the check tests what the criterion asks,

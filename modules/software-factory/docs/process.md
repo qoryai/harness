@@ -84,7 +84,8 @@ The sequence (`process.yaml:91-118`):
    the run, with the points as its lines "Fix first:"
    (`skills/running-a-software-workflow/lib/rewrites.cjs`, `unfinished`). A member's accept
    of the escalation of that step ends the cause: the run reads it from the work item's
-   notes, by the stage and the time of the accept (`accepted`).
+   notes: the first escalation of the stage that a member resolved after the step ended
+   must be the accept (`accepted`).
 3. A loop of at most 3 rounds of `implement-changes` and `review-changes`.
 
 `implement-changes` ends `changes-requested` when a step fails and the session committed
@@ -166,10 +167,12 @@ check again, or keep a check of a criterion that is already met, the run records
   causes of the run (`skills/running-a-software-workflow/lib/rewrites.cjs`): the check writer
   writes that check again, and the run locks it again by itself. The run records each check
   that it wrote again as a decided question of the kind `check`, which the member reads in
-  the work item's decisions; the end check compares the newest lock of the run with the
-  newest lock that has an approval, and stops a session that has no record of a check that
-  changed since. A lock of an earlier round of the same unfinished work has no approval,
-  so a fix of its check is the run's own redo, with no record
+  the work item's decisions; the end check compares the lock of the run with the lock
+  that the newest stored verification ran on, and stops a session that has no record of a
+  check that changed since. It finds that lock from what Qory Apiary stored: the newest
+  lock that a run stored before that verification, for the criteria version that the
+  verification judged. With no verification, no record is due: a lock of an earlier round
+  of the same Build is the run's own work, so a fix of its check is the run's own redo
   (`skills/running-a-software-workflow/SKILL.md`, "A change an agent made"). Without a cause,
   `lock` refuses a changed check of an unchanged criterion. It refuses a draft that keeps, as it
   is, a change of a locked check that an earlier session made at the start commit, and it

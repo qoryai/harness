@@ -115,13 +115,15 @@ Give each such Bash call the timeout 3600000 ms, and run no other command in the
   failed because the outcome of the criterion is missing. The last line of the run has the id of the
   record, "The output and the record are in .reports/runs/, as <id>.": read
   `.reports/runs/<id>.json` of the artifact folder, and its `exit` is the value of `failed_with`.
-- Every other result is wrong: a green run, a missing tool, zero tests, a skipped test, no
-  result file, a time-out, or a failure that an error of the check causes, such as a syntax
-  error or a wrong import of a helper. Fix the check, and run it again.
+- Every other result is wrong, but for the green run of the next item: a green run, a
+  missing tool, zero tests, a skipped test, no result file, a time-out, or a failure that
+  an error of the check causes, such as a syntax error or a wrong import of a helper. Fix the check, and run it again.
 - One green run is right: the check tests what its criterion asks, and the code of the start
   commit already does it. Read that code first. A check that would pass whatever the code
-  does is wrong. Keep such a check with `"already_met": true` in its entry, and list the
-  claim in your report, as "The draft in change mode" lists its form.
+  does is wrong. Keep such a check with `"already_met": true` in its entry, in place of
+  `failed_with`, also in an entry of a locked check that you keep, and list the claim in
+  your report, as "The draft in change mode" lists its form. `lock` refuses a kept check
+  that passes while its entry has `failed_with`.
 - A failed test that passes when it runs alone makes the run green: make the check fail
   alone too.
 - A run whose check failed a test, with no skipped test, time-out or other fault, and no
@@ -227,8 +229,8 @@ the draft from the newest lock in `<folder>/acceptance-lock/main/v<N>/acceptance
 
 - Set `criteria.version`, `start_commit` and `commit` as the draft above lists them.
 - Copy the `checks` entry of each other criterion, with its `criterion`, `path`, `command`,
-  and `failed_with` or `not_run`, as it is. Run none of these checks again: `lock` runs
-  each one whose command changed. Copy each
+  and `failed_with`, `not_run` or `already_met`, as it is. Run none of these checks again:
+  `lock` runs each one whose command changed. Copy each
   `support` entry that one of these checks still needs, with its `path`.
 - Leave out the `checks` entry of each criterion on "Checks to drop:".
 - For each criterion of "Checks to write:" whose check you do not keep, as the items after

@@ -228,8 +228,9 @@ run whose input file has no `target`.
 
 ## The run on the start commit
 
-Each locked check must fail on the start commit: the code of the run's start, with only the
-checks added. This section runs only after a `lock` of this run stored the lock, or after
+Each locked check must fail on the start commit, the code of the run's start with only the
+checks added, unless the lock has it with `"already_met": true`: that check must pass
+there. This section runs only after a `lock` of this run stored the lock, or after
 "Keep acceptance-lock version <N>" of step 8. "Step 10" below is step 10 of "The order of the
 run".
 
@@ -238,23 +239,26 @@ run".
    of "Checks to write:" instead, and when that line is absent, go to step 10: no new
    check exists, and each check of the other criteria already failed in the run that
    locked it, or has `not_run` and runs first in Verify. The command runs every locked
-   check once and prints one finding for each check that is red. A check fails right only
-   when its finding starts with "Fix the code until the locked check of <criterion>
-   passes.": the check ran, and a test of it failed. Every other result is wrong: a check
-   that is green, and a check with any other finding, such as a missing tool or zero tests.
-   One green check is right: a check with the line "Keep the check of <criterion>: it
-   passed, and it is locked as already met on the start commit." The lock has it with
-   `"already_met": true`, and the check reviewer judged its claim before the lock. Record
+   check once and prints one finding for each check that is red. Two results are right.
+   A check fails right when its finding starts with "Fix the code until the locked check
+   of <criterion> passes.": the check ran, and a test of it failed. A green check is
+   right only with the line "Keep the check of <criterion>: it passed, and it is locked as
+   already met on the start commit." The lock has it with `"already_met": true`, and the
+   check reviewer judged its claim before the lock. Every other result is wrong: any
+   other green check, and a check with any other finding, such as a missing tool or zero
+   tests. For a check that is right and green, record
    its criterion for the member before step 10, as "A change an agent made" of
    `running-a-software-workflow` lists for the kind `already_met`. A check with the line
    "Write the check of <criterion> again: it is locked as already met and did not pass on
    the start commit." is wrong.
    `step end checks done` of step 10 reads the results of this command. It needs a result
-   in this session for each check that the lock changed since the last step `checks` that
-   ended `done` and since the newest lock with an approval, and for each check of a cause
-   of the run; with one missing it prints "Run
-   the locked checks on the start commit, then end the step again." It writes each
-   criterion whose checks passed to its row of the build ledger as already met.
+   for each check of a cause of the run, and for each other check that the lock keeps
+   neither from the lock of the last step `checks` that ended `done` nor from the lock
+   that Verify last ran. With one missing it prints "Run the locked checks on the start
+   commit, then end the step again." For a check locked as already met whose last result
+   is not a pass, it prints "Write the check of <criterion> again, then end the step
+   again.": do "A locked check that does not fail" for that check. It writes each
+   criterion whose checks all passed to its row of the build ledger as already met.
    When it exits with 3 and its first line is "Run no check on this checkout: Verify runs
    the locked checks first.", go to step 10: the checkout can have Build's commits, so no
    check runs on it. When the last line starts with "Ran no locked check", no check ran,
@@ -274,12 +278,16 @@ run".
 ## A locked check that does not fail
 
 A locked check that is wrong in two runs on the start commit proves nothing about its
-criterion, unless the start commit already meets that criterion. `run locked` records its
-criterion as a cause of the run, so the writer may write the check again.
+criterion, unless the start commit already meets that criterion. There are two cases: a
+check that did not fail, and a check locked as already met that did not pass. `run locked`
+records its criterion as a cause of the run, so the writer may write the check again.
 
 1. Start the writer with each such check: its path, the lines that both runs printed for it,
-   quoted, and the line "Write the check of <id> again: it did not fail on the start
-   commit." Start the writer for a check at most twice in this section.
+   quoted, and one line. For a check that did not fail, the line is "Write the check of
+   <id> again: it did not fail on the start commit." For a check locked as already met,
+   it is the line that `run locked` printed: "Write the check of <id> again: it is locked
+   as already met and did not pass on the start commit." Start the writer for a check at
+   most twice in this section.
 2. A check that the writer's report lists as `- <id>: kept: the start commit already meets
    <id>: <what it checked>` is the writer's claim that the check tests its criterion, and
    that the code of the start commit already does what the criterion asks. Before the run
@@ -288,9 +296,10 @@ criterion as a cause of the run, so the writer may write the check again.
    each `run locked` in which the check did not fail, and does not end the step before that
    review is clean. A finding on a claim sends the check back to the writer, as step 1
    lists, within its two starts; with no start of the writer or the reviewer left, end as
-   "Failures" lists. Once the review is clean, the criterion is already met: this is where
-   the run knows it. The fact is the result of `run locked`, whatever words the report has,
-   and the end check asks for the record of each such criterion. The check stays locked as
+   "Failures" lists. Once the review is clean, the criterion is already met. The fact is the
+   result of `run locked`, which `step end checks done` writes to the build ledger,
+   whatever words the report has, and the end check asks for the record of each such
+   criterion. The check stays locked as
    it is: ask no one about it, and record it for
    the member before step 10, as "A change an agent made" of `running-a-software-workflow`
    lists for the kind `already_met`. A member who reads the record can answer "It isn't met

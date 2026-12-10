@@ -147,7 +147,8 @@ the lines are about, and repeat the lists of your newest report, changed for thi
   `Blocked: the check of <ac-N> does not fail with a failed test: <its last line>`.
 - If you get a locked check because it did not fail on the start commit, first make sure
   that it tests what its criterion asks. If it does not, write it again. If it does, and the
-  code of the start commit already does what the criterion asks, change no file of it, and
+  code of the start commit already does what the criterion asks, change no file of it. In
+  the draft, give its entry `"already_met": true` in place of `failed_with`, and
   list it as `- <ac-N>: kept: the start commit already meets <ac-N>: <what you checked in
   its code>`: the criterion is approved and locked, and the check reviewer judges the claim.
 - If writing a file fails, report `blocked` with the file and the state of the folders.
