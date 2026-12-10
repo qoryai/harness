@@ -7,6 +7,9 @@
 // A criterion that no wording and no other way can meet has the question "Withdraw AC-N?"
 // in its place, with two of those options and no "Change AC-N": "Withdraw AC-N" first, then
 // "Make it met another way" (running-a-software-workflow, "A blocked criterion").
+// The line of the agent decides which of the two it is: a line whose change starts with
+// `none:` needs the question "Withdraw AC-N?", and any other line the question with three
+// options, where the check reads the line.
 // The rule reads a new question in a check when the newest report of the agent of planner,
 // check-writer, developer or debugger, as roles.json binds it, has the Blocked: line for the
 // criterion of its about, as lib/blocked-criterion.cjs reads them; a report of another agent
@@ -21,6 +24,9 @@ const ITEM = /^ac-([1-9][0-9]*)$/;
 const TITLE = /^(Change|Withdraw) AC-([1-9][0-9]*)(?![0-9])/;
 const ANOTHER = 'Make it met another way';
 const LABELS = { Change: 'Change AC-N', Another: ANOTHER, Withdraw: 'Withdraw AC-N' };
+// The Blocked: line of a criterion that no wording and no other way can meet: its change
+// starts with `none:` (agents/build-planner.md, "Stop conditions").
+const NONE = /^Blocked: needs a change to criterion `?(ac-[1-9][0-9]*)`?: none:/m;
 
 // paragraph returns whether text has a paragraph that starts with label.
 const paragraph = (text, label) => (typeof text === 'string' ? text : '')
@@ -59,22 +65,32 @@ module.exports = (lib) => {
     return found ? { kind: found[1], number: Number(found[2]) } : null;
   }
 
+  // lineOf returns { name, none } of the Blocked: line for the criterion of the about of
+  // question, a new question in a check of a folder: name is the report with the line, and
+  // none whether its change starts with `none:`. It returns null with no such line, for a
+  // question of an earlier version, and in a push, which reads no report.
+  function lineOf(question, info) {
+    const { context, earlier } = info || {};
+    if (!context || context.mode !== 'check' || earlier) return null;
+    const item = isObject(question.about) ? question.about.item : undefined;
+    if (typeof item !== 'string') return null;
+    const home = homeOf(context.plugin);
+    const name = blockedCriteria(context.root, home).get(item);
+    if (name === undefined) return null;
+    return { name, none: blockedCriteria(context.root, home, NONE).get(item) === name };
+  }
+
   // applies returns whether question is a question about a criterion that cannot be met: a
   // title of an answer, or a new question in a check of a folder that has a Blocked: line for
-  // the criterion of its about.
-  function applies(question, options, info) {
-    if (options.some((option) => kindOf(option.title))) return true;
-    const { context, earlier } = info || {};
-    if (!context || context.mode !== 'check' || earlier) return false;
-    const item = isObject(question.about) ? question.about.item : undefined;
-    return typeof item === 'string' &&
-      blockedCriteria(context.root, homeOf(context.plugin)).has(item);
-  }
+  // the criterion of its about, as lineOf reads it.
+  const applies = (options, line) => options.some((option) => kindOf(option.title)) ||
+    line !== null;
 
   function check(question, who, info) {
     const finds = [];
     const options = (Array.isArray(question.options) ? question.options : []).filter(isObject);
-    if (!applies(question, options, info)) return finds;
+    const line = lineOf(question, info);
+    if (!applies(options, line)) return finds;
     const kinds = { Change: [], Another: [], Withdraw: [] };
     options.forEach((option, place) => {
       const got = kindOf(option.title);
@@ -84,6 +100,16 @@ module.exports = (lib) => {
     const withdraws = typeof question.question === 'string' &&
       /^Withdraw AC-[1-9][0-9]*(?![0-9])/.test(question.question);
     const count = Array.isArray(question.options) ? question.options.length : 0;
+    // The line of the agent decides the form: `none:` proposes no change, so the question
+    // asks only whether to withdraw, and any other line proposes one for "Change AC-N".
+    if (line !== null && line.none !== withdraws) {
+      finds.push(line.none
+        ? `Ask ${who} as "Withdraw AC-N?" with 2 options: Withdraw AC-N, then Make it met ` +
+          `another way.\nThe line of ${line.name} has none: as the change, so there is no ` +
+          'change to propose.'
+        : `Ask ${who} as "What do you want to do with AC-N?" with 3 options.\nThe line of ` +
+          `${line.name} has a change to propose, so the member can pick it.`);
+    }
     if (withdraws) {
       if (count !== 2 || kinds.Change.length || kinds.Withdraw.length !== 1 ||
         kinds.Withdraw[0].place !== 0) {

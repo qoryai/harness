@@ -43,6 +43,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     the run plans it again after an undo. On the Fast track, the undo is a fix.
   - A criterion that no wording and no other way can meet gets the question "Withdraw
     AC-3?" with two options, in place of the question with three.
+  - `check questions` reads the planner's "Blocked:" line for the form of that question: a
+    line with `none:` as the change needs "Withdraw AC-3?" with two options, and any other
+    line the question with three.
   - A criteria version that a record links is the approved version with no approval of its
     own. Answers and records then count from the time it was stored.
   - A member who picks "Undo this change" on such a record gets the approved words back:

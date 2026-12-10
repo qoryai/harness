@@ -2690,6 +2690,38 @@ test('blocked-criterion: a Blocked: line of build-planner on a criterion ends wi
     fs.writeFileSync(file, JSON.stringify({ questions: [one] }));
     return call('check', 'questions', file);
   };
+  // The line of the planner decides the form. Its line proposes a change, so the question
+  // with two options fails: the member could not pick the change.
+  const early = ask(withdraw);
+  assert.equal(early.status, 1, early.out);
+  assert.deepEqual(early.lines.slice(0, 2), ['Ask q1 as "What do you want to do with AC-N?" ' +
+    'with 3 options.', '  The line of build-planner-1.md has a change ' +
+    'to propose, so the member can pick it.']);
+  // The newest report of the planner has `none:` as the change: now the question with three
+  // options fails, and "Withdraw AC-N?" passes.
+  const none = report(w, 'build-planner-2', `What you read:\n- a\n\nBlocked: needs a ` +
+    `change to criterion ${id}: none: The code has no such state.\n\nblocked\n`);
+  assert.equal(call('report', 'build-planner', none).status, 0);
+  const late = ask(question);
+  assert.equal(late.status, 1, late.out);
+  assert.deepEqual(late.lines.slice(0, 2), ['Ask q1 as "Withdraw AC-N?" with 2 ' +
+    'options: Withdraw AC-N, then Make it met another way.', '  The line of ' +
+    'build-planner-2.md has none: as the change, so there is no change to propose.']);
+  // A change whose words only have "none" in them is a change to propose.
+  for (const change of ['None of the states exists.', 'nonetheless a state', 'a none: b']) {
+    report(w, 'build-planner-3', `What you read:\n- a\n\nBlocked: needs a change to ` +
+      `criterion ${id}: ${change}\n\nblocked\n`);
+    assert.equal(ask(question).status, 0, change);
+    assert.equal(ask(withdraw).status, 1, change);
+  }
+  // The line that counts is the planner's: a `none:` line of another role's report for the
+  // same criterion does not change the form.
+  report(w, 'software-developer-1', `What you read:\n- a\n\nBlocked: needs a change to ` +
+    `criterion ${id}: none: Nothing meets it.\n\nblocked\n`);
+  assert.equal(ask(question).status, 0, ask(question).out);
+  assert.equal(ask(withdraw).status, 1);
+  fs.rmSync(path.join(w.artifacts, '.reports', 'software-developer-1.md'));
+  fs.rmSync(path.join(w.artifacts, '.reports', 'build-planner-3.md'));
   assert.equal(ask(withdraw).status, 0, ask(withdraw).out);
   assert.equal(call('check', 'points', points).status, 0);
   // It proposes no change, has the withdrawal first, and names the criterion of its about.

@@ -317,6 +317,9 @@ as a member approved it.
    - `question`: "Withdraw AC-3, "<first sentence>"?"
    - `options`, exactly two, with the titles and explanations of options 3 and 2 above, in
      that order: `Withdraw AC-3, "<first sentence>"`, then `Make it met another way`.
+
+   `check questions` reads that line in the report: with `none:` it takes only this form,
+   and with any other change only the question with three options.
 3. Write one `answer` point for each criterion, on its question: "AC-3, "<first
    sentence>", cannot be met as approved: <the cause>." When the push of the questions
    fails, the point is `run_again`, as "Points" lists. Then end as "Points" lists, with
