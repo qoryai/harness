@@ -19,6 +19,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     adds one, from a member's note or answer: one new criterion for each such point. Before,
     the limit let any push add criteria, also beside a record of another criterion. The
     push check of the acceptance criteria now reads the feedback.
+  - A person's comment that adds a criterion, or removes one that tests check, is applied
+    and recorded. `triage-review` sorts it as a `fix` point with the new member `criterion`
+    (`add` or `remove`), `plan-the-build` changes the criteria, and the limit opens that one
+    addition or that one removal, with its record, for `plan-the-build` only. The end check
+    of `plan-the-build` finds a new criterion with no record. Before, such a comment became
+    a question. The undo of such a record still sorts as a fix and changes no criteria.
   - A member's change of a criterion after a comment on it ends the point of the comment:
     `checks.cjs changes` lists it under "Feedback changes:" no more, so the planner never
     rewords over the member's later words.

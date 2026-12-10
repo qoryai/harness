@@ -1397,6 +1397,25 @@ function fed(points, { questions = null, steps = null, sources = [COMMENT] } = {
   return w;
 }
 
+test('changes lists the criterion that a comment adds or removes, with the word of its point',
+  () => {
+    // Catches: a planner that gets no line for a comment that adds or removes a criterion.
+    const add = { ...WORDS_FIX, item: 'ac-9', criterion: 'add', change: 'List the hours.' };
+    const w = fed([add, { ...WORDS_FIX, id: 'p2', criterion: 'remove', change: 'Drop it.' }]);
+    assert.equal(changesOf(w), 'Feedback changes: ac-9, ac-2.\nFix first: p1: Add ac-9: ' +
+      'List the hours.\nFix first: p2: Remove ac-2: Drop it.\n' + NONE);
+    // A point that adds a criterion that the criteria have, and one with no `criterion` on
+    // a criterion that they lack, give no line.
+    assert.equal(changesOf(fed([{ ...add, item: 'ac-2' }])), NONE);
+    assert.equal(changesOf(fed([{ ...add, criterion: undefined }])), NONE);
+    // The record of the new criterion, which follows its version, ends the line.
+    const record = { id: 'q5', question: 'What changed for AC-9, "The hours"?',
+      about: { type: 'acceptance-criteria', name: 'main', item: 'ac-9' }, state: 'decided',
+      decision: { option: 'AC-9 is new.', reason: 'A comment asked for it.',
+        changed: 'criterion', run: 1, at: '2026-11-20T10:00:00Z' } };
+    assert.equal(changesOf(fed([add], { questions: [record] })), NONE);
+  });
+
 test('changes lists the criterion whose words a comment asks to change, with its fix point', () => {
   // Catches: a plan-the-build that ends at "No criterion changed" while a person's comment
   // asks for other words of a criterion, so that no planner applies it.

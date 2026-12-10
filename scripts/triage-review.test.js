@@ -540,6 +540,43 @@ test('a criterion change in a comment is a question, also in a comment with an i
   }
 });
 
+test('a comment that adds or removes a criterion is a fix with its item and `criterion`', () => {
+  // Catches: a question to a member about a criterion that the build planner can add or
+  // remove and record; and an addition under the id of a criterion that the criteria have.
+  const text = 'List the hours of the phone line too.';
+  const key = commentKey(AT, text);
+  const fix = (more = {}, second = null) => ({ sources: [sourceOf(key, 'comment', text)],
+    points: [{ id: 'p1', source: key, quote: text, sort: 'fix', output: 'acceptance-criteria',
+      item: 'ac-9', criterion: 'add', change: 'List the hours of the phone line.', ...more },
+    ...(second ? [{ id: 'p2', source: key, quote: text, sort: 'fix',
+      output: 'acceptance-criteria', change: 'List the hours.', ...second }] : [])] });
+  const notes = [note(null, 'answer', text)];
+  passes(check(fix(), { notes }));
+  passes(push(fix({ reply: 'The run adds the criterion and builds it.' }), { notes }));
+  passes(check(fix({ item: 'ac-4', criterion: 'remove' }), { notes }));
+  // An addition takes an id above each id of the criteria, and one point adds one criterion.
+  const taken = check(fix({ item: 'ac-4' }), { notes });
+  fails(taken, 'Set the item of point p1 to an id above ac-4.');
+  fails(check(fix({}, { item: 'ac-9', criterion: 'add' }), { notes }),
+    'Give point p1 an item of no other point that adds a criterion.');
+  passes(check(fix({}, { item: 'ac-10', criterion: 'add' }), { notes }));
+  // A removal is of a criterion that the criteria have, and that tests check.
+  fails(check(fix({ item: 'ac-9', criterion: 'remove' }), { notes }),
+    'Set the item of point p1 to a criterion that the criteria have.');
+  fails(check(fix({ item: 'ac-2', criterion: 'remove' }), { notes }),
+    'Set the sort of point p1 to question.');
+  // `criterion` is of a fix with the output and the item, from a comment.
+  fails(check(fix({ output: undefined, item: undefined }), { notes }),
+    'Give point p1 the output acceptance-criteria and its item, or neither.');
+  fails(check(fix({ sort: 'outside', output: undefined, item: undefined }), { notes }),
+    'Remove criterion from point p1.');
+  fails(check(fix({ criterion: 'both' }), { notes }), /criterion/);
+  const answer = { sources: [sourceOf('gd_7', 'note', text)], points: [{ ...fix().points[0],
+    source: 'gd_7' }] };
+  fails(check(answer, { notes: [note('gd_7', 'request_changes', text)] }),
+    'Set the sort of point p1 to criterion-change.');
+});
+
 test('a comment that changes the words of a criterion that tests check is a fix with its item',
   () => {
   // Catches: a question to a member about words that the build planner can change and

@@ -196,6 +196,26 @@ changes the words, and the run records the change.
   run as "Failures" lists: the build cannot meet the words that the person asks for, so a
   member decides.
 
+## A person's comment that adds or removes a criterion
+
+Under "Feedback changes:", a line "Fix first: p<N>: Add <ac-N>: <change>" is a point of a
+person's comment that adds that criterion, and "Fix first: p<N>: Remove <ac-N>: <change>"
+one that removes it. Do "A person's comment on a criterion" and "A criterion that the
+planner rewords" for them, with this order of the pushes:
+
+- **Remove:** as a reword. Record the change first, then push the criteria.
+- **Add:** push the criteria first, in steps 3 and 4 of "A criterion that the planner
+  rewords", then record the change for the new criterion, push the questions and pull, all
+  before `check build-plan`. Qory Apiary takes a record only about a criterion that a
+  stored version has, and counts the new criteria once the questions have the record.
+  When the push of the questions fails, push again, at most twice, then run `step end plan
+  failed` and end as "Failures" lists: the next run records the change first.
+
+The limit lets the run add only the criterion of such a point, with `Tests` as its check, and
+remove only the criterion of such a point, with its record. The check at the end of the
+session finds a new criterion with no record: "Record the change for <ac-N>, and push the
+questions."
+
 ## A criterion that the planner rewords
 
 When a criterion blocks the plan as a member approved it, or a line "Feedback changes:"

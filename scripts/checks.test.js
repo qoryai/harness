@@ -10414,6 +10414,67 @@ test('a demo scenario that is due: the end check of plan-the-build finds it unti
   }
 });
 
+test('a criterion that a point added: the end check of plan-the-build finds it until the ' +
+  'questions have its record', () => {
+  // Catches: a criterion that a person's comment added, stored with no record of it, after
+  // a failed push of the questions or a session that ended between the two pushes.
+  const at = '2026-10-19T09:00:00Z';
+  const what = 'AC-1 is new: the reply lists the hours.';
+  const record = (more = {}) => ({ id: 'q20', question: 'What changed for AC-1, "The hours"?',
+    about: { type: 'acceptance-criteria', name: 'main', item: 'ac-1' },
+    options: [{ title: what, explanation: 'A comment asked for it.' },
+      { title: 'Undo this change', explanation: 'Sends this back to be redone.' }],
+    state: 'decided', asked: { run: 4, at },
+    decision: { option: what, reason: 'A comment asked for it.', changed: 'criterion',
+      run: 4, at }, ...more });
+  const point = (more = {}) => ({ id: 'p1', source: 'gd_a', quote: 'Add the hours.',
+    sort: 'fix', output: 'acceptance-criteria', item: 'ac-1', criterion: 'add',
+    change: 'Add the hours.', ...more });
+  // run ends a session of workflow whose stored feedback has points and whose stored
+  // questions have records.
+  const run = (points, records, workflow = 'plan-the-build') => {
+    const root = fixture();
+    started(root, {});
+    version(root, 'questions', 1, 'questions.json', { questions: records });
+    version(root, 'feedback', 1, 'feedback.json', { sources: [{ kind: 'note', id: 'gd_a', at,
+      by: 'Sam Example', text: 'Add the hours.' }], points });
+    return end(root, stub().env, composed.runHome(path.join(tmp, `due-home-${++folders}`),
+      { run_id: 'run-1', ...(workflow ? { workflow: { name: workflow } } : {}) }));
+  };
+  const LINE = 'Record the change for ac-1, and push the questions.';
+  const found = (result) => result.lines.includes(LINE);
+  const due = run([point()], []);
+  assert.equal(due.status, 1, due.out);
+  assert.ok(found(due), due.out);
+  assert.ok(due.lines.includes('  A point of a person\'s comment added ac-1, and the ' +
+    'questions have no record of it: workflow-plan-the-build, "A person\'s comment that ' +
+    'adds or removes a criterion".'), due.out);
+  // The record ends it, also one that a member answered.
+  assert.ok(!found(run([point()], [record()])));
+  assert.ok(!found(run([point()], [record({ state: 'answered', answer: {
+    option: 'Undo this change', by: { name: 'Sam Example' }, at } })])));
+  // A withdrawn record, a record of a kind that opens no criterion, one about another
+  // criterion and one about another type are no record of it.
+  for (const one of [record({ state: 'withdrawn' }),
+    record({ decision: { ...record().decision, changed: 'check' } }),
+    record({ about: { type: 'acceptance-criteria', name: 'main', item: 'ac-2' } }),
+    record({ about: { type: 'demo-scenarios', name: 'main', item: 'ac-1' } })]) {
+    assert.ok(found(run([point()], [one])), JSON.stringify(one));
+  }
+  // A criterion that no version has yet, a point that adds none, and a point of another
+  // sort or output make none due.
+  for (const one of [point({ item: 'ac-99' }), point({ criterion: 'remove' }),
+    point({ criterion: undefined }), point({ sort: 'outside' }),
+    point({ output: 'demo-scenarios' })]) {
+    assert.ok(!run([one], []).lines.some((line) => /^Record the change for/.test(line)),
+      JSON.stringify(one));
+  }
+  // Only a session of plan-the-build records it.
+  for (const workflow of ['write-acceptance-checks', 'implement-changes', null]) {
+    assert.ok(!found(run([point()], [], workflow)), String(workflow));
+  }
+});
+
 test('a change an agent made: the end check finds each change with no record in the questions',
   () => {
     const run = (records) => {

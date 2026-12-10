@@ -39,7 +39,15 @@
 // lib/build.cjs, with what a push store cannot compare). Once Qory Apiary serves the
 // restoring version as approved, the answer is older than it and opens nothing more.
 // A record that is not undone opens a change of the words of its criterion,
-// never its removal: only a member withdraws a criterion. A criterion whose check, before or
+// and its removal only with a fix point of the newest feedback that removes that criterion
+// (`criterion: remove`, which the run sorted from a person's comment), when the record is
+// later than that comment and no demo checks the criterion: an agent that finds no way to
+// meet a criterion asks "Withdraw AC-N?" (lib/ac-question.cjs). A fix point that adds a
+// criterion (`criterion: add`) opens the one of its item, with Tests as its check, in a
+// push of RECORDED_BY: the record of that criterion follows its version, since Qory Apiary
+// takes a record only about a stored criterion, and the end check finds a session that
+// leaves it out (lib/added-due.cjs). That record is later than the version, so it opens
+// no change of the words of the criterion. A criterion whose check, before or
 // after the change, is a demo opens only with the same check on both sides, and only when
 // the questions also have a record, as recent and not undone, of a kind whose type is
 // SHOWN_BY, which the same run decided about the scenario of that check: the one whose
@@ -186,7 +194,7 @@ module.exports = (lib) => {
   // opens, of any time, is in no ids: the member undid a change of it. Outside RECORDED_BY, no
   // record opens a criterion.
   function recordedSince(context, since) {
-    const none = { ids: new Map(), shown: new Map() };
+    const none = { ids: new Map(), shown: new Map(), seen: new Map() };
     if (!recorder(context)) return none;
     const kinds = lib.changeKindsOf(context.plugin, OWN_KINDS);
     const kindOf = (one) => kinds.find((kind) => kind.kind === one.decision.changed);
@@ -211,8 +219,16 @@ module.exports = (lib) => {
         }
         return out;
       };
-      return { ids: runsOf(opening.filter((one) => recent(one) &&
-        !closed.has(one.about.item))),
+      const live = opening.filter((one) => recent(one) && !closed.has(one.about.item));
+      // seen has, for each criterion of ids, the number of its records and the time of
+      // the newest.
+      const seen = new Map();
+      for (const one of live) {
+        const had = seen.get(one.about.item) || { count: 0, last: -Infinity };
+        seen.set(one.about.item, { count: had.count + 1,
+          last: Math.max(had.last, lib.timeOf(one.decision.at)) });
+      }
+      return { ids: runsOf(live), seen,
       shown: runsOf(records.filter((one) => kindOf(one).type === SHOWN_BY &&
         one.about.type === SHOWN_BY && recent(one))) };
     } catch {
@@ -277,6 +293,35 @@ module.exports = (lib) => {
     } catch (error) {
       if (!(error instanceof lib.Missing)) throw error;
       return 0;
+    }
+  }
+
+  // asked returns { adds, removes } of the newest feedback, in a push or a check of
+  // RECORDED_BY: the fix points of the acceptance criteria that a run sorted from a person's
+  // note with `criterion` (types/feedback.cjs). adds has the item of each point that adds a
+  // criterion, and removes the item of each point that removes one, with the time of its
+  // source, the newest when several points remove it. A point whose source has no time that
+  // parses, any other workflow, and a feedback that cannot be read, give none.
+  function asked(context) {
+    const none = { adds: new Set(), removes: new Map() };
+    if (!recorder(context)) return none;
+    try {
+      const data = lib.storedFeedback(context);
+      const out = { adds: new Set(), removes: new Map() };
+      for (const point of data.points) {
+        const source = data.sources.find((one) => one.id === point.source);
+        const time = source ? lib.timeOf(source.at) : NaN;
+        if (point.sort !== 'fix' || point.output !== 'acceptance-criteria' ||
+          typeof point.item !== 'string' || Number.isNaN(time)) continue;
+        if (point.criterion === 'add') out.adds.add(point.item);
+        if (point.criterion === 'remove') {
+          out.removes.set(point.item, Math.max(time, out.removes.get(point.item) ?? time));
+        }
+      }
+      return out;
+    } catch (error) {
+      if (!(error instanceof lib.Missing)) throw error;
+      return none;
     }
   }
 
@@ -349,13 +394,20 @@ module.exports = (lib) => {
     open = open.filter((id) => !answers.has(id));
     // Each added criterion needs an opening of its own: one of the points that add a
     // criterion, in the order of the file.
-    const fresh = added.slice(added.length ? addedBy(context, newest.text) : 0);
+    // A point of a person's comment that adds a criterion opens the one of its item, when
+    // tests check it: no run writes a demo scenario for a new criterion.
+    const asks = asked(context);
+    const was = demos(newest.text);
+    const now = demos(text);
+    const rest = added.filter((id) => !(asks.adds.has(id) && !now.has(id)));
+    const fresh = rest.slice(rest.length ? addedBy(context, newest.text) : 0);
     if (fresh.length) {
       const it = fresh.length === 1 ? 'it' : 'each';
       run.find(`Take out ${listed(fresh)}, or ask a question about ${it}: a member's answer ` +
         'adds it.\nIn this stage a run adds one criterion for each point of the feedback ' +
         'that adds one, from a member\'s note or answer. A tick or a record of a change ' +
-        'adds none.\n' +
+        `adds none.\n${RECORDED_BY} also adds the criterion of the item of a fix point ` +
+        'that adds one, with Tests as its check.\n' +
         `This version adds ${listed(fresh, true)}.`);
     }
     if (!open.length) return;
@@ -363,15 +415,20 @@ module.exports = (lib) => {
     // criterion that a demo checks only with its check as it was, and with a record of the
     // change of the scenario of that check, which a run of the record of the criterion decided.
     const recorded = recordedSince(context, approvedSince(context));
-    const was = demos(newest.text);
-    const now = demos(text);
     const scenes = recorded.shown.size ? scenarioOf(context) : new Map();
     const tied = (id) => [...(recorded.shown.get(scenes.get(now.get(id))) || [])]
       .some((run) => recorded.ids.get(id).has(run));
     const follows = (id) => (!was.has(id) && !now.has(id)) ||
       (was.get(id) === now.get(id) && tied(id));
-    open = open.filter((id) => !(recorded.ids.has(id) && Object.hasOwn(hashes, id) &&
-      follows(id)));
+    // The record of a criterion that a point added is later than the version that added
+    // it, so it opens no change of its words: a second record does.
+    const spare = (id) => recorded.seen.get(id).count > (asks.adds.has(id) ? 1 : 0);
+    // A removal opens for the record with a point of a person's comment that removes that
+    // criterion, when the record is later than the comment and tests check the criterion.
+    const removal = (id) => asks.removes.has(id) && !was.has(id) &&
+      recorded.seen.get(id).last > asks.removes.get(id);
+    open = open.filter((id) => !(recorded.ids.has(id) && (Object.hasOwn(hashes, id)
+      ? follows(id) && spare(id) : removal(id))));
     if (!open.length) return;
     const them = open.length === 1 ? 'it' : 'them';
     // The whole list has a line of its own, because a line of a finding is cut at 200
@@ -383,7 +440,8 @@ module.exports = (lib) => {
       'also change the words of a criterion, once the questions have the record of that ' +
       'change, but never a criterion whose change a member undid.\nFor a criterion that a ' +
       'demo checks, the questions also need the record of the change of its demo scenario, ' +
-      'and its check stays as it is.\n' +
+      `and its check stays as it is.\n${RECORDED_BY} removes a criterion only with that ` +
+      'record and a fix point of a person\'s comment that removes it.\n' +
       `This version changes ${listed(open, true)}.`);
   }
 

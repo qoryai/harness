@@ -78,7 +78,11 @@ about. Then pick the first sort that fits:
    when the `id` of its source starts with `cm_`. `output` is `acceptance-criteria`, and
    `item` is the id of that criterion, such as `ac-2`. Ask no question for it: the build
    planner changes the words as the person asks, and the run records the change, which a
-   member sees where they approve the stage.
+   member sees where they approve the stage. A point of such a source that adds a criterion,
+   or removes one whose `check` is `Tests`, is a `fix` too, with one more member:
+   `"criterion": "add"` or `"criterion": "remove"`. For `add`, `item` is the id of the new
+   criterion: the next number above the highest id of the criteria, one new criterion for
+   each point. For `remove`, `item` is the criterion to remove.
 3. `criterion-change`, for a point that adds, changes or removes a criterion, or is a request
    for other evidence. `output` is `acceptance-criteria` or `demo-scenarios`. `item` is the id of
    the criterion or the scenario, such as `ac-2`. Leave out `item` for a new one.
@@ -210,9 +214,9 @@ Quote a criterion by its first sentence in double quotes, with no id.
   text>" stays as approved." When the point changes no criterion, the last option is "Build
   nothing for this point." with the explanation "The product stays as it is."
 
-**A criterion change in a comment or a reply.** Only for a point that adds or removes a
-criterion, changes a criterion that a demo checks, or asks for other evidence: a change of
-the words of a criterion that tests check is a `fix`, as "The sort" lists. "Change" here is
+**A criterion change in a comment or a reply.** Only for a point that changes or removes a
+criterion that a demo checks, or asks for other evidence: a point that adds a criterion, or
+changes or removes one that tests check, is a `fix`, as "The sort" lists. "Change" here is
 "adds", "changes" or "removes", as the person asks in the note.
 
 - Question: Do you want to change the approved criteria for "<words>"?

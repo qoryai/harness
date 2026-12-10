@@ -22,7 +22,7 @@ module.exports = (lib) => {
   const PREFIX = { 'acceptance-criteria': 'ac-', 'demo-scenarios': 'scenario-' };
   // The members that only some sorts have. A fix has an output and an item only when it
   // changes the words of one criterion, as wordsFix checks.
-  const MEMBERS = { fix: ['output', 'item'], [lib.OUTSIDE_SORT]: [],
+  const MEMBERS = { fix: ['output', 'item', 'criterion'], [lib.OUTSIDE_SORT]: [],
     'criterion-change': ['output', 'item'], question: ['output', 'item', 'question'] };
   const MAX_SENTENCES = 3;
   // The options of the questions of Build, by their titles, and the sort of the point that a
@@ -151,7 +151,7 @@ module.exports = (lib) => {
   // route does not write, so a member decides that change in a question. On the Fast
   // track, a change of a criterion is outside. With no criteria to read, the check of the
   // item in points finds a wrong id.
-  function wordsFix(run, point, which, source, fast) {
+  function wordsFix(run, point, which, source, fast, others) {
     if (point.output !== 'acceptance-criteria' || point.item === undefined) {
       run.find(`Give ${which} the output acceptance-criteria and its item, or neither.\nA ` +
         'fix has both only when it changes the words of one criterion: the item is that ' +
@@ -175,6 +175,23 @@ module.exports = (lib) => {
     } catch (error) {
       // The check of the criteria reports a store that lacks a version.
       if (!(error instanceof lib.Missing)) throw error;
+    }
+    // A point with `criterion: add` adds the criterion of its item, which no version has
+    // yet: its number is above each number of the newest criteria, as the check of the ids
+    // needs it (idHistory of lib/documents.cjs), and no other point adds the same one.
+    if (point.criterion === 'add') {
+      const top = Math.max(0, ...(stored ? lib.criteria(stored.text) : [])
+        .map((one) => Number(one.id.slice(3))));
+      if (stored && !(Number(point.item.slice(3)) > top)) {
+        run.find(`Set the item of ${which} to an id above ac-${top}.\nThe point adds a ` +
+          'criterion, and the newest criteria have that number or a higher one.');
+      }
+      if (others.some((one) => one !== point && one.criterion === 'add' &&
+        one.item === point.item)) {
+        run.find(`Give ${which} an item of no other point that adds a criterion.\nA point ` +
+          'adds one criterion.');
+      }
+      return;
     }
     // After a member undid a run's change of the words of the criterion, no record opens it
     // again (recordedSince of lib/criteria-limit.cjs), so a member decides the next change.
@@ -201,8 +218,8 @@ module.exports = (lib) => {
   // track, a change of a criterion is Shape's work on Standard, also when the work item has
   // criteria from an earlier switch to Standard. A point of an earlier version stays as it is.
   // Outside a run the track is unknown, and the check takes either sort.
-  function members(run, point, which, source, added) {
-    for (const key of ['output', 'item', 'question']) {
+  function members(run, point, which, source, added, others = []) {
+    for (const key of ['output', 'item', 'question', 'criterion']) {
       if (point[key] !== undefined && !MEMBERS[point.sort].includes(key)) {
         run.find(`Remove ${key} from ${which}.\nA point of the sort ${point.sort} has none.`);
       }
@@ -216,8 +233,9 @@ module.exports = (lib) => {
     const track = added ? runTrack(context) : undefined;
     const fast = track === lib.TRACK_LISTS.track;
     if (added && point.sort === 'fix' &&
-      (point.output !== undefined || point.item !== undefined)) {
-      wordsFix(run, point, which, source, fast);
+      (point.output !== undefined || point.item !== undefined ||
+        point.criterion !== undefined)) {
+      wordsFix(run, point, which, source, fast, others);
     }
     if (added && point.sort === lib.OUTSIDE_SORT && track !== undefined && !fast) {
       run.find(`Set the sort of ${which} to fix, criterion-change or question.\nThe run is on ` +
@@ -296,7 +314,7 @@ module.exports = (lib) => {
           `${note ? ' or the note of its answer' : ''}.\nThe text of ${source.id}` +
           `${note ? ' and the note beside its option do' : ' does'} not contain the quote.`);
       }
-      members(run, point, which, source, place >= before.points.length);
+      members(run, point, which, source, place >= before.points.length, data.points);
       if (point.question !== undefined) {
         if (asked.has(point.question)) run.find(`Give ${which} a question of no other point.`);
         asked.add(point.question);
@@ -320,7 +338,7 @@ module.exports = (lib) => {
           `that change in a question about ${point.item}.`);
       }
       if (items && point.output === 'acceptance-criteria' && point.item &&
-        !items.has(point.item)) {
+        !items.has(point.item) && !(point.sort === 'fix' && point.criterion === 'add')) {
         run.find(`Set the item of ${which} to a criterion that the criteria have.\nThey have ` +
           `no ${point.item}.`);
       }

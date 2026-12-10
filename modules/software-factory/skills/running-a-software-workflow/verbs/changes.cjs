@@ -45,6 +45,8 @@ const OWN_KINDS = require('../change-kinds.json');
 
 // The start of the line of the criteria whose words a person's comment asks to change.
 const FEEDBACK = 'Feedback changes';
+// The start of the change of a point that adds or removes a criterion, before its item.
+const WHAT = { add: 'Add ', remove: 'Remove ' };
 
 module.exports = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
@@ -119,7 +121,9 @@ module.exports = (lib) => {
   // feedbackAsks returns { ids, lines } of the fix points of the newest feedback that change
   // the words of a criterion of live, the live criteria of the target: each point that Build
   // has not built, with the output acceptance-criteria and the item of a criterion planned as
-  // Tests. ids has those criteria, and lines the "Fix first:" line of each point, as `feedback
+  // Tests, or with `criterion: add` and an item that no live criterion has. The line of a
+  // point with `criterion` starts with "Add <item>: " or "Remove <item>: ". ids has those
+  // criteria, and lines the "Fix first:" line of each point, as `feedback
   // points` prints it. A point counts until the newest questions have a later word on its
   // criterion than its source: a record of a change of a kind that opens a criterion, which
   // a run decided after the time of the source, also one that a member undid, or a member's
@@ -130,8 +134,13 @@ module.exports = (lib) => {
   function feedbackAsks(io, context, live) {
     const data = lib.storedFeedback(context);
     const tests = new Set(live.filter((one) => one.check === 'Tests').map((one) => one.id));
+    // A point that adds a criterion (`criterion: add`) counts while no live criterion has
+    // its item: its record, which follows the version with the criterion, is the later word.
+    const has = new Set(live.map((one) => one.id));
     const asking = new Set(data.points.filter((point) =>
-      point.output === 'acceptance-criteria' && tests.has(point.item)).map((point) => point.id));
+      point.output === 'acceptance-criteria' && (point.criterion === 'add'
+        ? typeof point.item === 'string' && !has.has(point.item) : tests.has(point.item)))
+      .map((point) => point.id));
     if (!asking.size) return { ids: [], lines: [] };
     const newest = context.newest('questions', 'questions.json');
     const questions = newest ? lib.parseJson(newest.text, `questions version ${newest.number}`,
@@ -150,7 +159,8 @@ module.exports = (lib) => {
         !memberWord(context, point.item, lib.timeOf(source.at));
     });
     return { ids: [...new Set(points.map((point) => point.item))],
-      lines: points.map((point) => `Fix first: ${point.id}: ${point.change}`) };
+      lines: points.map((point) => `Fix first: ${point.id}: ${WHAT[point.criterion] || ''}` +
+        `${point.criterion ? `${point.item}: ` : ''}${point.change}`) };
   }
 
   // fullAsks returns what feedbackAsks returns for a full run, which has no lock that counts

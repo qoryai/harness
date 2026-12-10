@@ -96,11 +96,15 @@ begin` gets the feedback as one more file, so a done plan does not replay.
 
 - The check of `feedback` takes such a point only from a comment or a reply, only for a
   live criterion that tests check, and not on the Fast track
-  (`wordsFix` in `skills/running-a-software-workflow/types/feedback.cjs`). A comment that
-  adds or removes a criterion, changes a criterion that a demo checks or asks for other
-  evidence still ends in a question to a member: a record opens no removal, this route
-  changes no demo scenario, and the record of a new criterion would have no criterion to
-  be about. So does a comment on a criterion whose change by a run a member undid. A note
+  (`wordsFix` in `skills/running-a-software-workflow/types/feedback.cjs`). A point with
+  `criterion: add` adds the criterion of its item, and one with `criterion: remove` removes
+  it: the limit (`skills/running-a-software-workflow/lib/criteria-limit.cjs`) opens that one
+  addition, with `Tests` as its check, and that one removal with its record, for
+  `plan-the-build` only. The record of a new criterion follows the push of the criteria,
+  and the end check finds a session that leaves it out
+  (`skills/running-a-software-workflow/lib/added-due.cjs`). A comment that changes or
+  removes a criterion that a demo checks, or asks for other evidence, still ends in a
+  question to a member: this route changes no demo scenario. So does a comment on a criterion whose change by a run a member undid. A note
   with an id keeps `triage-review`'s version with `--decision`.
 - The line comes until Build built the point, or the newest questions have a later word on
   the criterion than the comment: a run's record of a change of its words, also one that a

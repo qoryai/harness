@@ -7655,6 +7655,104 @@ test('a record opens a criterion that a demo checks only with the record of its 
   accepted(limit());
 });
 
+// byComment stores a feedback whose points are fix points of the acceptance criteria.
+const byComment = (root, points) => storeFeedback(root,
+  points.map((point) => ({ sort: 'fix', ...point })));
+
+// recordsOf returns the questions of a record of a change of each id of ids, decided at.
+const recordsOf = (at, ids) => ({ questions: ids.map((id, place) => ({
+  ...RECORD(at).questions[0], id: `q${place + 9}`,
+  about: { type: 'acceptance-criteria', name: 'main', item: id } })) });
+
+test('a fix point that adds a criterion opens the criterion of its item for plan-the-build',
+  () => {
+    const root = fixture();
+    approvedAt(root, '2026-10-18T10:00:00Z');
+    const limit = (doc, workflow = 'plan-the-build') => pushCriteria(root, doc,
+      { notes: [], stage: LOCKED_STAGE, workflow });
+    byComment(root, [{ item: 'ac-5', criterion: 'add' }]);
+    accepted(limit(withAdded(['ac-5'])));
+    accepted(checkCriteria(root, withAdded(['ac-5']), { stage: LOCKED_STAGE, notes: [] },
+      'plan-the-build'));
+    // Only plan-the-build adds it, and only the criterion of the item, once.
+    for (const workflow of ['triage-review', 'implement-changes', null]) {
+      fails(limit(withAdded(['ac-5']), workflow), ADDED('ac-5'));
+    }
+    fails(limit(withAdded(['ac-6'])), ADDED('ac-6'));
+    fails(limit(withAdded(['ac-5', 'ac-6'])), ADDED('ac-6'));
+    const told = limit(withAdded(['ac-6'])).lines;
+    assert.ok(told.includes('  plan-the-build also adds the criterion of the item of a fix ' +
+      'point that adds one, with Tests as its check.'), told.join('\n'));
+    // A demo checks no criterion that a point adds.
+    const shown = withAdded(['ac-5']);
+    criterionOf(shown.criteria, 'ac-5').check = 'Demo: Read the hours';
+    fails(limit(shown), ADDED('ac-5'));
+    // A fix point with no `criterion`, one that removes, a point of another sort and one of
+    // the demo scenarios add none.
+    for (const point of [{ item: 'ac-5' }, { item: 'ac-5', criterion: 'remove' },
+      { item: 'ac-5', criterion: 'add', sort: 'outside' },
+      { item: 'ac-5', criterion: 'add', sort: 'question' },
+      { item: 'ac-5', criterion: 'add', output: 'demo-scenarios' }]) {
+      byComment(root, [point]);
+      fails(limit(withAdded(['ac-5'])), ADDED('ac-5'));
+    }
+    // Once a version has the criterion, the point adds no other, and the record of the new
+    // criterion, which follows that version, opens no change of its words: a second does.
+    byComment(root, [{ item: 'ac-5', criterion: 'add' }]);
+    stored(root, 2, withAdded(['ac-5']));
+    fails(limit(withAdded(['ac-5', 'ac-6'])), ADDED('ac-6'));
+    const other = withAdded(['ac-5']);
+    criterionOf(other.criteria, 'ac-5').text = 'The reply lists the hours of the phone line.';
+    storeRecord(root, recordsOf('2026-10-19T13:00:00Z', ['ac-5']));
+    fails(limit(other), UNTICKED('ac-5'));
+    storeRecord(root, recordsOf('2026-10-19T13:00:00Z', ['ac-5', 'ac-5']));
+    accepted(limit(other));
+  });
+
+test('a record removes a criterion only with a fix point of a comment that removes it', () => {
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  const without = (ids) => criteriaDoc((list) => {
+    for (const id of ids) criterionOf(list, id).removed = { reason: 'Dropped.' };
+  });
+  const limit = (doc, workflow = 'plan-the-build') => pushCriteria(root, doc,
+    { notes: [], stage: LOCKED_STAGE, workflow });
+  // The comment is of 2026-10-19T09:00:00Z, and the record is later.
+  byComment(root, [{ item: 'ac-4', criterion: 'remove' }]);
+  storeRecord(root, recordsOf('2026-10-19T13:00:00Z', ['ac-4']));
+  accepted(limit(without(['ac-4'])));
+  const told = limit(without(['ac-3'])).lines;
+  assert.ok(told.includes('  plan-the-build removes a criterion only with that record and a ' +
+    'fix point of a person\'s comment that removes it.'), told.join('\n'));
+  assert.ok(told.every((line) => line.length <= 200), told.join('\n'));
+  // Another workflow, another criterion and a second criterion stay closed.
+  fails(limit(without(['ac-4']), 'triage-review'), UNTICKED('ac-4'));
+  fails(limit(without(['ac-3'])), UNTICKED('ac-3'));
+  fails(limit(without(['ac-3', 'ac-4'])), UNTICKED('ac-3'));
+  // With no record, a record that is not later than the comment, or one that a member
+  // undid, the removal stays closed.
+  storeRecord(root, { questions: [] });
+  fails(limit(without(['ac-4'])), UNTICKED('ac-4'));
+  storeRecord(root, recordsOf('2026-10-19T09:00:00Z', ['ac-4']));
+  fails(limit(without(['ac-4'])), UNTICKED('ac-4'));
+  storeRecord(root, { questions: recordsOf('2026-10-19T13:00:00Z', ['ac-4']).questions
+    .map((one) => ({ ...one, state: 'answered',
+      answer: { option: 'Undo this change', at: '2026-10-19T14:00:00Z' } })) });
+  fails(limit(without(['ac-4'])), UNTICKED('ac-4'));
+  // A point with no `criterion`, one that adds, and a point of another sort remove none.
+  storeRecord(root, recordsOf('2026-10-19T13:00:00Z', ['ac-4']));
+  for (const point of [{ item: 'ac-4' }, { item: 'ac-4', criterion: 'add' },
+    { item: 'ac-4', criterion: 'remove', sort: 'outside' }, { item: 'ac-3',
+      criterion: 'remove' }]) {
+    byComment(root, [point]);
+    fails(limit(without(['ac-4'])), UNTICKED('ac-4'));
+  }
+  // A criterion that a demo checks stays with a member.
+  byComment(root, [{ item: 'ac-2', criterion: 'remove' }]);
+  storeRecord(root, recordsOf('2026-10-19T13:00:00Z', ['ac-2']));
+  fails(limit(without(['ac-2'])), UNTICKED('ac-2'));
+});
+
 test('a criterion whose change a member undid stays closed to every later record', () => {
   // Catches: a planner that rewords by record a criterion again after a person undid that.
   const root = undoRoot();

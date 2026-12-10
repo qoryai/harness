@@ -81,8 +81,12 @@ on the line whose check is `Tests`, change its `text` in `acceptance-criteria.js
 of the artifact folder to say what the person asks, by the rules of "Stop conditions" for a
 change of words. Plan against the new words, change only the deliverables that list one of
 those criteria, and list the change under "Changed:", with what the person asked as the why.
-When the criterion already says it, change nothing for it. No other "Fix first:" line
-changes the words of a criterion, whatever it names. When the build cannot meet the words
+When the criterion already says it, change nothing for it. A line "Fix first: p<N>: Add
+<ac-N>: <change>" adds one criterion instead: write it at the end of the criteria with that
+id, the `text` that the person asks for and the `check` `Tests`, and plan it. A line "Fix
+first: p<N>: Remove <ac-N>: <change>" removes that criterion: mark it removed, with what
+the person asked as the reason, and take it out of the plan. List each under "Changed:".
+No other "Fix first:" line changes a criterion, whatever it names. When the build cannot meet the words
 that the person asks for, report `Blocked: needs a change to criterion <ac-N>: <the change>`.
 
 When you start again, change the draft for the findings, and repeat the list of your newest
@@ -105,7 +109,7 @@ report, changed for this start.
   the copy that the run made: write words that the build can meet and that keep what the
   member asked for, plan against them, and list the change under "Changed:". Change the
   `text` of that criterion only: no check, no id, no other criterion, and no other byte.
-  Never remove a criterion. When a demo checks the criterion, change its `text` the same
+  Never remove a criterion, but for a line "Fix first: p<N>: Remove <ac-N>:". When a demo checks the criterion, change its `text` the same
   way and never its `check`: the run then changes its demo scenario. Only when no such
   words exist, report `Blocked: needs a change to criterion <ac-N>: <the change>`, with
   the wording that the build can meet as `<the change>`; when no wording and no other way
