@@ -122,7 +122,7 @@ The sessions it checks:
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:34-38`, `:106-109`).
 - These are the Build sessions of `triage-review` on both tracks, and of
   `plan-the-build`, `write-acceptance-checks` and `implement-changes` on the standard
-  track (`process.yaml:91-111`). Not checked: which other fast-track sessions match, since
+  track (`process.yaml:86-106`). Not checked: which other fast-track sessions match, since
   that depends on the members that qory writes.
 - With no `inputs.json`, in another stage, or with a stack of core alone, it finds
   nothing.
@@ -261,7 +261,7 @@ no full commit id, or when a git call that compares the files with that commit f
 `report-build` writes these sections of `build-report.md` of the standard track from
 records (`skills/running-a-software-workflow/lib/report-build.cjs:384-432`):
 
-- `## Summary`: `Commit: <HEAD>. Review rounds: <N>. Ready for review.`, where `<N>` is
+- `## Summary`: `Commit: <HEAD>. Review rounds: <N>.`, where `<N>` is
   the highest round number.
 - `## Counts`: a table with `Replayed steps`, the sum of `replays` of the ledger rows;
   `Review rounds`, as in the summary; and `Returns`, the rounds with a blocking finding.
@@ -285,7 +285,7 @@ compared: the check runs no proof of the kind
 
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed
-(`skills/running-a-software-workflow/verbs/report-build.cjs:173-189`,
+(`skills/running-a-software-workflow/verbs/report-build.cjs:171-188`,
 `modules/core/skills/running-a-workflow/lib/outbox.cjs:149-160`).
 
 ## The verb matrix

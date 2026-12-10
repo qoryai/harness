@@ -39,7 +39,7 @@ const REPLY_REPLACED = 'a reply that this report cannot show';
 const REPLY_TEXT = 500;
 // The line of ## Escalation that every escalation has, and the text of a line under its ###
 // heading that the check of the report refuses.
-const NO_DRAFT = 'The run sent no change to the destination for review.';
+const NOT_SENT = 'The run sent no change to the destination for review.';
 const WHY_REPLACED = 'a line that the report cannot contain; see the output of the run';
 // The most lines under the ### heading of ## Escalation.
 const WHY_LINES = 20;
@@ -395,7 +395,7 @@ module.exports = (lib) => {
     const count = rounds.reduce((most, one) => Math.max(most, one.number), 0);
     const rows = ledger.steps;
     const out = [];
-    out.push(['Summary', [`Commit: ${head}. Review rounds: ${count}. Ready for review.`]]);
+    out.push(['Summary', [`Commit: ${head}. Review rounds: ${count}.`]]);
     // Role, Tier and Model have one value per agent start of the row, in the order of the
     // starts, or none. A model that fails the check of the report, such as a link that is
     // not https://, is unknown: a done row never changes, so the check would fail each run.
@@ -522,7 +522,7 @@ module.exports = (lib) => {
       '## Left out', '',
       ...(left.length ? left : ['none']), '',
       ...(escalated ? ['## Escalation', '', escalated.text,
-        `${NO_DRAFT}${escalated.pushed ? " Its commits are on the work item's branch; the " +
+        `${NOT_SENT}${escalated.pushed ? " Its commits are on the work item's branch; the " +
           `last one is ${data.head.slice(0, 12)}.` : ''}`, '',
         whyHeading(), '', ...escalated.why, ''] : [])].join('\n');
   }
@@ -649,7 +649,7 @@ module.exports = (lib) => {
     return out;
   }
 
-  return { BUILD_REPORT_FILE: FILE, NO_DRAFT, answered, escalation,
+  return { BUILD_REPORT_FILE: FILE, NOT_SENT, answered, escalation,
     escalationTitle,
     gatherReport: gather, leftOut, newOutside, picturedPages, readLedger, readRecords, renderFast,
     renderReport: render,

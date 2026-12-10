@@ -8698,16 +8698,15 @@ test('report-build: a change and two fixes write an output that lists the three 
   const raw = fs.readFileSync(outboxPath(dir), 'utf8');
   assert.ok(raw.endsWith('}\n') && raw.split('\n').length === 2, raw);
   const output = JSON.parse(raw);
-  assert.deepEqual(Object.keys(output), ['title', 'text', 'steps', 'draft']);
+  assert.deepEqual(Object.keys(output), ['title', 'text', 'steps']);
   assert.equal(output.title, 'Add the sum helper');
   assert.equal(output.text, TEXT.split('\n').slice(2).join('\n').trim());
   assert.deepEqual(output.steps, [{ commit: commits[0], step: 'deliverable:d-1' },
     { commit: commits[1], step: 'fix:f1' }, { commit: commits[2], step: 'fix:f2' }]);
-  assert.equal(output.draft, true);
   const text = reportOf(dir);
   assert.ok(text.endsWith('\n') && !text.endsWith('\n\n'));
-  assert.match(text, new RegExp('^## Summary\\n\\nCommit: [0-9a-f]{40}\\. Review rounds: 0\\. ' +
-    'Ready for review\\.\\n\\n## Steps\\n\\n'));
+  assert.match(text, new RegExp('^## Summary\\n\\nCommit: [0-9a-f]{40}\\. ' +
+    'Review rounds: 0\\.\\n\\n## Steps\\n\\n'));
   // Role, Tier and Model list each agent start of a row in order, and none for a row with none.
   const steps = (ids) => ids.map(([id, at, cells]) =>
     `| ${id} | 1 | ${id.split(':')[0]} | done | ${commits[at]} | ${cells} |`).join('\n');
@@ -8774,29 +8773,30 @@ test('report-build: a commit outside base..HEAD gets no entry, a commit in two r
   assert.deepEqual(outboxOf(dir).steps, []);
 });
 
-test('report-build: with only qory.outbox in the inputs file, the output has draft true', () => {
+test('report-build: with only qory.outbox in the inputs file, the verb writes the output', () => {
   const { dir } = buildRepo();
   const got = bcall(dir, ['report-build']);
   assert.equal(got.status, 0, got.out + got.err);
   assert.deepEqual(got.lines,
     ['Wrote build-report.md and <outbox>/pull-request/pull-request.json.']);
-  assert.equal(outboxOf(dir).draft, true);
+  assert.deepEqual(Object.keys(outboxOf(dir)), ['title', 'text', 'steps']);
   assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/build-report.md')), true);
 });
 
-test('report-build: draft is true for a stage with reviewers and for one with none', () => {
+// The destination decides whether the change opens as a draft, whatever the stage's reviewers.
+test('report-build: no draft member, for a stage with reviewers and for one with none', () => {
   const { dir } = buildRepo();
-  const draftWith = (qory) => {
+  const membersWith = (qory) => {
     count += 1;
     const inputs = path.join(tmp, `in-${count}`, 'inputs.json');
     write(path.dirname(inputs), 'inputs.json', JSON.stringify({ qory }));
     const got = bcall(dir, ['report-build', '--inputs', inputs]);
     assert.equal(got.status, 0, got.out + got.err);
-    return outboxOf(dir).draft;
+    return Object.keys(outboxOf(dir));
   };
   for (const qory of [{}, { stage: {} }, { stage: { reviewers: false } },
     { stage: { reviewers: true } }, { stage: { reviewers: 'code-reviewers' } }]) {
-    assert.equal(draftWith(qory), true, JSON.stringify(qory));
+    assert.deepEqual(membersWith(qory), ['title', 'text', 'steps'], JSON.stringify(qory));
   }
 });
 
@@ -8924,7 +8924,7 @@ test('report-build --fast: the report has the opening, the checks, Not run and L
     '## Left out', '', '- small-change: Hours in German: no file has them.', ''].join('\n'));
   // The output file is the one of the standard track, with the row's commit as its step.
   assert.deepEqual(outboxOf(dir).steps, [{ commit, step: 'small-change' }]);
-  assert.equal(outboxOf(dir).draft, true);
+  assert.equal('draft' in outboxOf(dir), false);
   // The report passes the check of its type, in a session with the ledger and without.
   const file = path.join(dir, '.qory/artifacts/build-report.md');
   const checked = call(dir, ['check', 'build-report', '--inputs',
@@ -9198,7 +9198,7 @@ test('report-build: the latest round is rendered, and the earlier rounds are cop
     '| f3: The full suite failed. | suite | yes | none |',
     '\nThe result of the last round is in the review in Qory Apiary, not in this report.',
   ].join('\n'));
-  assert.match(text, /Review rounds: 2\. Ready/);
+  assert.match(text, /Review rounds: 2\.\n/);
   assert.match(text, /\| Returns \| 2 \|/);
   // A later session with no open-findings.json keeps every round of the previous version.
   const none = putRound(ROUND(2));

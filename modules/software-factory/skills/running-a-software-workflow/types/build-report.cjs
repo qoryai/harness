@@ -14,13 +14,13 @@
 //
 // A report of the fast track with ## Escalation is that of a session that went to a member.
 // The check finds a title and a ### heading that differ from those of the track of
-// short-path.json, a section without the line on the draft, and a ### heading
-// with no line under it. It does not compare the point or the lines under the heading.
+// short-path.json, a section without the line that the run sent no change, and a
+// ### heading with no line under it. It does not compare the point or the lines under the heading.
 'use strict';
 
 module.exports = (lib) => {
   const {
-    Context, NO_DRAFT, cut, escalationTitle, gatherReport, headings, lines, markdownText,
+    Context, NOT_SENT, cut, escalationTitle, gatherReport, headings, lines, markdownText,
     personRun, picturedPages, registryOf, renderFast, renderReport, same, sectionTitles,
     sections, splitReport, whyHeading,
   } = lib;
@@ -155,8 +155,8 @@ module.exports = (lib) => {
     }
     const body = all.slice(all.indexOf(`## ${ESCALATION}`) + 1);
     const text = body.filter((line) => line.trim());
-    if (!text.some((line) => line.startsWith(NO_DRAFT))) {
-      run.find(`${again}\n## ${ESCALATION} has no line that starts with ${cut(NO_DRAFT, 60)}`);
+    if (!text.some((line) => line.startsWith(NOT_SENT))) {
+      run.find(`${again}\n## ${ESCALATION} has no line that starts with ${cut(NOT_SENT, 60)}`);
     }
     const why = text.indexOf(whyHeading());
     if (why < 0 || why === text.length - 1) {

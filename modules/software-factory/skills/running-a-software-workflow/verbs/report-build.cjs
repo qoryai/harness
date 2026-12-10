@@ -24,14 +24,13 @@
 // first line "No case.", writes no file, removes an earlier output file, and exits 0.
 //
 // The output file is <outbox>/pull-request/pull-request.json, as JSON
-// { title, text, steps, draft }. <outbox> is qory.outbox of the inputs.json of --inputs, an
+// { title, text, steps }. <outbox> is qory.outbox of the inputs.json of --inputs, an
 // absolute path; without one the verb writes no file and exits 3. title and text come from
 // .reports/submission.md of the artifact folder, which the agent submission-writer writes:
 // the first line is `# <title>`, and the rest is text, with the four parts of the type
 // pull-request. steps lists { commit, step } for each commit of a done row, the commits of
 // base..commit of the row, within <base of the first row>..HEAD, oldest first; a commit in
-// two rows goes to the later row. draft is always true: qory sends the pull request after the
-// gate of the stage passes.
+// two rows goes to the later row.
 // The session writes no target and no member that qory fills. With a text that breaks a rule
 // the verb writes no file and exits 1. With an output of more than the size limit of the type,
 // which only the list of steps can cause and no step of the session can shorten, it exits 3.
@@ -331,8 +330,7 @@ module.exports = (lib) => {
       return 1;
     }
     const steps = stepsOf(io, top, data.ledger);
-    const body = `${JSON.stringify({ title: got.value.title, text: got.value.text, steps,
-      draft: true })}\n`;
+    const body = `${JSON.stringify({ title: got.value.title, text: got.value.text, steps })}\n`;
     const limit = sizeLimit(TYPE);
     const bytes = Buffer.byteLength(body);
     if (bytes > limit) {

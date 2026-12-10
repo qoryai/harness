@@ -2,7 +2,7 @@
  "pull-request": {
   "valid": [
    {
-    "why": "a draft is wanted, with the earlier commits that a list leaves out",
+    "why": "the earlier commits that a list leaves out",
     "doc": {
      "target": {
       "collection": "R_kgDOExample1",
@@ -55,12 +55,11 @@
        "step": "fix:f1"
       }
      ],
-     "draft": true,
      "earlier_commits": 40
     }
    },
    {
-    "why": "a draft, a base branch with a slash",
+    "why": "a base branch with a slash",
     "doc": {
      "target": {
       "collection": "R_kgDOExample1",
@@ -103,8 +102,7 @@
      },
      "branch": "qory/wi_7k2m9pq4xt3a8b1c",
      "base_branch": "release/1.2",
-     "steps": [],
-     "draft": true
+     "steps": []
     }
    }
   ],
@@ -163,7 +161,6 @@
        "step": "fix:f1"
       }
      ],
-     "draft": true,
      "pull_request": 34
     }
    },
@@ -220,8 +217,7 @@
        "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
        "step": "fix:f1"
       }
-     ],
-     "draft": true
+     ]
     }
    },
    {
@@ -277,180 +273,64 @@
        "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
        "step": "fix:f1"
       }
+     ]
+    }
+   },
+   {
+    "why": "a draft member: the destination decides whether the change opens as a draft",
+    "doc": {
+     "target": {
+      "collection": "R_kgDOExample1",
+      "address": {
+       "system": "github.com",
+       "path": "example/shop"
+      }
+     },
+     "title": "Add export to CSV",
+     "text": "## Problem\n...\n## Change\n...\n## Tests\n...\n## Disclosed\n...",
+     "commits": [
+      {
+       "collection": "R_kgDOExample1",
+       "address": {
+        "system": "github.com",
+        "path": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+       }
+      },
+      {
+       "collection": "R_kgDOExample1",
+       "address": {
+        "system": "github.com",
+        "path": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e"
+       }
+      }
+     ],
+     "head": {
+      "collection": "R_kgDOExample1",
+      "address": {
+       "system": "github.com",
+       "path": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e"
+      }
+     },
+     "base": {
+      "collection": "R_kgDOExample1",
+      "address": {
+       "system": "github.com",
+       "path": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+      }
+     },
+     "branch": "qory/wi_7k2m9pq4xt3a8b1c",
+     "base_branch": "main",
+     "steps": [
+      {
+       "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+       "step": "deliverable:d-1"
+      },
+      {
+       "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
+       "step": "fix:f1"
+      }
      ],
      "draft": true
-    }
-   },
-   {
-    "why": "a null draft",
-    "doc": {
-     "target": {
-      "collection": "R_kgDOExample1",
-      "address": {
-       "system": "github.com",
-       "path": "example/shop"
-      }
-     },
-     "title": "Add export to CSV",
-     "text": "## Problem\n...\n## Change\n...\n## Tests\n...\n## Disclosed\n...",
-     "commits": [
-      {
-       "collection": "R_kgDOExample1",
-       "address": {
-        "system": "github.com",
-        "path": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
-       }
-      },
-      {
-       "collection": "R_kgDOExample1",
-       "address": {
-        "system": "github.com",
-        "path": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e"
-       }
-      }
-     ],
-     "head": {
-      "collection": "R_kgDOExample1",
-      "address": {
-       "system": "github.com",
-       "path": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e"
-      }
-     },
-     "base": {
-      "collection": "R_kgDOExample1",
-      "address": {
-       "system": "github.com",
-       "path": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
-      }
-     },
-     "branch": "qory/wi_7k2m9pq4xt3a8b1c",
-     "base_branch": "main",
-     "steps": [
-      {
-       "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
-       "step": "deliverable:d-1"
-      },
-      {
-       "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
-       "step": "fix:f1"
-      }
-     ],
-     "draft": null
-    }
-   },
-   {
-    "why": "a draft that is a number",
-    "doc": {
-     "target": {
-      "collection": "R_kgDOExample1",
-      "address": {
-       "system": "github.com",
-       "path": "example/shop"
-      }
-     },
-     "title": "Add export to CSV",
-     "text": "## Problem\n...\n## Change\n...\n## Tests\n...\n## Disclosed\n...",
-     "commits": [
-      {
-       "collection": "R_kgDOExample1",
-       "address": {
-        "system": "github.com",
-        "path": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
-       }
-      },
-      {
-       "collection": "R_kgDOExample1",
-       "address": {
-        "system": "github.com",
-        "path": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e"
-       }
-      }
-     ],
-     "head": {
-      "collection": "R_kgDOExample1",
-      "address": {
-       "system": "github.com",
-       "path": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e"
-      }
-     },
-     "base": {
-      "collection": "R_kgDOExample1",
-      "address": {
-       "system": "github.com",
-       "path": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
-      }
-     },
-     "branch": "qory/wi_7k2m9pq4xt3a8b1c",
-     "base_branch": "main",
-     "steps": [
-      {
-       "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
-       "step": "deliverable:d-1"
-      },
-      {
-       "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
-       "step": "fix:f1"
-      }
-     ],
-     "draft": 1
-    }
-   },
-   {
-    "why": "a draft that is false: the type delivers a draft only",
-    "doc": {
-     "target": {
-      "collection": "R_kgDOExample1",
-      "address": {
-       "system": "github.com",
-       "path": "example/shop"
-      }
-     },
-     "title": "Add export to CSV",
-     "text": "## Problem\n...\n## Change\n...\n## Tests\n...\n## Disclosed\n...",
-     "commits": [
-      {
-       "collection": "R_kgDOExample1",
-       "address": {
-        "system": "github.com",
-        "path": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
-       }
-      },
-      {
-       "collection": "R_kgDOExample1",
-       "address": {
-        "system": "github.com",
-        "path": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e"
-       }
-      }
-     ],
-     "head": {
-      "collection": "R_kgDOExample1",
-      "address": {
-       "system": "github.com",
-       "path": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e"
-      }
-     },
-     "base": {
-      "collection": "R_kgDOExample1",
-      "address": {
-       "system": "github.com",
-       "path": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
-      }
-     },
-     "branch": "qory/wi_7k2m9pq4xt3a8b1c",
-     "base_branch": "main",
-     "steps": [
-      {
-       "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
-       "step": "deliverable:d-1"
-      },
-      {
-       "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
-       "step": "fix:f1"
-      }
-     ],
-     "draft": false,
-     "earlier_commits": 40
     }
    },
    {
@@ -491,8 +371,7 @@
        "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
        "step": "fix:f1"
       }
-     ],
-     "draft": true
+     ]
     }
    },
    {
@@ -544,8 +423,7 @@
        "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
        "step": "fix:f1"
       }
-     ],
-     "draft": true
+     ]
     }
    },
    {
@@ -601,8 +479,7 @@
        "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
        "step": "fix:f1"
       }
-     ],
-     "draft": true
+     ]
     }
    },
    {
@@ -658,8 +535,7 @@
        "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
        "step": "fix:f1"
       }
-     ],
-     "draft": true
+     ]
     }
    },
    {
@@ -715,8 +591,7 @@
        "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
        "step": "fix:f1"
       }
-     ],
-     "draft": true
+     ]
     }
    },
    {
@@ -772,8 +647,7 @@
        "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
        "step": "fix:f1"
       }
-     ],
-     "draft": true
+     ]
     }
    },
    {
@@ -830,7 +704,6 @@
        "step": "fix:f1"
       }
      ],
-     "draft": true,
      "earlier_commits": 0
     }
    },
@@ -888,7 +761,6 @@
        "step": "fix:f1"
       }
      ],
-     "draft": true,
      "earlier_commits": null
     }
    },
@@ -938,8 +810,7 @@
        "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
        "step": "fix:f1"
       }
-     ],
-     "draft": true
+     ]
     }
    },
    {
@@ -995,7 +866,6 @@
        "step": "fix:f1"
       }
      ],
-     "draft": true,
      "earlier_commits": 40
     }
    }

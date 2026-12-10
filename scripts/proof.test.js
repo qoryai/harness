@@ -806,7 +806,6 @@ function pullRequest() {
     title: 'Add the sum helper',
     text: PARTS,
     steps: [{ commit: 'a'.repeat(40), step: 'deliverable:d-1' }],
-    draft: true,
   };
 }
 
@@ -958,27 +957,28 @@ test('end: the schema of the type as qory sends it checks the output file of a s
   }
   const parts = end(run, session(run, { ...pullRequest(), text: '## Problem\n\nx' }));
   fails(parts, /^Write \/text of pull-request\.json in four parts, in their order\./);
-  const missing = end(run, session(run, { title: 'Add the sum helper', draft: true }));
+  const missing = end(run, session(run, { title: 'Add the sum helper' }));
   fails(missing, /^Add the member text to <outbox>\/pull-request\/pull-request\.json\./,
     /^Add the member steps to /);
 });
 
 test('end: the output that report-build writes passes the end check', () => {
-  // report-build writes { title, text, steps, draft } on one line, with the text of
-  // submission.md after the title. The draft is always true.
+  // report-build writes { title, text, steps } on one line, with the text of submission.md
+  // after the title. The destination decides whether the change opens as a draft.
   const run = scene(BASE, DOCUMENT, proposal('Standard track.'));
   commit(run.dir, { 'src/app.js': 'exports.a = 2;\n' });
   const steps = [{ commit: 'a'.repeat(40), step: 'deliverable:d-1' },
     { commit: 'b'.repeat(40), step: 'fix:f1' }];
   const folder = session(run);
-  const body = `${JSON.stringify({ title: 'Add the sum helper', text: PARTS, steps,
-    draft: true })}\n`;
+  const body = `${JSON.stringify({ title: 'Add the sum helper', text: PARTS, steps })}\n`;
   fs.writeFileSync(fileOf(folder), body);
   passes(end(run, folder));
   const refused = session(run);
-  fs.writeFileSync(fileOf(refused), body.replace('"draft":true', '"draft":false'));
+  const drafted = `${JSON.stringify({ title: 'Add the sum helper', text: PARTS, steps,
+    draft: true })}\n`;
+  fs.writeFileSync(fileOf(refused), drafted);
   fails(end(run, refused),
-    /^Set \/draft of <outbox>\/pull-request\/pull-request\.json to true\./);
+    /^Remove the member "draft" from <outbox>\/pull-request\/pull-request\.json\./);
 });
 
 // emptyStart writes the inputs.json of a run of the scene with an empty start_artifacts, a run

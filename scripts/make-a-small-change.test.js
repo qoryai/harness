@@ -841,7 +841,7 @@ function passes(w, kind, files, message) {
   const sent = JSON.parse(fs.readFileSync(handoff, 'utf8'));
   assert.equal(sent.title, 'Change the label of the order button to OK');
   assert.deepEqual(sent.steps, [{ commit, step: 'small-change' }]);
-  assert.equal(sent.draft, true);
+  assert.equal('draft' in sent, false);
   const text = fs.readFileSync(built, 'utf8');
   assert.ok(text.startsWith(`# Build report: Fast track\n\nThe change is ${kind}, made on ` +
     `commit ${commit.slice(0, 12)}.\n\n## Checks that the change is ${kind}\n`), text);
@@ -2024,7 +2024,7 @@ test('newOutside counts the points outside the fast track against the lines of t
   const twice = { change: 'Make the button send the order twice.' };
   const fast = (count) => `# Build report: Fast track\n\n## Left out\n\n${
     Array(count).fill(NOT_BUILT('Make the button send the order twice')).join('\n')}\n`;
-  const standard = '## Summary\n\nCommit: abc1234. Review rounds: 1. Ready for review.\n';
+  const standard = '## Summary\n\nCommit: abc1234. Review rounds: 1.\n';
   assert.equal(newOutside({ outside: [twice], previous: null }), true);
   assert.equal(newOutside({ outside: [twice], previous: fast(1) }), false);
   // A second point with the same line is new.
