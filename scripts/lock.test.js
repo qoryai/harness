@@ -2498,7 +2498,8 @@ test('lock --verify reads the newest lock that no cancelled run wrote', () => {
   writeJson(path.join(work, CHECK_PATH), changed);
   const result = verify(make(), work);
   exitsWith(result, 1, /^ {2}The bytes of "checks\/corrected-reply\.check\.ts" differ/);
-  assert.equal(result.lines.at(-1), 'Verified acceptance-lock version 1: 1 locked file, 1 finding.');
+  assert.equal(result.lines.at(-1),
+    'Verified acceptance-lock version 1: 1 locked file, 1 finding.');
   exitsWith(verify(make(), working()), 0);
   // --version names a version; one of a cancelled run, or one not listed, exits 3.
   exitsWith(verify(make(), working(), ['--version', '1']), 0);
@@ -2553,7 +2554,8 @@ test('a withdrawn lock never passes lock --verify, nor a change of a locked file
   const again = () => stored(make(), 3, LOCK, { at: LATEST });
   const verified = verify(again(), working());
   exitsWith(verified, 0);
-  assert.equal(verified.lines.at(-1), 'Verified acceptance-lock version 3: 1 locked file, 0 findings.');
+  assert.equal(verified.lines.at(-1),
+    'Verified acceptance-lock version 3: 1 locked file, 0 findings.');
   exitsWith(verify(again(), changed), 1, /^Restore "checks\/corrected-reply\.check\.ts"/);
 });
 
@@ -4820,6 +4822,32 @@ test('a stored lock with a list of support files is locked again without it', ()
   });
   exitsWith(verify(root, working()), 0);
   assert.deepEqual(changes(root).lines, ['No criterion changed since acceptance-lock version 2.']);
+  // With a newer criteria version that changes no criterion, the copy takes the target of
+  // changes as its criteria version, and locks too: no line keeps the stored lock. A version
+  // that a run stored after the approval, with no note, gets the question about it.
+  const QUESTION = 'Ask a question about the newer criteria, changed after version 1.';
+  for (const [fields, approve, target, line] of [
+    [{ at: LATER, decision: 'gd_1', decision_at: LATEST }, false, 2, null],
+    [{ at: LATER, writer: { kind: 'person', user_id: 'u_1' } }, false, 2, null],
+    [{ at: LATER }, true, 2, null], [{ at: LATER }, false, 1, QUESTION]]) {
+    const newer = () => {
+      const store = criteriaVersion(make(), 2, fields, (doc) => { doc.summary = 'Another.'; });
+      if (approve) {
+        indexed(store, (index) => {
+          index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version =
+            'av_acceptance-criteria2';
+        });
+      }
+      return store;
+    };
+    const seen = changes(newer());
+    assert.deepEqual([seen.lines[0], seen.record.target], ['Members to drop: support.', target]);
+    const again = lock(newer(), working(), { ...copy, criteria: { version: target } },
+      fakeQory(), false, false);
+    assert.equal(again.status, line === null ? 0 : 1, again.out);
+    assert.equal(again.lines[0], line === null ? 'Locked 1 file in acceptance-lock: Stored ' +
+      'acceptance-lock version 1.' : line, again.out);
+  }
   // The copy with the list gets the line of the schema, and nothing is pushed.
   const kept = lock(make(), working(), clone(EARLIER), fakeQory(), false, false);
   exitsWith(kept, 1);

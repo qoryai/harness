@@ -5213,10 +5213,12 @@ test('run locked: a locked file that an earlier check changes is red, also when 
     [['ac-1', 'green', null], ['ac-2', 'red', 'not run: a locked file changed during the call']]);
   // A change during the last check shows in the hash after it.
   sh(dir, 'checkout', '-q', 'tests/ac2.test.js');
-  write(dir, 'src/a.js', "require('fs').appendFileSync('tests/ac1.test.js', '// x\\n');\nexports.add = (a, b) => a + b;\n");
+  write(dir, 'src/a.js', "require('fs').appendFileSync('tests/ac1.test.js', '// x\\n');\n" +
+    'exports.add = (a, b) => a + b;\n');
   const last = call(dir, ['run', 'locked', 'ac-1']);
   assert.equal(last.status, 1, last.out);
-  assert.deepEqual(last.lines.slice(0, 2), ['Restore "tests/ac1.test.js".', '  The bytes of "tests/ac1.test.js" differ from acceptance-lock version 1.']);
+  assert.deepEqual(last.lines.slice(0, 2), ['Restore "tests/ac1.test.js".',
+    '  The bytes of "tests/ac1.test.js" differ from acceptance-lock version 1.']);
   assert.match(last.lines.at(-1), /: 1 green, 0 red, and 1 finding on the files of acceptance-lock version 1\.$/);
   assert.deepEqual(lastRecord(dir).changed, ['Restore "tests/ac1.test.js".\nThe bytes of ' +
     '"tests/ac1.test.js" differ from acceptance-lock version 1.']);
@@ -7814,7 +7816,8 @@ test('run locked in Verify: reads the lock version that source.json names, by it
     const dir = checkout();
     commitFiles(dir, 'checks', {
       'tests/ac1.test.js': "if (require('../src/a.js').add(2, 2) !== 4) throw new Error('ac-1');\n",
-      'tests/ac2.test.js': "if (require('../src/a.js').add(0, 1) !== 1) throw new Error('ac-2');\n" });
+      'tests/ac2.test.js': "if (require('../src/a.js').add(0, 1) !== 1) throw new Error('ac-2');\n",
+    });
     const checkOf = (id, file) => ({ criterion: id, path: file,
       command: `node tool/runner.js ${file}` });
     const one = { checks: [checkOf('ac-1', 'tests/ac1.test.js'),
