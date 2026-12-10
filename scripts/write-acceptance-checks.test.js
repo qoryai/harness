@@ -1079,6 +1079,21 @@ test('with Build\'s commits in the checkout, the writer runs no check and locks 
   const writer = report(w, 'acceptance-check-writer-1',
     writerReport(items, ['tests/lines.check.cjs', 'tests/header.check.cjs']));
   assert.equal(call('report', 'acceptance-check-writer', writer).status, 0);
+  // No check ran, so no check is already met: a claim does not lock such an entry.
+  const lockFile = path.join(w.artifacts, 'acceptance-lock.json');
+  const asWritten = fs.readFileSync(lockFile, 'utf8');
+  const claimed = JSON.parse(asWritten);
+  delete claimed.checks[1].not_run;
+  claimed.checks[1].already_met = true;
+  fs.writeFileSync(lockFile, JSON.stringify(claimed));
+  report(w, 'acceptance-check-writer-2', CLAIM);
+  const met = reviewedLock(w, call, lockFile);
+  assert.equal(met.status, 1, met.out);
+  assert.equal(met.lines[0], 'Set "not_run": "branch-commits" in check 2 of ' +
+    'acceptance-lock.json, in place of failed_with.');
+  assert.ok(!fs.existsSync(path.join(w.store, 'acceptance-lock')));
+  fs.rmSync(path.join(w.artifacts, '.reports', 'acceptance-check-writer-2.md'));
+  fs.writeFileSync(lockFile, asWritten);
   const { locked } = lockChecks(w, call);
   assert.equal(locked.status, 0, locked.out);
   assert.deepEqual(newest(w, 'acceptance-lock', 'acceptance-lock.json').checks
@@ -1213,12 +1228,16 @@ test('a pick of the second option of a record of a check is a cause until its fi
     // run returns the lines of changes and the input causes of a later session, after a
     // member answered the record of kind about ac-2 with option, and with the rows steps in
     // the build ledger.
-    const run = (kind, option, steps = null) => {
+    const run = (kind, option, steps = null, lockFirst = null) => {
       const w = work();
       const first = session(w);
-      begin(w, first);
-      listBoth(w, writeChecks(w, first));
-      assert.equal(lockChecks(w, first).locked.status, 0);
+      if (lockFirst) {
+        lockFirst(w, first);
+      } else {
+        begin(w, first);
+        listBoth(w, writeChecks(w, first));
+        assert.equal(lockChecks(w, first).locked.status, 0);
+      }
       const second = kind.second || core.undo;
       const record = { id: 'q1', question: kind.question.replace('<ID>', 'AC-2')
         .replace('<words>', words), about: { type: 'acceptance-criteria', name: 'main',
@@ -1257,8 +1276,8 @@ test('a pick of the second option of a record of a check is a cause until its fi
       const call = session(next);
       const lines = call('changes').lines;
       begin(next, call, 2);
-      return { lines, input: JSON.parse(fs.readFileSync(path.join(next.artifacts, '.reports',
-        'rewrites', call.run, '0', 'input.json'), 'utf8')) };
+      return { lines, next, call, input: JSON.parse(fs.readFileSync(path.join(next.artifacts,
+        '.reports', 'rewrites', call.run, '0', 'input.json'), 'utf8')) };
     };
     const none = ['No criterion changed since acceptance-lock version 1.'];
     const picked = run(met, met.second.title);
@@ -1266,6 +1285,17 @@ test('a pick of the second option of a record of a check is a cause until its fi
       'Checks to write: ac-2.',
       'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.']);
     assert.deepEqual(picked.input, ['ac-2']);
+    // The same pick on a check that the lock has as already met: the criterion is a cause,
+    // so a lock that keeps the check needs the check review again.
+    const lockedMet = run(met, met.second.title, null, metLock);
+    assert.deepEqual(lockedMet.input, ['ac-2']);
+    const draft = path.join(lockedMet.next.artifacts, 'acceptance-lock.json');
+    fs.copyFileSync(path.join(lockedMet.next.artifacts, 'acceptance-lock', 'main', 'v1',
+      'acceptance-lock.json'), draft);
+    const again = lockedMet.call('lock', draft, '--inputs', lockedMet.next.inputs);
+    assert.equal(again.status, 1, again.out);
+    assert.equal(again.lines[0],
+      'Start check-reviewer on acceptance-lock.json, then lock again.');
     // "Undo this change" of a changed check sends the check back to its writer too.
     assert.deepEqual(run(kinds.find((one) => one.kind === 'check'), core.undo.title).input,
       ['ac-2']);
@@ -1632,6 +1662,25 @@ function metDraft(w, call, text = GREEN_CHECK(1)) {
 }
 
 // causesOf returns the criteria of the records of the causes of the session call in w.
+// metLock locks, in the session call of w, the draft of metDraft with the claim of its
+// writer and a clean check review.
+function metLock(w, call) {
+  const file = metDraft(w, call);
+  report(w, 'acceptance-check-writer-2', CLAIM);
+  assert.equal(reviewedLock(w, call, file).status, 0);
+}
+
+// OLD_REVIEW is the line of lock for a clean check review that is older than the claim.
+const OLD_REVIEW = ['Start check-reviewer on acceptance-lock.json, then lock again.',
+  '  The claim that the start commit already meets ac-2 is newer than the check review of ' +
+  'the draft.'];
+
+// aged sets the time of file, a report of the check review, to one minute ago.
+function aged(file) {
+  const past = new Date(Date.now() - 60000);
+  fs.utimesSync(file, past, past);
+}
+
 function causesOf(w, call) {
   const folder = path.join(w.artifacts, '.reports', 'rewrites', call.run, '0');
   return [...new Set(fs.readdirSync(folder).flatMap((name) =>
@@ -1662,8 +1711,15 @@ test('a new check that passes on the start commit locks only with a judged claim
     'true, and the newest report of the check writer has no item "- ac-2: kept: the start ' +
     'commit already meets ac-2: <what it checked>".']);
   assert.ok(!fs.existsSync(stored));
-  // The writer keeps the check with the claim, and the reviewer rejects it: no lock.
+  // The writer keeps the check with the claim: the clean review is older than the claim, so
+  // the reviewer did not judge it, and it locks nothing.
+  aged(judged);
   report(w, 'acceptance-check-writer-2', CLAIM);
+  const early = lock();
+  assert.equal(early.status, 1, early.out);
+  assert.deepEqual(early.lines.slice(0, 2), OLD_REVIEW);
+  assert.ok(!fs.existsSync(stored));
+  // The reviewer rejects the claim: no lock.
   fs.writeFileSync(judged, wrongCheck('kept: the start commit already meets ac-2'));
   const rejected = lock();
   assert.equal(rejected.status, 1, rejected.out);
@@ -1734,16 +1790,25 @@ test('a locked check that failed becomes already met only with a claim and its r
   assert.equal(unclaimed.status, 1, unclaimed.out);
   assert.match(unclaimed.out, /^Set failed_with in check 2 of acceptance-lock\.json, or keep /);
   assert.equal(locks(next), 1);
+  // With the claim, the review comes again: its report is older than the claim.
+  aged(judged);
+  report(next, 'acceptance-check-writer-1', CLAIM);
+  assert.deepEqual(lock().lines.slice(0, 2), OLD_REVIEW);
+  assert.equal(locks(next), 1);
+  // With the review of the claim, the run locks it: the check keeps its bytes, so it is no
+  // changed check, and only the note of a check that is already met is written.
+  fs.writeFileSync(judged, CLEAN);
+  const locked = lock();
+  assert.equal(locked.status, 0, locked.out);
+  assert.equal(locks(next), 2);
+  const notes = fs.readdirSync(path.join(next.artifacts, '.reports')).filter((name) =>
+    ['met', 'relocks'].includes(name));
+  assert.deepEqual(notes, ['met']);
 });
 
 test('a check locked as already met keeps its form under a new command while it passes', () => {
   // Catches: a kept check that is already met and that a new test command sends to a review
   // or to its writer though it still passes, and one that no longer passes and stays locked.
-  const metLock = (w, call) => {
-    const file = metDraft(w, call);
-    report(w, 'acceptance-check-writer-2', CLAIM);
-    assert.equal(reviewedLock(w, call, file).status, 0);
-  };
   const again = (command) => {
     const { w, next } = relocked({ lockFirst: metLock, text: PLAN.replace(
       '| targeted | `node check-runner.cjs` |', `| targeted | \`${command}\` |`) });

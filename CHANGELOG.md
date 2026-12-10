@@ -2473,7 +2473,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     `- <ac-N>: kept: the start commit already meets <ac-N>: …`, and after the clean check
     review of the draft. Without the claim it prints "Set failed_with in check <N> of
     acceptance-lock.json, or keep the check with a claim." A kept check that had
-    `failed_with` becomes `already_met` only the same way.
+    `failed_with` becomes `already_met` only the same way. A clean review that is older
+    than the writer's report with the claim does not count: `lock` prints "Start
+    check-reviewer on acceptance-lock.json, then lock again."
   - `run locked` on the start commit, in the step `checks`, prints "Keep the check of
     <ac-N>: it passed, and it is locked as already met on the start commit." for such a
     check, and "Write the check of <ac-N> again: it is locked as already met and did not

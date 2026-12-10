@@ -190,7 +190,8 @@ item, and the run ends with `escalate`:
   on the start commit, so its entry in the lock has `"already_met": true` in place of
   `failed_with`. `lock` takes such an entry only when the writer's newest report keeps the
   check with the claim, and only after the clean check review that each new check needs; a
-  passing check with no claim stays refused. `run locked` on the start commit then takes
+  passing check with no claim stays refused, and a review that is older than the report with
+  the claim does not count. `run locked` on the start commit then takes
   the green run as right, and sends a check that fails there back to its writer. `lock`
   notes the criterion, so the end check asks for the record also when a later report of
   the writer no longer has the claim. No `Blocked:` line and no question reach a member.

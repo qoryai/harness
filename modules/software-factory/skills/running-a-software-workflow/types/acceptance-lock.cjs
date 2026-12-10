@@ -799,14 +799,15 @@ module.exports = (lib) => {
   // The members of a check that a lock keeps for a criterion that did not change. The command
   // is left out: lock writes the one that the build plan gives, so a kept check takes the
   // targeted command of a newer build plan, and the push check holds it to that plan. With a
-  // new command, it takes failed_with or not_run from its run with that command (keeps).
+  // new command, it takes failed_with, not_run or already_met from its run with that command
+  // (keeps).
   const KEPT = ['sha256', 'path', 'repository', 'failed_with', 'not_run', 'already_met',
     'criterion_sha256'];
   // The members of KEPT that come from the run of a check.
   const RESULT = ['failed_with', 'not_run', 'already_met'];
 
   // keeps reports whether check, of a new lock, keeps old, a check of the same criterion in
-  // the newest lock: every member of KEPT the same, but failed_with and not_run when the
+  // the newest lock: every member of KEPT the same, but the members of RESULT when the
   // command of check, which lock fills from its row, differs from that of old. Such a check
   // runs again with the new command and takes the result of that run (proved).
   function keeps(old, check) {
@@ -974,7 +975,9 @@ module.exports = (lib) => {
   // manifest keeps every check and needs no review, unless a cause of the run of the session
   // (lib/rewrites.cjs) names a criterion of the draft: the writer may keep the check of a
   // cause, and the review judges why. A check that the draft has as already met and the
-  // newest lock does not is no kept check: the review judges its claim. io is the io of lock.
+  // newest lock does not is no kept check: the review judges its claim, so a clean report
+  // that is older than the report of the check writer with that claim does not count
+  // (unjudged). io is the io of lock.
   function unreviewed(data, folder, io) {
     if (!io || !isObject(data) || !Array.isArray(data.checks)) return [];
     const context = new Context(folder, 'check', io.home);
@@ -996,8 +999,33 @@ module.exports = (lib) => {
         (check.already_met === undefined || old.already_met === check.already_met)))) {
       return [];
     }
-    return ledger.unpassed(io, { id: 'checks', kind: 'checks' }, folder,
-      { text: JSON.stringify(data), again: 'lock again' }).findings;
+    const review = ledger.unpassed(io, { id: 'checks', kind: 'checks' }, folder,
+      { text: JSON.stringify(data), again: 'lock again' });
+    if (review.findings.length || !review.report) return review.findings;
+    const met = data.checks.filter((check) => isObject(check) && check.already_met === true &&
+      !before.some((old) => old.criterion === check.criterion && old.already_met === true))
+      .map((check) => check.criterion);
+    return unjudged(met, review.report, folder, io);
+  }
+
+  // unjudged returns the finding of a claim that the check review did not judge: report, the
+  // clean report of the review of a draft in folder, was written before the report of the
+  // check writer that keeps the check of a criterion of met, the criteria that the draft has
+  // as already met for the first time, with the claim. The review judged the draft with no
+  // such claim, or with another one, so the reviewer judges it again. io is the io of lock.
+  function unjudged(met, report, folder, io) {
+    let written;
+    try {
+      written = fs.statSync(path.join(folder, report)).mtimeMs;
+    } catch {
+      return [];
+    }
+    const late = blockedCriterion.claimed(folder, homeOf(io.plugin))
+      .filter((one) => met.includes(one.id) && one.at > written).map((one) => one.id);
+    if (!late.length) return [];
+    return [`Start ${path.basename(path.dirname(report))} on ${FILE}, then lock again.\n` +
+      `The claim that the start commit already meets ${late[0]} is newer than the check ` +
+      `review of the draft.\nThe report of this file is ${report}.`];
   }
 
   // rewrote returns { last, doc, ids } for data, a draft in the artifact folder folder: last is
