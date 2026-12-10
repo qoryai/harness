@@ -10677,16 +10677,23 @@ test('a changed check: the end check compares the lock of the run with the one V
     // ran on; and a record for a check of a criterion that changed.
     const LOCK_LINE = 'Record the change of the check of ac-4 in the questions.';
     const check = (sha, criterion = 'c') => ({ criterion: 'ac-4', path: 'checks/reply.test.js',
-      command: 'npm test', sha256: sha.repeat(64), failed_with: 1,
+      command: 'npm test', format: 'junit', sha256: sha.repeat(64), failed_with: 1,
       criterion_sha256: criterion.repeat(64) });
     const at = (hour) => ({ at: `2026-11-18T${String(hour).padStart(2, '0')}:00:00Z` });
     // locks stores each [check, entry] as the next lock version of root, on criteria version
     // 1 unless the entry names another, and seen stores a verification of criteria version
-    // 1 with entry.
+    // 1 with entry. Each lock passes the schema of its type: one that fails it counts as no
+    // lock, and the end check then asks for nothing.
+    const MANIFEST = { steps: [{ id: 'ac-4-1', command: 'npm test',
+      result_file: 'reports/junit.xml', minutes: 5,
+      read_only: [{ path: 'checks/reply.test.js' }] }],
+    put_back: { base: [{ commit: 'c'.repeat(40) }], folders: [{ path: 'checks' }],
+      keep: [{ path: 'src/reply.js' }], steps: ['ac-4-1'] } };
     const locks = (...versions) => (root) => versions.forEach(([one, entry = {}], place) => {
       const { criteria = 1, ...rest } = entry;
       store(root, 'acceptance-lock', place + 1, { criteria: { version: criteria },
-        commit: 'c'.repeat(40), checks: [one] }, rest);
+        start_commit: 'b'.repeat(40), commit: 'c'.repeat(40), checks: [one],
+        step_manifest: MANIFEST }, rest);
     });
     const seen = (entry, number = 1, criteria = 1) => (root) => store(root, 'verification',
       number, { criteria_version: criteria }, entry);

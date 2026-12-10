@@ -1552,7 +1552,7 @@ test('the round after a step checks that failed with its lock stored does the ch
     const again = lockChecks(next, call).locked;
     assert.equal(again.status, 0, again.out);
     assert.equal(again.lines.at(-1),
-      'Locked 3 files in acceptance-lock: Pushed acceptance-lock version 2.');
+      'Locked 2 files in acceptance-lock: Pushed acceptance-lock version 2.');
     // No verification is stored: lock 1 is of the round before of the same unfinished Build,
     // the fix of its check is the run's own redo, and no record of it is due.
     // Each call is the first end check of its session: the third failed one would escalate.
