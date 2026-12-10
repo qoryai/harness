@@ -108,7 +108,7 @@ module.exports = (lib) => {
   }
 
   // baseline returns { number, data } of the lock that the newest stored verification ran
-  // on, or null: the checks of that lock are the ones that Verify ran and a person has seen.
+  // on, or null: the checks of that lock are the ones that Verify ran.
   // It is told from index.json of the pull of lock, of counted, and from two stored files:
   // - the verification is the version of verification/main with the highest `number` that
   //   is live;
@@ -120,10 +120,13 @@ module.exports = (lib) => {
   // (pinnedLock of qory, cmd/steplock.go), Verify stores no lock, and both times are the
   // time at which Qory Apiary stored the version, to the second, so that lock is the one
   // Verify ran. A lock of the same second as the verification counts as stored after it.
+  // qory also holds the lock to the workflow that pushes it (`writer.workflow`). The index
+  // names that workflow for no version here, so each lock of a run counts. That opens
+  // nothing: qory lets only a session of write-acceptance-checks push a lock.
   // With no live verification, or no such lock, it returns null. With later set, it also
   // returns null, with no further pull, when lock itself is stored before the verification:
   // then the run stored no lock since. A verification with no time or no whole
-  // criteria_version exits 3.
+  // criteria_version, and a live lock of a run with no time, exit 3.
   function baseline(io, lock, verb, later = false) {
     const seen = versionsOf(lock.store, 'verification', verb).filter(live)
       .sort((a, b) => a.number - b.number).at(-1);
@@ -133,9 +136,15 @@ module.exports = (lib) => {
       throw new Missing(`Run \`qory artifact pull\`, then ${verb} again.\nindex.json has no ` +
         `time of verification version ${seen.number}.`);
     }
-    const before = versionsOf(lock.store, LOCK, verb)
-      .filter((one) => live(one) && isObject(one.writer) && one.writer.kind === 'run' &&
-        Date.parse(one.at) < at).sort((a, b) => b.number - a.number);
+    const ran = versionsOf(lock.store, LOCK, verb)
+      .filter((one) => live(one) && isObject(one.writer) && one.writer.kind === 'run');
+    const timeless = ran.find((one) => Number.isNaN(Date.parse(one.at)));
+    if (timeless) {
+      throw new Missing(`Run \`qory artifact pull\`, then ${verb} again.\nindex.json has no ` +
+        `time of ${LOCK} version ${timeless.number}.`);
+    }
+    const before = ran.filter((one) => Date.parse(one.at) < at)
+      .sort((a, b) => b.number - a.number);
     if (!before.length || (later && before[0].number === lock.number)) return null;
     const file = 'verification.json';
     const criteria = docOf(io, 'verification', file, seen.number, verb).data.criteria_version;

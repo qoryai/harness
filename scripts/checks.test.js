@@ -10679,7 +10679,7 @@ test('a changed check: the end check compares the lock of the run with the one V
     const check = (sha, criterion = 'c') => ({ criterion: 'ac-4', path: 'checks/reply.test.js',
       command: 'npm test', sha256: sha.repeat(64), failed_with: 1,
       criterion_sha256: criterion.repeat(64) });
-    const at = (hour) => ({ at: `2026-11-18T${hour}:00:00Z` });
+    const at = (hour) => ({ at: `2026-11-18T${String(hour).padStart(2, '0')}:00:00Z` });
     // locks stores each [check, entry] as the next lock version of root, on criteria version
     // 1 unless the entry names another, and seen stores a verification of criteria version
     // 1 with entry.
@@ -10747,7 +10747,7 @@ test('a changed check: the end check compares the lock of the run with the one V
       [check('b'), { ...at(12), ...APPROVED }]), seen(at(11)))).out.includes(LOCK_LINE));
     clean(endedWith([], locks([check('a'), { ...at(10), ...APPROVED }], [check('b'), at(12)])));
     // A version that cannot be read is a line, never no change: a lock file that differs
-    // from index.json, a verification with no criteria_version, and one with no time.
+    // from index.json, a verification with no criteria_version, and a version with no time.
     const lines = (setup) => endedWith([], all(changed, setup)).out;
     assert.ok(lines((root) => put(root, 'acceptance-lock/main/v1/acceptance-lock.json',
       { checks: [check('b')] })).includes('Run `qory artifact pull acceptance-lock --version ' +
@@ -10762,6 +10762,11 @@ test('a changed check: the end check compares the lock of the run with the one V
         'verification.json of verification version 1 has no whole number criteria_version.'));
     assert.ok(endedWith([], all(both, seen({ at: null }))).out.includes('Run `qory artifact ' +
       'pull`, then end again.\n  index.json has no time of verification version 1.'));
+    // A lock of a run with no time is a line too: the baseline never moves to an older lock.
+    const timeless = endedWith([], all(locks([check('b'), at(9)], [check('a'), { at: null }],
+      [check('b'), at(12)]), seen(at(11))));
+    assert.ok(timeless.out.includes('Run `qory artifact pull`, then end again.\n  index.json ' +
+      'has no time of acceptance-lock version 2.'), timeless.out);
     // The item that the check writer lists under "Changed:" and the changed lock are one
     // change of one kind: one line.
     const listed = endedWith([], (root) => {

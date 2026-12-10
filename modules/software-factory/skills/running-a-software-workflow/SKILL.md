@@ -381,13 +381,13 @@ have a record of the kind of either role.
 
 The end check finds two changes with no list "Changed:", from what the tools stored:
 
-- A changed check. The lock of the run has other bytes for the check of a criterion that
-  did not change than the lock that the newest stored verification ran on. Verify ran
-  that check, and a member has seen it, so the change needs a record of the kind `check`.
-  With no verification stored, no record is due: a lock of an earlier round of the same
-  Build is the run's own work, and a fix of its check needs no record. The end check
-  pulls both locks and the verification by itself; when it prints a line that starts with
-  "Run `qory artifact pull", run that command, then `end` again.
+- A changed check. The lock of the run has other bytes or another result (`failed_with`,
+  `already_met`) for the check of a criterion that did not change than the lock that the
+  newest stored verification ran on. Verify ran that check, so the change needs a record
+  of the kind `check`. With no verification stored, no record is due: a lock of an
+  earlier round of the same Build is the run's own work, and a fix of its check needs no
+  record. The end check pulls both locks and the verification by itself; when it prints
+  a line that starts with "Run `qory artifact pull", run that command, then `end` again.
 - A criterion already met. `step end checks done` writes each criterion whose locked checks
   passed in `run locked` on the start commit to its row of the build ledger. Each one needs
   a record of the kind `already_met`, whatever the report of the check writer says. The

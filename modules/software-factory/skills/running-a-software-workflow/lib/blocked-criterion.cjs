@@ -166,7 +166,7 @@ module.exports = (lib) => {
   // relocked returns { id, at, kind } for each criterion that did not change and whose check
   // in the lock that counts differs from that of the baseline: a change of the kind check.
   // The baseline is the lock that the newest stored verification ran on (baseline of
-  // lib/stored-locks.cjs): Verify ran its checks and a person has seen them. Both locks are
+  // lib/stored-locks.cjs): Verify ran its checks. Both locks are
   // read from pulls of this call in a run. A lock of an earlier round of the same Build,
   // which no verification ran on, is no baseline, and a fix of it is the run's own redo,
   // with no record. at is the time at which the lock that counts was stored.

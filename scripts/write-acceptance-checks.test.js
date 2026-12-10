@@ -88,9 +88,10 @@ test('the texts say where the end check reads a changed check and a criterion al
       '`already_met`');
     says(change, 'The end check finds two changes with no list "Changed:", from what the ' +
       'tools stored:');
-    says(change, 'The lock of the run has other bytes for the check of a criterion that did ' +
-      'not change than the lock that the newest stored verification ran on. Verify ran that ' +
-      'check, and a member has seen it, so the change needs a record of the kind `check`.');
+    says(change, 'The lock of the run has other bytes or another result (`failed_with`, ' +
+      '`already_met`) for the check of a criterion that did not change than the lock that ' +
+      'the newest stored verification ran on. Verify ran that check, so the change needs a ' +
+      'record of the kind `check`.');
     says(change, 'With no verification stored, no record is due: a lock of an earlier round ' +
       'of the same Build is the run\'s own work, and a fix of its check needs no record.');
     says(change, 'when it prints a line that starts with "Run `qory artifact pull", run that ' +
@@ -2046,7 +2047,9 @@ test('a later session has the result of a kept check, and runs the check of a ca
     const spawn = (program, args, options) => (args.join(' ') === 'work-item show'
       ? { status: 0, stdout: JSON.stringify(item), stderr: '' }
       : viaSh(program, args, options));
-    const later = (findings, changed = false, accept = null) => {
+    // With rowLock, the stored build ledger has that number as the lock of its done row
+    // checks.
+    const later = (findings, changed = false, accept = null, rowLock = null) => {
       const made = relocked({ lockFirst: accept ? failedMet : doneMet, text: PLAN.replace(
         '| targeted | `node check-runner.cjs` |', '| targeted | `node ./check-runner.cjs` |') });
       const { w, next } = made;
@@ -2056,6 +2059,21 @@ test('a later session has the result of a kept check, and runs the check of a ca
       const opens = [path.dirname(next.inputs), w.home].map((folder) =>
         path.join(folder, 'open-findings.json'));
       for (const file of opens) fs.writeFileSync(file, JSON.stringify({ round: 1, findings }));
+      if (rowLock !== null) {
+        const listed = path.join(w.store, 'index.json');
+        const index = JSON.parse(fs.readFileSync(listed, 'utf8'));
+        const stored = index.artifacts.find((one) => one.type === 'build-ledger').versions
+          .at(-1);
+        const file = path.join(w.store, 'build-ledger', 'main', `v${stored.number}`,
+          'build-ledger.json');
+        const ledger = JSON.parse(fs.readFileSync(file, 'utf8'));
+        const row = ledger.steps.findLast((one) => one.id === 'checks' && one.state === 'done');
+        assert.equal(row.lock, 1);
+        row.lock = rowLock;
+        fs.writeFileSync(file, JSON.stringify(ledger));
+        stored.files[0].sha256 = sha(JSON.stringify(ledger));
+        fs.writeFileSync(listed, JSON.stringify(index));
+      }
       try {
         assert.equal(call('resume').status, 0);
         const begun = call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs',
@@ -2106,6 +2124,13 @@ test('a later session has the result of a kept check, and runs the check of a ca
     assert.equal(other.ended.status, 1, other.ended.out);
     assert.ok(other.ended.out.includes('No run locked has a result of the ' +
       'check of ac-1 in acceptance-lock version 2 on the start commit.'), other.ended.out);
+    // A done row whose lock index.json does not list holds no check: each check needs a
+    // result, and the step can still end with one.
+    const unlisted = later([], false, null, 7);
+    assert.equal(unlisted.ended.status, 1, unlisted.ended.out);
+    assert.ok(unlisted.ended.out.includes('Run the locked checks on the start commit, then ' +
+      'end the step again.\n  No run locked has a result of the check of ac-1 in ' +
+      'acceptance-lock version 2 on the start commit.'), unlisted.ended.out);
     // A member accepted the escalation of the failed step that stored lock 1, and Verify ran
     // on that lock: the checks that lock 2 keeps from it need no result, and none is
     // recorded as already met. With no verification, the step does not end.
