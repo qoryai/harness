@@ -14,8 +14,9 @@
 // member's note or answer, as addedBy counts them, one criterion for each. No tick, no
 // answer about another criterion and no record opens it: Qory Apiary takes a record only
 // about a criterion that a stored version has. A removed criterion that the version brings
-// back counts as added, and the check of the ids refuses it for every run (idHistory of
-// lib/documents.cjs). Ticks
+// back counts as added, and the check of the ids refuses it (idHistory of
+// lib/documents.cjs), but for a member's undo of the record of its removal: that answer
+// opens its return with the words that it had, as undoneBack reads it. Ticks
 // are the union of `criteria` of each request for changes, move and escalation among the
 // notes: Qory Apiary sends the member on those kinds only, and `[]` once a run of the stage
 // ended with a result (docs/contract/run-api.md of Qory Apiary, "GET work-item"). So the
@@ -36,13 +37,16 @@
 // its criterion as an answer does, for any workflow, when the answer is later than the newest
 // approval, and only to the words of the version before the versions of the record's run:
 // the approved words come back, and a removal or other words stay closed (undoCovers of
-// lib/build.cjs, with what a push store cannot compare). Once Qory Apiary serves the
-// restoring version as approved, the answer is older than it and opens nothing more.
+// lib/build.cjs, with what a push store cannot compare). The undo of the record of a
+// criterion that the run of the record added opens its removal, and the undo of the record
+// of a removal opens the return of that criterion, in the same way. Once Qory Apiary serves
+// the restoring version as approved, the answer is older than it and opens nothing more.
 // A record that is not undone opens a change of the words of its criterion,
 // and its removal only with a fix point of the newest feedback that removes that criterion
 // (`criterion: remove`, which the run sorted from a person's comment), when the record is
 // later than that comment and no demo checks the criterion: an agent that finds no way to
-// meet a criterion asks "Withdraw AC-N?" (lib/ac-question.cjs). A fix point that adds a
+// meet a criterion asks "Withdraw AC-N?" (lib/ac-question.cjs). Such a record opens the
+// removal alone, and no change of the words of that criterion. A fix point that adds a
 // criterion (`criterion: add`) opens the one of its item, with Tests as its check, in a
 // push of RECORDED_BY: the record of that criterion follows its version, since Qory Apiary
 // takes a record only about a stored criterion, and the end check finds a session that
@@ -220,13 +224,14 @@ module.exports = (lib) => {
         return out;
       };
       const live = opening.filter((one) => recent(one) && !closed.has(one.about.item));
-      // seen has, for each criterion of ids, the number of its records and the time of
-      // the newest.
+      // seen has, for each criterion of ids, the time of each of its records and the
+      // newest of them.
       const seen = new Map();
       for (const one of live) {
-        const had = seen.get(one.about.item) || { count: 0, last: -Infinity };
-        seen.set(one.about.item, { count: had.count + 1,
-          last: Math.max(had.last, lib.timeOf(one.decision.at)) });
+        const had = seen.get(one.about.item) || { times: [], last: -Infinity };
+        const time = lib.timeOf(one.decision.at);
+        seen.set(one.about.item, { times: [...had.times, time],
+          last: Math.max(had.last, time) });
       }
       return { ids: runsOf(live), seen,
       shown: runsOf(records.filter((one) => kindOf(one).type === SHOWN_BY &&
@@ -390,7 +395,7 @@ module.exports = (lib) => {
       return;
     }
     const answers = lib.criteriaAnswered(context, approvedSince(context),
-      { entry: null, hashes });
+      { entry: null, hashes, before });
     open = open.filter((id) => !answers.has(id));
     // Each added criterion needs an opening of its own: one of the points that add a
     // criterion, in the order of the file.
@@ -399,7 +404,9 @@ module.exports = (lib) => {
     const asks = asked(context);
     const was = demos(newest.text);
     const now = demos(text);
-    const rest = added.filter((id) => !(asks.adds.has(id) && !now.has(id)));
+    // A removed criterion that a member's undo of its removal brings back needs no point.
+    const rest = added.filter((id) => !(asks.adds.has(id) && !now.has(id)) &&
+      !answers.back(id));
     const fresh = rest.slice(rest.length ? addedBy(context, newest.text) : 0);
     if (fresh.length) {
       const it = fresh.length === 1 ? 'it' : 'each';
@@ -421,8 +428,12 @@ module.exports = (lib) => {
     const follows = (id) => (!was.has(id) && !now.has(id)) ||
       (was.get(id) === now.get(id) && tied(id));
     // The record of a criterion that a point added is later than the version that added
-    // it, so it opens no change of its words: a second record does.
-    const spare = (id) => recorded.seen.get(id).count > (asks.adds.has(id) ? 1 : 0);
+    // it, so it opens no change of its words: a second record does. A record that is later
+    // than a comment that removes the criterion is the record of that removal, and opens
+    // no change of its words either.
+    const spare = (id) => recorded.seen.get(id).times.filter((time) =>
+      !(asks.removes.has(id) && time > asks.removes.get(id))).length >
+      (asks.adds.has(id) ? 1 : 0);
     // A removal opens for the record with a point of a person's comment that removes that
     // criterion, when the record is later than the comment and tests check the criterion.
     const removal = (id) => asks.removes.has(id) && !was.has(id) &&
@@ -445,5 +456,25 @@ module.exports = (lib) => {
       `This version changes ${listed(open, true)}.`);
   }
 
-  return { criteriaLimit };
+  // undoneBack returns a function of an id: whether text, an acceptance-criteria.json, may
+  // have that criterion live while before, the newest version, has it removed. Only a
+  // member's undo of the record of that removal lets it back, with the words that it had
+  // (undoCovers of lib/build.cjs), and only until Qory Apiary serves the version that brings
+  // it back as approved, as for each answer (approvedSince). Questions that cannot be read
+  // let none back.
+  function undoneBack(context, text, before) {
+    const hashes = lib.criterionHashes(text.replace(/\r\n?/g, '\n'));
+    const old = lib.criterionHashes(before.replace(/\r\n?/g, '\n'));
+    return (id) => {
+      try {
+        return lib.criteriaAnswered(context, approvedSince(context),
+          { entry: null, hashes, before: old }).back(id);
+      } catch (error) {
+        if (!(error instanceof lib.Missing)) throw error;
+        return false;
+      }
+    };
+  }
+
+  return { criteriaLimit, undoneBack };
 };

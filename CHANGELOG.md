@@ -23,8 +23,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     and recorded. `triage-review` sorts it as a `fix` point with the new member `criterion`
     (`add` or `remove`), `plan-the-build` changes the criteria, and the limit opens that one
     addition or that one removal, with its record, for `plan-the-build` only. The end check
-    of `plan-the-build` finds a new criterion with no record. Before, such a comment became
-    a question. The undo of such a record still sorts as a fix and changes no criteria.
+    of `plan-the-build` finds a new criterion with no record, also when the session did not
+    pull after its push: it then reads the criteria from Qory Apiary. Before, such a comment
+    became a question. The record of a removal opens the removal alone, and no other words
+    for that criterion.
+  - A member who picks "Undo this change" on the record of such an addition or removal gets
+    the criteria back as they were. `triage-review` sorts the pick as a change of that
+    criterion and pushes the criteria, linked to the answer: the added criterion is removed,
+    or the removed criterion is back with its id and its words. A removed criterion comes
+    back only by that undo. `checks.cjs changes` lists a criterion that the newest build
+    plan still quotes after its removal under "Removed:", and one that the plan lacks under
+    "Changed:", so the run plans again. On the Fast track, the undo is a fix. The undo of a
+    record that a later run decided for an added criterion, after a failed push of the
+    questions, still changes no criteria.
   - A member's change of a criterion after a comment on it ends the point of the comment:
     `checks.cjs changes` lists it under "Feedback changes:" no more, so the planner never
     rewords over the member's later words.

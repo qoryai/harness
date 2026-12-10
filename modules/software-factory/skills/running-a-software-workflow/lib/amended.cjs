@@ -152,16 +152,18 @@ module.exports = (lib) => {
   }
 
   // restoreOf returns what the answer to question restores, when question is a record of a
-  // change of the words of a criterion that a member answered with its second option, the
-  // undo (undoes of lib/build.cjs): { item, number, value }, with item the criterion, number
-  // the criteria version of undoBase, which has the words that a member approved, and value
-  // the criterion as that version has it. It returns null when the answer restores no words,
-  // and the pick is then a fix, as before: the run of the record wrote no criteria version;
-  // the newest criteria that count have the criterion as that version has it, or not as a
-  // version of that run has it, so a later change stays; the criterion is not live in
-  // both; or an approval of a version of that run, or of a later one, is not older than the
-  // answer. It returns { unknown: true } when the store lacks a version that it compares, as
-  // a push store does.
+  // change of a criterion that a member answered with its second option, the undo (undoes
+  // of lib/build.cjs): { item, number, value }, with item the criterion, number the
+  // criteria version of undoBase, which has the criteria that a member approved, and value
+  // the criterion as that version has it, or null when that version does not have it live:
+  // the run of the record added the criterion, and the undo removes it. A criterion that
+  // the run removed comes back with the value of that version. It returns null when the
+  // answer restores nothing, and the pick is then a fix, as before: the run of the record
+  // wrote no criteria version; the newest criteria that count have the criterion as the
+  // version of undoBase has it, or not as a version of that run has it, so a later change
+  // stays; or an approval of a version of that run, or of a later one, is not older than
+  // the answer. It returns { unknown: true } when the store lacks a version that it
+  // compares, as a push store does.
   function restoreOf(context, question) {
     if (!lib.undoes(context, question)) return null;
     const base = lib.undoBase(context, question);
@@ -179,14 +181,17 @@ module.exports = (lib) => {
     }
     const was = rows.get(base.number);
     const now = rows.get(newest);
-    if (!was || !now || isDeepStrictEqual(now.value, was.value) ||
-      !base.own.some((number) => rows.get(number) &&
-        isDeepStrictEqual(rows.get(number).value, now.value))) return null;
+    // alike reports whether two rows have a criterion in the same state: live with the
+    // same members, or not live.
+    const alike = (a, b) => (a && b ? isDeepStrictEqual(a.value, b.value) : !a && !b);
+    if (alike(now, was) || !base.own.some((number) => alike(rows.get(number), now))) {
+      return null;
+    }
     const approvals = versions.filter((one) => one.number >= Math.min(...base.own))
       .flatMap((one) => (Array.isArray(one.approvals) ? one.approvals : []))
       .map((one) => (isObject(one) ? lib.timeOf(one.at) : NaN));
     if (approvals.some((time) => !(lib.timeOf(question.answer.at) > time))) return null;
-    return { item: id, number: base.number, value: was.value };
+    return { item: id, number: base.number, value: was ? was.value : null };
   }
 
   // answerOf returns { about, wording, adds, restore } for group when it is a group of the
@@ -205,7 +210,7 @@ module.exports = (lib) => {
     const found = paired.option === undefined ? null : restoreOf(context, question);
     const restore = found && !found.unknown ? found : null;
     return { about: typeof item === 'string' ? item : null, restore,
-      wording: restore ? restore.value.text : wordingOf(question, paired),
+      wording: restore ? (restore.value || {}).text : wordingOf(question, paired),
       adds: addsOf(question, paired) };
   }
 
@@ -517,7 +522,15 @@ module.exports = (lib) => {
           `${old.id}.`);
         return;
       }
-      if (answer && answer.restore && !isDeepStrictEqual(now.value, answer.restore.value)) {
+      if (answer && answer.restore && answer.restore.value === null) {
+        if (!now.removed) {
+          findings.push(`Give ${old.id} the member removed in ${file}.\nThe answer of ` +
+            `${decision} undoes the change that added ${old.id}, and version ` +
+            `${answer.restore.number} does not have it.`);
+          return;
+        }
+      } else if (answer && answer.restore &&
+        !isDeepStrictEqual(now.value, answer.restore.value)) {
         findings.push(`Write ${old.id} in ${file} as version ${answer.restore.number} has it.` +
           `
 The answer of ${decision} undoes the change of ${old.id}, and version ` +

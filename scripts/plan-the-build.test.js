@@ -1851,6 +1851,154 @@ test('a reword, its undo and the restore: the approved words come back, and Buil
   assert.equal(checked.status, 0, checked.out);
 });
 
+// commented stores the feedback with point, of a person's comment, in the store and the
+// artifact folder of w.
+function commented(w, point) {
+  const feedback = { sources: [COMMENT], points: [{ ...WORDS_FIX, ...point }] };
+  for (const store of [w.store, w.artifacts]) {
+    version(store, 'feedback', 1, 'feedback.json', JSON.stringify(feedback));
+    listVersion(path.join(store, 'index.json'), 'feedback', 1, 'run-0');
+  }
+}
+// linkedPush returns the push of text as the criteria by triage-review, linked to an_1.
+const linkedPush = (w, call, draft) => (text) => {
+  pushInputs(w, { workflow: { name: 'triage-review', judges: false } });
+  fs.writeFileSync(draft, text);
+  return qory(w, call, 'artifact', 'push', 'acceptance-criteria', draft, '--decision', 'an_1');
+};
+const jsonOf = (data) => `${JSON.stringify(data, null, 2)}\n`;
+// recordOn returns the record of rewordRecord about the criterion id, whose first sentence
+// is words, with what as the change.
+function recordOn(call, at, id, words, what) {
+  const first = rewordRecord(call, at, { question: `What changed for ${id.toUpperCase()}, ` +
+    `"${words}"?`, about: { type: 'acceptance-criteria', name: 'main', item: id } });
+  first.options[0].title = what;
+  first.decision.option = what;
+  return first;
+}
+
+test('a comment adds a criterion and a member undoes it: triage-review removes it, and ' +
+  'the run plans again', () => {
+  // Catches: an undo of an addition that leaves the criterion, and a run that keeps the
+  // plan of a criterion that is gone.
+  const { w, call, draft, push, record, approved } = rewording();
+  const added = JSON.parse(CRITERIA_JSON);
+  added.criteria.push({ id: 'ac-5', text: 'The file has a row for the hours of the phone line.',
+    check: 'Tests' });
+  commented(w, { item: 'ac-5', criterion: 'add', change: 'Add a row for the hours.' });
+  fs.writeFileSync(draft, jsonOf(added));
+  assert.equal(push('acceptance-criteria', draft).status, 0);
+  pulled(w);
+  const largest = JSON.parse(read(w.artifacts, 'index.json')).artifacts
+    .flatMap((one) => one.versions.map((each) => each.at)).sort().at(-1);
+  const first = recordOn(call, largest, 'ac-5', 'The file has a row for the hours of the ' +
+    'phone line', 'AC-5 is new: the file has a row for the hours of the phone line.');
+  record(first);
+  assert.equal(approved(), 'av_acceptance-criteria2');
+  answeredWith(w, first, UNDO);
+  // triage-review pushes the criteria with ac-5 removed, linked to the answer. Other words
+  // for ac-5 and the removal of another criterion are refused.
+  const linked = linkedPush(w, call, draft);
+  const gone = JSON.parse(jsonOf(added));
+  gone.criteria[4].removed = { reason: 'A member undid the change that added it.' };
+  const words = JSON.parse(jsonOf(added));
+  words.criteria[4].text = 'The file has two rows for the hours of the phone line.';
+  assert.match(linked(jsonOf(words)).err, /^Leave ac-5 as version 2 has it, /);
+  const more = JSON.parse(jsonOf(gone));
+  more.criteria[3].removed = { reason: 'Undone.' };
+  assert.match(linked(jsonOf(more)).err, /^Leave ac-4 as version 2 has it, /);
+  const removed = linked(jsonOf(gone));
+  assert.equal(removed.status, 0, removed.err);
+  assert.equal(removed.out, 'Pushed acceptance-criteria version 3.\n');
+  assert.equal(approved(), 'av_acceptance-criteria3');
+  pulled(w);
+  // No run brings ac-5 back: the point that added it opens nothing more.
+  for (const name of ['triage-review', 'plan-the-build']) {
+    pushInputs(w, { workflow: { name, judges: true } });
+    fs.writeFileSync(draft, jsonOf(added));
+    const again = push('acceptance-criteria', draft);
+    assert.notEqual(again.status, 0, again.err);
+    assert.match(again.err, /Keep ac-5 removed in acceptance-criteria\.json\./);
+  }
+  // The newest plan still quotes ac-5, and the lock is older than the addition: `changes`
+  // lists ac-5 as removed, so the run plans again. A plan with no ac-5 ends it.
+  const row = '| d-9 | Add the hours. | AC-5, "The file has a row for the hours of the phone ' +
+    'line" | `src/part-9.ts`, `tests/part-9.test.ts` | `tests/part-9.test.ts` |';
+  const lines = planOf(3).split('\n');
+  const last = lines.findLastIndex((line) => line.startsWith('| d-'));
+  lines.splice(last + 1, 0, row);
+  version(w.artifacts, 'build-plan', 1, 'build-plan.md', lines.join('\n'));
+  listVersion(path.join(w.artifacts, 'index.json'), 'build-plan', 1, 'run-0');
+  withLock(w, 1);
+  const out = changesOf(w);
+  assert.match(out, /^Removed: ac-5\.$/m, out);
+  assert.match(out, /^Changes since acceptance-lock version 1: 0 changed, 0 added, 1 removed\.$/m);
+  assert.deepEqual(JSON.parse(read(w.repo, '.qory', 'build', 'changes.json')).removed, ['ac-5']);
+  version(w.artifacts, 'build-plan', 2, 'build-plan.md', planOf(3));
+  listVersion(path.join(w.artifacts, 'index.json'), 'build-plan', 2, 'run-0');
+  assert.match(changesOf(w), /^No criterion changed since acceptance-lock version 1\.$/m);
+});
+
+test('a comment removes a criterion and a member undoes it: triage-review brings it back, ' +
+  'and the run plans again', () => {
+  // Catches: an undo of a removal that brings no criterion back, or other words, and a run
+  // that keeps a plan with no row for the criterion.
+  const { w, call, draft, push, record, approved } = rewording();
+  commented(w, { item: 'ac-4', criterion: 'remove', change: 'Drop the criterion.' });
+  const first = recordOn(call, earlier(), 'ac-4',
+    JSON.parse(CRITERIA_JSON).criteria[3].text.replace(/\.$/, ''),
+    'The run removed this criterion.');
+  record(first);
+  const without = JSON.parse(CRITERIA_JSON);
+  without.criteria[3].removed = { reason: 'A person asked to drop it.' };
+  fs.writeFileSync(draft, jsonOf(without));
+  // The record of the removal opens the removal alone, and no other words.
+  const words = JSON.parse(CRITERIA_JSON);
+  words.criteria[3].text = `${words.criteria[3].text.replace(/\.$/, '')} at once.`;
+  fs.writeFileSync(draft, jsonOf(words));
+  assert.match(push('acceptance-criteria', draft).err, /^Leave ac-4 as version 1 has it, /);
+  fs.writeFileSync(draft, jsonOf(without));
+  const stored = push('acceptance-criteria', draft);
+  assert.equal(stored.status, 0, stored.err);
+  assert.equal(approved(), 'av_acceptance-criteria2');
+  pulled(w);
+  // Before the undo, no run brings ac-4 back.
+  fs.writeFileSync(draft, CRITERIA_JSON);
+  assert.match(push('acceptance-criteria', draft).err,
+    /Keep ac-4 removed in acceptance-criteria\.json\./);
+  answeredWith(w, first, UNDO);
+  // triage-review pushes the criteria with ac-4 as version 1 has it, linked to the answer.
+  const linked = linkedPush(w, call, draft);
+  const refused = linked(jsonOf(words));
+  assert.notEqual(refused.status, 0, refused.err);
+  assert.match(refused.err, /Keep ac-4 removed in acceptance-criteria\.json\./);
+  const back = linked(CRITERIA_JSON);
+  assert.equal(back.status, 0, back.err);
+  assert.equal(back.out, 'Pushed acceptance-criteria version 3.\n');
+  assert.equal(approved(), 'av_acceptance-criteria3');
+  pulled(w);
+  // The criterion is closed to every later record: no removal and no other words.
+  pushInputs(w, { workflow: { name: 'plan-the-build', judges: true } });
+  for (const text of [jsonOf(without), jsonOf(words)]) {
+    fs.writeFileSync(draft, text);
+    assert.match(push('acceptance-criteria', draft).err, /^Leave ac-4 as version 3 has it, /);
+  }
+  // The newest plan has no row for ac-4, and the lock is older than the removal: `changes`
+  // lists ac-4 as changed, so the run plans again. A plan that quotes it ends it.
+  const quote = '; AC-4, "';
+  const plan = planOf(3).split('\n').map((line) => (line.includes(quote)
+    ? line.replace(/; AC-4, "[^"]*"/, '') : line)).join('\n');
+  assert.notEqual(plan, planOf(3));
+  version(w.artifacts, 'build-plan', 1, 'build-plan.md', plan);
+  listVersion(path.join(w.artifacts, 'index.json'), 'build-plan', 1, 'run-0');
+  withLock(w, 1);
+  const out = changesOf(w);
+  assert.match(out, /^Changed: ac-4\.$/m, out);
+  version(w.artifacts, 'build-plan', 2, 'build-plan.md', planOf(3));
+  listVersion(path.join(w.artifacts, 'index.json'), 'build-plan', 2, 'run-0');
+  assert.match(changesOf(w), /^No criterion changed since acceptance-lock version 1\.$/m);
+});
+
 test('a kept change and an undo with no reworded version open no push of triage-review', () => {
   // A member who picks the change keeps it: the restored words are refused.
   const kept = rewording();

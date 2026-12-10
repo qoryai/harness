@@ -12,8 +12,14 @@
 // session of plan-the-build finds each such criterion: its result has a line for the session
 // and no point, so no member reads it, and at the third failed check the session ends with
 // no verdict, and the next run finds the criterion again.
+//
+// The artifact folder has the criteria of the last pull. A session that pushed the criteria
+// and did not pull has the new criterion in Qory Apiary alone, so for each added criterion
+// with no record that the folder does not have, the check pulls the criteria and reads the
+// pulled version. When that pull fails, it finds the criterion too: it cannot tell.
 'use strict';
 
+const childProcess = require('node:child_process');
 const path = require('node:path');
 
 const { isMap, readQory } = require('./repository-settings.cjs');
@@ -24,11 +30,16 @@ const OWN_KINDS = require('../change-kinds.json');
 // RECORDED_BY of lib/criteria-limit.cjs.
 const TYPE = 'acceptance-criteria';
 const WORKFLOW = 'plan-the-build';
+// The most milliseconds of the pull of the criteria: the end hook counts it in its time
+// (verbs/end.cjs of core), as that of the questions in lib/blocked-criterion.cjs.
+const PULL_MS = 5000;
 
 module.exports = (lib) => {
   // due returns the ids of the criteria of context whose record is due, in the order of
-  // the points.
-  function due(context, plugin) {
+  // the points. With pulled, a function, it reads the criteria of the folder that pulled
+  // returns when the criteria of context lack an added criterion with no record, and
+  // returns { unknown } with those ids when pulled returns null.
+  function due(context, plugin, pulled = null) {
     const kinds = lib.changeKindsOf(plugin, OWN_KINDS).filter((kind) => kind.opens === true)
       .map((kind) => kind.kind);
     const adds = lib.storedFeedback(context).points.filter((point) => point.sort === 'fix' &&
@@ -47,7 +58,32 @@ module.exports = (lib) => {
     const recorded = new Set(list.filter((one) => lib.isObject(one.decision) &&
       kinds.includes(one.decision.changed) && one.state !== 'withdrawn' &&
       lib.isObject(one.about) && one.about.type === TYPE).map((one) => one.about.item));
-    return [...new Set(adds)].filter((id) => live.has(id) && !recorded.has(id));
+    const open = [...new Set(adds)].filter((id) => !recorded.has(id));
+    if (pulled && open.some((id) => !live.has(id))) {
+      const fresh = pulled();
+      if (fresh === null) return { unknown: open.filter((id) => !live.has(id)) };
+      for (const one of fresh) live.add(one);
+    }
+    return open.filter((id) => live.has(id));
+  }
+
+  // stored returns the ids of the live criteria that Qory Apiary has, by a fresh `qory
+  // artifact pull acceptance-criteria`, or null when the pull fails, takes more than
+  // PULL_MS, or its folder cannot be read.
+  function stored(io) {
+    const ran = (io.spawn || childProcess.spawnSync)(lib.qoryPath(),
+      ['artifact', 'pull', TYPE], { env: io.env || process.env, encoding: 'utf8',
+        timeout: PULL_MS });
+    if (!ran || ran.error || ran.status !== 0) return null;
+    const dir = (ran.stdout || '').trim().split('\n').at(-1).trim();
+    if (!path.isAbsolute(dir)) return null;
+    try {
+      const newest = new lib.Context(dir, 'check', null).newest(TYPE,
+        'acceptance-criteria.json');
+      return newest ? lib.liveIn(newest.text).map((one) => one.id) : [];
+    } catch {
+      return null;
+    }
   }
 
   // end returns a result of the check at the end for each criterion whose record is due, in
@@ -63,9 +99,17 @@ module.exports = (lib) => {
       if (!got.qory || !isMap(got.qory.workflow) || got.qory.workflow.name !== WORKFLOW) {
         return [];
       }
-      ids = due(new lib.Context(io.root, 'check', io.home), io.plugin);
+      ids = due(new lib.Context(io.root, 'check', io.home), io.plugin, () => stored(io));
     } catch (error) {
       if (!(error instanceof lib.Missing)) throw error;
+    }
+    if (!Array.isArray(ids)) {
+      return ids.unknown.map((id) => ({
+        line: `Run \`qory artifact pull\`, then end the session again.\nA point of a ` +
+          `person's comment adds ${id}, and the check could not read from Qory Apiary ` +
+          'whether the criteria have it.',
+        point: null,
+      }));
     }
     return ids.map((id) => ({
       line: `Record the change for ${id}, and push the questions.\nA point of a person's ` +

@@ -10473,6 +10473,56 @@ test('a criterion that a point added: the end check of plan-the-build finds it u
   for (const workflow of ['write-acceptance-checks', 'implement-changes', null]) {
     assert.ok(!found(run([point()], [], workflow)), String(workflow));
   }
+  // A session that pushed the criteria and did not pull: the artifact folder has no ac-99,
+  // and the check reads the criteria that Qory Apiary has. qory is a stub whose pull of the
+  // criteria prints a folder with text as the newest version, or fails with no text.
+  const after = (text, workflow) => {
+    const { env, bin } = stub();
+    const store = path.join(bin, 'criteria');
+    if (text !== null) {
+      fs.mkdirSync(path.join(store, 'acceptance-criteria', 'main', 'v1'), { recursive: true });
+      write(store, 'index.json', { artifacts: [{ type: 'acceptance-criteria', name: 'main',
+        approved_version: null, newest_version: 1, versions: [{ id: 'av_ac1', number: 1, at,
+          writer: { kind: 'run', run_id: 'run-1' } }] }] });
+      write(path.join(store, 'acceptance-criteria', 'main', 'v1'), 'acceptance-criteria.json',
+        text);
+    }
+    const real = path.join(bin, 'qory');
+    fs.writeFileSync(real, fs.readFileSync(real, 'utf8').replace('case "$*" in\n',
+      `case "$*" in\n'artifact pull acceptance-criteria') ${text === null ? 'exit 1'
+        : `echo '${store}/'; exit 0`};;\n`), { mode: 0o755 });
+    const root = fixture();
+    started(root, {});
+    version(root, 'questions', 1, 'questions.json', { questions: [] });
+    version(root, 'feedback', 1, 'feedback.json', { sources: [{ kind: 'note', id: 'gd_a', at,
+      by: 'Sam Example', text: 'Add the hours.' }], points: [point({ item: 'ac-99' })] });
+    const result = end(root, env, composed.runHome(path.join(tmp, `due-home-${++folders}`),
+      { run_id: 'run-1', workflow: { name: workflow || 'plan-the-build' } }));
+    return { result, pulls: fs.existsSync(path.join(bin, 'args'))
+      ? fs.readFileSync(path.join(bin, 'args'), 'utf8').split('\n')
+        .filter((line) => line === 'artifact pull acceptance-criteria').length : 0 };
+  };
+  const has99 = JSON.stringify({ summary: 'The reply lists the hours.', criteria: [
+    { id: 'ac-99', text: 'The reply lists the hours of the phone line.', check: 'Tests' }] });
+  const pushed = after(has99);
+  assert.ok(pushed.result.lines.includes('Record the change for ac-99, and push the ' +
+    'questions.'), pushed.result.out);
+  assert.equal(pushed.pulls, 1);
+  // Qory Apiary has no such criterion, or has it removed: none is due.
+  for (const text of [has99.replace('ac-99', 'ac-98'),
+    has99.replace('"check":"Tests"', '"check":"Tests","removed":{"reason":"Dropped."}')]) {
+    assert.ok(!after(text).result.lines.some((line) => /ac-99/.test(line)), text);
+  }
+  // A pull that fails: the check cannot tell, and finds the criterion.
+  const failed = after(null);
+  assert.equal(failed.result.status, 1, failed.result.out);
+  assert.ok(failed.result.lines.includes('Run `qory artifact pull`, then end the session ' +
+    'again.'), failed.result.out);
+  assert.ok(failed.result.lines.includes('  A point of a person\'s comment adds ac-99, and ' +
+    'the check could not read from Qory Apiary whether the criteria have it.'),
+  failed.result.out);
+  // Another workflow pulls nothing, and so does a session whose folder has each criterion.
+  assert.equal(after(has99, 'implement-changes').pulls, 0);
 });
 
 test('a change an agent made: the end check finds each change with no record in the questions',

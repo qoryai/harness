@@ -144,8 +144,10 @@ one at a gate:
   of that criterion, and the second option gets one `criterion-change` in place of the
   `fix`, with the `output` `acceptance-criteria` and that criterion as its `item`. Its
   `quote` is the title. The run puts back the words that a member approved, which it reads
-  from the version before the change. Ask no question for it. On the Fast track no such
-  line comes, and the second option gets the `fix`: it is never `outside`.
+  from the version before the change. The line also follows the undo of a criterion that a
+  run added or removed for a person's comment: the point is the same, and the run removes
+  the added criterion, or brings the removed one back. Ask no question for it. On the Fast
+  track no such line comes, and the second option gets the `fix`: it is never `outside`.
 - When the record is about a demo scenario (`about.type` is `demo-scenarios`), the second
   option gets one `criterion-change` in place of the `fix`, with the `output`
   `demo-scenarios` and that scenario as its `item`. Its `change` is "Write the scenario

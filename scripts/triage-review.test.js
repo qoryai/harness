@@ -2407,6 +2407,136 @@ test('the group of an undo has the approved words, and feedback amended takes on
     'it.');
 });
 
+// ---- The undo of an addition and of a removal that a person's comment caused ----------------
+
+const AC5_ROW = '{"id": "ac-5", "text": "The reply lists the hours of the phone line.", ' +
+  '"check": "Tests"}';
+const LAST = '"check": "Tests"}\n';
+const WITH_AC5 = edit(CRITERIA, [LAST, `"check": "Tests"},\n    ${AC5_ROW}\n`]);
+const NO_AC4 = edit(CRITERIA, [LAST,
+  '"check": "Tests", "removed": {"reason": "A person asked to drop it."}}\n']);
+const NO_AC5 = edit(WITH_AC5, [`${AC5_ROW}\n`, `${AC5_ROW.slice(0, -1)}, "removed": ` +
+  '{"reason": "A member undid the change that added it."}}\n']);
+const about = (item) => ({ about: { type: 'acceptance-criteria', name: 'main', item } });
+// undoOn returns the feedback in which an_1 picks the undo, with p3 of sort on item.
+const undoOn = (item, sort) => {
+  const data = undoPoint(sort);
+  if (sort !== 'fix') data.points[2].item = item;
+  return data;
+};
+// madeTypes returns the types of a work item in which run 2 wrote the criteria version 2
+// with text and decided the record about item, which a member then undid.
+const madeTypes = (item, text, more = {}) => undoTypes({ record: reword(about(item)),
+  answer: undone(about(item)), criteria: [{ data: CRITERIA }, { data: text, ...RUN_2 }],
+  ...more });
+
+test('the undo of an addition is a criterion change that removes the added criterion', () => {
+  // Catches: a person who undoes an added criterion and keeps it, with a fix that no
+  // developer can build.
+  const types = madeTypes('ac-5', WITH_AC5);
+  assert.deepEqual(restoreLine(types), ['Restore of an_1: ac-5']);
+  passes(check(undoOn('ac-5', 'criterion-change'), { notes: [GD1, AN1], types }));
+  fails(check(undoOn('ac-5', 'fix'), { notes: [GD1, AN1], types }),
+    'Add a criterion-change point on ac-5 for an_1.');
+  // The group has no wording, and feedback amended takes only the removal.
+  const root = store(madeTypes('ac-5', WITH_AC5,
+    { feedback: undoOn('ac-5', 'criterion-change') }));
+  const group = groupOfAnswer(root);
+  assert.deepEqual([group.points.map((point) => [point.id, point.item]), 'wording' in group],
+    [[['p3', 'ac-5']], false]);
+  passes(amendedFor(root, NO_AC5));
+  const other = edit(WITH_AC5, ['hours of the phone line', 'hours of each phone line']);
+  fails(amendedFor(root, other), 'Give ac-5 the member removed in acceptance-criteria.json.');
+  assert.ok(amendedFor(root, other).lines.includes('  The answer of an_1 undoes the change ' +
+    'that added ac-5, and version 1 does not have it.'));
+  fails(amendedFor(root, edit(NO_AC5, ['hours of the phone line', 'hours of each line'])),
+    'Keep the id, text and check of ac-5, and add only removed.');
+  fails(amendedFor(root, edit(NO_AC5, [AC4, AC4_NEW])),
+    'Restore ac-4 in acceptance-criteria.json.');
+  // The check of the criteria takes the draft, and the linked version ends the group.
+  passes(run(root, [], ['check', 'acceptance-criteria',
+    path.join(root, 'acceptance-criteria.json')]));
+  pushed(root, NO_AC5, { decision: 'an_1', decision_at: LATER });
+  assert.equal(groupOfAnswer(root), undefined);
+  assert.deepEqual(open(root, [GD1, AN1]).lines.filter((line) =>
+    line.startsWith('Restore of')), []);
+  // A member's later change of the added criterion stays: the pick is a fix.
+  const later = madeTypes('ac-5', WITH_AC5);
+  later['acceptance-criteria'].push({ data: edit(WITH_AC5,
+    ['hours of the phone line', 'hours of each phone line']), ...BY_SAM });
+  assert.deepEqual(restoreLine(later), []);
+  passes(check(undoOn('ac-5', 'fix'), { notes: [GD1, AN1], types: later }));
+  // The record of a later run, after a failed push of the record: the run of the record
+  // wrote no criteria version, so the pick stays a fix and changes no criteria.
+  const recovered = madeTypes('ac-5', WITH_AC5);
+  recovered.questions[0].writer = { kind: 'run', run_id: 'run_3' };
+  assert.deepEqual(restoreLine(recovered), []);
+  passes(check(undoOn('ac-5', 'fix'), { notes: [GD1, AN1], types: recovered }));
+});
+
+test('the undo of a removal is a criterion change that brings the criterion back', () => {
+  // Catches: a person who undoes a removal and gets no criterion back, or other words.
+  const types = madeTypes('ac-4', NO_AC4);
+  assert.deepEqual(restoreLine(types), ['Restore of an_1: ac-4']);
+  passes(check(undoOn('ac-4', 'criterion-change'), { notes: [GD1, AN1], types }));
+  fails(check(undoOn('ac-4', 'fix'), { notes: [GD1, AN1], types }),
+    'Add a criterion-change point on ac-4 for an_1.');
+  const root = store(madeTypes('ac-4', NO_AC4, { feedback: undoOn('ac-4', 'criterion-change') }));
+  assert.equal(groupOfAnswer(root).wording, JSON.parse(`{${AC4}}`).text);
+  // Only the criterion as version 1 has it comes back.
+  passes(amendedFor(root, CRITERIA));
+  fails(amendedFor(root, edit(CRITERIA, [AC4, AC4_NEW])),
+    'Write ac-4 in acceptance-criteria.json as version 1 has it.');
+  fails(amendedFor(root, NO_AC4), 'Change ac-4 in acceptance-criteria.json, or add --same p3.');
+  // The check of the ids lets the removed id back for this undo, and for no other draft.
+  write(path.join(root, 'acceptance-criteria.json'), CRITERIA);
+  const file = path.join(root, 'acceptance-criteria.json');
+  passes(run(root, [], ['check', 'acceptance-criteria', file]));
+  write(file, edit(CRITERIA, [AC4, AC4_NEW]));
+  fails(run(root, [], ['check', 'acceptance-criteria', file]),
+    'Keep ac-4 removed in acceptance-criteria.json.');
+  // With no undo, with the change kept, and with a withdrawn record, the id stays removed.
+  const kept = undone(about('ac-4'));
+  kept.answer.option = kept.options[0].title;
+  for (const answer of [reword(about('ac-4')), kept,
+    undone({ ...about('ac-4'), state: 'withdrawn' })]) {
+    const closed = store(madeTypes('ac-4', NO_AC4, { answer }));
+    write(path.join(closed, 'acceptance-criteria.json'), CRITERIA);
+    fails(run(closed, [], ['check', 'acceptance-criteria',
+      path.join(closed, 'acceptance-criteria.json')]),
+    'Keep ac-4 removed in acceptance-criteria.json.');
+  }
+  // A removal by a member, after the run's version, is no removal of the record: it stays.
+  const member = madeTypes('ac-4', edit(CRITERIA, [AC4, AC4_RUN]));
+  member['acceptance-criteria'].push({ data: NO_AC4, ...BY_SAM });
+  const stays = store(member);
+  write(path.join(stays, 'acceptance-criteria.json'), CRITERIA);
+  fails(run(stays, [], ['check', 'acceptance-criteria',
+    path.join(stays, 'acceptance-criteria.json')]),
+  'Keep ac-4 removed in acceptance-criteria.json.');
+  // Once the version that brings it back is stored, the pick restores nothing more.
+  pushed(root, CRITERIA, { decision: 'an_1', decision_at: LATER });
+  assert.equal(groupOfAnswer(root), undefined);
+});
+
+test('on the Fast track, the undo of an addition and of a removal is a fix', () => {
+  const fast = trackHome('fast-track');
+  for (const [item, text] of [['ac-5', WITH_AC5], ['ac-4', NO_AC4]]) {
+    const types = madeTypes(item, text);
+    const sorted = (sort) => {
+      const data = undoOn(item, sort);
+      data.points = data.points.map((point, at) => (at === 2 && sort !== 'fix' ? point
+        : { id: point.id, source: point.source, quote: point.quote, sort: 'fix',
+          change: point.change, ...(point.reply === undefined ? {} : { reply: point.reply }) }));
+      return check(data, { notes: [GD1, AN1], types, plugin: fast });
+    };
+    passes(sorted('fix'));
+    fails(sorted('criterion-change'), 'Add a fix point for an_1.');
+    assert.deepEqual(run(store(types), [GD1, AN1], ['feedback', 'open'], fast).lines
+      .filter((line) => line.startsWith('Restore of')), [], item);
+  }
+});
+
 // pushed adds to root a version of the acceptance criteria with text, from a run, with the
 // members of more, and returns root.
 function pushed(root, text, more = {}) {

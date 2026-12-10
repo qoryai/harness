@@ -7852,6 +7852,130 @@ test('the undo of a recorded change opens its criterion, and only to the approve
   fails(checkCriteria(root, removed, IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
 });
 
+// madeRoot returns the store of undoRoot in which version 2, of the run of the record, has
+// doc, and the record and its undo are about item.
+function madeRoot(item, doc, { answer = {}, run = RUN_3 } = {}) {
+  const root = undoRoot({ answer });
+  for (const number of [1, 2]) {
+    const file = path.join(root, 'questions', 'main', `v${number}`, 'questions.json');
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    data.questions[0].about.item = item;
+    version(root, 'questions', 'main', number, 'questions.json', data);
+  }
+  version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', doc);
+  indexed(root, (index) => {
+    Object.assign(index.artifacts.find((one) => one.type === 'acceptance-criteria').versions
+      .find((one) => one.number === 2), run);
+  });
+  return root;
+}
+const AC5 = { id: 'ac-5', text: 'The reply lists the hours of the phone line.', check: 'Tests' };
+// withAc5 returns the testdata criteria with ac-5 at the end, removed when removed is set.
+const withAc5 = (removed = false, text = AC5.text) => criteriaDoc((list) => {
+  list.push({ ...AC5, text, ...(removed ? { removed: { reason: 'Undone.' } } : {}) });
+});
+const noAc4 = () => criteriaDoc((list) => {
+  criterionOf(list, 'ac-4').removed = { reason: 'Dropped.' };
+});
+// STAYS_REMOVED is the first line of the check of the ids for a removed criterion that is
+// live again.
+const STAYS_REMOVED = /^Keep ac-4 removed in acceptance-criteria\.json\./;
+
+test('the undo of the record of an added criterion opens its removal, and no other', () => {
+  // Catches: a person who undoes an addition, and a limit that keeps the criterion.
+  const root = madeRoot('ac-5', withAc5());
+  byComment(root, [{ item: 'ac-5', criterion: 'add' }]);
+  accepted(pushCriteria(root, withAc5(true), BY_TRIAGE));
+  accepted(checkCriteria(root, withAc5(true), IN_TRIAGE, 'triage-review'));
+  // Other words for it, and the removal of another criterion, stay closed.
+  fails(checkCriteria(root, withAc5(false, 'The reply lists the hours of each phone line.'),
+    IN_TRIAGE, 'triage-review'), UNTICKED('ac-5'));
+  const both = criteriaDoc((list) => {
+    list.push({ ...AC5, removed: { reason: 'Undone.' } });
+    criterionOf(list, 'ac-4').removed = { reason: 'Undone.' };
+  });
+  fails(pushCriteria(root, both, BY_TRIAGE), UNTICKED('ac-4'));
+  fails(checkCriteria(root, both, IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+  // A push store cannot tell that the run added the criterion: with no point of a comment
+  // that adds it, the removal stays closed there. The check in a run reads the versions.
+  byComment(root, [{ item: 'ac-5', criterion: 'remove' }]);
+  fails(pushCriteria(root, withAc5(true), BY_TRIAGE), UNTICKED('ac-5'));
+  accepted(checkCriteria(root, withAc5(true), IN_TRIAGE, 'triage-review'));
+  // A criterion that another run added is none of the record's run: the check refuses.
+  const other = madeRoot('ac-5', withAc5(), { run: { writer: { kind: 'run', run_id: 'run_9' } } });
+  byComment(other, [{ item: 'ac-5', criterion: 'add' }]);
+  fails(checkCriteria(other, withAc5(true), IN_TRIAGE, 'triage-review'), UNTICKED('ac-5'));
+  // A kept change and a pick that is older than the version open nothing.
+  for (const answer of [{ option: RECORD_WHAT }, { at: '2026-10-18T12:20:00Z' }]) {
+    const closed = madeRoot('ac-5', withAc5(), { answer });
+    byComment(closed, [{ item: 'ac-5', criterion: 'add' }]);
+    fails(pushCriteria(closed, withAc5(true), BY_TRIAGE), UNTICKED('ac-5'));
+    fails(checkCriteria(closed, withAc5(true), IN_TRIAGE, 'triage-review'), UNTICKED('ac-5'));
+  }
+});
+
+test('the undo of the record of a removal brings the criterion back, with its words', () => {
+  // Catches: a removed criterion that no undo brings back, and one that any run brings back.
+  const root = madeRoot('ac-4', noAc4());
+  byComment(root, [{ item: 'ac-4', criterion: 'remove' }]);
+  accepted(pushCriteria(root, criteriaDoc(), BY_TRIAGE));
+  accepted(checkCriteria(root, criteriaDoc(), IN_TRIAGE, 'triage-review'));
+  // An unlocked stage has no limit, and the check of the ids reads the same undo.
+  accepted(pushCriteria(root, criteriaDoc()));
+  // Other words are no undo: the check in a run refuses them, by the ids and by the limit.
+  const words = checkCriteria(root, otherWords(), IN_TRIAGE, 'triage-review');
+  fails(words, STAYS_REMOVED);
+  fails(words, /^Take out ac-4, or ask a question about it/);
+  // With it, another criterion stays closed.
+  fails(pushCriteria(root, reworded(['ac-3']), BY_TRIAGE), UNTICKED('ac-3'));
+  // A push store cannot tell that the run removed the criterion: with no point of a
+  // comment that removes it, the id stays removed there. The check in a run reads the
+  // versions.
+  byComment(root, [{ item: 'ac-4', criterion: 'add' }]);
+  fails(pushCriteria(root, criteriaDoc(), BY_TRIAGE), STAYS_REMOVED);
+  fails(pushCriteria(root, criteriaDoc()), STAYS_REMOVED);
+  accepted(checkCriteria(root, criteriaDoc(), IN_TRIAGE, 'triage-review'));
+  // A kept change, also with a note beside it, and a pick that is older than the version
+  // bring nothing back: only the undo does.
+  for (const more of [{ answer: { option: RECORD_WHAT } },
+    { answer: { option: RECORD_WHAT, note: 'Bring it back.' } },
+    { answer: { at: '2026-10-18T12:20:00Z' } }]) {
+    const closed = madeRoot('ac-4', noAc4(), more);
+    byComment(closed, [{ item: 'ac-4', criterion: 'remove' }]);
+    fails(pushCriteria(closed, criteriaDoc(), BY_TRIAGE), STAYS_REMOVED);
+    fails(checkCriteria(closed, criteriaDoc(), IN_TRIAGE, 'triage-review'), STAYS_REMOVED);
+    fails(pushCriteria(closed, criteriaDoc()), STAYS_REMOVED);
+  }
+  // Once the version that brings it back is stored, linked to the answer, no record opens
+  // the criterion again: not its removal, and not a change of its words.
+  version(root, 'acceptance-criteria', 'main', 3, 'acceptance-criteria.json', criteriaDoc());
+  listed(root, 'acceptance-criteria', 3, 'av_ac3', { at: '2026-10-18T13:30:00Z',
+    decision: 'an_1', decision_at: '2026-10-18T13:00:00Z' });
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac3';
+  });
+  byComment(root, [{ item: 'ac-4', criterion: 'remove' }]);
+  for (const doc of [noAc4(), reworded(['ac-4'])]) {
+    fails(pushCriteria(root, doc, BY_PLAN), UNTICKED('ac-4'));
+    fails(pushCriteria(root, doc, BY_TRIAGE), UNTICKED('ac-4'));
+  }
+});
+
+test('the record of a removal opens the removal alone, and no change of the words', () => {
+  // Catches: a planner that rewords a criterion with the record that removes it.
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  // The comment is of 2026-10-19T09:00:00Z, and the record is later.
+  byComment(root, [{ item: 'ac-4', criterion: 'remove' }]);
+  storeRecord(root, recordsOf('2026-10-19T13:00:00Z', ['ac-4']));
+  accepted(pushCriteria(root, noAc4(), BY_PLAN));
+  fails(pushCriteria(root, reworded(['ac-4']), BY_PLAN), UNTICKED('ac-4'));
+  // A record that is not later than the comment is of an earlier change of the words.
+  storeRecord(root, recordsOf('2026-10-19T08:00:00Z', ['ac-4']));
+  accepted(pushCriteria(root, reworded(['ac-4']), BY_PLAN));
+  fails(pushCriteria(root, noAc4(), BY_PLAN), UNTICKED('ac-4'));
+});
+
 test('a kept change, a withdrawn record, another kind and an old pick open nothing', () => {
   const closed = (root) => {
     fails(pushCriteria(root, criteriaDoc(), BY_TRIAGE), UNTICKED('ac-4'));

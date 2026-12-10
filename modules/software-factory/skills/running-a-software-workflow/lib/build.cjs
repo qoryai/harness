@@ -521,8 +521,25 @@ module.exports = (lib) => {
       .map((one) => one.about.item));
     const undos = version === null ? [] : given.filter((one) => undoes(context, one))
       .map((one) => undoCovers(context, one, version));
-    return { has: (id) => ids.has(id) || covers.some((cover) => cover(id)) ||
-      undos.some((cover) => cover(id)) };
+    // back reports whether an undo counts for the criterion id: the one answer that lets a
+    // removed criterion back (idHistory of lib/documents.cjs).
+    const back = (id) => undos.some((cover) => cover(id));
+    return { has: (id) => ids.has(id) || covers.some((cover) => cover(id)) || back(id), back };
+  }
+
+  // commentAsks reports whether the newest feedback has a fix point of the acceptance
+  // criteria on the criterion id with what, `add` or `remove`, as its `criterion`: the
+  // point of a person's comment that adds or removes that criterion (types/feedback.cjs).
+  // A feedback that cannot be read has none.
+  function commentAsks(context, what, id) {
+    try {
+      return lib.storedFeedback(context).points.some((point) => point.sort === 'fix' &&
+        point.output === 'acceptance-criteria' && point.criterion === what &&
+        point.item === id);
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+      return false;
+    }
   }
 
   // undoes reports whether question is a record of a change of a criterion, of a kind with
@@ -588,28 +605,47 @@ module.exports = (lib) => {
   }
 
   // undoCovers returns a function of an id: whether record, which undoes reports, counts
-  // for that criterion of version, { entry, hashes }. It counts for the criterion of the
-  // record alone, and only while the version has it live, with the hash that it has in the
-  // version of undoBase: the approved words, and no other change. A removal is no undo.
+  // for that criterion of version, { entry, hashes, before }. It counts for the criterion
+  // of the record alone, and only for the state that the criterion has in the version of
+  // undoBase, with no other change:
+  // - live there, and live in version with the same hash: the approved words. When before,
+  //   the hashes of the version that version follows, lacks the criterion, version brings a
+  //   removed criterion back, and the record counts only when a version of its run lacks it
+  //   too: that run removed it.
+  // - not live there, and not live in version, when a version of the run of the record has
+  //   it live: that run added it, and the undo removes it.
+  // A removal of a criterion that the version of undoBase has is no undo.
   // shortcut: a store that cannot tell that version, or lacks its criteria and a lock that
   // records them, such as a push store, cannot compare the words. There the record counts
   // for a stored version only when the version links the answer, as newerCovers reads the
   // link, and for the draft of a push only while the approved version is not older than
   // the record: the criteria then changed after the record, by its run or by another. So
   // a push can count other words, or an undo of a record whose run wrote no criteria,
-  // which a check refuses. The session compares the words before the push (`feedback
+  // which a check refuses. There a removal counts only with a point of a person's comment
+  // that adds the criterion, and a return only with one that removes it (commentAsks).
+  // The session compares the words before the push (`feedback
   // amended`, and the check of the criteria in a run, whose store has each version);
   // replace it when a push store has the version before a record's.
   function undoCovers(context, record, version) {
-    const { entry, hashes } = version;
+    const { entry, hashes, before } = version;
     const id = record.about.item;
     const none = () => false;
     const own = (one) => one === id;
-    if (!Object.hasOwn(hashes, id)) return none;
+    const live = Object.hasOwn(hashes, id);
+    const returns = live && isObject(before) && !Object.hasOwn(before, id);
     const base = undoBase(context, record);
     if (base === null) return none;
     const compared = base ? hashesOf(context, base.number) : null;
-    if (compared !== null) return compared[id] === hashes[id] ? own : none;
+    if (compared !== null) {
+      if (compared[id] !== hashes[id]) return none;
+      if (live && !returns) return own;
+      // Each version of the run can be read, or the record counts for nothing.
+      const run = base.own.map((number) => hashesOf(context, number));
+      return run.every((one) => one !== null) &&
+        run.some((one) => Object.hasOwn(one, id) === !live) ? own : none;
+    }
+    if (!live && !commentAsks(context, 'add', id)) return none;
+    if (returns && !commentAsks(context, 'remove', id)) return none;
     if (entry !== null) {
       return typeof entry.decision === 'string' && ANSWER.test(entry.decision) &&
         secondOf(entry.decision_at) === secondOf(record.answer.at) ? own : none;
@@ -1200,6 +1236,10 @@ module.exports = (lib) => {
     for (const line of found) run.find(line);
   }
 
+  // quotedIds returns the ids of the criteria that text quotes, as START reads a quote.
+  const quotedIds = (text) => new Set([...flat(text).matchAll(START)]
+    .map((match) => match[1].toLowerCase()));
+
   // liveIn returns the criteria of text, an acceptance-criteria.json, that are not removed, one
   // per id, as criterionMap keeps them.
   function liveIn(text) {
@@ -1401,7 +1441,8 @@ module.exports = (lib) => {
     newestNamed, scenarioFile, sectionTitles,
     inOrder, sectionTable, commitLine, verifiedCommit, approvedNumber, approved, num, byPerson,
     versionsOf, countedOf, timeOf, linked, criterionHash, criterionHashes, CRITERIA_HASHES,
-    hashOf, hashesOf, changedIds, criteriaAnswered: answered, undoes, undoBase, NEWER_OPTIONS,
+    hashOf, hashesOf, changedIds, criteriaAnswered: answered, undoes, undoBase, quotedIds,
+    NEWER_OPTIONS,
     liveLocks,
     pullAgain, criteriaTarget, criteriaReads, criteriaFile, acceptedNumber,
     newestCriteria, askAbove, noCriteria, linkProblem, lockDoc,

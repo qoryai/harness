@@ -212,9 +212,21 @@ planner rewords" for them, with this order of the pushes:
   "Failures" lists: the next run records the change first.
 
 The limit lets the run add only the criterion of such a point, with `Tests` as its check, and
-remove only the criterion of such a point, with its record. The check at the end of the
-session finds a new criterion with no record: "Record the change for <ac-N>, and push the
-questions."
+remove only the criterion of such a point, with its record. The record of a removal opens
+no other words for that criterion. The check at the end of the session finds a new
+criterion with no record: "Record the change for <ac-N>, and push the questions." It reads
+the criteria from Qory Apiary when the artifact folder lacks the new criterion, so a
+session that did not pull after its push gets the line too. When that read fails, the line
+is "Run `qory artifact pull`, then end the session again."
+
+A member can undo the addition or the removal where they approve the stage. `triage-review`
+of the next run then pushes the criteria with the added criterion removed, or with the
+removed criterion back as it was. `changes` lists the first under "Removed:" and the second
+under "Changed:" or "Added:" while the newest lock or the newest build plan differs, so the
+run plans again. No record opens that criterion again, and a removed criterion comes back
+only by that undo. When a later run decided the record of an added criterion, after a
+failed push of the questions, the undo of that record changes no criteria: the developer
+gets it as a fix.
 
 ## A criterion that the planner rewords
 
