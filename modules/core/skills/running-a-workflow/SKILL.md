@@ -698,8 +698,8 @@ workflow lists. On Claude Code, the allow rule matches these forms:
 - Run `lock --verify` from the working folder. It exits with 0 when every locked
   file has its locked bytes, or when no lock counts. It exits with 1 when a locked file
   changed, with one line per file. Then follow the skill of your workflow for that case,
-  and start no agent to edit a locked file. It also exits with 1, with the first line "Lock
-  the checks again: the stored <type> version <N> counts as no lock.", when the schema of
+  and start no agent to edit a locked file. It also exits with 1, with the first line
+  "Write the <type> again: the stored <type> version <N> counts as no lock.", when the schema of
   the type refuses the stored lock: the next lock is a first lock.
 
 In the run whose work the lock binds, `lock` and `lock --verify` warn early and prove

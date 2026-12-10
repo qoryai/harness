@@ -2249,8 +2249,7 @@ test('a helper is no locked file: lock --verify and run locked pass a changed on
   const call = session(w);
   writeChecks(w, call);
   assert.equal(lockChecks(w, call).locked.status, 0);
-  // A later step changes only the helper, so that the check of ac-1 passes with no change to
-  // the code: the helper gives no order.
+  // A later step changes only the helper. No call stops on it, and both checks run.
   writeFile(w, 'tests/helpers/orders.cjs',
     "'use strict';\nmodule.exports = { orders: () => [] };\n");
   const verify = call('lock', '--verify');

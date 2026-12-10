@@ -590,7 +590,7 @@ function readPinned(io, def, number, verb, source) {
       `${source.sha256.slice(0, 12)}.`]);
   }
   const data = parseJson(bytes.toString('utf8'), def.main);
-  if (unfit(def, data)) throw refuses(what);
+  if (unfit(def, data)) throw refuses(def, what);
   const files = filesOf(io, def, data, 'lock --verify');
   if (!files || !files.length || !files.every((one) => HASH.test(one.entry.sha256 || ''))) {
     throw new Missing(`Report to a member: ${what} lists a file with no SHA-256.`);
@@ -600,15 +600,15 @@ function readPinned(io, def, number, verb, source) {
 
 // unfit reports whether data, a stored version of def, does not count, as def.lock.counts
 // reports it. A read with no number then returns no lock; lock --verify, and a read of a
-// version that the call or qory names, throw refuses(what), so that no verify and no verb of
+// version that the call or qory names, throw refuses(def, what), so that no verify and no verb of
 // Verify takes such a version for a valid lock.
 const unfit = (def, data) => typeof def.lock.counts === 'function' && !def.lock.counts(data);
 
-// refuses returns the Missing for what, a stored version that does not count. verifyLock
+// refuses returns the Missing for what, a stored version of def that does not count. verifyLock
 // prints it as a finding and exits 1; any other verb exits 3 with it.
-function refuses(what) {
-  const error = new Missing(`Lock the checks again: the stored ${what} counts as no lock.`,
-    [`The stored ${what} does not pass the schema of its type.`]);
+function refuses(def, what) {
+  const error = new Missing(`Write the ${def.type} again: the stored ${what} counts as no ` +
+    'lock.', [`The stored ${what} does not pass the schema of its type.`]);
   error.unfit = true;
   return error;
 }
@@ -728,7 +728,7 @@ function readStore(io, def, number, verb, inRun) {
   const data = parseJson(bytes.toString('utf8'), def.main);
   if (unfit(def, data)) {
     if (number === null && verb !== 'verify') return { version: null };
-    throw refuses(what);
+    throw refuses(def, what);
   }
   const files = filesOf(io, def, data, 'lock --verify');
   if (!files || !files.length || !files.every((one) => HASH.test(one.entry.sha256 || ''))) {

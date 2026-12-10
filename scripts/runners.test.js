@@ -6899,8 +6899,8 @@ test('run locked: a stored lock that the schema of its type refuses counts as no
     "!== 4) throw new Error('ac-1');\n" });
   lockOf(dir, [{ checks: [{ criterion: 'ac-1', path: 'tests/ac1.test.js',
     command: 'node tool/runner.js tests/ac1.test.js', format: null }] }]);
-  const refusal = 'Lock the checks again: the stored acceptance-lock version 1 counts as no ' +
-    'lock.';
+  const refusal = 'Write the acceptance-lock again: the stored acceptance-lock version 1 ' +
+    'counts as no lock.';
   // In Verify, qory ran that version, and the session judges no result of it.
   const got = inVerify(dir, {});
   assert.equal(got.status, 3, got.out);

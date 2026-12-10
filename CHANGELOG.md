@@ -2468,8 +2468,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     `support` does. `changes` prints "Full run: no acceptance lock counts, so every
     criterion is new.", so `write-acceptance-checks` writes a first lock, with its check
     review, and no check is kept from the refused lock. `lock --verify` exits 1 on such a
-    lock with "Lock the checks again: the stored acceptance-lock version <N> counts as no
-    lock.", `run locked` of Verify exits 3 with that line, and `matrix` verifies no
+    lock with "Write the acceptance-lock again: the stored acceptance-lock version <N>
+    counts as no lock.", `run locked` of Verify exits 3 with that line, and `matrix` verifies no
     criterion by its checks. The tool guard locks no file for it, and a newer lock does not
     take its approval.
   - An edit of a helper after the check review needs no new review: the report of the

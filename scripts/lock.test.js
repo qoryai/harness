@@ -349,7 +349,8 @@ function verify(root, work, extra = [], qory = fakeQory(), install = false) {
 
 // UNFIT is what lock --verify prints for a stored lock version 1 that the schema of the type
 // refuses: such a lock counts as no lock, and no verify passes it.
-const UNFIT = ['Lock the checks again: the stored acceptance-lock version 1 counts as no lock.',
+const UNFIT = ['Write the acceptance-lock again: the stored acceptance-lock version 1 counts as ' +
+  'no lock.',
   '  The stored acceptance-lock version 1 does not pass the schema of its type.',
   'Verified nothing: the stored acceptance-lock counts as no lock.'];
 
@@ -4827,6 +4828,15 @@ test('a stored lock that the schema refuses counts as no lock: the next is a fir
   exitsWith(unapproved, 3);
   assert.deepEqual(unapproved.lines.slice(0, 2),
     [PASS_VERSION, '  Version 1 is the approved one, not 2.']);
+  // Until then, each read with no version takes version 2, the newest lock, as for a work
+  // item whose first lock is not approved yet: no session writes a third lock.
+  const newest = verify(second, working());
+  exitsWith(newest, 0);
+  assert.equal(newest.lines.at(-1), 'Verified acceptance-lock version 2: 1 locked file, ' +
+    '0 findings.');
+  assert.deepEqual(changes(second).lines, ['No criterion changed since acceptance-lock ' +
+    'version 2.']);
+  exitsWith(lock(second, working(), clone(LOCK), fakeQory(), false, false), 0);
   // In Verify, where qory ran the refused version, lock --verify refuses it as well.
   const work = working();
   commitAll(work);
