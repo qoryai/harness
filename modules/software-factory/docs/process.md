@@ -226,6 +226,8 @@ A run goes back only for work that the plan must do again:
   another way, and reports `Blocked: needs a change to criterion <ac-N>`.
 - One of them cannot follow a member's answer, nor meet its intent another way, and reports
   `Blocked: needs a change to the answer of <question id>`.
+- A step changed a screen file outside the Files of its plan: the row of the step has the
+  line `Blocked: needs a file that the plan does not list: <path>`.
 - The change has a screen file that no demo criterion covers: `checks.cjs screens` prints it
   for the change in `review-changes`, or the writer of a fix reports it.
 

@@ -88,6 +88,7 @@ const REVIEW = 'Check the review for screen changes: ';
 // path, which stopsOf of built.cjs reads from the row of the failed step.
 const OUTSIDE_FILE = path.join('.reports', 'outside-files.md');
 const OUTSIDE_LINE = 'Blocked: needs a file that the plan does not list: ';
+const OUTSIDE_MOST = 20;
 // The line of the file of --list for a path that no rule matches.
 const unknownLine = (file) => `no screen rule matches: ${file}`;
 
@@ -258,7 +259,10 @@ module.exports = (lib) => {
     if (mine(io, file)) {
       kept = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean);
     }
-    const lines = [...new Set([...kept, ...outside.map((one) => OUTSIDE_LINE + plainText(one))])];
+    // At most OUTSIDE_MOST lines, so that the row of the ledger can keep the report: a
+    // longer report leaves the row with none (verbs/ledger.cjs of core, REPORT_BYTES).
+    const lines = [...new Set([...kept, ...outside.map((one) => OUTSIDE_LINE + plainText(one))])]
+      .slice(0, OUTSIDE_MOST);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, lines.map((line) => `${line}\n`).join(''));
     mark(io, file);

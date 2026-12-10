@@ -1851,8 +1851,10 @@ test('each change to the build plan has 3 starts of the plan reviewer, named by 
 // of "A step" runs it, or null for no id, as "The screen files of the change" runs it, and
 // list, the further arguments, such as --list with its file. lines has the lines of stdout,
 // then those of stderr.
-function screensOf(w, call) {
+function screensOf(w, call, inRun = false) {
   const home = fresh('home');
+  // inRun: the home has the inputs.json of the run, so the script knows the run of the call.
+  if (inRun) fs.copyFileSync(w.inputs, path.join(home, 'inputs.json'));
   fs.mkdirSync(path.join(home, 'modules', 'example-web'), { recursive: true });
   for (const module of ['core', 'software-factory']) {
     fs.symlinkSync(path.join(MODULES, module), path.join(home, 'modules', module));
@@ -2000,11 +2002,54 @@ test('a screen file outside the Files: the paths are restored, and the step ends
   assert.equal(ended.status, 0, ended.out);
   const row = newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1);
   assert.deepEqual([row.state, row.report], ['failed', read(outside)]);
+  // The session stashes the other changes of the step, so the end check finds no change
+  // outside a commit, and no finding on the report that screens wrote.
+  contains(screen, 'First run `git stash push --include-untracked -- \':/\' \':!/.qory\'`, ' +
+    'as "A step that fails" lists');
+  const dirty = call('end', w.artifacts, '--inputs', buildInputs(w));
+  assert.match(dirty.out, /Not committed: /, JSON.stringify([dirty.status, dirty.err,
+    git(w.repo, w.env, 'status', '--porcelain')]));
+  git(w.repo, w.env, 'stash', 'push', '-q', '--include-untracked', '--', ':/', ':!/.qory');
+  const last = call('end', w.artifacts, '--inputs', buildInputs(w));
+  assert.doesNotMatch(last.out, /Not committed: |outside-files/, last.out);
   const back = session(w, call, '2')('go-back', '--inputs', w.inputs);
   assert.equal(back.status, 1, back.out + back.err);
   assert.deepEqual(JSON.parse(read(path.join(w.artifacts, '.reports', 'go-back.json'))),
     [{ text: 'The change needs a file that the plan does not list: app/orders/page.tsx.',
       action: 'go_back' }]);
+});
+
+test('screens <step> keeps the paths outside the Files of its session in its report, and ' +
+  'starts the report again in another session', () => {
+  const w = work();
+  const call = session(w);
+  call.env.QORY_SESSION = '1';
+  const screens = screensOf(w, call, true);
+  lockFirst(w, call);
+  assert.equal(call('resume').status, 0);
+  assert.equal(call('step', 'begin', 'deliverable:d-1', 'implement-changes', '--inputs',
+    w.inputs, ...stepFiles(w)).status, 0);
+  const outside = path.join(w.artifacts, '.reports', 'outside-files.md');
+  const line = (name) => `Blocked: needs a file that the plan does not list: app/${name}/page.tsx`;
+  const linesOf = () => read(outside).split('\n').filter(Boolean);
+  writeFile(w, 'app/a/page.tsx', 'export default function A() { return null; }\n');
+  assert.equal(screens(stepPaths(w).file).status, 1);
+  assert.deepEqual(linesOf(), [line('a')]);
+  assert.equal(JSON.parse(read(`${outside}.session`)).session, 1);
+  // The session restored a: a later call that finds b keeps the line of a.
+  fs.rmSync(path.join(w.repo, 'app/a'), { recursive: true });
+  writeFile(w, 'app/b/page.tsx', 'export default function B() { return null; }\n');
+  assert.equal(screens(stepPaths(w).file).status, 1);
+  assert.deepEqual(linesOf(), [line('a'), line('b')]);
+  // A call with no step, as of a review, writes nothing there.
+  fs.rmSync(outside);
+  assert.equal(screens(stepPaths(w).file, null).status, 1);
+  assert.equal(fs.existsSync(outside), false);
+  // Another session of the run starts the report again: the lines of session 1 are stale.
+  fs.writeFileSync(outside, `${line('a')}\n`);
+  call.env.QORY_SESSION = '2';
+  assert.equal(screens(stepPaths(w).file).status, 1);
+  assert.deepEqual(linesOf(), [line('b')]);
 });
 
 test('a screen file inside the Files: the step goes on, and the end is the question', () => {

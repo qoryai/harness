@@ -426,8 +426,10 @@ the path of the writer's "Blocked:" line.
      session of `review-changes`, which sends the work back.
   3. The plan can list the file, so the work goes back to it, as "Back to the plan" of
      `running-a-software-workflow` lists: ask no member, and end as steps 2 and 3 of "A
-     criterion that a writer cannot meet, or an answer it cannot follow" list. The other
-     changes of the step stay in the checkout, with no commit.
+     criterion that a writer cannot meet, or an answer it cannot follow" list. First run
+     `git stash push --include-untracked -- ':/' ':!/.qory'`, as "A step that fails" lists,
+     so that the checkout keeps no other change of the step: the end check finds a change
+     outside a commit, and qory would commit it after the session.
 - **The writer's line** `Blocked: needs a demo criterion for a screen change: <path>`: the
   writer changed no file. End as "A criterion that a writer cannot meet, or an answer it
   cannot follow" lists for its two lines.

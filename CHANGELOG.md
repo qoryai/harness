@@ -524,8 +524,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   such path with `git --literal-pathspecs add -- <path>...` and
   `git --literal-pathspecs restore -s <base> -SW -- <path>...`, as `screens` prints the
   paths outside the Files first, until it prints none that the session has not restored,
-  then ends the step `failed`, skips "The submission", and asks the same question. The
-  other changes of the step stay in the checkout, with no commit. A writer's line
+  then ends the step `failed`, skips "The submission", and sends Build back to its plan,
+  as the entry on the go-back above lists. A writer's line
   `Blocked: needs a demo criterion for a screen change: <path>` ends the same way, with no
   path to restore. `screens --files` counts no screen file that the change
   leaves as it is at `qory.branch_base.commit`, so the step that undoes a screen change ends
