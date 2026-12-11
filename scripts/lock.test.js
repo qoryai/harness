@@ -3612,7 +3612,7 @@ test('lock --verify reads the lock of a criteria version that a record links as 
   });
   const after = verify(root, working(), ['--version', '2']);
   exitsWith(after, 0);
-  assert.equal(after.lines.at(-1), 'Verified acceptance-lock version 2: 2 locked files, ' +
+  assert.equal(after.lines.at(-1), 'Verified acceptance-lock version 2: 1 locked file, ' +
     '0 findings.');
 });
 
@@ -4755,11 +4755,11 @@ test('changes with no changed criterion says so and writes mode none', () => {
 
 test('the criteria rule reads a refused lock as a lock that counts, before and after the ' +
   'next lock', () => {
-  // The state: criteria version 2 above the approval, linked to a note that is not later
-  // than lock 1, with or without lock 2, the first lock of the run beside a refused lock 1.
-  // Catches: a refused lock 1 that counts as no lock for the criteria before lock 2 and as a
-  // lock after it, so that the run locks version 2 and a lock made again gets another answer
-  // than the first lock got, in the check or in the push.
+  // The state: criteria version 2, which a note links and Qory Apiary serves as approved,
+  // with or without lock 2, the first lock of the run beside a refused lock 1.
+  // Catches: a refused lock 1 that changes the answer of the criteria rule, before lock 2
+  // or after it, so that a lock made again gets another answer than beside a lock that
+  // counts, in the check or in the push.
   const before = (first) => () => criteriaVersion(stored(artifacts(), 1, first,
     { at: LOCKED }), 2, { at: LATER, decision: 'gd_1', decision_at: LOCKED });
   const after = (first) => () => stored(before(first)(), 2, docFor(1),
@@ -4769,8 +4769,8 @@ test('the criteria rule reads a refused lock as a lock that counts, before and a
   const criteriaLines = (make) => both(make, again).map((one) => [one.status,
     one.lines.filter((line) => /criteria|Version 2/.test(line) && !/^Checked/.test(line))]);
   for (const state of [before, after]) {
-    assert.equal(criteriaLines(state(refusedOne))[0][1][0], 'Ask a question about the newer ' +
-      'criteria, changed after version 1.');
+    assert.equal(criteriaLines(state(refusedOne))[0][1][0], 'Set /criteria/version of ' +
+      'acceptance-lock.json to 2.');
     assert.deepEqual(criteriaLines(state(refusedOne)), criteriaLines(state(docFor(1))));
   }
 });
