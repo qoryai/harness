@@ -47,7 +47,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     undo puts back the newest version below the run's that a person approved or that Qory
     Apiary served as approved, never a version of a session whose record was not stored.
     `feedback amended` takes the removal of an added criterion only with the reason "A
-    member undid the change that added it."
+    member undid the change that added it." Known limit: when the push of a run's record
+    failed and that run had another record, a member's undo of the record that the next run
+    pushed again changes no criteria.
   - A member's change of a criterion after a comment on it ends the point of the comment:
     `checks.cjs changes` lists it under "Feedback changes:" no more, so the planner never
     rewords over the member's later words.

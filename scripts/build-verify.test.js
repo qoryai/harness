@@ -7159,6 +7159,18 @@ test('a record that is later than every time of index.json opens nothing', () =>
   accepted(pushCriteria(root, again, BY_PLAN));
 });
 
+test('a record with the time of the approval opens its criterion', () => {
+  // Catches: the first session of plan-the-build after the gate, where the approval of the
+  // criteria is the largest `at` of index.json, so the run dates its record with that time.
+  const root = fixture();
+  const approved = new Date(Date.parse(T) + 3600000).toISOString();
+  approvedAt(root, approved);
+  storeRecord(root, RECORD(new Date(Date.parse(approved) - 1000).toISOString()));
+  fails(pushCriteria(root, reworded(['ac-4']), BY_PLAN), UNTICKED('ac-4'));
+  storeRecord(root, RECORD(approved));
+  accepted(pushCriteria(root, reworded(['ac-4']), BY_PLAN));
+});
+
 test('a point that an approval of the criteria is later than adds and removes nothing', () => {
   // Catches: a comment that a person made before they approved the criteria, which stays in
   // the feedback and opens the removal, or the addition, in a later run.

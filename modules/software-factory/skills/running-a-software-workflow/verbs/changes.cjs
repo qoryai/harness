@@ -209,7 +209,7 @@ module.exports = (lib) => {
     };
     // The mode is full when nothing is locked, or no build plan exists to keep.
     // shortcut: with no lock that counts, the run redoes every criterion, because there is
-    // no locked criteria version to compare with; replace it when a run can name a base. Such
+    // no locked criteria version to compare with; replace it when a run can name a base.
     // A full run lists the criteria of feedbackAsks too, so that the planner changes their
     // words while it plans every criterion.
     const full = (reason) => {

@@ -175,10 +175,11 @@ module.exports = (lib) => {
   // approvedSince returns the time in milliseconds from which an answer or a record opens a
   // criterion: the newest approval of the approved criteria version, or -Infinity with no
   // approved version. An approved version with no approval is one that a note or a record
-  // links, which Qory Apiary serves as approved: its time is when it was stored, less one
-  // millisecond, so that a record with the time of that version, to the second, counts. An
-  // approval or a version with no time that parses gives Infinity, so that then no answer
-  // opens a criterion.
+  // links, which Qory Apiary serves as approved: its time is when it was stored. Both times
+  // are less one millisecond, so that a record with that time, to the second, counts: a run
+  // takes the time of a record as the largest `at` of index.json, which is that time until
+  // something else is stored. An approval or a version with no time that parses gives
+  // Infinity, so that then no answer opens a criterion.
   // shortcut: an answer opens its criterion for every push until the next approval, also in a
   // later round, because a question records when it was answered but not in which round, while
   // a tick belongs to one round; replace it when an answer has a round.
@@ -195,7 +196,7 @@ module.exports = (lib) => {
     }
     const times = approvals.map((one) => lib.timeOf(one.at))
       .filter((time) => !Number.isNaN(time));
-    return times.length ? Math.max(...times) : Infinity;
+    return times.length ? Math.max(...times) - 1 : Infinity;
   }
 
   // newestAt returns the largest `at` of index.json in milliseconds, of a version or of one
