@@ -12,11 +12,11 @@
 // - check(data): the schema findings of a ledger;
 // - flags: more flags of step end, each { member, valid(value), wrong };
 // - origin(io): at resume, where the session starts, as JSON, which the mark keeps;
-// - start(io, { ledger, mine, origin, crashed, id, inputs }): before a new row, { findings,
-//   members }, where mine is the rows that this session started, origin is what origin
-//   returned at resume, crashed is the rows that a session of the same run started and left
-//   running, which resume of this session marked failed, id is the id of the new row, and
-//   inputs is the argument --inputs, or undefined;
+// - start(io, { ledger, mine, origin, crashed, id, workflow, run, inputs }): before a new
+//   row, { findings, members }, where mine is the rows that this session started, origin is
+//   what origin returned at resume, crashed is the rows that a session of the same run
+//   started and left running, which resume of this session marked failed, id, workflow and
+//   run are those of the new row, and inputs is the argument --inputs, or undefined;
 // - replay(io, row, steps): whether a done row with the same inputs replays, where steps is
 //   the rows of the ledger;
 // - files(io, { id, workflow }): the files of the harness that rule the step id of workflow,
@@ -499,7 +499,7 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes, giv
   const mine = rows.steps.filter((row) => mark.rows.includes(key(row)));
   const crashed = rows.steps.filter((row) => mark.crashed.includes(key(row)));
   const start = ledger.start(io, { ledger: rows, mine, origin: mark.origin, crashed, id,
-    inputs: given });
+    workflow, run: mark.run, inputs: given });
   if (start.findings.length) {
     return { status: 1, findings: start.findings, last: `Started no row of ${id}: the ledger ` +
       'is unchanged.' };

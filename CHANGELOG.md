@@ -3018,7 +3018,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   and asks a member the question about a screen change, as for a screen file outside the
   Files. With no push for another reason, or after 3 changes to the plan in a run, it ends
   with "The run could not change the build plan for <the step>, so <the step> is not
-  built." A fix of a `non-blocking` finding
+  built." `step begin plan implement-changes` counts the `plan` rows of the run in the
+  build ledger and starts no fourth: "Change no plan, and go on as step 3 of "A change to
+  the build plan" lists." A fix of a `non-blocking` finding
   changes no plan: the finding stays open, the session goes on with the next step, and the
   end line adds "<f> non-blocking findings stay open, because their fix needs a change to
   the build plan."

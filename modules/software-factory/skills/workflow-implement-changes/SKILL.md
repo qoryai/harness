@@ -312,15 +312,14 @@ built in the next round, from the changed plan.
 1. Run `step end <id> failed --report <file>`, with that report and one `--attempt` per
    start of an attempt of the step.
 2. When the step fixes a finding that counts as `non-blocking`, change no plan, and go on
-   with the next step: the finding stays open. When `<folder>/.reports/build-ledger.json`
-   has 3 rows with the `id` `plan` and the `workflow` `implement-changes` whose `run` is the
-   `run` of the row of step 1, the run changed the plan 3 times: change no plan, do step 8,
-   and end with "The run could not change the build plan for <the step>, so <the step> is
-   not built."
+   with the next step: the finding stays open.
 3. Run `step begin plan implement-changes --inputs <inputs> <file>...`, as "The build
    ledger" lists. Its files are the build plan of step 2 of "The order of the run" and the
    report of step 1. With "Run git stash push", a failed attempt of the step left a
-   change: run that command, then the same `step begin` again.
+   change: run that command, then the same `step begin` again. With "Change no plan", the
+   run changed the plan 3 times, which the script counts in the build ledger: change no
+   plan, do step 8, and end with "The run could not change the build plan for <the step>,
+   so <the step> is not built."
 4. Pull again, so that the artifact folder has the rows of this session, and copy the
    newest `build-plan`, as "Copy the newest version" of `running-a-workflow` lists. Start
    the planner with the input file's path, the artifact folder, the run's number, the

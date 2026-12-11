@@ -44,6 +44,9 @@ module.exports = (lib) => {
   // A file name, which the check of a point refuses in its text: FILE_NAME of types/points.cjs.
   const FILE_NAME = /(?:^|[^\w.-])[a-z0-9][a-z0-9_-]*\.(?:md|json|js|cjs|svg)(?![\w-])/;
 
+  // The most changes to the build plan in implement-changes for one run, which start counts.
+  const PLAN_CHANGES = 3;
+
   const LOCK = 'acceptance-lock.json';
   const REPORT_LINE = (file) => `The report of this file is ${file}.`;
 
@@ -266,7 +269,17 @@ module.exports = (lib) => {
   // this session's rows: the session then starts at that base, and its first row gets the
   // lines of a failed step. For the step checks, start first records the input causes of the
   // run (lib/rewrites.cjs), before any start of the writer of the checks.
-  function start(io, { ledger, mine, origin: first, crashed = [], id, inputs }) {
+  //
+  // A run changes the build plan in implement-changes at most PLAN_CHANGES times: start
+  // refuses the next row plan of that workflow, in any session of the run, before any other
+  // line, so that the session stashes nothing for a step that does not start.
+  function start(io, { ledger, mine, origin: first, crashed = [], id, workflow, run, inputs }) {
+    if (id === 'plan' && workflow === 'implement-changes' && ledger.steps.filter((row) =>
+      row.id === id && row.workflow === workflow && row.run === run).length >= PLAN_CHANGES) {
+      return { findings: ['Change no plan, and go on as step 3 of "A change to the build ' +
+        `plan" lists.\nThe run changed the build plan ${PLAN_CHANGES} times, the most for one ` +
+        'run.'], members: {} };
+    }
     if (id === 'checks') rewrites.recordInput(io, lib.artifactFolder(io), inputs);
     const top = head(io);
     if (typeof first !== 'string' || !COMMIT.test(first)) {

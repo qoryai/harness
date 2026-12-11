@@ -1610,11 +1610,10 @@ test('a writer\'s stop on the build plan changes the plan for the next round, wi
   const change = section(WORKFLOW, 'A change to the build plan');
   inOrder(change, '1. Run `step end <id> failed --report <file>`',
     '2. When the step fixes a finding that counts as `non-blocking`, change no plan',
-    'has 3 rows with the `id` `plan` and the `workflow` `implement-changes` whose `run` is the ' +
-      '`run` of the row of step 1',
-    'the run changed the plan 3 times: change no plan, do step 8, and end with "The run could ' +
-      'not change the build plan for <the step>, so <the step> is not built."',
     '3. Run `step begin plan implement-changes --inputs <inputs> <file>...`',
+    'With "Change no plan", the run changed the plan 3 times, which the script counts in the ' +
+      'build ledger: change no plan, do step 8, and end with "The run could not change the ' +
+      'build plan for <the step>, so <the step> is not built."',
     'Start the planner with the input file\'s path',
     '5. Run `<skill folder>/checks.cjs check build-plan --inputs <inputs> ' +
       '<folder>/build-plan.md`.',
@@ -1841,6 +1840,55 @@ test('each change to the build plan has 3 starts of the plan reviewer, named by 
   const started = starts(second, next);
   assert.equal(started.status, 0, started.out);
   assert.deepEqual(started.lines, ['implement-changes-2-plan-reviewer: start 1 of 3.']);
+});
+
+test('step begin refuses the fourth change to the build plan of one run', () => {
+  const w = work();
+  // change begins the step plan in a session, for a new report of a developer, and ends it.
+  let reports = 0;
+  const change = (call) => {
+    assert.equal(call('resume').status, 0);
+    const begun = call('step', 'begin', 'plan', 'implement-changes', '--inputs', w.inputs,
+      stepFiles(w)[0], report(w, 'software-developer', 'Blocked: needs a change to the build ' +
+        `plan: the header needs \`src/file-${++reports}.cjs\`.\nblocked\n`));
+    if (begun.status === 0) {
+      assert.equal(call('step', 'end', 'plan', 'failed', '--report',
+        report(w, 'build-planner', 'blocked\n')).status, 0);
+    }
+    return begun;
+  };
+  const plans = () => newest(w, 'build-ledger', 'build-ledger.json').steps
+    .filter((row) => row.id === 'plan').map((row) => row.run);
+  // Three sessions of one run each change the plan.
+  const first = session(w);
+  for (const call of [first, session(w, first, '2'), session(w, first, '3')]) {
+    const begun = change(call);
+    assert.equal(begun.status, 0, begun.out);
+  }
+  assert.deepEqual(plans(), [first.run, first.run, first.run]);
+  // The fourth session of the run starts no row.
+  const refused = change(session(w, first, '4'));
+  assert.equal(refused.status, 1, refused.out);
+  assert.deepEqual(refused.lines, [
+    'Change no plan, and go on as step 3 of "A change to the build plan" lists.',
+    '  The run changed the build plan 3 times, the most for one run.',
+    'Started no row of plan: the ledger is unchanged.']);
+  assert.equal(plans().length, 3);
+  // The rows of that run do not count for another run.
+  const other = session(w);
+  assert.notEqual(other.run, first.run);
+  const begun = change(other);
+  assert.equal(begun.status, 0, begun.out);
+  assert.deepEqual(plans(), [first.run, first.run, first.run, other.run]);
+  // A ledger that cannot be read starts no row.
+  const last = session(w, other, '2');
+  assert.equal(last('resume').status, 0);
+  fs.writeFileSync(path.join(w.artifacts, '.reports', 'build-ledger.json'), '{');
+  const unread = last('step', 'begin', 'plan', 'implement-changes', '--inputs', w.inputs,
+    stepFiles(w)[0], report(w, 'software-developer', 'blocked\n'));
+  assert.equal(unread.status, 3, unread.out);
+  assert.match(unread.lines[0], /^Run checks\.cjs resume, then the verb again\.$/);
+  assert.equal(plans().length, 4);
 });
 
 // ---- A screen file with no demo, a criterion a writer cannot meet, an answer it cannot follow

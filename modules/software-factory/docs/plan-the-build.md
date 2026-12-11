@@ -27,7 +27,7 @@ reason `plan-limit`, but no code writes it
 Each start of the build planner gets the path of the newest `questions.json`, in
 `plan-the-build` and in a change to the build plan by `implement-changes`
 (`skills/workflow-plan-the-build/SKILL.md:71-73`,
-`skills/workflow-implement-changes/SKILL.md:323-325`). The planner follows each answer
+`skills/workflow-implement-changes/SKILL.md:329-331`). The planner follows each answer
 (`agents/build-planner.md:65-69`). The plan reviewer counts the answers among the person's
 words, and a plan that does not follow one is a blocking finding
 (`skills/checking-build-plans/SKILL.md:23-30`).
