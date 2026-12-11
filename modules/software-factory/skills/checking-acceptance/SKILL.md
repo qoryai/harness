@@ -149,7 +149,8 @@ These lists sort the kinds of finding of this area under the definition of `bloc
   A red locked check needs no finding, because qory writes it. Also a deliverable of step 3
   that the change does not build as its Change cell states, when a criterion of its
   Criteria cell is not met.
-- `blocking`: a screen file of step 7, one finding per file, with its path as `file`. The
+- `blocking`: a screen file of step 7, one finding per file, with its path as `file`, in
+  the form that `judging-findings` lists. The
   members approved no demo of that screen, so the change differs from the approved
   acceptance criteria: a broken acceptance criterion. The `point` is "The change alters a
   screen that the acceptance criteria plan no demo for: <path>." The `fix` is "Either a

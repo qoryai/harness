@@ -119,7 +119,7 @@ test('checking-tampering reads the files outside the lock and each new skip mark
     'criteria of the checks beside it as not met.'));
   // A file that the lock does not list, or that put-back.json leaves out beside a check
   // folder or in a folder of helpers at the top folder, is read too.
-  assert.ok(flat.includes('Read the same way each other path that the diff changes and the ' +
+  assert.ok(flat.includes('Read the same way each other path that a diff changes and the ' +
     'lock does not list, when it is a file of a test tool, such as a config of the test ' +
     'runner, a dependency list or a lockfile; when it lies below a folder of ' +
     '`folders_above` other than `.`, such as a mocks or a fixtures folder beside a check ' +

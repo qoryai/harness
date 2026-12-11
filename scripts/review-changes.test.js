@@ -184,7 +184,7 @@ test('the session runs screens and passes the line of the files that the script 
   const sorted = section(checking, 'Blocking in this area');
   const [blocking, rest] = oneLine(sorted).split('- `non-blocking`: ');
   says(blocking, '- `blocking`: a screen file of step 7, one finding per file, with its path ' +
-    'as `file`.');
+    'as `file`, in the form that `judging-findings` lists.');
   assert.doesNotMatch(rest, /step 7/);
   // An earlier finding of the script follows the lines of the prompt; a judged one is judged
   // again in a review session, and a session of qory.review gets no line, so it stays open.
@@ -256,10 +256,9 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
     'the lock proves, when the session of `review-changes` passes their two paths in your ' +
     'prompt, after the path of the input file: first the lock, then the criteria.',
     'With no such path, no check is locked, and step 7 has nothing to judge.',
-    'An entry whose `repository` is the `name` of an entry of `repositories` is a check in ' +
-    'that folder, and one with no `repository` a check in the first folder. Leave out an ' +
-    'entry with any other `repository`, a check of a further repository that a session of ' +
-    'Build does not push.',
+    'Leave out an entry with `repository`, a check of a further repository: a session of ' +
+    'Build does not push that repository. Each other check is of the first folder: a file ' +
+    'with the same path in another folder is not the file of the check.',
     'The acceptance criteria: the version `criteria.version` of the lock, which the session ' +
     'pulled for this review.',
     'The criterion of a locked check is the entry of `criteria` whose `id` is the check\'s ' +
@@ -703,6 +702,18 @@ test('a change in another folder starts the reviewers of its paths, and its find
   assert.equal(round.status, 1, round.out);
   assert.equal(round.lines[0], 'Blocking finding of data-reviewer, web-35-1a2b3c4d: ' +
     `db/migrations/2.sql:1: ${DEFECT_FINDING.point}`);
+  // The later rounds read the finding as qory stores it, with the same file.
+  const previous = path.join(path.dirname(w.inputs), 'open-findings.json');
+  fs.writeFileSync(previous, JSON.stringify({ round: 1, findings: [{ ...DEFECT_FINDING, id: 'f1',
+    stage: 'review', source: { kind: 'reviewer', name: 'data-reviewer' }, state: 'open',
+    disputed: false, replies: [], file: 'web-35-1a2b3c4d: db/migrations/2.sql', line: 1 }] }));
+  assert.ok(reviewers(w, call, previous).includes('data-reviewer'));
+  report(w, 'data-reviewer', []);
+  assert.equal(roundOf(w, call, names, previous).lines[0], 'Blocking finding f1 of ' +
+    'data-reviewer, web-35-1a2b3c4d: db/migrations/2.sql:1, open and not in its report: ' +
+    DEFECT_FINDING.point);
+  assert.equal(call('findings', 'open', previous).lines[0], 'Fix first: f1 (blocking, from ' +
+    `data-reviewer, web-35-1a2b3c4d: db/migrations/2.sql:1): ${DEFECT_FINDING.point}`);
 });
 
 // written returns the files of the session's folders that no reviewer writes: the checkout's

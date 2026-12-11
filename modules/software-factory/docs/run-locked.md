@@ -31,7 +31,7 @@ exits 1 on a committed path outside the Files of the build plan
 After the lock, `tamper-reviewer` reads the diff for a locked file that the change edits and
 for a test that the change newly skips. It also reads `second/put-back.json` of the step
 results, each file that the list contains, and the log of each locked check
-(`skills/checking-tampering/SKILL.md:32-96`). It reads nothing else, so a file that a check
+(`skills/checking-tampering/SKILL.md:32-95`). It reads nothing else, so a file that a check
 changes and restores within one run does not show in what it reads.
 
 In Verify, qory hashes the `read_only` places of each step before and after the step, and
@@ -69,7 +69,7 @@ and no check is no part of the put-back.
   lists.
 - `tamper-reviewer` reads the change of each file of a test tool, of each file in a folder
   beside a check folder, and of each file whose only use is the tests, in any folder,
-  whether an import links it or not (`skills/checking-tampering/SKILL.md:119-125`).
+  whether an import links it or not (`skills/checking-tampering/SKILL.md:118-124`).
   `put-back.json` lists only the files of a check folder and the files directly in a folder
   above (`qory internal/stepclone/putbacklist.go:17-18`), so the review finds the others in
   the diff.

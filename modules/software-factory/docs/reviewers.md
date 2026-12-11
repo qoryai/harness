@@ -24,7 +24,8 @@ Set paths to globs, such as ["**/*.py"], or remove it.
 
 A run with several change requests has one folder for each. `qory.review_session` has the
 commit, the copy and the diff of the first folder, and its list `repositories` has those of
-each other folder (qory `docs/run.md`, "A review session in a run that writes").
+each other folder (qory `docs/run.md`, "A review session in a run that writes"). This
+section cites qory at commit `6a684fcf`.
 
 - Each reviewer reads every folder, and its finding in another folder has the `file`
   `<name>: <path>` (`skills/judging-findings/SKILL.md`). `findings round` and `findings
