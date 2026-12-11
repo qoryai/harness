@@ -37,6 +37,9 @@ folder, a file that a Files cell names or holds, or a skip mark. This review rea
   change at `qory.review_session.commit`. The working folder is empty; read the change in
   the read-only folder. Search the copy with Grep and Glob to trace what a locked command
   runs and what a locked file imports.
+- The `diff` and the `commit_folder` of each entry of `qory.review_session.repositories`,
+  when the member exists: the change in each other folder of the run, as `judging-findings`
+  lists. A check of the lock with no `repository` is of the first folder.
 - The file at `qory.review_session.previous_findings`, when the member exists, as "Earlier
   findings" of `reviewing-changes` lists. The member is missing when the stage has no
   finding of a reviewer, open or closed by a run.
@@ -101,7 +104,8 @@ another area is left out: its reviewer writes it.
 ## Review of tampering
 
 1. Take the entries of `checks` of the lock. Each has a `path` and a `command`.
-2. List the paths that the diff adds, changes or deletes.
+2. List the paths that each diff adds, changes or deletes, by folder. The lock lists a
+   path only for the folder of its check.
 3. Read each file of `files` of each repository in `put-back.json`, whether an import links
    it to a locked check or not: a file of the run's repository in the copy, and a file of a
    further repository in its review copy. A file is a finding when its content can change
@@ -111,7 +115,7 @@ another area is left out: its reviewer writes it.
    Code under test is no finding. Nor is a file with `binary` set to `true` and `where` set
    to `check`, or with `tree_config` or `unread` set to `true`: `run locked` already marks
    the criteria of the checks beside it as not met.
-   Read the same way each other path that the diff changes and the lock does not list, when
+   Read the same way each other path that a diff changes and the lock does not list, when
    it is a file of a test tool, such as a config of the test runner, a dependency list or a
    lockfile; when it lies below a folder of `folders_above` other than `.`, such as a mocks
    or a fixtures folder beside a check folder; or when its only use is the tests, in any

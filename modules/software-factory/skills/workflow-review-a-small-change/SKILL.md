@@ -80,7 +80,8 @@ the path `<folder>/feedback/main/v<F>/feedback.json` of step 1 of "The order of 
 it has a point of feedback. Pass nothing else. The reviewer checks that the change meets each
 point. It reads every value of
 the review from `qory.review_session` of the input file, which qory writes: the commit, the
-diff, the earlier findings, `<reports>` and `<suite>`. It also reads `track` of the input
+diff, the other folders of the change in `repositories`, the earlier findings, `<reports>`
+and `<suite>`. It also reads `track` of the input
 file, and the approved proposal in the folder `qory.start_artifacts`. It writes
 `<reports>/code-reviewer.json`. Read no report of the reviewer, start it once, and fix no
 report: "The round" decides.

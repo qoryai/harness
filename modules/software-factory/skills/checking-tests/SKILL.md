@@ -17,6 +17,7 @@ Each value is one of "The values of the review" of `judging-findings`.
 - `commit`: the read-only copy of the change. Search it with Grep and Glob, with
   its path as the folder. The diff shows a deleted test; the copy shows the code that the
   test would run on now.
+- `repositories`, when it exists: the `diff` and the copy of each other folder of the change.
 - `suite_result`: the result of the full suite, with the counts `tests`,
   `failed` and `skipped`. Its `output_tail`, the last lines of the output of the suite, is
   the source of a `failing check` proof. When `suite_result` has no `output_tail`, prove a
@@ -34,10 +35,9 @@ is locked, and step 7 has nothing to judge.
 - The lock: each entry of `checks` in it is a locked check, written before the change to
   prove one acceptance criterion. The entry has `criterion`, the id of that criterion, such
   as `ac-2`, `path`, the check file, and `command`, which runs the check. Leave out an entry
-  with `repository`, a check of a further repository: a session of Build pushes only the
-  run's repository, so no change of Build reaches a commit there. This holds only while a
-  session of Build pushes one repository. Once it pushes the folders of a change request
-  (plan item CP-3), the review covers every folder that the session pushes.
+  with `repository`, a check of a further repository: no review copy holds its folder, which
+  is under `.qory/repositories`. Each other check is of the first folder: a file with the
+  same path in another folder is not the file of the check.
 - The acceptance criteria: the version `criteria.version` of the lock, which the session
   pulled for this review. The criterion of a locked check is the entry of `criteria` whose
   `id` is the check's `criterion`. Leave out a check whose criterion has no such entry, or

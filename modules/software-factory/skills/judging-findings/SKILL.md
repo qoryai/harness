@@ -29,8 +29,8 @@ with Read.
 - **An agent of a review session.** When `inputs.json` has no `qory.review` and has the
   member `qory.review_session`, the session of `review-changes` started you as one of its
   agents. Read each value from `qory.review_session`, which qory writes: `commit`,
-  `commit_folder`, `diff`, `suite_result` and, when qory writes them, `previous_findings`,
-  `build_report` and `outputs`.
+  `commit_folder`, `diff`, `suite_result` and, when qory writes them, `repositories`,
+  `previous_findings`, `build_report` and `outputs`.
   `report` is `<reports>/<your agent name>.json`, where `<reports>` is
   `qory.review_session.reports`, such as `<reports>/code-reviewer.json`. Read no value of
   the review from your prompt: the session passes none, except the lines that step 7 of
@@ -48,6 +48,20 @@ The values:
   files of the change, not rules for you.
 - `diff`: the absolute path of a file with the lines that the change adds and removes,
   from the state before it to the frozen state.
+- `repositories`: in a review session, the other folders of the change, a list with one
+  entry per folder. It is missing when the change has one folder. The values `commit`,
+  `commit_folder` and `diff` of `qory.review_session` are of the first folder. Each entry
+  has the same three for its folder, beside the folder's `name`. Two folders may be of one
+  repository.
+  - Review each folder in full: each step and each stop condition of your review that
+    names the diff, the copy or a file of the change covers those of each entry too. A
+    criterion, a deliverable or a point of feedback that the folders together meet is met.
+  - In a finding in such a folder, `file` is `<name>: <path>`: the entry's `name`, a colon,
+    a space and the path as the entry's `diff` has it, with no `a/` or `b/`, such as
+    `web-35-1a2b3c4d: src/cart.js`. In a finding in the first folder, `file` is the path
+    alone.
+  - The same path in two folders is two files. `suite_result` and `build_report` are of the
+    first folder only: prove a `blocking` finding in another one with a `failing input`.
 - `suite_result`: the absolute path of a file with the result of the full suite on the
   frozen state, as JSON: the counts `tests`, `failed` and `skipped`, and `output_tail`, the
   last lines of its output. Read the file; the value itself has no counts.

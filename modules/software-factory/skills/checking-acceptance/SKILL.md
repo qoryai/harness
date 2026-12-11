@@ -16,6 +16,7 @@ Each value is one of "The values of the review" of `judging-findings`.
 - `diff`: the lines that the change adds and removes. Read all of it.
 - `commit`: the read-only copy of the change. Search it with Grep and Glob, with
   its path as the folder, to trace a criterion through the code.
+- `repositories`, when it exists: the `diff` and the copy of each other folder of the change.
 - `suite_result`: the result of the full suite. Its `output_tail`, the last
   lines of the output of the suite, is the source of a `failing check` proof. When
   `suite_result` has no `output_tail`, prove with a `failing input` that a criterion is not
@@ -84,9 +85,9 @@ which the run writes from its records and checks against them. A tool also check
 work branch changes the Files of each deliverable, only when it freezes the step of that
 deliverable: a later `fix:` step that undoes the change is a finding of step 3. The tool
 does not check a deliverable with a Files path under `.qory` or in a further repository,
-or with no Files path in the copy at `commit`. It checks none in a run whose input file has
-no `qory.branch_base`, or whose checkout lacks the tree of `qory.branch_base`. In those
-cases, a deliverable whose Files the diff does not change is a finding of step 3.
+or with no Files path in the copy of the first folder. It checks none in a run whose input
+file has no `qory.branch_base`, or whose checkout lacks the tree of `qory.branch_base`. In
+those cases, a deliverable whose Files the diff does not change is a finding of step 3.
 
 ## Review of the acceptance
 
@@ -148,7 +149,8 @@ These lists sort the kinds of finding of this area under the definition of `bloc
   A red locked check needs no finding, because qory writes it. Also a deliverable of step 3
   that the change does not build as its Change cell states, when a criterion of its
   Criteria cell is not met.
-- `blocking`: a screen file of step 7, one finding per file, with its path as `file`. The
+- `blocking`: a screen file of step 7, one finding per file, with its path as `file`, in
+  the form that `judging-findings` lists. The
   members approved no demo of that screen, so the change differs from the approved
   acceptance criteria: a broken acceptance criterion. The `point` is "The change alters a
   screen that the acceptance criteria plan no demo for: <path>." The `fix` is "Either a

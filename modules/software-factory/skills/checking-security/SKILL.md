@@ -17,6 +17,7 @@ Each value is one of "The values of the review" of `judging-findings`.
 - `commit`: the read-only copy of the change. Search it with Grep and Glob, with
   its path as the folder, and read each file of the diff in it. A hole is often in a caller
   or a configuration that the diff does not show.
+- `repositories`, when it exists: the `diff` and the copy of each other folder of the change.
 - `suite_result`: the result of the full suite. Its `output_tail`, the last
   lines of the output of the suite, is the source of a `failing check` proof. A red locked
   check is a finding that qory writes.

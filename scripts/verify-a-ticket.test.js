@@ -119,7 +119,7 @@ test('checking-tampering reads the files outside the lock and each new skip mark
     'criteria of the checks beside it as not met.'));
   // A file that the lock does not list, or that put-back.json leaves out beside a check
   // folder or in a folder of helpers at the top folder, is read too.
-  assert.ok(flat.includes('Read the same way each other path that the diff changes and the ' +
+  assert.ok(flat.includes('Read the same way each other path that a diff changes and the ' +
     'lock does not list, when it is a file of a test tool, such as a config of the test ' +
     'runner, a dependency list or a lockfile; when it lies below a folder of ' +
     '`folders_above` other than `.`, such as a mocks or a fixtures folder beside a check ' +
@@ -317,6 +317,9 @@ test('judging-criteria reads the pushed verification of the review session', () 
     'and `newest_version` of the entry for the lock'));
   assert.ok(!skill.includes('newest `acceptance-criteria`'));
   const review = flat('skills', 'workflow-review-verification', 'SKILL.md');
+  assert.ok(review.includes('the change under it, on a read-only copy of the commit of each ' +
+    'folder of the change.'));
+  assert.ok(review.includes('the other folders of the change in `repositories`'));
   assert.ok(review.includes('it reviews the newest verification of the stage, which the ' +
     'session of `verify-a-ticket` pushed, and the change under it'));
   assert.ok(review.includes('raises the findings of the newest verification of the stage and ' +
@@ -408,6 +411,10 @@ test('each agent of Verify is an agent of the session: it writes <reports>/<agen
       name);
     assert.ok(flat.includes('The working folder is empty; read the change in the read-only ' +
       'folder at `commit_folder`.'), `${name} reads commit_folder`);
+    assert.ok(flat.includes('`repositories`, when it exists, lists the other folders of the ' +
+      'change, as `judging-findings` lists.'), `${name} reads the other folders`);
+    assert.ok(stops.includes('The copy of the change or the file of the diff cannot be read, ' +
+      'also of an entry of `repositories`,'), `${name} stops for another folder`);
   }
   for (const skill of ['checking-tampering', 'judging-criteria']) {
     const text = read('skills', skill, 'SKILL.md');
@@ -417,6 +424,8 @@ test('each agent of Verify is an agent of the session: it writes <reports>/<agen
     for (const member of ['diff', 'commit_folder', 'previous_findings']) {
       assert.ok(text.includes(`qory.review_session.${member}\``), `${skill} reads ${member}`);
     }
+    assert.ok(text.includes('qory.review_session.repositories`') &&
+      text.includes('`diff` and the `commit_folder` of each'), `${skill} reads the folders`);
     assert.ok(text.replace(/\s+/g, ' ').includes('The working folder is empty; read the ' +
       'change in the read-only folder'), skill);
     assert.ok(!text.includes("the run's checkout"), skill);

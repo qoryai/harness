@@ -68,7 +68,8 @@ it exists, is the path of the file with the suite result,
 `{tests, failed, skipped, output_tail}`, and `build_report`, when it exists, is the path of
 the file with the report of the build. `commit_folder` is the path of the read-only copy of
 the change at `commit`. The working folder is empty; read the change in the read-only
-folder at `commit_folder`. `verification`, when it exists, is the path of a read-only copy
+folder at `commit_folder`. `repositories`, when it exists, lists the other folders of the
+change, as `judging-findings` lists. `verification`, when it exists, is the path of a read-only copy
 of the newest verification of the stage. The report goes to
 `<reports>/verification-reviewer.json`, not to the path that `reviewing-changes` gives. You
 get no summary from another session. You fetch no web page. A refused tool call stays
@@ -82,8 +83,8 @@ because your session ended with no report.
 - A skill you need cannot be loaded.
 - The input file, or `qory.review_session` in it, is missing or cannot be read.
 - `commit`, `diff` or `reports` is missing from `qory.review_session`.
-- The copy of the change or the file of the diff cannot be read, or `previous_findings` is
-  set and its file cannot be read.
+- The copy of the change or the file of the diff cannot be read, also of an entry of
+  `repositories`, or `previous_findings` is set and its file cannot be read.
 - The write of the report is denied.
 - The file of `verification` of `qory.review_session` cannot be read,
   `qory.start_artifacts` is missing from the input file, or the newest version of the
