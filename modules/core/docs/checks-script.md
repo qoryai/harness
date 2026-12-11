@@ -81,6 +81,15 @@ In a copy of `core`, the tool guard then finds no home and reads the lock as out
 (`modules/core/hooks/tool-guard.cjs:760-765`): from the working folder, which the session
 can change, in place of the run's lock.
 
+## Files outside the folder of a skill
+
+A script can start from a copy of its skill: qory copies each skill in a walled run, and
+always into `<home>/codex`. The other files of the module are not above such a copy. Read them in
+`<home>/modules/<name>`, which `moduleFolders` of `lib/module-folders.cjs` finds. When the
+file is missing, throw a `Missing` with `fault` set to `harness`: the verb exits 3 with the
+fix, `end` does too in place of a finding that no session can fix, and `end --offline`
+exits 4.
+
 ## What no check covers
 
 - No check compares the names under `screens` of the surface rules with the surfaces that

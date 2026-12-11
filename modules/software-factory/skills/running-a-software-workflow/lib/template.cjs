@@ -5,20 +5,40 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PROCESS = path.join(__dirname, '..', '..', '..', 'process.yaml');
+// The folder of the module of this skill. Where qory copied the skill into the plugin folder of
+// a runtime, as in each walled run, it is that plugin folder, and the other files of the module
+// are in <home>/modules.
+const MODULE = path.join(__dirname, '..', '..', '..');
+// The name of that module, as lib/run-lists.cjs has it.
+const NAME = 'software-factory';
+const PROCESS = path.join(MODULE, 'process.yaml');
 // The folder of the JSON Schema files of the types of this module.
 const SCHEMAS = path.join(__dirname, '..', 'schemas');
 
 let limits = null;
 
+// processText returns the text of process.yaml of the composed module NAME, which moduleFolders
+// of lib, the library of core, finds from MODULE, or else of MODULE. It throws the Missing of
+// a file that cannot be read, which no session can fix.
+function processText(lib) {
+  const module = lib.moduleFolders(MODULE).find(({ name }) => name === NAME);
+  const file = module ? path.join(module.folder, 'process.yaml') : PROCESS;
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    throw Object.assign(new lib.Missing('Compose the harness with qory again: process.yaml ' +
+      'cannot be read.', [`${file} cannot be read.`]), { fault: 'harness' });
+  }
+}
+
 // sizeLimit returns the size_limit of type under artifact_types in process.yaml, in bytes:
 // the most that Qory Apiary takes for a file of the type, so that a draft check refuses what
-// a push refuses. It reads the file once. A type with no size_limit there is a fault of the
-// harness, and sizeLimit throws.
-function sizeLimit(type) {
+// a push refuses. It reads the file once, as processText reads it for lib. A type with no
+// size_limit there is a fault of the harness, and sizeLimit throws.
+function sizeLimit(type, lib) {
   if (!limits) {
     limits = new Map();
-    const text = fs.readFileSync(PROCESS, 'utf8').replace(/\r\n?/g, '\n');
+    const text = processText(lib).replace(/\r\n?/g, '\n');
     const start = text.indexOf('\nartifact_types:\n');
     let name = null;
     for (const line of start < 0 ? [] : text.slice(start + 1).split('\n').slice(1)) {

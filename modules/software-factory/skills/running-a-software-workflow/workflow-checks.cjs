@@ -392,6 +392,10 @@ if (require.main === module) {
       process.stderr.write('Give push <type> <file>... or scope --plan: workflow-checks.cjs ' +
         'runs only push and scope.\n');
       process.exitCode = 2;
+    } else if (!fs.existsSync(script)) {
+      process.stderr.write("Add running-a-workflow to the stack's core skills.\nThe check " +
+        `runs ${script}, which does not exist.\n`);
+      process.exitCode = 3;
     } else {
       process.exitCode = require(script).main(argv);
     }

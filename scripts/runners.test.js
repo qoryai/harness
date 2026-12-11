@@ -2340,7 +2340,9 @@ test('workflow checks: a wrapped type reads process.yaml for maxBytes only when 
   const loaded = require(path.join(skill, 'workflow-checks.cjs'))(CORE);
   const def = loaded.types.find((one) => one.type === 'pull-request');
   assert.equal(typeof Object.getOwnPropertyDescriptor(def, 'maxBytes').get, 'function');
-  assert.throws(() => def.maxBytes, { code: 'ENOENT', path: path.join(plugin, 'process.yaml') });
+  assert.throws(() => def.maxBytes, { fault: 'harness',
+    message: 'Compose the harness with qory again: process.yaml cannot be read.',
+    more: [`${path.join(plugin, 'process.yaml')} cannot be read.`] });
   // In this tree, the getter reads the limit of process.yaml.
   const here = workflow.types.find((one) => one.type === 'pull-request');
   assert.equal(typeof here.maxBytes, 'number');
@@ -8525,6 +8527,18 @@ function bcall(dir, argv, options = {}) {
 }
 const outboxOf = (dir) => JSON.parse(fs.readFileSync(outboxPath(dir), 'utf8'));
 const reportOf = (dir) => fs.readFileSync(path.join(dir, '.qory/artifacts/build-report.md'), 'utf8');
+
+test('report-build: runs from a copy of the skill in the plugin folder of a home', () => {
+  const { dir } = buildRepo();
+  const home = path.join(tmp, `copies-${++homes}`);
+  const core = composed.compose(home);
+  const skills = path.join(home, 'claude', 'plugin', 'skills');
+  fs.cpSync(path.join(core, 'skills'), skills, { recursive: true });
+  fs.cpSync(SKILL, path.join(skills, path.basename(SKILL)), { recursive: true });
+  const got = bcall(dir, ['report-build'], { plugin: path.dirname(skills) });
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.ok(fs.existsSync(outboxPath(dir)));
+});
 
 test('report-build: ## Replies has the reply of each done row of a fix, in the order of the ' +
   'ledger', () => {

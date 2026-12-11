@@ -31,7 +31,7 @@ module.exports = (lib) => {
     main: FILE,
     words: 'pull request',
     reviewer: null,
-    get maxBytes() { return sizeLimit('pull-request'); },
+    get maxBytes() { return sizeLimit('pull-request', lib); },
     check: pullRequest,
   };
 };

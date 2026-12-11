@@ -10,6 +10,7 @@ const {
 } = require('./base.cjs');
 const { fence, lines, sections } = require('./markdown.cjs');
 const { READ_HEADING, notesLines } = require('./notes.cjs');
+const { agentFolders } = require('./plugin.cjs');
 const { pointRules, pointText } = require('../types/points.cjs');
 
 // The label of a field of a finding, such as "   Fix: <what must hold>" or "1. Quote: "a"".
@@ -76,10 +77,10 @@ function readPart(file, title, what) {
 // what, check(text) }, which a module adds: check returns why the report breaks the record,
 // or null, and fields, which may be left out, lists the lines of the record that check covers,
 // so that no other check of the report looks for them. The agent and the skill are read from
-// the first of folders that has them, else from plugin.
+// the first of agentFolders of plugin and folders that has them, else from plugin.
 function expected(plugin, agent, folders = [plugin], records = []) {
   const markers = records.map((one) => one.heading);
-  const find = (part) => folders.map((folder) => path.join(folder, part))
+  const find = (part) => agentFolders(plugin, folders).map((folder) => path.join(folder, part))
     .find((file) => fs.existsSync(file)) || path.join(plugin, part);
   const file = find(path.join('agents', `${agent}.md`));
   const part = readPart(file, 'Expected output', 'an agent');

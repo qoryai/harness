@@ -7,7 +7,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { CONTROL_ALL, isObject, jsonKind, quote, short } = require('./base.cjs');
+const { CONTROL_ALL, Missing, isObject, jsonKind, quote, short } = require('./base.cjs');
 const { codeSpans, headingLevel, lines } = require('./markdown.cjs');
 const { pointerKey } = require('./raw-json.cjs');
 
@@ -75,8 +75,8 @@ function pattern(words) {
 function phraseList(extensions = []) {
   // The check never runs with no list. It stops when the stack composes no simple-communication.
   if (!fs.existsSync(CORE)) {
-    throw new Error("Add simple-communication to the stack's core skills.\n" +
-      `The check of reply phrases reads ${CORE}, which does not exist.`);
+    throw Object.assign(new Missing("Add simple-communication to the stack's core skills.\n" +
+      `The check of reply phrases reads ${CORE}, which does not exist.`), { fault: 'harness' });
   }
   const seen = new Set();
   const out = [];
