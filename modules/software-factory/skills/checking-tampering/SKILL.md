@@ -37,6 +37,10 @@ folder, a file that a Files cell names or holds, or a skip mark. This review rea
   change at `qory.review_session.commit`. The working folder is empty; read the change in
   the read-only folder. Search the copy with Grep and Glob to trace what a locked command
   runs and what a locked file imports.
+- The `diff` and the `commit_folder` of each entry of `qory.review_session.repositories`,
+  when the member exists: the change in each other folder of the run, as `judging-findings`
+  lists. A check of the lock, and an entry of `put-back.json`, whose `repository` is the
+  `name` of such an entry is of that folder.
 - The file at `qory.review_session.previous_findings`, when the member exists, as "Earlier
   findings" of `reviewing-changes` lists. The member is missing when the stage has no
   finding of a reviewer, open or closed by a run.
@@ -101,7 +105,8 @@ another area is left out: its reviewer writes it.
 ## Review of tampering
 
 1. Take the entries of `checks` of the lock. Each has a `path` and a `command`.
-2. List the paths that the diff adds, changes or deletes.
+2. List the paths that each diff adds, changes or deletes, by folder. The lock lists a
+   path only for the folder of its check.
 3. Read each file of `files` of each repository in `put-back.json`, whether an import links
    it to a locked check or not: a file of the run's repository in the copy, and a file of a
    further repository in its review copy. A file is a finding when its content can change

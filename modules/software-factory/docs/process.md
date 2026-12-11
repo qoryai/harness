@@ -353,7 +353,7 @@ is `{track: fast-track}`.
   `when`: at most 2 rounds of `make-a-small-change` and `review-a-small-change`
   (`process.yaml:103-115`). The condition of a loop is a key of its entry, beside `loop`. A
   clean review leaves the loop. A second review with a blocking finding open ends
-  `changes-requested` (`skills/workflow-review-a-small-change/SKILL.md:96-98`), and the
+  `changes-requested` (`skills/workflow-review-a-small-change/SKILL.md:97-99`), and the
   stage ends with `round_limit`, for a member.
 - The loops of `plan-the-build` and `write-acceptance-checks` have `unless`
   (`process.yaml:92-102`). A fast-track Build runs neither, also when the work item has

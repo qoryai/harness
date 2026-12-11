@@ -31,7 +31,7 @@ exits 1 on a committed path outside the Files of the build plan
 After the lock, `tamper-reviewer` reads the diff for a locked file that the change edits and
 for a test that the change newly skips. It also reads `second/put-back.json` of the step
 results, each file that the list contains, and the log of each locked check
-(`skills/checking-tampering/SKILL.md:32-92`). It reads nothing else, so a file that a check
+(`skills/checking-tampering/SKILL.md:32-96`). It reads nothing else, so a file that a check
 changes and restores within one run does not show in what it reads.
 
 In Verify, qory hashes the `read_only` places of each step before and after the step, and
@@ -47,15 +47,13 @@ it and restore it, and no hash or review shows the change.
 In Build, `review-changes` passes `test-reviewer` the paths of the newest acceptance lock
 that counts and of the criteria version that the lock proves, `criteria.version`. It pulls
 that version when the artifact folder lacks it, and ends the run as a failure when it cannot
-read either file (`skills/workflow-review-changes/SKILL.md:166-181`, `:245-248`). The review
+read either file (`skills/workflow-review-changes/SKILL.md:166-181`, `:249-252`). The review
 takes each helper, fixture, setup file and config of the test runner that the change adds,
 changes or deletes and that a locked check runs or reads. It judges whether the check still
-proves its criterion (`skills/checking-tests/SKILL.md:28-47`, `:88-99`). A dependency list
-or a lockfile is no test file there. The review judges no check of a further repository: a
-session of Build pushes only the run's repository, so no change of Build reaches a commit
-there. This holds only while a session of Build pushes one repository. Once it pushes the
-folders of a change request (plan item CP-3), the review covers every folder that the
-session pushes.
+proves its criterion (`skills/checking-tests/SKILL.md:29-47`, `:88-99`). A dependency list
+or a lockfile is no test file there. The review covers every folder that a session of Build
+pushes: the first one, and that of each other change request of the run. It judges no check
+of a further repository, which a session of Build does not push.
 
 ## Files that the lock leaves free
 
@@ -71,7 +69,7 @@ and no check is no part of the put-back.
   lists.
 - `tamper-reviewer` reads the change of each file of a test tool, of each file in a folder
   beside a check folder, and of each file whose only use is the tests, in any folder,
-  whether an import links it or not (`skills/checking-tampering/SKILL.md:114-120`).
+  whether an import links it or not (`skills/checking-tampering/SKILL.md:119-125`).
   `put-back.json` lists only the files of a check folder and the files directly in a folder
   above (`qory internal/stepclone/putbacklist.go:17-18`), so the review finds the others in
   the diff.

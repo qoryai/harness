@@ -154,8 +154,8 @@ because you wrote no report.
 - The input file is missing or cannot be read, or has neither `qory.review` nor
   `qory.review_session`.
 - `commit`, `diff` or `report` is missing from the values of the review, or the copy at
-  `commit` or the file at `diff` cannot be read. In a review session, also `reports` is
-  missing from `qory.review_session`.
+  `commit` or the file at `diff` cannot be read, also of an entry of `repositories`. In a
+  review session, also `reports` is missing from `qory.review_session`.
 - `previous_findings` is given, and the file at its path cannot be read.
 - The write of the report is denied.
 

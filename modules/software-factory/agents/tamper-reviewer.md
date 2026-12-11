@@ -66,7 +66,9 @@ the stage, as `judging-findings` lists, `reports` is the report folder, `suite_r
 it exists, is the path of the file with the suite result, `{tests, failed, skipped,
 output_tail}`, and `build_report`, when it exists, is the path of the file with the report
 of the build. `commit_folder` is the path of the read-only copy of the change at `commit`.
-The working folder is empty; read the change in the read-only folder at `commit_folder`. A
+The working folder is empty; read the change in the read-only folder at `commit_folder`.
+`repositories`, when it exists, lists the other folders of the change, as
+`judging-findings` lists. A
 file of a further repository is in its review copy, at the `review_copy` that
 `put-back.json` of the step results lists for that repository, except a file with `unread`
 set to `true`, a link or a submodule, which the copy leaves out. The log of each locked
@@ -84,8 +86,8 @@ because your session ended with no report.
 - A skill you need cannot be loaded.
 - The input file, or `qory.review_session` in it, is missing or cannot be read.
 - `commit`, `diff` or `reports` is missing from `qory.review_session`.
-- The copy of the change or the file of the diff cannot be read, or `previous_findings` is
-  set and its file cannot be read.
+- The copy of the change or the file of the diff cannot be read, also of an entry of
+  `repositories`, or `previous_findings` is set and its file cannot be read.
 - The write of the report is denied.
 - `qory.start_artifacts` is missing from the input file, or the version of the acceptance
   lock that `source.json` of `qory.step_results` names cannot be read in its folder, as

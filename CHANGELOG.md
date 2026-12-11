@@ -8,6 +8,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The review of a run with several change requests covers the folder of each one, from
+  `qory.review_session.repositories`. Before, it covered only the first folder.
+  - Each reviewer of `review-changes`, `review-a-small-change` and `review-verification`
+    reads the diff and the copy of every folder, as `judging-findings` lists. A finding in
+    another folder has the `file` `<name>: <path>`.
+  - `review-changes` gives `panel`, `notes` and `screens` the paths of every folder.
+  - `test-reviewer` judges a locked check whose `repository` is the name of such a folder.
 - Build goes back to its plan when a later workflow finds that the plan must change. The
   check writer, a developer or the debugger that cannot meet a criterion as approved, or
   cannot follow a member's answer, and a changed screen file that no demo criterion covers,

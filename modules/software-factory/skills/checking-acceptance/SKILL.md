@@ -16,6 +16,7 @@ Each value is one of "The values of the review" of `judging-findings`.
 - `diff`: the lines that the change adds and removes. Read all of it.
 - `commit`: the read-only copy of the change. Search it with Grep and Glob, with
   its path as the folder, to trace a criterion through the code.
+- `repositories`, when it exists: the `diff` and the copy of each other folder of the change.
 - `suite_result`: the result of the full suite. Its `output_tail`, the last
   lines of the output of the suite, is the source of a `failing check` proof. When
   `suite_result` has no `output_tail`, prove with a `failing input` that a criterion is not

@@ -64,7 +64,7 @@ const REVIEWERS = ['code-reviewer', 'test-reviewer', 'acceptance-reviewer'];
 // words of judging-findings. Change the names here, and the test shows each text to change.
 const SESSION_VALUES = 'Read each value from `qory.review_session`, which qory writes: ' +
   '`commit`, `commit_folder`, `diff`, `suite_result` and, when qory writes them, ' +
-  '`previous_findings`, ' +
+  '`repositories`, `previous_findings`, ' +
   '`build_report` and `outputs`.';
 // The members of the group role reviewers with paths; REVIEWERS have none, so they start for
 // every change.
@@ -256,8 +256,10 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
     'the lock proves, when the session of `review-changes` passes their two paths in your ' +
     'prompt, after the path of the input file: first the lock, then the criteria.',
     'With no such path, no check is locked, and step 7 has nothing to judge.',
-    'Leave out an entry with `repository`, a check of a further repository: a session of ' +
-    'Build pushes only the run\'s repository, so no change of Build reaches a commit there.',
+    'An entry whose `repository` is the `name` of an entry of `repositories` is a check in ' +
+    'that folder, and one with no `repository` a check in the first folder. Leave out an ' +
+    'entry with any other `repository`, a check of a further repository that a session of ' +
+    'Build does not push.',
     'The acceptance criteria: the version `criteria.version` of the lock, which the session ' +
     'pulled for this review.',
     'The criterion of a locked check is the entry of `criteria` whose `id` is the check\'s ' +
@@ -302,11 +304,9 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
   says(build, 'In Build, `review-changes` passes `test-reviewer` the paths of the newest ' +
     'acceptance lock that counts and of the criteria version that the lock proves, ' +
     '`criteria.version`.');
-  says(build, 'a session of Build pushes only the run\'s repository, so no change of Build ' +
-    'reaches a commit there. This holds only while a session of Build pushes one repository.');
-  says(reads, 'This holds only while a session of Build pushes one repository. Once it pushes ' +
-    'the folders of a change request (plan item CP-3), the review covers every folder that ' +
-    'the session pushes.');
+  says(build, 'The review covers every folder that a session of Build pushes: the first one, ' +
+    'and that of each other change request of the run. It judges no check of a further ' +
+    'repository, which a session of Build does not push.');
   // A dependency list goes to the code review, so the doc names Build's review, not one
   // reviewer.
   assert.doesNotMatch(doc, /only `test-reviewer` in Build/);
@@ -339,6 +339,45 @@ test('each reviewer reads qory.review, or qory.review_session in a review sessio
       'go on.');
     assert.doesNotMatch(text, /`qory\.review\.report`/, name);
   }
+});
+
+// The reviewer of each module that the group reviewers may have, with the skill of its area.
+const AREAS = [['code-reviewer', 'checking-code'], ['test-reviewer', 'checking-tests'],
+  ['acceptance-reviewer', 'checking-acceptance'], ['security-reviewer', 'checking-security'],
+  ['data-reviewer', 'checking-data-changes'], ['failure-reviewer', 'checking-failure-handling'],
+  ['nextjs-reviewer', 'checking-nextjs']];
+
+test('each reviewer reads every folder of the change, and a finding has the name of its folder',
+  () => {
+  const values = section(skill('judging-findings'), 'The values of the review');
+  inOrder(values, '- `repositories`: in a review session, the other folders of the change, a ' +
+    'list with one entry per folder. It is missing when the change has one folder.',
+    'Two folders may be of one repository.',
+    'each step and each stop condition of your review that names the diff, the copy or a file ' +
+    'of the change covers those of each entry too.',
+    'In a finding in such a folder, `file` is `<name>: <path>`: the entry\'s `name`, a ' +
+    'colon, a space and the path as the entry\'s `diff` has it, with no `a/` or `b/`',
+    'In a finding in the first folder, `file` is the path alone.',
+    '`suite_result` and `build_report` are of the first folder only: prove a `blocking` ' +
+    'finding in another one with a `failing input`.');
+  const nextjs = (...parts) => read(SOFTWARE, 'plugins/nextjs', ...parts);
+  for (const [name, area] of AREAS) {
+    const own = name === 'nextjs-reviewer';
+    says(own ? nextjs('agents', `${name}.md`) : agent(name), 'or the copy at `commit` or the ' +
+      'file at `diff` cannot be read, also of an entry of `repositories`.');
+    says(section(own ? nextjs('skills', area, 'SKILL.md') : skill(area),
+      'What the review reads'), '- `repositories`, when it exists: the `diff` and the copy of ' +
+      'each other folder of the change.');
+  }
+  // The session takes the paths of every diff, with no folder name, as qory does.
+  inOrder(section(WORKFLOW, 'The reviewers'), 'When `qory.review_session` has `repositories`, ' +
+    'the change has other folders: also read the file at the `diff` of each entry.',
+    'each path once, also one that two diffs have, and with no name of a folder, because ' +
+    'qory selects the reviewers by the paths alone. When a diff cannot be read, end as ' +
+    '"Failures" lists',
+    'the other folders of the change in `repositories`');
+  says(read(SOFTWARE, 'skills/workflow-review-a-small-change/SKILL.md'),
+    'the diff, the other folders of the change in `repositories`, the earlier findings');
 });
 
 // ---- A checkout, a store and a session -----------------------------------------------------
@@ -578,11 +617,15 @@ function diffPaths(text) {
 }
 
 // reviewers does "The reviewers" of the skill up to the starts: the paths of the change, then
-// panel with the names of the six members. It returns the names that panel starts, in order.
+// those of each folder in repositories of the input file, then panel with the names of the six
+// members. It returns the names that panel starts, in order.
 function reviewers(w, call, previous) {
   const files = path.join(w.artifacts, '.notes/changed-files.txt');
   fs.mkdirSync(path.dirname(files), { recursive: true });
-  fs.writeFileSync(files, `${diffPaths(read(w.diff)).join('\n')}\n`);
+  const session = JSON.parse(read(w.inputs)).qory.review_session;
+  const diffs = [session, ...(session.repositories || [])].map((one) => read(one.diff));
+  const paths = new Set(diffs.flatMap(diffPaths));
+  fs.writeFileSync(files, `${[...paths].join('\n')}\n`);
   const panel = call('panel', '--names', [...REVIEWERS, ...GROUP].join(', '), '--files', files,
     ...(previous ? ['--previous', previous] : []));
   assert.equal(panel.status, 0, panel.out);
@@ -632,6 +675,34 @@ test('a planted defect gives changes-requested with the finding and its proof', 
   assert.deepEqual(logOf(w), []);
   // The session wrote nothing into the checkout.
   assert.equal(git(w.repo, w.env, 'status', '--porcelain'), '');
+});
+
+test('a change in another folder starts the reviewers of its paths, and its finding has the ' +
+  'name of the folder', () => {
+  const w = work(CLEAN);
+  const call = session(w);
+  assert.ok(!reviewers(w, call).includes('data-reviewer'));
+  const diff = path.join(path.dirname(w.diff), 'commit-web-35-1a2b3c4d.diff');
+  fs.writeFileSync(diff, ['diff --git a/db/migrations/2.sql b/db/migrations/2.sql',
+    'new file mode 100644', '--- /dev/null', '+++ b/db/migrations/2.sql', '@@ -0,0 +1 @@',
+    '+DROP TABLE orders;', ''].join('\n'));
+  const inputs = JSON.parse(read(w.inputs));
+  inputs.qory.review_session.repositories = [{ name: 'web-35-1a2b3c4d',
+    folder: '.qory/change-requests/web-35-1a2b3c4d', base: w.start, commit: w.head,
+    commit_folder: w.repo, diff }];
+  fs.writeFileSync(w.inputs, JSON.stringify(inputs));
+  const names = reviewers(w, call);
+  // The paths have no name of a folder, so the globs match them as qory's do.
+  assert.equal(read(w.artifacts, '.notes/changed-files.txt'),
+    'src/jobs/export.cjs\ndb/migrations/2.sql\n');
+  assert.ok(names.includes('data-reviewer'), names.join(','));
+  for (const name of names) report(w, name, []);
+  report(w, 'data-reviewer', [{ ...DEFECT_FINDING,
+    file: 'web-35-1a2b3c4d: db/migrations/2.sql', line: 1 }]);
+  const round = roundOf(w, call, names);
+  assert.equal(round.status, 1, round.out);
+  assert.equal(round.lines[0], 'Blocking finding of data-reviewer, web-35-1a2b3c4d: ' +
+    `db/migrations/2.sql:1: ${DEFECT_FINDING.point}`);
 });
 
 // written returns the files of the session's folders that no reviewer writes: the checkout's

@@ -187,8 +187,10 @@ ${qory:agents/test-reviewer} and ${qory:agents/acceptance-reviewer} start for ev
 each other member starts only when a path of the change matches its paths.
 
 1. Read the diff of the change, the file at `qory.review_session.diff`, with the file tool
-   of your runtime. Take the path of each file of the change from the header lines of the
-   diff, not from its `diff --git` lines, where a path may contain ` b/`:
+   of your runtime. When `qory.review_session` has `repositories`, the change has other
+   folders: also read the file at the `diff` of each entry. Take the path of each file of
+   the change from the header lines of each diff, not from its `diff --git` lines, where a
+   path may contain ` b/`:
    - From each line that starts with `+++ `, take the rest of the line; when that rest is
      `/dev/null`, the change deletes the file: take the rest of the `--- ` line before it.
    - Remove one tab at the end, which git adds when the path has a space.
@@ -204,8 +206,10 @@ each other member starts only when a path of the change matches its paths.
      line `diff --git a/<path> b/<path>`, where both halves are the same: take that path.
 
    Write those paths, one per line, to `<folder>/.notes/changed-files.txt`, which is
-   `<paths>`. When the diff cannot be read, end as "Failures" lists, with "The review of
-   the change did not start, because its diff could not be read."
+   `<paths>`: each path once, also one that two diffs have, and with no name of a folder,
+   because qory selects the reviewers by the paths alone. When a diff cannot be read, end
+   as "Failures" lists, with "The review of the change did not start, because its diff
+   could not be read."
 2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <paths> --list
    <folder>/.notes/screen-files.txt`. When no module has rules that find screens, or no
    rule matches any path of the change, it prints one line that starts with `Check the
@@ -247,7 +251,8 @@ lines of step 2, which `acceptance-reviewer` gets after that path, and `<lock>` 
 `<criteria>` of "The lock", which `test-reviewer` gets after that path, in that order, when
 they exist. Each reviewer
 reads every value of the review from `qory.review_session` of the input file, which qory
-writes: the commit, the diff, the earlier findings, `<reports>` and `<suite>`. It writes
+writes: the commit, the diff, the other folders of the change in `repositories`, the
+earlier findings, `<reports>` and `<suite>`. It writes
 `<reports>/<agent>.json`, such as `<reports>/code-reviewer.json`. Read no report of a
 reviewer, start no reviewer again, and fix no report: "The round" decides.
 

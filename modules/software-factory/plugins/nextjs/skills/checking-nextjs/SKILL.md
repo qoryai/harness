@@ -17,6 +17,7 @@ Each value is one of "The values of the review" of `judging-findings`.
 - `commit`: the read-only copy of the change. Search it with Grep and Glob, with its path as
   the folder. Read `package.json` for the version of Next.js, and the imports of each
   changed component: a Client Component pulls in each module that it imports.
+- `repositories`, when it exists: the `diff` and the copy of each other folder of the change.
 - `suite_result`: the result of the full suite. Its `output_tail`, the last lines of the
   output of the suite, is the source of a `failing check` proof. A red locked check is a
   finding that qory writes.
