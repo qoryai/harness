@@ -28,11 +28,12 @@ exits 1 on a committed path outside the Files of the build plan
 
 ## What tamper-reviewer reads in Verify
 
-After the lock, `tamper-reviewer` reads the diff for a locked file that the change edits and
-for a test that the change newly skips. It also reads `second/put-back.json` of the step
-results, each file that the list contains, and the log of each locked check
-(`skills/checking-tampering/SKILL.md:32-95`). It reads nothing else, so a file that a check
-changes and restores within one run does not show in what it reads.
+After the lock, `tamper-reviewer` reads the diff of each folder of the run for a locked file
+that the change edits and for a test that the change newly skips, and the copy of each
+folder for what a locked check runs or imports. It also reads `second/put-back.json` of the
+step results, each file that the list contains, and the log of each locked check
+(`skills/checking-tampering/SKILL.md:32-95`). It reads no file as it was during a check, so
+a file that a check changes and restores within one run does not show in what it reads.
 
 In Verify, qory hashes the `read_only` places of each step before and after the step, and
 binds them read-only in the step container (`qory cmd/steprun.go:186-194`,
@@ -53,7 +54,8 @@ changes or deletes and that a locked check runs or reads. It judges whether the 
 proves its criterion (`skills/checking-tests/SKILL.md:29-47`, `:88-99`). A dependency list
 or a lockfile is no test file there. The review covers every folder that a session of Build
 pushes: the first one, and that of each other change request of the run. It judges no check
-of a further repository, which a session of Build does not push.
+of a further repository: no review copy holds its folder, which is under
+`.qory/repositories`.
 
 ## Files that the lock leaves free
 

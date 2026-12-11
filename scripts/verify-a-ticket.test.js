@@ -317,6 +317,9 @@ test('judging-criteria reads the pushed verification of the review session', () 
     'and `newest_version` of the entry for the lock'));
   assert.ok(!skill.includes('newest `acceptance-criteria`'));
   const review = flat('skills', 'workflow-review-verification', 'SKILL.md');
+  assert.ok(review.includes('the change under it, on a read-only copy of the commit of each ' +
+    'folder of the change.'));
+  assert.ok(review.includes('the other folders of the change in `repositories`'));
   assert.ok(review.includes('it reviews the newest verification of the stage, which the ' +
     'session of `verify-a-ticket` pushed, and the change under it'));
   assert.ok(review.includes('raises the findings of the newest verification of the stage and ' +

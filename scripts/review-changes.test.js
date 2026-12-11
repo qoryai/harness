@@ -256,9 +256,9 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
     'the lock proves, when the session of `review-changes` passes their two paths in your ' +
     'prompt, after the path of the input file: first the lock, then the criteria.',
     'With no such path, no check is locked, and step 7 has nothing to judge.',
-    'Leave out an entry with `repository`, a check of a further repository: a session of ' +
-    'Build does not push that repository. Each other check is of the first folder: a file ' +
-    'with the same path in another folder is not the file of the check.',
+    'Leave out an entry with `repository`, a check of a further repository: no review copy ' +
+    'holds its folder, which is under `.qory/repositories`. Each other check is of the first ' +
+    'folder: a file with the same path in another folder is not the file of the check.',
     'The acceptance criteria: the version `criteria.version` of the lock, which the session ' +
     'pulled for this review.',
     'The criterion of a locked check is the entry of `criteria` whose `id` is the check\'s ' +
@@ -305,7 +305,7 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
     '`criteria.version`.');
   says(build, 'The review covers every folder that a session of Build pushes: the first one, ' +
     'and that of each other change request of the run. It judges no check of a further ' +
-    'repository, which a session of Build does not push.');
+    'repository: no review copy holds its folder, which is under `.qory/repositories`.');
   // A dependency list goes to the code review, so the doc names Build's review, not one
   // reviewer.
   assert.doesNotMatch(doc, /only `test-reviewer` in Build/);
@@ -353,7 +353,8 @@ test('each reviewer reads every folder of the change, and a finding has the name
     'list with one entry per folder. It is missing when the change has one folder.',
     'Two folders may be of one repository.',
     'each step and each stop condition of your review that names the diff, the copy or a file ' +
-    'of the change covers those of each entry too.',
+    'of the change covers those of each entry too. A criterion, a deliverable or a point of ' +
+    'feedback that the folders together meet is met.',
     'In a finding in such a folder, `file` is `<name>: <path>`: the entry\'s `name`, a ' +
     'colon, a space and the path as the entry\'s `diff` has it, with no `a/` or `b/`',
     'In a finding in the first folder, `file` is the path alone.',
@@ -676,25 +677,46 @@ test('a planted defect gives changes-requested with the finding and its proof', 
   assert.equal(git(w.repo, w.env, 'status', '--porcelain'), '');
 });
 
-test('a change in another folder starts the reviewers of its paths, and its finding has the ' +
+test('a change in another folder counts for panel, notes and screens, and its finding has the ' +
   'name of the folder', () => {
-  const w = work(CLEAN);
+  const w = screenWork('Tests', []);
+  // A role note of the reviewers for the migrations.
+  fs.writeFileSync(path.join(w.home, 'role-notes.json'), JSON.stringify({ notes: [{
+    name: 'migration-review', roles: ['agents/reviewers'], paths: ['db/migrations/**'],
+    module: 'example-web', layer: 0 }] }));
+  fs.mkdirSync(path.join(w.home, 'skills/migration-review'), { recursive: true });
+  fs.writeFileSync(path.join(w.home, 'skills/migration-review/SKILL.md'),
+    '---\nname: migration-review\n---\n\nRead each migration.\n');
   const call = session(w);
+  const notes = () => call('notes', 'code-reviewer', '--files', w.paths);
   assert.ok(!reviewers(w, call).includes('data-reviewer'));
+  assert.match(notes().out, /^No role note: /);
+  assert.equal(screens(w).status, 0);
+  // The other folder changes the file that the first one changes, and two more.
   const diff = path.join(path.dirname(w.diff), 'commit-web-35-1a2b3c4d.diff');
-  fs.writeFileSync(diff, ['diff --git a/db/migrations/2.sql b/db/migrations/2.sql',
-    'new file mode 100644', '--- /dev/null', '+++ b/db/migrations/2.sql', '@@ -0,0 +1 @@',
-    '+DROP TABLE orders;', ''].join('\n'));
+  const added = (file, line) => [`diff --git a/${file} b/${file}`, 'new file mode 100644',
+    '--- /dev/null', `+++ b/${file}`, '@@ -0,0 +1 @@', `+${line}`, ''].join('\n');
+  fs.writeFileSync(diff, read(w.diff) + added('db/migrations/2.sql', 'DROP TABLE orders;') +
+    added('src/pages/list.cjs', 'module.exports = {};'));
   const inputs = JSON.parse(read(w.inputs));
   inputs.qory.review_session.repositories = [{ name: 'web-35-1a2b3c4d',
     folder: '.qory/change-requests/web-35-1a2b3c4d', base: w.start, commit: w.head,
     commit_folder: w.repo, diff }];
   fs.writeFileSync(w.inputs, JSON.stringify(inputs));
+  fs.copyFileSync(w.inputs, path.join(w.home, 'inputs.json'));
   const names = reviewers(w, call);
-  // The paths have no name of a folder, so the globs match them as qory's do.
-  assert.equal(read(w.artifacts, '.notes/changed-files.txt'),
-    'src/jobs/export.cjs\ndb/migrations/2.sql\n');
+  // The paths have no name of a folder, so the globs match them as qory's do, and the path
+  // that both diffs have is there once.
+  assert.equal(read(w.paths), 'src/jobs/export.cjs\ndb/migrations/2.sql\nsrc/pages/list.cjs\n');
   assert.ok(names.includes('data-reviewer'), names.join(','));
+  const noted = notes();
+  assert.equal(noted.status, 0, noted.out + noted.err);
+  assert.match(noted.out, /^Pass the notes file to code-reviewer: /m);
+  const screen = screens(w);
+  assert.equal(screen.status, 1, screen.out + screen.err);
+  assert.equal(screen.lines[0], 'needs a demo criterion for a screen change: src/pages/list.cjs');
+  assert.deepEqual(passedLines(screen.lines), ['Check the review for screen changes: no screen ' +
+    'rule matches 1 of 3 changed files: db/migrations/2.sql.']);
   for (const name of names) report(w, name, []);
   report(w, 'data-reviewer', [{ ...DEFECT_FINDING,
     file: 'web-35-1a2b3c4d: db/migrations/2.sql', line: 1 }]);
@@ -802,8 +824,8 @@ test('the acceptance reviewer leaves to the tools only the cases that they check
     'change is a finding of step 3.');
   // Each case in which notBuilt prints "Did not check that <id> changes its Files".
   says(tools, 'The tool does not check a deliverable with a Files path under `.qory` or in a ' +
-    'further repository, or with no Files path in the copy at `commit`. It checks none in a ' +
-    'run whose input file has no `qory.branch_base`, or whose checkout lacks the tree of ' +
+    'further repository, or with no Files path in the copy of the first folder. It checks none ' +
+    'in a run whose input file has no `qory.branch_base`, or whose checkout lacks the tree of ' +
     '`qory.branch_base`. In those cases, a deliverable whose Files the diff does not change ' +
     'is a finding of step 3.');
   assert.doesNotMatch(tools, /or whose Files the work branch does not change/);

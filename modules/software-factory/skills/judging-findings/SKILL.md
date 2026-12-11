@@ -54,7 +54,8 @@ The values:
   has the same three for its folder, beside the folder's `name`. Two folders may be of one
   repository.
   - Review each folder in full: each step and each stop condition of your review that
-    names the diff, the copy or a file of the change covers those of each entry too.
+    names the diff, the copy or a file of the change covers those of each entry too. A
+    criterion, a deliverable or a point of feedback that the folders together meet is met.
   - In a finding in such a folder, `file` is `<name>: <path>`: the entry's `name`, a colon,
     a space and the path as the entry's `diff` has it, with no `a/` or `b/`, such as
     `web-35-1a2b3c4d: src/cart.js`. In a finding in the first folder, `file` is the path

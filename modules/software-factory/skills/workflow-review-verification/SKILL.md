@@ -1,15 +1,15 @@
 ---
 name: workflow-review-verification
-description: "Review the verification of a Verify run as a review session: start tamper-reviewer and verification-reviewer, the members of the group role verify-reviewers, each of which writes one report into the report folder, and print the findings of the round from the reports and the earlier findings. The session runs after the session of verify-a-ticket, on a read-only copy of the commit. qory posts the reports, raises the findings of the newest verification of the stage and sends the verdict of Verify. Use in a headless run of the workflow review-verification."
+description: "Review the verification of a Verify run as a review session: start tamper-reviewer and verification-reviewer, the members of the group role verify-reviewers, each of which writes one report into the report folder, and print the findings of the round from the reports and the earlier findings. The session runs after the session of verify-a-ticket, on a read-only copy of the commit of each folder of the change. qory posts the reports, raises the findings of the newest verification of the stage and sends the verdict of Verify. Use in a headless run of the workflow review-verification."
 ---
 
 # Review a verification
 
 This workflow requires subagents. The session is a review session: it reviews the
 newest verification of the stage, which the session of `verify-a-ticket` pushed, and the
-change under it, on a read-only copy of the commit. Its working folder is empty. It changes
-no file, pushes no artifact and records no verdict: qory sends the verdict of Verify after
-it.
+change under it, on a read-only copy of the commit of each folder of the change. Its working
+folder is empty. It changes no file, pushes no artifact and records no verdict: qory sends
+the verdict of Verify after it.
 
 - ${qory:skills/run-artifacts}: before step 1, in every run.
 - ${qory:skills/running-a-workflow}: before step 1, in every run. There, `<workflow>` is
@@ -79,9 +79,11 @@ reviewer for that name: its missing report counts in "The round".
 
 Pass each reviewer the path of the input file, `<inputs>`, and nothing else. Each reviewer
 reads every value of the review from `qory.review_session` and `qory.step_results` of the
-input file, which qory writes. `tamper-reviewer` reads the list of the changed files beside
-the locked checks in the step results. `verification-reviewer` reads the pushed
-verification at `qory.review_session.verification`. Each reviewer writes
+input file, which qory writes: the commit, the diff, the other folders of the change in
+`repositories`, the earlier findings and the results of the steps. `tamper-reviewer` reads
+the list of the changed files beside the locked checks in the step results.
+`verification-reviewer` reads the pushed verification at
+`qory.review_session.verification`. Each reviewer writes
 `<reports>/<agent>.json`, such as `<reports>/verification-reviewer.json`. Read no report of
 a reviewer, start no reviewer again, and fix no report: "The round" decides.
 

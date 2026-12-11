@@ -35,9 +35,9 @@ is locked, and step 7 has nothing to judge.
 - The lock: each entry of `checks` in it is a locked check, written before the change to
   prove one acceptance criterion. The entry has `criterion`, the id of that criterion, such
   as `ac-2`, `path`, the check file, and `command`, which runs the check. Leave out an entry
-  with `repository`, a check of a further repository: a session of Build does not push that
-  repository. Each other check is of the first folder: a file with the same path in another
-  folder is not the file of the check.
+  with `repository`, a check of a further repository: no review copy holds its folder, which
+  is under `.qory/repositories`. Each other check is of the first folder: a file with the
+  same path in another folder is not the file of the check.
 - The acceptance criteria: the version `criteria.version` of the lock, which the session
   pulled for this review. The criterion of a locked check is the entry of `criteria` whose
   `id` is the check's `criterion`. Leave out a check whose criterion has no such entry, or
