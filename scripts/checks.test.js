@@ -11469,6 +11469,116 @@ test('plugin: a home with copies of the modules is found from each start path', 
   }
 });
 
+// A copy of a skill in the plugin folder of a runtime has none of its module's files above it,
+// as a linked skill has: qory puts those in <home>/modules/<name>. So a script that reads a file
+// outside its skill folder finds it there. Each call runs from a plugin folder of copies, and
+// gives what it gives from a plugin folder of links.
+test('plugin: the checks and reports of a copied skill run as those of a linked one', () => {
+  const { spawnSync } = require('node:child_process');
+  const { loadRegistry } = require(path.join(MODULES,
+    'core/skills/running-a-workflow/lib/registry.cjs'));
+  const linked = composedHome({ runtime: 'claude', harness: true, stack: 'software' });
+  const claude = composedHome({ runtime: 'claude', harness: true, stack: 'software',
+    outside: true });
+  const codex = composedHome({ runtime: 'codex', harness: true, stack: 'software',
+    outside: true });
+  const walled = walledCodexHome(codex.root, codex.home);
+  fs.writeFileSync(path.join(walled, 'qory-harness-home'), `${codex.home}\n`);
+  const source = path.join(linked.home, 'claude', 'plugin');
+  const copies = [path.join(claude.home, 'claude', 'plugin'), path.join(codex.home, 'codex'),
+    walled];
+  const name = path.join('skills', 'running-a-software-workflow');
+  assert.ok(fs.lstatSync(path.join(source, name)).isSymbolicLink());
+  for (const copy of copies) {
+    assert.ok(!fs.lstatSync(path.join(copy, name)).isSymbolicLink(), copy);
+  }
+  const work = path.join(linked.root, 'work');
+  const reports = path.join(work, '.qory', 'artifacts', '.reports');
+  fs.mkdirSync(reports, { recursive: true });
+  const calls = [];
+  for (const { type, main } of [...loadRegistry(source).types, { type: 'points',
+    main: 'points.json' }]) {
+    fs.writeFileSync(path.join(reports, '..', main), '{}\n');
+    calls.push(['check', type, path.join('.qory', 'artifacts', main)]);
+  }
+  // The agent file of the first has the shape of its report, and that of the second names the
+  // skill that has it.
+  for (const agent of ['code-explorer', 'spec-reviewer']) {
+    fs.writeFileSync(path.join(reports, `${agent}-1.md`), 'Point: acceptance-criteria.\n');
+    calls.push(['report', agent, path.join('.qory', 'artifacts', '.reports', `${agent}-1.md`)]);
+  }
+  const results = (plugin) => calls.map((call) => {
+    fs.rmSync(path.join(reports, 'results.json'), { force: true });
+    const { status, stdout, stderr } = spawnSync(process.execPath,
+      [path.join(plugin, CHECKS), ...call], { cwd: work, encoding: 'utf8', timeout: 20000,
+        env: { PATH: process.env.PATH, HOME: linked.root } });
+    return { call, status, out: `${stdout}${stderr}`.split(plugin).join('<plugin>') };
+  });
+  const wanted = results(source);
+  for (const { call, out } of wanted) {
+    assert.doesNotMatch(out, /^ +at |ENOENT|cannot be read/m, call.join(' '));
+  }
+  const { agentNames } = require(path.join(MODULES,
+    'core/skills/running-a-workflow/lib/plugin.cjs'));
+  for (const copy of copies) {
+    assert.deepEqual(results(copy), wanted, copy);
+    assert.deepEqual([...agentNames(copy)].sort(), [...agentNames(source)].sort(), copy);
+  }
+  // Without the file, the check stops with the fix and no stack, also the check at the end.
+  composed.writeInputs(path.join(claude.home, 'inputs.json'), { qory: { run_id: 'run_1',
+    harness_extensions: {} } });
+  fs.rmSync(path.join(work, '.qory'), { recursive: true });
+  fs.mkdirSync(reports, { recursive: true });
+  fs.writeFileSync(path.join(reports, '..', 'feedback.json'), '{}\n');
+  const file = path.join(claude.home, 'modules', 'software-factory', 'process.yaml');
+  fs.rmSync(file);
+  for (const [call, last] of [[calls.find(([, type]) => type === 'feedback'),
+    'the check could not read its input.'], [['end', path.join('.qory', 'artifacts')],
+    'the end could not read its input.']]) {
+    const run = spawnSync(process.execPath, [path.join(copies[0], CHECKS), ...call], { cwd: work,
+      encoding: 'utf8', timeout: 20000, env: { PATH: process.env.PATH, HOME: linked.root } });
+    assert.equal(run.status, 3, `${run.stdout}${run.stderr}`);
+    assert.equal(`${run.stdout}${run.stderr}`, 'Compose the harness with qory again: ' +
+      `process.yaml cannot be read.\n  ${file} cannot be read.\nChecked nothing: ${last}\n`);
+  }
+  // A walled home lacks each skill that the stack leaves out: the push checks say so.
+  const core = path.join(claude.home, 'modules', 'core');
+  const checks = path.join(core, CHECKS);
+  fs.rmSync(path.dirname(checks), { recursive: true });
+  for (const [program, type] of [[path.join(core, 'scripts', 'push-check.cjs'), 'questions'],
+    [path.join(claude.home, PUSH), 'feedback']]) {
+    const run = spawnSync(process.execPath, [program, 'push', type, 'a.json'],
+      { cwd: work, encoding: 'utf8', timeout: 20000 });
+    assert.equal(run.status, 3, type);
+    assert.match(run.stderr, /^Add running-a-workflow to the stack's core skills\.\nThe push check runs [^\n]+, which does not exist\.\n$/);
+  }
+});
+
+// The files outside a skill folder that the scripts of the skill read. A new one needs a
+// place that a copy of the skill has too, and a call in the test above.
+test('plugin: a script of a skill reads only listed files outside its skill folder', () => {
+  const found = [];
+  for (const { name, folder } of moduleDirs(MODULES)) {
+    const skills = path.join(folder, 'skills');
+    if (!fs.existsSync(skills)) continue;
+    for (const one of fs.readdirSync(skills, { recursive: true })) {
+      if (!/\.(?:js|cjs|mjs)$/.test(one)) continue;
+      const depth = one.split(path.sep).length - 2;
+      const text = fs.readFileSync(path.join(skills, one), 'utf8');
+      const ups = [...text.matchAll(/__dirname((?:, '\.\.')*)|require\('((?:\.\.\/)+)/g)]
+        .map((match) => (match[1] || match[2] || '').split('..').length - 1);
+      if (ups.some((up) => up > depth)) found.push(`${name}/${one}`);
+    }
+  }
+  assert.deepEqual(found.sort(), [
+    // The skill simple-communication, beside this skill in each skills folder.
+    'core/running-a-workflow/lib/reply-phrases.cjs',
+    // The module software-factory, else the one in <home>/modules.
+    'software-factory/running-a-software-workflow/lib/run-lists.cjs',
+    'software-factory/running-a-software-workflow/lib/template.cjs',
+  ]);
+});
+
 // A walk tries the start and up to 6 folders above it, from a plugin folder with no skill.
 test('plugin: a walk tries the start and 6 folders above it', () => {
   const { pluginHome } = require(path.join(MODULES,

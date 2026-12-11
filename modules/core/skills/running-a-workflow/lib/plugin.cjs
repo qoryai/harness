@@ -167,10 +167,24 @@ function isHome(folder) {
   }
 }
 
-// agentNames returns the names of the agents of the folders that pluginFolders returns.
+// sourceFolders returns the folder of each module of the harness home of plugin, or none. A
+// module has the <agent>.md of its agents; the plugin folder of Codex has an <agent>.toml.
+function sourceFolders(plugin) {
+  const home = pluginHome(plugin);
+  return home ? pluginFolders(path.join(home, 'modules', 'core')).slice(1) : [];
+}
+
+// agentNames returns the names of the agents of the folders that pluginFolders returns, or,
+// when those have none, of sourceFolders.
 function agentNames(plugin) {
+  const names = namesIn(pluginFolders(plugin));
+  return names.size ? names : namesIn(sourceFolders(plugin));
+}
+
+// namesIn returns the names of the agents of folders.
+function namesIn(folders) {
   const names = new Set();
-  for (const folder of pluginFolders(plugin)) {
+  for (const folder of folders) {
     try {
       for (const entry of fs.readdirSync(path.join(folder, 'agents'))) {
         const match = /^([a-z0-9][a-z0-9-]{0,63})\.md$/.exec(entry);
@@ -184,5 +198,5 @@ function agentNames(plugin) {
 }
 
 module.exports = {
-  pluginFolder, pluginFolders, pluginHome, agentNames,
+  pluginFolder, pluginFolders, pluginHome, sourceFolders, agentNames,
 };

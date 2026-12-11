@@ -191,7 +191,7 @@ module.exports = (lib) => {
     words: 'build ledger',
     reviewer: null,
     // The type's size_limit in process.yaml, so that a draft and a push agree.
-    get maxBytes() { return sizeLimit('build-ledger'); },
+    get maxBytes() { return sizeLimit('build-ledger', lib); },
     // Its check reads the version that Context.history reads, which end --offline needs.
     history: true,
     check: buildLedger,

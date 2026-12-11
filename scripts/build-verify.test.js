@@ -778,7 +778,7 @@ test('process.yaml: the stage Shape has unless on the fast track, and its entry 
 // lib/template.cjs reads from process.yaml. verification, a standard type, has the default
 // draft limit, as acceptance-criteria has.
 test('the draft size limit of build-ledger is its size_limit, and verification has the default', () => {
-  const { loadRegistry } = require(path.join(MODULES,
+  const { LIBRARY, loadRegistry } = require(path.join(MODULES,
     'core/skills/running-a-workflow/lib/registry.cjs'));
   const { types } = loadRegistry(path.join(MODULES, 'core'));
   const limits = Object.fromEntries(artifactEntries().map((entry) => [entry.name,
@@ -789,7 +789,7 @@ test('the draft size limit of build-ledger is its size_limit, and verification h
   // A type listed by name alone has no size_limit to read: the reader throws.
   const { sizeLimit } = require(path.join(MODULES,
     'software-factory/skills/running-a-software-workflow/lib/template.cjs'));
-  assert.throws(() => sizeLimit('verification'),
+  assert.throws(() => sizeLimit('verification', LIBRARY),
     /^Error: Set size_limit of verification under artifact_types in /);
   // A ledger of 300 KB, above the default of 256 KB, gets no finding on its size; one byte
   // above 1 MiB gets the finding.

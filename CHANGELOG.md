@@ -4213,6 +4213,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- In a walled run, and in each Codex session, `check build-ledger`, `check pull-request`,
+  `check feedback` and `report-build` run. Before, they crashed: the skill is a copy there,
+  with no `process.yaml` of its module above it.
+  - `lib/template.cjs` of `running-a-software-workflow` reads `process.yaml` from
+    `<home>/modules`, as `moduleFolders` of core finds it.
+  - A check whose `process.yaml`, or list of reply phrases of core, is missing exits 3 with
+    the fix and no stack. `end` exits 3 too, so the run stops as a fault of the harness.
+  - A push check exits 3 with the fix and no stack in a home with no `running-a-workflow`.
+- On Codex, `checks.cjs report` checks the report of an agent, and `end` and `check points`
+  know the agents: they read the agent files in `<home>/modules`. Before, they looked for
+  `<agent>.md` in the Codex folder, which has `<agent>.toml`.
 - A check or a command that a signal stops, such as one that ran out of memory, counts as
   stopped by the signal also where the shell gives the signal as an exit, 129 to 143, as
   dash does on Ubuntu. Before, it counted there as a check that failed, so a lock could

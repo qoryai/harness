@@ -266,7 +266,8 @@ function endDrafts(root, home, types, {
         found = checkFiles('check', root, def, names.map((name) => path.join(root, name)), home,
           plugin, store, view, place).findings;
       } catch (error) {
-        if (!(error instanceof Missing)) throw error;
+        // A fault of the harness is no finding: no session can fix it.
+        if (!(error instanceof Missing) || error.fault === 'harness') throw error;
         found = error instanceof BadQuestions && type !== 'questions' ? [] : [error.message];
         // The entries of more are findings when the error lists them, else the cause of the
         // first, on the lines after it.

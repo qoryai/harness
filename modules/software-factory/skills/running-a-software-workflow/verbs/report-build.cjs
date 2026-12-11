@@ -331,7 +331,7 @@ module.exports = (lib) => {
     }
     const steps = stepsOf(io, top, data.ledger);
     const body = `${JSON.stringify({ title: got.value.title, text: got.value.text, steps })}\n`;
-    const limit = sizeLimit(TYPE);
+    const limit = sizeLimit(TYPE, lib);
     const bytes = Buffer.byteLength(body);
     if (bytes > limit) {
       throw new Missing('Build the change in fewer commits: steps has ' +
