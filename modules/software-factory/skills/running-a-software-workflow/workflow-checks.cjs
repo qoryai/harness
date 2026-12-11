@@ -51,7 +51,9 @@
 // and the debugger (verbs/command.cjs).
 //
 // With the verb built, a review session of Build checks whether the last implement-changes
-// session of the run built nothing, and then records changes-requested with one point.
+// session of the run built nothing, and then records changes-requested with one point. With
+// the verb go-back, it checks whether that session, or a screen file of the change, needs a
+// change that only the plan makes, and then records changes-requested with go_back points.
 'use strict';
 
 const fs = require('node:fs');
@@ -61,17 +63,20 @@ const runLists = require('./lib/run-lists.cjs');
 const secrets = require('./lib/secrets.cjs');
 
 // The Blocked: lines that this skill lists by their start:
-// running-a-software-workflow (SKILL.md:34: "starts with `needs a change to criterion`"),
+// running-a-software-workflow (SKILL.md:35: "starts with `needs a change to criterion`"),
 // and the stop of the agents of a build step that the last line matches:
-// workflow-implement-changes (SKILL.md:291: "reports `Blocked: needs a change to the build plan"),
+// workflow-implement-changes (SKILL.md:305: "reports `Blocked: needs a change to the build plan"),
 // and the stop of the writer of the fix of a screen change that no demo criterion covers
-// (checking-acceptance, "Blocking in this area"), which is the line of verbs/screens.cjs.
+// (checking-acceptance, "Blocking in this area"), which is the line of verbs/screens.cjs, and
+// the line of an answer that an agent of Build cannot follow (running-a-software-workflow,
+// "A blocked answer"), with the question id of the points of core.
 const STOPS = [
   /^needs a change to criterion (?:ac-\d+|`ac-\d+`)(?![\w`-])/,
   /^needs a new criterion\b/,
   /^needs a change to the spec\b/,
   /^needs a change to the build plan: \S/,
   /^needs a demo criterion for a screen change: \S/,
+  /^needs a change to the answer of (?:[a-z0-9-]{1,32}|`[a-z0-9-]{1,32}`): \S/,
 ];
 
 // The types of Build and Verify, each in types/<type>.cjs.
@@ -94,6 +99,47 @@ const IDS = ['ac', 'd', 'step', 'scenario', 'decision'];
 // source, such as criterion ac-3.
 const FINDING_KINDS = { criterion: 'criterion', scenario: 'scenario' };
 
+// The writers that list their decision on each open review comment under "Review comments",
+// each with the types of its outputs, and feedback, true for a writer that also starts for a
+// change from a person's feedback. Such a start reads no review comment:
+// workflow-triage-review (SKILL.md:183-185: "and no other source or note").
+const COMMENT_WRITERS = [
+  { agent: 'spec-writer', types: ['spec', 'acceptance-criteria'], feedback: true },
+  { agent: 'scenario-writer', types: ['demo-scenarios'], feedback: true },
+  { agent: 'decision-writer', types: ['decision-record'] },
+  { agent: 'designer', types: ['mockup'] },
+];
+
+// commentRule returns the rule of the list "Review comments" of writer, one of
+// COMMENT_WRITERS, which the report check runs with root, the artifact folder: each review
+// comment that openComments of core finds open on an output of the writer's types has an
+// item, whose id is the text before its first colon. Whether the decision fits, and the
+// round comments and the comments on other outputs whose words concern the writer's outputs,
+// stay with the reviewer. The rule checks nothing without root or the list, with no version
+// of the review comments, or, for a writer with feedback, when the report has the list
+// "Already so:", as listOf reads it: only a start for a change from a person's feedback has
+// that list, whichever run pushed the feedback.
+function commentRule(lib, writer) {
+  return {
+    agent: writer.agent,
+    heading: 'Review comments:',
+    check(items, root, listOf = () => null) {
+      if (!root || items === null) return [];
+      if (writer.feedback && listOf('Already so:') !== null) return [];
+      const open = lib.openComments(root, writer.types);
+      if (!open) return [];
+      const listed = new Set(items.map((item) => item.split(':')[0].replace(/`/g, '').trim()));
+      return open.comments.filter((comment) => !listed.has(comment.id)).map((comment) => {
+        const { artifact, version } = comment.on;
+        const on = Number.isInteger(version) ? `${artifact} version ${version}` : artifact;
+        const id = lib.brief(comment.id, 28);
+        return `List review comment ${id} under "Review comments", with your decision on it.\n` +
+          `${comment.id} is open in version ${open.number} of the review comments, on ${on}.`;
+      });
+    },
+  };
+}
+
 // workflowChecks returns the types, Blocked: lines and ledger of this skill. core is the
 // library of the checks script that loads this file.
 function workflowChecks(core) {
@@ -112,7 +158,8 @@ function workflowChecks(core) {
   Object.assign(lib, { criteria: spec.criteria, criterionMap: spec.criterionMap,
     criterionItems: spec.items, itemIds: IDS });
   const scenarios = require('./types/demo-scenarios.cjs')(lib);
-  Object.assign(lib, { scenarios: scenarios.scenarios, stepRows: scenarios.stepRows });
+  Object.assign(lib, { scenarios: scenarios.scenarios, stepRows: scenarios.stepRows,
+    mockupScreens: scenarios.mockupScreens });
   Object.assign(lib, require('./lib/check-commands.cjs')(lib));
   Object.assign(lib, require('./lib/build.cjs')(lib));
   Object.assign(lib, require('./lib/criteria-limit.cjs')(lib));
@@ -121,6 +168,8 @@ function workflowChecks(core) {
   Object.assign(lib, require('./lib/feedback.cjs')(lib));
   Object.assign(lib, require('./lib/amended.cjs')(lib));
   const blocked = require('./lib/blocked-criterion.cjs')(lib);
+  const demoDue = require('./lib/demo-due.cjs')(lib);
+  const addedDue = require('./lib/added-due.cjs')(lib);
   Object.assign(lib, { blockedCriteria: blocked.blocked });
   const acQuestion = require('./lib/ac-question.cjs')(lib);
   const uncommitted = require('./lib/uncommitted.cjs')(lib).end;
@@ -209,6 +258,38 @@ function workflowChecks(core) {
     // The line of a criterion also has the finding of the fast track.
     stops: [blocked.stop(STOPS[0]), ...STOPS.slice(1)],
     finding_kinds: FINDING_KINDS,
+    // triage-review sorts the feedback in a loop whose entry has {feedback: new}. Its verdict
+    // changes-requested would count the feedback as handled, so Qory Apiary would pass the
+    // loop over with the feedback unsorted. When a draft still fails its check at the end, it
+    // ends with no verdict, and the loop runs it again. explore-a-ticket runs in a loop too:
+    // a draft or a report that still fails at the end is work of the agents, which the next
+    // round does again, and a member sees it only after the last round.
+    ends_without_verdict: ['triage-review', 'explore-a-ticket'],
+    // Qory Apiary leaves Explore's loop once the take in has a proposal, so no round follows
+    // an Explore run of a work item that has one.
+    loop_ends_with: { 'explore-a-ticket': 'proposal' },
+    // What each workflow could not finish, in one line for a member. When the third failed end
+    // check has no point for a member, the session recorded no verdict, its workflow judges
+    // and no round follows, the run escalates with this line as its one point. triage-review
+    // writes the same line itself in its last round.
+    unfinished: {
+      'explore-a-ticket': 'The proposal could not be written.',
+      'write-specs': 'The spec could not be written.',
+      'write-technical-decisions': 'The technical decisions could not be written.',
+      'make-mockups': 'The mockup could not be made.',
+      'write-demo-scenarios': 'The demo scenarios could not be written.',
+      'shape-a-ticket': 'The Shape stage could not be finished.',
+      'triage-review': 'The feedback could not be sorted.',
+      'plan-the-build': 'The plan could not be finished.',
+      'write-acceptance-checks': 'The acceptance checks could not be written.',
+      'implement-changes': 'The change could not be built.',
+      'review-changes': 'The change could not be reviewed.',
+      'make-a-small-change': 'The change could not be made.',
+      'review-a-small-change': 'The change could not be reviewed.',
+      'verify-a-ticket': 'The change could not be verified.',
+      'review-verification': 'The verification could not be reviewed.',
+      'capture-demos': 'The demos could not be filmed.',
+    },
     // The rules of the ledger, which the verbs step and resume of core call with io first, but
     // check, which takes the rows.
     ledger: wrapped(ledger, Object.keys(ledger).filter((name) => name !== 'check'), withIo),
@@ -222,7 +303,9 @@ function workflowChecks(core) {
       return trackedFiles(cwd, env);
     },
     // The checks at the end of a Build session: no change outside a commit, no Blocked: line
-    // on a criterion without points.json, and in every session, no inputs.json or
+    // on a criterion or an answer without points.json, in a session of plan-the-build no demo
+    // scenario that is due (lib/demo-due.cjs) and no criterion that a point added with no
+    // record (lib/added-due.cjs), and in every session, no inputs.json or
     // qory.key_shapes that cannot be used, since then no scan for keys can run. With that
     // finding, the check of the changes outside a commit does not run: it shows their paths
     // only with the key shapes of the deployment.
@@ -231,10 +314,12 @@ function workflowChecks(core) {
     inputs: withIo((io) => runLists.homeProblem(io.env)),
     end: withIo((io) => {
       const keys = keyShapesEnd(io);
-      return [...(keys.length ? [] : uncommitted(io)), ...blocked.end(io), ...keys];
+      return [...(keys.length ? [] : uncommitted(io)), ...blocked.end(io),
+        ...demoDue.end(io), ...addedDue.end(io), ...keys];
     }),
-    // The rule of points.json: an answer point for each criterion with a Blocked: line. It
-    // reads no list of the run, so it binds no home.
+    // The rules of points.json: an answer point for each criterion and each answer with a
+    // Blocked: line, or a run_again point of a failed push, which it checks by a pull of the
+    // questions in a run. They read no list of the run, so they bind no home.
     points: [(run, list, context) => blocked.points(run, list, context, acQuestion)],
     // The record of the track at the end of a report of proposal-reviewer, which the report
     // check reads for an agent whose Expected output has the line "Track read:".
@@ -244,6 +329,16 @@ function workflowChecks(core) {
       what: 'the record of the track',
       check: (text) => lib.trackRecordOf(text).error || null,
     }],
+    // The rules of the lists of a report, which the report check runs with the artifact folder:
+    // the list "Version note:" of the scenario writer, the split item of the list "What only a
+    // person can settle" of the spec writer, the list "Review comments" of each writer of
+    // COMMENT_WRITERS, and the list "Left out:" of the feedback triager.
+    lists: [
+      scenarios.noteRule,
+      spec.splitRule,
+      ...COMMENT_WRITERS.map((writer) => commentRule(lib, writer)),
+      feedback.leftOutRule,
+    ],
     ids: IDS,
     // The readers of the items of a type, which the check of an about of a question reads:
     // the criterion ids of the acceptance criteria, and the point ids of the feedback.
@@ -253,6 +348,13 @@ function workflowChecks(core) {
     // question of a point of feedback.
     questionRules: [acQuestion, require('./lib/screen-question.cjs')(lib),
       ...require('./lib/feedback-question.cjs')(lib)],
+    // The kinds of a record of a change (lib/change-records.cjs of core), each about the id of
+    // a criterion of the acceptance criteria: a changed criterion, the changed check of a
+    // criterion, and a criterion that the start commit already meets, with fixed words and
+    // its own second option. The words of every kind are here. A kind with rechecks is about
+    // a check: a member's pick of its second option makes the check of its criterion a cause
+    // of the run of write-acceptance-checks (lib/rewrites.cjs, pickCauses).
+    changeKinds: require('./change-kinds.json'),
     // The proof of the fast track, for a test that gives it the folder of the parsers, and
     // plugin, the plugin folder whose home it binds to env.
     proof: {

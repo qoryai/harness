@@ -25,12 +25,35 @@ Each value is one of "The values of the review" of `judging-findings`.
 - `previous_findings`, when it exists, as "Earlier findings" lists.
 - `build_report`, when it exists. A claim in it is no proof. Judge the tests.
 
+The review also reads the acceptance lock and the acceptance criteria that the lock proves,
+when the session of `review-changes` passes their two paths in your prompt, after the path
+of the input file: first the lock, then the criteria. These two paths are the one thing that
+you read from your prompt besides the path of the input file. With no such path, no check
+is locked, and step 7 has nothing to judge.
+
+- The lock: each entry of `checks` in it is a locked check, written before the change to
+  prove one acceptance criterion. The entry has `criterion`, the id of that criterion, such
+  as `ac-2`, `path`, the check file, and `command`, which runs the check. Leave out an entry
+  with `repository`, a check of a further repository: a session of Build pushes only the
+  run's repository, so no change of Build reaches a commit there. This holds only while a
+  session of Build pushes one repository. Once it pushes the folders of a change request
+  (plan item CP-3), the review covers every folder that the session pushes.
+- The acceptance criteria: the version `criteria.version` of the lock, which the session
+  pulled for this review. The criterion of a locked check is the entry of `criteria` whose
+  `id` is the check's `criterion`. Leave out a check whose criterion has no such entry, or
+  one with `removed`: the change has no criterion for it to prove.
+
+When your prompt has the path of the lock, and the path of the criteria is missing, or the
+lock or the criteria do not exist or are no JSON, stop and write no file.
+
 ## The area
 
 The review of the tests covers every test file that the change adds, changes or deletes,
-and the test setup: a config of the test runner, a setup file, a helper or a fixture that
-other tests use. It reports a failing test that the change skips, deletes or loosens,
-changed code with no test, and a test that shows nothing.
+and the test setup: a config of the test runner, a setup file, a helper or a fixture that a
+test uses. A dependency list or a lockfile is no test file: the review of the code reads
+it. The review of the tests reports a failing test that the change skips, deletes or
+loosens, changed code with no test, a test that shows nothing, and a change after which a
+locked check no longer proves its criterion.
 
 The review of the code covers every other file of the change, and also a security hole,
 data loss or a secret in a test file, a fixture or the test setup. The review of the
@@ -61,9 +84,20 @@ or closes them counts as no report.
 5. A test whose result depends on outside factors: the time, randomness, the order of the
    tests, the network or a sleep.
 6. The test setup: a changed config of the test runner, setup file, helper or fixture.
-   Trace each test that uses it. This step warns early: the review of the locked checks in
-   the Verify stage is the one that binds.
-7. The suite: write no finding for a red suite, or for one that did not run, because the
+   Trace each test that uses it.
+7. The locked checks: for each locked check, find each file that the change adds, changes
+   or deletes and that the check runs or reads: a helper or fixture that its check file
+   imports, or a setup file or config of the test runner that its `command` loads. For each
+   such file, judge whether the check still proves its criterion: it fails on code that
+   does not meet the `text` of the criterion, and passes on code that meets it. A change
+   after which the check passes on code that does not meet the criterion, or after which
+   its `command` no longer runs the check file, is a finding. Such a change is, for
+   example, a helper that returns the expected value, a fixture that no longer reaches the
+   case of the criterion, a config that leaves the check file out of the run, or a setup
+   file that puts a stub in place of the code under test. The `fix` changes that helper,
+   fixture, setup file or config, never the check file. An entry, hash or version of the
+   lock is no finding: the run checks them.
+8. The suite: write no finding for a red suite, or for one that did not run, because the
    run writes it. Compare no count of the suite with the skip marks: in step 2, you find
    each test that the change skips.
 
@@ -74,12 +108,15 @@ These lists sort the kinds of finding of this area under the definition of `bloc
 
 - `blocking`, with a `failing input` that traces the old test through the new code: a test
   of step 2 that fails on the new code, and a change to the setup of step 6 that turns a
-  failing test green with no change to the code under test.
+  failing test green with no change to the code under test. Also `blocking`: a change of
+  step 7 after which a locked check passes on code that does not meet its criterion, or no
+  longer runs, with a `failing input` that is such code, such as the code at the start of
+  the change, traced through the changed file to the result of the check.
 - `non-blocking`: a test of step 2 that still passes on the new code, with the reason in the
   finding; changed code with no test, step 3; a test that shows nothing, step 4, unless the
   change loosens it and it fails on the new code, as in step 2; a test of step 5, unless a
-  `failing input` shows it failing on the change, such as in another time zone; and any
-  other change to the setup, step 6.
+  `failing input` shows it failing on the change, such as in another time zone; any other
+  change to the setup, step 6; and a change of step 7 that no such input shows.
 
 ## Check list
 
@@ -87,8 +124,9 @@ These lists sort the kinds of finding of this area under the definition of `bloc
 - Each deleted, skipped or loosened test is traced against the new code.
 - Each changed branch of code has a test that reaches it, or a finding.
 - Each change to the test setup is traced through the tests that use it.
-- No finding is about code that is not a test, about the acceptance criteria, or about a
-  security hole, data loss or a secret in a test.
+- Each locked check that runs or reads a file of the change is judged against its criterion.
+- No finding is about code that is not a test, about whether the change meets the
+  acceptance criteria, or about a security hole, data loss or a secret in a test.
 - A failing test that the change skips, deletes or loosens has a finding on that test, and
   none on the bug in the code.
 - No finding is for a red suite or a suite that did not run.

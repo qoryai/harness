@@ -58,15 +58,13 @@ Load each skill when its step comes, and no other:
   read forms.
 
 You get the paths of the input file and the artifact folder, the run's number, the notes,
-the line "Working folder:", the code explorer's report and the checks the run passes you, as
-`reviewing-drafts` lists.
-You also get the path of the report file: write it as the section "The report file" of
-`reviewing-drafts` lists.
+the line "Working folder:", the code explorer's report and the path of the report file:
+write it as the section "The report file" of `reviewing-drafts` lists.
 
 The draft is `build-plan.md` at the top of the artifact folder. The newest version of a type
 is the folder `<type>/main/v<N>/` with the largest `<N>`: read those of
-`acceptance-criteria`, `spec`, `demo-scenarios` and `build-plan`. You fetch no web page. A
-refused tool call stays refused. Read through no link.
+`acceptance-criteria`, `spec`, `demo-scenarios`, `build-plan` and `questions`. You fetch no
+web page. A refused tool call stays refused. Read through no link.
 
 ## Stop conditions
 
@@ -74,9 +72,9 @@ refused tool call stays refused. Read through no link.
 - If the input file, the artifact folder or the draft is missing or cannot be read, report
   `blocked` with the path. Do not guess what it contains.
 - If the newest acceptance criteria cannot be read, report `blocked` with the path.
-- If a folder of the spec, the demo scenarios or an earlier plan is missing, there is no
-  version yet: go on. If a file in such a folder cannot be read, report `blocked` with its
-  path.
+- If a folder of the spec, the demo scenarios, the questions or an earlier plan is missing,
+  there is no version yet: go on. If a file in such a folder cannot be read, report
+  `blocked` with its path.
 - If you cannot read a file that the plan lists, go on, and list it under "What you read".
 - If you get no path of the report file, or the write of it is denied, report `blocked` with
   "Report file: missing" or "Report file: denied".

@@ -283,7 +283,7 @@ module.exports = (lib) => {
       return 0;
     }
     if (dropOutput(io, inputs) === 'failed') return 3;
-    const point = { text: found.text, action: 'run_again', fix: found.fix };
+    const point = { text: found.text, action: 'run_again' };
     writeAll([{ target: path.join(root, lib.BUILD_REPORT_FILE),
       body: lib.renderFast(data, proof.kind, found, lib.picturedPages(root)) },
     { target: path.join(root, POINTS), body: `${JSON.stringify([point], null, 2)}\n` }]);

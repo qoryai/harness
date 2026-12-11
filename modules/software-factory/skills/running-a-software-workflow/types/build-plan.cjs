@@ -4,6 +4,9 @@
 // implement-changes keeps the version before it, and may only add to it (keptPlan).
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
+
 const changeRecord = require('../lib/change-record.cjs');
 const { readQory, isMap, kindOf } = require('../lib/repository-settings.cjs');
 
@@ -18,10 +21,10 @@ const INPUTS_FIX = 'Give --inputs the inputs.json that qory wrote for the run.';
 
 module.exports = (lib) => {
   const {
-    Missing, appAddress, brief, commandsTable, criteriaTarget, criterionList, filesCell, full,
-    inOrder, isObject, isPath, lines, liveCriteria, liveLocks, markdownText, MAX_DELIVERABLES,
-    memberLimit, parseJson, plural, sectionRows, sectionTable, sectionTitles, sections, short,
-    shown, wrongWords,
+    Missing, appAddress, brief, checkoutFiles, commandsTable, counted, criteriaTarget,
+    criterionList, filesCell, full, headingLevel, inOrder, isObject, isPath, lines, liveCriteria,
+    liveLocks, markdownText, MAX_DELIVERABLES, memberLimit, parseJson, plural, sectionRows,
+    scenarios, sectionTable, sectionTitles, sections, sentences, short, shown, wrongWords,
   } = lib;
 
   const FILE = 'build-plan.md';
@@ -89,8 +92,13 @@ module.exports = (lib) => {
     return rows;
   }
 
+  // checkKind returns the kind of check of a criterion: Tests, Demo, or its check in quotes.
+  // A scenario may show criteria of several Demo titles.
+  const checkKind = (criterion) => (criterion.check === 'Tests' ? 'Tests'
+    : criterion.check.startsWith('Demo: ') ? 'Demo' : short(criterion.check));
+
   // criteria checks the Criteria and Check cells against live, the criteria that liveCriteria
-  // reads.
+  // reads. A row lists criteria of one kind of check, as its Check has one value.
   function criteria(run, rows, live) {
     const byId = new Map(live.map((criterion) => [criterion.id, criterion]));
     rows.forEach((row, place) => {
@@ -112,6 +120,17 @@ module.exports = (lib) => {
           if (wrong) run.find(wrong + more);
         }
       }
+      // The kinds of check of the criteria of the row, each with its first criterion.
+      const kinds = new Map();
+      for (const criterion of row.criteria.map((entry) => byId.get(entry.id)).filter(Boolean)) {
+        if (!kinds.has(checkKind(criterion))) kinds.set(checkKind(criterion), criterion);
+      }
+      if (kinds.size > 1) {
+        const planned = [...kinds].map(([kind, one]) => `${one.id.toUpperCase()} as ${kind}`);
+        run.find(`Split ${name} of ${FILE} into one deliverable per check of its criteria.\n` +
+          `Its Check has one value, and it plans ${planned.slice(0, -1).join(', ')} and ` +
+          `${planned.at(-1)}.${more}`);
+      }
     });
     for (const criterion of live) {
       const id = criterion.id.toUpperCase();
@@ -131,6 +150,38 @@ module.exports = (lib) => {
     }
   }
 
+  // shownBy finds a row of own, the rows that written returns, whose Check is a scenario id
+  // and that lists a criterion planned as Demo that the scenario does not show, as
+  // planning-builds asks for the scenario of a Demo criterion. The scenario that shows a
+  // criterion lists its id on its Shows: line, else has the title that the criterion plans, in
+  // the newest demo-scenarios. A criterion that no scenario shows gets its finding in the check
+  // of demo-scenarios, and with no demo scenarios, as in a push, the check finds nothing. It
+  // counts as a check of the criteria, so that the line of what the check read stays within
+  // 200 characters.
+  function shownBy(run, rows, own, live) {
+    const newest = run.context.history('demo-scenarios', 'demo-scenarios.md');
+    if (!newest) return;
+    const open = scenarios(newest.text).filter((one) => one.id && !one.removed);
+    const byId = new Map(live.map((criterion) => [criterion.id, criterion]));
+    rows.forEach((row, place) => {
+      if (!own.has(row) || !isScenario(row.check)) return;
+      for (const entry of row.criteria) {
+        const criterion = byId.get(entry.id);
+        if (!criterion || !criterion.check.startsWith('Demo: ')) continue;
+        const title = criterion.check.slice('Demo: '.length).trim();
+        const shows = open.filter((one) => one.shows.includes(criterion.id));
+        const found = shows.length ? shows : open.filter((one) => one.title === title);
+        if (!found.length || found.some((one) => one.id === row.check)) continue;
+        const { name, more } = nameOf(row.id, place);
+        const id = criterion.id.toUpperCase();
+        run.find(`Set the Check of ${name} in ${FILE} to ${brief(found[0].id, 12)}, which ` +
+          `shows ${idOf(id)}.\n${row.check} does not show ${id}. Plan the criteria of two ` +
+          `scenarios in two rows.${more}`);
+        return;
+      }
+    });
+  }
+
   // changedRows finds each row of the draft that differs from the row of the same id in the
   // newest build plan, or has no such row, and lists no criterion that the change mode lists as
   // changed, added or removed: with the record of `checks.cjs changes` in the working folder,
@@ -139,10 +190,12 @@ module.exports = (lib) => {
   // no row of its id in the newest plan also counts the criteria of the rows of that plan that
   // the draft lacks: the row of d-4 that replaces d-3 after a criterion of d-3 was withdrawn
   // lists none of the changed criteria.
+  // It returns the ids of the rows with such a finding.
   // shortcut: a row that lists a changed criterion may change in any cell, and a deliverable
   // that the planner removes is not found; replace it when a row of the plan has its reason.
   function changedRows(run, rows) {
     const { context } = run;
+    const told = new Set();
     const record = context.mode === 'check' && !context.offline && context.workingFolder
       ? changeRecord.read(context.workingFolder) : null;
     if (record && record.mode === 'changes') {
@@ -154,18 +207,18 @@ module.exports = (lib) => {
           `The record is from acceptance-lock version ${short(String(record.lock), 12)} and ` +
           `criteria version ${short(String(record.target), 12)}, and the check reads ` +
           `${top} and ${target}.`);
-        return;
+        return told;
       }
     }
     const ids = record && record.mode === 'changes'
       ? new Set(['changed', 'added', 'removed'].flatMap((key) => record[key])) : null;
     const newest = ids && context.newest('build-plan', FILE);
-    if (!newest) return;
+    if (!newest) return told;
     let before;
     try {
       before = sectionRows(newest.text, 'Deliverables', DELIVERABLE_COLUMNS);
     } catch {
-      return;
+      return told;
     }
     run.did('changed rows');
     const kept = new Set(rows.map((row) => row.id));
@@ -179,11 +232,185 @@ module.exports = (lib) => {
         .some((entry) => ids.has(entry.id));
       if (!same && !listed) {
         const { name, more } = nameOf(row.id, place);
+        told.add(row.id);
         run.find(`${old ? 'Restore' : 'Remove'} ${name} of ${FILE}${old ? ' as the newest ' +
           'version has it' : ''}.\nNo criterion of it changed since the acceptance lock.` +
           more);
       }
     });
+    return told;
+  }
+
+  // The cells of a deliverable that a new id must follow: Build builds each id once.
+  const BUILT_CELLS = ['Change', 'Criteria', 'Files', 'Check'];
+
+  // differ returns the names of the cells of BUILT_CELLS in which row of the draft differs
+  // from old, a row of an earlier version. Cells compare as changedRows compares them, with
+  // no space at either end.
+  const differ = (old, row) => BUILT_CELLS.filter((name) =>
+    old[name].trim() !== row.cells[DELIVERABLE_COLUMNS.indexOf(name)]);
+
+  // earlier returns { number, rows } of the version that the draft follows: for a plan of
+  // PLAN_CHANGER, the version before it, as keptPlan reads it, else the newest version. It
+  // returns null with no such version, or with no table that sectionRows reads.
+  function earlier(run, mode) {
+    const found = mode === 'keep' ? run.context.history('build-plan', FILE)
+      : run.context.newest('build-plan', FILE);
+    if (!found) return null;
+    try {
+      return { number: found.number,
+        rows: sectionRows(found.text, 'Deliverables', DELIVERABLE_COLUMNS) };
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+      return null;
+    }
+  }
+
+  // written returns the rows of the draft that the writer wrote or may change: a row with no
+  // row of its id in before, what earlier returns, and, but in a plan of PLAN_CHANGER, a row
+  // that differs from that row. A row that keeps its id and its cells was checked when it was
+  // written, and a change to it would need a new id.
+  const written = (rows, before, mode) => new Set(rows.filter((row) => {
+    const old = before && before.rows.find((one) => plainCell(one.Id) === row.id);
+    return !old || (mode !== 'keep' && differ(old, row).length > 0);
+  }));
+
+  // keptIds finds each row of the draft that has the id of a row of before, the newest build
+  // plan, and differs from that row in a cell of BUILT_CELLS: Build builds each id once, so it
+  // would not build the changed row. told has the ids that changedRows found, whose fix is to
+  // restore the row. A plan of PLAN_CHANGER gets keptPlan in place of this check.
+  function keptIds(run, rows, before, told) {
+    if (!before) return;
+    run.did('new ids');
+    const numbers = before.rows.map((one) => /^d-([1-9][0-9]*)$/.exec(plainCell(one.Id)))
+      .filter(Boolean).map((match) => Number(match[1]));
+    const top = numbers.length ? `d-${Math.max(...numbers)}` : null;
+    rows.forEach((row, place) => {
+      const old = before.rows.find((one) => plainCell(one.Id) === row.id);
+      const cells = old && !told.has(row.id) ? differ(old, row) : [];
+      if (!cells.length) return;
+      const { name, more } = nameOf(row.id, place);
+      run.find(`Give ${name} of ${FILE} a new id${top ? ` above ${top}` : ''}: it differs from ` +
+        `version ${before.number}.\nBuild builds each id once, so it would not build the ` +
+        `changed row. Its ${cells.slice(0, -1).join(', ')}${cells.length > 1 ? ' and ' : ''}` +
+        `${cells.at(-1)} ${cells.length > 1 ? 'differ' : 'differs'}.${more}`);
+    });
+  }
+
+  // FURTHER is the folder of the working folder where qory run fetches each further
+  // repository of a run, at the repository's path (running-a-software-workflow, "Further
+  // repositories").
+  const FURTHER = '.qory/repositories';
+
+  // newFiles finds the files of the Files cells of the rows of own, the rows that written
+  // returns, that do not exist and that the Change of their row does not create, as
+  // planning-builds asks for a file that the change creates. A folder may be new, such as the
+  // folder of the new helpers of a check, and the Check path of a row is the file that the check
+  // writer creates. A file exists in the working folder, or in a further repository of
+  // QORY_RUN_REPOSITORIES under FURTHER, with the path relative to that repository. Each file
+  // that does not exist belongs to the first row that lists it: a later row that lists it needs
+  // no words for it. A Change creates one file for each time it has the words "new file", and
+  // any number with "new files", as the Change names no path. Only a check of a session in a
+  // checkout has a working folder to read; with further repositories and no list of them, the
+  // check finds nothing.
+  function newFiles(run, rows, own) {
+    const { context } = run;
+    if (context.mode !== 'check' || context.offline || !context.workingFolder ||
+      !checkoutFiles(context)) return;
+    const top = context.workingFolder;
+    const listed = String((context.env || {}).QORY_RUN_REPOSITORIES || '').split(',')
+      .map((one) => one.trim()).filter(Boolean).slice(1);
+    if (!listed.length && fs.existsSync(path.join(top, FURTHER))) return;
+    const folders = [top, ...listed.map((one) => path.join(top, FURTHER, one))];
+    run.did('new files');
+    const seen = new Set();
+    rows.forEach((row, place) => {
+      const missing = [...new Set(filesCell(row.files).paths)].filter((one) =>
+        !one.endsWith('/') && one !== row.check && !seen.has(one) &&
+        !folders.some((folder) => fs.existsSync(path.join(folder, one))));
+      for (const one of filesCell(row.files).paths) seen.add(one);
+      if (!own.has(row) || /\bnew files\b/i.test(row.change)) return;
+      const created = (row.change.match(/\bnew file\b/gi) || []).length;
+      if (missing.length <= created) return;
+      const { name, more } = nameOf(row.id, place);
+      const others = missing.length > 1 ? ` and ${plural(missing.length - 1, 'other file')}` : '';
+      const words = created ? `has the words "new file" ${created === 1 ? 'once'
+        : `${created} times`}` : 'has no words "new file"';
+      run.find(`Write "${created ? 'new files' : 'new file'}" in the Change of ${name} of ` +
+        `${FILE}, or fix its Files.\n${short(missing[0], 80)}${others} of its Files ` +
+        `${others ? 'do' : 'does'} not exist in the checkout, and the Change ${words}.` + more);
+    });
+  }
+
+  // The words of a Change whose full stop ends a sentence only before a capital letter, as in
+  // "the hours, the labels, etc. in the reply" or "from 8 a.m. to 8 p.m. on each day".
+  const CHANGE_SENTENCES = { unlessCapital: new Set(['etc', 'a.m', 'p.m', 'vs', 'approx']) };
+  // A text in quotes of a Change: in double quotes, or in single quotes that start a word and
+  // end one, so that the apostrophe of "the member's reply" opens no text.
+  const QUOTED = new RegExp('"[^"\\n]*"|\u201c[^\u201d\\n]*\u201d|(?<![\\p{L}\\p{N}])' +
+    "(?:'[^'\\n]*'|\u2018[^\u2019\\n]*\u2019)(?![\\p{L}\\p{N}])", 'gu');
+
+  // pathWord returns word with no backtick, quote or bracket around it, no mark that ends a
+  // sentence after it, no 's after it and no line number, such as :4 or :4-9, after it.
+  function pathWord(word) {
+    let out = word.replace(/^[`"'([\u201c\u2018]+/, '');
+    for (let before = ''; before !== out;) {
+      before = out;
+      out = out.replace(/[`"')\].,;:!?\u201d\u2019]+$/, '').replace(/['\u2019]s$/, '')
+        .replace(/(?::[0-9]+(?:-[0-9]+)?)+$/, '');
+    }
+    return out;
+  }
+
+  // changeCells finds a Change of a row of own, the rows that written returns, that is not one
+  // sentence, or that has an id of the plan or a path: a member reads it. A text in quotes,
+  // as QUOTED reads it, counts as one word, so that a full stop in it ends no sentence. A path
+  // counts as one
+  // word, as pathWord reads it. A word is a path when a Files cell has it with a / or a ., when
+  // it is the name of a file of a Files cell and has a ., and when it has a / and its last part
+  // has an extension, a . with a letter after it. Whether the Change is in plain words stays
+  // with the reviewer.
+  function changeCells(run, rows, own) {
+    const paths = new Set(rows.flatMap((row) => filesCell(row.files).paths)
+      .flatMap((one) => [one, ...(one.endsWith('/') ? [] : [path.posix.basename(one)])])
+      .filter((one) => /[./]/.test(one)));
+    const isPathWord = (word) => paths.has(word) ||
+      (word.includes('/') && /^[^/]*\.[\p{L}\p{N}]*\p{L}[\p{L}\p{N}]*$/u.test(
+        word.slice(word.lastIndexOf('/') + 1)));
+    rows.forEach((row, place) => {
+      if (!own.has(row)) return;
+      const { name, more } = nameOf(row.id, place);
+      const count = sentences(row.change.replace(QUOTED, 'quote'), CHANGE_SENTENCES);
+      if (count !== 1) {
+        run.find(`Write the Change of ${name} in ${FILE} as one sentence: it has ${count}.` +
+          more);
+      }
+      const id = /\b(?:d|ac|scenario)-[0-9]+\b/i.exec(row.change);
+      const named = row.change.split(/\s+/).map(pathWord).find(isPathWord);
+      if (id || named) {
+        // The first line has at most 100 characters with a value of 28 and a name of 16.
+        const value = id ? id[0] : named;
+        run.find(`Remove ${id ? `the id ${brief(value, 28)}` : `the path ${shown(value, 28)}`} ` +
+          `from the Change of ${name} in ${FILE}.\nA member reads the Change: say in words what ` +
+          `changes, and write "new file" for a file that the change creates.${full(value, 28)}` +
+          more);
+      }
+    });
+  }
+
+  // summaryCount checks one to three sentences in part, ## Summary, as summary of core counts
+  // them, with no line App address: that line is the address of the app, which the preflight
+  // reads. It counts as a check of the sections, so that the line of what the check read
+  // stays within 200 characters.
+  function summaryCount(run, part) {
+    const end = part.lines.findIndex((line) => !line.fenced && headingLevel(line.text) > 0);
+    const kept = (end < 0 ? part.lines : part.lines.slice(0, end))
+      .filter((line) => line.fenced || !/^App address:/.test(line.text.trim()));
+    const count = sentences(counted(kept.map((line) => line.text).join('\n'), false));
+    if (count < 1 || count > 3) {
+      run.find(`Write ## Summary of ${FILE} in 1 to 3 sentences: it has ${count}.\nThe line ` +
+        'App address does not count.');
+    }
   }
 
   // commands checks ## Commands as commandsTable of lib/build.cjs does, and adds the serve
@@ -359,11 +586,25 @@ module.exports = (lib) => {
     if (!live) return;
     const parts = sectionTitles(run, FILE, md);
     if (inOrder(run, FILE, parts, SECTIONS)) {
+      summaryCount(run, parts[0]);
       const rows = deliverables(run, parts[1]);
-      if (rows) criteria(run, rows, live);
-      if (rows && mode !== 'keep') changedRows(run, rows);
+      if (rows) {
+        criteria(run, rows, live);
+        const before = earlier(run, mode);
+        const own = written(rows, before, mode);
+        changeCells(run, rows, own);
+        newFiles(run, rows, own);
+        shownBy(run, rows, own, live);
+        if (mode !== 'keep') keptIds(run, rows, before, changedRows(run, rows));
+      }
       const kinds = commands(run, parts[2], live, rows);
-      if (kinds && kinds.has('serve')) address(run, parts[0]);
+      if (kinds && kinds.has('serve')) {
+        address(run, parts[0]);
+      } else if (kinds && appAddress(parts[0].lines).value !== null) {
+        run.did('app address');
+        run.find(`Remove the line App address from ## Summary of ${FILE}.\nNo serve row of ` +
+          '## Commands has a command, so the preflight opens no app.');
+      }
       if (rows) run.note = plural(rows.length, 'deliverable');
     }
     if (mode === 'keep') keptPlan(run, md);

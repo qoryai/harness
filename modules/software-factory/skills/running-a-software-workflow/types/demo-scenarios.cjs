@@ -6,8 +6,8 @@ const path = require('node:path');
 
 module.exports = (lib) => {
   const {
-    blank, criterionMap, firstFilled, headings, idHistory, lines, markdownText, quote, REMOVED,
-    same, sections, short, summary, table, topSections,
+    bareId, blank, Context, criterionMap, firstFilled, headings, idHistory, lines, markdownText,
+    Missing, quote, quoteBoth, REMOVED, same, sections, short, summary, table, topSections,
   } = lib;
 
   const STEP_COLUMNS = ['Step', 'Action', 'What the viewer sees', 'Screen'];
@@ -150,6 +150,51 @@ module.exports = (lib) => {
     'Report it as "- none: no scenario is left, and the newest version is empty".\n' +
     `Version ${number} is empty too.`;
 
+  // mockupScreens returns { number, ids }: the newest version of the mockup in context and the
+  // screen ids of its screens.json, or null when the artifact folder has no mockup, as at the
+  // push, which reads only acceptance-criteria, or when screens.json lists no screen id.
+  function mockupScreens(context) {
+    const newest = context.newest('mockup', 'screens.json');
+    if (!newest) return null;
+    let value;
+    try {
+      value = JSON.parse(newest.text);
+    } catch {
+      return null;
+    }
+    const ids = (value && Array.isArray(value.screens) ? value.screens : [])
+      .map((screen) => screen && screen.id).filter((id) => typeof id === 'string');
+    return ids.length ? { number: newest.number, ids } : null;
+  }
+
+  // screens checks the Screen of each row of the step table of the scenario id against mockup,
+  // what mockupScreens returns, as
+  // checking-demo-scenarios (SKILL.md:60: "each step's Screen is a screen id") lists.
+  function screens(run, id, rows, mockup) {
+    rows.forEach((row, at) => {
+      const screen = (row[3] || '').replace(/`/g, '').trim();
+      if (mockup.ids.includes(screen)) return;
+      run.find(`Set the Screen of step ${at + 1} of ${idOf(id)} to a screen id of the mockup.\n` +
+        `The Screen is ${quote(screen)}. Version ${mockup.number} of the mockup has the ` +
+        `screens ${mockup.ids.join(', ')}.${whole(id)}`);
+    });
+  }
+
+  // stepIds checks the Action and What the viewer sees of each row of the step table of the
+  // scenario id, as types/spec.cjs checks the rules of a spec, and
+  // checking-demo-scenarios (SKILL.md:60-61: "no id of an item") lists: no id, such as ac-3,
+  // with no words in quotes beside it. The Screen is a screen id. File names, field names and
+  // commands are the reviewer's.
+  function stepIds(run, id, rows) {
+    rows.forEach((row, at) => {
+      const found = [row[1] || '', row[2] || '']
+        .map((cell) => bareId(cell, { prefixes: lib.itemIds })).find(Boolean);
+      if (!found) return;
+      run.find(`Remove the id ${short(found, 24)} from step ${at + 1} of ${idOf(id)}.\nA ` +
+        `member reads the step: write in words what the id stands for.${whole(id)}`);
+    });
+  }
+
   // planned reports whether an open criterion of the newest acceptance criteria is planned as a
   // demo.
   function planned(run) {
@@ -201,6 +246,9 @@ module.exports = (lib) => {
     const all = scenarios(md);
     if (all.length === 0) run.find('Add a ### scenario-<N>: <title> heading to demo-scenarios.md.');
     run.did('scenarios');
+    run.did('ids in steps');
+    const mockup = mockupScreens(run.context);
+    if (mockup) run.did('mockup screens');
     let shown = 0;
     for (const scenario of all) {
       const name = scenario.id && idOf(scenario.id);
@@ -238,6 +286,10 @@ module.exports = (lib) => {
         }
         evidence(run, scenario.id, tail.slice(shows + 1));
       }
+      if (found && same(found.header, STEP_COLUMNS)) {
+        if (mockup) screens(run, scenario.id, found.rows, mockup);
+        stepIds(run, scenario.id, found.rows);
+      }
       if (found && found.rows.length > 8) {
         run.find(`Cut ${name} to 8 steps: it has ${found.rows.length}.${full}`);
       }
@@ -257,7 +309,7 @@ module.exports = (lib) => {
     idHistory(run, 'demo-scenarios.md', 'scenario', all, history);
     // artifact-text (SKILL.md:14-15: "Use no image in Markdown"): no image, and
     // writing-demo-scenarios allows none. Only
-    // checking-demo-scenarios (SKILL.md:62: "the file has no image and no link") lists links: no
+    // checking-demo-scenarios (SKILL.md:65: "the file has no image and no link") lists links: no
     // link.
     markdownText(run, 'demo-scenarios.md', md, { allowLinks: false });
   }
@@ -268,7 +320,7 @@ module.exports = (lib) => {
     // writing-specs (SKILL.md:60-61: "The demo scenario with that title shows the criterion"):
     // each Demo: <title> is on the Shows: line of the one scenario with that title, and each ac-N
     // on a Shows: line is planned so. Only
-    // checking-demo-scenarios (SKILL.md:59-60: "line of the scenario with that title")
+    // checking-demo-scenarios (SKILL.md:62-63: "line of the scenario with that title")
     // states the match both ways.
     run.did('planned demos');
     const byId = criterionMap(run);
@@ -312,9 +364,92 @@ module.exports = (lib) => {
     return found.rows.map(([step = '', action = '', sees = '']) => ({ step, action, sees }));
   }
 
+  // NOTE_HEAD is the first two lines of the note of an empty version, as the template of
+  // writing-demo-scenarios (SKILL.md:118-122: "No demo scenario is left") gives them.
+  const NOTE_HEAD = [
+    'No demo scenario is left, so this version of the demo scenarios is empty.',
+    'If no acceptance criterion needs a demo, pick Approve. If one does, pick Request changes, ' +
+      'choose the acceptance criteria under About, and quote that criterion in the note of ' +
+      'Request changes.',
+  ];
+  const NOTE = '"Version note:"';
+
+  // noteLines checks items, the lines of the list "Version note:" of the scenario writer's
+  // report, or null for no such list, against the draft and the newest version in root, the
+  // artifact folder, as
+  // checking-demo-scenarios (SKILL.md:67-70: "writer's report checks its list") lists: the
+  // list only with a draft of 0 bytes after a newest version with scenarios, the two lines of
+  // NOTE_HEAD, then one line per scenario of that version, in the order of the ids, each
+  // "<id>, "<title>": removed, because <the reason>.", and no backtick. Whether the reason is
+  // true stays with the reviewer. It checks nothing when root has no draft or no such version,
+  // or when it cannot read them: the check of the draft reports that.
+  function noteLines(items, root) {
+    if (!root) return [];
+    let draft;
+    let newest;
+    try {
+      draft = fs.readFileSync(path.join(root, 'demo-scenarios.md'), 'utf8');
+      newest = new Context(root, 'check', null).history('demo-scenarios', 'demo-scenarios.md');
+    } catch (error) {
+      if (error instanceof Missing || error.code) return [];
+      throw error;
+    }
+    const ids = newest ? scenarios(newest.text).filter((one) => one.id)
+      .sort((a, b) => Number(a.id.slice(9)) - Number(b.id.slice(9))) : [];
+    if (items === null) {
+      return draft === '' && ids.length ? [`Add the list ${NOTE} to the report, as ` +
+        `writing-demo-scenarios gives it.\ndemo-scenarios.md is empty, and version ` +
+        `${newest.number} of the demo scenarios has scenarios.`] : [];
+    }
+    if (draft !== '') {
+      return [`Leave out the list ${NOTE}: demo-scenarios.md is not empty.\nOnly an empty ` +
+        'file has a version note.'];
+    }
+    if (!ids.length || !items.length || /^none\b/.test(items[0])) return [];
+    const findings = [];
+    NOTE_HEAD.forEach((head, at) => {
+      if (items[at] === head) return;
+      const [is, should] = quoteBoth(items[at] || '', head);
+      findings.push(`Write line ${at + 1} of ${NOTE} word for word as writing-demo-scenarios ` +
+        `gives it.\nLine ${at + 1} is ${is}; writing-demo-scenarios gives ${should}.`);
+    });
+    ids.forEach((scenario, place) => {
+      const at = NOTE_HEAD.length + place;
+      const start = `${scenario.id}, "${scenario.title}": removed, because `;
+      const item = items[at];
+      if (item === undefined) {
+        findings.push(`Add line ${at + 1} to ${NOTE}, for ${idOf(scenario.id)}.\nThe line ` +
+          `starts ${quote(start)}. Version ${newest.number} of the demo scenarios has ` +
+          `${ids.length} scenarios.`);
+      } else if (!item.startsWith(start) || item.slice(start.length).trim() === '.') {
+        findings.push(`Write line ${at + 1} of ${NOTE} as <id>, "<title>": removed, because ` +
+          `<the reason>.\nLine ${at + 1} is the line of ${scenario.id}, which starts ` +
+          `${quote(start)}, then the reason.\nThe line is ${quote(item)}.`);
+      } else if (!item.endsWith('.')) {
+        findings.push(`End line ${at + 1} of ${NOTE} with a full stop.\nThe run joins the ` +
+          'lines with one space into a note of one line.');
+      }
+    });
+    if (items.length > NOTE_HEAD.length + ids.length) {
+      findings.push(`Cut ${NOTE} to ${NOTE_HEAD.length + ids.length} lines: two lines, then one ` +
+        `per scenario of version ${newest.number}.\nThe list has ${items.length} lines.`);
+    }
+    items.forEach((item, at) => {
+      if (item.includes('`')) {
+        findings.push(`Remove each backtick from line ${at + 1} of ${NOTE}.\nThe note has no ` +
+          'Markdown.');
+      }
+    });
+    return findings;
+  }
+
   return {
     scenarios,
     stepRows,
+    mockupScreens,
+    // The rule of the list "Version note:" of the scenario writer's report.
+    noteRule: { agent: 'scenario-writer', heading: 'Version note:', check: noteLines },
+    NOTE_HEAD,
     type: {
       type: 'demo-scenarios',
       main: 'demo-scenarios.md',

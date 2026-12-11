@@ -119,8 +119,14 @@ commit id, 40 or 64 lower-case hexadecimal digits. Each verb prints each finding
 with its fix, at times with a second line with the reason, then one line that states what it
 did. It exits with 0 when the check passed, with 1 when it is red or found something, with 2
 for wrong arguments, and with 3 when an input is missing, such as a build plan that the
-session did not pull. `probe` also exits with 4, in
-the section "Diff and probe".
+session did not pull. `probe` also exits with 4, in the section "Diff and probe". While the
+step `checks` of the build ledger runs, a `run targeted` of one path on the start commit
+exits with 0 when its check failed a test, with no skipped test, time-out or other fault,
+and no failed test in another file that the result file names. A failed test whose file the
+result file does not name counts only when a word of the command is the path of the check.
+A failed test in another file, or a green run, exits with 1: a new check must fail before
+the build. With 0, the last line ends with "The check failed a test, as a new check must
+before the build."
 
 ## When each check runs
 
@@ -159,11 +165,11 @@ such as `run locked ac-1 ac-2`, it runs the checks of those criteria only. Run a
 check with `run locked <criterion>`: the tool guard denies `run targeted` and `probe` with
 the path of a locked file.
 
-1. Before any check runs, each locked file, the file of each check and each support file,
-   must have the SHA-256 of the lock. When one is missing or differs, no check runs and
-   the call is red: restore the file. The script hashes the file of each check and the
-   support files again just before that check runs, and every locked file after the last
-   check: a change makes the call red, and no later check runs.
+1. Before any check runs, each locked file, the file of each check, must have the SHA-256
+   of the lock. When one is missing or differs, no check runs and the call is red: restore
+   the file. The script hashes the file of each check again just before that check runs,
+   and every locked file after the last check: a change makes the call red, and no later
+   check runs.
 2. Each check runs once, in the top folder of its repository, with no path and no rerun,
    with the limit of the targeted checks. Its command is the command of the targeted row
    whose Test files match its path, filled with that path. A check whose command in the
@@ -515,7 +521,10 @@ rewrite the commit that adds it, then freeze again.
 
 With a base, from `--inputs` or `--base`, the scan reads every commit since the base, and a
 remote branch hides none of them. When the checkout has no change, `freeze` with a base
-makes no commit: it checks the commits since the base, and exits 0 when they pass.
+makes no commit: it checks the commits since the base, and exits 0 when they pass. For a
+deliverable, with a change or none, `freeze` commits nothing and exits 1 when no path of the
+deliverable's Files differs from where the work branch starts: make the change of the
+deliverable, or report that the build plan needs a change.
 
 The scan catches a key that an agent commits by accident: the shapes of common keys, and
 the value of each variable whose name contains TOKEN, SECRET, KEY, PASSWORD, PASSWD or

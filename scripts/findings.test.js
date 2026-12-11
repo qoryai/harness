@@ -166,8 +166,12 @@ test('reviewing-changes repeats and closes earlier findings by id, and caps a re
   assert.deepEqual(LATER_EXAMPLE.closes.map((one) => one.state), ['fixed', 'dismissed']);
   const earlier = /## Earlier findings\n([\s\S]*?)\n## /.exec(REVIEWING)[1].replace(/\s+/g, ' ');
   for (const text of ['repeat it in `findings` with its `id`',
-    'A repeat of a closed finding opens it again. The file lists only findings that a run ' +
-      'closed, never one that a person closed.', 'close it in `closes` as `fixed`',
+    'A repeat of a finding that a run closed opens it again.',
+    'the open ones and those that a run or a person closed',
+    'repeat each one that a run closed and that is true again',
+    'A finding whose `state` is `accepted`, or that has `closed_by` set to `person`, is never ' +
+      'a finding again: a member accepted or dismissed it. Repeat it in no form, and raise no ' +
+      'new finding on its problem.', 'close it in `closes` as `fixed`',
     'close it in `closes` as `dismissed`', 'You may dismiss a finding of yours that nobody ' +
       'disputed.', 'A finding of yours that your report neither repeats nor closes stays open.',
     'check it against the frozen state, and never take it as proof',
@@ -175,6 +179,7 @@ test('reviewing-changes repeats and closes earlier findings by id, and caps a re
       'id']) {
     assert.ok(earlier.includes(text), text);
   }
+  assert.ok(!earlier.includes('never one that a person closed'));
   // The core definition of blocking, in words of any kind of work.
   assert.ok(REVIEWING.replace(/\s+/g, ' ').includes('the finding breaks what the work item ' +
     'asks for, loses data, opens a security hole, such as an exposed secret, or fails a ' +
@@ -985,6 +990,32 @@ test('findings round --previous: a dismissal of an undisputed finding and a reop
     `Blocking finding f5 of code-reviewer, src/export.js:42: ${REVIEWED.point}`,
     'Checked 1 report and the suite result: 1 blocking, 0 non-blocking open findings; 1 closed.',
   ]);
+});
+
+test('findings round --previous: a repeat of a finding that a person closed leaves it closed',
+  () => {
+  // A member accepted f7 and dismissed f8; f9 was closed by a run and is true again.
+  const previous = previousFile([['f7', 'code-reviewer', 'accepted', { closed_by: 'person' }],
+    ['f8', 'code-reviewer', 'dismissed', { closed_by: 'person' }],
+    ['f9', 'code-reviewer', 'fixed']]);
+  const report = { reviewer: 'code-reviewer', findings: [{ ...REVIEWED, id: 'f7' },
+    { ...REVIEWED, id: 'f8' }, { ...REVIEWED, id: 'f9' }] };
+  assert.deepEqual(problems(report), []);
+  const { dir, suite } = sessionFolder({ 'code-reviewer': report });
+  const got = withPrevious(dir, suite, ['code-reviewer'], previous);
+  assert.equal(got.status, 1, got.out);
+  assert.deepEqual(got.lines.filter((line) => !line.startsWith('  Proof')), [
+    `Blocking finding f9 of code-reviewer, src/export.js:42: ${REVIEWED.point}`,
+    'Checked 1 report and the suite result: 1 blocking, 0 non-blocking open findings; 0 closed.',
+  ]);
+  // An accepted finding with no closed_by stays closed too, and the exit is 0.
+  const alone = previousFile([['f7', 'code-reviewer', 'accepted']]);
+  const one = sessionFolder({ 'code-reviewer': { reviewer: 'code-reviewer',
+    findings: [{ ...REVIEWED, id: 'f7' }] } });
+  const clean = withPrevious(one.dir, one.suite, ['code-reviewer'], alone);
+  assert.equal(clean.status, 0, clean.out);
+  assert.equal(clean.lines.at(-1), 'Checked 1 report and the suite result: 0 blocking, 0 ' +
+    'non-blocking open findings; 0 closed.');
 });
 
 test('findings round --previous: an id of another reviewer or repeated and closed is invalid',

@@ -12,9 +12,10 @@
 // source: the run changes nothing of such a group. wording is only in a group of the acceptance
 // criteria whose source is an answer in which the member picked the option to change the criterion
 // of the question, or to add a criterion: the wording of that criterion that the member approved
-// (wordingOf). adds is only in such a group whose question has no item, and whose picked option
-// has the title "Add AC-5: ...": the id of the new criterion, ac-5, which feedback amended gives
-// it (addsOf).
+// (wordingOf), or, for an answer that undoes a run's change of the words of a criterion, the
+// words that a member approved (restoreOf). adds is only in such a group whose question has no
+// item, and whose picked option has the title "Add AC-5: ...": the id of the new criterion,
+// ac-5, which feedback amended gives it (addsOf).
 'use strict';
 
 const fs = require('node:fs');
@@ -36,6 +37,11 @@ module.exports = (lib) => {
   // the blank line between the criterion and the steps of its demo in its proposal.
   const ADD = /^Add (AC-[1-9][0-9]*): /;
   const PARTS = /\n[ \t]*\n/;
+  // The reason of `removed` of a criterion that a run added and a member undid, as
+  // workflow-triage-review gives it to the writer. A member reads it in the criteria.
+  const UNDONE_ADDITION = 'A member undid the change that added it.';
+  // A table row, as its text up to the last cell and the last cell.
+  const LAST_CELL = /^([ \t]*\|.*\|)([^|]*)\|[ \t]*$/;
 
   // byRun reports whether version, an entry of index.json, is a version that a run wrote.
   const byRun = (version) => !(isObject(version.writer) && version.writer.kind === 'person');
@@ -148,20 +154,67 @@ module.exports = (lib) => {
     return added ? added[1].toLowerCase() : undefined;
   }
 
-  // answerOf returns { about, wording, adds } for group when it is a group of the acceptance
-  // criteria whose source is an answer (an_) that questionsOf pairs with a question of
-  // questions, as the check of feedback pairs it, else null: about is the item of the
+  // restoreOf returns what the answer to question restores, when question is a record of a
+  // change of a criterion that a member answered with its second option, the undo (undoes
+  // of lib/build.cjs): { item, number, value }, with item the criterion, number the
+  // criteria version of undoBase, which has the criteria that a member approved, and value
+  // the criterion as that version has it, or null when that version does not have it live:
+  // the run of the record added the criterion, and the undo removes it. A criterion that
+  // the run removed comes back with the value of that version. It returns null when the
+  // answer restores nothing, and the pick is then a fix, as before: the run of the record
+  // wrote no criteria version; the newest criteria that count have the criterion as the
+  // version of undoBase has it, or not as a version of that run has it, so a later change
+  // stays; or an approval of a version of that run, or of a later one, is not older than
+  // the answer. It returns { unknown: true } when the store lacks a version that it
+  // compares, as a push store does.
+  function restoreOf(context, question) {
+    if (!lib.undoes(context, question)) return null;
+    const base = lib.undoBase(context, question);
+    if (!base) return base === null ? null : { unknown: true };
+    const id = question.about.item;
+    const versions = context.counts('acceptance-criteria');
+    const newest = Math.max(...versions.map((one) => one.number));
+    const rows = new Map();
+    for (const number of new Set([base.number, newest, ...base.own])) {
+      const file = lib.criteriaFile(context, number);
+      if (file === null) return { unknown: true };
+      rows.set(number, jsonParts(readFile(file, `acceptance-criteria version ${number}`),
+        `acceptance-criteria version ${number}`).items
+        .find((item) => item.id === id && !item.removed));
+    }
+    const was = rows.get(base.number);
+    const now = rows.get(newest);
+    // alike reports whether two rows have a criterion in the same state: live with the
+    // same members, or not live.
+    const alike = (a, b) => (a && b ? isDeepStrictEqual(a.value, b.value) : !a && !b);
+    if (alike(now, was) || !base.own.some((number) => alike(rows.get(number), now))) {
+      return null;
+    }
+    const approvals = versions.filter((one) => one.number >= Math.min(...base.own))
+      .flatMap((one) => (Array.isArray(one.approvals) ? one.approvals : []))
+      .map((one) => (isObject(one) ? lib.timeOf(one.at) : NaN));
+    if (approvals.some((time) => !(lib.timeOf(question.answer.at) > time))) return null;
+    return { item: id, number: base.number, value: was ? was.value : null };
+  }
+
+  // answerOf returns { about, wording, adds, restore } for group when it is a group of the
+  // acceptance criteria whose source is an answer (an_) that questionsOf pairs with a question
+  // of questions, as the check of feedback pairs it, else null: about is the item of the
   // question's about, or null for an about with no item, as the check of feedback compares
-  // it, wording that of wordingOf, and adds that of addsOf. questionsOf pairs only a source of
-  // the kind answer.
-  function answerOf(group, data, questions) {
+  // it, wording that of wordingOf, and adds that of addsOf. restore is what restoreOf returns
+  // with a value, else null, and wording is then the text of that value. questionsOf pairs
+  // only a source of the kind answer.
+  function answerOf(context, group, data, questions) {
     if (group.output !== 'acceptance-criteria') return null;
     const paired = questionsOf(data.sources, questions).get(group.decision);
     if (!paired) return null;
     const question = questions.find((one) => one.id === paired.question);
     const item = isObject(question.about) ? question.about.item : undefined;
-    return { about: typeof item === 'string' ? item : null,
-      wording: wordingOf(question, paired), adds: addsOf(question, paired) };
+    const found = paired.option === undefined ? null : restoreOf(context, question);
+    const restore = found && !found.unknown ? found : null;
+    return { about: typeof item === 'string' ? item : null, restore,
+      wording: restore ? (restore.value || {}).text : wordingOf(question, paired),
+      adds: addsOf(question, paired) };
   }
 
   // rowOf returns the text and the check of a live criterion, or null.
@@ -242,7 +295,7 @@ module.exports = (lib) => {
     }
     const questions = newestQuestions(context);
     for (const one of groups.values()) {
-      const answer = answerOf(one, data, questions);
+      const answer = answerOf(context, one, data, questions);
       if (answer && answer.wording !== undefined) one.wording = answer.wording;
       if (answer && answer.adds !== undefined) one.adds = answer.adds;
       const waiting = waitingOn(one, data, questions);
@@ -363,9 +416,12 @@ module.exports = (lib) => {
   // same lists the points that the newest version already meets. The draft changes only the
   // item of each point that same lacks, adds one item at the end for each such point with no
   // item, and keeps every other byte: the text outside the items, each other item, and the
-  // order. A removed criterion keeps its row and adds only `removed`; a removed scenario keeps
-  // its heading. The group of an answer changes only the criterion that its question is about,
-  // and none for an about with no item: a point on another criterion keeps it as it is.
+  // order, but a stale Screen that it fixes, as kept lists. A removed criterion keeps its row
+  // and adds only `removed`; a removed scenario keeps its heading. The group of an answer
+  // changes only the criterion that its question is about, and none for an about with no
+  // item: a point on another criterion keeps it as it is. The group of an answer that undoes
+  // a run's change of a criterion has that criterion as the version of restoreOf has it,
+  // every member: the words that a member approved, and no other change.
   // shortcut: such a point ends with the push of its group, and nothing changes its criterion;
   // the check of feedback sorts a new one as a question, so replace when a run shows one.
   // With fast, in a run on the fast track, no group is open, as criterionGroups returns them.
@@ -392,7 +448,7 @@ module.exports = (lib) => {
     }
     const read = output === 'acceptance-criteria' ? jsonParts : markdownParts;
     const before = read(rawVersion(context, output, number), `${output} version ${number}`);
-    const answer = answerOf(group, data, newestQuestions(context));
+    const answer = answerOf(context, group, data, newestQuestions(context));
     const known = new Set(before.items.map((item) => item.id));
     // The id that the answer adds is free in the newest version, or no draft can give it: the
     // session ends with a run_again point whose text is the line after the first. The check
@@ -425,11 +481,19 @@ module.exports = (lib) => {
       }
     }
     const findings = [];
+    // The newest mockup, read only for an item that differs, as kept needs it.
+    let screens;
+    const mockup = () => {
+      if (screens === undefined) {
+        screens = output === 'demo-scenarios' ? lib.mockupScreens(context) : null;
+      }
+      return screens;
+    };
     before.items.forEach((old, place) => {
       const now = draft.items[place];
       const points = byItem.get(old.id);
       if (!points) {
-        if (!now || now.raw !== old.raw) {
+        if (!now || !kept(old, now, mockup)) {
           findings.push(`Restore ${old.id} in ${file}.\nNo point of ${decision} is about it.`);
         }
         return;
@@ -441,7 +505,7 @@ module.exports = (lib) => {
         return;
       }
       if (answer && old.id !== answer.about) {
-        if (now.raw !== old.raw) {
+        if (!kept(old, now, mockup)) {
           findings.push(`Remove the change of ${old.id}.\nThe question of ${decision} is about ` +
             `${answer.about === null ? 'no criterion' : answer.about}.`);
         }
@@ -449,7 +513,7 @@ module.exports = (lib) => {
       }
       const open = points.filter((point) => !marked.has(point.id));
       if (!open.length) {
-        if (now.raw !== old.raw) {
+        if (!kept(old, now, mockup)) {
           findings.push(`Restore ${old.id} in ${file}, or remove --same ${points[0].id}.\n` +
             `${points[0].id} is marked already so, and the draft changes ${old.id}.`);
         }
@@ -459,6 +523,25 @@ module.exports = (lib) => {
         findings.push(`Change ${old.id} in ${file}, or add --same ${open[0].id}.\n` +
           `The draft has ${old.id} as version ${number} has it, and ${open[0].id} changes ` +
           `${old.id}.`);
+        return;
+      }
+      if (answer && answer.restore && answer.restore.value === null) {
+        if (!now.removed) {
+          findings.push(`Give ${old.id} the member removed in ${file}.\nThe answer of ` +
+            `${decision} undoes the change that added ${old.id}, and version ` +
+            `${answer.restore.number} does not have it.`);
+          return;
+        }
+        if (now.value.removed.reason !== UNDONE_ADDITION) {
+          findings.push(`Set the reason of removed of ${old.id} in ${file} to the next ` +
+            `line.\n${UNDONE_ADDITION}`);
+          return;
+        }
+      } else if (answer && answer.restore &&
+        !isDeepStrictEqual(now.value, answer.restore.value)) {
+        findings.push(`Write ${old.id} in ${file} as version ${answer.restore.number} has ` +
+          `it.\nThe answer of ${decision} undoes the change of ${old.id}, and version ` +
+          `${answer.restore.number} has the words that a member approved.`);
         return;
       }
       if (now.removed && !old.removed) removedKept(findings, old, now, number);
@@ -478,6 +561,27 @@ module.exports = (lib) => {
     }
     return { findings, last: `Checked ${file} against version ${number} for ${decision}: ` +
       `${plural(findings.length, 'finding')}.` };
+  }
+
+  // kept reports whether now keeps the item old: the same bytes, or, when mockup returns what
+  // mockupScreens returns, the same but a stale Screen that it fixes, as
+  // writing-demo-scenarios (SKILL.md:158-159: "set that Screen to a screen id of the mockup")
+  // lists. Each line that differs is a table row that differs only in its last cell, the
+  // Screen, which is no screen id of the mockup in old and one in now.
+  function kept(old, now, mockupOf) {
+    if (now.raw === old.raw) return true;
+    const was = old.raw.split('\n');
+    const is = now.raw.split('\n');
+    const mockup = was.length === is.length ? mockupOf() : null;
+    if (!mockup) return false;
+    const screen = (cell) => cell.replace(/`/g, '').trim();
+    return was.every((line, at) => {
+      if (line === is[at]) return true;
+      const before = LAST_CELL.exec(line);
+      const after = LAST_CELL.exec(is[at]);
+      return Boolean(before && after) && before[1] === after[1] &&
+        !mockup.ids.includes(screen(before[2])) && mockup.ids.includes(screen(after[2]));
+    });
   }
 
   // removedKept adds the finding of a criterion or a scenario that the draft removes and
@@ -514,5 +618,6 @@ module.exports = (lib) => {
       draft.gaps.every((gap, place) => gapOk(gap, place));
   }
 
-  return { aboutPoint, changeEnded, criterionGroups, amended, FEEDBACK_OUTPUTS: ORDER };
+  return { aboutPoint, changeEnded, waitingOn, criterionGroups, amended, restoreOf,
+    FEEDBACK_OUTPUTS: ORDER };
 };

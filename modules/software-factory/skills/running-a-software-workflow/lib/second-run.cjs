@@ -163,8 +163,7 @@ module.exports = (lib) => {
           ? `${folderOfRepo(one.repository)}/${one.path}` : one.path))),
       again: new Set((Array.isArray(putBack.steps) ? putBack.steps : [])
         .filter((one) => typeof one === 'string')),
-      minutes: new Map(steps.filter((one) => Number.isInteger(one.minutes) && one.minutes > 0)
-        .map((one) => [one.id, one.minutes])),
+      minutes: new Map(steps.map((one) => [one.id, one.minutes])),
       repositories: new Map(steps.filter((one) => typeof one.repository === 'string')
         .map((one) => [one.id, one.repository])),
       install: (Array.isArray(manifest.install) ? manifest.install : []).filter(isObject),

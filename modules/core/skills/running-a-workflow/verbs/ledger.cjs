@@ -12,11 +12,11 @@
 // - check(data): the schema findings of a ledger;
 // - flags: more flags of step end, each { member, valid(value), wrong };
 // - origin(io): at resume, where the session starts, as JSON, which the mark keeps;
-// - start(io, { ledger, mine, origin, crashed, id, inputs }): before a new row, { findings,
-//   members }, where mine is the rows that this session started, origin is what origin
-//   returned at resume, crashed is the rows that a session of the same run started and left
-//   running, which resume of this session marked failed, id is the id of the new row, and
-//   inputs is the argument --inputs, or undefined;
+// - start(io, { ledger, mine, origin, crashed, id, workflow, run, inputs }): before a new
+//   row, { findings, members }, where mine is the rows that this session started, origin is
+//   what origin returned at resume, crashed is the rows that a session of the same run
+//   started and left running, which resume of this session marked failed, id, workflow and
+//   run are those of the new row, and inputs is the argument --inputs, or undefined;
 // - replay(io, row, steps): whether a done row with the same inputs replays, where steps is
 //   the rows of the ledger;
 // - files(io, { id, workflow }): the files of the harness that rule the step id of workflow,
@@ -25,8 +25,9 @@
 // - model(io, agent): the model of a start of agent, which step end adds to each --attempt,
 //   or unknown;
 // - finish(io, { ledger, place, state, report, root, values }): at step end, { findings,
-//   members, answer }, where report is the text of --report, or null when the call has none or
-//   it is too long, root is the artifact folder, and values has the values of flags by member.
+//   members, answer, report }, where report is the text of --report, or null when the call
+//   has none or it is too long, root is the artifact folder, and values has the values of
+//   flags by member. A report that finish returns is the report that the row keeps.
 //   answer is true when the findings only answer the call, such as with the report to review;
 // - point(io, { ledger, root }): the point { text, action, fix } that step begin writes at
 //   the 101st row;
@@ -499,7 +500,7 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes, giv
   const mine = rows.steps.filter((row) => mark.rows.includes(key(row)));
   const crashed = rows.steps.filter((row) => mark.crashed.includes(key(row)));
   const start = ledger.start(io, { ledger: rows, mine, origin: mark.origin, crashed, id,
-    inputs: given });
+    workflow, run: mark.run, inputs: given });
   if (start.findings.length) {
     return { status: 1, findings: start.findings, last: `Started no row of ${id}: the ledger ` +
       'is unchanged.' };
@@ -659,7 +660,9 @@ function endLocked(io, root, ledger, { id, state, options }) {
   Object.assign(row, { state, ...finish.members, ...options.values, ended_at: now(),
     attempts: options.attempts.map((one) => ({ ...one, model: ledger.model(io, one.agent) })) });
   if (options.pushed.length) row.pushed = options.pushed;
-  if (text !== null) row.report = text;
+  // The hook may give the report that the row keeps, such as one with a line of its own.
+  if (typeof finish.report === 'string') row.report = finish.report;
+  else if (text !== null) row.report = text;
   push(io, root, ledger, rows, 'step end');
   return { status: 0, findings: notes, last: `Recorded ${id}, pass ${row.pass}, as ${state}, ` +
     `${notes.length ? 'with no report, ' : ''}and pushed the ledger.` };

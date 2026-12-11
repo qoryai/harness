@@ -76,6 +76,8 @@ function end({ work, artifacts, inputs }, env = {}, deps = {}) {
     err: { write: (text) => { err += text; } },
     plugin: RUN_PLUGIN,
     firstLine: first.firstLine,
+    // The end check pulls the lock and the build ledger: pullsOf answers with its folder.
+    spawn: require('./sh-fakes.js').pullsOf(artifacts),
     cwd: work,
     env: { ...process.env, QORY_RUN_ID: 'run-1', ...env },
     ...deps,

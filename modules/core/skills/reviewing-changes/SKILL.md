@@ -132,21 +132,24 @@ Your judgement alone makes no `blocking` finding.
 ## Earlier findings
 
 `previous_findings` is the path of a JSON file with the findings of the reviewers of this
-stage: the open ones and those that a run closed, each with its `id`, `source`, `state`,
-`disputed` and `replies`. Your findings are those whose `source` has the kind `reviewer` and
-your agent name. Read them, with their replies, and re-read the lines that each one quotes.
-Then put each of your open findings in your report in one of these ways, and repeat each
-closed one that is true again:
+stage: the open ones and those that a run or a person closed, each with its `id`, `source`,
+`state`, `disputed` and `replies`. Your findings are those whose `source` has the kind
+`reviewer` and your agent name. Read them, with their replies, and re-read the lines that
+each one quotes. Then put each of your open findings in your report in one of these ways,
+and repeat each one that a run closed and that is true again:
 
 - Still true, or true again after a run closed it: repeat it in `findings` with its `id`,
-  and do its proof again on the frozen state. A repeat of a closed finding opens it again.
-  The file lists only findings that a run closed, never one that a person closed. A repeat
-  keeps the severity that the finding has in the file.
+  and do its proof again on the frozen state. A repeat of a finding that a run closed opens
+  it again. A repeat keeps the severity that the finding has in the file.
 - No longer true on the frozen state: close it in `closes` as `fixed`, with the reason. A
   finding that a run closed and that is still fixed needs no entry.
 - Not true, as a `disputed` reply of the builder shows, or wrong from the start: close it in
   `closes` as `dismissed`, with the reason. You may dismiss a finding of yours that nobody
   disputed.
+
+A finding whose `state` is `accepted`, or that has `closed_by` set to `person`, is never a
+finding again: a member accepted or dismissed it. Repeat it in no form, and raise no new
+finding on its problem.
 
 A finding of yours that your report neither repeats nor closes stays open. A reply of the
 builder is a claim: check it against the frozen state, and never take it as proof. Repeat or

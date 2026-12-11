@@ -695,10 +695,11 @@ function characters(run, file, where, text, { oneLine = false } = {}) {
 
 // The ids of items: the id of a question, such as q4, which core writes, in lower case, since
 // Q1 is also a quarter of a year; and each prefix that a module gives, then a hyphen and a
-// number, in either case, such as step-2 for the prefix step. A name such as UTF-8, GPT-4 or
-// top-10 is no id unless a module gives its prefix, and neither is a match with a file
-// extension after it, such as step-1.md. idPatterns returns the pattern of a match in text
-// and of a whole id, for the prefixes, each of letters.
+// number, in either case, such as step-2 for the prefix step. A prefix of one letter counts in
+// lower case only, as q does: D-1 is also the day before a date, and D-4821 a number of an
+// order. A name such as UTF-8, GPT-4 or top-10 is no id unless a module gives its prefix, and
+// neither is a match with a file extension after it, such as step-1.md. idPatterns returns
+// the pattern of a match in text and of a whole id, for the prefixes, each of letters.
 const PATTERNS = new Map();
 function idPatterns(prefixes) {
   const key = [...prefixes].sort().join('|');
@@ -740,8 +741,9 @@ const QUOTED_BEFORE = /["\u201c]([^"\u201c\u201d]*)["\u201d]\s*[,:(]?\s*`?$/;
 // null. The words in quotes come right after the id or right before it, and contain a
 // letter. Quotes around the id alone, as in "AC-3", are no words. A link address and a web
 // address count as no text. prefixes are the prefixes of ids that the modules give, as
-// idPatterns reads them. With questions false, the id of a question counts as no id.
-function bareId(text, { prefixes = [], questions = true } = {}) {
+// idPatterns reads them. With questions false, the id of a question counts as no id, and
+// except, an id, counts as no id in any case.
+function bareId(text, { prefixes = [], questions = true, except } = {}) {
   const { item, whole } = idPatterns(prefixes);
   const shown = plain(text).replace(/\b(?:https?|ftp|file):\/\/\S*/gi, ' ');
   const inPaths = paths(shown, whole);
@@ -749,7 +751,8 @@ function bareId(text, { prefixes = [], questions = true } = {}) {
   for (const match of shown.matchAll(item)) {
     const id = match[1];
     const question = /^q[0-9]+$/i.test(id);
-    if (question && (id.startsWith('Q') || !questions)) continue;
+    if (/^\p{Lu}(?:-|[0-9])/u.test(id) || (question && !questions)) continue;
+    if (typeof except === 'string' && id.toLowerCase() === except.toLowerCase()) continue;
     let start = match.index + match[0].length - id.length;
     let end = match.index + match[0].length;
     // The matches come in order, so the paths before this id stay behind.
@@ -1051,7 +1054,7 @@ function wordLimit(run, file, text, background, options) {
 function points(run, file, list, title) {
   const parts = sections(list, 2).find((part) => part.title === title);
   if (!parts) return;
-  run.did('points per part');
+  run.did('points');
   for (const unit of sections(parts.lines, 3).slice(1)) {
     const count = unit.lines.filter(isPoint).length;
     if (count > 3) {
@@ -1061,9 +1064,63 @@ function points(run, file, list, title) {
   }
 }
 
+// pictures checks the pictures of each ### part under the ## section title:
+// artifact-text (SKILL.md:69-75: "Each part has at most one picture"). A picture is a Mermaid
+// block, when diagrams is true, an image for which images(addr) returns true, and a table with
+// the columns Today and After. A part has at most one, and with place true the first comes right
+// under the heading, or under the lines that open the part, for which opening(text) is true.
+// A part with no picture passes: whether it needs one stays with the reviewer, and so does a part
+// with a line where the parsers may differ.
+// shortcut: lines() reads no code block in a quote, so a Mermaid block in a quote is no picture
+// here. Count it when lines() reads such a block.
+function pictures(run, file, list, title,
+  { diagrams = true, images = () => false, place = true, opening = () => false } = {}) {
+  const numbered = list.map((line, index) => ({ ...line, number: index + 1 }));
+  const parts = sections(numbered, 2).find((part) => part.title === title);
+  if (!parts) return;
+  run.did('pictures');
+  for (const unit of sections(parts.lines, 3).slice(1)) {
+    if (unit.lines.some((line) => line.uncertain)) continue;
+    const found = [];
+    unit.lines.forEach((line, index) => {
+      if (line.fenced) {
+        if (diagrams && line.edge === 'open' && line.info === 'mermaid') found.push(index);
+      } else if (isRow(line)) {
+        const header = cells(line.text);
+        if ((index === 0 || !isRow(unit.lines[index - 1])) && header.includes('Today') &&
+          header.includes('After')) {
+          found.push(index);
+        }
+      } else if ([...withoutCode(line.text).matchAll(INLINE)]
+        .some((match) => match[1] === '!' && images(match[4]))) {
+        found.push(index);
+      }
+    });
+    if (found.length > 1) {
+      const at = found.map((index) => unit.lines[index].number);
+      run.find(`Cut the part ${quote(short(unit.title))} of ${file} to 1 picture.\nThe part ` +
+        `${quote(unit.title)} has ${found.length}, at lines ${at.slice(0, -1).join(', ')} and ` +
+        `${at[at.length - 1]}.`);
+    }
+    if (!place || !found.length) continue;
+    let first = firstFilled(unit.lines);
+    const lead = opening(unit.lines[first].text.trim()) ? unit.lines[first].text.trim() : null;
+    while (first < found[0] && opening(unit.lines[first].text.trim())) {
+      first = firstFilled(unit.lines, first + 1);
+    }
+    if (found[0] !== first) {
+      run.find(`Put the picture at line ${unit.lines[found[0]].number} of ${file} at the start ` +
+        `of its part.\nThe part ${quote(unit.title)} starts with ` +
+        `${quote(short(unit.lines[first].text.trim(), 40))}.` +
+        (lead ? `\nKeep the line ${quote(short(lead, 40))} above the picture.` : ''));
+    }
+  }
+}
+
 module.exports = {
   lineList, headingLevel, fence, lines, sections, blank, isRow, isPoint, cells, table, delimiter,
   firstFilled, same, headings, INLINE, plain, codeSpans, withoutCode, words, ABBREVIATIONS,
   sentences, sentenceParts, counted, MARKDOWN, characters, address, links,
-  machinePattern, machinePaths, topSections, summary, wordLimit, points, bareId, shownAsText,
+  machinePattern, machinePaths, topSections, summary, wordLimit, points, pictures, bareId,
+  shownAsText,
 };

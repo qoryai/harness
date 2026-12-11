@@ -1250,6 +1250,247 @@ test('the pack refuses a hosted sheet, a wrong criterion and an unreachable scre
     /Add a data-to link to screen other on a screen that start reaches/);
 });
 
+// withVersions writes index.json and each file of versions, { '<type>/v<N>/<file>': text },
+// into the artifact folder of where. extra adds members to the version of index.json.
+function withVersions(where, versions, extra = {}) {
+  const artifacts = new Map();
+  for (const [place, text] of Object.entries(versions)) {
+    const [type, folder] = place.split('/');
+    const number = Number(folder.slice(1));
+    if (!artifacts.has(type)) artifacts.set(type, []);
+    artifacts.get(type).push({ id: `av_${type}${number}`, number, ...extra[place] });
+    const file = path.join(where.artifacts, type, 'main', place.slice(type.length + 1));
+    if (text !== null) write(file, text);
+  }
+  const index = [...artifacts].map(([type, list]) => ({
+    type, name: 'main', approved_version: null,
+    newest_version: Math.max(...list.map((one) => one.number)), versions: list,
+  }));
+  write(path.join(where.artifacts, 'index.json'), JSON.stringify({ artifacts: index }));
+}
+
+const criteriaOf = (...ids) => JSON.stringify({
+  summary: 'x',
+  criteria: ids.map((id) => ({ id: id.replace(' removed', ''), text: 'x', check: 'Tests',
+    ...(id.endsWith(' removed') ? { removed: { reason: 'x' } } : {}) })),
+});
+
+test('each data-criteria id is a criterion of the newest acceptance criteria', () => {
+  const page = (marks) => DETAIL.replace('data-criteria="ac-2"', `data-criteria="${marks}"`);
+  const where = fixture('criteria', { 'start.html': page('ac-1 ac-2 ac-9') });
+  // Version 2 is of a cancelled run, so version 1 is the newest.
+  withVersions(where, {
+    'acceptance-criteria/v1/acceptance-criteria.json': criteriaOf('ac-1', 'ac-2 removed', 'ac-3'),
+    'acceptance-criteria/v2/acceptance-criteria.json': criteriaOf('ac-1', 'ac-2', 'ac-9'),
+  }, { 'acceptance-criteria/v2/acceptance-criteria.json': { cancelled: true } });
+  const failed = run(where, packArgs(where));
+  assert.equal(failed.status, 1, failed.out);
+  const fix = 'List only live criteria in data-criteria: start.html line 2';
+  assert.ok(failed.out.includes(`${fix}, "ac-2".`), failed.out);
+  assert.ok(failed.out.includes(`${fix}, "ac-9".`), failed.out);
+  assert.match(failed.out, /Packed nothing: 2 findings\./);
+  const passed = fixture('criteria-pass', { 'start.html': page('ac-1 ac-3') });
+  withVersions(passed, {
+    'acceptance-criteria/v1/acceptance-criteria.json': criteriaOf('ac-1', 'ac-2 removed', 'ac-3'),
+  });
+  assert.equal(run(passed, packArgs(passed)).status, 0);
+  // With no criteria to read, or criteria that do not parse, the pack checks no id.
+  const none = fixture('criteria-none', { 'start.html': page('ac-9') });
+  assert.equal(run(none, packArgs(none)).status, 0);
+  withVersions(none, { 'acceptance-criteria/v1/acceptance-criteria.json': '{' });
+  assert.equal(run(none, packArgs(none)).status, 0);
+});
+
+test('with no index.json, the newest criteria are in the highest version folder', () => {
+  const page = DETAIL.replace('data-criteria="ac-2"', 'data-criteria="ac-1 ac-9"');
+  const where = fixture('criteria-folders', { 'start.html': page });
+  const file = (number, ...ids) => write(path.join(where.artifacts, 'acceptance-criteria', 'main',
+    `v${number}`, 'acceptance-criteria.json'), criteriaOf(...ids));
+  file(1, 'ac-1', 'ac-9');
+  file(2, 'ac-1');
+  const failed = run(where, packArgs(where));
+  assert.equal(failed.status, 1, failed.out);
+  assert.match(failed.out, /^List only live criteria in data-criteria: start\.html line 2, "ac-9"\.$/m);
+  file(10, 'ac-1', 'ac-9');
+  assert.equal(run(where, packArgs(where)).status, 0);
+  // An index.json that lists no acceptance criteria also leaves the folders to count.
+  withVersions(where, { 'spec/v1/spec.md': null });
+  file(11, 'ac-1');
+  assert.equal(run(where, packArgs(where)).status, 1);
+});
+
+test('each screen of a point "Mockup screen:" of the newest spec has a page', () => {
+  const spec = (...ids) => ['## Changes', '', '### Reply', '',
+    ...ids.map((id) => `- Mockup screen: \`${id}\`.`), '', '```', '- Mockup screen: `in-code`',
+    '- Mockup screen: Not an id', '```', ''].join('\n');
+  const where = fixture('spec-screens', { 'start.html': DETAIL });
+  withVersions(where, {
+    'spec/v1/spec.md': spec('start', 'export-replies'),
+    'spec/v2/spec.md': spec('start', 'export-replies', 'reply-list'),
+  }, { 'spec/v2/spec.md': { cancelled: true } });
+  const failed = run(where, packArgs(where));
+  assert.equal(failed.status, 1, failed.out);
+  assert.equal(failed.out, 'Add a page for this screen of the spec: spec/main/v1/spec.md, '
+    + '"export-replies".\nPacked nothing: 1 finding.\n');
+  write(path.join(where.pages, 'export-replies.html'), DETAIL);
+  write(path.join(where.pages, 'start.html'),
+    DETAIL.replace('data-to="start"', 'data-to="export-replies"'));
+  const passed = run(where, packArgs(where));
+  assert.equal(passed.status, 0, passed.out);
+  // The line of a screen id of 32 characters has at most 100 characters.
+  const long = 'a'.repeat(32);
+  withVersions(where, { 'spec/v3/spec.md': spec('start', 'export-replies', long) });
+  const [line] = run(where, packArgs(where)).out.split('\n');
+  assert.equal(line, `Add a page for this screen of the spec: spec/main/v3/spec.md, "${long}".`);
+  assert.ok(line.length <= 100, line);
+  withVersions(where, { 'spec/v1/spec.md': spec('start', 'export-replies') });
+  // A dropped page is no page of its screen.
+  write(path.join(where.pages, 'export-replies.html'), `<!-- dropped -->\n${DETAIL}`);
+  assert.match(run(where, packArgs(where)).out, /^Add a page for this screen of the spec/m);
+  // With no spec, the pack checks no screen of it.
+  const none = fixture('spec-screens-none', { 'start.html': DETAIL });
+  assert.equal(run(none, packArgs(none)).status, 0);
+});
+
+
+test('a point "Mockup screen:" of the newest spec has exactly one screen id', () => {
+  const where = fixture('spec-points', { 'start.html': DETAIL });
+  const spec = (point) => ['## Changes', '', '### Reply', '', point, '- Stays: the rest', '']
+    .join('\n');
+  const packed = (point) => {
+    withVersions(where, { 'spec/v1/spec.md': spec(point) });
+    return run(where, packArgs(where));
+  };
+  // The id may have backticks and a full stop, and any list marker.
+  for (const point of ['- Mockup screen: `start`.', '- Mockup screen: start', '* Mockup screen:start.',
+    '1. Mockup screen: `start`']) {
+    assert.equal(packed(point).status, 0, point);
+  }
+  // Words after the id, two ids, no id, a name that is no id and an id of 33 characters.
+  for (const [point, shown] of [
+    ['- Mockup screen: `start`, the list.', 'Mockup screen: `start`, the list.'],
+    ['- Mockup screen: `start` `other`', 'Mockup screen: `start` `other`'],
+    ['- Mockup screen: start other', 'Mockup screen: start other'],
+    ['- Mockup screen:', 'Mockup screen:'],
+    ['- Mockup screen: ``.', 'Mockup screen: ``.'],
+    ['- Mockup screen: Start', 'Mockup screen: Start'],
+    ['- Mockup screen: `start.', 'Mockup screen: `start.'],
+    [`- Mockup screen: ${'a'.repeat(33)}`, `Mockup screen: ${'a'.repeat(33)}`],
+    // Each list marker, and a point indented by 2 spaces.
+    ['* Mockup screen: two ids', 'Mockup screen: two ids'],
+    ['1. Mockup screen: two ids', 'Mockup screen: two ids'],
+    ['  - Mockup screen: two ids', 'Mockup screen: two ids'],
+  ]) {
+    const failed = packed(point);
+    assert.equal(failed.status, 1, point);
+    assert.equal(failed.out, 'Stop with "Blocked: needs spec": this point of the spec does not '
+      + `have exactly one screen id: spec/main/v1/spec.md, "${shown}".\nPacked nothing: 1 `
+      + 'finding.\n');
+  }
+  // The same screen id in two parts, with no page, is one finding.
+  withVersions(where, { 'spec/v1/spec.md': ['## Changes', '', '### Reply', '',
+    '- Mockup screen: `export`.', '', '### List', '', '- Mockup screen: `export`.', '']
+    .join('\n') });
+  assert.equal(run(where, packArgs(where)).out, 'Add a page for this screen of the spec: '
+    + 'spec/main/v1/spec.md, "export".\nPacked nothing: 1 finding.\n');
+  // The designer stops on that line, because only the spec writer changes the spec.
+  const designer = fs.readFileSync(path.join(__dirname, '..', 'modules', 'software-factory',
+    'agents', 'designer.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(designer.includes('If `pack-mockups.cjs` prints a line that starts with `Stop with '
+    + '"Blocked: needs spec"`, because a `Mockup screen:` point of the spec does not have '
+    + 'exactly one screen id: `Blocked: needs spec`.'));
+});
+
+test('an index.json that lists no version of the spec that counts, or that cannot be read, '
+  + 'gives no spec to check', () => {
+  const spec = ['## Changes', '', '### Reply', '', '- Mockup screen: `export-replies`.', '']
+    .join('\n');
+  // The one version of the spec is of a cancelled run: the folder v1 is no newest version.
+  const cancelled = fixture('spec-cancelled', { 'start.html': DETAIL });
+  withVersions(cancelled, { 'spec/v1/spec.md': spec }, { 'spec/v1/spec.md': { cancelled: true } });
+  assert.equal(run(cancelled, packArgs(cancelled)).status, 0);
+  // The same spec in a version that counts has a screen with no page.
+  const counted = fixture('spec-counted', { 'start.html': DETAIL });
+  withVersions(counted, { 'spec/v1/spec.md': spec });
+  assert.equal(run(counted, packArgs(counted)).status, 1);
+  // An index.json that is no file cannot be read: the highest folder is not the newest then.
+  const unread = fixture('spec-unread', { 'start.html': DETAIL });
+  write(path.join(unread.artifacts, 'spec', 'main', 'v1', 'spec.md'), spec);
+  fs.mkdirSync(path.join(unread.artifacts, 'index.json'));
+  assert.equal(run(unread, packArgs(unread)).status, 0);
+  // With no index.json, the highest folder is the newest version.
+  fs.rmdirSync(path.join(unread.artifacts, 'index.json'));
+  assert.equal(run(unread, packArgs(unread)).status, 1);
+});
+
+test('a page has no path of the machine the run is on, but a checkout address', () => {
+  const body = (text) => START.replace('<div class="logo"></div>', text);
+  const where = fixture('machine', { 'start.html': body('<p>See /workspace/src/a.ts</p>'),
+    'detail.html': DETAIL });
+  const failed = run(where, packArgs(where));
+  assert.equal(failed.status, 1, failed.out);
+  assert.equal(failed.out, 'Remove the path of the machine the run is on: start.html line 8, '
+    + '"/workspace/src/a.ts".\nPacked nothing: 1 finding.\n');
+  // As in a Markdown text, a route in a <code> element is no such path: a method and the
+  // path, or the path of a link address that the page shows. A route as a label is none either.
+  const routes = [
+    '<p>Open <code>GET /workspace/settings</code></p>',
+    '<p>https://app.example.com/workspace/settings is <code>/workspace/settings</code></p>',
+    '<nav><span>/workspace</span></nav>',
+  ];
+  for (const text of routes) {
+    write(path.join(where.pages, 'start.html'), body(text));
+    const shown = run(where, packArgs(where));
+    assert.equal(shown.status, 0, `${text}\n${shown.out}`);
+  }
+  // Outside a <code> element, or with no link that shows it, a path is one.
+  for (const text of ['<p>https://app.example.com/workspace/settings is /workspace/settings</p>',
+    '<p><code>/workspace/settings</code></p>', '<p>/workspace/settings</p>']) {
+    write(path.join(where.pages, 'start.html'), body(text));
+    assert.match(run(where, packArgs(where)).out,
+      /^Remove the path of the machine the run is on: start\.html line 8, "\/workspace\/settings"/,
+      text);
+  }
+  // The home folder of the user is such a path too.
+  write(path.join(where.pages, 'start.html'), body('<p title="/home/sam/notes.txt">x</p>'));
+  assert.equal(run(where, packArgs(where)).status, 0);
+  assert.match(run({ ...where, home: '/home/sam' }, packArgs(where)).out,
+    /^Remove the path of the machine the run is on: start\.html line 8, "\/home\/sam\/notes\.txt"/);
+  write(path.join(where.checkout, '.qory', 'repositories', 'lib', 'logo.png'), PNG);
+  write(path.join(where.pages, 'start.html'),
+    body('<img src="{{checkout}}/.qory/repositories/lib/logo.png" alt="Logo">'));
+  // A sheet of the target is no text of the page, also after an unpack.
+  write(path.join(where.checkout, 'assets', 'base.css'), '.a::after{content:"/workspace/x"}\n');
+  const passed = run(where, packArgs(where));
+  assert.equal(passed.status, 0, passed.out);
+  const v1 = path.join(where.artifacts, 'mockup', 'main', 'v1');
+  fs.mkdirSync(v1, { recursive: true });
+  for (const name of namesOf(where.draft)) {
+    fs.copyFileSync(path.join(where.draft, name), path.join(v1, name));
+  }
+  const pages = path.join(where.artifacts, 'again', 'mockup-pages');
+  assert.equal(run(where, [`--unpack=${v1}`, `--pages=${pages}`]).status, 0);
+  const again = run({ ...where, pages }, packArgs({ ...where, pages }));
+  assert.equal(again.status, 0, again.out);
+});
+
+test('the pack script finds a path of the machine as the checks of running-a-workflow do', () => {
+  // The pack script is in another skill folder, so it has a copy of the pattern.
+  const { machinePattern } = require(path.join(__dirname,
+    '../modules/core/skills/running-a-workflow/lib/markdown.cjs'));
+  for (const home of ['/home/sam', '/home/sam/', '/root', '/', 'relative', null]) {
+    assert.equal(pack.machinePattern(home).source, machinePattern(home).source, String(home));
+  }
+  // The route exemption: routes and ROUTE of lib/markdown.cjs, which it does not export.
+  const markdown = fs.readFileSync(path.join(__dirname,
+    '../modules/core/skills/running-a-workflow/lib/markdown.cjs'), 'utf8');
+  assert.ok(markdown.includes(`const ROUTE = ${pack.ROUTE};`), 'ROUTE differs');
+  const body = (fn) => fn.toString().replace(/^function \w+/, '');
+  const routes = /^function routes\(text\) \{\n[\s\S]*?\n\}$/m.exec(markdown);
+  assert.ok(routes, 'lib/markdown.cjs has no function routes');
+  assert.equal(body(pack.machineRoutes), routes[0].replace(/^function routes/, ''));
+});
+
 test('a finding in an inlined sheet names the sheet, and no line passes 200 characters', () => {
   const where = fixture('sheet', { 'start.html': START, 'detail.html': DETAIL });
   // Only the text search of contract.md finds an address in a string.

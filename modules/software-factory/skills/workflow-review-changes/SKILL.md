@@ -55,16 +55,28 @@ not a reviewer. The tool guard lets a reviewer write only `<reports>/<agent>.jso
    as "Failures" lists, with "The review of the change did not start, because the input
    file has no review session."
 3. When `work-item show` printed a `run.id`, run
-   `<skill folder>/checks.cjs built --inputs <inputs>` from the working folder. It reads the
+   `<skill folder>/checks.cjs go-back --inputs <inputs>` from the working folder, then
+   `<skill folder>/checks.cjs built --inputs <inputs>`. Each reads the
    rows of the last session of `implement-changes` in this run from
    `<folder>/.reports/build-ledger.json`. With no `run.id`, skip this step.
+   - When `go-back` exits with 1, a step of that session stopped on a criterion that it cannot
+     meet, an answer that it cannot follow, a screen file with no demo criterion, a file
+     that the plan does not list or a fourth change to the build plan in the run: the plan
+     must change. `go-back` recorded `changes-requested` with one `go_back` point for each,
+     as "Back to the plan" of `running-a-software-workflow` lists, recorded it with no point
+     because qory refused the points, or printed that `qory run
+     verdict` failed. Run no `built`, start no reviewer, run no verdict, and end with the
+     lines that `go-back` printed before its last line, the points. With 2 or 3, end as
+     "Failures" lists for the checks script. With 0, run `built`: the next items list its
+     exits.
    - With 0, go on: `built` found no session of this run that built nothing.
    - With 1, that session built nothing: `built` recorded `changes-requested` with one point,
+     recorded it with no point because qory refused the points,
      or printed that `qory run verdict` failed. Start no reviewer, run no verdict, and end
      with the first line that `built` printed, the point.
    - With 2 or 3, end as "Failures" lists for the checks script.
 4. Do "The ledger check".
-5. Do "The reviewers", then "The round".
+5. Do "The lock", then "The reviewers", then "The round".
 
 Run no `lock --verify` in this session: the verb reads the checkout of the work with git,
 and the session has a copy of the commit with no git folder.
@@ -151,6 +163,23 @@ Then decide, in this order, and go no further when a case ends the run:
   the words of each point to their first 8 words and "...", then leave out the last item
   and end with "and <m> more", where `<m>` counts the items left out.
 
+## The lock
+
+`test-reviewer` judges the changes to the tests against the checks of the acceptance lock and
+the criteria that the lock proves. Read the files with the file tool of your runtime.
+
+1. Take `<L>`, the largest `number` of the versions of `acceptance-lock` in
+   `<folder>/index.json` with no `cancelled` and no `withdrawn` set to `true`. With no such
+   version, no check is locked: there is no `<lock>` and no `<criteria>`, and you are done.
+2. `<lock>` is `<folder>/acceptance-lock/main/v<L>/acceptance-lock.json`. When it does not
+   exist, is no JSON or has no whole number `criteria.version`, end as "Failures" lists,
+   with "The review didn't start: the locked checks couldn't be read."
+3. `<V>` is `criteria.version` of `<lock>`, and `<criteria>` is
+   `<folder>/acceptance-criteria/main/v<V>/acceptance-criteria.json`. When it does not
+   exist, run `<qory> artifact pull acceptance-criteria --version <V>`. When the pull exits
+   with a status other than 0, or the file still does not exist, end as "Failures" lists,
+   with "The review didn't start: the acceptance criteria couldn't be read."
+
 ## The reviewers
 
 The reviewers are the members of the group role `reviewers`. ${qory:agents/code-reviewer},
@@ -177,20 +206,27 @@ each other member starts only when a path of the change matches its paths.
    Write those paths, one per line, to `<folder>/.notes/changed-files.txt`, which is
    `<paths>`. When the diff cannot be read, end as "Failures" lists, with "The review of
    the change did not start, because its diff could not be read."
-2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <paths>`. It prints a
-   line "needs a demo criterion for a screen change: <path>" for each screen file of the
-   change that no demo criterion covers. When no module has rules that find screens, or no
+2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <paths> --list
+   <folder>/.notes/screen-files.txt`. When no module has rules that find screens, or no
    rule matches any path of the change, it prints one line that starts with `Check the
-   review for screen changes: ` instead: the script checked no file, so the reviewer judges
-   the change from the diff. When a rule matches some paths of the change and no rule
-   matches others, it also prints such a line, which lists those others: the reviewer
-   judges them from the diff. With 0 or 1, keep each line that starts with `needs a
-   demo criterion for a screen change: ` or `Check the review for screen changes: `, and
-   pass those lines, unchanged, to `acceptance-reviewer` after the path of the input file
-   when step 3 starts it: they are the one thing that a reviewer gets besides that path.
-   With 2 or 3, end as "Failures" lists for the checks script. With 1 and no such line,
-   end as "Points" lists, with "The run stopped at the check of the screen changes, because
-   its format checks could not load."
+   review for screen changes: `: the script checked no file, so the reviewer judges the
+   change from the diff. When a rule matches some paths of the change and no rule matches
+   others, it also prints such a line, which lists those others: the reviewer judges them
+   from the diff. With 0 or 1, keep the line that starts with `Check the review for screen
+   changes: `, and pass it, unchanged, to `acceptance-reviewer` after the path of the input
+   file when step 3 starts it. When that line ends with ", and <n> more.", pass the path
+   `<folder>/.notes/screen-files.txt` after it: that file lists every such path. With 1
+   and a line `needs a demo criterion for a screen change: `, a screen file of the change
+   has no demo criterion, so the plan must change: run `<skill folder>/checks.cjs go-back
+   --inputs <inputs> --screens <folder>/.notes/screen-files.txt`. With 1, it recorded
+   `changes-requested` with one `go_back` point, recorded it with no point because qory
+   refused the points, or printed that `qory run verdict` failed:
+   start no reviewer, run no verdict, and end with the first line that it printed, the
+   point. With 0, 2 or 3, end as "Failures" lists for the checks script. So pass no such
+   line to a reviewer: it is no finding. `acceptance-reviewer` gets nothing else besides the
+   path of the input file. With 2 or 3 of `screens`, end as "Failures" lists for the checks
+   script. With 1 and none of these lines, end as "Points" lists, with "The run stopped at
+   the check of the screen changes, because its format checks could not load."
 3. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`,
    with `<previous>` at the end. A member with an open finding in the file of `<previous>`
    starts, also when no path of the change matches its paths. Start each member of a
@@ -207,7 +243,9 @@ as `<name>`. When `starts` exits with 1, start no reviewer for that name: its mi
 counts in "The round".
 
 Pass each reviewer the path of the input file, `<inputs>`, and nothing else, except the
-lines of step 2, which `acceptance-reviewer` gets after that path. Each reviewer
+lines of step 2, which `acceptance-reviewer` gets after that path, and `<lock>` and
+`<criteria>` of "The lock", which `test-reviewer` gets after that path, in that order, when
+they exist. Each reviewer
 reads every value of the review from `qory.review_session` of the input file, which qory
 writes: the commit, the diff, the earlier findings, `<reports>` and `<suite>`. It writes
 `<reports>/<agent>.json`, such as `<reports>/code-reviewer.json`. Read no report of a
@@ -232,15 +270,16 @@ neither repeats nor closes stays open.
 ## Changes requested
 
 Write no `points.json` in `<folder>`: a `points.json` is only for an end through "Points",
-and only `built` records `changes-requested` with a point. Run `<qory> run verdict
-changes-requested` with no point, and end with each line that the case lists. The next
+and only `built` and `go-back` record `changes-requested` with a point. Run `<qory> run
+verdict changes-requested` with no point, and end with each line that the case lists. The next
 session of `implement-changes` then builds what is missing. When the command fails, end with
 the same lines, and the run ends with no verdict.
 
 ## Failures
 
 A checks script exit of 2, 3 or 4, a skill that does not load, an input file with no review
-session, a diff that cannot be read and a build plan that cannot be read end the run as
-"Failures" of `running-a-workflow` lists. For a build plan that cannot be read, use "The
-review of the change did not start, because the build plan could not be read." The session
-runs no ledger step, so it runs no `step begin` and no `step end`.
+session, a diff that cannot be read, a build plan that cannot be read, and a lock or its
+criteria that cannot be read end the run as "Failures" of `running-a-workflow` lists. For a
+build plan that cannot be read, use "The review of the change did not start, because the
+build plan could not be read." The session runs no ledger step, so it runs no `step begin`
+and no `step end`.

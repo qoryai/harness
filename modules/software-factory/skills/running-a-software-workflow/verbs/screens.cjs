@@ -2,8 +2,9 @@
 // path that the surface rules of a module (lib/surfaces.cjs of core) map to a surface that a
 // module lists under screens.
 //
-//   screens [<step>] --inputs <path> --files <file>   for a change: the paths of --files,
-//                                             read as for panel, are the changed paths
+//   screens [<step>] --inputs <path> --files <file> [--list <file>]   for a change: the
+//                                             paths of --files, read as for panel, are the
+//                                             changed paths
 //   screens --inputs <path> --plan           for plan-the-build: the paths are the file cells
 //                                             of Files in the draft build-plan.md
 //
@@ -42,8 +43,16 @@
 // can differ from the path of the file. When a rule matches some paths and no rule matches
 // others, a line before the last line counts those others and lists at most MOST of them, at
 // exit 0 or 1, so that the acceptance review judges them from the diff. Exit 3 when an input
-// cannot be read, or when the Deliverables table of the draft has no row. screens writes
-// nothing.
+// cannot be read, or when the Deliverables table of the draft has no row.
+//
+// With a step, screens also writes .reports/outside-files.md of the artifact folder when a
+// screen file of the step is below no folder cell of its Files: one line "Blocked: needs a
+// file that the plan does not list: <path>" for each, as writeOutside lists.
+//
+// Besides that, screens writes only the file of --list, when it is given: one line per screen file that is
+// not covered, as the line of exit 1, then one line "no screen rule matches: <path>" per path
+// that no rule matches, each list whole, so that a reader gets the paths after the first MOST.
+// It writes the file at each exit 0 or 1, empty when there is no such path.
 'use strict';
 
 const fs = require('node:fs');
@@ -62,6 +71,7 @@ const MOST = 20;
 
 const USAGE = 'Give screens [<step>] --inputs <path> --files <file>, or --inputs <path> --plan.';
 const FILES_USAGE = 'Give --files once, with the file that lists the paths of the change.';
+const LIST_USAGE = 'Give --list once, with --files and the path of the file to write.';
 
 // The fix of a draft whose Deliverables table sectionRows of lib/plan.cjs does not find, or
 // whose table has no row.
@@ -74,11 +84,19 @@ const uncoveredLine = (file) => `needs a demo criterion for a screen change: ${f
 // The start of the lines of files that screens did not check, which the acceptance review judges.
 const REVIEW = 'Check the review for screen changes: ';
 
-// options returns { plan, inputs, files, step } of the arguments, or { problem }, the line of
-// wrong arguments. A step is an id that STEP of lib/plan.cjs matches, as for scope.
+// The report of the screen files that a step changed outside its Files, and its line for one
+// path, which stopsOf of built.cjs reads from the row of the failed step.
+const OUTSIDE_FILE = path.join('.reports', 'outside-files.md');
+const OUTSIDE_LINE = 'Blocked: needs a file that the plan does not list: ';
+const OUTSIDE_MOST = 20;
+// The line of the file of --list for a path that no rule matches.
+const unknownLine = (file) => `no screen rule matches: ${file}`;
+
+// options returns { plan, inputs, files, list, step } of the arguments, or { problem }, the
+// line of wrong arguments. A step is an id that STEP of lib/plan.cjs matches, as for scope.
 function options(args, STEP) {
   const got = { plan: false, step: null };
-  const lines = { '--inputs': INPUTS_USAGE, '--files': FILES_USAGE };
+  const lines = { '--inputs': INPUTS_USAGE, '--files': FILES_USAGE, '--list': LIST_USAGE };
   for (let at = 0; at < args.length; at += 1) {
     const arg = args[at];
     if (arg === '--plan' && !got.plan) {
@@ -101,7 +119,9 @@ function options(args, STEP) {
     (got.plan && got.step !== null)) {
     return { problem: USAGE };
   }
-  return { plan: got.plan, inputs: got['--inputs'], files: got['--files'], step: got.step };
+  if (got.plan && got['--list'] !== undefined) return { problem: LIST_USAGE };
+  return { plan: got.plan, inputs: got['--inputs'], files: got['--files'],
+    list: got['--list'], step: got.step };
 }
 
 module.exports = (lib) => {
@@ -218,9 +238,52 @@ module.exports = (lib) => {
     const outside = open.filter((file) => !covers(folders, file));
     const inside = open.filter((file) => covers(folders, file));
     const missing = inside.length && !hasDemo(io) ? [...outside, ...inside] : outside;
+    if (step) writeOutside(io, outside);
     const words = plan.fast ? 'the fast track, which has no build plan'
       : plan.none ? 'no build plan' : `build plan version ${plan.version}`;
     return { missing, words };
+  }
+
+  // writeOutside adds a line OUTSIDE_LINE for each path of outside, the screen files of a step
+  // below no folder cell of its Files, to OUTSIDE_FILE of the artifact folder, each path once.
+  // The session restores those paths, so no commit has them, and gives the file to step end
+  // failed as the report: the row of the ledger then keeps the lines, and go-back of the
+  // review session reads them (verbs/built.cjs). The file keeps the lines of the earlier calls
+  // of this session, since a call after the restore finds no such path, and starts again in
+  // another session, as the mark of built.cjs tells them apart.
+  function writeOutside(io, outside) {
+    if (!outside.length) return;
+    const { mark, mine } = require('./built.cjs').facts(lib);
+    const file = path.join(artifactFolder(io), OUTSIDE_FILE);
+    let kept = [];
+    if (mine(io, file)) {
+      kept = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean);
+    }
+    // At most OUTSIDE_MOST lines, so that the row of the ledger can keep the report: a
+    // longer report leaves the row with none (verbs/ledger.cjs of core, REPORT_BYTES).
+    const lines = [...new Set([...kept, ...outside.map((one) => OUTSIDE_LINE + plainText(one))])]
+      .slice(0, OUTSIDE_MOST);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, lines.map((line) => `${line}\n`).join(''));
+    mark(io, file);
+  }
+
+  // writeList writes the file of --list of given, when it is given: the line of each path of
+  // missing, then of each path of unknown, as the head of this file lists them.
+  function writeList(io, given, missing, unknown) {
+    if (given.list === undefined) return;
+    const lines = [...missing.map((file) => uncoveredLine(plainText(file))),
+      ...unknown.map((file) => unknownLine(plainText(file)))];
+    const file = path.resolve(io.cwd, given.list);
+    try {
+      fs.writeFileSync(file, lines.map((line) => `${line}\n`).join(''));
+      // The session of the list, for the end check of a review session.
+      require('./built.cjs').facts(lib).mark(io, file);
+    } catch (error) {
+      if (!error.code) throw error;
+      throw new Missing('Give --list a file in a folder that exists, then run screens again.',
+        [`${file} could not be written: ${error.code}.`]);
+    }
   }
 
   function run(io, given) {
@@ -233,6 +296,7 @@ module.exports = (lib) => {
       : changed(path.resolve(io.cwd, given.files));
     const rules = readRules(io.plugin);
     if (!rules.some((one) => one.screens.length)) {
+      writeList(io, given, [], []);
       io.print([], `${REVIEW}no module has rules that find screens.`);
       return 0;
     }
@@ -241,6 +305,7 @@ module.exports = (lib) => {
     const same = given.plan ? new Set() : unchanged(io, given.inputs, found.screens);
     const screens = found.screens.filter((one) => !same.has(one));
     if (paths.length && unknown.length === paths.length) {
+      writeList(io, given, [], unknown);
       io.print([], `${REVIEW}no screen rule matches ${plural(paths.length, 'changed file')}.`);
       return 0;
     }
@@ -253,6 +318,7 @@ module.exports = (lib) => {
       (unknown.length > MOST ? `, and ${unknown.length - MOST} more` : '');
     const others = unknown.length ? [`${REVIEW}no screen rule matches ${unknown.length} of ` +
       `${plural(paths.length, 'changed file')}: ${listed}.`] : [];
+    writeList(io, given, missing, unknown);
     if (!missing.length) {
       io.out.write(others.map((line) => `${line}\n`).join(''));
       const each = given.plan ? 'with a demo criterion' : `each covered by ${words}`;

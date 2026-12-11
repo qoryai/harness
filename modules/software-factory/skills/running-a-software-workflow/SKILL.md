@@ -1,6 +1,6 @@
 ---
 name: running-a-software-workflow
-description: Load in the main session of a small or high-level workflow of the software factory, after running-a-workflow, and never in an agent. Contains the further repositories, the stops on the spec and its criteria, a criterion that Build cannot meet, a screen change with no demo, Change mode, the files that each check takes, the plain words of each type, and the steps of the build ledger.
+description: Load in the main session of a small or high-level workflow of the software factory, after running-a-workflow, and never in an agent. Contains the further repositories, the stops on the spec and its criteria, a criterion that Build cannot meet, a change that an agent of Build made, an answer that Build cannot follow, a screen change with no demo, Change mode, the files that each check takes, the plain words of each type, and the steps of the build ledger.
 ---
 
 # Running a software workflow
@@ -8,8 +8,9 @@ description: Load in the main session of a small or high-level workflow of the s
 This skill adds to `running-a-workflow` the parts of a run that use the words of software.
 Each section names the section of `running-a-workflow` that it adds to.
 
-Give the line "Working folder: read" at each start of `questions-writer`, whatever its
-reason: the checkout is the target also of a run whose input file has no `target`.
+Give the line "Working folder: read" at each start of `questions-writer`,
+`questions-reviewer` and `reply-writer`, whatever its reason: the checkout is the target also
+of a run whose input file has no `target`.
 
 ## Further repositories
 
@@ -172,9 +173,9 @@ steps in place of its steps 3 and 4:
 "Check before each review" runs `check` with these types and files, each at the top of the
 artifact folder: `spec` with `spec.md`, `acceptance-criteria` with
 `acceptance-criteria.json`, `decision-record` with `decision-record.md`, `demo-scenarios`
-with `demo-scenarios.md`, and `build-plan` with `build-plan.md`. A mockup has no checks, and
-its reviewer gets no "Checks:". Nor does the reviewer of an acceptance lock: its draft has
-no SHA-256 until `checks.cjs lock` fills it and checks it.
+with `demo-scenarios.md`, and `build-plan` with `build-plan.md`. A mockup has no checks.
+Nor does the draft of an acceptance lock before its review: it has no SHA-256 until
+`checks.cjs lock` fills it and checks it.
 
 ## Types in plain words
 
@@ -219,8 +220,9 @@ or 4 otherwise, end as "Failures" lists for the checks script.
    before each start of that reviewer, also when the file did not change, and after each
    review, before you push, lock or run the file. This call records nothing. When it only
    answers, it exits with 0 and its last line is "Recorded nothing."; with another finding,
-   such as an edit that no step committed, it exits with 1. Read the lines that these cases
-   list with either exit, and do nothing on a line that they do not list:
+   such as an edit that no step committed, it exits with 1. For `checks`, such an edit is no
+   finding of this call: `freeze` commits the checks after their review. Read the lines that
+   these cases list with either exit, and do nothing on a line that they do not list:
    - Before a start, a line "The report of this file is <path>." has the path: give the
      reviewer `<folder>/<path>` as the report file. With no such line, end as "Failures"
      lists, unless the skill of your workflow lists the line it printed.
@@ -233,9 +235,10 @@ or 4 otherwise, end as "Failures" lists for the checks script.
      since that review; a review of a changed file counts as the skill of your workflow
      lists. The reviewed content changed when the path in the line "The report of this file
      is <path>." differs from the path that the call before the start printed. For `checks`,
-     the reviewed content also includes the files that the lock lists. Then run the call
-     again. When the line is still there after two such starts, run `step end <id> failed`,
-     and end as "Failures" lists.
+     the reviewed content also includes the files that the lock lists, and the session and
+     the causes of the run that name a criterion of the draft. Then run the call again. When
+     the line is still there after two such starts, run `step end <id> failed`, and end as
+     "Failures" lists.
    - After a review, a line that starts with "Fix the blocking findings" means that the
      report file has a blocking finding: push, lock and run nothing. The file needs a fix of
      its writer and a new review, as your workflow lists for a finding marked `break`.
@@ -282,15 +285,16 @@ or 4 otherwise, end as "Failures" lists for the checks script.
 In a Build workflow, a "Blocked:" line of the agent of `planner`, `check-writer`,
 `developer` or `debugger` that starts with `needs a change to criterion <ac-N>` ends the run
 as this section lists, in place of "Stops on the spec": the agent cannot meet that criterion
-as a member approved it.
+as a member approved it. Where "Back to the plan" lists the line as a cause, do that section in
+place of this one.
 
 1. Run `step end <id> failed` for the step that ran the agent, as your workflow lists.
 2. Start `questions-writer` as "Points" of `running-a-workflow` lists, with the line
    "Working folder: read" and one "Add:" item for each such criterion that has no open
-   question with the three answers in the newest `questions`, with `about.item` set to its
-   id. The item quotes the "Blocked:"
-   line and what the agent checked: the files, the command and its result. The question of
-   each item has these members:
+   question with those answers in the newest `questions`, with `about.item` set to its
+   id. The item quotes the "Blocked:" line and what the agent checked: the files, the command
+   and its result. Write in the item the members below, filled in, with the two paragraphs of
+   `context` and the rule on 120 words: the writer adds a question with these members:
    - `question`: "What do you want to do with AC-3, "<first sentence>"?"
    - `context`: a paragraph that starts with `**Why:**`, the cause, and a paragraph that
      starts with `**Checked:**`, the proof: the files, the command and its result. At most
@@ -298,8 +302,7 @@ as a member approved it.
    - `about`: `{"type": "acceptance-criteria", "name": "main", "item": "ac-3"}`.
    - `options`, exactly three, each with a `title` and an `explanation`:
      1. `Change AC-3, "<first sentence>"`, with `proposal`, the wording that the build can
-        meet, and the explanation "The criterion reads as the proposed wording, and Build
-        meets it."
+        meet, and the explanation "The criterion reads as proposed, with a new check."
      2. `Make it met another way`, with the explanation "Write in the note how."
      3. `Withdraw AC-3, "<first sentence>"`, with the explanation "AC-3, "<first
         sentence>", stays in the criteria, marked withdrawn by you."
@@ -307,14 +310,219 @@ as a member approved it.
    Qory Apiary adds a fourth answer that the person writes, so the question has no option
    for it. `<first sentence>` is the first sentence of the criterion in the newest
    acceptance criteria, without its full stop, as "Stops on the spec" reads it.
+
+   When the line of the planner starts with `needs a change to criterion <ac-N>: none:`,
+   no wording and no other way meets the criterion, so there is no change to propose. The
+   question then has these members in place of those above, and the same `context` and
+   `about`:
+   - `question`: "Withdraw AC-3, "<first sentence>"?"
+   - `options`, exactly two, with the titles and explanations of options 3 and 2 above, in
+     that order: `Withdraw AC-3, "<first sentence>"`, then `Make it met another way`.
+
+   `check questions` reads that line in the report: with `none:` it takes only this form,
+   and with any other change only the question with three options.
 3. Write one `answer` point for each criterion, on its question: "AC-3, "<first
-   sentence>", cannot be met as approved: <the cause>." Then end as "Points" lists, with
+   sentence>", cannot be met as approved: <the cause>." When the push of the questions
+   fails, the point is `run_again`, as "Points" lists. Then end as "Points" lists, with
    `escalate`.
 
 `check points` exits with 1 for a blocked criterion with no `answer` point on such a
 question, and the end check stops a session that ends with such a line and no
 `points.json`. Only the newest report of each agent counts: a later start that meets the
-criterion ends the line.
+criterion ends the line. The check takes the `run_again` point only when the writer's newest
+report lists the question under "Added:", and a pull of the questions in the run shows no
+open question about the criterion.
+
+## A change an agent made
+
+In a Build workflow, the agent of `planner`, `check-writer`, `developer` or `debugger` meets a
+criterion or a member's answer another way when it cannot meet it as given, and lists each
+such change in its report under "Changed:", as `- <id>: <what changed> Why: <why>`, where
+`<id>` is a criterion id, such as `ac-3`, or a question id, such as `q4`. The run records
+each change, so that the member sees it in the work item's decisions:
+
+1. Before `step end` of the step that ran the agent, start `questions-writer` as "Questions
+   and replies" of `running-a-workflow` lists, with the line "Working folder: read", the
+   newest list "Decided" and one more item for each change of the agent's reports in this
+   session that the newest questions have no record of, in this form, which the questions
+   writer reads as the record of a change:
+
+   ```text
+   Record: <what changed>
+   Why: <why>
+   Changed: <kind>
+   About: <about>
+   Question: <question>
+   Follows: <question id>
+   Second: <title>
+   Second why: <explanation>
+   ```
+
+   The words of each kind are data: `change-kinds.json` in the folder of this skill has each
+   kind of a criterion, and `change-records.json` in the folder of `running-a-workflow` has
+   the kind of an answer and the second option of a kind that has none of its own.
+   `<question>` is the `question` of the kind, with `<ID>` the criterion id in upper case and
+   `<words>` the first sentence of the criterion in the newest acceptance criteria, without
+   its full stop, as "Stops on the spec" reads it, or, for an answer, the answer. `<title>`
+   and `<explanation>` are the `second` of the kind, else the `undo` of
+   `change-records.json`.
+   - A criterion that the planner, the developer or the debugger met another way: `<kind>`
+     is `criterion`.
+   - A criterion whose words the planner changed in plan-the-build: `<kind>` is `criterion`
+     too. Record it before the criteria are pushed, as "A criterion that the planner
+     rewords" of that workflow lists: the record links the new version. Record a criterion
+     that the planner added after the criteria are pushed, as "A person's comment that adds
+     or removes a criterion" of that workflow lists.
+   - The demo scenario of a criterion that a demo checks, whose words the planner changed
+     in plan-the-build: one more record, whose `<kind>` is `demo`. `<about>` is `{"type":
+     "demo-scenarios", "name": "main", "item": "<scenario-N>"}`, `<words>` is the title of
+     that scenario, "Record:" says what the demo shows now, and "Why:" that the criterion
+     it shows changed, each in one sentence.
+   - A criterion that the check writer lists: `<kind>` is `check`. Its check shows the
+     criterion another way, or the criterion did not change and the writer wrote its locked
+     check again.
+   - A criterion whose locked checks passed in `run locked` on the start commit, as "The run
+     on the start commit" of `write-acceptance-checks` lists: `<kind>` is `already_met`, and
+     "Record:" and "Why:" are the `change` and the `why` of the kind, as they are. No list
+     "Changed:" has such a criterion.
+   - For each other kind of a criterion: `<about>` is `{"type": "acceptance-criteria", "name":
+     "main", "item": "<ac-N>"}`, and the line "Follows:" is left out.
+   - For an answer: `<kind>` is `answer`, `<about>` is the `about` of the question in the
+     newest `questions`, and `<question id>` is its id. `<answer>` is the `option` of the
+     answer; with no `option`, the first sentence of its `note` without its full stop: with
+     more than 20 words, its first 20 words and "...".
+2. Take the time and push the questions as "Questions and replies" lists, then run `step
+   end`. With a finding of `check questions` on a record, start the agent again with the
+   finding quoted, and tell it to change nothing but its list "Changed:".
+
+`check questions` refuses a record of a change whose form breaks its kind. The end check
+stops a session whose agents list a change in any report that no record in the questions
+covers: one whose `follows` lists the question, or whose `about.item` is the criterion and
+whose `decision.changed` is the kind of the change. An agent that fills two roles may
+have a record of the kind of either role.
+
+The end check finds two changes with no list "Changed:", from what the tools stored:
+
+- A changed check. The lock of the run has other bytes or another result (`failed_with`,
+  `already_met`) for the check of a criterion that did not change than the lock that the
+  newest stored verification ran on. Verify ran that check, so the change needs a record
+  of the kind `check`. With no verification stored, no record is due: a lock of an
+  earlier round of the same Build is the run's own work, and a fix of its check needs no
+  record. The end check pulls both locks and the verification by itself; when it prints
+  a line that starts with "Run `qory artifact pull", run that command, then `end` again.
+- A criterion already met. `step end checks done` writes each criterion whose locked checks
+  passed in `run locked` on the start commit to its row of the build ledger. Each one needs
+  a record of the kind `already_met`, whatever the report of the check writer says. The
+  record stays due in a later session and in the next round, until the questions have it.
+
+A check that the run keeps for a cause, and that fails on the start commit as before,
+changes nothing that a member has seen and needs no record. A withdrawn record covers
+nothing, and one whose second
+option a member picked covers only a change made before that answer. With such a finding,
+record the change as step 1 lists, then run `end` again: the finding gives no point. For a
+changed check that no report lists, start the check writer again with the finding quoted,
+and tell it to change nothing but its list "Changed:": the record takes its words from
+that item.
+
+## A blocked answer
+
+In a Build workflow, a "Blocked:" line of the agent of `planner`, `check-writer`,
+`developer` or `debugger` that starts with `needs a change to the answer of <question id>`
+ends the run as this section lists, in place of "Stops on the spec": the agent cannot follow
+a member's answer to that question, nor meet its intent another way. The run never asks the
+question again: one new question says what blocks the answer. Where "Back to the plan" lists
+the line as a cause, do that section in place of this one.
+
+1. Run `step end <id> failed` for the step that ran the agent, as your workflow lists.
+2. Read the question of each such line in the newest `questions`. When it has none with that
+   id that is `answered`, or `open` with an entry in `history`, end as "Failures" lists.
+3. Start `questions-writer` as "Points" of `running-a-workflow` lists, with the line
+   "Working folder: read" and one "Add:" item for each such question that no open question
+   in the newest `questions` follows. The item quotes the "Blocked:" line and what the agent
+   checked: the files, the command and its result. The writer adds a question whose
+   `follows` lists the answered question, and whose `context` has a paragraph that starts
+   with `**Why:**`, with what blocks the answer, and one that starts with `**Checked:**`,
+   with what the agent checked. The question asks what to do now, never whether the member
+   still wants the answer.
+4. Write one `answer` point for each such question, on the question that the writer lists
+   under "Added:" for it, or on the open question that follows it: "The build cannot follow
+   the answer "<answer>": <the cause>." `<answer>` is as step 1 of "A change an agent made"
+   lists it, and `<the cause>` is what the "Blocked:" line states after the colon that
+   follows the id, without its full stop. Then end as "Points" lists, with `escalate`.
+
+`check points` exits with 1 for a blocked answer with no `answer` point on an open question
+that follows its question, and the end check stops a session that ends with such a line and
+no `points.json`. Only the newest report of each agent counts. When the push of the
+questions fails, the point is `run_again`, as "Points" lists, and the check takes it only
+when the writer's newest report lists such a question under "Added:", and a pull of the
+questions in the run does not have it.
+
+## Back to the plan
+
+A workflow of Build after `plan-the-build` cannot change the plan or the acceptance criteria.
+When its work needs such a change, the run asks no member: it ends with `changes-requested`
+and one `go_back` point for each cause. Qory Apiary then starts Build again at its first
+workflow, in a new run with a new checkout, where the process gives the workflow a `return`.
+`triage-review` runs first, and `plan-the-build` reads the points, as its section "After a
+go-back" lists. Until Build's gate passes, `checks.cjs fixes` prints those points in every
+session of Build, above its line "Went back:". In a workflow other than `plan-the-build`,
+pass no "Fix first:" line above "Went back:" to an agent: the plan of this run already read
+them. These are the causes, and nothing else is one:
+
+- In `write-acceptance-checks`: a "Blocked:" line of the check writer that starts with `needs
+  a change to criterion <ac-N>` or with `needs a change to the answer of <question id>`.
+- In `implement-changes`: such a line of a developer or the debugger, its line `Blocked:
+  needs a demo criterion for a screen change: <path>`, a line `Blocked: needs a file that
+  the plan does not list: <path>` that `checks.cjs screens <id>` wrote for a screen file
+  that the step changed outside its Files, or a line `Blocked: needs the build plan done
+  again` that `step end` wrote to the row of a failed step that needs a change to the build
+  plan when the run had started 3 changes to the build plan.
+- In `review-changes`: a line `needs a demo criterion for a screen change: <path>` that
+  `checks.cjs screens` prints for the change.
+
+Every other end stays `run_again`, `answer` or a failure, as its workflow lists: a `go_back`
+point for work that the next round can fix sends the plan back for nothing. "A blocked
+criterion", "A blocked answer" and "A screen change with no demo" list the question for the
+same line of the planner, and for a workflow that this section does not list.
+
+A member reads the text of a `go_back` point: when Build went back as often as the process
+allows, Qory Apiary shows the points of the last run to a member. So each text says in a few
+plain words what the plan must change, by the rules for the `text` of a point in "Points" of
+`running-a-workflow`, and uses no word of how the run works. Write one point for each
+criterion, one for each answer, one for the screen files together, one for the files
+that the plan does not list together, and one for each step whose change the plan did not
+get:
+
+- A criterion: "AC-3, "<first sentence>", cannot be met as approved: <the cause>."
+- An answer: "The build cannot follow the answer "<answer>": <the cause>."
+- Screen files: "The change alters a screen that has no demo in the acceptance criteria:
+  <paths>."
+- Files that the plan does not list: "The change needs a file that the plan does not list:
+  <paths>."
+- A step whose change the plan did not get: "Qory could not change the build plan for <the
+  step>, so it is not built.", with `<the step>` in the words that `checks.cjs go-back`
+  writes.
+
+`<first sentence>` is as "A blocked criterion" lists it, `<answer>` and `<the cause>` as "A
+blocked answer" lists them, and `<paths>` as "A screen change with no demo" lists them. For a
+criterion, `<the cause>` is what the "Blocked:" line states after the colon that follows the
+id, without its full stop.
+
+A go-back keeps only what the run committed and pushed: the new run has a new checkout. So
+before the verdict, record each change under "Changed:" as "A change an agent made" lists, and
+leave no change of a done step outside a commit. Each workflow ends this way:
+
+- `write-acceptance-checks`: run `step end checks failed`, and the `git stash` of its section
+  "Failures". Write the points to `<folder>/points.json`, check them as "Points" of
+  `running-a-workflow` lists, and run `<qory> run verdict changes-requested --points
+  <folder>/points.json` as the last command. Start no `questions-writer`. `check points` exits
+  with 1 for such a line with no `go_back` point in one of these forms, and the end check stops
+  a session that ends with such a line and no `points.json`.
+- `implement-changes`: its session records no verdict, as its section "A criterion that a
+  writer cannot meet, or an answer it cannot follow" lists. The report of the failed step
+  keeps the line in the build ledger.
+- `review-changes`: `checks.cjs go-back` reads those lines from the build ledger, or the
+  lines of `screens`, writes the points, and records the verdict, before any reviewer starts.
 
 ## A screen change with no demo
 
@@ -324,7 +532,8 @@ scenario, or undo the change. Such a file is the path of a line "needs a demo cr
 a screen change: <path>" that `checks.cjs screens` prints, or of an agent's line `Blocked:
 needs a demo criterion for a screen change: <path>`. `<paths>` are those paths, each once,
 joined by ", ": with more than 3, the first 3 and ", and <m> more", where `<m>` counts the
-rest. Your workflow lists the step to end first. Then:
+rest. Where "Back to the plan" lists the line as a cause, do that section in place of this
+one. Your workflow lists the step to end first. Then:
 
 1. Unless the newest `questions` has an open question with an option titled `Undo the
    screen change`, start `questions-writer` as "Points" of `running-a-workflow` lists, with
@@ -357,6 +566,13 @@ rest. Your workflow lists the step to end first. Then:
    `escalate`, and end with "Answer the question on the screen change, so that Build can go
    on: <paths>." in place of the text of the first point.
 
+## The criteria version that counts
+
+Each check reads the acceptance criteria version that Qory Apiary serves as approved. When
+`index.json` lists a newer version, the checks still read the approved version: go on, and
+ask no question about the newer version. A line of a check that starts with "Report to a member" and is about the
+criteria is a fault that no agent fixes: start no agent, and end as "Failures" lists.
+
 ## Change mode
 
 `plan-the-build` and `write-acceptance-checks` redo only what a changed criterion touches.
@@ -369,18 +585,32 @@ last line of its output is one of these three. Of the build plan it reads only t
 version exists and the targeted rows of the newest version (Test files, command and format):
 
 - "Full run: <reason>." There is no lock that counts, no build plan or no approved criteria.
-  Do the workflow whole, as you would without this section.
+  A stored lock that the schema of its type refuses counts as no lock. Do the workflow
+  whole, as you would without this section. A line "Feedback changes:" before it is the
+  line of the next case.
 - "No criterion changed since acceptance-lock version <N>." Run no `step begin`, start no
   agent, push nothing, and read no stop of the build plan, such as a missing check path:
   the workflow ends as its section "No criterion changed" lists. A build plan that is
   newer than the lock stays as it is. A line before it, such as "Commands to lock again:
   ac-1, ac-2.", lists the criteria whose locked command or format is not that of the
   targeted row of the check's path, filled with the path: `write-acceptance-checks` then
-  locks again as its section "Commands to lock again" lists.
+  locks again as its section "Commands to lock again" lists. A line "Feedback changes:
+  ac-2." before it lists the criteria whose words a person asks to change in a comment or a
+  reply, with the line "Fix first: p<N>: <change>" of each such point of the feedback under
+  it: `plan-the-build` then starts its planner, as its section "A person's comment on a
+  criterion" lists, and `write-acceptance-checks` does nothing for the line. The line is
+  also printed before "Full run:" and after the lines of the next case.
 - "Changes since acceptance-lock version <N>: <a> changed, <b> added, <c> removed." The
   lines before it list the ids as "Changed: ac-2, ac-4.", "Added: ac-5.", "Removed: ac-3.",
-  "Checks to write: ac-2, ac-5.", "Checks to drop: ac-3." and "Commands to lock again:
-  ac-1.", each only when it has an id.
+  "Causes of the run: ac-1.", "Checks to write: ac-1, ac-2, ac-5.", "Checks to drop: ac-3."
+  and "Commands to lock again: ac-1.", each only when it has an id. A cause of the run is the
+  check of a criterion that did not change and that the run must judge again: an open
+  finding or a `run_again` point of a request for changes names it, a member picked "Undo
+  this change" or "It isn't met yet" on its record, it did not fail on the start commit,
+  or the step `checks` failed after the run stored its lock. The writer writes its check
+  again or keeps it, and the check reviewer judges which, also when no criterion changed.
+  Under "Causes of the run:",
+  each such finding or point has its line, as "Fix first: <finding or point>".
   A check to drop is the check of a criterion that is removed or no longer planned as
   `Tests`. Quote these lines when your workflow lists passing the ids to an agent.
 

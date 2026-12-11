@@ -467,8 +467,7 @@ test('film: the fix with the whole name of 64 characters passes the check of poi
     fs.writeFileSync(file, JSON.stringify([{ action: 'run_again',
       text: 'The run could not film the order scenario, because the workspace lacks a ' +
         'sign-in variable.',
-      fix: `Add AGENT_${shown} in Workspace settings > Secrets and variables > Variables, ` +
-        'then run another round.' }]));
+      fix: `Add AGENT_${shown} in Workspace settings > Secrets and variables > Variables.` }]));
     return call(['check', 'points', file], here.deps);
   };
   const whole = check(name);
@@ -706,8 +705,7 @@ test('preflight: a sign-in that fails with every variable set is setup, and one 
   // The point of a setup fault asks for a change to the app, and the point of a variable that
   // the workspace lacks asks for the variable.
   assert.deepEqual(kinds([wrong, wrong]), ['Kind: setup']);
-  assert.deepEqual(pointFixes, ['Make the sign-in of the app work with the variables set, ' +
-    'then run another round.']);
+  assert.deepEqual(pointFixes, ['Make the sign-in of the app work with the variables set.']);
   assert.deepEqual(kinds([lacking, lacking]), ['Kind: outside']);
   assert.match(pointFixes[0], /^Ask an owner or admin .* sign-in variable with the prefix AGENT_/);
   // One call with both kinds has one finding and one point for each kind, and the session
@@ -1034,7 +1032,7 @@ test('film todo: a rerun lists the scenario with no evidence for the commit, and
     ['To film: none.', 'To withdraw: none.']);
 });
 
-test('film todo lists only a scenario of the demo scenarios that a person accepted', () => {
+test('film todo lists only a scenario of the approved demo scenarios', () => {
   // Version 1 of the demo scenarios is approved. Version 2 adds scenario-5, and the store has
   // a demo script of scenario-1 and of scenario-5.
   const added = SCENARIO_TEXT.replace('### scenario-4:', `${SCENARIO_TEXT.slice(
@@ -1067,12 +1065,10 @@ test('film todo lists only a scenario of the demo scenarios that a person accept
   // Build proposed scenario-5 before any person answered: version 2 has no link, so the
   // scenario gets no film, though it has a script.
   assert.equal(todo({}).out.split('\n')[0], 'To film: scenario-1.');
-  // A link to a note that no criteria version has counts for nothing.
+  // A link of version 2 counts for nothing while Qory Apiary serves version 1, also with the
+  // same link on a criteria version.
   assert.equal(todo(answer).out.split('\n')[0], 'To film: scenario-1.');
-  assert.equal(todo(answer, { decision: 'an_2', decision_at: at }).out.split('\n')[0],
-    'To film: scenario-1.');
-  // The criteria version of the same answer passed: scenario-5 is filmed.
-  assert.equal(todo(answer, answer).out.split('\n')[0], 'To film: scenario-1, scenario-5.');
+  assert.equal(todo(answer, answer).out.split('\n')[0], 'To film: scenario-1.');
   // With no approved version and no link, nothing is filmed, and a pull changes nothing.
   const none = todo({}, null, false);
   assert.equal(none.status, 3, none.out + none.err);
@@ -1291,24 +1287,21 @@ test('push check of demo-script: a changed frozen script needs the next step in 
   assert.equal(pushing(ledgered(other), changed).status, 1);
 });
 
-test('push check of demo-script: a script with the hash of the approved scenarios keeps the ' +
-  'ledger rule', () => {
-  // The push store has version 2 of the demo scenarios, which renames scenario-2, and not the
-  // approved version 1. The script has the hash of version 1, so the check compares no title.
+test('push check of demo-script: a script of the approved scenarios keeps the ledger rule ' +
+  'beside a newer version', () => {
+  // The push store has the approved version 1 of the demo scenarios and version 2, which
+  // renames scenario-2. The check reads version 1, so it compares no title of version 2.
   const root = ledgered([done('script:scenario-2',
     JSON.stringify(scriptTwo('text=Delayed order')))]);
   const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
   const scenarios = index.artifacts.find((one) => one.type === 'demo-scenarios');
-  scenarios.versions[0].files = [{ filename: 'demo-scenarios.md', sha256: sha256(SCENARIOS) }];
   scenarios.versions.push({ id: 'av_demo-scenarios_main_2', number: 2 });
   scenarios.newest_version = 2;
   fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
   fs.mkdirSync(path.join(root, 'demo-scenarios', 'main', 'v2'));
   fs.writeFileSync(path.join(root, 'demo-scenarios', 'main', 'v2', 'demo-scenarios.md'),
     SCENARIOS.replace('scenario-2: Read the closed day', 'scenario-2: Read the day'));
-  fs.rmSync(path.join(root, 'demo-scenarios', 'main', 'v1'), { recursive: true });
-  const failed = pushing(root, { ...scriptTwo('text=Delayed order reply'),
-    source: { version: 1, sha256: sha256(SCENARIOS) } });
+  const failed = pushing(root, scriptTwo('text=Delayed order reply'));
   assert.equal(failed.status, 1, failed.out);
   // The ledger finding is the one finding: the title of version 2 is not compared.
   assert.match(failed.err, /; 1 finding\.$/m);
@@ -1734,8 +1727,8 @@ test('the skill: film todo with no accepted version ends the run with nothing fi
     'stop of the checks script'));
   // The line starts with the step that a person takes.
   assert.ok(section('The end').includes('"Accept the demo scenarios at their gate, or answer ' +
-    'the open question about them, then run another round. No demo scenario was filmed, ' +
-    'because no version of them is accepted yet."'));
+    'the open question about them. No demo scenario was filmed, because no version of them ' +
+    'is accepted yet."'));
 });
 
 // TITLE is the one rule of the skill for <title>: the title of the newest demo script.
@@ -1767,9 +1760,8 @@ test('the skill: the points of a setup fault of film and of a review pass the ch
   const FILM = 'The run could not film <id>, "<title>", because <the cause in plain words>.';
   const REVIEW = 'The demo of <id>, "<title>", failed in step <k> in the setup: <the finding ' +
     'in plain words>.';
-  const FIX = 'Make the app start in the state that the demo scenario starts from, then run ' +
-    'another round.';
-  const SIGN_IN = 'Check the sign-in against the app, then run another round.';
+  const FIX = 'Make the app start in the state that the demo scenario starts from.';
+  const SIGN_IN = 'Check the sign-in against the app.';
   for (const words of [FILM, REVIEW, FIX, SIGN_IN]) assert.ok(setup.includes(`"${words}"`), words);
   assert.ok(setup.includes('For a review, they are the `text` and `fix` of the point.'));
   // The points as the skill states them, with the title of the demo script of scenario-1.
@@ -1802,7 +1794,7 @@ test('the skill: the point of a review that did not finish passes the check of p
   const check = pointCheck(one);
   const fill = (title) => BLOCKED.replace('<id>', 'scenario-1').replace(', "<title>"', title)
     .replace('<its Blocked: line, in plain words>', 'the frames of step 1 were missing');
-  const fix = 'Check the frames of the demo, then run another round.';
+  const fix = 'Check the frames of the demo.';
   const checked = check(fill(`, "${one.title}"`), fix);
   assert.equal(checked.status, 0, checked.out + checked.err);
   const bare = check(fill(''), fix);
@@ -1813,9 +1805,8 @@ test('the skill: the point of a review that did not finish passes the check of p
 test('the skill: the point of an outside cause for film passes the check of points', () => {
   const outside = section('An outside cause');
   const TEXT = 'The run could not film <id>, "<title>", because <the cause in plain words>.';
-  const FIXES = ['Add ffmpeg to the dev container, then run another round.',
-    'Add AGENT_<name> in Workspace settings > Secrets and variables > Variables, then run ' +
-      'another round.'];
+  const FIXES = ['Add ffmpeg to the dev container.',
+    'Add AGENT_<name> in Workspace settings > Secrets and variables > Variables.'];
   for (const words of [TEXT, ...FIXES]) assert.ok(outside.includes(`"${words}"`), words);
   assert.doesNotMatch(outside, /<ids>/);
   // The point as the skill states it: the id of the scenario and the title of its demo script.

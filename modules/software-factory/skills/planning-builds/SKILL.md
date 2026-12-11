@@ -65,7 +65,8 @@ deliverable.
 - **Files:** every path that the change may write, below the top of the checkout, separated
   by commas. End a folder with `/`. The scope check before the push refuses a commit with a
   path that no Files cell lists. A path that does not exist yet is a file that the change
-  creates, and the Change contains the words "new file" for it, with no path.
+  creates, unless an earlier row lists it. The Change contains the words "new file" for it,
+  or "new files" for several, with no path.
 - **Check:** one value, so a deliverable lists criteria of one check only:
   - for criteria planned as `Tests`, the path of their test file, such as
     `tests/corrected-reply.test.ts`;
@@ -87,12 +88,11 @@ a file below it. The code explorer's report shows where the tests of that area l
 which helpers they use.
 
 A folder cell covers every file in it, existing and new. List the narrowest folder that a
-step changes, such as `tests/support/`, not `tests/`. The acceptance lock holds each helper
-or fixture of the start commit that a check uses and that no Files cell names or holds, so
-no step can change it. The lock holds no file of the start commit that a Files cell names
-or holds, or that is a file of a test tool, such as a config of the test runner, a
-dependency list or a lockfile, whatever the Files list, unless the newest lock holds it. A
-step may change such a file, and the tamper review of Verify reads the change.
+step changes, such as `tests/support/`, not `tests/`: Verify runs each locked check a second
+time, and there it keeps each file that a Files cell names or holds as the change has it, and
+puts each other file in the folder of a check back as on its base commit. The acceptance
+lock holds only the files of the checks. Build's test review and the tamper review of Verify
+read each change to a helper, a fixture, a setup file or a config of the test runner.
 
 ## A change to the build plan
 
@@ -174,7 +174,8 @@ When the Commands table has a `serve` row with a command, the Summary has one li
 a code block that starts with `App address: ` and ends with the address of the app
 after `serve` runs, as an `http` or `https` address in backticks. Take the
 address from the explorer's report or from a file that it lists. The Commands table keeps
-its six columns: the address is only in the Summary.
+its six columns: the address is only in the Summary. With no such row, the Summary has no
+such line.
 
 ## An example
 
@@ -192,7 +193,7 @@ App address: `http://localhost:3000/`
 |---|---|---|---|---|
 | d-1 | Change the hours in the saved reply. | AC-1, "The saved reply for delayed orders lists the support hours as 8:00 to 20:00"; AC-2, "The reply states that the hours apply every day, on weekends and public holidays too" | `replies/delayed-order.md` | scenario-1 |
 | d-2 | State the closed day in the saved reply. | AC-3, "The reply states that support is closed on 25 December" | `replies/delayed-order.md` | scenario-2 |
-| d-3 | Send a corrected reply to each customer who got the old hours. | AC-4, "Each customer who got the reply with the old hours receives a corrected reply that lists the new hours" | `jobs/corrected-reply.ts`, `tests/` | `tests/corrected-reply.test.ts` |
+| d-3 | Send a corrected reply to each customer who got the old hours, from a job in a new file. | AC-4, "Each customer who got the reply with the old hours receives a corrected reply that lists the new hours" | `jobs/corrected-reply.ts`, `tests/` | `tests/corrected-reply.test.ts` |
 
 ## Commands
 

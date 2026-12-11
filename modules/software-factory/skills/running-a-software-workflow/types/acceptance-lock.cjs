@@ -6,6 +6,7 @@
 'use strict';
 
 const childProcess = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
@@ -20,23 +21,23 @@ const { FULL } = require('../lib/start.cjs');
 // software-factory that fills it.
 const WRITER_ROLE = 'check-writer';
 const WRITER = 'acceptance-check-writer';
-
-// The files of a test tool, which no lock holds when the start commit has them: the globs of
-// test-tool-files.json in this skill's folder, each list by the name of its kind. A runner
-// config, a dependency list or a lockfile sets up the tests of every check, and the build may
-// need to change it.
-const TOOL_FILES = path.join(__dirname, '..', 'test-tool-files.json');
-const TOOL_KINDS = Object.entries(JSON.parse(fs.readFileSync(TOOL_FILES, 'utf8')));
+// PUSHED_BY is the workflow whose runs push the lock: pushed_by of the lock's before_session in
+// stacks/software/qory-stack.yaml.
+const PUSHED_BY = 'write-acceptance-checks';
 
 module.exports = (lib) => {
   const {
-    Context, Missing, approvedNumber, artifactFolder, askAbove, byPerson, criteria, criteriaFile,
-    criteriaReads, criteriaTarget, criterionHash, criterionHashes, CRITERIA_HASHES, hashOf,
+    Context, Missing, approvedNumber, artifactFolder, byPerson, criteria, criteriaFile,
+    criteriaTarget, criterionHash, criterionHashes, CRITERIA_HASHES, hashOf,
     inside, isObject, jsonFile, liveIn, linked, linkProblem, countedOf, lockReader,
-    newestCriteria, noCriteria, num, parseJson, plural, pullCriteria, quote, quoteBoth, readFile,
+    noCriteria, num, parseJson, plural, pullCriteria, quote, quoteBoth, readFile,
     short, timeOf,
     versionsOf,
   } = lib;
+  // The run's cause: the criteria whose locked checks the writer may write again.
+  const rewrites = require('../lib/rewrites.cjs')(lib);
+  const { spelled, keeps, rewritten: rewrittenChecks } = require('../lib/kept-checks.cjs');
+  const ledger = require('../lib/ledger.cjs')(lib);
   const { agentOf, homeOf } = require('../lib/roles.cjs')(lib);
   const starts = require('../lib/start.cjs')(lib);
   const { changeRefused } = require('../lib/change-commands.cjs')(lib);
@@ -62,17 +63,20 @@ module.exports = (lib) => {
   const WITHDRAWN = 'Ask a member to approve the criteria again, then lock the checks: the ' +
     'approval is withdrawn.';
 
-  // The action when no lock that a run can write passes: only a person's decision opens a new
-  // lock, such as a change that a member writes in a request for changes. The line after it
-  // starts with the next step.
-  const ASK = 'Ask a member to write the change in a request for changes.\n' +
-    'Then lock that version';
+  // The start of the line of rerunKept for a kept check that proves nothing with the build
+  // plan's new command: the writer writes the check of the criterion that follows again.
+  const REWRITE = 'Write the check of';
+
+  // The start of the line of rerunKept for a kept check that did not run with the new
+  // command: a fault of the setup, such as a time limit, which no writer fixes. The criterion
+  // follows; the next line has the path, and the lines after it are the stop of the run.
+  const SETUP = 'Fix the setup of the run of the check of';
 
   // The index is the run API's (docs/contract/run-api.md of Qory Apiary, "GET artifacts"): each
   // version has `at`, the time it was stored, and `writer`, of kind person for a person's
   // upload. A version is linked when it has a `decision`, the id of a person's note, and
-  // `decision_at`, the time of that note. A criteria version opens a lock above the approval or
-  // a second lock when a person stored it after the newest lock, or when it is linked to a note
+  // `decision_at`, the time of that note. The approved criteria version opens a second lock
+  // when a person stored it after the newest lock, or when it is linked to a note
   // that is newer than the newest lock and whose id has a kind that the lock knows:
   //   gd_, es_ and rc_ are free text, which the check cannot bind to a criterion; in a stage
   //   whose criteria are locked, the push check of the criteria let such a version change
@@ -80,8 +84,8 @@ module.exports = (lib) => {
   //   an_ is the answer to a question, which the question rule binds to each criterion that
   //   the version changes or removes;
   //   any other kind is refused.
-  // criteriaTarget computes the lock's target. A version's `note` never counts, because the
-  // run that stores a version writes the note.
+  // The lock's target is the approved version (criteriaTarget of lib/build.cjs). A version's
+  // `note` never counts, because the run that stores a version writes the note.
 
   // time returns the milliseconds of an `at` of index.json, or NaN for none.
   const time = timeOf;
@@ -126,8 +130,8 @@ module.exports = (lib) => {
   // file; and `locks`, the locks that the lock replaces. A lock that a cancelled run wrote
   // counts for nothing: the run API (docs/contract/run-api.md of Qory Apiary, "GET
   // artifacts") sets its `cancelled` to true. A withdrawal is no lock, and the locks before it
-  // still count, also while acceptance-lock is withdrawn: a lock protects checks that a person
-  // approved, so a withdrawal never opens a second lock of the same approval. A lock with the
+  // still count, also while acceptance-lock is withdrawn: a lock protects approved checks, so
+  // a withdrawal never opens a second lock of the same approval. A lock with the
   // JSON value of the newest lock that counts is that lock, and replaces only the locks before
   // it. A check reads each lock that counts: a plain `qory artifact pull` fetches one
   // version, so a check whose store lacks a lock exits 3 with the pull of that lock by its
@@ -188,16 +192,21 @@ module.exports = (lib) => {
       lock.doc = doc;
       return lock;
     });
+    // A newest lock that the schema of the type refuses counts as no lock (lockCounts of
+    // lib/build.cjs), so the draft is a first lock: it keeps no check, and it needs its review.
+    const top = all.find((one) => one.number === newest);
+    if (top && top.doc !== null && !lib.lockCounts(top.doc)) {
+      return { all: [], same: false, locks: [] };
+    }
     return { all, same, locks: all.filter((one) => !(same && one.number === newest)) };
   }
 
   // facts returns what every finding of the lock uses, for an approved criteria version.
-  // `target` is the criteria version of criteriaTarget, the one that counts: the approved
-  // version, or the newest version that a person stored after it, or that a decision links
-  // after the newest lock. A new lock passes only at the target, so the fix of a finding is a
-  // lock of the target, and only when a lock of the target can pass (`reachable`). `top` is
-  // the newest criteria version in index.json, the one version that the push gets. `same` is
-  // true when the lock is the newest lock pushed again.
+  // `target` is the criteria version of criteriaTarget, the one that counts: the version
+  // that Qory Apiary serves as approved. A new lock
+  // passes only at the target, so the fix of a finding is a lock of the target, and only when
+  // a lock of the target can pass (`reachable`). `same` is true when the lock is the newest
+  // lock pushed again.
   function facts(context, all, locks, approved, target, same) {
     const criteria = countedOf(context, 'acceptance-criteria');
     const entry = (number) => criteria.find((one) => one.number === number);
@@ -212,9 +221,6 @@ module.exports = (lib) => {
     // linkedWhy returns null when version, linked to a note, opens a lock beside the locks of
     // list, else the reason that it does not. A new lock follows every lock, so the reason
     // compares the version with the newest lock of list.
-    // shortcut: the reason shows the newest lock; the target of a reader is the lock before
-    // the version (lockBefore of lib/build.cjs). Replace it when a lock check must fail on a
-    // version older than the newest lock and needs the pull of that other lock.
     function linkedWhy(version, list) {
       return linkProblem(context, version, newestOf(list), latest(list));
     }
@@ -233,17 +239,20 @@ module.exports = (lib) => {
 
     // opens reports whether a new lock of criteria version number, the target, passes the
     // approval beside the locks of list: never below a lock of list, and either at or below
-    // the approval and locked by no lock of list, or stored by a person, or linked to a note,
-    // after every lock of list. When the check does not read the newest lock of list, any
-    // version may be locked, so only a person's upload or a free-text note opens a lock.
+    // the approval, or stored by a person, or linked to a note, after every lock of list, or
+    // locked by the newest lock of list. A lock of a version that a lock of list locks already
+    // passes: the run locks its checks again by itself, and keptFiles holds each check of a
+    // criterion that did not change to the newest lock, unless the run's cause names the
+    // criterion. When the check does not read the newest lock of list, any version may be
+    // locked, so only a person's upload or a free-text note opens a lock.
     const opens = (number, list) => {
       if (!entry(number)) return false;
       const highest = highestOf(list);
       if (highest && number < highest.criteria) return false;
       const last = newestOf(list);
-      const locked = (last !== null && Number.isNaN(last.criteria)) ||
-        list.some((one) => one.criteria === number);
-      return (number <= approved && !locked) || fresh(number, list);
+      const unread = last !== null && Number.isNaN(last.criteria);
+      return (number <= approved && !unread) || fresh(number, list) ||
+        (last !== null && last.criteria === number);
     };
 
     // A lock of the target passes when a new lock of it passes beside every lock in
@@ -251,48 +260,118 @@ module.exports = (lib) => {
     const newest = newestOf(all);
     const reachable = opens(target, all) || (newest !== null && newest.criteria === target);
 
-    const top = newestCriteria(context);
-
-    return { locks, approved, criteria, target, entry, opens, newest, reachable, top, same,
-      why: () => why(target, all), whyOf: (number) => why(number, all) || '' };
+    return { locks, approved, criteria, target, entry, opens, newest, reachable, same,
+      why: () => why(target, all) };
   }
 
-  // ask returns the line for a lock when no lock of the target passes: a member writes a
-  // change in a request for changes. When the newest lock locks version already, the line has
-  // that lock. When a note links the target, the line has the reason that the note opens no
-  // lock. acceptanceLock calls it only when a lock counts: with none, a lock of the target
-  // opens, because the target is the approved version, or a version that is fresh beside no
-  // lock, so a lock at the target passes and any other lock is reachable.
-  function ask(state, version) {
-    const { newest, locks } = state;
-    if (newest.criteria === version && locks.includes(newest)) {
-      return `${ASK}: acceptance-lock version ${num(newest.number)} already locks criteria ` +
-        `version ${num(version)}.`;
+  // ask returns the findings for data, a lock of version, or of the target when version is
+  // null, when no lock of the target passes:
+  // - A push whose store lacks the newest lock gets a fault for the person who runs Qory.
+  // - When the newest lock locks another version, and a note links the target that opens no
+  //   lock, or no note gives a reason and a criterion of the target differs from the one that
+  //   the newest lock locks (criteriaMoved), no lock of the target opens and the newest lock
+  //   locks other criteria: the finding is a line for a member, with the reason of the note,
+  //   if any. No session and no agent fixes it.
+  // - Else the criteria are the ones that the newest lock locks. A draft that keeps each check
+  //   of the newest lock (sameChecks) gets a line for the session to keep that lock; any other
+  //   draft a line to lock the criteria version of the newest lock again, as
+  //   the run locks its checks again by itself, or, when it has that version already, a line
+  //   to restore the checks of the newest lock.
+  // A lock of the target, also of a version that the newest lock locks, opens (opens), so ask
+  // is not called for it.
+  // acceptanceLock calls it only when a lock counts: with none, a lock of the target opens,
+  // because the target is the approved version, or a version that is fresh beside no lock, so
+  // a lock at the target passes and any other lock is reachable.
+  function ask(context, state, data, version) {
+    const { newest } = state;
+    if (!isObject(newest.doc)) {
+      return ['Push again; if it fails again, tell the person who runs Qory.\nQory lacks ' +
+        `acceptance-lock version ${num(newest.number)}, so the push cannot tell which checks ` +
+        'are locked.'];
     }
-    return `${ASK}: ${state.why() || `no member wrote criteria after acceptance-lock ` +
-      `version ${num(newest.number)}, the lock that counts.`}`;
+    const same = newest.criteria === version;
+    const why = same ? '' : state.why();
+    if (!same && (why || criteriaMoved(context, newest, state.target, data))) {
+      return [`Report to a member: no lock opens for criteria version ${num(state.target)}.\n` +
+        (why || `acceptance-lock version ${num(newest.number)} locks version ` +
+          `${num(newest.criteria)}, and a criterion of version ${num(state.target)} differs.`)];
+    }
+    if (!sameChecks(newest.doc, data)) {
+      const shown = num(version === null ? state.target : version);
+      if (same) {
+        return [`Restore the checks of acceptance-lock version ${num(newest.number)}, then ` +
+          `lock again.\nVersion ${shown} opens no new lock, so the lock keeps what ` +
+          `acceptance-lock version ${num(newest.number)} locks.`];
+      }
+      return [`Set /criteria/version of ${FILE} to ${num(newest.criteria)}, then lock again.\n` +
+        `acceptance-lock version ${num(newest.number)} locks version ${num(newest.criteria)}, ` +
+        `whose criteria are the same, and version ${shown} opens no new lock.`];
+    }
+    return [`Keep acceptance-lock version ${num(newest.number)}: it locks these checks already.` +
+      '\nThe new lock changes no check, so push nothing more.'];
   }
 
-  // targetWords returns the sentence on the target, with approved, with a person's upload or
-  // with a linked note as its reason.
+  // sameChecks reports whether data, a draft, has each check of last, the newest lock, as keeps
+  // compares them, and no other.
+  function sameChecks(last, data) {
+    const list = (doc) => (Array.isArray(doc.checks) ? doc.checks.filter(isObject) : []);
+    const left = list(last);
+    const now = list(data);
+    return now.length === left.length && now.every((check) => {
+      const at = left.findIndex((one) => one.criterion === check.criterion && keeps(one, check));
+      return at >= 0 && left.splice(at, 1);
+    });
+  }
+
+  // criteriaMoved reports whether a criterion of criteria version target, or of data when the
+  // store lacks that version, differs from the criteria that newest, the newest lock, records:
+  // a reworded criterion is a change, also with the same check.
+  function criteriaMoved(context, newest, target, data) {
+    const file = criteriaFile(context, target);
+    const now = file !== null ? criterionHashes(readFile(file, `acceptance-criteria version ` +
+      `${num(target)}`).replace(/\r\n?/g, '\n')) : isObject(data.criteria) && data.criteria.sha256;
+    const was = isObject(newest.doc.criteria) ? newest.doc.criteria.sha256 : null;
+    if (!isObject(now) || !isObject(was)) return true;
+    const ids = new Set([...Object.keys(now), ...Object.keys(was)]);
+    return [...ids].some((id) => now[id] !== was[id]);
+  }
+
+  // rowLine returns the line for the session for check when its command or its format is not
+  // that of got, its targeted row as checkRow of lib/plan.cjs returns it, else null.
+  function rowLine(check, got) {
+    const shown = short(check.path, 60);
+    if (check.command !== got.command) return commandLine(check, got.command, shown);
+    if (check.format === got.row.format) return null;
+    return formatLine(check, got.row.format || 'none', shown);
+  }
+
+  // commandLine and formatLine return the line of commands, in a push or a self-relock, for
+  // check, whose command is not command, or whose format is not format, those of its targeted
+  // row; shown is its path for the line.
+  function commandLine(check, command, shown) {
+    const [want, has] = quoteBoth(command, check.command);
+    return `Set the command of the check of ${check.criterion} to the command on the next ` +
+      `line, then lock again.\nThe command for ${shown} is ${want}, and ${FILE} has ${has}.`;
+  }
+  function formatLine(check, want, shown) {
+    return `Set the format of the check of ${check.criterion} to ${want}, then lock again.\n` +
+      `The targeted row of ${shown} has the Result format ${want}, and ${FILE} has ` +
+      `${short(String(check.format ?? 'none'), 30)}.`;
+  }
+
+  // targetWords returns the sentence on the target: it is the approved version.
   function targetWords(state) {
-    const { target, approved, entry } = state;
-    const version = entry(target);
-    if (target === approved) {
-      return `Version ${num(target)} is the approved version of the acceptance criteria.`;
-    }
-    return version && !byPerson(version) && linked(version)
-      ? `Version ${num(target)} is the newest criteria version that a note links.`
-      : `Version ${num(target)} is the newest criteria version that a person stored.`;
+    return `Version ${num(state.target)} is the approved version of the acceptance criteria.`;
   }
 
   // acceptanceLock adds one finding for a lock that fails the approval. With no approved
   // criteria version, every lock gets UNAPPROVED. A lock passes on to the check of Tests only
   // when it is the newest lock pushed again, with the same JSON value, or a new lock of the
   // target that opens beside every lock in index.json. Every other lock gets one finding: the
-  // fix to set the target, only when a lock of the target can pass, else the line of ask, as
-  // only a member can open a new lock. A check and a push take the same branch: both use the
-  // newest criteria version in index.json, and both compare a new lock with the newest lock.
+  // fix to set the target, only when a lock of the target can pass, else the line of ask. A
+  // new lock of the version that the newest lock locks passes on only when selfRelock finds
+  // nothing. A check and a push take the same branch: both use the target, whatever newer
+  // version index.json lists, and both compare a new lock with the newest lock.
   function acceptanceLock(run, files) {
     const { context } = run;
     context.requireIndex('acceptance-lock');
@@ -315,26 +394,18 @@ module.exports = (lib) => {
       cloned(run, data);
     }
     const state = facts(context, all, locks, approved, target, same);
-    const { entry, opens, reachable } = state;
+    const { entry, opens, reachable, newest } = state;
     const { version } = data.criteria;
-    const again = !same && relocks(context, data, state);
-    if (same || again === true || (version === target && opens(target, locks))) {
-      tests(run, data, state);
-      return;
-    }
-    // A relock whose install cannot be computed gets the fix of that, not the line to ask.
-    if (again instanceof Missing) {
-      run.find([again.message, ...again.more].join('\n'));
+    if (same || (version === target && opens(target, locks))) {
+      const again = !same && newest !== null && newest.criteria === version;
+      if (!again || selfRelock(run, data, state)) tests(run, data, state);
       return;
     }
     const highest = highestOf(locks);
     const listed = Boolean(entry(version));
     const older = listed && highest !== null && version < highest.criteria;
-    if (state.top > target) {
-      run.find(askAbove(context, 'lock that version', target, state.top,
-        state.whyOf(state.top)));
-    } else if (version === target || !reachable) {
-      run.find(ask(state, version));
+    if (version === target || !reachable) {
+      for (const finding of ask(context, state, data, version)) run.find(finding);
     } else if (!listed) {
       const cancelled = versionsOf(context.index, 'acceptance-criteria')
         .some((one) => one.number === version && one.cancelled === true);
@@ -351,44 +422,16 @@ module.exports = (lib) => {
       run.find(`Set /criteria/version of ${FILE} to ${num(target)}.\n${targetWords(state)}\n` +
         `${FILE} has the older version ${num(version)}.`);
     } else {
-      // A version above the target, which a run stored.
+      // A version above the target, which Qory Apiary does not serve as approved.
       run.find(`Set /criteria/version of ${FILE} to ${num(target)}.\n${targetWords(state)}\n` +
-        `No person stored version ${num(version)}.`);
+        `Version ${num(version)} is not approved.`);
     }
   }
-
-  // bare returns a lock with no command and no format in its checks, and with no build_plan
-  // and no step_manifest: lock fills command and format from the targeted row of each check
-  // and records build_plan from the newest build plan (recordPlan), the plan whose rows a
-  // relock follows, and lock --verify holds it to that plan; relocks compares step_manifest
-  // with the manifest of the lock (sameManifest). A check whose command differs from that of
-  // the check in the same place of other, the lock it is compared with, also has no
-  // failed_with and no not_run: they come from a run with the new command (proved).
-  const bare = (doc, other) => {
-    const { build_plan: plan, step_manifest: manifest, ...rest } = doc;
-    return { ...rest, checks: doc.checks.map((check, place) => {
-      if (!isObject(check)) return check;
-      const { command, format, ...kept } = check;
-      const that = other.checks[place];
-      if (!isObject(that) || that.command === command) return kept;
-      const { failed_with: failed, not_run: notRun, ...left } = kept;
-      return left;
-    }) };
-  };
 
   // tableOf returns { version, commands } of plan, a build plan as Context.newest returns it,
   // { number, text }, or as planAt returns it: what checkRow of lib/plan.cjs reads.
   const tableOf = (plan) => ({ version: plan.version === undefined ? plan.number : plan.version,
     commands: plan.commands || lib.commandsOf(plan.text) });
-
-  // follows reports whether check has the command and the format of its targeted row in
-  // table, as tableOf returns it.
-  function follows(table, check) {
-    if (!isObject(check)) return false;
-    const got = lib.checkRow(table, check);
-    return Boolean(got.command) && check.command === got.command &&
-      check.format === got.row.format;
-  }
 
   // folderProblems returns the fix and the cause of each check of checks that is at another
   // path of one folder of one repository than a check of another criterion before it, where
@@ -523,74 +566,81 @@ module.exports = (lib) => {
     });
   }
 
-  // relocks reports whether data passes as the newest lock again with only other commands and
-  // formats in its checks, or returns the Missing of sameManifest when the install of 3
-  // cannot be computed. A run locks again when the build plan changes the targeted row of a
-  // check (verbs/changes.cjs), with no criterion that changed, so the commands of the lock
-  // that Verify runs are those of the plan. It passes only when all four hold; any other lock
-  // of a locked criteria version needs a member's new version:
-  // 1. the criteria version of the newest lock, which is the target;
-  // 2. the same checks, none dropped and none added;
-  // 3. every member other than command, format, build_plan and step_manifest as the newest
-  //    lock has it, but failed_with and not_run of a check whose command changed, which come
-  //    from its run with the new command (bare); and step_manifest the one that lock records
-  //    with the plan of 4 (sameManifest);
-  // 4. every command and format those of the targeted row of the check's path in the newest
-  //    build plan, the command filled with the path (checkRow of lib/plan.cjs), as commands
-  //    holds them. A check of a draft reads the plan of draftPlan, the one that lock fills the
-  //    checks from, so that lock, check and the end check agree on the same draft; a check of
-  //    end --offline reads the plan of context, and the push check holds the commands to the
-  //    plan of the store.
-  // 1 and 2 are also part of 3, which compares the whole lock but for the members that lock
-  // fills and records from the plan.
-  function relocks(context, data, state) {
-    const { newest, target } = state;
-    if (!newest || newest.criteria !== target || data.criteria.version !== newest.criteria) {
+  // selfRelock finds, in run, what a new lock of the criteria version that the newest lock of
+  // state locks must keep, and reports whether it found nothing. The run locks such a version
+  // again by itself, with no member's word: a check whose command changed with the build
+  // plan, a check that the run's cause asks the writer to write again (keptFiles), a new
+  // commit of the checks or a new step manifest. lock fills each command and format from the
+  // targeted row of the check's path in the build plan and records the step manifest from
+  // that plan, so in a check each command and format must be those of the plan of lockPlan,
+  // as a push holds them to the plan of the store (commands), and in a check and a push the
+  // step manifest must be the one that lock records with that plan (sameManifest): a
+  // relock cannot slip in another command, such as an install. A check with no build plan
+  // leaves both to the push, which needs one. A manifest whose install cannot be computed
+  // gets the fix of that.
+  function selfRelock(run, data, state) {
+    const { context } = run;
+    const { doc } = state.newest;
+    const plan = lockPlan(context);
+    if (!plan || !isObject(doc)) return true;
+    let found = false;
+    if (context.mode === 'check' && !context.offline) {
+      const table = tableOf(plan);
+      for (const check of data.checks) {
+        const got = lib.checkRow(table, check);
+        const line = got.command ? rowLine(check, got) : null;
+        if (line) {
+          run.find(line);
+          found = true;
+        }
+      }
+      if (found) return false;
+    }
+    const manifest = sameManifest(data, doc, plan, context);
+    if (manifest instanceof Missing) {
+      run.find([manifest.message, ...manifest.more].join('\n'));
       return false;
     }
-    const { doc } = newest;
-    if (!isObject(doc) || !Array.isArray(doc.checks) || !Array.isArray(data.checks) ||
-      doc.checks.length !== data.checks.length) return false;
-    if (!isDeepStrictEqual(bare(doc, data), bare(data, doc))) return false;
-    const plan = context.mode === 'check' && !context.offline
-      ? draftPlan({ cwd: context.workingFolder || process.cwd(),
-        inputs: context.inputs || undefined, env: context.env,
-        folder: context.root })
-      : context.newest('build-plan', 'build-plan.md');
-    // With no plan, no row of a check's path, or a row with no command, no command is built,
-    // so no check matches and nothing passes as a relock.
-    const table = plan ? tableOf(plan) : null;
-    return Boolean(table) && data.checks.every((check) => follows(table, check)) &&
-      sameManifest(data, doc, plan, context);
+    if (!manifest) {
+      run.find('Lock the draft again with checks.cjs lock: its step_manifest is not the one of ' +
+        `the build plan.\n${FILE} locks criteria version ${num(data.criteria.version)} again, ` +
+        `and lock records the step manifest of build plan version ${num(plan.number)}.`);
+      return false;
+    }
+    return true;
   }
 
+  // lockPlan returns the build plan that a lock follows: in a check, that of draftPlan, else
+  // the newest in the store, or null.
+  const lockPlan = (context) => (context.mode === 'check' && !context.offline
+    ? draftPlan({ cwd: context.workingFolder || process.cwd(),
+      inputs: context.inputs || undefined, env: context.env, folder: context.root })
+    : context.newest('build-plan', 'build-plan.md'));
+
   // tests finds each check of a criterion that criteria version /criteria/version does not
-  // plan as Tests. It reads that version only when it is the newest criteria version in
-  // index.json, in a check as in a push, so a check and a push agree: the store of a push has
-  // only the newest version of the criteria. A check whose artifact folder has no file of the
-  // version gets the line to pull it first, and a push whose store has none the line to
-  // store the criteria.
+  // plan as Tests. It reads that version only when it is the target, in a check as in a
+  // push, so a check and a push agree: the newest lock pushed again, which locks another
+  // version, gets the line of ask, or the line to set the target. A check whose artifact
+  // folder has no file of the version gets the line to pull it first, and a push whose store
+  // has none the line of noCriteria.
   function tests(run, data, state) {
     run.did('criteria');
     const { context } = run;
     const { version } = data.criteria;
-    const { target, reachable, top } = state;
-    if (top !== version) {
-      if (top !== target) {
-        // A linked version that no lock opens for gets its reason, as the note that links it.
-        run.find(askAbove(context, 'lock that version', target, top, state.whyOf(top)));
-      } else if (!reachable) {
-        run.find(ask(state, null));
+    const { target, reachable } = state;
+    if (target !== version) {
+      if (!reachable) {
+        for (const finding of ask(context, state, data, null)) run.find(finding);
       } else {
-        run.find(`Set /criteria/version of ${FILE} to ${num(top)}, the newest criteria ` +
-          `version.\nA push check reads only the newest version, and ${FILE} has version ` +
-          `${num(version)}.`);
+        run.find(`Set /criteria/version of ${FILE} to ${num(target)}.\n${targetWords(state)}\n` +
+          `${FILE} has version ${num(version)}.`);
       }
       return;
     }
     const file = criteriaFile(context, version);
     if (file === null) {
-      run.find(context.mode === 'push' ? noCriteria(FILE) : pullCriteria(version));
+      run.find(context.mode === 'push' ? noCriteria(FILE, context, version)
+        : pullCriteria(version));
       return;
     }
     const text = readFile(file, `acceptance-criteria version ${version}`)
@@ -671,15 +721,8 @@ module.exports = (lib) => {
       } else if (!got.command) {
         run.find(`Set a command in targeted row ${got.row.row} of the build plan, then push ` +
           `it.\nThe row of ${shown} has none, so the check of ${check.criterion} cannot run.`);
-      } else if (check.command !== got.command) {
-        const [want, has] = quoteBoth(got.command, check.command);
-        run.find(`Set the command of the check of ${check.criterion} to the command on the next ` +
-          `line, then lock again.\nThe command for ${shown} is ${want}, and ${FILE} has ${has}.`);
-      } else if (check.format !== got.row.format) {
-        const want = got.row.format || 'none';
-        run.find(`Set the format of the check of ${check.criterion} to ${want}, then lock ` +
-          `again.\nThe targeted row of ${shown} has the Result format ${want}, and ${FILE} ` +
-          `has ${short(String(check.format ?? 'none'), 30)}.`);
+      } else if (rowLine(check, got)) {
+        run.find(rowLine(check, got));
       }
     });
     for (const clash of folderProblems(table, data.checks)) run.find(clash.join('\n'));
@@ -714,41 +757,16 @@ module.exports = (lib) => {
     }
   }
 
-  // spelled returns the identity of a listed file: its path with `//` and `.` parts collapsed,
-  // and its repository in lower case, as lockedFiles reads them, so that a respelling of a
-  // path or of a repository is the same file.
-  const spelled = (file) => ({ ...file, path: path.posix.normalize(String(file.path)),
-    repository: typeof file.repository === 'string' ? file.repository.toLowerCase() : undefined });
-
-  // The members of a check that a lock keeps for a criterion that did not change. The command
-  // is left out: lock writes the one that the build plan gives, so a kept check takes the
-  // targeted command of a newer build plan, and the push check holds it to that plan. With a
-  // new command, it takes failed_with or not_run from its run with that command (keeps).
-  const KEPT = ['sha256', 'path', 'repository', 'failed_with', 'not_run', 'criterion_sha256'];
-  // The members of KEPT that come from the run of a check.
-  const RESULT = ['failed_with', 'not_run'];
-
-  // keeps reports whether check, of a new lock, keeps old, a check of the same criterion in
-  // the newest lock: every member of KEPT the same, but failed_with and not_run when the
-  // command of check, which lock fills from its row, differs from that of old. Such a check
-  // runs again with the new command and takes the result of that run (proved).
-  function keeps(old, check) {
-    const [was, is] = [spelled(old), spelled(check)];
-    const keys = old.command === check.command ? KEPT
-      : KEPT.filter((key) => !RESULT.includes(key));
-    return keys.every((key) => isDeepStrictEqual(was[key], is[key]));
-  }
-
   // keptFiles finds each check of data, a new lock, that does not keep what the newest lock
-  // has for the same criterion hash, and each support file that has the path of one of the
-  // newest lock and other bytes, or that a new lock leaves out: a criterion that did not
-  // change keeps its checks, as a whole list (keeps), and a locked support file keeps its
-  // hash, so a changed support file gets a new path. The lock pushed again is the newest
-  // lock, and a push whose store lacks the newest lock gets a finding: the check fails
-  // closed.
-  // shortcut: a lock links no support file to a criterion, so every support file of the newest
-  // lock stays listed while the new lock keeps a check of an unchanged criterion; replace it
-  // when a lock links a support file to its criteria.
+  // has for the same criterion hash: a criterion that did not change keeps its checks, as a
+  // whole list (keeps), unless the run's cause names it (lib/rewrites.cjs). The lock pushed
+  // again is the newest lock, and a push whose store lacks
+  // the newest lock gets a finding: the check fails closed.
+  // A push does not hold kept checks: it has no record of the run's cause, so it lets a
+  // changed check of a criterion that did not change through. qory lets only a session of
+  // write-acceptance-checks push a lock (qory cmd/withheld.go:60-86), and there lock checks
+  // the draft against the records first and needs the check review of each changed check
+  // (unreviewed).
   function keptFiles(run, data, state) {
     if (state.same || !state.newest) return;
     const number = num(state.newest.number);
@@ -759,13 +777,14 @@ module.exports = (lib) => {
       return;
     }
     const before = Array.isArray(last.checks) ? last.checks.filter(isObject) : [];
-    let unchanged = false;
+    const { context } = run;
+    const cause = context.mode === 'push' ? null : rewrites.causes(context.root, context.env);
     for (const criterion of new Set(data.checks.map((check) => check.criterion))) {
       const now = data.checks.filter((check) => check.criterion === criterion);
       const old = before.filter((check) => check.criterion === criterion);
       if (!old.some((check) => check.criterion_sha256 !== undefined &&
         now.some((one) => one.criterion_sha256 === check.criterion_sha256))) continue;
-      unchanged = true;
+      if (cause === null || cause.has(criterion)) continue;
       const left = [...old];
       now.forEach((check) => {
         const at = left.findIndex((one) => keeps(one, check));
@@ -773,29 +792,15 @@ module.exports = (lib) => {
           left.splice(at, 1);
         } else {
           run.find(`Restore check ${data.checks.indexOf(check) + 1} of ${FILE} as ` +
-            `acceptance-lock version ${number} has it.\n${criterion} did not change, so its ` +
-            'checks keep their sha256, path, and failed_with or not_run.');
+            `acceptance-lock version ${number} has it.\n${criterion} did not change, and no ` +
+            'cause of the run names it, so its checks keep their sha256, path, and failed_with ' +
+            'or not_run.');
         }
       });
       if (now.length < old.length) {
         run.find(`Add back the check of ${criterion} that ${FILE} leaves out.\n` +
           `acceptance-lock version ${number} has ${plural(old.length - now.length,
             'more check')} of ${criterion}, which did not change.`);
-      }
-    }
-    const files = (Array.isArray(last.support) ? last.support : []).filter(isObject);
-    const listed = (Array.isArray(data.support) ? data.support : []).filter(isObject);
-    for (const old of files) {
-      const same = (file) => spelled(file).path === spelled(old).path &&
-        spelled(file).repository === spelled(old).repository;
-      const now = listed.find(same);
-      if (now && now.sha256 !== old.sha256) {
-        run.find(`Give the changed support file a new path in ${FILE}.\n` +
-          `acceptance-lock version ${number} locks ${short(old.path, 60)} with other bytes.`);
-      } else if (!now && unchanged) {
-        run.find(`Keep the support file ${short(old.path, 40)} in ${FILE}.\n` +
-          `acceptance-lock version ${number} locks it, and the lock keeps a check of a ` +
-          'criterion that did not change.');
       }
     }
   }
@@ -809,7 +814,13 @@ module.exports = (lib) => {
   // A kept check whose command changed took failed_with from the run of rerunKept; with the
   // not_run of that run off the base, it gets the rule of a new check. The schema of the
   // check, which passed, limits each criterion to an id such as ac-4, and gives each check
-  // exactly one of failed_with and not_run.
+  // exactly one of failed_with, not_run and already_met.
+  // A new check with "already_met": true passed on the start commit, and has no failed_with.
+  // That member is the claim that the start commit already meets the criterion. It is part
+  // of the draft that the check review judges (unreviewed; lockSha of lib/ledger.cjs keeps
+  // it in the hash), so a clean review of the draft is the review of the claim, and a draft
+  // that turns a kept check with failed_with into one that is already met needs it too.
+  // run locked on the start commit then holds the check to it: it must pass (verbs/run.cjs).
   function gate(data, root, io) {
     if (!isObject(data) || !Array.isArray(data.checks)) return [];
     const state = branches.branchState(io, 'lock');
@@ -824,12 +835,14 @@ module.exports = (lib) => {
     data.checks.forEach((check, place) => {
       if (!isObject(check)) return;
       const kept = before.find((old) => old.criterion === check.criterion && keeps(old, check));
-      if (kept && (check.failed_with !== undefined || kept.not_run === check.not_run)) return;
+      const met = check.already_met !== undefined;
+      if (kept && (met ? kept.already_met === check.already_met
+        : check.failed_with !== undefined || kept.not_run === check.not_run)) return;
       const which = `check ${place + 1} of ${FILE}`;
       if (off && check.not_run !== branches.NOT_RUN) {
         found.push([`Set "not_run": "${branches.NOT_RUN}" in ${which}, in place of failed_with.`,
           branches.branchCause(state)]);
-      } else if (!off && check.failed_with === undefined) {
+      } else if (!off && !met && check.failed_with === undefined) {
         found.push([`Set failed_with in ${which} to the exit of its run on the start commit.`,
           `${check.criterion} has a new check, and a new check must fail on ` +
           'the start commit before the lock.']);
@@ -841,229 +854,119 @@ module.exports = (lib) => {
   // fillLock fills a draft of the lock for lock <file>: the criterion hashes (fillCriteria),
   // and the command of each check (fillCommands), both from folder, the artifact folder of
   // the draft, and then the result of each kept check whose command changed (rerunKept). It
-  // returns the findings of fillCommands and supportProblems, or else of rerunKept: with any,
-  // lock exits 1 with them and records no step manifest.
+  // returns the findings of fillCommands, or else of unreviewed, or else
+  // of rerunKept, or else of rewritten: with any, lock exits 1 with them and records no step
+  // manifest. It records
+  // the criterion of each line of rerunKept for the writer as a cause of the run under the key
+  // lock (lib/rewrites.cjs), so that the writer may write that check again.
   function fillLock(data, folder, io) {
     fillCriteria(data, folder);
-    const found = [...fillCommands(data, io, folder), ...supportProblems(data, folder, io)];
-    return found.length ? found : rerunKept(data, folder, io);
+    const found = fillCommands(data, io, folder);
+    if (found.length) return found;
+    const review = unreviewed(data, folder, io);
+    if (review.length) return review;
+    const kept = rerunKept(data, folder, io);
+    rewrites.record(folder, io.env, 'lock', kept.map((one) =>
+      new RegExp(`^${REWRITE} (ac-[1-9][0-9]*) `).exec(one)).filter(Boolean)
+      .map((one) => one[1]));
+    return kept.length ? kept : rewritten(data, folder, io);
   }
 
-  // The last line of a finding of supportProblems.
-  const FREE = 'The build may change it, and the tamper review reads its change.';
-
-  // supportProblems returns a finding for each support file of data, a draft in the artifact
-  // folder folder, that the newest lock does not hold, that the start commit of its repository
-  // has, and that is a file of a test tool (TOOL_KINDS), or that a file cell of the Files of
-  // the build plan of draftPlan names or a folder cell holds. Such a file is the build's to
-  // change, so the lock leaves it free and the tamper review reads its change. A helper or a
-  // fixture that the writer added is not on the start commit, or is one that writersOf finds,
-  // so the lock holds it, also in a folder cell or with the name of a file of a test tool. A
-  // file that the newest lock holds is no finding: keptFiles keeps it while a check of an
-  // unchanged criterion is kept. Each file that leftOvers finds is a finding too. io is the
-  // io of lock.
-  function supportProblems(data, folder, io) {
+  // unreviewed returns the findings of the check review of data, a draft that fillCommands
+  // filled in the artifact folder folder, when a check of data does not keep the check of its
+  // criterion in the newest lock (keeps), a new check included: the report of check-reviewer
+  // for the draft, as step end checks done reads it (lib/ledger.cjs, unpassed), must have no
+  // blocking finding. The push holds no kept check (keptFiles), so the review judges each
+  // changed check before any push. A lock that changes only commands, the commit or the step
+  // manifest keeps every check and needs no review, unless a cause of the run of the session
+  // (lib/rewrites.cjs) names a criterion of the draft: the writer may keep the check of a
+  // cause, and the review judges why. A check that the draft has as already met and the
+  // newest lock does not is no kept check: the review judges its claim. io is the io of lock.
+  function unreviewed(data, folder, io) {
     if (!io || !isObject(data) || !Array.isArray(data.checks)) return [];
-    // A draft with no support member has no support file, and leftOvers still reads it.
-    const files = lockedFiles(data, io.env || {}, 'lock', io);
-    if (!files) return [];
-    let writers;
-    // left reports whether file, an entry of lockedFiles, is a file of the run's repository
-    // that a writer of an earlier round left (writersOf).
-    const left = (file) => {
-      if (writers === undefined) writers = writersOf(io, branches.branchState(io, 'lock'));
-      return !file.folder && writers !== null && writers.writer(path.posix.normalize(file.path));
-    };
-    const held = new Set(newestSupport(folder, io, data).map((one) => placeKey(spelled(one))));
-    const kinds = TOOL_KINDS.map(([kind, globs]) => ({ kind: kind.replace(/_/g, ' '),
-      globs: lib.globs.compileGlobs(globs) }));
-    let cells;
-    // cellsOf returns the Files cells of the build plan, each with the id of its row.
-    const cellsOf = () => {
-      if (cells === undefined) {
-        const plan = draftPlan({ cwd: io.cwd, inputs: io.inputs === null ? undefined : io.inputs,
-          env: io.env, folder, io });
-        cells = plan ? lib.deliverablesOf(plan.text).flatMap((row) => row.paths
-          .map((cell) => ({ id: row.id, cell: path.posix.normalize(cell) }))) : [];
-      }
-      return cells;
-    };
-    // namedBy returns the first file cell of the build plan whose path is full, or else the
-    // first folder cell that holds full, or undefined.
-    const namedBy = (full) => cellsOf().find(({ cell }) => cell === full) ||
-      cellsOf().find(({ cell }) => cell.endsWith('/') && full.startsWith(cell));
-    const found = [];
-    files.slice(data.checks.length).forEach((file, at) => {
-      if (file.problem || held.has(placeKey(spelled(file.entry)))) return;
-      const rel = path.posix.normalize(file.path);
-      const full = file.folder ? `${file.folder}/${rel}` : rel;
-      const tool = kinds.find(({ globs }) => lib.globs.matchesAny(globs, rel));
-      const named = tool ? null : namedBy(full);
-      if (!(tool || named) || !onStart(data, file, io) || (!tool && left(file))) return;
-      found.push(tool
-        ? [`Remove support file ${at + 1} from ${FILE}: a lock holds no file of a test tool.`,
-          `${short(rel, 50)} is on the start commit, and is one of the ${tool.kind} that ` +
-          `${path.basename(TOOL_FILES)} lists.`, FREE]
-        : named.cell.endsWith('/')
-          ? [`Remove support file ${at + 1} from ${FILE}: a Files cell of the build plan ` +
-            'holds it.', `${short(full, 50)} is on the start commit, and the Files of ` +
-            `${short(named.id, 10)} have its folder ${short(named.cell, 30)}.`, FREE]
-          : [`Remove support file ${at + 1} from ${FILE}: a Files cell of the build plan ` +
-            'names it.', `${short(full, 50)} is on the start commit, and the Files of ` +
-            `${short(named.id, 10)} have it as a file.`, FREE]);
-    });
-    if (writers === undefined) writers = writersOf(io, branches.branchState(io, 'lock'));
-    return [...found, ...leftOvers(data, writers, cellsOf, kinds)];
-  }
-
-  // leftOvers returns a finding for each file that writers adds, in a folder cell of cellsOf
-  // or in the folder of a check of the run's repository, other than a check or a file of a
-  // test tool by kinds, that the support of data, a draft, lacks: a check may use it, and
-  // without the lock a step may change it. writers is the value of writersOf, null for none.
-  function leftOvers(data, writers, cellsOf, kinds) {
-    if (writers === null) return [];
-    const ours = (entries) => entries.filter((one) => isObject(one) &&
-      one.repository === undefined && typeof one.path === 'string')
-      .map((one) => path.posix.normalize(one.path));
-    const checks = ours(data.checks);
-    const listed = new Set([...checks, ...ours(data.support || [])]);
-    const folders = checks.map((one) => path.posix.dirname(one));
-    const inside = (rel) => folders.some((one) => one === '.' || rel.startsWith(`${one}/`)) ||
-      cellsOf().some(({ cell }) => cell.endsWith('/') && rel.startsWith(cell));
-    return writers.added().filter((rel) => !listed.has(rel) && inside(rel) &&
-      !kinds.some(({ globs }) => lib.globs.matchesAny(globs, rel)) && writers.writer(rel))
-      .map((rel) => [`Add ${short(rel, 70)} to support.`, 'An earlier writer left it on the ' +
-        'start commit, and the base commit lacks it.']);
-  }
-
-  // writersOf returns { added, writer } for the run's repository of the session of io, with
-  // state, as branchState returns it: added() lists each file of the start commit of state
-  // that its base commit lacks, and writer(rel) reports whether rel is such a file that a
-  // writer of an earlier round left. That is a file whose newest commit that added it, after
-  // the base, a checks step of the build ledger made, between the base and the commit of a
-  // done row, or a commit by qory <qory@localhost> (qory internal/preparation/push.go:72-73,
-  // verbs/scope.cjs:43) with one parent, the base or the commit of a checks row or another
-  // such commit: "Changes left by run N", which qory commits at the push step from what the
-  // run left (qory cmd/pushstep.go:38 and 351), or "checks", which freeze checks commits
-  // (verbs/scope.cjs:510-516 and 619-625) also in a step that then fails. A file of a
-  // person's commit is no writer's, so a folder cell frees it. It returns null when the
-  // session is off the base (a step of Build), or when the start commit is the base, or
-  // when the checkout lacks the base or the start commit, or the ledger cannot be read.
-  // shortcut: with a step of Build, writersOf returns null, so a relock frees each helper
-  // that an earlier writer left in a folder cell; replace it when the ledger lists the
-  // files of each step.
-  // shortcut: a failed checks step that committed before it ended, other than by freeze,
-  // leaves a commit that the ledger lacks, so a commit of qory on it is no writer's; replace
-  // it when the ledger records the head at the end of a failed step.
-  // shortcut: a step begin that is refused writes no row (core running-a-workflow
-  // verbs/ledger.cjs:503-506), so a Build session that edits on the commit of a checks row
-  // and is refused leaves commits of qory whose files count as the writer's; replace it
-  // when qory marks the session of each such commit.
-  // shortcut: a session can edit .reports/build-ledger.json, as rows of verbs/ledger.cjs
-  // show, so a forged row can lock or free a file; replace it when the lock reads the
-  // stored ledger.
-  // shortcut: a further repository has no base in inputs.json (lib/start.cjs), so only its
-  // start commit counts; replace it when qory writes a base for each repository.
-  function writersOf(io, state) {
-    if (!state || !state.onBase || state.start === state.base) return null;
-    const { env } = io;
-    const top = fs.realpathSync(io.cwd);
-    if (git.resolve(top, env, state.base) === null || git.resolve(top, env, state.start) === null) {
-      return null;
-    }
-    let ledger;
-    try {
-      ledger = lib.readLedger(artifactFolder(io));
-    } catch (error) {
-      if (error instanceof Missing) return null;
-      throw error;
-    }
-    const rows = ledger ? ledger.steps.filter((row) => row.kind === 'checks') : [];
-    const ran = (args) => git.git(top, args, { env });
-    const ancestor = (one, of) => ran(['merge-base', '--is-ancestor', one, of]).status === 0;
-    // made reports whether a done checks row made commit, and left whether commit is a commit
-    // of qory that a checks session left, up to 20 commits of freeze checks after a row.
-    const made = (commit) => rows.some((row) => row.commit !== undefined &&
-      ancestor(commit, row.commit) && !ancestor(commit, row.base));
-    const ends = new Set(rows.flatMap((row) => [row.base, row.commit]));
-    const left = (commit, depth = 0) => {
-      const shown = ran(['log', '-1', '--format=%an%x00%ae%x00%P%x00%s', commit, '--']);
-      const [name, email, parents, subject] = shown.status === 0
-        ? shown.stdout.replace(/\n$/, '').split('\0') : [];
-      if (name !== 'qory' || email !== 'qory@localhost' || !git.COMMIT.test(parents || '') ||
-        !(subject === 'checks' || /^Changes left by run [1-9][0-9]*$/.test(subject))) {
-        return false;
-      }
-      return ends.has(parents) || (depth < 20 && left(parents, depth + 1) &&
-        ran(['log', '-1', '--format=%s', parents, '--']).stdout.trim() === 'checks');
-    };
-    let list;
-    const known = new Map();
-    const added = () => {
-      if (list === undefined) {
-        const diff = git.git(top, ['diff', '--name-only', '-z', '--no-renames',
-          '--diff-filter=A', state.base, state.start, '--'], { env, raw: true });
-        list = diff.error || diff.status !== 0 ? [] : checkCommands.listed(diff.stdout);
-      }
-      return list;
-    };
-    const writer = (rel) => {
-      if (!known.has(rel)) {
-        const by = added().includes(rel) ? ran(['log', '-1', '--no-renames', '--diff-filter=A',
-          '--format=%H', state.start, `^${state.base}`, '--', rel]) : null;
-        const commit = by && by.status === 0 ? by.stdout.trim() : '';
-        known.set(rel, git.COMMIT.test(commit) && (made(commit) || left(commit)));
-      }
-      return known.get(rel);
-    };
-    return { added, writer };
-  }
-
-  // newestSupport returns the support files of the newest lock that the artifact folder
-  // folder lists, or [] for none, as rerunKept reads that lock. data is the draft.
-  function newestSupport(folder, io, data) {
     const context = new Context(folder, 'check', io.home);
-    if (!context.index) return [];
+    let before = [];
+    if (context.index) {
+      try {
+        const last = newestOf(history(context, JSON.stringify(data)).all);
+        if (last && isObject(last.doc) && Array.isArray(last.doc.checks)) {
+          before = last.doc.checks.filter(isObject);
+        }
+      } catch (error) {
+        // The check of the draft reports a store that lacks a lock.
+        if (!(error instanceof Missing)) throw error;
+      }
+    }
+    const causes = rewrites.causes(folder, io.env);
+    if (data.checks.every((check) => isObject(check) && !causes.has(check.criterion) &&
+      before.some((old) => old.criterion === check.criterion && keeps(old, check) &&
+        (check.already_met === undefined || old.already_met === check.already_met)))) {
+      return [];
+    }
+    return ledger.unpassed(io, { id: 'checks', kind: 'checks' }, folder,
+      { text: JSON.stringify(data), again: 'lock again' }).findings;
+  }
+
+  // rewrote returns { last, doc, ids } for data, a draft in the artifact folder folder: last is
+  // the newest lock in the index of folder, doc its document, and ids the set of the criteria
+  // that did not change, by their hash, and whose check the draft does not keep: the
+  // checks that the draft writes again (lib/kept-checks.cjs). With no such lock, ids is
+  // empty. io is the io of lock.
+  function rewrote(data, folder, io) {
+    const none = { last: null, doc: null, ids: new Set() };
+    if (!io || !isObject(data) || !Array.isArray(data.checks)) return none;
+    const context = new Context(folder, 'check', io.home);
+    if (!context.index) return none;
     let last;
     try {
       last = newestOf(history(context, JSON.stringify(data)).all);
     } catch (error) {
       // The check of the draft reports a store that lacks a lock.
-      if (error instanceof Missing) return [];
+      if (error instanceof Missing) return none;
       throw error;
     }
-    return last && isObject(last.doc) && Array.isArray(last.doc.support)
-      ? last.doc.support.filter(isObject) : [];
+    const doc = last && isObject(last.doc) ? last.doc : null;
+    if (!doc || !Array.isArray(doc.checks)) return none;
+    return { last, doc, ids: new Set(rewrittenChecks(doc.checks, data.checks)) };
   }
 
-  // onStart reports whether the start commit of the repository of file, an entry of
-  // lockedFiles for data, has the file: start_commit of data in the run's repository, and its
-  // commit in qory.start_commits of the lock's --inputs in a further repository. A start
-  // commit that the checkout lacks, and a further repository with no single start commit,
-  // exit 3: the lock cannot tell a file of the start from a helper that the writer added. A
-  // start_commit of the draft that is no full commit is no finding here: the check of the
-  // draft reports it.
-  function onStart(data, file, io) {
+  // rewritten returns a finding for each check of a criterion that did not change, that a
+  // draft writes again, and whose file the draft locks with the bytes that the start commit of
+  // its repository has, when the newest lock records other bytes: a session before this run
+  // changed the locked check, and the draft keeps that change as it is. The start commit of
+  // each repository is the one of qory.start_commits in the inputs.json of --inputs, not the
+  // start_commit that the writer writes;
+  // with none, such as outside a run, there is no finding. New bytes of the writer are no
+  // finding: the check review judges them (unreviewed). io is the io of lock, folder the
+  // artifact folder.
+  function rewritten(data, folder, io) {
+    const { last, doc, ids } = rewrote(data, folder, io);
+    if (!ids.size || io.inputs === null || io.inputs === undefined) return [];
+    const start = starts.readStart(io.cwd, io.inputs, io.env);
     const top = fs.realpathSync(io.cwd);
-    const home = file.folder ? path.join(top, file.folder) : top;
-    let commit = data.start_commit;
-    if (!file.folder && !(typeof commit === 'string' && FULL.test(commit))) return false;
-    if (file.folder) {
-      const start = starts.readStart(io.cwd, io.inputs === null ? undefined : io.inputs, io.env);
-      const at = realOf(top, file.folder);
-      const found = [...new Set((start.commits || []).filter((one) =>
+    const files = lockedFiles(doc, io.env || {}, 'lock', io) || [];
+    const found = [];
+    for (const file of files) {
+      if (file.problem || !ids.has(file.entry.criterion)) continue;
+      const draft = data.checks.find((check) => isObject(check) &&
+        check.criterion === file.entry.criterion && check.path === file.entry.path &&
+        check.repository === file.entry.repository);
+      const home = file.folder ? path.join(top, file.folder) : top;
+      const at = realOf(home, '');
+      const commits = [...new Set((start.commits || []).filter((one) =>
         realOf(one.path, '') === at).map((one) => one.commit))];
-      commit = found.length === 1 ? found[0] : null;
+      if (!draft || commits.length !== 1) continue;
+      const shown = git.git(home, ['cat-file', 'blob', `${commits[0]}:${path.posix.normalize(
+        file.path)}`], { env: io.env, raw: true });
+      if (shown.error || shown.status !== 0) continue;
+      const hash = crypto.createHash('sha256').update(shown.stdout).digest('hex');
+      if (hash === file.entry.sha256 || draft.sha256 !== hash) continue;
+      found.push([`Write ${short(file.path, 50)} again, or restore it as acceptance-lock ` +
+        `version ${num(last.number)} locks it.`, `The start commit has a change of the check ` +
+        `of ${file.entry.criterion} that a session before this run made, and the draft keeps ` +
+        'it as it is.']);
     }
-    if (typeof commit !== 'string' || git.resolve(home, io.env, commit) === null) {
-      const line = (shown) => 'Report to a member: the lock cannot read the start commit of ' +
-        `${shown}.`;
-      throw new Missing(file.folder ? fitted(line, file.folder.slice(FURTHER.length + 1))
-        : line('the run\'s repository'), ['The lock needs it to tell a file of the start from ' +
-        'a helper that the writer added.']);
-    }
-    return git.git(home, ['cat-file', '-e', `${commit}:${path.posix.normalize(file.path)}`],
-      { env: io.env }).status === 0;
+    return found;
   }
 
   // rerunKept runs each check of data, a draft whose commands fillCommands filled, in the
@@ -1074,9 +977,10 @@ module.exports = (lib) => {
   // sets failed_with to the exit of a red run. Off the base under the rule of
   // lib/branch-commits.cjs, where run targeted runs no check, it sets "not_run":
   // "branch-commits" in place of failed_with, as run targeted asks. It returns the findings:
-  // a green run, which proves nothing, and a run that did not happen, each with the line of a
-  // member, who changes the criterion or keeps the earlier command. A check with not_run
-  // keeps it: Verify runs it first.
+  // a green run, which proves nothing, and a run with no exit, each a line for the writer to
+  // write the check of its criterion again, with its path, its command and the record of the
+  // run, and a run that did not happen, with the stop of the run: a stop is a fault of the
+  // setup, which no writer fixes. A check with not_run keeps it: Verify runs it first.
   function rerunKept(data, folder, io) {
     if (!io || !isObject(data) || !Array.isArray(data.checks)) return [];
     const context = new Context(folder, 'check', io.home);
@@ -1092,36 +996,39 @@ module.exports = (lib) => {
     const before = last && isObject(last.doc) && Array.isArray(last.doc.checks)
       ? last.doc.checks.filter(isObject) : [];
     const changed = data.checks.filter((check) => isObject(check) &&
-      check.failed_with !== undefined && before.some((old) =>
+      (check.failed_with !== undefined || check.already_met === true) && before.some((old) =>
         old.criterion === check.criterion && old.command !== check.command && keeps(old, check)));
     if (!changed.length) return [];
     const state = branches.branchState(io, 'lock');
     if (state !== null && !state.onBase) {
       for (const check of changed) {
         delete check.failed_with;
+        delete check.already_met;
         check.not_run = branches.NOT_RUN;
       }
       return [];
     }
     const found = [];
-    // A member decides each finding, as a relock that changes more than its commands: the
-    // writer cannot change a kept check, whose file the lock keeps.
-    const ask = (check, why, more) => [ASK.split('\n')[0], `In that request, change ` +
-      `${check.criterion}, so that its check is written again: ${short(check.path, 60)} ` +
-      `${why}.`, ...more];
+    // again returns the line for the writer: the check proves nothing with the new command, so
+    // the writer writes it again, and the run's cause names its criterion (lib/rewrites.cjs).
+    const again = (check, why, line) => [`${REWRITE} ${check.criterion} again: its locked ` +
+      `check ${why} with the build plan's new command.`, `Path: ${short(String(check.path), 60)}`,
+    `Command: ${check.command}`, line].join('\n');
     for (const check of changed) {
       const ran = runTargeted(io, check.path);
       if (ran.stop) {
-        found.push(ask(check, 'did not run with the command of its targeted row',
-          ran.stop.slice(0, 2)));
+        found.push([`${SETUP} ${check.criterion}, then lock again.`, `${short(check.path, 60)} ` +
+          'did not run with the command of its targeted row.', ...ran.stop.slice(0, 2)]
+          .join('\n'));
+      } else if (check.already_met === true) {
+        // A check that is already met keeps its claim only while it passes.
+        if (ran.state !== 'green') found.push(again(check, 'did not pass', ran.line));
       } else if (ran.state === 'green') {
-        found.push(ask(check, 'passed with the command of its targeted row, so it proves ' +
-          'nothing', [ran.line]));
+        found.push(again(check, 'passed', ran.line));
       } else if (ran.state === 'red' && Number.isInteger(ran.exit)) {
         check.failed_with = ran.exit;
       } else {
-        found.push(ask(check, 'ran with the command of its targeted row, and the run has no ' +
-          'exit', [ran.line]));
+        found.push(again(check, 'gave no result', ran.line));
       }
     }
     return found;
@@ -1155,7 +1062,7 @@ module.exports = (lib) => {
   }
 
   // draftPlan returns the build plan that lock writes the commands of a draft from, and that
-  // every check of a draft compares them with (relocks), or null: with inputs, the path of
+  // every check of a draft compares them with (selfRelock), or null: with inputs, the path of
   // --inputs from cwd, the newest plan of qory.start_artifacts in that file, else that of
   // folder, the artifact folder of the draft, also with a start_artifacts of "", a run with
   // no store. With io, the io of lock, a run, whose inputs.json in the harness home has
@@ -1246,11 +1153,11 @@ module.exports = (lib) => {
   }
 
   // lockedFiles returns the files that the lock data lists for checks.cjs lock and lock
-  // --verify: the file of each check and each support file. A file with no `repository` is
-  // in the run's repository, the working folder; a file with `repository` is in the further
-  // repository of that path, under FURTHER. In a run, a `repository` must be a further
+  // --verify: the file of each check. A file with no `repository` is in the run's repository,
+  // the working folder; a file with `repository` is in the further repository of that path,
+  // under FURTHER. In a run, a `repository` must be a further
   // repository of QORY_RUN_REPOSITORIES: the run's repository is the working folder, and its
-  // files have no `repository`. It returns null when data has no such lists, so that lock
+  // files have no `repository`. It returns null when data has no list of checks, so that lock
   // reports the finding of the schema.
   //
   // Only lock, lock --verify and step end call it. The push check of the type (checks.cjs
@@ -1263,7 +1170,6 @@ module.exports = (lib) => {
   // the session to a member. verb is `lock`, `lock --verify` or `step end`.
   function lockedFiles(data, env = {}, verb = 'lock', io = null) {
     if (!isObject(data) || !Array.isArray(data.checks)) return null;
-    if (data.support !== undefined && !Array.isArray(data.support)) return null;
     const listed = runRepositories(env);
     if (listed === null && io && starts.runId(io, verb)) {
       throw new Missing('Report to a member: the run has no list of its repositories, so ' +
@@ -1272,9 +1178,8 @@ module.exports = (lib) => {
         : `QORY_RUN_REPOSITORIES is "${env.QORY_RUN_REPOSITORIES}".`]);
     }
     const out = [];
-    const entries = [...data.checks.map((entry, at) => [entry, `check ${at + 1}`, true]),
-      ...(data.support || []).map((entry, at) => [entry, `support file ${at + 1}`, false])];
-    for (const [entry, which, check] of entries) {
+    for (const [at, entry] of data.checks.entries()) {
+      const which = `check ${at + 1}`;
       if (!isObject(entry) || typeof entry.path !== 'string' ||
         !['string', 'undefined'].includes(typeof entry.repository)) return null;
       let spelled = entry.repository;
@@ -1293,11 +1198,10 @@ module.exports = (lib) => {
       }
       const folder = spelled === undefined ? '' : `${FURTHER}/${spelled}`;
       // record is what `writable` reads of a check: the id of its criterion, its hash and the
-      // criteria version of the lock. A support file has none.
-      const record = check ? { criterion: entry.criterion, hash: entry.criterion_sha256,
-        version: isObject(data.criteria) ? data.criteria.version : undefined } : undefined;
-      out.push({ folder, path: entry.path, entry, ...(record ? { record } : {}),
-        ...(problem ? { problem } : {}) });
+      // criteria version of the lock.
+      const record = { criterion: entry.criterion, hash: entry.criterion_sha256,
+        version: isObject(data.criteria) ? data.criteria.version : undefined };
+      out.push({ folder, path: entry.path, entry, record, ...(problem ? { problem } : {}) });
     }
     return out;
   }
@@ -1404,8 +1308,7 @@ module.exports = (lib) => {
   // (stepclone.go:262-300, putback.go:47-63). A cell under the folder of a further
   // repository, or that folder, is a path of that repository.
   function manifestOf(data, { results, cells, minutes, homes, bases, names = new Map() }) {
-    const locked = [...data.checks, ...(data.support || [])];
-    const readOnly = once(locked.map((entry) => ({ ...repositoryOf(entry, names),
+    const readOnly = once(data.checks.map((entry) => ({ ...repositoryOf(entry, names),
       path: entry.path })));
     const counts = new Map();
     const steps = data.checks.map((check, at) => {
@@ -1414,7 +1317,7 @@ module.exports = (lib) => {
       return { id: `${check.criterion}-${count}`, ...repositoryOf(check, names),
         command: check.command, result_file: results[at], minutes, read_only: readOnly };
     });
-    const folders = once(locked.map((entry) => ({ ...repositoryOf(entry, names),
+    const folders = once(data.checks.map((entry) => ({ ...repositoryOf(entry, names),
       path: folderOf(entry.path) })));
     const further = [...new Set(folders.map((one) => one.repository))]
       .filter((one) => one !== undefined);
@@ -1668,7 +1571,7 @@ module.exports = (lib) => {
   const ready = (data) => typeof data.commit === 'string' && FULL.test(data.commit) &&
     data.checks.every((check) => typeof check.criterion === 'string' &&
       /^ac-[1-9][0-9]{0,3}$/.test(check.criterion) && typeof check.command === 'string') &&
-    [...data.checks, ...(data.support || [])].every((entry) => entry.repository === undefined ||
+    data.checks.every((entry) => entry.repository === undefined ||
       REPOSITORY.test(entry.repository));
 
   // homesOf returns { homes, names, blocked }: the folder of each further repository of data
@@ -1857,10 +1760,6 @@ module.exports = (lib) => {
     // A file that lockedFiles stops on has its finding, and the manifest adds nothing to it.
     const { homes, names, blocked } = homesOf(data, io.env || {}, 'lock --verify', io);
     if (blocked) return [];
-    if (!isObject(stored)) {
-      return [[`${AGAIN}the lock has no step manifest.`,
-        'qory runs the locked checks from the step manifest of the lock.']];
-    }
     const top = fs.realpathSync(io.cwd);
     const problem = manifestProblem(stored, top, homes);
     if (problem) {
@@ -1990,11 +1889,64 @@ module.exports = (lib) => {
       'wrote and that was not cancelled.']];
   }
 
+  // relocks reports whether newer, an entry of index.json of the lock in context, locks the
+  // same criteria version as older, an earlier entry, and a run of write-acceptance-checks
+  // wrote it: a lock that the run made again by itself (selfRelock), which counts with no
+  // approval of its own, so lock --verify takes it in place of older (counted of the core
+  // lock). qory runs the newest such lock of the approved criteria version, and only a version
+  // whose writer is a run of the workflow that pushed_by of the stack names (qory
+  // cmd/steplock.go, pinnedLock). A lock that a person stored, or a lock of another criteria
+  // version, still needs its approval. Each document is read from the folder of context, or
+  // else pulled with io, and must have the SHA-256 that index.json lists: a document that
+  // cannot be read so locks nothing.
+  function relocks(io, context, older, newer) {
+    if (!isObject(older) || !isObject(newer) || !Number.isInteger(older.number) ||
+      !Number.isInteger(newer.number) || newer.number <= older.number) return false;
+    if (!isObject(newer.writer) || newer.writer.kind !== 'run' ||
+      newer.writer.workflow !== PUSHED_BY) return false;
+    const criteriaOf = (version) => {
+      const listed = Array.isArray(version.files) ? version.files.find((one) =>
+        isObject(one) && one.filename === FILE) : null;
+      if (!listed || typeof listed.sha256 !== 'string') return null;
+      const at = (folder) => path.join(folder, 'acceptance-lock', 'main', `v${version.number}`,
+        FILE);
+      let file = at(context.root);
+      const matches = (where) => {
+        try {
+          const bytes = fs.readFileSync(where);
+          return crypto.createHash('sha256').update(bytes).digest('hex') ===
+            listed.sha256.toLowerCase() ? bytes : null;
+        } catch {
+          return null;
+        }
+      };
+      let bytes = !fs.existsSync(file) || fs.lstatSync(file).isSymbolicLink() ? null
+        : matches(file);
+      if (bytes === null && starts.runId(io, 'lock --verify')) {
+        file = at(lockReader.pull(io, 'acceptance-lock', version.number, 'verify'));
+        bytes = fs.existsSync(file) && !fs.lstatSync(file).isSymbolicLink() ? matches(file)
+          : null;
+      }
+      if (bytes === null) return null;
+      try {
+        const doc = JSON.parse(bytes.toString('utf8'));
+        // A lock that the schema refuses locks nothing, so no lock rides on its approval.
+        return isObject(doc) && isObject(doc.criteria) &&
+          Number.isInteger(doc.criteria.version) && lib.lockCounts(doc)
+          ? doc.criteria.version : null;
+      } catch {
+        return null;
+      }
+    };
+    const was = criteriaOf(older);
+    return was !== null && was === criteriaOf(newer);
+  }
+
   // pinnedSource returns { version, sha256 } of the lock that qory ran before a session whose
   // $QORY_HARNESS_HOME/inputs.json has qory.step_results, as Verify's has, from source.json of
-  // those results, else null. qory picks that version by the pin rule of the process; the
-  // index.json of a pull has no writer of a version, so no reader here applies the rule.
-  // verb is the command that a line names.
+  // those results, else null. qory picks that version by the pin rule of the stack
+  // (pinnedLock of qory cmd/steplock.go), so the harness reads the version that qory ran
+  // rather than apply the rule again. verb is the command that a line names.
   function pinnedSource(io, verb) {
     const session = starts.sessionOf(io, verb === 'verify' ? 'lock --verify' : verb);
     return session && session.folder ? secondRuns.sourceOf(session.folder, 'acceptance-lock',
@@ -2004,13 +1956,11 @@ module.exports = (lib) => {
   // targetOf returns { number, live } of the criteria version that criteriaTarget returns, with
   // live the map of each live criterion by id to { hash, tests }, or null when no version is
   // approved, the version has no file, or no criterion. In a run, a pull writes index.json and
-  // the folder of its type, and the folders of earlier pulls and of agents stay. So it pulls,
-  // each by number, what criteriaTarget reads (criteriaReads): the questions, each lock, each
-  // criteria version that an answer links, and then the target version. The Context reads only
-  // the versions that these pulls returned (context.pulled), and in them only the files that
-  // index.json lists, never a folder on disk. After the last pull it reads index.json again:
-  // when that list needs a version that no pull returned, or the target differs, nothing
-  // lifts. A pull that fails throws. Outside a run, the artifact folder is the store.
+  // the folder of its type, and the folders of earlier pulls and of agents stay. So it pulls
+  // the target version by number. The Context reads only the versions that these pulls
+  // returned (context.pulled), and in them only the files that index.json lists, never a
+  // folder on disk. A pull that fails throws. Outside a run, the artifact folder is the
+  // store.
   function targetOf(io) {
     const inRun = Boolean(starts.runId(io, 'lock'));
     const pulled = new Set();
@@ -2025,27 +1975,16 @@ module.exports = (lib) => {
       if (inRun) context.pulled = pulled;
       return context;
     };
-    if (inRun) {
-      const reads = criteriaReads(read());
-      if (reads.questions !== null) store = pull('questions', reads.questions);
-      for (const number of reads.locks) store = pull('acceptance-lock', number);
-      for (const number of reads.criteria) store = pull('acceptance-criteria', number);
-    }
     const number = criteriaTarget(read(), 'the lock');
     if (number === null) return null;
     if (inRun && !pulled.has(`acceptance-criteria/main/${number}`)) {
       store = pull('acceptance-criteria', number);
     }
     const context = read();
-    if (inRun) {
-      const again = criteriaReads(context);
-      const missing = (type, list) => list.some((one) => !pulled.has(`${type}/main/${one}`));
-      if ((again.questions !== null && missing('questions', [again.questions])) ||
-        missing('acceptance-lock', again.locks) || missing('acceptance-criteria', again.criteria) ||
-        criteriaTarget(context, 'the lock') !== number) {
-        throw new Missing('Run `qory artifact pull acceptance-criteria`, then write again.\n' +
-          'index.json changed during the pulls.');
-      }
+    // The pull of the target wrote index.json again: a target that moved lifts nothing.
+    if (inRun && criteriaTarget(context, 'the lock') !== number) {
+      throw new Missing('Run `qory artifact pull acceptance-criteria`, then write again.\n' +
+        'index.json changed during the pulls.');
     }
     const file = criteriaFile(context, number);
     if (file === null) return null;
@@ -2069,15 +2008,16 @@ module.exports = (lib) => {
   // writable returns the files that the agent may write although the lock lists them: the `file`
   // of the entries of checks that lockedFiles lists, each { file, criterion, hash, version }
   // as lockedFiles makes it (`criterion` is the id of the criterion of the check, `hash` its
-  // criterion_sha256 and `version` the criteria version that the lock locks; a support file has
-  // none of these). io is the io of checks.cjs. The agent must be the writer of the checks. A
-  // file is writable when the criteria version that criteriaTarget returns is newer than the
-  // locked one, and each entry at that file is a check of a criterion whose hash in that version
-  // is not the hash of the lock, or that the version does not have, and that the version plans
-  // as Tests when it has it. A criterion that the lock and the version hash alike is
-  // unchanged, so its file stays locked, and so does a support file, a file with an entry of
-  // an unchanged criterion, and every file when the version cannot be read. fold is the form
-  // of a path that the guard compares.
+  // criterion_sha256 and `version` the criteria version that the lock locks).
+  // io is the io of checks.cjs. The agent must be the writer of the checks,
+  // never a developer. A file is writable when each entry at that file is a check of a
+  // criterion that the run's cause names (lib/rewrites.cjs, the records of the session in the
+  // artifact folder), or, when the criteria version that criteriaTarget returns is newer than
+  // the locked one, a check of a criterion whose hash in that version is not the hash of the
+  // lock, or that the version does not have, and that the version plans as Tests when it has
+  // it. Any other criterion is unchanged, so its file stays locked, and so does
+  // a file with an entry of such a criterion, and every file of no cause when the
+  // version cannot be read. fold is the form of a path that the guard compares.
   // shortcut: the guard has no source for the name of the workflow, so this keys on the agent
   // of the role check-writer, as roles.json binds it: the writer of the checks starts only in
   // write-acceptance-checks; replace it when the input of a call has the workflow.
@@ -2092,11 +2032,19 @@ module.exports = (lib) => {
   function writable({ io, agent, checks, fold }) {
     if (!Array.isArray(checks) || !checks.length) return [];
     if (agent !== agentOf(homeOf(io.plugin), WRITER_ROLE, WRITER)) return [];
-    const target = cachedTarget(io);
-    if (target === null) return [];
+    let cause;
+    try {
+      cause = rewrites.causes(artifactFolder(io), io.env);
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+      cause = new Set();
+    }
+    let target;
     const HASH = /^[0-9a-f]{64}$/;
     const changed = (one) => {
-      if (typeof one.criterion !== 'string' || !HASH.test(one.hash || '') ||
+      if (typeof one.criterion === 'string' && cause.has(one.criterion)) return true;
+      if (target === undefined) target = cachedTarget(io);
+      if (target === null || typeof one.criterion !== 'string' || !HASH.test(one.hash || '') ||
         !Number.isInteger(one.version) || target.number <= one.version) return false;
       const now = target.live.get(one.criterion);
       return now === undefined || (now.tests && now.hash !== one.hash);
@@ -2129,7 +2077,8 @@ module.exports = (lib) => {
     reviewer: null,
     check: acceptanceLock,
     lock: { files: lockedFiles, folder: lockFolder, record: recordPlan, verify: verifyPlan,
-      fill: fillLock, gate, writable, refused, source: pinnedSource },
+      fill: fillLock, gate, writable, refused, source: pinnedSource, relocks,
+      counts: lib.lockCounts },
     // The step manifest of a lock and the test of its rules, which the tests call alone.
     manifest: { of: manifestOf, problem: manifestProblem },
   };

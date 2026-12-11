@@ -372,9 +372,15 @@ function read({ inputs, top, env }) {
 // { problem }, the reason that the file cannot be read, for a line after the caller's fix.
 // env is the environment, whose secret values no line shows.
 function readQory(from, inputs, env) {
-  const got = readJson(path.resolve(from, inputs), shownInputs(inputs, env), false, MAX_INPUTS);
+  const got = readInputs(from, inputs, env);
   if (got.problem) return { problem: got.problem };
   return qoryOf(got.data);
+}
+
+// readInputs returns { data }, the JSON of the file inputs, which readQory reads, or
+// { problem }, the reason that the file cannot be read.
+function readInputs(from, inputs, env) {
+  return readJson(path.resolve(from, inputs), shownInputs(inputs, env), false, MAX_INPUTS);
 }
 
 // shownInputs returns the words for the path inputs in a line: the end of a long path, which
@@ -417,6 +423,6 @@ function ofModule(extensions, source) {
 }
 
 module.exports = {
-  INPUTS, REPORT, PLACE, LOADED, MAX_INPUTS, check, loadSchema, paths, read, readQory,
+  INPUTS, REPORT, PLACE, LOADED, MAX_INPUTS, check, loadSchema, paths, read, readInputs, readQory,
   parseQory, setting, kindOf, isMap,
 };

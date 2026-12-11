@@ -272,12 +272,13 @@ is no sensitive area, and each area of `add_sensitive_areas` is a sensitive area
 name and its patterns.
 
 Judge the kind and the areas by the places in the code explorer's report and by the files
-you read. The checks script refuses the fast track with a changed file that matches a file
-pattern of a sensitive area, as `short-path.json` of `running-a-software-workflow` lists
-them; judge a file that no pattern matches by the names of the areas. Propose the standard
-track for a work item that fits no kind, that fits more than one kind, that touches a
-sensitive area, or about which you are unsure, such as one with no files of the target to
-read. A change of one line of code, other than a comment, takes the standard track.
+you read. The checks script refuses the fast track with a changed file that no line under
+"Facts:" of that report names, and with one that matches a file pattern of a sensitive area,
+as `short-path.json` of `running-a-software-workflow` lists them; judge a file that no
+pattern matches by the names of the areas. Propose the standard track for a work item that
+fits no kind, that fits more than one kind, that touches a sensitive area, or about which
+you are unsure, such as one with no files of the target to read. A change of one line of
+code, other than a comment, takes the standard track.
 
 Write `## Track` in one of two forms:
 
@@ -533,11 +534,11 @@ package.
 
 ## A run with no number
 
-When you are told that the run has no number, the run can add no question, reopen none and
-write no reply, and it pushes only the proposal.
+When you are told that the run has no number, the run can add no question and write no
+reply, and it pushes only the proposal.
 
 - An open question is one that is open in the newest questions: the run adds none.
-- When a part needs a question that the run cannot add or reopen, write it in the
+- When a part needs a question that the run cannot add, write it in the
   direction of the option you recommend. With no recommended option, list the item in your
   report as deciding the direction.
 - A module point needs no question to go on, and it never decides the direction: list it

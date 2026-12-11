@@ -852,13 +852,13 @@ test('the skills of the plans and of the proposal list the rule for a repository
       'in one of four forms', 'see "No full test suite"', 'For a kind other than `full` with no such command',
       '`plan: d-1` as their Source', 'Never write `none` in `full`'],
     'agents/build-planner.md': ['for a kind other than `full`', 'make `d-1` create it', 'Never write `none` in `full`'],
-    'skills/checking-build-plans/SKILL.md': ['A `full` row with `none` or no command is a finding',
+    'skills/checking-build-plans/SKILL.md': ['with the reason in Source for a kind with `none`, ' +
+      'a command for `full`',
       'is a finding unless deliverable `d-<N>` creates that command'],
     'skills/writing-proposals/SKILL.md': ['With no full test suite, write the track Standard.',
       'Never write `none` in `full`.'],
     'agents/proposal-writer.md': ['for a kind of `## Commands` other than `full`',
       'Never write `none` in `full`'],
-    'skills/checking-proposals/SKILL.md': ['A `full` row of `none` or empty is a finding.'],
   };
   for (const [file, sentences] of Object.entries(lists)) {
     for (const sentence of sentences) assert.ok(text(file).includes(sentence), `${file}: ${sentence}`);
@@ -1743,6 +1743,15 @@ const { LIBRARY: CORE } = require(path.join(MODULES,
 const keyShapes = require(path.join(SKILL, 'lib/key-shapes.cjs'));
 const submission = require(path.join(SKILL, 'lib/submission-text.cjs'))(CORE);
 const workflow = require(path.join(SKILL, 'workflow-checks.cjs'))(CORE);
+// endIo returns io with what the end check of the module needs to read the stored lock and
+// ledger, as the verb end gives it: the registry of the types, and a spawn that answers each
+// pull with io.root, where index.json lists no artifact.
+const endIo = (io) => ({ ...io, registry: () => ({ types: workflow.types }),
+  spawn: (program, args) => {
+    assert.deepEqual(args.slice(0, 2), ['artifact', 'pull']);
+    fs.writeFileSync(path.join(io.root, 'index.json'), JSON.stringify({ artifacts: [] }));
+    return { status: 0, stdout: `${io.root}${path.sep}\n`, stderr: '' };
+  } });
 const DEFAULT_SHAPES = JSON.parse(fs.readFileSync(keyShapes.DEFAULT_FILE, 'utf8')).shapes;
 
 // harnessHome makes a new harness home with an inputs.json of qory and the JSON files of files,
@@ -2134,8 +2143,8 @@ test('repository settings: a schema loads with $id as text, and no other $id', (
 });
 
 test('key shapes: a file passes the rules of Forager\'s mask.Merge, or is one end finding', () => {
-  const end = (home, extra = {}) => workflow.end({ cwd: tmp, root: harnessHome({}), failed: 0,
-    plugin: pluginIn(home), env: { ...extra } });
+  const end = (home, extra = {}) => workflow.end(endIo({ cwd: tmp, root: harnessHome({}),
+    failed: 0, plugin: pluginIn(home), env: { ...extra } }));
   const fix = 'Start the run again with qory, which writes key-shapes.json: the scan for keys ' +
     'cannot run.';
   const at = (pointer) => `"k.json", which fails key-shapes.schema.json at ${pointer}`;
@@ -2202,8 +2211,8 @@ test('key shapes: a file passes the rules of Forager\'s mask.Merge, or is one en
 });
 
 test('key shapes: the point of the end check passes the check of points', () => {
-  const [found] = workflow.end({ cwd: tmp, root: harnessHome({}), failed: 0,
-    plugin: pluginIn(harnessHome({ key_shapes: 'missing.json' })), env: {} });
+  const [found] = workflow.end(endIo({ cwd: tmp, root: harnessHome({}), failed: 0,
+    plugin: pluginIn(harnessHome({ key_shapes: 'missing.json' })), env: {} }));
   const dir = path.join(tmp, `points-${++homes}`);
   fs.mkdirSync(dir);
   const file = path.join(dir, 'points.json');
@@ -2219,8 +2228,8 @@ test('key shapes: a broken list is the only end finding, before the changes left
   const inputs = inputsFile({ qory: {} });
   fs.writeFileSync(path.join(path.dirname(inputs), 'outputs.json'),
     JSON.stringify([{ type: 'pull-request', required: true, schema: null }]));
-  const end = (home) => workflow.end({ cwd: dir, root: harnessHome({}), failed: 0, inputs,
-    plugin: pluginIn(home), env: { ...ENV } });
+  const end = (home) => workflow.end(endIo({ cwd: dir, root: harnessHome({}), failed: 0,
+    inputs, plugin: pluginIn(home), env: { ...ENV } }));
   // With a list that works, the change of the writable checkout is the finding.
   const left = end(harnessHome({}));
   assert.equal(left.length, 1);
@@ -3129,14 +3138,14 @@ const planSha = (dir, number) => {
 };
 
 // lockOf writes acceptance-lock versions to the artifact folder of dir and lists them in its
-// index.json beside the build plan, as a pull writes them. Each version is { checks, support,
+// index.json beside the build plan, as a pull writes them. Each version is { checks,
 // cancelled, commit, buildPlan, keep, again }, each check { criterion, path, command,
-// repository, format }, with format junit unless it is set, and none when it is null, and
-// each support file a path; a file gets the SHA-256 of its bytes in dir at the call, or sha
+// repository, format }, with format junit unless it is set, and none when it is null; a
+// file gets the SHA-256 of its bytes in dir at the call, or sha
 // when set. commit is the lock's commit, else 40 times b. buildPlan is the
-// build-plan version of the lock, with the SHA-256 of its file in the artifact folder. With
-// keep, a list of { repository, path }, the lock has a step manifest whose put_back.keep is
-// keep and whose put_back.steps is again, else the id of every check, and whose steps have
+// build-plan version of the lock, with the SHA-256 of its file in the artifact folder. The
+// lock has a step manifest whose put_back.keep is keep, a list of { repository, path }, else
+// none, and whose put_back.steps is again, else the id of every check, and whose steps have
 // minutes, else 5, and resultFile, else out/junit.xml.
 function lockOf(dir, versions) {
   const index = JSON.parse(fs.readFileSync(path.join(dir, '.qory/artifacts/index.json'), 'utf8'));
@@ -3149,26 +3158,22 @@ function lockOf(dir, versions) {
       checks: one.checks.map((check) => ({ criterion: check.criterion,
         ...entry(check.path, check.sha, check.repository), command: check.command,
         ...(check.format === null ? {} : { format: check.format || 'junit' }), failed_with: 1 })),
-      support: (one.support || []).map((file) => (typeof file === 'string' ? entry(file)
-        : entry(file.path, null, file.repository))),
       ...(one.buildPlan ? { build_plan: { version: one.buildPlan,
         sha256: planSha(dir, one.buildPlan) } } : {}),
     };
-    if (one.keep) {
-      const seen = {};
-      const ids = one.checks.map((check) => {
-        seen[check.criterion] = (seen[check.criterion] || 0) + 1;
-        return `${check.criterion}-${seen[check.criterion]}`;
-      });
-      lock.step_manifest = {
-        steps: one.checks.map((check, place) => ({ id: ids[place], command: check.command,
-          result_file: one.resultFile || 'out/junit.xml', minutes: one.minutes || 5,
-          read_only: [] })),
-        put_back: { base: [{ commit: lock.commit }], folders: [{ path: '.' }], keep: one.keep,
-          steps: one.again || ids },
-        ...(one.install ? { install: one.install } : {}),
-      };
-    }
+    const seen = {};
+    const ids = one.checks.map((check) => {
+      seen[check.criterion] = (seen[check.criterion] || 0) + 1;
+      return `${check.criterion}-${seen[check.criterion]}`;
+    });
+    lock.step_manifest = {
+      steps: one.checks.map((check, place) => ({ id: ids[place], command: check.command,
+        result_file: one.resultFile || 'out/junit.xml', minutes: one.minutes || 5,
+        read_only: [] })),
+      put_back: { base: [{ commit: lock.commit }], folders: [{ path: '.' }], keep: one.keep || [],
+        steps: one.again || ids },
+      ...(one.install ? { install: one.install } : {}),
+    };
     write(dir, `.qory/artifacts/acceptance-lock/main/v${at + 1}/acceptance-lock.json`,
       JSON.stringify(lock));
     return { id: `lock_${at + 1}`, number: at + 1, writer: { kind: 'run', run_id: 'run_1' },
@@ -3180,19 +3185,28 @@ function lockOf(dir, versions) {
   write(dir, '.qory/artifacts/index.json', JSON.stringify(index));
 }
 
-// lockedCheckout returns a checkout with the checks of ac-1 and ac-2 committed and locked, with
-// more as more fields of the lock version, and plan as the build plan of checkout.
+// stepOf returns the lock of file with the members of fields set in the first step of its
+// step manifest, and a member of fields that is undefined left out.
+function stepOf(file, fields) {
+  const lock = JSON.parse(fs.readFileSync(file, 'utf8'));
+  Object.assign(lock.step_manifest.steps[0], fields);
+  return lock;
+}
+
+// lockedCheckout returns a checkout with the checks of ac-1 and ac-2 committed and locked, and
+// a helper, tests/helper.js, committed beside them, with more as more fields of the lock
+// version, and plan as the build plan of checkout.
 function lockedCheckout(more = {}, plan) {
   const dir = checkout(plan);
   write(dir, 'tests/ac1.test.js', "if (require('../src/a.js').add(2, 2) !== 4) throw new Error('ac-1');\n");
   write(dir, 'tests/ac2.test.js', "if (require('../src/a.js').add(0, 1) !== 1) throw new Error('ac-2');\n");
-  write(dir, 'tests/support.js', 'module.exports = 1;\n');
+  write(dir, 'tests/helper.js', 'module.exports = 1;\n');
   sh(dir, 'add', '-A');
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'checks');
   lockOf(dir, [{ checks: [
     { criterion: 'ac-1', path: 'tests/ac1.test.js', command: 'node tool/runner.js tests/ac1.test.js' },
     { criterion: 'ac-2', path: 'tests/ac2.test.js', command: 'node tool/runner.js tests/ac2.test.js' },
-  ], support: ['tests/support.js'], ...more }]);
+  ], ...more }]);
   return dir;
 }
 
@@ -3284,10 +3298,10 @@ test('run locked: a locked file that differs from the lock is red, and no check 
   assert.match(got.lines.at(-1), /^Ran no locked check on [0-9a-f]{12} with uncommitted changes: 1 finding on the files of acceptance-lock version 1\.$/);
   assert.equal(lastRecord(dir).checks, undefined);
   sh(dir, 'checkout', '-q', 'tests/ac1.test.js');
-  write(dir, 'tests/support.js', 'module.exports = 2;\n');
-  const support = call(dir, ['run', 'locked', 'ac-2']);
-  assert.equal(support.status, 1, support.out);
-  assert.deepEqual(support.lines.slice(0, 2), ['Restore "tests/support.js".', '  The bytes of "tests/support.js" differ from acceptance-lock version 1.']);
+  // A helper is no locked file: a change to it is for Build's test review.
+  write(dir, 'tests/helper.js', 'module.exports = 2;\n');
+  const helper = call(dir, ['run', 'locked', 'ac-2']);
+  assert.equal(helper.status, 0, helper.out);
 });
 
 test('run locked: a failed test, zero tests, a skip, no result file, a missing tool and a timeout are red', () => {
@@ -4386,6 +4400,134 @@ test('freeze --plan commits nothing, and a step with no change and no base is st
   assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
 });
 
+test('freeze: a deliverable with no change and none of its Files changed since qory.branch_base is red', () => {
+  const dir = checkout();
+  const cut = sh(dir, 'rev-parse', 'HEAD');
+  const tree = sh(dir, 'rev-parse', 'HEAD^{tree}');
+  // inputs returns an inputs.json of a run that started at commit, on a work branch cut at
+  // cut, with the tree id of branch_base.
+  const inputs = (commit, treeId = tree) => inputsFile({ qory: { harness_extensions: {},
+    start_commits: [{ path: dir, commit }], branch_base: { commit: cut, tree: treeId } } });
+  const red = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(cut)]);
+  assert.equal(red.status, 1, red.out);
+  assert.deepEqual(red.lines, ['Make the change of d-1 in its Files, or report that the build ' +
+    'plan needs a change.', `  No path of its Files differs from ${cut.slice(0, 12)}, where the ` +
+    'work branch starts.', 'Froze nothing for deliverable:d-1: it changes none of its Files.']);
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), cut);
+  // A tree of branch_base that the checkout lacks: the check does not run, and freeze says why
+  // before its result.
+  const lacks = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(cut, 'c'.repeat(40))]);
+  assert.equal(lacks.status, 0, lacks.out);
+  assert.deepEqual(lacks.lines.slice(0, -1), ['Did not check that d-1 changes its Files: the ' +
+    'checkout lacks the tree of qory.branch_base.']);
+  // An earlier round built d-1: this run starts after its commit, and d-1 has no change now.
+  const round = commitFiles(dir, 'round 1', { 'src/a.js': 'exports.add = (a, b) => b + a;\n' });
+  const again = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(round)]);
+  assert.equal(again.status, 0, again.out);
+  assert.equal(again.lines.length, 1, again.out);
+  // d-2 does not list src/a.js, the one path that the work branch changed.
+  assert.equal(call(dir, ['freeze', 'deliverable:d-2', '--inputs', inputs(round)]).status, 1);
+  // A step whose change puts the Files back as the work branch starts, such as a revert of the
+  // earlier round, changes none of them either: freeze commits nothing.
+  write(dir, 'src/a.js', 'exports.add = (a, b) => a + b;\n');
+  const revert = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(round)]);
+  assert.equal(revert.status, 1, revert.out);
+  assert.equal(revert.lines.at(-1), 'Froze nothing for deliverable:d-1: it changes none of its ' +
+    'Files.');
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), round);
+  sh(dir, 'checkout', '--', 'src/a.js');
+  // A path that a later commit changed back counts as no change.
+  const back = commitFiles(dir, 'undo', { 'src/a.js': 'exports.add = (a, b) => a + b;\n' });
+  const undone = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(back)]);
+  assert.equal(undone.status, 1, undone.out);
+  // A folder of a further repository does not stop the check of a deliverable with a Files
+  // path in this repository.
+  fs.mkdirSync(path.join(dir, '.qory', 'repositories', 'api'), { recursive: true });
+  const further = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(back)]);
+  assert.equal(further.status, 1, further.out);
+  // With src/a.js in the further repository api too, the path of the Files may be the file
+  // of that repository, as check build-plan reads it: the check does not run, also when the
+  // work branch changes no file of this repository.
+  write(dir, '.qory/repositories/api/src/a.js', 'exports.add = (a, b) => a + b;\n');
+  const listed = { env: { QORY_RUN_REPOSITORIES: 'web, api' } };
+  const there = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(back)], listed);
+  assert.equal(there.status, 0, there.out);
+  assert.equal(there.lines[0], 'Did not check that d-1 changes its Files: one of them is in a ' +
+    'further repository.');
+  // The first entry is this repository, and a repository that the run does not list is none.
+  for (const names of ['api', 'web, docs', '']) {
+    const env = { QORY_RUN_REPOSITORIES: names };
+    assert.equal(call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(back)], { env })
+      .status, 1, names);
+  }
+});
+
+test('freeze: the check that a deliverable changes its Files says why it did not run', () => {
+  // d-1 lists a path of a further repository, d-2 only paths of no tree of the checkout, such
+  // as paths of a further repository from its top, and d-3 a path of this repository.
+  const dir = checkout(PLAN().replace('| d-2 | Change the settings. | ac-2 | `qory.yaml`, ' +
+    '`hooks/` |', '| d-2 | Change the settings. | ac-2 | `cmd/serve.go`, `api/` |\n' +
+    '| d-3 | Add the server. | ac-2 | `src/a.js`, `.qory/repositories/api/cmd/serve.go` |'));
+  const cut = sh(dir, 'rev-parse', 'HEAD');
+  const tree = sh(dir, 'rev-parse', 'HEAD^{tree}');
+  const inputs = (branch) => inputsFile({ qory: { harness_extensions: {},
+    start_commits: [{ path: dir, commit: cut }], ...branch } });
+  const based = inputs({ branch_base: { commit: cut, tree } });
+  // run returns the lines of freeze of step, which exits 0 and commits nothing.
+  const run = (step, argv) => {
+    const got = call(dir, ['freeze', step, ...argv]);
+    assert.equal(got.status, 0, got.out);
+    assert.equal(sh(dir, 'rev-parse', 'HEAD'), cut);
+    return got.lines;
+  };
+  assert.deepEqual(run('deliverable:d-3', ['--inputs', based]), ['Did not check that d-3 ' +
+    'changes its Files: one of them is under .qory, which no commit has.',
+  `Froze no new commit for deliverable:d-3: no change; 0 commits since ${cut.slice(0, 12)} passed.`]);
+  assert.equal(run('deliverable:d-2', ['--inputs', based])[0], 'Did not check that d-2 changes ' +
+    'its Files: none of them is in this repository.');
+  assert.equal(run('deliverable:d-1', ['--inputs', inputs({})])[0], 'Did not check that d-1 ' +
+    'changes its Files: inputs.json has no qory.branch_base.');
+  assert.equal(run('deliverable:d-1', ['--base', cut])[0], 'Did not check that d-1 changes its ' +
+    'Files: freeze has no --inputs.');
+  // A file that the step adds is in the tree that freeze commits, so the check runs and passes.
+  write(dir, 'cmd/serve.go', 'package main\n');
+  const added = call(dir, ['freeze', 'deliverable:d-2', '--inputs', based]);
+  assert.equal(added.status, 0, added.out);
+  assert.deepEqual(added.lines.length, 1, added.out);
+  assert.match(added.lines[0], /^Froze deliverable:d-2 as commit [0-9a-f]{40}: 1 changed path\.$/);
+  // The line of a check that did not run also comes before the result of a step with a change.
+  write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
+  const changed = call(dir, ['freeze', 'deliverable:d-3', '--inputs', based]);
+  assert.equal(changed.status, 0, changed.out);
+  assert.equal(changed.lines.length, 2, changed.out);
+  assert.equal(changed.lines[0], 'Did not check that d-3 changes its Files: one of them is ' +
+    'under .qory, which no commit has.');
+  assert.match(changed.lines[1], /^Froze deliverable:d-3 as commit [0-9a-f]{40}: /);
+});
+
+test('freeze: a Files path in the tree of the base or of HEAD alone makes the check run', () => {
+  // d-1 has src/a.js, which the base has, and d-2 only docs/, which the base does not have.
+  const dir = checkout(PLAN().replace('`qory.yaml`, `hooks/`', '`docs/`'));
+  const cut = sh(dir, 'rev-parse', 'HEAD');
+  const tree = sh(dir, 'rev-parse', 'HEAD^{tree}');
+  const inputs = (commit) => inputsFile({ qory: { harness_extensions: {},
+    start_commits: [{ path: dir, commit }], branch_base: { commit: cut, tree } } });
+  // An earlier round removed src/a.js and added docs/x.md: only the tree of the base has a
+  // Files path of d-1. The check runs and passes, with no line that it did not run.
+  sh(dir, 'rm', '-q', 'src/a.js');
+  const round = commitFiles(dir, 'round 1', { 'docs/x.md': 'The sum.\n' });
+  const removed = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(round)]);
+  assert.equal(removed.status, 0, removed.out);
+  assert.equal(removed.lines.length, 1, removed.out);
+  // This step removes docs/x.md again: only the tree of HEAD has a Files path of d-2. The
+  // check runs, and the work branch changes no file of d-2.
+  fs.rmSync(path.join(dir, 'docs/x.md'));
+  const undone = call(dir, ['freeze', 'deliverable:d-2', '--inputs', inputs(round)]);
+  assert.equal(undone.status, 1, undone.out);
+  assert.equal(undone.lines.at(-1), 'Froze nothing for deliverable:d-2: it changes none of its ' +
+    'Files.');
+});
+
 test('the push step runs with only node and git: no hook, file system monitor or GIT_ variable runs', () => {
   const dir = checkout();
   const artifacts = snapshot(dir);
@@ -5062,12 +5204,11 @@ test('run locked: a locked file that an earlier check changes is red, also when 
   write(dir, 'tests/ac1.test.js', "if (require('../src/a.js').add(2, 2) !== 4) throw new Error('ac-1');\n");
   // The check of ac-2 fails: add(0, 1) is 1.
   write(dir, 'tests/ac2.test.js', "if (require('../src/a.js').add(0, 1) !== 2) throw new Error('ac-2');\n");
-  write(dir, 'tests/support.js', 'module.exports = 1;\n');
   commitAll(dir, 'checks');
   lockOf(dir, [{ checks: [
     { criterion: 'ac-1', path: 'tests/ac1.test.js', command: 'node tool/runner.js tests/ac1.test.js' },
     { criterion: 'ac-2', path: 'tests/ac2.test.js', command: 'node tool/runner.js tests/ac2.test.js' },
-  ], support: ['tests/support.js'] }]);
+  ] }]);
   // The code under test of ac-1 puts a check of ac-2 in place that passes and then puts the
   // locked bytes back.
   write(dir, 'src/a.js', [
@@ -5087,13 +5228,15 @@ test('run locked: a locked file that an earlier check changes is red, also when 
     [['ac-1', 'green', null], ['ac-2', 'red', 'not run: a locked file changed during the call']]);
   // A change during the last check shows in the hash after it.
   sh(dir, 'checkout', '-q', 'tests/ac2.test.js');
-  write(dir, 'src/a.js', "require('fs').appendFileSync('tests/support.js', '// x\\n');\nexports.add = (a, b) => a + b;\n");
+  write(dir, 'src/a.js', "require('fs').appendFileSync('tests/ac1.test.js', '// x\\n');\n" +
+    'exports.add = (a, b) => a + b;\n');
   const last = call(dir, ['run', 'locked', 'ac-1']);
   assert.equal(last.status, 1, last.out);
-  assert.deepEqual(last.lines.slice(0, 2), ['Restore "tests/support.js".', '  The bytes of "tests/support.js" differ from acceptance-lock version 1.']);
+  assert.deepEqual(last.lines.slice(0, 2), ['Restore "tests/ac1.test.js".',
+    '  The bytes of "tests/ac1.test.js" differ from acceptance-lock version 1.']);
   assert.match(last.lines.at(-1), /: 1 green, 0 red, and 1 finding on the files of acceptance-lock version 1\.$/);
-  assert.deepEqual(lastRecord(dir).changed, ['Restore "tests/support.js".\nThe bytes of ' +
-    '"tests/support.js" differ from acceptance-lock version 1.']);
+  assert.deepEqual(lastRecord(dir).changed, ['Restore "tests/ac1.test.js".\nThe bytes of ' +
+    '"tests/ac1.test.js" differ from acceptance-lock version 1.']);
 });
 
 test('run locked prints its findings in the order and number of the record', () => {
@@ -5191,6 +5334,67 @@ test('run: a process that leaves the group by setsid stops with the command, and
   assert.equal(left.status, 1, left.out);
   assert.deepEqual(left.lines.slice(0, 2), ['Make the lint command end every process that it starts, then run lint again.',
     '  1 process of the command still ran after SIGKILL, so the check is red.']);
+});
+
+test('run: an exit that a shell gives for a signal is the signal', () => {
+  // Catches: a check that ran out of memory and counts as one that failed, because the shell
+  // of the machine waits for the command and exits with 128 plus the number of its signal.
+  const dir = checkout(PLAN({ lint: '| lint | `node tool/exit.js` | none | none | none | x |' }));
+  const lines = (code) => {
+    write(dir, 'tool/exit.js', `process.exit(${code});\n`);
+    const got = call(dir, ['run', 'lint']);
+    assert.equal(got.status, 1, got.out);
+    return got.lines.slice(0, 2).map((line) => line.trim());
+  };
+  for (const [code, name] of [[129, 'SIGHUP'], [137, 'SIGKILL'], [143, 'SIGTERM']]) {
+    assert.deepEqual(lines(code), ['Find what stopped the lint command, then run it again.',
+      `It ended on the signal ${name}.`]);
+  }
+  for (const code of [128, 144]) assert.doesNotMatch(lines(code).join(' '), /signal/);
+});
+
+// NAMES writes the names of its environment, one per line, to the file FAKE_NAMES.
+const NAMES = "require('fs').writeFileSync(process.env.FAKE_NAMES, " +
+  "Object.keys(process.env).sort().join('\\n'));\n";
+
+test('agent-variables.json: each runtime lists names of variables, each name once', () => {
+  const data = JSON.parse(fs.readFileSync(path.join(SKILL, 'agent-variables.json'), 'utf8'));
+  const names = Object.values(data).flat();
+  assert.ok(Object.values(data).every((list) => Array.isArray(list) && list.length));
+  assert.ok(names.every((name) => /^[A-Z][A-Z0-9_]*$/.test(name)), names.join(' '));
+  assert.equal(new Set(names).size, names.length);
+  assert.ok(['AI_AGENT', 'CLAUDECODE', 'CLAUDE_CODE'].every((name) => names.includes(name)));
+});
+
+test('run, run targeted, run locked and probe: a check runs without the variables that mark ' +
+  'an agent, and with every other variable', () => {
+  const agent = Object.values(JSON.parse(fs.readFileSync(path.join(SKILL,
+    'agent-variables.json'), 'utf8'))).flat();
+  // A name that starts with a listed name is another variable.
+  const kept = { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1', GEMINI_CLI_HOME: '/tmp', KEEP: 'yes' };
+  const file = path.join(tmp, `names-${count}`);
+  const env = { ...Object.fromEntries(agent.map((name) => [name, '1'])), ...kept,
+    FAKE_NAMES: file };
+  const dir = lockedCheckout({},
+    PLAN({ lint: '| lint | `node tool/names.js` | none | none | none | x |' }));
+  write(dir, 'tool/names.js', NAMES);
+  // The code under test writes the names in each run of a test that imports it.
+  write(dir, 'src/a.js', `${NAMES}exports.add = (a, b) => a + b;\n`);
+  sh(dir, 'add', '-A');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'names');
+  // A fault on line 2 of src/a.js, which the test of src/a.js catches.
+  write(dir, '.qory/artifacts/p.patch', ['diff --git a/src/a.js b/src/a.js', '--- a/src/a.js',
+    '+++ b/src/a.js', '@@ -2 +2 @@', '-exports.add = (a, b) => a + b;',
+    '+exports.add = (a, b) => a - b;', ''].join('\n'));
+  for (const argv of [['run', 'lint'], ['run', 'targeted'], ['run', 'locked'],
+    ['probe', '.qory/artifacts/p.patch', 'targeted', 'tests/a.test.js']]) {
+    fs.rmSync(file, { force: true });
+    const got = call(dir, argv, { env });
+    assert.equal(got.status, 0, got.out);
+    const seen = fs.readFileSync(file, 'utf8').split('\n');
+    assert.deepEqual(agent.filter((name) => seen.includes(name)), [], argv.join(' '));
+    assert.deepEqual(Object.keys(kept).filter((name) => !seen.includes(name)), [], argv.join(' '));
+  }
 });
 
 test('run: a command that exits 1 is red even with a result file of passed tests', () => {
@@ -6308,14 +6512,14 @@ test('run locked --second-run: a file committed in a check folder of another cas
   assert.deepEqual(copies(), []);
 });
 
-test('run locked --second-run: a file committed in a check folder of another Unicode form is put ' +
-  'back', { skip: foldsNames('n_\u00e9', 'n_e\u0301') ? false : NO_FOLD }, () => {
-  // Catches: a check folder told by the text of a path, which takes the decomposed form of
-  // the name of a check folder for another folder. git lists such a file as untracked too,
-  // so the first run is not clean, in the run's repository and in a further repository, and
-  // the second run stops. The folder is that of a support file: a check runs only from a path
-  // that run targeted takes, which has no such letter.
-  const folder = 'ch\u00e9cks';
+test('run locked --second-run: a file committed below a check folder in another Unicode form ' +
+  'stops the second run', { skip: foldsNames('n_\u00e9', 'n_e\u0301') ? false : NO_FOLD }, () => {
+  // Catches: a first run that counts as clean with a file whose committed folder name has
+  // the decomposed form of the name on disk. git lists such a file as untracked, so the
+  // first run is not clean, in a further repository too, and the second run stops. The
+  // folder is one below the folder of the check: the path of a check has no such letter,
+  // so no folder of a check has one.
+  const folder = 'checks/ch\u00e9cks';
   const dir = webCheckout();
   const web = path.join(dir, '.qory/repositories/example-org/web');
   fs.mkdirSync(web, { recursive: true });
@@ -6324,9 +6528,8 @@ test('run locked --second-run: a file committed in a check folder of another Uni
     'checks/login.test.js': LOGIN_CHECK, [`${folder}/fixture`]: 'x\n' });
   const commit = sh(dir, 'rev-parse', 'HEAD');
   lockOf(dir, [{ commit, checks: [{ criterion: 'ac-1', repository: 'example-org/web',
-    path: 'checks/login.test.js', command: WEB_COMMAND }],
-  support: [{ path: `${folder}/fixture`, repository: 'example-org/web' }] }]);
-  plant(web, 'che\u0301cks/runner-settings', 'pass\n', `${folder}/runner-settings`);
+    path: 'checks/login.test.js', command: WEB_COMMAND }] }]);
+  plant(web, 'checks/che\u0301cks/runner-settings', 'pass\n', `${folder}/runner-settings`);
   const inputs = ['--inputs', inputsFile({ qory: { harness_extensions: {}, start_commits: [
     { path: dir, commit }, { path: web, commit: start }] } })];
   const got = twice(dir, { inputs });
@@ -6623,7 +6826,7 @@ function stepResults(dir, folder, pass = 'first', change = {}) {
     const shaOf = (text) => require('crypto').createHash('sha256').update(text).digest('hex');
     let data = { id, pass, state: 'ran', stop: null, exit: 0, signal: null, timed_out: false,
       oom_killed: false, ms: 1234,
-      read_only: [...lock.checks, ...lock.support].map((one) => ({
+      read_only: lock.checks.map((one) => ({
         ...(one.repository ? { repository: one.repository } : {}), path: one.path,
         before: one.sha256, after: one.sha256 })),
       result_file: { present: result !== null, sha256: result === null ? null : shaOf(result),
@@ -6714,19 +6917,44 @@ test('run locked in Verify: a failed test, zero tests, a skip, no result file, a
     'counts.');
 });
 
-test('run locked in Verify: a check of the lock with no format is red, read as no format',
-  () => {
-  // Catches: the result of a check with no format read as JUnit, which passes it.
+test('run locked: a stored lock that the schema of its type refuses counts as no lock', () => {
+  // Catches: a lock that the schema refuses, here for a check with no format and for a step
+  // manifest with no step, whose checks run locked runs or judges as those of a valid lock.
   const dir = checkout();
   commitFiles(dir, 'checks', { 'tests/ac1.test.js': "if (require('../src/a.js').add(2, 2) " +
     "!== 4) throw new Error('ac-1');\n" });
   lockOf(dir, [{ checks: [{ criterion: 'ac-1', path: 'tests/ac1.test.js',
     command: 'node tool/runner.js tests/ac1.test.js', format: null }] }]);
+  const refusal = 'Write the acceptance-lock again: the stored acceptance-lock version 1 ' +
+    'counts as no lock.';
+  // In Verify, qory ran that version, and the session judges no result of it.
   const got = inVerify(dir, {});
-  assert.equal(got.status, 1, got.out);
-  assert.equal(got.lines[0], 'Ask a workspace member to fix the check for ac-1: Qory ' +
-    'can\'t read its "none" results.');
-  assert.equal(lastRecord(dir).checks[0].state, 'red');
+  assert.equal(got.status, 3, got.out);
+  assert.equal(got.lines[0], refusal);
+  // Elsewhere, no lock counts, so no check runs.
+  const build = call(dir, ['run', 'locked']);
+  assert.equal(build.status, 3, build.out);
+  assert.equal(build.lines[0], 'Write the acceptance-lock again: the stored one counts as no ' +
+    'lock.');
+  // In a run too, on each call: run locked reads the lock fresh, not from the cache of the run.
+  const run = verifyRun(dir, { steps: false });
+  for (const round of [1, 2]) {
+    const cached = call(dir, ['run', 'locked'], run);
+    assert.equal(cached.status, 3, `${round}: ${cached.out}`);
+    assert.equal(cached.lines[0], build.lines[0], String(round));
+  }
+  // With no lock, a pull is the fix.
+  const unlocked = call(checkout(), ['run', 'locked']);
+  assert.equal(unlocked.status, 3, unlocked.out);
+  assert.deepEqual(unlocked.lines.slice(0, 2), ['Pull the artifacts, then run locked again.',
+    '  index.json lists no acceptance-lock version that counts.']);
+  const bare = lockedCheckout({}, null);
+  const file = path.join(bare, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')),
+    step_manifest: { steps: [] } }));
+  const none = inVerify(bare, {});
+  assert.equal(none.status, 3, none.out + none.err);
+  assert.equal(none.lines[0], refusal);
 });
 
 test('run locked in Verify: a stopped step, a Result file that qory did not copy and an OOM ' +
@@ -6949,8 +7177,7 @@ test('run locked in Verify: a Result file that the commit under review has is re
   const { dir: top, web } = furtherCheckout();
   const file = path.join(top, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
   const lock = JSON.parse(fs.readFileSync(file, 'utf8'));
-  lock.step_manifest = { steps: [{ id: 'ac-1-1',
-    result_file: '.qory/repositories/example-org/web/out/r.xml' }] };
+  lock.step_manifest.steps[0].result_file = '.qory/repositories/example-org/web/out/r.xml';
   fs.writeFileSync(file, JSON.stringify(lock));
   assert.equal(inVerify(top, {}).status, 0);
   commitFiles(web, 'plant', { 'out/r.xml': junitOf() });
@@ -6960,8 +7187,8 @@ test('run locked in Verify: a Result file that the commit under review has is re
     'the commit: the locked checks write it.');
   // Catches: the Result file of a step of a further repository read from the top folder. qory
   // runs such a step in the folder of its repository, so its Result file is relative to it.
-  lock.step_manifest = { steps: [{ id: 'ac-1-1', repository: 'example-org/web',
-    result_file: 'out/r.xml' }] };
+  Object.assign(lock.step_manifest.steps[0], { repository: 'example-org/web',
+    result_file: 'out/r.xml' });
   fs.writeFileSync(file, JSON.stringify(lock));
   const relative = inVerify(top, {});
   assert.equal(relative.status, 1, relative.out);
@@ -6994,9 +7221,8 @@ test('run locked in Verify: a Result file that the commit under review has is re
   }
   const { dir: outer, web: inner } = furtherCheckout();
   const doc = path.join(outer, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
-  fs.writeFileSync(doc, JSON.stringify({ ...JSON.parse(fs.readFileSync(doc, 'utf8')),
-    step_manifest: { steps: [{ id: 'ac-1-1',
-      result_file: '.qory/repositories/example-org/web/out/r.xml' }] } }));
+  fs.writeFileSync(doc, JSON.stringify(stepOf(doc,
+    { result_file: '.qory/repositories/example-org/web/out/r.xml' })));
   linked(inner, 'out', 'r.xml');
   const furtherLink = inVerify(outer, {});
   assert.equal(furtherLink.status, 1, furtherLink.out);
@@ -7009,25 +7235,16 @@ test('run locked in Verify: a Result file with // is found in the commit under r
   const dir = lockedCheckout();
   commitFiles(dir, 'plant', { 'out/junit.xml': junitOf() });
   const file = path.join(dir, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
-  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')),
-    step_manifest: { steps: [{ id: 'ac-1-1', result_file: 'out//junit.xml' }] } }));
+  fs.writeFileSync(file, JSON.stringify(stepOf(file, { result_file: 'out//junit.xml' })));
   const got = inVerify(dir, {});
   assert.equal(got.status, 1, got.out);
   assert.equal(got.lines[0], 'Remove "out//junit.xml" from the commit: the locked checks ' +
     'write it.');
-  // A / at the end, which git ls-tree reads as a folder, is left out.
-  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')),
-    step_manifest: { steps: [{ id: 'ac-1-1', result_file: 'out/junit.xml/' }] } }));
-  const slash = inVerify(dir, {});
-  assert.equal(slash.status, 1, slash.out);
-  assert.equal(slash.lines[0], 'Remove "out/junit.xml/" from the commit: the locked checks ' +
-    'write it.');
   // In a further repository, the path with // has the folder of the repository.
   const { dir: top, web } = furtherCheckout();
   const doc = path.join(top, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
-  fs.writeFileSync(doc, JSON.stringify({ ...JSON.parse(fs.readFileSync(doc, 'utf8')),
-    step_manifest: { steps: [{ id: 'ac-1-1',
-      result_file: '.qory//repositories/example-org/web/out/r.xml' }] } }));
+  fs.writeFileSync(doc, JSON.stringify(stepOf(doc,
+    { result_file: '.qory//repositories/example-org/web/out/r.xml' })));
   assert.equal(inVerify(top, {}).status, 0);
   commitFiles(web, 'plant', { 'out/r.xml': junitOf() });
   const further = inVerify(top, {});
@@ -7068,8 +7285,7 @@ test('run locked in Verify: a step of a repository with no locked file is red', 
     [{ result_file: '.qory/repositories/example-org/none/out/r.xml' }, '  .qory/repositories/' +
       'example-org/none/out/r.xml lies in no repository of a locked file, so the check has no ' +
       'result.']]) {
-    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')),
-      step_manifest: { steps: [{ id: 'ac-1-1', ...step }] } }));
+    fs.writeFileSync(file, JSON.stringify(stepOf(file, { repository: undefined, ...step })));
     const got = inVerify(dir, {});
     assert.equal(got.status, 1, got.out);
     assert.deepEqual(got.lines.slice(0, 2), [first, cause]);
@@ -7079,9 +7295,8 @@ test('run locked in Verify: a step of a repository with no locked file is red', 
   // The name of the repository matches byte for byte, as lock --verify compares it.
   const { dir: top } = furtherCheckout();
   const doc = path.join(top, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
-  const stepIn = (repository) => fs.writeFileSync(doc, JSON.stringify({
-    ...JSON.parse(fs.readFileSync(doc, 'utf8')), step_manifest: { steps: [{ id: 'ac-1-1',
-      repository, result_file: '.qory/repositories/example-org/web/out/r.xml' }] } }));
+  const stepIn = (repository) => fs.writeFileSync(doc, JSON.stringify(stepOf(doc,
+    { repository, result_file: '.qory/repositories/example-org/web/out/r.xml' })));
   stepIn('example-org/web');
   assert.equal(inVerify(top, {}).status, 0);
   stepIn('Example-Org/web');
@@ -7179,8 +7394,7 @@ test('run locked in Verify: a failed git look-up of a Result file in the top fol
   // Result file with no folder above it never looks up again.
   const dir = lockedCheckout();
   const file = path.join(dir, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
-  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')),
-    step_manifest: { steps: [{ id: 'ac-1-1', result_file: 'r.xml' }] } }));
+  fs.writeFileSync(file, JSON.stringify(stepOf(file, { result_file: 'r.xml' })));
   const real = childProcess.execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' })
     .trim();
   const run = verifyRun(dir);
@@ -7201,9 +7415,8 @@ test('run locked in Verify: a further repository whose HEAD git cannot read is r
   // repository lacks, so committed bytes can pass as a fresh result.
   const { dir, web } = furtherCheckout();
   const file = path.join(dir, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
-  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')),
-    step_manifest: { steps: [{ id: 'ac-1-1',
-      result_file: '.qory/repositories/example-org/web/out/r.xml' }] } }));
+  fs.writeFileSync(file, JSON.stringify(stepOf(file,
+    { result_file: '.qory/repositories/example-org/web/out/r.xml' })));
   assert.equal(inVerify(dir, {}).status, 0);
   // HEAD on a branch with no commit.
   fs.writeFileSync(path.join(web, '.git/HEAD'), 'ref: refs/heads/none\n');
@@ -7225,8 +7438,8 @@ test('run locked in Verify: a locked file that differs before or after the check
   const cases = [
     [readOnly('tests/ac1.test.js', { before: 'f'.repeat(64) }), ['Restore "tests/ac1.test.js".',
       '  The bytes of "tests/ac1.test.js" differ from acceptance-lock version 1.']],
-    [readOnly('tests/support.js', { after: null }), ['Fix the code so that the locked check of ' +
-      'ac-1 changes no locked file.', '  The bytes of "tests/support.js" differ from ' +
+    [readOnly('tests/ac2.test.js', { after: null }), ['Fix the code so that the locked check of ' +
+      'ac-1 changes no locked file.', '  The bytes of "tests/ac2.test.js" differ from ' +
       'acceptance-lock version 1 after the check ran.']],
     [(data) => ({ ...data, read_only: [] }), ['Report to a member: the step results lack a ' +
       'hash of "tests/ac1.test.js".', '  The result of the locked check of ac-1 lists no ' +
@@ -7272,7 +7485,7 @@ test('run locked in Verify: a locked file of a further repository is matched by 
   // which is the name in QORY_RUN_REPOSITORIES.
   const file = path.join(dir, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-  for (const one of [...data.checks, ...data.support]) {
+  for (const one of data.checks) {
     if (one.repository) one.repository = one.repository.toUpperCase();
   }
   fs.writeFileSync(file, JSON.stringify(data));
@@ -7646,11 +7859,11 @@ test('run locked in Verify: reads the lock version that source.json names, by it
     commitFiles(dir, 'checks', {
       'tests/ac1.test.js': "if (require('../src/a.js').add(2, 2) !== 4) throw new Error('ac-1');\n",
       'tests/ac2.test.js': "if (require('../src/a.js').add(0, 1) !== 1) throw new Error('ac-2');\n",
-      'tests/support.js': 'module.exports = 1;\n' });
+    });
     const checkOf = (id, file) => ({ criterion: id, path: file,
       command: `node tool/runner.js ${file}` });
     const one = { checks: [checkOf('ac-1', 'tests/ac1.test.js'),
-      checkOf('ac-2', 'tests/ac2.test.js')], support: ['tests/support.js'] };
+      checkOf('ac-2', 'tests/ac2.test.js')] };
     // Version 2 locks the same criteria version again.
     lockOf(dir, [one, { ...one, commit: 'c'.repeat(40) }]);
     const lockFile = (number) => path.join(dir,
@@ -7723,9 +7936,7 @@ test('run locked in Verify: the limit of a check is the minutes of its step in t
   // the step with, and a fix that names a setting that the session cannot change.
   const timeout = { 'ac-1-1': { exit: null, signal: 15, timed_out: true } };
   for (const [minutes, cause, limit] of [
-    [7, 'the 7 minutes that the lock gives its step', [7, 'step_manifest']],
-    // A step with no whole number of minutes has the limit of the settings.
-    ['7', 'its limit of 5 minutes', [5, 'inputs.json']]]) {
+    [7, 'the 7 minutes that the lock gives its step', [7, 'step_manifest']]]) {
     const dir = lockedCheckout({ keep: [], minutes });
     const got = inVerify(dir, timeout);
     assert.equal(got.status, 1, got.out);
@@ -7772,19 +7983,23 @@ test('run locked --second-run in Verify: judges the second results, and makes no
     assert.match(none.lines.at(-1), /: 0 same, 0 different, 1 with no result\.$/);
   }
   // A check that put_back.steps does not list does not run again.
-  const unlisted = againCheckout({ keep: [] }).dir;
+  const unlisted = againCheckout({ keep: [], more: { 'checks/other.test.js': LOGIN_CHECK },
+    checks: [{ criterion: 'ac-1', path: 'checks/login.test.js',
+      command: 'node tool/runner.js checks/login.test.js' }, { criterion: 'ac-2',
+      path: 'checks/other.test.js', command: 'node tool/runner.js checks/other.test.js' }] }).dir;
   const lock = path.join(unlisted, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
   const data = JSON.parse(fs.readFileSync(lock, 'utf8'));
-  data.step_manifest.put_back.steps = [];
+  data.step_manifest.put_back.steps = ['ac-2-1'];
   fs.writeFileSync(lock, JSON.stringify(data));
   const quiet = verifyRun(unlisted);
   stepResults(unlisted, quiet.folder, 'first');
+  stepResults(unlisted, quiet.folder, 'second', { 'ac-1-1': null });
   assert.equal(call(unlisted, ['run', 'locked'], quiet).status, 0);
   const skipped = call(unlisted, ['run', 'locked', '--second-run'], quiet);
   assert.equal(skipped.status, 0, skipped.out);
-  assert.match(skipped.lines.at(-1), /^Ran 0 locked checks again on [0-9a-f]{12} with 0 files /);
+  assert.match(skipped.lines.at(-1), /^Ran 1 locked check again on [0-9a-f]{12} with 0 files /);
   assert.deepEqual(lastRecord(unlisted).checks.map((one) => [one.ran, one.step, one.binary,
-    one.tree_config]), [[false, 'ac-1-1', [], []]]);
+    one.tree_config]), [[false, 'ac-1-1', [], []], [true, 'ac-2-1', [], []]]);
   // With no file put back, a second result that differs is still the finding.
   const flaky = againCheckout({ keep: [] }).dir;
   const twin = verifyRun(flaky);
@@ -7843,15 +8058,6 @@ test('run locked in Verify: reads no build plan, and takes each Result file from
     assert.deepEqual(red.lines.slice(0, 2), ['Report to a member: the locked check of ac-1 ' +
       'wrote no results to the Result file.', '  out/step.xml is the Result file of the step, ' +
       'so no test counts.']);
-    // A lock with no Result file in its step manifest gives no result.
-    const bare = lockedCheckout({}, null);
-    const file = path.join(bare, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
-    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-    data.step_manifest = { steps: [] };
-    fs.writeFileSync(file, JSON.stringify(data));
-    const none = inVerify(bare, {});
-    assert.equal(none.status, 1, none.out + none.err);
-    assert.equal(none.lines[0], 'Lock the checks again: the lock has no step manifest.');
   });
 
 test('run locked --second-run in Verify: reads no build plan', () => {
@@ -8256,7 +8462,7 @@ test('scope and freeze print no line over 100 characters for a long argument, pa
   }
   assert.match(outputs[3].got.lines[1], /^  --artifacts is not the folder of qory\.start_artifacts, "\.\.\./);
   assert.match(outputs[5].got.lines[0], /^Give freeze a deliverable of the build plan: version 1 has no d-9{25}\.\.\.\.$/);
-  assert.match(outputs[6].got.lines[0], /^Froze no new commit for deliverable:d-1: no change; 0 commits since [0-9a-f]{12} passed\.$/);
+  assert.match(outputs[6].got.lines.at(-1), /^Froze no new commit for deliverable:d-1: no change; 0 commits since [0-9a-f]{12} passed\.$/);
   // freeze with a label of 22 characters and 500 commits is the longest of that line.
   const label = `deliverable:d-${'9'.repeat(30)}`;
   assert.ok(`Froze no new commit for ${label.slice(0, 19)}...: no change; 500 commits since ${'a'.repeat(12)} passed.`.length <= 100);
@@ -8552,6 +8758,16 @@ test('report-build: a change and two fixes write an output that lists the three 
     'None.', '', ''].join('\n')), text);
   assert.ok(text.endsWith('## Left out\n\n- deliverable:d-1: Export of dates: nobody reads them yet.\n- deliverable:d-1: Retry: the call never fails.\n'));
   // The same records give the same bytes.
+  assert.equal(bcall(dir, ['report-build']).status, 0);
+  assert.equal(reportOf(dir), text);
+  // A stored lock that the schema of its type refuses counts as no lock: the report lists no
+  // check of it.
+  const lockFile = path.join(dir, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
+  const valid = fs.readFileSync(lockFile, 'utf8');
+  fs.writeFileSync(lockFile, JSON.stringify({ ...JSON.parse(valid), earlier: [] }));
+  assert.equal(bcall(dir, ['report-build']).status, 0);
+  assert.ok(!reportOf(dir).includes('| ac-1: tests/ac1.test.js |'), reportOf(dir));
+  fs.writeFileSync(lockFile, valid);
   assert.equal(bcall(dir, ['report-build']).status, 0);
   assert.equal(reportOf(dir), text);
   assert.equal(fs.readFileSync(outboxPath(dir), 'utf8'), raw);
@@ -9300,6 +9516,45 @@ test('report-build: a check with not_run, which ran on no start commit, has Star
   assert.ok(text.includes('| ac-1: tests/ac1.test.js | red | unknown |'), text);
   assert.ok(text.includes('| ac-2: tests/ac2.test.js | unknown | unknown |'), text);
 });
+
+test('report-build: a check locked as already met has Start green', () => {
+  // Catches: a check that passed on the start commit shown as unknown or red at the start.
+  const { dir } = buildRepo();
+  const file = path.join(dir, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
+  const lock = JSON.parse(fs.readFileSync(file, 'utf8'));
+  delete lock.checks[1].failed_with;
+  lock.checks[1].already_met = true;
+  fs.writeFileSync(file, JSON.stringify(lock));
+  const index = path.join(dir, '.qory/artifacts/index.json');
+  const listed = JSON.parse(fs.readFileSync(index, 'utf8'));
+  for (const version of listed.artifacts.filter((one) => one.type === 'acceptance-lock')
+    .flatMap((one) => one.versions)) {
+    for (const one of version.files || []) one.sha256 = sha256(file);
+  }
+  fs.writeFileSync(index, JSON.stringify(listed));
+  const made = bcall(dir, ['report-build']);
+  assert.equal(made.status, 0, made.out + made.err);
+  const text = reportOf(dir);
+  assert.ok(text.includes('| ac-1: tests/ac1.test.js | red | unknown |'), text);
+  assert.ok(text.includes('| ac-2: tests/ac2.test.js | green | unknown |'), text);
+});
+
+test('report-build: a criterion that the done row checks has as already met has Start green',
+  () => {
+    // Catches: a kept check with failed_with that passed on the start commit, and whose
+    // criterion the run records as already met, shown as red at the start.
+    const { dir, ledger } = buildRepo();
+    const { report, ...first } = ledger.steps[0];
+    assert.equal(first.state, 'done');
+    ledger.steps.unshift({ ...first, id: 'checks', kind: 'checks', commit: first.base,
+      lock: 1, already_met: ['ac-2'] });
+    write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
+    const made = bcall(dir, ['report-build']);
+    assert.equal(made.status, 0, made.out + made.err);
+    const text = reportOf(dir);
+    assert.ok(text.includes('| ac-1: tests/ac1.test.js | red | unknown |'), text);
+    assert.ok(text.includes('| ac-2: tests/ac2.test.js | green | unknown |'), text);
+  });
 
 test('report-build: the checks column reads the newest clean record of the head, and the counts sum the replays', () => {
   const { dir, ledger } = buildRepo();

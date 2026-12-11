@@ -25,6 +25,7 @@ module.exports = (lib) => {
   const {
     FINDINGS_BYTES, MAX_BYTES, Missing, isObject, quote, reviewerFindings, schema, sha256,
   } = lib;
+  const rewrites = require('./rewrites.cjs')(lib);
 
   const TYPE = 'build-ledger';
   const LOADED = schema.load(SCHEMAS, TYPE);
@@ -33,20 +34,47 @@ module.exports = (lib) => {
   const SHA256 = new RegExp(DEFS.sha256.pattern);
   const COMMIT = new RegExp(DEFS.commit.pattern);
 
-  // The point of the 101st row: its text names the criteria that are not built, and its fix
-  // is the step for the person.
-  const LIMIT = 'The build is at its limit of 100 build steps, so another round stops at once, and';
-  const FIX_SOME = 'Pick Accept as it is, or close this work item and make a new one for the ' +
-    'criteria that are not built.';
-  const FIX_PLANNED = 'Pick Accept as it is, or close this work item and make a new one for the ' +
-    'planned changes that are not built.';
-  const FIX_ALL = 'Pick Accept as it is, or close this work item.';
+  // The point of the 101st row: its text names the criteria that are not built. It has no fix:
+  // the buttons of the escalation are the steps for the person.
+  const LIMIT = 'The build is at its limit of 100 steps, and';
   // The longest text of a point, as
-  // running-a-workflow (SKILL.md:259: "one line of 1 to 500 characters") lists.
+  // running-a-workflow (SKILL.md:264: "one line of 1 to 500 characters") lists.
   const POINT_TEXT = 500;
   const MORE = (m) => `and ${m} more, listed in the acceptance criteria of this work item.`;
   // A file name, which the check of a point refuses in its text: FILE_NAME of types/points.cjs.
   const FILE_NAME = /(?:^|[^\w.-])[a-z0-9][a-z0-9_-]*\.(?:md|json|js|cjs|svg)(?![\w-])/;
+
+  // The most changes to the build plan in implement-changes for one run, which start counts.
+  const PLAN_CHANGES = 3;
+  // The line that finish writes at that limit to the report of a failed step that needs a
+  // change to the build plan (PLAN_STOP, the line of its writer), which stopsOf of
+  // verbs/built.cjs reads (PLAN_LIMIT_STOP), and the most bytes of a report as the ledger
+  // has it (types/build-ledger.cjs, REPORT_BYTES).
+  const PLAN_LIMIT_LINE = 'Blocked: needs the build plan done again: the run started ' +
+    `${PLAN_CHANGES} changes to the build plan.`;
+  const REPORT_BYTES = 8192;
+  const PLAN_STOP = /^(?:\*\*)?Blocked:(?:\*\*)?[ \t]+needs a change to the build plan:/;
+  // planLimit reports whether the rows steps have PLAN_CHANGES rows plan with the run run, in
+  // any state, of a workflow other than plan-the-build, whose step plan is the first plan
+  // and no change to it: a row under any other name counts, so a wrong name passes no limit.
+  const planLimit = (steps, run) => steps.filter((row) => row.id === 'plan' &&
+    row.workflow !== 'plan-the-build' && row.run === run).length >= PLAN_CHANGES;
+
+  // sessionWorkflow returns the workflow of the session, qory.workflow.name of the
+  // inputs.json in the harness home of the plugin of io, which no argument of a call sets, or
+  // null with no home, with an inputs.json that cannot be read, or with no such name, as
+  // outside a run and with a qory that writes no qory.workflow.
+  function sessionWorkflow(io) {
+    const home = homeOf(io.plugin);
+    if (!home) return null;
+    try {
+      const { name } = JSON.parse(fs.readFileSync(path.join(home, 'inputs.json'), 'utf8'))
+        .qory.workflow;
+      return typeof name === 'string' ? name : null;
+    } catch {
+      return null;
+    }
+  }
 
   const LOCK = 'acceptance-lock.json';
   const REPORT_LINE = (file) => `The report of this file is ${file}.`;
@@ -87,6 +115,9 @@ module.exports = (lib) => {
   }
   const starts = require('./start.cjs')(lib);
   const { stepFiles } = require('./step-files.cjs')(lib);
+  const { agentOf, homeOf } = require('./roles.cjs')(lib);
+  const { keeps } = require('./kept-checks.cjs');
+  const locks = require('./stored-locks.cjs')(lib);
 
   // git runs git in the working folder of the session.
   function git(io, args) {
@@ -134,6 +165,94 @@ module.exports = (lib) => {
     return files;
   }
 
+  // listedFiles returns the paths of the list "Files:" of text, a report: the lines directly
+  // under the first line outside a code block that is only "Files:", each "- <path>", up to
+  // the first other line, with no code marks around a path, as the report writes it.
+  function listedFiles(text) {
+    const lines = text.replace(/\r\n?/g, '\n').split('\n');
+    let fenced = false;
+    let at = -1;
+    for (const [place, line] of lines.entries()) {
+      if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+      else if (!fenced && line.trim() === 'Files:') {
+        at = place;
+        break;
+      }
+    }
+    const files = [];
+    for (let place = at + 1; at >= 0 && place < lines.length; place += 1) {
+      const item = /^\s*- `?([^`\s]+)`?\s*$/.exec(lines[place]);
+      if (!item) break;
+      files.push(item[1]);
+    }
+    return files;
+  }
+
+  // realOf returns the real path of file, an absolute path, through its nearest folder that
+  // exists, since a listed file can be deleted.
+  function realOf(file) {
+    try {
+      return fs.realpathSync(file);
+    } catch {
+      const parent = path.dirname(file);
+      return parent === file ? file : path.join(realOf(parent), path.basename(file));
+    }
+  }
+
+  // unlisted returns the line of each path that changed in the checkout since base, the base
+  // of the row of the step checks, that no list "Files:" of a report of the writer of checks
+  // in root lists, or null. A report of the writer is .reports/<agent>-<n>.md of root, with
+  // the agent of the role check-writer as roles.json binds it, and each start of the writer
+  // lists only the files of that start, so every report counts. A listed path is from the
+  // working folder, or absolute, and git's paths are from the top of the checkout, so each
+  // listed path and each Result file counts by its path from the top, as changesOf of
+  // lib/plan.cjs reads a Result file. A path under .qory/, which the harness writes, and a
+  // Result file of the build plan, the output of a check, count as none. The writer gets the
+  // line from workflow-write-acceptance-checks (SKILL.md:154-158: "Undo each change that no").
+  function unlisted(io, base, root) {
+    const diff = git(io, ['diff', '--name-only', '--no-renames', '-z', base]);
+    const shown = git(io, ['rev-parse', '--show-toplevel']);
+    if (diff.status !== 0 || shown.status !== 0 || !shown.stdout.trim()) return null;
+    const top = realOf(shown.stdout.trim());
+    const cwd = realOf(path.resolve(io.cwd));
+    // fromTop returns file, absolute or from the folder from, as a path from the top.
+    const fromTop = (file, from) => path.relative(top, realOf(path.resolve(from, file)));
+    let results = [];
+    try {
+      results = Object.values(lib.readPlan(io, { none: true }).commands).flat()
+        .map((row) => row.resultFile).filter(Boolean).map((file) => fromTop(file, top));
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+    }
+    const paths = [...new Set([...changed(io), ...diff.stdout.split('\0').filter(Boolean)])]
+      .filter((file) => file !== '.qory' && !file.startsWith('.qory/') &&
+        !results.includes(path.normalize(file)));
+    if (!paths.length) return null;
+    const agent = agentOf(homeOf(io.plugin), 'check-writer', 'acceptance-check-writer');
+    const name = (one) => one.startsWith(`${agent}-`) &&
+      /^[0-9]{1,9}\.md$/.test(one.slice(agent.length + 1));
+    let names = [];
+    try {
+      names = fs.readdirSync(path.join(root, '.reports')).filter(name);
+    } catch {
+      names = [];
+    }
+    const listed = new Set(names.flatMap((one) => {
+      try {
+        return listedFiles(fs.readFileSync(path.join(root, '.reports', one), 'utf8'))
+          .map((file) => fromTop(file, cwd));
+      } catch {
+        return [];
+      }
+    }));
+    const missing = paths.filter((file) => !listed.has(path.normalize(file)));
+    if (!missing.length) return null;
+    const are = missing.length === 1 ? 'is' : 'are';
+    return 'Undo each change that no report of the writer lists under "Files:", or list it ' +
+      `there.\n${lib.plural(missing.length, 'changed path')} ${are} in no such list, such as ` +
+      `${quote(missing[0])}.`;
+  }
+
   // newestCommit returns the newest row of rows with a commit, and its place, or null.
   function newestCommit(rows) {
     for (let at = rows.length - 1; at >= 0; at -= 1) {
@@ -177,8 +296,28 @@ module.exports = (lib) => {
   // A step begins only on a checkout with no change, so after a crash the changes and the
   // commits after its base are the crashed step's, when its row is the newest row before
   // this session's rows: the session then starts at that base, and its first row gets the
-  // lines of a failed step.
-  function start(io, { ledger, mine, origin: first, crashed = [], id, inputs }) {
+  // lines of a failed step. For the step checks, start first records the input causes of the
+  // run (lib/rewrites.cjs), before any start of the writer of the checks.
+  //
+  // A run changes the build plan in implement-changes at most PLAN_CHANGES times: start
+  // refuses the next row plan of that workflow, in any session of the run, before any other
+  // line, so that the session stashes nothing for a step that does not start. The workflow
+  // is that of the session (sessionWorkflow), and a session of implement-changes names it in
+  // the argument too. Where the session's workflow is not known, the argument counts, and
+  // only plan-the-build has no limit.
+  function start(io, { ledger, mine, origin: first, crashed = [], id, workflow, run, inputs }) {
+    const real = id === 'plan' ? sessionWorkflow(io) : null;
+    if (real === 'implement-changes' && workflow !== real) {
+      return { findings: ['Give step begin plan the workflow implement-changes.\nThe session ' +
+        `runs implement-changes, and the argument is ${quote(workflow)}.`], members: {} };
+    }
+    if (id === 'plan' && (real === null ? workflow !== 'plan-the-build'
+      : real === 'implement-changes') && planLimit(ledger.steps, run)) {
+      return { findings: ['Change no plan, and go on as step 3 of "A change to the build ' +
+        `plan" lists.\nThe run started ${PLAN_CHANGES} changes to the build plan, the most ` +
+        'for one run.'], members: {} };
+    }
+    if (id === 'checks') rewrites.recordInput(io, lib.artifactFolder(io), inputs);
     const top = head(io);
     if (typeof first !== 'string' || !COMMIT.test(first)) {
       throw new Missing('Run checks.cjs resume, then step begin again.\n.reports/ledger.json has ' +
@@ -288,19 +427,48 @@ module.exports = (lib) => {
     return { sha: sha256(JSON.stringify(sorted(data))), problems };
   }
 
+  // reviewSha returns the SHA-256 in the path of the report of the check review of text, a
+  // draft of the lock with the lockSha sha, in the artifact folder root: sha, or, when a cause
+  // of the run of the session (lib/rewrites.cjs) names a criterion of a check of the draft, the
+  // SHA-256 of sha, the run, the session, and each such criterion with the number of records
+  // of the session that have it, which grows with each call of run locked of the session in
+  // which its check did not fail. A check of a cause that the writer keeps changes no byte of
+  // the draft, so the review of an earlier session, or of this session before such a call of
+  // run locked, does not count for it: each claim that the start commit meets a criterion
+  // follows such a call, and so gets its review.
+  function reviewSha(io, root, sha, text) {
+    const session = rewrites.sessionOf(io.env);
+    let data = null;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      // lockSha reports a text that is no JSON.
+    }
+    if (session === null || !isObject(data) || !Array.isArray(data.checks)) return sha;
+    const causes = rewrites.causes(root, io.env);
+    const named = [...new Set(data.checks.filter(isObject).map((check) => check.criterion)
+      .filter((id) => typeof id === 'string' && causes.has(id.toLowerCase())))].sort();
+    const calls = rewrites.calls(root, io.env);
+    return named.length ? sha256(`${sha}\n${session}\n${named.map((id) =>
+      `${id}:${calls.get(id.toLowerCase()) || 0}`).join(',')}`) : sha;
+  }
+
   // unpassed returns { findings, report, sha, answer } of row: sha is the SHA-256 of its file,
   // report the path of its report from root, the artifact folder, each null with no such file,
   // and findings are those of a file with no valid report of its reviewer, or with a blocking
-  // finding. answer is true when the findings only state the review to run or to fix: the file
-  // to review can be read.
-  function unpassed(io, row, root) {
+  // finding. The report of a lock is at the path of reviewSha. answer is true when the findings
+  // only state the review to run or to fix: the file to review can be read. lock passes
+  // text, the draft that it locks, in place of the file, and again, the command to run again.
+  function unpassed(io, row, root, { text = null, again = `run step end ${row.id} done again` }
+    = {}) {
     // shortcut: any agent with a shell can write the report with a script, as for .reports, and
     // on Gemini CLI, Cursor and Copilot CLI any agent can; replace when qory runs these
     // reviewers as sessions.
     const found = reviewed(row.id);
     if (!found) return { findings: [], report: null, sha: null };
     const { reviewer, file } = found;
-    const bytes = lib.lockReader.fileBytes(root, file, MAX_BYTES);
+    const bytes = text !== null ? Buffer.from(text)
+      : lib.lockReader.fileBytes(root, file, MAX_BYTES);
     if (bytes === null) {
       return { report: null, sha: null, findings: [`Write ${file} in the artifact folder, then ` +
         `end the step again.\n${path.join(root, file)} is missing, is a link, or is not a ` +
@@ -312,7 +480,8 @@ module.exports = (lib) => {
       return { report: null, sha: null,
         findings: problems.map((one) => [].concat(one).join('\n')) };
     }
-    const report = `.step-reports/${reviewer}/${sha}.json`;
+    const key = row.kind === 'checks' ? reviewSha(io, root, sha, bytes.toString('utf8')) : sha;
+    const report = `.step-reports/${reviewer}/${key}.json`;
     // reviewerFindings reads the last part of the path only, so place reads the folders.
     const linked = lib.lockReader.place(root, { path: report }).problem;
     const blocking = linked ? [{ proof: null, point: `Reviewer ${reviewer} wrote no valid ` +
@@ -322,7 +491,7 @@ module.exports = (lib) => {
     if (!blocking.length) return { findings: [], report, sha, answer: true };
     // A finding with no proof is the reader's: the report is missing or invalid.
     const line = blocking[0].proof === null
-      ? `Start ${reviewer} on ${file}, then run step end ${row.id} done again.\n` +
+      ? `Start ${reviewer} on ${file}, then ${again}.\n` +
         blocking[0].point
       : `Fix the blocking findings on ${file}, then start ${reviewer} again.\n` +
         `${lib.plural(blocking.length, 'blocking finding')} in the report, such as: ` +
@@ -332,12 +501,32 @@ module.exports = (lib) => {
 
   // finish returns the commit and the reply of a done row, or the findings of edits outside the
   // step, of a list `Left out:` that leftOut cannot read, of a file its reviewer did not pass, of
-  // a missing flag, of a fix of a finding or of a point with no reply, and of a fix of a point
-  // with the reply disputed. A failed row gets none of them. answer is true when the findings
-  // are only those of a missing flag and of the review to run or to fix.
+  // a missing flag, of a fix of a finding or of a point with no reply, of a fix of a point
+  // with the reply disputed, and in the checks step of a change that no report of the writer
+  // lists (unlisted). A failed row gets none of them, and a call of the checks step with
+  // no --report no finding of an edit. answer is true when the findings are only those of a
+  // missing flag and of the review to run or to fix.
   function finish(io, { ledger, place, state, report, reported, root, values }) {
-    if (state === 'failed') return { findings: [], members: {} };
     const row = ledger.steps[place];
+    if (state === 'failed') {
+      // A failed step of implement-changes whose writer needs a change to the build plan,
+      // in a run at the limit of such changes: the row keeps PLAN_LIMIT_LINE as the first
+      // line of its report, cut at its end to the bytes of a report, so that go-back of the
+      // review session sends Build back to its plan. A fix of a non-blocking finding
+      // changes no plan, so it gets no line. The workflow is that of the session where it
+      // is known, as in start, so a step begun under another name gets the line too.
+      const limit = (sessionWorkflow(io) || row.workflow) === 'implement-changes' &&
+        row.id !== 'plan' &&
+        row.severity !== 'non-blocking' && typeof report === 'string' &&
+        report.replace(/\r\n?/g, '\n').split('\n').some((line) => PLAN_STOP.test(line.trim())) &&
+        planLimit(ledger.steps, row.run);
+      if (!limit) return { findings: [], members: {} };
+      let text = `${PLAN_LIMIT_LINE}\n${report}`;
+      while (Buffer.byteLength(JSON.stringify(text), 'utf8') - 2 > REPORT_BYTES) {
+        text = [...text].slice(0, -64).join('');
+      }
+      return { findings: [], members: {}, report: text };
+    }
     const top = head(io);
     const findings = [];
     const { problems } = typeof report === 'string' ? lib.leftOut(report) : { problems: [] };
@@ -346,18 +535,28 @@ module.exports = (lib) => {
     const answer = FINDING_STEP.test(row.id) || POINT_STEP.test(row.id)
       ? reply(row.id, report ?? null, reported) : {};
     if (answer.finding) findings.push(answer.finding);
-    const files = changed(io);
+    // A call of the checks step with no --report records nothing, and the checks are frozen
+    // after their review (workflow-write-acceptance-checks, SKILL.md:174-179), so an edit
+    // that no step committed is no finding of it: the call with --report checks the edits.
+    const files = row.kind === 'checks' && !reported ? [] : changed(io);
     if (files.length) {
       const differ = files.length === 1 ? 'file of the checkout differs'
         : 'files of the checkout differ';
       findings.push(`Commit each change in the step, or undo it.\n${files.length} ${differ} ` +
         `from ${brief(top)}, such as ${quote(files[0])}.`);
     }
+    if (row.kind === 'checks') {
+      const line = unlisted(io, row.base, root);
+      if (line) findings.push(line);
+    }
     if (!follows(io, row.base, top)) {
       findings.push(`Check out a commit that follows ${brief(row.base)}, the base of the step.` +
         `\n${row.id} started on ${brief(row.base)}, and the head ${brief(top)} does not follow ` +
         'it.');
     }
+    const start = row.kind === 'checks' && reported
+      ? startResults(io, root, ledger.steps.slice(0, place)) : { findings: [], members: {} };
+    findings.push(...start.findings);
     const review = unpassed(io, row, root);
     // The call for the path of the report has no result of the step yet, so it records nothing.
     let missing = null;
@@ -383,7 +582,84 @@ module.exports = (lib) => {
     findings.push(...review.findings);
     return { findings, answer: findings.length > 0 && faults === 0 && review.answer === true,
       members: findings.length ? {}
-        : { commit: top, ...(answer.reply ? { reply: answer.reply } : {}) } };
+        : { commit: top, ...(answer.reply ? { reply: answer.reply } : {}), ...start.members } };
+  }
+
+  // startResults returns { findings, members } for the end of the step checks as done in
+  // root, the artifact folder: members has lock, the number of the lock that counts at the
+  // end of the step, and already_met, each criterion of that lock whose checks all passed in
+  // their last run of run locked on the commit of the lock, the start commit with the commit
+  // of the checks. That result is the fact that the start commit already meets the
+  // criterion, whatever a report says, and the end check asks for its record
+  // (lib/blocked-criterion.cjs). A check with not_run ran nowhere and has no result.
+  // The lock that counts, and each older lock, is read as lib/stored-locks.cjs reads it: in
+  // a run from a pull in this call, never from a folder as it is, and a lock that cannot be
+  // read exits 3.
+  // A check that the lock keeps from the lock of the newest done row checks of before, the
+  // rows before this one, and that no cause of the session names, need not run again: it has
+  // the result of that row, which its already_met states.
+  // A check that the lock keeps from the lock that the newest stored verification ran on
+  // (baseline of lib/stored-locks.cjs), and that no cause names, needs no result either:
+  // Verify ran it, so no run writes it again. It is not recorded as already met.
+  // The findings fail closed: any other check with no result of that lock, and a check that
+  // the lock has as already met and that did not pass. With no lock that counts, it returns
+  // neither.
+  function startResults(io, root, before) {
+    const lock = locks.counted(io, 'step end');
+    if (!lock) return { findings: [], members: {} };
+    const { number } = lock;
+    const checks = Array.isArray(lock.data.checks) ? lock.data.checks : [];
+    const last = new Map();
+    for (const record of lib.readRecords(root)) {
+      if (record.kind !== 'locked' || record.lock !== number ||
+        record.commit !== lock.data.commit || !Array.isArray(record.checks)) continue;
+      for (const one of record.checks.filter(isObject)) {
+        last.set(`${one.criterion}\n${one.path}`, one.state);
+      }
+    }
+    const done = before.findLast((one) => isObject(one) && one.id === 'checks' &&
+      one.state === 'done' && Number.isInteger(one.lock));
+    const checksOf = (data) => (data && Array.isArray(data.checks)
+      ? data.checks.filter(isObject) : []);
+    const held = checksOf(done ? locks.older(io, lock, done.lock, 'step end') : null);
+    const met = new Set(done && Array.isArray(done.already_met) ? done.already_met : []);
+    const causes = rewrites.causes(root, io.env);
+    // The baseline costs pulls, so it is read once, for the first check that needs it.
+    let taken = null;
+    const verified = () => {
+      if (taken === null) {
+        const base = locks.baseline(io, lock, 'step end');
+        taken = checksOf(base && base.data);
+      }
+      return taken;
+    };
+    const findings = [];
+    const states = new Map();
+    for (const check of checks.filter((one) => isObject(one) && one.not_run === undefined)) {
+      let state = last.get(`${check.criterion}\n${check.path}`);
+      const free = state === undefined && !causes.has(String(check.criterion).toLowerCase());
+      const kept = (list) => list.some((one) => one.criterion === check.criterion &&
+        keeps(one, check));
+      if (free && kept(held)) {
+        state = met.has(check.criterion) ? 'green' : 'red';
+      } else if (free && kept(verified())) {
+        continue;
+      }
+      if (state === undefined) {
+        findings.push('Run the locked checks on the start commit, then end the step again.\n' +
+          `No run locked has a result of the check of ${check.criterion} in ` +
+          `acceptance-lock version ${number} on the start commit.`);
+        break;
+      }
+      if (check.already_met === true && state !== 'green') {
+        findings.push(`Write the check of ${check.criterion} again, then end the step again.` +
+          '\nIt is locked as already met, and it did not pass in its last run on the start ' +
+          'commit.');
+      }
+      states.set(check.criterion, states.get(check.criterion) !== false && state === 'green');
+    }
+    return { findings, members: { lock: number,
+      already_met: [...states].filter(([, one]) => one).map(([id]) => id).sort() } };
   }
 
   // firstSentence returns the first sentence of a criterion, with no full stop at its end, no
@@ -456,11 +732,11 @@ module.exports = (lib) => {
 
   // point returns the point of the 101st row. A criterion is not built when a deliverable of
   // the build plan that lists it has no done row at its highest pass, or when none lists it.
-  // With no build plan or no criteria, the text and the fix count the deliverables of the
-  // ledger, the planned changes, instead, since no criterion was read. Only the rows after the
-  // newest revert that counts, as standing of lib/feedback.cjs reads them, count: the revert
-  // took back the change of each row before it. io is what pin returns, and planned reads the
-  // build plan with it.
+  // With no build plan or no criteria, the text counts the deliverables of the ledger, the
+  // planned changes, instead, since no criterion was read. Only the rows after the newest
+  // revert that counts, as standing of lib/feedback.cjs reads them, count: the revert took back
+  // the change of each row before it. io is what pin returns, and planned reads the build plan
+  // with it.
   function point(io, { ledger, root }) {
     let at = null;
     try {
@@ -495,22 +771,20 @@ module.exports = (lib) => {
         return !rows.length || rows.some((row) => !built(row.id));
       });
       return open.length
-        ? { text: listText(open, live.length), action: 'run_again', fix: FIX_SOME }
-        : { text: `${LIMIT} every criterion is built.`, action: 'run_again', fix: FIX_ALL };
+        ? { text: listText(open, live.length), action: 'run_again' }
+        : { text: `${LIMIT} every criterion is built.`, action: 'run_again' };
     }
     const ids = [...new Set(rows.filter((row) => row.kind === 'deliverable')
       .map((row) => row.id))];
     const open = ids.filter((id) => top(id).state !== 'done').length;
     if (!ids.length) {
-      return { text: `${LIMIT} no planned change is built.`, action: 'run_again',
-        fix: FIX_PLANNED };
+      return { text: `${LIMIT} no planned change is built.`, action: 'run_again' };
     }
     if (!open) {
-      return { text: `${LIMIT} every planned change is built.`, action: 'run_again',
-        fix: FIX_ALL };
+      return { text: `${LIMIT} every planned change is built.`, action: 'run_again' };
     }
     return { text: `${LIMIT} ${open} of ${ids.length} planned changes ` +
-      `${open === 1 ? 'is' : 'are'} not built.`, action: 'run_again', fix: FIX_PLANNED };
+      `${open === 1 ? 'is' : 'are'} not built.`, action: 'run_again' };
   }
 
   return {
@@ -547,6 +821,8 @@ module.exports = (lib) => {
     model: (io, agent) => lib.agentModel(io.plugin, agent, io.env),
     finish,
     point,
+    // The review of a file of a step, which lock of types/acceptance-lock.cjs reads too.
+    unpassed,
     // The build plan of the point: from the folder of --artifacts, or of qory.start_artifacts
     // in the inputs.json of --inputs, as lib/start.cjs reads it.
     pin: (io, { inputs, artifacts }) => {

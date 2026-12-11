@@ -254,6 +254,13 @@ function offline(io, args) {
   if (!findings.length) return { status: 0, findings, last: `${what}.` };
   const points = path.join(out, 'points.json');
   const { list, left } = endList([], found);
+  // Findings with no point are work of the session alone, and no member reads them: with no
+  // point to write, it writes no points.json and exits 0, as end does at its third failed
+  // check. A caller counts exit 1 with no points.json as a crash, so this is no exit 1.
+  if (!list.length) {
+    return { status: 0, findings, last: `${what}; none has a point, so it wrote no ` +
+      'points.json.' };
+  }
   writeJson(points, list, `the folder of --out`);
   // The points left out come first, so that the limit of lines in the output keeps them.
   return { status: 1, findings: [...left.map(leftLine), ...findings],

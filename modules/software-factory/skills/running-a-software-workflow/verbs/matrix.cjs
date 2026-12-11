@@ -17,16 +17,21 @@
 // results is not verified. A record of a second run is never a first record. A
 // criterion with a demo check reads the newest demo-evidence of the scenario with that
 // title. failed_scenarios has each scenario whose newest demo-evidence on that commit did not
-// pass, with the cause, also one that no criterion rests on. The criteria, the
-// demo-evidence and the build ledger are pulled from the run API, as lock --verify pulls the
-// lock, because an agent can change the local store. A pull of the criteria or of the
-// demo-evidence that fails stops matrix, so that no failed scenario is left out; a ledger that
-// cannot be pulled gives the family unknown. The records of `run locked` are read from the
-// artifact folder, where the guard denies an agent's write. The model families are those of
-// the models in Build's ledger, and of the Verify reviewers: the model: line of their agent
-// files, else the model of the settings.json in the plugin folder or beside it, else unknown;
-// on Codex, the model of their agents/<agent>.toml, else of config.toml; as lib/models.cjs
-// reads them.
+// pass, with the cause, also one that no criterion rests on. The rows are judged against the
+// version of the acceptance criteria that the lock that qory ran locks, which must be the
+// approved version of the run's launch snapshot, with its text from that snapshot, and
+// criteria_version is its number: the version that qory compares (launchCriteria of
+// lib/build.cjs). A run with no launch snapshot, or one whose version is unknown, exits 3.
+// The criteria, the demo-evidence and the build ledger are pulled from the run API, as lock
+// --verify pulls the lock, because an agent can change the local store: the criteria for
+// their target, which the rows are checked against. A pull of the criteria or
+// of the demo-evidence that fails stops matrix, so that no failed scenario is left out; a
+// ledger that cannot be pulled gives the family unknown. The records of `run
+// locked` are read from the artifact folder, where the guard denies an agent's write. The
+// model families are those of the models in Build's ledger, and of the Verify reviewers: the
+// model: line of their agent files, else the model of the settings.json in the plugin folder
+// or beside it, else unknown; on Codex, the model of their agents/<agent>.toml, else of
+// config.toml; as lib/models.cjs reads them.
 // It exits 3 outside a run, where nothing can be pulled: with no qory.run_id in inputs.json of
 // the harness home, whatever QORY_RUN_ID is. A record counts only with that run ID.
 'use strict';
@@ -56,7 +61,7 @@ function familyOf(id) {
 module.exports = (lib) => {
   const { pull } = lib.lockReader;
   const { Context, MATRIX_RECORD, Missing, agentModel, approvedNumber, artifactFolder, cut,
-    isObject, liveCriteria, liveLocks, lockDoc, parseJson, plainLine, plural, writeJson } = lib;
+    criteriaVersion, isObject, liveLocks, lockDoc, parseJson, plainLine, plural, writeJson } = lib;
 
   // families returns the families of the models of Build's ledger, in the newest
   // version of build-ledger of context, and of the agents of Verify, once each. With no
@@ -216,6 +221,20 @@ module.exports = (lib) => {
     }
   }
 
+  // relocked reports whether lock version number, of index.json of locks, replaces the
+  // approved version with no approval of its own, as relocks of the type acceptance-lock
+  // reports it.
+  function relocked(io, locks, approved, number) {
+    const artifact = locks.index ? locks.index.artifacts.find((one) =>
+      one.type === 'acceptance-lock' && (one.name || 'main') === 'main') : null;
+    const at = (wanted) => (artifact ? artifact.versions.find((one) => one.number === wanted)
+      : null);
+    const [older, newer] = [at(approved), at(number)];
+    const def = lib.lockReader.lockType(io);
+    return Boolean(older && newer && newer.cancelled !== true &&
+      typeof def.lock.relocks === 'function' && def.lock.relocks(io, locks, older, newer));
+  }
+
   function run(io, version) {
     const runId = starts.runId(io, 'matrix');
     if (!runId) {
@@ -238,12 +257,12 @@ module.exports = (lib) => {
         return null;
       }
     };
-    // The target of the criteria reads the locks and the answered questions beside the
-    // criteria, so they are pulled too; a pull of the lock that fails exits 3. A plain pull
-    // fetches one version of the lock (the approved one, or the newest), so each other live
-    // lock of index.json that the store lacks is pulled by its number: the target compares an
-    // answer with the lock before the version.
-    // shortcut: it pulls every live lock, one call each; replace it when a pull takes a list.
+    // relocked reads the locks, so they are pulled; a pull of the lock that fails exits 3. A
+    // plain pull fetches one version of the lock (the approved one, or the newest), so each
+    // other live lock of index.json that the store lacks is pulled by its number.
+    // shortcut: it pulls every live lock, one call each, and the questions, which the target
+    // of the criteria read before it became the approved version alone; replace it when
+    // relocked lists the versions that it reads.
     const locks = new Context(pull(io, 'acceptance-lock', null, 'matrix'), 'check', io.home);
     for (const one of liveLocks(locks)) {
       if (lockDoc(locks, one.number) === null) pull(io, 'acceptance-lock', one.number, 'matrix');
@@ -257,13 +276,16 @@ module.exports = (lib) => {
     const context = pulled('acceptance-criteria', true);
     const finds = [];
     const probe = { context, did() {}, find: (line) => finds.push(line) };
-    const live = liveCriteria(probe, 'the verification');
-    if (!live) throw new Missing(finds[0]);
+    const judged = criteriaVersion(probe, 'the verification', io, 'matrix', true);
+    if (!judged) throw new Missing(finds[0]);
+    const { live } = judged;
     const number = Number(version);
-    // The lock that Verify checks is the one that a member approved, as lock --verify checks.
+    // The lock that Verify checks is the approved one, or a newer lock of its criteria version
+    // that the run made again by itself, as lock --verify checks (relocks of the type
+    // acceptance-lock).
     const approved = approvedNumber(context, 'acceptance-lock');
-    if (approved !== number) {
-      throw new Missing('Pass --version the acceptance-lock version that a member approved.',
+    if (approved !== number && !relocked(io, locks, approved, number)) {
+      throw new Missing('Pass --version the approved acceptance-lock version.',
         [approved === null ? 'acceptance-lock has no approved version.'
           : `Version ${approved} is the approved one, not ${number}.`]);
     }
@@ -315,8 +337,8 @@ module.exports = (lib) => {
       else notVerified.push({ criterion: criterion.id, reason: got.reason });
     }
     const failed = failedScenarios(evidence(), commit);
-    writeJson(path.join(root, FILE), { target_version: commit, matrix, not_verified: notVerified,
-      failed_scenarios: failed,
+    writeJson(path.join(root, FILE), { target_version: commit, criteria_version: judged.number,
+      matrix, not_verified: notVerified, failed_scenarios: failed,
       model_families: families(pulled('build-ledger', false), io.plugin, io.env) });
     writeJson(path.join(root, MATRIX_RECORD), { commit, lock: number,
       matrix: matrix.map(({ criterion, state }) => ({ criterion, state })),

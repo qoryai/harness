@@ -26,7 +26,7 @@ does every other task. You write no file except the copies that the versions scr
 You read only the agents' reports, the `at` and `newest_version` you need from `index.json`,
 a `SKILL.md` that your runtime cannot load, and the output of your commands. From
 `<qory> work-item show`, take only `run.number`, `run.id`, `run.workflow`, `stage.id` and
-`notes`.
+`notes`, and the members that the skill of your workflow names.
 Never write what a report you did not get would have said.
 
 ## Starting agents
@@ -132,13 +132,17 @@ finding:
 - A finding marked `writer` gets a `run_again` point, also when it is marked `direction`:
   the mark `direction` sends no finding to a person.
 
-The text of each such point is the finding's `Point:` line without its label, copied
-unchanged: the reviewer wrote it for the member, and the report check passed it.
+The text of each such point is the finding's `Point:` line without its label, with each
+indented line that continues it joined to it by one space, and otherwise unchanged: the
+reviewer wrote it for the member, and the report check passed it so joined.
 
-A finding marked `break`, or one that quotes a line of "Checks:", fails a push: push no
-<output>, and end with "The run could not settle its review findings, so it pushed no
-<output>." With any other finding left that gets a point, do the pushes, and end with "The
-run pushed <output> with review findings left."
+A finding marked `break` fails a push: push no <output>, and end with "The run could not
+settle its review findings, so it pushed no <output>." With any other finding left that gets
+a point, do the pushes, and end with "The run pushed <output> with review findings left."
+The first of these two ends can go round, as "Points" lists. The second goes round only when
+the skill of your workflow names it as an end that goes round, and states how the next round
+does the work again from the pushed <output>, with these points as its lines "Fix first:".
+Otherwise the pushed <output> stands, so a member decides on the findings left.
 
 ## Failures
 
@@ -156,7 +160,7 @@ the run as "Points" lists, with one `run_again` point. Its text is "The <agent> 
 start on <runtime>, which starts no agents.": `<agent>` is the first agent that the
 workflow starts, in plain words, such as "questions writer", and `<runtime>` is the name of
 your runtime. Its `fix` is "Ask an owner or admin of your organisation to choose a runtime
-that starts agents in Workspace settings > Model, then run another round."
+that starts agents in Workspace settings > Model."
 
 When the checks script exits with 2 or 3, cannot run or is refused, it checked nothing, so
 the run stops, except for `fixes`, as "Points to fix first" lists, and for an exit with 3
@@ -214,7 +218,8 @@ stopped before it pushed its questions or replies, and the <output> did not chan
 A point contains what the run needs from a member: one sentence on what is wrong or missing,
 and its action. Qory Apiary shows the step for the action: it links an `answer` point to its
 question, and offers another round for a `run_again` point. So a text gives no instruction,
-such as "Run another round.", and no question number. It may say what another round does.
+such as "Run another round.", and no question number. In a part that you write, say nothing
+on what another round does: a line that a skill lists keeps its words.
 
 Each line that ends the run as this section lists, in this skill or in the skill of the
 workflow you follow, is the text of one `run_again` point, except a line marked `answer`. A
@@ -259,24 +264,31 @@ Each point has these members, and no other:
 - `text`: one sentence on one line of 1 to 500 characters, plain text with no Markdown, that
   ends with a full stop: what is wrong or missing, and no step for the member. Name each
   output and each step of the run in plain words, such as "the proposal" or "the review of
-  the proposal". Write no question id, agent name or name of a file that the run writes,
-  and no Quote, Problem, Fix, Point or Marks label: the words of a finding stay in the
-  reports of the run. In place of the name of a file of the run, write what the file
-  contains. Beside the id of an item, such as `step-2`, write the item's words in quotes,
-  such as `step-2, "Send the refund"`, or write only its words: an id alone means nothing
-  to the member. The path of a file that the member must change in the target, such as
-  `config/hours.yaml`, may stay.
+  the proposal". In a part that you write, such as the cause of a stop, use no word of how
+  the run works, such as "the writer", "the reviewer", "a start", "a later step", "the lock"
+  or "the verdict": a line that a skill lists keeps its words. Write no question id, agent
+  name or name of a file that the run writes, and no Quote, Problem, Fix, Point or Marks
+  label: the words of a finding stay in the reports of the run. In place of the name of a
+  file of the run, write what the file contains. Beside the id of an item, such as
+  `step-2`, write the item's words in quotes, such as `step-2, "Send the refund"`, or write
+  only its words: an id alone means nothing to the member. The path of a file that the
+  member must change in the target, such as `config/hours.yaml`, may stay.
 - `action`: `answer` when the member answers a question, and `run_again` when another
-  round can fix what is wrong.
+  round can fix what is wrong. `go_back` only where the workflow you follow lists it: the
+  stage must start again at its first workflow, because an earlier workflow of the stage
+  must change its output. It comes only with `changes-requested`, so never beside an
+  `answer` point. A member reads its text when the stage went back as often as its process
+  allows.
 - `question`: only with `answer`, the id of an open question in `questions.json` at the top
   of the artifact folder, the draft that the run pushes before the verdict: the question
   that the point asks the member to answer.
-- `fix`: only with `run_again`, and only where this skill or the workflow you follow lists
-  one: the step for the member, by the rules of `text`, as one sentence that states the
+- `fix`: only with `run_again` or `go_back`, and only where this skill or the workflow you
+  follow lists one: the step for the member, by the rules of `text`, as one sentence that states the
   step.
 
-With more than 20 points, keep 19: the `answer` points first, each with its `question`,
-then the `run_again` points, each group in its order. Add as the last point a `run_again`
+With more than 20 points, keep 19: the `go_back` points first, since they are the reason of
+the verdict, or the `answer` points, each with its `question`, then the `run_again` points,
+each group in its order. Add as the last point a `run_again`
 point: "The run left out <m> more points, which its output on the Run page lists, and
 another round starts the workflow again to fix them." Then run
 `<skill folder>/checks.cjs check points <folder>/points.json`. With 1, copy the `Point:`
@@ -293,11 +305,29 @@ Before you end, write the text of each point left out in your output, one per li
 the member reads it on the Run page. A question whose point is left out is still pushed, and
 the member answers it with the other questions.
 
-When the run is alone, run `<qory> run verdict escalate --points <folder>/points.json`,
-also when its workflow records no other verdict, as "The end" lists, and end with the text
-of the first point, or with the line that "Findings" lists. Under a higher workflow, return
-that line and the path of `points.json` in the report, and that workflow records the
-verdict.
+When the run is alone, record one of these verdicts, also when its workflow records no
+other verdict, as "The end" lists:
+
+- `changes-requested` when every point is `run_again`, no finding left is marked `person`,
+  the skill of your workflow states that its run goes round, and the starts of an agent ran
+  out: a finding left after the last start of a reviewer that fails a push, as "Findings"
+  lists, a draft that still fails `check` when "Check before each push" allows its writer no
+  more starts, or an end that the skill of your workflow names as one. A line of the checks
+  script that starts with "Ask a member" is work for a member: an end with such a line is
+  none of these. Qory Apiary then runs the workflow again, as the next round of its loop,
+  and that round fixes the points first, as "Points to fix first" lists. At the loop's limit
+  of rounds, Qory Apiary escalates to a member, with the stage's open findings, or with the
+  run's points when it has none.
+- `changes-requested` also when the workflow you follow lists the end with a `go_back`
+  point: Qory Apiary then starts the stage again at its first workflow, in a new run, where
+  the process gives the workflow a `return`, and runs the next round where it gives none.
+- `escalate` in every other case, such as an `answer` point: a member decides.
+
+Run `<qory> run verdict <verdict> --points <folder>/points.json`, as one of these two
+commands: `<qory> run verdict changes-requested --points <folder>/points.json` or
+`<qory> run verdict escalate --points <folder>/points.json`. End with the text of the first
+point, or with the line that "Findings" lists. Under a higher workflow, return that line and
+the path of `points.json` in the report, and that workflow records the verdict.
 
 ## The versions script
 
@@ -330,9 +360,9 @@ that the copy failed.
 ## Points to fix first
 
 A round can follow a verdict `changes-requested` whose `run_again` points state what the
-check after the last round found, such as a draft that breaks its format rules. When the
+last round left, such as a draft that breaks its format rules or a review finding. When the
 run is alone and `<qory> work-item show` exited with 0, run
-`<skill folder>/checks.cjs fixes` before the first agent starts: once per run, and again
+`<skill folder>/checks.cjs fixes` before the first agent starts: once per session, and again
 only when you lost its output. It reads the work item's newest verdict, which can come from
 an earlier run. That verdict counts only when it is `changes-requested` and `index.json`
 lists its version with the id of the current stage, `stage.id`. Then the script prints one
@@ -340,7 +370,22 @@ line that starts with "Fix first:" for each `run_again` point, then one line on 
 checked, and exits with 0. Otherwise it prints no line that starts with "Fix first:" and
 exits with 0, 2 or 3.
 
-With no line that starts with "Fix first:", or when `fixes` cannot run or is refused, the
+After a run returned the work item to the start of its stage, an input `verdict` of
+`work-item show` whose `from` is `return` is the verdict of that run: the one whose version
+has the id of the current stage. `inputs` may list one such entry of each later stage beside
+it, which `fixes` leaves to your workflow. `fixes` reads the entry of the current stage, also
+when a later session of the stage recorded `passed`: when it is `changes-requested`, the
+script prints one line that starts with "Fix first:" for each of its `go_back` points, then
+for each of its `run_again` points, then the line "Went back: <path>" with the path of the
+file of that verdict, and after it the lines of the newest verdict. The lines above "Went
+back:" are for the workflow that plans the stage: your workflow lists what it does with that
+line, and a workflow that lists nothing passes no line above it to an agent. When `fixes` cannot
+read that verdict, it exits with 3 and prints "The verdict that returned the work item": run
+`<qory> artifact pull` and `fixes` once more, and when it prints that again, end as "Failures"
+lists for the checks script. No round goes on without the points of a return.
+
+With no line that starts with "Fix first:", or when `fixes` cannot run or is refused, except
+after the line "The verdict that returned the work item", as the paragraph above lists, the
 round goes on as your workflow's skill lists, with no point to fix first, and "Failures"
 ends no run for it: the check after the round finds the same problem again.
 
@@ -393,9 +438,16 @@ under its `.qory` folder.
 
 Before each start of a reviewer, run `check` on each draft file that the reviewer reviews,
 with the file's type: `questions` with `questions.json`, and each type and file that another
-skill of your workflow lists, each at the top of the artifact folder. Pass the reviewer
-every line that the script printed, under "Checks:". A draft of a type with no checks gets
-no `check`, and its reviewer gets no "Checks:".
+skill of your workflow lists, each at the top of the artifact folder. A draft of a type with
+no checks gets no `check`.
+
+A line that the script prints is an error for the agent that wrote the file, never a finding
+of a review. After a `check` that exits with 1, start that agent with each finding quoted,
+at most twice before this review. Tell the agent to change only the lines that the findings
+quote or name, and to add a section that a finding names as missing. Then run `check` again.
+When it exits with 0, start the reviewer, and pass it no line of the script. When it still
+exits with 1 after the agent's second start, start no reviewer, push nothing more, and end
+as "Check before each push" lists for that case.
 
 ## Check before each push
 
@@ -427,9 +479,11 @@ findings. When its last line ends with "then run report again.", write the repor
 agent returned to that file, whole and unchanged, and run `report` on it again.
 It checks the size, the last word, each list that the agent's "Expected output" requires,
 that a "Blocked:" line that starts with `needs` is one that "Failures" or another skill of
-your workflow lists, and each finding's `Point:` line of a reviewer. The size is at most
-about 2,000 tokens, counted as 8,000 bytes. Only the list "Files:" with one path per line,
-each item `- <path>`, is left out. A report above 256 KB gets only the finding on its size.
+your workflow lists, and each finding's `Point:` line of a reviewer. It joins a `Point:` line
+that wraps onto indented lines, with no blank line between them, into one line, and checks
+that line. The size is at most about 2,000 tokens, counted as 8,000 bytes. Only the list
+"Files:" with one path per line, each item `- <path>`, is left out. A report above 256 KB
+gets only the finding on its size.
 The last word is the last line that is only one of the agent's last words, with no indent,
 and with a blank line or the end of the report after it. A line in a code block is no last
 word. A file whose last word or count of findings differs from those of `--returned` fails
@@ -446,33 +500,43 @@ its fix part with "Start no fix", the start failed, as "Failures" lists.
 ## The end check
 
 When you end the session in a run, a hook of the runtime runs `checks.cjs end` on the
-artifact folder. It checks each draft at the top of the folder as `check` does, and that
-the newest report of each agent passed `report` as that agent. When it prints findings, the
+artifact folder. It checks each draft at the top of the folder as `check` does, and that the
+newest report of each agent passed `report` as that agent. When it prints findings, the
 session goes on: fix each one as this skill lists for `check` and `report`, push what
 changed as "Check before each push" lists, and end again. At its third failed check, the
 hook adds one `run_again` point for each kind of problem to `points.json`, runs
-`<qory> run verdict escalate --points` itself, and the session ends. With `fault.json` of
+`<qory> run verdict escalate --points` itself, and the session ends. When no finding has a
+point, since each is your work alone, the hook writes no `points.json` then and runs no
+verdict, and the session ends. It escalates then with one point, the line that the module of
+your workflow has for what the workflow could not finish, only when all of these hold: the
+session recorded no verdict, your workflow is one that records a verdict, and no round
+follows. No round follows the last round of a loop, a stage with no loop, and a loop that
+the platform leaves, as the module lists under `loop_ends_with`. For a workflow that its
+module lists under `ends_without_verdict`, when the session recorded no verdict and wrote no
+`points.json`, in a round of its loop before the last, the hook writes no `points.json` at
+that check and runs no verdict, so the loop runs the workflow again. With `fault.json` of
 "Failures" in the folder and an absolute path in `qory.outbox` of `inputs.json`, the hook
 checks only that file, writes it to the outbox folder, runs no verdict, and lets the session
 end. A `fault.json` that breaks its form is a finding: write it again, and end again. At the
-third failed check, the hook writes a fixed reason to the outbox folder, and the session ends
-with no verdict. When the hook cannot write the file to the outbox folder, such as a link, it
-writes the reason as the one `run_again` point of `points.json` and runs
+third failed check, the hook writes a fixed reason to the outbox folder, and the session
+ends with no verdict. When the hook cannot write the file to the outbox folder, such as a
+link, it writes the reason as the one `run_again` point of `points.json` and runs
 `<qory> run verdict escalate --points` itself.
 After an end through "Points", when no report or draft changed after `points.json`, the hook
-checks only `points.json` and runs `<qory> run verdict escalate --points` too, so the run gets the
-verdict even when the session recorded none. When that command fails, the session still
-ends. When the session recorded a verdict other than `passed` and the folder has
-`points.json`, the hook checks nothing and runs no verdict. Beside a verdict `passed` of the
-session, `points.json` is left from an earlier step: the hook checks the drafts and reports,
-and keeps none of its points. A verdict that an earlier session of the run recorded is no
-verdict of this session: in `.reports/end.json`, the hook records for each session, by the
-number in `QORY_SESSION`, the newest version of verdict that it found, and the bytes and time
-of a `points.json` beside a verdict `passed`, which a later session ignores while the file
-is unchanged. With `QORY_SESSION`, a lookup of the verdict that fails is a finding: end
-again. A runtime with no such hook ends the session with no check. A module of the stack
-can add one more check to the end check, such as a check that the session recorded each
-change; its findings and points count as the others do.
+checks only `points.json` and runs `<qory> run verdict escalate --points` too, so the run gets
+the verdict even when the session recorded none. It runs `escalate` also where "Points" lists
+`changes-requested`: it cannot tell that case apart, and a member decides. When that command
+fails, the session still ends. When the session recorded a verdict other than `passed` and the
+folder has `points.json`, the hook checks nothing and runs no verdict. Beside a verdict
+`passed` of the session, `points.json` is left from an earlier step: the hook checks the
+drafts and reports, and keeps none of its points. A verdict that an earlier session of the run
+recorded is no verdict of this session: in `.reports/end.json`, the hook records for each
+session, by the number in `QORY_SESSION`, the newest version of verdict that it found, and the
+bytes and time of a `points.json` beside a verdict `passed` or `changes-requested` of the
+session, which a later session ignores while the file is unchanged. With `QORY_SESSION`, a
+lookup of the verdict that fails is a finding: end again. A runtime with no such hook ends the
+session with no check. A module of the stack can add one more check to the end check, such as
+a check that the session recorded each change; its findings and points count as the others do.
 
 The end check also checks each output that the stage declares, for a type of any module.
 qory lists them in `outputs.json`, beside the `inputs.json` of the session: a list with one
@@ -549,7 +613,7 @@ When the run is alone and no case in this skill ended it, run `<qory> run verdic
 with questions open or not. When `qory.workflow.judges` of `inputs.json`, the inputs file
 whose path the prompt contains, is `false`, run no verdict command: the stack's entry of the
 workflow sets `judges: false`, and a later workflow of the stage judges the change. A case
-of "Points" still runs its `escalate` there. Then, in a
+of "Points" still records its verdict there. Then, in a
 run, end with one line that lists the newest version you pushed of each type, in the order
 of the pushes, in this form: "The run pushed version 3 of the proposal, version 2 of the
 questions, and version 4 of the replies to review comments."
@@ -561,12 +625,14 @@ pushed no new version." Outside a run, end with the line that the push of `<outp
 printed.
 
 In a run, the text you end the session with is the run's result on the Run page, whichever
-case of this skill ends the run. Write the lines that the case lists, as short as they can
-be. State only what the output of your commands and the agents' reports show: count no file
-and name no cause that they do not show. Write no word that the member cannot act on, such as
-the version of a verdict, or the name or state of a step as a record of the run lists it:
-name a step in plain words, as "Points" lists. Write no claim about what people or a later
-round will do.
+case of this skill ends the run. Write only the lines that the case lists, as short as they
+can be, and add no sentence of your own: no summary of the run and no list of findings.
+State only what the output of your commands and the agents' reports show: count no
+file and name no cause that they do not show. In a part that you write, write no word that
+the member cannot act on, such as "the writer", "the reviewer", "a start", "the lock",
+"escalate", the version of a verdict, or the name or state of a step as a record of the run
+lists it: name a step in plain words, as "Points" lists. A line that a skill lists keeps its
+words. Write no claim about what people, a later round or a change needs or will do.
 
 Under a higher workflow, record no verdict. Return to that workflow's skill a report of at
 most 150 words: what you pushed, what changed, and any line that ended the run. Report an
@@ -622,8 +688,8 @@ this form:
 
 ## Locked files
 
-A workflow can lock files, such as the checks by which a person's approved work is judged,
-so that they stay unchanged. Lock and verify them only at the steps that a skill of your
+A workflow can lock files, such as the checks that judge the work against what a member
+approved, so that they stay unchanged. Lock and verify them only at the steps that a skill of your
 workflow lists. On Claude Code, the allow rule matches these forms:
 
 ```
@@ -636,19 +702,24 @@ workflow lists. On Claude Code, the allow rule matches these forms:
   writes the SHA-256 of each listed file into the draft, checks it and pushes it. When it
   exits with 1, the lock is not stored. Give each line it printed, but a line that starts
   with "Ask a member", to the agent that wrote the files.
+- A run can lock again by itself, when the skill of your workflow lists it: the agent that
+  wrote the files changes them, and `lock` stores a new lock. The check of the lock refuses
+  each change that the run has no cause for.
 - When a line of `lock` starts with "Ask a member", only a member can open a new lock. Push
   nothing more, and end the run as "Points" lists, with one `run_again` point. Write its
   text for the member from that line and the indented lines after it, in plain words:
   first the action, addressed to the member, then the reason, after a colon or on a later
-  line. Leave out the step after "then" or "Then": the run takes it. Call a version of the
-  lock "the lock", and keep each other version number. "Ask a member to write the change in a
-  request for changes." with the line "Then lock that version: <type> version 1 already
-  locks X version 1." becomes "Write the change in a request for changes: the lock already
-  locks X version 1."
-- Run `lock --verify` from the working folder. It exits with 0 when every locked
-  file has its locked bytes, or when no lock counts. It exits with 1 when a locked file
-  changed, with one line per file. Then follow the skill of your workflow for that case,
-  and start no agent to edit a locked file.
+  line. Leave out the step after "then": the run takes it. Name a version of the
+  lock in the words of its type, as "Points" lists for `<type>`, with no version number and
+  no words such as "the lock that counts". Keep each other version number. "Ask a member to
+  approve X, then lock the checks: no version is approved." becomes "Approve X: no version
+  is approved."
+- Run `lock --verify` from the working folder. It exits with 0 when every locked file has
+  its locked bytes, or when index.json lists no lock. It exits with 1 when a locked file
+  changed, with one line per file. Then follow the skill of your workflow for that case, and
+  start no agent to edit a locked file. It also exits with 1, with the first line "Write the
+  <type> again: the stored <type> version <N> counts as no lock.", when the schema of the
+  type refuses the stored lock: the next lock is a first lock.
 
 In the run whose work the lock binds, `lock` and `lock --verify` warn early and prove
 nothing: an agent of the run can change the folders that they read. The verify that binds

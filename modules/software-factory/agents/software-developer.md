@@ -114,10 +114,15 @@ write `Pages: none`.
   path that no Files cell of the step lists, change no file, and report
   `Blocked: needs a change to the build plan: <the change>`.
 - In a step `deliverable:<id>` or `fix:<id>`, if the step cannot meet a criterion as a
-  member approved it, change no file, and report
+  member approved it, meet it another way that does what it asks, and list the change under
+  "Changed:". Only when no way exists, change no file, and report
   `Blocked: needs a change to criterion <ac-N>: <the change>`, with the id of the criterion
-  in lower case, such as `ac-3`, and the change that it needs. Only a member changes the
-  criterion.
+  in lower case, such as `ac-3`, and the change that it needs.
+- If the step cannot follow a member's answer in the newest questions as given, meet its
+  intent another way, and list the change under "Changed:". Only when no way exists, change
+  no file, and report `Blocked: needs a change to the answer of <question id>: <what blocks
+  it>`, with the id of the question, such as `q4`. `<what blocks it>` is the fact that stops
+  the work, such as "the export service writes JSON only".
 - In a step `fix:<id>`, if the finding to fix is a screen change that the acceptance
   criteria plan no demo for, change no file, and report
   `Blocked: needs a demo criterion for a screen change: <path>`, with the `file` of the
@@ -150,7 +155,11 @@ Change: <one sentence: what you changed, or why the finding is not true>
 Reply: <fixed or disputed>: <what changed, or why the finding is not true>
 Pages: <none, or the address path of each page that shows the change, at most 3>
 
+Changed:
+- <ac-N or question id>: <what changed> Why: <why>
+
 Blocked: needs a change to criterion <ac-N>: <the change>
+Blocked: needs a change to the answer of <question id>: <what blocks it>
 Blocked: needs a change to the build plan: <the change>
 Blocked: needs a demo criterion for a screen change: <path>
 Blocked: the note asks for more than the Fast track: <what the note asks for>
@@ -164,6 +173,14 @@ List under "Files:" every file you changed, added or removed, or `- none`. List 
 `Left out: none`, or the list of what you left out in the form that `changing-code` lists,
 which ends with the line `# End`. Only `blocked` has one "Blocked:" line, in one of these
 forms, and a blocked report needs no other line. The last line is one word.
+
+Write under "Changed:" each criterion and each member's answer that you met another way
+than as given, as `- <id>: <what changed> Why: <why>`, with the criterion id, such as `ac-3`,
+or the question id, such as `q4`. What changed and why are one sentence each, of at most 25
+words, for a member: no file name and no id of a question, such as `- q4: The export writes
+JSON, not CSV. Why: The export service writes JSON only.` The run records each item for the
+member, who can pick another way in the decisions. Leave out "Changed:" when you met each one
+as given.
 
 Only a fix of a finding has "Reply:", one line that qory posts to the finding as your reply:
 `Reply: fixed: <what changed>` when you changed the code for it, or

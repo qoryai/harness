@@ -11,8 +11,10 @@ ${qory:skills/writing-walkthroughs}.
 
 ## What the script enforces
 
-The script `checks.cjs check walkthrough` and the push check run the same code
-(`types/walkthrough.cjs`). They enforce these rules, with these limits:
+The run gives the writer each line of its checks script, so a break of a rule that the
+script checks is no finding of a review, as `reviewing-drafts` lists. The script
+`checks.cjs check walkthrough` and the push check run the same code (`types/walkthrough.cjs`).
+They enforce these rules, with these limits:
 
 - The first line is `# Walkthrough: <title>`, and the next line starts with `Commit ` and 7
   or more hexadecimal digits, which are the start of the verified commit. The counts after it
@@ -24,16 +26,19 @@ The script `checks.cjs check walkthrough` and the push check run the same code
   and `Shortcoming` bullets end with a `path:line` or `matrix row AC-N`.
 - `## Changes` has at most 7 numbered groups, in order, then `### Other changes` last. A
   purpose has at most 2 sentences, a file has one line that starts with its path in
-  backticks, and a Mermaid diagram is one that Qory Apiary draws. The walkthrough has at
-  most 2 diagrams, each in a numbered group, and no other code block.
+  backticks, then new, changed, deleted or moved in parentheses, and a Mermaid diagram is one
+  that Qory Apiary draws. A file line that ends with a code span of a path and a colon, or
+  with `matrix row` and an id or a number, ends with a `path:line` or `matrix row AC-N`. The
+  walkthrough has at most 2 diagrams, each in a numbered group, and no other code block.
 - `## Criteria` has one table with the columns `Criterion`, `Changes` and `Evidence`, one row
   for each live criterion, each quoted as the criteria quote it, `Changes` with the numbers
   of existing groups, and `Evidence` as `matrix row AC-N`. It has no other text.
 - `## Risk on merge` has the two bullets `- Undo:` and `- Affects:`.
 - `## Not checked` reads `Nothing.`, or is bullets.
 - Each changed file of `.reports/changed-files.json` is in exactly one group, no listed file
-  is outside it, each moved (`R100`) or generated file is under `### Other changes`, and a
-  change under 30 changed lines has exactly one group besides `### Other changes`.
+  is outside it, each moved (`R100`) or generated file is under `### Other changes`, the word
+  in parentheses fits the file's status (a moved file with a change may be moved or changed),
+  and a change under 30 changed lines has exactly one group besides `### Other changes`.
 - The list is of the verified commit: its `head` is the verified commit.
 
 In a push, the check reads `.reports/changed-files.json` only when the store has it, and
@@ -43,9 +48,8 @@ skips the rules of the file list otherwise.
 
 The script checks the layout, not the facts. You check:
 
-1. Each file line against the diff: the path is a file of the change, the word in
-   parentheses is true (new, changed, deleted or moved), what the line says changed is in the
-   diff, and its `path:line` shows it at the verified commit.
+1. Each file line against the diff: what the line says changed is in the diff, and its
+   `path:line` shows it at the verified commit.
 2. Each claim of `## What and why` against the diff and the files: the problem, the
    approach, the way that was not chosen and the shortcoming are true, and none is a claim
    about a change that the diff does not make. Check that no significant change of the diff
@@ -80,11 +84,9 @@ open, the removal is the last write:
 
 ## Check list
 
-- The header's commit starts the verified commit.
-- Each changed file is in one group, and each file line is true.
-- Each source is a `path:line` that shows the claim at the verified commit, or a matrix row.
-- The order rule is stated, and the groups follow it.
-- The reason for the change comes first, in at most 120 words.
+- What each file line says changed is in the diff.
+- Each source shows its claim: a `path:line` at the verified commit, or a matrix row.
+- The groups follow the order rule.
 - A diagram stands only in a group whose call flow or state changes, shows that change and
   nothing else, and follows ${qory:skills/visuals}.
 - No criterion state is written, no text claims a result that no record shows, and no secret

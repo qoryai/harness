@@ -1,6 +1,6 @@
 ---
 name: writing-acceptance-checks
-description: Load before you write the acceptance checks of a build. Contains where each check goes, what a check tests, its command, its time, the run on the start commit and what counts as failing there, the checks that do not run when the checkout can have Build's commits, the support files, the marks that no check has, and the draft of the acceptance lock.
+description: Load before you write the acceptance checks of a build. Contains where each check goes, what a check tests, its command, its time, the run on the start commit and what counts as failing there, the checks that do not run when the checkout can have Build's commits, the helpers, the marks that no check has, and the draft of the acceptance lock.
 ---
 
 # Writing acceptance checks
@@ -59,6 +59,10 @@ every row.
 - A check has no skip, xfail or only mark, nor the runtime's equivalent, such as
   `test.skip`, `it.only`, `xit`, `@pytest.mark.skip`, `@pytest.mark.xfail`, `t.Skip()` or
   `@Disabled`. A skipped test is red in every run of a locked check.
+- Stub each service on an outside host that the code under test calls, such as error
+  reporting, a shop or a captcha, in the files of the check, such as with a mock or a route
+  of the browser. A check reaches no outside host that its files can stub: its result would
+  depend on that host, and the policy of the run can block it.
 
 ## The command
 
@@ -105,17 +109,30 @@ the last name of the folder that your runtime states for this skill.
 `<path>` is the Check path, and `<input file>` is the path of the input file that you got.
 Give each such Bash call the timeout 3600000 ms, and run no other command in the same call.
 
-- A check fails right when the run prints the line "Fix the code or the test of each failed
-  test, then run targeted again." with a count of failed tests after it, and the output in
-  the log shows that an assertion of the check failed because the outcome of the criterion
-  is missing. The last line of the run has the id of the record, "The output and the record
-  are in .reports/runs/, as <id>.": read `.reports/runs/<id>.json` of the artifact folder,
-  and its `exit` is the value of `failed_with`.
-- Every other result is wrong: a green run, a missing tool, zero tests, a skipped test, no
-  result file, a time-out, or a failure that an error of the check causes, such as a syntax
-  error or a wrong import of a helper. Fix the check, and run it again.
+- A check fails right when the run prints the line "Fix the code or the test of each failed test,
+  then run targeted again." with a count of failed tests after it, or "Fix the failed tests of one
+  file, then run targeted again.", and the output in the log shows that an assertion of the check
+  failed because the outcome of the criterion is missing. The last line of the run has the id of the
+  record, "The output and the record are in .reports/runs/, as <id>.": read
+  `.reports/runs/<id>.json` of the artifact folder, and its `exit` is the value of `failed_with`.
+- Every other result is wrong, but for the green run of the next item: a green run, a
+  missing tool, zero tests, a skipped test, no result file, a time-out, or a failure that
+  an error of the check causes, such as a syntax error or a wrong import of a helper. Fix the check, and run it again.
+- One green run is right: the check tests what its criterion asks, and the code of the start
+  commit already does it. Read that code first. A check that would pass whatever the code
+  does is wrong. Keep such a check with `"already_met": true` in its entry, in place of
+  `failed_with`, and list the claim in your report, as "The draft in change mode" lists
+  its form. The entry of a locked check that you keep stays as it is, unless your input
+  has the line "Write the check of <ac-N> again: its locked check passed with the build
+  plan's new command.": then it takes `"already_met": true` too.
 - A failed test that passes when it runs alone makes the run green: make the check fail
   alone too.
+- A run whose check failed a test, with no skipped test, time-out or other fault, and no
+  failed test in another file that the result file names, exits with 0, and its last line
+  ends with "The check failed a test, as a new check must before the build." A failed test
+  whose file the result file does not name counts only when a word of the command is the path
+  of the check. Any other run exits with 1, a green one too. Read the log of each run as the
+  first item lists: the exit does not show why a test failed.
 
 `.reports/runs/` has only the records of the runs in this session. A run of an earlier
 session has no record there, and its report, such as one in the build ledger, is no evidence
@@ -131,33 +148,20 @@ none. Write each check as the sections above list it, and draft its entry with
 Build, the checkout can have Build's commits, so a run there would run code of the change
 before the lock exists; Verify runs the check first.
 
-## The support files
+## The helpers
 
-A support file is a file of the repository, other than a check, that the command runs or a
-check imports and whose only use is the tests: a helper, a fixture, a setup file, or a
-script that the command starts. List under `support` each one that you add, also in a
-folder cell, and each one of the start commit that no Files cell of the build plan names or
-holds: a folder cell covers every file in it. The lock keeps its SHA-256, so no later step
-can change it. Code under test is no support file: the build changes it.
+A helper is a file of the repository, other than a check, that the command runs or a check
+imports and whose only use is the tests: shared test code, a fixture, a setup file, or a
+script that the command starts. The lock holds only the files of the checks, so list no
+helper in the draft. Build's test review reads each later change to a helper against the
+locked checks, and the tamper review of Verify reads it too.
 
-Leave two kinds of file of the start commit out of `support`, because the build may change
-them, and the tamper review of Verify reads their change:
-
-- A file of a test tool: a config of the test runner, a dependency list such as
-  `package.json`, or a lockfile such as `pnpm-lock.yaml`, whether or not a Files cell names
-  it. `test-tool-files.json` of `running-a-software-workflow` lists their names. A file of
-  the same kind for another tool is one too. A fixture that you add with such a name, such
-  as `tests/fixtures/app/package.json`, is a support file.
-- A file that a Files cell names or holds, such as `tests/mocks/orders.ts` when a Files cell
-  is `tests/mocks/orders.ts` or `tests/mocks/`.
-
-`lock` refuses a support file of either kind, unless the newest lock holds it. When lock
-names a file to add to support, add it. Verify runs each check a second time with each other
-file in the folder of a check or a support file put back as on its base commit: the lock's
-commit in the run's repository, and the start commit of a further repository. A file that
-the build adds or changes there, and that no Files cell names or holds as a folder, is a
-finding when it changes the result. The Files cells are those of the build-plan version that
-the lock records, so a file that a later plan names is put back too.
+Verify runs each check a second time with each other file in the folder of a check put back
+as on its base commit: the lock's commit in the run's repository, and the start commit of a
+further repository. A file that the build adds or changes there, and that no Files cell
+names or holds as a folder, is a finding when it changes the result. The Files cells are
+those of the build-plan version that the lock records, so a file that a later plan names is
+put back too.
 
 ## The draft of the lock
 
@@ -175,8 +179,7 @@ Write `acceptance-lock.json` at the top of the artifact folder, as JSON in this 
       "command": "npm test -- tests/corrected-reply.test.ts",
       "failed_with": 1
     }
-  ],
-  "support": [{"path": "tests/helpers/orders.ts"}]
+  ]
 }
 ```
 
@@ -187,10 +190,14 @@ Write `acceptance-lock.json` at the top of the artifact folder, as JSON in this 
   locks them.
 - `checks`: one entry for each check of each criterion planned as `Tests`, in the order of
   the criteria.
-  `failed_with` is the exit of the last run of that check. A check that did not run, as
-  "When the checkout can have Build's commits" lists, has `"not_run": "branch-commits"` and no
-  `failed_with`.
-- `support`: each support file. Leave `support` out when there is none.
+  `failed_with` is the `exit` of the record of the last run of that check. A check that did
+  not run, as "When the checkout can have Build's commits" lists, has `"not_run":
+  "branch-commits"` and no `failed_with`. A new check that passes because the start commit
+  already meets its criterion has `"already_met": true` and no `failed_with`: `lock` takes
+  it only after the check reviewer's clean review of the draft, and the reviewer judges it
+  from your claim in the report. `run locked` must then pass the check on the start commit,
+  and the run records the criterion for the member as already met. Where a check has `not_run`, no
+  check ran, so no check gets `already_met`.
 - Write no `sha256`, no `criterion_sha256`, no `/criteria/sha256` and no `repository`: the
   lock fills each `sha256`, each `criterion_sha256` and `/criteria/sha256`.
 - Write no `build_plan` and no `step_manifest`: `lock` sets `build_plan` to `{"version":
@@ -201,29 +208,55 @@ Write `acceptance-lock.json` at the top of the artifact folder, as JSON in this 
 
 ## The draft in change mode
 
-When you get the lines "Changed:", "Added:", "Removed:" or "Checks to drop:", a member changed
-those criteria since the newest acceptance lock, and you write checks for the criteria of
-"Checks to write:" only. Start the draft from the newest lock in
-`<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`:
+When you get the lines "Changed:", "Added:", "Removed:", "Causes of the run:" or "Checks to
+drop:", a member changed those criteria since the newest acceptance lock, or a finding or a
+point names them, and you write checks for the criteria of "Checks to write:" only. Start
+the draft from the newest lock in `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`:
 
 - Set `criteria.version`, `start_commit` and `commit` as the draft above lists them.
 - Copy the `checks` entry of each other criterion, with its `criterion`, `path`, `command`,
-  and `failed_with` or `not_run`, as it is. Run none of these checks again: `lock` runs
-  each one whose command changed. Copy each
-  `support` entry that one of these checks still needs, with its `path`.
+  and `failed_with`, `not_run` or `already_met`, as it is. Run none of these checks again:
+  `lock` runs each one whose command changed.
 - Leave out the `checks` entry of each criterion on "Checks to drop:".
-- For each criterion of "Checks to write:", write the check as the sections above list it,
-  and add its entry. You may rewrite a file that the newest lock lists as the check of
-  these criteria alone, at its path. A helper that another check imports keeps its path and
-  its content: for a helper that must change, add a new file at a new path.
+- For each criterion of "Checks to write:" whose check you do not keep, as the items after
+  this one list, write the check as the sections above list it, and add its entry. You may
+  rewrite a file that the newest lock lists as the check of these criteria alone, at its
+  path. A helper that another check imports keeps its path and its content: for a helper
+  that must change, add a new file at a new path.
+- A criterion of "Changed:" whose check in the newest lock still tests its new words, as
+  they stand, keeps that check: copy its entry as for another criterion, and change no file
+  of it. The check reviewer judges it against the new words.
+- A line "Write the check of <ac-N> again: <cause>" can name the check of a criterion that
+  did not change. Write that check again, at its path or at a new one, so that it fails on
+  the start commit, and give its entry the new values. When the line says that the check
+  did not fail on the start commit, and the code of the start commit already does what the
+  criterion asks, keep the check and list the claim.
+- A "Fix first:" line under "Causes of the run:" names the check of a criterion that did not
+  change, through a finding or a point. That check may need to change, or the code may: a
+  finding such as "AC-4 is not met" is often about the code. When the check still tests
+  what its criterion asks, keep it: copy its entry, change no file of it, and list it as
+  kept for a cause, with why it is right. Otherwise write it again, as for the line above.
+  Either way the finding or the point stays open: Build's developer fixes the code for it,
+  and a kept check closes none.
+- Change no other check: the tool guard lifts only the files of the criteria that such a
+  line names, and `lock` refuses any other change of a locked check.
 
-Your report lists under "Checks:" the entries that you wrote.
+Your report lists under "Checks:" the entries that you wrote, and each check that you kept,
+in one of these forms:
+
+- for a changed criterion: `- <id>: <path>; kept from acceptance-lock version <N>`;
+- for a cause of the run: `- <id>: kept: <why the check is right>`;
+- for a check that did not fail on the start commit, a locked one or a new one with
+  `"already_met": true`: `- <id>: kept: the start commit already meets <id>: <what you
+  checked in its code>`.
+
+The check reviewer judges each kept check and its why.
 
 When you get a line of `scope` or `lock`, change only the file or the field that the line is
 about. A line that sets `/criteria/version` contains the version to write.
 
 ## Notes and review comments
 
-Apply each note and each line that starts with "Fix first:" that concerns the checks, except
-a request to list under `support` a file that "The support files" leaves out: `lock` refuses
-it. A note that concerns only another output is no word on the checks.
+Apply each note and each line that starts with "Fix first:" that concerns the checks. A
+"Fix first:" line of a cause whose check you keep needs no change of it, as "The draft in
+change mode" lists. A note that concerns only another output is no word on the checks.

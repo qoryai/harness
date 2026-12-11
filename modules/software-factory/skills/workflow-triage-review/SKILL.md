@@ -39,11 +39,16 @@ checkout is the target also of a run whose input file has no `target`.
 
 ## The order of the run
 
-1. Pull, then run `<qory> work-item show`.
+1. Pull, then run `<qory> work-item show`. Also take its `stage.round` and `stage.rounds`,
+   for "Feedback that cannot be sorted".
 2. Run `<skill folder>/checks.cjs feedback open`. It prints one JSON line per source that no
    run sorted, with one line "Words of <id>: <words>" after each. After the words of an
    answer, a line "Question of <id>: <question>" is the question that the answer is to, and a
-   line "Note of <id>: <note>" is a note that the member wrote beside the option. A
+   line "Note of <id>: <note>" is a note that the member wrote beside the option. A line
+   "Restore of <id>: <criterion>" is the criterion whose approved words the answer puts
+   back: the member undid a change that a run made to its words. The line also names a
+   criterion that a run added or removed for a person's comment, when the member undid
+   that: the run removes the added criterion, or brings the removed one back. A
    line "Not asked: <point>, <question>" is a question that an earlier run did not push. A
    line "Waiting for an answer: <point>, <question>" is a question with no answer. Its last
    line starts with "Open feedback:", and it exits with 0 also when it prints a line.
@@ -57,7 +62,11 @@ checkout is the target also of a run whose input file has no `target`.
      step 9.
    - With none of those three lines, in any other case, nothing is open. Start no agent,
      push nothing, run `<qory> run verdict passed`, and end with "The run found no new
-     feedback, so it changed nothing."
+     feedback, so it changed nothing." This is also the end after a go-back with no new
+     feedback, as "Back to the plan" of `running-a-software-workflow` lists: the points of
+     the verdict that sent Build back are no feedback, so this run sorts none of them and
+     writes none again. They stay in the `inputs` of the work item, where `plan-the-build`
+     of this run reads them with `fixes`.
    - With 2 or 3, end as "Failures" of `running-a-workflow` lists for the checks script.
 3. Start ${qory:agents/feedback-triager} with the input file's path, the artifact folder,
    the line "Working folder: read", the run's number, each line that step 2 printed,
@@ -74,18 +83,17 @@ checkout is the target also of a run whose input file has no `target`.
    ${qory:agents/questions-writer} with the input file's path, the artifact folder, the line
    "Working folder: read", the run's number and the triager's two lists. Then run
    `<skill folder>/checks.cjs check questions <folder>/questions.json`, and fix its findings
-   as "Check before each push" of `running-a-workflow` lists.
+   as "Check before each push" of `running-a-workflow` lists. When `check` still exits with 1
+   after the writer's second start, push nothing and do "Feedback that cannot be sorted".
 6. With sources, start ${qory:agents/reply-writer} with the input file's path, the artifact
    folder, the line "Working folder: read", the run's number, the path
    `<folder>/feedback.json`, the ids of its new points, and the ids of the questions. For
    each new point with the sort `outside`, also give it the line "<id>: the Fast track does
-   not build this request. Switch to Standard, on the point that ends this run, builds it on
-   the Standard track." It adds the `reply` of each new point. Then run the check of step 4
-   again. A finding on a
-   `reply` goes to the reply writer, and a finding on a question, such as "Give q5 2 to 4
-   options.", to the questions writer, as "Check before each push" lists. Any other finding
-   goes to the triager, as step 4 lists; when the triager adds points then, start the reply
-   writer again with their ids.
+   not build this request." It adds the `reply` of each new point. Then run the check of
+   step 4 again. A finding on a `reply` goes to the reply writer, and a finding on a
+   question, such as "Give q5 2 to 4 options.", to the questions writer, as "Check before
+   each push" lists. Any other finding goes to the triager, as step 4 lists; when the
+   triager adds points then, start the reply writer again with their ids.
 7. With sources, push the feedback:
    `<qory> artifact push feedback <folder>/feedback.json`. Then take the time, as "The time
    of a version" of `run-artifacts` lists. With no source, the time is the largest `at` in
@@ -98,7 +106,11 @@ checkout is the target also of a run whose input file has no `target`.
    one line "Fix first: <id>: <change>" per fix that Build has not built, each followed by
    the line "Words of <id>: <words>" with the person's words, and one JSON line
    per group of criterion changes that no version has. Keep `<k>`, the number of lines that
-   start with "Fix first:". With 2 or 3, end as "Failures" lists for the checks script.
+   start with "Fix first:". A fix of a comment or a reply that changes the words of a
+   criterion, adds a criterion or removes one is one of them: `plan-the-build` of this run
+   changes the criteria and records the change, so this run writes no version and asks no
+   member for it. With 2 or 3, end as
+   "Failures" lists for the checks script.
    With a JSON line, do "Criterion changes" before step 10.
 10. Run `<skill folder>/checks.cjs feedback open` again. With a line "Not asked:", end as
     "Failures" of `running-a-workflow` lists for a step after the push. With a line "Waiting
@@ -130,7 +142,13 @@ that output makes. A group has these members:
   the member picked the option to change the criterion of the question: the wording of that
   criterion that the member approved, the member's edit or else the option's `proposal`;
   for an option that adds a criterion, the part of the `proposal` before its first blank
-  line;
+  line. A group whose source is an answer that undoes a run's change of the words of a
+  criterion has it too: the words of that criterion in the version before the change, and
+  `feedback amended` takes the criterion only as that version has it. So does the group of
+  an answer that undoes the removal of a criterion: the writer takes `removed` out of that
+  criterion and changes nothing else. The group of an answer that undoes the addition of a
+  criterion has no `wording`: the writer adds only `removed` to that criterion, with the
+  reason "A member undid the change that added it.";
 - `adds`: only for a group whose answer adds a criterion with an option titled
   "Add AC-5: ...": the id of the new criterion, such as `ac-5`, which `feedback amended`
   checks;
@@ -170,14 +188,14 @@ ${qory:agents/scenario-reviewer} for `demo-scenarios`. `<file>` is
    writer again with each finding quoted, then run `feedback amended` again. Start the
    writer at most twice for these findings. When it still exits with 1, do "A change that
    the run could not write". With 2 or 3, end as "Failures" lists for the checks script.
-5. Run `check <output>` as "Check before each review" lists, and count the start of
+5. Run `check <output>` as "Check before each review" lists. After each start of the writer
+   for a line of `check`, do step 4 again, then run `check` again. Count the start of
    `<reviewer>` as "Count the starts" lists, with `triage-review-<n>-<reviewer>-<decision>`
-   as `<name>`. Start `<reviewer>` with the input file's path, the artifact folder, the run's
-   number, the line "A change from a person's feedback:" and the group's JSON line after
-   it, the writer's list "Already so:" and the lines of the check. With a finding, start the
-   writer with each finding quoted, then do step 4 and this step again. When `starts`
-   exits with 1, or a finding stays after the third start, do "A change that the run could
-   not write".
+   as `<name>`. Start `<reviewer>` with the input file's path, the artifact folder, the
+   run's number, the line "A change from a person's feedback:" and the group's JSON line
+   after it, and the writer's list "Already so:". With a finding, start the writer with each
+   finding quoted, then do step 4 and this step again. When `starts` exits with 1, or a
+   finding stays after the third start, do "A change that the run could not write".
 6. Push once with the link: `<qory> artifact push <output> <folder>/<file> --decision
    <decision>`, also when the file has the same bytes as the newest version. "Push only
    what changed" does not apply to this push, because the link ends the points. Then take
@@ -209,8 +227,7 @@ write the change to AC-2, "<first sentence>", that you asked for.", with the id 
 sentence of the `item` of the group's first point that has one, as "Stops on the spec" of
 `running-a-software-workflow` reads them. With no such point, or for the demo scenarios, its
 text is "The run could not write the change to the <words> that you asked for.", with
-"acceptance criteria" or "demo scenarios" as `<words>`. Its `fix` is "Run Build again.":
-another start of the writer and the reviewer can write the change.
+"acceptance criteria" or "demo scenarios" as `<words>`. The point has no `fix`.
 
 ## Questions with no answer
 
@@ -243,9 +260,23 @@ the words that follow in the context:
 
 ## Feedback that cannot be sorted
 
-End as "Points" of `running-a-workflow` lists with one `run_again` point: "The run could not
-sort the feedback "<words>"." `<words>` is the text after "Words of <id>: " of the first
-source.
+Push nothing more. `<words>` is the text after "Words of <id>: " of the first source.
+
+In the last round of the loop, when `stage.round` of step 1 is `stage.rounds` or more, and
+also when either is null or step 1 got no work item, end as "Points" of `running-a-workflow`
+lists, with one `run_again` point. From step 4, its text is "The feedback could not be
+sorted." From step 5, its text is "The feedback could not be sorted: <why>." `<why>` is what
+in the feedback is unclear, in one clause, with the words of the feedback, such as "it does
+not say which of the two lists "<words>" means". Name no file, check, agent or run. Its
+verdict is `escalate`, so the member sees what still blocks.
+
+In an earlier round, write no `points.json`, run no `<qory> run verdict` command, and end
+with "The run could not sort the feedback "<words>"." A verdict `changes-requested` would
+handle the feedback, so Qory Apiary would pass the loop over with the feedback unsorted.
+With no verdict, the loop runs this workflow again, as its next round. When the end check
+finds a draft that still fails its check, end again with no fix: at its third failed check,
+it ends the run with no verdict, as "The end check" of `running-a-workflow` lists for this
+workflow.
 
 ## A point outside the fast track
 
@@ -256,8 +287,7 @@ The triager drafted `feedback.json` with each source and a point for each fix an
 and a point with the sort `outside` for the change outside the fast track. No step builds an
 `outside` point: the build report of the fast track lists it as not built. Then run no step 9
 or 10, and end as "Points" of `running-a-workflow` lists with one `run_again` point. Its text
-is "The feedback "<words>" is not <kind>: <reason>." Its `fix` is "Pick Switch to Standard to
-build this change on the Standard track, because the Fast track is only for <kind>."
+is "The feedback "<words>" is not <kind>: <reason>."
 
 ## Failures
 

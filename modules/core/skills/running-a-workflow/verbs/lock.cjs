@@ -22,6 +22,8 @@
 // source(io, verb), which a type may leave out, returns null, or { version, sha256 }: the
 // version of the type that qory ran before the session, and the SHA-256 of its main file,
 // which a read with pinned set reads in its place (readPinned).
+// counts(data), which a type may leave out, reports whether data, a stored version, counts:
+// a version that the schema of its type refuses does not, and is read as no lock (unfit).
 //
 // lock <file> fills entry.sha256 of each listed file from the working folder, calls fill of the
 // type with the parsed draft, the artifact folder and io, whose inputs is the path of
@@ -362,6 +364,8 @@ function lockFile(io, def, draft) {
     return 1;
   }
   if (typeof def.lock.record === 'function') def.lock.record(data, root, io);
+  // The filled draft stays in <file> by design, also when a later check refuses it: the check
+  // below reads it from disk, and the end check reads the draft that lock filled and pushed.
   writeJson(draft, data);
   const checked = checkFiles('check', root, def, [draft], io.home, io.plugin, root, null,
     { phraseFiles: io.registry().phraseFiles, workingFolder: path.resolve(io.cwd),
@@ -397,12 +401,13 @@ function lockFile(io, def, draft) {
 // Qory Apiary, "GET artifacts") sets `cancelled` to true on each version that a cancelled run
 // wrote. A number that index.json does not list, that a cancelled run wrote, or that is older
 // than the newest version that counts exits 3: an older lock is a lock that a newer one
-// replaced, so a member approves the newer one first. readLock refuses, with approvedOnly, a
-// number that is not the version that approved_version of the lock is set to. A withdrawn
-// lock exits 3 with the line for a member, with or without number: a lock protects checks that
-// a person approved, so a withdrawal never reads as no lock, and an agent that withdraws it
-// verifies nothing.
-function counted(context, def, number) {
+// replaced, so the newer one is approved first, unless the newest version replaces it with
+// no approval of its own (replaces): then counted returns the newest version. readLock
+// refuses, with approvedOnly, a number that is not the version that approved_version of the
+// lock is set to, or replaced by it. A withdrawn lock exits 3 with the line for a member,
+// with or without number: a lock protects approved checks, so a withdrawal never reads as no
+// lock, and an agent that withdraws it verifies nothing. io reads what replaces needs.
+function counted(context, def, number, io = null) {
   notWithdrawn(context, def);
   const artifact = context.index.artifacts.find((one) => one.type === def.type &&
     (one.name || 'main') === 'main');
@@ -411,9 +416,9 @@ function counted(context, def, number) {
   const newest = live.length ? live.reduce((a, b) => (b.number > a.number ? b : a)) : null;
   if (number === null) return newest;
   const chosen = versions.find((one) => one.number === number);
-  // --version is the version that a member approved; the line never sends the verify to a
-  // version that no member approved.
-  const instead = `Pass --version the ${def.type} version that a member approved.`;
+  // --version is the approved version; the line never sends the verify to a version that is
+  // not approved.
+  const instead = `Pass --version the approved ${def.type} version.`;
   if (!chosen) {
     throw new Missing(instead, [`index.json lists no version ${number}.`]);
   }
@@ -422,8 +427,9 @@ function counted(context, def, number) {
       'nothing.']);
   }
   if (chosen.number < newest.number) {
-    throw new Missing(`Ask a member to approve ${def.type} version ${newest.number}.\nVersion ` +
-      `${number} is older.`);
+    if (replaces(io, context, def, chosen, newest)) return newest;
+    throw new Missing(`Pass --version ${newest.number} once ${def.type} version ` +
+      `${newest.number} is approved.\nVersion ${number} is older.`);
   }
   return chosen;
 }
@@ -437,18 +443,30 @@ function notWithdrawn(context, def) {
   }
 }
 
+// replaces reports whether newer, an entry of index.json of def in context, replaces older, an
+// earlier entry, with no approval of its own, as lock.relocks of the type reports it with io,
+// such as a lock that a run made again of the same version of what it locks. A type with no
+// lock.relocks, or a call with no io, replaces nothing.
+function replaces(io, context, def, older, newer) {
+  return Boolean(io) && typeof def.lock.relocks === 'function' &&
+    def.lock.relocks(io, context, older, newer) === true;
+}
+
 // approvedOnly throws Missing, as counted does, when number is not the version that
-// approved_version of the main artifact of def.type is set to, or when that is none.
-function approvedOnly(context, def, number) {
+// approved_version of the main artifact of def.type is set to, or one that replaces it
+// (replaces), or when that is none.
+function approvedOnly(context, def, number, io = null) {
   const artifact = context.index.artifacts.find((one) => one.type === def.type &&
     (one.name || 'main') === 'main');
   const approved = artifact && artifact.approved_version !== null
     ? artifact.versions.find((one) => one.id === artifact.approved_version) : null;
-  const instead = `Pass --version the ${def.type} version that a member approved.`;
+  const instead = `Pass --version the approved ${def.type} version.`;
   if (!approved || approved.cancelled === true || approved.withdrawn === true) {
     throw new Missing(instead, [`${def.type} has no approved version.`]);
   }
-  if (approved.number !== number) {
+  const version = artifact.versions.find((one) => one.number === number);
+  if (approved.number !== number && !(version && version.cancelled !== true &&
+    replaces(io, context, def, approved, version))) {
     throw new Missing(instead, [`Version ${approved.number} is the approved one, not ${number}.`]);
   }
 }
@@ -463,13 +481,13 @@ function indexed(version, file) {
 // repulled returns the entry of version chosen, of id, in the index.json of the second pull
 // of verifyLock: the same version, which no cancelled run wrote, and no newer version that
 // counts. Any other index exits 3, because the version changed between the two pulls.
-function repulled(context, def, chosen, id) {
+function repulled(context, def, chosen, id, io = null) {
   const changed = () => new Missing(`Verify the lock again: ${def.type} version ${chosen} ` +
     'changed in index.json during the pull.');
   if (!context.index) throw changed();
   let version;
   try {
-    version = counted(context, def, chosen);
+    version = counted(context, def, chosen, io);
   } catch (error) {
     if (error instanceof Missing) throw changed();
     throw error;
@@ -481,13 +499,13 @@ function repulled(context, def, chosen, id) {
 // sha256Of returns the SHA-256 of bytes in lower-case hexadecimal digits.
 const sha256Of = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 
-// gate exits 3, as readLock does, when number is no version of def that counts and that a
-// member approved, as the index.json of a pull in a run, or of the artifact folder outside a
-// run, lists it.
+// gate exits 3, as readLock does, when number is no version of def that counts and is
+// approved, as the index.json of a pull in a run, or of the artifact folder outside a run,
+// lists it.
 function gate(io, def, number, verb) {
   const context = indexOf(io, def, verb);
-  counted(context, def, number);
-  approvedOnly(context, def, number);
+  counted(context, def, number, io);
+  approvedOnly(context, def, number, io);
 }
 
 // indexOf returns the Context of the index.json of a pull of def in a run, or of the artifact
@@ -572,11 +590,28 @@ function readPinned(io, def, number, verb, source) {
       `${source.sha256.slice(0, 12)}.`]);
   }
   const data = parseJson(bytes.toString('utf8'), def.main);
+  if (unfit(def, data)) throw refuses(def, what);
   const files = filesOf(io, def, data, 'lock --verify');
+  // A type with counts never reaches this: counts refuses such a version first.
   if (!files || !files.length || !files.every((one) => HASH.test(one.entry.sha256 || ''))) {
     throw new Missing(`Report to a member: ${what} lists a file with no SHA-256.`);
   }
   return { version: { number: chosen }, what, number: chosen, data, files, store };
+}
+
+// unfit reports whether data, a stored version of def, does not count, as def.lock.counts
+// reports it. A read with no number then returns no lock; lock --verify, and a read of a
+// version that the call or qory names, throw refuses(def, what), so that no verify and no verb of
+// Verify takes such a version for a valid lock.
+const unfit = (def, data) => typeof def.lock.counts === 'function' && !def.lock.counts(data);
+
+// refuses returns the Missing for what, a stored version of def that does not count. verifyLock
+// prints it as a finding and exits 1; any other verb exits 3 with it.
+function refuses(def, what) {
+  const error = new Missing(`Write the ${def.type} again: the stored ${what} counts as no ` +
+    'lock.', [`The stored ${what} does not pass the schema of its type.`]);
+  error.unfit = true;
+  return error;
 }
 
 // verbName returns the command of verb in a line: lock --verify for verify, else verb.
@@ -590,8 +625,11 @@ const verbName = (verb) => (verb === 'verify' ? 'lock --verify' : verb);
 // starts can write, so a verb whose result binds the build sets fresh. The agent can still
 // change the store during the call, so a check that reads it warns early; the verify of a
 // later run on another machine, as Verify runs it, is the one that binds.
-// It returns { version: null } when no version counts; { what, differs: true } when the
-// stored lock file differs from index.json; else { what, number, data, files, store }, with
+// It returns { version: null } when no version counts, and { version: null, unfit: true }
+// when the newest one does not count for its type (unfit), which lock --verify refuses. The
+// cache of a run keeps no such mark: a read with fresh, as run locked reads, has it;
+// { what, differs: true } when the stored lock file differs from index.json; else
+// { what, number, data, files, store }, with
 // data the parsed lock, files its listed files, each with a SHA-256, and store the folder it
 // was read from. Any other fault exits 3.
 // checks.cjs lock --verify and the locked checks of another module read the lock with it.
@@ -667,14 +705,14 @@ function readStore(io, def, number, verb, inRun) {
     throw new Missing(`Run \`qory artifact pull\`, then ${verb} again.\n${store} has no ` +
       'index.json.');
   }
-  let version = counted(context, def, number);
+  let version = counted(context, def, number, io);
   if (!version) return { version: null };
-  if (number !== null) approvedOnly(context, def, number);
+  if (number !== null) approvedOnly(context, def, number, io);
   const { number: chosen, id } = version;
   if (inRun) {
     store = pull(io, def.type, chosen, verb);
     context = new Context(store, 'check', io.home);
-    version = repulled(context, def, chosen, id);
+    version = repulled(context, def, chosen, id, io);
   }
   const what = `${def.type} version ${chosen}`;
   const file = path.join(store, def.type, 'main', `v${chosen}`, def.main);
@@ -691,7 +729,12 @@ function readStore(io, def, number, verb, inRun) {
     return { version, what, differs: true };
   }
   const data = parseJson(bytes.toString('utf8'), def.main);
+  if (unfit(def, data)) {
+    if (number === null && verb !== 'verify') return { version: null, unfit: true };
+    throw refuses(def, what);
+  }
   const files = filesOf(io, def, data, 'lock --verify');
+  // A type with counts never reaches this: counts refuses such a version first.
   if (!files || !files.length || !files.every((one) => HASH.test(one.entry.sha256 || ''))) {
     throw new Missing(`Pull ${what} again: the stored lock lists a file with no SHA-256.`);
   }
@@ -704,7 +747,15 @@ function verifyLock(io, def, number) {
   // A version that the call names is no entry of the cache, and the pull of index.json can
   // show a newer lock that counts, so the cache goes.
   if (number !== null) forget(io, 'verify');
-  const lock = readLock(io, def, number, 'verify', { pinned: true, fresh: true });
+  let lock;
+  try {
+    lock = readLock(io, def, number, 'verify', { pinned: true, fresh: true });
+  } catch (error) {
+    if (!(error instanceof Missing) || error.unfit !== true) throw error;
+    io.print([[error.message, ...error.more].join('\n')],
+      `Verified nothing: the stored ${def.type} counts as no lock.`);
+    return 1;
+  }
   if (!lock.version) {
     io.print([], `Verified nothing: index.json lists no ${def.type} version that counts.`);
     return 0;
