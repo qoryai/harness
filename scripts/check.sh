@@ -58,6 +58,8 @@
 #
 # Usage: scripts/check.sh
 # Set `QORY` to the qory binary to run; the default is `qory`.
+# Set `CHECK_SHARD` to run one shard of the script, as each job of .github/workflows/check.yml
+# does; the variable SHARDS lists the shards. With no CHECK_SHARD, every check runs.
 # Set `QORY_SOURCE` to a folder with qory's contracts at the commit `QORY_CONTRACTS_COMMIT`
 # of .github/workflows/check.yml: the findings tests read the review report schema from it.
 # scripts/checks.test.js reads it too, for the example reports of the reviewer agents.
@@ -183,16 +185,58 @@ fail() {
 	exit 1
 }
 
+# The test files of each shard after shard 1, a shard per line: its number, then the name of
+# each file scripts/<name>.test.js that takes long in CI, so that the shards take about the
+# same time. Shard 1 runs every other check, so a new test file runs there until a line lists it.
+SHARDS='2 tool-guard
+3 preflight plan-the-build
+4 runners lock
+5 ledger make-a-small-change
+6 write-acceptance-checks implement-changes build-verify proof'
+CHECK_SHARD=${CHECK_SHARD:-}
+SHARD_TESTS=
+case $CHECK_SHARD in
+'' | 1) ;;
+*)
+	SHARD_TESTS=$(printf '%s\n' "$SHARDS" |
+		awk -v shard="$CHECK_SHARD" '$1 == shard { $1 = ""; print }')
+	[ -n "$SHARD_TESTS" ] || {
+		printf 'Unset CHECK_SHARD, or set it to a shard of scripts/check.sh: 1 or a number in SHARDS. It is "%s".\n' "$CHECK_SHARD" >&2
+		exit 1
+	}
+	;;
+esac
+
 # expect TEXT CODE DIR COMMAND...: runs COMMAND in DIR and fails unless its exit
 # status is CODE.
 expect() {
 	text=$1
 	code=$2
 	shift 2
+	# Shard 1 leaves the test files in SHARDS to the other shards.
+	if [ "$CHECK_SHARD" = 1 ] && [ "$2 ${3-}" = "node --test" ]; then
+		name=${4#scripts/}
+		case " $(printf '%s' "$SHARDS" | tr '\n' ' ') " in
+		*" ${name%.test.js} "*) return ;;
+		esac
+	fi
 	run "$@"
 	[ "$RC" -eq "$code" ] || fail "$text (exit status $RC)"
 	pass "$text"
 }
+
+# A shard with no job in CI would run nowhere there.
+OUT="Set shard: in .github/workflows/check.yml to 1 and the numbers in SHARDS of scripts/check.sh."
+grep -Fq "shard: [1$(printf '%s\n' "$SHARDS" | awk '{ printf ", %s", $1 }')]" \
+	"$ROOT/.github/workflows/check.yml" || fail "each shard has a job in check.yml"
+pass "each shard has a job in check.yml"
+# A shard after shard 1 runs only its test files.
+if [ -n "$SHARD_TESTS" ]; then
+	for name in $SHARD_TESTS; do
+		expect "scripts/$name.test.js passes" 0 "$ROOT" node --test "scripts/$name.test.js"
+	done
+	exit 0
+fi
 
 # expect_entry TEXT [ENTRY]: fails unless OUT lists ENTRY as an entry. ENTRY
 # defaults to $ENTRY.
