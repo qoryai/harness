@@ -1613,8 +1613,8 @@ test('a writer\'s stop on the build plan changes the plan for the next round, wi
     '2. When the step fixes a finding that counts as `non-blocking`, change no plan',
     '3. Run `step begin plan implement-changes --inputs <inputs> <file>...`',
     'With "Change no plan", the run started 3 changes to the plan, which the script counts ' +
-      'in the build ledger, and `step end` wrote a line `Blocked: needs the build plan done again` ' +
-      'to the row of step 1.',
+      'in the build ledger, and `step end` wrote a line `Blocked: needs the build plan done ' +
+      'again` to the row of step 1.',
     'change no plan, and end as steps 2 and 3 of "A criterion that a writer cannot meet, or ' +
       'an answer it cannot follow" list, with "Qory could not change the build plan for <the ' +
       'step>, so <the step> is not built." as the last sentence.',
