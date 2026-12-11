@@ -18,7 +18,8 @@ const SCHEMAS = path.join(__dirname, '..', 'schemas');
 let limits = null;
 
 // processText returns the text of process.yaml of the composed module NAME, which moduleFolders
-// of lib, the library of core, finds from MODULE, or else of MODULE. It throws the Missing of a file that cannot be read, which no session can fix.
+// of lib, the library of core, finds from MODULE, or else of MODULE. It throws the Missing of
+// a file that cannot be read, which no session can fix.
 function processText(lib) {
   const module = lib.moduleFolders(MODULE).find(({ name }) => name === NAME);
   const file = module ? path.join(module.folder, 'process.yaml') : PROCESS;
