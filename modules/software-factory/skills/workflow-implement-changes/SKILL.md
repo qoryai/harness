@@ -322,7 +322,7 @@ built in the next round, from the changed plan.
    The plan must be done again, so the work goes back to it, as "Back to the plan" of
    `running-a-software-workflow` lists: change no plan, and end as steps 2 and 3 of "A
    criterion that a writer cannot meet, or an answer it cannot follow" list, with "Qory
-   could not change the build plan for <the step>, so <the step> is not built." as the
+   could not change the build plan for <the step>, so it is not built." as the
    last sentence.
 4. Pull again, so that the artifact folder has the rows of this session, and copy the
    newest `build-plan`, as "Copy the newest version" of `running-a-workflow` lists. Start

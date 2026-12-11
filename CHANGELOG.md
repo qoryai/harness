@@ -3022,7 +3022,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   no fourth: "Change no plan, and go on as step 3 of "A change to
   the build plan" lists." `step end` writes the line `Blocked: needs the build plan done
   again` to the row of the failed step, the session ends with "Qory could not change the build plan
-  for <the step>, so <the step> is not built.", and `go-back` of `review-changes` sends
+  for <the step>, so it is not built.", and `go-back` of `review-changes` sends
   Build back to its plan with that sentence as the `go_back` point.
   A fix of a `non-blocking` finding
   changes no plan: the finding stays open, the session goes on with the next step, and the

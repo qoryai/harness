@@ -500,7 +500,7 @@ get:
 - Files that the plan does not list: "The change needs a file that the plan does not list:
   <paths>."
 - A step whose change the plan did not get: "Qory could not change the build plan for <the
-  step>, so <the step> is not built.", with `<the step>` as "A step that fails" of
+  step>, so it is not built.", with `<the step>` as "A step that fails" of
   `workflow-implement-changes` lists it.
 
 `<first sentence>` is as "A blocked criterion" lists it, `<answer>` and `<the cause>` as "A

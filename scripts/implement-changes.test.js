@@ -1617,7 +1617,7 @@ test('a writer\'s stop on the build plan changes the plan for the next round, wi
       'again` to the row of step 1.',
     'change no plan, and end as steps 2 and 3 of "A criterion that a writer cannot meet, or ' +
       'an answer it cannot follow" list, with "Qory could not change the build plan for <the ' +
-      'step>, so <the step> is not built." as the last sentence.',
+      'step>, so it is not built." as the last sentence.',
     'Start the planner with the input file\'s path',
     '5. Run `<skill folder>/checks.cjs check build-plan --inputs <inputs> ' +
       '<folder>/build-plan.md`.',
@@ -1958,8 +1958,16 @@ test('step begin refuses the fourth change to the build plan of one run', () => 
   assert.equal(back.status, 1, back.out + back.err);
   assert.deepEqual(JSON.parse(read(path.join(w.artifacts, '.reports', 'go-back.json'))),
     [{ text: 'Qory could not change the build plan for the planned change d-2, "Start the ' +
-      'export with a header line", so the planned change d-2, "Start the export with a ' +
-      'header line" is not built.', action: 'go_back' }]);
+      'export with a header line", so it is not built.', action: 'go_back' }]);
+  // A step that the session began under another workflow name gets the line too.
+  const seventh = session(w, first, '7');
+  assert.equal(seventh('resume').status, 0);
+  assert.equal(seventh('step', 'begin', 'deliverable:d-1', 'implement-change', '--inputs',
+    w.inputs, ...stepFiles(w)).status, 0);
+  assert.equal(seventh('step', 'end', 'deliverable:d-1', 'failed', '--report', blocked,
+    '--attempt', DEVELOPER).status, 0);
+  assert.equal(newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1).report,
+    `${LIMIT}\n${read(blocked)}`);
   // The rows of that run do not count for another run.
   const other = session(w);
   assert.notEqual(other.run, first.run);

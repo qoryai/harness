@@ -258,7 +258,7 @@ A run goes back only for work that the plan must do again:
   writes the line `Blocked: needs the build plan done again` to the row of the failed step,
   and `step begin plan` starts no row (`skills/running-a-software-workflow/lib/ledger.cjs`,
   `finish` and `start`). The point
-  reads "Qory could not change the build plan for <the step>, so <the step> is not built."
+  reads "Qory could not change the build plan for <the step>, so it is not built."
 
 A session of `write-acceptance-checks` records the verdict with the points. A session of
 `implement-changes` records no verdict, as `judges: false` sets: it ends the step failed with

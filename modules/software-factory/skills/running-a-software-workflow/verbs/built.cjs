@@ -475,7 +475,7 @@ const make = (lib) => {
   // build plan did not get at the limit: the first with the words of the step, the last with
   // no word of an agent.
   function limitTexts(step) {
-    const render = (it) => `Qory could not change the build plan for ${it}, so ${it} is not ` +
+    const render = (it) => `Qory could not change the build plan for ${it}, so it is not ` +
       'built.';
     return [render(`${step.head}${step.words}${step.tail}`),
       render(`${step.head}${cutWords(step.words, CELL_WORDS)}${step.tail}`), render(step.other)];

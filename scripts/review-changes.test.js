@@ -1341,7 +1341,7 @@ test('go-back records one go_back point for a step at the limit of changes to th
   assert.equal(points.length, 1);
   assert.equal(points[0].action, 'go_back');
   assert.match(points[0].text,
-    /^Qory could not change the build plan for (the planned change d-1.*), so \1 is not built\.$/);
+    /^Qory could not change the build plan for the planned change d-1.*, so it is not built\.$/);
   // The line of the writer alone, with no line of the script, is no cause.
   const other = builtWork([{ id: 'deliverable:d-1', state: 'failed',
     report: 'Blocked: needs a change to the build plan: the header needs `src/csv.cjs`.\n' }]);

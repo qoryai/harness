@@ -513,8 +513,10 @@ module.exports = (lib) => {
       // in a run at the limit of such changes: the row keeps PLAN_LIMIT_LINE as the first
       // line of its report, cut at its end to the bytes of a report, so that go-back of the
       // review session sends Build back to its plan. A fix of a non-blocking finding
-      // changes no plan, so it gets no line.
-      const limit = row.workflow === 'implement-changes' && row.id !== 'plan' &&
+      // changes no plan, so it gets no line. The workflow is that of the session where it
+      // is known, as in start, so a step begun under another name gets the line too.
+      const limit = (sessionWorkflow(io) || row.workflow) === 'implement-changes' &&
+        row.id !== 'plan' &&
         row.severity !== 'non-blocking' && typeof report === 'string' &&
         report.replace(/\r\n?/g, '\n').split('\n').some((line) => PLAN_STOP.test(line.trim())) &&
         planLimit(ledger.steps, row.run);
