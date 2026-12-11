@@ -60,8 +60,9 @@ not a reviewer. The tool guard lets a reviewer write only `<reports>/<agent>.jso
    rows of the last session of `implement-changes` in this run from
    `<folder>/.reports/build-ledger.json`. With no `run.id`, skip this step.
    - When `go-back` exits with 1, a step of that session stopped on a criterion that it cannot
-     meet, an answer that it cannot follow, a screen file with no demo criterion or a file
-     that the plan does not list: the plan must change. `go-back` recorded `changes-requested` with one `go_back` point for each,
+     meet, an answer that it cannot follow, a screen file with no demo criterion, a file
+     that the plan does not list or a fourth change to the build plan in the run: the plan
+     must change. `go-back` recorded `changes-requested` with one `go_back` point for each,
      as "Back to the plan" of `running-a-software-workflow` lists, recorded it with no point
      because qory refused the points, or printed that `qory run
      verdict` failed. Run no `built`, start no reviewer, run no verdict, and end with the

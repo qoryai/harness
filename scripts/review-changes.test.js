@@ -1204,8 +1204,9 @@ test('the session runs built before the ledger check, and starts no reviewer on 
   // go-back comes first: a step that stopped on a criterion is also a session that built
   // nothing, or an open step, and each of those would end as a point run_again.
   'When `go-back` exits with 1, a step of that session stopped on a criterion that it cannot ' +
-    'meet, an answer that it cannot follow, a screen file with no demo criterion or a file ' +
-    'that the plan does not list: the plan must change.',
+    'meet, an answer that it cannot follow, a screen file with no demo criterion, a file ' +
+    'that the plan does not list or a fourth change to the build plan in the run: the plan ' +
+    'must change.',
   'recorded it with no point because qory refused the points, or printed that `qory run ' +
     'verdict` failed.',
   'Run no `built`, start no reviewer, run no verdict, and end with the lines that `go-back` ' +
@@ -1327,6 +1328,24 @@ test('go-back records one go_back point for the files that the plan does not lis
   const one = builtWork([{ id: 'deliverable:d-1', state: 'failed', report: line('a') }]);
   assert.equal(goBack(one).lines[0],
     'The change needs a file that the plan does not list: app/a.tsx.');
+});
+
+test('go-back records one go_back point for a step at the limit of changes to the build plan',
+  () => {
+  const report = 'Blocked: needs the build plan done again: the run started 3 changes to ' +
+    'the build plan.\nBlocked: needs a change to the build plan: the header needs `src/csv.cjs`.\n';
+  const made = builtWork([{ id: 'deliverable:d-1', state: 'failed', report }]);
+  const result = goBack(made);
+  assert.equal(result.status, 1, result.out + result.err);
+  const points = JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json'));
+  assert.equal(points.length, 1);
+  assert.equal(points[0].action, 'go_back');
+  assert.match(points[0].text,
+    /^Qory could not change the build plan for the planned change d-1.*, so it is not built\.$/);
+  // The line of the writer alone, with no line of the script, is no cause.
+  const other = builtWork([{ id: 'deliverable:d-1', state: 'failed',
+    report: 'Blocked: needs a change to the build plan: the header needs `src/csv.cjs`.\n' }]);
+  assert.equal(goBack(other).status, 0);
 });
 
 test('go-back goes on with no such line, and reads only the failed rows that built reads', () => {

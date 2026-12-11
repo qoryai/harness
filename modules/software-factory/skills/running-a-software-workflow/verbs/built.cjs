@@ -32,10 +32,12 @@
 // needs a change to criterion <ac-N>: <the change>", "Blocked: needs a change to the answer of
 // <question id>: <what blocks it>" or "Blocked: needs a demo criterion for a screen change:
 // <path>" of a developer or the debugger, or a line "Blocked: needs a file that the plan does
-// not list: <path>" that screens <step> wrote. With --screens, it reads only the lines "needs a
+// not list: <path>" that screens <step> wrote, or a line "Blocked: needs the build plan done
+// again: ..." that step end wrote at the limit of changes to the build plan. With
+// --screens, it reads only the lines "needs a
 // demo criterion for a screen change: <path>" of that file, which screens --list wrote for
-// the paths of the change. For each criterion, each answer, the screen files together and the
-// files that the plan does not list together it
+// the paths of the change. For each criterion, each answer, the screen files together, the
+// files that the plan does not list together and each step at the limit it
 // writes one point go_back to .reports/go-back.json, checks it as check points checks a point,
 // runs `<qory> run verdict changes-requested --points` with that file, prints each point and
 // the line of the verdict, and exits 1. Qory Apiary starts the stage again only where the
@@ -76,6 +78,9 @@ const SCREEN_STOP = new RegExp(`${STOPPED}${SCREEN_LINE.source.slice(1)}`);
 // The line of screens <step> for a screen file that the step changed outside its Files
 // (verbs/screens.cjs, OUTSIDE_LINE), which the session restores before the step ends failed.
 const FILE_STOP = new RegExp(`${STOPPED}needs a file that the plan does not list: (\\S.*)$`);
+// The line that step end wrote to the report of a failed step that needs a change to the
+// build plan when the run was at its limit of such changes (lib/ledger.cjs, PLAN_LIMIT_LINE).
+const PLAN_LIMIT_STOP = new RegExp(`${STOPPED}needs the build plan done again:`);
 // The most paths of screen files in the text of a point, and the most points of a verdict.
 const SCREEN_PATHS = 3;
 const MAX_POINTS = 20;
@@ -370,12 +375,13 @@ const make = (lib) => {
     throw new Missing('Send this line to the harness maintainers.', [finding.split('\n')[0]]);
   }
 
-  // stopsOf returns { criteria, answers, screens, files } of the Blocked: lines of rows, the
-  // rows of one session: the reason of each criterion id and of each question id, the paths
-  // of the screen files, and the paths of the files that the plan does not list, each once, from the report of each failed row whose step no later row ended
-  // done.
+  // stopsOf returns { criteria, answers, screens, files, limits } of the Blocked: lines of
+  // rows, the rows of one session: the reason of each criterion id and of each question id,
+  // the paths of the screen files, the paths of the files that the plan does not list, and
+  // the rows at the limit of changes to the build plan, each once, from the report of each
+  // failed row whose step no later row ended done.
   function stopsOf(rows) {
-    const out = { criteria: new Map(), answers: new Map(), screens: [], files: [] };
+    const out = { criteria: new Map(), answers: new Map(), screens: [], files: [], limits: [] };
     rows.forEach((row, at) => {
       if (row.state !== 'failed' || row.id === 'plan' || typeof row.report !== 'string' ||
         rows.slice(at + 1).some((one) => one.id === row.id && one.state === 'done')) return;
@@ -390,6 +396,7 @@ const make = (lib) => {
         if (screen && !out.screens.includes(screen[1])) out.screens.push(screen[1]);
         const file = FILE_STOP.exec(line);
         if (file && !out.files.includes(file[1])) out.files.push(file[1]);
+        if (PLAN_LIMIT_STOP.test(line) && !out.limits.includes(row)) out.limits.push(row);
       }
     });
     return out;
@@ -462,6 +469,16 @@ const make = (lib) => {
     const shown = paths.slice(0, SCREEN_PATHS).map((one) => one.replace(CONTROL_ALL, ' '))
       .join(', ');
     return [`${start}: ${shown}${rest > 0 ? `, and ${rest} more` : ''}.`, `${start}.`];
+  }
+
+  // limitTexts returns the texts of the point of step, as stepOf returns it, whose change the
+  // build plan did not get at the limit: the first with the words of the step, the last with
+  // no word of an agent.
+  function limitTexts(step) {
+    const render = (it) => `Qory could not change the build plan for ${it}, so it is not ` +
+      'built.';
+    return [render(`${step.head}${step.words}${step.tail}`),
+      render(`${step.head}${cutWords(step.words, CELL_WORDS)}${step.tail}`), render(step.other)];
   }
 
   // screenFile returns the paths of the lines of screens in file, each once. A file that
@@ -550,13 +567,14 @@ const make = (lib) => {
     const stops = screens === null
       ? stopsOf(lastSession(rowsOf(root), current.run, current.session))
       : { criteria: new Map(), answers: new Map(), screens: screenFile(io, screens),
-        files: [] };
+        files: [], limits: [] };
     const points = [
       ...[...stops.criteria].map(([id, reason]) => criterionTexts(io, root, id, reason)),
       ...[...stops.answers].map(([id, reason]) => answerTexts(io, root, id, reason)),
       ...(stops.screens.length ? [screenTexts(stops.screens)] : []),
       ...(stops.files.length ? [pathTexts('The change needs a file that the plan does not ' +
         'list', stops.files)] : []),
+      ...stops.limits.map((row) => limitTexts(stepOf(io, inputs, row, root))),
     ].slice(0, MAX_POINTS).map((texts) => pointOf(io, texts, 'go_back'));
     if (!points.length) {
       io.out.write(screens === null

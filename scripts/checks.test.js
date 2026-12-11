@@ -10318,6 +10318,9 @@ test('blocked-criterion: the end check of a review-changes session asks for go-b
   // A row whose report has the line of a file that the plan does not list asks for it too.
   assert.ok(reviewEnd({ rows: [{ ...STOPPED_ROW, report: 'Blocked: needs a file that the ' +
     'plan does not list: app/orders/page.tsx\n' }] }).lines.includes(RUN_GO_BACK));
+  // So does a row with the line of the limit of changes to the build plan.
+  assert.ok(reviewEnd({ rows: [{ ...STOPPED_ROW, report: 'Blocked: needs the build plan done ' +
+    'again: the run started 3 changes to the build plan.\n' }] }).lines.includes(RUN_GO_BACK));
   // The points of go-back of an earlier session of the run, or with no mark, are stale: with
   // a verdict of this session that has no go_back point, the session did not go back.
   for (const mark of [1, null]) {
