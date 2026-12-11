@@ -111,6 +111,15 @@ test('an edit from the main session is denied, on Claude Code and on Codex', () 
   const artifacts = path.join(WORK, '.qory', 'artifacts');
   assert.equal(guard(claude('Write', { file_path: path.join(artifacts, 'points.json') })), null);
   assert.equal(guard(codex('apply_patch', patch('.qory/artifacts/points.json'))), null);
+  // The build planner writes its plan there, and the criteria copy when it rewords a
+  // criterion that blocks the plan (workflow-plan-the-build, "A criterion that the planner
+  // rewords").
+  for (const name of ['build-plan.md', 'acceptance-criteria.json']) {
+    assert.equal(guard(claude('Write', { file_path: path.join(artifacts, name), content: 'x' },
+      'harness:build-planner')), null);
+    assert.equal(guard(claude('Edit', { file_path: path.join(artifacts, name), old_string: 'a',
+      new_string: 'b' }, 'harness:build-planner')), null);
+  }
   // A shell command of the main session is no edit.
   assert.equal(guard(claude('Bash', { command: 'echo x > src/reply.ts' })), null);
 });
@@ -396,21 +405,19 @@ function wholeLock(doc) {
 // `person` or `run`;
 // unhashed lists the ids of checks that have no criterion_sha256; hashFrom is the list of
 // criteria whose hashes the lock records, when they are not those of version `locked`. `link` is
-// the id of an answer (`an_1`) that version 2 is linked to, after the lock, and that version 3,
-// the list v3 of criteria, is linked to too. `answers` lists the ids of the criteria that a
-// member answered a question about, after the lock. `recorded` puts the hash of each criterion
-// of the locked version in the lock, as `criteria.sha256`, which the question rule compares.
+// the id of a note that version 2 is linked to, after the lock, and that version 3, the list
+// v3 of criteria, is linked to too. `answers` stores questions that a member answered about
+// those criteria, after the lock, and `recorded` puts the hash of each criterion of the
+// locked version in the lock, as `criteria.sha256`: the lift reads neither.
 // v3Linked false leaves version 3 with no link; lock2 adds a newer lock that locks version 2.
 // linkAt is the time of version 2 when link is set; v3By is the kind of the writer of version 3,
 // `run` or `person`. unlisted is a list of types, or
 // of type/number, whose entries in index.json list the file notes.json only: the file of the type stays in its
 // folder, as a file that an agent wrote there.
-// answers2 adds a version 2 of the questions that a cancelled run wrote, with those answers;
-// questionsWithdrawn adds a withdrawal of the questions as version 2.
-function liftStore({ v1 = [AC1, AC4], v2 = [AC1, AC4_NEW], v2By = 'person', approved = 1,
+function liftStore({ v1 = [AC1, AC4], v2 = [AC1, AC4_NEW], v2By = 'person', approved = null,
   locked = 1, unhashed = [], hashFrom = null, v3 = null, answers = null,
-  link = null, recorded = false, v3Linked = true, lock2 = false, answers2 = null,
-  questionsWithdrawn = false, v3By = 'run', unlisted = [], linkAt = '2026-11-16T09:00:00Z',
+  link = null, recorded = false, v3Linked = true, lock2 = false, v3By = 'run', unlisted = [],
+  linkAt = '2026-11-16T09:00:00Z',
   checks = [['ac-4', CHECK_PATH], ['ac-1', OTHER_PATH]] } = {}) {
   const root = next('server');
   fs.cpSync(TESTDATA, root, { recursive: true });
@@ -436,7 +443,9 @@ function liftStore({ v1 = [AC1, AC4], v2 = [AC1, AC4_NEW], v2By = 'person', appr
     ...(v3 === null ? [] : [version(3, v3By, v3, { at: '2026-11-16T11:00:00Z',
       ...(v3Linked ? { decision: link, decision_at: '2026-11-16T12:00:00Z' } : {}) })])],
     newest_version: v3 === null ? 2 : 3,
-    approved_version: `av_ac${approved}` });
+    // The target is the approved version alone: by default the newest version that Qory
+    // Apiary serves as approved, version 3 when a note links it, else version 2.
+    approved_version: `av_ac${approved ?? (v3 !== null && v3Linked && link !== null ? 3 : 2)}` });
   if (answers !== null) {
     const doc = (list) => JSON.stringify({ questions: list.map((item, at) => ({ id: `q-${at}`,
       question: 'Which change?', about: { type: 'acceptance-criteria', name: 'main', item },
@@ -448,8 +457,6 @@ function liftStore({ v1 = [AC1, AC4], v2 = [AC1, AC4_NEW], v2By = 'person', appr
       note: null, at: '2026-11-16T09:30:00Z', approvals: [], ...more,
       files: list === null ? [] : [put('questions', number, 'questions.json', doc(list))] });
     const versions = [question(1, answers)];
-    if (answers2 !== null) versions.push(question(2, answers2, { cancelled: true }));
-    if (questionsWithdrawn) versions.push(question(2, null, { withdrawn: true }));
     index.artifacts.push({ type: 'questions', name: 'main', stage_id: 'st_p9w5cvh311',
       approved_version: null, newest_version: versions.length, changed_after_approval: false,
       versions });
@@ -628,11 +635,11 @@ test('the guard lifts nothing when the criteria cannot be read, or are not newer
     const one = liftCase({ v2 });
     firstLine(one.call(writeOf(one.a)), LOCKED_START);
   }
-  // No person approved or wrote version 2: the target is version 1, which the lock locks.
-  const older = liftCase({ v2By: 'run' });
+  // Version 1 is the approved one: the target is version 1, which the lock locks.
+  const older = liftCase({ approved: 1 });
   firstLine(older.call(writeOf(older.a)), LOCKED_START);
   // The lock locks version 2 and the target is version 1: the hashes differ, and nothing lifts.
-  const above = liftCase({ v2By: 'run', locked: 2 });
+  const above = liftCase({ approved: 1, locked: 2 });
   firstLine(above.call(writeOf(above.a)), LOCKED_START);
   // The pull of the criteria fails: the target cannot be read.
   const none = liftCase({}, { failing: ['acceptance-criteria'] });
@@ -646,13 +653,13 @@ test('the guard reads the criteria that a run pulls, not the artifact folder tha
     change(index.artifacts.find((one) => one.type === 'acceptance-criteria'));
     fs.writeFileSync(file, JSON.stringify(index, null, 2));
   };
-  // The store has version 2 from a run, which counts for nothing. A forged index.json in the
-  // artifact folder makes a person its writer, and the check of ac-4 stays locked.
-  const forged = liftCase({ v2By: 'run' });
-  edit(forged.dir, (one) => { one.versions[1].writer = { kind: 'person', user_id: 'u_1' }; });
+  // Version 1 is the approved one in the store. A forged index.json in the artifact folder
+  // has version 2 as the approved one, and the check of ac-4 stays locked.
+  const forged = liftCase({ approved: 1 });
+  edit(forged.dir, (one) => { one.approved_version = 'av_ac2'; });
   firstLine(forged.call(writeOf(forged.a)), LOCKED_START);
   firstLine(forged.call(writeOf(forged.b)), LOCKED_START);
-  // A person wrote version 2 in the store. The artifact folder has another text of version 2,
+  // Version 2 is the approved one in the store. The artifact folder has another text of it,
   // in which ac-1 changed and ac-4 did not: the pulled text counts, so ac-4 lifts, ac-1 not.
   const text = liftCase();
   fs.writeFileSync(path.join(text.dir, '.qory', 'artifacts', 'acceptance-criteria', 'main', 'v2',
@@ -660,9 +667,10 @@ test('the guard reads the criteria that a run pulls, not the artifact folder tha
     criteria: [crit('ac-1', 'The reply lists no hours.'), AC4] }));
   assert.equal(text.call(writeOf(text.a)), null);
   firstLine(text.call(writeOf(text.b)), LOCKED_START);
-  // A forged index.json that hides version 2 lifts nothing less: the pulled index counts.
+  // A forged index.json with version 1 as the approved one lifts nothing less: the pulled
+  // index counts.
   const hidden = liftCase();
-  edit(hidden.dir, (one) => { one.versions[1].writer = { kind: 'run', run_id: 'run_7kq2m' }; });
+  edit(hidden.dir, (one) => { one.approved_version = 'av_ac1'; });
   assert.equal(hidden.call(writeOf(hidden.a)), null);
 });
 
@@ -701,55 +709,32 @@ test('the guard does not count the time of a pull against its time limit', () =>
   assert.equal(timed.pulls.length, before);
 });
 
-// A version 3 of the criteria that changes ac-1 and ac-4 again, linked to an answer.
+// A version 3 of the criteria that changes ac-1 and ac-4 again.
 const THIRD = [crit('ac-1', 'The reply lists no hours.'),
   crit('ac-4', 'A customer gets a corrected reply, in a day.')];
 
-test('the guard reads the questions and the locks that a run pulls, not the artifact folder', () => {
-  // A person wrote version 2, which changes ac-4. A run wrote version 3, which changes ac-1 and
-  // ac-4 and is linked to an answer; a member answered a question about ac-4 only. Version 3 has
-  // no answer about ac-1, so it does not count: ac-4 lifts, and ac-1 stays locked.
-  const options = { v3: THIRD, link: 'an_1', recorded: true, answers: ['ac-4'] };
-  const real = liftCase(options);
-  assert.equal(real.call(writeOf(real.a)), null);
-  firstLine(real.call(writeOf(real.b)), LOCKED_START);
-  // The artifact folder has a forged answer about ac-1. The pulled questions count, not it.
-  const forged = liftCase(options);
-  const file = path.join(forged.dir, '.qory', 'artifacts', 'questions', 'main', 'v1',
-    'questions.json');
-  const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
-  doc.questions.push({ ...doc.questions[0], id: 'q-9', about: { ...doc.questions[0].about,
-    item: 'ac-1' } });
-  fs.writeFileSync(file, JSON.stringify(doc));
-  assert.equal(forged.call(writeOf(forged.a)), null);
-  firstLine(forged.call(writeOf(forged.b)), LOCKED_START);
-  // With the answer about ac-1 in the pulled store, version 3 counts and ac-1 lifts too.
-  const both = liftCase({ ...options, answers: ['ac-4', 'ac-1'] });
-  assert.equal(both.call(writeOf(both.b)), null);
-  // A forged lock document in the artifact folder, with other hashes for the lock of version 1,
-  // changes nothing either: the pulled lock counts.
-  const lock = liftCase(options);
-  const locked = path.join(lock.dir, '.qory', 'artifacts', 'acceptance-lock', 'main', 'v1',
+test('the guard reads the lock that a run pulls, not the artifact folder', () => {
+  // The artifact folder has a forged lock document: the check of ac-1 has the hash of another
+  // criterion, as if ac-1 changed, and the check of ac-4 is gone. The pulled lock counts: ac-4
+  // lifts as its criterion changed, and ac-1 stays locked.
+  const one = liftCase();
+  const file = path.join(one.dir, '.qory', 'artifacts', 'acceptance-lock', 'main', 'v1',
     'acceptance-lock.json');
-  const body = JSON.parse(fs.readFileSync(locked, 'utf8'));
-  body.criteria.sha256 = { 'ac-4': chash(AC4) };
-  fs.writeFileSync(locked, JSON.stringify(body));
-  firstLine(lock.call(writeOf(lock.b)), LOCKED_START);
+  const body = JSON.parse(fs.readFileSync(file, 'utf8'));
+  body.checks = body.checks.filter((check) => check.criterion === 'ac-1')
+    .map((check) => ({ ...check, criterion_sha256: chash(AC4) }));
+  fs.writeFileSync(file, JSON.stringify(body));
+  firstLine(one.call(writeOf(one.b)), LOCKED_START);
+  assert.equal(one.call(writeOf(one.a)), null);
+  firstLine(one.call(writeOf(one.a, 'harness:implementer')), LOCKED_START);
 });
 
-test('the guard lifts the checks of a version that follows an answer, from the pulled store alone', () => {
-  // Version 2 is linked to an answer about ac-4, which it changes. The artifact folder is empty.
-  const options = { v2By: 'run', link: 'an_1', recorded: true, answers: ['ac-4'] };
-  const one = liftCase(options);
+test('the guard lifts the checks of the approved version from the pulled store alone', () => {
+  // Version 2, which changes ac-4, is the approved one. The artifact folder is empty.
+  const one = liftCase();
   fs.rmSync(path.join(one.dir, '.qory', 'artifacts'), { recursive: true });
   assert.equal(one.call(writeOf(one.a)), null);
   firstLine(one.call(writeOf(one.b)), LOCKED_START);
-  // With no answer about ac-4, version 2 does not count, and nothing lifts.
-  const open = liftCase({ ...options, answers: ['ac-2'] });
-  firstLine(open.call(writeOf(open.a)), LOCKED_START);
-  // A pull of the questions that fails lifts nothing.
-  const failed = liftCase(options, { failing: ['questions'] });
-  firstLine(failed.call(writeOf(failed.a)), LOCKED_START);
 });
 
 // plant writes the JSON doc at path below the artifact folder of one, where qory pulls to.
@@ -759,133 +744,77 @@ function plant(one, file, doc) {
   fs.writeFileSync(full, JSON.stringify(doc));
 }
 
-// Answers about ac-1 and ac-4, in the questions that a member answered.
-const BOTH_ANSWERED = { questions: ['ac-1', 'ac-4'].map((item, at) => ({ id: `q-${at}`,
-  question: 'Which change?', about: { type: 'acceptance-criteria', name: 'main', item },
-  state: 'answered', answer: { option: 'A', by: { kind: 'person', user_id: 'u_1' },
-    at: '2026-11-16T09:30:00Z' } })) };
-
-// Version 2 of the criteria changes ac-1 and ac-4 and is linked to an answer.
-const LINKED_BOTH = { v2: THIRD, v2By: 'run', link: 'an_1', recorded: true };
-
-test('the guard reads no answers that index.json does not list, in a folder that qory pulls to', () => {
-  // index.json lists no questions: a folder of them that an agent planted has answers about ac-1
-  // and ac-4. Version 2 has no answer, so it does not count, and nothing lifts.
-  const absent = liftCase(LINKED_BOTH);
-  plant(absent, 'questions/main/v1/questions.json', BOTH_ANSWERED);
-  const denied = absent.call(writeOf(absent.a));
-  firstLine(denied, LOCKED_START);
-  // No pull failed: the lift pulled no questions, and the deny has no line of a failed pull.
-  assert.doesNotMatch(denied, /The lift of a changed check failed/);
-  firstLine(absent.call(writeOf(absent.b)), LOCKED_START);
-  // The questions are withdrawn: a folder under another name, which index.json does not list,
-  // counts for nothing either.
-  const withdrawn = liftCase({ ...LINKED_BOTH, answers: ['ac-4'], questionsWithdrawn: true });
-  plant(withdrawn, 'questions/x/v1/questions.json', BOTH_ANSWERED);
-  firstLine(withdrawn.call(writeOf(withdrawn.a)), LOCKED_START);
-  firstLine(withdrawn.call(writeOf(withdrawn.b)), LOCKED_START);
-});
-
 const LOCKED2_START = LOCKED_START.replace('version 1', 'version 2');
 
 test('the guard reads no file of a pulled version that index.json does not list for it', () => {
-  // Version 3 is written by a run, linked to an answer, and changes ac-1 and ac-4. Its answers
-  // are in the questions of version 1, which come after lock 1. Lock 2 locks version 2 and is the
-  // newest lock, so version 3 is compared with lock 1. With every file listed, both checks lift.
-  const options = { v3: THIRD, link: 'an_1', recorded: true, answers: ['ac-4', 'ac-1'],
-    lock2: true };
+  // Version 3 is the approved one and changes ac-1 and ac-4. Lock 2 locks version 2 and is the
+  // newest lock. With every file listed, both checks lift.
+  const options = { v3: THIRD, v3Linked: false, approved: 3, lock2: true };
   const listed = liftCase(options);
   assert.equal(listed.call(writeOf(listed.a)), null);
   assert.equal(listed.call(writeOf(listed.b)), null);
-  // The entry of one version lists notes.json only, and its main file is in the folder, as an
-  // agent can write it: questions 1, lock 1 and criteria 3. Nothing lifts.
-  for (const type of ['questions/1', 'acceptance-lock/1', 'acceptance-criteria/3']) {
-    const planted = liftCase({ ...options, unlisted: [type] });
-    firstLine(planted.call(writeOf(planted.a)), LOCKED2_START);
-    firstLine(planted.call(writeOf(planted.b)), LOCKED2_START);
+  // The entry of criteria version 3 lists notes.json only, and its main file is in the folder,
+  // as an agent can write it. Nothing lifts.
+  const planted = liftCase({ ...options, unlisted: ['acceptance-criteria/3'] });
+  firstLine(planted.call(writeOf(planted.a)), LOCKED2_START);
+  firstLine(planted.call(writeOf(planted.b)), LOCKED2_START);
+  // The same for the entry of lock 2: the lock cannot be read, and the write is denied.
+  const unlocked = liftCase({ ...options, unlisted: ['acceptance-lock/2'] });
+  for (const file of [unlocked.a, unlocked.b]) {
+    const reason = unlocked.call(writeOf(file));
+    firstLine(reason, 'Run `qory artifact pull acceptance-lock`, then try again: the guard ' +
+      'could not read the lock.');
+    assert.match(reason, /\nPull acceptance-lock version 2 again: index\.json has no SHA-256 of its acceptance-lock\.json\./);
   }
-});
-
-test('the guard pulls the version of the questions that index.json counts, not the newest', () => {
-  // Version 2 of the questions is from a cancelled run and answers ac-1 and ac-4; version 1
-  // counts and answers ac-4. A plain pull returns version 2. Version 2 of the criteria changes
-  // ac-4 only, so its check lifts, and ac-1 stays locked.
-  const options = { v2By: 'run', link: 'an_1', recorded: true, answers: ['ac-4'],
-    answers2: ['ac-1', 'ac-4'] };
-  const one = liftCase(options);
-  assert.equal(one.call(writeOf(one.a)), null);
-  firstLine(one.call(writeOf(one.b)), LOCKED_START);
-  // A version 2 of the criteria that changes both needs an answer about ac-1, which only the
-  // cancelled version has: nothing lifts.
-  const both = liftCase({ ...options, v2: THIRD });
-  firstLine(both.call(writeOf(both.a)), LOCKED_START);
-  firstLine(both.call(writeOf(both.b)), LOCKED_START);
 });
 
 test('the guard reads no file that a pull did not return, beside the files that it did', () => {
-  // The pulled questions answer ac-4 only, and version 2 changes both criteria. Beside them an
-  // agent planted a version 7 of the questions, another name, and a lock, with answers about
-  // ac-1; none of them counts.
-  const one = liftCase(LINKED_BOTH);
-  const asked = liftCase({ ...LINKED_BOTH, answers: ['ac-4'] });
-  for (const planted of [one, asked]) {
-    plant(planted, 'questions/main/v7/questions.json', BOTH_ANSWERED);
-    plant(planted, 'questions/x/v1/questions.json', BOTH_ANSWERED);
-    plant(planted, 'acceptance-lock/main/v9/acceptance-lock.json', { criteria: { version: 1 },
-      checks: [] });
-    firstLine(planted.call(writeOf(planted.a)), LOCKED_START);
-    firstLine(planted.call(writeOf(planted.b)), LOCKED_START);
-  }
+  // Version 2, the approved one, has both criteria as the lock has them, so nothing lifts.
+  // Beside the pulled files an agent planted a version 7 of the criteria that changes both, and
+  // a lock version 9 with no check; neither counts.
+  const one = liftCase({ v2: [AC1, AC4] });
+  plant(one, 'acceptance-criteria/main/v7/acceptance-criteria.json', { summary: 'Criteria.',
+    criteria: THIRD });
+  plant(one, 'acceptance-lock/main/v9/acceptance-lock.json', { criteria: { version: 1 },
+    checks: [] });
+  firstLine(one.call(writeOf(one.a)), LOCKED_START);
+  firstLine(one.call(writeOf(one.b)), LOCKED_START);
 });
 
 // CHANGED is the third line of the deny of a lift that found a new index.json after its pulls.
 const CHANGED = new RegExp('\\nThe lift of a changed check failed: index\\.json changed during ' +
   'the pulls\\. Run `qory artifact pull acceptance-criteria`, then write again\\.');
 
-test('the guard lifts nothing when the index that the last pull wrote needs a version that no pull returned', () => {
-  // Version 2 is written by a person, so the first index needs no questions. The last pull
-  // writes an index with a version 2 that an answer links: it needs questions, a lock and the
-  // version, and the guard reads the questions from no pull.
-  const later = liftStore({ answers: ['ac-4'], v2By: 'run', link: 'an_1', recorded: true });
+test('the guard lifts nothing when the index that the last pull wrote has another target', () => {
+  // The first index has version 2 as the approved one. The last pull writes an index with
+  // version 1 as the approved one: the target moved to the version that the lock locks.
+  const later = liftStore({ approved: 1 });
   const swap = (at) => ({ swap: { at, index: path.join(later, 'index.json') } });
   const late = liftCase({}, swap(4));
   const reason = late.call(writeOf(late.a));
   firstLine(reason, LOCKED_START);
   assert.match(reason, CHANGED);
-  // The last pull writes an index with a version 3 by a person: the target is another version.
-  const other = liftStore({ v3: THIRD, v3By: 'person', v3Linked: false });
+  // The last pull writes an index with version 3 as the approved one, which no pull returned.
+  const other = liftStore({ v3: THIRD, v3Linked: false, approved: 3 });
   const moved = liftCase({}, { swap: { at: 4, index: path.join(other, 'index.json') } });
-  assert.match(moved.call(writeOf(moved.a)), CHANGED);
-  // The last pull writes an index with a newer lock: the guard reads a lock that no pull returned.
-  const base = { v3: THIRD, link: 'an_1', recorded: true, answers: ['ac-4', 'ac-1'] };
-  const locked2 = liftStore({ ...base, lock2: true });
-  const newer = liftCase(base, { swap: { at: 6, index: path.join(locked2, 'index.json') } });
-  assert.match(newer.call(writeOf(newer.a)), CHANGED);
+  const denied = moved.call(writeOf(moved.a));
+  firstLine(denied, LOCKED_START);
+  assert.match(denied, CHANGED);
   // With the same swap at a pull that comes after no read, the lift is as before.
   const never = liftCase({}, swap(9));
   assert.equal(never.call(writeOf(never.a)), null);
 });
 
-test('the guard pulls the lock that a linked version is compared with, and the version itself', () => {
-  // Lock 2 locks version 2 and is the newest lock, so the lock read pulls it. Version 3 is older
-  // than lock 2 and is compared with lock 1, which only the lift pulls; both its changes have an
-  // answer after lock 1. Version 3 counts, and the checks of ac-4 and ac-1 lift.
-  const options = { v3: THIRD, link: 'an_1', recorded: true, answers: ['ac-4', 'ac-1'],
-    lock2: true };
-  const one = liftCase(options);
-  assert.equal(one.call(writeOf(one.a)), null);
-  assert.equal(one.call(writeOf(one.b)), null);
-  // Without an answer about ac-1, version 3 does not count and nothing lifts: version 2 is the
-  // version of lock 2.
-  const open = liftCase({ ...options, answers: ['ac-4'] });
-  firstLine(open.call(writeOf(open.a)),
-    'Leave the locked file as it is: acceptance-lock version 2 locks it.');
-  // Version 3 is the newest version, and version 2, the version that counts, is linked to an
-  // answer: the lift pulls the file of version 2, which the plain pull of the criteria lacks.
-  const older = liftCase({ v2By: 'run', link: 'an_1', recorded: true, answers: ['ac-4'],
-    v3: THIRD, v3Linked: false });
-  assert.equal(older.call(writeOf(older.a)), null);
-  firstLine(older.call(writeOf(older.b)), LOCKED_START);
+test('the guard reads the approved version of the criteria, not a newer one', () => {
+  // Version 2 is the approved one and changes ac-4. Version 3 is the newest and changes ac-1
+  // too, from a run or a person, with no link or with a link to a note: the check of ac-4
+  // lifts, and ac-1 stays locked.
+  for (const newer of [{ v3Linked: false }, { v3Linked: false, v3By: 'person' },
+    { link: 'an_1' }, { link: 'gd_1', v3By: 'person' }]) {
+    const one = liftCase({ v3: THIRD, approved: 2, ...newer });
+    assert.equal(one.call(writeOf(one.a)), null);
+    firstLine(one.call(writeOf(one.b)), LOCKED_START);
+  }
 });
 
 test('a pull gets the time up to the shared deadline, at most 100 s, and none after it', () => {
@@ -949,15 +878,14 @@ test('a pull that does not return ends in a refusal of the write, never in an al
   assert.match(lockRead.answer, /did not finish in time/);
   assert.deepEqual(lockRead.pulls, [{ type: 'acceptance-lock', timeout: 500 }]);
   assert.equal(lockRead.took, 500);
-  // The pull of the questions does not return: the lock is read and the check stays locked.
-  const asked = run({ v2By: 'run', link: 'an_1', recorded: true, answers: ['ac-4'] },
-    ['questions']);
-  firstLine(asked.answer, LOCKED_START);
-  assert.equal(asked.pulls.at(-1).type, 'questions');
-  assert.equal(asked.pulls.at(-1).timeout, 500);
-  assert.equal(asked.took, 500);
+  // The pull of the criteria does not return: the lock is read and the check stays locked.
+  const target = run({}, ['acceptance-criteria']);
+  firstLine(target.answer, LOCKED_START);
+  assert.equal(target.pulls.at(-1).type, 'acceptance-criteria');
+  assert.equal(target.pulls.at(-1).timeout, 500);
+  assert.equal(target.took, 500);
   // A pull that returns in time lets the same call through.
-  const quick = run({ v2By: 'run', link: 'an_1', recorded: true, answers: ['ac-4'] }, []);
+  const quick = run({}, []);
   assert.equal(quick.answer, null);
 });
 
@@ -1033,16 +961,16 @@ test('the guard pulls only what the target needs, and gives a writer the command
   // nothing.
   assert.equal(plain.call(writeOf(plain.a)), null);
   assert.equal(fs.readFileSync(log, 'utf8').trim().split('\n').length, 4);
-  // A note that is no answer links the target: no lock document and no questions are read, so
-  // none is pulled.
+  // A note links the approved version: the lift pulls the lock and the approved version, and
+  // no questions.
   const noted = path.join(working(), 'pulls.log');
   const free = liftCase({ v2By: 'run', link: 'gd_1' }, { log: noted });
   assert.equal(free.call(writeOf(free.a)), null);
   assert.deepEqual(fs.readFileSync(noted, 'utf8').trim().split('\n'), [
     'artifact pull acceptance-lock', 'artifact pull acceptance-lock --version 1',
     'artifact pull acceptance-criteria', 'artifact pull acceptance-criteria --version 2']);
-  // No lock is older than version 2, which an answer links: it counts with no read of a lock
-  // or of the questions, so none is pulled beyond the two of the lock read.
+  // An answer links the approved version, with answered questions in the store: the pulls
+  // are the same four.
   const earlyLog = path.join(working(), 'pulls.log');
   const early = liftCase({ v2By: 'run', link: 'an_1', recorded: true, answers: ['ac-4'],
     linkAt: '2026-11-14T09:00:00Z' }, { log: earlyLog });

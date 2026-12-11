@@ -491,15 +491,35 @@ const READS = (() => {
   return out;
 })();
 
+// approvedFolder returns the folder name, such as v1, of the approved version of the artifact
+// type and name in index, the parsed index.json, as qory adds it to a push store beside the
+// newest version: null with no approved version, or when it is a withdrawal, a version that a
+// cancelled run wrote, or not in the index.
+function approvedFolder(index, type, name) {
+  const artifact = ((index || {}).artifacts || []).find((one) => one.type === type &&
+    (one.name || 'main') === name);
+  if (!artifact || artifact.approved_version === null ||
+    artifact.approved_version === undefined) return null;
+  const found = (artifact.versions || []).find((one) => one.id === artifact.approved_version);
+  return found && found.cancelled !== true && found.withdrawn !== true
+    ? `v${found.number}` : null;
+}
+
 // pushStore returns a new folder with the files that qory mounts for the push check of type:
-// index.json of root and the newest version of each name of type and of each type that the
-// check reads.
+// index.json of root, and of each name of type and of each type that the check reads the
+// newest version, and the approved version when it is another one (approvedFolder).
 function pushStore(root, type) {
   assert.ok(READS.has(type), `qory-module.yaml has no push check for ${type}`);
   const store = path.join(tmp, `store-${++folders}`);
   fs.mkdirSync(store);
+  let index = null;
   if (fs.existsSync(path.join(root, 'index.json'))) {
     fs.copyFileSync(path.join(root, 'index.json'), path.join(store, 'index.json'));
+    try {
+      index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+    } catch {
+      index = null;
+    }
   }
   for (const one of [type, ...READS.get(type)]) {
     const dir = path.join(root, one);
@@ -509,8 +529,12 @@ function pushStore(root, type) {
         .filter(Boolean).map((match) => Number(match[1]));
       if (!numbers.length) continue;
       const newest = `v${Math.max(...numbers)}`;
-      fs.cpSync(path.join(dir, name, newest), path.join(store, one, name, newest),
-        { recursive: true });
+      const served = approvedFolder(index, one, name);
+      for (const folder of new Set([newest, served])) {
+        if (folder === null || !fs.existsSync(path.join(dir, name, folder))) continue;
+        fs.cpSync(path.join(dir, name, folder), path.join(store, one, name, folder),
+          { recursive: true });
+      }
     }
   }
   // The build plan of the push check of acceptance-lock, for a root with none: its targeted
@@ -527,6 +551,20 @@ function pushStore(root, type) {
   return store;
 }
 
+// lockedVersion returns /criteria/version of the acceptance-lock.json of files, [name, value]
+// pairs, or null when files has none or it does not parse.
+function lockedVersion(files) {
+  const found = files.find(([name]) => name === 'acceptance-lock.json');
+  if (!found) return null;
+  try {
+    const doc = typeof found[1] === 'string' || Buffer.isBuffer(found[1])
+      ? JSON.parse(String(found[1])) : found[1];
+    return doc.criteria.version;
+  } catch {
+    return null;
+  }
+}
+
 // push runs the push form of type on the push store of root, on files written first to a new
 // folder outside the store, as qory mounts them: [name, value] pairs.
 function push(root, type, ...files) {
@@ -535,13 +573,14 @@ function push(root, type, ...files) {
   for (const [name, value] of atNewest(root, files)) write(folder, name, value);
   const result = call({ cwd: pushStore(root, type), artifacts: [] },
     ['push', type, ...files.map(([name]) => path.join(folder, name))]);
-  return { ...result, pushed: true, type };
+  return { ...result, pushed: true, type, root, locks: lockedVersion(files) };
 }
 
 // atNewest returns files with the criteria_version of a verification.json that has the one of
-// VERIFICATION set to the newest criteria version in index.json of root that no cancelled run
-// wrote: a sample checks the newest criteria, whichever version a fixture adds. A test of
-// another criteria_version sets one that differs from VERIFICATION's, or gives the file as text.
+// VERIFICATION set to the criteria version that the checks read in root (targetOf), or, when
+// root has none, to the newest version in index.json that no cancelled run wrote: a sample
+// checks the criteria that count, whichever version a fixture adds. A test of another
+// criteria_version sets one that differs from VERIFICATION's, or gives the file as text.
 function atNewest(root, files) {
   return files.map(([name, value]) => {
     if (name !== 'verification.json' || !value || typeof value !== 'object' ||
@@ -553,7 +592,14 @@ function atNewest(root, files) {
     const entry = index && index.artifacts.find((one) => one.type === 'acceptance-criteria');
     const numbers = entry ? entry.versions.filter((one) => !one.cancelled)
       .map((one) => one.number) : [];
-    return [name, numbers.length ? { ...value, criteria_version: Math.max(...numbers) } : value];
+    let target = null;
+    try {
+      target = targetOf(root);
+    } catch {
+      target = null;
+    }
+    const number = target ?? (numbers.length ? Math.max(...numbers) : null);
+    return [name, number === null ? value : { ...value, criteria_version: number }];
   });
 }
 
@@ -582,7 +628,8 @@ function check(root, type, ...files) {
 function checkBare(root, type, ...files) {
   for (const [name, value] of files) write(root, name, value);
   return { ...call({ cwd: tmp, artifacts: [root] },
-    ['check', type, ...files.map(([name]) => path.join(root, name))]), type };
+    ['check', type, ...files.map(([name]) => path.join(root, name))]), type, root,
+  locks: lockedVersion(files) };
 }
 
 // fails asserts exit 1 and a line, or a finding with its lines joined by findingsOf, that
@@ -3264,19 +3311,6 @@ test('build-plan: another table before the table that the check reads', () => {
 const NO_SCENARIO = (n) => `Write scenario-${n}.json for a scenario of the approved demo ` +
   `scenarios.\nscenario-${n} is not one of them, or it is removed.`;
 
-// scenariosHash sets the sha256 that index.json lists for demo-scenarios.md of version number
-// in root to the SHA-256 of that file, as the run API lists it, and returns it.
-function scenariosHash(root, number) {
-  const hash = crypto.createHash('sha256').update(fs.readFileSync(path.join(root,
-    'demo-scenarios', 'main', `v${number}`, 'demo-scenarios.md'))).digest('hex');
-  indexed(root, (index) => {
-    index.artifacts.find((one) => one.type === 'demo-scenarios').versions
-      .find((one) => one.number === number).files = [{ filename: 'demo-scenarios.md',
-      content_type: 'text/markdown', size: 1024, sha256: hash }];
-  });
-  return hash;
-}
-
 // approveScenarios sets the approved version of the demo scenarios of root to the id.
 function approveScenarios(root, id = 'av_demo1') {
   indexed(root, (index) => {
@@ -3307,12 +3341,12 @@ test('build-plan, verification and demo-script read the approved version', () =>
   for (const mode of [check, push]) {
     exactly(mode(root(true), 'build-plan', planFile(PLAN)), add);
     exactly(mode(root(true), 'verification', verificationFile(VERIFICATION)), row);
-    // With version 1 approved, the push gets the run's version 2, so a check and a push
-    // get the line to ask a member, and a check lists ac-5, which version 2 adds.
+    // With version 1 approved, a check and a push read version 1, which a push store has
+    // beside the run's version 2, and ask nothing: neither has a line on ac-5.
     exactly(mode(root(false), 'build-plan', planFile(PLAN)),
-      askAbove('the build plan', 1, 2, true, true, 'ac-5'));
+      served(1, 2));
     exactly(mode(root(false), 'verification', verificationFile(VERIFICATION)),
-      askAbove('the verification', 1, 2, true, true, 'ac-5'));
+      served(1, 2));
   }
   // Version 2 of the demo scenarios renames scenario-1; version 1 is approved.
   const scenarios = (approve) => {
@@ -3330,22 +3364,34 @@ test('build-plan, verification and demo-script read the approved version', () =>
     return folder;
   };
   const title = /^Set \/title of scenario-1.json to the title of scenario-1\. That title is "Read the hours"\./;
-  // A check in a session reads the approved version 1, not the run's newer version 2, and
-  // with no approved version it reads none. The push store has only version 2.
+  // A check in a session and a push read the approved version 1, not the run's newer version
+  // 2: the push store has both. A script of version 2 gets the title of version 1.
   passes(check(scenarios(true), 'demo-script', scriptFile(SCRIPT_DOC)), 'demo-script');
+  passes(push(scenarios(true), 'demo-script', scriptFile(SCRIPT_DOC)), 'demo-script');
+  fails(push(scenarios(true), 'demo-script', scriptFile({ ...SCRIPT_DOC,
+    title: 'Read the hours' })), new RegExp('^Set /title of scenario-1.json to the title of ' +
+    'scenario-1\\. That title is "Read the new hours"\\.'));
+  // With no approved version, a check reads none, and a push reads the newest version.
   exactly(check(scenarios(false), 'demo-script', scriptFile(SCRIPT_DOC)), NO_SCENARIO(1));
-  fails(push(scenarios(true), 'demo-script', scriptFile(SCRIPT_DOC)), title);
-  // The script has the hash of the approved version 1, as demo write records it: the push
-  // passes, though version 2 renamed its scenario.
-  const hashed = scenarios(true);
-  passes(push(hashed, 'demo-script', scriptFile({ ...SCRIPT_DOC,
-    source: { version: 1, sha256: scenariosHash(hashed, 1) } })), 'demo-script');
+  fails(push(scenarios(false), 'demo-script', scriptFile(SCRIPT_DOC)), title);
+  // A push store that lacks the approved version reads no other version: the push exits 3.
+  const store = pushStore(scenarios(true), 'demo-script');
+  fs.rmSync(path.join(store, 'demo-scenarios/main/v1'), { recursive: true });
+  const [name, value] = scriptFile(SCRIPT_DOC);
+  const folder = path.join(tmp, `files-${++folders}`);
+  fs.mkdirSync(folder);
+  write(folder, name, value);
+  const lacking = call({ cwd: store, artifacts: [] }, ['push', 'demo-script',
+    path.join(folder, name)]);
+  assert.equal(lacking.status, 3, lacking.out);
+  assert.equal(lacking.lines[0], 'Report to a member: the push store lacks demo-scenarios ' +
+    'version 1, the approved version.');
 });
 
-test('the push check of demo-script reads the newest scenarios, counted or not', () => {
+test('the push check of demo-script reads the approved scenarios beside a newer version', () => {
   // Version 2 of the demo scenarios is approved. Version 3 is linked to a note about a scenario
   // alone, with no criteria version. The session writes each script from version 2, and the
-  // push store has only version 3.
+  // push store has versions 2 and 3.
   const scenarios = fs.readFileSync(path.join(TESTDATA, 'demo-scenarios.md'), 'utf8')
     .replaceAll('Evidence: pictures', 'Evidence: film');
   const root = (third) => {
@@ -3363,95 +3409,24 @@ test('the push check of demo-script reads the newest scenarios, counted or not',
     steps: [{ step: 1, title: 'Open the saved reply for delayed orders.',
       expected: 'The reply states that support is closed on 25 December.',
       actions: [{ do: 'click', target: 'text=Delayed order' }] }] };
-  // Version 3 only adds a scenario: each script of version 2 passes.
-  const added = () => root(`${scenarios}\n${scenarios.slice(scenarios.indexOf('### scenario-2:'))
-    .replace('scenario-2: Read the closed day', 'scenario-3: Read the closed day again')}`);
-  passes(push(added(), 'demo-script', scriptFile(SCRIPT_DOC)), 'demo-script');
-  passes(push(added(), 'demo-script', scriptFile(second, 'scenario-2.json')), 'demo-script');
-  // Version 3 changes scenario-1: the script of scenario-2 passes, and the script of
-  // scenario-1, made from version 2, gets the finding of the changed title.
+  // Version 3 changes scenario-1: each script of version 2 passes, whatever its source.
   const changed = () => root(scenarios.replace('scenario-1: Read the new hours',
     'scenario-1: Read the hours'));
   passes(push(changed(), 'demo-script', scriptFile(second, 'scenario-2.json')), 'demo-script');
-  const title = new RegExp('^Set /title of scenario-1.json to the title of scenario-1\\. ' +
-    'That title is "Read the hours"');
-  fails(push(changed(), 'demo-script', scriptFile(SCRIPT_DOC)), title);
-  // With the hash of version 2, as demo write records it, the script of scenario-1 passes.
-  const hashed = changed();
-  passes(push(hashed, 'demo-script', scriptFile({ ...SCRIPT_DOC,
-    source: { version: 2, sha256: scenariosHash(hashed, 2) } })), 'demo-script');
-});
-
-test('the push check of demo-script takes a script with the hash of the approved scenarios', () => {
-  // Version 2 of the demo scenarios is approved, and version 3, which a run stored, renames
-  // scenario-1. The script of scenario-1 is the one of version 2.
-  const scenarios = fs.readFileSync(path.join(TESTDATA, 'demo-scenarios.md'), 'utf8')
-    .replaceAll('Evidence: pictures', 'Evidence: film');
-  const root = (approve = 'av_demo2') => {
-    const folder = fixture();
-    listed(folder, 'demo-scenarios', 2, 'av_demo2');
-    version(folder, 'demo-scenarios', 'main', 2, 'demo-scenarios.md', scenarios);
-    listed(folder, 'demo-scenarios', 3, 'av_demo3');
-    version(folder, 'demo-scenarios', 'main', 3, 'demo-scenarios.md',
-      scenarios.replace('scenario-1: Read the new hours', 'scenario-1: Read the hours'));
-    approveScenarios(folder, approve);
-    return { folder, hashes: [2, 3].map((number) => scenariosHash(folder, number)) };
-  };
-  const pushed = (folder, source, change = {}) => push(folder, 'demo-script',
-    scriptFile({ ...SCRIPT_DOC, source, ...change }));
-  const title = new RegExp('^Set /title of scenario-1.json to the title of scenario-1\\. ' +
-    'That title is "Read the hours"');
-  // The hash is the one that index.json lists for the approved version: the push passes with
-  // no compare of the title, whatever version number the script has.
-  const store = root();
-  const [second, third] = store.hashes;
-  passes(pushed(store.folder, { version: 2, sha256: second }), 'demo-script');
-  passes(pushed(store.folder, { version: 7, sha256: second }), 'demo-script');
-  // The check has no file of the approved version, so it cannot tell that the version has no
-  // scenario-9: such a script passes too.
-  passes(push(store.folder, 'demo-script', scriptFile({ ...SCRIPT_DOC, scenario: 'scenario-9',
-    source: { version: 2, sha256: second } }, 'scenario-9.json')), 'demo-script');
-  // The file name is still compared with /scenario.
-  fails(push(store.folder, 'demo-script', scriptFile({ ...SCRIPT_DOC,
-    source: { version: 2, sha256: second } }, 'scenario-2.json')),
-  /^Name the file scenario-1.json/);
-  // The waits are still checked: they need no scenario.
-  fails(pushed(store.folder, { version: 2, sha256: second }, { setup: [1, 2, 3].map(() => (
-    { do: 'wait', text: 'Hours', timeout_ms: 60000 })) }), /^Shorten the setup waits in /);
-  // No hash, the version number alone, the hash of no version and the hash of the newest
-  // version: the script is compared with the newest version, as before.
-  for (const source of [{ version: 1 }, { version: 2 }, { version: 2, sha256: 'f'.repeat(64) },
-    { version: 3, sha256: third }, { version: 2, sha256: third }]) {
-    fails(pushed(store.folder, source), title);
+  for (const source of [{ version: 2 }, { version: 7 }]) {
+    passes(push(changed(), 'demo-script', scriptFile({ ...SCRIPT_DOC, source })), 'demo-script');
   }
-  // A script of version 3, with or without the hash of version 3, passes that compare.
-  for (const source of [{ version: 3 }, { version: 3, sha256: third }]) {
-    passes(pushed(store.folder, source, { title: 'Read the hours' }), 'demo-script');
-  }
-  // The hash in index.json is no SHA-256, or the approved version lists no such file.
-  const bad = root();
-  indexed(bad.folder, (index) => {
-    index.artifacts.find((one) => one.type === 'demo-scenarios').versions
-      .find((one) => one.number === 2).files[0].sha256 = 'none';
-  });
-  fails(pushed(bad.folder, { version: 2, sha256: second }), title);
-  // The newest version is the approved one: the hash changes nothing.
-  const newest = root('av_demo3');
-  fails(pushed(newest.folder, { version: 2, sha256: second }), title);
-  fails(pushed(newest.folder, { version: 3, sha256: third }), title);
-  // No version is approved.
-  const none = root();
-  indexed(none.folder, (index) => {
-    index.artifacts.find((one) => one.type === 'demo-scenarios').approved_version = null;
-  });
-  fails(pushed(none.folder, { version: 2, sha256: second }), title);
-  // A check in a session reads the approved version, with or without the hash.
-  passes(check(root().folder, 'demo-script', scriptFile(SCRIPT_DOC)), 'demo-script');
-  // A hash that is no SHA-256 in lower case breaks the schema.
-  fails(pushed(store.folder, { version: 2, sha256: second.toUpperCase() }), /\/source\/sha256/);
-  // A check in a session compares a script that has the hash with the approved version.
-  fails(check(root().folder, 'demo-script', scriptFile({ ...SCRIPT_DOC, title: 'Read the hours',
-    source: { version: 2, sha256: second } })), /^Set \/title of scenario-1.json/);
+  // A script of version 3 gets the title of version 2.
+  const title = new RegExp('^Set /title of scenario-1.json to the title of scenario-1\\. ' +
+    'That title is "Read the new hours"');
+  fails(push(changed(), 'demo-script', scriptFile({ ...SCRIPT_DOC, title: 'Read the hours',
+    source: { version: 3 } })), title);
+  // A scenario that only version 3 has is no scenario of the approved version.
+  const added = root(`${scenarios}\n${scenarios.slice(scenarios.indexOf('### scenario-2:'))
+    .replace('scenario-2: Read the closed day', 'scenario-3: Read the closed day again')}`);
+  fails(push(added, 'demo-script', scriptFile({ ...second, scenario: 'scenario-3',
+    title: 'Read the closed day again' }, 'scenario-3.json')),
+  /^Write scenario-3\.json for a scenario of the approved demo scenarios\./);
 });
 
 // THIRD is the script of scenario-3, the scenario that addedScenario adds.
@@ -3477,116 +3452,28 @@ const thirdScript = (root) => check(root, 'demo-script', scriptFile(THIRD, 'scen
 
 const LINK = () => ({ decision: 'an_1', decision_at: LATEST });
 
-test('demo-script: a scenarios version counts by the answer of a criteria version', () => {
-  // Criteria version 2 is linked to the answer an_1, and its link passes. Scenarios version 2
-  // has the same `decision`, so the check of a session reads it.
-  passes(thirdScript(addedScenario(answerStore('an_1'), LINK())), 'demo-script');
-  passes(thirdScript(addedScenario(answerStore('an_1', { locked2: true }), LINK())),
-    'demo-script');
-  // The scripts of the approved scenarios still pass beside it.
-  passes(check(addedScenario(answerStore('an_1'), LINK()), 'demo-script',
-    scriptFile(SCRIPT_DOC)), 'demo-script');
-});
-
-test('demo-script: a scenarios version that no person accepted gets no script', () => {
+test('demo-script: a scenarios version that is not approved gets no script', () => {
   // Build proposed the scenario before any person answered: version 2 has no link.
   exactly(thirdScript(addedScenario(fixture())), NO_SCENARIO(3));
-  exactly(thirdScript(addedScenario(answerStore('an_1'))), NO_SCENARIO(3));
   // The approved version 1 is still read: its scenarios keep their scripts.
   passes(check(addedScenario(fixture()), 'demo-script', scriptFile(SCRIPT_DOC)), 'demo-script');
-  // A link to a person's note that no criteria version has counts for nothing.
-  exactly(thirdScript(addedScenario(answerStore('an_1'),
-    { decision: 'es_3', decision_at: LATEST })), NO_SCENARIO(3));
-  exactly(thirdScript(addedScenario(answerStore('an_1'),
-    { decision: 'an_2', decision_at: LATEST })), NO_SCENARIO(3));
-  // A link with no time of the note is no link.
-  exactly(thirdScript(addedScenario(answerStore('an_1'), { decision: 'an_1' })),
-    NO_SCENARIO(3));
-  // The `decision` is of no kind of a person's note: the link of the criteria does not pass.
-  exactly(thirdScript(addedScenario(answerStore('xx_1'),
-    { decision: 'xx_1', decision_at: LATEST })), NO_SCENARIO(3));
-  // The note is older than the lock before the criteria version.
-  const older = answerStore('an_1');
-  indexed(older, (index) => {
-    index.artifacts.find((one) => one.type === 'acceptance-criteria').versions
-      .find((one) => one.number === 2).decision_at = EARLIER;
-  });
-  exactly(thirdScript(addedScenario(older, { decision: 'an_1', decision_at: EARLIER })),
-    NO_SCENARIO(3));
-  // No question about the changed criterion has an answer.
-  exactly(thirdScript(addedScenario(answerStore('an_1', { question: false }), LINK())),
-    NO_SCENARIO(3));
+  // A link of version 2 counts for nothing while Qory Apiary serves version 1, also with the
+  // same link on a criteria version.
+  exactly(thirdScript(addedScenario(answerStore('an_1'), LINK())), NO_SCENARIO(3));
   // A version that a person stored, and no gate approved, does not count.
   exactly(thirdScript(addedScenario(fixture(), { writer: PERSON })), NO_SCENARIO(3));
-  // A gate approved the criteria version of the answer, and not the scenarios: a criteria
-  // version at or below the approved one passes no link on.
-  const gate = answerStore('an_1');
-  indexed(gate, (index) => {
-    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version =
-      'av_ac2';
-  });
-  exactly(thirdScript(addedScenario(gate, LINK())), NO_SCENARIO(3));
-  // The criteria version of the answer is one of a cancelled run.
-  const cancelled = answerStore('an_1');
-  indexed(cancelled, (index) => {
-    index.artifacts.find((one) => one.type === 'acceptance-criteria').versions
-      .find((one) => one.number === 2).cancelled = true;
-  });
-  exactly(thirdScript(addedScenario(cancelled, LINK())), NO_SCENARIO(3));
 });
 
-test('demo-script: a check in a session that lacks a version exits 3 with the pull', () => {
-  const pull = (result, line, cause) => {
-    assert.equal(result.status, 3, result.out);
-    assert.deepEqual(result.lines.slice(0, 2), [line, `  ${cause}`], result.out);
-  };
-  // The store lacks the lock before the criteria version, or the questions, which the
-  // question rule reads: the link is not read, and the version does not count.
-  const noLock = addedScenario(answerStore('an_1'), LINK());
-  fs.rmSync(path.join(noLock, 'acceptance-lock'), { recursive: true });
-  pull(thirdScript(noLock), 'Run `qory artifact pull acceptance-lock --version 1`, then ' +
-    'check again.', 'Without it, the answer that demo-scenarios version 2 is linked to ' +
-    'cannot be read.');
-  const noQuestions = addedScenario(answerStore('an_1'), LINK());
-  fs.rmSync(path.join(noQuestions, 'questions'), { recursive: true });
-  pull(thirdScript(noQuestions), 'Run `qory artifact pull questions`, then check again.',
-    'Without it, the answer that demo-scenarios version 2 is linked to cannot be read.');
-  // The store lacks criteria version 2, whose file the question rule reads.
-  const noCriteria = addedScenario(answerStore('an_1'), LINK());
-  fs.rmSync(path.join(noCriteria, 'acceptance-criteria', 'main', 'v2'), { recursive: true });
-  pull(thirdScript(noCriteria), 'Run `qory artifact pull acceptance-criteria --version 2`, ' +
-    'then check again.', 'Without it, the answer that demo-scenarios version 2 is linked to ' +
-    'cannot be read.');
-  // The store lacks the approved version 1, and the newer version 2 does not count: the check
-  // reads neither the newest version nor none.
+test('demo-script: a check in a session that lacks the approved version exits 3 with the pull', () => {
+  // The store lacks the approved version 1, and the newer version 2 is not approved: the
+  // check reads neither the newest version nor none.
   const noApproved = addedScenario(fixture());
   fs.rmSync(path.join(noApproved, 'demo-scenarios', 'main', 'v1'), { recursive: true });
-  pull(check(noApproved, 'demo-script', scriptFile(SCRIPT_DOC)),
-    'Run `qory artifact pull demo-scenarios --version 1`, then check again.',
-    'The store lacks demo-scenarios version 1, the newest version that a person accepted.');
-});
-
-test('demo-script: a link counts whatever the question and the option of the answer', () => {
-  // Two cases that the link reader of the criteria does not tell apart, kept as they are:
-  // the question rule covers only a criterion that the version changes or removes, and the
-  // option that the member picked is not read.
-  const root = (answer, about) => {
-    const folder = answerStore('an_1', { question: false });
-    version(folder, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json',
-      criteriaDoc((list) => list.push({ id: 'ac-5',
-        text: 'The corrected reply contains the order number.', check: 'Tests' })));
-    version(folder, 'questions', 'main', 1, 'questions.json', { questions: [{ id: 'q-1',
-      question: 'Which change?', about, state: 'answered',
-      answer: { option: answer, by: PERSON, at: LATEST } }] });
-    listed(folder, 'questions', 1, 'av_q1', { at: LATEST });
-    return addedScenario(folder, LINK());
-  };
-  // The answer is to a question about another criterion, and the version only adds one.
-  passes(thirdScript(root('A', { type: 'acceptance-criteria', name: 'main', item: 'ac-1' })),
-    'demo-script');
-  // The answer picked the option that undoes the screen change.
-  passes(thirdScript(root('Undo the screen change', { type: 'acceptance-criteria',
-    name: 'main' })), 'demo-script');
+  const result = check(noApproved, 'demo-script', scriptFile(SCRIPT_DOC));
+  assert.equal(result.status, 3, result.out);
+  assert.deepEqual(result.lines.slice(0, 2), ['Run `qory artifact pull demo-scenarios ' +
+    '--version 1`, then check again.', '  The store lacks demo-scenarios version 1, the ' +
+    'approved version.'], result.out);
 });
 
 // ---- build-report -------------------------------------------------------------------------
@@ -3899,29 +3786,13 @@ test('build-ledger: each row of the newest version stays, but a running row may 
 
 const lockFile = (doc) => ['acceptance-lock.json', doc];
 
-// NEWER is the first line of the finding when index.json lists a criteria version above
-// target: the run asks a member a question about the newer criteria.
-const NEWER_START = 'Ask a question about the newer criteria, changed after version ';
-const NEWER = (target) => `${NEWER_START}${target}.`;
-
-// askMounted is the finding of a push whose store has version newest in place of target, the
-// approved version or, with approved false, a person's version: NEWER, the criteria that
-// newest changes after target, and the reason. With byRun false, newest has a writer of a kind
-// other than run, or none. changed is null when the store lacks what the ids are read from.
-const askMounted = (target, newest, approved = true, byRun = true, changed = 'none') =>
-  [NEWER(target), ...(changed === null ? [] : [`Changed: ${changed}.`]),
-    `${byRun ? `The run stored version ${newest} after ` +
-      `${approved ? `the approved version ${target}` : `version ${target}, which a member wrote`}`
-      : `No member wrote the newer criteria version ${newest}`}.`].join('\n');
-
-// askAbove is the finding of askMounted for the check of what, such as "the build plan": the
-// finding is the same for each type.
-const askAbove = (what, ...args) => askMounted(...args);
-
-// newerLine is the finding of a newer criteria version above target with a reason of its
-// link: NEWER, the criteria of changed, unless it is null, and the reason.
-const newerLine = (target, changed, reason) => [NEWER(target),
-  ...(changed === null ? [] : [`Changed: ${changed}.`]), reason].join('\n');
+// served is what a check and a push get when index.json lists criteria version newest above
+// target, the version that counts: no question. The checks run on target, whatever a run
+// stored above it. A reader of the criteria (build-plan, verification, walkthrough) has no
+// finding, a lock of target passes or gets a line of the locks before it, and a lock of
+// another version gets the line to set target, with reason, or that version newest is not
+// approved, as its last line. exactly compares a result with it.
+const served = (target, newest = null, reason = null) => ({ target, newest, reason });
 
 // keptCheck is the finding of a second lock whose check 1, of ac-4, differs from the check that
 // acceptance-lock version lock has, while no cause of the run names ac-4: the run locks its
@@ -3948,36 +3819,50 @@ function bothKept(make, doc, lock) {
 const askAfter = (lock) => `Keep acceptance-lock version ${lock}: it locks these checks ` +
   'already.\nThe new lock changes no check, so push nothing more.';
 
+// targetOf returns the criteria version that the checks read in the artifact folder root, as
+// criteriaTarget of lib/build.cjs returns it.
+const targetOf = (root) => {
+  const core = path.join(MODULES, 'core/skills/running-a-workflow/lib');
+  const { changeKindsOf, changeSecond } = require(path.join(core, 'registry.cjs')).LIBRARY;
+  const lib = { ...['base', 'context', 'markdown', 'plugin', 'run-id']
+    .reduce((all, name) => ({ ...all, ...require(path.join(core, `${name}.cjs`)) }), {}),
+  changeKindsOf, changeSecond };
+  Object.assign(lib, require(path.join(SKILL, 'lib/documents.cjs'))(lib));
+  const spec = require(path.join(SKILL, 'types/spec.cjs'))(lib);
+  Object.assign(lib, { criteria: spec.criteria, criterionMap: spec.criterionMap });
+  Object.assign(lib, require(path.join(SKILL, 'lib/build.cjs'))(lib));
+  return lib.criteriaTarget(new lib.Context(root, 'check', '/tmp'), 'the criteria');
+};
+
 // exactly asserts that result fails with line as its one finding: a line after \n in it is
-// printed indented.
-// The line of a newer criteria version in a push has no ids: the push store has only the
-// newest criteria version, so the expected line of a push leaves out its line "Changed:".
+// printed indented. With a value of served as line, it asserts that the check asks nothing
+// and runs on the target: a reader of the criteria passes, and a lock gets the line to set
+// the target, with the reason as its last line.
 function exactly(result, line) {
-  assert.equal(result.status, 1, result.out);
-  const verify = verifyLine(result.type, line);
-  const wanted = result.pushed ? verify.replace(/\nChanged: [^\n]*/, '') : verify;
-  assert.deepEqual(result.lines.slice(0, -1), printed(wanted), result.out);
-}
-
-// VERIFY_WORDS are the words of the types that the checks of Verify read.
-const VERIFY_WORDS = { verification: 'the verification', walkthrough: 'the walkthrough' };
-
-// BACK is the first line of the finding of a newer criteria version in the checks of Verify:
-// the work item goes back to Build.
-const BACK = 'Send the work item back to Build.';
-
-// verifyLine returns line, the finding of a newer criteria version in Build, as the check of
-// type has it: the checks of Verify send the work item back to Build, with the reason of the
-// last line, and the pull of a criteria version that the question names is no line of theirs.
-function verifyLine(type, line) {
-  if (!VERIFY_WORDS[type]) return line;
-  const lines = line.split('\n');
-  if (line.startsWith(NEWER_START)) return `${BACK}\n${lines.at(-1)}`;
-  if (line.startsWith('Run `qory artifact pull acceptance-criteria --version ')) {
-    const reason = lines[1].replace(/^Then [^:]*: /, '');
-    return `${BACK}\n${reason[0].toUpperCase()}${reason.slice(1)}`;
+  if (typeof line === 'string') {
+    assert.equal(result.status, 1, result.out);
+    assert.deepEqual(result.lines.slice(0, -1), printed(line), result.out);
+    return;
   }
-  return line;
+  assert.doesNotMatch(result.out, /Ask a question|Send the work item back/, result.out);
+  assert.equal(targetOf(result.root), line.target, result.out);
+  if (result.type !== 'acceptance-lock') {
+    passes(result, result.type);
+    return;
+  }
+  const lines = result.lines.slice(0, -1);
+  if (result.locks === line.target) {
+    // A lock of the target: the version above it changes nothing, so the lock passes, or
+    // gets a line of the locks before it.
+    assert.ok(result.status === 0 || !/^Set \/criteria\/version|^Report to a member/
+      .test(lines[0]), result.out);
+    return;
+  }
+  assert.equal(result.status, 1, result.out);
+  assert.equal(lines[0], `Set /criteria/version of acceptance-lock.json to ${line.target}.`,
+    result.out);
+  assert.equal(lines.at(-1), `  ${line.reason ?? `Version ${line.newest} is not approved.`}`,
+    result.out);
 }
 
 test('acceptance-lock: a lock of the approved criteria passes check and push', () => {
@@ -4014,19 +3899,15 @@ test('withdrawn criteria: the lock and the build plan say they are withdrawn', (
   }
 });
 
-test('build-plan: a refused link leaves the target at the approved version, and a counted link is the target', () => {
-  // The lock is from LOCKED. Version 2 is linked to a note from LATEST, after the lock.
+test('build-plan: a link leaves the target at the approved version', () => {
+  // The lock is from LOCKED. Version 2 is linked to a note from LATEST, after the lock, and
+  // Qory Apiary serves version 1: the build plan check reads version 1, and asks nothing
+  // about the newer version, whatever the kind of the note.
   const linkedTo = (decision) => criteriaVersion(locked(), 2,
     { at: LATER, decision, decision_at: LATEST });
-  // A note of another kind is no target: the build plan check reads version 1, and asks a
-  // member for the newer version.
-  const result = check(linkedTo('xx_1'), 'build-plan', planFile(PLAN));
-  assert.equal(result.status, 1, result.out);
-  assert.equal(result.findings[0], 'Ask a question about the newer criteria, changed after ' +
-    'version 1. Changed: none. Version 2 is linked to "xx_1", and no lock opens for a note of ' +
-    'that kind.');
-  // A free-text note after the lock is a target: the plan is checked against version 2.
-  passes(check(linkedTo('gd_1'), 'build-plan', planFile(PLAN)), 'build-plan');
+  for (const decision of ['xx_1', 'gd_1']) {
+    exactly(check(linkedTo(decision), 'build-plan', planFile(PLAN)), served(1, 2));
+  }
 });
 
 test('acceptance-lock: the criteria version is approved, and no newer than the approval', () => {
@@ -4036,7 +3917,7 @@ test('acceptance-lock: the criteria version is approved, and no newer than the a
   const doc = clone(LOCK_DOC);
   doc.criteria.version = 2;
   const run = () => criteriaVersion(fixture(), 2, { at: LATER });
-  both(run, doc, (result) => exactly(result, askMounted(1, 2)));
+  both(run, doc, (result) => exactly(result, served(1, 2)));
 });
 
 // The times of the lock tests: the stored lock is from LOCKED, a version EARLIER or LATER.
@@ -4071,6 +3952,21 @@ function both(make, doc, expect) {
 
 const PERSON = { kind: 'person', name: 'Sam Example' };
 
+// servedVersion adds criteria version number to root, stored at the time at, and sets it as
+// the approved version in index.json, as Qory Apiary serves a version that a member accepted.
+function servedVersion(root, number, at) {
+  return approveCriteria(criteriaVersion(root, number, { at }), number);
+}
+
+// approveCriteria sets criteria version number of root as the approved version in index.json.
+function approveCriteria(root, number) {
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version =
+      `av_ac${number}`;
+  });
+  return root;
+}
+
 // WEAK is a second lock of criteria version 1, with another exit status than LOCK_DOC.
 const WEAK = clone(LOCK_DOC);
 WEAK.checks[0].failed_with = 2;
@@ -4087,7 +3983,7 @@ test('acceptance-lock: a criteria version that index.json does not list is a fin
   both(fixture, doc, (result) => exactly(result, unlisted));
   const runs = () => criteriaVersion(criteriaVersion(fixture(), 2, { at: LATER }), 3,
     { at: LATER });
-  both(runs, doc, (result) => exactly(result, askMounted(1, 3)));
+  both(runs, doc, (result) => exactly(result, unlisted));
 });
 
 test('acceptance-lock: a second lock of one criteria version keeps the unchanged checks', () => {
@@ -4135,7 +4031,7 @@ test('acceptance-lock: a stored lock that index.json does not list exits 3', () 
   both(unlisted({ at: LATER }), LOCK_2, pulls);
   // A newer stored lock that index.json does not list, beside a listed one.
   const newer = () => {
-    const folder = criteriaVersion(locked(), 2, { writer: PERSON, at: LATER });
+    const folder = servedVersion(locked(), 2, LATER);
     version(folder, 'acceptance-lock', 'main', 2, 'acceptance-lock.json', LOCK_2);
     return folder;
   };
@@ -4155,7 +4051,7 @@ test('acceptance-lock: a lock in index.json that the store does not have exits 3
   both(absent({ writer: PERSON, at: LATER }), LOCK_2, pullsEither(1));
   // A check exits 3 when an older lock is missing, and a push reads only the newest lock.
   const older = () => {
-    const folder = criteriaVersion(locked(), 2, { writer: PERSON, at: LATER });
+    const folder = servedVersion(locked(), 2, LATER);
     version(folder, 'acceptance-lock', 'main', 2, 'acceptance-lock.json', LOCK_2);
     listed(folder, 'acceptance-lock', 2, 'av_lock2', { at: LATEST });
     fs.rmSync(path.join(folder, 'acceptance-lock', 'main', 'v1'), { recursive: true });
@@ -4169,7 +4065,7 @@ test('acceptance-lock: while the lock is withdrawn, only the newest lock that co
   // Lock 1 and lock 2 count, and version 3 is the withdrawal. Lock 2 is the version before
   // the withdrawal; lock 1 is only a lock that the store lacks.
   const make = (...gone) => () => {
-    const folder = criteriaVersion(locked(), 2, { writer: PERSON, at: LATER });
+    const folder = servedVersion(locked(), 2, LATER);
     version(folder, 'acceptance-lock', 'main', 2, 'acceptance-lock.json', LOCK_2);
     listed(folder, 'acceptance-lock', 2, 'av_lock2', { at: LATEST });
     listed(folder, 'acceptance-lock', 3, 'av_lock3', { at: '2026-11-15T14:00:00Z',
@@ -4194,7 +4090,7 @@ test('acceptance-lock: while the lock is withdrawn, only the newest lock that co
 test('acceptance-lock: a lock of an older criteria version than a stored lock is a finding', () => {
   // Lock 1 locks criteria 1, a person stores criteria 2, and lock 2 locks criteria 2.
   const relocked = () => {
-    const folder = criteriaVersion(locked(), 2, { writer: PERSON, at: LATER });
+    const folder = servedVersion(locked(), 2, LATER);
     version(folder, 'acceptance-lock', 'main', 2, 'acceptance-lock.json', LOCK_2);
     listed(folder, 'acceptance-lock', 2, 'av_lock2', { at: LATEST });
     return folder;
@@ -4221,41 +4117,26 @@ test("acceptance-lock: the note of a run's criteria version counts as no decisio
   const doc = clone(LOCK_2);
   doc.criteria.decision = 'gd_02';
   const run = () => criteriaVersion(locked(), 2, { note: 'gd_02', at: LATER });
-  both(run, doc, (result) => exactly(result, askMounted(1, 2)));
+  both(run, doc, (result) => exactly(result, served(1, 2)));
 });
 
-test("acceptance-lock: a person's upload of the criteria counts when it is newer than the lock", () => {
-  both(() => criteriaVersion(locked(), 2, { writer: PERSON, at: LATER }), LOCK_2,
+test('acceptance-lock: a served version above the locked one opens a lock, and an upload ' +
+  'none', () => {
+  both(() => servedVersion(locked(), 2, LATER), LOCK_2,
     (result) => passes(result, 'acceptance-lock'));
-  // With no lock before, any upload counts.
-  both(() => criteriaVersion(fixture(), 2, { writer: PERSON, at: EARLIER }), LOCK_2,
-    (result) => passes(result, 'acceptance-lock'));
-  both(() => criteriaVersion(fixture(), 2, { writer: PERSON, at: null }), LOCK_2,
-    (result) => passes(result, 'acceptance-lock'));
-  // A person's version 2 older than lock 1 opens no new lock: only a newer upload does.
-  const stale = (result) => exactly(result, askAfter(1));
-  both(() => criteriaVersion(locked(), 2, { writer: PERSON, at: EARLIER }), LOCK_2,
-    stale);
-  // An upload with no `at` that parses as a time is newer than no lock.
-  for (const at of [null, 'soon', 1e15]) {
-    both(() => criteriaVersion(locked(), 2, { writer: PERSON, at }), LOCK_2,
-      stale);
+  // A person's upload that no gate approved counts as a run's version: for nothing.
+  for (const at of [EARLIER, LATER, null]) {
+    for (const make of [locked, fixture]) {
+      both(() => criteriaVersion(make(), 2, { writer: PERSON, at }), LOCK_2,
+        (result) => exactly(result, served(1, 2)));
+    }
   }
-  // A lock with no `at` that parses as a time is newer than every upload.
-  const unknown = () => {
-    const folder = fixture();
-    version(folder, 'acceptance-lock', 'main', 1, 'acceptance-lock.json', LOCK_DOC);
-    listed(folder, 'acceptance-lock', 1, 'av_lock1', { at: 'yesterday' });
-    return criteriaVersion(folder, 2, { writer: PERSON, at: LATER });
-  };
-  both(unknown, LOCK_2, stale);
-  // A run's version counts as no upload.
   const run = () => criteriaVersion(locked(), 2, { at: LATER });
-  both(run, LOCK_2, (result) => exactly(result, askMounted(1, 2)));
+  both(run, LOCK_2, (result) => exactly(result, served(1, 2)));
   // The stored lock of version 2 checks again against the lock before it, and a second lock
-  // of version 2 needs a newer upload.
+  // of version 2 keeps the checks of lock 2.
   const relocked = () => {
-    const folder = criteriaVersion(locked(), 2, { writer: PERSON, at: LATER });
+    const folder = servedVersion(locked(), 2, LATER);
     version(folder, 'acceptance-lock', 'main', 2, 'acceptance-lock.json', LOCK_2);
     listed(folder, 'acceptance-lock', 2, 'av_lock2', { at: LATEST });
     return folder;
@@ -4272,7 +4153,7 @@ test('acceptance-lock: a decision with no decision_at opens nothing', () => {
   // A decision that equals the lock's, newer than the lock or with no lock before.
   for (const make of [locked, fixture]) {
     const decided = () => criteriaVersion(make(), 2, { decision: 'gd_02', at: LATER });
-    both(decided, doc, (result) => exactly(result, askMounted(1, 2)));
+    both(decided, doc, (result) => exactly(result, served(1, 2)));
   }
   // A decision on the approved version opens no second lock.
   const decided = () => {
@@ -4286,9 +4167,9 @@ test('acceptance-lock: a decision with no decision_at opens nothing', () => {
   const again = clone(WEAK);
   again.criteria.decision = 'gd_01';
   bothKept(decided, again, 1);
-  // A decision beside a person's upload adds nothing to the upload's time.
+  // A decision beside a person's upload opens nothing either.
   both(() => criteriaVersion(locked(), 2, { writer: PERSON, decision: 'gd_02', at: EARLIER }),
-    doc, (result) => exactly(result, askAfter(1)));
+    doc, (result) => exactly(result, served(1, 2)));
 });
 
 test('acceptance-lock: a reworded criterion counts as changed, by the branch of its version', () => {
@@ -4305,31 +4186,33 @@ test('acceptance-lock: a reworded criterion counts as changed, by the branch of 
   const LOCK_R = clone(LOCK_2);
   LOCK_R.criteria.sha256 = hashesOf(REWORDED);
   LOCK_R.checks[0].criterion_sha256 = hashesOf(REWORDED)['ac-4'];
-  // The version does not count: a person's upload from before the lock. The question about
-  // the newer criteria comes first, with ac-4 changed, also when the check is the locked one.
-  const stale = () => withR(locked(), { writer: PERSON, at: EARLIER });
-  const asked = askMounted(1, 2, true, false, 'ac-4');
-  both(stale, LOCK_R, (result) => {
-    assert.equal(result.status, 1, result.out);
-    assert.equal(result.lines[0], NEWER(1), result.out);
-  });
-  exactly(check(stale(), 'acceptance-lock', lockFile(LOCK_R)), asked);
-  // With the same words, no question: the lock stays (Keep). With the same words and another
-  // check, the line to lock version 1 again, where the kept check holds.
-  const same = () => criteriaVersion(locked(), 2, { writer: PERSON, at: EARLIER });
-  both(same, LOCK_2, (result) => exactly(result, askAfter(1)));
-  const other = clone(LOCK_2);
+  // The version does not count: no gate approved it. A lock of it gets the line to set
+  // version 1, also when the check is the locked one, and no question.
+  const stale = () => withR(locked(), { at: LATER });
+  both(stale, LOCK_R, (result) => exactly(result, served(1, 2)));
+  // Lock 2 locks version 2, and Qory Apiary then serves version 1 again, with the same
+  // words: no lock of version 1 opens below lock 2. The same checks keep lock 2. Another
+  // check gets the line to lock version 2 again, where the kept check holds.
+  const back = () => approveCriteria(twoLocks(), 1);
+  both(back, LOCK_DOC, (result) => exactly(result, askAfter(2)));
+  const other = clone(LOCK_DOC);
   other.checks[0].sha256 = 'b'.repeat(64);
-  both(same, other, (result) => exactly(result, 'Set /criteria/version of acceptance-lock.json ' +
-    'to 1, then lock again.\nacceptance-lock version 1 locks version 1, whose criteria are the ' +
-    'same, and version 2 opens no new lock.'));
-  both(same, lockOf(other, 1), (result) => exactly(result, 'Restore the checks of ' +
-    'acceptance-lock version 1, then lock again.\nVersion 1 opens no new lock, so the lock ' +
-    'keeps what acceptance-lock version 1 locks.'));
-  // The version counts: a person's upload after the lock opens the check of ac-4. The lock
-  // passes with the locked check, which the reviewer found still tests the new words, and
-  // with a new check.
-  const fresh = () => withR(locked(), { writer: PERSON, at: LATER });
+  both(back, other, (result) => exactly(result, 'Set /criteria/version of acceptance-lock.json ' +
+    'to 2, then lock again.\nacceptance-lock version 2 locks version 2, whose criteria are the ' +
+    'same, and version 1 opens no new lock.'));
+  // With other words in version 1, no session fixes it: the line is for a member.
+  const moved = () => {
+    const folder = back();
+    version(folder, 'acceptance-criteria', 'main', 1, 'acceptance-criteria.json', REWORDED);
+    return folder;
+  };
+  exactly(check(moved(), 'acceptance-lock', lockFile(LOCK_DOC)), 'Report to a member: no lock ' +
+    'opens for criteria version 1.\nacceptance-lock version 2 locks version 2, and a ' +
+    'criterion of version 1 differs.');
+  // The version counts: Qory Apiary serves it as approved, which opens the check of ac-4.
+  // The lock passes with the locked check, which the reviewer found still tests the new
+  // words, and with a new check.
+  const fresh = () => approveCriteria(withR(locked(), { at: LATER }), 2);
   both(fresh, LOCK_R, (result) => passes(result, 'acceptance-lock'));
   const rewritten = clone(LOCK_R);
   rewritten.checks[0].sha256 = 'b'.repeat(64);
@@ -4337,11 +4220,11 @@ test('acceptance-lock: a reworded criterion counts as changed, by the branch of 
 });
 
 test('acceptance-lock: a lock of the approved version beside a newer run version', () => {
-  // Version 1 is approved, and a run stored version 2: the push store has only version 2, so
-  // a check and a push of a lock of either version get the same one line.
+  // Version 1 is approved, and a run stored version 2: the push store has both, so a check
+  // and a push of a lock of version 1 pass, and a lock of version 2 gets the line to set 1.
   const run = () => criteriaVersion(fixture(), 2, { at: LATER });
-  both(run, LOCK_DOC, (result) => exactly(result, askMounted(1, 2)));
-  both(run, LOCK_2, (result) => exactly(result, askMounted(1, 2)));
+  both(run, LOCK_DOC, (result) => exactly(result, served(1, 2)));
+  both(run, LOCK_2, (result) => exactly(result, served(1, 2)));
 });
 
 // The times after LATEST of the tests of a run's criteria version after lock 2.
@@ -4351,7 +4234,7 @@ const LATEST_PERSON = '2026-11-15T14:00:00Z';
 // twoLocks returns a fixture in which criteria version 1 is approved, lock 1 locks it, a person
 // stores version 2, and lock 2 locks version 2.
 function twoLocks() {
-  const folder = criteriaVersion(locked(), 2, { writer: PERSON, at: LATER });
+  const folder = servedVersion(locked(), 2, LATER);
   version(folder, 'acceptance-lock', 'main', 2, 'acceptance-lock.json', LOCK_2);
   listed(folder, 'acceptance-lock', 2, 'av_lock2', { at: LATEST });
   return folder;
@@ -4399,10 +4282,10 @@ test('acceptance-lock: each finding leads to a pass or a member within 2 steps',
   // version 4 after the run's version 3.
   const stores = {
     'two locks, then a run': () => criteriaVersion(twoLocks(), 3, { at: LATEST_RUN }),
-    'no lock': () => criteriaVersion(criteriaVersion(fixture(), 2, { writer: PERSON, at: LATER }),
+    'no lock': () => criteriaVersion(servedVersion(fixture(), 2, LATER),
       3, { at: LATEST_RUN }),
-    'two locks, a run, then a person': () => criteriaVersion(criteriaVersion(twoLocks(), 3,
-      { at: LATEST_RUN }), 4, { writer: PERSON, at: LATEST_PERSON }),
+    'two locks, a run, then a person': () => servedVersion(criteriaVersion(twoLocks(), 3,
+      { at: LATEST_RUN }), 4, LATEST_PERSON),
   };
   for (const [name, make] of Object.entries(stores)) {
     for (const mode of ['check', 'push']) {
@@ -4423,19 +4306,21 @@ test('acceptance-lock: each finding leads to a pass or a member within 2 steps',
     }
   }
 
-  // The loop of the last round: a lock of each version on the first store. The push gets
-  // only the run's version 3, so a check and a push of any lock get one line, which asks a
-  // question about the newer criteria. Lock 2 pushed again, also pretty-printed, gets the same
-  // line.
+  // The loop of the last round: a lock of each version on the first store. The run's version
+  // 3 changes nothing: a check and a push run on version 2 and ask no question. Lock 2 pushed
+  // again, also pretty-printed, passes, and a lock of version 3 gets the line to set 2.
   const runAfter = stores['two locks, then a run'];
-  const counts = askMounted(2, 3, false);
-  for (const doc of [LOCK_2, LOCK_DOC, lockOf(LOCK_DOC, 3), lockOf(WEAK, 2),
+  const counts = served(2, 3);
+  for (const doc of [LOCK_2, lockOf(LOCK_DOC, 3), lockOf(WEAK, 2),
     JSON.stringify(LOCK_2, null, 2)]) {
     both(runAfter, doc, (result) => exactly(result, counts));
   }
+  both(runAfter, LOCK_DOC, (result) => exactly(result, 'Lock version 2 of the acceptance ' +
+    'criteria.\nacceptance-lock version 2 locks version 2, and acceptance-lock.json has the ' +
+    'older version 1.'));
 
-  // With no lock, a check and a push of each version get that line.
-  for (const number of [1, 2, 3]) {
+  // With no lock, a lock of version 2 passes, and a lock of version 3 gets the line to set 2.
+  for (const number of [2, 3]) {
     both(stores['no lock'], lockOf(LOCK_DOC, number), (result) => exactly(result, counts));
   }
 
@@ -4443,8 +4328,8 @@ test('acceptance-lock: each finding leads to a pass or a member within 2 steps',
   // check as in a push, and a lock of 4 passes.
   const personAfter = stores['two locks, a run, then a person'];
   both(personAfter, LOCK_2, (result) => exactly(result, 'Set /criteria/version of ' +
-    'acceptance-lock.json to 4, the newest criteria version.\nA push check reads only the ' +
-    'newest version, and acceptance-lock.json has version 2.'));
+    'acceptance-lock.json to 4.\nVersion 4 is the approved version of the acceptance ' +
+    'criteria.\nacceptance-lock.json has version 2.'));
   both(personAfter, lockOf(LOCK_DOC, 4), (result) => passes(result, 'acceptance-lock'));
   // The check of ac-4 did not change in version 4, so lock 4 cannot weaken it.
   bothKept(personAfter, lockOf(WEAK, 4), 2);
@@ -4491,16 +4376,16 @@ test('acceptance-lock: no probe gets a new lock through', () => {
       true],
   ];
   for (const [make, doc, byRun] of probes) {
-    both(make, doc, (result) => exactly(result, askMounted(1, 2, true, byRun)));
+    both(make, doc, (result) => exactly(result, served(1, 2)));
   }
   // Lock 2 pushed again, with other line ends or white space, is lock 2 and no new lock.
   for (const doc of [LOCK_2, text(LOCK_2).replace(/\n/g, '\r\n'),
     JSON.stringify(LOCK_2, null, 2)]) {
     passes(push(twoLocks(), 'acceptance-lock', lockFile(doc)), 'acceptance-lock');
   }
-  // A person's upload at the time of the lock is not newer than the lock.
-  both(() => criteriaVersion(locked(), 2, { writer: PERSON, at: LOCKED }), LOCK_2,
-    (result) => exactly(result, askAfter(1)));
+  // A person's upload that no gate approved opens no lock.
+  both(() => criteriaVersion(locked(), 2, { writer: PERSON, at: LATER }), LOCK_2,
+    (result) => exactly(result, served(1, 2)));
   // With no approval, a person's version 2 opens no lock: every lock gets UNAPPROVED.
   const uploaded = () => unapproved(() => criteriaVersion(fixture(), 2,
     { writer: PERSON, at: LATER }));
@@ -4513,8 +4398,8 @@ test("acceptance-lock: with no approval, a person's upload opens no lock", () =>
   // lock before, after lock 1, and after lock 1 and a run's version 3. Each lock gets
   // UNAPPROVED and no other line.
   const stores = [
-    () => unapproved(() => criteriaVersion(fixture(), 2, { writer: PERSON, at: LATER })),
-    () => unapproved(() => criteriaVersion(locked(), 2, { writer: PERSON, at: LATER })),
+    () => unapproved(() => servedVersion(fixture(), 2, LATER)),
+    () => unapproved(() => servedVersion(locked(), 2, LATER)),
     () => unapproved(() => criteriaVersion(criteriaVersion(locked(), 2,
       { writer: PERSON, at: LATER }), 3, { at: LATEST })),
   ];
@@ -4533,20 +4418,20 @@ test("acceptance-lock: with no approval, a person's upload opens no lock", () =>
 });
 
 test('acceptance-lock: each finding has at most 196 characters for any criteria version', () => {
-  // A run stored criteria versions 2 to 11, a person version 12, and the lock has criteria
+  // A run stored criteria versions 2 to 11, version 12 is approved, and the lock has criteria
   // version 1.7976931348623157e308, the largest JavaScript number. A line shows that version
   // as "over 999999".
   const twelve = () => {
     let folder = fixture();
     for (let number = 2; number <= 12; number += 1) {
-      folder = criteriaVersion(folder, number, number === 12 ? { writer: PERSON, at: LATER }
-        : { at: LATER });
+      folder = criteriaVersion(folder, number, { at: LATER });
     }
-    return folder;
+    return approveCriteria(folder, 12);
   };
   const doc = lockOf(LOCK_DOC, 1.7976931348623157e308);
-  const set = 'Set /criteria/version of acceptance-lock.json to 12.\nVersion 12 is the newest ' +
-    'criteria version that a person stored.\nindex.json does not list version over 999999.';
+  const set = 'Set /criteria/version of acceptance-lock.json to 12.\nVersion 12 is the ' +
+    'approved version of the acceptance criteria.\nindex.json does not list version over ' +
+    '999999.';
   both(twelve, doc, (result) => exactly(result, set));
   // Lock 1 has the same criteria version, which opens no lock, so a second lock of that version
   // whose check of ac-4 differs gets the line to restore the checks of lock 1.
@@ -4600,16 +4485,16 @@ function big({ approved = null, persons = {}, folders = [], locks = [],
 test('acceptance-lock: each finding has at most 196 characters at three-digit versions', () => {
   const twoPersons = { 997: EARLIER, 998: LATEST_PERSON };
   const cases = [
-    // Lock 999 locks a person's version 998, and a run stored version 999.
-    [() => big({ approved: 996, persons: { 998: LATER }, folders: [996, 998, 999],
+    // Lock 999 locks the approved version 998, and a run stored version 999.
+    [() => big({ approved: 998, folders: [996, 998, 999],
       locks: [[996, LOCKED], [998, LATEST]] }), [997, 999, 500, 998]],
-    [() => big({ approved: 996, persons: { 998: LATER }, folders: [996, 999],
+    [() => big({ approved: 998, folders: [996, 999],
       locks: [[996, LOCKED], [998, LATEST]] }), [998]],
     // With no folder of version 998, the newest version in index.json.
-    [() => big({ approved: 996, persons: { 998: LATER }, folders: [996], top: 998,
+    [() => big({ approved: 998, folders: [996], top: 998,
       locks: [[996, LOCKED], [998, LATEST]] }), [998]],
     // The same with version 998 as the newest folder.
-    [() => big({ approved: 996, persons: { 998: LATER }, folders: [996, 998],
+    [() => big({ approved: 998, folders: [996, 998],
       locks: [[996, LOCKED], [998, LATEST]] }), [997, 999, 500, 998]],
     // Lock 999 locks the approved version 997, with and without a run's version 999 after it.
     [() => big({ approved: 997, folders: [997, 999], locks: [[996, LOCKED], [997, LATEST]] }),
@@ -4644,28 +4529,19 @@ test('acceptance-lock: each finding has at most 196 characters at three-digit ve
   for (const start of ['Lock version 998 ', 'Set /criteria/version of acceptance-lock.json to 998.',
     'Set /criteria/version of acceptance-lock.json to 997.',
     '  Version 997 is the approved version of the acceptance criteria.',
-    'Set /criteria/version of acceptance-lock.json to 998, the newest criteria version.',
-    '  A push check reads only the newest version, ',
-    '  Version 998 is the newest criteria version that a person stored.',
-    '  acceptance-lock.json has the older version 997.',
+    '  Version 999 is not approved.',
     'Ask a member to approve the acceptance criteria, ',
-    'Ask a question about the newer criteria, changed after version 99',
-    '  The run stored version ', 'Restore check 1 of acceptance-lock.json as acceptance-lock ' +
+    'Restore check 1 of acceptance-lock.json as acceptance-lock ' +
     'version 999 has it.', '  ac-4 did not change, and no cause of the run names it, ',
-    'Keep acceptance-lock version 999: ', 'Pull version 998 ']) {
+    'Pull version 998 ']) {
     assert.ok([...lines].some((line) => line.startsWith(start)), start);
   }
-  for (const end of [' after version 998, which a member wrote.',
-    ' after the approved version 997.']) {
-    assert.ok([...lines].some((line) => line.endsWith(end)), end);
-  }
+  assert.ok(![...lines].some((line) => line.startsWith('Ask a question')));
 });
 
-// below is the line of a lock of version below the target, the approved version 997 or a
-// person's version 998.
-const below = (version, person = false) => 'Set /criteria/version of acceptance-lock.json to ' +
-  `${person ? '998.\nVersion 998 is the newest criteria version that a person stored.'
-    : '997.\nVersion 997 is the approved version of the acceptance criteria.'}\n` +
+// below is the line of a lock of version below the target, the approved version 997.
+const below = (version) => 'Set /criteria/version of acceptance-lock.json to 997.\nVersion ' +
+  '997 is the approved version of the acceptance criteria.\n' +
   `acceptance-lock.json has the older version ${version}.`;
 
 test('acceptance-lock: with no lock, only a lock of the target passes', () => {
@@ -4676,18 +4552,18 @@ test('acceptance-lock: with no lock, only a lock of the target passes', () => {
     both(approved, lockOf(LOCK_DOC, number), (result) => exactly(result, below(number)));
   }
   both(approved, lockOf(LOCK_DOC, 997), (result) => passes(result, 'acceptance-lock'));
-  // A person's version 998 after the approval is the target: a lock of 997 is below it.
+  // A person's version 998 after the approval, which no gate approved, is no target, and
+  // neither is a run's version 999: a lock of 997 passes, and a lock of either gets the line
+  // to set version 997.
   const person = () => big({ approved: 997, persons: { 995: EARLIER, 998: LATER },
     folders: [995, 996, 997, 998] });
-  for (const number of [995, 996, 997]) {
-    both(person, lockOf(LOCK_DOC, number), (result) => exactly(result, below(number, true)));
-  }
-  both(person, lockOf(LOCK_DOC, 998), (result) => passes(result, 'acceptance-lock'));
-  // A run's version 999 after the approval: the push gets only version 999, so a check and a
-  // push of every lock get the line that starts with NEWER_START.
   const run = () => big({ approved: 997, persons: { 995: EARLIER }, folders: [995, 996, 997, 999] });
-  for (const number of [995, 996, 997, 999]) {
-    both(run, lockOf(LOCK_DOC, number), (result) => exactly(result, askMounted(997, 999)));
+  for (const [make, top] of [[person, 998], [run, 999]]) {
+    for (const number of [995, 996]) {
+      both(make, lockOf(LOCK_DOC, number), (result) => exactly(result, below(number)));
+    }
+    both(make, lockOf(LOCK_DOC, 997), (result) => passes(result, 'acceptance-lock'));
+    both(make, lockOf(LOCK_DOC, top), (result) => exactly(result, served(997, top)));
   }
 });
 
@@ -4741,9 +4617,9 @@ test('acceptance-lock: the Tests criteria of the criteria version of the lock', 
   });
   const root = () => {
     const folder = fixture();
-    listed(folder, 'acceptance-criteria', 2, 'av_ac2', { writer: PERSON, at: LATER });
+    listed(folder, 'acceptance-criteria', 2, 'av_ac2', { at: LATER });
     version(folder, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', criteria);
-    return folder;
+    return approveCriteria(folder, 2);
   };
   const doc = clone(LOCK_DOC);
   doc.criteria.version = 2;
@@ -4756,10 +4632,10 @@ test('acceptance-lock: the Tests criteria of the criteria version of the lock', 
   doc.checks[0].criterion = 'ac-4';
   both(root, doc, (result) => fails(result,
     /^Set the criterion of check 1 of acceptance-lock.json to a criterion planned as Tests\. Criteria version 2 does not plan ac-4 as Tests\.$/));
-  // A lock of version 1, where ac-4 is planned as Tests, is below the person's version 2.
+  // A lock of version 1, where ac-4 is planned as Tests, is below the approved version 2.
   both(root, LOCK_DOC, (result) => exactly(result, 'Set /criteria/version of ' +
-    'acceptance-lock.json to 2.\nVersion 2 is the newest criteria version that a person ' +
-    'stored.\nacceptance-lock.json has the older version 1.'));
+    'acceptance-lock.json to 2.\nVersion 2 is the approved version of the acceptance ' +
+    'criteria.\nacceptance-lock.json has the older version 1.'));
   // A store with no folder of the version is a finding, and no other version is read.
   const missing = () => {
     const folder = root();
@@ -5363,10 +5239,11 @@ test('walkthrough: in a run, ## Criteria is of the version that matrix judges', 
   write(steps, 'source.json', { artifact: 'acceptance-lock', version: 1,
     file: 'acceptance-lock.json',
     sha256: crypto.createHash('sha256').update(lock).digest('hex') });
-  // A person stored version 2 after the launch, which adds ac-5: the target of the criteria.
-  listed(root, 'acceptance-criteria', 2, 'av_ac2', { writer: PERSON, at: LATER });
+  // A member approved version 2 after the launch, which adds ac-5: the target of the criteria.
+  listed(root, 'acceptance-criteria', 2, 'av_ac2', { at: LATER });
   version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', criteriaDoc(
     (list) => list.push({ id: 'ac-5', text: 'The reply has a footer.', check: 'Tests' })));
+  approveCriteria(root, 2);
   write(root, 'walkthrough.md', WALKTHROUGH);
   const file = path.join(root, 'walkthrough.md');
   // Outside a run, the check reads the target, version 2, so ac-5 lacks a row.
@@ -5386,14 +5263,13 @@ test('walkthrough: in a run, ## Criteria is of the version that matrix judges', 
     ['check', 'walkthrough', file]), 'walkthrough');
 });
 
-// personVersion2 adds to root version 2 of the acceptance criteria, which a person stored
-// after the approved version 1 and which adds ac-5: the target of the criteria. It returns
-// root.
+// personVersion2 adds to root version 2 of the acceptance criteria, which adds ac-5 and which
+// a member approved after version 1: the target of the criteria. It returns root.
 function personVersion2(root) {
-  listed(root, 'acceptance-criteria', 2, 'av_ac2', { writer: PERSON, at: LATER });
+  listed(root, 'acceptance-criteria', 2, 'av_ac2', { at: LATER });
   version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', criteriaDoc(
     (list) => list.push({ id: 'ac-5', text: 'The reply has a footer.', check: 'Tests' })));
-  return root;
+  return approveCriteria(root, 2);
 }
 
 // judged lists verification version number of root in its index.json, stored by an earlier
@@ -6004,18 +5880,43 @@ const READERS = [
   ['walkthrough', walkthroughFile(WALKTHROUGH), 'the walkthrough'],
 ];
 
-test("build-plan, verification, walkthrough and acceptance-lock: a run's version above the target", () => {
-  // Version 1 is approved, and a run stored version 2: the push gets only version 2.
-  const run = () => criteriaVersion(inVerify(), 2, { at: LATER });
-  for (const mode of [check, push]) {
-    for (const [type, file, what] of READERS) exactly(mode(run(), type, file), askAbove(what, 1, 2));
-    exactly(mode(run(), 'acceptance-lock', lockFile(LOCK_DOC)), askMounted(1, 2));
-  }
-  // Without a run's version above it, a check and a push read a person's version 2.
-  const person = () => criteriaVersion(inVerify(), 2, { writer: PERSON, at: LATER });
-  for (const mode of [check, push]) {
-    for (const [type, file] of READERS) passes(mode(person(), type, file), type);
-    passes(mode(person(), 'acceptance-lock', lockFile(LOCK_2)), 'acceptance-lock');
+test('build-plan, verification, walkthrough and acceptance-lock: a newer version that is ' +
+  'not served asks nothing', () => {
+  // Qory Apiary serves version 1 as approved, and a run stored version 2 above it, with no
+  // link: the state after a criteria push whose record push failed, or after a withdrawn
+  // record. Version 2 adds ac-5 and rewords ac-4, so a check that read it would have a
+  // finding. A check and a push of each type run on version 1, which a push store has beside
+  // version 2, pass, and ask nothing, with a lock before or without.
+  const second = criteriaDoc((list) => {
+    criterionOf(list, 'ac-4').text += ' Within a day.';
+    list.push({ id: 'ac-5', text: 'The corrected reply contains the order number.',
+      check: 'Tests' });
+  });
+  for (const before of [false, true]) {
+    const run = () => {
+      const folder = inVerify();
+      if (before) {
+        version(folder, 'acceptance-lock', 'main', 1, 'acceptance-lock.json', LOCK_DOC);
+        listed(folder, 'acceptance-lock', 1, 'av_lock1', { at: LOCKED });
+      }
+      listed(folder, 'acceptance-criteria', 2, 'av_ac2', { at: LATER,
+        writer: { kind: 'run', run_id: 'run_7c3k1' } });
+      version(folder, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', second);
+      return folder;
+    };
+    for (const mode of [check, push]) {
+      for (const [type, file] of [...READERS, ['acceptance-lock', lockFile(LOCK_DOC)]]) {
+        const result = mode(run(), type, file);
+        passes(result, type);
+        assert.doesNotMatch(result.out, /Ask a question|Report to a member/, result.out);
+      }
+      // A lock of version 2 gets the line to set version 1, and no question.
+      exactly(mode(run(), 'acceptance-lock', lockFile(LOCK_2)), served(1, 2));
+    }
+    // The push store has both versions, as qory fills it.
+    const store = pushStore(run(), 'build-plan');
+    assert.deepEqual(fs.readdirSync(path.join(store, 'acceptance-criteria/main')).sort(),
+      ['v1', 'v2']);
   }
 });
 
@@ -6023,7 +5924,7 @@ test("build-plan, verification, walkthrough and acceptance-lock: a run's version
 // ac-4 and is linked to `decision`, and, with question, a member answered a question about
 // item, ac-4 by default, after lock 1, with the pick option and the note note. The option A
 // has a proposal, and B has none. With item null, the question is about the criteria with no
-// item, and its context names version 1. With locked2, lock 2 locks version 2, as the lock
+// item. With locked2, lock 2 locks version 2, as the lock
 // check passed it.
 function answerStore(decision, { locked2 = false, question = true, option = 'A',
   item = 'ac-4', note } = {}) {
@@ -6038,7 +5939,7 @@ function answerStore(decision, { locked2 = false, question = true, option = 'A',
     const about = { type: 'acceptance-criteria', name: 'main', ...(item ? { item } : {}) };
     version(folder, 'questions', 'main', 1, 'questions.json', { questions: [{ id: 'q-1',
       question: 'Which change?', about, state: 'answered',
-      context: '**Why:** AC-4, "The reply", changed after the approved version 1.',
+      context: '**Why:** AC-4, "The reply", changed.',
       options: [{ title: 'A', explanation: 'The reply.', proposal: 'The reply within a day.' },
         { title: 'B', explanation: 'The reply as it is.' }],
       answer: { option, ...(note === undefined ? {} : { note }), by: PERSON, at: LATEST } }] });
@@ -6053,302 +5954,29 @@ function answerStore(decision, { locked2 = false, question = true, option = 'A',
   return folder;
 }
 
-test('build-plan, verification, walkthrough: an answer opens the version before lock 2', () => {
-  for (const mode of [check, push]) {
-    for (const [type, file] of READERS) {
-      // The question rule passes, so the target is version 2 with no lock of it, and with the
-      // lock that the lock check passed. A push store has the newest lock only.
-      passes(mode(answerStore('an_1'), type, file), type);
-      passes(mode(answerStore('an_1', { locked2: true }), type, file), type);
-      // A free-text note counts as before.
-      passes(mode(answerStore('gd_1'), type, file), type);
-    }
-  }
-});
-
-test('build-plan, verification, walkthrough: the lock that locks the answer opens that version alone', () => {
-  const why = 'Version 2 changes ac-4, and no answer after acceptance-lock version 1 changes, ' +
-    'withdraws or keeps ac-4.';
-  // Version 2 is older than lock 2, so the question rule compares it with lock 1.
-  const absent = 'Version 2 is linked to an answer, and acceptance-lock version 1 is not in ' +
-    'the store, so the check cannot bind it to a criterion.';
-  const bare = () => answerStore('an_1', { locked2: true, question: false });
-  // Version 3 is linked to the same answer, and no answer about ac-3 counts after
-  // lock 2 (a push store has lock 2 only).
-  const third = () => {
-    const folder = bare();
-    const text = criteriaDoc((list) => {
-      criterionOf(list, 'ac-4').text += ' Within a day.';
-      criterionOf(list, 'ac-3').text += ' Daily.';
-    });
-    version(folder, 'acceptance-criteria', 'main', 3, 'acceptance-criteria.json', text);
-    listed(folder, 'acceptance-criteria', 3, 'av_ac3',
-      { at: '2026-11-15T14:00:00Z', decision: 'an_1', decision_at: '2026-11-15T14:00:00Z' });
-    return folder;
-  };
-  // A withdrawal of the lock is version 3: lock 2 no longer opens version 2.
-  const withdrawn = () => {
-    const folder = bare();
-    listed(folder, 'acceptance-lock', 3, 'av_lock3',
-      { at: '2026-11-15T14:00:00Z', withdrawn: true });
-    return folder;
-  };
-  for (const mode of [check, push]) {
-    for (const [type, file, what] of READERS) {
-      passes(mode(bare(), type, file), type);
-      // A push store lacks lock 1, which the question rule compares: it fails closed.
-      exactly(mode(withdrawn(), type, file), newerLine(1, 'ac-4', mode === push ? absent : why));
-      const found = mode(third(), type, file);
-      assert.equal(found.status, 1, found.out);
-      assert.match(found.out, /Version 3 changes ac-3, and no answer after acceptance-lock version 2 changes, withdraws or keeps ac-3/);
-    }
-  }
-});
-
-test('build-plan, verification, walkthrough: a check names the lock before the version to pull', () => {
-  // Lock 2 locks version 2, the lock is withdrawn (version 3), and lock 1, the lock before
-  // version 2, is not in the store: lock 2 is the newest lock, and not the one to pull.
-  const make = () => {
-    const folder = answerStore('an_1', { locked2: true });
-    listed(folder, 'acceptance-lock', 3, 'av_lock3',
-      { at: '2026-11-15T14:00:00Z', withdrawn: true });
-    fs.rmSync(path.join(folder, 'acceptance-lock', 'main', 'v1'), { recursive: true });
-    return folder;
-  };
-  const why = 'Version 2 is linked to an answer, and acceptance-lock version 1 is not in ' +
-    'the store, so the check cannot bind it to a criterion.';
-  for (const [type, file, what] of READERS) {
-    exactly(check(make(), type, file),
-      `Run \`qory artifact pull acceptance-lock --version 1\`, then check again.\n` +
-      `Then push ${what} again: ${why}`);
-    // A push store has the newest lock only, so the rule cannot compare the answer with lock
-    // 1: the push fails closed, as lib/build.cjs states, and the target is version 1.
-    exactly(push(make(), type, file), newerLine(1, null, why));
-    // With the lock pulled, the question rule passes and the target is version 2.
-    const pulled = make();
-    version(pulled, 'acceptance-lock', 'main', 1, 'acceptance-lock.json', LOCK_DOC);
-    passes(check(pulled, type, file), type);
-  }
-});
-
-test('build-plan, verification, walkthrough: a version with no time that parses has a reason', () => {
-  // Version 2 has no time that parses, so no lock is before it and the question rule has
-  // nothing to compare: the version never counts, and the reason is never empty.
-  const make = () => {
-    const folder = answerStore('an_1', { question: false });
-    indexed(folder, (index) => {
-      const entry = index.artifacts.find((one) => one.type === 'acceptance-criteria')
-        .versions.find((one) => one.number === 2);
-      entry.at = 'garbage';
-    });
-    return folder;
-  };
-  for (const mode of [check, push]) {
-    for (const [type, file, what] of READERS) {
-      exactly(mode(make(), type, file), newerLine(1, 'ac-4', 'The run stored version 2 after ' +
-        'the approved version 1.'));
-    }
-  }
-});
-
-test('build-plan, verification, walkthrough: a note from before the lock gets no pull line', () => {
-  // Lock 1 is not in the store, and version 2 is linked to a note from before lock 1: the
-  // reason is the time of the note, which no pull fixes, so the first line asks a member.
-  const make = () => {
+test('build-plan, verification, walkthrough: a linked version that is not served is no target', () => {
+  // Version 2 changes ac-4 and is linked to an answer or a note, and Qory Apiary serves
+  // version 1: each check and push reads version 1, whatever the note, the question, the
+  // newest lock and the store have.
+  const lockless = () => {
     const folder = answerStore('an_1');
-    indexed(folder, (index) => {
-      index.artifacts.find((one) => one.type === 'acceptance-criteria').versions
-        .find((one) => one.number === 2).decision_at = '2026-11-15T08:00:00Z';
-    });
     fs.rmSync(path.join(folder, 'acceptance-lock', 'main', 'v1'), { recursive: true });
     return folder;
   };
   for (const mode of [check, push]) {
-    for (const [type, file, what] of READERS) {
-      exactly(mode(make(), type, file), newerLine(1, 'ac-4', 'Version 2 is linked to a note ' +
-        'from 2026-11-15T08:00:00Z, and acceptance-lock version 1 is from 2026-11-15T09:00:00Z.'));
-    }
-  }
-});
-
-test('build-plan, verification, walkthrough: a push fails closed where a check that pulled the lock passes', () => {
-  // Lock 1 locks version 1, a person stores version 2, a run stores version 3 linked to an
-  // answer after version 2, and lock 2 locks version 2. The rule compares version 3 with lock
-  // 1, which the push store (lock 2 only) lacks.
-  const make = () => {
-    const folder = inVerify();
-    const second = criteriaDoc((list) => { criterionOf(list, 'ac-3').text += ' Daily.'; });
-    const third = criteriaDoc((list) => {
-      criterionOf(list, 'ac-3').text += ' Daily.';
-      criterionOf(list, 'ac-4').text += ' Within a day.';
-    });
-    version(folder, 'acceptance-lock', 'main', 1, 'acceptance-lock.json', LOCK_DOC);
-    listed(folder, 'acceptance-lock', 1, 'av_lock1', { at: LOCKED });
-    version(folder, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', second);
-    listed(folder, 'acceptance-criteria', 2, 'av_ac2', { writer: PERSON,
-      at: '2026-11-15T10:00:00Z' });
-    version(folder, 'acceptance-criteria', 'main', 3, 'acceptance-criteria.json', third);
-    listed(folder, 'acceptance-criteria', 3, 'av_ac3', { at: LATER, decision: 'an_1',
-      decision_at: LATER });
-    const lock = lockOf(LOCK_DOC, 2);
-    lock.criteria.sha256 = hashesOf(second);
-    version(folder, 'acceptance-lock', 'main', 2, 'acceptance-lock.json', lock);
-    listed(folder, 'acceptance-lock', 2, 'av_lock2', { at: LATEST });
-    const answers = ['ac-3', 'ac-4'].map((item) => ({ id: `q-${item}`, question: 'Which?',
-      about: { type: 'acceptance-criteria', name: 'main', item }, state: 'answered',
-      options: [{ title: 'A', explanation: 'The change.', proposal: 'The changed criterion.' }],
-      answer: { option: 'A', by: PERSON, at: '2026-11-15T11:30:00Z' } }));
-    version(folder, 'questions', 'main', 1, 'questions.json', { questions: answers });
-    listed(folder, 'questions', 1, 'av_q1', { at: LATEST });
-    return folder;
-  };
-  for (const [type, file, what] of READERS) {
-    passes(check(make(), type, file), type);
-    exactly(push(make(), type, file), newerLine(2, null, 'Version 3 is linked to an answer, ' +
-      'and acceptance-lock version 1 is not in the store, so the check cannot bind it to a ' +
-      'criterion.'));
-  }
-});
-
-test('build-plan, verification, walkthrough: an answer with no question is refused', () => {
-  const why = 'Version 2 changes ac-4, and no answer after acceptance-lock version 1 changes, ' +
-    'withdraws or keeps ac-4.';
-  for (const mode of [check, push]) {
     for (const [type, file] of READERS) {
-      exactly(mode(answerStore('an_1', { question: false }), type, file),
-        newerLine(1, 'ac-4', why));
-    }
-  }
-});
-
-test('build-plan, verification, walkthrough: an answer counts when its pick changes, withdraws or keeps the criterion', () => {
-  const why = 'Version 2 changes ac-4, and no answer after acceptance-lock version 1 changes, ' +
-    'withdraws or keeps ac-4.';
-  for (const mode of [check, push]) {
-    for (const [type, file] of READERS) {
-      // A pick that changes or withdraws ac-4, an option with a proposal, and an answer with
-      // the member's own note, with or without an option.
-      for (const answer of [{ option: 'Change AC-4, "The reply"' },
-        { option: 'Withdraw AC-4, "The reply"' }, { option: 'A' },
-        { option: undefined, note: 'Within a day.' }, { option: 'B', note: 'Within a day.' }]) {
-        passes(mode(answerStore('an_1', answer), type, file), type);
-      }
-      // "Make it met another way" asks for a fix and keeps ac-4 as approved, also with a note,
-      // and a pick of another title with no proposal and no note changes nothing.
-      for (const answer of [{ option: 'Make it met another way' },
-        { option: 'Make it met another way', note: 'Change the send job.' }, { option: 'B' },
-        { option: 'Keep the locked check, and let the build go on with it' }]) {
-        exactly(mode(answerStore('an_1', answer), type, file), newerLine(1, 'ac-4', why));
-      }
-      // An answer about the criteria with no item counts for none of the criteria of a
-      // version that the member did not see: version 2 has neither the criteria of the version
-      // before the answer nor those of version 1.
-      for (const option of ['Use the newer criteria', 'Keep the approved criteria',
-        'Undo the screen change']) {
-        exactly(mode(answerStore('an_1', { option, item: null }), type, file),
-          newerLine(1, 'ac-4', why));
+      for (const make of [() => answerStore('an_1'), () => answerStore('gd_1'),
+        () => answerStore('an_1', { locked2: true }),
+        () => answerStore('an_1', { question: false }), lockless]) {
+        exactly(mode(make(), type, file), served(1));
       }
     }
   }
 });
 
-// The time of a version that the push of triage-review stores after the answer.
-const AFTER = '2026-11-15T12:30:00Z';
-
-// newerFolder returns a fixture in which lock 1 locks version 1, the versions of list follow
-// version 1, each { doc, fields }, and a member answered the question about newer criteria at
-// LATEST with option. The context of the question names AC-4 and the approved version named.
-function newerFolder(option, named, list) {
-  const folder = inVerify();
-  version(folder, 'acceptance-lock', 'main', 1, 'acceptance-lock.json', LOCK_DOC);
-  listed(folder, 'acceptance-lock', 1, 'av_lock1', { at: LOCKED });
-  list.forEach(({ doc, fields }, place) => {
-    version(folder, 'acceptance-criteria', 'main', place + 2, 'acceptance-criteria.json', doc);
-    listed(folder, 'acceptance-criteria', place + 2, `av_ac${place + 2}`, fields);
-  });
-  version(folder, 'questions', 'main', 1, 'questions.json', { questions: [{ id: 'q-1',
-    question: 'Build with the newer acceptance criteria?',
-    about: { type: 'acceptance-criteria', name: 'main' }, state: 'answered',
-    context: `**Why:** AC-4, "The reply", changed after the approved version ${named}.`,
-    options: [{ title: 'Use the newer criteria', explanation: 'The build follows the changes.' },
-      { title: 'Keep the approved criteria', explanation: 'The changes are dropped.' }],
-    answer: { option, by: PERSON, at: LATEST } }] });
-  listed(folder, 'questions', 1, 'av_q1', { at: LATEST });
-  return folder;
-}
-
-test('an answer on newer criteria counts only for the version that links it, with the criteria it named', () => {
-  const newer = criteriaDoc((list) => { criterionOf(list, 'ac-4').text += ' Within a day.'; });
-  const more = criteriaDoc((list) => {
-    criterionOf(list, 'ac-4').text += ' Within a day.';
-    criterionOf(list, 'ac-3').text += ' Daily.';
-  });
-  const other = criteriaDoc((list) => { criterionOf(list, 'ac-1').text += ' Daily.'; });
-  // A run's version 2 is newer than the approved version 1, and version 3, which the push of
-  // triage-review stores, links the answer.
-  const third = (option, doc, decisionAt = LATEST) => newerFolder(option, 1, [
-    { doc: newer, fields: { at: LATER } },
-    { doc, fields: { at: AFTER, decision: 'an_1', decision_at: decisionAt } }]);
-  const use = (doc, at) => third('Use the newer criteria', doc, at);
-  const keep = (doc, at) => third('Keep the approved criteria', doc, at);
-  const refused = (changed, open) => `Version 3 changes ${changed}, and no answer after ` +
-    `acceptance-lock version 1 changes, withdraws or keeps ${open}.`;
-  for (const [type, file] of READERS) {
-    for (const mode of [check, push]) {
-      // Use: version 3 has the criteria of version 2, which the question was about. Keep:
-      // version 3 has those of version 1, which it named.
-      passes(mode(use(newer), type, file), type);
-      passes(mode(keep(CRITERIA), type, file), type);
-      // A version that another answer links gets nothing from it.
-      exactly(mode(use(newer, '2026-11-15T12:10:00Z'), type, file),
-        newerLine(1, 'ac-4', refused('ac-4', 'ac-4')));
-      // Keep with the newer criteria, or with a change of another criterion.
-      exactly(mode(keep(newer), type, file), newerLine(1, 'ac-4', refused('ac-4', 'ac-4')));
-      exactly(mode(keep(other), type, file), newerLine(1, 'ac-1', refused('ac-1', 'ac-1')));
-    }
-    // Use with one more change: a check compares version 3 with version 2. A push store has
-    // version 3 only, so the push counts the criteria that the context names, AC-4.
-    exactly(check(use(more), type, file), newerLine(1, 'ac-3, ac-4',
-      refused('ac-3, ac-4', 'ac-3')));
-    exactly(push(use(more), type, file), newerLine(1, 'ac-3, ac-4', refused('ac-3', 'ac-3')));
-  }
-  // The lock opens for the version: no question comes.
-  const useLock = lockOf(LOCK_DOC, 3);
-  useLock.criteria.sha256 = hashesOf(newer);
-  useLock.checks[0].criterion_sha256 = useLock.criteria.sha256['ac-4'];
-  for (const mode of [check, push]) {
-    passes(mode(use(newer), 'acceptance-lock', lockFile(useLock)), 'acceptance-lock');
-    passes(mode(keep(CRITERIA), 'acceptance-lock', lockFile(lockOf(LOCK_DOC, 3))),
-      'acceptance-lock');
-  }
-});
-
-test('build-plan: a check records the question on newer criteria, and the checks of Verify none', () => {
-  const make = () => criteriaVersion(inVerify(), 2, { at: LATER });
-  const record = (root, key) => path.join(root, '.reports', 'questions', '0', `${key}.json`);
-  const root = make();
-  exactly(check(root, 'build-plan', planFile(PLAN)), askMounted(1, 2));
-  assert.deepEqual(JSON.parse(fs.readFileSync(record(root, 'build-plan'), 'utf8')),
-    [{ kind: 'newer', version: 1, items: [] }]);
-  // A check that asks for none removes the record.
-  passes(check(inVerify(), 'build-plan', planFile(PLAN)), 'build-plan');
-  const again = inVerify();
-  fs.mkdirSync(path.dirname(record(again, 'build-plan')), { recursive: true });
-  fs.writeFileSync(record(again, 'build-plan'), '[{"kind":"newer"}]');
-  passes(check(again, 'build-plan', planFile(PLAN)), 'build-plan');
-  assert.equal(fs.existsSync(record(again, 'build-plan')), false);
-  // Verify sends the work item back to Build, and records nothing.
-  for (const [type, file] of READERS.slice(1)) {
-    const folder = make();
-    exactly(check(folder, type, file), askMounted(1, 2));
-    assert.equal(fs.existsSync(path.join(folder, '.reports', 'questions')), false);
-  }
-});
-
-test('build-plan, verification, walkthrough: a check lists the changed criteria from the lock of a target that the folder lacks', () => {
-  // Lock 1 locks the approved version 1, whose folder the store lacks, and a run's version 2
-  // changes ac-3 and removes ac-4: the check reads the criteria of version 1 from the hashes
-  // that lock 1 records. With no lock, it pulls version 1.
+test('build-plan, verification, walkthrough: a check pulls a target that the folder lacks', () => {
+  // The store lacks the folder of the approved version 1, and has a run's version 2, which
+  // removes ac-4: the check reads no other version than the target, with a lock or without.
   const make = (lock) => {
     const folder = lock ? locked() : inVerify();
     const second = criteriaDoc((list) => {
@@ -6360,48 +5988,20 @@ test('build-plan, verification, walkthrough: a check lists the changed criteria 
     fs.rmSync(path.join(folder, 'acceptance-criteria', 'main', 'v1'), { recursive: true });
     return folder;
   };
-  const why = 'The run stored version 2 after the approved version 1.';
-  for (const [type, file, what] of READERS) {
-    exactly(check(make(true), type, file), newerLine(1, 'ac-3, ac-4', why));
-    exactly(check(make(false), type, file), 'Run `qory artifact pull acceptance-criteria ' +
-      `--version 1\`, then check again.\nThen push ${what} again: the run stored version 2 ` +
-      'after the approved version 1.');
+  for (const [type, file] of READERS) {
+    for (const lock of [true, false]) {
+      exactly(check(make(lock), type, file), 'Pull version 1 of the acceptance criteria, then ' +
+        'check again.\nThe artifact folder has no acceptance-criteria/main/v1/' +
+        'acceptance-criteria.json.');
+    }
   }
 });
 
-test('build-plan, verification, walkthrough: a lock or questions missing from the store', () => {
-  const lockWhy = 'Version 2 is linked to an answer, and acceptance-lock version 1 is not in ' +
-    'the store, so the check cannot bind it to a criterion.';
-  const questionsWhy = 'Version 2 changes ac-4, and the store lacks the questions, so ' +
-    'which questions have an answer is unknown.';
-  const without = (type) => () => {
-    const folder = answerStore('an_1');
-    fs.rmSync(path.join(folder, type), { recursive: true });
-    return folder;
-  };
-  for (const [type, file, what] of READERS) {
-    // The newest lock before version 2 is lock 1, which a push store lacks: a push reports
-    // it, and a check gets the pull as its first line.
-    exactly(push(without('acceptance-lock/main/v1')(), type, file),
-      newerLine(1, null, lockWhy));
-    exactly(check(without('acceptance-lock/main/v1')(), type, file),
-      'Run `qory artifact pull acceptance-lock --version 1`, then check again.\n' +
-      `Then push ${what} again: ${lockWhy}`);
-    // index.json lists questions and the folder is not in the store: the finding lists what
-    // the store lacks, and does not report that no question has an answer.
-    exactly(push(without('questions')(), type, file),
-      newerLine(1, null, questionsWhy));
-    exactly(check(without('questions')(), type, file),
-      'Run `qory artifact pull questions`, then check again.\n' +
-      `Then push ${what} again: ${questionsWhy}`);
-  }
-});
-
-// third returns a fixture in which version 1 of the criteria is approved, a person stored
-// version 2, and index.json lists a run's version 3. With mounted, the store has version 3, as
-// the push gets it; else it has no folder of version 3, as an artifact folder may lack it.
+// third returns a fixture in which version 2 of the criteria is approved, and index.json
+// lists a run's version 3. With mounted, the store has version 3, as the push gets it; else it
+// has no folder of version 3, as an artifact folder may lack it.
 const third = (mounted) => () => {
-  const folder = criteriaVersion(inVerify(), 2, { writer: PERSON, at: LATER });
+  const folder = servedVersion(inVerify(), 2, LATER);
   listed(folder, 'acceptance-criteria', 3, 'av_ac3', { at: LATEST });
   if (mounted) {
     version(folder, 'acceptance-criteria', 'main', 3, 'acceptance-criteria.json', CRITERIA);
@@ -6409,23 +6009,11 @@ const third = (mounted) => () => {
   return folder;
 };
 
-// pullThird is the line of a check whose folder lacks version 3: the pull of that version,
-// whose criteria the question lists, then the step and the reason.
-const pullThird = (step) => 'Run `qory artifact pull acceptance-criteria --version 3`, then ' +
-  `check again.\nThen ${step}: the run stored version 3 after version 2, which a member wrote.`;
-
-test("acceptance-lock: a lock of a person's version 2 below a run's version 3 not in the folder", () => {
-  // The check reads index.json, not the folders, so it gets the line of the push, with the
-  // pull of version 3 first: the question lists the criteria that version 3 changes.
-  exactly(check(third(false)(), 'acceptance-lock', lockFile(LOCK_2)),
-    pullThird('lock that version'));
-  exactly(push(third(true)(), 'acceptance-lock', lockFile(LOCK_2)), askMounted(2, 3, false));
-});
-
-test("build-plan, verification and walkthrough: a run's version 3 listed but not in the folder", () => {
-  for (const [type, file, what] of READERS) {
-    exactly(check(third(false)(), type, file), pullThird(`push ${what} again`));
-    exactly(push(third(true)(), type, file), askAbove(what, 2, 3, false));
+test("build-plan, verification, walkthrough and acceptance-lock: a run's version 3 listed but not in the folder", () => {
+  // The checks read version 2, so a check needs no pull of version 3, and a push no question.
+  for (const [type, file] of [...READERS, ['acceptance-lock', lockFile(LOCK_2)]]) {
+    exactly(check(third(false)(), type, file), served(2, 3));
+    exactly(push(third(true)(), type, file), served(2, 3));
   }
 });
 
@@ -6553,32 +6141,6 @@ test('acceptance-lock: the line to pull and the line for no approval come before
   both(unlisted, LOCK_DOC, pulls);
 });
 
-test('build-plan, verification, walkthrough and acceptance-lock: the line for a member first', () => {
-  // Version 1 is approved, and a run stored version 2. Each file has a fault of its format
-  // that depends on the criteria, and the check gives only the line for a member.
-  const run = () => criteriaVersion(inVerify(), 2, { at: LATER });
-  const faults = [
-    ['build-plan', planFile(PLAN.replace('## Commands', '## Command list')), 'the build plan'],
-    ['build-plan', planFile(PLAN.replace(/\| d-2 .*\n/, '')), 'the build plan'],
-    ['verification', verificationFile(verified((doc) => doc.matrix.splice(1, 1))),
-      'the verification'],
-    ['verification', verificationFile(verified((doc) => { doc.target_version = 'main'; })),
-      'the verification'],
-    ['verification', verificationFile(verified((doc) => { delete doc.matrix; })),
-      'the verification'],
-    ['walkthrough', walkthroughFile(WALKTHROUGH.replace(/\| AC-2, [^\n]*\n/, '')),
-      'the walkthrough'],
-    ['walkthrough', walkthroughFile(WALKTHROUGH.replace('## Risk on merge', '## Risks')),
-      'the walkthrough'],
-  ];
-  const wrongCheck = clone(LOCK_DOC);
-  wrongCheck.checks[0].criterion = 'ac-1';
-  for (const mode of [check, push]) {
-    for (const [type, file, what] of faults) exactly(mode(run(), type, file), askAbove(what, 1, 2));
-    exactly(mode(run(), 'acceptance-lock', lockFile(wrongCheck)), askMounted(1, 2));
-  }
-});
-
 test('build-plan, verification, walkthrough and acceptance-lock: a version above the target of no run', () => {
   // Version 1 is approved, and version 2 has a writer of kind bot, or none.
   const makers = [
@@ -6588,9 +6150,9 @@ test('build-plan, verification, walkthrough and acceptance-lock: a version above
   for (const make of makers) {
     for (const mode of [check, push]) {
       for (const [type, file, what] of READERS) {
-        exactly(mode(make(), type, file), askAbove(what, 1, 2, true, false));
+        exactly(mode(make(), type, file), served(1, 2));
       }
-      exactly(mode(make(), 'acceptance-lock', lockFile(LOCK_DOC)), askMounted(1, 2, true, false));
+      exactly(mode(make(), 'acceptance-lock', lockFile(LOCK_DOC)), served(1, 2));
     }
   }
 });
@@ -7143,9 +6705,19 @@ const reworded = (ids, doc = criteriaDoc()) => {
   return out;
 };
 
+// workflowInputs writes an inputs.json whose workflow has name, or none for null, and returns its
+// path, for --inputs of a check.
+function workflowInputs(name) {
+  const file = path.join(tmp, `inputs-${++folders}.json`);
+  write(tmp, path.basename(file), { qory: name === null ? {} : { workflow: { name } } });
+  return file;
+}
+
 // pushCriteria runs the push check of doc on the push store of root, with notes.json and
 // stage.json in the store unless they are undefined; stage may also be the text of the file.
-function pushCriteria(root, doc, { notes, stage } = {}) {
+// workflow is the name of the workflow in the inputs of the push, or undefined for a push
+// with no --inputs.
+function pushCriteria(root, doc, { notes, stage, workflow } = {}) {
   const store = pushStore(root, 'acceptance-criteria');
   if (notes !== undefined) write(store, 'notes.json', notes);
   if (stage !== undefined) write(store, 'stage.json', stage);
@@ -7153,7 +6725,9 @@ function pushCriteria(root, doc, { notes, stage } = {}) {
   fs.mkdirSync(folder);
   write(folder, 'acceptance-criteria.json', doc);
   return call({ cwd: store, artifacts: [] },
-    ['push', 'acceptance-criteria', path.join(folder, 'acceptance-criteria.json')]);
+    ['push', 'acceptance-criteria',
+      ...(workflow === undefined ? [] : ['--inputs', workflowInputs(workflow)]),
+      path.join(folder, 'acceptance-criteria.json')]);
 }
 
 // stored stores doc in root as criteria version number, which a run linked to the note id.
@@ -7204,14 +6778,11 @@ test('a note with no criteria, with [], or of another kind opens no criterion', 
   }
 });
 
-test('the ticks of several notes add up, and an added criterion is no change', () => {
+test('the ticks of several notes add up', () => {
   const root = fixture();
   accepted(pushCriteria(root, reworded(['ac-1', 'ac-3']),
     { notes: [NOTE('gd_a', ['ac-1']), NOTE('es_b', ['ac-3'], 'escalation')],
       stage: LOCKED_STAGE }));
-  const added = criteriaDoc((list) => list.push({ id: 'ac-5',
-    text: 'The reply lists the hours of the phone line.', check: 'Tests' }));
-  accepted(pushCriteria(root, added, { notes: [], stage: LOCKED_STAGE }));
   fails(pushCriteria(root, reworded(['ac-1', 'ac-2', 'ac-3', 'ac-4']),
     { notes: [], stage: LOCKED_STAGE }),
     UNTICKED('ac-1, ac-2 and 2 more'));
@@ -7219,6 +6790,131 @@ test('the ticks of several notes add up, and an added criterion is no change', (
   assert.match(pushCriteria(root, reworded(['ac-1', 'ac-2', 'ac-3', 'ac-4']),
     { notes: [], stage: LOCKED_STAGE }).out,
   /^ {2}This version changes ac-1, ac-2, ac-3 and ac-4\.$/m);
+});
+
+// ADDED is the start of the finding of a version that adds criteria with no opening.
+const ADDED = (ids) => new RegExp(`^Take out ${ids}, or ask a question about (it|each): a ` +
+  'member\'s answer adds it\\. In this stage a run adds one criterion for each point of ' +
+  `the feedback that adds one.* This version adds ${ids}\\.`);
+
+// withAdded returns doc with one new criterion for each id of ids at its end.
+const withAdded = (ids, doc = criteriaDoc()) => {
+  const out = clone(doc);
+  for (const id of ids) {
+    out.criteria.push({ id, text: `The reply lists the hours of line ${id}.`, check: 'Tests' });
+  }
+  return out;
+};
+
+// storeFeedback stores a feedback with one source, the note gd_a, and points as version 1 of
+// the feedback of root.
+function storeFeedback(root, points) {
+  version(root, 'feedback', 'main', 1, 'feedback.json', {
+    sources: [{ kind: 'note', id: 'gd_a', at: '2026-10-19T09:00:00Z', by: 'Sam Example',
+      text: 'Add the hours of the phone line.' }],
+    points: points.map((point, at) => ({ id: `p${at + 1}`, source: 'gd_a',
+      quote: 'Add the hours of the phone line.', sort: 'criterion-change',
+      output: 'acceptance-criteria', change: 'Add the hours of the phone line.', ...point })) });
+  if (!JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8')).artifacts
+    .some((one) => one.type === 'feedback')) listed(root, 'feedback', 1, 'av_f1');
+}
+
+test('an added criterion needs an opening of its own, also beside a record or a tick', () => {
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  const open = { notes: [], stage: LOCKED_STAGE };
+  // With no feedback, no run adds a criterion, whatever its workflow.
+  fails(pushCriteria(root, withAdded(['ac-5']), open), ADDED('ac-5'));
+  fails(pushCriteria(root, withAdded(['ac-5']), BY_PLAN), ADDED('ac-5'));
+  const told = pushCriteria(root, withAdded(['ac-5', 'ac-6']), open).lines;
+  assert.match(told.map((line) => line.trim()).join(' '), ADDED('ac-5 and ac-6'));
+  assert.ok(told.every((line) => line.length <= 200), told.join('\n'));
+  // The record of a reword of ac-4 opens ac-4, and no criterion that rides on its push:
+  // neither a new one, nor the removal or the reword of another.
+  storeRecord(root, RECORD('2026-10-18T12:00:00Z'));
+  accepted(pushCriteria(root, reworded(['ac-4']), BY_PLAN));
+  const rides = pushCriteria(root, withAdded(['ac-5'], reworded(['ac-4'])), BY_PLAN);
+  fails(rides, ADDED('ac-5'));
+  assert.doesNotMatch(rides.out, /Leave ac-/);
+  const gone = reworded(['ac-4']);
+  criterionOf(gone.criteria, 'ac-3').removed = { reason: 'Dropped.' };
+  const removal = pushCriteria(root, gone, BY_PLAN);
+  fails(removal, UNTICKED('ac-3'));
+  assert.match(removal.out, /^ {2}This version changes ac-3\.$/m);
+  // A record about the new criterion opens nothing either.
+  storeRecord(root, { questions: RECORD('2026-10-18T12:00:00Z').questions
+    .map((one) => ({ ...one, about: { ...one.about, item: 'ac-5' } })) });
+  fails(pushCriteria(root, withAdded(['ac-5']), BY_PLAN), ADDED('ac-5'));
+  // A tick opens its criterion, and no new one beside it.
+  const ticked = { notes: [NOTE('gd_a', ['ac-1'])], stage: LOCKED_STAGE };
+  accepted(pushCriteria(root, reworded(['ac-1']), ticked));
+  const both = pushCriteria(root, withAdded(['ac-5'], reworded(['ac-1', 'ac-2'])), ticked);
+  fails(both, ADDED('ac-5'));
+  fails(both, UNTICKED('ac-2'));
+  // A check in a run finds the same.
+  const show = { stage: LOCKED_STAGE, notes: [] };
+  fails(checkCriteria(root, withAdded(['ac-5']), show, 'plan-the-build'), ADDED('ac-5'));
+  // Where the criteria are not locked, such as in Shape, and with no version to compare
+  // with, a run adds criteria as before.
+  accepted(pushCriteria(root, withAdded(['ac-5']), { notes: [], stage: STAGE(false) }));
+  accepted(pushCriteria(root, withAdded(['ac-5']), { notes: [] }));
+  // A version that a person stored is the one to compare with: its new criterion is no
+  // addition of the run.
+  version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json',
+    withAdded(['ac-5']));
+  listed(root, 'acceptance-criteria', 2, 'av_ac2', { at: '2026-10-19T08:00:00Z' });
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').versions[0].writer =
+      { kind: 'person', name: 'Sam Example' };
+  });
+  accepted(pushCriteria(root, withAdded(['ac-5']), open));
+  fails(pushCriteria(root, withAdded(['ac-5', 'ac-6']), open), ADDED('ac-6'));
+});
+
+test('a point of the feedback that adds a criterion opens one new criterion', () => {
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  const open = { notes: [NOTE('gd_a', [])], stage: LOCKED_STAGE };
+  storeFeedback(root, [{}]);
+  accepted(pushCriteria(root, withAdded(['ac-5']), open));
+  // One point adds one criterion: the second new one has no opening.
+  fails(pushCriteria(root, withAdded(['ac-5', 'ac-6']), open), ADDED('ac-6'));
+  storeFeedback(root, [{}, {}]);
+  accepted(pushCriteria(root, withAdded(['ac-5', 'ac-6']), open));
+  // A point on a criterion that the version has, a point of another sort and a point on
+  // the demo scenarios add none.
+  for (const point of [{ item: 'ac-4' }, { sort: 'outside' }, { sort: 'question' },
+    { output: 'demo-scenarios' }]) {
+    storeFeedback(root, [point]);
+    fails(pushCriteria(root, withAdded(['ac-5']), open), ADDED('ac-5'));
+  }
+  // A group that waits for an answer adds none, nor one that a version ended.
+  storeFeedback(root, [{}]);
+  storeRecord(root, { questions: [{ id: 'q7', question: 'Which hours does the line have?',
+    about: { type: 'feedback', name: 'main', item: 'p1' },
+    options: [{ title: 'Day', explanation: 'Open by day.' },
+      { title: 'Night', explanation: 'Open by night.' }],
+    state: 'open', asked: { run: 3, at: '2026-10-19T09:30:00Z' } }] });
+  fails(pushCriteria(root, withAdded(['ac-5']), open), ADDED('ac-5'));
+  storeRecord(root, { questions: [] });
+  accepted(pushCriteria(root, withAdded(['ac-5']), open));
+  stored(root, 2, withAdded(['ac-5']), 'gd_a');
+  fails(pushCriteria(root, withAdded(['ac-5', 'ac-6']), open), ADDED('ac-6'));
+});
+
+test('a removed criterion never comes back, with a record, a tick or a point', () => {
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  const without = criteriaDoc((list) => {
+    criterionOf(list, 'ac-4').removed = { reason: 'Dropped.' };
+  });
+  stored(root, 2, without, 'gd_0');
+  storeRecord(root, RECORD('2026-10-19T13:00:00Z'));
+  storeFeedback(root, [{ item: 'ac-4' }]);
+  const back = pushCriteria(root, criteriaDoc(), { notes: [NOTE('gd_a', ['ac-4'])],
+    stage: LOCKED_STAGE, workflow: 'plan-the-build' });
+  fails(back, ADDED('ac-4'));
+  fails(back, /^Keep ac-4 removed in acceptance-criteria\.json\./);
 });
 
 test('two pushes in one round are each checked against the version before', () => {
@@ -7265,89 +6961,786 @@ test('an answer after the approval opens the criterion of its question', () => {
   version(root, 'questions', 'main', 1, 'questions.json', questions('2026-10-18T09:00:00Z'));
   fails(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }),
     UNTICKED('ac-2'));
+  // Only an answered question opens its criterion: one that is withdrawn or open again, with
+  // the answer still in it, opens nothing.
+  for (const state of ['withdrawn', 'open']) {
+    const kept = questions('2026-10-18T12:00:00Z');
+    kept.questions[0].state = state;
+    version(root, 'questions', 'main', 1, 'questions.json', kept);
+    fails(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }),
+      UNTICKED('ac-2'));
+  }
   // A store that lacks the questions that index.json lists cannot tell the answers.
   fs.rmSync(path.join(root, 'questions'), { recursive: true });
   fails(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }),
     new RegExp(`^${AGAIN}The check could not read the questions`));
 });
 
+// RECORD returns the questions with one record of a change of ac-4, decided at the time at
+// by run 3, of the kind changed, with the members of more.
+const RECORD_WHAT = 'AC-4 now says "every day", not "on weekdays".';
+const RECORD = (at, changed = 'criterion', more = {}) => ({ questions: [{ id: 'q9',
+  question: 'What changed for AC-4, "The reply lists the opening hours"?',
+  about: { type: 'acceptance-criteria', name: 'main', item: 'ac-4' },
+  options: [{ title: RECORD_WHAT, explanation: 'The service is open every day.' },
+    { title: 'Undo this change', explanation: 'Sends this back to be redone.' }],
+  state: 'decided', asked: { run: 3, at },
+  decision: { option: RECORD_WHAT, reason: 'The service is open every day.', changed, run: 3,
+    at }, ...more }] });
+
+// storeRecord stores questions as version 1 of the questions of root.
+function storeRecord(root, questions) {
+  version(root, 'questions', 'main', 1, 'questions.json', questions);
+  if (!JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8')).artifacts
+    .some((one) => one.type === 'questions')) listed(root, 'questions', 1, 'av_q1');
+}
+
+// approvedAt gives the approved criteria version of root one approval of a person at the time.
+function approvedAt(root, at) {
+  indexed(root, (index) => {
+    const entry = index.artifacts.find((one) => one.type === 'acceptance-criteria').versions[0];
+    entry.approvals = [{ by: { name: 'Sam Example' }, stage_id: 'st_p9w5cvh311', at }];
+  });
+}
+
+const BY_PLAN = { notes: [], stage: LOCKED_STAGE, workflow: 'plan-the-build' };
+
 test('a record of a changed criterion after the approval opens that criterion', () => {
   const root = fixture();
-  indexed(root, (index) => {
-    const entry = index.artifacts.find((one) => one.type === 'acceptance-criteria').versions[0];
-    entry.approvals = [{ by: { name: 'Sam Example' }, stage_id: 'st_p9w5cvh311',
-      at: '2026-10-18T10:00:00Z' }];
-  });
-  const what = 'AC-2 now says "every day", not "on weekdays".';
-  const why = 'The service is open every day.';
-  const questions = (at, changed = 'criterion', more = {}) => ({ questions: [{ id: 'q9',
-    question: 'What changed for AC-2, "The reply lists the opening hours"?',
-    about: { type: 'acceptance-criteria', name: 'main', item: 'ac-2' },
-    options: [{ title: what, explanation: why },
-      { title: 'Undo this change', explanation: 'Sends this back to be redone.' }],
-    state: 'decided', asked: { run: 3, at },
-    decision: { option: what, reason: why, changed, run: 3, at }, ...more }] });
-  version(root, 'questions', 'main', 1, 'questions.json', questions('2026-10-18T12:00:00Z'));
-  listed(root, 'questions', 1, 'av_q1');
-  accepted(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }));
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  storeRecord(root, RECORD('2026-10-18T12:00:00Z'));
+  accepted(pushCriteria(root, reworded(['ac-4']), BY_PLAN));
+  // The record opens its criterion alone.
+  fails(pushCriteria(root, reworded(['ac-3', 'ac-4']), BY_PLAN), UNTICKED('ac-3'));
   // A record before the approval, or of another kind, opens nothing.
-  version(root, 'questions', 'main', 1, 'questions.json', questions('2026-10-18T09:00:00Z'));
-  fails(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }),
-    UNTICKED('ac-2'));
-  version(root, 'questions', 'main', 1, 'questions.json',
-    questions('2026-10-18T12:00:00Z', 'check'));
-  fails(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }),
-    UNTICKED('ac-2'));
+  storeRecord(root, RECORD('2026-10-18T09:00:00Z'));
+  fails(pushCriteria(root, reworded(['ac-4']), BY_PLAN), UNTICKED('ac-4'));
+  storeRecord(root, RECORD('2026-10-18T12:00:00Z', 'check'));
+  fails(pushCriteria(root, reworded(['ac-4']), BY_PLAN), UNTICKED('ac-4'));
   // A withdrawn record, and one that a member answered with its second option, open nothing.
-  version(root, 'questions', 'main', 1, 'questions.json',
-    questions('2026-10-18T12:00:00Z', 'criterion', { state: 'withdrawn' }));
-  fails(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }),
-    UNTICKED('ac-2'));
-  const answered = (option) => questions('2026-10-18T12:00:00Z', 'criterion', {
+  storeRecord(root, RECORD('2026-10-18T12:00:00Z', 'criterion', { state: 'withdrawn' }));
+  fails(pushCriteria(root, reworded(['ac-4']), BY_PLAN), UNTICKED('ac-4'));
+  const answered = (option) => RECORD('2026-10-18T12:00:00Z', 'criterion', {
     state: 'answered', answer: { option, by: { name: 'Sam Example' }, at: '2026-10-18T13:00:00Z' },
   });
-  version(root, 'questions', 'main', 1, 'questions.json', answered('Undo this change'));
-  fails(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }),
-    UNTICKED('ac-2'));
+  storeRecord(root, answered('Undo this change'));
+  fails(pushCriteria(root, reworded(['ac-4']), BY_PLAN), UNTICKED('ac-4'));
   // A member who picked the change keeps it open.
-  version(root, 'questions', 'main', 1, 'questions.json', answered(what));
-  accepted(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }));
+  storeRecord(root, answered(RECORD_WHAT));
+  accepted(pushCriteria(root, reworded(['ac-4']), BY_PLAN));
 });
 
-test('an answer on newer criteria lets a push keep or use them in a locked stage', () => {
+test('a record opens a criterion only for plan-the-build, and never its removal', () => {
   const root = fixture();
-  indexed(root, (index) => {
-    const entry = index.artifacts.find((one) => one.type === 'acceptance-criteria').versions[0];
-    entry.approvals = [{ by: { name: 'Sam Example' }, stage_id: 'st_p9w5cvh311',
-      at: '2026-10-18T10:00:00Z' }];
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  storeRecord(root, RECORD('2026-10-18T12:00:00Z'));
+  const limit = (workflow, doc = reworded(['ac-4'])) => pushCriteria(root, doc,
+    { notes: [], stage: LOCKED_STAGE, workflow });
+  accepted(limit('plan-the-build'));
+  // Another workflow, inputs that name none, and a push with no inputs fail closed.
+  for (const workflow of ['write-acceptance-checks', 'implement-changes', 'triage-review',
+    'shape-a-ticket', null, undefined]) {
+    fails(limit(workflow), UNTICKED('ac-4'));
+  }
+  const told = limit('triage-review').lines;
+  assert.ok(told.includes('  plan-the-build may also change the words of a criterion, once ' +
+    'the questions have the record of that change, but never a criterion whose change a ' +
+    'member undid.'), told.join('\n'));
+  assert.ok(told.includes('  For a criterion that a demo checks, the questions also need the ' +
+    'record of the change of its demo scenario, and its check stays as it is.'));
+  assert.ok(told.every((line) => line.length <= 200), told.join('\n'));
+  // Inputs that cannot be read, or whose workflow is no map, open nothing either.
+  const store = pushStore(root, 'acceptance-criteria');
+  write(store, 'notes.json', []);
+  write(store, 'stage.json', LOCKED_STAGE);
+  write(store, 'acceptance-criteria.json', reworded(['ac-4']));
+  for (const bytes of ['{ not json', '{"qory":{"workflow":"plan-the-build"}}',
+    '{"qory":{"workflow":{"name":["plan-the-build"]}}}']) {
+    fs.writeFileSync(path.join(store, 'in.json'), bytes);
+    fails(call({ cwd: store, artifacts: [] }, ['push', 'acceptance-criteria', '--inputs',
+      path.join(store, 'in.json'), path.join(store, 'acceptance-criteria.json')]),
+    UNTICKED('ac-4'));
+  }
+  // Only a member withdraws a criterion: the record opens no removal of it.
+  const removed = criteriaDoc((list) => {
+    criterionOf(list, 'ac-4').removed = { reason: 'Dropped.' };
   });
-  const newer = reworded(['ac-2']);
-  stored(root, 2, newer, 'gd_a');
-  listed(root, 'questions', 1, 'av_q1');
-  const answer = (option, about = { type: 'acceptance-criteria', name: 'main' }) => {
-    version(root, 'questions', 'main', 1, 'questions.json', { questions: [{ id: 'q9',
-      question: 'Build with the newer acceptance criteria?', about,
-      context: `**Why:** AC-2, "${AC2}", changed after the approved version 1.`, options: [],
-      state: 'answered', asked: { run: 3, at: '2026-10-18T11:00:00Z' },
-      answer: { option, by: { name: 'Sam Example' }, at: '2026-10-19T12:00:00Z' } }] });
-  };
-  const limit = (doc) => pushCriteria(root, doc, { notes: [], stage: LOCKED_STAGE });
-  // Keep the approved criteria: the push of the bytes of version 1 changes ac-2 back, which
-  // the question names. The push store lacks version 1, so the names count.
-  answer('Keep the approved criteria');
-  accepted(limit(criteriaDoc()));
-  fails(limit(reworded(['ac-3'])), UNTICKED('ac-3'));
-  // Use the newer criteria: the push of version 2 again changes nothing, and any change is
-  // no pick of the member.
-  answer('Use the newer criteria');
-  accepted(limit(newer));
-  fails(limit(criteriaDoc()), UNTICKED('ac-2'));
-  // "Make it met another way" opens no criterion, on the criteria or on ac-2.
-  answer('Make it met another way');
-  fails(limit(criteriaDoc()), UNTICKED('ac-2'));
-  answer('Make it met another way', { type: 'acceptance-criteria', name: 'main', item: 'ac-2' });
-  fails(limit(criteriaDoc()), UNTICKED('ac-2'));
+  fails(limit('plan-the-build', removed), UNTICKED('ac-4'));
+  // A criterion that a demo checks, before or after the change, stays closed with the record
+  // of its change alone: no run changed the demo scenario with it.
+  const demo = (id) => ({ questions: RECORD('2026-10-18T12:00:00Z').questions
+    .map((one) => ({ ...one, about: { ...one.about, item: id } })) });
+  storeRecord(root, demo('ac-2'));
+  fails(limit('plan-the-build', reworded(['ac-2'])), UNTICKED('ac-2'));
+  storeRecord(root, RECORD('2026-10-18T12:00:00Z'));
+  const shown = criteriaDoc((list) => { criterionOf(list, 'ac-4').check = 'Demo: Read it'; });
+  fails(limit('plan-the-build', shown), UNTICKED('ac-4'));
+  storeRecord(root, demo('ac-2'));
+  const tested = criteriaDoc((list) => { criterionOf(list, 'ac-2').check = 'Tests'; });
+  fails(limit('plan-the-build', tested), UNTICKED('ac-2'));
+  storeRecord(root, RECORD('2026-10-18T12:00:00Z'));
+  // A check in a run reads the same inputs.
+  const show = { stage: LOCKED_STAGE, notes: [] };
+  accepted(checkCriteria(root, reworded(['ac-4']), show, 'plan-the-build'));
+  fails(checkCriteria(root, reworded(['ac-4']), show, 'implement-changes'), UNTICKED('ac-4'));
+  fails(checkCriteria(root, reworded(['ac-4']), show), UNTICKED('ac-4'));
+  // A tick still opens the removal, also for plan-the-build.
+  accepted(pushCriteria(root, removed, { notes: [NOTE('gd_a', ['ac-4'])], stage: LOCKED_STAGE,
+    workflow: 'plan-the-build' }));
 });
+
+test('a version that a record links is the approved one, and later records count from it', () => {
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  // Run 3 recorded the change of ac-4 and pushed version 2, which Qory Apiary serves as the
+  // approved version: it has no approval and no decision.
+  const second = reworded(['ac-4']);
+  version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', second);
+  listed(root, 'acceptance-criteria', 2, 'av_ac2', { at: '2026-10-18T12:30:00Z' });
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac2';
+  });
+  const again = (doc = second) => {
+    const out = clone(doc);
+    criterionOf(out.criteria, 'ac-4').text = 'The reply lists the hours of every day.';
+    return out;
+  };
+  // The record of version 2 is older than it, so it opens no further change.
+  storeRecord(root, RECORD('2026-10-18T12:00:00Z'));
+  fails(pushCriteria(root, again(), BY_PLAN), UNTICKED('ac-4'));
+  storeRecord(root, RECORD('2026-10-18T12:29:59Z'));
+  fails(pushCriteria(root, again(), BY_PLAN), UNTICKED('ac-4'));
+  // A record after version 2 opens the criterion again, also one with the time of version 2,
+  // to the second: a run takes the time of a record as the largest `at` of index.json.
+  for (const at of ['2026-10-18T14:00:00Z', '2026-10-18T12:30:00Z']) {
+    storeRecord(root, RECORD(at));
+    accepted(pushCriteria(root, again(), BY_PLAN));
+  }
+  // A linked version with a time that does not parse counts no record.
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').versions[0].at = 'soon';
+  });
+  fails(pushCriteria(root, again(), BY_PLAN), UNTICKED('ac-4'));
+});
+
+test('a record that is later than every time of index.json opens nothing', () => {
+  // Catches: a run that dates a record ahead, so that it stays later than each version that
+  // it links and opens its criterion again and again.
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  const second = reworded(['ac-4']);
+  version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', second);
+  listed(root, 'acceptance-criteria', 2, 'av_ac2', { at: '2026-10-18T12:30:00Z' });
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac2';
+  });
+  const again = clone(second);
+  criterionOf(again.criteria, 'ac-4').text = 'The reply lists the hours of every day.';
+  // The largest `at` of index.json is T, of the questions.
+  storeRecord(root, RECORD('2099-01-01T00:00:00Z'));
+  fails(pushCriteria(root, again, BY_PLAN), UNTICKED('ac-4'));
+  storeRecord(root, RECORD(new Date(Date.parse(T) + 1000).toISOString()));
+  fails(pushCriteria(root, again, BY_PLAN), UNTICKED('ac-4'));
+  storeRecord(root, RECORD(T));
+  accepted(pushCriteria(root, again, BY_PLAN));
+  // The time of an approval counts as the time of a version does.
+  storeRecord(root, RECORD('2026-12-01T00:00:00Z'));
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'demo-scenarios').versions[0].approvals =
+      [{ by: { name: 'Sam Example' }, stage_id: 'st_p9w5cvh311', at: '2026-12-01T00:00:00Z' }];
+  });
+  accepted(pushCriteria(root, again, BY_PLAN));
+});
+
+test('a record with the time of the approval opens its criterion', () => {
+  // Catches: the first session of plan-the-build after the gate, where the approval of the
+  // criteria is the largest `at` of index.json, so the run dates its record with that time.
+  const root = fixture();
+  const approved = new Date(Date.parse(T) + 3600000).toISOString();
+  approvedAt(root, approved);
+  storeRecord(root, RECORD(new Date(Date.parse(approved) - 1000).toISOString()));
+  fails(pushCriteria(root, reworded(['ac-4']), BY_PLAN), UNTICKED('ac-4'));
+  storeRecord(root, RECORD(approved));
+  accepted(pushCriteria(root, reworded(['ac-4']), BY_PLAN));
+});
+
+test('a point that an approval of the criteria is later than adds and removes nothing', () => {
+  // Catches: a comment that a person made before they approved the criteria, which stays in
+  // the feedback and opens the removal, or the addition, in a later run.
+  const root = fixture();
+  byComment(root, [{ item: 'ac-4', criterion: 'remove' }, { item: 'ac-5', criterion: 'add' }]);
+  storeRecord(root, recordsOf('2026-10-21T13:00:00Z', ['ac-4']));
+  // The comment is of 2026-10-19T09:00:00Z. An approval before it leaves both points.
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  accepted(pushCriteria(root, noAc4(), BY_PLAN));
+  accepted(pushCriteria(root, withAdded(['ac-5']), BY_PLAN));
+  // An approval at the time of the comment or later, or one with no time, ends both.
+  for (const at of ['2026-10-19T09:00:00Z', '2026-10-20T10:00:00Z', 'soon']) {
+    approvedAt(root, at);
+    fails(pushCriteria(root, noAc4(), BY_PLAN), UNTICKED('ac-4'));
+    fails(pushCriteria(root, withAdded(['ac-5']), BY_PLAN), ADDED('ac-5'));
+  }
+  // A point whose source has no time that parses adds and removes nothing.
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  for (const at of ['soon', undefined]) {
+    const file = path.join(root, 'feedback', 'main', 'v1', 'feedback.json');
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    data.sources[0].at = at;
+    fs.writeFileSync(file, JSON.stringify(data));
+    fails(pushCriteria(root, noAc4(), BY_PLAN), UNTICKED('ac-4'));
+    fails(pushCriteria(root, withAdded(['ac-5']), BY_PLAN), ADDED('ac-5'));
+  }
+});
+
+test('undoneBack lets no removed criterion back when the questions cannot be read', () => {
+  class Missing extends Error {}
+  const reading = (error) => require(path.join(MODULES, 'software-factory/skills/' +
+    'running-a-software-workflow/lib/criteria-limit.cjs'))({ Missing,
+    criterionHashes: () => ({}), approvedNumber: () => null,
+    criteriaAnswered: () => { throw error; } }).undoneBack({}, '{}', '{}');
+  assert.equal(reading(new Missing('The questions cannot be read.'))('ac-4'), false);
+  // Any other error is a fault of the check, and stays one.
+  assert.throws(() => reading(new TypeError('fault'))('ac-4'), TypeError);
+});
+
+test('a criterion that a comment added opens to one record once its version is approved', () => {
+  // Catches: a reword of a criterion that a comment added, refused for ever because the
+  // record of its addition is counted against each later record.
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  byComment(root, [{ item: 'ac-5', criterion: 'add' }]);
+  const serve = (number, at) => {
+    version(root, 'acceptance-criteria', 'main', number, 'acceptance-criteria.json',
+      withAdded(['ac-5']));
+    listed(root, 'acceptance-criteria', number, `av_ac${number}`, { at });
+    indexed(root, (index) => {
+      index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version =
+        `av_ac${number}`;
+    });
+  };
+  serve(2, '2026-10-19T12:30:00Z');
+  const other = withAdded(['ac-5']);
+  criterionOf(other.criteria, 'ac-5').text = 'The reply lists the hours of the phone line.';
+  // The record of the addition, at the time of version 2, opens no other words.
+  const first = recordsOf('2026-10-19T12:30:00Z', ['ac-5']).questions;
+  storeRecord(root, { questions: first });
+  fails(pushCriteria(root, other, BY_PLAN), UNTICKED('ac-5'));
+  // After version 3, the record of the addition is older than the approved version: one
+  // later record opens the words, and the record of the addition alone still does not.
+  serve(3, '2026-10-20T12:30:00Z');
+  fails(pushCriteria(root, other, BY_PLAN), UNTICKED('ac-5'));
+  const later = { ...recordsOf('2026-10-21T12:30:00Z', ['ac-5']).questions[0], id: 'q10' };
+  storeRecord(root, { questions: [...first, later] });
+  accepted(pushCriteria(root, other, BY_PLAN));
+  // An earliest record with no time that parses is never older.
+  storeRecord(root, { questions: [{ ...first[0], decision: { ...first[0].decision, at: 'soon' } },
+    later] });
+  fails(pushCriteria(root, other, BY_PLAN), UNTICKED('ac-5'));
+});
+
+test('a record after a comment that removes a criterion opens its words once it is old', () => {
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  // The comment is of 2026-10-19T09:00:00Z.
+  byComment(root, [{ item: 'ac-4', criterion: 'remove' }]);
+  const first = recordsOf('2026-10-19T13:00:00Z', ['ac-4']).questions;
+  const later = { ...recordsOf('2026-10-21T12:30:00Z', ['ac-4']).questions[0], id: 'q10' };
+  // While the record of the removal is recent, a second record opens no words either.
+  storeRecord(root, { questions: [...first, later] });
+  fails(pushCriteria(root, reworded(['ac-4']), BY_PLAN), UNTICKED('ac-4'));
+  // A version that kept ac-4 is approved after that record: the later record is of a change
+  // of the words.
+  version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', criteriaDoc());
+  listed(root, 'acceptance-criteria', 2, 'av_ac2', { at: '2026-10-20T12:30:00Z' });
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac2';
+  });
+  accepted(pushCriteria(root, reworded(['ac-4']), BY_PLAN));
+  storeRecord(root, { questions: first });
+  fails(pushCriteria(root, reworded(['ac-4']), BY_PLAN), UNTICKED('ac-4'));
+});
+
+// SCENE returns the record of a change of the demo scenario scenario-1 that run 3 decided at
+// the time at, with the members of more.
+const SCENE_WHAT = 'The demo now reads the hours of every day.';
+const SCENE = (at, more = {}) => ({ id: 'q10', question: 'What changed in the demo "Read it"?',
+  about: { type: 'demo-scenarios', name: 'main', item: 'scenario-1' },
+  options: [{ title: SCENE_WHAT, explanation: 'The criterion it shows changed.' },
+    { title: 'Undo this change', explanation: 'Sends this back to be redone.' }],
+  state: 'decided', asked: { run: 3, at },
+  decision: { option: SCENE_WHAT, reason: 'The criterion it shows changed.', changed: 'demo',
+    run: 3, at }, ...more });
+
+test('a record opens a criterion that a demo checks only with the record of its demo', () => {
+  // Catches: a reworded criterion whose demo scenario still shows the earlier words, and a
+  // run that changes what proves a criterion: its check.
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  const at = '2026-10-18T12:00:00Z';
+  const onDemo = { ...RECORD(at).questions[0],
+    about: { type: 'acceptance-criteria', name: 'main', item: 'ac-2' } };
+  const both = (scene) => storeRecord(root, { questions: [onDemo, ...(scene ? [scene] : [])] });
+  const limit = (doc = reworded(['ac-2']), workflow = 'plan-the-build') =>
+    pushCriteria(root, doc, { notes: [], stage: LOCKED_STAGE, workflow });
+  both(SCENE(at));
+  accepted(limit());
+  accepted(checkCriteria(root, reworded(['ac-2']), { stage: LOCKED_STAGE, notes: [] },
+    'plan-the-build'));
+  // The two records open the criterion of the first alone, and for plan-the-build alone.
+  fails(limit(reworded(['ac-2', 'ac-3'])), UNTICKED('ac-3'));
+  fails(limit(reworded(['ac-2']), 'triage-review'), UNTICKED('ac-2'));
+  // The check of the criterion stays: another demo, tests in its place, and a demo in place
+  // of tests are no change of words.
+  const other = reworded(['ac-2']);
+  criterionOf(other.criteria, 'ac-2').check = 'Demo: Another title';
+  fails(limit(other), UNTICKED('ac-2'));
+  const tested = reworded(['ac-2']);
+  criterionOf(tested.criteria, 'ac-2').check = 'Tests';
+  fails(limit(tested), UNTICKED('ac-2'));
+  both(SCENE(at));
+  storeRecord(root, { questions: [RECORD(at).questions[0], SCENE(at)] });
+  const filmed = reworded(['ac-4']);
+  criterionOf(filmed.criteria, 'ac-4').check = 'Demo: Read the new hours';
+  fails(limit(filmed), UNTICKED('ac-4'));
+  // The record of the demo counts as the first does: not before the approval, not withdrawn,
+  // not undone, only of a kind of the demo scenarios, and only about them.
+  for (const scene of [null, SCENE('2026-10-18T09:00:00Z'), SCENE(at, { state: 'withdrawn' }),
+    SCENE(at, { state: 'answered', answer: { option: 'Undo this change',
+      by: { name: 'Sam Example' }, at: '2026-10-18T13:00:00Z' } }),
+    { ...SCENE(at), decision: { ...SCENE(at).decision, changed: 'check' } },
+    { ...SCENE(at), about: { type: 'acceptance-criteria', name: 'main', item: 'ac-3' } }]) {
+    both(scene);
+    fails(limit(), UNTICKED('ac-2'));
+  }
+  // The record of the demo is tied to the criterion: it is about the scenario of the check
+  // of that criterion, and the run of the record of the criterion decided it.
+  for (const scene of [
+    { ...SCENE(at), about: { type: 'demo-scenarios', name: 'main', item: 'scenario-2' } },
+    { ...SCENE(at), about: { type: 'demo-scenarios', name: 'main' } },
+    { ...SCENE(at), decision: { ...SCENE(at).decision, run: 4 } }]) {
+    both(scene);
+    fails(limit(), UNTICKED('ac-2'));
+  }
+  // So the record of the demo of one criterion opens no other criterion that a demo checks.
+  const third = { ...onDemo, id: 'q11',
+    about: { type: 'acceptance-criteria', name: 'main', item: 'ac-3' } };
+  storeRecord(root, { questions: [onDemo, third, SCENE(at)] });
+  accepted(limit());
+  fails(limit(reworded(['ac-3'])), UNTICKED('ac-3'));
+  fails(limit(reworded(['ac-2', 'ac-3'])), UNTICKED('ac-3'));
+  // With no demo scenarios to read, or a removed scenario, no record of a demo ties.
+  both(SCENE(at));
+  const scenes = path.join(root, 'demo-scenarios', 'main', 'v1', 'demo-scenarios.md');
+  const text = fs.readFileSync(scenes, 'utf8');
+  fs.writeFileSync(scenes, text.replace('### scenario-1: Read the new hours',
+    '### scenario-1: Read the hours'));
+  fails(limit(), UNTICKED('ac-2'));
+  const from = text.indexOf('### scenario-1');
+  fs.writeFileSync(scenes, `${text.slice(0, from)}### scenario-1: Read the new hours\n\n` +
+    `Removed, because the reply is gone.\n\n${text.slice(text.indexOf('### scenario-2'))}`);
+  fails(limit(), UNTICKED('ac-2'));
+  fs.writeFileSync(scenes, text);
+  accepted(limit());
+  // A member who picked the change of the demo keeps the criterion open.
+  both(SCENE(at, { state: 'answered', answer: { option: SCENE_WHAT,
+    by: { name: 'Sam Example' }, at: '2026-10-18T13:00:00Z' } }));
+  accepted(limit());
+});
+
+// byComment stores a feedback whose points are fix points of the acceptance criteria.
+const byComment = (root, points) => storeFeedback(root,
+  points.map((point) => ({ sort: 'fix', ...point })));
+
+// recordsOf returns the questions of a record of a change of each id of ids, decided at.
+const recordsOf = (at, ids) => ({ questions: ids.map((id, place) => ({
+  ...RECORD(at).questions[0], id: `q${place + 9}`,
+  about: { type: 'acceptance-criteria', name: 'main', item: id } })) });
+
+test('a fix point that adds a criterion opens the criterion of its item for plan-the-build',
+  () => {
+    const root = fixture();
+    approvedAt(root, '2026-10-18T10:00:00Z');
+    const limit = (doc, workflow = 'plan-the-build') => pushCriteria(root, doc,
+      { notes: [], stage: LOCKED_STAGE, workflow });
+    byComment(root, [{ item: 'ac-5', criterion: 'add' }]);
+    accepted(limit(withAdded(['ac-5'])));
+    accepted(checkCriteria(root, withAdded(['ac-5']), { stage: LOCKED_STAGE, notes: [] },
+      'plan-the-build'));
+    // Only plan-the-build adds it, and only the criterion of the item, once.
+    for (const workflow of ['triage-review', 'implement-changes', null]) {
+      fails(limit(withAdded(['ac-5']), workflow), ADDED('ac-5'));
+    }
+    fails(limit(withAdded(['ac-6'])), ADDED('ac-6'));
+    fails(limit(withAdded(['ac-5', 'ac-6'])), ADDED('ac-6'));
+    const told = limit(withAdded(['ac-6'])).lines;
+    assert.ok(told.includes('  plan-the-build also adds the criterion of the item of a fix ' +
+      'point that adds one, with Tests as its check.'), told.join('\n'));
+    // A demo checks no criterion that a point adds.
+    const shown = withAdded(['ac-5']);
+    criterionOf(shown.criteria, 'ac-5').check = 'Demo: Read the hours';
+    fails(limit(shown), ADDED('ac-5'));
+    // A fix point with no `criterion`, one that removes, a point of another sort and one of
+    // the demo scenarios add none.
+    for (const point of [{ item: 'ac-5' }, { item: 'ac-5', criterion: 'remove' },
+      { item: 'ac-5', criterion: 'add', sort: 'outside' },
+      { item: 'ac-5', criterion: 'add', sort: 'question' },
+      { item: 'ac-5', criterion: 'add', output: 'demo-scenarios' }]) {
+      byComment(root, [point]);
+      fails(limit(withAdded(['ac-5'])), ADDED('ac-5'));
+    }
+    // Once a version has the criterion, the point adds no other, and the record of the new
+    // criterion, which follows that version, opens no change of its words: a second does.
+    byComment(root, [{ item: 'ac-5', criterion: 'add' }]);
+    stored(root, 2, withAdded(['ac-5']));
+    fails(limit(withAdded(['ac-5', 'ac-6'])), ADDED('ac-6'));
+    const other = withAdded(['ac-5']);
+    criterionOf(other.criteria, 'ac-5').text = 'The reply lists the hours of the phone line.';
+    storeRecord(root, recordsOf('2026-10-19T13:00:00Z', ['ac-5']));
+    fails(limit(other), UNTICKED('ac-5'));
+    storeRecord(root, recordsOf('2026-10-19T13:00:00Z', ['ac-5', 'ac-5']));
+    accepted(limit(other));
+  });
+
+test('a record removes a criterion only with a fix point of a comment that removes it', () => {
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  const without = (ids) => criteriaDoc((list) => {
+    for (const id of ids) criterionOf(list, id).removed = { reason: 'Dropped.' };
+  });
+  const limit = (doc, workflow = 'plan-the-build') => pushCriteria(root, doc,
+    { notes: [], stage: LOCKED_STAGE, workflow });
+  // The comment is of 2026-10-19T09:00:00Z, and the record is later.
+  byComment(root, [{ item: 'ac-4', criterion: 'remove' }]);
+  storeRecord(root, recordsOf('2026-10-19T13:00:00Z', ['ac-4']));
+  accepted(limit(without(['ac-4'])));
+  const told = limit(without(['ac-3'])).lines;
+  assert.ok(told.includes('  plan-the-build removes a criterion only with the record of the ' +
+    'removal and a fix point of a person\'s comment that removes it.'), told.join('\n'));
+  assert.ok(told.every((line) => line.length <= 200), told.join('\n'));
+  // Another workflow, another criterion and a second criterion stay closed.
+  fails(limit(without(['ac-4']), 'triage-review'), UNTICKED('ac-4'));
+  fails(limit(without(['ac-3'])), UNTICKED('ac-3'));
+  fails(limit(without(['ac-3', 'ac-4'])), UNTICKED('ac-3'));
+  // With no record, a record that is not later than the comment, or one that a member
+  // undid, the removal stays closed.
+  storeRecord(root, { questions: [] });
+  fails(limit(without(['ac-4'])), UNTICKED('ac-4'));
+  storeRecord(root, recordsOf('2026-10-19T09:00:00Z', ['ac-4']));
+  fails(limit(without(['ac-4'])), UNTICKED('ac-4'));
+  storeRecord(root, { questions: recordsOf('2026-10-19T13:00:00Z', ['ac-4']).questions
+    .map((one) => ({ ...one, state: 'answered',
+      answer: { option: 'Undo this change', at: '2026-10-19T14:00:00Z' } })) });
+  fails(limit(without(['ac-4'])), UNTICKED('ac-4'));
+  // A point with no `criterion`, one that adds, and a point of another sort remove none.
+  storeRecord(root, recordsOf('2026-10-19T13:00:00Z', ['ac-4']));
+  for (const point of [{ item: 'ac-4' }, { item: 'ac-4', criterion: 'add' },
+    { item: 'ac-4', criterion: 'remove', sort: 'outside' }, { item: 'ac-3',
+      criterion: 'remove' }]) {
+    byComment(root, [point]);
+    fails(limit(without(['ac-4'])), UNTICKED('ac-4'));
+  }
+  // A criterion that a demo checks stays with a member.
+  byComment(root, [{ item: 'ac-2', criterion: 'remove' }]);
+  storeRecord(root, recordsOf('2026-10-19T13:00:00Z', ['ac-2']));
+  fails(limit(without(['ac-2'])), UNTICKED('ac-2'));
+});
+
+test('a criterion whose change a member undid stays closed to every later record', () => {
+  // Catches: a planner that rewords by record a criterion again after a person undid that.
+  const root = undoRoot();
+  version(root, 'acceptance-criteria', 'main', 3, 'acceptance-criteria.json', criteriaDoc());
+  listed(root, 'acceptance-criteria', 3, 'av_ac3', { at: '2026-10-18T13:30:00Z',
+    decision: 'an_1', decision_at: '2026-10-18T13:00:00Z' });
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac3';
+  });
+  const first = JSON.parse(fs.readFileSync(path.join(root, 'questions', 'main', 'v2',
+    'questions.json'), 'utf8')).questions[0];
+  const again = (item, more = {}) => ({ ...RECORD('2026-10-18T15:00:00Z').questions[0],
+    id: 'q11', about: { type: 'acceptance-criteria', name: 'main', item }, ...more });
+  const store = (...questions) => version(root, 'questions', 'main', 2, 'questions.json',
+    { questions });
+  // The questions with the new record are stored after it.
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'questions').versions
+      .find((one) => one.number === 2).at = '2026-10-18T15:00:10Z';
+  });
+  // A new record of run 3, decided after the restoring version, opens nothing for ac-4.
+  store(first, again('ac-4'));
+  fails(pushCriteria(root, reworded(['ac-4']), BY_PLAN), UNTICKED('ac-4'));
+  fails(checkCriteria(root, reworded(['ac-4']), { stage: LOCKED_STAGE, notes: [] },
+    'plan-the-build'), UNTICKED('ac-4'));
+  // Also after a later approval of the restoring version: the undo closes it for good.
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').versions
+      .find((one) => one.number === 3).approvals = [{ by: { name: 'Sam Example' },
+      stage_id: 'st_p9w5cvh311', at: '2026-10-18T14:00:00Z' }];
+  });
+  fails(pushCriteria(root, reworded(['ac-4']), BY_PLAN), UNTICKED('ac-4'));
+  // It closes that criterion alone, and only while the undone record is not withdrawn or
+  // the member kept the change.
+  store(first, again('ac-2'), SCENE('2026-10-18T15:00:00Z'));
+  accepted(pushCriteria(root, reworded(['ac-2']), BY_PLAN));
+  store({ ...first, state: 'withdrawn' }, again('ac-4'));
+  accepted(pushCriteria(root, reworded(['ac-4']), BY_PLAN));
+  store({ ...first, answer: { ...first.answer, option: RECORD_WHAT } }, again('ac-4'));
+  accepted(pushCriteria(root, reworded(['ac-4']), BY_PLAN));
+  // A member's tick or answer still opens it: only a record does not.
+  store(first, again('ac-4'));
+  accepted(pushCriteria(root, reworded(['ac-4']), { notes: [NOTE('gd_a', ['ac-4'])],
+    stage: LOCKED_STAGE, workflow: 'plan-the-build' }));
+});
+
+// undoRoot returns a folder in which a person approved criteria version 1, run 3 recorded its
+// change of ac-4 in questions version 1 and wrote criteria version 2 with it, which Qory
+// Apiary serves as approved, and a member picked the second option of the record in questions
+// version 2. changed is the kind of the record, answer replaces members of its answer, and
+// more those of the question of version 2.
+const RUN_3 = { writer: { kind: 'run', run_id: 'run_3r5t1' } };
+function undoRoot({ changed = 'criterion', answer = {}, more = {} } = {}) {
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  const record = RECORD('2026-10-18T12:00:00Z', changed);
+  version(root, 'questions', 'main', 1, 'questions.json', record);
+  listed(root, 'questions', 1, 'av_q1', { at: '2026-10-18T12:00:10Z', ...RUN_3 });
+  version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json',
+    reworded(['ac-4']));
+  listed(root, 'acceptance-criteria', 2, 'av_ac2', { at: '2026-10-18T12:30:00Z', ...RUN_3 });
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac2';
+  });
+  version(root, 'questions', 'main', 2, 'questions.json', { questions: [{
+    ...record.questions[0], state: 'answered', answer: { option: 'Undo this change',
+      by: { name: 'Sam Example' }, at: '2026-10-18T13:00:00Z', ...answer }, ...more }] });
+  listed(root, 'questions', 2, 'av_q2', { at: '2026-10-18T13:00:00Z',
+    writer: { kind: 'person', name: 'Sam Example' } });
+  return root;
+}
+
+// BY_TRIAGE is a push of triage-review in a stage that locks the criteria, and IN_TRIAGE what
+// `work-item show` prints for its check in a run.
+const BY_TRIAGE = { notes: [], stage: LOCKED_STAGE, workflow: 'triage-review' };
+const IN_TRIAGE = { stage: LOCKED_STAGE, notes: [] };
+// otherWords returns the testdata criteria with other words for ac-4 than version 1 or 2 has.
+const otherWords = () => criteriaDoc((list) => {
+  criterionOf(list, 'ac-4').text = 'Each customer receives a corrected reply within one day.';
+});
+
+test('the undo of a recorded change opens its criterion, and only to the approved words', () => {
+  const root = undoRoot();
+  // The push and the check of the approved words pass, for the workflow that sorts the pick.
+  accepted(pushCriteria(root, criteriaDoc(), BY_TRIAGE));
+  accepted(checkCriteria(root, criteriaDoc(), IN_TRIAGE, 'triage-review'));
+  // The pick opens the criterion of its record alone.
+  const also = criteriaDoc((list) => {
+    criterionOf(list, 'ac-3').text = 'The reply states that support is closed on 1 January.';
+  });
+  fails(pushCriteria(root, also, BY_TRIAGE), UNTICKED('ac-3'));
+  fails(checkCriteria(root, also, IN_TRIAGE, 'triage-review'), UNTICKED('ac-3'));
+  // Other words are no undo: the check in a run, whose store has version 1, refuses them.
+  fails(checkCriteria(root, otherWords(), IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+  // A push store has the newest criteria only, so the push cannot compare the words.
+  accepted(pushCriteria(root, otherWords(), BY_TRIAGE));
+  // A removal is no undo, in a push or a check.
+  const removed = criteriaDoc((list) => {
+    criterionOf(list, 'ac-4').removed = { reason: 'Undone.' };
+  });
+  fails(pushCriteria(root, removed, BY_TRIAGE), UNTICKED('ac-4'));
+  fails(checkCriteria(root, removed, IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+});
+
+// madeRoot returns the store of undoRoot in which version 2, of the run of the record, has
+// doc, and the record and its undo are about item.
+function madeRoot(item, doc, { answer = {}, run = RUN_3 } = {}) {
+  const root = undoRoot({ answer });
+  for (const number of [1, 2]) {
+    const file = path.join(root, 'questions', 'main', `v${number}`, 'questions.json');
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    data.questions[0].about.item = item;
+    version(root, 'questions', 'main', number, 'questions.json', data);
+  }
+  version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', doc);
+  indexed(root, (index) => {
+    Object.assign(index.artifacts.find((one) => one.type === 'acceptance-criteria').versions
+      .find((one) => one.number === 2), run);
+  });
+  return root;
+}
+const AC5 = { id: 'ac-5', text: 'The reply lists the hours of the phone line.', check: 'Tests' };
+// withAc5 returns the testdata criteria with ac-5 at the end, removed when removed is set.
+const withAc5 = (removed = false, text = AC5.text) => criteriaDoc((list) => {
+  list.push({ ...AC5, text, ...(removed ? { removed: { reason: 'Undone.' } } : {}) });
+});
+const noAc4 = () => criteriaDoc((list) => {
+  criterionOf(list, 'ac-4').removed = { reason: 'Dropped.' };
+});
+// STAYS_REMOVED is the first line of the check of the ids for a removed criterion that is
+// live again.
+const STAYS_REMOVED = /^Keep ac-4 removed in acceptance-criteria\.json\./;
+
+test('the undo of the record of an added criterion opens its removal, and no other', () => {
+  // Catches: a person who undoes an addition, and a limit that keeps the criterion.
+  const root = madeRoot('ac-5', withAc5());
+  byComment(root, [{ item: 'ac-5', criterion: 'add' }]);
+  accepted(pushCriteria(root, withAc5(true), BY_TRIAGE));
+  accepted(checkCriteria(root, withAc5(true), IN_TRIAGE, 'triage-review'));
+  // Other words for it, and the removal of another criterion, stay closed.
+  fails(checkCriteria(root, withAc5(false, 'The reply lists the hours of each phone line.'),
+    IN_TRIAGE, 'triage-review'), UNTICKED('ac-5'));
+  const both = criteriaDoc((list) => {
+    list.push({ ...AC5, removed: { reason: 'Undone.' } });
+    criterionOf(list, 'ac-4').removed = { reason: 'Undone.' };
+  });
+  fails(pushCriteria(root, both, BY_TRIAGE), UNTICKED('ac-4'));
+  fails(checkCriteria(root, both, IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+  // A push store cannot tell that the run added the criterion: with no point of a comment
+  // that adds it, the removal stays closed there. The check in a run reads the versions.
+  byComment(root, [{ item: 'ac-5', criterion: 'remove' }]);
+  fails(pushCriteria(root, withAc5(true), BY_TRIAGE), UNTICKED('ac-5'));
+  accepted(checkCriteria(root, withAc5(true), IN_TRIAGE, 'triage-review'));
+  // A criterion that another run added is none of the record's run: the check refuses.
+  const other = madeRoot('ac-5', withAc5(), { run: { writer: { kind: 'run', run_id: 'run_9' } } });
+  byComment(other, [{ item: 'ac-5', criterion: 'add' }]);
+  fails(checkCriteria(other, withAc5(true), IN_TRIAGE, 'triage-review'), UNTICKED('ac-5'));
+  // A kept change and a pick that is older than the version open nothing.
+  for (const answer of [{ option: RECORD_WHAT }, { at: '2026-10-18T12:20:00Z' }]) {
+    const closed = madeRoot('ac-5', withAc5(), { answer });
+    byComment(closed, [{ item: 'ac-5', criterion: 'add' }]);
+    fails(pushCriteria(closed, withAc5(true), BY_TRIAGE), UNTICKED('ac-5'));
+    fails(checkCriteria(closed, withAc5(true), IN_TRIAGE, 'triage-review'), UNTICKED('ac-5'));
+  }
+});
+
+test('the undo of the record of a removal brings the criterion back, with its words', () => {
+  // Catches: a removed criterion that no undo brings back, and one that any run brings back.
+  const root = madeRoot('ac-4', noAc4());
+  byComment(root, [{ item: 'ac-4', criterion: 'remove' }]);
+  accepted(pushCriteria(root, criteriaDoc(), BY_TRIAGE));
+  accepted(checkCriteria(root, criteriaDoc(), IN_TRIAGE, 'triage-review'));
+  // An unlocked stage has no limit, and the check of the ids reads the same undo.
+  accepted(pushCriteria(root, criteriaDoc()));
+  // Other words are no undo: the check in a run refuses them, by the ids and by the limit.
+  const words = checkCriteria(root, otherWords(), IN_TRIAGE, 'triage-review');
+  fails(words, STAYS_REMOVED);
+  fails(words, /^Take out ac-4, or ask a question about it/);
+  // With it, another criterion stays closed.
+  fails(pushCriteria(root, reworded(['ac-3']), BY_TRIAGE), UNTICKED('ac-3'));
+  // A push store cannot tell that the run removed the criterion: with no point of a
+  // comment that removes it, the id stays removed there. The check in a run reads the
+  // versions.
+  byComment(root, [{ item: 'ac-4', criterion: 'add' }]);
+  fails(pushCriteria(root, criteriaDoc(), BY_TRIAGE), STAYS_REMOVED);
+  fails(pushCriteria(root, criteriaDoc()), STAYS_REMOVED);
+  accepted(checkCriteria(root, criteriaDoc(), IN_TRIAGE, 'triage-review'));
+  // A kept change, also with a note beside it, and a pick that is older than the version
+  // bring nothing back: only the undo does.
+  for (const more of [{ answer: { option: RECORD_WHAT } },
+    { answer: { option: RECORD_WHAT, note: 'Bring it back.' } },
+    { answer: { at: '2026-10-18T12:20:00Z' } }]) {
+    const closed = madeRoot('ac-4', noAc4(), more);
+    byComment(closed, [{ item: 'ac-4', criterion: 'remove' }]);
+    fails(pushCriteria(closed, criteriaDoc(), BY_TRIAGE), STAYS_REMOVED);
+    fails(checkCriteria(closed, criteriaDoc(), IN_TRIAGE, 'triage-review'), STAYS_REMOVED);
+    fails(pushCriteria(closed, criteriaDoc()), STAYS_REMOVED);
+  }
+  // Once the version that brings it back is stored, linked to the answer, no record opens
+  // the criterion again: not its removal, and not a change of its words.
+  version(root, 'acceptance-criteria', 'main', 3, 'acceptance-criteria.json', criteriaDoc());
+  listed(root, 'acceptance-criteria', 3, 'av_ac3', { at: '2026-10-18T13:30:00Z',
+    decision: 'an_1', decision_at: '2026-10-18T13:00:00Z' });
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac3';
+  });
+  byComment(root, [{ item: 'ac-4', criterion: 'remove' }]);
+  for (const doc of [noAc4(), reworded(['ac-4'])]) {
+    fails(pushCriteria(root, doc, BY_PLAN), UNTICKED('ac-4'));
+    fails(pushCriteria(root, doc, BY_TRIAGE), UNTICKED('ac-4'));
+  }
+});
+
+test('the record of a removal opens the removal alone, and no change of the words', () => {
+  // Catches: a planner that rewords a criterion with the record that removes it.
+  const root = fixture();
+  approvedAt(root, '2026-10-18T10:00:00Z');
+  // The comment is of 2026-10-19T09:00:00Z, and the record is later.
+  byComment(root, [{ item: 'ac-4', criterion: 'remove' }]);
+  storeRecord(root, recordsOf('2026-10-19T13:00:00Z', ['ac-4']));
+  accepted(pushCriteria(root, noAc4(), BY_PLAN));
+  fails(pushCriteria(root, reworded(['ac-4']), BY_PLAN), UNTICKED('ac-4'));
+  // A record that is not later than the comment is of an earlier change of the words.
+  storeRecord(root, recordsOf('2026-10-19T08:00:00Z', ['ac-4']));
+  accepted(pushCriteria(root, reworded(['ac-4']), BY_PLAN));
+  fails(pushCriteria(root, noAc4(), BY_PLAN), UNTICKED('ac-4'));
+});
+
+test('a kept change, a withdrawn record, another kind and an old pick open nothing', () => {
+  const closed = (root) => {
+    fails(pushCriteria(root, criteriaDoc(), BY_TRIAGE), UNTICKED('ac-4'));
+    fails(checkCriteria(root, criteriaDoc(), IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+  };
+  // The first option keeps the change. For plan-the-build the record itself would open the
+  // criterion, so the push is one of triage-review.
+  closed(undoRoot({ answer: { option: RECORD_WHAT } }));
+  // A note is the member's feedback, whatever option it sits beside: with a note beside the
+  // first option, the answer opens the criterion as any answer with a note does (1220, ruled).
+  const noted = undoRoot({ answer: { option: RECORD_WHAT, note: 'Say "on working days".' } });
+  accepted(pushCriteria(noted, otherWords(), BY_TRIAGE));
+  accepted(checkCriteria(noted, otherWords(), IN_TRIAGE, 'triage-review'));
+  fails(pushCriteria(noted, reworded(['ac-3']), BY_TRIAGE), UNTICKED('ac-3'));
+  closed(undoRoot({ more: { state: 'withdrawn' } }));
+  // A record of a kind with no opens in the data changes no criteria.
+  closed(undoRoot({ changed: 'check' }));
+  // A pick that is older than the version that the record links.
+  closed(undoRoot({ answer: { at: '2026-10-18T12:20:00Z' } }));
+  // A pick that is older than a later approval of that version.
+  const approved = undoRoot();
+  indexed(approved, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').versions
+      .find((one) => one.number === 2).approvals = [{ by: { name: 'Sam Example' },
+      stage_id: 'st_p9w5cvh311', at: '2026-10-18T14:00:00Z' }];
+  });
+  closed(approved);
+  // The run of the record wrote no criteria version: it met the criterion in code.
+  const inCode = undoRoot();
+  indexed(inCode, (index) => {
+    const entry = index.artifacts.find((one) => one.type === 'acceptance-criteria');
+    entry.versions = entry.versions.filter((one) => one.number === 1);
+    entry.approved_version = 'av_ac1';
+    entry.newest_version = 1;
+  });
+  fs.rmSync(path.join(inCode, 'acceptance-criteria', 'main', 'v2'), { recursive: true });
+  fails(pushCriteria(inCode, reworded(['ac-4']), BY_TRIAGE), UNTICKED('ac-4'));
+  fails(checkCriteria(inCode, reworded(['ac-4']), IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+  // After a version that a member's note linked, later than the record and older than the
+  // pick, the check still refuses: its store shows that the run wrote no criteria. A push
+  // store does not show it, so the push passes there.
+  version(inCode, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', criteriaDoc());
+  listed(inCode, 'acceptance-criteria', 2, 'av_ac2', { at: '2026-10-18T12:40:00Z',
+    decision: 'gd_a', decision_at: '2026-10-18T12:35:00Z' });
+  indexed(inCode, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac2';
+  });
+  fails(checkCriteria(inCode, reworded(['ac-4']), IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+  accepted(pushCriteria(inCode, reworded(['ac-4']), BY_TRIAGE));
+});
+
+test('after the restoring version, the same pick opens no second change', () => {
+  const root = undoRoot();
+  // The run of triage-review stored version 3 with the approved words, linked to the answer:
+  // Qory Apiary serves it as the approved version.
+  version(root, 'acceptance-criteria', 'main', 3, 'acceptance-criteria.json', criteriaDoc());
+  listed(root, 'acceptance-criteria', 3, 'av_ac3', { at: '2026-10-18T13:30:00Z',
+    decision: 'an_1', decision_at: '2026-10-18T13:00:00Z' });
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac3';
+  });
+  for (const doc of [reworded(['ac-4']), otherWords()]) {
+    fails(pushCriteria(root, doc, BY_TRIAGE), UNTICKED('ac-4'));
+    fails(checkCriteria(root, doc, IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+    fails(pushCriteria(root, doc, BY_PLAN), UNTICKED('ac-4'));
+  }
+});
+
 
 // sameAsToday asserts that the push check of doc on root with stage gives what it gives with no
 // stage.json, byte for byte.
@@ -7389,8 +7782,9 @@ test('a stage.json that cannot be read refuses the push, and so do notes that ca
 
 // checkCriteria runs the check of doc, a draft at the top of root, as a session does. With show,
 // the check runs inside the wall of a run, and `qory work-item show` prints show, or exits 1
-// when show is null; started lists each call of qory.
-function checkCriteria(root, doc, show) {
+// when show is null; started lists each call of qory. workflow is the name of the workflow
+// in the inputs of the check, or undefined for a check with no --inputs.
+function checkCriteria(root, doc, show, workflow) {
   write(root, 'acceptance-criteria.json', doc);
   const started = [];
   const spawn = (program, args) => {
@@ -7400,6 +7794,7 @@ function checkCriteria(root, doc, show) {
   };
   const result = call({ cwd: tmp, artifacts: [root], spawn,
     walled: () => show !== undefined }, ['check', 'acceptance-criteria',
+    ...(workflow === undefined ? [] : ['--inputs', workflowInputs(workflow)]),
     path.join(root, 'acceptance-criteria.json')]);
   return { ...result, started };
 }

@@ -191,15 +191,15 @@ run whose input file has no `target`.
    the check review of the draft first: a line that starts with "Start check-reviewer" or
    "Fix the blocking findings" sends the run to step 6, and starts no writer. When it exits
    with 1 otherwise, do as "Locked files" lists:
-   give the writer every line that does not start with "Ask a member", "Ask a question",
+   give the writer every line that does not start with "Ask a member", "Report to a member",
    "Push again", "Fix the setup" or "Keep acceptance-lock version", at most twice, then do
    steps 5 to 8 again. With no start
    of the reviewer left, start no writer, and end as "Failures" lists. A line that starts
    with "Write the check of <criterion> again" is about a kept check that proves nothing with
    the build plan's new command: the writer writes that check again, and `lock` lets the
-   change through, as the line is a cause of the run. A line that starts with "Ask a question
-   about the newer criteria" ends the run as "Criteria newer than the approved ones" of
-   `running-a-software-workflow` lists. A line that starts with "Fix the setup" is a fault of
+   change through, as the line is a cause of the run. A line that starts with "Report to
+   a member" is a fault that no writer fixes: start no writer, and end as "Failures" lists.
+   A line that starts with "Fix the setup" is a fault of
    the setup that no writer fixes: start no writer, and end as "Failures" lists. A line that
    starts with "Push again" is a fault that no writer fixes: start no
    writer, and end as "Points" lists, with one `run_again` point, "Qory lacks the newest
@@ -336,7 +336,7 @@ more. A line that starts with "Write the check of <criterion> again" sends the r
 of "The order of the run": do steps 2 to 10 in change mode, with those criteria as the
 criteria of "Checks to write:". Otherwise start no writer: a line that starts with "Ask a
 member" ends the run as "Locked files" of `running-a-workflow` lists, a line that starts with
-"Ask a question about the newer criteria", "Fix the setup" or "Push again" as step 8 lists
+"Report to a member", "Fix the setup" or "Push again" as step 8 lists
 for it, a line that starts with "Keep acceptance-lock version" as "No criterion changed"
 lists, and any other line ends it as "Failures" lists. When the
 run is alone, run `<qory> run verdict passed`, and end with "No criterion changed. The plan's

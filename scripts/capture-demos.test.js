@@ -1032,7 +1032,7 @@ test('film todo: a rerun lists the scenario with no evidence for the commit, and
     ['To film: none.', 'To withdraw: none.']);
 });
 
-test('film todo lists only a scenario of the demo scenarios that a person accepted', () => {
+test('film todo lists only a scenario of the approved demo scenarios', () => {
   // Version 1 of the demo scenarios is approved. Version 2 adds scenario-5, and the store has
   // a demo script of scenario-1 and of scenario-5.
   const added = SCENARIO_TEXT.replace('### scenario-4:', `${SCENARIO_TEXT.slice(
@@ -1065,12 +1065,10 @@ test('film todo lists only a scenario of the demo scenarios that a person accept
   // Build proposed scenario-5 before any person answered: version 2 has no link, so the
   // scenario gets no film, though it has a script.
   assert.equal(todo({}).out.split('\n')[0], 'To film: scenario-1.');
-  // A link to a note that no criteria version has counts for nothing.
+  // A link of version 2 counts for nothing while Qory Apiary serves version 1, also with the
+  // same link on a criteria version.
   assert.equal(todo(answer).out.split('\n')[0], 'To film: scenario-1.');
-  assert.equal(todo(answer, { decision: 'an_2', decision_at: at }).out.split('\n')[0],
-    'To film: scenario-1.');
-  // The criteria version of the same answer passed: scenario-5 is filmed.
-  assert.equal(todo(answer, answer).out.split('\n')[0], 'To film: scenario-1, scenario-5.');
+  assert.equal(todo(answer, answer).out.split('\n')[0], 'To film: scenario-1.');
   // With no approved version and no link, nothing is filmed, and a pull changes nothing.
   const none = todo({}, null, false);
   assert.equal(none.status, 3, none.out + none.err);
@@ -1289,24 +1287,21 @@ test('push check of demo-script: a changed frozen script needs the next step in 
   assert.equal(pushing(ledgered(other), changed).status, 1);
 });
 
-test('push check of demo-script: a script with the hash of the approved scenarios keeps the ' +
-  'ledger rule', () => {
-  // The push store has version 2 of the demo scenarios, which renames scenario-2, and not the
-  // approved version 1. The script has the hash of version 1, so the check compares no title.
+test('push check of demo-script: a script of the approved scenarios keeps the ledger rule ' +
+  'beside a newer version', () => {
+  // The push store has the approved version 1 of the demo scenarios and version 2, which
+  // renames scenario-2. The check reads version 1, so it compares no title of version 2.
   const root = ledgered([done('script:scenario-2',
     JSON.stringify(scriptTwo('text=Delayed order')))]);
   const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
   const scenarios = index.artifacts.find((one) => one.type === 'demo-scenarios');
-  scenarios.versions[0].files = [{ filename: 'demo-scenarios.md', sha256: sha256(SCENARIOS) }];
   scenarios.versions.push({ id: 'av_demo-scenarios_main_2', number: 2 });
   scenarios.newest_version = 2;
   fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
   fs.mkdirSync(path.join(root, 'demo-scenarios', 'main', 'v2'));
   fs.writeFileSync(path.join(root, 'demo-scenarios', 'main', 'v2', 'demo-scenarios.md'),
     SCENARIOS.replace('scenario-2: Read the closed day', 'scenario-2: Read the day'));
-  fs.rmSync(path.join(root, 'demo-scenarios', 'main', 'v1'), { recursive: true });
-  const failed = pushing(root, { ...scriptTwo('text=Delayed order reply'),
-    source: { version: 1, sha256: sha256(SCENARIOS) } });
+  const failed = pushing(root, scriptTwo('text=Delayed order reply'));
   assert.equal(failed.status, 1, failed.out);
   // The ledger finding is the one finding: the title of version 2 is not compared.
   assert.match(failed.err, /; 1 finding\.$/m);

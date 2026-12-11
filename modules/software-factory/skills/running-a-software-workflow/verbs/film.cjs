@@ -724,8 +724,8 @@ module.exports = (lib) => {
     return 0;
   }
 
-  // liveScenarios returns the ids of the scenarios that are not removed in the demo scenarios
-  // that a person accepted, as acceptedScenarios reads them, or null with no such version.
+  // liveScenarios returns the ids of the scenarios that are not removed in the approved demo
+  // scenarios, as acceptedScenarios reads them, or null with no approved version.
   function liveScenarios(io) {
     const version = acceptedScenarios(io, 'film');
     return version ? scenarios(version.text).filter((one) => one.id && !one.removed)

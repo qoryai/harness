@@ -290,7 +290,7 @@ as a member approved it.
 1. Run `step end <id> failed` for the step that ran the agent, as your workflow lists.
 2. Start `questions-writer` as "Points" of `running-a-workflow` lists, with the line
    "Working folder: read" and one "Add:" item for each such criterion that has no open
-   question with the three answers in the newest `questions`, with `about.item` set to its
+   question with those answers in the newest `questions`, with `about.item` set to its
    id. The item quotes the "Blocked:" line and what the agent checked: the files, the command
    and its result. Write in the item the members below, filled in, with the two paragraphs of
    `context` and the rule on 120 words: the writer adds a question with these members:
@@ -309,6 +309,17 @@ as a member approved it.
    Qory Apiary adds a fourth answer that the person writes, so the question has no option
    for it. `<first sentence>` is the first sentence of the criterion in the newest
    acceptance criteria, without its full stop, as "Stops on the spec" reads it.
+
+   When the line of the planner starts with `needs a change to criterion <ac-N>: none:`,
+   no wording and no other way meets the criterion, so there is no change to propose. The
+   question then has these members in place of those above, and the same `context` and
+   `about`:
+   - `question`: "Withdraw AC-3, "<first sentence>"?"
+   - `options`, exactly two, with the titles and explanations of options 3 and 2 above, in
+     that order: `Withdraw AC-3, "<first sentence>"`, then `Make it met another way`.
+
+   `check questions` reads that line in the report: with `none:` it takes only this form,
+   and with any other change only the question with three options.
 3. Write one `answer` point for each criterion, on its question: "AC-3, "<first
    sentence>", cannot be met as approved: <the cause>." When the push of the questions
    fails, the point is `run_again`, as "Points" lists. Then end as "Points" lists, with
@@ -356,6 +367,16 @@ each change, so that the member sees it in the work item's decisions:
    `change-records.json`.
    - A criterion that the planner, the developer or the debugger met another way: `<kind>`
      is `criterion`.
+   - A criterion whose words the planner changed in plan-the-build: `<kind>` is `criterion`
+     too. Record it before the criteria are pushed, as "A criterion that the planner
+     rewords" of that workflow lists: the record links the new version. Record a criterion
+     that the planner added after the criteria are pushed, as "A person's comment that adds
+     or removes a criterion" of that workflow lists.
+   - The demo scenario of a criterion that a demo checks, whose words the planner changed
+     in plan-the-build: one more record, whose `<kind>` is `demo`. `<about>` is `{"type":
+     "demo-scenarios", "name": "main", "item": "<scenario-N>"}`, `<words>` is the title of
+     that scenario, "Record:" says what the demo shows now, and "Why:" that the criterion
+     it shows changed, each in one sentence.
    - A criterion that the check writer lists: `<kind>` is `check`. Its check shows the
      criterion another way, or the criterion did not change and the writer wrote its locked
      check again.
@@ -363,7 +384,7 @@ each change, so that the member sees it in the work item's decisions:
      on the start commit" of `write-acceptance-checks` lists: `<kind>` is `already_met`, and
      "Record:" and "Why:" are the `change` and the `why` of the kind, as they are. No list
      "Changed:" has such a criterion.
-   - For each kind of a criterion: `<about>` is `{"type": "acceptance-criteria", "name":
+   - For each other kind of a criterion: `<about>` is `{"type": "acceptance-criteria", "name":
      "main", "item": "<ac-N>"}`, and the line "Follows:" is left out.
    - For an answer: `<kind>` is `answer`, `<about>` is the `about` of the question in the
      newest `questions`, and `<question id>` is its id. `<answer>` is the `option` of the
@@ -475,51 +496,12 @@ rest. Your workflow lists the step to end first. Then:
    `escalate`, and end with "Answer the question on the screen change, so that Build can go
    on: <paths>." in place of the text of the first point.
 
-## Criteria newer than the approved ones
+## The criteria version that counts
 
-In a Build workflow, a line of a check or of `lock` that starts with "Ask a question about the
-newer criteria, changed after version <M>." ends the run as this section lists: index.json
-lists acceptance criteria newer than version `<M>`, the version that counts, and no member's
-word covers the change. Give the line to no agent, whatever your workflow lists for a line
-of that check. A line "Changed: <ids>" follows it, with the ids of the criteria that the
-newer version changes, removes or adds, which a push cannot list: with no such line, run the
-check of that type again, and use its lines. Your workflow lists the step to end first.
-Then:
-
-1. Unless the newest `questions` has an open question with an option titled `Use the newer
-   criteria`, start `questions-writer` as "Points" of `running-a-workflow` lists, with the
-   line "Working folder: read" and one "Add:" item. The item quotes the lines. The question
-   of the item has these members:
-   - `question`: "Build with the newer acceptance criteria?"
-   - `context`: "**Why:** <criteria>, changed after the approved version <M>.", where
-     `<criteria>` are the ids of the line "Changed:", each in upper case with the first
-     sentence of the criterion in the newest acceptance criteria, as "Stops on the spec"
-     reads it, such as `AC-2, "<first sentence>", and AC-4, "<first sentence>"`. A removed
-     criterion has the first sentence of version `<M>`. With "Changed: none.", the context
-     is "**Why:** The acceptance criteria changed after the approved version <M>."
-   - `about`: `{"type": "acceptance-criteria", "name": "main"}`, with no `item`: the
-     question is about the whole criteria.
-   - `options`, exactly two, each with a `title` and an `explanation`: `Use the newer
-     criteria`, with the explanation "The build follows the changes.", and `Keep the
-     approved criteria`, with the explanation "The changes are dropped." The questions
-     writer decides which option is `recommended`.
-
-   Name every id of the line "Changed:", and `<M>` as written: the answer counts only for the
-   criteria and the version that the question names, and `check points` checks both. While the
-   context has more than 120 words, cut each quote to its first 8 words and "...", then to its
-   first 3 words and "...", then to its first word and "...".
-2. Write one `answer` point on the question that the questions writer lists under "Added:",
-   or on the open question: "The acceptance criteria changed after their approval." When the
-   push of the questions fails, the point is `run_again`, as "Points" lists. Then end as
-   "Points" lists, with `escalate`.
-
-`check points` exits with 1 for such a line with no `answer` point on such a question, and
-the end check stops a session that ends with such a line and no `points.json`. The check
-takes the `run_again` point only when the writer's newest report lists the question under
-"Added:", and a pull of the questions in the run shows no open question with the option `Use
-the newer criteria`. The next run
-of triage-review in Build pushes the version that the answer picks, linked to the answer, so
-the newest criteria count.
+Each check reads the acceptance criteria version that Qory Apiary serves as approved. When
+`index.json` lists a newer version, the checks still read the approved version: go on, and
+ask no question about the newer version. A line of a check that starts with "Report to a member" and is about the
+criteria is a fault that no agent fixes: start no agent, and end as "Failures" lists.
 
 ## Change mode
 
@@ -534,14 +516,20 @@ version exists and the targeted rows of the newest version (Test files, command 
 
 - "Full run: <reason>." There is no lock that counts, no build plan or no approved criteria.
   A stored lock that the schema of its type refuses counts as no lock. Do the workflow
-  whole, as you would without this section.
+  whole, as you would without this section. A line "Feedback changes:" before it is the
+  line of the next case.
 - "No criterion changed since acceptance-lock version <N>." Run no `step begin`, start no
   agent, push nothing, and read no stop of the build plan, such as a missing check path:
   the workflow ends as its section "No criterion changed" lists. A build plan that is
   newer than the lock stays as it is. A line before it, such as "Commands to lock again:
   ac-1, ac-2.", lists the criteria whose locked command or format is not that of the
   targeted row of the check's path, filled with the path: `write-acceptance-checks` then
-  locks again as its section "Commands to lock again" lists.
+  locks again as its section "Commands to lock again" lists. A line "Feedback changes:
+  ac-2." before it lists the criteria whose words a person asks to change in a comment or a
+  reply, with the line "Fix first: p<N>: <change>" of each such point of the feedback under
+  it: `plan-the-build` then starts its planner, as its section "A person's comment on a
+  criterion" lists, and `write-acceptance-checks` does nothing for the line. The line is
+  also printed before "Full run:" and after the lines of the next case.
 - "Changes since acceptance-lock version <N>: <a> changed, <b> added, <c> removed." The
   lines before it list the ids as "Changed: ac-2, ac-4.", "Added: ac-5.", "Removed: ac-3.",
   "Causes of the run: ac-1.", "Checks to write: ac-1, ac-2, ac-5.", "Checks to drop: ac-3."

@@ -135,17 +135,15 @@ report and no submission text. Start no agent that is not one of the two walkthr
    rests on. It prints one last line, "Wrote verification.json for <commit>: <m> met, <n>
    not met, <k> not verified." Keep the three counts. With 1, end as "Points" lists, with
    "The run stopped at the matrix of the verification, because its format checks could not
-   load." With 3 and the first line "Send the work item back to Build.", the acceptance
-   criteria changed after the version that Build used. Start no agent, push nothing, and run
-   no verdict command. qory then finds no verification of the commit after the review, and
-   sends `changes-requested`. Write no `points.json`. End with the line "Not verified: the
-   acceptance criteria changed." With another status other than 0, end as "Failures" lists
+   load." With another status other than 0, end as "Failures" lists
    for the checks script.
 7. Run `<skill folder>/checks.cjs check verification <folder>/verification.json`. A script
-   wrote the draft, so no agent can fix it. With 1, end as "Points" lists, with "The run
-   stopped at the check of the verification before its push, because the verification that
-   the run wrote breaks its format rules." With 2 or 3, end as "Failures" lists for the
-   checks script.
+   wrote the draft, so no agent can fix it. With 1 and a first line that starts with "Pull
+   version", run `<qory> artifact pull acceptance-criteria` and the check once more. With 1
+   and a first line that starts with "Write the verification after", end as "Points" lists,
+   with that line. With any other 1, end as "Points" lists, with "The run stopped at the
+   check of the verification before its push, because the verification that the run wrote
+   breaks its format rules." With 2 or 3, end as "Failures" lists for the checks script.
 8. Push the draft with `<qory> artifact push verification <folder>/verification.json`, in
    every round. This push is the one exception to "Push only what changed" of
    `running-a-workflow`: run no `compare` for it, and push also a draft that equals the
@@ -154,8 +152,8 @@ report and no submission text. Start no agent that is not one of the two walkthr
    verification. Push the matrix whatever its states: the reviewers of `review-verification`
    read the pushed version, and qory raises one finding for each criterion that is not met
    or not verified and for each failed scenario. A run that ends before this step pushes
-   nothing: each `run_again` end, the end of step 4 for a lock that differs, the end of step
-   6 for newer criteria and each end as "Failures" lists. When the push is still refused
+   nothing: each `run_again` end, the end of step 4 for a lock that differs and each end as
+   "Failures" lists. When the push is still refused
    after the third attempt, end with "The run could not push its verification."
 9. Do "The walkthrough", then "The end".
 

@@ -127,7 +127,7 @@ The sessions it checks:
 - With no `inputs.json`, in another stage, or with a stack of core alone, it finds
   nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:302-315`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:303-317`).
 
 The changes that count:
 
@@ -164,14 +164,14 @@ The finding and the count:
   one point in place of no verdict, the line of the workflow under `unfinished` of the
   registry, such as "The plan could not be finished." for `plan-the-build`, only when the
   session recorded no verdict, the workflow judges and no round follows. Each workflow of
-  the stack has one line (`skills/running-a-software-workflow/workflow-checks.cjs:272-289`).
+  the stack has one line (`skills/running-a-software-workflow/workflow-checks.cjs:273-290`).
   - `implement-changes`, `make-a-small-change` and `verify-a-ticket` have `judges: false`
     in the stack, so the end check never sends their lines: the review session that follows
     them judges.
   - A stage with no loop, as Shape and Verify, has no limit of rounds, so no round follows
     there and the line goes out.
   - Explore's loop ends once the work item has a proposal, as `loop_ends_with` of the
-    registry lists (`:265-267`), so its line goes out then in any round.
+    registry lists (`:264-266`), so its line goes out then in any round.
 
 ## The verb revert-attempt
 
@@ -223,7 +223,7 @@ the verb:
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
 machine (`skills/running-a-software-workflow/verbs/film.cjs:630-631`, `:952-953`).
 `demo run` checks in `runScript`
-(`skills/running-a-software-workflow/verbs/demo.cjs:403-405`,
+(`skills/running-a-software-workflow/verbs/demo.cjs:402-404`,
 `skills/running-a-software-workflow/lib/preflight.cjs:564-566`).
 
 ## The size of a film
@@ -236,7 +236,7 @@ about 107 s. `scripts/capture-demos.test.js:154-160` asserts 300 at 535 s and 27
 586 s.
 
 Measured sizes: the largest scenario that a script allows, 8 steps
-(`skills/running-a-software-workflow/schemas/demo-script.schema.json:56-59`) with waits
+(`skills/running-a-software-workflow/schemas/demo-script.schema.json:52-55`) with waits
 that fill the film to 586 s, encoded to at most 25.8 MiB after pass 1 and 13.0 MiB after
 pass 2, of the 32 MiB limit. These sizes come from one measurement, and no test checks
 them. The cap lowers the quality of a long film with much motion. Text stays readable in a
@@ -302,11 +302,11 @@ launch snapshot, the folder of `qory.start_artifacts`, with the SHA-256 of `sour
 That version must be the approved version of the snapshot, whose file it reads, and
 `criteria_version` is its number: the version that qory compares. A run with no launch
 snapshot, or one whose version is unknown, exits 3
-(`skills/running-a-software-workflow/verbs/matrix.cjs:280-282`, `:341`,
-`skills/running-a-software-workflow/lib/build.cjs:1184-1305`). It writes
+(`skills/running-a-software-workflow/verbs/matrix.cjs:279-281`, `:340`,
+`skills/running-a-software-workflow/lib/build.cjs:1081-1172`, `:1174-1198`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state of each matrix
 row, the criteria not verified and the failed scenarios
-(`skills/running-a-software-workflow/verbs/matrix.cjs:344-347`). `check verification`
+(`skills/running-a-software-workflow/verbs/matrix.cjs:343-346`). `check verification`
 reads that record: the commit must equal `target_version`, and no state may be above the
 state in the record (`skills/running-a-software-workflow/types/verification.cjs:98-124`).
 It also finds a `criteria_version` other than that version, which qory refuses. A push and

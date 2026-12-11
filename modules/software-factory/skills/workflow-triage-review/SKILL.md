@@ -44,7 +44,11 @@ checkout is the target also of a run whose input file has no `target`.
 2. Run `<skill folder>/checks.cjs feedback open`. It prints one JSON line per source that no
    run sorted, with one line "Words of <id>: <words>" after each. After the words of an
    answer, a line "Question of <id>: <question>" is the question that the answer is to, and a
-   line "Note of <id>: <note>" is a note that the member wrote beside the option. A
+   line "Note of <id>: <note>" is a note that the member wrote beside the option. A line
+   "Restore of <id>: <criterion>" is the criterion whose approved words the answer puts
+   back: the member undid a change that a run made to its words. The line also names a
+   criterion that a run added or removed for a person's comment, when the member undid
+   that: the run removes the added criterion, or brings the removed one back. A
    line "Not asked: <point>, <question>" is a question that an earlier run did not push. A
    line "Waiting for an answer: <point>, <question>" is a question with no answer. Its last
    line starts with "Open feedback:", and it exits with 0 also when it prints a line.
@@ -98,9 +102,12 @@ checkout is the target also of a run whose input file has no `target`.
    one line "Fix first: <id>: <change>" per fix that Build has not built, each followed by
    the line "Words of <id>: <words>" with the person's words, and one JSON line
    per group of criterion changes that no version has. Keep `<k>`, the number of lines that
-   start with "Fix first:". With 2 or 3, end as "Failures" lists for the checks script.
-   With a line "Push version <N> again with --decision <id>", do "A version to push again"
-   first. With a JSON line, do "Criterion changes" before step 10.
+   start with "Fix first:". A fix of a comment or a reply that changes the words of a
+   criterion, adds a criterion or removes one is one of them: `plan-the-build` of this run
+   changes the criteria and records the change, so this run writes no version and asks no
+   member for it. With 2 or 3, end as
+   "Failures" lists for the checks script.
+   With a JSON line, do "Criterion changes" before step 10.
 10. Run `<skill folder>/checks.cjs feedback open` again. With a line "Not asked:", end as
     "Failures" of `running-a-workflow` lists for a step after the push. With a line "Waiting
     for an answer:", or an `answer` point that "Criterion changes" kept, do "Questions with
@@ -131,7 +138,13 @@ that output makes. A group has these members:
   the member picked the option to change the criterion of the question: the wording of that
   criterion that the member approved, the member's edit or else the option's `proposal`;
   for an option that adds a criterion, the part of the `proposal` before its first blank
-  line;
+  line. A group whose source is an answer that undoes a run's change of the words of a
+  criterion has it too: the words of that criterion in the version before the change, and
+  `feedback amended` takes the criterion only as that version has it. So does the group of
+  an answer that undoes the removal of a criterion: the writer takes `removed` out of that
+  criterion and changes nothing else. The group of an answer that undoes the addition of a
+  criterion has no `wording`: the writer adds only `removed` to that criterion, with the
+  reason "A member undid the change that added it.";
 - `adds`: only for a group whose answer adds a criterion with an option titled
   "Add AC-5: ...": the id of the new criterion, such as `ac-5`, which `feedback amended`
   checks;
@@ -211,21 +224,6 @@ sentence of the `item` of the group's first point that has one, as "Stops on the
 `running-a-software-workflow` reads them. With no such point, or for the demo scenarios, its
 text is "The run could not write the change to the <words> that you asked for.", with
 "acceptance criteria" or "demo scenarios" as `<words>`. The point has no `fix`.
-
-## A version to push again
-
-A line "Push version <N> again with --decision <id>" of `feedback points` is an answer that a
-version of the criteria, pushed again and linked to the answer, carries out: to the question
-about newer acceptance criteria, as "Criteria newer than the approved ones" of
-`running-a-software-workflow` lists, `<N>` is the newest version for "Use the newer criteria",
-and the approved version that the question names for "Keep the approved criteria". For each such
-line, run `<qory> artifact pull acceptance-criteria --version <N>` when the artifact folder
-lacks `<folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json`, then run `<qory>
-artifact push acceptance-criteria <folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json
---decision <id>`. The version, unchanged, links the answer, so the version counts as the member
-picked. "Push only what changed" does not apply to this push. Then run `<qory> artifact pull`
-and `feedback points` again, and take its JSON lines, such as the demo scenarios of a changed
-Demo criterion, as "Criterion changes" lists.
 
 ## Questions with no answer
 

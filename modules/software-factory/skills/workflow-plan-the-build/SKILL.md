@@ -24,34 +24,38 @@ skill: put `running-a-workflow` in place of the last name of the folder that you
 states for this skill.
 
 Give the line "Working folder: read" at each start of the code explorer, the planner, the
-plan reviewer and the questions writer, whatever its reason: the checkout is the target also
-of a run whose input file has no `target`.
+plan reviewer, the scenario writer and the questions writer, whatever its reason: the
+checkout is the target also of a run whose input file has no `target`.
 
 ## The order of the run
 
-1. Pull, then run `<qory> work-item show`. Run the `find` of "Further repositories" of
+1. Pull, then run `<qory> work-item show`. Then run `<skill folder>/checks.cjs fixes` once,
+   as "Points to fix first" of `running-a-workflow` lists: give each line that starts with
+   "Fix first:", quoted, to the planner and the plan reviewer at each start, ahead of the
+   notes. Run the `find` of "Further repositories" of
    `running-a-software-workflow`. Then run `<skill folder>/checks.cjs resume` once, as "The
    build ledger" of that skill lists. Then do "The revert of a Fast track attempt". Then run
    `<skill folder>/checks.cjs changes` once, as "Change mode" of that skill lists. With the
-   line "No criterion changed since", do "No criterion changed" and go no further in this
-   list.
+   line "No criterion changed since" and no line "Feedback changes:", do "No criterion
+   changed" and go no further in this list. With a line "Feedback changes:", also do "A
+   person's comment on a criterion" in steps 2 to 4.
 2. Run `step begin` for the step `plan` of the workflow `plan-the-build`, as "The build
    ledger" lists. Its files are the `acceptance-criteria.json` of the target version,
    `<folder>/acceptance-criteria/main/v<T>/acceptance-criteria.json`, and, when the work
    item has one, the `spec.md` that the pull wrote. `<T>` is the `target` of
    `.qory/build/changes.json` in the working folder, which `changes` wrote: the criteria
-   version that the checks script reads the build plan against. After the line "Full run:",
-   that file has no `target`, and `<T>` is the largest `number` of the versions of
-   `acceptance-criteria` in `<folder>/index.json` with no `cancelled` set to `true`. That
-   version can be above the one that `check build-plan` reads; the check then prints a
-   line for a member, which ends the run as "Criteria newer than the approved ones" of
-   `running-a-software-workflow` lists, and the run pushes no plan. A newer target version
+   version that the checks script reads the build plan against, which can be below the
+   newest version. When that file has no `target`, no version of the criteria is approved,
+   and `<T>` is the largest `number` of the versions of `acceptance-criteria` in
+   `<folder>/index.json` with no `cancelled` set to `true`. A newer target version
    has other bytes, so `step begin` then runs `plan` as a new pass.
    With "Replay plan", start no agent and push nothing: the earlier plan stands, so go to
    "The end".
 3. Copy the newest `build-plan`, as "Copy the newest version" lists, when the work item has
-   one. Then run `<skill folder>/checks.cjs commands --inputs <input file>` once, as "Module
-   commands" lists. Then start ${qory:agents/explorer} with the input file's path, the
+   one, and copy `acceptance-criteria` with `<T>` in place of its newest version: the
+   planner changes that copy when a criterion blocks the plan. Then run
+   `<skill folder>/checks.cjs commands --inputs <input file>` once, as "Module commands"
+   lists. Then start ${qory:agents/explorer} with the input file's path, the
    artifact folder, the "Further repositories" line, the module lines, the line "Working
    folder: read", and what to settle: for each criterion of the `acceptance-criteria.json`
    of step 2, whose path you give it, the files that its change touches, the tests of that
@@ -70,7 +74,8 @@ of a run whose input file has no `target`.
    the deliverables that list those criteria: `check build-plan` finds a changed deliverable
    that lists none. Run `notes` for it with `--files`, as "Notes in a start" of
    `running-a-workflow` lists, and give it the paths that the explorer's report lists under
-   "Facts:". It drafts `build-plan.md`.
+   "Facts:". It drafts `build-plan.md`. After each start of the planner, do "A criterion
+   that the planner rewords" before step 5.
 5. Run `check build-plan --inputs <input file> <folder>/build-plan.md`, as "Check before
    each review" lists. When a line starts with "Plan at most", the plan has more
    deliverables than the check allows, which is 7 unless a member's answer allows more: do
@@ -162,13 +167,177 @@ end the run as "Points" of `running-a-workflow` lists, with one `run_again` poin
 finding: the text of the point is its second line, without the indent, and its `fix` is its
 first line. With 2 or 3, end as "Failures" lists for the checks script.
 
+## A person's comment on a criterion
+
+A line "Feedback changes: ac-2." of `changes` lists each criterion whose words a person asks
+to change in a comment or a reply. No criteria version can link to such a note, so
+`triage-review` sorted it as a fix with that criterion as its `item`: each line "Fix first:
+p<N>: <change>" under the line is one such point. No member is asked first: the planner
+changes the words, and the run records the change.
+
+- In step 2, give `step begin` one more file: the `feedback.json` of the newest `feedback`,
+  `<folder>/feedback/main/v<N>/feedback.json`, with `<N>` its `newest_version` in
+  `index.json`. A done `plan` then replays only for the same feedback.
+- In step 3, give the code explorer the line too, and ask for its criteria as for those of
+  "Changed:". After "No criterion changed since", ask for its criteria only.
+- In step 4, give the planner the line, the "Fix first:" lines under it and the path of that
+  `feedback.json`, and tell it to change only the deliverables that list those criteria, as
+  in change mode. It changes the words of each criterion on the line as the person asks, and
+  lists each change under "Changed:". "A criterion that the planner rewords" then records
+  the change and pushes the criteria. After the line "Full run:", the planner plans every
+  criterion, and changes the words of those on the line.
+- When the planner changed no criterion and reports no "Blocked:" line, the criterion
+  already says what the person asks: go on to step 5. `changes` prints the line no more once
+  the questions have the record of the change, a member changed the criterion after the
+  comment, or Build built the point.
+- A "Blocked:" line of the planner that starts with `needs a change to criterion` ends the
+  run as "Failures" lists: the build cannot meet the words that the person asks for, so a
+  member decides.
+
+## A person's comment that adds or removes a criterion
+
+Under "Feedback changes:", a line "Fix first: p<N>: Add <ac-N>: <change>" is a point of a
+person's comment that adds that criterion, and "Fix first: p<N>: Remove <ac-N>: <change>"
+one that removes it. Do "A person's comment on a criterion" and "A criterion that the
+planner rewords" for them, with this order of the pushes:
+
+- **Remove:** as a reword. Record the change first, then push the criteria.
+- **Add:** push the criteria first, in steps 3 and 4 of "A criterion that the planner rewords",
+  and pull. Push them also when the newest version has the same bytes, which is the one
+  exception here to "Push only what changed" of `running-a-workflow`: an earlier run whose push
+  of the questions failed stored that version, and Qory Apiary counts the new criteria only in
+  a version that the run of the record pushed. Then record the change for the new criterion,
+  push the questions and pull again, all before `check build-plan`. Qory Apiary takes a record
+  only about a criterion that a stored version has. When the push of the questions fails, push
+  again, at most twice, then run `step end plan failed` and end as "Failures" lists. `changes`
+  of the next run lists the point again, and that run does both pushes, in this order.
+
+The limit lets the run add only the criterion of such a point, with `Tests` as its check, and
+remove only the criterion of such a point, with its record. The record of a removal opens
+no other words for that criterion. The check at the end of the session finds a new
+criterion with no record: "Record the change for <ac-N>, and push the questions." It reads
+the criteria from Qory Apiary when the artifact folder lacks the new criterion, so a
+session that did not pull after its push gets the line too. When that read fails, the line
+is "Run `qory artifact pull`, then end the session again."
+
+A member can undo the addition or the removal where they approve the stage. `triage-review`
+of the next run then pushes the criteria with the added criterion removed, or with the
+removed criterion back as it was. `changes` lists the first under "Removed:" and the second
+under "Changed:" or "Added:" while the newest lock or the newest build plan differs, so the
+run plans again. No record opens that criterion again, and a removed criterion comes back
+only by that undo. The undo of the record of a run that pushed no criteria version changes
+no criteria: the developer gets it as a fix.
+
+## A criterion that the planner rewords
+
+When a criterion blocks the plan as a member approved it, or a line "Feedback changes:"
+lists it, the planner changes its words in the copy of `acceptance-criteria.json`, and the
+run stores the change with its record. No member is asked first: the member sees the change
+where they approve the stage.
+
+1. Run `<skill folder>/versions.cjs compare acceptance-criteria <T>
+   <folder>/acceptance-criteria.json`. After the line "Same as acceptance-criteria version
+   <T>.", the planner changed no criterion: go on to step 5.
+2. Record the change first. Do "A change an agent made" of `running-a-software-workflow` now,
+   for each item under "Changed:" of the planner's newest report, and push the questions.
+   Leave out a criterion that the planner added for a line "Add <ac-N>:": its record follows
+   step 4, as "A person's comment that adds or removes a criterion" lists, and with no other
+   item, skip this step.
+   Qory Apiary counts the new criteria only when the questions already have the record that
+   this run decided. For a criterion whose `check` starts with `Demo: `, add the record of
+   step 1 of "A criterion that a demo checks" to the same push. Then pull.
+3. Run `check acceptance-criteria --inputs <input file> <folder>/acceptance-criteria.json`,
+   as "Check before each push" of `running-a-workflow` lists. A line that starts with "Leave
+   ac-" names a criterion that the planner may not change: one with no record, one that a
+   demo checks with no record of its demo or with another check, one whose change a member
+   undid, or one that it removed. With a finding, start the planner again with each finding
+   quoted, and do this section again.
+4. Push the criteria, with no `--decision`: the record links them.
+
+   ```
+   <qory> artifact push acceptance-criteria <folder>/acceptance-criteria.json
+   ```
+
+   When the push fails with a finding, start the planner again with the finding quoted, and
+   do this section again. Start the planner at most twice for the findings of steps 3 and
+   4. With a finding left, run `step end plan failed`, push nothing more, and end as
+   "Failures" lists.
+5. Pull, then run `<skill folder>/checks.cjs changes` again. The pushed version is now
+   `<T>`: `check build-plan` reads the plan against it, and each later start of an agent
+   gets its path and the lines of this `changes`. Run no second `step begin`: the step goes
+   on. For a criterion whose `check` starts with `Demo: `, do steps 2 to 4 of "A criterion
+   that a demo checks" now. Then go on to step 5 of "The order of the run".
+
+A criterion that the planner cannot reword stays a "Blocked:" line, as "Failures" lists: one
+that no words can keep, and one whose change a member undid. Only a member withdraws a
+criterion.
+
+A member can undo the change where they approve the stage. `triage-review` of the next run
+then pushes the criteria with the approved words of that criterion. `changes` of step 1
+lists it under "Changed:" while the newest lock or the newest build plan has the reworded
+words, so the run plans it again. The planner rewords that criterion no more.
+
+## A criterion that a demo checks
+
+When the planner changed the words of a criterion whose `check` starts with `Demo: `, the
+run changes the demo scenario that shows it too. `<scenario-N>` is the id of the scenario
+in the newest `demo-scenarios` whose title is the text of that `check` after `Demo: `. With
+no such scenario, run `step end plan failed` and end as "Failures" lists.
+
+1. Record the change of the scenario with the record of the criterion, as "A change an
+   agent made" of `running-a-software-workflow` lists for the kind `demo`. The push check
+   of the criteria refuses the new words of such a criterion without this record.
+2. After the criteria are pushed, copy the newest `demo-scenarios`, as "Copy the newest
+   version" lists. Start ${qory:agents/scenario-writer} with the input file's path, the
+   artifact folder, the line "Working folder: read", the run's number, the line "A change
+   from a person's feedback:" and one JSON line after it, and no other source or note:
+
+   ```
+   {"output": "demo-scenarios", "points": [{"id": "<ac-N>", "item": "<scenario-N>",
+   "quote": {"before": {"text": "<text>", "check": "<check>"}, "after": {"text": "<text>",
+   "check": "<check>"}}}]}
+   ```
+
+   It has one point for each such criterion: `before` is its row in version `<T>` of step 2
+   of "The order of the run", and `after` its row in the version that the run pushed.
+3. Run `check demo-scenarios <folder>/demo-scenarios.md`, as "Check before each review"
+   lists, and start the writer again with each finding quoted, at most twice. Then count
+   the start of ${qory:agents/scenario-reviewer} as "Count the starts" lists, with
+   `plan-the-build-<n>-scenario-reviewer` as `<name>`, and start it with the input file's
+   path, the artifact folder, the run's number, and the same line and JSON line. With a
+   finding, start the writer with each finding quoted, and do this step again.
+4. Push the scenarios, also when the writer changed nothing, with no `--decision`: the
+   record links them, and the check at the end finds a record with no later version.
+
+   ```
+   <qory> artifact push demo-scenarios <folder>/demo-scenarios.md
+   ```
+
+   Then pull: the check at the end reads the pushed version in the artifact folder.
+
+When a finding stays after the third start of the reviewer, `starts` exits with 1, or the
+push fails, run `step end plan failed` and end as "Failures" lists: the criteria then have
+the new words and the scenario the earlier ones, and the session's last line says so.
+
+The check at the end of each session of `plan-the-build` prints "Write scenario-N again
+from its criteria, and push the demo scenarios." while the questions have the record of a
+change of that scenario and no later version of the demo scenarios: an earlier session did
+not push them, the session did not pull after its push, or a member picked "Undo this
+change" on the record of the demo and `triage-review` wrote no scenario for it. The
+criteria keep their words in each case. Do steps 2 to 4 for that scenario, also after "No
+criterion changed": the JSON line has one point for each criterion of version `<T>` whose
+`check` is `Demo: ` and the title of the scenario, with `null` as `before` and its row as
+`after`, so the writer writes the scenario again from the criteria as they are. Then end
+again.
+
 ## No criterion changed
 
-When `changes` prints "No criterion changed since acceptance-lock version <N>.", run no
-`step begin`, start no agent, and push nothing. The build plan stays as it is, also when it
-is newer than the lock. When the run is alone, run `<qory> run verdict passed`, and end with
-"No criterion changed since acceptance-lock version <N>, so the run changed no plan and
-wrote no checks." Under a higher workflow, return that line as the report.
+When `changes` prints "No criterion changed since acceptance-lock version <N>." and no line
+"Feedback changes:", run no `step begin`, start no agent, and push nothing. The build plan
+stays as it is, also when it is newer than the lock. When the run is alone, run `<qory> run
+verdict passed`, and end with "No criterion changed since acceptance-lock version <N>, so
+the run changed no plan and wrote no checks." Under a higher workflow, return that line as
+the report.
 
 ## Failures
 
@@ -180,7 +349,8 @@ starts with `needs a change to the answer of` as "A blocked answer" lists there,
 that starts with `needs` ends it as "Stops on the spec" lists there, and any other "Blocked:" line
 ends it as "Failures" lists. After `step begin` and before you end the run on a failure, run `step
 end plan failed`. When the planner's newest report lists a change under "Changed:", do "A change
-an agent made" of `running-a-software-workflow` before `step end plan done`. When `step begin`
+an agent made" of `running-a-software-workflow` before `step end plan done`, unless "A criterion
+that the planner rewords" already recorded it. When `step begin`
 prints "Start no new step", end as "The build ledger" lists.
 
 The run goes round, as "Points" of `running-a-workflow` lists. Besides the ends that it names

@@ -23,8 +23,8 @@
 // criteria_version is its number: the version that qory compares (launchCriteria of
 // lib/build.cjs). A run with no launch snapshot, or one whose version is unknown, exits 3.
 // The criteria, the demo-evidence and the build ledger are pulled from the run API, as lock
-// --verify pulls the lock, because an agent can change the local store: the criteria for the
-// stop that sends the work item back to Build for newer criteria. A pull of the criteria or
+// --verify pulls the lock, because an agent can change the local store: the criteria for
+// their target, which the rows are checked against. A pull of the criteria or
 // of the demo-evidence that fails stops matrix, so that no failed scenario is left out; a
 // ledger that cannot be pulled gives the family unknown. The records of `run
 // locked` are read from the artifact folder, where the guard denies an agent's write. The
@@ -257,13 +257,12 @@ module.exports = (lib) => {
         return null;
       }
     };
-    // The stop for newer criteria reads the target of the criteria, which reads the locks and
-    // the answered questions beside the criteria, so they are pulled too; a pull of the lock
-    // that fails exits 3. A plain pull
-    // fetches one version of the lock (the approved one, or the newest), so each other live
-    // lock of index.json that the store lacks is pulled by its number: the target compares an
-    // answer with the lock before the version.
-    // shortcut: it pulls every live lock, one call each; replace it when a pull takes a list.
+    // relocked reads the locks, so they are pulled; a pull of the lock that fails exits 3. A
+    // plain pull fetches one version of the lock (the approved one, or the newest), so each
+    // other live lock of index.json that the store lacks is pulled by its number.
+    // shortcut: it pulls every live lock, one call each, and the questions, which the target
+    // of the criteria read before it became the approved version alone; replace it when
+    // relocked lists the versions that it reads.
     const locks = new Context(pull(io, 'acceptance-lock', null, 'matrix'), 'check', io.home);
     for (const one of liveLocks(locks)) {
       if (lockDoc(locks, one.number) === null) pull(io, 'acceptance-lock', one.number, 'matrix');

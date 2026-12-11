@@ -968,24 +968,33 @@ test('a lock that changes no check keeps the stored lock, and the step ends with
   assert.equal(lockChecks(w, first).locked.status, 0);
   // The session pulls the store, as the skill does before it reads a lock.
   fs.cpSync(w.store, w.artifacts, { recursive: true });
-  // A person's upload of criteria version 2, from before the lock, changes no criterion and
-  // opens no lock.
+  // Lock 1 locks criteria version 2, with the same words, and Qory Apiary serves version 1
+  // again: no lock of version 1 opens below lock 1.
+  const lockPath = ['acceptance-lock', 'main', 'v1', 'acceptance-lock.json'];
+  const locked = JSON.parse(fs.readFileSync(path.join(w.artifacts, ...lockPath), 'utf8'));
   for (const root of [w.store, w.artifacts]) {
     version(root, 'acceptance-criteria', 2, 'acceptance-criteria.json', criteriaJson());
+    const text = JSON.stringify({ ...locked, criteria: { ...locked.criteria, version: 2 } });
+    fs.writeFileSync(path.join(root, ...lockPath), text);
     const file = path.join(root, 'index.json');
     const index = JSON.parse(fs.readFileSync(file, 'utf8'));
     const entry = index.artifacts.find((one) => one.type === 'acceptance-criteria');
     entry.versions.push({ ...entry.versions[0], id: 'av_ac2', number: 2,
-      writer: { kind: 'person', user_id: 'u_1' }, at: '2026-01-01T00:00:00Z' });
+      at: '2026-01-01T00:00:00Z' });
     entry.newest_version = 2;
+    for (const one of index.artifacts.find((each) => each.type === 'acceptance-lock').versions) {
+      for (const listed of one.files || []) {
+        if (listed.filename === 'acceptance-lock.json') {
+          listed.sha256 = crypto.createHash('sha256').update(text).digest('hex');
+        }
+      }
+    }
     fs.writeFileSync(file, JSON.stringify(index));
   }
-  // The draft locks version 2 with the checks of lock 1: lock keeps lock 1.
+  // The draft locks version 1 with the checks of lock 1: lock keeps lock 1.
   const draft = path.join(w.artifacts, 'acceptance-lock.json');
-  const stored = path.join(w.artifacts, 'acceptance-lock', 'main', 'v1', 'acceptance-lock.json');
-  const doc = JSON.parse(fs.readFileSync(stored, 'utf8'));
-  doc.criteria.version = 2;
-  fs.writeFileSync(draft, JSON.stringify(doc, null, 2));
+  const stored = path.join(w.artifacts, ...lockPath);
+  fs.writeFileSync(draft, JSON.stringify(locked, null, 2));
   const kept = first('lock', draft, '--inputs', w.inputs);
   assert.equal(kept.status, 1, kept.out);
   assert.deepEqual(kept.lines.slice(0, 2), ['Keep acceptance-lock version 1: it locks these ' +
@@ -994,6 +1003,9 @@ test('a lock that changes no check keeps the stored lock, and the step ends with
   // Step 8: the session writes the draft as a copy of lock 1, then does steps 9 and 10 with
   // lock 1 and no --pushed.
   fs.copyFileSync(stored, draft);
+  const { file: again } = reviewFile(w, first);
+  fs.mkdirSync(path.dirname(again), { recursive: true });
+  fs.writeFileSync(again, JSON.stringify({ reviewer: 'check-reviewer', findings: [] }));
   first('run', 'locked', '--inputs', w.inputs);
   const ended = first('step', 'end', 'checks', 'done', '--report', writer,
     '--attempt', 'acceptance-check-writer,acceptance-check-writer,thinking',

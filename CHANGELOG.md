@@ -8,6 +8,87 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The build planner rewords an approved criterion that blocks the plan, and
+  `plan-the-build` stores the change with no question to a member: the record of the
+  change first, then the criteria, which the record links. For a criterion that a person's
+  comment adds, the criteria come first and the record after.
+  - `check questions` refuses a new decided question whose `decision.at` is later than the
+    largest `at` of `index.json`, and the limit counts no such record: a record that a run
+    dated ahead opened its criterion again after each version.
+  - The limit on a locked stage lets a record of a change open the words of its criterion
+    for `plan-the-build` only, read from the inputs of the push or the check. A record
+    alone opens no removal. The record that a version links is earlier than it, and opens no
+    second change.
+  - A version that adds a criterion in a locked stage needs a point of the feedback that
+    adds one, from a member's note or answer: one new criterion for each such point. Before,
+    the limit let any push add criteria, also beside a record of another criterion. The
+    push check of the acceptance criteria now reads the feedback.
+  - A person's comment that adds a criterion, or removes one that tests check, is applied
+    and recorded. `triage-review` sorts it as a `fix` point with the new member `criterion`
+    (`add` or `remove`), `plan-the-build` changes the criteria, and the limit opens that one
+    addition or that one removal, with its record, for `plan-the-build` only, until a
+    person approves the criteria after the comment. The end check
+    of `plan-the-build` finds a new criterion with no record, also when the session did not
+    pull after its push: it then reads the criteria from Qory Apiary. Before, such a comment
+    became a question. The record of a removal opens the removal alone, and no other words
+    for that criterion. Once the version after the addition, or after that record, is
+    approved, one later record opens the words of the criterion.
+  - After a failed push of the record of an added criterion, the next run pushes the criteria
+    again, also with the same bytes, and then the record: Qory Apiary links a version only to
+    a record of the run that pushed it. `checks.cjs changes` lists the point of the comment
+    until the approved version has the criterion.
+  - A member who picks "Undo this change" on the record of such an addition or removal gets
+    the criteria back as they were. `triage-review` sorts the pick as a change of that
+    criterion and pushes the criteria, linked to the answer: the added criterion is removed,
+    or the removed criterion is back with its id and its words. A removed criterion comes
+    back only by that undo. After the undo, `checks.cjs changes` lists a criterion that the
+    newest build plan still quotes after its removal under "Removed:", and one that the plan
+    lacks under "Changed:", so the run plans again. On the Fast track, the undo is a fix. The
+    undo puts back the newest version below the run's that a person approved or that Qory
+    Apiary served as approved, never a version of a session whose record was not stored.
+    `feedback amended` takes the removal of an added criterion only with the reason "A
+    member undid the change that added it." Known limit: when the push of a run's record
+    failed and that run had another record, a member's undo of the record that the next run
+    pushed again changes no criteria.
+  - A member's change of a criterion after a comment on it ends the point of the comment:
+    `checks.cjs changes` lists it under "Feedback changes:" no more, so the planner never
+    rewords over the member's later words.
+  - `checks.cjs changes` prints "Feedback changes:" before "Full run:" too, and
+    `changes.json` then has `feedback`, so the planner of a first plan changes the words
+    that a comment asks for.
+  - The record of a demo opens only the criterion whose check has the title of its scenario,
+    and only when the run of the criterion's record decided it. The push check of the
+    acceptance criteria reads the demo scenarios for it.
+  - The check at the end of a session of `plan-the-build` finds a demo scenario whose
+    recorded change no version of the demo scenarios follows: after a failed push of the
+    scenarios, and after a member undid the change of the demo. The session writes the
+    scenario again from its criteria and pushes the scenarios, also with unchanged text.
+    `triage-review` sorts the undo of a demo's change as a `criterion-change` of
+    `demo-scenarios` on that scenario, and writes it again in the group of the answer.
+  - The planner rewords a criterion that a demo checks too, and never its check. The run
+    records the change of its demo scenario with a record of the new kind `demo`, about
+    the demo scenarios, and the limit opens such a criterion only with that record. After
+    the criteria, `plan-the-build` has the scenario writer change the scenario and pushes
+    the demo scenarios, which that record links.
+  - A criterion whose recorded change a member undid stays closed to every later record:
+    the planner reports it as blocked, and the run asks. `checks.cjs changes` lists a
+    criterion under "Changed:" while the newest build plan quotes it with other words, so
+    the run plans it again after an undo. On the Fast track, the undo is a fix.
+  - A criterion that no wording and no other way can meet gets the question "Withdraw
+    AC-3?" with two options, in place of the question with three.
+  - `check questions` reads the planner's "Blocked:" line for the form of that question: a
+    line with `none:` as the change needs "Withdraw AC-3?" with two options, and any other
+    line the question with three.
+  - A criteria version that a record links is the approved version with no approval of its
+    own. Answers and records then count from the time it was stored.
+  - A member who picks "Undo this change" on such a record gets the approved words back:
+    `triage-review` sorts the pick as a change of that criterion and pushes the criteria
+    with the words of the version before the reword, linked to the answer.
+  - A comment or a reply that asks for other words of a criterion that tests check no
+    longer ends in a question to a member. The triager sorts it as a fix with that
+    criterion as its `item`, `checks.cjs changes` prints "Feedback changes:" with the
+    point, and the planner changes the words, with a record. `plan-the-build` also runs
+    `checks.cjs fixes` before its first agent.
 - The check of the acceptance criteria limits a change in a stage whose criteria are
   locked: a run may change only the criteria that a member ticked under a request for
   changes, a move or an escalation, or answered a question about. Before, any note let a
@@ -890,17 +971,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   every other agent and the main session stay denied, and so does every file when the
   target cannot be read. `lock.writable` of the type `acceptance-lock` decides this from the
   lock and the criteria, and the guard reads no `changes.json`; it keeps every file locked when
-  the type has no `lock.writable` or the function throws. In a run, the lift pulls, each by
-  version number, what `criteriaTarget` reads: the version of the questions that `index.json`
-  counts, each lock that it compares a linked version with, each criteria version that an answer
-  links, and the target version. It reads only the versions that these pulls returned, and in
+  the type has no `lock.writable` or the function throws. In a run, the lift pulls
+  the target version by its number. It reads only the versions that these pulls returned, and in
   them only the files that `index.json` lists for the version, so a file or folder in
   `.qory/artifacts` that no pull returned or the entry does not list counts for nothing, and it
   reads `index.json` again after the last pull. A pull that fails or has no time left, or an
   `index.json` that changed during the pulls, lifts nothing, and the deny of the locked file
-  then has a third line with the cause and the command to run again. A person's version, a
-  version linked to another kind of note, a version that no lock is older than, and the approved
-  version need no pull beyond the target version. Outside a run it reads the artifact folder,
+  then has a third line with the cause and the command to run again. Outside a run it reads the artifact folder,
   which an agent can write. A check of a criterion that left Tests stays locked. A forged
   `.qory/build/changes.json` can steer what `plan-the-build` plans: `keptFiles` and
   `lock --verify` reject a wrong result. The check of a build plan reads no `changes.json` that
@@ -919,22 +996,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   removes, a Demo criterion included, needs an answered question about it after the lock;
   a lock without `/criteria/sha256` counts every criterion as changed. A free-text note
   binds to no criterion, a known gap. The check and the push of `acceptance-lock` apply the
-  same rule, and `criteriaTarget` uses the same test, so a refused link is never the target.
-- `build-plan`, `verification` and `walkthrough` read `acceptance-lock` and `questions`, as
-  `acceptance-lock` does, and count a version that is linked to an answer by the same rule:
-  the question rule passes, or the newest acceptance lock locks that version. A plan can
-  then be written for a version that an answer opens before its lock exists, and `changes`
-  lists the criteria that the answer changes. A check and a push give the same result for
-  the same facts, with one exception: a push store has the newest lock only, so a push
-  fails closed whenever the lock before the version is not the newest lock (for example
-  while acceptance-lock is withdrawn), where a check that pulled that lock passes. When the
-  store lacks the lock that the rule compares, or the questions that `index.json` lists, a
-  check has the pull as its first line (`Run \`qory artifact
-  pull acceptance-lock --version <N>\`, then check again.`) and a push reports the reason.
-  The newest lock opens the version that it locks only while acceptance-lock is not
-  withdrawn. The question rule reads the locks that no cancelled run wrote and that are no
-  withdrawal, also while the lock is withdrawn. `matrix` pulls the lock, each live lock
-  that the store lacks by its number, and the questions beside the criteria.
+  same rule.
 - An acceptance lock has `/criteria/sha256`, an object of the SHA-256 of the text and the
   check of each live criterion of the locked version, by criterion id. `lock` fills it, and
   the check recomputes it. The question rule compares it with the criteria version that is
@@ -2029,11 +2091,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The check of `acceptance-lock` and the reads of each type leave out each version that a
   cancelled run wrote: such a lock no longer blocks the next lock of the same approval, and
   no such version is the newest version, the approved criteria version or a person's
-  upload. When a push store has a cancelled lock and not the earlier lock that counts,
-  only a person's upload after that lock, or a version that a free-text note after that lock
-  links, opens a new lock. A store that has a version of a type but not the newest version that
-  counts exits 3 with the line to pull that type, and the base of `end --offline` leaves out each
-  version of a cancelled run.
+  upload. A store that has a version of a
+  type but not the newest version that counts exits 3 with the line to pull that type, and
+  the base of `end --offline` leaves out each version of a cancelled run.
 - `running-a-software-workflow`, a skill of `software-factory` that the session of a small
   workflow of that module loads after `running-a-workflow`. It contains the `find` of
   further repositories, the "Blocked:" lines on the spec, and the types that the session
@@ -2569,10 +2629,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the work item's notes, where it must be the first escalation of the stage that a member
   resolved after the step ended, and only a step that fails after it is a cause again. Before,
   these ends ran `escalate`, and a later run ended with "No criterion changed".
-- When the push of the question about newer acceptance criteria fails, the `run_again`
-  point keeps the text of its answer point, "The acceptance criteria changed after their
-  approval." Before, it was "The question about the newer acceptance criteria was not
-  sent."
 - The check of a decision record takes an open question only when the run asked it or the
   stored questions have it open. Its finding starts "Cite on "Question:" of <id> a question
   this run asked, or one open before it." Before, a question that the run reopened counted
@@ -2581,20 +2637,31 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   lock that version", which no lock prints.
 - `docs/process.md` says that feedback is also a run's return of the work item to Build,
   a Move back on an escalation included. Before, it named only a run of a later stage.
+- Build and Verify use the acceptance criteria version that Qory Apiary serves as approved,
+  and ask nothing about a newer version that does not count. This needs qory at commit
+  `1c88a419`, whose push check has the approved version in its store beside the newest one.
+  - Removed: the question about newer criteria with its options "Use the newer criteria"
+    and "Keep the approved criteria", its records under `.reports/questions/`, the `answer`
+    point that `check points` and the end check asked for, the line "Push version <N> again
+    with --decision <id>" of `feedback points`, and the end "Send the work item back to
+    Build." of `matrix`.
+  - No version above the approved one is the target. Qory Apiary serves a version that a
+    note or a record links as the approved version, so `build-plan`, `verification`,
+    `walkthrough` and the lock read no link, no lock and no question to find the target.
+  - The lock check names the target in its "Set /criteria/version" line, with the reason:
+    "Version <N> is not approved." When no lock can open for the target, the line starts
+    with "Report to a member".
+  - The push check of a demo script compares the script with the approved demo scenarios.
+    A demo script has no `source.sha256`.
+  - A push whose store lacks the approved version gets a line that starts with "Report to
+    a member". No agent fixes it: the run ends as
+    "Failures" lists.
+  - After the line "Full run:", `changes.json` has `target` when a criteria version counts.
 - An agent never asks again about what a person answered or accepted. A point that
   conflicts with an answer is no longer a reason to ask.
 - Agents that ask or review never raise again what a member accepted: approved versions,
   accepted findings, accepted escalations and the work item's track. `findings round`
   leaves a finding closed when a report repeats one that a person closed.
-- Verify sends the work item back to Build when the acceptance criteria are newer than the
-  version that Build used, in place of asking a member for a request for changes.
-  - `matrix` exits 3 with the first line "Send the work item back to Build." The session
-    of `verify-a-ticket` then starts no agent, pushes nothing, writes no `points.json` and
-    ends with "Not verified: the acceptance criteria changed."
-  - The stage then has no verification of the commit. In the review session,
-    `verification-reviewer` writes a report with no finding, and qory raises one finding
-    for the missing verification and sends `changes-requested`. A verification of an
-    earlier commit, which qory gives the review session of a later round, counts as none.
 - A verification states the version of the acceptance criteria that it checked, in the
   required member `criteria_version`, a whole number from 1. qory compares it with the
   version that the run reads, and counts a verification of another version as none.
@@ -2991,25 +3058,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   writes both, and the schema of `build-ledger` allows them. A row written before has
   neither.
 - `demo check`, `demo write`, `film todo` and the check of `demo-script` in a session read
-  only a version of the demo scenarios that a person accepted: the approved version, or a
-  newer version whose `decision` is the `decision` of a criteria version above the approved
-  one whose link to a note passes. Before, they read the newest version when no version was
-  approved or the store lacked the approved one. A version that Build proposes before a
-  member answers has no link, so its scenarios get no demo script and no film. When the
-  store lacks the version, or a lock, the questions or the criteria version that the
-  question rule reads for the link, the read exits 3 with the pull. In a run, the three
-  verbs pull what they read. The push check of `demo-script` still reads the newest version
-  when its store lacks the approved one. When no version is accepted yet, `film todo`
+  only the approved version of the demo scenarios. Before, they read the newest version
+  when no version was approved or the store lacked the approved one. A version that Build
+  proposes before a member answers is not approved, so its scenarios get no demo script and
+  no film. When the store lacks the approved version, the read exits 3 with the pull. In a
+  run, the three verbs pull what they read. When no version is approved yet, `film todo`
   prints "End the run, and film nothing: ...", and `capture-demos` films nothing and ends
   passed, as with nothing to film. See the skill `workflow-capture-demos`.
-- `demo write` records in a demo script, as the optional `source.sha256`, the SHA-256 of the
-  scenarios file that it read. The push check of `demo-script` passes a script whose
-  `source.sha256` is the `sha256` that `index.json` lists for the approved version of the
-  demo scenarios, while a newer version is not the approved one. For such a script the push
-  check compares no title, Evidence line or step, and does not see whether the scenario
-  exists or is removed, because its store has only the files of the newest version. A script
-  with no hash, or with another hash, is compared with the newest version as before. See
-  `modules/software-factory/docs/artifact-checks.md`.
 - A setup fault in `capture-demos` returns the work item to Build with the points to fix.
   Verify's entry `capture-demos` in the `process.yaml` of `software-factory` has the
   return key `{stage: st_6ns22c4pav, limit: 2}`, the key of `review-verification`, and the

@@ -3,7 +3,7 @@
 // types/acceptance-lock.cjs read them; a reworded criterion counts there by its hash. Tools
 // record them in .reports/rewrites/<run>/<session>/<key>.json of the artifact folder, where run
 // is QORY_RUN_ID and session the number in QORY_SESSION, or 0 with none, as
-// lib/due-questions.cjs keys its records. qory numbers the sessions of each run from 1, and the
+// .reports/end.json keys its records. qory numbers the sessions of each run from 1, and the
 // artifact folder can outlive a run, so a record binds only its run and its session. With no
 // QORY_RUN_ID, the session is in no run of qory: no tool records a cause, and none counts. An
 // agent can set either variable on its command, and so name the causes of another session of
@@ -43,7 +43,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const git = require('./git.cjs');
-const { SESSION } = require('./due-questions.cjs');
+// SESSION is the form of QORY_SESSION, as verbs/end.cjs of the core checks reads it.
+const SESSION = /^[1-9][0-9]{0,5}$/;
 // The kinds of a record of a change of this module, for a call with no registry.
 const OWN_KINDS = require('../change-kinds.json');
 

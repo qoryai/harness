@@ -9561,7 +9561,8 @@ function q7(changes) {
   };
 }
 
-const DECISION = { option: 'The reply', reason: 'The ticket asks for the reply.', run: 4, at: '2026-10-19T09:00:00Z' };
+// The decision of run 4 at the largest `at` of the testdata's index.json.
+const DECISION = { option: 'The reply', reason: 'The ticket asks for the reply.', run: 4, at: '2026-10-18T09:50:00Z' };
 
 test('questions: a new question is open with no decision, or decided by the run that asked it', () => {
   const add = (question) => questionsAfter((byId, data) => { data.questions.push(question); });
@@ -9576,8 +9577,51 @@ test('questions: a new question is open with no decision, or decided by the run 
   // Numbers compare by value: a decision.run of 4.0 is run 4.
   passes(questionsAfter((byId, data) => {
     data.questions.push(q7({ state: 'decided', decision: DECISION }));
-    return JSON.stringify(data).replace('"run":4,"at":"2026-10-19T09:00:00Z"}}', '"run":4.0,"at":"2026-10-19T09:00:00Z"}}');
+    return JSON.stringify(data).replace('"run":4,"at":"2026-10-18T09:50:00Z"}}', '"run":4.0,"at":"2026-10-18T09:50:00Z"}}');
   }));
+});
+
+test('questions: a new decision is no later than the largest `at` of index.json', () => {
+  const decided = (at, change = () => {}) => questionsAfter((byId, data) => {
+    data.questions.push(q7({ state: 'decided', decision: { ...DECISION, at } }));
+    change(data);
+  });
+  passes(decided('2026-10-18T09:50:00Z'));
+  passes(decided('2026-10-17T09:00:00Z'));
+  exactly(decided('2026-10-18T09:50:01Z'),
+    'Set decision.at of the new q7 to the largest `at` of index.json, 2026-10-18T09:50:00Z.\n' +
+    '  The decision.at of q7 is "2026-10-18T09:50:01Z", which is later.');
+  // The time of an approval counts as the time of a version does.
+  const late = fixture();
+  const all = JSON.parse(fs.readFileSync(path.join(late, 'questions.json'), 'utf8'));
+  all.questions.push(q7({ state: 'decided',
+    decision: { ...DECISION, at: '2026-10-18T09:50:01Z' } }));
+  write(late, 'questions.json', all);
+  const listed = JSON.parse(fs.readFileSync(path.join(late, 'index.json'), 'utf8'));
+  listed.artifacts[0].versions[0].approvals = [{ by: { name: 'Sam Example' },
+    stage_id: listed.artifacts[0].stage_id, at: '2026-10-18T09:50:01Z' }];
+  write(late, 'index.json', listed);
+  passes(push(late, 'questions'));
+  fails(decided('2099-01-01T00:00:00Z'), /^Set decision\.at of the new q7 to the largest `at`/);
+  // A decision that the newest questions have keeps its time, whatever it is.
+  passes(questionsAfter(() => {}, (byId) => {
+    Object.assign(byId('q6'), q7({ id: 'q6', state: 'decided',
+      decision: { ...DECISION, at: '2099-01-01T00:00:00Z' } }));
+  }));
+  // An index.json with no `at` that is a time allows no time of a decision.
+  const root = fixture();
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+  data.questions.push(q7({ state: 'decided', decision: DECISION }));
+  write(root, 'questions.json', data);
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  for (const artifact of index.artifacts) {
+    for (const one of [...artifact.versions, ...artifact.versions.flatMap((each) =>
+      each.approvals || [])]) one.at = 'soon';
+  }
+  write(root, 'index.json', index);
+  exactly(push(root, 'questions'),
+    'Set decision.at of the new q7 to the largest `at` of index.json.\n' +
+    '  The decision.at of q7 is "2026-10-18T09:50:00Z", and index.json has no `at` that is a time.');
 });
 
 // The question of a criterion that cannot be met as approved, with its context first.
@@ -9661,7 +9705,7 @@ test('questions: an answer that gives the choice back leads to a new decided que
       option: null,
       note: 'Keep the current PostgreSQL. What do you recommend for the report tables?',
       by: { name: 'Sam Example' },
-      at: '2026-10-18T11:00:00Z',
+      at: '2026-10-18T09:40:00Z',
     },
   });
   version(root, 'questions', 2, 'questions.json', data);
@@ -9674,13 +9718,13 @@ test('questions: an answer that gives the choice back leads to a new decided que
       { title: 'One table for all reports', explanation: 'Every report shares one table with a month column.' },
     ],
     state: 'decided',
-    asked: { run: 4, at: '2026-10-19T09:00:00Z' },
+    asked: { run: 4, at: '2026-10-18T09:50:00Z' },
     follows: ['q7'],
     decision: {
       option: 'One table per report month',
       reason: 'The answer to q7 keeps PostgreSQL and asks for a recommendation, and one table per month removes an old month in one step.',
       run: 4,
-      at: '2026-10-19T09:00:00Z',
+      at: '2026-10-18T09:50:00Z',
     },
   };
   write(root, 'questions.json', { questions: [...data.questions, q8] });
@@ -10038,15 +10082,8 @@ test('blocked-criterion: the question quotes the criterion, has the proof and th
     'Add an answer point for ac-3.\n  decision-writer-1.md has a Blocked: line for it.');
 });
 
-// The texts of "Criteria newer than the approved ones" of running-a-software-workflow, as a
-// question and its answer point fill them, pass the checks of questions and points with no
-// Blocked: line.
 const flatSkill = (skill) => fs.readFileSync(path.join(MODULES, 'software-factory/skills',
   skill, 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
-const AC2 = 'The reply states that the hours apply every day, on weekends and public holidays too';
-const AC4 = 'Each customer who got the reply with the old hours receives a corrected reply ' +
-  'that lists the new hours';
-
 // template returns the text of skill between start and end, both quoted, with each of fill,
 // [placeholder, value], put in. It builds a fixture from the text that the skill gives.
 function template(skill, start, end, fill = []) {
@@ -10059,34 +10096,6 @@ function template(skill, start, end, fill = []) {
     text.slice(from, to + end.length));
 }
 
-test('lock questions: the question on newer criteria passes the checks', () => {
-  const skill = 'running-a-software-workflow';
-  const question = template(skill, '"Build with the newer', '?"').slice(1, -1);
-  const why = (criteria) => template(skill, '"**Why:** <criteria>, changed', '<M>."',
-    [['<criteria>', criteria], ['<M>', '1']]).slice(1, -1);
-  const option = (title) => ({ title, explanation: template(skill, `\`${title}\`, with the ` +
-    'explanation "', '."').split('"')[1] });
-  const point = template(skill, '"The acceptance criteria changed', 'approval."').slice(1, -1);
-  // Two quotes in full, and the cut of the longest case: ten criteria with long first
-  // sentences, each cut to its first 8 words and "...", which keeps all ids within 120 words.
-  const long = 'Each customer who got the reply with the old hours receives a corrected reply ' +
-    'that lists the new hours on every day of the week';
-  const cut = (text) => `${text.split(' ').slice(0, 8).join(' ')}...`;
-  const many = Array.from({ length: 10 }, (_, at) => `AC-${at + 1}, "${cut(long)}"`);
-  const contexts = [why(`AC-2, "${AC2}", and AC-4, "${AC4}"`),
-    why(`${many.slice(0, -1).join(', ')}, and ${many.at(-1)}`)];
-  assert.ok(contexts[1].split(/\s+/).length <= 120, contexts[1]);
-  for (const context of contexts) {
-    const root = blockedRun({ report: null, question: q7({ question,
-      about: { type: 'acceptance-criteria', name: 'main' }, context,
-      options: [{ ...option('Use the newer criteria'), recommended: true },
-        option('Keep the approved criteria')] }),
-    points: [{ text: point, action: 'answer', question: 'q7' }] });
-    passes(check(root, 'questions', path.join(root, 'questions.json')));
-    passes(check(root, 'points', path.join(root, 'points.json')));
-  }
-});
-
 test('lock questions: the point of a store that lacks the lock passes the check of points', () => {
   const skill = 'workflow-write-acceptance-checks';
   const text = template(skill, '"Qory lacks the newest acceptance lock', 'checks."')
@@ -10096,67 +10105,6 @@ test('lock questions: the point of a store that lacks the lock passes the check 
   const root = blockedRun({ report: null, question: null,
     points: [{ text, action: 'run_again', fix }] });
   passes(check(root, 'points', path.join(root, 'points.json')));
-});
-
-// recorded returns blockedRun with question, points and the record of the check of key with
-// the questions list, as the check of the lock or of the build plan writes it.
-// session is the folder of the record: 0 for a check with no QORY_SESSION.
-function recorded(key, list, { question = null, points = null, session = '0' } = {}) {
-  const root = blockedRun({ report: null, question, points });
-  fs.mkdirSync(path.join(root, '.reports', 'questions', session), { recursive: true });
-  write(root, `.reports/questions/${session}/${key}.json`, list);
-  return root;
-}
-
-test('lock questions: a recorded question needs its answer point, and the end needs points.json', () => {
-  const points = (root) => check(root, 'points', path.join(root, 'points.json'));
-  const missing = (what, key) => `Add an answer point for ${what}.\n  The check of ${key} ` +
-    'asked for a question about it.';
-  const again = [{ text: 'The run could not lock the checks.', action: 'run_again' }];
-  const answer = [{ text: 'The point.', action: 'answer', question: 'q7' }];
-  // The newer criteria need the question with Use and Keep, with no item.
-  const newer = q7({ question: 'Build with the newer acceptance criteria?',
-    about: { type: 'acceptance-criteria', name: 'main' },
-    context: `**Why:** AC-2, "${AC2}", changed after the approved version 1.`,
-    options: [{ title: 'Use the newer criteria', explanation: 'The build follows the changes.' },
-      { title: 'Keep the approved criteria', explanation: 'The changes are dropped.' }] });
-  const named = [{ kind: 'newer', version: 1, items: ['ac-2'] }];
-  exactly(points(recorded('build-plan', named, { question: blockedQuestion(),
-    points: answer })), missing('the newer criteria', 'build-plan'));
-  passes(points(recorded('build-plan', named, { question: newer, points: answer })));
-  // The question names the version and each changed criterion that the check recorded, which
-  // the answer reads: another version, or a criterion left out, is refused.
-  const wrong = (version, items) => points(recorded('build-plan', [{ kind: 'newer', version,
-    items }], { question: newer, points: answer }));
-  exactly(wrong(2, ['ac-2']), 'Name "after the approved version 2." in the context of q7.\n  The ' +
-    'check of build-plan asked about the criteria changed after that version, and the answer ' +
-    'counts only for what the question names.');
-  exactly(wrong(1, ['ac-2', 'ac-12']), 'Name AC-12 in the context of q7.\n  The check of ' +
-    'build-plan asked about the criteria changed after that version, and the answer counts ' +
-    'only for what the question names.');
-  passes(wrong(1, []));
-  // A record of another session binds no session.
-  passes(points(recorded('build-plan', named, { points: again, session: '2' })));
-  // The end check stops a session with a record and no points.json.
-  const root = recorded('build-plan', named);
-  started(root, {});
-  const result = end(root, stub().env);
-  assert.equal(result.status, 1, result.out);
-  assert.ok(result.lines.includes('Add an answer point for the newer criteria.'), result.out);
-  assert.ok(result.lines.includes('  The check of build-plan asked for a question about ' +
-    'it, and the session has no points.json.'), result.out);
-  // In a run, the end check reads the record of its own session only.
-  const inRun = recorded('build-plan', named, { session: '2' });
-  started(inRun, {});
-  const ended = (session) => end(inRun, { ...stub().env, QORY_SESSION: session }).lines
-    .includes('Add an answer point for the newer criteria.');
-  assert.equal(ended('2'), true);
-  assert.equal(ended('3'), false);
-  // A record of a kind that no check writes asks for nothing, such as the question about a
-  // locked check or about the lock that the run once asked.
-  for (const kind of [{ kind: 'criterion', item: 'ac-3' }, { kind: 'lock' }]) {
-    passes(points(recorded('acceptance-lock', [kind], { points: again })));
-  }
 });
 
 // A writer of a build step that cannot meet a criterion ends the run of implement-changes with
@@ -10353,6 +10301,183 @@ test('blocked answer: the report check takes the line, and the end check stops a
 const CHANGED = 'What you read:\n- a\n\nChanged:\n- q1: The reply lists the holiday hours.\n' +
   '  Why: Support is open on public holidays.\n- ac-4: The reply goes out by mail, not by ' +
   'chat. Why: The chat has no corrected replies.\n\nLeft out: none\ndone\n';
+
+test('a demo scenario that is due: the end check of plan-the-build finds it until the ' +
+  'scenarios are pushed', () => {
+  // Catches: criteria with new words and a scenario with the earlier ones after a failed push
+  // of the scenarios, and an undo of the change of a demo that no agent acts on.
+  const at = '2026-10-19T09:00:00Z';
+  const what = 'The demo now reads the hours of every day.';
+  const scene = (more = {}) => ({ id: 'q20',
+    question: 'What changed in the demo "Read the new hours"?',
+    about: { type: 'demo-scenarios', name: 'main', item: 'scenario-1' },
+    options: [{ title: what, explanation: 'The criterion it shows changed.' },
+      { title: 'Undo this change', explanation: 'Sends this back to be redone.' }],
+    state: 'decided', asked: { run: 4, at },
+    decision: { option: what, reason: 'The criterion it shows changed.', changed: 'demo',
+      run: 4, at }, ...more });
+  const undone = (answered) => scene({ state: 'answered', answer: { option: 'Undo this change',
+    by: { name: 'Sam Example' }, at: answered } });
+  // run ends a session of workflow whose stored questions have records, and whose newest
+  // demo scenarios were stored at the time scenes.
+  const run = (records, scenes, workflow = 'plan-the-build') => {
+    const root = fixture();
+    started(root, {});
+    version(root, 'questions', 1, 'questions.json', { questions: records });
+    const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+    index.artifacts.find((one) => one.type === 'demo-scenarios').versions[0].at = scenes;
+    write(root, 'index.json', index);
+    return end(root, stub().env, composed.runHome(path.join(tmp, `due-home-${++folders}`),
+      { run_id: 'run-1', ...(workflow ? { workflow: { name: workflow } } : {}) }));
+  };
+  const LINE = 'Write scenario-1 again from its criteria, and push the demo scenarios.';
+  const found = (result) => result.lines.includes(LINE);
+  const before = '2026-10-19T08:00:00Z';
+  const after = '2026-10-19T10:00:00Z';
+  // The record is later than the newest scenarios, or of their time: the scenario is due.
+  const due = run([scene()], before);
+  assert.equal(due.status, 1, due.out);
+  assert.ok(found(due), due.out);
+  assert.ok(due.lines.includes('  The questions have a change of scenario-1, and no version ' +
+    'of the demo scenarios is later than it: workflow-plan-the-build, "A criterion that a ' +
+    'demo checks".'), due.out);
+  assert.ok(found(run([scene()], at)));
+  assert.ok(found(run([scene({ decision: { ...scene().decision, at: 'soon' } })], after)));
+  // Scenarios stored after the record end it.
+  assert.ok(!found(run([scene()], after)));
+  // A member undid the change of the demo: the scenario is due again until scenarios are
+  // stored after the answer.
+  assert.ok(found(run([undone('2026-10-19T11:00:00Z')], after)));
+  assert.ok(!found(run([undone('2026-10-19T09:30:00Z')], after)));
+  // A member who kept the change makes none due after the scenarios of the record.
+  assert.ok(!found(run([scene({ state: 'answered', answer: { option: what,
+    by: { name: 'Sam Example' }, at: '2026-10-19T11:00:00Z' } })], after)));
+  // A withdrawn record, a record of another kind, one about another type, and one with no
+  // item make none due, also with no later scenarios.
+  for (const record of [
+    scene({ state: 'withdrawn' }),
+    scene({ decision: { ...scene().decision, changed: 'criterion' } }),
+    scene({ about: { type: 'acceptance-criteria', name: 'main', item: 'ac-1' } }),
+    scene({ about: { type: 'demo-scenarios', name: 'main' } })]) {
+    assert.ok(!run([record], before).lines.some((line) => /^Write \S+ again from/.test(line)),
+      JSON.stringify(record));
+  }
+  // Only a session of plan-the-build writes the scenario of a record.
+  for (const workflow of ['write-acceptance-checks', 'implement-changes', null]) {
+    assert.ok(!found(run([scene()], before, workflow)), String(workflow));
+  }
+});
+
+test('a criterion that a point added: the end check of plan-the-build finds it until the ' +
+  'questions have its record', () => {
+  // Catches: a criterion that a person's comment added, stored with no record of it, after
+  // a failed push of the questions or a session that ended between the two pushes.
+  const at = '2026-10-19T09:00:00Z';
+  const what = 'AC-1 is new: the reply lists the hours.';
+  const record = (more = {}) => ({ id: 'q20', question: 'What changed for AC-1, "The hours"?',
+    about: { type: 'acceptance-criteria', name: 'main', item: 'ac-1' },
+    options: [{ title: what, explanation: 'A comment asked for it.' },
+      { title: 'Undo this change', explanation: 'Sends this back to be redone.' }],
+    state: 'decided', asked: { run: 4, at },
+    decision: { option: what, reason: 'A comment asked for it.', changed: 'criterion',
+      run: 4, at }, ...more });
+  const point = (more = {}) => ({ id: 'p1', source: 'gd_a', quote: 'Add the hours.',
+    sort: 'fix', output: 'acceptance-criteria', item: 'ac-1', criterion: 'add',
+    change: 'Add the hours.', ...more });
+  // run ends a session of workflow whose stored feedback has points and whose stored
+  // questions have records.
+  const run = (points, records, workflow = 'plan-the-build') => {
+    const root = fixture();
+    started(root, {});
+    version(root, 'questions', 1, 'questions.json', { questions: records });
+    version(root, 'feedback', 1, 'feedback.json', { sources: [{ kind: 'note', id: 'gd_a', at,
+      by: 'Sam Example', text: 'Add the hours.' }], points });
+    return end(root, stub().env, composed.runHome(path.join(tmp, `due-home-${++folders}`),
+      { run_id: 'run-1', ...(workflow ? { workflow: { name: workflow } } : {}) }));
+  };
+  const LINE = 'Record the change for ac-1, and push the questions.';
+  const found = (result) => result.lines.includes(LINE);
+  const due = run([point()], []);
+  assert.equal(due.status, 1, due.out);
+  assert.ok(found(due), due.out);
+  assert.ok(due.lines.includes('  A point of a person\'s comment added ac-1, and the ' +
+    'questions have no record of it: workflow-plan-the-build, "A person\'s comment that ' +
+    'adds or removes a criterion".'), due.out);
+  // The record ends it, also one that a member answered.
+  assert.ok(!found(run([point()], [record()])));
+  assert.ok(!found(run([point()], [record({ state: 'answered', answer: {
+    option: 'Undo this change', by: { name: 'Sam Example' }, at } })])));
+  // A withdrawn record, a record of a kind that opens no criterion, one about another
+  // criterion and one about another type are no record of it.
+  for (const one of [record({ state: 'withdrawn' }),
+    record({ decision: { ...record().decision, changed: 'check' } }),
+    record({ about: { type: 'acceptance-criteria', name: 'main', item: 'ac-2' } }),
+    record({ about: { type: 'demo-scenarios', name: 'main', item: 'ac-1' } })]) {
+    assert.ok(found(run([point()], [one])), JSON.stringify(one));
+  }
+  // A criterion that no version has yet, a point that adds none, and a point of another
+  // sort or output make none due.
+  for (const one of [point({ item: 'ac-99' }), point({ criterion: 'remove' }),
+    point({ criterion: undefined }), point({ sort: 'outside' }),
+    point({ output: 'demo-scenarios' })]) {
+    assert.ok(!run([one], []).lines.some((line) => /^Record the change for/.test(line)),
+      JSON.stringify(one));
+  }
+  // Only a session of plan-the-build records it.
+  for (const workflow of ['write-acceptance-checks', 'implement-changes', null]) {
+    assert.ok(!found(run([point()], [], workflow)), String(workflow));
+  }
+  // A session that pushed the criteria and did not pull: the artifact folder has no ac-99,
+  // and the check reads the criteria that Qory Apiary has. qory is a stub whose pull of the
+  // criteria prints a folder with text as the newest version, or fails with no text.
+  const after = (text, workflow) => {
+    const { env, bin } = stub();
+    const store = path.join(bin, 'criteria');
+    if (text !== null) {
+      fs.mkdirSync(path.join(store, 'acceptance-criteria', 'main', 'v1'), { recursive: true });
+      write(store, 'index.json', { artifacts: [{ type: 'acceptance-criteria', name: 'main',
+        approved_version: null, newest_version: 1, versions: [{ id: 'av_ac1', number: 1, at,
+          writer: { kind: 'run', run_id: 'run-1' } }] }] });
+      write(path.join(store, 'acceptance-criteria', 'main', 'v1'), 'acceptance-criteria.json',
+        text);
+    }
+    const real = path.join(bin, 'qory');
+    fs.writeFileSync(real, fs.readFileSync(real, 'utf8').replace('case "$*" in\n',
+      `case "$*" in\n'artifact pull acceptance-criteria') ${text === null ? 'exit 1'
+        : `echo '${store}/'; exit 0`};;\n`), { mode: 0o755 });
+    const root = fixture();
+    started(root, {});
+    version(root, 'questions', 1, 'questions.json', { questions: [] });
+    version(root, 'feedback', 1, 'feedback.json', { sources: [{ kind: 'note', id: 'gd_a', at,
+      by: 'Sam Example', text: 'Add the hours.' }], points: [point({ item: 'ac-99' })] });
+    const result = end(root, env, composed.runHome(path.join(tmp, `due-home-${++folders}`),
+      { run_id: 'run-1', workflow: { name: workflow || 'plan-the-build' } }));
+    return { result, pulls: fs.existsSync(path.join(bin, 'args'))
+      ? fs.readFileSync(path.join(bin, 'args'), 'utf8').split('\n')
+        .filter((line) => line === 'artifact pull acceptance-criteria').length : 0 };
+  };
+  const has99 = JSON.stringify({ summary: 'The reply lists the hours.', criteria: [
+    { id: 'ac-99', text: 'The reply lists the hours of the phone line.', check: 'Tests' }] });
+  const pushed = after(has99);
+  assert.ok(pushed.result.lines.includes('Record the change for ac-99, and push the ' +
+    'questions.'), pushed.result.out);
+  assert.equal(pushed.pulls, 1);
+  // Qory Apiary has no such criterion, or has it removed: none is due.
+  for (const text of [has99.replace('ac-99', 'ac-98'),
+    has99.replace('"check":"Tests"', '"check":"Tests","removed":{"reason":"Dropped."}')]) {
+    assert.ok(!after(text).result.lines.some((line) => /ac-99/.test(line)), text);
+  }
+  // A pull that fails: the check cannot tell, and finds the criterion.
+  const failed = after(null);
+  assert.equal(failed.result.status, 1, failed.result.out);
+  assert.ok(failed.result.lines.includes('Run `qory artifact pull`, then end the session ' +
+    'again.'), failed.result.out);
+  assert.ok(failed.result.lines.includes('  A point of a person\'s comment adds ac-99, and ' +
+    'the check could not read from Qory Apiary whether the criteria have it.'),
+  failed.result.out);
+  // Another workflow pulls nothing, and so does a session whose folder has each criterion.
+  assert.equal(after(has99, 'implement-changes').pulls, 0);
+});
 
 test('a change an agent made: the end check finds each change with no record in the questions',
   () => {
@@ -10906,46 +11031,6 @@ test('blocked criterion: a run_again point of a failed push passes only when the
   assert.ok(BLOCKED_SKILL.includes('When the push of the questions fails, the point is ' +
     '`run_again`, as "Points" lists.'));
   assert.ok(!BLOCKED_SKILL.includes('was not sent.'));
-});
-
-test('newer criteria: a run_again point of a failed push passes only when the writer ' +
-  'added the question and Qory Apiary does not have it', () => {
-  const missing = 'Add an answer point for the newer criteria.\n  The check of build-plan asked ' +
-    'for a question about it.';
-  // The point of a failed push keeps the text of its answer point, as for a blocked criterion.
-  const notSent = { text: 'The acceptance criteria changed after their approval.',
-    action: 'run_again' };
-  const newer = q7({ question: 'Build with the newer acceptance criteria?',
-    about: { type: 'acceptance-criteria', name: 'main' },
-    context: `**Why:** AC-2, "${AC2}", changed after the approved version 1.`,
-    options: [{ title: 'Use the newer criteria', explanation: 'The build follows the changes.' },
-      { title: 'Keep the approved criteria', explanation: 'The changes are dropped.' }] });
-  const run = ({ report = true, points = [notSent] } = {}) => {
-    const root = recorded('build-plan', [{ kind: 'newer', version: 1, items: ['ac-2'] }],
-      { question: newer, points });
-    if (report) writerReport(root, '- q7: Add: the newer criteria; follows: none');
-    return root;
-  };
-  // The writer added q7, and the pull shows no question about the newer criteria.
-  const failedPush = pulledPoints(run());
-  passes(failedPush.result);
-  assert.deepEqual(failedPush.calls, ['artifact pull questions']);
-  // Qory Apiary has the open question, the writer added none, the pull fails, or the check
-  // is outside a run: the answer point is still needed.
-  exactly(pulledPoints(run(), { stored: true }).result, missing);
-  exactly(pulledPoints(run({ report: false })).result, missing);
-  exactly(pulledPoints(run(), { failed: true }).result, missing);
-  exactly(pulledPoints(run(), { walled: false }).result, missing);
-  // Another run_again point names no failed push of this question.
-  exactly(pulledPoints(run({ points: PLAN_AGAIN })).result, missing);
-  const skill = fs.readFileSync(path.join(MODULES, 'software-factory/skills/' +
-    'running-a-software-workflow/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(skill.includes('or on the open question: "The acceptance criteria changed after ' +
-    'their approval." When the push of the questions fails, the point is `run_again`, as ' +
-    '"Points" lists.'));
-  // The text that said the question was not sent passes nothing.
-  exactly(pulledPoints(run({ points: [{ action: 'run_again',
-    text: 'The question about the newer acceptance criteria was not sent.' }] })).result, missing);
 });
 
 test('blocked answer: a run_again point of a failed push passes only when the writer ' +
@@ -15350,15 +15435,14 @@ test('Failures: an exit 1 of the checks script ends as Points, with no fault.jso
       'copies of the working folder." With 2 or more, end as "Failures" lists for the checks ' +
       'script.'],
     ['workflow-verify-a-ticket', 'With 1, end as "Points" lists, with "The run stopped at the ' +
-      'matrix of the verification, because its format checks could not load." With 3 and the ' +
-      'first line "Send the work item back to Build.", the acceptance criteria changed'],
-    ['workflow-verify-a-ticket', 'Write no `points.json`. End with the line "Not verified: ' +
-      'the acceptance criteria changed." With another status other than 0, end as "Failures" ' +
-      'lists for the checks script.'],
-    ['workflow-verify-a-ticket', 'With 1, end as "Points" lists, with "The run stopped at the ' +
-      'check of the verification before its push, because the verification that the run ' +
-      'wrote breaks its format rules." With 2 or 3, end as "Failures" lists for the checks ' +
-      'script.'],
+      'matrix of the verification, because its format checks could not load." With another ' +
+      'status other than 0, end as "Failures" lists for the checks script.'],
+    ['workflow-verify-a-ticket', 'With any other 1, end as "Points" lists, with "The run ' +
+      'stopped at the check of the verification before its push, because the verification ' +
+      'that the run wrote breaks its format rules." With 2 or 3, end as "Failures" lists for ' +
+      'the checks script.'],
+    ['workflow-verify-a-ticket', 'With 1 and a first line that starts with "Pull version", ' +
+      'run `<qory> artifact pull acceptance-criteria` and the check once more.'],
   ]) {
     assert.ok(skill(name).includes(text), `${name}: ${text}`);
   }
@@ -18208,7 +18292,6 @@ test('index.json: a withdrawn main has no approved or counted version', () => {
     'check', tmp);
   assert.equal(build.approvedNumber(context, 'acceptance-criteria'), null);
   assert.deepEqual(build.countedOf(context, 'acceptance-criteria'), []);
-  assert.equal(build.newestCriteria(context), null);
   assert.equal(build.criteriaTarget(context, 'the build plan'), null);
   assert.equal(context.newest('acceptance-criteria', CRITERIA), null);
   // A later upload by a member lists the criteria again, without the withdrawal.
@@ -18217,7 +18300,7 @@ test('index.json: a withdrawn main has no approved or counted version', () => {
   assert.equal(build.approvedNumber(again, 'acceptance-criteria'), 1);
   assert.deepEqual(build.countedOf(again, 'acceptance-criteria').map((one) => one.number),
     [4, 2, 1]);
-  assert.equal(build.criteriaTarget(again, 'the build plan'), 4);
+  assert.equal(build.criteriaTarget(again, 'the build plan'), 1);
 });
 
 test('end --offline: a withdrawal is no base version', () => {

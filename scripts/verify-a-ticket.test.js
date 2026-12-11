@@ -1473,14 +1473,19 @@ test('matrix: it writes the approved version of the launch snapshot, not a newer
   const file = path.join(wk.store, 'verification.json');
   const checked = call(wk, ['check', 'verification', file]);
   assert.equal(checked.status, 0, checked.out + checked.err);
-  // The push of step 8 passes: its store has only version 2, the newest, and no launch
-  // snapshot, so it checks no criterion of the rows.
+  // The push of step 8 passes: its store has the approved version 1 beside version 2, the
+  // newest, and no launch snapshot.
   // Catches: a push that asks for ac-5, so that Verify cannot push its verification.
   const pushed = next('push');
   fs.cpSync(wk.server, pushed, { recursive: true });
-  fs.rmSync(path.join(pushed, 'acceptance-criteria', 'main', 'v1'), { recursive: true });
   const push = call({ ...wk, dir: pushed }, ['push', 'verification', file]);
   assert.equal(push.status, 0, push.out + push.err);
+  // A push store that lacks the approved version is a fault for a member, and no question.
+  fs.rmSync(path.join(pushed, 'acceptance-criteria', 'main', 'v1'), { recursive: true });
+  const lacks = call({ ...wk, dir: pushed }, ['push', 'verification', file]);
+  assert.equal(lacks.status, 1, lacks.out + lacks.err);
+  assert.equal(lacks.lines[0], 'Report to a member: the push store lacks acceptance-criteria ' +
+    'version 1, the approved version.');
   // A criteria_version of the newest version is refused.
   write(file, { ...doc, criteria_version: 2 });
   const newest = call(wk, ['check', 'verification', file]);
@@ -1609,7 +1614,7 @@ test('matrix: of two approved criteria in the launch snapshot, it reads the one 
 });
 
 // newerServed adds criteria version 2, which a run wrote after the approved version 1 with no
-// member's word: Verify sends the work item back to Build.
+// member's word: Verify judges version 1.
 function newerServed(store) {
   const dir = (...names) => path.join(store, ...names);
   const second = JSON.parse(fs.readFileSync(dir('acceptance-criteria', 'main', 'v1',
@@ -1625,15 +1630,12 @@ function newerServed(store) {
   write(dir('index.json'), index);
 }
 
-test('matrix: newer criteria with no member\'s word send the work item back to Build', () => {
+test('matrix: a newer criteria version with no member\'s word changes nothing', () => {
   const wk = work({ served: newerServed, records: [{ checks: [check('ac-4', 'green')] }] });
   const result = matrix(wk);
-  assert.equal(result.status, 3, result.out + result.err);
-  assert.deepEqual(result.lines.slice(0, 2), [
-    'Send the work item back to Build.',
-    '  The run stored version 2 after the approved version 1.']);
-  assert.ok(!result.out.includes('request for changes'));
-  assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
+  assert.equal(result.status, 0, result.out + result.err);
+  assert.ok(!result.out.includes('Send the work item back to Build'), result.out);
+  assert.equal(verification(wk).criteria_version, 1);
 });
 
 // relockServed adds to store, the folder of a work(), lock 2, which locks criteria version 1
@@ -1860,15 +1862,9 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
   assert.ok(flat.includes('Push the matrix whatever its states: the reviewers of ' +
     '`review-verification` read the pushed version'));
   assert.ok(flat.includes('A run that ends before this step pushes nothing: each `run_again` ' +
-    'end, the end of step 4 for a lock that differs, the end of step 6 for newer criteria and ' +
-    'each end as "Failures" lists.'));
-  // Newer criteria in matrix: no agent, no push and no verdict, so the work item goes back to
-  // Build, and no member is asked for a request for changes.
-  assert.ok(flat.includes('With 3 and the first line "Send the work item back to Build.", the ' +
-    'acceptance criteria changed after the version that Build used. Start no agent, push ' +
-    'nothing, and run no verdict command. qory then finds no verification of the commit after ' +
-    'the review, and sends `changes-requested`. Write no `points.json`. End with the line ' +
-    '"Not verified: the acceptance criteria changed."'));
+    'end, the end of step 4 for a lock that differs and each end as "Failures" lists.'));
+  // matrix asks nothing about newer criteria, so the skill has no end for them.
+  assert.ok(!flat.includes('Send the work item back to Build'));
   assert.ok(!flat.includes('request for changes'));
   // A locked file that differs: no agent, no push and no verdict, and the line of before.
   assert.ok(flat.includes('With 1, a locked file is missing or changed since the lock. Start ' +

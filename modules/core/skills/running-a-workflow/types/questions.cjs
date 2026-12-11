@@ -471,6 +471,24 @@ function sameJson(a, b) {
   return true;
 }
 
+// newestAt returns { at, time } of the largest `at` of index, a parsed index.json: the `at`
+// of a version or of one of its approvals, as text and in milliseconds, or { at: null, time:
+// -Infinity } with no `at` that parses as a time. With no index.json, it returns null.
+function newestAt(index) {
+  if (!index) return null;
+  let found = { at: null, time: -Infinity };
+  const list = (value) => (Array.isArray(value) ? value.filter(isObject) : []);
+  for (const artifact of list(index.artifacts)) {
+    for (const version of list(artifact.versions)) {
+      for (const one of [version, ...list(version.approvals)]) {
+        const time = typeof one.at === 'string' ? Date.parse(one.at) : NaN;
+        if (time > found.time) found = { at: one.at, time };
+      }
+    }
+  }
+  return found;
+}
+
 // newQuestion checks the state of a question that the newest questions do not have:
 // writing-questions (SKILL.md:206-207: "adds an `open` question with a `decision`") and
 // writing-questions (SKILL.md:208-209: "adds a decided question whose `decision.run` is not"):
@@ -481,6 +499,11 @@ function sameJson(a, b) {
 // decision.run are that number. And
 // writing-questions (SKILL.md:203: "adds, changes or removes an `answer`"): a new question
 // has no answer.
+// A new decided question has no `decision.at` later than the largest `at` of index.json, the
+// time that a run takes for a decision (SKILL.md of running-a-workflow, "the time is then the
+// largest `at` in `index.json`"): a reader counts a decision from its time, and only this
+// check bounds it. An index.json with no `at` that parses allows no time. A check with no
+// index.json, and a time that does not parse, such as `pending`, get no finding here.
 function newQuestion(run, which, question, ours) {
   run.did('new states');
   const decided = isObject(question.decision);
@@ -507,6 +530,14 @@ function newQuestion(run, which, question, ours) {
       run.find(`Set decision.run of the new ${short(which)} to its asked.run.\nThe asked.run ` +
         `of ${which} is ${valueText(asked)}, and its decision.run is ` +
         `${valueText(question.decision.run)}.`);
+    }
+    const at = decided && typeof question.decision.at === 'string' ? question.decision.at : '';
+    const newest = newestAt(run.context.index);
+    if (newest !== null && Date.parse(at) > newest.time) {
+      run.find(`Set decision.at of the new ${short(which)} to the largest \`at\` of ` +
+        `index.json${newest.at === null ? '' : `, ${newest.at}`}.\nThe decision.at of ` +
+        `${which} is ${valueText(at)}, ${newest.at === null
+          ? 'and index.json has no `at` that is a time' : 'which is later'}.`);
     }
   } else {
     run.find(`Set the state of the new ${short(which)} to open or decided.\nThe state of ` +

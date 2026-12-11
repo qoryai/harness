@@ -1169,10 +1169,6 @@ artifact_types:
               "version": {
                 "type": "integer",
                 "minimum": 1
-              },
-              "sha256": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{64}$"
               }
             }
           },
@@ -1712,6 +1708,13 @@ artifact_types:
               "item": {
                 "type": "string",
                 "pattern": "^(ac|scenario)-[1-9][0-9]{0,3}$"
+              },
+              "criterion": {
+                "description": "On a fix of the acceptance criteria from a person's comment: add when the point adds the criterion of its item, remove when it removes it. With none, the point changes its words.",
+                "enum": [
+                  "add",
+                  "remove"
+                ]
               },
               "change": {
                 "type": "string",
