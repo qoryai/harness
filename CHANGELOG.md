@@ -2857,10 +2857,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   Build: "Agents plan, make and review the change. It is sent as work in progress." Release:
   "The change is handed over for review." Before, both said that the change is sent for review,
   and Build's described its rounds and the Fast track.
-- `.github/workflows/check.yml` builds qory, and reads its contracts, at `bedd06bc`, in
+- `.github/workflows/check.yml` builds qory, and reads its contracts, at `6a684fcf`, in
   place of `d5a9b169`: a qory that writes `outputs.json`, reads `fault.json`, allows the
   check writer's listing and search forms, takes `audience` on an artifact type, takes
-  `hands_over` on a stage, and stores a `pull-request` with no `draft`.
+  `hands_over` on a stage, stores a `pull-request` with no `draft`, has `go_back` in its
+  verdict format, and gives a push check the approved version beside the newest one.
 - On the fast track, Build sorts a member's feedback before it changes the code, as on the
   standard track. `triage-review` runs on new feedback on both tracks, and on a fast-track
   item the triager sorts each point by the kind of `## Track` of the approved version of the
