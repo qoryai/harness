@@ -50,14 +50,31 @@ module.exports = (lib) => {
   // change to the build plan (PLAN_STOP, the line of its writer), which stopsOf of
   // verbs/built.cjs reads (PLAN_LIMIT_STOP), and the most bytes of a report as the ledger
   // has it (types/build-ledger.cjs, REPORT_BYTES).
-  const PLAN_LIMIT_LINE = 'Blocked: needs the build plan done again: the run changed the build ' +
-    `plan ${PLAN_CHANGES} times.`;
+  const PLAN_LIMIT_LINE = 'Blocked: needs the build plan done again: the run started ' +
+    `${PLAN_CHANGES} changes to the build plan.`;
   const REPORT_BYTES = 8192;
   const PLAN_STOP = /^(?:\*\*)?Blocked:(?:\*\*)?[ \t]+needs a change to the build plan:/;
-  // planLimit reports whether the rows steps have PLAN_CHANGES rows plan of implement-changes
-  // with the run run.
+  // planLimit reports whether the rows steps have PLAN_CHANGES rows plan with the run run, in
+  // any state, of a workflow other than plan-the-build, whose step plan is the first plan
+  // and no change to it: a row under any other name counts, so a wrong name passes no limit.
   const planLimit = (steps, run) => steps.filter((row) => row.id === 'plan' &&
-    row.workflow === 'implement-changes' && row.run === run).length >= PLAN_CHANGES;
+    row.workflow !== 'plan-the-build' && row.run === run).length >= PLAN_CHANGES;
+
+  // sessionWorkflow returns the workflow of the session, qory.workflow.name of the
+  // inputs.json in the harness home of the plugin of io, which no argument of a call sets, or
+  // null with no home, with an inputs.json that cannot be read, or with no such name, as
+  // outside a run and with a qory that writes no qory.workflow.
+  function sessionWorkflow(io) {
+    const home = homeOf(io.plugin);
+    if (!home) return null;
+    try {
+      const { name } = JSON.parse(fs.readFileSync(path.join(home, 'inputs.json'), 'utf8'))
+        .qory.workflow;
+      return typeof name === 'string' ? name : null;
+    } catch {
+      return null;
+    }
+  }
 
   const LOCK = 'acceptance-lock.json';
   const REPORT_LINE = (file) => `The report of this file is ${file}.`;
@@ -284,12 +301,21 @@ module.exports = (lib) => {
   //
   // A run changes the build plan in implement-changes at most PLAN_CHANGES times: start
   // refuses the next row plan of that workflow, in any session of the run, before any other
-  // line, so that the session stashes nothing for a step that does not start.
+  // line, so that the session stashes nothing for a step that does not start. The workflow
+  // is that of the session (sessionWorkflow), and a session of implement-changes names it in
+  // the argument too. Where the session's workflow is not known, the argument counts, and
+  // only plan-the-build has no limit.
   function start(io, { ledger, mine, origin: first, crashed = [], id, workflow, run, inputs }) {
-    if (id === 'plan' && workflow === 'implement-changes' && planLimit(ledger.steps, run)) {
+    const real = id === 'plan' ? sessionWorkflow(io) : null;
+    if (real === 'implement-changes' && workflow !== real) {
+      return { findings: ['Give step begin plan the workflow implement-changes.\nThe session ' +
+        `runs implement-changes, and the argument is ${quote(workflow)}.`], members: {} };
+    }
+    if (id === 'plan' && (real === null ? workflow !== 'plan-the-build'
+      : real === 'implement-changes') && planLimit(ledger.steps, run)) {
       return { findings: ['Change no plan, and go on as step 3 of "A change to the build ' +
-        `plan" lists.\nThe run changed the build plan ${PLAN_CHANGES} times, the most for one ` +
-        'run.'], members: {} };
+        `plan" lists.\nThe run started ${PLAN_CHANGES} changes to the build plan, the most ` +
+        'for one run.'], members: {} };
     }
     if (id === 'checks') rewrites.recordInput(io, lib.artifactFolder(io), inputs);
     const top = head(io);

@@ -254,7 +254,7 @@ A run goes back only for work that the plan must do again:
   line `Blocked: needs a file that the plan does not list: <path>`.
 - The change has a screen file that no demo criterion covers: `checks.cjs screens` prints it
   for the change in `review-changes`, or the writer of a fix reports it.
-- A step needs a change to the build plan after the run changed it 3 times: `step end`
+- A step needs a change to the build plan after the run started 3 changes to it: `step end`
   writes the line `Blocked: needs the build plan done again` to the row of the failed step,
   and `step begin plan` starts no row (`skills/running-a-software-workflow/lib/ledger.cjs`,
   `finish` and `start`). The point

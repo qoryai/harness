@@ -476,7 +476,7 @@ them. These are the causes, and nothing else is one:
   the plan does not list: <path>` that `checks.cjs screens <id>` wrote for a screen file
   that the step changed outside its Files, or a line `Blocked: needs the build plan done
   again` that `step end` wrote to the row of a failed step that needs a change to the build
-  plan when the run had changed the build plan 3 times.
+  plan when the run had started 3 changes to the build plan.
 - In `review-changes`: a line `needs a demo criterion for a screen change: <path>` that
   `checks.cjs screens` prints for the change.
 

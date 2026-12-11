@@ -284,7 +284,8 @@ test('the session writes the text of the change after the last step, and not on 
   contains(submission, 'Do this section after the last step: at "The end", in "A step ' +
     'that fails", and in "A change to the build plan". A screen file outside the Files or ' +
     'on a writer\'s line, a criterion that a writer cannot meet or an answer it cannot ' +
-    'follow, a work item with no build plan, a withdrawal that fails, a case of "Demo ' +
+    'follow, a fourth change to the build plan in a run, a work item with no build plan, ' +
+    'a withdrawal that fails, a case of "Demo ' +
     'scripts" that ends the run and an end as "Failures" lists skip it. Skip it also when ' +
     'this session ran no `step end <id> done`, such as when the first step of the session ' +
     'fails: qory opens a pull request only from the commits of this run, and a step that an ' +
@@ -1611,7 +1612,7 @@ test('a writer\'s stop on the build plan changes the plan for the next round, wi
   inOrder(change, '1. Run `step end <id> failed --report <file>`',
     '2. When the step fixes a finding that counts as `non-blocking`, change no plan',
     '3. Run `step begin plan implement-changes --inputs <inputs> <file>...`',
-    'With "Change no plan", the run changed the plan 3 times, which the script counts in the ' +
+    'With "Change no plan", the run started 3 changes to the plan, which the script counts in the ' +
       'build ledger, and `step end` wrote a line `Blocked: needs the build plan done again` ' +
       'to the row of step 1.',
     'change no plan, and end as steps 2 and 3 of "A criterion that a writer cannot meet, or ' +
@@ -1862,22 +1863,77 @@ test('step begin refuses the fourth change to the build plan of one run', () => 
   };
   const plans = () => newest(w, 'build-ledger', 'build-ledger.json').steps
     .filter((row) => row.id === 'plan').map((row) => row.run);
-  // Three sessions of one run each change the plan.
+  // The first session of the run changes the plan, and its row ends done.
   const first = session(w);
-  for (const call of [first, session(w, first, '2'), session(w, first, '3')]) {
+  lockFirst(w, first);
+  assert.equal(first('resume').status, 0);
+  // After the lock, ac-2 is planned as Tests, so that the plan passes its push.
+  for (const root of [w.artifacts, w.store]) {
+    version(root, 'acceptance-criteria', 1, 'acceptance-criteria.json',
+      CRITERIA.replace('"check": "Demo: The header"', '"check": "Tests"'));
+  }
+  assert.equal(first('step', 'begin', 'plan', 'implement-changes', '--inputs', w.inputs,
+    stepFiles(w)[0], report(w, 'software-developer', 'Blocked: needs a change to the build ' +
+      'plan: the header needs `src/csv.cjs`.\nblocked\n')).status, 0);
+  const file = path.join(w.artifacts, 'build-plan.md');
+  const draft = PLAN.replace('`src/orders.cjs`, `tests/header.test.cjs`',
+    '`src/orders.cjs`, `src/csv.cjs`, `tests/header.test.cjs`');
+  fs.writeFileSync(file, draft);
+  const reviewed = path.join(w.artifacts, '.step-reports', 'plan-reviewer',
+    `${crypto.createHash('sha256').update(draft).digest('hex')}.json`);
+  fs.mkdirSync(path.dirname(reviewed), { recursive: true });
+  fs.writeFileSync(reviewed, JSON.stringify({ reviewer: 'plan-reviewer', findings: [] }));
+  const pushed = qory(w, first, 'artifact', 'push', 'build-plan', file);
+  assert.equal(pushed.status, 0, pushed.err);
+  const done = first('step', 'end', 'plan', 'done', '--report',
+    report(w, 'build-planner', 'Files:\n- build-plan.md\n\ndone\n'), '--pushed',
+    'build-plan/main/2');
+  assert.equal(done.status, 0, done.out);
+  // The next sessions have the pushed plan, as their pull brings it.
+  fs.rmSync(file);
+  version(w.artifacts, 'build-plan', 2, 'build-plan.md', draft);
+  fs.copyFileSync(path.join(w.store, 'index.json'), path.join(w.artifacts, 'index.json'));
+  // A session of plan-the-build of the same run adds a row plan, which is no change.
+  const named = (name) => {
+    const data = JSON.parse(read(w.inputs));
+    fs.writeFileSync(w.inputs, JSON.stringify({ ...data,
+      qory: { ...data.qory, workflow: { ...data.qory.workflow, name } } }));
+  };
+  named('plan-the-build');
+  const planning = session(w, first, '2');
+  assert.equal(planning('resume').status, 0);
+  const began = planning('step', 'begin', 'plan', 'plan-the-build', '--inputs', w.inputs,
+    stepFiles(w)[0]);
+  assert.equal(began.status, 0, began.out);
+  assert.equal(planning('step', 'end', 'plan', 'failed', '--report',
+    report(w, 'build-planner', 'blocked\n')).status, 0);
+  named('implement-changes');
+  // Two more sessions of the run change the plan, and their rows end failed.
+  for (const call of [session(w, first, '3'), session(w, first, '4')]) {
     const begun = change(call);
     assert.equal(begun.status, 0, begun.out);
   }
-  assert.deepEqual(plans(), [first.run, first.run, first.run]);
-  // The fourth session of the run starts no row.
-  const fourth = session(w, first, '4');
+  const states = () => newest(w, 'build-ledger', 'build-ledger.json').steps
+    .filter((row) => row.id === 'plan').map((row) => [row.workflow, row.state]);
+  assert.deepEqual(states(), [['implement-changes', 'done'], ['plan-the-build', 'failed'],
+    ['implement-changes', 'failed'], ['implement-changes', 'failed']]);
+  // Another workflow name passes no limit: the session runs implement-changes.
+  const fourth = session(w, first, '5');
+  assert.equal(fourth('resume').status, 0);
+  const wrong = fourth('step', 'begin', 'plan', 'implement-change', '--inputs', w.inputs,
+    stepFiles(w)[0]);
+  assert.equal(wrong.status, 1, wrong.out);
+  assert.deepEqual(wrong.lines.slice(0, 2), ['Give step begin plan the workflow ' +
+    'implement-changes.', '  The session runs implement-changes, and the argument is ' +
+    '"implement-change".']);
+  // The fourth change of the run starts no row.
   const refused = change(fourth);
   assert.equal(refused.status, 1, refused.out);
   assert.deepEqual(refused.lines, [
     'Change no plan, and go on as step 3 of "A change to the build plan" lists.',
-    '  The run changed the build plan 3 times, the most for one run.',
+    '  The run started 3 changes to the build plan, the most for one run.',
     'Started no row of plan: the ledger is unchanged.']);
-  assert.equal(plans().length, 3);
+  assert.equal(plans().length, 4);
   // A step of the session that ends failed with the writer's line on the build plan keeps
   // the line of the limit as the first line of its report.
   const id = 'deliverable:d-2';
@@ -1887,8 +1943,8 @@ test('step begin refuses the fourth change to the build plan of one run', () => 
     'plan: the header needs `src/csv.cjs`.\nblocked\n');
   assert.equal(fourth('step', 'end', id, 'failed', '--report', blocked, '--attempt', DEVELOPER)
     .status, 0);
-  const LIMIT = 'Blocked: needs the build plan done again: the run changed the build plan 3 ' +
-    'times.';
+  const LIMIT = 'Blocked: needs the build plan done again: the run started 3 changes to ' +
+    'the build plan.';
   const row = newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1);
   assert.deepEqual([row.id, row.state, row.report],
     [id, 'failed', `${LIMIT}\n${read(blocked)}`]);
@@ -1896,9 +1952,9 @@ test('step begin refuses the fourth change to the build plan of one run', () => 
     stepFiles(w)[0], blocked);
   assert.equal(again.status, 1, again.out);
   assert.equal(again.lines[0], refused.lines[0]);
-  assert.equal(plans().length, 3);
+  assert.equal(plans().length, 4);
   // go-back of the review session reads the row and writes the point.
-  const back = session(w, first, '5')('go-back', '--inputs', w.inputs);
+  const back = session(w, first, '6')('go-back', '--inputs', w.inputs);
   assert.equal(back.status, 1, back.out + back.err);
   assert.deepEqual(JSON.parse(read(path.join(w.artifacts, '.reports', 'go-back.json'))),
     [{ text: 'Qory could not change the build plan for the planned change d-2, "Start the ' +
@@ -1909,7 +1965,7 @@ test('step begin refuses the fourth change to the build plan of one run', () => 
   assert.notEqual(other.run, first.run);
   const begun = change(other);
   assert.equal(begun.status, 0, begun.out);
-  assert.deepEqual(plans(), [first.run, first.run, first.run, other.run]);
+  assert.deepEqual(plans(), [first.run, first.run, first.run, first.run, other.run]);
   // A ledger that cannot be read starts no row.
   const last = session(w, other, '2');
   assert.equal(last('resume').status, 0);
@@ -1918,7 +1974,7 @@ test('step begin refuses the fourth change to the build plan of one run', () => 
     stepFiles(w)[0], report(w, 'software-developer', 'blocked\n'));
   assert.equal(unread.status, 3, unread.out);
   assert.match(unread.lines[0], /^Run checks\.cjs resume, then the verb again\.$/);
-  assert.equal(plans().length, 4);
+  assert.equal(plans().length, 5);
 });
 
 // ---- A screen file with no demo, a criterion a writer cannot meet, an answer it cannot follow

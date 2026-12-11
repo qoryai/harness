@@ -475,9 +475,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   guard lets a review session run, and goes back to the plan for each line "needs a demo
   criterion for a screen change: <path>", as the entry on the go-back above lists.
   The session passes `acceptance-reviewer` the line "Check the review for screen changes:
-  ...", printed in
-  place of those lines when no module has rules that find screens or no rule matches any
-  path of the change, and beside them for the paths that no rule matches. The reviewer
+  ...", printed in place of those lines when no module has rules that find screens or no
+  rule matches any path of the change, and beside them for the paths that no rule matches.
+  The reviewer
   judges from the diff each file that the script did not check: with no live `Demo:`
   criterion, a file whose lines change what a person sees is a `blocking` finding with a
   `failing input` proof, the point "The change alters a screen
@@ -3018,7 +3018,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   it ends
   with "The run could not change the build plan for <the step>, so <the step> is not
   built." `step begin plan implement-changes` counts the `plan` rows of the run in the
-  build ledger and starts no fourth: "Change no plan, and go on as step 3 of "A change to
+  build ledger, in any state and under any workflow name but `plan-the-build`, and starts
+  no fourth: "Change no plan, and go on as step 3 of "A change to
   the build plan" lists." `step end` writes the line `Blocked: needs the build plan done
   again` to the row of the failed step, the session ends with "Qory could not change the build plan
   for <the step>, so <the step> is not built.", and `go-back` of `review-changes` sends

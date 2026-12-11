@@ -1332,8 +1332,8 @@ test('go-back records one go_back point for the files that the plan does not lis
 
 test('go-back records one go_back point for a step at the limit of changes to the build plan',
   () => {
-  const report = 'Blocked: needs the build plan done again: the run changed the build plan 3 ' +
-    'times.\nBlocked: needs a change to the build plan: the header needs `src/csv.cjs`.\n';
+  const report = 'Blocked: needs the build plan done again: the run started 3 changes to ' +
+    'the build plan.\nBlocked: needs a change to the build plan: the header needs `src/csv.cjs`.\n';
   const made = builtWork([{ id: 'deliverable:d-1', state: 'failed', report }]);
   const result = goBack(made);
   assert.equal(result.status, 1, result.out + result.err);

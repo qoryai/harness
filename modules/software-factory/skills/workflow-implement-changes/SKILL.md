@@ -317,7 +317,7 @@ built in the next round, from the changed plan.
    ledger" lists. Its files are the build plan of step 2 of "The order of the run" and the
    report of step 1. With "Run git stash push", a failed attempt of the step left a
    change: run that command, then the same `step begin` again. With "Change no plan", the
-   run changed the plan 3 times, which the script counts in the build ledger, and
+   run started 3 changes to the plan, which the script counts in the build ledger, and
    `step end` wrote a line `Blocked: needs the build plan done again` to the row of step 1.
    The plan must be done again, so the work goes back to it, as "Back to the plan" of
    `running-a-software-workflow` lists: change no plan, and end as steps 2 and 3 of "A
