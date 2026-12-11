@@ -4196,6 +4196,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A check or a command that a signal stops, such as one that ran out of memory, counts as
+  stopped by the signal also where the shell gives the signal as an exit, 129 to 143, as
+  dash does on Ubuntu. Before, it counted there as a check that failed, so a lock could
+  take that exit as the proof of a check.
 - The check writer and `check-reviewer` are told that `.reports/runs/` has records only of
   the runs in this session, and that a report of an earlier session is no evidence of how a
   check ran. Before, they looked for the records of an earlier round and took the ledger's

@@ -42,7 +42,7 @@ The supervisor, `lib/supervise.cjs` of `running-a-software-workflow`, starts the
 each check, and each change command of the verb `command`, with the variables of the session
 that runs the verb, such as the `env` of `qory.yaml` and of each module. It adds
 `QORY_CHECK_MARK` and removes each variable that marks an agent
-(`skills/running-a-software-workflow/lib/supervise.cjs:35-42`, `:145`).
+(`skills/running-a-software-workflow/lib/supervise.cjs:38-45`, `:156`).
 `agent-variables.json` of `running-a-software-workflow` lists these variables per runtime,
 such as `CLAUDECODE` of Claude Code, and `AI_AGENT` for any runtime. An entry matches a whole
 name, so `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` passes. A new runtime is a new key of the

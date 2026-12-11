@@ -5336,6 +5336,23 @@ test('run: a process that leaves the group by setsid stops with the command, and
     '  1 process of the command still ran after SIGKILL, so the check is red.']);
 });
 
+test('run: an exit that a shell gives for a signal is the signal', () => {
+  // Catches: a check that ran out of memory and counts as one that failed, because the shell
+  // of the machine waits for the command and exits with 128 plus the number of its signal.
+  const dir = checkout(PLAN({ lint: '| lint | `node tool/exit.js` | none | none | none | x |' }));
+  const lines = (code) => {
+    write(dir, 'tool/exit.js', `process.exit(${code});\n`);
+    const got = call(dir, ['run', 'lint']);
+    assert.equal(got.status, 1, got.out);
+    return got.lines.slice(0, 2).map((line) => line.trim());
+  };
+  for (const [code, name] of [[129, 'SIGHUP'], [137, 'SIGKILL'], [143, 'SIGTERM']]) {
+    assert.deepEqual(lines(code), ['Find what stopped the lint command, then run it again.',
+      `It ended on the signal ${name}.`]);
+  }
+  for (const code of [128, 144]) assert.doesNotMatch(lines(code).join(' '), /signal/);
+});
+
 // NAMES writes the names of its environment, one per line, to the file FAKE_NAMES.
 const NAMES = "require('fs').writeFileSync(process.env.FAKE_NAMES, " +
   "Object.keys(process.env).sort().join('\\n'));\n";

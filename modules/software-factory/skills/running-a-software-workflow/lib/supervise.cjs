@@ -19,12 +19,15 @@
 // show a notice, then acts in a check as on a person's machine.
 //
 // It prints { exit, signal, timedOut, error, ms, escaped } as JSON on stdout, the one line
-// it prints: escaped counts the marked processes that still ran after the SIGKILL.
+// it prints: escaped counts the marked processes that still ran after the SIGKILL. A shell
+// that waits for the command, such as dash on Ubuntu, gives a signal as the exit 128 plus
+// its number, so the exits 129 to 143 count as the signals 1 to 15.
 'use strict';
 
 const childProcess = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const GRACE = 5000;
@@ -40,6 +43,14 @@ const commandEnv = (env, value) => ({
   ...Object.fromEntries(Object.entries(env).filter(([name]) => !AGENT_VARIABLES.has(name))),
   [MARK]: value,
 });
+
+// signalOf returns the name of the signal that code, the exit of a shell, stands for, or null.
+const signalOf = (code) => {
+  const number = code - 128;
+  if (code === null || number < 1 || number > 15) return null;
+  const found = Object.entries(os.constants.signals).find(([, value]) => value === number);
+  return found ? found[0] : null;
+};
 
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
@@ -159,7 +170,9 @@ function main() {
   child.on('exit', (code, signal) => {
     clearTimeout(timer);
     stop('SIGKILL');
-    sweep().then((escaped) => report({ exit: code, signal, error: null, escaped }));
+    const ended = signal || signalOf(code);
+    sweep().then((escaped) => report({ exit: ended ? null : code, signal: ended, error: null,
+      escaped }));
   });
 }
 
