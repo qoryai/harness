@@ -15,10 +15,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: scripts/check.sh
+  shard:
+    name: shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # 1 and the numbers in SHARDS of scripts/check.sh.
+        shard: [1, 2, 3, 4, 5, 6]
     env:
       # qory's commit to build. v0.13.0, the newest release, refuses the `workflows`
       # key in stacks/software/qory-stack.yaml, the `push_checks` key in
@@ -138,4 +143,21 @@ jobs:
           sudo apt-get install -y shellcheck
 
       - name: Check
+        env:
+          CHECK_SHARD: ${{ matrix.shard }}
         run: QORY="$RUNNER_TEMP/qory/qory" sh scripts/check.sh
+
+  # The branch protection of main requires a check with this name.
+  check:
+    name: scripts/check.sh
+    needs: shard
+    # With no always(), GitHub skips this job when a shard fails, and a skipped job passes a
+    # required check.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every shard passed
+        env:
+          RESULT: ${{ needs.shard.result }}
+        run: test "$RESULT" = success
