@@ -3015,11 +3015,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   from the changed plan; this session keeps the scope of the plan of its start. When the
   changed plan adds a screen file that no demo criterion covers, the session pushes no plan
   and asks a member the question about a screen change. With no push for another reason,
-  or after 3 changes to the plan in a run, it ends
+  it ends
   with "The run could not change the build plan for <the step>, so <the step> is not
   built." `step begin plan implement-changes` counts the `plan` rows of the run in the
   build ledger and starts no fourth: "Change no plan, and go on as step 3 of "A change to
-  the build plan" lists." A fix of a `non-blocking` finding
+  the build plan" lists." `step end` writes the line `Blocked: needs the build plan done
+  again` to the row of the failed step, the session ends with "Qory could not change the build plan
+  for <the step>, so <the step> is not built.", and `go-back` of `review-changes` sends
+  Build back to its plan with that sentence as the `go_back` point.
+  A fix of a `non-blocking` finding
   changes no plan: the finding stays open, the session goes on with the next step, and the
   end line adds "<f> non-blocking findings stay open, because their fix needs a change to
   the build plan."

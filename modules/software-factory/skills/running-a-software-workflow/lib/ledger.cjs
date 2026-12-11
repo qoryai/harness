@@ -46,6 +46,18 @@ module.exports = (lib) => {
 
   // The most changes to the build plan in implement-changes for one run, which start counts.
   const PLAN_CHANGES = 3;
+  // The line that finish writes at that limit to the report of a failed step that needs a
+  // change to the build plan (PLAN_STOP, the line of its writer), which stopsOf of
+  // verbs/built.cjs reads (PLAN_LIMIT_STOP), and the most bytes of a report as the ledger
+  // has it (types/build-ledger.cjs, REPORT_BYTES).
+  const PLAN_LIMIT_LINE = 'Blocked: needs the build plan done again: the run changed the build ' +
+    `plan ${PLAN_CHANGES} times.`;
+  const REPORT_BYTES = 8192;
+  const PLAN_STOP = /^(?:\*\*)?Blocked:(?:\*\*)?[ \t]+needs a change to the build plan:/;
+  // planLimit reports whether the rows steps have PLAN_CHANGES rows plan of implement-changes
+  // with the run run.
+  const planLimit = (steps, run) => steps.filter((row) => row.id === 'plan' &&
+    row.workflow === 'implement-changes' && row.run === run).length >= PLAN_CHANGES;
 
   const LOCK = 'acceptance-lock.json';
   const REPORT_LINE = (file) => `The report of this file is ${file}.`;
@@ -274,8 +286,7 @@ module.exports = (lib) => {
   // refuses the next row plan of that workflow, in any session of the run, before any other
   // line, so that the session stashes nothing for a step that does not start.
   function start(io, { ledger, mine, origin: first, crashed = [], id, workflow, run, inputs }) {
-    if (id === 'plan' && workflow === 'implement-changes' && ledger.steps.filter((row) =>
-      row.id === id && row.workflow === workflow && row.run === run).length >= PLAN_CHANGES) {
+    if (id === 'plan' && workflow === 'implement-changes' && planLimit(ledger.steps, run)) {
       return { findings: ['Change no plan, and go on as step 3 of "A change to the build ' +
         `plan" lists.\nThe run changed the build plan ${PLAN_CHANGES} times, the most for one ` +
         'run.'], members: {} };
@@ -470,8 +481,24 @@ module.exports = (lib) => {
   // no --report no finding of an edit. answer is true when the findings are only those of a
   // missing flag and of the review to run or to fix.
   function finish(io, { ledger, place, state, report, reported, root, values }) {
-    if (state === 'failed') return { findings: [], members: {} };
     const row = ledger.steps[place];
+    if (state === 'failed') {
+      // A failed step of implement-changes whose writer needs a change to the build plan,
+      // in a run at the limit of such changes: the row keeps PLAN_LIMIT_LINE as the first
+      // line of its report, cut at its end to the bytes of a report, so that go-back of the
+      // review session sends Build back to its plan. A fix of a non-blocking finding
+      // changes no plan, so it gets no line.
+      const limit = row.workflow === 'implement-changes' && row.id !== 'plan' &&
+        row.severity !== 'non-blocking' && typeof report === 'string' &&
+        report.replace(/\r\n?/g, '\n').split('\n').some((line) => PLAN_STOP.test(line.trim())) &&
+        planLimit(ledger.steps, row.run);
+      if (!limit) return { findings: [], members: {} };
+      let text = `${PLAN_LIMIT_LINE}\n${report}`;
+      while (Buffer.byteLength(JSON.stringify(text), 'utf8') - 2 > REPORT_BYTES) {
+        text = [...text].slice(0, -64).join('');
+      }
+      return { findings: [], members: {}, report: text };
+    }
     const top = head(io);
     const findings = [];
     const { problems } = typeof report === 'string' ? lib.leftOut(report) : { problems: [] };

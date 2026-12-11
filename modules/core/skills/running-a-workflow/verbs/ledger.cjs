@@ -25,8 +25,9 @@
 // - model(io, agent): the model of a start of agent, which step end adds to each --attempt,
 //   or unknown;
 // - finish(io, { ledger, place, state, report, root, values }): at step end, { findings,
-//   members, answer }, where report is the text of --report, or null when the call has none or
-//   it is too long, root is the artifact folder, and values has the values of flags by member.
+//   members, answer, report }, where report is the text of --report, or null when the call
+//   has none or it is too long, root is the artifact folder, and values has the values of
+//   flags by member. A report that finish returns is the report that the row keeps.
 //   answer is true when the findings only answer the call, such as with the report to review;
 // - point(io, { ledger, root }): the point { text, action, fix } that step begin writes at
 //   the 101st row;
@@ -659,7 +660,9 @@ function endLocked(io, root, ledger, { id, state, options }) {
   Object.assign(row, { state, ...finish.members, ...options.values, ended_at: now(),
     attempts: options.attempts.map((one) => ({ ...one, model: ledger.model(io, one.agent) })) });
   if (options.pushed.length) row.pushed = options.pushed;
-  if (text !== null) row.report = text;
+  // The hook may give the report that the row keeps, such as one with a line of its own.
+  if (typeof finish.report === 'string') row.report = finish.report;
+  else if (text !== null) row.report = text;
   push(io, root, ledger, rows, 'step end');
   return { status: 0, findings: notes, last: `Recorded ${id}, pass ${row.pass}, as ${state}, ` +
     `${notes.length ? 'with no report, ' : ''}and pushed the ledger.` };

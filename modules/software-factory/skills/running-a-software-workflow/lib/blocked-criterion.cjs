@@ -491,7 +491,7 @@ module.exports = (lib) => {
     const stops = facts.stops(io, io.root);
     const stopped = Boolean(stops) &&
       (stops.criteria.size + stops.answers.size + stops.screens.length +
-        stops.files.length) > 0;
+        stops.files.length + stops.limits.length) > 0;
     let screens = [];
     const list = path.join(io.root, SCREEN_LIST);
     if (facts.mine(io, list)) {

@@ -472,9 +472,11 @@ them. These are the causes, and nothing else is one:
 - In `write-acceptance-checks`: a "Blocked:" line of the check writer that starts with `needs
   a change to criterion <ac-N>` or with `needs a change to the answer of <question id>`.
 - In `implement-changes`: such a line of a developer or the debugger, its line `Blocked:
-  needs a demo criterion for a screen change: <path>`, or a line `Blocked: needs a file that
+  needs a demo criterion for a screen change: <path>`, a line `Blocked: needs a file that
   the plan does not list: <path>` that `checks.cjs screens <id>` wrote for a screen file
-  that the step changed outside its Files.
+  that the step changed outside its Files, or a line `Blocked: needs the build plan done
+  again` that `step end` wrote to the row of a failed step that needs a change to the build
+  plan when the run had changed the build plan 3 times.
 - In `review-changes`: a line `needs a demo criterion for a screen change: <path>` that
   `checks.cjs screens` prints for the change.
 
@@ -487,8 +489,9 @@ A member reads the text of a `go_back` point: when Build went back as often as t
 allows, Qory Apiary shows the points of the last run to a member. So each text says in a few
 plain words what the plan must change, by the rules for the `text` of a point in "Points" of
 `running-a-workflow`, and uses no word of how the run works. Write one point for each
-criterion, one for each answer, one for the screen files together, and one for the files
-that the plan does not list together:
+criterion, one for each answer, one for the screen files together, one for the files
+that the plan does not list together, and one for each step whose change the plan did not
+get:
 
 - A criterion: "AC-3, "<first sentence>", cannot be met as approved: <the cause>."
 - An answer: "The build cannot follow the answer "<answer>": <the cause>."
@@ -496,6 +499,9 @@ that the plan does not list together:
   <paths>."
 - Files that the plan does not list: "The change needs a file that the plan does not list:
   <paths>."
+- A step whose change the plan did not get: "Qory could not change the build plan for <the
+  step>, so <the step> is not built.", with `<the step>` as "A step that fails" of
+  `workflow-implement-changes` lists it.
 
 `<first sentence>` is as "A blocked criterion" lists it, `<answer>` and `<the cause>` as "A
 blocked answer" lists them, and `<paths>` as "A screen change with no demo" lists them. For a

@@ -317,9 +317,13 @@ built in the next round, from the changed plan.
    ledger" lists. Its files are the build plan of step 2 of "The order of the run" and the
    report of step 1. With "Run git stash push", a failed attempt of the step left a
    change: run that command, then the same `step begin` again. With "Change no plan", the
-   run changed the plan 3 times, which the script counts in the build ledger: change no
-   plan, do step 8, and end with "The run could not change the build plan for <the step>,
-   so <the step> is not built."
+   run changed the plan 3 times, which the script counts in the build ledger, and
+   `step end` wrote a line `Blocked: needs the build plan done again` to the row of step 1.
+   The plan must be done again, so the work goes back to it, as "Back to the plan" of
+   `running-a-software-workflow` lists: change no plan, and end as steps 2 and 3 of "A
+   criterion that a writer cannot meet, or an answer it cannot follow" list, with "Qory
+   could not change the build plan for <the step>, so <the step> is not built." as the
+   last sentence.
 4. Pull again, so that the artifact folder has the rows of this session, and copy the
    newest `build-plan`, as "Copy the newest version" of `running-a-workflow` lists. Start
    the planner with the input file's path, the artifact folder, the run's number, the
@@ -458,7 +462,8 @@ no file. The plan must change, so the work goes back to it, as "Back to the plan
 
 Do this section after the last step: at "The end", in "A step that fails", and in "A
 change to the build plan". A screen file outside the Files or on a writer's line, a
-criterion that a writer cannot meet or an answer it cannot follow, a work item with no
+criterion that a writer cannot meet or an answer it cannot follow, a fourth change to the
+build plan in a run, a work item with no
 build plan, a withdrawal that fails, a case of "Demo scripts" that ends the run and an end
 as "Failures" lists skip it. Skip it also when this session ran no `step end <id> done`,
 such as when the first step of the session fails: qory opens a pull request only from the

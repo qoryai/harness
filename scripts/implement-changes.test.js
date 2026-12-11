@@ -1612,8 +1612,11 @@ test('a writer\'s stop on the build plan changes the plan for the next round, wi
     '2. When the step fixes a finding that counts as `non-blocking`, change no plan',
     '3. Run `step begin plan implement-changes --inputs <inputs> <file>...`',
     'With "Change no plan", the run changed the plan 3 times, which the script counts in the ' +
-      'build ledger: change no plan, do step 8, and end with "The run could not change the ' +
-      'build plan for <the step>, so <the step> is not built."',
+      'build ledger, and `step end` wrote a line `Blocked: needs the build plan done again` ' +
+      'to the row of step 1.',
+    'change no plan, and end as steps 2 and 3 of "A criterion that a writer cannot meet, or ' +
+      'an answer it cannot follow" list, with "Qory could not change the build plan for <the ' +
+      'step>, so <the step> is not built." as the last sentence.',
     'Start the planner with the input file\'s path',
     '5. Run `<skill folder>/checks.cjs check build-plan --inputs <inputs> ' +
       '<folder>/build-plan.md`.',
@@ -1867,13 +1870,40 @@ test('step begin refuses the fourth change to the build plan of one run', () => 
   }
   assert.deepEqual(plans(), [first.run, first.run, first.run]);
   // The fourth session of the run starts no row.
-  const refused = change(session(w, first, '4'));
+  const fourth = session(w, first, '4');
+  const refused = change(fourth);
   assert.equal(refused.status, 1, refused.out);
   assert.deepEqual(refused.lines, [
     'Change no plan, and go on as step 3 of "A change to the build plan" lists.',
     '  The run changed the build plan 3 times, the most for one run.',
     'Started no row of plan: the ledger is unchanged.']);
   assert.equal(plans().length, 3);
+  // A step of the session that ends failed with the writer's line on the build plan keeps
+  // the line of the limit as the first line of its report.
+  const id = 'deliverable:d-2';
+  assert.equal(fourth('step', 'begin', id, 'implement-changes', '--inputs', w.inputs,
+    ...stepFiles(w)).status, 0);
+  const blocked = report(w, 'software-developer', 'Blocked: needs a change to the build ' +
+    'plan: the header needs `src/csv.cjs`.\nblocked\n');
+  assert.equal(fourth('step', 'end', id, 'failed', '--report', blocked, '--attempt', DEVELOPER)
+    .status, 0);
+  const LIMIT = 'Blocked: needs the build plan done again: the run changed the build plan 3 ' +
+    'times.';
+  const row = newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1);
+  assert.deepEqual([row.id, row.state, row.report],
+    [id, 'failed', `${LIMIT}\n${read(blocked)}`]);
+  const again = fourth('step', 'begin', 'plan', 'implement-changes', '--inputs', w.inputs,
+    stepFiles(w)[0], blocked);
+  assert.equal(again.status, 1, again.out);
+  assert.equal(again.lines[0], refused.lines[0]);
+  assert.equal(plans().length, 3);
+  // go-back of the review session reads the row and writes the point.
+  const back = session(w, first, '5')('go-back', '--inputs', w.inputs);
+  assert.equal(back.status, 1, back.out + back.err);
+  assert.deepEqual(JSON.parse(read(path.join(w.artifacts, '.reports', 'go-back.json'))),
+    [{ text: 'Qory could not change the build plan for the planned change d-2, "Start the ' +
+      'export with a header line", so the planned change d-2, "Start the export with a ' +
+      'header line" is not built.', action: 'go_back' }]);
   // The rows of that run do not count for another run.
   const other = session(w);
   assert.notEqual(other.run, first.run);
