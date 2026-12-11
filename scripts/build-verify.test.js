@@ -3972,8 +3972,8 @@ test('build-plan: a link leaves the target at the approved version', () => {
 
 test('acceptance-lock: the criteria version is approved, and no newer than the approval', () => {
   both(unapproved, LOCK_DOC, (result) => exactly(result, UNAPPROVED));
-  // A run's version 2 above the approval: the push gets only version 2, so a check and a
-  // push get the line that starts with NEWER_START.
+  // A run's version 2 above the approval does not count, so a lock with it is refused in a
+  // check and in a push.
   const doc = clone(LOCK_DOC);
   doc.criteria.version = 2;
   const run = () => criteriaVersion(fixture(), 2, { at: LATER });
@@ -4301,9 +4301,9 @@ function twoLocks() {
 }
 
 // follow runs the lock doc in mode on a new folder of make, then the lock with the criteria
-// version in the fix of the finding, until the lock passes or gets a line that starts with
-// "Ask a question about " or is UNAPPROVED. It returns each finding in order and the end:
-// pass, ask or unapproved.
+// version in the fix of the finding, until the lock passes, or gets a line that starts with
+// "Restore check 1 " or is UNAPPROVED. It returns each finding in order and the end: pass,
+// restore or unapproved.
 function follow(make, mode, doc) {
   const seen = [];
   let current = clone(doc);
@@ -4315,7 +4315,6 @@ function follow(make, mode, doc) {
     assert.equal(result.findings.length, 2, result.out);
     const line = result.findings[0];
     seen.push(line);
-    if (line.startsWith('Ask a question about ')) return { seen, end: 'ask' };
     // A check that differs from the check of the newest lock, for a criterion that did not
     // change, is refused whatever the version.
     if (line.startsWith('Restore check 1 ')) return { seen, end: 'restore' };

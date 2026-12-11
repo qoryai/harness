@@ -68,7 +68,7 @@ stops it.
 
 `step begin` and `step end done` list changed files with a `git status` that applies the
 `ignore` setting of each submodule, so they miss a change that the setting hides
-(`skills/running-a-software-workflow/lib/ledger.cjs:117-132`, `:279`, `:473`). `scope`
+(`skills/running-a-software-workflow/lib/ledger.cjs:146-166`, `:329`, `:541`). `scope`
 runs `git status` with `--ignore-submodules=none` and finds such a change
 (`skills/running-a-software-workflow/lib/git.cjs:180-183`).
 
@@ -160,7 +160,7 @@ The finding and the count:
   with the verdict escalate, or with no verdict in `triage-review` before the last round of
   its loop, as the registry lists it under `ends_without_verdict`. A third failed end check
   whose findings have no point sends no verdict in every workflow
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:659-709`). It escalates with
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:661-712`). It escalates with
   one point in place of no verdict, the line of the workflow under `unfinished` of the
   registry, such as "The plan could not be finished." for `plan-the-build`, only when the
   session recorded no verdict, the workflow judges and no round follows. Each workflow of

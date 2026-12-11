@@ -501,7 +501,7 @@ get:
   <paths>."
 - A step whose change the plan did not get: "Qory could not change the build plan for <the
   step>, so it is not built.", with `<the step>` in the words that `checks.cjs go-back`
-  takes from the plan.
+  writes.
 
 `<first sentence>` is as "A blocked criterion" lists it, `<answer>` and `<the cause>` as "A
 blocked answer" lists them, and `<paths>` as "A screen change with no demo" lists them. For a

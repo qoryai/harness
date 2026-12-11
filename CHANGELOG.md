@@ -2568,9 +2568,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     Verify ends with "The acceptance lock is out of date, so the change was not verified."
     `run locked` and `matrix` of Verify exit 3 with that first line, and `run locked`
     elsewhere with "Write the acceptance-lock again: the stored one counts as no lock."
-    The tool guard locks no file for it, and a newer lock does not take its approval. The
-    refused lock keeps its place in time: the target of the criteria is the same with it
-    as with a lock that counts.
+    The tool guard locks no file for it, and a newer lock does not take its approval.
   - An edit of a helper after the check review needs no new review: the report of the
     check review is named by the lock and the check files.
   - The check reviewer no longer has a rule on files outside the lock, and the tamper
