@@ -155,6 +155,8 @@ group is the whole input of this start: read no other note, source or review com
   titles" lists when it then shows no criterion.
 - Keep every other byte of `demo-scenarios.md`: the summary, each other scenario, the order,
   the blank lines and the line ends. A removed scenario keeps its heading.
+- One exception: when a line of the checks script finds a Screen that is no screen of the
+  mockup, set that Screen to a screen id of the mockup, also in another scenario.
 - When the newest version already meets a point, change nothing for it, and list it under
   "Already so:" with the words of the scenario that meet it.
 - When a point needs a criterion to change, or a new one, report the stop as

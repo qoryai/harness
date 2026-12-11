@@ -16,7 +16,7 @@ stack has this module, with `core` and `browser-screens`: write `stack: software
 - Build: [`triage-review`][] sorts a person's feedback on the change. [`plan-the-build`][]
   writes the build plan, [`write-acceptance-checks`][] writes and locks the acceptance
   checks, [`implement-changes`][] builds the plan and fixes open findings, and
-  [`review-changes`][] starts the reviewers once per round, at most 3 rounds.
+  [`review-changes`][] starts the reviewers once per round.
 - Fast track: the work item skips Shape, and Build runs only [`make-a-small-change`][],
   which makes the change of the proposal, and [`review-a-small-change`][], its review.
 - Verify: [`capture-demos`][] films each approved demo scenario, [`verify-a-ticket`][] marks

@@ -50,7 +50,7 @@ no other member, such as a state: the end of a point is read from the other outp
 
 Together, the points of a note cover each thing that the person asks for in it. A note in
 which the person asks for nothing, such as "Thank you.", gets no point: list it under "Left
-out:".
+out:". The check of your report compares that list with the new sources that no point cites.
 
 ## The sort
 
@@ -64,19 +64,30 @@ about. Then pick the first sort that fits:
    - It removes a criterion, the change already has a part built for that criterion, and the
      note does not mention that part. Write two points: a `criterion-change` that removes the
      criterion, and this `question`.
-   - It adds, changes or removes a criterion, or is a request for other evidence, and the
-     `id` of its source starts with `cm_`. No version can link to such a source, so a
-     member's answer is the link.
+   - It changes or removes a criterion whose `check` starts with `Demo: `,
+     changes a criterion whose change by a run a member undid with "Undo this change", or
+     is a request for other evidence, and the `id` of its source starts with `cm_`. No
+     version can link to such a source, so a member's answer is the link.
    - It changes or removes a criterion, its source is an answer, and the question on the
      line "Question of <id>: <question>" is not about that criterion. An answer approves a
      change of the criterion that its question is about, and of no other. Give the point
      the `output` and `item` of the criterion that it changes: the answer to its question is
      the link, not the earlier answer. A point of an answer that adds a criterion is a
      `criterion-change`.
-2. `criterion-change`, for a point that adds, changes or removes a criterion, or is a request
+2. `fix`, for a point that only changes the words of a criterion whose `check` is `Tests`,
+   when the `id` of its source starts with `cm_`. `output` is `acceptance-criteria`, and
+   `item` is the id of that criterion, such as `ac-2`. Ask no question for it: the build
+   planner changes the words as the person asks, and the run records the change, which a
+   member sees where they approve the stage. A point of such a source that adds a criterion,
+   or removes one whose `check` is `Tests`, is a `fix` too, with one more member:
+   `"criterion": "add"` or `"criterion": "remove"`. For `add`, `item` is the id of the new
+   criterion: the next number above the highest id of the criteria, one new criterion for
+   each point. For `remove`, `item` is the criterion to remove.
+3. `criterion-change`, for a point that adds, changes or removes a criterion, or is a request
    for other evidence. `output` is `acceptance-criteria` or `demo-scenarios`. `item` is the id of
    the criterion or the scenario, such as `ac-2`. Leave out `item` for a new one.
-3. `fix`, for a point that changes the product inside the approved criteria.
+4. `fix`, for a point that changes the product inside the approved criteria. It has no
+   `output` and no `item`.
 
 A `question` that is about exactly one criterion that exists has `output`
 `acceptance-criteria` and the `item` of that criterion. Any other `question` has neither.
@@ -114,6 +125,36 @@ answer whose text is the title of one of them gets one point of the sort of that
   adds the scenario of the new `Demo:` criterion after the version of the criteria.
 - "Undo the screen change": a `fix` that undoes the change of the screen. Its `quote` is
   the title. Ask no question for it.
+
+Sort any other thing that the member asks for in the note beside the option as "The sort"
+lists.
+
+## A pick on a record of a change
+
+A run records a change that it made to what a member approved or answered as a decided
+question with two options: the change, which the run chose, and a second option, which the
+run's data gives for the kind of the change in `decision.changed`. A member can pick either
+one at a gate:
+
+- The second option gets one `fix` point, with the title as its `quote`, or the note on the
+  line "Note of <id>:" when it has one. For a change of the kind `already_met`, the point
+  builds what the note says is missing from the criterion; for any other kind, it undoes the
+  change that the first option states.
+- When a line "Restore of <id>: <criterion>" follows the source, the run changed the words
+  of that criterion, and the second option gets one `criterion-change` in place of the
+  `fix`, with the `output` `acceptance-criteria` and that criterion as its `item`. Its
+  `quote` is the title. The run puts back the words that a member approved, which it reads
+  from the version before the change. The line also follows the undo of a criterion that a
+  run added or removed for a person's comment: the point is the same, and the run removes
+  the added criterion, or brings the removed one back. Ask no question for it. On the Fast
+  track no such line comes, and the second option gets the `fix`: it is never `outside`.
+- When the record is about a demo scenario (`about.type` is `demo-scenarios`), the second
+  option gets one `criterion-change` in place of the `fix`, with the `output`
+  `demo-scenarios` and that scenario as its `item`. Its `change` is "Write the scenario
+  again from its criteria as they are.": the criterion keeps its words. On the Fast track
+  it gets the `fix`.
+- The first option keeps the change and gets no point: list it under "Left out:" with "the
+  member kept the change".
 
 Sort any other thing that the member asks for in the note beside the option as "The sort"
 lists.
@@ -166,8 +207,10 @@ Quote a criterion by its first sentence in double quotes, with no id.
   text>" stays as approved." When the point changes no criterion, the last option is "Build
   nothing for this point." with the explanation "The product stays as it is."
 
-**A criterion change in a comment or a reply.** "Change" here is "adds", "changes" or
-"removes", as the person asks in the note.
+**A criterion change in a comment or a reply.** Only for a point that changes or removes a
+criterion that a demo checks, or asks for other evidence: a point that adds a criterion, or
+changes or removes one that tests check, is a `fix`, as "The sort" lists. "Change" here is
+"adds", "changes" or "removes", as the person asks in the note.
 
 - Question: Do you want to change the approved criteria for "<words>"?
 - Context: "<words>" changes the criterion "<criterion text>". The comment has no id that a
@@ -193,6 +236,7 @@ Give no option the title "Change AC-N", "Withdraw AC-N" or "Make it met another 
 are the options of the question of Build about a criterion that it cannot meet. Give none
 the title "Add AC-N" or "Undo the screen change" either: those are the options of the
 question of Build about a screen change.
+Give none the title of the second option of a record of a change.
 
 ## The fast track
 
@@ -238,7 +282,8 @@ reply goes out within one day": the build report lists it to the member as not b
   out:".
 - Each `quote` is a part of the text of its source, or of the note of its answer, word for
   word.
-- Each `fix` stays inside the approved criteria, or on the fast track, inside the kind of
-  `## Track`. Each `criterion-change` has an `output`.
+- Each `fix` stays inside the approved criteria, or has the `item` of the one criterion whose
+  words it changes, or on the fast track, stays inside the kind of `## Track`. Each
+  `criterion-change` has an `output`.
 - Each `question` has an item in your list, with the words, each reading or the cause, and 2
   to 4 options.

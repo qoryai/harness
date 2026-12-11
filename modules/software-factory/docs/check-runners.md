@@ -15,7 +15,7 @@ run, as the tests of the project do, so that code gets no access that the agent 
 wall and its proxy limit the network, and the `writes` globs of the row and the verb
 `scope` limit the files.
 The verb adds no flag that turns such scripts off: it runs the `command` of the row with
-the arguments after it (`skills/running-a-software-workflow/verbs/command.cjs:108-110`). A
+the arguments after it (`skills/running-a-software-workflow/verbs/command.cjs:109-111`). A
 module that wants such a flag writes it into the `command` of its row in
 `change-commands.json`.
 
@@ -36,6 +36,26 @@ A word of a row that follows an option counts as a run, such as `add` in
 `<program> --dir add list`, and the guard denies that call. The guard denies only the
 commands of the rows; a session runs every other tool as before.
 
+## The environment of a check
+
+The supervisor, `lib/supervise.cjs` of `running-a-software-workflow`, starts the command of
+each check, and each change command of the verb `command`, with the variables of the session
+that runs the verb, such as the `env` of `qory.yaml` and of each module. It adds
+`QORY_CHECK_MARK` and removes each variable that marks an agent
+(`skills/running-a-software-workflow/lib/supervise.cjs:38-45`, `:156`).
+`agent-variables.json` of `running-a-software-workflow` lists these variables per runtime,
+such as `CLAUDECODE` of Claude Code, and `AI_AGENT` for any runtime. An entry matches a whole
+name, so `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` passes. A new runtime is a new key of the
+file.
+
+A tool that acts otherwise for an agent then acts in a check or a demo as on a person's
+machine. For example, from version 16.4, Next.js can stop `next dev` and `next build` to show
+an upgrade notice when it finds such a variable.
+
+The serve command, which `preflight`, `demo` and `film` start, runs without these variables
+too. `serveEnv` also removes the run's credentials and the variables that a demo script types
+(`skills/running-a-software-workflow/lib/preflight-run.cjs:157-170`).
+
 ## The ledger steps
 
 `step begin`, `step end` and `resume` lock `.reports/build-ledger.json.lock` and
@@ -48,7 +68,7 @@ stops it.
 
 `step begin` and `step end done` list changed files with a `git status` that applies the
 `ignore` setting of each submodule, so they miss a change that the setting hides
-(`skills/running-a-software-workflow/lib/ledger.cjs:118-133`, `:190`, `:349`). `scope`
+(`skills/running-a-software-workflow/lib/ledger.cjs:146-166`, `:329`, `:541`). `scope`
 runs `git status` with `--ignore-submodules=none` and finds such a change
 (`skills/running-a-software-workflow/lib/git.cjs:180-183`).
 
@@ -60,7 +80,7 @@ has no fix.
 - `scope`, and `freeze` on the fast track:
   `Scanned <N> commits since <commit> for keys: <M> findings.`, with
   `on no remote branch` in place of `since <commit>` when there is no base
-  (`skills/running-a-software-workflow/verbs/scope.cjs:284`, `:320`, `:351`, `:521-530`).
+  (`skills/running-a-software-workflow/verbs/scope.cjs:288`, `:324`, `:355`, `:525-534`).
 - `run`, `probe` and `command`:
   `The output and the record are in .reports/runs/, as <id>.`
   (`skills/running-a-software-workflow/lib/records.cjs:28`). `probe` prints it as its last
@@ -102,12 +122,12 @@ The sessions it checks:
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:34-38`, `:106-109`).
 - These are the Build sessions of `triage-review` on both tracks, and of
   `plan-the-build`, `write-acceptance-checks` and `implement-changes` on the standard
-  track (`process.yaml:83-97`). Not checked: which other fast-track sessions match, since
+  track (`process.yaml:86-107`). Not checked: which other fast-track sessions match, since
   that depends on the members that qory writes.
 - With no `inputs.json`, in another stage, or with a stack of core alone, it finds
   nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:223-233`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:305-319`).
 
 The changes that count:
 
@@ -137,8 +157,21 @@ The finding and the count:
   then (`skills/running-a-software-workflow/lib/uncommitted.cjs:126-130`).
 - Its point is `The Build session ended <n> times with changes it did not commit, so the
   suite and the review could not check them.` At the third failed end check, the run ends
-  with the verdict escalate
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:555-568`).
+  with the verdict escalate, or with no verdict in `triage-review` before the last round of
+  its loop, as the registry lists it under `ends_without_verdict`. A third failed end check
+  whose findings have no point sends no verdict in every workflow
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:661-712`). It escalates with
+  one point in place of no verdict, the line of the workflow under `unfinished` of the
+  registry, such as "The plan could not be finished." for `plan-the-build`, only when the
+  session recorded no verdict, the workflow judges and no round follows. Each workflow of
+  the stack has one line (`skills/running-a-software-workflow/workflow-checks.cjs:275-292`).
+  - `implement-changes`, `make-a-small-change` and `verify-a-ticket` have `judges: false`
+    in the stack, so the end check never sends their lines: the review session that follows
+    them judges.
+  - A stage with no loop, as Shape and Verify, has no limit of rounds, so no round follows
+    there and the line goes out.
+  - Explore's loop ends once the work item has a proposal, as `loop_ends_with` of the
+    registry lists (`:266-268`), so its line goes out then in any round.
 
 ## The verb revert-attempt
 
@@ -177,7 +210,7 @@ a prefix such as `QORY_*`, in any case
 Four verbs exit 3 before the app starts when a script types such a variable. Line 2 of the
 output is `A setup types <name>, which is a secret of this run.` for a setup, or
 `A demo script types <name>, which is a secret of this run.` for a step
-(`skills/running-a-software-workflow/lib/preflight.cjs:549-555`). Line 1 is the fix of
+(`skills/running-a-software-workflow/lib/preflight.cjs:547-553`). Line 1 is the fix of
 the verb:
 
 - `preflight`: `Remove the key from the demo scripts, then run preflight again.`
@@ -186,12 +219,12 @@ the verb:
 - `film pages`: `Remove the key from the demo scripts, then run film pages again.`
 
 `preflight` reads only the setups, and only when the build plan has a serve command
-(`skills/running-a-software-workflow/lib/preflight.cjs:482-485`). `film` and `film pages`
+(`skills/running-a-software-workflow/lib/preflight.cjs:480-483`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
 machine (`skills/running-a-software-workflow/verbs/film.cjs:630-631`, `:952-953`).
 `demo run` checks in `runScript`
-(`skills/running-a-software-workflow/verbs/demo.cjs:404-406`,
-`skills/running-a-software-workflow/lib/preflight.cjs:566-568`).
+(`skills/running-a-software-workflow/verbs/demo.cjs:402-404`,
+`skills/running-a-software-workflow/lib/preflight.cjs:564-566`).
 
 ## The size of a film
 
@@ -203,7 +236,7 @@ about 107 s. `scripts/capture-demos.test.js:154-160` asserts 300 at 535 s and 27
 586 s.
 
 Measured sizes: the largest scenario that a script allows, 8 steps
-(`skills/running-a-software-workflow/schemas/demo-script.schema.json:56-59`) with waits
+(`skills/running-a-software-workflow/schemas/demo-script.schema.json:52-55`) with waits
 that fill the film to 586 s, encoded to at most 25.8 MiB after pass 1 and 13.0 MiB after
 pass 2, of the 32 MiB limit. These sizes come from one measurement, and no test checks
 them. The cap lowers the quality of a long film with much motion. Text stays readable in a
@@ -226,22 +259,34 @@ no full commit id, or when a git call that compares the files with that commit f
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
-records (`skills/running-a-software-workflow/lib/report-build.cjs:384-432`):
+records (`skills/running-a-software-workflow/lib/report-build.cjs:386-443`):
 
 - `## Summary`: `Commit: <HEAD>. Review rounds: <N>.`, where `<N>` is
   the highest round number.
+- `## Checks`: a table with one row for each locked check. `Start` is its result on the
+  start commit: `green` when the lock has the check with `"already_met": true` or the
+  newest done row `checks` of the ledger has its criterion in `already_met`, else `red`
+  when the lock has `failed_with` above 0, else `unknown`. `Head` is its result in the
+  newest clean record of `run locked` on the head.
 - `## Counts`: a table with `Replayed steps`, the sum of `replays` of the ledger rows;
   `Review rounds`, as in the summary; and `Returns`, the rounds with a blocking finding.
 - `## Not run`: a line `- <step>, pass <N>: <state>` for each ledger row that is not
   `done`, or `None.`.
 - `## Review rounds`: the rounds of the previous report whose number is below the current
   round, then the current round. With no `open-findings.json`, every round of the previous
-  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:387-393`).
+  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:389-395`).
 
 A list `Left out:` in the report of a ledger row ends at the next line that starts with `#`.
 A line after its items that is no item makes the list unreadable, and `## Left out` then
 shows a placeholder line for that row and none of the items of that list
-(`skills/running-a-software-workflow/lib/report-build.cjs:207-223`, `:368-381`).
+(`skills/running-a-software-workflow/lib/report-build.cjs:207-223`, `:370-383`).
+
+In a session, `check build-report` renders the report again from the same records and
+finds each part that differs. On the fast track it takes the kind from `## Track` of the
+approved proposal in `qory.start_artifacts`, so without `--inputs` it compares nothing. A
+report of the fast track that went to a member has only `## Not run` and `## Left out`
+compared: the check runs no proof of the kind
+(`skills/running-a-software-workflow/types/build-report.cjs:45-98`, `:100-146`).
 
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed
@@ -250,12 +295,27 @@ folder of the type is a link. A link above those three folders is followed
 
 ## The verb matrix
 
-`matrix` sets `target_version` of `verification.json` to the commit of HEAD. It writes
+`matrix` sets `target_version` of `verification.json` to the commit of HEAD. It judges the
+rows against the version of the acceptance criteria that the lock that qory ran locks:
+`criteria.version` of the lock that `source.json` of `qory.step_results` names, read from the
+launch snapshot, the folder of `qory.start_artifacts`, with the SHA-256 of `source.json`.
+That version must be the approved version of the snapshot, whose file it reads, and
+`criteria_version` is its number: the version that qory compares. A run with no launch
+snapshot, or one whose version is unknown, exits 3
+(`skills/running-a-software-workflow/verbs/matrix.cjs:279-281`, `:340`,
+`skills/running-a-software-workflow/lib/build.cjs:1081-1172`, `:1174-1198`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state of each matrix
 row, the criteria not verified and the failed scenarios
-(`skills/running-a-software-workflow/verbs/matrix.cjs:318-324`). `check verification`
+(`skills/running-a-software-workflow/verbs/matrix.cjs:343-346`). `check verification`
 reads that record: the commit must equal `target_version`, and no state may be above the
-state in the record (`skills/running-a-software-workflow/types/verification.cjs:97-123`).
+state in the record (`skills/running-a-software-workflow/types/verification.cjs:98-124`).
+It also finds a `criteria_version` other than that version, which qory refuses. A push and
+`end --offline` compare none, as their containers have no launch snapshot, and check the
+criteria of the rows only when `criteria_version` is the version that their store has
+(`skills/running-a-software-workflow/types/verification.cjs:145-169`). `check walkthrough`
+checks `## Criteria` against the same version; a push and `end --offline` check it only
+when the newest verification of their store has the version that their store has
+(`skills/running-a-software-workflow/types/walkthrough.cjs:445-470`).
 The evidence of a criterion is plain text that `matrix` builds from the records, such as
 ``Locked check `<path>` passed: exit 0, 3 tests.``, and quotes no criterion
-(`skills/running-a-software-workflow/verbs/matrix.cjs:115-128`, `:194-195`).
+(`skills/running-a-software-workflow/verbs/matrix.cjs:120-133`, `:199-200`).

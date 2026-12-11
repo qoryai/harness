@@ -55,15 +55,15 @@ module.exports = (lib) => {
     writeJson } = lib;
   const checks = require('../lib/preflight.cjs')(lib);
 
-  // readScenarios returns { root, number, sha256, live } of the demo scenarios that a person
-  // accepted, as acceptedScenarios reads them: the version number, the SHA-256 of its file and
-  // each scenario that is not removed, or null for number and [] when no version exists.
+  // readScenarios returns { root, number, live } of the demo scenarios that a person
+  // accepted, as acceptedScenarios reads them: the version number and each scenario that is
+  // not removed, or null for number and [] when no version exists.
   function readScenarios(io) {
     const root = artifactFolder(io);
     const version = acceptedScenarios(io);
     if (!version) return { root, number: null, live: [] };
     const live = scenarios(version.text).filter((one) => one.id && !one.removed);
-    return { root, number: version.number, sha256: version.sha256, live };
+    return { root, number: version.number, live };
   }
 
   // hasSkill reports whether a composed skills folder has SKILL: the plugin folder, or, when the
@@ -250,8 +250,7 @@ module.exports = (lib) => {
       return 0;
     }
     if (!hasSkill(io)) {
-      io.print(['Add a module that writes demo scripts, such as browser-screens, then run ' +
-        'another round.\n' +
+      io.print(['Add a module that writes demo scripts, such as browser-screens.\n' +
         `The approved demo scenarios, version ${number}, have ` +
         `${plural(live.length, 'scenario')}, and no module of the composed harness ships the ` +
         `skill ${SKILL}.`], 'Wrote no demo script.');
@@ -334,7 +333,7 @@ module.exports = (lib) => {
   }
 
   function write(io, id) {
-    const { root, number, sha256: hash, live } = readScenarios(io);
+    const { root, number, live } = readScenarios(io);
     const scenario = live.find((one) => one.id === id);
     if (!scenario) {
       io.print([`Write a script for a scenario of the approved demo scenarios.\n${id} is not ` +
@@ -344,7 +343,7 @@ module.exports = (lib) => {
     const rows = stepRows(scenario);
     const evidence = evidenceOf(scenario);
     if (!rows || !rows.length || !evidence) {
-      io.print([`Fix the scenario ${id} in the demo scenarios, then run another round.\n` +
+      io.print([`Fix the scenario ${id} in the demo scenarios.\n` +
         `${id} has ${rows && rows.length ? 'no Evidence line' : 'no table of steps'} that ` +
         'demo write can read.'], 'Wrote no demo script.');
       return 1;
@@ -359,8 +358,7 @@ module.exports = (lib) => {
       scenario: id,
       title: scenario.title,
       evidence,
-      // The push check of demo-script compares the hash with index.json, never the number.
-      source: { version: number, sha256: hash },
+      source: { version: number },
       setup: read.actions.setup,
       steps: rows.map((row, place) => ({ step: place + 1, title: row.action, expected: row.sees,
         actions: read.actions.steps[place] })),
@@ -374,7 +372,7 @@ module.exports = (lib) => {
       const text = found.filter((one) => !inActionsFile(one));
       const findings = found.filter(inActionsFile).map((one) => inActions(one, id, shown));
       if (text.length) {
-        findings.unshift(`Fix the scenario ${id} in the demo scenarios, then run another round.\n` +
+        findings.unshift(`Fix the scenario ${id} in the demo scenarios.\n` +
           text.map((one) => `  ${one.split('\n')[0]}`).join('\n'));
       }
       io.print(findings, 'Wrote no demo script.');

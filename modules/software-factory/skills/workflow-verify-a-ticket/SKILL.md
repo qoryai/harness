@@ -32,7 +32,7 @@ ends in `/in/inputs.json`. qory writes the same bytes to `$QORY_HARNESS_HOME/inp
 with its bytes. `<folder>` is the artifact folder that the pull prints. `<start>`
 is the folder in `qory.start_artifacts` of the input file. When `qory.start_artifacts` is
 `""`, the run pulled no artifacts at the start, and `<start>` is `<folder>`. `<N>` is the
-number of the acceptance-lock version that a member approved, as step 3 finds it.
+number of the approved acceptance-lock version, as step 3 finds it.
 
 ## What the session writes
 
@@ -63,7 +63,7 @@ report and no submission text. Start no agent that is not one of the two walkthr
      was not verified." and the `fix` is "Lock the acceptance checks in Build and approve
      the lock, then run Verify again."
    - With the entry, and `approved_version` null or the `id` of no version, the text is "No
-     member approved an acceptance lock, so the change was not verified." and the `fix` is
+     acceptance lock is approved, so the change was not verified." and the `fix` is
      "Approve the acceptance lock, then run Verify again."
 4. Run `<skill folder>/checks.cjs lock --verify --version <V>` from the working folder, as
    "Locked files" of `running-a-workflow` lists. `<V>` is the `version` of `source.json` in
@@ -73,7 +73,9 @@ report and no submission text. Start no agent that is not one of the two walkthr
    number from 1, end as "Failures"
    lists, with "The change was not verified, because the step results name no lock
    version." This is the verify that binds: it checks the SHA-256 of version
-   `<V>`, and that a member approved it.
+   `<V>`, and that it is the approved version, or a newer lock of the criteria version of
+   the approved one: write-acceptance-checks made that lock again by itself, and it needs no
+   approval.
    - With 0, go on.
    - With 1, a locked file is missing or changed since the lock. Start no agent, push
      nothing, and run no verdict command. qory then finds no verification of the commit
@@ -87,17 +89,20 @@ report and no submission text. Start no agent that is not one of the two walkthr
      the line of the files, or alone when no locked file differs. When no line contains a
      path or a repository, use "The stored acceptance lock differs from its record, so the
      change was not verified."
-   - With 3 and the first line "Ask a member to approve acceptance-lock version <M>.",
-     where `<M>` is not `<N>`, or with 3 and the first two lines "Pass --version the
-     acceptance-lock version that a member approved." and "Version <N> is the approved
-     one, not <M>.", a newer lock version that no member approved exists. Start nothing
-     and end as "Points" lists, with one `run_again` point. Its text is "A member approved
-     acceptance lock version <N>, but version <M> is newer, so the change was not
-     verified." and its `fix` is "Approve acceptance lock version <M>, then run Verify
-     again."
+   - With 1 and the first line "Write the acceptance-lock again: the stored acceptance-lock
+     version <V> counts as no lock.", no file differs: the stored lock is out of date. Do
+     the same, and end with the line "The acceptance lock is out of date, so the change was
+     not verified." in place of the lines above.
+   - With 3 and the first line "Pass --version <M> once acceptance-lock version <M> is
+     approved.", where `<M>` is not `<N>`, or with 3 and the first two lines "Pass --version
+     the approved acceptance-lock version." and "Version <N> is the approved one, not <M>.",
+     a newer lock version of other criteria that is not approved exists. Start nothing and
+     end as "Points" lists, with one `run_again` point. Its text is "Acceptance lock version
+     <M> is newer than the approved version <N>, so the change was not verified." and its
+     `fix` is "Approve acceptance lock version <M>, then run Verify again."
    - With 2, 4, or 3 with other lines, end as "Failures" lists for the checks script. With
-     "Ask a member to approve acceptance-lock version <N>.", qory ran a version older than
-     the approved one.
+     "Pass --version <N> once acceptance-lock version <N> is approved.", qory ran a version
+     older than the approved one.
 5. Run `<skill folder>/checks.cjs run locked --inputs <inputs>` from the working folder,
    once. qory has already run each locked check before the session, on the commit under
    review, and its second run in a copy in which each file beside the checks that the lock
@@ -120,20 +125,25 @@ report and no submission text. Start no agent that is not one of the two walkthr
      `matrix` reads every record of the second run, and a check whose result differs between
      the two runs in any of them makes its criterion not met. With 2, 3 or 4, end as
      "Failures" lists for the checks script.
-6. Run `<skill folder>/checks.cjs matrix --version <N>` once. It pulls the criteria, the
+6. Run `<skill folder>/checks.cjs matrix --version <V>` once. It pulls the criteria, the
    demo evidence and the build ledger from the run, and writes `<folder>/verification.json`
-   and its record. `failed_scenarios` of the file has each demo scenario whose newest
-   evidence on the commit did not pass, with the cause, also one that no criterion rests
-   on. It prints one last line, "Wrote verification.json for <commit>: <m> met,
-   <n> not met, <k> not verified." Keep the three counts. With 1, end as "Points" lists,
-   with "The run stopped at the matrix of the verification, because its format checks could
-   not load." With another status other than 0, end as "Failures" lists for the checks
-   script.
+   and its record. It judges the rows against the version of the acceptance criteria that
+   the lock that qory ran locks, the approved version in `<start>/index.json`, and
+   `criteria_version` of the file is its number.
+   `failed_scenarios` of the file has each demo scenario whose
+   newest evidence on the commit did not pass, with the cause, also one that no criterion
+   rests on. It prints one last line, "Wrote verification.json for <commit>: <m> met, <n>
+   not met, <k> not verified." Keep the three counts. With 1, end as "Points" lists, with
+   "The run stopped at the matrix of the verification, because its format checks could not
+   load." With another status other than 0, end as "Failures" lists
+   for the checks script.
 7. Run `<skill folder>/checks.cjs check verification <folder>/verification.json`. A script
-   wrote the draft, so no agent can fix it. With 1, end as "Points" lists, with "The run
-   stopped at the check of the verification before its push, because the verification that
-   the run wrote breaks its format rules." With 2 or 3, end as "Failures" lists for the
-   checks script.
+   wrote the draft, so no agent can fix it. With 1 and a first line that starts with "Pull
+   version", run `<qory> artifact pull acceptance-criteria` and the check once more. With 1
+   and a first line that starts with "Write the verification after", end as "Points" lists,
+   with that line. With any other 1, end as "Points" lists, with "The run stopped at the
+   check of the verification before its push, because the verification that the run wrote
+   breaks its format rules." With 2 or 3, end as "Failures" lists for the checks script.
 8. Push the draft with `<qory> artifact push verification <folder>/verification.json`, in
    every round. This push is the one exception to "Push only what changed" of
    `running-a-workflow`: run no `compare` for it, and push also a draft that equals the
@@ -143,8 +153,8 @@ report and no submission text. Start no agent that is not one of the two walkthr
    read the pushed version, and qory raises one finding for each criterion that is not met
    or not verified and for each failed scenario. A run that ends before this step pushes
    nothing: each `run_again` end, the end of step 4 for a lock that differs and each end as
-   "Failures" lists. When the push is still refused after the third attempt, end with "The
-   run could not push its verification."
+   "Failures" lists. When the push is still refused
+   after the third attempt, end with "The run could not push its verification."
 9. Do "The walkthrough", then "The end".
 
 ## The walkthrough

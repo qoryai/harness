@@ -1,6 +1,6 @@
 ---
 name: writing-questions
-description: Load before you add, decide, withdraw or reopen a question, and when you have a point to decide or ask. Contains the rule "Decide or ask", how to write a question and its options, which option to mark as recommended, how to add, decide, withdraw and reopen a question, the time of a question, and what a push of the document fails on.
+description: Load before you add, decide or withdraw a question, record a change, and when you have a point to decide or ask. Contains the rule "Decide or ask", an answer that cannot be followed as given, how to write a question and its options, which option to mark as recommended, how to add, decide and withdraw a question, how to record a change, the time of a question, and what a push of the document fails on.
 ---
 
 # Writing questions
@@ -26,8 +26,7 @@ For each open point, decide it yourself or ask a person. Ask a person when the p
 
 1. changes the scope, the cost or the direction of the work;
 2. cannot be undone once the work is delivered;
-3. needs a value that only a person knows, such as a date, a price, a name or a policy;
-4. conflicts with an answer that a person gave.
+3. needs a value that only a person knows, such as a date, a price, a name or a policy.
 
 A point that a source settles changes no scope, even when the ticket does not name it. Such
 a point is a step that the asked work needs, shown by the target's records, such as the
@@ -35,15 +34,14 @@ files that pin its parts, or by a public page that you read in this run, such as
 release notes. Decide it, and cite that source, unless another case of that list holds. A
 part released with the asked part at its version, or that the asked part requires beside it,
 comes with it: record no question on it, decided or open, and offer no option that leaves it
-behind. When a person's word keeps that part back, follow that word. Ask about it only as
-case 4 lists, when that word conflicts with another answer or the ticket, and never ask
-again about a point that a person answered. A skill of your work may state how to tell such
-parts.
+behind. When a person's word keeps that part back, follow that word, and never ask again
+about a point that a person answered. A skill of your work may state how to tell such parts.
 
 Decide when the ticket, the target's sources, a public page that you read in this run, a
 person's answers or a default that is safe to change later settles the point. Record the
 options you considered, 2 to 4, the one you chose, and the reason, naming what settled it.
-Never decide against what a person answered, and never change an answer.
+Never ask again about what a person answered or accepted, as "What a member accepted" of
+`reading-the-work` lists.
 
 An answer settles what it states. An answer can state limits and then give the choice back
 to the run, such as "Keep the current PostgreSQL. What do you recommend for the report
@@ -56,6 +54,12 @@ whose 2 to 4 options each stay inside the limits, and whose reason cites the ans
 answered question stays as it is. A point that the answer does not state, and that the
 choice does not cover, stays under this rule: decide it or ask.
 
+When an answer cannot be followed as given, meet its intent another way, and record the
+change as "Record a change" lists. When no way exists, ask one new question that says what
+blocks the answer: its `context` states the cause and what you checked, and its `follows`
+lists the answered question. Never ask whether the person still wants what they answered.
+The answered question stays as it is.
+
 A writer of a draft lists each decision in its report, with the id of its new question.
 Keep the id of an item from your newest report that stays in this report. Give each other
 new question an id that no other question or item has: `q` and a number above every id in
@@ -67,8 +71,8 @@ the answer. A decided question is not open, so the work item does not wait for i
 
 ## Write the document
 
-Change the questions only to add, decide, withdraw or reopen a question. When you change
-none, write nothing for the questions.
+Change the questions only to add, decide or withdraw a question, or to record a change. When
+you change none, write nothing for the questions.
 
 Write the whole document in `questions.json` at the top of the artifact folder. A question
 that a stored version has cannot be removed, only withdrawn, and its `asked` cannot change.
@@ -76,12 +80,12 @@ A question that only your draft has is not stored yet: change or remove it for a
 when the list you get no longer has it.
 
 A review reads the draft before the run has a time, so write `pending` as each new `at`, in
-`asked`, `decision` and `reopened`. Once the run has pushed its main draft, it gives you the
+`asked` and `decision`. Once the run has pushed its main draft, it gives you the
 time: replace each `pending` with that time, as it is, and change nothing else. A push never
 contains `pending`: the run pushes nothing more when it has no time.
 
 Start from the newest questions, or from `{"questions": []}` when none exist. Keep every
-question, in its order, with all its members as they are, except for these four changes:
+question, in its order, with all its members as they are, except for these three changes:
 
 - **Add** a question at the end of the list, with these members:
   - `id`: the id of the item, when it has one. Otherwise `q` and a number that no question
@@ -123,20 +127,50 @@ question, in its order, with all its members as they are, except for these four 
 - **Withdraw** an open question that no longer matters, such as one that what you read
   now settles, or a decided question with a "Withdraw" item in your list "Decided": set
   its `state` to `withdrawn`, and keep its `decision`.
-- **Reopen** an answered question when what you read contradicts its answer. Move its
-  `answer`, unchanged, to the end of its `history` list, and add `reopened` to that entry:
-  `{"run": <run number>, "at": <the time or pending>}`. Remove `answer`, set `state` to
-  `open`, and add what contradicts the answer, with its source, to the end of `context`, or
-  as `context` when the question has none. A comment older than the answer does not
-  contradict it, because the answer is the later word.
 
-Never add or change an `answer`, and never change a `decision` that exists. Change `history`
-only to reopen a question, and never set an existing question to `decided`.
+Never add or change an `answer`, and never change a `decision` that exists. Never change
+`history`, and never set an existing question to `decided`.
 Never remove a question, and never change the `id`, `question`, `options`, `recommended`
 included, `asked` or `follows` of a question that exists. Keep the `about` of a question
 that exists: a push checks a changed `about` again, as it checks a new one.
 
 Members read each `question`, each `context`, and each option's `title` and `explanation`.
+
+## Record a change
+
+A run records each change that it makes to what a person approved or answered, such as a
+changed item of an approved output or an answer met another way. The person sees the record
+in the work item's decisions, and can pick its second option there. You get each change as an
+item of your list "Decided" in this form:
+
+```text
+Record: <what changed>
+Why: <why>
+Changed: <the kind of the change>
+About: <the about of the question>
+Question: <the question>
+Follows: <the id of the answered question>
+Second: <the title of the second option>
+Second why: <the explanation of the second option>
+```
+
+The line "Follows:" comes only for an answer met another way. Add each item as a decided
+question, as **Decide** lists, with these members:
+
+- `question` and `about`: the lines "Question:" and "About:", as they are.
+- `follows`: the id of the line "Follows:" alone, or none with no such line.
+- `options`, exactly two: the change, with the line "Record:" as its `title` and the line
+  "Why:" as its `explanation`; then the line "Second:" as the `title` and the line "Second
+  why:" as the `explanation`.
+- `decision`: `option`, the line "Record:"; `reason`, the line "Why:"; `changed`, the line
+  "Changed:".
+
+What changed and why are one sentence each, of at most 25 words, for the person who reads the
+decisions: no file name, no id of a question or a note, and the words of an item in quotes
+beside its id, except the item that the question is about. Such as "The reply lists the
+hours of each office, not one set of hours." and "The offices open at different times." The
+check of the questions finds each break of this form: then fix the sentence, keep what it
+states, and change no other member. Only a record has `changed` in its `decision`.
 
 ## Options
 
@@ -152,6 +186,8 @@ Members read each `question`, each `context`, and each option's `title` and `exp
   option, mark that option, because the draft that the questions rest on follows it. Mark
   one option only, list it first, and put the reason in its `explanation`. `recommended` is
   optional: leave it out on the other options.
+- When an item ends with "Option: <title>", offer an option with that title, word for
+  word.
 - A person can always give another answer, so offer no option such as "other".
 
 ## What a push fails on
@@ -164,9 +200,9 @@ A push fails, and Qory Apiary stores nothing, when the version does one of these
 - changes the `question` or `options`, `recommended` included, of a question that stays
   answered, or that has a `decision`, in any state;
 - changes the `context` of a question that stays answered or stays decided;
-- adds or changes an `answer`, or removes one other than by a reopen;
-- changes `history` other than by a reopen that moves the answer unchanged;
-- reopens a question with a `reopened.run` that is not the run's number;
+- adds, changes or removes an `answer`;
+- changes the state of a question that a member answered;
+- changes `history`;
 - adds a question that is not `open` or `decided`, or whose `asked.run` is not the run's
   number, or adds an `open` question with a `decision`;
 - adds a decided question whose `decision.run` is not the run's number, or sets an

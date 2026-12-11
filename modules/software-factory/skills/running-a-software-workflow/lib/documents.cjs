@@ -15,8 +15,8 @@ module.exports = (lib) => {
   // writing-specs (SKILL.md:36-37: "a file of a further repository the folder's name") and
   // writing-decisions (SKILL.md:55-56: "A file of a further repository is the folder's name") state
   // only the form of a file of a further repository, and only
-  // checking-specs (SKILL.md:73-74: "each path of the machine the run is on") and
-  // checking-decisions (SKILL.md:97: "each path of the machine the run is on") list paths.
+  // checking-specs (SKILL.md:84-85: "each path of the machine the run is on") and
+  // checking-decisions (SKILL.md:98-99: "each path of the machine the run is on") list paths.
   function paths(run, file, where, text) {
     run.did('paths');
     const at = where ? `${where} of ${file}` : file;
@@ -40,7 +40,8 @@ module.exports = (lib) => {
   }
 
   // idHistory checks that each id is there once, and against the newest version: an id stays, a
-  // removed id stays removed, and a new id takes a number above the highest:
+  // removed id stays removed, unless previous.back, when it has one, returns true for it, and
+  // a new id takes a number above the highest:
   // writing-specs (SKILL.md:62-65: "kept in every later version"),
   // writing-demo-scenarios (SKILL.md:67-70: "An id is `scenario-` and a number") and
   // writing-decisions (SKILL.md:80-81: "An id is `decision-` and a number"). kind is the word for
@@ -66,7 +67,7 @@ module.exports = (lib) => {
       if (!kept) {
         run.find(`Keep ${id} in ${file}, marked removed if it no longer applies.\nVersion ` +
           `${previous.number} has it.`);
-      } else if (item.removed && !kept.removed) {
+      } else if (item.removed && !kept.removed && !(previous.back && previous.back(id))) {
         run.find(`Keep ${id} removed in ${file}.\nVersion ${previous.number} removed it, so its ` +
           'number is never used again.');
       }

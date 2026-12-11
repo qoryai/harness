@@ -10,10 +10,14 @@ const { agentNames } = require('../lib/plugin.cjs');
 // The form of a point, as contracts/harness/v1/verdict.schema.json of qory defines it: qory
 // checks points.json against that schema before it sends the verdict. This check also runs
 // before that command, and adds the rules of the text and the open question, which the schema
-// cannot check. fix, the step for the person, is optional on a point run_again only.
+// cannot check. fix, the step for the person, is optional on a point run_again or go_back
+// only. A point go_back comes only with changes-requested: the stage starts again at its first
+// workflow, so a list with a point answer, which goes with escalate, has none.
 const POINT_KEYS = ['text', 'action', 'question', 'fix'];
 
-const ACTIONS = ['answer', 'run_again'];
+const ACTIONS = ['answer', 'run_again', 'go_back'];
+// The actions of a point with no question, which may have a fix.
+const ROUND_ACTIONS = ['run_again', 'go_back'];
 
 const POINT_TEXT = 500;
 
@@ -60,7 +64,7 @@ function runFiles(types = []) {
 // registryOf returns the registry of plugin, or one with no types and no ids, and only the
 // finding kinds of core, when it cannot load.
 function registryOf(plugin) {
-  const none = { types: [], ids: [], items: [], questionRules: [], points: [],
+  const none = { types: [], ids: [], items: [], questionRules: [], changeKinds: [], points: [],
     finding_kinds: require('../lib/findings.cjs').findingKinds() };
   if (!plugin) return none;
   try {
@@ -103,7 +107,7 @@ function pointText(run, text, { subject, file, where, linked, step = false }, ag
   if (QUESTION_REF.test(text)) {
     run.find(`Remove the question id from ${subject}.\n${linked}`);
   }
-  // running-a-workflow (SKILL.md:265-271: "write the item's words in quotes"): no name of a
+  // running-a-workflow (SKILL.md:272-275: "write the item's words in quotes"): no name of a
   // file of the run, and words in quotes beside the id of an item.
   const name = [...text.matchAll(FILE_NAME)]
     .find((match) => rules.isRunFile(match[2], match[1]));
@@ -138,7 +142,7 @@ function pointCheck(run, point, place, open, agents, rules = pointRules()) {
       run.find(`Remove ${key} from ${which}: a point has only text, action, question and fix.`);
     }
   }
-  // running-a-workflow (SKILL.md:253-264: "one line of 1 to 500 characters"): the text is
+  // running-a-workflow (SKILL.md:264-275: "one line of 1 to 500 characters"): the text is
   // one sentence of plain text on one line, on what is wrong or missing: Qory Apiary shows the
   // step for the action.
   run.did('texts');
@@ -146,11 +150,12 @@ function pointCheck(run, point, place, open, agents, rules = pointRules()) {
   pointText(run, text, { subject: `the text of ${which}`, file: 'points.json',
     where: `text of ${which}`, linked: 'The member question links the point to its question.' },
   agents, rules);
-  // running-a-workflow (SKILL.md:271-276: "the id of an open question"): an answer point
+  // running-a-workflow (SKILL.md:282-284: "the id of an open question"): an answer point
   // has the id of an open question of the draft questions.json, and a run_again point none.
   run.did('actions');
   if (!ACTIONS.includes(action)) {
-    run.find(`Set the action of ${which} to answer or run_again.\nThe action of ${which} is ` +
+    run.find(`Set the action of ${which} to answer, run_again or go_back.\nThe action of ` +
+      `${which} is ` +
       `${valueText(action)}.`);
   }
   if (action === 'answer') {
@@ -164,12 +169,13 @@ function pointCheck(run, point, place, open, agents, rules = pointRules()) {
       run.find(`Set the question of ${which} to the id of an open question in ` +
         `questions.json.\n${quote(question)} is none.`);
     }
-  } else if (action === 'run_again' && question !== undefined) {
-    run.find(`Remove question from ${which}: a point with the action run_again has none.`);
+  } else if (ROUND_ACTIONS.includes(action) && question !== undefined) {
+    run.find(`Remove question from ${which}: a point with the action ${action} has none.`);
   }
   if (point.fix === undefined) return;
-  if (action !== 'run_again') {
-    run.find(`Remove fix from ${which}: only a point with the action run_again has one.`);
+  if (!ROUND_ACTIONS.includes(action)) {
+    run.find(`Remove fix from ${which}: only a point with the action run_again or go_back ` +
+      'has one.');
     return;
   }
   pointText(run, point.fix, { subject: `the fix of ${which}`, file: 'points.json',
@@ -203,6 +209,12 @@ function pointsCheck(run, files) {
   const registry = registryOf(run.context.plugin);
   const rules = pointRules(registry);
   list.forEach((point, place) => pointCheck(run, point, place + 1, open, agents, rules));
+  // qory refuses a point go_back with escalate, the verdict of a list with a point answer.
+  const has = (action) => list.some((point) => isObject(point) && point.action === action);
+  if (has('answer') && has('go_back')) {
+    run.find('Write each go_back point as run_again, or remove the answer points.\nA list ' +
+      'with an answer point ends with escalate, which takes no go_back point.');
+  }
   for (const rule of registry.points || []) rule(run, list, run.context);
 }
 

@@ -1,0 +1,51 @@
+// The checks that a lock keeps from another lock, for lock, which holds a kept check to its
+// bytes (types/acceptance-lock.cjs), and for the end check, which finds the checks that a run
+// changed (lib/blocked-criterion.cjs).
+'use strict';
+
+const path = require('node:path');
+const { isDeepStrictEqual } = require('node:util');
+
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+// spelled returns the identity of a listed file: its path with `//` and `.` parts collapsed,
+// and its repository in lower case, as lockedFiles reads them, so that a respelling of a
+// path or of a repository is the same file.
+const spelled = (file) => ({ ...file, path: path.posix.normalize(String(file.path)),
+  repository: typeof file.repository === 'string' ? file.repository.toLowerCase() : undefined });
+
+// The members of a check that a lock keeps for a criterion that did not change. The command
+// is left out: lock writes the one that the build plan gives, so a kept check takes the
+// targeted command of a newer build plan, and the push check holds it to that plan. With a
+// new command, it takes failed_with, not_run or already_met from its run with that command
+// (keeps).
+const KEPT = ['sha256', 'path', 'repository', 'failed_with', 'not_run', 'already_met',
+  'criterion_sha256'];
+// The members of KEPT that come from the run of a check.
+const RESULT = ['failed_with', 'not_run', 'already_met'];
+
+// keeps reports whether check, of a new lock, keeps old, a check of the same criterion in
+// the newest lock: every member of KEPT the same, but the members of RESULT when the
+// command of check, which lock fills from its row, differs from that of old. Such a check
+// runs again with the new command and takes the result of that run (proved).
+function keeps(old, check) {
+  const [was, is] = [spelled(old), spelled(check)];
+  const keys = old.command === check.command ? KEPT
+    : KEPT.filter((key) => !RESULT.includes(key));
+  return keys.every((key) => isDeepStrictEqual(was[key], is[key]));
+}
+
+// rewritten returns the criteria of checks, the checks of a lock, that did not change since
+// old, the checks of an earlier lock, by their hash, and whose check checks does not keep
+// (keeps): the checks that the later lock writes again. A criterion that changed, or that old
+// has no check of, is none of them.
+function rewritten(old, checks) {
+  const before = (Array.isArray(old) ? old : []).filter(isObject);
+  return [...new Set((Array.isArray(checks) ? checks : []).filter((check) => isObject(check) &&
+    before.some((one) => one.criterion === check.criterion &&
+      one.criterion_sha256 === check.criterion_sha256) &&
+    !before.some((one) => one.criterion === check.criterion && keeps(one, check)))
+    .map((check) => check.criterion))];
+}
+
+module.exports = { spelled, KEPT, RESULT, keeps, rewritten };

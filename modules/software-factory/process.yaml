@@ -15,7 +15,7 @@ process:
       name: Standard
       description: >-
         Shape writes a spec and acceptance criteria. Build then plans, tests and reviews
-        the change in up to 3 rounds.
+        the change.
     - id: fast-track
       name: Fast track
       description: >-
@@ -33,7 +33,10 @@ process:
         destinations it changes.
       inputs: []
       sequence:
-        - workflow: explore-a-ticket
+        - loop:
+            rounds: 3
+            body:
+              - workflow: explore-a-ticket
       outputs:
         - type: proposal
           required: true
@@ -82,19 +85,27 @@ process:
           required: false
       sequence:
         - loop:
-            rounds: 1
+            rounds: 3
             body:
               - workflow: triage-review
                 when: {feedback: new}
-        - workflow: plan-the-build
+        - loop:
+            rounds: 3
+            body:
+              - workflow: plan-the-build
           unless: {track: fast-track}
-        - workflow: write-acceptance-checks
+        - loop:
+            rounds: 3
+            body:
+              - workflow: write-acceptance-checks
+                return: {stage: st_6ns22c4pav, limit: 2}
           unless: {track: fast-track}
         - loop:
             rounds: 3
             body:
               - workflow: implement-changes
               - workflow: review-changes
+                return: {stage: st_6ns22c4pav, limit: 2}
           unless: {track: fast-track}
         - loop:
             rounds: 2
@@ -126,11 +137,11 @@ process:
       name: Verify
       description: >-
         Agents record each demo scenario as a demo video or pictures on the approved commit.
-        They run the acceptance checks from Build, which only a member can change. Then they
-        mark each acceptance criterion Met or Not met. If a criterion is not met, or a demo
-        fails in the app's setup, the work item returns to Build, at most 2 times for each
-        reason. The stage changes no code. It ends with the verification and the recorded
-        demos. On the Fast track, no agent runs here: you check and approve the change.
+        They run the acceptance checks from Build. Then they mark each acceptance criterion
+        Met or Not met. If a criterion is not met, or a demo fails in the app's setup, the
+        work item returns to Build, at most 2 times for each reason. The stage changes no
+        code. It ends with the verification and the recorded demos. On the Fast track, no
+        agent runs here: you check and approve the change.
       shared_run: true
       inputs:
         - type: pull-request
@@ -512,6 +523,19 @@ artifact_types:
                 "type": "string",
                 "maxLength": 8192
               },
+              "lock": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "already_met": {
+                "type": "array",
+                "maxItems": 512,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^ac-[1-9][0-9]*$"
+                }
+              },
               "reply": {
                 "type": "object",
                 "required": [
@@ -749,13 +773,6 @@ artifact_types:
               "$ref": "#/$defs/check"
             }
           },
-          "support": {
-            "type": "array",
-            "maxItems": 50,
-            "items": {
-              "$ref": "#/$defs/file"
-            }
-          },
           "build_plan": {
             "type": "object",
             "required": [
@@ -804,6 +821,11 @@ artifact_types:
                 "required": [
                   "not_run"
                 ]
+              },
+              {
+                "required": [
+                  "already_met"
+                ]
               }
             ],
             "additionalProperties": false,
@@ -846,30 +868,9 @@ artifact_types:
               },
               "not_run": {
                 "const": "branch-commits"
-              }
-            }
-          },
-          "file": {
-            "type": "object",
-            "required": [
-              "path",
-              "sha256"
-            ],
-            "additionalProperties": false,
-            "properties": {
-              "repository": {
-                "type": "string",
-                "maxLength": 200,
-                "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
-                "not": {
-                  "pattern": "(^|/)\\.\\.?(/|$)"
-                }
               },
-              "path": {
-                "$ref": "#/$defs/path"
-              },
-              "sha256": {
-                "$ref": "#/$defs/sha256"
+              "already_met": {
+                "const": true
               }
             }
           },
@@ -1170,10 +1171,6 @@ artifact_types:
               "version": {
                 "type": "integer",
                 "minimum": 1
-              },
-              "sha256": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{64}$"
               }
             }
           },
@@ -1713,6 +1710,13 @@ artifact_types:
               "item": {
                 "type": "string",
                 "pattern": "^(ac|scenario)-[1-9][0-9]{0,3}$"
+              },
+              "criterion": {
+                "description": "On a fix of the acceptance criteria from a person's comment: add when the point adds the criterion of its item, remove when it removes it. With none, the point changes its words.",
+                "enum": [
+                  "add",
+                  "remove"
+                ]
               },
               "change": {
                 "type": "string",

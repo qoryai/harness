@@ -148,6 +148,17 @@ module.exports = (lib) => {
   // finds it with head. A point closes, and a step counts as built, only with a row of these.
   const standing = (steps, head) => steps.slice(revertAt(steps, head) + 1);
 
+  // openFixes returns the fix points of data, a feedback, that Build has not built: each with
+  // no done row fix:<id> among the rows of the newest build ledger that stand at head.
+  function openFixes(context, data, head) {
+    const newest = context.newest('build-ledger', 'build-ledger.json');
+    const steps = newest ? lib.parseJson(newest.text, `build-ledger version ${newest.number}`,
+      'steps').steps.filter(isObject) : [];
+    const done = new Set(standing(steps, head).filter((step) => step.state === 'done')
+      .map((step) => step.id));
+    return data.points.filter((point) => point.sort === 'fix' && !done.has(`fix:${point.id}`));
+  }
+
   // readableFeedback returns the feedback that a check of questions reads: in a check, the
   // draft at the top of the artifact folder, else the newest version; null when none is
   // readable.
@@ -229,7 +240,8 @@ module.exports = (lib) => {
     return finds;
   }
 
-  return { OUTSIDE_SORT, commentKey, kindOf, lists, pairingOrder, pointQuestion, questionsOf,
+  return { OUTSIDE_SORT, commentKey, kindOf, lists, openFixes, pairingOrder, pointQuestion,
+    questionsOf,
     pointNumber, readableFeedback, revertAt, revertCounts, sourcesOf, standing, storedFeedback,
     wordsOf };
 };

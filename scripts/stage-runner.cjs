@@ -11,7 +11,11 @@
 // Outside a loop, changes-requested from an entry with a return key to an earlier stage
 // returns the work item there, and escalates at the key's limit of returns. The limit applies
 // to the returns of that entry, not of the stage, as returns/3 of lib/apiary/stages.ex
-// counts them. requestChanges returns the stage that Request changes at a gate enters. A
+// counts them. In a loop, an entry may have a return key to its own stage: its run returns the
+// work item to the first entry of the stage, as a new run, only when its verdict
+// changes-requested has a point go_back, and any other verdict goes round as before. The
+// return is feedback for the stage, so an entry with {feedback: new} runs first.
+// requestChanges returns the stage that Request changes at a gate enters. A
 // condition {track: <id>} is met when the track of the work item is that id, so a work item
 // with no track meets none. A condition {feedback: new} on a workflow entry is met while the
 // work item has feedback that no run of an entry with that condition handled: note adds
@@ -175,7 +179,8 @@ function store(item, type, size = 1, stage = null) {
 }
 
 // note adds feedback to the work item at the next time of its clock: a member's note, answer
-// or comment, or the return of a run of a later stage. With shown, an entry of the notes of
+// or comment, or a run's return of the work item to the stage, also to the stage of its own
+// entry, a Move back on an escalation included. With shown, an entry of the notes of
 // `work-item show`, item.notes keeps it for the runs that read them.
 function note(item, shown = null) {
   item.clock += 1;
@@ -256,11 +261,12 @@ function only(object, keys, what) {
 }
 
 // runStage runs the sequence of stage for item. qory(workflow, round) returns what the run
-// did: { verdict, push, questions }, the verdict (passed, changes-requested, escalate, or null
-// for none), the types that it stored, and true when it left open questions. The result has
+// did: { verdict, push, questions, go_back }, the verdict (passed, changes-requested, escalate,
+// or null for none), the types that it stored, true when it left open questions, and true
+// when a verdict changes-requested has a point go_back. The result has
 // the runs, as { workflow, round }, and end: waiting_inputs, waiting_answers, escalated (with
 // cause), at_gate, approved (with automatic: true), or returned (with stage, the id of the
-// earlier stage that the work item enters).
+// earlier stage that the work item enters, or of this stage after a go-back from a loop).
 function runStage(stage, item, qory) {
   only(stage, ['id', 'name', 'description', 'shared_run', 'inputs', 'sequence', 'outputs',
     'gate'], `stage ${stage.name}`);
@@ -273,11 +279,15 @@ function runStage(stage, item, qory) {
   // start runs entry and returns its verdict, or WAITS when the run left open questions:
   // open questions come first, whatever the verdict of the run.
   const WAITS = Symbol('waiting_answers');
+  const RETURNS = Symbol('returned');
+  let wentBack = false;
   const start = (entry, key, round) => {
     item.clock += 1;
     const queued = item.clock;
     runs.push({ workflow: entry.workflow, round });
-    const { verdict = null, push = [], questions = false } = qory(entry.workflow, round);
+    const { verdict = null, push = [], questions = false, go_back: back = false } =
+      qory(entry.workflow, round);
+    wentBack = verdict === 'changes-requested' && back === true;
     for (const type of push) store(item, type, 1, stage.id);
     if (questions) return WAITS;
     if (verdict === 'passed') item.passed[key] = queued;
@@ -290,19 +300,34 @@ function runStage(stage, item, qory) {
   let lastLoop = null;
   let rounds = 0;
   // loop runs the loop at index at from round first: null when a run passed, or when every
-  // entry was passed over, WAITS when a run left open questions, else the cause of its
-  // escalation.
+  // entry was passed over, WAITS when a run left open questions, RETURNS when a run of an
+  // entry with a return key asked to go back, else the cause of its escalation.
   const loop = (entry, at, first) => {
     const { rounds: limit, body } = entry.loop;
     for (let round = first; round <= limit; round += 1) {
       rounds = round;
       let ran = false;
       for (const [j, one] of body.entries()) {
-        only(one, ['workflow', 'when', 'unless'], `an entry of the loop at ${at}`);
+        only(one, ['workflow', 'when', 'unless', 'return'], `an entry of the loop at ${at}`);
+        if (one.return) {
+          only(one.return, ['stage', 'limit'], `the return of an entry of the loop at ${at}`);
+          if (one.return.stage !== stage.id) {
+            throw new Error(`Set the return of ${one.workflow} to ${stage.id}: in a loop, an ` +
+              'entry returns to its own stage only.');
+          }
+        }
         if (!holds(item, one, `${at}.${j}`)) continue;
         ran = true;
         const verdict = start(one, `${at}.${j}`, round);
         if (verdict === WAITS) return WAITS;
+        if (wentBack && one.return) {
+          const counted = `${stage.id} ${at}.${j}`;
+          const returns = item.returns[counted] || 0;
+          if (returns >= (one.return.limit || 2)) return 'return_limit';
+          item.returns[counted] = returns + 1;
+          note(item);
+          return RETURNS;
+        }
         if (verdict === 'passed') return null;
         if (verdict === 'escalate') return 'escalate';
       }
@@ -320,6 +345,7 @@ function runStage(stage, item, qory) {
       lastLoop = [entry, at];
       const cause = loop(entry, at, 1);
       if (cause === WAITS) return { runs, end: 'waiting_answers' };
+      if (cause === RETURNS) return { runs, end: 'returned', stage: stage.id };
       if (cause) return { runs, end: 'escalated', cause };
       continue;
     }
@@ -360,6 +386,7 @@ function runStage(stage, item, qory) {
     const [entry, at] = lastLoop;
     const cause = rounds < entry.loop.rounds ? loop(entry, at, rounds + 1) : 'round_limit';
     if (cause === WAITS) return { runs, end: 'waiting_answers' };
+    if (cause === RETURNS) return { runs, end: 'returned', stage: stage.id };
     if (cause) return { runs, end: 'escalated', cause, gaps };
   }
   only(stage.gate, ['kind', 'approvers', 'tracks'], `the gate of ${stage.name}`);

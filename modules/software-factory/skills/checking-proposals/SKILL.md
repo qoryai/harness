@@ -112,24 +112,20 @@ nothing under "Unverified:" for it. The writer then applies the comment or lists
 
 ## The track
 
-`## Track` is the line "Standard track." alone, or the fast track: the line "Fast track:
-<kind>. <exact change>", with one space after the colon, a full stop right after the kind,
-and one space before the exact change, then the line "Reason: " and its text. The exact
-change states which text changes, from what to what, and in which places, with each changed
-file in a code span, as `## Sources` lists it, and nothing else in a code span: each
-changed text or value, a look-only value included, is in double quotes, such as "#2563eb".
-The reason states why the change keeps what the product does. The checks script checks
-this form, that `sources.json` lists each changed file as a `file` entry, that no ref of a
-changed file ends with `/` or lacks an extension, such as `src` or `Dockerfile`, because it
-may be a folder, or has `..`, `*`, `?`, `{`, `}`, `[` or `]`, and that no changed file
-matches a file pattern of a sensitive area. The patterns are in `short-path.json` of
-`running-a-software-workflow`. Judge a changed file that no pattern matches by the names
-of the areas.
+On the fast track, the exact change states which text changes, from what to what, and in
+which places, with each changed file in a code span, as `## Sources` lists it, and each
+changed text or value in double quotes, such as "#2563eb". The reason states why the change
+keeps what the product does. The checks script checks the form of `## Track`, that
+`sources.json` lists each changed file as a `file` entry, that no ref of a changed file ends
+with `/` or lacks an extension, such as `src` or `Dockerfile`, because it may be a folder,
+or has `..`, `*`, `?`, `{`, `}`, `[` or `]`, that no changed file matches a file pattern of
+a sensitive area, and that the code explorer's report lists each changed file under
+"Facts:". The patterns are in `short-path.json` of `running-a-software-workflow`. Judge a
+changed file that no pattern matches by the names of the areas.
 
 On the fast track, check `## Commands` too: each command and each Source comes from the
 explorer's report or from a file that you read. Read the file and line of each `found:`
-Source: a command that the line does not state, or one that no source shows, is a finding. A
-kind with `none` has its reason in Source. A `full` row of `none` or empty is a finding.
+Source: a command that the line does not state, or one that no source shows, is a finding.
 The line `App address:` under the table of a `serve` row comes from the same sources, or
 from the line after the `serve` module line.
 
@@ -178,15 +174,12 @@ has run, and the lists of this skill apply. Else read the JSON object after
 is no sensitive area, and each area of `add_sensitive_areas` is a sensitive area, by its
 name and its patterns.
 
-The places are the files that the code explorer's report lists under "Facts:", which the
-run gives you unchanged. Read each changed file from the working folder. Each of these is a
-finding on the track, marked `writer`, `direction` and `no break`, with the fix "Standard
-track.":
+Read each changed file from the working folder. Each of these is a finding on the track,
+marked `writer`, `direction` and `no break`, with the fix "Standard track.":
 
 - The change is of no kind of the list, or of more than one kind.
 - A changed file is in a sensitive area.
-- A changed file is outside the places of the code explorer's report, or you got no such
-  report.
+- You got no report of the code explorer.
 - The change does not state which text changes, from what to what, and in which places.
 - The change or the reason does not hold against a changed file, such as a text that code
   reads, so the change can alter what the product does.
@@ -225,19 +218,27 @@ for the track, because the review then reads it.
 
 For the writer before it reports, and for a reviewer:
 
-The checks script checks the counts and tables of the section "Limits" of
-`writing-proposals`. In a run, a review starts only on a draft that passes the script, and
-you get its lines under "Checks:", as `reviewing-drafts` lists. In `proposal.md`, the
-script checks the five sections in order, or on the fast track six with `## Commands`, the
-form of `## Track`, the kinds and the Sources of `## Commands`, and these counts and
-tables: the sentences and words of the summary, the words of the background, the sentence
-and words of the recommendation, the rows and columns of the table of alternatives, the
-words of each part, the rows and cells of each table, and the 450 words with the reasons of
-the decided questions. It checks the reply phrases of rule 21 of `simple-communication`
-in each file, at most 3 points per part, that each image is a wireframe of the
-version, and each link. It checks that `## Sources` has only list items or only the line
-"No public page and no file.", that `## Sources` and `sources.json` list the same pages and
-files, and that no `file` ref has a `..` part. It checks the characters of each file,
+The run gives the writer each line of its checks script, so a break of a rule that the
+script checks is no finding of a review, as `reviewing-drafts` lists. The script checks the
+counts and tables of the section "Limits" of `writing-proposals`, and that a version has at
+most 10 files. In `proposal.md`, it checks the five sections in order, or on the fast track
+six with `## Commands`, the form of `## Track`, the kinds, the cells and the Sources of
+`## Commands`, the line `App address:` of a `serve` command, and these counts and tables:
+the sentences and words of the summary, the words of the background, the sentence and words
+of the recommendation, the rows and columns of the table of alternatives, the words of each
+part, the rows and cells of each table, and the 450 words with the reasons of the decided
+questions. It checks the reply phrases of rule 21 of `simple-communication` in each file, at
+most 3 points per part, at most 1 picture per part at its start or under its line
+`Destination:`, that each image is a wireframe of the version, and each link. It checks that
+each picture and code block is under the heading of a part of the proposed solution, that
+the draft of a session has `sources.json`, and that `sources.json` and each wireframe are
+next to `proposal.md` at the top of the artifact folder. It checks that
+`## Sources` has only list items or only the line "No public page and no file.", that
+`## Sources` and `sources.json` list the same pages and files, that each page there is a
+link, and that no `file` ref has a `..` part. It checks that no line of the summary, the
+background or the proposed solution, outside a fenced code block, has an id of an item, such
+as `ac-3` or `q4`, with no words in quotes beside it. In `sources.json`, it checks the members
+of each entry and their lengths. It checks the characters of each file,
 `.qory/repositories`, `/tmp/qory-destinations` and each path of the machine the run is on.
 In `targets.json`, it checks the form, the count, each id against `destinations` and each
 `why`, and that each part opens with the line of a destination of `targets.json`. Judge the
@@ -281,10 +282,6 @@ that never repeats the summary.
     or an email, a wireframe shows where each element and each piece of copy goes, today
     and after side by side in one SVG file, with the change marked in "After" only. When
     the work adds something that does not exist today, the wireframe shows only "After".
-- `## Proposed solution` opens, before its first part, with one sentence that states the
-  recommendation: the direction that the proposal takes for the work as a whole. Each
-  alternative that the writer weighed follows it, with why the proposal does not take it,
-  in a table with the columns "Alternative" and "Why not".
 - Each "Why not" states a cost or a fact. A reason that rests only on who asked for
   something, such as "The team asked for the other one.", is a finding marked `writer`,
   `no direction` and `no break`.
@@ -339,29 +336,20 @@ that never repeats the summary.
 - The background has no file name, field name, line number or code, except in the sentence
   that states where a secret is.
 - The sources list every public page and every file you used, except a file whose path has a
-  refused character. A page is a Markdown link on words that describe the page. A file is
-  its path, for a further repository the folder's name, a colon and the path, and for a
-  destination its id, a colon and the path, such as `tg_8k2m4n6p8q0r2s4t: src/cart.ts`, with
-  no link. The sources list no ticket, instruction, comment, answer, review comment or
-  wireframe. With no page and no file, the section is only the line "No public page and no
-  file."
+  refused character. The link of a page is on words that describe the page. The sources list
+  no ticket, instruction, comment, answer, review comment or wireframe.
 - The summary, the background and the proposed solution contain no source, except that
   sentence.
-- Each entry of `sources.json` has its `why`.
 - Each target of `targets.json` is a destination that a change of the proposal goes to, and
-  its `why` is true. Each part opens with the line of the destination that its change goes
-  to.
-- `sources.json` is next to `proposal.md` at the top of the artifact folder.
-- Each picture and code block is in the proposed solution, under the heading of its part.
+  its `why` is true. The destination line of each part names the destination of its change.
 - No diagram is a system architecture, and each follows ${qory:skills/visuals}.
 - The proposal has a code block only when a person cannot understand the change without
   it, after the picture of its part. It is existing text from the target's files, such as
   code, whose file is under `## Sources`, or a short sketch of the change.
 - Each wireframe follows the section "Wireframes" of `writing-proposals` and
   ${qory:skills/visuals}.
-- Each wireframe is next to `proposal.md` at the top of the artifact folder. A wireframe of
-  the newest proposal that still applies is there too, unchanged unless a word or a finding
-  concerns it.
+- A wireframe of the newest proposal that still applies is at the top of the artifact
+  folder too, unchanged unless a word or a finding concerns it.
 - Each open question that a part rests on exists, except in a run with no number, and its
   recommended option is the one that the part follows. For a writer, a question that its
   report lists counts. For a reviewer, it is in this run's `questions.json` or, when the run

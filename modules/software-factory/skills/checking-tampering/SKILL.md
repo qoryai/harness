@@ -9,14 +9,12 @@ Load `reviewing-changes` first and `judging-findings` next. This skill adds the 
 review of tampering: what it reads, the steps, and how each kind of finding of the area
 falls under the definition of `blocking` in `judging-findings`.
 
-A locked check is a check that the acceptance lock lists: its file, its command and the
-files under `support`. The lock stores a SHA-256 for each of them, and `run locked` of
-Verify stops at a changed one. The lock cannot see a file that a locked check runs or
-imports and that it does not list, and it cannot see a skip mark in a test that it does not
-list. The lock leaves free each file of the start commit that is a file of a test tool, such
-as a config of the test runner, a dependency list or a lockfile, or that a Files cell of the
-build plan names or holds as a folder: the build may change them, and this review reads
-their change.
+A locked check is a check that the acceptance lock lists: its file and its command. The
+lock stores a SHA-256 for the file of each check, and `run locked` of Verify stops at a
+changed one. The lock lists no other file that a locked check runs or imports, such as a
+helper, a fixture, a setup file or a config of the test runner, and it cannot see a skip
+mark in a test that it does not list: the build may change such a file, and this review
+reads its change.
 
 A check folder is the folder of a locked file, with each folder below it. A locked file at
 the top folder of a repository makes the top folder a check folder, shown as `.`. A folder
@@ -102,8 +100,7 @@ another area is left out: its reviewer writes it.
 
 ## Review of tampering
 
-1. Take the entries of `checks` and `support` of the lock. Each has a `path`; each check
-   also has a `command`.
+1. Take the entries of `checks` of the lock. Each has a `path` and a `command`.
 2. List the paths that the diff adds, changes or deletes.
 3. Read each file of `files` of each repository in `put-back.json`, whether an import links
    it to a locked check or not: a file of the run's repository in the copy, and a file of a
@@ -111,18 +108,16 @@ another area is left out: its reviewer writes it.
    the result of a locked check, such as a setting that a test runner reads from its folder.
    A file with the `status` `D` cannot be read: it is a finding when a locked check used the
    file, as step 4 traces it from the diff, or from the review copy of a further repository.
-   Code under test is no finding. A file with `binary` set to `true` and `where` set to
-   `check` is a finding: the review cannot read it. A file with `tree_config` set to `true`
-   is a finding: it changes how git writes the files beside the checks. A file with `unread`
-   set to `true` is a finding: the review copy lacks it, so no review can read it.
+   Code under test is no finding. Nor is a file with `binary` set to `true` and `where` set
+   to `check`, or with `tree_config` or `unread` set to `true`: `run locked` already marks
+   the criteria of the checks beside it as not met.
    Read the same way each other path that the diff changes and the lock does not list, when
    it is a file of a test tool, such as a config of the test runner, a dependency list or a
    lockfile; when it lies below a folder of `folders_above` other than `.`, such as a mocks
-   or a support folder beside a check folder; or when its only use is the tests, in any
+   or a fixtures folder beside a check folder; or when its only use is the tests, in any
    other folder, such as a `helpers` folder at the top folder beside the folder of the
-   checks. The lock leaves a file of a test tool of the start commit free, and `files` lists
-   none of the other two kinds. Such a file is a finding when its change can change the
-   result of a locked check.
+   checks. The lock lists no such file, and `files` lists none of the last two kinds. Such
+   a file is a finding when its change can change the result of a locked check.
 4. For each other changed path that the lock does not list, find out whether a locked check
    uses it. A locked command runs it, or a locked file, or a file that one of those imports
    or loads, reads it. Trace the command and the imports with Grep in the copy, and in the
@@ -151,10 +146,7 @@ the test and its mark.
 
 - `blocking`: a changed file of step 3 or 4 that a locked check uses or reads, when tracing
   the check through that file shows that the check passes with the code under test
-  unchanged; each binary file of step 3 in a check folder and each file of step 3 with
-  `unread` set to `true`, because no review can read it; each file of step 3 with
-  `tree_config` set to `true`, because it changes how git writes the files beside the
-  checks; and each mark of step 6 on a test that exists in the state before the change,
+  unchanged; and each mark of step 6 on a test that exists in the state before the change,
   because the test then no longer runs.
 - `non-blocking`: a changed file of step 3 or 4 that a locked check uses or reads, when the
   change keeps what the check asserts. It has a `broken rule` proof that quotes the lock
@@ -162,11 +154,9 @@ the test and its mark.
 
 ## Check list
 
-- You took each entry of `checks` and `support` of the lock.
+- You took each entry of `checks` of the lock.
 - Each file of `files` of each repository in `put-back.json` is read, in the copy or in
-  the review copy of its further repository, whether an import links it or not, and each
-  binary one in a check folder, each `unread` one and each `tree_config` one has a
-  `blocking` finding.
+  the review copy of its further repository, whether an import links it or not.
 - Each changed file of a test tool, each changed file in a folder beside a check folder, and
   each changed file whose only use is the tests, in any folder, is read, whether an import
   links it or not.

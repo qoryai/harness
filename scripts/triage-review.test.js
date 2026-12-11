@@ -68,8 +68,12 @@ function store(types = {}) {
       if (data !== undefined) {
         write(path.join(root, type, 'main', `v${place + 1}`, `${type}.json`), data);
       }
+      // A person approved version 1 of the criteria: the undo of a record takes as its base
+      // only a version that a person approved or that Qory Apiary served as approved.
+      const approved = type === 'acceptance-criteria' && place === 0
+        ? { approvals: [{ by: SAM, automatic: false, stage_id: 'st_1', at: AT }] } : {};
       return { id: `av_${type}_${place + 1}`, number: place + 1, at: AT,
-        writer: { kind: 'run', run_id: 'run_1' }, ...members };
+        writer: { kind: 'run', run_id: 'run_1' }, ...approved, ...members };
     }),
   }));
   write(path.join(root, 'index.json'), { artifacts });
@@ -80,7 +84,7 @@ function call(deps, argv) {
   let out = '';
   let err = '';
   const first = watch();
-  const status = main(argv, {
+  const status = (deps.main || main)(argv, {
     out: { write: (chunk) => { out += chunk; } },
     err: { write: (chunk) => { err += chunk; } },
     plugin: path.join(MODULES, 'core'), firstLine: first.firstLine, ...deps,
@@ -93,7 +97,7 @@ function call(deps, argv) {
 // notes, or fails with notes null. The script starts that qory through /bin/sh, and started
 // lists the arguments of each such start. With plugin, the script starts from that plugin
 // folder, such as one of a harness home in a run.
-function run(root, notes, argv, plugin) {
+function run(root, notes, argv, plugin, own) {
   const bin = fresh('bin');
   write(path.join(bin, 'qory'), `#!/bin/sh\n[ "$1 $2" = "work-item show" ] || exit 9\n` +
     (notes ? `cat <<'EOF'\n${JSON.stringify({ notes })}\nEOF\n` : 'exit 5\n'));
@@ -102,7 +106,8 @@ function run(root, notes, argv, plugin) {
   process.env.PATH = `${bin}${path.delimiter}${before}`;
   const spawn = shSpawn(tmp);
   try {
-    return { ...call({ cwd: tmp, artifacts: [root], spawn, ...(plugin ? { plugin } : {}) }, argv),
+    return { ...call({ cwd: tmp, artifacts: [root], spawn, ...(plugin ? { plugin } : {}),
+      ...(own ? { main: own } : {}) }, argv),
       started: spawn.started.map(([, ...args]) => args.join(' ')) };
   } finally {
     process.env.PATH = before;
@@ -110,11 +115,11 @@ function run(root, notes, argv, plugin) {
 }
 const open = (root, notes) => run(root, notes, ['feedback', 'open']);
 const points = (root) => run(root, [], ['feedback', 'points']);
-function check(data, { notes = [GD1], types = {}, questions, plugin } = {}) {
+function check(data, { notes = [GD1], types = {}, questions, plugin, own } = {}) {
   const root = store(types);
   write(path.join(root, 'feedback.json'), data);
   if (questions) write(path.join(root, 'questions.json'), { questions });
-  return run(root, notes, ['check', 'feedback', path.join(root, 'feedback.json')], plugin);
+  return run(root, notes, ['check', 'feedback', path.join(root, 'feedback.json')], plugin, own);
 }
 // trackHome returns the plugin folder of a harness home of a run whose inputs.json has the
 // member track, as Qory Apiary sets it, or none with track undefined.
@@ -168,7 +173,10 @@ test('a feedback that breaks a rule of a point fails', () => {
     [(d) => { d.points[0].state = 'open'; }, /state/],
     [(d) => { d.points[0].reply = 'One. Two. Three. Four.'; },
       'Cut the reply of point p1 to 3 sentences.'],
-    [(d) => { d.points[0].item = 'ac-2'; }, 'Remove item from point p1.'],
+    // A fix has an item only with the output: the fix of a comment on the words of a criterion.
+    [(d) => { d.points[0].item = 'ac-2'; },
+      'Give point p1 the output acceptance-criteria and its item, or neither.'],
+    [(d) => { d.points[0].question = 'q1'; }, 'Remove question from point p1.'],
     [(d) => { delete d.points[1].output; }, 'Add the output of point p2: what it changes.'],
     [(d) => { d.points[1].item = 'scenario-1'; },
       'Set the item of point p2 to an id of acceptance-criteria, such as ac-2.'],
@@ -531,8 +539,106 @@ test('a criterion change in a comment is a question, also in a comment with an i
     points: [{ ...P2, id: 'p1', source: key, quote: 'Raise the limit to 100.' }] };
   const comment = (id) => note(id, 'answer', 'Raise the limit to 100.');
   for (const id of [null, 'xx_4']) {
-    fails(check(data, { notes: [comment(id)] }), 'Set the sort of point p1 to question.');
+    fails(check(data, { notes: [comment(id)] }), 'Set the sort of point p1 to question, or ' +
+      'to fix when it only changes the criteria.');
   }
+});
+
+test('a comment that adds or removes a criterion is a fix with its item and `criterion`', () => {
+  // Catches: a question to a member about a criterion that the build planner can add or
+  // remove and record; and an addition under the id of a criterion that the criteria have.
+  const text = 'List the hours of the phone line too.';
+  const key = commentKey(AT, text);
+  const fix = (more = {}, second = null) => ({ sources: [sourceOf(key, 'comment', text)],
+    points: [{ id: 'p1', source: key, quote: text, sort: 'fix', output: 'acceptance-criteria',
+      item: 'ac-9', criterion: 'add', change: 'List the hours of the phone line.', ...more },
+    ...(second ? [{ id: 'p2', source: key, quote: text, sort: 'fix',
+      output: 'acceptance-criteria', change: 'List the hours.', ...second }] : [])] });
+  const notes = [note(null, 'answer', text)];
+  passes(check(fix(), { notes }));
+  passes(push(fix({ reply: 'The run adds the criterion and builds it.' }), { notes }));
+  passes(check(fix({ item: 'ac-4', criterion: 'remove' }), { notes }));
+  // An addition takes an id above each id of the criteria, and one point adds one criterion.
+  const taken = check(fix({ item: 'ac-4' }), { notes });
+  fails(taken, 'Set the item of point p1 to an id above ac-4.');
+  fails(check(fix({}, { item: 'ac-9', criterion: 'add' }), { notes }),
+    'Give point p1 an item of no other point that adds a criterion.');
+  passes(check(fix({}, { item: 'ac-10', criterion: 'add' }), { notes }));
+  // A removal is of a criterion that the criteria have, and that tests check.
+  fails(check(fix({ item: 'ac-9', criterion: 'remove' }), { notes }),
+    'Set the item of point p1 to a criterion that the criteria have.');
+  fails(check(fix({ item: 'ac-2', criterion: 'remove' }), { notes }),
+    'Set the sort of point p1 to question.');
+  // `criterion` is of a fix with the output and the item, from a comment.
+  fails(check(fix({ output: undefined, item: undefined }), { notes }),
+    'Give point p1 the output acceptance-criteria and its item, or neither.');
+  fails(check(fix({ sort: 'outside', output: undefined, item: undefined }), { notes }),
+    'Remove criterion from point p1.');
+  fails(check(fix({ criterion: 'both' }), { notes }), /criterion/);
+  const answer = { sources: [sourceOf('gd_7', 'note', text)], points: [{ ...fix().points[0],
+    source: 'gd_7' }] };
+  fails(check(answer, { notes: [note('gd_7', 'request_changes', text)] }),
+    'Set the sort of point p1 to criterion-change.');
+});
+
+test('a comment that changes the words of a criterion that tests check is a fix with its item',
+  () => {
+  // Catches: a question to a member about words that the build planner can change and
+  // record; and a fix with an item for a change that only a member decides, or that this run
+  // writes itself.
+  const text = 'Send the corrected reply within one day.';
+  const key = commentKey(AT, text);
+  const fix = (more = {}) => ({ sources: [sourceOf(key, 'comment', text)],
+    points: [{ id: 'p1', source: key, quote: text, sort: 'fix', output: 'acceptance-criteria',
+      item: 'ac-4', change: 'Send the corrected reply within one day.', ...more }] });
+  const notes = [note(null, 'answer', text)];
+  passes(check(fix(), { notes }));
+  passes(push(fix({ reply: 'The run changes the criterion and builds it.' }), { notes }));
+  // `feedback points` prints it as any fix, and no group of criterion changes.
+  assert.deepEqual(points(store({ feedback: [{ data: fix() }] })).lines,
+    ['Fix first: p1: Send the corrected reply within one day.',
+      'Words of p1: Send the corrected reply within one day',
+      'Open points: 1 to fix; 0 groups of criterion changes.']);
+  // A criterion that a demo checks, and a removed one, stay a question to a member.
+  fails(check(fix({ item: 'ac-2' }), { notes }), 'Set the sort of point p1 to question.');
+  assert.ok(check(fix({ item: 'ac-2' }), { notes }).lines
+    .includes('  A demo checks ac-2, so a member decides the change of its words.'));
+  const removed = JSON.parse(CRITERIA);
+  removed.criteria[3].removed = { reason: 'A member withdrew it.' };
+  const gone = check(fix(), { notes,
+    types: { 'acceptance-criteria': [{ data: JSON.stringify(removed) }] } });
+  fails(gone, 'Set the sort of point p1 to question.');
+  assert.ok(gone.lines.includes('  ac-4 is removed, so a member decides whether it comes back.'));
+  // A criterion whose change by a run a member undid: no record opens it again, so a member
+  // decides the next change of its words. A record that the member kept changes nothing.
+  const undid = check(fix(), { notes, types: undoTypes() });
+  fails(undid, 'Set the sort of point p1 to question.');
+  assert.ok(undid.lines.includes('  A member undid a change of the words of ac-4, so a member ' +
+    'decides the next one.'), undid.out);
+  passes(check(fix(), { notes, types: undoTypes({ answer: reword() }) }));
+  // A criterion that the criteria lack, an item with no output, and a scenario.
+  const unknown = check(fix({ item: 'ac-9' }), { notes });
+  fails(unknown, 'Set the item of point p1 to a criterion that the criteria have.');
+  assert.ok(!unknown.lines.includes('Set the sort of point p1 to question.'), unknown.out);
+  for (const more of [{ output: undefined }, { item: undefined },
+    { output: 'demo-scenarios', item: 'scenario-1' }]) {
+    fails(check(fix(more), { notes }),
+      'Give point p1 the output acceptance-criteria and its item, or neither.');
+  }
+  // A source with an id that a version can link to keeps the route of a criterion change.
+  for (const [id, kind, as] of [['gd_1', 'request_changes', 'note'], ['rc_1', 'answer', 'note'],
+    ['es_1', 'escalation', 'note']]) {
+    const linked = fix({ source: id });
+    linked.sources = [sourceOf(id, as, text)];
+    fails(check(linked, { notes: [note(id, kind, text)] }),
+      'Set the sort of point p1 to criterion-change.');
+  }
+  // The Fast track changes no criteria.
+  fails(check(fix(), { notes, plugin: trackHome('fast-track') }),
+    'Set the sort of point p1 to outside.');
+  // A point of an earlier version stays as it is.
+  const kept = fix({ item: 'ac-2' });
+  passes(check(kept, { notes, types: { feedback: [{ data: kept }] } }));
 });
 
 test('the comment of Run another round is a note by its id rc_, which a version can link to', () => {
@@ -805,7 +911,7 @@ test('with no acceptance criteria, as on the fast track, feedback points prints 
 // fix within the kind of ## Track, a question, and a change of what the product does. The
 // triager sorts the first two into a fix and a question, and the third into a point outside
 // the fast track: the run pushes the feedback and the question, then ends with one run_again
-// point and its fix to Switch to Standard.
+// point with no fix: the buttons of the escalation are the steps.
 test('fast track: a fix note and a question note pass, and a behaviour note ends the run after the push', () => {
   const fast = { 'acceptance-criteria': [] };
   const FIX_NOTE = note('gd_1', 'request_changes', 'Write Okay on the button, not OK.');
@@ -842,10 +948,9 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   const all = { sources: [...data.sources, sourceOf('gd_3', 'note', BEHAVIOUR_NOTE.note)],
     points: [...data.points, behaviour] };
   passes(check(all, { notes, types: fast, questions: [question] }));
-  // The reply to the point outside says what happens to it: the Fast track does not build it,
-  // and Switch to Standard, on the point that ends the run, does.
+  // The reply to the point outside says what happens to it: the Fast track does not build it.
   const replyTo = (one) => (one.sort === 'outside' ? 'The Fast track does not build this ' +
-    'request. Pick Switch to Standard to build it on the Standard track.' : 'The run builds it.');
+    'request.' : 'The run builds it.');
   passes(push({ ...all, points: all.points.map((one) => ({ ...one, reply: replyTo(one) })) },
     { notes, types: fast }));
   assert.equal(sourcesIn(open(store({ ...fast, feedback: [{ data: all }] }), notes)).length, 0);
@@ -855,10 +960,8 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   const found = [];
   pointCheck({ did() {}, find: (line) => found.push(line) }, {
     text: 'The feedback "Make the button send the order twice" is not a text that the product ' +
-      'shows: the button would then send each order twice.', action: 'run_again',
-    fix: 'Pick Switch to Standard to build this change on the Standard track, because the ' +
-      'Fast track is only for a text that the product shows.' }, 1, new Set(), new Set(),
-  pointRules(registry.loadRegistry(path.join(MODULES, 'core'))));
+      'shows: the button would then send each order twice.', action: 'run_again' }, 1,
+  new Set(), new Set(), pointRules(registry.loadRegistry(path.join(MODULES, 'core'))));
   assert.deepEqual(found, []);
   // No point is a criterion change, and a question is about a point, not a criterion.
   fails(check(CASE, { types: fast }),
@@ -886,11 +989,12 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
     '`running-a-workflow` lists with one `run_again` point.', 'and a point with the sort ' +
     '`outside` for the change outside the fast track. No step builds an `outside` point: the ' +
     'build report of the fast track lists it as not built.', 'For each new point with the ' +
-    'sort `outside`, also give it the line "<id>: the Fast track does not build this request. ' +
-    'Switch to Standard, on the point that ends this run, builds it on the Standard track."']) {
+    'sort `outside`, also give it the line "<id>: the Fast track does not build this ' +
+    'request." It adds the `reply` of each new point.']) {
     assert.ok(flat(WORKFLOW).includes(phrase), phrase);
   }
-  assert.equal(flat(WORKFLOW).split('Pick Switch to Standard').length, 2);
+  // No text of the skill names a button: the buttons of the escalation are the steps.
+  assert.doesNotMatch(flat(WORKFLOW), /Switch to Standard|Pick Switch/);
   // The triager judges against the one kind of ## Track of the approved proposal, as prove
   // does, and the skills take the kinds as data: neither lists a kind of short-path.json.
   assert.ok(fastPart.includes('read the first line of `## Track` of the approved proposal, ' +
@@ -1139,6 +1243,46 @@ test('feedback amended: a point with no item adds one criterion at the end', () 
   // The text between two criteria before a new one is the text between the last two.
   fails(onCase(edit(CRITERIA, [AC2, AC2_NEW], ['"check": "Tests"}\n', `"check": "Tests"}, ${one}\n`]),
     data), 'Restore the text outside the criteria in acceptance-criteria.json.');
+});
+
+test('feedback amended lets a draft fix a Screen that is no screen of the mockup', () => {
+  const data = changed((d) => {
+    d.points = [P1, { ...P2, quote: 'Raise the row limit', output: 'demo-scenarios',
+      item: 'scenario-1' }];
+  });
+  // root returns a store whose newest mockup has the screens ids, or none with no ids.
+  const root = (ids) => {
+    const folder = scenarioStore({ feedback: [{ data }], ...(ids ? { mockup: [{}] } : {}) });
+    if (ids) {
+      write(path.join(folder, 'mockup', 'main', 'v1', 'screens.json'), { start: ids[0],
+        screens: ids.map((id) => ({ id, title: id, file: `${id}.html`, criteria: [],
+          links: [] })) });
+    }
+    return folder;
+  };
+  const step = 'The reply lists the support hours as 8:00 to 20:00.';
+  const changedOne = edit(SCENARIOS, [step, 'The reply lists the hours as 8:00 to 20:00.']);
+  const closed = '25 December. | `delayed-order-reply` |';
+  const fixed = edit(changedOne, [closed, '25 December. | `reply-page` |']);
+  passes(amended(root(['reply-page']), fixed, 'demo-scenarios'));
+  const restore = 'Restore scenario-2 in demo-scenarios.md.';
+  // A Screen of the mockup stays, a new Screen is one of the mockup, and each other cell stays.
+  fails(amended(root(['reply-page', 'delayed-order-reply']), fixed, 'demo-scenarios'), restore);
+  fails(amended(root(['reply-page']), edit(changedOne, [closed, '25 December. | `no-page` |']),
+    'demo-scenarios'), restore);
+  fails(amended(root(['reply-page']), edit(fixed, ['closed on 25 December.',
+    'closed on 26 December.']), 'demo-scenarios'), restore);
+  // A line more at the end of another scenario is no fix of a Screen.
+  fails(amended(root(['reply-page']), `${changedOne}\nA note.\n`, 'demo-scenarios'), restore);
+  // A scenario whose point is marked already so may have its Screen fixed too, and no more.
+  const every = 'on weekends and public holidays too. | `delayed-order-reply` |';
+  const same = edit(SCENARIOS, [every, 'on weekends and public holidays too. | `reply-page` |']);
+  passes(amended(root(['reply-page']), same, 'demo-scenarios', '--same', 'p2'));
+  fails(amended(root(['reply-page']), edit(same, ['on weekends and', 'at weekends and']),
+    'demo-scenarios', '--same', 'p2'), 'Restore scenario-1 in demo-scenarios.md, or remove ' +
+    '--same p2.');
+  // With no mockup, a Screen is a name, and stays.
+  fails(amended(root(), fixed, 'demo-scenarios'), restore);
 });
 
 test('feedback amended checks the scenarios of a group of demo-scenarios by their sections', () => {
@@ -1866,6 +2010,468 @@ test('the answer to a question about a screen change gets one point of its pick'
   passes(sortedAs(ADD_AC4, 'fix', undefined, { question: withItem }));
 });
 
+test('the second option of a record of a change gets one fix point', () => {
+  const core = require(path.join(__dirname, '..',
+    'modules/core/skills/running-a-workflow/change-records.json'));
+  const kinds = require(path.join(__dirname, '..',
+    'modules/software-factory/skills/running-a-software-workflow/change-kinds.json'));
+  const met = kinds.find((one) => one.kind === 'already_met');
+  const what = 'The reply lists the holiday hours.';
+  const why = 'Support is open on public holidays.';
+  const record = (item, second, changed) => ({ id: 'q3', question: item
+    ? 'What changed for AC-3, "Demo: Read the closed day"?'
+    : 'What changed from the answer "The same hours"?',
+  about: item ? { type: 'acceptance-criteria', name: 'main', item } : { work_item: true },
+  ...(item ? {} : { follows: ['q1'] }),
+  options: [{ title: what, explanation: why }, { ...second }],
+  state: 'answered', asked: { run: 2, at: AT },
+  decision: { option: what, reason: why, changed },
+  answer: { option: second.title, by: SAM, at: AT } });
+  const sortedAs = (sort, question) => check(picked(question.answer.option, sort), {
+    notes: [GD1, note('an_1', 'answer', question.answer.option)],
+    types: { questions: [{ data: { questions: [question] } }] } });
+  // "Undo this change", with an item or none, and "It isn't met yet" of a criterion already
+  // met: a fix, and no change of the criteria.
+  for (const question of [record('ac-3', core.undo, 'criterion'),
+    record(undefined, core.undo, 'answer'), record('ac-3', met.second, 'already_met')]) {
+    passes(sortedAs('fix', question));
+    assert.ok(sortedAs('criterion-change', question).lines.includes('Add a fix point for ' +
+      'an_1.'), question.answer.option);
+  }
+});
+
+// kindHome returns the plugin of a harness home with core, software-factory and a skill notes
+// that adds, as data alone, the kinds of a change of its change-kinds.json, kinds, and main,
+// the script of its core. Core is a copy whose trusted list has the hash of notes, as a stack
+// ships it, since the checks read the kinds from the registry of that list.
+function kindHome(kinds) {
+  const home = fresh('kind-home');
+  const plugin = path.join(home, 'claude', 'plugin');
+  fs.cpSync(CORE, path.join(plugin, 'skills', 'running-a-workflow'), { recursive: true });
+  homes.linkPlugin(plugin);
+  homes.compose(home);
+  const skill = path.join(plugin, 'skills', 'notes');
+  write(path.join(skill, 'change-kinds.json'), kinds);
+  write(path.join(skill, 'workflow-checks.cjs'),
+    "module.exports = () => ({ changeKinds: require('./change-kinds.json') });\n");
+  const list = path.join(plugin, 'skills', 'running-a-workflow', 'trusted-checks.json');
+  write(list, { ...JSON.parse(fs.readFileSync(list, 'utf8')),
+    sha256: [...registry.readTrusted(), registry.treeHash(skill)] });
+  return { plugin, own: require(path.join(plugin, 'skills', 'running-a-workflow',
+    'checks.cjs')).main };
+}
+
+test('the second option of a kind of a change that another module adds gets one fix point', () => {
+  const second = { title: 'Keep the note as it was', explanation: 'Write in the note what to keep.' };
+  const { plugin, own } = kindHome([{ kind: 'reworded_note', type: 'notes',
+    question: 'What changed in <ID>, "<words>"?', second }]);
+  const what = 'The reply names the shop.';
+  const why = 'Each office has its own shop.';
+  const question = { id: 'q3', question: 'What changed in N-2, "The reply names the office"?',
+    about: { type: 'notes', name: 'main', item: 'n-2' },
+    options: [{ title: what, explanation: why }, { ...second }],
+    state: 'answered', asked: { run: 2, at: AT },
+    decision: { option: what, reason: why, changed: 'reworded_note' },
+    answer: { option: second.title, by: SAM, at: AT } };
+  const sortedAs = (sort) => check(picked(second.title, sort), { plugin, own,
+    notes: [GD1, note('an_1', 'answer', second.title)],
+    types: { questions: [{ data: { questions: [question] } }] } });
+  passes(sortedAs('fix'));
+  assert.ok(sortedAs('criterion-change').lines.includes('Add a fix point for an_1.'));
+});
+
+// ---- The undo of a run's change of the words of a criterion ---------------------------------
+
+const UNDO_TITLE = require(path.join(CORE, 'change-records.json')).undo.title;
+const AC4_RUN = '"text": "Each customer who got the reply with the old hours receives a ' +
+  'corrected reply by email."';
+const REWORDED = edit(CRITERIA, [AC4, AC4_RUN]);
+const LATER = '2026-11-25T12:00:00Z';
+// reword returns the record of the change of ac-4 that run 2 decided, with the members of
+// more: the undo option of core is its second option.
+const reword = (more = {}) => {
+  const what = 'AC-4 now says "by email", not "that lists the new hours".';
+  const why = 'The reply goes out by email only.';
+  return { id: 'q3', question: 'What changed for AC-4, "Each customer who got the reply"?',
+    about: { type: 'acceptance-criteria', name: 'main', item: 'ac-4' },
+    options: [{ title: what, explanation: why },
+      { ...require(path.join(CORE, 'change-records.json')).undo }],
+    state: 'decided', asked: { run: 2, at: AT },
+    decision: { option: what, reason: why, changed: 'criterion', run: 2, at: AT }, ...more };
+};
+const undone = (more = {}) => reword({ state: 'answered',
+  answer: { option: UNDO_TITLE, by: SAM, at: LATER }, ...more });
+const RUN_2 = { writer: { kind: 'run', run_id: 'run_2' } };
+const BY_SAM = { writer: { kind: 'person', name: 'Sam Example' } };
+const AN1 = note('an_1', 'answer', UNDO_TITLE, LATER);
+// undoPoint returns the feedback in which an_1 picks the undo, with p3 of sort on ac-4.
+const undoPoint = (sort) => ({ sources: [S1, sourceOf('an_1', 'answer', UNDO_TITLE, LATER)],
+  points: [P1, P2, { id: 'p3', source: 'an_1', quote: UNDO_TITLE, sort,
+    ...(sort === 'fix' ? {} : { output: 'acceptance-criteria', item: 'ac-4' }),
+    change: 'Put the approved words of the corrected reply back.',
+    reply: 'The run puts the approved words back.' }] });
+// undoTypes returns the types of a work item in which run 1 wrote criteria version 1, run 2
+// recorded its change of ac-4 in questions version 1 and wrote criteria version 2 with it,
+// and a member then picked the undo in questions version 2. criteria replaces the criteria
+// versions, record the record of questions version 1, and answer the question of version 2.
+const undoTypes = ({ criteria = [{ data: CRITERIA }, { data: REWORDED, ...RUN_2 }],
+  record = reword(), answer = undone(), feedback } = {}) => ({ 'acceptance-criteria': criteria,
+  questions: [{ data: { questions: [record] }, ...RUN_2 },
+    { data: { questions: [answer] }, ...BY_SAM }],
+  ...(feedback ? { feedback: [{ data: feedback }] } : {}) });
+const restoreLine = (types) => open(store(types), [GD1, AN1]).lines
+  .filter((line) => line.startsWith('Restore of'));
+const sortedUndo = (sort, types = undoTypes()) => check(undoPoint(sort),
+  { notes: [GD1, AN1], types });
+
+test('the undo of a reword is a criterion change on the criterion of its record', () => {
+  // The run of the record wrote version 2, which changed the words of ac-4: feedback open
+  // names the criterion, and the check takes a criterion-change on it, and no fix.
+  assert.deepEqual(restoreLine(undoTypes()), ['Restore of an_1: ac-4']);
+  passes(sortedUndo('criterion-change'));
+  fails(sortedUndo('fix'), 'Add a criterion-change point on ac-4 for an_1.');
+  assert.ok(sortedUndo('fix').lines.includes('  The member picked Undo this change in q3.'));
+  // The triager reads that line in its skill, and the session in step 2 of the workflow.
+  assert.ok(flat(SORTING).includes('When a line "Restore of <id>: <criterion>" follows the ' +
+    'source, the run changed the words of that criterion, and the second option gets one ' +
+    '`criterion-change` in place of the `fix`'));
+  assert.ok(flat(WORKFLOW).includes('A line "Restore of <id>: <criterion>" is the criterion ' +
+    'whose approved words the answer puts back'));
+  // On another criterion, the point is a question, as for any answer.
+  const other = undoPoint('criterion-change');
+  other.points[2].item = 'ac-3';
+  fails(check(other, { notes: [GD1, AN1], types: undoTypes() }),
+    'Set the sort of point p3 to question, about ac-3.');
+  // A push store has the file of the newest version of each type only, so it cannot tell:
+  // either point passes there.
+  for (const sort of ['criterion-change', 'fix']) {
+    passes(push(undoPoint(sort), { notes: [GD1, AN1], before: CASE,
+      types: { 'acceptance-criteria': [{}, { data: REWORDED, ...RUN_2 }],
+        questions: [{ ...RUN_2 }, { data: { questions: [undone()] }, ...BY_SAM }] } }));
+  }
+});
+
+test('the undo of the change of a demo scenario is a criterion change on that scenario', () => {
+  // Catches: an undo of the record of a demo alone that ends as a fix for a developer, who
+  // writes no scenario.
+  const what = 'The demo now reads the hours of every day.';
+  const scene = (more = {}) => ({ id: 'q3', question: 'What changed in the demo "Read it"?',
+    about: { type: 'demo-scenarios', name: 'main', item: 'scenario-1' },
+    options: [{ title: what, explanation: 'The criterion it shows changed.' },
+      { ...require(path.join(CORE, 'change-records.json')).undo }],
+    state: 'decided', asked: { run: 2, at: AT },
+    decision: { option: what, reason: 'The criterion it shows changed.', changed: 'demo',
+      run: 2, at: AT }, ...more });
+  const answer = scene({ state: 'answered', answer: { option: UNDO_TITLE, by: SAM, at: LATER } });
+  const types = undoTypes({ criteria: [{ data: CRITERIA }], record: scene(), answer });
+  // point returns the feedback in which an_1 picks the undo, with p3 as members has it.
+  const point = (members) => {
+    const data = undoPoint('fix');
+    Object.assign(data.points[2], { change: 'Write the scenario again from its criteria as ' +
+      'they are.', reply: 'The run writes the scenario again.' }, members);
+    return check(data, { notes: [GD1, AN1], types });
+  };
+  const change = { sort: 'criterion-change', output: 'demo-scenarios', item: 'scenario-1' };
+  passes(point(change));
+  fails(point({}), 'Add a criterion-change point on scenario-1 for an_1.');
+  // The point is on the scenario of the record, in the demo scenarios.
+  for (const other of [{ ...change, item: 'scenario-2' },
+    { ...change, output: 'acceptance-criteria' }]) {
+    assert.ok(point(other).lines.includes('Add a criterion-change point on scenario-1 for ' +
+      'an_1.'), JSON.stringify(other));
+  }
+  // The session then writes the scenario in the group of the answer: feedback points prints
+  // the group, and feedback amended takes a draft that changes scenario-1, and no other.
+  const sorted = undoPoint('fix');
+  Object.assign(sorted.points[2], change, { change: 'Write the scenario again from its ' +
+    'criteria as they are.' });
+  const root = scenarioStore({ ...types, feedback: [{ data: sorted }] });
+  const groups = points(root).lines.filter((line) => line.startsWith('{'))
+    .map((line) => JSON.parse(line));
+  const group = groups.find((one) => one.decision === 'an_1');
+  assert.deepEqual([group.output, group.points.map((point) => [point.id, point.item])],
+    ['demo-scenarios', [['p3', 'scenario-1']]], JSON.stringify(groups));
+  const answerGroup = (draft, ...more) => {
+    write(path.join(root, 'demo-scenarios.md'), draft);
+    return run(root, [], ['feedback', 'amended', 'demo-scenarios', '--decision', 'an_1', ...more]);
+  };
+  passes(answerGroup(edit(SCENARIOS, ['The hours apply every day, on weekends and public ' +
+    'holidays too.', 'The hours apply every day.'])));
+  fails(answerGroup(SCENARIOS), 'Change scenario-1 in demo-scenarios.md, or add --same p3.');
+  passes(answerGroup(SCENARIOS, '--same', 'p3'));
+  assert.equal(answerGroup(edit(SCENARIOS, ['The reply states that support is closed on 25 ' +
+    'December.', 'The reply states the closed day.'])).status, 1);
+  // On the Fast track, which changes no demo scenarios, it is the fix.
+  const fast = trackHome('fast-track');
+  const data = undoPoint('fix');
+  data.points = data.points.map((one) => ({ id: one.id, source: one.source, quote: one.quote,
+    sort: 'fix', change: one.change, ...(one.reply === undefined ? {} : { reply: one.reply }) }));
+  passes(check(data, { notes: [GD1, AN1], types, plugin: fast }));
+  assert.ok(flat(SORTING).includes('When the record is about a demo scenario (`about.type` ' +
+    'is `demo-scenarios`), the second option gets one `criterion-change` in place of the ' +
+    '`fix`'));
+});
+
+test('on the Fast track, the undo of a reword is a fix, and never outside', () => {
+  // Catches: a member's undo that the Fast track lists as not built. A record with an undo
+  // can exist there: Standard reworded ac-4, and the work item then switched to the Fast track.
+  const fast = trackHome('fast-track');
+  // The other points of the case are fixes there: the Fast track takes no criterion change.
+  const sorted = (sort) => {
+    const data = undoPoint(sort);
+    data.points = data.points.map((point, at) => (at === 2 && sort !== 'fix' ? point
+      : { id: point.id, source: point.source, quote: point.quote, sort: 'fix',
+        change: point.change, ...(point.reply === undefined ? {} : { reply: point.reply }) }));
+    return check(data, { notes: [GD1, AN1], types: undoTypes(), plugin: fast });
+  };
+  passes(sorted('fix'));
+  fails(sorted('outside'), 'Add a fix point for an_1.');
+  assert.ok(sorted('outside').lines.includes('  The member picked Undo this change in q3.'));
+  fails(sorted('criterion-change'), 'Add a fix point for an_1.');
+  // feedback open names no criterion to restore there, and on Standard it does.
+  const lines = (plugin) => run(store(undoTypes()), [GD1, AN1], ['feedback', 'open'], plugin)
+    .lines.filter((line) => line.startsWith('Restore of'));
+  assert.deepEqual(lines(fast), []);
+  assert.deepEqual(lines(trackHome('standard')), ['Restore of an_1: ac-4']);
+  assert.ok(flat(SORTING).includes('On the Fast track no such line comes, and the second ' +
+    'option gets the `fix`: it is never `outside`.'));
+});
+
+test('an undo that restores no words stays one fix point, as before', () => {
+  const stays = (types, why) => {
+    assert.deepEqual(restoreLine(types), [], why);
+    passes(sortedUndo('fix', types));
+    assert.ok(sortedUndo('criterion-change', types).lines.includes('Add a fix point for an_1.'),
+      why);
+  };
+  // The run met the criterion another way, in code: it wrote no criteria version.
+  stays(undoTypes({ criteria: [{ data: CRITERIA }] }), 'no version of the run');
+  // A version of another run is none of the record's run.
+  stays(undoTypes({ criteria: [{ data: CRITERIA }, { data: REWORDED,
+    writer: { kind: 'run', run_id: 'run_9' } }] }), 'a version of another run');
+  // The version of the run left the words of the criterion as they were.
+  stays(undoTypes({ criteria: [{ data: CRITERIA }, { data: edit(CRITERIA, [AC2, AC2_NEW]),
+    ...RUN_2 }] }), 'another criterion changed');
+  // A record of the kind check or already_met, and of an answer, changes no criteria.
+  const kinds = require(path.join(SKILL, 'change-kinds.json'));
+  for (const changed of ['check', 'already_met']) {
+    const second = base.isObject(kinds.find((one) => one.kind === changed).second)
+      ? kinds.find((one) => one.kind === changed).second
+      : require(path.join(CORE, 'change-records.json')).undo;
+    const record = reword();
+    record.options[1] = { ...second };
+    record.decision.changed = changed;
+    const answer = { ...clone(record), state: 'answered',
+      answer: { option: second.title, by: SAM, at: LATER } };
+    const types = undoTypes({ record, answer });
+    assert.deepEqual(open(store(types), [GD1, note('an_1', 'answer', second.title, LATER)]).lines
+      .filter((line) => line.startsWith('Restore of')), [], changed);
+  }
+  // The first option keeps the change: no line, and no point of the pick.
+  const kept = undone();
+  kept.answer.option = kept.options[0].title;
+  assert.deepEqual(open(store(undoTypes({ answer: kept })),
+    [GD1, note('an_1', 'answer', kept.options[0].title, LATER)]).lines
+    .filter((line) => line.startsWith('Restore of')), []);
+  // A withdrawn record restores nothing.
+  stays(undoTypes({ answer: undone({ state: 'withdrawn' }) }), 'withdrawn');
+  // The newest criteria already have the approved words, or words that a later version gave
+  // them: a second undo, and a change after the reword, stay as they are.
+  stays(undoTypes({ criteria: [{ data: CRITERIA }, { data: REWORDED, ...RUN_2 },
+    { data: CRITERIA, decision: 'an_1', decision_at: LATER }] }), 'restored already');
+  stays(undoTypes({ criteria: [{ data: CRITERIA }, { data: REWORDED, ...RUN_2 },
+    { data: edit(CRITERIA, [AC4, AC4_NEW]), ...BY_SAM }] }), 'changed later');
+  // An approval of the reworded version that is not older than the answer keeps it.
+  const approvals = (at) => [{ by: SAM, automatic: false, stage_id: 'st_1', at }];
+  stays(undoTypes({ criteria: [{ data: CRITERIA }, { data: REWORDED, ...RUN_2,
+    approvals: approvals(LATER) }] }), 'approved at the answer');
+  assert.deepEqual(restoreLine(undoTypes({ criteria: [{ data: CRITERIA }, { data: REWORDED,
+    ...RUN_2, approvals: approvals(AT) }] })), ['Restore of an_1: ac-4']);
+});
+
+test('the group of an undo has the approved words, and feedback amended takes only them', () => {
+  const root = store(undoTypes({ feedback: undoPoint('criterion-change') }));
+  const group = groupOfAnswer(root);
+  assert.deepEqual([group.points.map((point) => [point.id, point.item]), group.wording],
+    [[['p3', 'ac-4']], JSON.parse(`{${AC4}}`).text]);
+  // The draft with the criterion as version 1 has it passes: here, the bytes of version 1.
+  passes(amendedFor(root, CRITERIA));
+  // Other words, a changed check and a removal are no undo.
+  const exact = 'Write ac-4 in acceptance-criteria.json as version 1 has it.';
+  fails(amendedFor(root, edit(CRITERIA, [AC4, AC4_NEW])), exact);
+  assert.ok(amendedFor(root, edit(CRITERIA, [AC4, AC4_NEW])).lines.includes('  The answer of ' +
+    'an_1 undoes the change of ac-4, and version 1 has the words that a member approved.'));
+  fails(amendedFor(root, edit(CRITERIA, [`${AC4}, "check": "Tests"`,
+    `${AC4}, "check": "Demo: Read the new hours"`])), exact);
+  fails(amendedFor(root, edit(CRITERIA, [`${AC4}, "check": "Tests"`,
+    `${AC4}, "check": "Tests", "removed": {"reason": "Undone."}`])), exact);
+  // The draft that keeps the run's words changes nothing, and another criterion stays.
+  fails(amendedFor(root, REWORDED), 'Change ac-4 in acceptance-criteria.json, or add --same p3.');
+  fails(amendedFor(root, edit(CRITERIA, [AC2, AC2_NEW])),
+    'Restore ac-2 in acceptance-criteria.json.');
+  // The version that links the answer ends the group.
+  pushed(root, CRITERIA, { decision: 'an_1', decision_at: LATER });
+  assert.equal(groupOfAnswer(root), undefined);
+  // A change that a member asked for, which an earlier session of the same run pushed with
+  // its note, stays: the undo restores the words of that version, not of the one before it.
+  const asked = edit(CRITERIA, [AC4, AC4_NEW]);
+  const after = store(undoTypes({ feedback: undoPoint('criterion-change'),
+    criteria: [{ data: CRITERIA }, { data: asked, ...RUN_2, decision: 'gd_1', decision_at: AT },
+      { data: REWORDED, ...RUN_2 }] }));
+  assert.equal(groupOfAnswer(after).wording, JSON.parse(`{${AC4_NEW}}`).text);
+  passes(amendedFor(after, asked));
+  fails(amendedFor(after, CRITERIA), 'Write ac-4 in acceptance-criteria.json as version 2 has ' +
+    'it.');
+});
+
+// ---- The undo of an addition and of a removal that a person's comment caused ----------------
+
+const AC5_ROW = '{"id": "ac-5", "text": "The reply lists the hours of the phone line.", ' +
+  '"check": "Tests"}';
+const LAST = '"check": "Tests"}\n';
+const WITH_AC5 = edit(CRITERIA, [LAST, `"check": "Tests"},\n    ${AC5_ROW}\n`]);
+const NO_AC4 = edit(CRITERIA, [LAST,
+  '"check": "Tests", "removed": {"reason": "A person asked to drop it."}}\n']);
+const NO_AC5 = edit(WITH_AC5, [`${AC5_ROW}\n`, `${AC5_ROW.slice(0, -1)}, "removed": ` +
+  '{"reason": "A member undid the change that added it."}}\n']);
+const about = (item) => ({ about: { type: 'acceptance-criteria', name: 'main', item } });
+// undoOn returns the feedback in which an_1 picks the undo, with p3 of sort on item.
+const undoOn = (item, sort) => {
+  const data = undoPoint(sort);
+  if (sort !== 'fix') data.points[2].item = item;
+  return data;
+};
+// madeTypes returns the types of a work item in which run 2 wrote the criteria version 2
+// with text and decided the record about item, which a member then undid.
+const madeTypes = (item, text, more = {}) => undoTypes({ record: reword(about(item)),
+  answer: undone(about(item)), criteria: [{ data: CRITERIA }, { data: text, ...RUN_2 }],
+  ...more });
+
+test('the undo of an addition is a criterion change that removes the added criterion', () => {
+  // Catches: a person who undoes an added criterion and keeps it, with a fix that no
+  // developer can build.
+  const types = madeTypes('ac-5', WITH_AC5);
+  assert.deepEqual(restoreLine(types), ['Restore of an_1: ac-5']);
+  passes(check(undoOn('ac-5', 'criterion-change'), { notes: [GD1, AN1], types }));
+  fails(check(undoOn('ac-5', 'fix'), { notes: [GD1, AN1], types }),
+    'Add a criterion-change point on ac-5 for an_1.');
+  // The group has no wording, and feedback amended takes only the removal.
+  const root = store(madeTypes('ac-5', WITH_AC5,
+    { feedback: undoOn('ac-5', 'criterion-change') }));
+  const group = groupOfAnswer(root);
+  assert.deepEqual([group.points.map((point) => [point.id, point.item]), 'wording' in group],
+    [[['p3', 'ac-5']], false]);
+  passes(amendedFor(root, NO_AC5));
+  const other = edit(WITH_AC5, ['hours of the phone line', 'hours of each phone line']);
+  fails(amendedFor(root, other), 'Give ac-5 the member removed in acceptance-criteria.json.');
+  assert.ok(amendedFor(root, other).lines.includes('  The answer of an_1 undoes the change ' +
+    'that added ac-5, and version 1 does not have it.'));
+  fails(amendedFor(root, edit(NO_AC5, ['hours of the phone line', 'hours of each line'])),
+    'Keep the id, text and check of ac-5, and add only removed.');
+  // The reason is the one sentence of the skill, which a member reads in the criteria.
+  const reasoned = amendedFor(root, edit(NO_AC5, ['A member undid the change that added it.',
+    'Not needed.']));
+  fails(reasoned, 'Set the reason of removed of ac-5 in acceptance-criteria.json to the next line.');
+  assert.ok(reasoned.lines.includes('  A member undid the change that added it.'));
+  fails(amendedFor(root, edit(NO_AC5, [AC4, AC4_NEW])),
+    'Restore ac-4 in acceptance-criteria.json.');
+  // The check of the criteria takes the draft, and the linked version ends the group.
+  passes(run(root, [], ['check', 'acceptance-criteria',
+    path.join(root, 'acceptance-criteria.json')]));
+  pushed(root, NO_AC5, { decision: 'an_1', decision_at: LATER });
+  assert.equal(groupOfAnswer(root), undefined);
+  assert.deepEqual(open(root, [GD1, AN1]).lines.filter((line) =>
+    line.startsWith('Restore of')), []);
+  // A member's later change of the added criterion stays: the pick is a fix.
+  const later = madeTypes('ac-5', WITH_AC5);
+  later['acceptance-criteria'].push({ data: edit(WITH_AC5,
+    ['hours of the phone line', 'hours of each phone line']), ...BY_SAM });
+  assert.deepEqual(restoreLine(later), []);
+  passes(check(undoOn('ac-5', 'fix'), { notes: [GD1, AN1], types: later }));
+  // Run 2 pushed version 2 and its push of the record failed, so Qory Apiary never served
+  // version 2. Run 3 decided the record. While run 3 wrote no criteria version, the pick
+  // stays a fix and changes no criteria.
+  const recovered = madeTypes('ac-5', WITH_AC5);
+  recovered.questions[0].writer = { kind: 'run', run_id: 'run_3' };
+  assert.deepEqual(restoreLine(recovered), []);
+  passes(check(undoOn('ac-5', 'fix'), { notes: [GD1, AN1], types: recovered }));
+  // Run 3 pushed the criteria again as version 3 before its record: the undo removes ac-5,
+  // and its base is version 1, the newest that a person approved, not version 2.
+  recovered['acceptance-criteria'].push({ data: WITH_AC5,
+    writer: { kind: 'run', run_id: 'run_3' } });
+  assert.deepEqual(restoreLine(recovered), ['Restore of an_1: ac-5']);
+  passes(check(undoOn('ac-5', 'criterion-change'), { notes: [GD1, AN1], types: recovered }));
+  passes(amendedFor(store({ ...recovered,
+    feedback: [{ data: undoOn('ac-5', 'criterion-change') }] }), NO_AC5));
+  // With other words of ac-5 in version 2, the base is still version 1.
+  recovered['acceptance-criteria'][1].data = edit(WITH_AC5,
+    ['hours of the phone line', 'hours of each phone line']);
+  assert.deepEqual(restoreLine(recovered), ['Restore of an_1: ac-5']);
+});
+
+test('the undo of a removal is a criterion change that brings the criterion back', () => {
+  // Catches: a person who undoes a removal and gets no criterion back, or other words.
+  const types = madeTypes('ac-4', NO_AC4);
+  assert.deepEqual(restoreLine(types), ['Restore of an_1: ac-4']);
+  passes(check(undoOn('ac-4', 'criterion-change'), { notes: [GD1, AN1], types }));
+  fails(check(undoOn('ac-4', 'fix'), { notes: [GD1, AN1], types }),
+    'Add a criterion-change point on ac-4 for an_1.');
+  const root = store(madeTypes('ac-4', NO_AC4, { feedback: undoOn('ac-4', 'criterion-change') }));
+  assert.equal(groupOfAnswer(root).wording, JSON.parse(`{${AC4}}`).text);
+  // Only the criterion as version 1 has it comes back.
+  passes(amendedFor(root, CRITERIA));
+  fails(amendedFor(root, edit(CRITERIA, [AC4, AC4_NEW])),
+    'Write ac-4 in acceptance-criteria.json as version 1 has it.');
+  fails(amendedFor(root, NO_AC4), 'Change ac-4 in acceptance-criteria.json, or add --same p3.');
+  // The check of the ids lets the removed id back for this undo, and for no other draft.
+  write(path.join(root, 'acceptance-criteria.json'), CRITERIA);
+  const file = path.join(root, 'acceptance-criteria.json');
+  passes(run(root, [], ['check', 'acceptance-criteria', file]));
+  write(file, edit(CRITERIA, [AC4, AC4_NEW]));
+  fails(run(root, [], ['check', 'acceptance-criteria', file]),
+    'Keep ac-4 removed in acceptance-criteria.json.');
+  // With no undo, with the change kept, and with a withdrawn record, the id stays removed.
+  const kept = undone(about('ac-4'));
+  kept.answer.option = kept.options[0].title;
+  for (const answer of [reword(about('ac-4')), kept,
+    undone({ ...about('ac-4'), state: 'withdrawn' })]) {
+    const closed = store(madeTypes('ac-4', NO_AC4, { answer }));
+    write(path.join(closed, 'acceptance-criteria.json'), CRITERIA);
+    fails(run(closed, [], ['check', 'acceptance-criteria',
+      path.join(closed, 'acceptance-criteria.json')]),
+    'Keep ac-4 removed in acceptance-criteria.json.');
+  }
+  // A removal by a member, after the run's version, is no removal of the record: it stays.
+  const member = madeTypes('ac-4', edit(CRITERIA, [AC4, AC4_RUN]));
+  member['acceptance-criteria'].push({ data: NO_AC4, ...BY_SAM });
+  const stays = store(member);
+  write(path.join(stays, 'acceptance-criteria.json'), CRITERIA);
+  fails(run(stays, [], ['check', 'acceptance-criteria',
+    path.join(stays, 'acceptance-criteria.json')]),
+  'Keep ac-4 removed in acceptance-criteria.json.');
+  // Once the version that brings it back is stored, the pick restores nothing more.
+  pushed(root, CRITERIA, { decision: 'an_1', decision_at: LATER });
+  assert.equal(groupOfAnswer(root), undefined);
+});
+
+test('on the Fast track, the undo of an addition and of a removal is a fix', () => {
+  const fast = trackHome('fast-track');
+  for (const [item, text] of [['ac-5', WITH_AC5], ['ac-4', NO_AC4]]) {
+    const types = madeTypes(item, text);
+    const sorted = (sort) => {
+      const data = undoOn(item, sort);
+      data.points = data.points.map((point, at) => (at === 2 && sort !== 'fix' ? point
+        : { id: point.id, source: point.source, quote: point.quote, sort: 'fix',
+          change: point.change, ...(point.reply === undefined ? {} : { reply: point.reply }) }));
+      return check(data, { notes: [GD1, AN1], types, plugin: fast });
+    };
+    passes(sorted('fix'));
+    fails(sorted('criterion-change'), 'Add a fix point for an_1.');
+    assert.deepEqual(run(store(types), [GD1, AN1], ['feedback', 'open'], fast).lines
+      .filter((line) => line.startsWith('Restore of')), [], item);
+  }
+});
+
 // pushed adds to root a version of the acceptance criteria with text, from a run, with the
 // members of more, and returns root.
 function pushed(root, text, more = {}) {
@@ -1997,20 +2603,21 @@ test('each text that the skill ends with passes the check of the text of a point
   const fill = (text) => text.replace('<words>', wordsOf(P2.quote)).replace(/<kind>/g,
     'a text that the product shows').replace(/<(?:the )?(?:cause|built part|reason)[^>]*>/g,
     'the toolbar has 4 buttons').replace(/<criterion text>|<first sentence>/,
-    'A member exports the open list');
+    'A member exports the open list').replace('<why>',
+    `it does not say which of the two lists "${wordsOf(P2.quote)}" means`);
   const texts = [
     ['The run could not sort the feedback "<words>".'],
+    ['The feedback could not be sorted.'],
+    ['The feedback could not be sorted: <why>.'],
     ['The feedback "<words>" can be read 2 ways, and a user sees a different result for each.'],
     ['The feedback "<words>" cannot be built as written: <the cause in one clause>.'],
     ['The feedback removes "<criterion text>", and the change already has <the built part, in ' +
       'one clause>.'],
     ['The feedback "<words>" changes the approved criteria, so a member decides it.'],
     ['The feedback "<words>" changes the approved demo scenarios, so a member decides it.'],
-    ['The feedback "<words>" is not <kind>: <reason>.', 'Pick Switch to Standard to build this ' +
-      'change on the Standard track, because the Fast track is only for <kind>.'],
-    ['The run could not write the change to AC-2, "<first sentence>", that you asked for.',
-      'Run Build again.'],
-    ['The run could not write the change to the <words> that you asked for.', 'Run Build again.'],
+    ['The feedback "<words>" is not <kind>: <reason>.'],
+    ['The run could not write the change to AC-2, "<first sentence>", that you asked for.'],
+    ['The run could not write the change to the <words> that you asked for.'],
     ['The new criterion that the answer adds has an id that the acceptance criteria already ' +
       'use, so the run added no criterion.'],
   ];
@@ -2023,6 +2630,8 @@ test('each text that the skill ends with passes the check of the text of a point
       action: 'run_again', ...(fix ? { fix: fill(fix) } : {}) }, 1, new Set(), new Set(), rules);
     assert.deepEqual(found, [], text);
   }
+  // No point tells the member to run Build or another round: the buttons are the steps.
+  assert.doesNotMatch(flat(WORKFLOW), /Run Build again|run another round/i);
   for (const line of ['The run sorted the feedback: <k> to fix in Build.',
     'The run found no new feedback, so it changed nothing.']) {
     assert.ok(flat(WORKFLOW).includes(line), line);
@@ -2038,6 +2647,9 @@ test('the skill writes each group as one linked version that feedback amended an
       '`--same <id>` for each point on the writer\'s list "Already so:"',
     'Start the writer at most twice for these findings.',
     'with `triage-review-<n>-<reviewer>-<decision>` as `<name>`',
+    // A format fix can undo the change that the person asked for, so amended checks it again.
+    'After each start of the writer for a line of `check`, do step 4 again, then run `check` ' +
+      'again.',
     '`<qory> artifact push <output> <folder>/<file> --decision <decision>`, also when the file ' +
       'has the same bytes as the newest version.',
     'the line "A change from a person\'s feedback:" and the group\'s JSON line after it, ' +
@@ -2063,6 +2675,12 @@ test('the skill writes each group as one linked version that feedback amended an
     assert.ok(flat(read(`software-factory/agents/${agent}.md`)).includes('"A change from a ' +
       'person\'s feedback:"'), agent);
   }
+  // The scenario reviewer judges each Screen that the feedback writer changed.
+  assert.ok(flat(read('software-factory/skills/checking-demo-scenarios/SKILL.md')).includes(
+    'A changed Screen that is not the screen where the viewer sees what its step states, ' +
+    'as the mockup shows that screen, is a finding. 4. Judge nothing else of another scenario'));
+  assert.ok(flat(read('software-factory/agents/scenario-reviewer.md')).includes(
+    'and each Screen that the draft changed, also in another scenario.'));
   // The wording of a Change pick: the triager sorts it, the writer writes it, the reviewer
   // compares it, and the group of an answer changes only its question's criterion.
   assert.ok(flat(WORKFLOW).includes('- `wording`: only for a group of the acceptance criteria'));
