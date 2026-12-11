@@ -2864,6 +2864,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     starts the scenario writer again." is now "The scenario writer returned no report."
   - "The run left out 3 more points, which its output on the Run page lists, and another round
     starts the workflow again to fix them." is now "The run left out 3 more points."
+- `.github/workflows/check.yml` runs the checks in 6 parallel jobs. `CHECK_SHARD` selects the
+  checks of one job; `sh scripts/check.sh` with no `CHECK_SHARD` runs every check.
 - `.github/workflows/check.yml` builds qory, and reads its contracts, at `6a684fcf`, in
   place of `d5a9b169`: a qory that writes `outputs.json`, reads `fault.json`, allows the
   check writer's listing and search forms, takes `audience` on an artifact type, takes
