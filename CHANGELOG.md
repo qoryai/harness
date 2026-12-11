@@ -472,22 +472,20 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   verb screens" in `modules/software-factory/docs/check-runners.md`.
 - The acceptance review reports a screen change with no demo as `blocking`. The session of
   `review-changes` runs `checks.cjs screens --inputs <inputs> --files <paths>`, which the tool
-  guard lets a review session run, and passes each line "needs a demo criterion for a screen
-  change: <path>" to `acceptance-reviewer`. By `checking-acceptance`, the reviewer writes one
-  finding for each line, with a `failing check` proof, the point "The change alters a screen
-  that the acceptance criteria plan no demo for: <path>." and the fix "Either a member adds a
-  demo of the screen in <path> to the acceptance criteria, or the change to <path> is undone."
-  The session also passes the line "Check the review for screen changes: ...", printed in
+  guard lets a review session run, and goes back to the plan for each line "needs a demo
+  criterion for a screen change: <path>", as the entry on the go-back above lists.
+  The session passes `acceptance-reviewer` the line "Check the review for screen changes:
+  ...", printed in
   place of those lines when no module has rules that find screens or no rule matches any
   path of the change, and beside them for the paths that no rule matches. The reviewer
   judges from the diff each file that the script did not check: with no live `Demo:`
   criterion, a file whose lines change what a person sees is a `blocking` finding with a
-  `failing input` proof.
+  `failing input` proof, the point "The change alters a screen
+  that the acceptance criteria plan no demo for: <path>." and the fix "Either a member adds a
+  demo of the screen in <path> to the acceptance criteria, or the change to <path> is undone."
   `software-developer` and `software-debugger` change no file for such a finding and report
   `Blocked: needs a demo criterion for a screen change: <path>`, which `checks.cjs report`
-  accepts: only a member adds the criterion or decides that the change to the screen is
-  undone. In a later round, the reviewer repeats such a finding while `screens` prints its
-  line. See the skill `checking-acceptance`.
+  accepts, and Build goes back to its plan. See the skill `checking-acceptance`.
 - The questions check reads the question about a screen change that no demo criterion
   covers. It has 2 options: `Add AC-N: "Demo: <what the demo shows>"` with the text of the
   new criterion and the steps of its demo in `proposal`, two parts with a blank line between
@@ -530,10 +528,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `checks.cjs screens <id> --files`, which reads the Files by which `scope <id>` judges the
   step. A screen file below a Files cell that ends in `/`, of the step's deliverable or, for
   a fix, of any deliverable, is inside the Files: the step and the later steps go on, and
-  after "The submission" the run ends with the question about a screen change in place of
-  "The change is ready for review". A run that ends as "A step that fails", or with a
-  change to the build plan that it pushed or could not make, does not ask about such a
-  file. Any other screen file of a line "needs a demo criterion for a screen change:
+  `review-changes` sends the work back to the plan for the file.
+  Any other screen file of a line "needs a demo criterion for a screen change:
   <path>" is outside the Files: the session restores each
   such path with `git --literal-pathspecs add -- <path>...` and
   `git --literal-pathspecs restore -s <base> -SW -- <path>...`, as `screens` prints the
@@ -543,9 +539,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `Blocked: needs a demo criterion for a screen change: <path>` ends the same way, with no
   path to restore. `screens --files` counts no screen file that the change
   leaves as it is at `qory.branch_base.commit`, so the step that undoes a screen change ends
-  the round. A step lists no file under `.qory`, which no commit has. A criterion that a
-  writer cannot meet also asks the question about a screen file that an earlier step kept
-  inside the Files.
+  the round. A step lists no file under `.qory`, which no commit has.
 - The workflow `make-a-small-change` of `software-factory`, the Build session of the fast
   track. The stack lists it with `tier: balanced`, `access: write`, `plan: proposal` and
   `judges: false`. Its skill reads the approved proposal that the run started with, and runs
@@ -1060,7 +1054,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   free text, as the note of a gate is, and a version can link to it. An answer
   approves a change of the criterion that its question is about: the check of `feedback` fails a
   new `criterion-change` of another criterion in it, which a member then decides in a question
-  about that criterion. A point that adds a criterion stays a `criterion-change`.
+  about that criterion. A point of an answer that adds a criterion stays a
+  `criterion-change`; a person's comment that adds one is a `fix` with `"criterion": "add"`.
 - The verb `feedback amended <output> --decision <id> [--same <point>]...`, which checks a
   draft of the acceptance criteria or the demo scenarios for the points of one source byte for
   byte against the newest version: it changes only the item of each point, adds one item at
@@ -1093,11 +1088,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the newest version already meets under "Already so:". Where the spec and a newer criterion
   differ, the build planner, the plan reviewer, the check writer and the code reviewer apply
   the criterion.
-- A criterion that the build planner, the check writer, `software-developer` or
-  `software-debugger` cannot meet as approved ends the run with one question about it:
+- A criterion that the build planner cannot meet as approved ends the run with one
+  question about it:
   "What do you want to do with AC-3, "…"?", with the proof in its `context` and the answers
   `Change AC-3, "…"`, `Make it met another way` and `Withdraw AC-3, "…"`, and one `answer`
-  point on it. The developer and the debugger report it with
+  point on it. For the check writer, `software-developer` and `software-debugger`, Build
+  goes back to its plan, as the entry on the go-back above lists. The developer and the
+  debugger report it with
   `Blocked: needs a change to criterion <ac-N>: <the change>`, and the session of
   `implement-changes` then ends that step `failed` and skips "The submission". `check
   points` exits with 1 for a `points.json` with no such point, and the check at the end
@@ -1537,9 +1534,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   When the session ran no `step end done`, the run has no commit, and the session ends with
   one `run_again` point, "The run stopped, because the checks still fail after 3 changes to
   <the step>.", and `changes-requested`, so the next round builds the step again. A writer's
-  line `Blocked: needs a change to the build plan: <the change>` ends the session with one
-  `answer` point, and `checks.cjs report` accepts that line. A screen change with no demo
-  and a criterion that the writer cannot meet end with a question, as their entries list.
+  line `Blocked: needs a change to the build plan: <the change>` makes the session change
+  the build plan, and `checks.cjs report` accepts that line. A screen change with no demo
+  and a criterion that the writer cannot meet send Build back to its plan, as the entry on
+  the go-back above lists.
   Any other `blocked` report ends the run as "Failures" of `running-a-workflow` lists.
   Before the steps, the session withdraws the demo script of each demo scenario that a
   rework of Shape removed, approved ones too, with
@@ -2583,7 +2581,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   it in the work item's decisions and can pick its second option, "Undo this change". The
   end check stops a session whose agents list a change under "Changed:" that no record
   has. Before, the agent stopped with a `Blocked:` line, and the run asked a member.
-- A blocked answer asks one new question that says what blocks it, and whose `follows`
+- A blocked answer of the build planner or on the fast track asks one new question that
+  says what blocks it, and whose `follows`
   lists the answered question. The run never reopens an answered question, and `check
   questions` refuses a reopen. Before, the run reopened the question.
 - A criterion that the start commit already meets is recorded, not asked, with or without
@@ -2675,7 +2674,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   a Move back on an escalation included. Before, it named only a run of a later stage.
 - Build and Verify use the acceptance criteria version that Qory Apiary serves as approved,
   and ask nothing about a newer version that does not count. This needs qory at commit
-  `1c88a419`, whose push check has the approved version in its store beside the newest one.
+  `6a684fcf`, whose push check has the approved version in its store beside the newest one.
   - Removed: the question about newer criteria with its options "Use the newer criteria"
     and "Keep the approved criteria", its records under `.reports/questions/`, the `answer`
     point that `check points` and the end check asked for, the line "Push version <N> again
@@ -2773,7 +2772,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     further repository.
 - `checks.cjs screens --files` takes `--list <file>` and writes each screen file with no
   demo criterion, and each file that no screen rule matches, to that file. The run starts
-  no developer for these screen files: it keeps them for the question to a member.
+  no developer for these screen files: Build goes back to its plan for them.
 - At its third failed check, the end check sends no verdict when no finding has a point for
   a member: it writes no `points.json` and sends nothing, and in a loop the next round
   runs. Before, it sent `escalate` with an empty list, which qory refused. `end --offline`
@@ -3015,8 +3014,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   next round can build it." `review-changes` runs next, and the next round builds the step
   from the changed plan; this session keeps the scope of the plan of its start. When the
   changed plan adds a screen file that no demo criterion covers, the session pushes no plan
-  and asks a member the question about a screen change, as for a screen file outside the
-  Files. With no push for another reason, or after 3 changes to the plan in a run, it ends
+  and asks a member the question about a screen change. With no push for another reason,
+  or after 3 changes to the plan in a run, it ends
   with "The run could not change the build plan for <the step>, so <the step> is not
   built." `step begin plan implement-changes` counts the `plan` rows of the run in the
   build ledger and starts no fourth: "Change no plan, and go on as step 3 of "A change to
