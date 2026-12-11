@@ -2340,7 +2340,9 @@ test('workflow checks: a wrapped type reads process.yaml for maxBytes only when 
   const loaded = require(path.join(skill, 'workflow-checks.cjs'))(CORE);
   const def = loaded.types.find((one) => one.type === 'pull-request');
   assert.equal(typeof Object.getOwnPropertyDescriptor(def, 'maxBytes').get, 'function');
-  assert.throws(() => def.maxBytes, { code: 'ENOENT', path: path.join(plugin, 'process.yaml') });
+  assert.throws(() => def.maxBytes, { fault: 'harness',
+    message: 'Compose the harness with qory again: process.yaml cannot be read.',
+    more: [`${path.join(plugin, 'process.yaml')} cannot be read.`] });
   // In this tree, the getter reads the limit of process.yaml.
   const here = workflow.types.find((one) => one.type === 'pull-request');
   assert.equal(typeof here.maxBytes, 'number');
