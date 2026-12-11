@@ -167,17 +167,33 @@ function isHome(folder) {
   }
 }
 
-// agentFolders returns folders, those of plugin, when one has an <agent>.md, and else also the
-// folder of each module of the harness home of plugin: Codex has the agents of its plugin
-// folder as <agent>.toml, and each module has the <agent>.md of its agents.
+// agentFolders returns the folders whose agents/ and skills/ a check of plugin reads, of
+// folders, those that the caller has for plugin:
+// - folders, when plugin has an <agent>.md or no harness home.
+// - Else also the folder of each module of the home, which has the <agent>.md of its agents:
+//   on Codex, <home>/codex has an <agent>.toml.
+// - The home and the folder of each module of it alone, when plugin lies outside the home, such
+//   as .agents of the checkout: the session can write beside it.
 function agentFolders(plugin, folders) {
-  if (namesIn(folders).size) return folders;
   const home = pluginHome(plugin);
-  return home ? [...folders, ...pluginFolders(path.join(home, 'modules', 'core'))] : folders;
+  if (!home) return folders;
+  const modules = pluginFolders(path.join(home, 'modules', 'core'));
+  if (!contains(home, plugin)) return [home, ...modules];
+  return namesIn([plugin]).size ? folders : [...folders, ...modules];
 }
 
-// agentNames returns the names of the agents of plugin and of the folders beside it, as
-// agentFolders finds them.
+// contains returns whether plugin lies in home, by its path or by its real path.
+function contains(home, plugin) {
+  if (path.resolve(plugin).startsWith(`${path.resolve(home)}${path.sep}`)) return true;
+  try {
+    return fs.realpathSync(plugin).startsWith(`${fs.realpathSync(home)}${path.sep}`);
+  } catch {
+    return false;
+  }
+}
+
+// agentNames returns the names of the agents that a check of plugin reads, as agentFolders
+// finds them from plugin and the folders beside it.
 function agentNames(plugin) {
   return namesIn(agentFolders(plugin, pluginFolders(plugin)));
 }

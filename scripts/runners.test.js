@@ -8528,6 +8528,18 @@ function bcall(dir, argv, options = {}) {
 const outboxOf = (dir) => JSON.parse(fs.readFileSync(outboxPath(dir), 'utf8'));
 const reportOf = (dir) => fs.readFileSync(path.join(dir, '.qory/artifacts/build-report.md'), 'utf8');
 
+test('report-build: runs from a copy of the skill in the plugin folder of a home', () => {
+  const { dir } = buildRepo();
+  const home = path.join(tmp, `copies-${++homes}`);
+  const core = composed.compose(home);
+  const skills = path.join(home, 'claude', 'plugin', 'skills');
+  fs.cpSync(path.join(core, 'skills'), skills, { recursive: true });
+  fs.cpSync(SKILL, path.join(skills, path.basename(SKILL)), { recursive: true });
+  const got = bcall(dir, ['report-build'], { plugin: path.dirname(skills) });
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.ok(fs.existsSync(outboxPath(dir)));
+});
+
 test('report-build: ## Replies has the reply of each done row of a fix, in the order of the ' +
   'ledger', () => {
   const { dir, ledger } = buildRepo();

@@ -9,20 +9,19 @@ const path = require('node:path');
 // a runtime, as in each walled run, it is that plugin folder, and the other files of the module
 // are in <home>/modules.
 const MODULE = path.join(__dirname, '..', '..', '..');
-const SKILL = path.basename(path.join(__dirname, '..'));
+// The name of that module, as lib/run-lists.cjs has it.
+const NAME = 'software-factory';
 const PROCESS = path.join(MODULE, 'process.yaml');
 // The folder of the JSON Schema files of the types of this module.
 const SCHEMAS = path.join(__dirname, '..', 'schemas');
 
 let limits = null;
 
-// processText returns the text of process.yaml of the composed module that ships this skill,
-// which moduleFolders of lib, the library of core, finds from MODULE, or else of MODULE. It
-// throws the Missing of a file that cannot be read, which no session can fix.
+// processText returns the text of process.yaml of the composed module NAME, which moduleFolders
+// of lib, the library of core, finds from MODULE, or else of MODULE. It throws the Missing of a file that cannot be read, which no session can fix.
 function processText(lib) {
-  const home = lib.moduleFolders(MODULE).map(({ folder }) => folder)
-    .find((folder) => fs.existsSync(path.join(folder, 'skills', SKILL)));
-  const file = home ? path.join(home, 'process.yaml') : PROCESS;
+  const module = lib.moduleFolders(MODULE).find(({ name }) => name === NAME);
+  const file = module ? path.join(module.folder, 'process.yaml') : PROCESS;
   try {
     return fs.readFileSync(file, 'utf8');
   } catch {

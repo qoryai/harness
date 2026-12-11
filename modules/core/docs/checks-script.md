@@ -83,11 +83,12 @@ can change, in place of the run's lock.
 
 ## Files outside the folder of a skill
 
-A script can start from a copy of its skill: in a walled run qory copies each skill, and on
-Codex it always does. The other files of the module are not above such a copy. Read them in
+A script can start from a copy of its skill: qory copies each skill in a walled run, and
+always into `<home>/codex`. The other files of the module are not above such a copy. Read them in
 `<home>/modules/<name>`, which `moduleFolders` of `lib/module-folders.cjs` finds. When the
 file is missing, throw a `Missing` with `fault` set to `harness`: the verb exits 3 with the
-fix, and `end` does too in place of a finding that no session can fix.
+fix, `end` does too in place of a finding that no session can fix, and `end --offline`
+exits 4.
 
 ## What no check covers
 

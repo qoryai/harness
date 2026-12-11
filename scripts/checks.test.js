@@ -11524,6 +11524,9 @@ test('plugin: the checks and reports of a copied skill run as those of a linked 
     assert.deepEqual(results(copy), wanted, copy);
     assert.deepEqual([...agentNames(copy)].sort(), [...agentNames(source)].sort(), copy);
   }
+  // A module that ships the skill too, in place of software-factory's, has no process.yaml.
+  fs.mkdirSync(path.join(claude.home, 'modules', 'a-module', name), { recursive: true });
+  assert.deepEqual(results(copies[0]), wanted);
   // Without the file, the check stops with the fix and no stack, also the check at the end.
   composed.writeInputs(path.join(claude.home, 'inputs.json'), { qory: { run_id: 'run_1',
     harness_extensions: {} } });
@@ -11541,22 +11544,74 @@ test('plugin: the checks and reports of a copied skill run as those of a linked 
     assert.equal(`${run.stdout}${run.stderr}`, 'Compose the harness with qory again: ' +
       `process.yaml cannot be read.\n  ${file} cannot be read.\nChecked nothing: ${last}\n`);
   }
+  // end --offline counts the fault as a crash, with exit 4.
+  const run = offlineRun();
+  write(run.artifacts, 'feedback.json', {});
+  const ended = call({ cwd: tmp, plugin: copies[0], env: { HOME: '/tmp' }, home: '/tmp' },
+    run.args);
+  assert.equal(ended.status, 4, ended.out + ended.err);
+  assert.equal(ended.err.split('\n')[2], 'Error: Compose the harness with qory again: ' +
+    'process.yaml cannot be read.');
   // A walled home lacks each skill that the stack leaves out: the push checks say so.
   const core = path.join(claude.home, 'modules', 'core');
   const checks = path.join(core, CHECKS);
   fs.rmSync(path.dirname(checks), { recursive: true });
-  for (const [program, type] of [[path.join(core, 'scripts', 'push-check.cjs'), 'questions'],
-    [path.join(claude.home, PUSH), 'feedback']]) {
-    const run = spawnSync(process.execPath, [program, 'push', type, 'a.json'],
+  for (const [program, what, args] of [
+    [path.join(core, 'scripts', 'push-check.cjs'), 'push check', ['push', 'questions', 'a.json']],
+    [path.join(claude.home, PUSH), 'check', ['push', 'feedback', 'a.json']],
+    [path.join(claude.home, PUSH), 'check', ['scope', '--plan']]]) {
+    const ran = spawnSync(process.execPath, [program, ...args],
       { cwd: work, encoding: 'utf8', timeout: 20000 });
-    assert.equal(run.status, 3, type);
-    assert.match(run.stderr, /^Add running-a-workflow to the stack's core skills\.\nThe push check runs [^\n]+, which does not exist\.\n$/);
+    assert.equal(ran.status, 3, args.join(' '));
+    assert.match(ran.stderr, new RegExp("^Add running-a-workflow to the stack's core skills\\.\n" +
+      `The ${what} runs [^\n]+, which does not exist\\.\n$`));
   }
 });
+
+// A session from <checkout>/.agents reads the agents of the home alone: no file of the checkout
+// beside it adds a name of an agent or decides what a report must have.
+test('plugin: no agent file of the checkout decides a check of a session from .agents', () => {
+  const { spawnSync } = require('node:child_process');
+  const { agentNames } = require(path.join(MODULES,
+    'core/skills/running-a-workflow/lib/plugin.cjs'));
+  const { checkout, home } = composedHome({ runtime: 'codex', harness: true, stack: 'software' });
+  const plugin = path.join(checkout, '.agents');
+  for (const [folder, agent] of [['.claude', 'my-helper'], ['.agents', 'code-explorer']]) {
+    fs.mkdirSync(path.join(checkout, folder, 'agents'), { recursive: true });
+    fs.writeFileSync(path.join(checkout, folder, 'agents', `${agent}.md`),
+      '## Expected output\n\n```text\n<fine>\n```\n');
+  }
+  assert.deepEqual([...agentNames(plugin)].sort(),
+    [...agentNames(path.join(home, 'modules', 'core'))].sort());
+  const reports = path.join(checkout, '.qory', 'artifacts', '.reports');
+  fs.mkdirSync(reports, { recursive: true });
+  const file = path.join(reports, 'code-explorer-1.md');
+  fs.writeFileSync(file, 'fine\n');
+  const ran = spawnSync(process.execPath, [path.join(plugin, CHECKS), 'report', 'code-explorer',
+    file], { cwd: checkout, encoding: 'utf8', timeout: 20000 });
+  assert.equal(ran.status, 1, `${ran.stdout}${ran.stderr}`);
+  assert.equal(ran.stdout.split('\n')[0], 'End the report with one word, done, blocked.');
+});
+
+// upsOf returns, for each path from __dirname, __filename or require in text, how many folders
+// it goes up at most: each dirname( before it, and each .. part after it up to a semicolon.
+// It skips the comment lines.
+function upsOf(text) {
+  const form = /((?:(?:path\.)?dirname\(\s*)*)(?:__dirname|__filename)\b([^;]{0,200})|require\(\s*(['"`][^'"`]*)/g;
+  return [...text.replace(/^\s*\/\/.*$/gm, '').matchAll(form)].map(([, before = '', after, wanted]) =>
+    before.split('dirname(').length - 1 +
+    ((after || wanted || '').match(/(?<![.\w])\.\.(?![.\w])/g) || []).length);
+}
 
 // The files outside a skill folder that the scripts of the skill read. A new one needs a
 // place that a copy of the skill has too, and a call in the test above.
 test('plugin: a script of a skill reads only listed files outside its skill folder', () => {
+  for (const form of ["path.join(__dirname, '..', '..', 'a')", "path.join(__dirname, '../..')",
+    'path.dirname(path.dirname(__dirname))', "path.join(path.dirname(__dirname), '..')",
+    "path.join(\n  __dirname,\n  '..',\n  '..')", "require('../../a.json')", 'require("../..")',
+    '`${__dirname}/../../a`', "__dirname + '/../..'"]) {
+    assert.deepEqual(upsOf(form), [2], form);
+  }
   const found = [];
   for (const { name, folder } of moduleDirs(MODULES)) {
     const skills = path.join(folder, 'skills');
@@ -11565,9 +11620,7 @@ test('plugin: a script of a skill reads only listed files outside its skill fold
       if (!/\.(?:js|cjs|mjs)$/.test(one)) continue;
       const depth = one.split(path.sep).length - 2;
       const text = fs.readFileSync(path.join(skills, one), 'utf8');
-      const ups = [...text.matchAll(/__dirname((?:, '\.\.')*)|require\('((?:\.\.\/)+)/g)]
-        .map((match) => (match[1] || match[2] || '').split('..').length - 1);
-      if (ups.some((up) => up > depth)) found.push(`${name}/${one}`);
+      if (upsOf(text).some((up) => up > depth)) found.push(`${name}/${one}`);
     }
   }
   assert.deepEqual(found.sort(), [

@@ -528,7 +528,8 @@ function main(argv, deps = {}) {
     // with the fix on stderr. So does a verb that sets crash to the fix of its crash, step and
     // resume: their crash is never a status of findings, so a session never reads it as a
     // refusal.
-    if (!(error instanceof Missing) && offline) return crashed(io, error);
+    const fault = !(error instanceof Missing) || error.fault === 'harness';
+    if (fault && offline) return crashed(io, error);
     if (!(error instanceof Missing) && verbs[verb].crash) {
       return crashed(io, error, verbs[verb].crash);
     }

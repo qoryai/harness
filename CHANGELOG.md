@@ -4221,17 +4221,20 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the runs in this session, and that a report of an earlier session is no evidence of how a
   check ran. Before, they looked for the records of an earlier round and took the ledger's
   report of it as proof.
-- In a walled run, and in each Codex session, `check build-ledger`, `check pull-request`,
+- In a walled run, and from `<home>/codex`, `check build-ledger`, `check pull-request`,
   `check feedback` and `report-build` run. Before, they crashed: the skill is a copy there,
   with no `process.yaml` of its module above it.
   - `lib/template.cjs` of `running-a-software-workflow` reads `process.yaml` from
     `<home>/modules`, as `moduleFolders` of core finds it.
   - A check whose `process.yaml`, or list of reply phrases of core, is missing exits 3 with
-    the fix and no stack. `end` exits 3 too, so the run stops as a fault of the harness.
+    the fix and no stack. `end` exits 3 too, so the run stops as a fault of the harness, and
+    `end --offline` exits 4.
   - A push check exits 3 with the fix and no stack in a home with no `running-a-workflow`.
-- On Codex, `checks.cjs report` checks the report of an agent, and `end` and `check points`
-  know the agents: they read the agent files in `<home>/modules`. Before, they looked for
-  `<agent>.md` in the Codex folder, which has `<agent>.toml`.
+- On Codex, `checks.cjs report` checks the report of an agent, and `check points` and an
+  `end` that the session runs know the agents: they read the agent files in
+  `<home>/modules`. Before, they looked for `<agent>.md` in the Codex folder, which has
+  `<agent>.toml`. The end check of the hook knew them already.
+  - From `.agents` of a checkout, no agent file of the checkout counts.
 - `step end` with no flag, the call that asks for the path of the reviewer's report, prints
   no "Give --report" or "Give --script-sha256" line while the review is not clear.
 - The session leaves each path under `.qory/` out of the "Changed paths:" lists that
