@@ -645,7 +645,7 @@ test('shown.cjs of the software module equals shown and escaped of core', () => 
 });
 
 test('outbox: an inputs file that is no JSON object or too large is a finding of the setup', () => {
-  // The point says that the setup of the run must fix it, not that another round writes.
+  // The point says that the setup of the run must fix it.
   assert.equal(OUTBOX_SETUP, 'The run could not check its outputs, because its setup gave no ' +
     'usable inputs file, outputs file or outbox folder.');
   for (const text of ['not json', '[1]', '"x"', 'null']) {

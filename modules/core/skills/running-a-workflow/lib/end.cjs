@@ -11,12 +11,11 @@ const { allowed, checkFiles } = require('./drafts.cjs');
 const { same } = require('./markdown.cjs');
 const { MAX_POINTS } = require('../types/points.cjs');
 
-// The points that end writes, which a member reads: each one sentence, with what went wrong
-// first, then its cause, and what another round does as the step, since each is a run_again
-// point. There is one point per kind of problem: a point on reports names each agent of that
-// kind in plain words, such as "the questions writer", because a point contains no
-// hyphenated agent name, and endList gives it the list of those agents.
-const AGAIN = 'and another round';
+// The points that end writes, which a member reads: each one sentence that keeps the rule of
+// running-a-workflow (SKILL.md:220-221: "says nothing about what another round does").
+// There is one point per kind of problem: a point on reports names each agent of that kind in
+// plain words, such as "the questions writer", because a point contains no hyphenated agent
+// name, and endList gives it the list of those agents.
 
 // words returns the name of an agent in plain words.
 const words = (agent) => `the ${agent.replace(/-/g, ' ')}`;
@@ -29,46 +28,34 @@ function named(agents) {
   return list.length < 2 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`;
 }
 
-// them returns how a point names agents a second time: by name for one, else "them".
-const them = (agents) => (agents.length === 1 ? words(agents[0]) : 'them');
-
 // capital returns text with its first letter upper case.
 const capital = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
 
 // The point that end writes last when the points would pass MAX_POINTS, with left, the count
 // of the points left out, as the session writes it:
-// running-a-workflow (SKILL.md:290-293: "The run left out <m> more points").
-const END_POINT = (left) => `The run left out ${plural(left, 'more point')}, which its output ` +
-  `on the Run page lists, ${AGAIN} starts the workflow again to fix ` +
-  `${left === 1 ? 'it' : 'them'}.`;
+// running-a-workflow (SKILL.md:292: "The run left out <m> more points").
+const END_POINT = (left) => `The run left out ${plural(left, 'more point')}.`;
 
 // The points of end on reports, each of a list of agents.
 const REPORT_BROKEN = (agents) => (agents.length === 1
   ? `The report of ${named(agents)} breaks its format rules`
-  : `The reports of ${named(agents)} break their format rules`) +
-  `, so the run could not use that work, ${AGAIN} starts ${them(agents)} again.`;
+  : `The reports of ${named(agents)} break their format rules`) + '.';
 
 const REPORT_NONE = (agents) => `${capital(named(agents))} returned ` +
-  `${agents.length === 1 ? 'no report, so the run has none of its work' :
-    'no reports, so the run has none of their work'}, ${AGAIN} starts ${them(agents)} again.`;
+  `${agents.length === 1 ? 'no report' : 'no reports'}.`;
 
 const REPORT_UNCHECKED = (agents) => `The run did not check the ` +
-  `${agents.length === 1 ? 'report' : 'reports'} of ${named(agents)}, so it could not use ` +
-  `that work, ${AGAIN} checks ${agents.length === 1 ? 'the report' : 'them'} again.`;
+  `${agents.length === 1 ? 'report' : 'reports'} of ${named(agents)}.`;
 
 const REPORT_CHANGED = (agents) => (agents.length === 1
   ? `The report of ${named(agents)} changed after its check`
-  : `The reports of ${named(agents)} changed after their checks`) +
-  `, so the run could not use that work, ${AGAIN} checks ` +
-  `${agents.length === 1 ? 'the report' : 'them'} again.`;
+  : `The reports of ${named(agents)} changed after their checks`) + '.';
 
 // The point of end on the outputs that the stage declares, of a list of types, which named()
 // writes in plain words.
 const OUTBOX_BROKEN = (types) => (types.length === 1
   ? `${capital(named(types))} output breaks its format rules`
-  : `The outputs ${named(types)} break their format rules`) +
-  `, so the run could not deliver ${them(types)}, ${AGAIN} writes ${types.length === 1 ? 'it' :
-    'them'} again.`;
+  : `${capital(named(types))} outputs break their format rules`) + '.';
 
 // The point of end when the setup of the run gave the outbox check no usable inputs file,
 // outputs.json beside it or qory.outbox in it: the session cannot fix that.
@@ -89,39 +76,30 @@ const FAULT_UNREAD = 'The run stopped at the end check, because the fault.json t
 // The point of end when the session stopped on a fault and the outbox folder took no
 // fault.json, and the reason that the session wrote breaks the rules for points. end prints the
 // reason in its output.
-const FAULT_POINT = 'The run stopped on a fault of the platform, which its output on the Run ' +
-  `page describes, ${AGAIN} starts the workflow again.`;
+const FAULT_POINT = 'The run stopped on a fault of the platform.';
 
-const RECORDS_UNREAD = 'The run could not read the records of its report checks, so no ' +
-  `report of an agent counts as checked, ${AGAIN} checks the reports again.`;
+const RECORDS_UNREAD = 'The run could not read the records of its report checks.';
 
 // The point of end --offline for drafts that it checks with no report of their reviewers,
-// each as { draft, reviewer }, such as { draft: 'proposal', reviewer: 'proposal-reviewer' }.
+// each as its words, such as 'proposal'.
 const REVIEW_NONE = (items) => {
-  // Two drafts may have one reviewer, who is named once.
-  const reviewers = [...new Set(items.map((item) => item.reviewer))];
-  const drafts = items.map((item) => `the ${item.draft}`);
+  const drafts = items.map((draft) => `the ${draft}`);
   const list = drafts.length < 2 ? drafts[0]
     : `${drafts.slice(0, -1).join(', ')} and ${drafts.at(-1)}`;
-  const cause = reviewers.length === 1 ? `${named(reviewers)} returned no report`
-    : `${named(reviewers)} returned no reports`;
   return `${items.length === 1 ? `The draft of ${list} has` : `The drafts of ${list} have`} ` +
-    `no review, because ${cause}, ${AGAIN} starts ${them(reviewers)} again.`;
+    'no review.';
 };
 
 // The point of a draft that breaks its format rules, with count findings.
 const DRAFT_BROKEN = (draft, count) => `The draft of the ${draft} breaks ` +
-  `${plural(count, 'format rule')}, which the output of the run on the Run page lists, ` +
-  `${AGAIN} starts the writer of the ${draft} again to fix ${count === 1 ? 'it' : 'them'}.`;
+  `${plural(count, 'format rule')}.`;
 
 // The point of points.json with points that break the rules for points: left of them, or
 // null when the file is no list, as the session writes it:
-// running-a-workflow (SKILL.md:291-298: "that broke the rules for points").
+// running-a-workflow (SKILL.md:297: "that broke the rules for points").
 const POINTS_BROKEN = (left) => (left
-  ? `The run left out ${plural(left, 'point')} that broke the rules for points, which its ` +
-    `output on the Run page lists, ${AGAIN} writes ${left === 1 ? 'it' : 'them'} again.`
-  : 'The list of what the run needs from you breaks the rules for points, which its output ' +
-    `on the Run page lists, ${AGAIN} writes the list again.`);
+  ? `The run left out ${plural(left, 'point')} that broke the rules for points.`
+  : 'The list of what the run needs from you breaks the rules for points.');
 
 // A report of an agent at .reports/<agent>-<n>.md.
 const REPORT_FILE = /^([a-z0-9][a-z0-9-]*)-([0-9]{1,9})\.md$/;
@@ -302,7 +280,7 @@ function endDrafts(root, home, types, {
 }
 
 // leftLine returns the line of the output of end for the text of a point that endList left
-// out, the line that END_POINT links to.
+// out, which END_POINT counts.
 const leftLine = (text) => 'Fix the problem of the point on the next line, which points.json ' +
   `left out.\n${text}`;
 

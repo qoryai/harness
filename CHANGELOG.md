@@ -2854,6 +2854,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   Build: "Agents plan, make and review the change. It is sent as work in progress." Release:
   "The change is handed over for review." Before, both said that the change is sent for review,
   and Build's described its rounds and the Fast track.
+- A point text says nothing about what another round does. `running-a-workflow` sets this rule
+  for every point text, and the points that the end check writes for a member now keep to it.
+  Examples, before and after:
+  - "The draft of the spec breaks 18 format rules, which the output of the run on the Run page
+    lists, and another round starts the writer of the spec again to fix them." is now "The
+    draft of the spec breaks 18 format rules."
+  - "The scenario writer returned no report, so the run has none of its work, and another round
+    starts the scenario writer again." is now "The scenario writer returned no report."
+  - "The run left out 3 more points, which its output on the Run page lists, and another round
+    starts the workflow again to fix them." is now "The run left out 3 more points."
 - `.github/workflows/check.yml` runs the checks in 6 parallel jobs. `CHECK_SHARD` selects the
   checks of one job; `sh scripts/check.sh` with no `CHECK_SHARD` runs every check.
 - `.github/workflows/check.yml` builds qory, and reads its contracts, at `6a684fcf`, in
@@ -3705,10 +3715,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Each stop on the spec ends with the change after a colon, such as
   `Blocked: needs a change to criterion ac-3: the feedback asks to export only the filtered
   rows`, and the session copies the change into the point.
-- Each point that the end check writes is one sentence: what failed, why, and another
-  round as the step, with each agent in plain words, such as "The scenario writer and the
-  spec reviewer returned no reports, so the run has none of their work, and another round
-  starts them again." The end check still writes one point for each kind of problem.
+- Each point that the end check writes is one sentence, with each agent in plain words,
+  such as "The scenario writer and the spec reviewer returned no reports." The end check
+  still writes one point for each kind of problem.
 - The checks of a point and a question count as an id only a question id such as `q4` and
   an id whose prefix a module gives as `ids` in its `workflow-checks.cjs`, with a number, in
   either case: `software-factory` gives `ac-`, `d-`, `step-`, `scenario-` and `decision-`.
