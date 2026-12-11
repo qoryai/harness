@@ -225,6 +225,11 @@ expect() {
 	pass "$text"
 }
 
+# A shard with no job in CI would run nowhere there.
+OUT="Set shard: in .github/workflows/check.yml to 1 and the numbers in SHARDS of scripts/check.sh."
+grep -Fq "shard: [1$(printf '%s\n' "$SHARDS" | awk '{ printf ", %s", $1 }')]" \
+	"$ROOT/.github/workflows/check.yml" || fail "each shard has a job in check.yml"
+pass "each shard has a job in check.yml"
 # A shard after shard 1 runs only its test files.
 if [ -n "$SHARD_TESTS" ]; then
 	for name in $SHARD_TESTS; do
@@ -232,11 +237,6 @@ if [ -n "$SHARD_TESTS" ]; then
 	done
 	exit 0
 fi
-# A shard with no job in CI would run nowhere there.
-OUT="Set shard: in .github/workflows/check.yml to 1 and the numbers in SHARDS of scripts/check.sh."
-grep -Fq "shard: [1$(printf '%s\n' "$SHARDS" | awk '{ printf ", %s", $1 }')]" \
-	"$ROOT/.github/workflows/check.yml" || fail "each shard has a job in check.yml"
-pass "each shard has a job in check.yml"
 
 # expect_entry TEXT [ENTRY]: fails unless OUT lists ENTRY as an entry. ENTRY
 # defaults to $ENTRY.
