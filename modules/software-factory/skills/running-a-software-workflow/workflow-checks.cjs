@@ -51,7 +51,9 @@
 // and the debugger (verbs/command.cjs).
 //
 // With the verb built, a review session of Build checks whether the last implement-changes
-// session of the run built nothing, and then records changes-requested with one point.
+// session of the run built nothing, and then records changes-requested with one point. With
+// the verb go-back, it checks whether that session, or a screen file of the change, needs a
+// change that only the plan makes, and then records changes-requested with go_back points.
 'use strict';
 
 const fs = require('node:fs');
@@ -63,7 +65,7 @@ const secrets = require('./lib/secrets.cjs');
 // The Blocked: lines that this skill lists by their start:
 // running-a-software-workflow (SKILL.md:35: "starts with `needs a change to criterion`"),
 // and the stop of the agents of a build step that the last line matches:
-// workflow-implement-changes (SKILL.md:298: "reports `Blocked: needs a change to the build plan"),
+// workflow-implement-changes (SKILL.md:305: "reports `Blocked: needs a change to the build plan"),
 // and the stop of the writer of the fix of a screen change that no demo criterion covers
 // (checking-acceptance, "Blocking in this area"), which is the line of verbs/screens.cjs, and
 // the line of an answer that an agent of Build cannot follow (running-a-software-workflow,
@@ -100,7 +102,7 @@ const FINDING_KINDS = { criterion: 'criterion', scenario: 'scenario' };
 // The writers that list their decision on each open review comment under "Review comments",
 // each with the types of its outputs, and feedback, true for a writer that also starts for a
 // change from a person's feedback. Such a start reads no review comment:
-// workflow-triage-review (SKILL.md:179-181: "and no other source or note").
+// workflow-triage-review (SKILL.md:183-185: "and no other source or note").
 const COMMENT_WRITERS = [
   { agent: 'spec-writer', types: ['spec', 'acceptance-criteria'], feedback: true },
   { agent: 'scenario-writer', types: ['demo-scenarios'], feedback: true },

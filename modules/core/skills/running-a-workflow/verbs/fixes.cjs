@@ -1,22 +1,123 @@
-// fixes: the points of the newest verdict that a round fixes first.
+// fixes: the points of the newest verdict that a round fixes first, and, after a return of the
+// work item to the start of its stage, the points of the verdict that returned it.
 'use strict';
 
+const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  CONTROL_ALL, Missing, REFUSED_ALL, artifactFolder, cut, isObject, plainLine, plural, qoryPath,
-  workItemShow,
+  CONTROL_ALL, Missing, NAME, REFUSED_ALL, artifactFolder, cut, isObject, plainLine, plural,
+  qoryPath, workItemShow,
 } = require('../lib/base.cjs');
 const lockCache = require('../lib/lock-cache.cjs');
 const { POINT_TEXT } = require('../types/points.cjs');
 
 // Each point that fixes prints starts with this.
 const FIX_FIRST = 'Fix first: ';
+// The line of a return to the start of the stage, with the path of the file of its verdict.
+const WENT_BACK = 'Went back: ';
+// The actions of the points that a round fixes first, in the order of their lines.
+const RETURN_ACTIONS = ['go_back', 'run_again'];
+// The most milliseconds of the pull of the verdict of a return.
+const PULL_MS = 20000;
+
+// linesOf returns the line of each point of points with the action action.
+const linesOf = (points, action) => (Array.isArray(points) ? points : [])
+  .filter((point) => isObject(point) && point.action === action && typeof point.text === 'string')
+  .map((point) => point.text.replace(CONTROL_ALL, ' ').replace(REFUSED_ALL, '').trim())
+  .filter(Boolean)
+  .map((text) => FIX_FIRST + cut(text, POINT_TEXT));
+
+// returned returns { id, lines, file } of the verdict that returned the work item item to the
+// start of its stage, or null when no such verdict counts. Qory Apiary lists that verdict in
+// inputs with from: return until the gate of the stage passes, so a verdict passed of a later
+// session, such as one that sorts feedback first, does not hide its points. It counts when its
+// version has the stage of the work item and it is changes-requested: a verdict of another
+// stage has findings in place of points, and an escalate verdict that a member moved back has
+// points for that member. lines are its points go_back, then its points run_again, and file
+// the path of its verdict.json, which fixes pulls. An entry that fixes cannot read throws, so
+// that no round goes on without the points of the return.
+function returned(io, qory, item, stage) {
+  const entries = (Array.isArray(item.inputs) ? item.inputs : [])
+    .filter((one) => isObject(one) && one.type === 'verdict' && one.from === 'return');
+  if (!entries.length) return null;
+  const stop = (reason) => new Missing('Run fixes again after a pull, and end as a failure ' +
+    `when it prints this again.\nThe verdict that returned the work item ${reason}.`);
+  if (entries.some(({ version }) => !isObject(version) || typeof version.id !== 'string' ||
+      !Number.isInteger(version.number) || version.number < 1)) {
+    throw stop('has no version with an id and a number in inputs');
+  }
+  const folder = artifactFolder(io);
+  let artifacts;
+  try {
+    artifacts = JSON.parse(fs.readFileSync(path.join(folder, 'index.json'), 'utf8')).artifacts
+      .filter((one) => isObject(one) && one.type === 'verdict' && Array.isArray(one.versions));
+  } catch {
+    throw stop('cannot be looked up: index.json cannot be read');
+  }
+  // inputs lists the newest return of each stage that the work item came back from, the
+  // newest first: at most one of this stage, the entry whose version has the stage of the
+  // work item, and one of each later stage. Two entries of one stage are a fault.
+  const all = entries.map(({ version }) => {
+    const listed = artifacts
+      .map((one) => ({ name: one.name === undefined ? 'main' : one.name,
+        found: one.versions.find((row) => isObject(row) && row.id === version.id) }))
+      .find((one) => one.found);
+    if (!listed || typeof listed.name !== 'string' || !NAME.test(listed.name)) {
+      throw stop('is no version of verdict in index.json');
+    }
+    return { version, listed };
+  });
+  const stages = all.map(({ listed }) => listed.found.stage_id);
+  if (new Set(stages).size !== stages.length) {
+    throw stop('is not the only one of its stage in inputs');
+  }
+  const own = all.find(({ listed }) => typeof stage === 'string' && stage &&
+    listed.found.stage_id === stage);
+  if (!own) return null;
+  // read returns { file, body } of the verdict of one entry.
+  const read = ({ version, listed }) => {
+    const inStore = (store) => path.join(store, 'verdict', listed.name, `v${version.number}`,
+      'verdict.json');
+    let file = inStore(folder);
+    if (!fs.existsSync(file)) {
+      // The pull of the session fetched the newest verdict only, so fixes pulls this version,
+      // and reads it in the directory that the pull prints.
+      const pull = (io.spawn || childProcess.spawnSync)(qory,
+        ['artifact', 'pull', 'verdict', '--version', String(version.number)],
+        { env: io.env, encoding: 'utf8', timeout: PULL_MS });
+      const store = pull && !pull.error && pull.status === 0
+        ? (pull.stdout || '').trim().split('\n').at(-1).trim() : '';
+      if (!path.isAbsolute(store)) {
+        throw stop(`cannot be read: the pull of version ${version.number} of verdict failed`);
+      }
+      file = inStore(store);
+    }
+    let body;
+    try {
+      body = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch {
+      throw stop(`cannot be read: version ${version.number} of verdict has no verdict.json ` +
+        'that is JSON');
+    }
+    if (!isObject(body) || typeof body.verdict !== 'string' ||
+        !(body.points === undefined || Array.isArray(body.points))) {
+      throw stop('is no object with a verdict and a list of points');
+    }
+    return { id: version.id, file, body };
+  };
+  const { id, file, body } = read(own);
+  if (body.verdict !== 'changes-requested') return null;
+  return { id, file, lines: RETURN_ACTIONS.flatMap((action) => linesOf(body.points, action)) };
+}
 
 // fixes returns each point run_again of the work item's newest verdict when that verdict is
 // changes-requested and its version has the stage id of the work item, as a line, and the
-// last line; see the top of the script.
+// last line; see the top of the script. After a return, the lines of the verdict that returned
+// the work item come first, as returned lists them, then the line WENT_BACK with the path of
+// its file, and after it the lines of the newest verdict: only the planning workflow of the
+// stage takes the lines above WENT_BACK.
 // io.spawn, when a caller sets it, replaces spawnSync. In a run, it reads the work item through
 // the cache of lib/lock-cache.cjs.
 function fixes(io) {
@@ -33,10 +134,19 @@ function fixes(io) {
   if (!isObject(item)) {
     throw new Missing(`${skip}${qory} work-item show printed no JSON object.`);
   }
+  const stage = isObject(item.stage) ? item.stage.id : null;
+  const back = returned(io, qory, item, stage);
+  const sum = (lines, last) => {
+    return { lines: back ? [...back.lines, WENT_BACK + plainLine(back.file), ...lines] : lines,
+      last: back
+      ? 'Checked the verdict that returned the work item to the start of its stage, and its ' +
+        `newest verdict: ${plural(back.lines.length, 'point')} of the return above "Went ` +
+        `back:", and ${plural(lines.length, 'point')} below it.` : last };
+  };
   // A work item of .qory/work-item.json outside a run may have no verdict.
   const newest = Object.hasOwn(item, 'verdict') ? item.verdict : null;
   const what = 'Checked the newest verdict of the work item:';
-  if (newest === null) return { lines: [], last: `${what} it has none, so no point comes first.` };
+  if (newest === null) return sum([], `${what} it has none, so no point comes first.`);
   if (!isObject(newest) || typeof newest.verdict !== 'string' ||
       !(newest.points === undefined || newest.points === null || Array.isArray(newest.points))) {
     throw new Missing(`${skip}The verdict that ${qory} work-item show printed is no object ` +
@@ -44,25 +154,20 @@ function fixes(io) {
   }
   const name = plainLine(newest.verdict);
   if (newest.verdict !== 'changes-requested') {
-    return { lines: [], last: `${what} ${name}, so no point comes first.` };
+    return sum([], `${what} ${name}, so no point comes first.`);
   }
-  const stage = isObject(item.stage) ? item.stage.id : null;
   const version = isObject(newest.version) ? newest.version.id : null;
   if (!verdictOfStage(io, version, stage)) {
-    return { lines: [], last: `${what} ${name}, from no version of verdict in index.json ` +
-      'with the stage of the work item, so no point comes first.' };
+    return sum([], `${what} ${name}, from no version of verdict in index.json ` +
+      'with the stage of the work item, so no point comes first.');
   }
-  const lines = (newest.points || [])
-    .filter((point) => isObject(point) && point.action === 'run_again' &&
-      typeof point.text === 'string')
-    .map((point) => point.text.replace(CONTROL_ALL, ' ').replace(REFUSED_ALL, '').trim())
-    .filter(Boolean)
-    .map((text) => FIX_FIRST + cut(text, POINT_TEXT));
+  // The newest verdict is the one of the return when no later session recorded one.
+  const lines = back && back.id === version ? [] : linesOf(newest.points, 'run_again');
   if (!lines.length) {
-    return { lines, last: `${what} ${name} with no point run_again, so no point comes first.` };
+    return sum(lines, `${what} ${name} with no point run_again, so no point comes first.`);
   }
-  return { lines, last: `${what} ${name}, so the round fixes ` +
-    `${plural(lines.length, 'point')} first.` };
+  return sum(lines, `${what} ${name}, so the round fixes ` +
+    `${plural(lines.length, 'point')} first.`);
 }
 
 // verdictOfStage reports whether index.json of the artifact folder lists the version id of

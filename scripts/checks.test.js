@@ -5372,7 +5372,7 @@ test('points: a list of an answer point and a run_again point passes', () => {
 test('points: a run_again point may have a fix, by the rules of a text', () => {
   const FIX = 'Accept the newest submission, or close this work item.';
   passes(checkPoints([{ ...AGAIN, fix: FIX }]));
-  fails(checkPoints([{ ...ANSWER, fix: FIX }]), /^Remove fix from point 1: only a point with the action run_again has one\.$/);
+  fails(checkPoints([{ ...ANSWER, fix: FIX }]), /^Remove fix from point 1: only a point with the action run_again or go_back has one\.$/);
   fails(checkPoints([{ ...AGAIN, fix: `${'a'.repeat(500)}.` }]), /^Write the fix of point 1 as text of 1 to 500 characters\. The fix of point 1 has 501 characters\.$/);
   fails(checkPoints([{ ...AGAIN, fix: 'Run it again. Then close it.' }]), /^Write the fix of point 1 as one sentence with the step for the person\. The text has 2 sentences\.$/);
   fails(checkPoints([{ ...AGAIN, fix: 'Close the work item' }]), /^End the fix of point 1 with a full stop\.$/);
@@ -5416,8 +5416,8 @@ test('points: each text is plain text for a person, on one line', () => {
 });
 
 test('points: an answer point names an open question, and a run_again point none', () => {
-  fails(checkPoints([{ ...ANSWER, action: 'ask' }]), /^Set the action of point 1 to answer or run_again\. The action of point 1 is "ask"\.$/);
-  fails(checkPoints([{ text: ANSWER.text }]), /^Set the action of point 1 to answer or run_again\. The action of point 1 is missing\.$/);
+  fails(checkPoints([{ ...ANSWER, action: 'ask' }]), /^Set the action of point 1 to answer, run_again or go_back\. The action of point 1 is "ask"\.$/);
+  fails(checkPoints([{ text: ANSWER.text }]), /^Set the action of point 1 to answer, run_again or go_back\. The action of point 1 is missing\.$/);
   const { question, ...noQuestion } = ANSWER;
   assert.equal(question, 'q3');
   fails(checkPoints([noQuestion]), /^Add question to point 1: a point with the action answer has the id of an open question\.$/);
@@ -5429,12 +5429,18 @@ test('points: an answer point names an open question, and a run_again point none
       new RegExp(`^Set the question of point 1 to the id of an open question in questions\\.json\\. "${id}" is none\\.$`));
   }
   fails(checkPoints([{ ...AGAIN, question: 'q3' }]), /^Remove question from point 1: a point with the action run_again has none\.$/);
+  // A point go_back has a text, may have a fix and has no question, as a point run_again, and
+  // comes with no point answer: qory refuses it with escalate.
+  passes(checkPoints([{ ...AGAIN, action: 'go_back' }]));
+  passes(checkPoints([{ ...AGAIN, action: 'go_back', fix: 'Change the criterion.' }, AGAIN]));
+  fails(checkPoints([{ ...AGAIN, action: 'go_back', question: 'q3' }]), /^Remove question from point 1: a point with the action go_back has none\.$/);
+  fails(checkPoints([ANSWER, { ...AGAIN, action: 'go_back' }]), /^Write each go_back point as run_again, or remove the answer points\. A list with an answer point ends with escalate, which takes no go_back point\.$/);
 });
 
 test('points: a point states its action, and the words of each id beside it', () => {
   // A point with no action names the field and its fix first.
   exactly(checkPoints([{ text: ANSWER.text }]),
-    'Set the action of point 1 to answer or run_again.\n  The action of point 1 is missing.');
+    'Set the action of point 1 to answer, run_again or go_back.\n  The action of point 1 is missing.');
   // The point of a criterion that cannot be met, with its id and its text in quotes.
   passes(checkPoints([{ ...ANSWER, text: 'AC-3, "A member exports up to 50,000 rows to CSV", ' +
     'cannot be met as approved: the export service returns at most 10,000 rows.' }]));
@@ -10175,6 +10181,178 @@ test('blocked-criterion: the end check stops a session with the line and no poin
     'in no harness home.');
 });
 
+// "Back to the plan" of running-a-software-workflow: the line of a check writer in
+// write-acceptance-checks, and of a developer or the debugger in implement-changes, sends the
+// stage back to its plan. Only the session of write-acceptance-checks records that point.
+test('blocked-criterion: the end check asks for a go_back point only in the session that ' +
+  'records it, and for no point where the review records it', () => {
+  const homeOf = (name) => {
+    const home = harnessHome();
+    fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run-1',
+      workflow: { name, judges: name !== 'implement-changes' } } }));
+    return home;
+  };
+  const ended = (agent, workflow) => {
+    const root = blockedRun({ report: null, points: null });
+    started(root, {});
+    passes(reportIn(root, agent, `${agent}-1.md`, BLOCKED));
+    return endFrom(root, homeOf(workflow));
+  };
+  const ANSWER_LINE = 'Add an answer point for ac-3.';
+  const BACK_LINE = 'Add a go_back point for ac-3.';
+  // A session of implement-changes records no verdict, and the session of review-changes
+  // records the point with go-back: neither needs a points.json for the line.
+  for (const workflow of ['implement-changes', 'review-changes']) {
+    for (const agent of ['software-developer', 'software-debugger']) {
+      const result = ended(agent, workflow);
+      assert.ok(!result.lines.includes(ANSWER_LINE) && !result.lines.includes(BACK_LINE),
+        `${workflow} ${agent}\n${result.out}`);
+    }
+    // The planner changes the plan there, and its line keeps its question, as does the line
+    // of an agent that does not run in the workflow.
+    for (const agent of ['build-planner', 'acceptance-check-writer']) {
+      assert.ok(ended(agent, workflow).lines.includes(ANSWER_LINE), `${workflow} ${agent}`);
+    }
+  }
+  // The session of write-acceptance-checks records the go_back point of its check writer.
+  const writer = ended('acceptance-check-writer', 'write-acceptance-checks');
+  assert.equal(writer.status, 1, writer.out);
+  assert.ok(writer.lines.includes(BACK_LINE), writer.out);
+  assert.ok(writer.lines.includes('  acceptance-check-writer-1.md has a Blocked: line for ' +
+    'it, and the session has no points.json.'), writer.out);
+  assert.ok(!writer.lines.includes(ANSWER_LINE), writer.out);
+  for (const agent of ['build-planner', 'software-developer']) {
+    assert.ok(ended(agent, 'write-acceptance-checks').lines.includes(ANSWER_LINE), agent);
+  }
+  // Any other workflow, and one with no name, keeps the question for every role.
+  for (const workflow of ['plan-the-build', 'make-a-small-change', undefined]) {
+    for (const agent of ['acceptance-check-writer', 'software-developer']) {
+      assert.ok(ended(agent, workflow).lines.includes(ANSWER_LINE), `${workflow} ${agent}`);
+    }
+  }
+});
+
+// A session of review-changes sends Build back to its plan with go-back. The end check holds
+// it to that from the facts: the failed rows of the last implement-changes session, and the
+// list of screens of the session.
+// mark is the session of the mark of the list of screens and of the points of go-back, which
+// the verbs write beside them: 2 is this session, and null writes none.
+const reviewEnd = ({ rows = [], screens = null, verdict = null, points = false, mark = 2 }) => {
+  const marked = (root, name) => {
+    if (mark !== null) write(root, `${name}.session`, { run: 'run_9f4n2', session: mark });
+  };
+  const root = blockedRun({ report: null, points: null });
+  started(root, {});
+  const home = harnessHome();
+  fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run_9f4n2',
+    workflow: { name: 'review-changes', judges: true } } }));
+  write(root, '.reports/build-ledger.json', { steps: rows.map((row) => ({ pass: 1,
+    workflow: 'implement-changes', run: 'run_9f4n2', session: 1, ...row })), escalations: [] });
+  if (screens !== null) {
+    fs.mkdirSync(path.join(root, '.notes'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.notes', 'screen-files.txt'), screens);
+    marked(root, '.notes/screen-files.txt');
+  }
+  if (points) {
+    write(root, '.reports/go-back.json', []);
+    marked(root, '.reports/go-back.json');
+  }
+  const env = { ...(verdict ? trackQory(verdict) : stub(0, { runId: 'run_9f4n2' })).env,
+    QORY_HARNESS_HOME: DECOY_ROLES(), QORY_SESSION: '2' };
+  return call({ cwd: tmp, plugin: path.join(home, 'modules', 'core'), env }, ['end', root]);
+};
+const STOPPED_ROW = { id: 'deliverable:d-1', state: 'failed',
+  report: 'Change: none\nBlocked: needs a change to criterion ac-3: the reply has no hours.' };
+const RUN_GO_BACK = 'Run checks.cjs go-back --inputs <inputs>, as step 3 of ' +
+  'workflow-review-changes lists.';
+const RUN_SCREENS = 'Run checks.cjs go-back with --screens, as "The reviewers" of ' +
+  'workflow-review-changes lists.';
+// The points that end writes at the third failed check of such a session pass the check of
+// a point: a member reads them.
+test('blocked-criterion: the points of the end check of a review-changes session pass the ' +
+  'check of points', () => {
+  for (const [options, text] of [
+    [{ rows: [STOPPED_ROW] }, 'The build needs a change to its plan.'],
+    [{ screens: 'needs a demo criterion for a screen change: src/pages/orders.html\n' },
+      'A changed screen has no demo in the acceptance criteria.']]) {
+    assert.ok(reviewEnd(options).status === 1);
+    const root = blockedRun({ report: null, points: null });
+    write(root, 'points.json', [{ text, action: 'run_again' }]);
+    passes(call({ cwd: tmp, env: stub().env, artifacts: [root] },
+      ['check', 'points', path.join(root, 'points.json')]));
+  }
+});
+
+const WENT_VERDICT = { verdict: 'changes-requested', points: [{ text: 'AC-3, "The reply states ' +
+  'the hours", cannot be met as approved: the reply has no hours.', action: 'go_back' }] };
+
+test('blocked-criterion: the end check of a review-changes session asks for go-back when a ' +
+  'step of the build stopped on a change of the plan', () => {
+  const asked = reviewEnd({ rows: [STOPPED_ROW] });
+  assert.equal(asked.status, 1, asked.out);
+  assert.ok(asked.lines.includes(RUN_GO_BACK), asked.out);
+  // A verdict passed, or changes-requested with no go_back point, is no go-back.
+  for (const verdict of [{ verdict: 'passed' },
+    { verdict: 'changes-requested', points: [{ text: 'A.', action: 'run_again' }] }]) {
+    assert.ok(reviewEnd({ rows: [STOPPED_ROW], verdict }).lines.includes(RUN_GO_BACK));
+  }
+  // The session went back: with a go_back point, or with no point after go-back wrote its
+  // points and qory refused them.
+  for (const went of [{ verdict: WENT_VERDICT },
+    { verdict: { verdict: 'changes-requested' }, points: true }]) {
+    const result = reviewEnd({ rows: [STOPPED_ROW], ...went });
+    assert.ok(!result.lines.includes(RUN_GO_BACK), result.out);
+  }
+  // The marks and the report of screens beside the reports are no finding of the end check.
+  const clean = (() => {
+    const base = reviewEnd({ rows: [] });
+    const root = blockedRun({ report: null, points: null });
+    started(root, {});
+    write(root, '.reports/outside-files.md', 'Blocked: needs a file that the plan does not ' +
+      'list: app/a.tsx\n');
+    write(root, '.reports/outside-files.md.session', { run: 'run_9f4n2', session: 1 });
+    write(root, '.reports/go-back.json.session', { run: 'run_9f4n2', session: 1 });
+    return [base, endFrom(root, harnessHome())];
+  })();
+  assert.deepEqual(clean[1].findings, clean[0].findings, clean[1].out);
+  // A row whose report has the line of a file that the plan does not list asks for it too.
+  assert.ok(reviewEnd({ rows: [{ ...STOPPED_ROW, report: 'Blocked: needs a file that the ' +
+    'plan does not list: app/orders/page.tsx\n' }] }).lines.includes(RUN_GO_BACK));
+  // The points of go-back of an earlier session of the run, or with no mark, are stale: with
+  // a verdict of this session that has no go_back point, the session did not go back.
+  for (const mark of [1, null]) {
+    assert.ok(reviewEnd({ rows: [STOPPED_ROW], verdict: { verdict: 'changes-requested' },
+      points: true, mark }).lines.includes(RUN_GO_BACK), `mark ${mark}`);
+  }
+  // The points of go-back beside a verdict passed are no go-back.
+  assert.ok(reviewEnd({ rows: [STOPPED_ROW], verdict: { verdict: 'passed' }, points: true })
+    .lines.includes(RUN_GO_BACK));
+  // No row stopped so, or a later row ended the step done: nothing is asked.
+  for (const rows of [[], [{ ...STOPPED_ROW, report: 'Change: none' }],
+    [STOPPED_ROW, { ...STOPPED_ROW, state: 'done' }]]) {
+    assert.ok(!reviewEnd({ rows }).lines.includes(RUN_GO_BACK), JSON.stringify(rows));
+  }
+});
+
+test('blocked-criterion: the end check of a review-changes session asks for go-back --screens ' +
+  'when the list of screens has a screen file with no demo criterion', () => {
+  const list = 'needs a demo criterion for a screen change: src/pages/orders.html\n' +
+    'no screen rule matches: docs/guide.md\n';
+  const asked = reviewEnd({ screens: list });
+  assert.equal(asked.status, 1, asked.out);
+  assert.ok(asked.lines.includes(RUN_SCREENS), asked.out);
+  assert.ok(reviewEnd({ screens: list, verdict: { verdict: 'passed' } }).lines
+    .includes(RUN_SCREENS));
+  assert.ok(!reviewEnd({ screens: list, verdict: WENT_VERDICT }).lines.includes(RUN_SCREENS));
+  assert.ok(!reviewEnd({ screens: 'no screen rule matches: docs/guide.md\n' }).lines
+    .includes(RUN_SCREENS));
+  // A list of an earlier session of the run, or with no mark, is stale: this session ended
+  // before its own screens ran, so it asks for nothing.
+  for (const mark of [1, null]) {
+    assert.ok(!reviewEnd({ screens: list, mark }).lines.includes(RUN_SCREENS), `mark ${mark}`);
+  }
+});
+
 // ---- A member's answer that an agent of Build cannot follow (blocked answer) --------------
 
 // BLOCKED_ANSWER is the line of a report of a Build agent that cannot follow the answer to q1
@@ -13036,6 +13214,154 @@ test('fixes prints each point run_again of a verdict changes-requested, to fix f
   ]);
 });
 
+// returnWith runs fixes after a return: the work item is in SHAPE, inputs lists version 5 of
+// verdict, av_5, with from: return, the newest verdict is newest, and body, when it is not
+// undefined, is the verdict.json of that version in the artifact folder.
+function returnWith(body, newest, { stage = SHAPE, inputs, index } = {}) {
+  const entry = { type: 'verdict', required: false, version: { id: 'av_5', number: 5 },
+    from: 'return' };
+  const qory = showing({ run: { id: 'run-2', number: 2 }, stage: { id: SHAPE }, verdict: newest,
+    inputs: inputs || [{ type: 'spec', required: true }, entry] });
+  const root = pulled([['av_5', stage], ['av_6', SHAPE], ['av_7', EXPLORE], ['av_8', 'st_later'],
+    ['av_9', EXPLORE]]);
+  if (body !== undefined) version(root, 'verdict', 5, 'verdict.json', body);
+  if (index !== undefined) fs.writeFileSync(path.join(root, 'index.json'), index);
+  const result = call({ cwd: tmp, env: qory.env, artifacts: [root], spawn: shSpawn(tmp) },
+    ['fixes']);
+  return { ...result, root: fs.realpathSync(root),
+    ran: fs.readFileSync(qory.args, 'utf8').split('\n').filter(Boolean) };
+}
+
+const WENT = { verdict: 'changes-requested', points: [
+  { text: 'The draft still breaks 2 format rules.', action: 'run_again' },
+  { text: 'AC-3, "Refunds show the reason", cannot be met as approved.', action: 'go_back' },
+] };
+
+test('fixes prints the points of the verdict that returned the work item, go_back first, ' +
+  'also after a later verdict passed', () => {
+  const lines = (result) => [
+    'Fix first: AC-3, "Refunds show the reason", cannot be met as approved.',
+    'Fix first: The draft still breaks 2 format rules.',
+    `Went back: ${path.join(result.root, 'verdict', 'main', 'v5', 'verdict.json')}`,
+    'Checked the verdict that returned the work item to the start of its stage, and its ' +
+      'newest verdict: 2 points of the return above "Went back:", and 0 points below it.',
+  ];
+  // A session that sorts feedback first recorded passed: the points of the return stay.
+  const later = returnWith(WENT, { verdict: 'passed', version: { id: 'av_6', number: 6 } });
+  assert.equal(later.status, 0, later.out);
+  assert.deepEqual(later.lines, lines(later));
+  assert.deepEqual(later.ran, ['work-item show']);
+  // The newest verdict is the one of the return: each point is printed once.
+  const same = returnWith(WENT, { ...WENT, version: { id: 'av_5', number: 5 } });
+  assert.deepEqual(same.lines, lines(same));
+  // A later verdict changes-requested of the stage adds its points run_again.
+  const more = returnWith(WENT, { ...CHANGES, version: { id: 'av_6', number: 6 } });
+  assert.equal(more.lines.length, 4 + CHANGES.points.filter((one) => one.action === 'run_again').length);
+  // "Went back:" follows the lines of the return, ahead of the lines of the newest verdict:
+  // a session that does not plan takes only the lines below it.
+  assert.match(more.lines[2], /^Went back: /);
+  assert.deepEqual(more.lines.slice(3, -1), CHANGES.points
+    .filter((one) => one.action === 'run_again').map((one) => `Fix first: ${one.text}`));
+});
+
+// inputs lists the newest return of each stage that the work item came back from, the newest
+// first: the go-back is the entry whose version has the stage of the work item.
+test('fixes takes the return of its own stage alone, beside the return of one later stage, ' +
+  'and beside two, in any order', () => {
+  const passed = { verdict: 'passed', version: { id: 'av_6', number: 6 } };
+  const entry = (id, number, type = 'verdict') => ({ type, required: false,
+    version: { id, number }, from: 'return' });
+  const own = entry('av_5', 5);
+  const one = [entry('av_7', 7), entry('av_v', 1, 'verification')];
+  const two = [...one, entry('av_8', 8)];
+  const alone = returnWith(WENT, passed, { inputs: [own] });
+  assert.equal(alone.status, 0, alone.out);
+  assert.match(alone.lines[2], /^Went back: .*v5.verdict\.json$/);
+  for (const inputs of [[own, ...one], [...one, own], [own, ...two], [...two, own]]) {
+    const both = returnWith(WENT, passed, { inputs });
+    assert.equal(both.status, 0, both.out);
+    assert.deepEqual(both.lines, alone.lines.map((line) => line.replace(alone.root, both.root)));
+  }
+  // Only the returns of later stages: no point of them is a point to fix first.
+  assert.deepEqual(returnWith(WENT, passed, { inputs: two }).lines,
+    ['Checked the newest verdict of the work item: passed, so no point comes first.']);
+  // A second entry of one stage is a fault, of the own stage or of a later one.
+  for (const inputs of [[own, entry('av_6', 6)], [own, ...one, entry('av_9', 9)]]) {
+    const twice = returnWith(WENT, passed, { inputs });
+    assert.equal(twice.status, 3, twice.out);
+    assert.match(twice.out, /is not the only one of its stage in inputs\./);
+  }
+});
+
+// After a later verdict of the stage, the pull of the session fetched that newest verdict
+// only: fixes pulls the version of the return, and reads it where the pull prints.
+test('fixes pulls the version of the verdict that returned the work item, and reads it in the ' +
+  'directory that the pull prints', () => {
+  const pullWith = (text) => {
+    const qory = showing({ run: { id: 'run-2', number: 2 }, stage: { id: SHAPE },
+      verdict: { verdict: 'passed', version: { id: 'av_6', number: 6 } },
+      inputs: [{ type: 'verdict', required: false, version: { id: 'av_5', number: 5 },
+        from: 'return' }] });
+    const store = path.join(qory.bin, 'store');
+    const dir = path.join(store, 'verdict', 'main', 'v5');
+    const item = path.join(qory.bin, 'work-item.json');
+    fs.writeFileSync(path.join(qory.bin, 'verdict.json'), text);
+    fs.writeFileSync(path.join(qory.bin, 'qory'), `#!/bin/sh\nprintf '%s\\n' "$*" >> ` +
+      `'${qory.args}'\ncase "$*" in\n'work-item show') cat '${item}';;\n` +
+      `'artifact pull verdict --version 5') mkdir -p '${dir}' && cp ` +
+      `'${path.join(qory.bin, 'verdict.json')}' '${dir}/verdict.json' && echo '${store}';;\n` +
+      '*) exit 9;;\nesac\n', { mode: 0o755 });
+    const result = call({ cwd: tmp, env: qory.env,
+      artifacts: [pulled([['av_5', SHAPE], ['av_6', SHAPE]])], spawn: shSpawn(tmp) }, ['fixes']);
+    return { ...result, file: path.join(dir, 'verdict.json'),
+      ran: fs.readFileSync(qory.args, 'utf8').split('\n').filter(Boolean) };
+  };
+  const result = pullWith(JSON.stringify(WENT));
+  assert.equal(result.status, 0, result.out);
+  assert.deepEqual(result.ran, ['work-item show', 'artifact pull verdict --version 5']);
+  assert.deepEqual(result.lines.slice(0, 3), [
+    'Fix first: AC-3, "Refunds show the reason", cannot be met as approved.',
+    'Fix first: The draft still breaks 2 format rules.', `Went back: ${result.file}`]);
+  // A pulled file that is no verdict stops the round.
+  const broken = pullWith('{');
+  assert.equal(broken.status, 3, broken.out);
+  assert.match(broken.out, /version 5 of verdict has no verdict\.json that is JSON\./);
+});
+
+test('fixes takes no return of another stage and no escalate verdict that a member moved back', () => {
+  const passed = { verdict: 'passed', version: { id: 'av_6', number: 6 } };
+  const none = ['Checked the newest verdict of the work item: passed, so no point comes first.'];
+  assert.deepEqual(returnWith(WENT, passed, { stage: EXPLORE }).lines, none);
+  assert.deepEqual(returnWith({ verdict: 'escalate', points: WENT.points.slice(0, 1) }, passed)
+    .lines, none);
+  assert.deepEqual(returnWith(WENT, passed, { inputs: [{ type: 'verdict', required: false,
+    version: { id: 'av_5', number: 5 }, from: 'move' }] }).lines, none);
+});
+
+test('fixes exits 3 when it cannot read the verdict that returned the work item', () => {
+  const passed = { verdict: 'passed', version: { id: 'av_6', number: 6 } };
+  // No file: fixes pulls the version, and the pull of the test fails.
+  const missing = returnWith(undefined, passed);
+  assert.equal(missing.status, 3, missing.out);
+  assert.deepEqual(missing.ran, ['work-item show', 'artifact pull verdict --version 5']);
+  assert.match(missing.out, /The verdict that returned the work item cannot be read: the pull of version 5 of verdict failed\./);
+  assert.doesNotMatch(missing.out, /Go on with no point/);
+  for (const body of ['[]', { verdict: 'changes-requested', points: 'none' }]) {
+    assert.equal(returnWith(body, passed).status, 3);
+  }
+  // A version that index.json does not list, and an entry with no version.
+  const entry = (version) => [{ type: 'verdict', required: false, version, from: 'return' }];
+  assert.equal(returnWith(WENT, passed, { inputs: entry({ id: 'av_x', number: 9 }) }).status, 3);
+  assert.equal(returnWith(WENT, passed, { inputs: entry(undefined) }).status, 3);
+  // One entry of two that cannot be read stops the round too.
+  assert.equal(returnWith(WENT, passed, { inputs: [...entry({ id: 'av_5', number: 5 }),
+    ...entry({ id: 'av_x', number: 9 })] }).status, 3);
+  // An index.json that cannot be read.
+  const unread = returnWith(WENT, passed, { index: '{' });
+  assert.equal(unread.status, 3, unread.out);
+  assert.match(unread.out, /cannot be looked up: index\.json cannot be read\./);
+});
+
 test('fixes cuts a point of more than 500 characters at 500, with ... at the end', () => {
   const text = `The end check after the run failed: ${'b'.repeat(470)}.`;
   assert.ok(text.length > 500);
@@ -13879,6 +14205,27 @@ test('end: points.json beside a stored verdict passed ends nothing and keeps no 
   const points = JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8'));
   assert.ok(points.length > 0);
   assert.ok(points.every((point) => point.text !== AGAIN_POINT.text));
+});
+
+// A request to go back is a recorded verdict as any other: the session ended through "Points".
+test('end: points.json beside a verdict changes-requested with a go_back point has ended', () => {
+  const root = fixture();
+  // The run drafts no proposal, as a run of Build: a verdict that is not escalate is compared
+  // with the track of a proposal draft.
+  for (const file of ['proposal.md', 'sources.json', 'delayed-order-reply.svg']) {
+    fs.rmSync(path.join(root, file));
+  }
+  started(root, {});
+  older(root);
+  const point = { text: 'AC-3, "The reply states the hours", cannot be met as approved: the ' +
+    'reply has no such field.', action: 'go_back' };
+  write(root, 'points.json', [point]);
+  const went = trackQory({ verdict: 'changes-requested', points: [point] });
+  const result = end(root, went.env);
+  assert.equal(result.status, 0, result.out);
+  assert.deepEqual(result.lines, ['Checked nothing: the run has points.json and stored ' +
+    'version 2 of verdict, so it has ended.']);
+  assert.deepEqual(verdicts(went.args), []);
 });
 
 test('end: points.json beside a verdict passed: the track is still compared', () => {

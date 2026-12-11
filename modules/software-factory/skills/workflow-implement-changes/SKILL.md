@@ -1,6 +1,6 @@
 ---
 name: workflow-implement-changes
-description: "Orchestrate the code change of one ticket in a Build run: build each planned change that is not built, then each fix that a member's feedback asks for, then fix each open finding of the work item, of every stage, and each finding of Verify, each as one step of the build ledger, and reply to each. Each step starts the developer at most twice and the debugger once, runs the scope check and the checks of code after each start, and commits the step when every check is green. After the last deliverable, the skill scripting-demos writes the demo script of each approved demo scenario that has none, when the stack has it. After the steps, the submission writer writes the text of the change, and report-build writes the build report, which the session checks and pushes. A step that needs a change to the build plan starts the build planner and the plan reviewer, and the session pushes the changed plan for the next round. A screen file that no demo criterion covers, a criterion that a writer cannot meet and an answer that a writer cannot follow end with a question to a member. Use in a headless run of the workflow implement-changes."
+description: "Orchestrate the code change of one ticket in a Build run: build each planned change that is not built, then each fix that a member's feedback asks for, then fix each open finding of the work item, of every stage, and each finding of Verify, each as one step of the build ledger, and reply to each. Each step starts the developer at most twice and the debugger once, runs the scope check and the checks of code after each start, and commits the step when every check is green. After the last deliverable, the skill scripting-demos writes the demo script of each approved demo scenario that has none, when the stack has it. After the steps, the submission writer writes the text of the change, and report-build writes the build report, which the session checks and pushes. A step that needs a change to the build plan starts the build planner and the plan reviewer, and the session pushes the changed plan for the next round. A screen file that no demo criterion covers or that the plan does not list, a criterion that a writer cannot meet and an answer that a writer cannot follow send Build back to its plan. Use in a headless run of the workflow implement-changes."
 ---
 
 # Implement changes
@@ -44,7 +44,11 @@ the target also of a run whose input file has no `target`.
 1. Pull, then run `<qory> work-item show`. Besides the members that "What you do" of
    `running-a-workflow` lists, take each entry of `inputs` whose `from` is `return`: the
    newest `verdict` and `verification` of Verify, after Verify returned the work item to
-   Build. Run the `find` of "Further repositories" of `running-a-software-workflow`. Then
+   Build. `inputs` lists one such verdict and verification for each later stage that
+   returned the work item, and the verdict of a go-back of Build beside them. With two such
+   entries of one type whose versions have one `stage_id` in `<folder>/index.json`, end as
+   "Failures" lists: the inputs are broken. Run the `find` of "Further repositories" of
+   `running-a-software-workflow`. Then
    run `<skill folder>/checks.cjs resume` once, as "The build ledger" of that skill lists.
 2. Read the build plan that the run started with: take `<N>`, the `newest_version` of
    `build-plan` in `<start>/index.json`, and read
@@ -100,7 +104,10 @@ Read each fact with the file tool of your runtime or a read form of `run-artifac
   `true`: the file of each feedback point is `<folder>/feedback/main/v<F>/feedback.json`.
 - **Findings of Verify:** for each entry of `inputs` that step 1 took, find the entry of
   `artifacts` in `<folder>/index.json` whose `type` is the entry's `type` and whose
-  `versions` have the version's `id`. Read
+  `versions` have the version's `id`. Leave out an entry whose version there has the
+  `stage_id` of the current stage, `stage.id` of `work-item show`: that verdict sent Build
+  back to its plan, as "Back to the plan" of `running-a-software-workflow` lists, and
+  `plan-the-build` of this run read its points, so they are no findings. Read
   `<folder>/<type>/<name>/v<number>/<type>.json`, where `<name>` is the `name` of that entry
   and `<number>` the `number` of the version. Each point of `points` in the verdict is one
   finding: its `text`, and its `fix` when it has one. Each row of `matrix` in the
@@ -337,9 +344,10 @@ built in the next round, from the changed plan.
    of the Files of the plan is a screen file that no demo criterion covers: push nothing,
    run `step end plan failed`, as "The build ledger" lists, with the planner's last report,
    and print each line of `screens` that starts with `needs a demo criterion for a screen
-   change: ` in your output. Then do step 3 of "Outside the Files" of "A screen file with
-   no demo", with the paths of those lines: only a member adds the demo criterion, and a
-   later round would try the same change to the plan. With 2 or 3, end as "Failures" lists
+   change: ` in your output. Then ask as "A screen change with no demo" of
+   `running-a-software-workflow` lists, with the paths of those lines, do no later step, and
+   skip "The submission": only a member adds the demo criterion, and a later round would
+   try the same change to the plan. With 2 or 3, end as "Failures" lists
    for the checks script.
 6. Run `<skill folder>/checks.cjs step end plan done` for the path of the report file, as
    "The build ledger" lists. Before each start of ${qory:agents/plan-reviewer}, run
@@ -381,16 +389,16 @@ session starts with the changed plan, also after **Run another round**.
 
 ## A screen file with no demo
 
-A screen file is a changed file that people see. When no demo criterion covers it, only a
-member decides between a new criterion checked by `Demo:` and undoing the change, so the
-run asks as "A screen change with no demo" of `running-a-software-workflow` lists. Each
-case has its paths: those of the lines of `screens` that start with `needs a demo
-criterion for a screen change: `, or the path of the writer's "Blocked:" line.
+A screen file is a changed file that people see. When no demo criterion covers it, the
+acceptance criteria must change before the review can pass. Each case has its paths: those
+of the lines of `screens` that start with `needs a demo criterion for a screen change: `, or
+the path of the writer's "Blocked:" line.
 
 - **Inside the Files:** a path below a Files cell that ends in `/`, of the deliverable of
   the step, or of any deliverable for a fix: the Files by which `scope <id>` judges the
-  step, which `screens <id>` reads too. Keep the path for "The end", and go on with the
-  step: it can end done, and the later steps run.
+  step, which `screens <id>` reads too. Go on with the step: it can end done, and the later
+  steps run. `review-changes` runs `screens` on the whole change, and sends the work back to
+  the plan for the file, as "Back to the plan" of `running-a-software-workflow` lists.
 - **Outside the Files:** any other path of a line of `screens` that starts with `needs a
   demo criterion for a screen change: `. The step changed a screen that the build plan does
   not list for it.
@@ -411,33 +419,20 @@ criterion for a screen change: `, or the path of the writer's "Blocked:" line.
      step. `screens <id>` lists the paths outside the Files first, at most 20: write the
      list of step 2.4 again, and run `screens <id>` again. While it prints a path outside
      the Files that this step 1 has not taken, do this step 1 for those paths.
-  2. Run `step end <id> failed --report <file>`, with the newest report of the agent and
-     one `--attempt` per start of an attempt of the step.
-  3. Ask as "A screen change with no demo" lists, with these paths and each path kept for
-     "The end". Do no later step, and skip "The submission". The other changes of the step
-     stay in the checkout, with no commit.
+  2. Run `step end <id> failed --report <folder>/.reports/outside-files.md`, with one
+     `--attempt` per start of an attempt of the step. `screens <id>` wrote that file: one
+     line `Blocked: needs a file that the plan does not list: <path>` for each such path.
+     The restored change is in no commit, so the build ledger keeps the lines for the
+     session of `review-changes`, which sends the work back.
+  3. The plan can list the file, so the work goes back to it, as "Back to the plan" of
+     `running-a-software-workflow` lists: ask no member, and end as steps 2 and 3 of "A
+     criterion that a writer cannot meet, or an answer it cannot follow" list. First run
+     `git stash push --include-untracked -- ':/' ':!/.qory'`, as "A step that fails" lists,
+     so that the checkout keeps no other change of the step: the end check finds a change
+     outside a commit, and qory would commit it after the session.
 - **The writer's line** `Blocked: needs a demo criterion for a screen change: <path>`: the
-  writer changed no file. Do steps 2 and 3 of "Outside the Files".
-
-## The screen files of the change
-
-A screen file that `screens` finds is no finding of the review. So before "The submission"
-at "The end", check the whole change as `review-changes` runs `screens`, and keep each such
-file for the question to a member.
-
-1. Write the paths of the change to `<folder>/.notes/change-files.txt`, as step 2.4 of "A
-   step" writes them, with `qory.branch_base.commit` of the input file as `<base>`: the
-   commit where the work branch starts. When the input file has no such commit, skip this
-   section. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files
-   <folder>/.notes/change-files.txt --list <folder>/.notes/screen-files.txt`, with no step
-   id: it judges each path by the Files of every deliverable, as for the review. With 0,
-   skip the rest of this section. With 2 or 3, end as "Failures" of `running-a-workflow`
-   lists for the checks script.
-2. With 1, read `<folder>/.notes/screen-files.txt`: it has each line that starts with
-   `needs a demo criterion for a screen change: `, also after the 20 that the script
-   prints. Keep the path of each such line for "The end", as a path that a step kept
-   inside the Files. Start no agent for these lines: only a member adds a demo criterion or
-   decides that the change is undone.
+  writer changed no file. End as "A criterion that a writer cannot meet, or an answer it
+  cannot follow" lists for its two lines.
 
 ## A criterion that a writer cannot meet, or an answer it cannot follow
 
@@ -448,13 +443,17 @@ A developer or the debugger reports `Blocked: needs a change to criterion <ac-N>
 when the step cannot meet that criterion as a member approved it, nor another way, and
 `Blocked: needs a change to the answer of <question id>: <what blocks it>` when the step cannot
 follow a member's answer to that question, nor meet its intent another way. The writer changed
-no file. Run `step end <id> failed --report <file>`, with that report and one `--attempt` per
-start of an attempt of the step, then end as "A blocked criterion" of
-`running-a-software-workflow` lists, or, for an answer, as "A blocked answer" lists there. Do
-no later step, and skip "The submission". When a step kept a screen file inside the Files, as
-"A screen file with no demo" lists, the start of `questions-writer` also has the item of step 1
-of "A screen change with no demo" of `running-a-software-workflow`, with each such path, and
-its point of step 2 comes after the points of the criteria or the answer.
+no file. The plan must change, so the work goes back to it, as "Back to the plan" of
+`running-a-software-workflow` lists:
+
+1. Run `step end <id> failed --report <file>`, with that report and one `--attempt` per
+   start of an attempt of the step. The build ledger keeps the line of the report for the
+   session of `review-changes`, which records the verdict.
+2. Do no later step, and skip "The submission". Each step that ended done has its commit,
+   which qory pushes after the session.
+3. Start no `questions-writer`, write no `points.json` and run no `<qory> run verdict`: a
+   session of this workflow records no request for changes. End with "The build stopped at
+   the step <id>, because the plan must change first."
 
 ## The submission
 
@@ -527,12 +526,6 @@ and qory's submit step stops on a submission with no commit; skip it by
    started this section.
 
 ## The end
-
-First do "The screen files of the change". When a step kept a screen file inside the Files,
-as "A screen file with no demo" or "The screen files of the change" lists, do "The
-submission". When no case of it ends the run, ask as "A screen change with no demo" of
-`running-a-software-workflow` lists, with each such path, in place of the rest of this
-section.
 
 When every step ended done or replayed, or failed as the fix of a `non-blocking` finding
 that step 2 of "A change to the build plan" left, do "The submission", then "The end" of

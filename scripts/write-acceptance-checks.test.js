@@ -169,8 +169,9 @@ test('the skill starts the writer, then the reviewer', () => {
     'commit such a file after the session.');
   // The two verdict commands, each in the literal form that qory allows this session.
   says(section(WORKFLOW, 'Failures'), 'Such an end records its verdict with `<qory> run ' +
-    'verdict changes-requested --points <folder>/points.json`, and any other end through ' +
-    '"Points" with `<qory> run verdict escalate --points <folder>/points.json`.');
+    'verdict changes-requested --points <folder>/points.json`, as an end as "Back to the ' +
+    'plan" does, and any other end through "Points" with `<qory> run verdict escalate ' +
+    '--points <folder>/points.json`.');
   // After the lock, findings left are work of the agents: the run locks again by itself in
   // the next round. A finding for a person still escalates.
   says(section(WORKFLOW, 'Failures'), 'The end "The run pushed acceptance lock with review ' +
@@ -3960,13 +3961,14 @@ test('preflight: an app that does not start ends the session, and a draft counts
 // ---- A member's answer that the check writer cannot follow (blocked answer) ---------------
 
 test('blocked answer: a Blocked: line of acceptance-check-writer on an answer ends the run as ' +
-  '"A blocked answer" lists', () => {
+  '"Back to the plan" lists', () => {
   const w = work();
   const call = session(w);
   begin(w, call);
   const failures = section(WORKFLOW, 'Failures').replace(/\s+/g, ' ');
-  assert.ok(failures.includes('one that starts with `needs a change to the answer of` as "A ' +
-    'blocked answer" lists there, another one that starts with `needs` ends it as "Stops on ' +
+  assert.ok(failures.includes('or with `needs a change to the answer of` ends the run as ' +
+    '"Back to the plan" of `running-a-software-workflow` lists'), failures);
+  assert.ok(failures.includes('Another one that starts with `needs` ends it as "Stops on ' +
     'the spec"'), failures);
   const writer = agent('acceptance-check-writer');
   assert.ok(writer.replace(/\s+/g, ' ').includes('If a check cannot follow a member\'s ' +
@@ -3985,52 +3987,67 @@ test('blocked answer: a Blocked: line of acceptance-check-writer on an answer en
 
 // ---- The question about a criterion that cannot be met (blocked-criterion) -----------------
 
-test('blocked-criterion: a Blocked: line of acceptance-check-writer on a criterion ends with its question and an answer point', () => {
+test('blocked-criterion: a Blocked: line of acceptance-check-writer on a criterion or an answer sends the work back to the plan with a go_back point', () => {
   const w = work();
   const call = session(w);
   begin(w, call);
   const failures = section(WORKFLOW, 'Failures').replace(/\s+/g, ' ');
-  assert.ok(failures.includes('starts with `needs a change to criterion` ends the run as "A ' +
-    'blocked criterion" of `running-a-software-workflow` lists'), failures);
+  assert.ok(failures.includes('a "Blocked:" line of the writer that starts with `needs a ' +
+    'change to criterion` or with `needs a change to the answer of` ends the run as "Back to ' +
+    'the plan" of `running-a-software-workflow` lists: the plan must change, so the run asks ' +
+    'no member and Build starts again at its plan.'), failures);
   const [id, sentence] = CRITERIA[1];
   const name = id.toUpperCase();
   const quoted = `${name}, "${sentence.replace(/\.$/, '')}"`;
   const blocked = report(w, 'acceptance-check-writer-1', `What you read:\n- a\n\nFiles:\n- none\n\nBlocked: needs a ` +
     `change to criterion ${id}: The code has no such state.\n\nblocked\n`);
   assert.equal(call('report', 'acceptance-check-writer', blocked).status, 0);
-  // With no points.json, the check at the end stops the session, as the test of
-  // blocked-criterion in checks.test.js shows: no review finds the stage unbuilt.
-  // A point with no question on the criterion fails.
+  // asWorkflow sets the workflow of the session in the inputs.json of the harness home.
+  const asWorkflow = (workflow) => {
+    const inputs = JSON.parse(fs.readFileSync(w.inputs, 'utf8'));
+    inputs.qory.workflow = workflow;
+    fs.writeFileSync(w.inputs, JSON.stringify(inputs));
+    fs.copyFileSync(w.inputs, path.join(w.home, 'inputs.json'));
+  };
   const points = path.join(w.artifacts, 'points.json');
-  fs.writeFileSync(points, JSON.stringify([{ text: 'The run could not finish the step.',
-    action: 'run_again' }]));
-  const refused = call('check', 'points', points);
+  const again = { text: 'The run could not finish the step.', action: 'run_again' };
+  const back = { text: `${quoted}, cannot be met as approved: the code has no such state.`,
+    action: 'go_back' };
+  const checked = (list) => {
+    fs.writeFileSync(points, JSON.stringify(list));
+    return call('check', 'points', points);
+  };
+  // In a session of write-acceptance-checks, the line needs its go_back point, in the form of
+  // "Back to the plan", and no question.
+  asWorkflow({ name: 'write-acceptance-checks', judges: true });
+  const refused = checked([again]);
   assert.equal(refused.status, 1, refused.out);
-  assert.equal(refused.lines[0], `Add an answer point for ${id}.`);
-  // The question of "A blocked criterion" and its answer point pass.
-  const question = { id: 'q1', question: `What do you want to do with ${quoted}?`,
-    about: { type: 'acceptance-criteria', name: 'main', item: id },
-    context: `**Why:** The code has no such state, so ${quoted} cannot be met.\n\n**Checked:** ` +
-      'The files of the plan, and the command of the suite, which exits with 0.',
-    options: [
-      { title: `Change ${quoted}`, proposal: 'The criterion with a state that the code has.',
-        explanation: 'The criterion reads as proposed, with a new check.' },
-      { title: 'Make it met another way', explanation: 'Write in the note how.' },
-      { title: `Withdraw ${quoted}`,
-        explanation: `${quoted}, stays in the criteria, marked withdrawn by you.` },
-    ],
-    state: 'open', asked: { run: 1, at: T } };
-  const file = path.join(w.artifacts, 'questions.json');
-  fs.writeFileSync(file, JSON.stringify({ questions: [question] }));
-  const asked = call('check', 'questions', file);
-  assert.equal(asked.status, 0, asked.out);
-  // The same question with two answers fails.
-  fs.writeFileSync(file, JSON.stringify({ questions: [{ ...question,
-    options: question.options.slice(1) }] }));
-  assert.equal(call('check', 'questions', file).status, 1);
-  fs.writeFileSync(file, JSON.stringify({ questions: [question] }));
-  fs.writeFileSync(points, JSON.stringify([{ text: `${quoted}, cannot be met as approved: the ` +
-    'code has no such state.', action: 'answer', question: 'q1' }]));
-  const answered = call('check', 'points', points);
-  assert.equal(answered.status, 0, answered.out);
+  assert.equal(refused.lines[0], `Add a go_back point for ${id}.`);
+  assert.equal(checked([{ ...back, action: 'run_again' }]).lines[0],
+    `Add a go_back point for ${id}.`);
+  assert.equal(checked([{ ...again, action: 'go_back' }]).lines[0],
+    `Add a go_back point for ${id}.`);
+  const went = checked([back]);
+  assert.equal(went.status, 0, went.out);
+  // A go_back point that no such line backs would send Build back for less: it is refused.
+  const less = checked([back, { ...again, action: 'go_back' }]);
+  assert.deepEqual([less.status, less.lines[0]], [1, 'Write point 2 as run_again.']);
+  // A line on an answer needs its point too.
+  report(w, 'acceptance-check-writer-2', 'What you read:\n- a\n\nFiles:\n- none\n\nBlocked: ' +
+    'needs a change to the answer of q2: the test runner cannot start the app.\n\nblocked\n');
+  assert.equal(checked([back]).lines[0], 'Add a go_back point for q2.');
+  assert.equal(checked([{ text: 'The build cannot follow the answer "Start the app": the ' +
+    'test runner cannot start the app.', action: 'go_back' }]).status, 0);
+  fs.rmSync(path.join(w.artifacts, '.reports', 'acceptance-check-writer-2.md'));
+  // In a session of a workflow that the checks cannot read, or of another workflow, the line
+  // keeps its question: a go_back point is no answer point.
+  for (const workflow of [undefined, { name: 'plan-the-build', judges: true }, { name: 7 }]) {
+    asWorkflow(workflow);
+    assert.ok(checked([back]).lines.includes(`Add an answer point for ${id}.`));
+  }
+  // A session of a workflow that records no go_back point takes none in points.json.
+  for (const name of ['plan-the-build', 'implement-changes', 'review-changes']) {
+    asWorkflow({ name, judges: true });
+    assert.ok(checked([back]).lines.includes('Write point 1 as run_again.'), name);
+  }
 });

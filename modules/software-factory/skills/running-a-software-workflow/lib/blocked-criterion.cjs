@@ -16,6 +16,15 @@
 // approval, which it reads from the lock versions of the artifact folder (relocked), and a
 // criterion whose check passed on the start commit, which the done row checks of the build
 // ledger has (claims). Neither rests on a report or on a file that the session writes.
+//
+// Where a later run of the plan can make the change, the run asks no member: the stage goes
+// back to its first workflow (running-a-software-workflow, "Back to the plan"). GO_BACK lists
+// the workflows and their roles. A session of write-acceptance-checks records the go_back
+// point of its check writer, so the rule of points.json and the check at the end ask for that
+// point in place of the answer point. A session of implement-changes records no verdict, and
+// the next session, of review-changes, records the point with the verb go-back, so neither
+// check asks for a point for a line of a developer or the debugger there. In a session of any
+// other workflow, or of one that the checks cannot read, each line keeps its question.
 'use strict';
 
 const childProcess = require('node:child_process');
@@ -28,6 +37,16 @@ const path = require('node:path');
 // write-acceptance-checks, and the developer and the debugger of implement-changes.
 const ROLES = [['planner', 'build-planner'], ['check-writer', 'acceptance-check-writer'],
   ['developer', 'software-developer'], ['debugger', 'software-debugger']];
+// The roles whose line sends the stage back to the plan, by the workflow of the session, and
+// whether that session records the go_back point.
+const GO_BACK = {
+  'write-acceptance-checks': { roles: ['check-writer'], records: true },
+  'implement-changes': { roles: ['developer', 'debugger'], records: false },
+  'review-changes': { roles: ['developer', 'debugger'], records: false },
+};
+// The list of screens of a review session, and the points of go-back (verbs/built.cjs).
+const SCREEN_LIST = path.join('.notes', 'screen-files.txt');
+const GO_BACK_POINTS = path.join('.reports', 'go-back.json');
 const REPORT = /^([a-z0-9][a-z0-9-]*)-([0-9]{1,9})\.md$/;
 const LINE = /^Blocked: needs a change to criterion `?(ac-[1-9][0-9]*)`?(?![\w`-])/m;
 // The line of an answer, with the question id of the points of core (types/points.cjs).
@@ -70,14 +89,38 @@ module.exports = (lib) => {
   const { agentOf, homeOf } = require('./roles.cjs')(lib);
   const { rewritten } = require('./kept-checks.cjs');
   const locks = require('./stored-locks.cjs')(lib);
+  const facts = require('../verbs/built.cjs').facts(lib);
+
+  // goBack returns { roles, records, name } of GO_BACK for the workflow of the session,
+  // qory.workflow.name of inputs.json in home, the harness home. With no home, or with an
+  // inputs.json that cannot be read or has no such name, no role goes back, so each line keeps
+  // its question.
+  // name is that workflow, or null when it is not known.
+  function goBack(home) {
+    const none = { roles: [], records: false, name: null };
+    if (!home) return none;
+    try {
+      const { qory } = JSON.parse(fs.readFileSync(path.join(home, 'inputs.json'), 'utf8'));
+      const { name } = qory.workflow;
+      if (typeof name !== 'string') return none;
+      return Object.hasOwn(GO_BACK, name) ? { ...GO_BACK[name], name } : { ...none, name };
+    } catch {
+      return none;
+    }
+  }
+
+  // asking returns the roles of ROLES whose line ends the run with a question in the session
+  // of home: each role that does not go back.
+  const asking = (home) => ROLES.map(([role]) => role)
+    .filter((role) => !goBack(home).roles.includes(role));
 
   // blocked returns each criterion of a Blocked: line in the newest report of the agent of
-  // each role, as newestReports reads them, with the name of that report: a later start of the
-  // agent that meets the criterion ends its line. With form ANSWER, it returns the question
-  // ids of the lines on an answer.
-  function blocked(root, home, form = LINE) {
+  // each role of roles, as newestReports reads them, with the name of that report: a later
+  // start of the agent that meets the criterion ends its line. With form ANSWER, it returns
+  // the question ids of the lines on an answer.
+  function blocked(root, home, form = LINE, roles = ROLES.map(([role]) => role)) {
     const out = new Map();
-    for (const { name, text } of newestReports(root, home)) {
+    for (const { name, text } of newestReports(root, home, false, roles)) {
       const found = form.exec(text);
       if (found && !out.has(found[1])) out.set(found[1], name);
     }
@@ -87,11 +130,11 @@ module.exports = (lib) => {
   // newestReports returns { name, text, at, roles } of the newest report of the agent of each
   // role of ROLES in root, as roles.json of home binds it, in the order of ROLES, with at the
   // time of its file and roles each role of its agent, once for an agent of two roles. With
-  // all, it returns every report of
-  // those agents. With no home, the agents of the roles are not known, so the reports of every
+  // all, it returns every report of those agents. With roles, only the roles of that list
+  // count. With no home, the agents of the roles are not known, so the reports of every
   // agent count, in the order of the names, each with the role that its agent fills in
   // software-factory, or none: no bind can hide a line from the check.
-  function newestReports(root, home, all = false) {
+  function newestReports(root, home, all = false, roles = null) {
     const out = [];
     let names;
     try {
@@ -99,11 +142,12 @@ module.exports = (lib) => {
     } catch {
       return out;
     }
-    const wanted = home ? ROLES.map(([role, agent]) => agentOf(home, role, agent)) : null;
+    const listed = ROLES.filter(([role]) => !roles || roles.includes(role));
+    const wanted = home ? listed.map(([role, agent]) => agentOf(home, role, agent)) : null;
     // With no home, an agent has the role that it fills in software-factory, as agentOf
     // falls back to it, and any other agent has none.
     // An agent that roles.json binds to two roles has both.
-    const rolesOf = (agent) => (wanted ? ROLES.filter((one, at) => wanted[at] === agent)
+    const rolesOf = (agent) => (wanted ? listed.filter((one, at) => wanted[at] === agent)
       : ROLES.filter(([, own]) => own === agent)).map(([role]) => role);
     const byAgent = new Map();
     for (const name of names) {
@@ -351,8 +395,37 @@ module.exports = (lib) => {
   // still needed.
   function points(run, list, context, rule) {
     const home = homeOf(context.plugin);
-    const found = blocked(context.root, home);
-    const answers = blocked(context.root, home, ANSWER);
+    const back = goBack(home);
+    if (back.records) {
+      // The session records the go_back point of each line of a role that goes back.
+      const went = (test) => list.some((point) => isObject(point) &&
+        point.action === 'go_back' && typeof point.text === 'string' && test(point.text));
+      const lines = [...blocked(context.root, home, LINE, back.roles)]
+        .filter(([item]) => !went(askAbout(item)));
+      const replies = blocked(context.root, home, ANSWER, back.roles);
+      if (replies.size && !went(BLOCKED_ANSWER)) lines.push(...replies);
+      if (lines.length || replies.size) run.did('lines that go back to the plan');
+      for (const [id, name] of lines) {
+        run.find(`Add a go_back point for ${id}.\n${name} has a Blocked: line for it.`);
+      }
+    }
+    // A go_back point sends the stage back to its plan, so it needs a cause: in a session
+    // that records it, a Blocked: line on a criterion or an answer of a role that goes back,
+    // which its text names. Every other go_back point of a known workflow is refused.
+    if (back.name !== null) {
+      const causes = back.records ? [
+        ...[...blocked(context.root, home, LINE, back.roles).keys()].map(askAbout),
+        ...(blocked(context.root, home, ANSWER, back.roles).size ? [BLOCKED_ANSWER] : [])] : [];
+      list.forEach((point, at) => {
+        if (!isObject(point) || point.action !== 'go_back' ||
+          (typeof point.text === 'string' && causes.some((test) => test(point.text)))) return;
+        run.did('go_back points with no cause');
+        run.find(`Write point ${at + 1} as run_again.\nNo Blocked: line of this session on a ` +
+          'criterion or an answer backs its go_back.');
+      });
+    }
+    const found = blocked(context.root, home, LINE, asking(home));
+    const answers = blocked(context.root, home, ANSWER, asking(home));
     if (!found.size && !answers.size) return;
     const questions = new Map(context.questions().filter(isObject)
       .map((question) => [question.id, question]));
@@ -406,6 +479,52 @@ module.exports = (lib) => {
       `and ${lacks}`;
   }
 
+  // review returns a result for a session of review-changes that did not send the stage back
+  // to its plan although the facts ask for it: a failed row of the last implement-changes
+  // session with a line that go-back reads, or a line of screens in .notes/screen-files.txt.
+  // The session went back when it recorded changes-requested, with a go_back point or after
+  // go-back wrote its points and qory refused them. A verdict that cannot be looked up counts
+  // as none. The list of screens and the points of go-back count only with the mark of this
+  // session (verbs/built.cjs, mine): a file of an earlier session of the run is stale.
+  function review(io, home) {
+    if (goBack(home).name !== 'review-changes') return [];
+    const stops = facts.stops(io, io.root);
+    const stopped = Boolean(stops) &&
+      (stops.criteria.size + stops.answers.size + stops.screens.length +
+        stops.files.length) > 0;
+    let screens = [];
+    const list = path.join(io.root, SCREEN_LIST);
+    if (facts.mine(io, list)) {
+      try {
+        screens = facts.screenFile({ cwd: io.root }, list);
+      } catch {
+        screens = [list];
+      }
+    }
+    if (!stopped && !screens.length) return [];
+    let body = null;
+    try {
+      body = typeof io.verdict === 'function' ? io.verdict() : null;
+    } catch {
+      body = null;
+    }
+    const sent = isObject(body) && body.verdict === 'changes-requested' &&
+      ((Array.isArray(body.points) && body.points.some((point) => isObject(point) &&
+        point.action === 'go_back')) || facts.mine(io, path.join(io.root, GO_BACK_POINTS)));
+    if (sent) return [];
+    return stopped ? [{
+      line: 'Run checks.cjs go-back --inputs <inputs>, as step 3 of workflow-review-changes ' +
+        'lists.\nA step of the last implement-changes session stopped on a change that only ' +
+        'the plan makes, and this session recorded no go_back point.',
+      point: 'The build needs a change to its plan.',
+    }] : [{
+      line: 'Run checks.cjs go-back with --screens, as "The reviewers" of ' +
+        `workflow-review-changes lists.\n${SCREEN_LIST} has a screen file that needs a demo ` +
+        'criterion, and this session recorded no go_back point.',
+      point: 'A changed screen has no demo in the acceptance criteria.',
+    }];
+  }
+
   // end returns a result of the check at the end for each change that no record of a change
   // in the questions of root has, and, when the session has no points.json, for each blocked
   // criterion and answer: it ends with the questions and the points. A change is an item of a
@@ -437,18 +556,31 @@ module.exports = (lib) => {
         seen.add(`${change.id} ${change.kind}`))
       .map((change) => ({ line: missing(change), point: null }))
       .concat(faults);
+    missed.push(...review(io, home));
     if (fs.existsSync(path.join(io.root, 'points.json'))) return missed;
     const result = (point) => ([item, name]) => ({
       line: `Add an answer point for ${item}.\n${name} has a Blocked: line for it, and the ` +
         'session has no points.json.',
       point,
     });
+    const back = goBack(home);
+    const went = (point) => ([item, name]) => ({
+      line: `Add a go_back point for ${item}.\n${name} has a Blocked: line for it, and the ` +
+        'session has no points.json.',
+      point,
+    });
     return [
       ...missed,
-      ...[...blocked(io.root, home)].map(result('The run stopped on a criterion that cannot ' +
-        'be met as approved and asked no question about it.')),
-      ...[...blocked(io.root, home, ANSWER)].map(result('The run stopped on an answer the ' +
-        'build can\'t follow and didn\'t ask what to do.')),
+      ...[...blocked(io.root, home, LINE, asking(home))].map(result('The run stopped on a ' +
+        'criterion that cannot be met as approved and asked no question about it.')),
+      ...[...blocked(io.root, home, ANSWER, asking(home))].map(result('The run stopped on an ' +
+        'answer the build can\'t follow and didn\'t ask what to do.')),
+      ...(back.records ? [
+        ...[...blocked(io.root, home, LINE, back.roles)].map(went('The run stopped on a ' +
+          'criterion that cannot be met as approved and asked for no change to the plan.')),
+        ...[...blocked(io.root, home, ANSWER, back.roles)].map(went('The run stopped on an ' +
+          'answer the build can\'t follow and asked for no change to the plan.')),
+      ] : []),
     ];
   }
 

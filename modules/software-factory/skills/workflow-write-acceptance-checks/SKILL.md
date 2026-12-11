@@ -131,8 +131,8 @@ run whose input file has no `target`.
    lifts its file for the writer alone, and `lock` refuses any other change of a locked
    check. A changed criterion whose locked check still tests its new words keeps that check,
    and the check reviewer judges it against them: when it does not, the writer writes a new
-   check. Only new words that no check can test as they stand end in a question, as "A
-   blocked criterion" of `running-a-software-workflow` lists. Write to
+   check. Only new words that no check can test as they stand send the work back to the
+   plan, as "Back to the plan" of `running-a-software-workflow` lists. Write to
    `acceptance-check-writer-files.txt` only the check paths, then the Files, of the rows that
    list a criterion of "Checks to write:".
 5. Run `<skill folder>/checks.cjs scope checks --inputs <inputs>`. When it exits with 1,
@@ -355,10 +355,10 @@ wrote no acceptance checks." Under a higher workflow, return that line as the re
 A failure of an agent, a report that the report check still finds fault with after two fixes, and a
 finding with a missing or unknown mark end the run as "Failures" of `running-a-workflow` lists.
 Before the first push, a "Blocked:" line of the writer that starts with `needs a change to
-criterion` ends the run as "A blocked criterion" of `running-a-software-workflow` lists, one that
-starts with `needs a change to the answer of` as "A blocked answer" lists there, another one that
-starts with `needs` ends it as "Stops on the spec" lists there, and any other "Blocked:" line ends
-it as "Failures" lists. After `step begin` and before `step end checks done`, run `step end checks
+criterion` or with `needs a change to the answer of` ends the run as "Back to the plan" of
+`running-a-software-workflow` lists: the plan must change, so the run asks no member and Build
+starts again at its plan. Another one that starts with `needs` ends it as "Stops on the spec"
+lists there, and any other "Blocked:" line ends it as "Failures" lists. After `step begin` and before `step end checks done`, run `step end checks
 failed` before you end the run on a failure or a finding. When `step begin` prints "Start no new
 step", end as "The build ledger" lists. When a writer's report lists a change under
 "Changed:", do "A change an agent made" of `running-a-software-workflow` before `step end
@@ -375,8 +375,8 @@ is left. Before such an end, after `step end checks failed`, run `git stash push
 --include-untracked -- ':/' ':!/.qory'`, as `step begin` prints it after a failed step, so that
 the checkout keeps no file of the failed step: qory would commit such a file after the session.
 Such an end records its verdict with `<qory> run verdict changes-requested --points
-<folder>/points.json`, and any other end through "Points" with `<qory> run verdict escalate
---points <folder>/points.json`.
+<folder>/points.json`, as an end as "Back to the plan" does, and any other end through "Points"
+with `<qory> run verdict escalate --points <folder>/points.json`.
 
 The end "The run pushed acceptance lock with review findings left." of "Findings" of
 `running-a-workflow` goes round too, when no finding left is marked `person`. Step 10 then

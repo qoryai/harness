@@ -122,12 +122,12 @@ The sessions it checks:
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:34-38`, `:106-109`).
 - These are the Build sessions of `triage-review` on both tracks, and of
   `plan-the-build`, `write-acceptance-checks` and `implement-changes` on the standard
-  track (`process.yaml:86-106`). Not checked: which other fast-track sessions match, since
+  track (`process.yaml:86-107`). Not checked: which other fast-track sessions match, since
   that depends on the members that qory writes.
 - With no `inputs.json`, in another stage, or with a stack of core alone, it finds
   nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:303-317`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:305-319`).
 
 The changes that count:
 
@@ -164,14 +164,14 @@ The finding and the count:
   one point in place of no verdict, the line of the workflow under `unfinished` of the
   registry, such as "The plan could not be finished." for `plan-the-build`, only when the
   session recorded no verdict, the workflow judges and no round follows. Each workflow of
-  the stack has one line (`skills/running-a-software-workflow/workflow-checks.cjs:273-290`).
+  the stack has one line (`skills/running-a-software-workflow/workflow-checks.cjs:275-292`).
   - `implement-changes`, `make-a-small-change` and `verify-a-ticket` have `judges: false`
     in the stack, so the end check never sends their lines: the review session that follows
     them judges.
   - A stage with no loop, as Shape and Verify, has no limit of rounds, so no round follows
     there and the line goes out.
   - Explore's loop ends once the work item has a proposal, as `loop_ends_with` of the
-    registry lists (`:264-266`), so its line goes out then in any round.
+    registry lists (`:266-268`), so its line goes out then in any round.
 
 ## The verb revert-attempt
 

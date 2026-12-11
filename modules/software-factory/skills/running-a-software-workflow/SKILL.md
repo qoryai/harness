@@ -285,7 +285,8 @@ or 4 otherwise, end as "Failures" lists for the checks script.
 In a Build workflow, a "Blocked:" line of the agent of `planner`, `check-writer`,
 `developer` or `debugger` that starts with `needs a change to criterion <ac-N>` ends the run
 as this section lists, in place of "Stops on the spec": the agent cannot meet that criterion
-as a member approved it.
+as a member approved it. Where "Back to the plan" lists the line as a cause, do that section in
+place of this one.
 
 1. Run `step end <id> failed` for the step that ran the agent, as your workflow lists.
 2. Start `questions-writer` as "Points" of `running-a-workflow` lists, with the line
@@ -429,7 +430,8 @@ In a Build workflow, a "Blocked:" line of the agent of `planner`, `check-writer`
 `developer` or `debugger` that starts with `needs a change to the answer of <question id>`
 ends the run as this section lists, in place of "Stops on the spec": the agent cannot follow
 a member's answer to that question, nor meet its intent another way. The run never asks the
-question again: one new question says what blocks the answer.
+question again: one new question says what blocks the answer. Where "Back to the plan" lists
+the line as a cause, do that section in place of this one.
 
 1. Run `step end <id> failed` for the step that ran the agent, as your workflow lists.
 2. Read the question of each such line in the newest `questions`. When it has none with that
@@ -455,6 +457,67 @@ questions fails, the point is `run_again`, as "Points" lists, and the check take
 when the writer's newest report lists such a question under "Added:", and a pull of the
 questions in the run does not have it.
 
+## Back to the plan
+
+A workflow of Build after `plan-the-build` cannot change the plan or the acceptance criteria.
+When its work needs such a change, the run asks no member: it ends with `changes-requested`
+and one `go_back` point for each cause. Qory Apiary then starts Build again at its first
+workflow, in a new run with a new checkout, where the process gives the workflow a `return`.
+`triage-review` runs first, and `plan-the-build` reads the points, as its section "After a
+go-back" lists. Until Build's gate passes, `checks.cjs fixes` prints those points in every
+session of Build, above its line "Went back:". In a workflow other than `plan-the-build`,
+pass no "Fix first:" line above "Went back:" to an agent: the plan of this run already read
+them. These are the causes, and nothing else is one:
+
+- In `write-acceptance-checks`: a "Blocked:" line of the check writer that starts with `needs
+  a change to criterion <ac-N>` or with `needs a change to the answer of <question id>`.
+- In `implement-changes`: such a line of a developer or the debugger, its line `Blocked:
+  needs a demo criterion for a screen change: <path>`, or a line `Blocked: needs a file that
+  the plan does not list: <path>` that `checks.cjs screens <id>` wrote for a screen file
+  that the step changed outside its Files.
+- In `review-changes`: a line `needs a demo criterion for a screen change: <path>` that
+  `checks.cjs screens` prints for the change.
+
+Every other end stays `run_again`, `answer` or a failure, as its workflow lists: a `go_back`
+point for work that the next round can fix sends the plan back for nothing. "A blocked
+criterion", "A blocked answer" and "A screen change with no demo" list the question for the
+same line of the planner, and for a workflow that this section does not list.
+
+A member reads the text of a `go_back` point: when Build went back as often as the process
+allows, Qory Apiary shows the points of the last run to a member. So each text says in a few
+plain words what the plan must change, by the rules for the `text` of a point in "Points" of
+`running-a-workflow`, and uses no word of how the run works. Write one point for each
+criterion, one for each answer, one for the screen files together, and one for the files
+that the plan does not list together:
+
+- A criterion: "AC-3, "<first sentence>", cannot be met as approved: <the cause>."
+- An answer: "The build cannot follow the answer "<answer>": <the cause>."
+- Screen files: "The change alters a screen that has no demo in the acceptance criteria:
+  <paths>."
+- Files that the plan does not list: "The change needs a file that the plan does not list:
+  <paths>."
+
+`<first sentence>` is as "A blocked criterion" lists it, `<answer>` and `<the cause>` as "A
+blocked answer" lists them, and `<paths>` as "A screen change with no demo" lists them. For a
+criterion, `<the cause>` is what the "Blocked:" line states after the colon that follows the
+id, without its full stop.
+
+A go-back keeps only what the run committed and pushed: the new run has a new checkout. So
+before the verdict, record each change under "Changed:" as "A change an agent made" lists, and
+leave no change of a done step outside a commit. Each workflow ends this way:
+
+- `write-acceptance-checks`: run `step end checks failed`, and the `git stash` of its section
+  "Failures". Write the points to `<folder>/points.json`, check them as "Points" of
+  `running-a-workflow` lists, and run `<qory> run verdict changes-requested --points
+  <folder>/points.json` as the last command. Start no `questions-writer`. `check points` exits
+  with 1 for such a line with no `go_back` point in one of these forms, and the end check stops
+  a session that ends with such a line and no `points.json`.
+- `implement-changes`: its session records no verdict, as its section "A criterion that a
+  writer cannot meet, or an answer it cannot follow" lists. The report of the failed step
+  keeps the line in the build ledger.
+- `review-changes`: `checks.cjs go-back` reads those lines from the build ledger, or the
+  lines of `screens`, writes the points, and records the verdict, before any reviewer starts.
+
 ## A screen change with no demo
 
 In a Build workflow, a changed file that people see, and that no demo criterion covers, ends
@@ -463,7 +526,8 @@ scenario, or undo the change. Such a file is the path of a line "needs a demo cr
 a screen change: <path>" that `checks.cjs screens` prints, or of an agent's line `Blocked:
 needs a demo criterion for a screen change: <path>`. `<paths>` are those paths, each once,
 joined by ", ": with more than 3, the first 3 and ", and <m> more", where `<m>` counts the
-rest. Your workflow lists the step to end first. Then:
+rest. Where "Back to the plan" lists the line as a cause, do that section in place of this
+one. Your workflow lists the step to end first. Then:
 
 1. Unless the newest `questions` has an open question with an option titled `Undo the
    screen change`, start `questions-writer` as "Points" of `running-a-workflow` lists, with

@@ -8,6 +8,42 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Build goes back to its plan when a later workflow finds that the plan must change. The
+  check writer, a developer or the debugger that cannot meet a criterion as approved, or
+  cannot follow a member's answer, and a changed screen file that no demo criterion covers,
+  no longer end the run with a question to a member. The run ends `changes-requested` with
+  a point of the new action `go_back`, and Qory Apiary starts Build again at
+  `plan-the-build`, at most 2 times for each of the two workflows. It needs a Qory Apiary
+  that takes `return` on a workflow in a loop, and a qory whose verdict format has
+  `go_back`.
+  - `process.yaml`: `write-acceptance-checks` and `review-changes` have
+    `return: {stage: st_6ns22c4pav, limit: 2}`, inside their loops.
+  - `check points` takes a `go_back` point, with an optional `fix` and no `question`, and
+    refuses it beside an `answer` point.
+  - `write-acceptance-checks` records the verdict itself. `implement-changes` records none:
+    the new verb `checks.cjs go-back` of the `review-changes` session reads the "Blocked:"
+    line from the build ledger, or the screen files from `screens --list`, and records
+    `changes-requested` with the points before any reviewer starts.
+  - `checks.cjs fixes` reads the verdict that returned the work item from the `inputs` entry
+    with `"from": "return"`, also after `triage-review` recorded `passed`, and prints its
+    points and the line "Went back: <path>". It exits with 3 when it cannot read that
+    verdict. `plan-the-build` then starts its planner, also with no changed criterion. Every
+    other workflow of Build passes no line above "Went back:" to an agent. `inputs` may list
+    the return of each later stage beside it; two entries of one stage are refused.
+  - The end check of a `review-changes` session asks for `go-back` when a step stopped so
+    or the list of screens has such a file, and the session recorded no go-back.
+    `check points` refuses a `go_back` point that no such "Blocked:" line backs.
+  - `go-back` and `built` record `changes-requested` with no point when qory refuses the
+    points, so the session never ends as passed.
+  - A screen file that a step changed outside the Files of its plan no longer ends with a
+    question to a member: the session restores it, `screens <id>` writes
+    `.reports/outside-files.md`, the step ends failed with that report, and `go-back` sends
+    Build back with the point "The change needs a file that the plan does not list:
+    <path>."
+  - The same lines of the planner still end with a question to a member.
+  - The acceptance reviewer gets no line of a screen file that `screens` found: the review
+    session goes back for it. Before, it was a finding of the review only for an input with
+    no `qory.branch_base`.
 - The build planner rewords an approved criterion that blocks the plan, and
   `plan-the-build` stores the change with no question to a member: the record of the
   change first, then the criteria, which the record links. For a criterion that a person's
@@ -502,8 +538,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   such path with `git --literal-pathspecs add -- <path>...` and
   `git --literal-pathspecs restore -s <base> -SW -- <path>...`, as `screens` prints the
   paths outside the Files first, until it prints none that the session has not restored,
-  then ends the step `failed`, skips "The submission", and asks the same question. The
-  other changes of the step stay in the checkout, with no commit. A writer's line
+  then ends the step `failed`, skips "The submission", and sends Build back to its plan,
+  as the entry on the go-back above lists. A writer's line
   `Blocked: needs a demo criterion for a screen change: <path>` ends the same way, with no
   path to restore. `screens --files` counts no screen file that the change
   leaves as it is at `qory.branch_base.commit`, so the step that undoes a screen change ends

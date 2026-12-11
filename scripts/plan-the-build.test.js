@@ -1794,6 +1794,24 @@ test('the skill gives a comment on the words of a criterion to the planner, and 
   assert.match(begin(feedback).lines[0], /^Run plan as pass 2: start its agent/);
 });
 
+// After a go-back, fixes prints the path of the verdict that sent Build back, and the session
+// gives it to step begin as one more file ("After a go-back").
+test('after a go-back, the file of its verdict runs the done plan as a new pass', () => {
+  const w = planned();
+  fs.copyFileSync(path.join(w.store, 'index.json'), path.join(w.artifacts, 'index.json'));
+  const call = session(w);
+  assert.equal(call('resume').status, 0);
+  const verdict = path.join(fresh('verdict'), 'verdict.json');
+  fs.writeFileSync(verdict, JSON.stringify({ verdict: 'changes-requested', points: [{ text:
+    'AC-2, "The export has a header row", cannot be met as approved: the export has no ' +
+    'rows.', action: 'go_back' }] }));
+  const begin = (...more) => call('step', 'begin', 'plan', 'plan-the-build', '--inputs',
+    inputsOf(w), ...stepFiles(), ...more);
+  // With no go-back the done plan replays, so no planner would start.
+  assert.match(begin().lines.at(-1), /^Replay plan from pass 1: /);
+  assert.match(begin(verdict).lines[0], /^Run plan as pass 2: start its agent/);
+});
+
 // answeredWith stores, as a member's answer does, the questions of w with the record first
 // answered with the option of that title, and the note an_1 of the answer in notes.json of
 // the store. It returns the time of the answer.
@@ -2235,11 +2253,31 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
   const first = flat(section(text, 'The order of the run'));
   const head = first.slice(0, first.indexOf(' 2. Run `step begin`'));
   assert.ok(head.includes('`<skill folder>/checks.cjs changes` once'), head);
-  assert.ok(head.includes('With the line "No criterion changed since" and no line "Feedback ' +
-    'changes:", do "No criterion changed" and go no further in this list.'), head);
+  assert.ok(head.includes('With the line "No criterion changed since", no line "Feedback ' +
+    'changes:" and no line "Went back:" of `fixes`, do "No criterion changed" and go no ' +
+    'further in this list.'), head);
   const none = flat(section(text, 'No criterion changed'));
   assert.ok(none.includes('When `changes` prints "No criterion changed since ' +
-    'acceptance-lock version <N>." and no line "Feedback changes:", run no `step begin`'), none);
+    'acceptance-lock version <N>." and no line "Feedback changes:", and `fixes` printed no ' +
+    'line "Went back:", run no `step begin`'), none);
+  // After a go-back the planner starts also with no changed criterion, and the file of the
+  // verdict makes the step plan a new pass once.
+  assert.ok(head.includes('With a line "Went back:", also do "After a go-back" in steps 2 to ' +
+    '4.'), head);
+  const back = flat(section(text, 'After a go-back'));
+  // Only this workflow takes the points of a go-back: fixes prints them in every session of
+  // Build, above "Went back:", and the shared section keeps them from the other agents.
+  assert.ok(flat(section(skill('running-a-software-workflow'), 'Back to the plan')).includes(
+    'In a workflow other than `plan-the-build`, pass no "Fix first:" line above "Went back:" ' +
+    'to an agent: the plan of this run already read them.'));
+  assert.ok(flat(read(CORE, 'skills', 'running-a-workflow', 'SKILL.md')).includes('a workflow that lists nothing passes ' +
+    'no line above it to an agent'));
+  assert.ok(back.includes('In step 2, give `step begin` one more file: `<path>`. A done ' +
+    '`plan` then replays only for the same go-back'), back);
+  assert.ok(back.includes('`triage-review` ran first and sorted any new feedback; it changes ' +
+    'no point.'), back);
+  assert.ok(back.includes('In step 4, give the planner those lines, as step 1 lists, and ' +
+    'tell it that each states what the plan must change'), back);
   assert.ok(none.includes('run no `step begin`, start no agent, and push nothing. The build ' +
     'plan stays as it is, also when it is newer than the lock.'), none);
   assert.ok(none.includes('When the run is alone, run `<qory> run verdict passed`, and end ' +

@@ -114,7 +114,8 @@ test('the skill prints the round once with the earlier findings, and qory sends 
     'verdict: `changes-requested` while a blocking finding of the stage is open, else ' +
     '`passed`.');
   // Only an earlier exit records a verdict, and never passed: the command of "Changes
-  // requested", and the verdict that built records in step 3.
+  // requested", and the verdicts that go-back and built record: each other phrase states
+  // that `qory run verdict` failed in one of them.
   assert.doesNotMatch(WORKFLOW, /changes-requested --points|run verdict passed|## The end/);
   assert.equal(WORKFLOW.match(/run verdict/g).length, 2);
   says(round, 'A reviewer that wrote no valid report is one blocking finding');
@@ -149,37 +150,37 @@ test('the session runs screens and passes the line of the files that the script 
     // The line lists at most 20 paths, and the file of --list has each of them.
     'When that line ends with ", and <n> more.", pass the path ' +
     '`<folder>/.notes/screen-files.txt` after it: that file lists every such path.',
-    'Pass no line `needs a demo criterion for a screen change: `: `implement-changes` checks ' +
-    'the whole change with `screens` before the review, and the run asks a member about each ' +
-    'such file, so it is no finding.',
-    // With no base, implement-changes skips its check, so the reviewer gets the lines.
-    'The one exception is an input file with no `qory.branch_base`, for which ' +
-    '`implement-changes` skips that check: then pass each such line too, and, with the line ' +
-    'that ends with "with no demo criterion.", that line and the path of the file.',
+    // A screen file that the script finds sends the work back to the plan: no reviewer starts.
+    'With 1 and a line `needs a demo criterion for a screen change: `, a screen file of the ' +
+    'change has no demo criterion, so the plan must change: run `<skill folder>/checks.cjs ' +
+    'go-back --inputs <inputs> --screens <folder>/.notes/screen-files.txt`.',
+    'With 1, it recorded `changes-requested` with one `go_back` point, recorded it with no ' +
+    'point because qory refused the points, or printed that `qory ' +
+    'run verdict` failed: start no reviewer, run no verdict, and end with the first line that ' +
+    'it printed, the point.',
+    'With 0, 2 or 3, end as "Failures" lists for the checks script. So pass no such line to a ' +
+    'reviewer: it is no finding.',
     '`acceptance-reviewer` gets nothing else besides the path of the input file.',
     // screens exits 0 to 3, or 1 with no line when Node cannot load the checks script.
-    'With 2 or 3, end as "Failures" lists for the checks script. With 1 and none of these ' +
-    'lines, end as "Points" lists, with "The run stopped at the check of the screen changes, ' +
-    'because its format checks could not load."',
+    'With 2 or 3 of `screens`, end as "Failures" lists for the checks script. With 1 and none ' +
+    'of these lines, end as "Points" lists, with "The run stopped at the check of the screen ' +
+    'changes, because its format checks could not load."',
     '3. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`');
-  assert.equal(WORKFLOW.match(/checks\.cjs screens/g).length, 1);
+  assert.equal(WORKFLOW.match(/checks\.cjs screens --/g).length, 1);
   const checking = skill('checking-acceptance');
   const steps = section(checking, 'Review of the acceptance');
   inOrder(steps, '7. Screen changes with no demo criterion. A screen file that `checks.cjs ' +
-    'screens` finds is no finding: `implement-changes` runs that script on the whole change ' +
-    'before the review.',
+    'screens` finds is no finding: the session of `review-changes` runs that script on the ' +
+    'whole change, and sends the work back to the plan for such a file before it starts you.',
     'the session of `review-changes` copies its line that starts with `Check the review for ' +
     'screen changes: ` into your prompt, after the path of the input file.',
     'With no line `Check the review for screen changes: `, judge no file from the diff for a ' +
     'new finding of this step.',
-    'When the input file has no `qory.branch_base`, `implement-changes` did not run the ' +
-    'script on the whole change, so the session also copies each line `needs a demo criterion ' +
-    'for a screen change: <path>` of the script into your prompt. The script found that file: ' +
-    'write its finding, and do not judge it from the diff.',
     '8. A change that meets every criterion and builds every deliverable, with no finding of ' +
     'step 7, gets an empty `findings` list.');
-  says(section(checking, 'Check list'), 'Each line `needs a demo criterion for a screen ' +
-    'change: ` of your prompt, or of the file whose path follows them, has a `blocking` finding.');
+  // The reviewer gets no line of a screen file that the script found, so nothing of the
+  // skill tells it to write a finding for one.
+  assert.doesNotMatch(checking, /needs a demo criterion for a screen change: ` of your prompt/);
   const sorted = section(checking, 'Blocking in this area');
   const [blocking, rest] = oneLine(sorted).split('- `non-blocking`: ');
   says(blocking, '- `blocking`: a screen file of step 7, one finding per file, with its path ' +
@@ -187,9 +188,8 @@ test('the session runs screens and passes the line of the files that the script 
   assert.doesNotMatch(rest, /step 7/);
   // An earlier finding of the script follows the lines of the prompt; a judged one is judged
   // again in a review session, and a session of qory.review gets no line, so it stays open.
-  says(steps, 'Repeat one whose proof is a `failing check` when your prompt or the file has ' +
-    'the line of the script for its `file`, and close it as `dismissed` otherwise: the run ' +
-    'asks a member about that file.');
+  says(steps, 'Close one whose proof is a `failing check` as `dismissed`: the script found ' +
+    'its `file`, and the run sends the work back to the plan for such a file.');
   says(steps, 'Judge the `file` of each other earlier finding of this step from the diff ' +
     'again, and repeat it or close it as `fixed`.');
   says(steps, 'In a session that qory starts for this review alone, you get no line, so ' +
@@ -202,12 +202,9 @@ test('the session runs screens and passes the line of the files that the script 
   const judging = skill('judging-findings');
   says(judging, 'the session passes none, except the lines that step 7 of ' +
     '`checking-acceptance` lists for the review of the acceptance, and the path');
-  says(judging, 'The one exception is the `failing check` of step 7 of ' +
-    '`checking-acceptance`, which cites a line of the script that the session passes.');
-  says(blocking, 'For a line `needs a demo criterion for a screen change: `, the script found ' +
-    'the file, so the proof is a `failing check`: "failing check: `checks.cjs screens` printed ' +
-    '"needs a demo criterion for a screen change: <path>" for the paths of the change." Its ' +
-    'source is the line of your prompt or of the file, not `output_tail`.');
+  assert.doesNotMatch(judging, /The one exception is the `failing check` of step 7/);
+  says(blocking, 'You judge the file after the line `Check the review for screen changes: `, ' +
+    'so the proof is a `failing input`');
   says(blocking, 'The `point` is "The change alters a screen that the acceptance criteria plan ' +
     'no demo for: <path>."');
   says(blocking, 'The `fix` is "Either a member adds a demo of the screen in <path> to the ' +
@@ -961,8 +958,9 @@ function screenWork(check, paths) {
 
 // screens runs `screens --inputs <inputs> --files <paths>` from the empty working folder of w,
 // with more, its further arguments.
-function screens(w, more = []) {
+function screens(w, more = [], number = null) {
   const call = session(w);
+  if (number !== null) call.env.QORY_SESSION = number;
   let out = '';
   let err = '';
   const first = watch();
@@ -1044,6 +1042,17 @@ test('with no rules that find screens, or a file that no rule matches, the sessi
   assert.deepEqual(read(list).split('\n').filter(Boolean),
     ['needs a demo criterion for a screen change: src/pages/list.cjs',
       ...docs.map((one) => `no screen rule matches: ${one}`)]);
+  // In a session with a number, the list has the mark of that session, for the end check;
+  // with none, it has no mark.
+  assert.ok(!fs.existsSync(`${list}.session`));
+  assert.equal(screens(wide, ['--list', list], '3').status, 1);
+  assert.equal(JSON.parse(read(`${list}.session`)).session, 3);
+  // go-back --screens reads that file as screens wrote it: the one screen file is its point.
+  const back = builtWork([{ id: 'deliverable:d-1', state: 'done', base: 'a'.repeat(40) }]);
+  assert.equal(goBack(back, '--screens', list).status, 1);
+  assert.deepEqual(JSON.parse(read(back.w.artifacts, '.reports', 'go-back.json')), [{ text:
+    'The change alters a screen that has no demo in the acceptance criteria: ' +
+    'src/pages/list.cjs.', action: 'go_back' }]);
   // When no rule matches any path, the file lists each path too.
   const only = screenWork('Tests', docs);
   const whole = path.join(only.artifacts, '.notes', 'screen-files.txt');
@@ -1190,8 +1199,19 @@ const STOP = 'Blocked: needs a change to the build plan: add src/jobs/header.cjs
 test('the session runs built before the ledger check, and starts no reviewer on exit 1', () => {
   const order = section(WORKFLOW, 'The order of the run');
   inOrder(order, '3. When `work-item show` printed a `run.id`, run ' +
-    '`<skill folder>/checks.cjs built --inputs <inputs>` from the working folder.',
-  'With 1, that session built nothing: `built` recorded `changes-requested` with one point, or ' +
+    '`<skill folder>/checks.cjs go-back --inputs <inputs>` from the working folder, then ' +
+    '`<skill folder>/checks.cjs built --inputs <inputs>`.',
+  // go-back comes first: a step that stopped on a criterion is also a session that built
+  // nothing, or an open step, and each of those would end as a point run_again.
+  'When `go-back` exits with 1, a step of that session stopped on a criterion that it cannot ' +
+    'meet, an answer that it cannot follow, a screen file with no demo criterion or a file ' +
+    'that the plan does not list: the plan must change.',
+  'recorded it with no point because qory refused the points, or printed that `qory run ' +
+    'verdict` failed.',
+  'Run no `built`, start no reviewer, run no verdict, and end with the lines that `go-back` ' +
+    'printed before its last line, the points.',
+  'With 1, that session built nothing: `built` recorded `changes-requested` with one point, ' +
+    'recorded it with no point because qory refused the points, or ' +
     'printed that `qory run verdict` failed. Start no reviewer, run no verdict, and end with ' +
     'the first line that `built` printed, the point.',
   '4. Do "The ledger check".', '5. Do "The lock", then "The reviewers", then "The round".');
@@ -1230,6 +1250,146 @@ test('built records changes-requested with one point when the last session built
     { id: 'fix:f2', state: 'failed', report: 'Change: none' }]));
   assert.deepEqual(built().lines, ['Nothing was built: the run could not build the fix of a ' +
     'finding.', RECORDED]);
+});
+
+// ---- go-back: a change that only the plan makes --------------------------------------------
+
+const WENT_BACK = (w) => `run verdict changes-requested --points ${path.join(w.artifacts,
+  '.reports', 'go-back.json')}`;
+const CRITERION_STOP = 'Blocked: needs a change to criterion ac-2: the export has no "limit" ' +
+  'setting to read. More.';
+const ANSWER_STOP = 'Blocked: needs a change to the answer of q4: the mail service sends no ' +
+  'attachment.';
+const SCREEN_STOP = 'Blocked: needs a demo criterion for a screen change: src/pages/orders.html';
+const goBack = (made, ...more) => made.call('go-back', '--inputs', made.w.inputs, ...more);
+
+test('go-back records changes-requested with a go_back point for each criterion, answer and ' +
+  'screen file that stopped a step', () => {
+  // The session built one change, so built would go on: go-back reads the failed rows alone.
+  const made = builtWork([{ id: 'deliverable:d-1', state: 'done', base: 'a'.repeat(40) },
+    { id: 'deliverable:d-2', state: 'failed', report: `Change: none\n${CRITERION_STOP}` },
+    { id: 'fix:f1', state: 'failed', report: `${ANSWER_STOP}\n${SCREEN_STOP}\n${SCREEN_STOP}` }]);
+  // With no stored criteria and no stored questions, the points quote neither.
+  const bare = goBack(made);
+  assert.equal(bare.status, 1, bare.out + bare.err);
+  assert.deepEqual(bare.lines.slice(0, 2), ['An acceptance criterion cannot be met as ' +
+    'approved: the export has no \'limit\' setting to read.',
+  'The build cannot follow an answer of a member: the mail service sends no attachment.']);
+  const index = JSON.parse(read(made.w.artifacts, 'index.json'));
+  for (const type of ['acceptance-criteria', 'questions']) {
+    index.artifacts.push({ type, name: 'main', approved_version: null, newest_version: 1,
+      versions: [{ id: `av_${type}`,
+      number: 1, writer: { kind: 'run', run_id: 'run_0' }, at: T, files: [] }] });
+    fs.mkdirSync(path.join(made.w.artifacts, type, 'main', 'v1'), { recursive: true });
+  }
+  fs.writeFileSync(path.join(made.w.artifacts, 'index.json'), JSON.stringify(index));
+  fs.writeFileSync(path.join(made.w.artifacts, 'acceptance-criteria/main/v1',
+    'acceptance-criteria.json'), JSON.stringify({ summary: 'Two criteria cover the export.',
+    criteria: [{ id: 'ac-1', text: 'The export has a header row.', check: 'Tests' },
+      { id: 'ac-2', text: 'The export has at most the "limit" of rows. It warns.',
+        check: 'Tests' }] }));
+  fs.writeFileSync(path.join(made.w.artifacts, 'questions/main/v1', 'questions.json'),
+    JSON.stringify({ questions: [{ id: 'q4', state: 'answered', question: 'How is it sent?',
+      answer: { option: 'Send the export by mail' } }] }));
+  const before = logOf(made.w).length;
+  const result = goBack(made);
+  assert.equal(result.status, 1, result.out + result.err);
+  const points = JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json'));
+  assert.deepEqual(points, [
+    { text: 'AC-2, "The export has at most the \'limit\' of rows", cannot be met as approved: ' +
+      'the export has no \'limit\' setting to read.', action: 'go_back' },
+    { text: 'The build cannot follow the answer "Send the export by mail": the mail service ' +
+      'sends no attachment.', action: 'go_back' },
+    { text: 'The change alters a screen that has no demo in the acceptance criteria: ' +
+      'src/pages/orders.html.', action: 'go_back' }]);
+  assert.deepEqual(result.lines, [...points.map((one) => one.text),
+    'Start no reviewer: the run recorded changes-requested with those points.']);
+  assert.deepEqual(logOf(made.w).slice(before), [WENT_BACK(made.w)]);
+  // The points have the mark of the session, for the end check.
+  assert.deepEqual(JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json.session')),
+    { run: made.call.env.QORY_RUN_ID, session: 2 });
+  // The session of the review records no other verdict after it: built is not reached, and a
+  // step that only fails stays a point run_again of built.
+  const first = builtWork([{ id: 'deliverable:d-1', state: 'failed', report: CRITERION_STOP }]);
+  assert.equal(goBack(first).status, 1);
+  assert.equal(JSON.parse(read(first.w.artifacts, '.reports', 'go-back.json')).length, 1);
+});
+
+test('go-back records one go_back point for the files that the plan does not list', () => {
+  const line = (name) => `Blocked: needs a file that the plan does not list: app/${name}.tsx`;
+  const made = builtWork([{ id: 'deliverable:d-1', state: 'failed',
+    report: `${['a', 'b', 'a', 'c', 'd'].map(line).join('\n')}\n` }]);
+  const result = goBack(made);
+  assert.equal(result.status, 1, result.out + result.err);
+  assert.deepEqual(JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json')), [{ text:
+    'The change needs a file that the plan does not list: app/a.tsx, app/b.tsx, app/c.tsx, ' +
+    'and 1 more.', action: 'go_back' }]);
+  const one = builtWork([{ id: 'deliverable:d-1', state: 'failed', report: line('a') }]);
+  assert.equal(goBack(one).lines[0],
+    'The change needs a file that the plan does not list: app/a.tsx.');
+});
+
+test('go-back goes on with no such line, and reads only the failed rows that built reads', () => {
+  const on = ['Go on: the last implement-changes session of this run reported no change that ' +
+    'the plan must make.'];
+  const ran = (rows, session = '4') => goBack(builtWork(rows, session));
+  const stop = { id: 'deliverable:d-2', state: 'failed', report: CRITERION_STOP };
+  for (const rows of [[], [{ id: 'fix:f1', state: 'failed', report: 'Cause: a test fails.' }],
+    // A later row ended the step done; the row plan is the planner's, which asks a member; a
+    // done row with the line is a report from before a later start.
+    [stop, { ...stop, state: 'done', report: 'Change: done', pass: 2 }],
+    [{ ...stop, id: 'plan' }], [{ ...stop, state: 'done' }],
+    // A row of this session or a later one, of another run or of another workflow.
+    [{ ...stop, session: 4 }], [{ ...stop, run: 'run-other' }],
+    [{ ...stop, workflow: 'plan-the-build' }], [{ ...stop, session: undefined }]]) {
+    const result = ran(rows);
+    assert.deepEqual([result.status, result.lines], [0, on], JSON.stringify(rows));
+  }
+  // Session 3 is the last one below the review: its line counts, and that of session 1 not.
+  assert.equal(ran([stop, { id: 'fix:f1', state: 'done', session: 3 }]).status, 0);
+  assert.equal(ran([{ id: 'fix:f1', state: 'done' }, { ...stop, session: 3 }]).status, 1);
+});
+
+test('go-back --screens records one go_back point for the screen files of the change', () => {
+  const made = builtWork([{ id: 'deliverable:d-1', state: 'failed', report: CRITERION_STOP }]);
+  const list = path.join(made.w.artifacts, '.notes', 'screen-files.txt');
+  fs.mkdirSync(path.dirname(list), { recursive: true });
+  const line = (name) => `needs a demo criterion for a screen change: src/pages/${name}.html`;
+  fs.writeFileSync(list, `${['a', 'b', 'a', 'c', 'd', 'e'].map(line).join('\n')}\n` +
+    'no screen rule matches: src/jobs/export.cjs\n');
+  const result = goBack(made, '--screens', list);
+  assert.equal(result.status, 1, result.out + result.err);
+  // The rows of the ledger do not count with --screens: step 3 read them before.
+  assert.deepEqual(JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json')), [{ text:
+    'The change alters a screen that has no demo in the acceptance criteria: ' +
+    'src/pages/a.html, src/pages/b.html, src/pages/c.html, and 2 more.', action: 'go_back' }]);
+  assert.equal(result.lines.at(-1), 'Start no reviewer: the run recorded changes-requested ' +
+    'with that point.');
+  fs.writeFileSync(list, 'no screen rule matches: src/jobs/export.cjs\n');
+  assert.deepEqual(goBack(made, '--screens', list).lines,
+    ['Go on: no screen file of the change needs a demo criterion.']);
+});
+
+test('go-back exits 3 for a ledger or a file of screens that it cannot read, and 2 for wrong ' +
+  'arguments', () => {
+  const made = builtWork([{ id: 'deliverable:d-1', state: 'failed', report: CRITERION_STOP }]);
+  const missing = goBack(made, '--screens', path.join(made.w.artifacts, '.notes', 'none.txt'));
+  assert.equal(missing.status, 3, missing.out);
+  fs.writeFileSync(path.join(made.w.artifacts, '.reports/build-ledger.json'), '{');
+  assert.equal(goBack(made).status, 3);
+  assert.deepEqual(logOf(made.w), []);
+  assert.equal(made.call('go-back').status, 2);
+  assert.equal(made.call('go-back', '--inputs', made.w.inputs, '--screens').status, 2);
+  assert.match(made.call('go-back', '--inputs').err, /^Give go-back --inputs <path of inputs\.json>, and --screens <file> for the list of screens\.\n/);
+  const none = sessionWith(made.w, null);
+  assert.equal(none('go-back', '--inputs', made.w.inputs).status, 3);
+  // A ledger that is missing, or a QORY_SESSION that is no number, never counts as no line.
+  const word = sessionWith(builtWork([]).w, 'two');
+  assert.equal(word('go-back', '--inputs', made.w.inputs).status, 3);
+  fs.rmSync(path.join(made.w.artifacts, '.reports/build-ledger.json'));
+  const gone = goBack(made);
+  assert.equal(gone.status, 3, gone.out);
+  assert.match(gone.out + gone.err, /Run checks\.cjs resume, then go-back again\./);
 });
 
 test('built takes the rows of the highest session below the review, of this run only', () => {
@@ -1293,6 +1453,33 @@ test('a failed non-blocking fix that needs a plan change counts as neither done 
   says(section(WORKFLOW, 'The ledger check'), 'Leave out each `failed` row `fix:f<N>` whose ' +
     '`severity` is `non-blocking` and whose `report` has a line that starts with `Blocked: ' +
     'needs a change to the build plan:`');
+});
+
+// A qory that refuses the points, such as a version that does not know an action: the verb
+// sends changes-requested once more with no points, so that the session, which starts no
+// reviewer, never ends as qory decides for a session with no verdict.
+test('built and go-back record changes-requested with no point when qory refuses the points',
+  () => {
+  const refuses = (w) => fs.writeFileSync(w.qory, `#!/bin/sh\nprintf '%s\\n' "$*" >> ` +
+    `'${w.log}'\ncase "$*" in *--points*) exit 4;; esac\nexit 0\n`);
+  const LAST = 'Start no reviewer: qory refused the points, so the run recorded ' +
+    'changes-requested with no point.';
+  const nothing = builtWork([{ id: 'fix:f1', state: 'failed', report: 'Change: none' }]);
+  refuses(nothing.w);
+  const built = nothing.built();
+  assert.deepEqual([built.status, built.lines.at(-1)], [1, LAST]);
+  assert.deepEqual(logOf(nothing.w).filter((one) => one.startsWith('run verdict')),
+    [NOTHING(nothing.w), 'run verdict changes-requested']);
+  const made = builtWork([{ id: 'deliverable:d-1', state: 'failed', report: CRITERION_STOP }]);
+  refuses(made.w);
+  const back = goBack(made);
+  assert.deepEqual([back.status, back.lines.at(-1)], [1, LAST]);
+  assert.deepEqual(logOf(made.w).filter((one) => one.startsWith('run verdict')),
+    [WENT_BACK(made.w), 'run verdict changes-requested']);
+  // When both fail, the line says so.
+  fs.writeFileSync(made.w.qory, `#!/bin/sh\nexit 1\n`);
+  assert.equal(goBack(made).lines.at(-1), 'Start no reviewer: qory run verdict failed, so ' +
+    'the run ends with no verdict.');
 });
 
 test('built ends with no verdict when qory run verdict fails, and exits 2 and 3', () => {

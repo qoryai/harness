@@ -13,7 +13,7 @@ answer into the build report: `lib/report-build.cjs` and `verbs/report-build.cjs
 `skills/running-a-software-workflow/` read no such note.
 
 The answer still sets the limit for the next round: the session passes the notes to the
-planner (`skills/workflow-plan-the-build/SKILL.md:67-68`), and the planner and the check
+planner (`skills/workflow-plan-the-build/SKILL.md:68-69`), and the planner and the check
 read the newest such answer as the limit (`skills/planning-builds/SKILL.md:116-119`,
 `skills/running-a-software-workflow/lib/member-allowance.cjs:1-3`).
 
@@ -26,7 +26,7 @@ reason `plan-limit`, but no code writes it
 
 Each start of the build planner gets the path of the newest `questions.json`, in
 `plan-the-build` and in a change to the build plan by `implement-changes`
-(`skills/workflow-plan-the-build/SKILL.md:70-72`,
+(`skills/workflow-plan-the-build/SKILL.md:71-73`,
 `skills/workflow-implement-changes/SKILL.md:323-325`). The planner follows each answer
 (`agents/build-planner.md:65-69`). The plan reviewer counts the answers among the person's
 words, and a plan that does not follow one is a blocking finding
@@ -48,6 +48,11 @@ questions writer's newest report lists such a question under "Added:" and a fres
 artifact pull questions` does not have it: the push of the questions failed. The end check
 stops a session that ends with the line and no `points.json`
 (`skills/running-a-software-workflow/lib/blocked-criterion.cjs`).
+
+That question is the planner's. When the check writer, a developer or the debugger reports
+either line, the run asks no member: Build goes back to `plan-the-build` with a `go_back`
+point, and the planner gets the point as a "Fix first:" line (`process.md`, "Going back to the
+plan").
 
 When no plan does what the words of an approved criterion ask, the planner changes the words
 in a copy of the criteria (`agents/build-planner.md`, "Stop conditions"), and the session
@@ -149,5 +154,5 @@ tick or answer still opens it.
 
 The member's new answer reaches Build as feedback (`docs/process.md:104`). When no criterion
 changed since the acceptance lock, `plan-the-build` plans nothing
-(`skills/workflow-plan-the-build/SKILL.md:333-340`), so the plan does not change for the new
+(`skills/workflow-plan-the-build/SKILL.md:359-366`), so the plan does not change for the new
 answer.
