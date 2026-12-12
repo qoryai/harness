@@ -413,11 +413,21 @@ const FED = new RegExp(`(^|[\\s/])(${[...FED_TOOLS, ...Object.keys(ALIASES)
   .filter((name) => FED_TOOLS.includes(ALIASES[name]))].join('|')})(?=\\s|$)`);
 // readsOnlyCall reports whether each simple command of command, from cwd, is a command of
 // READ_ONLY with only the options of its list, and writes no file, as in `ls .reports` or
-// `tail .reports/runs/<n>.log`, so that the call reads and writes nothing.
+// `tail .reports/runs/<n>.log`, so that the call reads and writes nothing. It reads the
+// command as inertQuoted returns it, so that a pattern such as 'a\|b' splits nothing.
 function readsOnlyCall(command, cwd) {
-  return segments(command, cwd).every((one) => !one.words.length ||
+  return segments(inertQuoted(command), cwd).every((one) => !one.words.length ||
     (READ_ONLY.has(path.basename(plainWords(one.words)[0] || '')) && !segmentWrites(one) &&
       !opaque(one) && !FED.test(one.text)));
+}
+
+// inertQuoted returns command with each ; & | < > ( ) ` and line break inside single quotes
+// replaced by _, as the shell passes them there as text. A command with a double quote, a
+// backslash, a backtick, a $, a #, a << or a single quote that does not end outside single
+// quotes, as in $'...', stays as it is: there a single quote can be text.
+function inertQuoted(command) {
+  if (/["\\`$#']|<</.test(command.replace(/'[^']*'/g, ''))) return command;
+  return command.replace(/'[^']*'/g, (quoted) => quoted.replace(/[;&|<>()`\n\r]/g, '_'));
 }
 
 // shellArgs reports whether segment runs a shell with a -c text and words after the text, its

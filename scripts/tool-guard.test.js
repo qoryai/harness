@@ -3736,6 +3736,18 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
       'cd .qory/artifacts && head -n 20 .reports/results.json', 'ls .qory/artifacts/.r*']) {
       assert.equal(guard(make('Bash', { command }, 'implementer')), null, command);
     }
+    // A | or line break inside single quotes is text, as in the grep of run 30.
+    const log = '.qory/artifacts/.reports/runs/x-0.log';
+    for (const command of [`grep -n -I -- 'passed\\|failed (' ${log}`, `grep -n 'a\nb' ${log}`]) {
+      assert.equal(guard(make('Bash', { command }, 'implementer')), null, command);
+    }
+    // Every other form keeps the strict reading.
+    for (const command of [`grep -n 'a|b' ${log} | tee copy.log`, `grep -n $'a|b' ${log}`,
+      `grep -n 'a|b' \\\n${log}`, `grep -n 'a|b' "$(rm -rf x)" ${log}`,
+      `grep -n 'a|b' "\`rm -rf x\`" ${log}`, `cat \`cat 'b\` ; rm ${log} ; cat \`c' x\``,
+      `grep -n 'a|b' $(rm -rf x) ${log}`]) {
+      starts(guard(make('Bash', { command }, 'implementer')), shell);
+    }
     for (const command of ['cat .qory/artifacts/.reports/f.json > copy.json',
       'ls .qory/artifacts/.reports | xargs rm', 'rg --pre rm x .qory/artifacts/.reports',
       'sort -o .qory/artifacts/.reports/f.json x']) {
