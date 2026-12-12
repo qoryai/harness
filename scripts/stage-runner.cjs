@@ -6,8 +6,9 @@
 // condition is not met is passed over; in a loop, passed from any workflow leaves the loop,
 // escalate escalates, and another verdict or none runs the next workflow; outside a loop,
 // passed and changes-requested go on, no verdict from a workflow whose stack entry has
-// judges: false goes on too, and another verdict or none escalates; at the end, a required output with no version made in the stage on the work
-// item runs another round of the last loop that was not passed over, and the gate follows.
+// judges: false goes on too, and another verdict or none escalates; at the end, a required
+// output with no version made in the stage on the work item runs another round of the last
+// loop that was not passed over, and the gate follows.
 // Outside a loop, changes-requested from an entry with a return key to an earlier stage
 // returns the work item there, and escalates at the key's limit of returns. The limit applies
 // to the returns of that entry, not of the stage, as returns/3 of lib/apiary/stages.ex

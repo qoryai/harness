@@ -146,8 +146,8 @@ test('process.yaml has the processes Deliver, Analyze feedback and Update from b
       gate: { kind: 'none' } }] });
   // A run has shared_run only at write access, for a change request, or in a stage with
   // shared_run: true. Build and Verify have it, and so does the stage of Analyze feedback,
-  // which ran inside Build before. Release runs nothing, and Update from base writes by its
-  // access.
+  // whose workflow also runs inside Build. Release runs nothing, and Update from base writes
+  // by its access.
   const shared = doc.processes.flatMap((one) => one.stages)
     .filter((stage) => stage.shared_run === true).map((stage) => stage.name);
   assert.deepEqual(shared, ['Build', 'Verify', 'Analyze feedback']);

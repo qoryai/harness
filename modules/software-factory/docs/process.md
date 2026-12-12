@@ -49,7 +49,8 @@ This template has three processes:
 - **Analyze feedback** (`process.yaml:206-221`): one stage that runs `analyze-feedback`. It
   starts on new feedback or from the menu, once the work item has reached Build, at most 3
   times before a member is asked. Its verdict `changes-requested` moves Deliver back to
-  Build. The stage has `shared_run: true`, as Build has, where `analyze-feedback` ran before.
+  Build. The stage has `shared_run: true`, as Build has, whose first loop also runs
+  `analyze-feedback`.
 - **Update from base** (`process.yaml:222-230`): one stage with no workflow, on the event
   `change.out_of_date`. Its run merges the base into the work item's branch, and
   `access: write` takes the lock on that branch.
