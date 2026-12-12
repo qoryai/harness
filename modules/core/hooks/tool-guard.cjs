@@ -338,10 +338,11 @@ function readsOnlyCall(command, cwd) {
 
 // inertQuoted returns command with each ; & | < > ( ) ` and line break inside single quotes
 // replaced by _, as the shell passes them there as text. A command with a double quote, a
-// backslash, a backtick, a $, a #, a << or a single quote that does not end outside single
-// quotes, as in $'...', stays as it is: there a single quote can be text.
+// backslash, a backtick, a $, a #, a <<, a (( or a single quote that does not end outside
+// single quotes, as in $'...', stays as it is: there a single quote can be text, as zsh reads
+// one inside (( )).
 function inertQuoted(command) {
-  if (/["\\`$#']|<</.test(command.replace(/'[^']*'/g, ''))) return command;
+  if (/["\\`$#']|<<|\(\(/.test(command.replace(/'[^']*'/g, ''))) return command;
   return command.replace(/'[^']*'/g, (quoted) => quoted.replace(/[;&|<>()`\n\r]/g, '_'));
 }
 

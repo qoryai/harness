@@ -787,32 +787,6 @@ test('demo takes check, write or run with a scenario id, and no other argument',
   }
 });
 
-test('the report of browser-demo-author follows the shape of its Expected output', () => {
-  const plugin = path.join(tmp, 'plugin');
-  fs.mkdirSync(path.join(plugin, 'agents'), { recursive: true });
-  for (const module of ['core', 'software-factory', 'browser-screens']) {
-    fs.cpSync(path.join(MODULES, module, 'agents'), path.join(plugin, 'agents'),
-      { recursive: true });
-  }
-  fs.cpSync(path.join(MODULES, 'software-factory/skills/running-a-software-workflow'),
-    path.join(plugin, 'skills/running-a-software-workflow'), { recursive: true });
-  const root = artifacts();
-  const check = (text) => {
-    const file = path.join(root, '.reports', 'browser-demo-author-1.md');
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, text);
-    return call(root, ['report', 'browser-demo-author', file],
-      homes.pluginAt(path.join(tmp, 'report-home'), plugin));
-  };
-  const body = (blocked) => `What you read:\n- src/views/replies.html\n\nFiles:\n- ` +
-    `${path.join(root, '.demo/scenario-1.actions.json')}\n\nTargets:\n- 1: text=Delayed order, ` +
-    `found in src/views/replies.html\n\n${blocked}`;
-  assert.equal(check(`${body('')}done\n`).status, 0);
-  assert.equal(check(`${body('Blocked: no screen for step 2\n')}blocked\n`).status, 0);
-  const missing = check(`What you read:\n- src/views/replies.html\n\ndone\n`);
-  assert.equal(missing.status, 1, missing.out);
-});
-
 test('browser-screens ships the agent that fills the role demo-author and the skill', () => {
   const home = path.join(MODULES, 'browser-screens');
   const manifest = fs.readFileSync(path.join(home, 'qory-module.yaml'), 'utf8');

@@ -123,7 +123,7 @@ Each finding contains:
   answer or a part in quotes. Beside an id such as `step-2`, put the item's words in quotes,
   such as `step-2, "Send the refund"`. The path of a file that the member must change in
   the target, such as `config/hours.yaml`, may stay. The `Point:` line of a finding marked
-  `sentence` is never the text of a point, and the report check still requires it.
+  `sentence` is never the text of a point; write it all the same.
 - Marks, because the run decides from these alone and reads no draft:
   - `person` when only a person can settle the finding, and otherwise `writer`. Only a
     person can settle a finding whose fix:

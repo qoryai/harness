@@ -53,8 +53,8 @@ Load ${qory:skills/visuals} when the record has a diagram.
    decision whose decided question a person answered follows the answer.
 5. Of the review comments whose words concern the record, an open one is applied, asked by
    this run's questions or listed in `declines.md`. An open round comment, or one on another
-   output, is also on the writer's list "Review comments": the check of the writer's report
-   checks the list for the comments on the record. A closed one with the reply `changed`
+   output, is also on the writer's list "Review comments". No check reads that list.
+   A closed one with the reply `changed`
    keeps the change unless a later word removes it. A closed one that a fact from a higher
    workflow quotes has its part on the record applied, unless its last reply declined,
    answered or asked about that part.
@@ -76,8 +76,8 @@ The run gives the writer each line of its checks script, so a break of a rule th
 script checks is no finding of a review, as `reviewing-drafts` lists. In
 `decision-record.md`, the script checks the one section `## Decisions`, the line "The spec
 leaves no technical choice open." or at least one decision, the heading of each decision,
-each id once, the items of each decision in order, the form of a removed or open decision,
-and the limit of 450 words, which leaves out the diagrams. It checks each Mermaid block:
+each id once, the items of each decision in order, and the form of a removed or open
+decision. It does not count the words. It checks each Mermaid block:
 that it is closed, that it is the last text of its decision, after a blank line, that its
 fence is lower case `mermaid` at the start of the line with no other word, that its first
 word is a type that Qory Apiary draws, that it has no syntax that loads an address and no

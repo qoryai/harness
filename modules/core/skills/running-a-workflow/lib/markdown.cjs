@@ -1,6 +1,6 @@
 // The reading of Markdown and of plain text: lines, code blocks, sections, tables, words and
 // sentences; the checks of every text: characters, links and paths of the machine; and the
-// checks of a Markdown document that artifact-text lists.
+// check of the text before the first ## heading of a Markdown document.
 'use strict';
 
 const path = require('node:path');
@@ -492,176 +492,17 @@ function indentOf(text) {
   return column;
 }
 
-// Qory Apiary trims a table cell of these 4 characters only, not of every white space.
-const SPACE = new Set([' ', '\t', '\v', '\f']);
-// trailing returns how many characters at the end of text are of those 4.
-function trailing(text) {
-  let count = 0;
-  while (count < text.length && SPACE.has(text[text.length - 1 - count])) count += 1;
-  return count;
-}
-// A regular expression with a trim of `[ \t]+$` takes quadratic time on a long run of spaces
-// that no other character ends, so the trim is a loop.
-function trimCell(cell) {
-  let from = 0;
-  let to = cell.length;
-  while (from < to && SPACE.has(cell[from])) from += 1;
-  while (to > from && SPACE.has(cell[to - 1])) to -= 1;
-  return cell.slice(from, to);
-}
-
-// tableCells returns the cells of a table line like cells, trimmed as Qory Apiary trims them. A
-// line with only a `|` has none.
-function tableCells(text) {
-  const line = trimCell(text);
-  if (line === '|') return [];
-  return line
-    .replace(/^\|/, '')
-    .replace(/(^|[^\\])\|$/, '$1')
-    .split(/(?<!\\)\|/)
-    .map(trimCell);
-}
-
-// A line of cells made of dashes, with or without `|` at its ends: the shape of a delimiter row.
-// The match runs on the text without its trailing spaces, as no star of spaces meets another.
-const DELIMITER_BODY = /^[ \t]*(?:\|[ \t]*)?:?-+:?(?:[ \t]*\|[ \t]*:?-+:?)*[ \t]*\|?$/;
-const delimiterShaped = (text) => DELIMITER_BODY.test(text.slice(0, text.length - trailing(text)));
-
-// tableLines returns, for each line of list, whether it is a row of a table as Qory Apiary shows
-// it. A table is a header line that starts with `|` and at most 3 spaces and has a cell, and
-// right after it a delimiter row with as many cells, indented as far. The table goes on over the
-// lines that start with `|` and are indented as far as the header, but not over a line with only
-// a `|`.
-// The check cannot tell whether a table starts in a quote, in a list item, after an HTML block,
-// after a delimiter-shaped line that opened no table, or in the paragraph of a list item, so it
-// starts none there until the next blank line, and the lines count. The lines of an HTML block
-// count too, and so do all lines of a text where lines() is uncertain.
-function tableLines(list) {
-  const rows = new Array(list.length).fill(false);
-  if (list.some((line) => line.uncertain)) return rows;
-  const pipe = (line) => !line.fenced && /^ {0,3}\|/.test(line.text);
-  // A blank line has only spaces and tabs, as in CommonMark: trim also drops \v and \f.
-  const empty = (line) => /^[ \t]*$/.test(line.text);
-  const html = htmlBlocks();
-  let blocked = false;
-  let inTable = false;
-  let poisoned = false;
-  let item = false;
-  let gap = false;
-  let head = 0;
-  // follow tracks the list item at a line that is not blank: a line after a blank line that is no
-  // part of the item ends it, and a marker starts one.
-  const follow = (text) => {
-    const marker = /^\s*([-*+]|\d+[.)])(\s|$)/.test(text);
-    if (item && gap && indentOf(text) < 2 && !marker) item = false;
-    gap = false;
-    if (marker) item = true;
-  };
-  for (let at = 0; at < list.length; at += 1) {
-    const line = list[at];
-    if (line.fenced) {
-      inTable = false;
-      gap = false;
-      html.reset();
-      // A code block that a list mark opens starts the list item that the lines after it are in.
-      if (line.edge === 'open') follow(line.text);
-    } else if (html.step(line.text)) {
-      blocked = true;
-      inTable = false;
-      follow(line.text);
-    } else if (empty(line)) {
-      inTable = false;
-      poisoned = false;
-      gap = true;
-      blocked = false;
-    } else {
-      const here = indentOf(line.text);
-      follow(line.text);
-      if (/^\s*(>|[-*+](\s|$)|\d+[.)](\s|$)|<)/.test(line.text)) {
-        blocked = true;
-        inTable = false;
-      } else if (blocked) {
-        inTable = false;
-      } else {
-        if (inTable && pipe(line) && !/^ *\|[ \t\v\f]*$/.test(line.text) && here >= head) {
-          rows[at] = true;
-          continue;
-        }
-        // The line that ends a table is read as any other line.
-        inTable = false;
-        let opened = false;
-        const shaped = delimiterShaped(line.text);
-        // A delimiter-shaped line in a paragraph that opened no table with the line before it.
-        if (shaped && at > 0 && !empty(list[at - 1]) && !list[at - 1].fenced) poisoned = true;
-        if (!poisoned && pipe(line) && at + 1 < list.length && pipe(list[at + 1])) {
-          const header = tableCells(line.text);
-          const next = tableCells(list[at + 1].text);
-          if (header.length > 0 && delimiter(next) && next.length === header.length &&
-            indentOf(list[at + 1].text) >= here) {
-            rows[at] = true;
-            rows[at + 1] = true;
-            at += 1;
-            inTable = true;
-            head = here;
-            opened = true;
-          }
-        }
-        if (!opened && shaped) poisoned = true;
-        if (!opened && item && here >= 2) blocked = true;
-      }
-    }
-  }
-  return rows;
-}
-
-// tooManyCells reports whether text has more table cells than Qory Apiary formats: it shows such
-// a text as written. Its count is the lines times the most `|` on a line plus 1, and 0 with no
-// `|` (`table_cells` and `@max_cells` of `ArtifactLive.Markdown` in qoryai/apiary).
-function tooManyCells(text) {
-  let lines = 1;
-  let here = 0;
-  let most = 0;
-  for (let at = 0; at < text.length; at += 1) {
-    const code = text.charCodeAt(at);
-    if (code === 124) here += 1;
-    else if (code === 10 || (code === 13 && text.charCodeAt(at + 1) !== 10)) {
-      lines += 1;
-      most = Math.max(most, here);
-      here = 0;
-    }
-  }
-  most = Math.max(most, here);
-  return most > 0 && (most + 1) * lines > 50000;
-}
-
 // counted returns the text whose words count, as
-// artifact-text (SKILL.md:58-60, 84-88: "A picture is a Mermaid diagram") counts a Markdown
-// document: no Mermaid block, image or table line, and with background, no background after its
-// first paragraph. Other code blocks count. With options.tables, a line that starts with `|`
-// counts unless tableLines shows it as a table row, and every such line counts in a text with
-// more table cells than tooManyCells allows.
-function counted(text, background, options = {}) {
+// artifact-text (SKILL.md:58-60: "A picture is a Mermaid diagram") counts a text: no Mermaid
+// block, image or line that starts with `|`. Other code blocks count.
+function counted(text) {
   const kept = [];
-  const list = lines(text);
-  const rows = options.tables ? (tooManyCells(text) ? [] : tableLines(list)) : null;
-  let section = '';
-  let paragraph = 'before';
-  for (const [at, line] of list.entries()) {
-    const level = line.fenced ? 0 : headingLevel(line.text);
-    if (level === 2) {
-      section = line.text.replace(/^ {0,3}#{2}\s*/, '').trim().toLowerCase();
-      paragraph = 'before';
-    }
+  for (const line of lines(text)) {
     if (line.fenced) {
       if (line.info !== 'mermaid' && !line.edge) kept.push(line.text);
-      continue;
+    } else if (!/^\s*\|/.test(line.text)) {
+      kept.push(line.text);
     }
-    if (background && section === 'background' && headingLevel(line.text) !== 2) {
-      if (paragraph === 'before' && line.text.trim()) paragraph = 'in';
-      else if (paragraph === 'in' && !line.text.trim()) paragraph = 'after';
-      if (paragraph === 'after') continue;
-    }
-    if (!(rows ? rows[at] : /^\s*\|/.test(line.text))) kept.push(line.text);
   }
   return kept.join('\n');
 }
@@ -1022,105 +863,9 @@ function topSections(run, file, list) {
   return parts.slice(1);
 }
 
-// summary checks one to three sentences under the first ## Summary heading, up to the next
-// heading of any level, and reads lines() as sourceLines does, so a code block has no heading:
-// artifact-text (SKILL.md:62-64: "one to three sentences on what will change").
-function summary(run, file, text) {
-  run.did('summary');
-  const part = sections(lines(text), 2).slice(1).find((one) => one.title === 'Summary');
-  let count = 0;
-  if (part) {
-    const end = part.lines.findIndex((line) => !line.fenced && headingLevel(line.text) > 0);
-    const kept = end < 0 ? part.lines : part.lines.slice(0, end);
-    count = sentences(counted(kept.map((line) => line.text).join('\n'), false));
-  }
-  if (count < 1 || count > 3) {
-    run.find(`Write ## Summary of ${file} in 1 to 3 sentences: it has ${count}.`);
-  }
-}
-
-// wordLimit checks at most 450 words:
-// artifact-text (SKILL.md:84-88: "Keep the Markdown document to at most 450 words"), counted
-// without the background after its first paragraph when background is true. The options are
-// those of counted.
-function wordLimit(run, file, text, background, options) {
-  run.did('word limit');
-  const count = words(counted(text, background, options));
-  if (count > 450) run.find(`Cut ${file} to 450 words: it has ${count}.`);
-}
-
-// points checks at most three points per part:
-// artifact-text (SKILL.md:79-81: "write at most three short points").
-function points(run, file, list, title) {
-  const parts = sections(list, 2).find((part) => part.title === title);
-  if (!parts) return;
-  run.did('points');
-  for (const unit of sections(parts.lines, 3).slice(1)) {
-    const count = unit.lines.filter(isPoint).length;
-    if (count > 3) {
-      run.find(`Cut the part ${quote(short(unit.title))} of ${file} to 3 points.\nThe part ` +
-        `${quote(unit.title)} has ${count}.`);
-    }
-  }
-}
-
-// pictures checks the pictures of each ### part under the ## section title:
-// artifact-text (SKILL.md:69-75: "Each part has at most one picture"). A picture is a Mermaid
-// block, when diagrams is true, an image for which images(addr) returns true, and a table with
-// the columns Today and After. A part has at most one, and with place true the first comes right
-// under the heading, or under the lines that open the part, for which opening(text) is true.
-// A part with no picture passes: whether it needs one stays with the reviewer, and so does a part
-// with a line where the parsers may differ.
-// shortcut: lines() reads no code block in a quote, so a Mermaid block in a quote is no picture
-// here. Count it when lines() reads such a block.
-function pictures(run, file, list, title,
-  { diagrams = true, images = () => false, place = true, opening = () => false } = {}) {
-  const numbered = list.map((line, index) => ({ ...line, number: index + 1 }));
-  const parts = sections(numbered, 2).find((part) => part.title === title);
-  if (!parts) return;
-  run.did('pictures');
-  for (const unit of sections(parts.lines, 3).slice(1)) {
-    if (unit.lines.some((line) => line.uncertain)) continue;
-    const found = [];
-    unit.lines.forEach((line, index) => {
-      if (line.fenced) {
-        if (diagrams && line.edge === 'open' && line.info === 'mermaid') found.push(index);
-      } else if (isRow(line)) {
-        const header = cells(line.text);
-        if ((index === 0 || !isRow(unit.lines[index - 1])) && header.includes('Today') &&
-          header.includes('After')) {
-          found.push(index);
-        }
-      } else if ([...withoutCode(line.text).matchAll(INLINE)]
-        .some((match) => match[1] === '!' && images(match[4]))) {
-        found.push(index);
-      }
-    });
-    if (found.length > 1) {
-      const at = found.map((index) => unit.lines[index].number);
-      run.find(`Cut the part ${quote(short(unit.title))} of ${file} to 1 picture.\nThe part ` +
-        `${quote(unit.title)} has ${found.length}, at lines ${at.slice(0, -1).join(', ')} and ` +
-        `${at[at.length - 1]}.`);
-    }
-    if (!place || !found.length) continue;
-    let first = firstFilled(unit.lines);
-    const lead = opening(unit.lines[first].text.trim()) ? unit.lines[first].text.trim() : null;
-    while (first < found[0] && opening(unit.lines[first].text.trim())) {
-      first = firstFilled(unit.lines, first + 1);
-    }
-    if (found[0] !== first) {
-      run.find(`Put the picture at line ${unit.lines[found[0]].number} of ${file} at the start ` +
-        `of its part.\nThe part ${quote(unit.title)} starts with ` +
-        `${quote(short(unit.lines[first].text.trim(), 40))}.` +
-        (lead ? `\nKeep the line ${quote(short(lead, 40))} above the picture.` : ''));
-    }
-  }
-}
-
 module.exports = {
   lineList, headingLevel, fence, lines, sections, blank, isRow, isPoint, cells, table, delimiter,
   firstFilled, same, headings, INLINE, plain, codeSpans, withoutCode, words, ABBREVIATIONS,
   sentences, sentenceParts, counted, MARKDOWN, characters, address, links,
-  machinePattern, machinePaths, topSections, summary, wordLimit, points, pictures, bareId,
-  shownAsText,
+  machinePattern, machinePaths, topSections, bareId, shownAsText,
 };

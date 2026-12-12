@@ -4,7 +4,7 @@
 module.exports = (lib) => {
   const {
     blank, brief, criterionMap, headings, idHistory, isObject, lines, markdownText, parseJson,
-    quote, REMOVED, runNumber, same, sections, topSections, valueText, wordLimit,
+    quote, REMOVED, runNumber, same, sections, topSections, valueText,
   } = lib;
   const mermaid = require('../lib/mermaid.cjs');
 
@@ -263,7 +263,6 @@ module.exports = (lib) => {
           `${expected.map((name) => `"${name}:"`).join(', ')}.${whole(decision.id)}`);
       }
     }
-    wordLimit(run, 'decision-record.md', md, false, { tables: true });
     // writing-decisions (SKILL.md:152: "a third diagram in the record fail"): the Mermaid
     // blocks of decisions that are not removed, wherever they stand.
     const diagrams = all.reduce((sum, decision) => sum + (decision.removed ? 0 : decision.drawn),

@@ -206,40 +206,36 @@ Track review: clean
 clean
 ```
 
-`checks.cjs report` refuses a report of the proposal reviewer without this record, so the
-reviewer writes it again. `check proposal` refuses the fast track unless the newest report
-of the proposal reviewer passed `checks.cjs report` with its text as it is now, and its
-record has the lines of `## Track` as the draft has them now and the result "clean". So
+`checks.cjs report` records a report of the proposal reviewer and checks none of its text.
+`check proposal` refuses the fast track unless the newest report
+of the proposal reviewer has this record, with
+the lines of `## Track` as the draft has them now and the result "clean". So
 `check proposal` passes the fast track only when the newest review read exactly that track
 and found nothing wrong with it; the push reads no report of the reviewer. Otherwise the
 writer writes "Standard track.". Before the first review of a session, no report of the
-proposal reviewer and no result of its report check exist, and the check refuses nothing
-for the track, because the review then reads it.
+proposal reviewer and no record of one by `checks.cjs report` exist, and the check refuses
+nothing for the track, because the review then reads it.
 
 ## Check list
 
 For the writer before it reports, and for a reviewer:
 
 The run gives the writer each line of its checks script, so a break of a rule that the
-script checks is no finding of a review, as `reviewing-drafts` lists. The script checks the
-counts and tables of the section "Limits" of `writing-proposals`, and that a version has at
-most 10 files. In `proposal.md`, it checks the five sections in order, or on the fast track
-six with `## Commands`, the form of `## Track`, the kinds, the cells and the Sources of
-`## Commands`, the line `App address:` of a `serve` command, and these counts and tables:
-the sentences and words of the summary, the words of the background, the sentence and words
-of the recommendation, the rows and columns of the table of alternatives, the words of each
-part, the rows and cells of each table, and the 450 words with the reasons of the decided
-questions. It checks the reply phrases of rule 21 of `simple-communication` in each file, at
-most 3 points per part, at most 1 picture per part at its start or under its line
-`Destination:`, that each image is a wireframe of the version, and each link. It checks that
-each picture and code block is under the heading of a part of the proposed solution, that
-the draft of a session has `sources.json`, and that `sources.json` and each wireframe are
-next to `proposal.md` at the top of the artifact folder. It checks that
+script checks is no finding of a review, as `reviewing-drafts` lists. The script checks that
+a version has at most 10 files. In `proposal.md`, it checks that `## Track` is there, and on
+the fast track `## Commands`, the form of `## Track`, the kinds, the cells and the Sources of
+`## Commands`, and the line `App address:` of a `serve` command. It checks neither the
+order of the sections nor the counts and tables of the section "Limits" of
+`writing-proposals`, and a break of those counts and tables is no finding. It checks that
+each image is a wireframe of the version, and each link. It checks that the draft of a
+session has `sources.json`, and that `sources.json` and each wireframe are next to
+`proposal.md` at the top of the artifact folder.
+It checks that
 `## Sources` has only list items or only the line "No public page and no file.", that
 `## Sources` and `sources.json` list the same pages and files, that each page there is a
-link, and that no `file` ref has a `..` part. It checks that no line of the summary, the
-background or the proposed solution, outside a fenced code block, has an id of an item, such
-as `ac-3` or `q4`, with no words in quotes beside it. In `sources.json`, it checks the members
+link, and that no `file` ref has a `..` part. It does not check the ids in the summary, the
+background or the proposed solution.
+In `sources.json`, it checks the members
 of each entry and their lengths. It checks the characters of each file,
 `.qory/repositories`, `/tmp/qory-destinations` and each path of the machine the run is on.
 In `targets.json`, it checks the form, the count, each id against `destinations` and each

@@ -314,8 +314,7 @@ function checkOutput({ io, types, type, schema, full, file, dir, clock }) {
   if (def && allowed(def, `${type}.json`)) {
     try {
       lines.push(...checkFiles('check', dir, def, [full], io.home, io.plugin, dir, null,
-        { workingFolder: path.resolve(io.cwd), inputs: io.inputs,
-          phraseFiles: io.registry().phraseFiles, env: io.env }).findings);
+        { workingFolder: path.resolve(io.cwd), inputs: io.inputs, env: io.env }).findings);
     } catch (error) {
       if (!(error instanceof Missing)) throw error;
       lines.push([error.message, ...(error.more || [])].join('\n'));
@@ -343,8 +342,13 @@ function faultFile(inputs) {
   }
 }
 
-// readFault returns null when file does not exist, { reason } when it has the form of FAULT,
-// else { cause } with why it has not.
+// oneLine returns reason on one line of at most FAULT_MAX characters, the form of qory's
+// fault.json.
+const oneLine = (reason) => short(reason.replace(/\s+/g, ' ').trim(), FAULT_MAX);
+
+// readFault returns null when file does not exist, else { reason }: the reason of the file on
+// one line, as oneLine fixes it, or null when the file has no reason with a character other
+// than white space. Other members are left out.
 function readFault(file) {
   try {
     fs.lstatSync(file);
@@ -354,18 +358,9 @@ function readFault(file) {
   }
   const { data, missing, setup } = readJson(file);
   if (missing) return null;
-  if (setup) return { cause: setup };
-  if (!isObject(data)) return { cause: `It is ${jsonKind(data)}, not an object.` };
-  const others = Object.keys(data).filter((name) => name !== 'reason');
-  if (others.length) return { cause: `It has the member ${quote(others[0])}.` };
-  const { reason } = data;
-  if (typeof reason !== 'string') return { cause: `Its reason is ${jsonKind(reason)}.` };
-  const size = [...reason].length;
-  if (size < 1 || size > FAULT_MAX) {
-    return { cause: `Its reason has ${size} characters, not 1 to ${FAULT_MAX}.` };
-  }
-  return /[\r\n\u2028\u2029]/.test(reason) ? { cause: 'Its reason has a line break.' }
-    : { reason };
+  const reason = !setup && isObject(data) && typeof data.reason === 'string'
+    ? oneLine(data.reason) : '';
+  return { reason: reason || null };
 }
 
 // writeFault writes reason, cut to one line of at most FAULT_MAX characters, to file, the
@@ -375,8 +370,7 @@ function writeFault(file, reason) {
   // linked with no type checks the outbox folder and the folder above it.
   if (linked(path.dirname(file), '')) return false;
   try {
-    writeJson(file, { reason: short(reason.replace(/\s+/g, ' ').trim(), FAULT_MAX) },
-      'the outbox folder');
+    writeJson(file, { reason: oneLine(reason) }, 'the outbox folder');
   } catch (error) {
     if (!(error instanceof Missing)) throw error;
     return false;

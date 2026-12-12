@@ -2670,6 +2670,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Prose checks never refuse a draft or a report, and never start an agent again (1243 (a)).
+  A script fixes what it can, such as the line of a point or the reason of `fault.json`,
+  and the rest stays as written.
 - A file of a further repository is named by the repository's path below
   `.qory/repositories`, where qory clones it, such as `example-org/web: src/cart.ts`, and
   `sources.json` gives that path as `container`. Proposals, specs, decision records and

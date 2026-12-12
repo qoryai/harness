@@ -94,13 +94,10 @@ Never decide on a failure or end the run while an agent runs.
 
 ## Failures
 
-A report that fails its check goes back to its agent with the check's output, to fix only
-its report, at most twice. The check reads the last word, each list that the agent's
-"Expected output" requires, and that a "Blocked:" line that starts with `needs` is one that
-"Failures" lists. A start that fixes only its report does not count toward the agent's
-start limit. A start that fails, a report with `blocked`, and a report that the report
-check still finds fault with after two fixes end the run with no verdict: <what you store, and the
-line you end with>.
+`report` records each report and checks none of its text, so no report goes back to its
+agent for a fix of its form.
+A start that fails and a report with `blocked` end the run with no verdict: <what you store,
+and the line you end with>.
 
 ## The end
 

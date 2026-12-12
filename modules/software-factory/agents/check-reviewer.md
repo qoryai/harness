@@ -61,8 +61,9 @@ that the run ran in the working folder, with no line of a path under `.qory/`. Y
 neither command: use that list for the changes. In change mode you also get the line "Causes
 of the run:" and its "Fix first:" lines: the findings and points that name the criteria whose
 kept checks you judge. After a check gave two results on the start commit, you get a line
-that says so, and the lines that both runs printed for it. Under "Diff:" you get the diff from
-the start commit to the working folder: read it for what changed inside each file. The draft is
+that says so, and the lines that both runs printed for it. Under "Diff:" you get the path
+of the diff from the start commit to the working folder: read it for what changed inside
+each file. The draft is
 `acceptance-lock.json` at the top of the artifact folder,
 and the checks are the files that its `checks` list, in the working folder. The
 records of the runs of checks in this session are in `.reports/runs/` of the artifact folder.
@@ -124,4 +125,4 @@ The last line is one word: `clean`, `changes-needed` or `blocked`.
 Put any other line, such as a list of sources, before the last line.
 
 Your report has at most about 2,000 tokens, counted as 8,000 bytes. Aim at 6,000 bytes, such as
-80 lines of 75 characters: the check counts the bytes only after you return.
+80 lines of 75 characters. No check reads the size.

@@ -12,10 +12,10 @@ You write the draft, and the run pushes it after the review.
 The proposal, each wireframe and each diagram are texts that members read. Members see the
 word "proposal" on screen, so it is fine in them. The proposal is Markdown.
 
-A member reads the proposal to approve the outcome of the work, so keep it short. The
-checks script checks the counts and tables of the section "Limits" and the reply phrases
-of `simple-communication`. Judge the rest, such as a summary written from the parts and one
-outcome per point.
+A member reads the proposal to approve the outcome of the work, so keep it short. No
+script checks the section "Limits": keep to it yourself. Judge the rest too, such as a
+summary written from the parts, one outcome per point, and no reply to the reviewer by
+rule 21 of `simple-communication`.
 
 The proposal contains no assumption: settle each unknown by reading, decide it, or list a
 question in your report with the option you recommend, by the rule "Decide or ask". The
@@ -169,7 +169,7 @@ Leave out process, replies to comments, unchanged items, restated answers and wh
 - Who asked: never give a person, a comment, an answer or a review comment as the reason
   for a part.
 
-The checks script fails on the phrases of a reply to the reviewer, by rule 21 of
+No script checks for a reply to the reviewer; follow rule 21 of
 ${qory:skills/simple-communication}.
 
 ## Every section

@@ -61,15 +61,14 @@ changed, that a question that a person answered stayed answered, and that no `hi
 changed: it refuses a reopen. In a run, it checks that a new question's `asked.run` and
 `decision.run` are the run's number. It
 checks that each question has at most 4 options, and that of new or changed options at most
-one has `recommended`, listed first. It checks that a new or changed `question` is one
-sentence of 1 to 500 characters with no Markdown. A `question` that the newest questions
+one has `recommended`, listed first. It checks that a new or changed `question` has 1 to
+500 characters, and not its sentences or Markdown. A `question` that the newest questions
 have counts as reviewed. In a new question, it checks that each `title` has 1 to 200
-characters, each `explanation` 1 to 2000 and `context` 1 to 20000, that `context` has at
-most 120 words and each `explanation` at most 2 sentences, and that a new decided question's
-id is above every id of the newest questions. It checks that a new open question has a
-`context`, that a new question has an `options` list, and that no id of an item, such as
-`q4`, or `step-2` when a module gives that prefix, stands with no words in quotes beside it
-in a new question's texts. It checks that each question has an `about`, and that a new or
+characters, each `explanation` 1 to 2000 and `context` 1 to 20000, and not their words or
+sentences, and that a new decided question's
+id is above every id of the newest questions. It checks that a new question has an
+`options` list, and not its `context` or the ids in its texts. It checks that each
+question has an `about`, and that a new or
 changed `about` is set to the work item or to an output that the run can read. An `item` is
 an id that the output has when a module reads the ids of its type, else 1 to 32 characters
 on one line. It finds an option with a `proposal` in a question about the work item, and, in

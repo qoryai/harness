@@ -50,7 +50,7 @@ const signInMs = (actions, actionMs, signedInMs) => PAGE_MS + signedInMs +
 
 // The texts of the points. A text with a value of the run, such as the serve command, takes
 // the words of its fallback when the value would break the rules of a point, as a value with
-// a Markdown mark or a full stop does.
+// a line break does.
 const TEXTS = {
   browser: () => ({
     text: 'The dev container has no browser, so the run could not open the app.',
@@ -143,8 +143,8 @@ const joined = (names) => (names.length < 2 ? names.join('')
 const cause = (words) => `Cause: ${words}.`;
 
 module.exports = (lib) => {
-  const { Context, Missing, Run, agentNames, isObject, lacks, parseJson, plural, pointCheck,
-    pointRules, readFile, schema, short, writeJson, MAX_POINTS } = lib;
+  const { Context, Missing, Run, isObject, lacks, parseJson, plural, pointCheck, readFile,
+    schema, short, writeJson, MAX_POINTS } = lib;
   const branches = require('./branch-commits.cjs')(lib);
 
   // withCause returns what read returns. A Missing that read throws gets the line of the
@@ -158,29 +158,18 @@ module.exports = (lib) => {
     }
   }
 
-  // rulesOf returns the agents and the rules that the check of a point reads.
-  function rulesOf(io) {
-    let registry = {};
-    try {
-      registry = io.registry ? io.registry() : {};
-    } catch (error) {
-      if (!(error instanceof Missing)) throw error;
-    }
-    return { agents: io.plugin ? agentNames(io.plugin) : new Set(), rules: pointRules(registry) };
-  }
-
   // passes reports whether point passes the check of a point.
-  function passes(point, checks) {
+  function passes(point) {
     const run = new Run(null);
-    pointCheck(run, point, 1, new Set(), checks.agents, checks.rules);
+    pointCheck(run, point, 1, new Set());
     return !run.findings.length;
   }
 
   // pointOf returns the point run_again of kind, filled with value, or with the fallback words
   // of kind when value breaks the rules of a point. A kind with no fallback words keeps value.
-  function pointOf(kind, value, checks) {
+  function pointOf(kind, value) {
     const point = { ...TEXTS[kind](value), action: 'run_again' };
-    if (value === undefined || !FALLBACK[kind] || passes(point, checks)) {
+    if (value === undefined || !FALLBACK[kind] || passes(point)) {
       return { text: point.text, action: 'run_again', fix: point.fix };
     }
     const other = TEXTS[kind](FALLBACK[kind]);
@@ -475,7 +464,6 @@ module.exports = (lib) => {
   // of the process table for the runner.
   function preflight(io, root, { serve, scripts }) {
     const options = io.preflight || {};
-    const checks = rulesOf(io);
     const browser = findBrowser(io.env, options.browsers);
     const setups = serve ? signInSetups(scripts) : [];
     keyOfQory(setups.flatMap((setup) => setup.names), credentials(io),
@@ -521,7 +509,7 @@ module.exports = (lib) => {
       return { status: 0, findings: [], points: [], last: `${checked}: each part is there` +
         `${signIn}.` };
     }
-    const points = found.map((one) => pointOf(one.kind, one.value, checks));
+    const points = found.map((one) => pointOf(one.kind, one.value));
     savePoints(root, points);
     const findings = found.map((one, at) => `${one.first || FIRST[one.kind]}\n${one.why}\n` +
       `The fix of its point: ${points[at].fix}\nKind: ${KIND[one.kind]}`);

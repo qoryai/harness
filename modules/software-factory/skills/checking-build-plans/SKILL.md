@@ -72,7 +72,7 @@ other folder that a row has, and no other; 1 to 3 sentences in the Summary besid
 `App address:`; at most 7 deliverables, each with an id `d-<N>` once and a Files cell of
 paths; the Files and Check of a row in one folder, with the name of another folder of the
 run that every run of the work item has, unless the ledger lists the row as built; each
-Change as one sentence with no id and no path; each Criteria cell as `AC-<N>, "<the first
+Change with no id and no path (not its sentences); each Criteria cell as `AC-<N>, "<the first
 sentence>"` with `; ` between criteria and the text of the criterion; each criterion in a
 row, and the criteria of a row of one kind, `Tests` or `Demo`; a `Tests` criterion with a
 test file path in Check and a `Demo` criterion with a scenario id, in the session the

@@ -35,8 +35,8 @@ too.
    criterion applies.
 4. Check every review comment whose words concern the scenarios, open or closed. An open one
    is applied, asked by this run's questions, or listed in `declines.md`. An open round
-   comment, or one on another output, is also on the writer's list "Review comments": the
-   check of the writer's report checks the list for the comments on the scenarios. In a
+   comment, or one on another output, is also on the writer's list "Review comments". No
+   check reads that list. In a
    change from a person's feedback, the writer reads no review comment and lists none. A
    closed one with the reply `changed` keeps the change unless a later word removes it. A
    closed one that a fact from a higher workflow quotes has its part on the scenarios
@@ -53,24 +53,21 @@ For the writer before it reports, and for a reviewer:
 
 The run gives the writer each line of its checks script, so a break of a rule that the
 script checks is no finding of a review, as `reviewing-drafts` lists. In
-`demo-scenarios.md`, the script checks the one section `## Summary` and its 1 to 3
-sentences, the heading of each scenario, each id once, one scenario per title, the form of
+`demo-scenarios.md`, the script checks the one section `## Summary`, not its sentences,
+the heading of each scenario, each id once, one scenario per title, the form of
 each scenario or removed scenario, the line `Evidence: film` or `Evidence: pictures` at the
 end of each scenario that is not removed, at most 8 steps and at most 12 scenarios that are
 not removed, and, when a mockup exists, that each step's Screen is a screen id of the newest
-mockup. It checks that a step has no id of an item, such as `ac-3`, with no words in quotes
-beside it. It checks that each criterion planned as `Demo: <title>` is on the `Shows:` line
+mockup. It does not check the ids in a step.
+It checks that each criterion planned as `Demo: <title>` is on the `Shows:` line
 of the scenario with that title, and that each `ac-N` on a `Shows:` line is planned so. It
 checks that the ids keep the newest version's ids and numbers, and it checks the characters,
 that the file has no image and no link, and `.qory/repositories` and each path of the
 machine the run is on. It passes an empty file only with 0 bytes, only after a newest
 version that is not empty, and only when no criterion is planned as `Demo`. It fails a file
 whose scenarios are all removed when no criterion is planned as `Demo`. After an empty
-newest version, it checks the ids against the ids in that version's note. The check of the
-writer's report checks its list "Version note:": that it is there only with an empty file
-after a newest version with scenarios, its first two lines word for word, then one line
-`<scenario-N>, "<title>": removed, because <the reason>.` for each scenario of that version,
-in the order of the ids, and no backtick. Judge the rest of the check list.
+newest version, it checks the ids against the ids in that version's note. No check reads
+the writer's list "Version note:". Judge the rest of the check list.
 
 - In the writer's list "Version note:", each reason is one short clause that the criteria, a
   person's word or the scenario's `Removed, because` line states. A criterion is quoted as

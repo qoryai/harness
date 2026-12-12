@@ -1,17 +1,15 @@
-// report: the check of an agent's report, after the agent returns.
+// report: the record of an agent's report, after the agent returns. It checks none of its
+// text.
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  MAX_BYTES, Missing, STARTED, folderOf, given, inside, plural, readFile, sha256,
+  Missing, STARTED, folderOf, given, inside, readFile, sha256,
 } = require('../lib/base.cjs');
-const { markPassed, runKey, startNotes } = require('../lib/notes.cjs');
-const { agentNames } = require('../lib/plugin.cjs');
-const {
-  REPORT_FIXES, expected, record, reportCheck, reportFacts,
-} = require('../lib/reports.cjs');
+const { markPassed, runKey } = require('../lib/notes.cjs');
+const { record } = require('../lib/reports.cjs');
 
 // absent throws Missing for file, which does not exist, unless it is a report file in .reports
 // of an artifact folder of io, and that .reports is no link.
@@ -39,12 +37,13 @@ function absent(io, file) {
 }
 
 // The values of --returned: a last word, as the agent files list them, or none, and a count.
+// The skills pass them; report reads neither.
 const RETURNED_WORD = /^[a-z][a-z-]{0,39}$/;
 const RETURNED_COUNT = /^(?:0|[1-9][0-9]{0,3})$/;
 
 // unwritten prints, for file, a report file of agent that does not exist, that the session
-// writes the report that the agent returned to it and runs report again. It records no check,
-// so it counts as no fix. The last line has no path, so that no cut removes its end.
+// writes the report that the agent returned to it and runs report again. It records nothing.
+// The last line has no path, so that no cut removes its end.
 function unwritten(io, agent, file) {
   io.print([`Write the report that ${agent} returned to its file, whole and unchanged.\n` +
     `${file} does not exist.`], `Checked the report of ${agent}: no file. Write the report ` +
@@ -52,12 +51,9 @@ function unwritten(io, agent, file) {
   return 1;
 }
 
-// report checks the report file of agent, by the agent or the session, records the result, and
-// prints the findings and whether to start the agent again to fix the report. returned, when
-// given, is { last, findings }: the last word and the count of findings of the report that the
-// agent returned, 'none' for no last word. A file that differs in either is a finding, so that
-// the check fails and counts with the fixes of the other findings.
-function report(io, agent, file, returned = null) {
+// report records the report file of agent, by the agent or the session, in results.json, and
+// adds the mark of the report to the role notes of agent (lib/notes.cjs, markPassed).
+function report(io, agent, file) {
   let real;
   try {
     real = fs.realpathSync(file);
@@ -70,44 +66,12 @@ function report(io, agent, file, returned = null) {
     throw new Missing('Write the report under .reports of the artifact folder.\n' +
       `${file} is not under ${path.join(root, '.reports')}.`);
   }
-  const shape = expected(io.plugin, agent, [io.plugin], io.registry().records);
-  const size = fs.statSync(real).size;
   const text = readFile(real, file);
   const run = runKey(io, root, 'report');
-  const mine = { file: path.basename(real), sha256: sha256(text) };
-  const findings = size > MAX_BYTES
-    ? [`Cut the report to at most ${MAX_BYTES / 1024} KB.\nThe report of ${agent} has ${size} ` +
-      'bytes.']
-    : reportCheck(text, agent, shape, agentNames(io.plugin), io.registry().stops,
-      io.registry(), startNotes(root, run, agent, mine), root);
-  if (returned) {
-    const facts = reportFacts(text, shape);
-    const last = facts.last || 'none';
-    if (last !== returned.last || facts.findings !== returned.findings) {
-      findings.push('Write the report that you return to its file, whole and unchanged.\n' +
-        `The file of ${agent} ends with ${last} and lists ${plural(facts.findings, 'finding')}; ` +
-        `the report that it returned ends with ${returned.last} and lists ` +
-        `${plural(returned.findings, 'finding')}.`);
-    }
-  }
-  let checked = 'size, last word, lists and Blocked: line';
-  if (size > MAX_BYTES) {
-    checked = 'its size';
-  } else if (shape.point) {
-    checked = 'size, last word, lists, Blocked: line and Point: lines';
-  }
-  const failed = record(io, root, agent, real, text, !findings.length);
-  if (!findings.length) markPassed(io, root, run, agent, mine.file, mine.sha256);
-  let next = '';
-  if (failed > REPORT_FIXES) {
-    next = ` Start no fix: the report of ${agent} failed ${failed} checks in a row.`;
-  } else if (failed) {
-    next = ` Start ${agent} again with these findings to fix its report: fix ${failed} of ` +
-      `${REPORT_FIXES}.`;
-  }
-  io.print(findings, `Checked the report of ${agent}: ${checked}; ` +
-    `${plural(findings.length, 'finding')}.${next}`);
-  return findings.length ? 1 : 0;
+  record(io, root, agent, real, text);
+  markPassed(io, root, run, agent, path.basename(real), sha256(text));
+  io.print([], `Recorded the report of ${agent}.`);
+  return 0;
 }
 
 module.exports = {
@@ -129,9 +93,8 @@ module.exports = {
         }
         return null;
       },
-      // The check and its record use the agent without the prefix of the runtime.
-      run: (io, what, rest) => report(io, STARTED.exec(what)[1], rest[0], rest.length === 4
-        ? { last: rest[2], findings: Number(rest[3]) } : null),
+      // The record uses the agent without the prefix of the runtime.
+      run: (io, what, rest) => report(io, STARTED.exec(what)[1], rest[0]),
     },
   },
 };

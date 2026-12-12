@@ -34,7 +34,7 @@ not escalate.
   version after the first pull, and `stage.round` of `work-item show` is below
   `stage.rounds`. These ends are a proposal that still fails its checks after the writer's
   second start, questions that still fail their check after the questions writer's second
-  start, an agent that returned no report or whose report or finding still breaks its
+  start, an agent that returned no report or whose finding still breaks its
   rules, and review findings that the run could not settle. In every other case such an
   end records `escalate` with the same points, so the member reads what blocks: with a
   proposal version, in the last round or a later one, and when the round or its limit is

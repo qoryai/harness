@@ -89,8 +89,8 @@ on the proposed solution `direction`. When the proposed solution breaks the chec
 Markdown document in `reviewing-drafts`, such as on its parts, pictures or points, mark that
 finding `direction` too. For each rule of `artifact-text` that the section "The sections" of
 `writing-proposals` lists as replaced, check the rule of `writing-proposals` instead: a part
-with a single change has no picture, and that is no finding. The checks script checks the
-counts and tables of the section "Limits" of `writing-proposals`, so a break of them is no
+with a single change has no picture, and that is no finding. No script checks the
+counts and tables of the section "Limits" of `writing-proposals`, and a break of them is no
 finding. Judge the rest of that section, such as a summary written from the parts and one
 outcome per point.
 
@@ -172,4 +172,4 @@ its lines, right before the last line, as `checking-proposals` lists it. Put any
 such as a list of sources, before that record.
 
 Your report has at most about 2,000 tokens, counted as 8,000 bytes. Aim at 6,000 bytes, such as
-80 lines of 75 characters: the check counts the bytes only after you return.
+80 lines of 75 characters. No check reads the size.

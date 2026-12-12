@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Checks the drafts of a run and the reports of its agents by rules that need no judgment,
+// Checks the drafts of a run by rules that need no judgment, records the reports of its agents,
 // and counts the starts of each agent.
 //
 //   checks.cjs check <type> [--inputs <file>] <file>...   before a reviewer starts, and
@@ -7,10 +7,8 @@
 //   checks.cjs push <type> [--inputs <file>] [--clone <folder>] <file>...
 //                                         the form that `qory artifact push` runs
 //   checks.cjs report <agent> <file> [--returned <last word> <count>]
-//                                        after an agent returns, on its report
+//                                        after an agent returns, to record its report
 //   checks.cjs starts <run> <name> <limit>   before an agent starts
-//   checks.cjs starts <run> <reviewer> --subject <subject>
-//                                           before a reviewer starts on a subject
 //   checks.cjs begin                         once, when a session has no run id
 //   checks.cjs keep-points <name> [--back]   after a session under a higher workflow kept
 //                                           the points of points.json, and before it ends
@@ -22,9 +20,7 @@
 //   checks.cjs surfaces --files <file>       for the files of a change, the surfaces they reach
 //   checks.cjs fixes                         once per session, after `work-item show`
 //   checks.cjs destinations --inputs <file> <id>...   before a session reads destinations
-//   checks.cjs findings add <round> <agent> <file>   after report, on a reviewer of a change
-//   checks.cjs findings close <agent> <file>         after report, on the agent that fixed
-//   checks.cjs findings show                         before and after each round of review
+//   checks.cjs findings open <file>          at the start of a session
 //   checks.cjs findings round <reports> --reviewers <names> [--suite <file>]
 //                                           after the reviewers of a review session
 //   checks.cjs lock <file> [--inputs <file>] once, to lock the files that the lock draft lists
@@ -49,46 +45,36 @@
 // <type> is a type of the registry: questions, review-comments, and each type that a skill
 // adds with a file workflow-checks.cjs in its folder, as lib/registry.cjs lists. check also
 // takes points: the points.json of an escalate verdict, which no push sends. A skill may
-// add Blocked: lines that report accepts, and more verbs; `checks.cjs` with no verb prints
-// them all. The artifact folder is /tmp/qory-artifacts in a run, else .qory/artifacts under
-// the working folder. check and report take their artifact folder from the real path of
-// their files, so a /tmp/qory-artifacts left from an earlier run is never used for files
-// outside it. push takes files anywhere, by their base names, and its working folder has the
+// add more verbs; `checks.cjs` with no verb prints them all. The artifact folder is
+// /tmp/qory-artifacts in a run, else .qory/artifacts under the working folder. check and
+// report take their artifact folder from the real path of their files, so a
+// /tmp/qory-artifacts left from an earlier run is never used for files outside it. push
+// takes files anywhere, by their base names, and its working folder has the
 // pull layout: index.json and the newest version of each type that the check reads. Both
 // read the newest version of a type from `<type>/main/v<N>/`, or `<type>/<name>/v<N>/` when
 // that type has one name other than main. A type with no version counts as empty. A file
 // that is a link, or a draft file above 256 KB or above the limit that its type sets, is
 // refused. The check reads no byte of a file that its type marks binary, such as a film.
-// report takes a file in `<artifact folder>/.reports/`, by the agent or the session, and reads the
-// section "Expected output" of `<plugin>/agents/<agent>.md`, where <plugin> is the folder two
-// levels above the path that started this script, a link included. The report's last word is its
-// last line that is only one of the words that Expected output lists, with no indent, and with a
-// blank line or the end of the report after it. Lines after it are no finding, and report checks
-// them with the rest of the report. With --returned, the last word and the count of findings of
-// the file are those of the report that the agent returned, else that is a finding. When a
-// finding of the shape has a "Point:" line, report checks
-// that each finding under "Findings:" has one, on one line, by the rules of the text of a point,
-// because the session copies it into points.json. starts keeps its count per run in `<artifact
+// report takes a file in `<artifact folder>/.reports/`, by the agent or the session, and checks
+// none of its text. It takes --returned, the last word and the count of findings of the report
+// that the agent returned, and reads neither. starts keeps its count per run in `<artifact
 // folder>/.reports/starts.json`: <run> is the run id, and `local` when the session has none,
 // outside a run or in a run whose `qory work-item show` failed. begin makes a new key for `local`
 // and writes it to `<artifact folder>/.reports/local.json`; starts local counts under that key.
 // report and starts take <agent> with the prefix of the runtime, as <prefix>:<agent>, and starts
 // <workflow>-<n>-<prefix>:<agent> too, such as harness:questions-writer; the record and the count
-// leave the prefix out. The form with --subject counts at most 3 starts of a reviewer on one
-// subject, such as change, under <subject>/<agent>: <reviewer> may have the prefix of the runtime's
-// path, such as harness:code-reviewer, and the count leaves it out. starts reads and writes
-// starts.json under the lock .reports/starts.json.lock, as findings does with its lock, so that
-// starts at once count each start once. begin and starts use the first artifact folder that exists.
+// leave the prefix out. starts reads and writes
+// starts.json under the lock .reports/starts.json.lock, as withLock of lib/base.cjs takes it,
+// so that starts at once count each start once. begin and starts use the first artifact folder that exists.
 // keep-points moves `points.json` of the first artifact folder that exists to
 // `.reports/points-<name>.json`, and with --back that file back to `points.json`: it exits 1 when
 // the file to move is no regular file, or when the other exists, which it never overwrites.
-// report adds each result, with the report's SHA-256, to `.reports/results.json`, and its
-// last line says whether to start the agent again to fix
-// the report: at most 2 times in a row. It adds no entry when the newest entry of the same
+// report adds each report, with its SHA-256 and passed true, to `.reports/results.json`, which
+// the checks of a skill read, and exits 0. It adds no entry when the newest entry of the same
 // file has the same agent and SHA-256. It reads and writes results.json under the lock
-// .reports/results.json.lock, as findings does with its lock. A file in .reports that does
-// not exist is a report that the agent did not write: report records a failed check of it,
-// with the SHA-256 of no bytes, and asks for a fix as for any other failed check.
+// .reports/results.json.lock, as starts does with its lock. A file in .reports that does
+// not exist is a report that the agent did not write: report records nothing, prints that the
+// session writes the report that the agent returned to it and runs report again, and exits 1.
 //
 // The run: end, lock, lock --verify, notes, report, step and resume take the ID of the run from
 // qory.run_id of inputs.json in the harness home that pluginHome of lib/plugin.cjs finds from
@@ -98,13 +84,13 @@
 // end takes the artifact folder as its argument, and does nothing outside a run, when the
 // harness home has no inputs.json, or when the folder does not exist. When the folder has
 // fault.json and qory.outbox of the file of --inputs is an absolute path, the session stopped
-// on a fault of the platform: end checks only that file, {"reason": "<one line of 1 to 500
-// characters>"} with no other member, writes it to the outbox folder of qory.outbox, runs no
-// verdict and exits 0. A fault.json in another form is a finding, until the third check, which
-// writes a fixed reason and exits 0. Beside points.json and a stored verdict of the session
-// other than passed, the run has ended, and end writes no fault.json. When outputs.json beside
-// the file of --inputs is missing, cannot be read or is not a list of outputs, and qory.outbox
-// is a folder that end can write to, end writes fault.json there, runs no verdict and exits 0.
+// on a fault of the platform: end reads only that file, writes its reason to the outbox
+// folder of qory.outbox as {"reason": "<one line of 1 to 500 characters>"}, or a fixed reason
+// when the file has no reason, runs no verdict and exits 0. Beside points.json and a stored
+// verdict of the session other than passed, the run has ended, and end writes no fault.json.
+// When outputs.json beside the file of --inputs is missing, cannot be read or is not a list
+// of outputs, and qory.outbox is a folder that end can write to, end writes fault.json
+// there, runs no verdict and exits 0.
 // The end gate writes it too when end itself crashes or exits 2 or 3, unless .reports/end.json
 // records a verdict of the session. An inputs file that is no JSON object, or a qory.outbox
 // that is no such folder, is a finding as any other: the run still escalates. With points.json,
@@ -129,19 +115,17 @@
 // `run verdict escalate --points <folder>/points.json`, ignores a failure of that command, and
 // exits 0. In every other case, and with a finding of points.json among the others, it checks
 // each draft at the top of the folder as check does, except a copy that has the same files and
-// bytes as the newest version of its type, and that the newest report `<agent>-<n>.md` of each
-// agent passed report, as that agent, with the text it has now, and that each agent that
-// starts.json counts has a report, except in a review session, when the file of --inputs has
-// qory.review_session. It counts its failed checks in `.reports/end.json`, and an
-// end.json that cannot be read, or whose count is not a whole number of 0 or more, counts as
-// the last check. At the third, it writes `points.json` with
+// bytes as the newest version of its type, and that each agent that starts.json counts has a
+// report `<agent>-<n>.md`, except in a review session, when the file of --inputs has
+// qory.review_session. It checks no text of a report. It counts its failed checks in
+// `.reports/end.json`, and an end.json that cannot be read, or whose count is not a whole
+// number of 0 or more, counts as the last check. At the third, it writes `points.json` with
 // one point run_again for each kind of problem that it found, after each point of a
 // `points.json` that exists and passes the check of a point, at most 20 in all, runs
 // `run verdict escalate --points <folder>/points.json`, and exits 0 so that the session can
 // end. All these commands use /qory/qory, or qory from PATH when /qory/qory does not exist.
-// starts.json, local.json, results.json, end.json, points.json, points-<name>.json,
-// findings.json, the locks
-// starts.json.lock, results.json.lock and findings.json.lock with their .break files, the
+// starts.json, local.json, results.json, end.json, points.json, points-<name>.json, the locks
+// starts.json.lock and results.json.lock with their .break files, the
 // draft that lock <file> fills, the files of the ledger, the count uncommitted.json of the
 // check at the end of the registry and `.reports/preflight/serve.log`, the output of the
 // command that the verb preflight of the registry starts, are the only files this script
@@ -175,25 +159,23 @@
 // name is a draft, and one that is no regular file, such as a link, a folder or a FIFO, is
 // a finding. A top questions.json that is no regular file of at most 256 KB is one finding,
 // of the questions draft, also when it is unchanged; a check of another draft that reads
-// the questions stops there with no finding. It runs the report check on the newest report
-// <agent>-<n>.md of each agent of the harness, follows no link to a report, and ignores a
-// report of a name that is no agent; a report that cannot be read is a finding. A type
-// needs a report of its reviewer when --run wrote a version of it, whether or not the copy
-// has a draft of it, or when the copy has a changed draft of it whose files match no
-// version that a run of --continues wrote, by the size and SHA-256 that index.json lists. A
-// version that an earlier paused run pushed is not checked for its reviewer's report,
-// because a continuation does not get the artifact folder of the paused session. The
-// reviewer of each type is the one that its registry entry lists: questions-reviewer for
-// questions, and none for review-comments. These are the default agents of the modules'
-// `provides`: a `bind` of a review role to another agent is not followed. A questions.json
-// that changed while both lists of the writer are `none` is a finding, though the workflows
-// then start no questions reviewer. It reads no results.json, starts.json, end.json or
-// points.json of the copy and no file time, runs no program, and counts no check: any
-// finding fails at once. Then it writes points.json to --out, with one point run_again for
-// each kind of problem, as end writes at its third check, at most 20, and exits 1. Its
-// point for a draft with no report of its reviewer is REVIEW_NONE, where end writes
-// REPORT_NONE. When no finding has a point, since each is work of the session alone, it
-// writes no points.json and exits 0, as end sends no verdict there. points.json is the only
+// the questions stops there with no finding. It checks no text of a report. A type needs a
+// report of its reviewer when --run wrote a version of it, whether or not the copy has a
+// draft of it, or when the copy has a changed draft of it whose files match no version that
+// a run of --continues wrote, by the size and SHA-256 that index.json lists. A version that
+// an earlier paused run pushed is not checked for its reviewer's report, because a
+// continuation does not get the artifact folder of the paused session. The reviewer of each
+// type is the one that its registry entry lists: questions-reviewer for questions, and none
+// for review-comments. These are the default agents of the modules' `provides`: a `bind` of
+// a review role to another agent is not followed. A questions.json that changed while both
+// lists of the writer are `none` is a finding, though the workflows then start no questions
+// reviewer. It reads no results.json, starts.json, end.json or points.json of the copy and no
+// file time, runs no program, and counts no check: any finding fails at once. Then it writes
+// points.json to --out, with one point run_again for each kind of problem, as end writes at
+// its third check, at most 20, and exits 1. Its point for a draft with no report of its
+// reviewer is REVIEW_NONE, where end writes REPORT_NONE. When no finding has a point, since
+// each is work of the session alone, it writes no points.json and exits 0, as end sends no
+// verdict there. points.json is the only
 // file it writes. Exit status: 0 with no finding, or with findings and no point; 1 with
 // findings and points.json; 2 for a missing or wrong argument, an empty --run
 // included; 3 when an input is missing or unreadable, such as an index.json of the store
@@ -244,13 +226,9 @@
 // role note applies has no notes file. notes records each start in
 // .reports/note-starts.json, under the run that the harness home or begin gives, else local:
 // the names that attached and were left out and, with a role note, the notes file and its
-// SHA-256, under the lock .reports/note-starts.json.lock. report adds a mark to the list of
-// its agent when a report passes. report, findings and end --offline check a report that is
-// not blocked against each start of its agent in the run after the mark of the report
-// before it, up to its own mark: it needs each name of those starts as an item `- <name>`
-// under "Role notes read:", and fails when a notes file of those starts is missing or has
-// another SHA-256. end --offline reads note-starts.json of its copy of the artifact folder.
-// note-starts.json, its lock with the .break file, and the files under .notes/ are the only
+// SHA-256, under the lock .reports/note-starts.json.lock. report adds a mark of each report
+// that it takes to the list of its agent. No check reads the list "Role notes read:" or the
+// marks. note-starts.json, its lock with the .break file, and the files under .notes/ are the only
 // files that notes and report write for this. notes exits 3 for a role-notes.json or
 // roles.json in another form, with the fix "Compose the harness with qory again", and for a
 // role note whose SKILL.md is a link or has no front matter.
@@ -284,33 +262,8 @@
 // line of stdout, in the order given, and the line of what it checked on stderr, and exits 0.
 // Each finding exits 1, and an inputs.json with no list destinations exits 3. It writes nothing.
 //
-// findings keeps the findings of the review of a change, as reviewing-changes lists them,
-// in .reports/findings.json of the artifact folder of its report, or of the first artifact
-// folder that exists for show. add reads a reviewer's report of round <round>, 1 to 99 and
-// the newest round of findings.json or the next one: it runs the report check, gives each
-// finding the next id f<n>, and records its proof, severity, point, text and the state
-// open. It records each item of "Earlier findings:": holds with a closing proof, or open
-// again with its new proof, which may raise the severity to break. For a break, only a
-// holds of the reviewer that made the finding sets closure.held; the holds of another
-// reviewer goes into the history alone. add records nothing, and exits 1, when the report
-// check finds something, when an item judges a finding that is not closed or judges a
-// finding twice, when the reviewer leaves out a closed finding that it made and that no
-// review judged, for a round outside those two, for a second report of the agent in the
-// round, or for a report with the bytes of a report that findings.json has under another
-// file name or of another agent, unless the report adds no finding and judges no closure.
-// The same report again, with the same file name, agent, bytes and round, adds nothing and
-// exits 0; for another round, add refuses it. close reads the list "Closed:" of the report
-// of the agent that fixed: each item closes an open finding with a closing proof of the
-// form that pairs with its proof, in the newest round. It closes nothing, and exits 1, on
-// any item that breaks those rules. The same report bytes recorded once close nothing. add
-// and close take the lock .reports/findings.json.lock, with withLock of lib/base.cjs, before
-// they read the record, try again every 20 ms for up to 10 s, and remove it at the end.
-// They remove a stale lock and try again: one whose process no longer runs, or an empty one
-// older than 5 s. With any other lock still there after 10 s they exit 3. show prints
-// "Start <agent> again" for each reviewer with a closure that no review judged, and exits 1
-// while a finding with the severity break is open, or closed with no judgement of its
-// reviewer: only a break finding starts another round. A findings.json in any other form
-// exits 3. findings.json and its lock are the only files that findings writes.
+// findings open and findings round read the findings of a review, as the head comment of
+// verbs/findings.cjs lists. They write no file.
 //
 // lock reads the one type of the registry with a lock, which lists files of the working
 // folder: the working directory, where qory starts each session. The type may refuse that
@@ -333,7 +286,7 @@
 // SHA-256 is a finding. With no version that counts, it prints that it verified nothing and
 // exits 0.
 //
-// Output: the findings, at most 50, each on a line that starts with the fix, and lines
+// Output: the findings, each on a line that starts with the fix, and lines
 // indented by two spaces after it with the cause and the values. check, push and end, also
 // end --offline, print them on stdout and nothing else there, because qory reads each line of
 // the stdout of a push check as a finding. They print the one line that states what the
@@ -367,7 +320,7 @@
 const path = require('node:path');
 
 const {
-  ARTIFACTS, MAX_FINDINGS, MAX_FINDING_LINES, Missing, findingLines, plainLine,
+  ARTIFACTS, MAX_FINDING_LINES, Missing, findingLines, plainLine,
 } = require('./lib/base.cjs');
 const { crashed } = require('./lib/offline.cjs');
 const { pluginFolder } = require('./lib/plugin.cjs');
@@ -438,11 +391,11 @@ function main(argv, deps = {}) {
     return registry;
   };
   io.print = (findings, last) => {
-    // At most MAX_FINDINGS whole findings, and at most MAX_FINDING_LINES lines with the line
-    // of the findings not shown. The first finding prints whole even when it has more lines.
+    // At most MAX_FINDING_LINES lines with the line of the findings not shown. The first
+    // finding prints whole even when it has more lines.
     const shown = [];
     let used = 0;
-    for (const finding of findings.slice(0, MAX_FINDINGS)) {
+    for (const finding of findings) {
       const room = shown.length + 1 < findings.length ? 1 : 0;
       const size = findingLines(finding).length;
       if (shown.length && used + size + room > MAX_FINDING_LINES) break;

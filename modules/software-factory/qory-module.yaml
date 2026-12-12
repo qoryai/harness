@@ -83,7 +83,7 @@ roles:
     walkthrough-reviewers: many
 provides:
   agents:
-    # The report check at a run's end expects a report of spec-reviewer for a spec, so this
+    # The end check after a run's session expects a report of spec-reviewer for a spec, so this
     # module keeps the role, and the stack does not bind it.
     spec-review: spec-reviewer
     # The writer and the reviewer of a proposal and the writer of a spec fill a role, so that

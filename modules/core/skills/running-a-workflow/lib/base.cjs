@@ -31,9 +31,6 @@ const SHORT = 40;
 // A draft above this size is refused, so that no check runs long on it.
 const MAX_BYTES = 256 * 1024;
 
-// At most this many findings are printed; one more line states how many are left out.
-const MAX_FINDINGS = 50;
-
 // At most this many lines of findings are printed, the line of how many are left out
 // included: qory keeps at most 200 lines that are not blank of the stdout of a push check,
 // and drops the rest with no line that counts them.
@@ -487,7 +484,7 @@ function artifactFolder(deps) {
 }
 
 module.exports = {
-  ARTIFACTS, NAME, RUN, STARTED, LIMIT, LINE, QUOTE, SHORT, MAX_BYTES, MAX_FINDINGS, LOCAL, PLACES,
+  ARTIFACTS, NAME, RUN, STARTED, LIMIT, LINE, QUOTE, SHORT, MAX_BYTES, LOCAL, PLACES,
   MAX_FINDING_LINES, DISK_FACTOR, Missing, REFUSED, REFUSED_ALL,
   CONTROL, CONTROL_ALL, HIDDEN, plain, hex, cut, short, given, plainLine, findingLines, quote, quoteBoth, fullQuote, plural, inside,
   lexists,
