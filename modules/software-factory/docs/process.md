@@ -81,8 +81,16 @@ item's branch. Resolve conflicts and Fix failed checks read the approved `propos
 `acceptance-criteria`, `build-plan` and `acceptance-lock`, none of them required: the
 versions that the change was built against. Their output is `questions`. They have no
 `then`, so they move no stage of Deliver and never run Verify again. `fix-failed-checks`
-reads the failed checks from the notes of `<qory> work-item show`: the run's documents list
-the process, the trigger and `started_by`, but no session sees them yet.
+reads the failed checks from the notes of `<qory> work-item show`.
+
+What started a session is in `qory` of its `inputs.json`: `process`, the process and the
+stage, `trigger`, such as `event`, `feedback` or `member`, and `started_by`, the event or
+the run that started the process. Each is absent when the run documents have none. The
+verbs that read `--inputs` refuse a member whose shape is not that of the run documents
+(`skills/running-a-software-workflow/lib/started.cjs`). No workflow needs them yet:
+`fix-failed-checks` reads the failed checks from the notes, `resolve-conflicts` reads
+`merge_start` and `MERGE_HEAD`, and `analyze-feedback` reads the sources from the notes.
+Its starts, on new feedback or by a member, have no `started_by`.
 
 ## Conditions
 

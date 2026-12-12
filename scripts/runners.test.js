@@ -10724,6 +10724,70 @@ test('merge_start: a bad member exits 3, and a checkout without the commit count
   assert.deepEqual(outsideOf(m.dir, merging({ ...m, start: 'f'.repeat(40) }, m.draft)), ALL_PATHS);
 });
 
+// What started a session: process, trigger and started_by of qory in inputs.json, in the shapes
+// of the run documents. Each is optional, an absent one is no fault, and a trigger that the
+// contract does not list counts.
+test('process, trigger and started_by: each shape of the contract passes, none is needed', () => {
+  const { startProblem } = require(path.join(SKILL, 'lib/started.cjs'));
+  const PROCESS = { id: 'pr_6t2m9k4v0q', stage: 'st_8w3k0q9t2v' };
+  const RUN = '0f8fad5b-d9cb-469f-a165-70867728950e';
+  for (const good of [{}, { process: PROCESS }, { trigger: 'take_in' },
+    { trigger: 'member', process: PROCESS }, { trigger: 'feedback', process: PROCESS },
+    { trigger: 'event', started_by: { event: 'change.checks_failed' } },
+    { trigger: 'process', started_by: { run: RUN, process: 'pr_sh3kxwa7kb' } },
+    { trigger: 'a_new_trigger2', started_by: {} },
+    { process: { ...PROCESS, more: 1 }, trigger: 'event',
+      started_by: { event: 'change.conflicted', more: 1 } }]) {
+    assert.equal(startProblem({ run_id: 'r', ...good }), null, JSON.stringify(good));
+  }
+  for (const [bad, cause] of [
+    [{ process: 'pr_6t2m9k4v0q' }, /^qory\.process in inputs\.json has no id/],
+    [{ process: { id: 'pr_6t2m9k4v0q' } }, /^qory\.process /],
+    [{ process: { id: 'pr_6t2m9k4v0i', stage: PROCESS.stage } }, /^qory\.process /],
+    [{ process: { id: PROCESS.id, stage: 'st_8W3K0Q9T2V' } }, /^qory\.process /],
+    [{ trigger: 'Event' }, /^qory\.trigger in inputs\.json is no word in snake_case/],
+    [{ trigger: '' }, /^qory\.trigger /], [{ trigger: 3 }, /^qory\.trigger /],
+    [{ trigger: 'a__b' }, /^qory\.trigger /], [{ trigger: 'a'.repeat(65) }, /^qory\.trigger /],
+    [{ trigger: 'event' }, /^qory\.trigger in inputs\.json is event, and qory has no started_by$/],
+    [{ trigger: 'process' }, /^qory\.trigger in inputs\.json is process, and qory has no /],
+    [{ trigger: 'event', started_by: [] }, /^qory\.started_by in inputs\.json is no map$/],
+    [{ started_by: { event: 'change.conflicted' } },
+      /^qory\.started_by in inputs\.json has no qory\.trigger$/],
+    [{ trigger: 'event', started_by: { event: 'Change.conflicted' } }, /^qory\.started_by\.event /],
+    [{ trigger: 'event', started_by: { event: 'change..conflicted' } },
+      /^qory\.started_by\.event /],
+    [{ trigger: 'process', started_by: { run: RUN.toUpperCase(), process: 'pr_sh3kxwa7kb' } },
+      /^qory\.started_by\.run in inputs\.json is no UUID in lower case$/],
+    [{ trigger: 'process', started_by: { run: RUN, process: 'sh3kxwa7kb' } },
+      /^qory\.started_by\.process /],
+    [{ trigger: 'process', started_by: { run: RUN } },
+      /^qory\.started_by in inputs\.json has one of run and process without the other$/],
+    [{ trigger: 'event', started_by: { process: 'pr_sh3kxwa7kb' } }, /without the other$/],
+    [{ trigger: 'event', started_by: { run: RUN, process: 'pr_sh3kxwa7kb' } },
+      /^qory\.trigger in inputs\.json is event, and qory\.started_by has no event$/],
+    [{ trigger: 'process', started_by: { event: 'change.conflicted' } },
+      /^qory\.trigger in inputs\.json is process, and qory\.started_by has no run and process$/]]) {
+    assert.match(String(startProblem(bad)), cause, JSON.stringify(bad));
+  }
+});
+
+test('process, trigger and started_by: a verb takes a good shape, and a bad one exits 3', () => {
+  const m = conflicted();
+  commitOn(m.dir, [m.draft, m.tip], m.start, { 'conflict.txt': 'both\n' });
+  const started = { process: { id: 'pr_1s52kpm3y1', stage: 'st_dv07zvw92x' }, trigger: 'event',
+    started_by: { event: 'change.checks_failed' } };
+  // The members change nothing that the verb finds.
+  assert.deepEqual(outsideOf(m.dir, merging(m, m.draft, [], started)),
+    outsideOf(m.dir, merging(m, m.draft)));
+  const got = call(m.dir, ['scope', '--plan', '--inputs',
+    merging(m, m.draft, [], { ...started, started_by: { event: 'change checks failed' } })]);
+  assert.equal(got.status, 3, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), [
+    'Give --inputs the inputs.json that qory wrote for the run.',
+    '  qory.started_by.event in inputs.json is no event kind, such as change.conflicted, so the ' +
+    'start of the run is unknown.']);
+});
+
 test('merge_start: each folder of a run has the members of its entry of qory.change_requests', () => {
   const git = require(path.join(SKILL, 'lib/git.cjs'));
   const { readStart } = require(path.join(SKILL, 'lib/start.cjs'))({ ...CORE,

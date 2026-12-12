@@ -8,6 +8,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The verbs that read `--inputs` take `qory.process`, `qory.trigger` and `qory.started_by`
+  of `inputs.json`, what started the session, in the shapes of the run documents. A member
+  with another shape exits 3 with its fix; an absent member is no fault, and a trigger that
+  the contract does not list counts. No workflow reads them yet.
 - The processes Resolve conflicts and Fix failed checks in `process.yaml`, in the order of
   their lanes (1240 (a)): Deliver, Resolve conflicts, Analyze feedback, Fix failed checks
   and Update from base. Each has one stage with one workflow, no loop, the gate `none` and
