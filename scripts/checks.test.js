@@ -626,21 +626,101 @@ test('proposal: check refuses a fast track with a changed file that no fact of t
   const none = draft();
   passes(reportIn(none, 'code-explorer', 'code-explorer-1.md', explorerReport()));
   fails(checkFiles(none), outside(FAST_FILE));
-  // A file of a further repository is under .qory/repositories in a fact, and a file of a
-  // destination has its id.
-  const further = placed('web: src/reply.ts', { ref: 'src/reply.ts', container: 'web' });
+  // A file of a further repository is under .qory/repositories/<path> in a fact, at the path
+  // of the repository, as qory clones it, and a file of a destination has its id.
+  const web = 'example-org/web';
+  const further = placed(`${web}: src/reply.ts`, { ref: 'src/reply.ts', container: web });
   passes(reportIn(further, 'code-explorer', 'code-explorer-1.md',
-    explorerReport('.qory/repositories/web/src/reply.ts:4: The reply.')));
-  passes(checkFiles(further));
-  const target = placed('web: src/reply.ts', { ref: 'src/reply.ts', container: 'web' });
+    explorerReport(`.qory/repositories/${web}/src/reply.ts:4: The reply.`)));
+  const cloned = fs.mkdtempSync(path.join(tmp, 'clones-'));
+  fs.mkdirSync(path.join(cloned, '.qory/repositories', web, '.git'), { recursive: true });
+  const checkIn = (cwd, root) => call({ cwd, artifacts: [root], plugin: checkPlugin },
+    ['check', 'proposal', ...FILES.proposal.map((f) => path.join(root, f))]);
+  passes(checkIn(cloned, further));
+  // With no clone there, the path is no file of the repository.
+  fails(checkIn(fs.mkdtempSync(path.join(tmp, 'none-')), further), outside(`${web}: src/reply.ts`));
+  const target = placed(`${web}: src/reply.ts`, { ref: 'src/reply.ts', container: web });
   passes(reportIn(target, 'code-explorer', 'code-explorer-1.md',
     explorerReport('src/reply.ts:4: The reply of the target.')));
-  fails(checkFiles(target), outside('web: src/reply.ts'));
+  fails(checkIn(cloned, target), outside(`${web}: src/reply.ts`));
   const id = 'tg_8k2m4n6p8q0r2s4t';
   const destination = placed(`${id}: src/reply.ts`, { ref: 'src/reply.ts', container: id });
   passes(reportIn(destination, 'code-explorer', 'code-explorer-1.md',
     explorerReport(`${id}: src/reply.ts:4: The reply.`)));
   passes(checkFiles(destination));
+});
+
+test('proposal: a fast-track file of another folder names a folder of the run', () => {
+  const name = 'web-12-1a2b3c4d';
+  // section adds ## Commands in <name> after ## Commands, with table.
+  const section = (table = COMMANDS) => {
+    const made = placed(`${name}: src/reply.md`, { ref: 'src/reply.md', container: name });
+    const file = path.join(made, 'proposal.md');
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('\n## Sources',
+      `\n## Commands in ${name}\n\n${table}\n\n## Sources`));
+    return made;
+  };
+  const root = section();
+  const lasting = { name, folder: `.qory/change-requests/${name}`, why: 'source' };
+  const checked = (requests, at = root, cwd = tmp) => call({ cwd, artifacts: [at],
+    plugin: checkPlugin }, ['check', 'proposal', '--inputs',
+    inputsFile(JSON.stringify({ qory: { harness_extensions: {},
+      ...(requests ? { change_requests: requests } : {}) } })),
+    ...FILES.proposal.map((f) => path.join(at, f))]);
+  const run = [{ name: 'shop-3-0a0b0c0d', folder: '.', why: 'source' }, lasting];
+  passes(checked(run));
+  // A named change request is in one run only, so its folder is no folder of the change.
+  const wrong = (rest) => new RegExp('^Write each changed file under ## Track of proposal\\.md ' +
+    `in a folder of the run, or with no name\\. "${name}" is no folder of a change request ` +
+    `that every run of the work item has\\. ${rest}$`);
+  const extra = new RegExp(`^Remove ## Commands in ${name} from proposal\\.md\\. ## Track ` +
+    'changes no file in that folder\\.$');
+  fails(checked([{ ...lasting, why: 'named' }]), wrong('The run has none\\.'));
+  fails(checked([{ ...lasting, why: 'named' }]), extra);
+  const other = (one) => ({ ...lasting, name: one, folder: `.qory/change-requests/${one}` });
+  fails(checked([other('api-4-1a2b3c4d'), other('db-5-1a2b3c4d')]),
+    wrong('The folders are api-4-1a2b3c4d and db-5-1a2b3c4d\\.'));
+  // Each folder of the change has its commands, checked as those of ## Commands.
+  const plain = placed(`${name}: src/reply.md`, { ref: 'src/reply.md', container: name });
+  fails(checked(run, plain), new RegExp(`^Add ## Commands in ${name} to proposal\\.md\\. ` +
+    '## Track changes files in that folder, and the run checks each folder with the commands ' +
+    'of its section\\.$'));
+  const noLint = checked(run, section(COMMANDS.split('\n').filter((line) =>
+    !line.startsWith('| lint')).join('\n')));
+  assert.equal(noLint.status, 1, noLint.out);
+  assert.ok(noLint.findings.some((line) => line.includes('lint') &&
+    line.includes(`## Commands in ${name} of proposal.md`)), noLint.out);
+  // The path of a further repository, where qory clones it under .qory/repositories, is no
+  // folder of the run, and passes; a name that is only part of such a path is no repository.
+  const further = (clone) => {
+    const cwd = fs.mkdtempSync(path.join(tmp, 'clones-'));
+    fs.mkdirSync(path.join(cwd, '.qory/repositories', clone, '.git'), { recursive: true });
+    return checked([other('api-4-1a2b3c4d')], plain, cwd).findings.some((line) =>
+      /^Write each changed file under ## Track/.test(line));
+  };
+  assert.equal(further(name), false);
+  assert.equal(further(`example-org/${name}`), true);
+  assert.equal(further(`${name}/web`), true);
+  // A file of ## Track in a further repository has the repository's path before it, and a
+  // path of no clone of the run is refused.
+  const web = 'example-org/web';
+  const inWeb = placed(`${web}: src/reply.md`, { ref: 'src/reply.md', container: web });
+  const repository = (clone) => {
+    const cwd = fs.mkdtempSync(path.join(tmp, 'clones-'));
+    fs.mkdirSync(path.join(cwd, '.qory/repositories', clone, '.git'), { recursive: true });
+    return checked(run, inWeb, cwd).findings.filter((line) =>
+      /^(Write each changed file|Name a further repository) /.test(line));
+  };
+  assert.deepEqual(repository(web), []);
+  assert.deepEqual(repository('example-org/api'), ['Name a further repository of the run by ' +
+    `its path under ## Track of proposal.md. "${web}" is no further repository of the run.`]);
+  // With no change request in another folder, the run has one folder, and checks the proposal
+  // as before a run had folders: a name before a path is that of a further repository, and
+  // ## Commands in <name> is a section of no kind.
+  for (const requests of [null, [run[0]]]) {
+    passes(checked(requests, plain));
+    fails(checked(requests), /^Give proposal\.md the 6 sections of its type, in their order\. /);
+  }
 });
 
 test('proposal: check takes the record only from the newest report that passed its check', () => {
@@ -1159,10 +1239,49 @@ test('Explore copies only the destinations that the code explorer names, with on
   // Explore finds no .qory/repositories; Shape and plan-implementation keep it.
   assert.doesNotMatch(workflow, /\.qory\/repositories|Further repositories/);
   has(read('skills/exploring-code/SKILL.md'), 'When you got the line "Further repositories: yes"');
+  // The code explorer and the planner read and search each other folder of the run.
+  has(read('skills/exploring-code/SKILL.md').replace(/\s+/g, ' '),
+    'When you got the line "Folders:", the target\'s files also include each folder on it',
+    'give each source folder of each folder on it as `<source folder>` too',
+    'and of each folder on the line "Folders:" too',
+    'Write a file of a folder on the line "Folders:" as its name, a colon and the path');
+  has(read('agents/code-explorer.md').replace(/\s+/g, ' '),
+    'When you got the line "Folders:", read and search each folder on it too');
+  has(read('agents/build-planner.md').replace(/\s+/g, ' '),
+    'read and search the files of each folder on that line as those of the working folder');
+  has(read('skills/workflow-plan-implementation/SKILL.md').replace(/\s+/g, ' '),
+    'Ask the code explorer to settle the files, the tests and the commands in each folder too.');
   has(read('skills/running-a-software-workflow/SKILL.md'),
     'find . -maxdepth 2 -path ./.qory/repositories -type d');
   has(read('agents/code-explorer.md'), 'Leave out "Destinations:", "Facts:" or "What the ' +
     'files cannot show:" when it has no item.');
+});
+
+// Catches an Explore whose proposal writer never learns the folders of the run, so a fast
+// track in another folder could name none of them.
+test('Explore gives the code explorer and the proposal writer the folders of the run', () => {
+  const module = path.join(MODULES, 'software-factory');
+  const read = (file) => fs.readFileSync(path.join(module, file), 'utf8').replace(/\s+/g, ' ');
+  const has = (text, ...phrases) => phrases.forEach((one) => assert.ok(text.includes(one), one));
+  const workflow = read('skills/workflow-analyze-request/SKILL.md');
+  has(workflow, 'the module lines, the lines of "Folders of the run", and what to settle',
+    'any module points, the lines of "Folders of the run" and, after the first',
+    '## Folders of the run Read `qory.change_requests` of the input file. Each entry whose ' +
+      '`why` is `source` and whose `folder` is not `.` is a folder of the run',
+    'for the code explorer, the proposal writer and the proposal reviewer, at each start: - ' +
+      'The line `Folders: ' +
+      '<name> at <folder>; <name> at <folder>`',
+    '`<script folder>/checks.cjs commands --inputs <input file> --folder <name> ' +
+      '--only-with-target`');
+  has(workflow, 'the `Extensions:` line that the section "Checks" lists, the lines of ' +
+    '"Folders of the run", and the path of `declines.md`');
+  for (const agent of ['proposal-writer', 'proposal-reviewer']) {
+    has(read(`agents/${agent}.md`), 'any line "Folders:" with the module lines of each folder ' +
+      'on it');
+  }
+  has(read('skills/writing-proposals/SKILL.md'), 'With the line "Folders:", the run has the ' +
+    'folder of another change request of the work item', 'write a section ' +
+    '`## Commands in <name>` after `## Commands`');
 });
 
 test('Explore has code-explorer read the working folder only with a target', () => {
@@ -8511,6 +8630,93 @@ test('commands: plan-implementation reads the checkout with no target, and Explo
     '--only-with-target').status, 2);
 });
 
+test('commands --folder prints the lines of a folder, with the picks of its qory.yaml', () => {
+  const plugin = commandModules({ jest: COMMAND_ROWS.jest, vitest: COMMAND_ROWS.vitest });
+  // The working folder has an npm lock and picks jest. In the folder web, jest and vitest both
+  // offer a full command, and its qory.yaml picks vitest.
+  const checkout = commandCheckout(['package.json']);
+  const name = 'example-web-1a2b3c4d';
+  const folder = `.qory/change-requests/${name}`;
+  commandCheckout(['pnpm-lock.yaml', 'package.json'], path.join(checkout, folder));
+  fs.mkdirSync(path.join(checkout, '.qory/change-requests/example-docs-2b3c4d5e'));
+  // inputsWith writes inputs.json whose entry of web has harness_extensions web, or none for
+  // undefined, and returns its path.
+  const inputsWith = (web) => {
+    const file = path.join(tmp, `folder-inputs-${++folders}.json`);
+    const jest = { 'software-factory': { check_commands: { targeted: 'jest', full: 'jest' } } };
+    fs.writeFileSync(file, JSON.stringify({ qory: { harness_extensions: jest, change_requests: [
+      { name: 'example-shop-0a1b2c3d', folder: '.', why: 'source', harness_extensions: jest },
+      { name, folder, why: 'source', ...(web === undefined ? {} : { harness_extensions: web }) },
+      { name: 'example-docs-2b3c4d5e', folder: '.qory/change-requests/example-docs-2b3c4d5e',
+        why: 'named', harness_extensions: {} }] } }));
+    return file;
+  };
+  const inputs = inputsWith({ 'software-factory': { check_commands: { full: 'vitest' } } });
+  const working = commands(plugin, checkout, '--inputs', inputs);
+  assert.equal(working.status, 0, working.out);
+  assert.deepEqual(working.lines.map((line) => line.split(' | ').at(-1)),
+    ['module: jest', 'module: jest']);
+  const web = commands(plugin, checkout, '--inputs', inputs, '--folder', name);
+  assert.equal(web.status, 0, web.out);
+  assert.deepEqual(web.lines, [
+    `targeted | npx jest --ci | ${UNIT_CELL} | reports/junit.xml | junit | module: jest`,
+    `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`,
+    `full | ${VITEST_PNPM} | none | ${JUNIT} | junit | module: vitest`]);
+  // With no pick in the folder's qory.yaml, the finding names that file.
+  const open = commands(plugin, checkout, '--inputs', inputsWith({}), '--folder', name);
+  assert.equal(open.status, 1, open.out);
+  assert.deepEqual(open.findings.slice(-1), ['Set harness.extensions.software-factory.' +
+    'check_commands.full in qory.yaml to jest or vitest. jest and vitest offer full check ' +
+    `commands. The file is ${folder}/qory.yaml.`]);
+  // An entry with no harness_extensions is a fault of the inputs.
+  const fault = commands(plugin, checkout, '--inputs', inputsWith(undefined), '--folder', name);
+  assert.equal(fault.status, 3, fault.out);
+  assert.match(fault.out, new RegExp('^Give --inputs the inputs\\.json that qory wrote for the ' +
+    `run\\.\\n {2}The entry ${name} of qory\\.change_requests in inputs\\.json has no member ` +
+    'harness_extensions, which qory writes, so the settings of the folder are unknown\\.'));
+  // check build-plan reads the files and the picks of the folder of a section.
+  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
+  const { moduleSource } = require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/lib/check-commands.cjs'))(LIBRARY);
+  const { Context } = require('../modules/core/skills/running-a-workflow/lib/context.cjs');
+  const { bindHome } = require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/lib/run-lists.cjs'));
+  // contextOf returns the context of a check with the inputs.json file.
+  const contextOf = (file) => {
+    const env = {};
+    bindHome(env, null);
+    return Object.assign(new Context(tmp, 'check', tmp, tmp, null),
+      { plugin, workingFolder: checkout, inputs: file, env });
+  };
+  const context = contextOf(inputs);
+  assert.equal(moduleSource(context, 'full', 'jest', 'npx jest --ci'), null);
+  assert.equal(moduleSource(context, 'full', 'vitest', VITEST_PNPM, folder), null);
+  assert.equal(moduleSource(context, 'full', 'jest', 'npx jest --ci', folder),
+    `harness.extensions.software-factory.check_commands.full in ${folder}/qory.yaml picks vitest`);
+  assert.throws(() => moduleSource(contextOf(inputsWith(undefined)), 'full', 'vitest',
+    VITEST_PNPM, folder), (error) => /has no member harness_extensions, which qory writes/
+    .test(error.more.join('\n')));
+  // A named folder, the working folder's name and an unknown name are no folder of the run.
+  for (const other of ['example-docs-2b3c4d5e', 'example-shop-0a1b2c3d', 'example-x-3c4d5e6f']) {
+    const got = commands(plugin, checkout, '--inputs', inputs, '--folder', other);
+    assert.equal(got.status, 3, got.out);
+    assert.match(got.out, new RegExp('^Give --folder the name of a folder of the run\\.\\n {2}' +
+      `${other} is none\\. A folder of the run is the folder of a change request that every run ` +
+      `of the work item has\\. The run has ${name}\\.`));
+  }
+  // A folder of the run that is no checkout of its own exits 3.
+  const bare = path.join(tmp, `folder-inputs-${++folders}.json`);
+  fs.writeFileSync(bare, JSON.stringify({ qory: { harness_extensions: {}, change_requests: [
+    { name: 'example-docs-2b3c4d5e', folder: '.qory/change-requests/example-docs-2b3c4d5e',
+      why: 'source' }] } }));
+  const none = commands(plugin, checkout, '--inputs', bare, '--folder', 'example-docs-2b3c4d5e');
+  assert.equal(none.status, 3, none.out);
+  assert.match(none.out, /^Start the run again: the folder of the change request is no checkout\./);
+  // --folder needs --inputs and a name.
+  assert.equal(commands(plugin, checkout, '--folder', name).status, 2);
+  assert.equal(commands(plugin, checkout, '--inputs', inputs, '--folder').status, 2);
+});
+
 test('commands: with a kind to settle, the verb still prints the lines of the other kinds', () => {
   const plugin = commandModules({ jest: COMMAND_ROWS.jest, nextjs: COMMAND_ROWS.nextjs,
     vitest: COMMAND_ROWS.vitest });
@@ -8533,7 +8739,7 @@ test('commands: Explore goes on with a pick to settle, and ends on a broken modu
   has(explore, 'The run goes on, and adds no `run_again` point for it.',
     'Each finding is a module point, which only a person can settle.',
     'With 2 or 3, end the run as the section "Failures" lists for the checks script.',
-    'the module lines, any module points and');
+    'the module lines, any module points, the lines');
   assert.doesNotMatch(explore, /With any other exit, the module lines/);
   has(explore, 'It prints the module lines of the other kinds first, or none, then the findings');
   has(read('writing-proposals'), 'Only a person can settle a module point. List each under ' +
@@ -9032,6 +9238,55 @@ test('command: runs the row of its name with plain arguments and the proxy of th
   const generate = changeCall(plugin, checkout, ['generate']);
   assert.equal(generate.status, 0, generate.out);
   assert.match(generate.lines.at(-1), /^Ran command generate of fake: green, 1 path changed\.$/);
+});
+
+test('command --folder: the row runs in the checkout of that folder of the run', () => {
+  // Catches: a command that runs in the working folder, so that a writer of a step in the
+  // folder of a change request adds its package to the wrong checkout.
+  const { execFileSync } = require('node:child_process');
+  const plugin = changeModules({ fake: FAKE_ROWS });
+  const name = 'web-12-1a2b3c4d';
+  const work = commandCheckout(['README.md']);
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm',
+    'start'], { cwd: work });
+  const folder = changeCheckout({ '.gitignore': 'deps/\n' });
+  const inWeb = path.join(work, '.qory', 'change-requests', name);
+  fs.mkdirSync(path.dirname(inWeb), { recursive: true });
+  fs.renameSync(folder, inWeb);
+  const head = (dir) => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' })
+    .trim();
+  const inputs = path.join(tmp, `change-inputs-${++folders}.json`);
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {},
+    start_commits: [{ path: work, commit: head(work) }, { path: inWeb, commit: head(inWeb) }],
+    change_requests: [{ name, folder: `.qory/change-requests/${name}`, why: 'source',
+      harness_extensions: {} }] } }));
+  const artifacts = path.join(tmp, `change-artifacts-${++folders}`);
+  fs.mkdirSync(artifacts);
+  const run = (...argv) => call({ cwd: work, plugin, artifacts: [artifacts], walled: () => true,
+    env: { PATH: process.env.PATH } }, ['command', ...argv, '--inputs', inputs]);
+  // The working folder has no fake.lock, so no row applies there.
+  assert.equal(run('add', 'left-pad').status, 3);
+  const got = run('add', 'left-pad', '--folder', name);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.equal(got.lines.at(-1), 'Ran command add of fake: green, 2 paths changed.');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(inWeb, 'manifest.json'), 'utf8')).args,
+    ['left-pad']);
+  assert.equal(fs.existsSync(path.join(work, 'manifest.json')), false);
+  const runs = path.join(artifacts, '.reports', 'runs');
+  const record = JSON.parse(fs.readFileSync(path.join(runs, fs.readdirSync(runs)
+    .find((one) => one.endsWith('.json'))), 'utf8'));
+  assert.deepEqual([record.verb, record.folder, record.changed], ['command', name,
+    ['fake.lock', 'manifest.json']]);
+  const unknown = run('add', 'left-pad', '--folder', 'web-9-0a0b0c0d');
+  assert.equal(unknown.status, 3);
+  assert.equal(unknown.lines[0], 'Give --folder the name of a folder of the run, then run ' +
+    'command add again.');
+  for (const argv of [['--folder', 'Web_12'], ['--folder', name, '--folder', name]]) {
+    const wrong = run('add', 'left-pad', ...argv);
+    assert.equal(wrong.status, 2, wrong.out + wrong.err);
+    assert.ok(`${wrong.out}${wrong.err}`.includes('Give --folder once, with the name of a ' +
+      'folder of the run.'), wrong.out + wrong.err);
+  }
 });
 
 test('command: the command runs without the variables that mark an agent', () => {
@@ -18381,6 +18636,24 @@ function offlineFast(file) {
     reviewerReport([], trackRecord(fastLines(change), 'clean')));
   return run;
 }
+
+// Catches end --offline, which reads no working folder, that splits no fact of a further
+// repository: the repositories that sources.json names split it.
+test('end --offline: a fact of a further repository is split by the containers of sources.json',
+  () => {
+  const web = 'example-org/web';
+  const run = offlineFast(`${web}: src/reply.ts`);
+  write(run.artifacts, 'sources.json', { sources: [{ kind: 'file', ref: 'src/reply.ts',
+    container: web, why: 'Has the text.' }] });
+  const report = path.join(run.artifacts, '.reports', 'code-explorer-1.md');
+  fs.writeFileSync(report, explorerReport(`.qory/repositories/${web}/src/reply.ts:4: The reply.`));
+  const ended = offline(run);
+  assert.equal(ended.status, 0, ended.out);
+  fs.writeFileSync(report, explorerReport('src/reply.ts:4: The reply of the target.'));
+  const outside = offline(run);
+  assert.equal(outside.status, 1, outside.out);
+  assert.match(outside.out, /a changed file is in no fact of the code explorer/);
+});
 
 test('end --offline: the lists of a fast track come from --inputs, else the report', () => {
   const end = (run, cwd, file) => call({ cwd, plugin: OFFLINE_PLUGIN,

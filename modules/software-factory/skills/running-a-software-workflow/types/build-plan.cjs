@@ -21,15 +21,19 @@ const INPUTS_FIX = 'Give --inputs the inputs.json that qory wrote for the run.';
 
 module.exports = (lib) => {
   const {
-    Missing, appAddress, brief, checkoutFiles, commandsTable, counted, criteriaTarget,
-    criterionList, filesCell, full, headingLevel, inOrder, isObject, isPath, lines, liveCriteria,
-    liveLocks, markdownText, MAX_DELIVERABLES, memberLimit, parseJson, plural, sectionRows,
-    scenarios, sectionTable, sectionTitles, sections, sentences, short, shown, wrongWords,
+    Missing, appAddress, brief, checkCell, checkoutFiles, commandsTable, counted, criteriaTarget,
+    criterionList, filesCell, folderWords, full, headingLevel, inOrder, isObject, isPath,
+    lastingFolders, lines, liveCriteria, liveLocks, markdownText, MAX_DELIVERABLES, memberLimit,
+    oneFolder, parseJson, plural, sectionRows, scenarios, sectionTable, sectionTitles, sections,
+    sentences, short, shown, wrongWords,
   } = lib;
 
   const FILE = 'build-plan.md';
   const WORDS = 'the build plan';
   const SECTIONS = ['Summary', 'Deliverables', 'Commands'];
+  // The heading of the commands of a folder of the run other than the working folder, after
+  // the sections of SECTIONS, with the name of the folder: one per folder that a row has.
+  const FOLDER_TITLE = /^Commands in ([a-z0-9]+(?:-[a-z0-9]+)*)$/;
   const DELIVERABLE_COLUMNS = ['Id', 'Change', 'Criteria', 'Files', 'Check'];
   const KINDS = ['targeted', 'lint', 'types', 'build', 'full', 'serve'];
   // The kinds that each plan has: the session runs them after each agent. serve is needed
@@ -52,14 +56,43 @@ module.exports = (lib) => {
   const nameOf = (id, place) => (/^d-[1-9][0-9]*$/.test(id)
     ? { name: idOf(id), more: whole(id) } : { name: `deliverable ${place + 1}`, more: '' });
 
-  function deliverables(run, part) {
+  // runFolders returns { folders, names } of the inputs of the check. folders is
+  // lastingFolders: the folder of each name that a row may have, or null outside a run, or with
+  // inputs that cannot be read, whose finding writer makes. names is false in a run with one
+  // folder (oneFolder), where a path has no name, so that a name before it breaks the form.
+  function runFolders(run) {
+    const { context } = run;
+    if (!context.inputs) return { folders: null, names: true };
+    const got = readQory(context.workingFolder || process.cwd(), context.inputs, context.env);
+    return got.problem ? { folders: null, names: true }
+      : { folders: lastingFolders(got.qory), names: !oneFolder(got.qory) };
+  }
+
+  // deliverables returns the rows of the table of part, or null after a finding. Each row has
+  // folder, '.' or the name before its paths, check, its Check without that name, and place,
+  // the folder of its checkout below the working folder, or null when the run lacks it.
+  // folders and names are what runFolders returns. A name that folders lacks is a finding, but
+  // for a row that the ledger lists as built: the run of a later change request may lack its
+  // folder, and the row stays as it is. So a built row reads a name before its paths also in a
+  // run with one folder; the ledger is read only for a row with such a name.
+  function deliverables(run, part, folders, names) {
     const found = sectionTable(run, FILE, part, DELIVERABLE_COLUMNS);
     if (!found) return null;
     run.did('deliverables');
-    const rows = found.rows.map(([id = '', change = '', criteria = '', files = '', check = '']) =>
-      ({ id: plainCell(id), change, criteria: criterionList(criteria), files, check:
-        plainCell(check),
-        cells: [id, change, criteria, files, check].map((cell) => cell.trim()) }));
+    let built = null;
+    const named = (id, files, check) => names ||
+      ((checkCell(plainCell(check), true).folder !== '.' ||
+        filesCell(files, true).folders.some((one) => one !== '.')) &&
+        (built = built || builtIds(run)).has(id));
+    const rows = found.rows.map(([id = '', change = '', criteria = '', files = '', check = '']) => {
+      const own = named(plainCell(id), files, check);
+      const cell = checkCell(plainCell(check), own);
+      const listed = filesCell(files, own);
+      return { id: plainCell(id), change, criteria: criterionList(criteria), files, names: own,
+        check: cell.check, checkFolder: cell.folder,
+        folder: listed.paths.length ? listed.folder : cell.folder,
+        cells: [id, change, criteria, files, check].map((cell) => cell.trim()) };
+    });
     if (rows.length > MAX_DELIVERABLES) {
       // A plan over 7 deliverables ends the session with escalate, unless the newest
       // answer of a member on the work item allows its number.
@@ -80,13 +113,31 @@ module.exports = (lib) => {
       }
       seen.add(row.id);
       // The write scope of the deliverable, which scope and freeze read.
-      const files = filesCell(row.files);
-      if (files.problem) {
+      const files = filesCell(row.files, row.names);
+      const both = [...new Set([...files.folders, ...(isPath(row.check) ? [row.checkFolder]
+        : [])])];
+      row.folders = both;
+      row.place = row.folder === '.' ? '.' : folders && folders.get(row.folder) || null;
+      if (both.length > 1) {
+        const { name, more } = nameOf(row.id, place);
+        run.find(`Put the Files and Check of ${name} of ${FILE} in one folder, or split the ` +
+          `row.\nIts paths are in ${both.slice(0, -1).map(folderWords).join(', ')} and ` +
+          `${folderWords(both.at(-1))}. Write a path of another folder as <name>: <path>.${more}`);
+      } else if (files.problem) {
         const { name, more } = nameOf(row.id, place);
         const problem = `${files.problem[0].toUpperCase()}${files.problem.slice(1)}`;
         run.find(`Write the Files of ${name} in ${FILE} as paths below the top of the ` +
           `checkout.\nSeparate the paths by commas, and end a folder with /.\n${problem}.` +
           more);
+      } else if (row.folder !== '.' && folders && !row.place &&
+        !(built = built || builtIds(run)).has(row.id)) {
+        const { name, more } = nameOf(row.id, place);
+        row.wrong = true;
+        const names = [...folders.keys()];
+        run.find(`Write the paths of ${name} of ${FILE} in a folder of the run, or with no ` +
+          `name.\n${shown(row.folder, 56)} is no folder of a change request that every run of ` +
+          `the work item has. ${names.length ? `The folders are ${names.slice(0, -1).join(', ')}` +
+          `${names.length > 1 ? ' and ' : ''}${names.at(-1)}.` : 'The run has none.'}${more}`);
       }
     });
     return rows;
@@ -312,7 +363,8 @@ module.exports = (lib) => {
   // no words for it. A Change creates one file for each time it has the words "new file", and
   // any number with "new files", as the Change names no path. Only a check of a session in a
   // checkout has a working folder to read; with further repositories and no list of them, the
-  // check finds nothing.
+  // check finds nothing. A file of a row of another folder of the run exists in the place of
+  // that row, and a row whose folder the run lacks gets no finding.
   function newFiles(run, rows, own) {
     const { context } = run;
     if (context.mode !== 'check' || context.offline || !context.workingFolder ||
@@ -321,14 +373,18 @@ module.exports = (lib) => {
     const listed = String((context.env || {}).QORY_RUN_REPOSITORIES || '').split(',')
       .map((one) => one.trim()).filter(Boolean).slice(1);
     if (!listed.length && fs.existsSync(path.join(top, FURTHER))) return;
-    const folders = [top, ...listed.map((one) => path.join(top, FURTHER, one))];
+    const working = [top, ...listed.map((one) => path.join(top, FURTHER, one))];
     run.did('new files');
     const seen = new Set();
     rows.forEach((row, place) => {
+      if (!row.place) return;
+      const folders = row.place === '.' ? working : [path.join(top, row.place)];
+      // key keeps a path of one folder apart from the same path of another.
+      const key = (one) => `${row.folder}\0${one}`;
       const missing = [...new Set(filesCell(row.files).paths)].filter((one) =>
-        !one.endsWith('/') && one !== row.check && !seen.has(one) &&
+        !one.endsWith('/') && one !== row.check && !seen.has(key(one)) &&
         !folders.some((folder) => fs.existsSync(path.join(folder, one))));
-      for (const one of filesCell(row.files).paths) seen.add(one);
+      for (const one of filesCell(row.files).paths) seen.add(key(one));
       if (!own.has(row) || /\bnew files\b/i.test(row.change)) return;
       const created = (row.change.match(/\bnew file\b/gi) || []).length;
       if (missing.length <= created) return;
@@ -415,21 +471,54 @@ module.exports = (lib) => {
 
   // commands checks ## Commands as commandsTable of lib/build.cjs does, and adds the serve
   // kind for a criterion planned as Demo. It returns the kinds whose Command is not none.
-  function commands(run, part, live, rows) {
+  // A section ## Commands in <name> has the rows of ## Commands for the checkout of folder,
+  // as commandsTable takes it.
+  function commands(run, part, live, rows, folder = '.') {
     // The steps of the plan: a Source of the form "plan: d-<N>" cites one of them.
     // shortcut: the check reads only that d-<N> is a step; the reviewer judges that the step
     // creates the command; replace it with a check of the Files of the step when a plan
     // writes the suite in a file that Files can name.
     const steps = new Set((rows || []).map((row) => row.id));
     const found = commandsTable(run, part, { file: FILE, kinds: KINDS, required: REQUIRED, steps,
-      noSuite: `Write a command for full in ## Commands of ${FILE}.\nIf the repository has no ` +
-        'full test suite, add a step that creates one, and write its command in the row.' });
-    if (!found) return;
+      folder, noSuite: `Write a command for full in ## ${part.title} of ${FILE}.\nIf the ` +
+        'repository has no full test suite, add a step that creates one, and write its command ' +
+        'in the row.' });
+    if (!found || part.title !== 'Commands') return found && found.given;
     if (live.some((criterion) => criterion.check.startsWith('Demo: ')) &&
       !found.seen.has('serve')) {
       run.find(`Add the kind serve to ## Commands of ${FILE}.\nA criterion is planned as Demo.`);
     }
     return found.given;
+  }
+
+  // folderCommands checks parts, the sections ## Commands in <name>, against rows, the rows
+  // that deliverables returns, or null: each folder other than the working folder of a row has
+  // a section, and each section is of such a folder. A row with a name that the run lacks, and
+  // that is not built, has its finding in deliverables. A section of a folder that the run
+  // lacks, of a built row, reads no checkout.
+  function folderCommands(run, parts, live, rows, folders) {
+    const byFolder = new Map();
+    for (const row of rows || []) {
+      if (row.folder !== '.' && !row.wrong && !byFolder.has(row.folder)) {
+        byFolder.set(row.folder, row);
+      }
+    }
+    const titled = new Map(parts.map((part) => [FOLDER_TITLE.exec(part.title)[1], part]));
+    for (const [folder, row] of rows ? byFolder : []) {
+      if (titled.has(folder)) continue;
+      run.find(`Add ## Commands in ${brief(folder, 56)} to ${FILE}.\n${idOf(row.id)} has ` +
+        'files in that folder, and the run checks each folder with the commands of its section.' +
+        whole(row.id));
+    }
+    for (const [folder, part] of titled) {
+      if (rows && !rows.some((row) => row.folders.includes(folder))) {
+        run.find(`Remove ## Commands in ${brief(folder, 56)} from ${FILE}.\nNo deliverable ` +
+          'has files in that folder.');
+        continue;
+      }
+      const place = folders ? folders.get(folder) || null : null;
+      commands(run, part, live, rows, place);
+    }
   }
 
   // address finds, in a plan with a serve command, no line "App address: <url>" in ## Summary,
@@ -536,8 +625,14 @@ module.exports = (lib) => {
       return;
     }
     const { number } = previous;
-    if (partText(previous.text, 'Commands') !== partText(md, 'Commands')) {
-      run.find(`Keep the section Commands of ${FILE} as version ${number} has it.`);
+    // Each section of commands of the version before stays; a new row may add the section of
+    // its folder.
+    const kept = sections(lines(previous.text), 2).map((part) => part.title)
+      .filter((title) => title === 'Commands' || FOLDER_TITLE.test(title));
+    for (const title of [...new Set(kept)]) {
+      if (partText(previous.text, title) !== partText(md, title)) {
+        run.find(`Keep the section ${title} of ${FILE} as version ${number} has it.`);
+      }
     }
     const address = (text) => appAddress(partOf(text, 'Summary')).value;
     if (address(previous.text) !== address(md)) {
@@ -564,9 +659,11 @@ module.exports = (lib) => {
         }
         return;
       }
-      const paths = row ? filesCell(row.Files).paths : [];
+      const after = row ? filesCell(row.Files) : { paths: [], folder: null };
+      const was = filesCell(old.Files);
       if (!row || !same(old, row, ['Id', 'Change', 'Criteria', 'Check']) ||
-        filesCell(old.Files).paths.some((one) => !paths.includes(one))) {
+        (was.paths.length && after.folder !== was.folder) ||
+        was.paths.some((one) => !after.paths.includes(one))) {
         run.find(`Keep the Id, Change, Criteria and Check of ${idOf(id)}, and each path of its ` +
           `Files.${whole(id)}`);
       }
@@ -585,9 +682,13 @@ module.exports = (lib) => {
     const live = liveCriteria(run, WORDS);
     if (!live) return;
     const parts = sectionTitles(run, FILE, md);
-    if (inOrder(run, FILE, parts, SECTIONS)) {
+    // A section ## Commands in <name> follows SECTIONS, each once.
+    const named = [...new Set(parts.map((part) => part.title)
+      .filter((title) => FOLDER_TITLE.test(title)))];
+    if (inOrder(run, FILE, parts, [...SECTIONS, ...named])) {
       summaryCount(run, parts[0]);
-      const rows = deliverables(run, parts[1]);
+      const { folders, names: inFolders } = runFolders(run);
+      const rows = deliverables(run, parts[1], folders, inFolders);
       if (rows) {
         criteria(run, rows, live);
         const before = earlier(run, mode);
@@ -598,6 +699,7 @@ module.exports = (lib) => {
         if (mode !== 'keep') keptIds(run, rows, before, changedRows(run, rows));
       }
       const kinds = commands(run, parts[2], live, rows);
+      folderCommands(run, parts.slice(SECTIONS.length), live, rows, folders);
       if (kinds && kinds.has('serve')) {
         address(run, parts[0]);
       } else if (kinds && appAddress(parts[0].lines).value !== null) {

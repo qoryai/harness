@@ -107,21 +107,21 @@ file: this report file is the one exception."
 2. Name and copy the destinations, as the section "Destinations" lists. Run the module
    commands, as the section "Module commands" lists. Then start ${qory:agents/explorer}
    with the input file's path, the artifact folder, the lines of the section
-   "Destinations", the module lines, and what to settle: how the work that the ticket asks
-   about goes today. With no target or no
+   "Destinations", the module lines, the lines of "Folders of the run", and what to settle:
+   how the work that the ticket asks about goes today. With no target or no
    target's files, its report states that, and the run works from the ticket alone. A
    subagent may be unable to start another, so you start this agent first and pass its facts
    on, unchanged. Run `notes` before this start, as the section "Checks" lists.
 3. Copy the newest proposal, as the section "Copy and compare the proposal" lists. Then
    start ${qory:agents/proposal-writer} with the input file's path, the artifact folder, the
-   run's number, the code explorer's report, the module lines, any module points and, after
-   the first `check proposal` of the run, its `Extensions:` line, as the section "Checks"
-   lists. At its first start, before any `check proposal`, tell it that no check has run.
-   It drafts `proposal.md`, `sources.json`, any wireframe and, when the input file has
-   `destinations`, `targets.json` in the artifact folder. It decides each point that the
-   rule "Decide or ask" allows. Its report lists what only a person can settle, what it
-   decided, and its decision on each open review comment. Run `notes` before this start, as
-   the section "Checks" lists.
+   run's number, the code explorer's report, the module lines, any module points, the lines
+   of "Folders of the run" and, after the first `check proposal` of the run, its
+   `Extensions:` line, as the section "Checks" lists. At its first start, before any `check
+   proposal`, tell it that no check has run. It drafts `proposal.md`, `sources.json`, any
+   wireframe and, when the input file has `destinations`, `targets.json` in the artifact
+   folder. It decides each point that the rule "Decide or ask" allows. Its report lists what
+   only a person can settle, what it decided, and its decision on each open review comment.
+   Run `notes` before this start, as the section "Checks" lists.
 4. Do this step after each start of the proposal writer, with its newest report. When its
    lists "What only a person can settle" and "Decided" differ from the lists that the
    questions writer last got, start ${qory:agents/questions-writer} with the input file's
@@ -137,9 +137,10 @@ file: this report file is the one exception."
    input file and the artifact folder, where the draft files are, the run's number and any
    message that the pull fetched nothing, and never a summary or your reasoning. Give only
    the proposal reviewer the code explorer's report, unchanged, as step 3 gives it to the
-   proposal writer, the `Extensions:` line that the section "Checks" lists, and the path of
-   `declines.md`, when the writer's report lists that file. Run `notes` before the start of
-   the proposal reviewer, as the section "Checks" lists.
+   proposal writer, the `Extensions:` line that the section "Checks" lists, the lines of
+   "Folders of the run", and the path of `declines.md`, when the writer's report lists that
+   file. Run `notes` before the start of the proposal reviewer, as the section "Checks"
+   lists.
 6. Decide on each finding, as the section "Findings" lists.
 7. Push the proposal, with every wireframe that the writer's report lists, only when one of
    those files changed, as the section "Copy and compare the proposal" lists. Never push
@@ -213,6 +214,20 @@ after it, without the indent.
 
 Give the module lines unchanged to each start of the code explorer and the proposal writer.
 With 2 or 3, end the run as the section "Failures" lists for the checks script.
+
+## Folders of the run
+
+Read `qory.change_requests` of the input file. Each entry whose `why` is `source` and whose
+`folder` is not `.` is a folder of the run, the checkout of a change request that every run
+of the work item has. With no such entry, give no line of this section. Else, for the code
+explorer, the proposal writer and the proposal reviewer, at each start:
+
+- The line `Folders: <name> at <folder>; <name> at <folder>`, one item per folder, in the
+  order of the list, with its `name` and its `folder`.
+- For each folder, the line "Module lines of <name>:", then the lines of
+  `<script folder>/checks.cjs commands --inputs <input file> --folder <name>
+  --only-with-target`, which you run once per folder after the call of "Module commands".
+  Read its exit and its module points as "Module commands" lists.
 
 ## Findings
 

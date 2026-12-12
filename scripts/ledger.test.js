@@ -166,14 +166,15 @@ function commit(w, file, text) {
 // enterRun writes the inputs.json of the run run into the harness home of plugin, when plugin
 // is in one, as qory writes it before a session: the checks take the run id from its
 // qory.run_id. Its start_artifacts is "", a run with no store, so step begin with this file
-// as --inputs reads the build plan of the artifact folder of the session. It returns the path
-// of the file, or null with no home.
-function enterRun(plugin, run) {
+// as --inputs reads the build plan of the artifact folder of the session. more has further
+// members of qory, such as change_requests. It returns the path of the file, or null with no
+// home.
+function enterRun(plugin, run, more = {}) {
   const home = pluginHome(plugin);
   if (!home) return null;
   const file = path.join(home, 'inputs.json');
   fs.writeFileSync(file, JSON.stringify({ qory: { run_id: run, harness_extensions: {},
-    start_commits: [], start_artifacts: '' } }));
+    start_commits: [], start_artifacts: '', ...more } }));
   return file;
 }
 
@@ -189,11 +190,11 @@ function withInputs(argv, file) {
 // run id, unless run names one, and in a new artifact folder unless artifacts names one. number
 // is the number of the session in its run, QORY_SESSION, which is unset by default. lockWait,
 // when given, is the most milliseconds that a call waits for a lock. Each call first writes the
-// run id to the harness home of plugin (enterRun). QORY_RUN_ID, which the qory stub reads, is
-// the same run id.
+// run id and the members qory to the harness home of plugin (enterRun). QORY_RUN_ID, which the
+// qory stub reads, is the same run id.
 let runs = 0;
 function session(w, { cwd = w.repo, plugin = PLUGIN,
-  artifacts = fresh('artifacts'), run = `run-${++runs}`, number, lockWait } = {}) {
+  artifacts = fresh('artifacts'), run = `run-${++runs}`, number, lockWait, qory = {} } = {}) {
   // step end of the step checks pulls the lock with the qory on PATH, the stub.
   const env = { ...w.env, ARTIFACTS: artifacts, QORY_RUN_ID: run,
     QORY_RUN_REPOSITORIES: 'example-org/shop', QORY_HARNESS_HOME: DECOY,
@@ -204,7 +205,7 @@ function session(w, { cwd = w.repo, plugin = PLUGIN,
     let out = '';
     let err = '';
     const first = watch();
-    const status = main(withInputs(argv, enterRun(plugin, run)), {
+    const status = main(withInputs(argv, enterRun(plugin, run, qory)), {
       cwd, artifacts: [artifacts], env, plugin, qory: w.qory, spawn: viaSh,
       ...(lockWait === undefined ? {} : { lockWait }),
       out: { write: (text) => { out += text; } },
@@ -225,7 +226,7 @@ function resumed(w, options) {
   const call = session(w, options);
   const before = viaSh.started.length;
   const result = call('resume');
-  assert.equal(result.status, 0, result.out);
+  assert.equal(result.status, 0, result.out + result.err);
   assert.ok(viaSh.started.slice(before).some(([file, ...args]) => file === w.qory &&
     args.join(' ') === 'artifact pull build-ledger'), 'resume pulled the ledger without /bin/sh');
   return call;
@@ -1210,6 +1211,8 @@ test('ledger: after the revert of a switch, a point fixed on the fast track runs
   commit(w, 'point.txt', 'The change of p1.\n');
   assert.equal(fast('step', 'end', 'fix:p1', 'done', '--report', report(fast,
     'software-developer-fix-p1', 'Reply: fixed: The button reads Okay.\ndone\n')).status, 0);
+  // A run with one folder has no other folder to record.
+  assert.equal(Object.hasOwn(stored(w).ledger.steps.at(-1), 'folder_bases'), false);
   const standard = resumed(w);
   // The feedback in the artifact folder has two points: the revert records the highest id.
   const index = path.join(standard.artifacts, 'index.json');
@@ -2278,7 +2281,7 @@ test('ledger: wrong arguments exit 2 with the usage, and show no undefined', () 
     [['step', 'end', 'plan', 'done', '--report'], /^Give --report a value\./],
     [['step', 'end', 'plan', 'done', '--report', 'a', '--report', 'b'], /^Give --report once\./],
     [['step', 'end', 'plan', 'done', '--script-sha256', 'ABC'], /^Give --script-sha256 64 lower-case hex digits\.\n  "ABC" is not\./],
-    [['step', 'end', 'plan', 'done', '--ot\u0007her', 'x'], /^Give step end only the flags that its usage lists\.\n  The flags are --report, --attempt, --pushed, --script-sha256, --escalated, and "--ot her" is none of them\./],
+    [['step', 'end', 'plan', 'done', '--ot\u0007her', 'x'], /^Give step end only the flags that its usage lists\.\n  The flags are --report, --attempt, --pushed, --folder, --script-sha256, --escalated, and "--ot her" is none of them\./],
     [['resume', 'now'], /^Give resume no argument\./],
     [['step', 'begin', 'plan', 'implement-plan', 'x', '--inputs'],
       /^Give --inputs once, with the path of inputs\.json from the prompt\./],
@@ -2289,14 +2292,22 @@ test('ledger: wrong arguments exit 2 with the usage, and show no undefined', () 
     [['step', 'begin', 'plan', 'implement-plan', '--inputs', 'a'], /^Give step begin the files/],
     [['step', 'begin', 'plan', 'implement-plan', '--notes', 'x', '--notes'], /^Give --notes once\./],
     [['step', 'begin', 'plan', 'implement-plan', '--notes'], /^Give step begin the files/],
+    // A name of --folder has the form of the name of a folder of the run.
+    ...[['R_2'], ['.'], ['a'.repeat(65)]].flatMap((value) => [
+      ['step', 'begin', 'plan', 'implement-plan', '--folder', ...value, 'x'],
+      ['step', 'end', 'plan', 'done', '--folder', ...value]])
+      .map((argv) => [argv, /^Give --folder once, with the name of a folder of the run\./]),
+    [['step', 'begin', 'plan', 'implement-plan', '--folder', 'r-2', '--folder', 'r-2', 'x'],
+      /^Give --folder once/],
+    [['step', 'end', 'plan', 'done', '--folder', 'r-2', '--folder', 'r-2'], /^Give --folder once/],
   ];
   for (const [argv, pattern] of cases) {
     const result = call(...argv);
     assert.equal(result.status, 2, argv.join(' '));
     assert.match(result.err, pattern, argv.join(' '));
     assert.doesNotMatch(result.err, /undefined/, argv.join(' '));
-    assert.match(result.err,
-      /\| step begin <id> <workflow> \[--inputs <path>\] \[--artifacts <folder>\] \[--notes\] <file>\.\.\./);
+    assert.match(result.err, new RegExp('\\| step begin <id> <workflow> \\[--inputs <path>\\] ' +
+      '\\[--artifacts <folder>\\] \\[--folder <name>\\]\\n {7}\\[--notes\\] <file>\\.\\.\\.'));
   }
 });
 
@@ -3579,4 +3590,410 @@ test('ledger: the causes of a run add up, and read the run_again points of a req
     walled: () => false });
   unwalled.recordInput({ env: { ...env, QORY_SESSION: '3' } }, root, null);
   assert.deepEqual([...unwalled.causes(root, { ...env, QORY_SESSION: '3' })], []);
+});
+
+// ---- A step in another folder of the run ------------------------------------------------------
+
+// FOLDERS is the member change_requests of a run with the working folder and the folder name,
+// r-2 by default.
+const FOLDERS = (name = 'r-2') => ({ change_requests: [{ name: 'r-1', folder: '.',
+  why: 'source' }, { name, folder: `.qory/change-requests/${name}`, why: 'source' }] });
+
+// folderWork returns work() with a clone of its checkout as the folder name of the run, r-2 by
+// default, so that the two folders share their history, and f, the same work with the folder
+// as its checkout. With w, the folder is one more folder of that work.
+function folderWork(name = 'r-2', w = work()) {
+  w.folder = path.join(w.repo, '.qory/change-requests', name);
+  fs.mkdirSync(path.dirname(w.folder), { recursive: true });
+  const ran = childProcess.spawnSync('git', ['clone', '-q', w.repo, w.folder],
+    { env: w.env, encoding: 'utf8' });
+  assert.equal(ran.status, 0, ran.stderr);
+  return { w, f: { ...w, repo: w.folder } };
+}
+
+// Catches a row of another folder that takes the base or the commit of the working folder,
+// a step of the working folder that starts on the commit of another folder, and a replay that
+// reads the head, or a revert, of the working folder for a row of another folder.
+test('ledger: a step in another folder chains, ends and replays in the checkout of that folder', () => {
+  const { w, f } = folderWork();
+  const options = { qory: FOLDERS() };
+  const first = resumed(w, options);
+  const mark = JSON.parse(fs.readFileSync(path.join(first.artifacts, '.reports', 'ledger.json'),
+    'utf8'));
+  assert.deepEqual(mark.origin, { '.': headOf(w), 'r-2': headOf(f) });
+  const start = headOf(f);
+  const begun = first('step', 'begin', 'deliverable:d-1', 'implement-plan', '--folder', 'r-2',
+    ...w.inputs);
+  assert.equal(begun.status, 0, begun.out);
+  const made = commit(f, 'one.txt', 'The change of d-1.\n');
+  const file = report(first, 'software-developer-d-1', 'Built d-1.\n\ndone\n');
+  const end = (...more) => first('step', 'end', 'deliverable:d-1', 'done', ...more,
+    '--report', file, '--attempt', 'software-developer,developer,balanced');
+  for (const more of [[], ['--folder', 'r-3']]) {
+    const wrong = end(...more);
+    assert.equal(wrong.status, 1, wrong.out);
+    assert.deepEqual(wrong.lines.slice(0, 2), ['Give step end --folder with the name of the ' +
+      'folder where the step began.', '  deliverable:d-1 began in r-2.']);
+  }
+  assert.equal(end('--folder', 'r-2').status, 0);
+  let rows = stored(w).ledger.steps;
+  assert.deepEqual([rows[0].folder, rows[0].base, rows[0].commit], ['r-2', start, made]);
+  // A step of the working folder starts on the head of the working folder, and its row has no
+  // folder; it does not end with --folder.
+  assert.equal(begin(first, w, 'deliverable:d-2').status, 0);
+  commit(w, 'two.txt', 'The change of d-2.\n');
+  const two = report(first, 'software-developer-d-2', 'Built d-2.\n\ndone\n');
+  const wrong = first('step', 'end', 'deliverable:d-2', 'done', '--folder', 'r-2', '--report', two);
+  assert.equal(wrong.lines[0], 'Give step end no --folder: deliverable:d-2 began in the working ' +
+    'folder.');
+  assert.equal(first('step', 'end', 'deliverable:d-2', 'done', '--report', two,
+    '--attempt', 'software-developer,developer,balanced').status, 0);
+  rows = stored(w).ledger.steps;
+  assert.equal(rows[1].base, mark.origin['.']);
+  assert.equal(Object.hasOwn(rows[1], 'folder'), false);
+  // The next session replays d-1 in its folder, whose head has its commit.
+  const replays = (call) => call('step', 'begin', 'deliverable:d-1', 'implement-plan',
+    '--folder', 'r-2', ...w.inputs).lines.at(-1);
+  const next = resumed(w, options);
+  assert.match(replays(next), /^Replay deliverable:d-1 from pass 1:/);
+  // A done revert of the working folder takes back no row of another folder.
+  assert.equal(next('step', 'begin', 'revert', 'plan-implementation', w.inputs[0]).status, 0);
+  assert.equal(next('step', 'end', 'revert', 'done').status, 0);
+  assert.match(replays(resumed(w, options)), /^Replay deliverable:d-1 from pass 1:/);
+  // The revert of r-2, in the forms of plan-implementation, has the folder r-2 and takes back d-1.
+  const last = resumed(w, options);
+  const ledger = path.join(last.artifacts, '.reports', 'build-ledger.json');
+  const reverted = last('step', 'begin', 'revert', 'plan-implementation', ...w.inputs, ledger,
+    '--folder', 'r-2');
+  assert.equal(reverted.status, 0, reverted.out);
+  assert.equal(last('step', 'end', 'revert', 'done', '--folder', 'r-2').status, 0);
+  assert.equal(stored(w).ledger.steps.at(-1).folder, 'r-2');
+  assert.doesNotMatch(replays(resumed(w, options)), /^Replay deliverable:d-1/);
+});
+
+// Catches a fast-track attempt that commits in a second folder with no record of where it
+// began there, so that Switch to Standard leaves the attempt in that folder, or takes back the
+// change request of the person with it, and a revert of a folder that the attempt never touched.
+test('ledger: after Switch to Standard, a folder of the attempt goes back to where it began',
+  () => {
+  const { w, f } = folderWork();
+  const { f: g } = folderWork('r-3', w);
+  // The change request of the person in r-2, before the run.
+  const person = commit(f, 'request.txt', 'The change request.\n');
+  const untouched = headOf(g);
+  const qory = { change_requests: [{ name: 'r-1', folder: '.', why: 'source' },
+    ...['r-2', 'r-3'].map((name) => ({ name, folder: `.qory/change-requests/${name}`,
+      why: 'source' }))] };
+  // The fast track: its step commits in the working folder and in r-2.
+  const fast = resumed(w, { qory });
+  const start = headOf(w);
+  const proposal = path.join(fresh('proposal'), 'proposal.md');
+  fs.writeFileSync(proposal, 'The proposal of the attempt in two folders.\n');
+  assert.equal(fast('step', 'begin', 'small-change', 'implement-fast-track', proposal).status, 0);
+  commit(w, 'attempt.txt', 'The attempt in the working folder.\n');
+  commit(f, 'attempt.txt', 'The attempt in r-2.\n');
+  const ended = fast('step', 'end', 'small-change', 'done', '--report',
+    report(fast, 'software-developer-small-change-two', 'Changed the text.\n\ndone\n'));
+  assert.equal(ended.status, 0, ended.out);
+  // The row keeps where the step began in each folder where it committed: r-3 has none.
+  const row = stored(w).ledger.steps.at(-1);
+  assert.deepEqual([row.id, row.base, row.folder_bases], ['small-change', start,
+    [{ folder: 'r-2', base: person }]]);
+  // Switch to Standard: the session reverts the working folder, then each folder of the run,
+  // in the forms of plan-implementation.
+  const later = resumed(w, { qory });
+  const inputs = path.join(fresh('in'), 'inputs.json');
+  const cut = { commit: start, tree: git(w, 'rev-parse', `${start}^{tree}`) };
+  fs.writeFileSync(inputs, JSON.stringify({ track: 'standard', qory: { harness_extensions: {},
+    start_artifacts: '', ...qory, branch_base: cut, start_commits: [w, f, g].map((one) => ({
+      path: one.repo, commit: headOf(one) })) } }));
+  const ledger = path.join(later.artifacts, '.reports', 'build-ledger.json');
+  for (const name of [undefined, 'r-2', 'r-3']) {
+    const folder = name ? ['--folder', name] : [];
+    const due = later('revert-attempt', '--inputs', inputs, ...folder, '--due');
+    assert.equal(due.status, 0, due.out + due.err);
+    if (name === 'r-3') {
+      assert.deepEqual(due.lines, ['Nothing to revert: the attempt has no step in r-3.']);
+      continue;
+    }
+    assert.deepEqual(due.lines, [DUE], name);
+    assert.equal(later('step', 'begin', 'revert', 'plan-implementation', '--inputs', inputs, ledger,
+      ...folder).status, 0, name);
+    const reverted = later('revert-attempt', '--inputs', inputs, ...folder);
+    assert.equal(reverted.status, 0, reverted.out + reverted.err);
+    assert.equal(later('step', 'end', 'revert', 'done', ...folder).status, 0, name);
+  }
+  // r-2 has the person's change request and not the attempt; r-3 and its head stay as they
+  // were; the working folder is back at its branch_base.
+  assert.equal(git(f, 'rev-parse', 'HEAD^{tree}'), git(f, 'rev-parse', `${person}^{tree}`));
+  assert.equal(fs.existsSync(path.join(f.repo, 'request.txt')), true);
+  assert.equal(fs.existsSync(path.join(f.repo, 'attempt.txt')), false);
+  assert.equal(headOf(g), untouched);
+  assert.equal(git(w, 'rev-parse', 'HEAD^{tree}'), git(w, 'rev-parse', `${start}^{tree}`));
+});
+
+// Catches a failed step of the fast track that keeps the head of a folder where it made no
+// commit, and the fix of a point on the fast track that commits in another folder with no
+// record of where it began there, so that Switch to Standard leaves the point's change there.
+test('ledger: each step of the fast track keeps only the folders where it committed', () => {
+  const { w, f } = folderWork();
+  const { f: g } = folderWork('r-3', w);
+  const qory = { change_requests: [{ name: 'r-1', folder: '.', why: 'source' },
+    ...['r-2', 'r-3'].map((name) => ({ name, folder: `.qory/change-requests/${name}`,
+      why: 'source' }))] };
+  const fast = resumed(w, { qory });
+  const [inR2, inR3] = [headOf(f), headOf(g)];
+  const proposal = path.join(fresh('proposal'), 'proposal.md');
+  fs.writeFileSync(proposal, 'The proposal of the attempt.\n');
+  assert.equal(fast('step', 'begin', 'small-change', 'implement-fast-track', proposal).status, 0);
+  commit(f, 'attempt.txt', 'The attempt in r-2.\n');
+  assert.equal(fast('step', 'end', 'small-change', 'failed').status, 0);
+  const failed = stored(w).ledger.steps.at(-1);
+  assert.deepEqual([failed.state, failed.folder_bases], ['failed', [{ folder: 'r-2',
+    base: inR2 }]]);
+  // The fix of a point commits in r-3 alone.
+  const feedback = path.join(fresh('feedback'), 'feedback.json');
+  fs.writeFileSync(feedback, '{"sources":[],"points":[]}\n');
+  assert.equal(fast('step', 'begin', 'fix:p1', 'implement-fast-track', feedback).status, 0);
+  commit(g, 'point.txt', 'The change of p1 in r-3.\n');
+  assert.equal(fast('step', 'end', 'fix:p1', 'done', '--report', report(fast,
+    'software-developer-fix-p1', 'Reply: fixed: The button reads Okay.\ndone\n')).status, 0);
+  assert.deepEqual(stored(w).ledger.steps.at(-1).folder_bases, [{ folder: 'r-3', base: inR3 }]);
+  // Switch to Standard: both folders go back to where the attempt began in them.
+  const later = resumed(w, { qory });
+  const inputs = path.join(fresh('in'), 'inputs.json');
+  fs.writeFileSync(inputs, JSON.stringify({ track: 'standard', qory: { harness_extensions: {},
+    start_artifacts: '', ...qory, start_commits: [w, f, g].map((one) => ({ path: one.repo,
+      commit: headOf(one) })) } }));
+  for (const [name, one, base] of [['r-2', f, inR2], ['r-3', g, inR3]]) {
+    const due = later('revert-attempt', '--inputs', inputs, '--folder', name, '--due');
+    assert.deepEqual(due.lines, [DUE], name);
+    const reverted = later('revert-attempt', '--inputs', inputs, '--folder', name);
+    assert.equal(reverted.status, 0, reverted.out + reverted.err);
+    assert.equal(git(one, 'rev-parse', 'HEAD^{tree}'), git(one, 'rev-parse', `${base}^{tree}`));
+  }
+});
+
+// Catches a replay in the working folder of a row of another folder whose commit the working
+// folder has too.
+test('ledger: a row of another folder replays no step of the working folder', () => {
+  const { w, f } = folderWork();
+  const options = { qory: FOLDERS() };
+  const first = resumed(w, options);
+  assert.equal(first('step', 'begin', 'deliverable:d-1', 'implement-plan', '--folder', 'r-2',
+    ...w.inputs).status, 0);
+  commit(f, 'one.txt', 'The change of d-1.\n');
+  assert.equal(first('step', 'end', 'deliverable:d-1', 'done', '--folder', 'r-2', '--report',
+    report(first, 'software-developer-d-1', 'Built d-1.\n\ndone\n')).status, 0);
+  git(w, 'pull', '-q', '--ff-only', w.folder);
+  const later = resumed(w, options);
+  assert.equal(begin(later, w, 'deliverable:d-1').lines.at(-1),
+    'Run deliverable:d-1 as pass 2: start its agent, then run step end.');
+});
+
+// Catches a stash or reset line that ledger.cjs builds from parts: qory compares the rules that
+// allow the session's git commands with the text of that file.
+test('ledger: ledger.cjs writes the stash and the reset lines out whole', () => {
+  const text = fs.readFileSync(path.join(MODULES, 'software-factory/skills/' +
+    'running-a-software-workflow/lib/ledger.cjs'), 'utf8').replace(/\s+/g, ' ');
+  for (const line of ['Run git stash push --include-untracked -- \':/\' \':!/.qory\'',
+    'Run git reset --keep ']) {
+    assert.ok(text.includes(line), line);
+  }
+});
+
+// Catches a line of a failed step in another folder that stashes or resets the working folder.
+test('ledger: the command after a failed step in another folder names its checkout', () => {
+  const { w, f } = folderWork();
+  const call = resumed(w, { qory: FOLDERS() });
+  const step = (id, ...more) => call('step', 'begin', id, 'implement-plan', '--folder', 'r-2',
+    ...more, ...w.inputs);
+  assert.equal(step('fix:f1').status, 0);
+  fs.writeFileSync(path.join(f.repo, 'left.txt'), 'A file of the failed step.\n');
+  assert.equal(call('step', 'end', 'fix:f1', 'failed', '--folder', 'r-2').status, 0);
+  const stash = step('fix:f2');
+  assert.equal(stash.status, 1, stash.out);
+  assert.deepEqual(stash.lines.slice(0, 3), ['Run the git command below, then step begin again.',
+    '  git -C .qory/change-requests/r-2 stash push --include-untracked -- \':/\' \':!/.qory\'',
+    '  The failed step fix:f1 left 1 file changed.']);
+  fs.rmSync(path.join(f.repo, 'left.txt'));
+  assert.equal(step('fix:f2').status, 0);
+  commit(f, 'left.txt', 'A commit of the failed step.\n');
+  assert.equal(call('step', 'end', 'fix:f2', 'failed', '--folder', 'r-2').status, 0);
+  const base = stored(w).ledger.steps[1].base;
+  const reset = step('fix:f3');
+  assert.deepEqual(reset.lines.slice(0, 3), ['Run the git command below, then step begin again.',
+    `  git -C .qory/change-requests/r-2 reset --keep ${base}`,
+    `  The failed step fix:f2 left the commit ${headOf(f).slice(0, 12)}.`]);
+  git(f, 'reset', '-q', '--keep', base);
+  assert.equal(step('fix:f3').status, 0);
+  assert.equal(call('step', 'end', 'fix:f3', 'failed', '--folder', 'r-2').status, 0);
+  // A name that the run lacks stops step begin.
+  const none = call('step', 'begin', 'fix:f4', 'implement-plan', '--folder', 'r-3',
+    ...w.inputs);
+  assert.equal(none.status, 3, none.out);
+  assert.match(none.out, /^Give --folder the name of a folder of the run, then run step begin again\./);
+});
+
+// Catches a resume that stops on a folder of the run with no checkout, such as in a session
+// that has none, and a step in a folder whose head resume did not record.
+test('ledger: resume records no head of a folder with no checkout, and a step there stops', () => {
+  const w = work();
+  const call = resumed(w, { qory: FOLDERS() });
+  const mark = JSON.parse(fs.readFileSync(path.join(call.artifacts, '.reports', 'ledger.json'),
+    'utf8'));
+  assert.equal(mark.origin, headOf(w));
+  const step = () => call('step', 'begin', 'fix:f1', 'implement-plan', '--folder', 'r-2',
+    ...w.inputs);
+  const gone = step();
+  assert.equal(gone.status, 3, gone.out);
+  assert.match(gone.out, /^Start the run again from the work item\.\n {2}\.qory\/change-requests\/r-2 is not the top folder of a git checkout\./);
+  const folder = path.join(w.repo, '.qory/change-requests/r-2');
+  fs.mkdirSync(path.dirname(folder), { recursive: true });
+  assert.equal(childProcess.spawnSync('git', ['clone', '-q', w.repo, folder], { env: w.env })
+    .status, 0);
+  const late = step();
+  assert.equal(late.status, 3, late.out);
+  assert.match(late.out, /^Run checks\.cjs resume, then step begin again\./);
+});
+
+// originHead returns the first 12 digits of the head of the folder name that resume of call
+// recorded.
+const originHead = (call, name) => JSON.parse(fs.readFileSync(path.join(call.artifacts, '.reports',
+  'ledger.json'), 'utf8')).origin[name].slice(0, 12);
+
+// Catches a first line longer than 100 characters with the longest name of a folder and of a
+// step, and a failed end with the --folder of another folder that is recorded.
+test('ledger: the lines of a step in a folder with the longest name keep the name off the first line', () => {
+  const name = `${'n'.repeat(55)}-1a2b3c4d`;
+  const { w, f } = folderWork(name);
+  const call = resumed(w, { qory: FOLDERS(name) });
+  // A commit outside a step: the head of the folder has a change that no step made.
+  const outside = commit(f, 'outside.txt', 'A commit outside a step.\n');
+  const begun = call('step', 'begin', LONG, 'implement-plan', '--folder', name, ...w.inputs);
+  assert.equal(begun.status, 1, begun.out);
+  assert.deepEqual(begun.lines.slice(0, 2), [`Return the checkout to ${originHead(call, name)}, where ` +
+    'the session started.', `  The head ${outside.slice(0, 12)} of .qory/change-requests/` +
+    `${name} has a change that no step of this session made.`]);
+  git(f, 'reset', '-q', '--keep', 'HEAD^');
+  assert.equal(call('step', 'begin', LONG, 'implement-plan', '--folder', name, ...w.inputs)
+    .status, 0);
+  for (const more of [[], ['--folder', 'r-2']]) {
+    const ended = call('step', 'end', LONG, 'failed', ...more);
+    assert.equal(ended.status, 1, ended.out);
+    assert.deepEqual(ended.lines.slice(0, 2), ['Give step end --folder with the name of the ' +
+      `folder where the step began.`, `  ${LONG} began in ${name}.`]);
+  }
+  assert.equal(stored(w).ledger.steps[0].state, 'running');
+  assert.equal(call('step', 'end', LONG, 'failed', '--folder', name).status, 0);
+});
+
+// Catches a revert of one folder that takes back the rows of another, and a revert read with
+// the head of the working folder in place of the head of its own folder.
+test('ledger: the point of the full ledger counts a revert in the rows of its folder only', () => {
+  const texts = ['The cart keeps its items after a reload.', 'The page asks for an address.',
+    'Orders export as CSV.'];
+  const { w, f } = folderWork();
+  // The folder is one commit ahead, so its head is not that of the working folder.
+  const ahead = commit(f, 'ahead.txt', 'A commit of the folder.\n');
+  const text = (rows) => {
+    const ledger = fullLedger(w);
+    rows.forEach((row, n) => Object.assign(ledger.steps[n], row));
+    store(w, ledger);
+    const call = resumed(w, { qory: FOLDERS() });
+    criteriaFiles(call, texts);
+    assert.deepEqual(begin(call, w, 'plan').lines, [FULL]);
+    return JSON.parse(fs.readFileSync(path.join(call.artifacts, 'points.json'), 'utf8'))[0]
+      .text;
+  };
+  const deliverable = (id, more = {}) => ({ id: `deliverable:${id}`, kind: 'deliverable',
+    ...more });
+  const revertRow = (more) => ({ id: 'revert', kind: 'revert', workflow: 'plan-implementation',
+    folder: 'r-2', ...more });
+  // A revert of r-2 that counts leaves d-1 of the working folder built.
+  assert.equal(text([deliverable('d-1'), revertRow({ base: ahead, commit: ahead }),
+    deliverable('d-2'), deliverable('d-3')]), POINT.text);
+  // A revert of r-2 that made a commit while the head of r-2 is still at its base counts for
+  // nothing, whatever the head of the working folder is.
+  assert.equal(text([deliverable('d-1', { folder: 'r-2', base: ahead, commit: ahead }),
+    revertRow({ base: ahead, commit: 'f'.repeat(40) }), deliverable('d-2'), deliverable('d-3')]),
+  POINT.text);
+  // A revert of the working folder still takes back d-1 there.
+  assert.equal(text([deliverable('d-1'), revertRow({ folder: undefined }), deliverable('d-2'),
+    deliverable('d-3')]), `${LIMIT} 1 of 3 criteria is not built: "The cart keeps its items ` +
+    'after a reload".');
+});
+
+// Catches a change of another folder in the step checks that no report of the writer lists.
+test('ledger: the step checks finds a change in another folder that no report lists', () => {
+  const { w, f } = folderWork();
+  const call = resumed(w, { qory: FOLDERS() });
+  assert.equal(call('step', 'begin', 'checks', 'write-acceptance-checks', ...w.inputs).status, 0);
+  reviewedFile(call, 'checks');
+  fs.writeFileSync(path.join(f.repo, 'new.test.js'), 'A check in the folder.\n');
+  const unlisted = call('step', 'end', 'checks', 'done');
+  assert.equal(unlisted.status, 1, unlisted.out);
+  assert.deepEqual(unlisted.lines.slice(0, 2), ['Undo each change that no report of the ' +
+    'writer lists under "Files:", or list it there.', '  1 changed path is in no such ' +
+    'list, such as "r-2: new.test.js".']);
+  report(call, 'acceptance-check-writer-1',
+    'Files:\n- .qory/change-requests/r-2/new.test.js\n\ndone\n');
+  const asked = call('step', 'end', 'checks', 'done');
+  assert.equal(asked.status, 0, asked.out);
+  assert.equal(asked.lines.at(-1), 'Recorded nothing.');
+});
+
+// Catches a refusal of a folder of a change request with why named.
+test('ledger: a step begins in the folder of a named change request', () => {
+  const { w, f } = folderWork();
+  const named = { change_requests: [{ name: 'r-1', folder: '.', why: 'source' },
+    { name: 'r-2', folder: '.qory/change-requests/r-2', why: 'named' }] };
+  const call = resumed(w, { qory: named });
+  const begun = call('step', 'begin', 'fix:f1', 'implement-plan', '--folder', 'r-2',
+    ...w.inputs);
+  assert.equal(begun.status, 0, begun.out);
+  commit(f, 'fix.txt', 'The fix.\n');
+  assert.equal(call('step', 'end', 'fix:f1', 'done', '--folder', 'r-2', '--report',
+    report(call, 'software-developer-fix-f1', 'Reply: fixed: done.\n\ndone\n')).status, 0);
+  assert.deepEqual(['folder', 'commit'].map((key) => stored(w).ledger.steps[0][key]),
+    ['r-2', headOf(f)]);
+});
+
+// Catches feedback points and report-build that read a revert of another folder with the head
+// of the working folder: a revert of r-2 that made a commit while the head of r-2 is still at its base takes
+// nothing back, so the fix of r-2 before it stays built.
+test('ledger: feedback points and report-build read a revert of a folder with its head', () => {
+  const { w, f } = folderWork();
+  const ahead = commit(f, 'ahead.txt', 'A commit of the folder.\n');
+  const row = (id, more) => ({ ...fullLedger(w).steps[0], id, folder: 'r-2', base: ahead,
+    commit: ahead, ...more });
+  store(w, { steps: [row('fix:p1', { kind: 'fix', workflow: 'implement-fast-track',
+    reply: { kind: 'fixed', reason: 'The button reads Okay.' } }),
+    row('revert', { kind: 'revert', workflow: 'plan-implementation', commit: 'f'.repeat(40) })],
+  escalations: [] });
+  const outbox = fresh('outbox');
+  const call = resumed(w, { qory: { ...FOLDERS(), outbox } });
+  fs.writeFileSync(path.join(call.artifacts, '.reports', 'submission.md'),
+    ['# Write Okay on the button', '', '## Problem', '', 'The button reads Send.', '',
+      '## Change', '', 'The button reads Okay.', '', '## Tests', '', 'None.', '',
+      '## Disclosed', '', 'Nothing.', ''].join('\n'));
+  const index = path.join(call.artifacts, 'index.json');
+  const pulled = JSON.parse(fs.readFileSync(index, 'utf8'));
+  pulled.artifacts.push({ type: 'feedback', name: 'main', approved_version: null,
+    newest_version: 1, versions: [{ id: 'av_feedback1', number: 1,
+      writer: { kind: 'run', run_id: 'run-0' }, files: [] }] });
+  fs.writeFileSync(index, JSON.stringify(pulled));
+  const sorted = path.join(call.artifacts, 'feedback', 'main', 'v1', 'feedback.json');
+  fs.mkdirSync(path.dirname(sorted), { recursive: true });
+  fs.writeFileSync(sorted, JSON.stringify({ sources: [{ kind: 'note', id: 'gd_1', at: T,
+    text: 'Write Okay on the button.' }], points: [{ id: 'p1', source: 'gd_1',
+    quote: 'Write Okay on the button.', sort: 'fix', change: 'The button reads Okay.' }] }));
+  const points = call('feedback', 'points');
+  assert.equal(points.status, 0, points.out);
+  assert.deepEqual(points.lines, ['Open points: 0 to fix; 0 groups of criterion changes.']);
+  const inputs = path.join(pluginHome(call.plugin), 'inputs.json');
+  assert.equal(call('report-build', '--inputs', inputs).status, 0);
+  const text = fs.readFileSync(path.join(call.artifacts, 'build-report.md'), 'utf8');
+  assert.ok(text.includes('\n- p1, "Write Okay on the button", fixed: The button reads ' +
+    'Okay.\n'), text);
 });

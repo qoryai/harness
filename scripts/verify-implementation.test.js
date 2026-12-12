@@ -99,7 +99,8 @@ test('checking-tampering reads the files outside the lock and each new skip mark
     'before the session, from the commits and the step manifest of the lock.'));
   assert.ok(flat.includes('Read each file of `files` of each repository in ' +
     '`put-back.json`, whether an import links it to a locked check or not: a file of the ' +
-    'run\'s repository in the copy, and a file of a further repository in its review copy.'));
+    'run\'s repository in the copy, a file of another folder in its `commit_folder`, and a ' +
+    'file of a further repository in its review copy.'));
   // A further repository is read in its review copy, which qory makes at its commit.
   assert.ok(flat.includes('Each file of a further repository, at `<review_copy>/<path>`: ' +
     '`review_copy` of its entry is the read-only copy of that repository at its `commit`, ' +
@@ -166,7 +167,8 @@ function wholeLock(doc) {
 }
 
 // PUT_BACK is a `<step_results>/second/put-back.json` in the shape that the tamper review
-// reads: the run's repository, with one file of each kind, and one further repository.
+// reads: the run's repository, with one file of each kind, one further repository, and one
+// other folder of the run, whose entry has its name and no review_copy.
 const PUT_BACK = { repositories: [
   { base: 'a'.repeat(40), commit: 'b'.repeat(40), check_folders: ['tests/export'],
     folders_above: ['.', 'tests'], files: [
@@ -184,7 +186,9 @@ const PUT_BACK = { repositories: [
         tree_config: true }] },
   { repository: 'example/billing', base: 'c'.repeat(40), commit: 'd'.repeat(40),
     review_copy: '/run/tmp/review-copy-3-1/commit', check_folders: ['.'],
-    folders_above: [], files: [] }] };
+    folders_above: [], files: [] },
+  { repository: 'web-35-1a2b3c4d', base: 'e'.repeat(40), commit: 'f'.repeat(40),
+    check_folders: ['tests'], folders_above: ['.'], files: [] }] };
 
 test('the tamper review reads put-back.json: each member of it, and none of the checkout', () => {
   const skill = read('skills', 'checking-tampering', 'SKILL.md');
@@ -207,7 +211,20 @@ test('the tamper review reads put-back.json: each member of it, and none of the 
   assert.deepEqual(Object.keys(PUT_BACK.repositories[0]).filter((key) =>
     ['repository', 'review_copy'].includes(key)), []);
   assert.ok(entry.includes('`repository`, the path of a further repository as `put_back.base` ' +
-    'names it, which the entry of the run\'s repository lacks'));
+    'names it, which the entry of the run\'s repository lacks, or the `name` of another folder ' +
+    'of the run'));
+  // Catches a file of another folder looked up in a review copy, which qory makes for a
+  // further repository only.
+  assert.ok(entry.includes('Each file of another folder, at `<commit_folder>/<path>`: an entry ' +
+    'of `put-back.json` with `repository` and no `review_copy` is of another folder, and ' +
+    '`commit_folder` is that of the entry of `qory.review_session.repositories` whose `name` ' +
+    'is that `repository`.'));
+  assert.ok(skill.replace(/\s+/g, ' ').includes('a file of the run\'s repository in the copy, ' +
+    'a file of another folder in its `commit_folder`, and a file of a further repository in ' +
+    'its review copy.'));
+  assert.ok(read('agents', 'tamper-reviewer.md').replace(/\s+/g, ' ').includes('A file of ' +
+    'another folder is in the `commit_folder` of that folder: its entry in `put-back.json` ' +
+    'has the folder\'s `name` as `repository`, and no `review_copy`.'));
   // What each member says of a file that the review cannot read in a copy.
   assert.ok(entry.includes('`unread` for a link or a submodule, which the copy leaves out'));
   assert.ok(entry.includes('A submodule has `binary` set to `true`, and a removed file has it ' +
@@ -236,8 +253,9 @@ test('a tamper review with no list of the files writes no report, never an empty
   // it, stop the review with no file, which the round counts as one blocking finding.
   const skill = flat('skills', 'checking-tampering', 'SKILL.md');
   assert.ok(skill.includes('`put-back.json` is missing or cannot be read, or it has no entry ' +
-    'for a repository of `put_back.base` of `step_manifest` of the lock, or an entry with no ' +
-    'list `files`, stop and write no ' +
+    'for a repository of `put_back.base` of `step_manifest` of the lock, an entry with no ' +
+    'list `files`, or an entry of another folder whose `repository` is the `name` of no entry ' +
+    'of `qory.review_session.repositories`, stop and write no ' +
     'file. The run then records one `blocking` finding; never write an empty `findings` list ' +
     'for a review that could not read the list of the files.'));
   const agent = flat('agents', 'tamper-reviewer.md');
@@ -262,6 +280,10 @@ test('a tamper review with no list of the files writes no report, never an empty
     '`put_back.base` of the step manifest of the lock, or the entry has no list `files`: the ' +
     'review then has no list of the files of that repository. An entry with an empty list ' +
     '`files` is no such case: no file beside the checks changed there.'));
+  // Catches an entry of another folder with no copy read as a folder with no changed file.
+  assert.ok(stops.includes('- An entry of `put-back.json` with `repository` and no ' +
+    '`review_copy` has a `repository` that is the `name` of no entry of `repositories`: the ' +
+    'review has no copy of that folder.'));
   // The round: with the report of verification-reviewer alone, the missing report of
   // tamper-reviewer is one blocking finding, and the round exits 1.
   const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
@@ -2103,6 +2125,11 @@ test('the skill makes the walkthrough after the push of the verification', () =>
     'with `base` of that file as `<base>`.', '`<diff>` is that path.',
     'Pass it `<inputs>`, `<folder>` and `<diff>`, and nothing else.',
     'with `<inputs>`, `<folder>` and `<diff>`, and nothing else.');
+  // Catches: a walkthrough of the working folder alone, in a run that changed other folders.
+  inOrder(steps, '`<diff>` is that path.', 'When the file has `folders`, the run changed ' +
+    'other folders too: for each entry, run `<skill folder>/checks.cjs diff --from <base> ' +
+    '--folder <name>` once, with its `base` and `name`, and add a line `<name>: <path>` to ' +
+    '`<diff>`, with the path of its last line.', 'No other file of the session has the diff.');
   inOrder(steps, '2. Start the writer: round 1 here, and the rounds that 6a and 6c name.',
     '`<skill folder>/checks.cjs notes walkthrough-writer`',
     '`verify-implementation-1-walkthrough-writer` as `<name>`', '${qory:agents/walkthrough-writer}',
@@ -2451,6 +2478,91 @@ test('a walkthrough session: starts counts each agent, and refuses the 4th start
   }
   // The counts of the two agents are apart, and apart from those of the two reviewers.
   assert.equal(startOf(wk, 'tamper-reviewer').status, 0);
+});
+
+// The folder of a change request other than the working folder, and its name.
+const NAME = 'web-12-1a2b3c4d';
+const FOLDER = `.qory/change-requests/${NAME}`;
+
+// otherFolder makes FOLDER in wk a git checkout whose head changes a.txt, and lists it
+// in qory.change_requests of inputs.json, with its base as branch_base. It returns its base.
+function otherFolder(wk) {
+  const dir = path.join(wk.dir, FOLDER);
+  fs.mkdirSync(dir, { recursive: true });
+  const git = (...args) => childProcess.execFileSync('git', ['-C', dir, ...args],
+    { encoding: 'utf8' }).trim();
+  git('init', '-q');
+  const commit = (message) => {
+    git('add', '-A');
+    git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', message);
+    return git('rev-parse', 'HEAD');
+  };
+  write(path.join(dir, 'a.txt'), 'hours\n');
+  const base = commit('base');
+  fs.appendFileSync(path.join(dir, 'a.txt'), 'closed on Sunday\n');
+  commit('change');
+  const file = path.join(wk.home, 'inputs.json');
+  const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
+  inputs.qory.change_requests = [{ name: NAME, folder: FOLDER, collection: 'example/web',
+    ref: '12', why: 'named', write_path: 'closed-days', branch_base: { commit: base,
+      tree: 'b'.repeat(40) } }];
+  write(file, inputs);
+  return base;
+}
+
+// The walkthrough of a change of a.txt in the working folder and in FOLDER: the same path in
+// two folders is two files, and a file of FOLDER is "<name>: <path>".
+const TWO_FOLDERS = (head) => GOOD_WALKTHROUGH(head).replace('- `a.txt` (changed): one new ' +
+  'line. `a.txt:2`', '- `a.txt` (changed): one new line. `a.txt:2`\n' +
+  `- \`${NAME}: a.txt\` (changed): the closed day. \`${NAME}: a.txt:2\``);
+
+test('a walkthrough session: a change in another folder is listed, diffed and shown', () => {
+  const wk = walking();
+  const base = otherFolder(wk);
+  assert.equal(call(wk, ['files']).status, 0);
+  const list = JSON.parse(fs.readFileSync(path.join(wk.store, '.reports/changed-files.json'),
+    'utf8'));
+  assert.deepEqual(list.files.map((one) => one.path), ['a.txt', `${NAME}: a.txt`]);
+  assert.deepEqual(list.folders.map((one) => [one.name, one.base]), [[NAME, base]]);
+  // One diff for each folder: the working folder's, then the other one's, with its paths.
+  assert.equal(call(wk, ['diff', '--from', list.base]).status, 0);
+  const diff = call(wk, ['diff', '--from', base, '--folder', NAME]);
+  assert.equal(diff.status, 0, diff.out);
+  const name = `${NAME}-${base.slice(0, 12)}..${list.folders[0].head.slice(0, 12)}.diff`;
+  assert.equal(diff.lines[0], `The change in ${NAME} from ${base.slice(0, 12)} to ` +
+    `${list.folders[0].head.slice(0, 12)}: 1 file changed, 1 insertion(+).`);
+  assert.equal(diff.lines.at(-1), `Read .qory/artifacts/.reports/diff/${name}.`);
+  const text = fs.readFileSync(path.join(wk.store, '.reports', 'diff', name), 'utf8');
+  assert.match(text, /^\+\+\+ b\/a\.txt$/m);
+  assert.match(text, /^\+closed on Sunday$/m);
+  // The walkthrough shows both files, and the check reads them as two.
+  write(wk.file, TWO_FOLDERS(wk.head));
+  const good = walkCheck(wk);
+  assert.equal(good.status, 0, good.out);
+  // Catches: the file of the other folder left out, or written with no name.
+  write(wk.file, GOOD_WALKTHROUGH(wk.head));
+  const missing = walkCheck(wk);
+  assert.equal(missing.status, 1);
+  assert.match(missing.out, new RegExp(`^Add "${NAME}: a.txt" to a group of ## Changes`, 'm'));
+  // Catches: a source of the other folder whose form the check does not read.
+  write(wk.file, TWO_FOLDERS(wk.head).replace(`${NAME}: a.txt:2`, `${NAME}: a.txt:L2`));
+  const form = walkCheck(wk);
+  assert.equal(form.status, 1, form.out);
+  assert.match(form.out, new RegExp(`^End the line of "${NAME}: a.txt" in walkthrough\\.md ` +
+    'with a path:line or a matrix row\\.', 'm'));
+});
+
+test('diff --folder: a name of no folder of the run is refused', () => {
+  const wk = walking();
+  const base = otherFolder(wk);
+  const usage = call(wk, ['diff', '--from', base, '--folder', '../web']);
+  assert.equal(usage.status, 2);
+  assert.match(usage.err,
+    /^Give --folder after --from <commit>, with the name of a folder of the run\./);
+  const none = call(wk, ['diff', '--from', base, '--folder', 'web-13-0a0b0c0d']);
+  assert.equal(none.status, 3, none.out);
+  assert.deepEqual(none.lines.slice(0, 2), ['Give --folder the name of a folder of the run, then ' +
+    'run diff again.', '  qory.change_requests in inputs.json lists no folder web-13-0a0b0c0d.']);
 });
 
 test('a walkthrough session: a reviewer that is blocked stops the section with no push', () => {

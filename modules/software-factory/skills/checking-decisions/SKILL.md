@@ -39,15 +39,16 @@ Load ${qory:skills/visuals} when the record has a diagram.
    states, is a finding that quotes both. Check each decision, also one kept from the newest
    record, against every criterion it rests on, as the newest acceptance criteria state it.
 3. Check each fact of a "Today:" item against the file it cites. A file of a further
-   repository, such as `web: src/cart.ts`, is at `.qory/repositories/web/src/cart.ts` in
-   the working folder. A false fact is a finding. So is an option of the decision's question
-   that the facts leave cheaper than the chosen way, when "Why:" gives no reason for the
-   chosen way. "The ticket has no target." is true only when the input file has no
-   `target` and you got no line "Working folder: read". "The run has no files of the
-   target." is true only when the input file has `target` or you got that line, and a
-   listing of the working folder shows no file outside `.git` and `.qory`.
-   With Glob, list with pattern `*`. With the line "Further repositories: yes", a file under
-   `.qory/repositories` counts too: list again with `path: ".qory/repositories"`.
+   repository, such as `example-org/web: src/cart.ts`, is at
+   `.qory/repositories/example-org/web/src/cart.ts` in the working folder. A false fact is a
+   finding. So is an option of the decision's question that the facts leave cheaper than the
+   chosen way, when "Why:" gives no reason for the chosen way. "The ticket has no target."
+   is true only when the input file has no `target` and you got no line "Working folder:
+   read". "The run has no files of the target." is true only when the input file has
+   `target` or you got that line, and a listing of the working folder shows no file outside
+   `.git` and `.qory`. With Glob, list with pattern `*`. With the line "Further
+   repositories: yes", a file under `.qory/repositories` counts too: list again with `path:
+   ".qory/repositories"`.
 4. A decision that a question with a recommended option covers follows that option. A
    decision whose decided question a person answered follows the answer.
 5. Of the review comments whose words concern the record, an open one is applied, asked by

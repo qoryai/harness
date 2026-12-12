@@ -484,8 +484,14 @@ module.exports = (lib) => {
   // has: the one step of a session that makes its change.
   const TRACK_STEP = 'small-change';
 
+  // trackStep reports whether a row of the build ledger with id and workflow is a step of the
+  // fast track that has no folder and commits in each folder of its change: TRACK_STEP, or the
+  // step fix:p<N> of a point, as implement-fast-track builds it.
+  const trackStep = (id, workflow) => workflow === 'implement-fast-track' &&
+    (id === TRACK_STEP || /^fix:p[1-9][0-9]{0,8}$/.test(String(id)));
+
   return {
     TRACK_LISTS: MODULE, TRACK_STEP, areaForm, areaOf, folderRef, globRegExp, plainRef, trackLists,
-    trackLine, trackHead, trackFix, trackId, trackName,
+    trackLine, trackHead, trackFix, trackId, trackName, trackStep,
   };
 };

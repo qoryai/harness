@@ -26,6 +26,7 @@
 'use strict';
 
 const git = require('./git.cjs');
+const { readQory } = require('./repository-settings.cjs');
 const secrets = require('./secrets.cjs');
 
 // The largest file that a proof reads, in bytes.
@@ -385,15 +386,17 @@ module.exports = (lib) => {
   // words for a member: no time left, a parser that is not installed, a git that is too old,
   // or too many files. The start commit is base, a full commit id, when given,
   // else qory.start_commits of the inputs.json at inputs; with both, they must be the same. A
-  // missing or bad input throws Missing.
+  // missing or bad input throws Missing. folder is the folder of the run whose branch_base
+  // counts, as readStart of lib/start.cjs takes it: '.', the working folder, by default.
   function prove({ cwd, env, inputs, base: given, kind, lists, parsers: where = {},
-    limits: bound = {} }) {
+    limits: bound = {}, folder = '.' }) {
     if ((inputs === undefined || inputs === null) && !given) {
       throw new Missing('Give --inputs, or --base, to say where the commits of the run start.',
         ['The proof reads the start commit from qory.start_commits of inputs.json, or from ' +
           '--base, the start commit that qory gives its push step.']);
     }
-    const start = starts.readStart(cwd, inputs === null ? undefined : inputs, env);
+    const start = starts.readStart(cwd, inputs === null ? undefined : inputs, env, undefined,
+      undefined, folder);
     const top = git.top(Missing, cwd, env);
     const head = git.head(top, env);
     if (!head) throw new Missing('Commit the change first: the checkout has no commit.');
@@ -483,6 +486,35 @@ module.exports = (lib) => {
       stopped: ctx.stopped };
   }
 
+  // proveTrack returns what prove returns, for the commits of the fast track of track, as
+  // proposalTrack returns it, in each folder that it changes: '.', the working folder, as prove
+  // proves it from cwd with base, and each lasting folder of the run of inputs whose name a
+  // changed file of ## Track has before its path (lib.trackFolders), from its checkout as
+  // namedFolder of lib/start.cjs finds it, with its own start commit. A folder with no commit
+  // since its start counts as none while another one has a commit: the result is empty only
+  // when none has. A finding of another folder ends with the line "In the folder <name>.".
+  function proveTrack({ cwd, env, inputs, base, track, parsers: where }) {
+    const given = { env, inputs, kind: track.kind, lists: track.lists, parsers: where };
+    const got = inputs ? readQory(cwd, inputs, env) : { problem: true };
+    const lasting = got.problem ? null : lib.lastingFolders(got.qory);
+    const names = lasting ? lib.trackFolders(track.change, lasting) : [];
+    const all = [{ name: '.', done: prove({ ...given, cwd, base }) },
+      ...names.map((name) => {
+        const place = starts.namedFolder({ cwd, env }, inputs, name, 'the proof');
+        return { name, done: prove({ ...given, cwd: place.cwd, folder: place.folder }) };
+      })];
+    const some = all.filter((one) => one.done.empty !== true);
+    if (all.length === 1 || !some.length) return all[0].done;
+    return {
+      findings: some.flatMap(({ name, done }) => done.findings
+        .map((one) => (name === '.' ? one : `${one}\nIn the folder ${name}.`))),
+      count: some.reduce((sum, one) => sum + one.done.count, 0),
+      left: some.some((one) => one.done.left),
+      areas: some.flatMap((one) => one.done.areas || []),
+      stopped: some.flatMap((one) => one.done.stopped || []),
+    };
+  }
+
   // fixes returns the lines of a Missing: its message and its lines after it.
   const fixes = (error) => [error.message, ...(error.more || [])];
 
@@ -511,8 +543,8 @@ module.exports = (lib) => {
       const track = proposalTrack(source, start && start.track);
       if (!track || !track.fast) return;
       run.did('proof of the fast track');
-      const done = prove({ cwd: context.workingFolder, env, inputs: context.inputs,
-        kind: track.kind, lists: track.lists, parsers: { leave: true } });
+      const done = proveTrack({ cwd: context.workingFolder, env, inputs: context.inputs, track,
+        parsers: { leave: true } });
       for (const one of done.findings) run.find(one);
       // The push step proves the files that need a parser that this machine lacks.
       if (done.left) {
@@ -525,7 +557,7 @@ module.exports = (lib) => {
     }
   }
 
-  return { prove, proposalTrack, checkTrack };
+  return { prove, proveTrack, proposalTrack, checkTrack };
 };
 
 module.exports.MAX_FILE = MAX_FILE;

@@ -178,7 +178,70 @@ and has it reviewed, and a stack without that module has no such skill.
 A case of this section that ends the run skips "The submission": the commits of the steps
 stay, and qory pushes them.
 
+## The folder of a step
+
+A folder of the run is the checkout of a change request that every run of the work item has:
+an entry of `qory.change_requests` of the input file whose `why` is `source` and whose
+`folder` is not `.`. Its `folder` is `.qory/change-requests/<name>`, with its `name`. With
+no such entry, each step is in the working folder, and this section changes nothing. Else:
+
+- A Files or Check cell `<name>: <path>`, with the name of such a folder, is the file
+  `<path>` of that folder, and such a Check cell is a check path when `<path>` is one. A
+  cell with no name is of the working folder.
+- A deliverable is in the folder of its Files cell. A fix of a finding is in the folder of
+  the `file` of its finding when that file is `<name>: <path>` of such a folder, else in the
+  working folder, as a feedback point and a finding of Verify are. A fix that needs a file
+  of another folder ends with the writer's line `Blocked: needs a change to the build
+  plan:`, and "A change to the build plan" adds a row there.
+- For a step in a folder `<name>`, give `--folder <name>` to `step begin` and to each `step
+  end` of the step, to `scope`, `freeze`, `run lint`, `run types`, `run build` and `run
+  targeted`. `run locked` takes none: it runs each locked check in its own folder.
+- Give the developer and the debugger of such a step the line `Folder: <name> at
+  .qory/change-requests/<name>` at each start.
+- Write each path of the notes file and of the list of step 2.4 of "A step" with `<name>: `
+  before it. The Files cells of the deliverable have it already.
+- Run each git command of the step in that folder's checkout, with `git -C
+  .qory/change-requests/<name>` in place of `git`: the two of step 2.4 of "A step", those of
+  "A screen file with no demo" and of "A step that fails". Their `<base>` is the `base` of
+  the step's row, a commit of that folder. Run a command that `step begin` prints under "Run
+  the git command below" as it prints it: it names the folder already. A path
+  `<name>: <path>` of a line of `screens` or of the writer's "Blocked:" line is the file
+  `<path>` of the folder of that name: restore it there, by `<path>`.
+- A locked check of a Check cell `<name>: <path>` is an entry of `checks` with that `path`
+  and the `repository` `<name>`. The check paths of a fix are those of the rows of its
+  folder.
+- Before step 3 of "A change to the build plan" for a step in such a folder, run `git -C
+  .qory/change-requests/<name> stash push --include-untracked -- ':/' ':!/.qory'`, so that
+  the folder keeps no file of the step's red attempts. In its step 4, give the planner the
+  line `Folders: <name> at <folder>; <name> at <folder>`, one item per folder, in the order
+  of the list, with its `name` and its `folder`, and for each folder the line "Module lines
+  of <name>:", then the lines that `<skill folder>/checks.cjs commands --inputs <inputs>
+  --folder <name>` prints, also with 1. With 2 or 3, end as "Failures" lists for the checks
+  script.
+
+## A finding in a folder of this run only
+
+An entry of `qory.change_requests` whose `why` is `named` is a change request that only this
+run has: its folder takes no row of the build plan, so no step can fix a finding whose
+`file` is `<name>: <path>` of that folder. A member decides. For such a finding, in place of
+"A step":
+
+1. Run `step begin <id> implement-plan --inputs <inputs> <file>...`, as step 1 of "A step"
+   lists. With "Replay <id>", go on to the next step.
+2. Start no agent. Write `<folder>/.notes/named-folder.md` with the one line `Blocked:
+   <text>`, and run `step end <id> failed --report <folder>/.notes/named-folder.md`, with no
+   `--attempt`. `<text>` is "Build can't fix <file>: this run can only read its change
+   request.", with the `file` of the finding as `<file>`.
+3. A finding that counts as `non-blocking` stays open: go on with the next step. For a
+   `blocking` one, do no later step, and do "The submission" when this session ran a
+   `step end <id> done`. Then end as "Points" of `running-a-workflow` lists, with
+   `escalate` and one `run_again` point. Its text is `<text>`, and its `fix` is "Fix it in
+   that change request."
+
 ## A step
+
+Each step is in one folder, as "The folder of a step" lists. A fix of a finding in a folder
+of this run only is done as "A finding in a folder of this run only" lists.
 
 1. Run `step begin <id> implement-plan --inputs <inputs> <file>...`, as "The build
    ledger" lists. Its files are the build plan of step 2 of "The order of the run" and, for
@@ -248,9 +311,9 @@ The targeted checks of a step:
   <inputs>`, with that path.
 - A deliverable with no check path: none.
 - A fix, of a finding or of a feedback point: one `run targeted <path>... --inputs
-  <inputs>`, with each check path of the build plan that is not the path of a locked check,
-  when the plan has one; and one `run locked --inputs <inputs>`, when the acceptance lock
-  has a check.
+  <inputs>`, with each check path of the build plan in the folder of the fix that is not the
+  path of a locked check, when the plan has one; and one `run locked --inputs <inputs>`,
+  when the acceptance lock has a check.
 
 ## A step that fails
 
@@ -330,7 +393,8 @@ built in the next round, from the changed plan.
    the planner with the input file's path, the artifact folder, the run's number, the
    notes, the "Further repositories" line, the line "Working folder: read", the "Blocked:"
    line, quoted, and the last report of the developer or the debugger, unchanged, in place
-   of the code explorer's report. Run `notes` for it with `--files`, with the Files of the
+   of the code explorer's report. With folders of the run, also give it the lines that "The
+   folder of a step" lists for it. Run `notes` for it with `--files`, with the Files of the
    step, as step 2 of "A step" writes them. When the work item has `questions`, also give
    it the path of the newest, `<folder>/questions/main/v<N>/questions.json` with the
    largest `<N>`: the planner follows each member's answer in it. It drafts

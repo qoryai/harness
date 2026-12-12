@@ -56,27 +56,29 @@ checkout is the target also of a run whose input file has no `target`.
    one, and copy `acceptance-criteria` with `<T>` in place of its newest version: the
    planner changes that copy when a criterion blocks the plan. Then run
    `<skill folder>/checks.cjs commands --inputs <input file>` once, as "Module commands"
-   lists. Then start ${qory:agents/explorer} with the input file's path, the
-   artifact folder, the "Further repositories" line, the module lines, the line "Working
-   folder: read", and what to settle: for each criterion of the `acceptance-criteria.json`
-   of step 2, whose path you give it, the files that its change touches, the tests of that
-   area, and the commands that run the tests, the linter, the type check, the build and the
-   app. In change mode, give it the lines "Changed:" and "Added:" of `changes`, quoted, and
-   ask for the criteria on them only. Run `notes` for it with `--tree`, as "Notes in a
-   start" of `running-a-workflow` lists. A subagent may be unable to start another, so you
-   start this agent first and pass its facts on, unchanged.
+   lists, and do "Folders of the run". Then start ${qory:agents/explorer} with the input
+   file's path, the artifact folder, the "Further repositories" line, the module lines, the
+   lines of "Folders of the run", the line "Working folder: read", and what to settle: for
+   each criterion of the `acceptance-criteria.json` of step 2, whose path you give it, the
+   files that its change touches, the tests of that area, and the commands that run the
+   tests, the linter, the type check, the build and the app. In change mode, give it the
+   lines "Changed:" and "Added:" of `changes`, quoted, and ask for the criteria on them
+   only. Run `notes` for it with `--tree`, as "Notes in a start" of `running-a-workflow`
+   lists. A subagent may be unable to start another, so you start this agent first and pass
+   its facts on, unchanged.
 4. Start ${qory:agents/planner} with the input file's path, the artifact folder, the run's
-   number, the notes, the "Further repositories" line, the line "Working folder: read", the
-   path of the `acceptance-criteria.json` of step 2, the code explorer's report, unchanged,
-   the module lines, and any finding to fix. When the work item has `questions`, also give
-   it the path of the newest, `<folder>/questions/main/v<N>/questions.json` with the largest
-   `<N>`: the planner follows each member's answer in it. In change mode, also give it the
-   lines "Changed:", "Added:" and "Removed:" of `changes`, quoted, and tell it to change only
-   the deliverables that list those criteria: `check build-plan` finds a changed deliverable
-   that lists none. Run `notes` for it with `--files`, as "Notes in a start" of
-   `running-a-workflow` lists, and give it the paths that the explorer's report lists under
-   "Facts:". It drafts `build-plan.md`. After each start of the planner, do "A criterion
-   that the planner rewords" before step 5.
+   number, the notes, the "Further repositories" line, the lines of "Folders of the run",
+   the line "Working folder: read", the path of the `acceptance-criteria.json` of step 2,
+   the code explorer's report, unchanged, the module lines, and any finding to fix. When the
+   work item has `questions`, also give it the path of the newest,
+   `<folder>/questions/main/v<N>/questions.json` with the largest `<N>`: the planner follows
+   each member's answer in it. In change mode, also give it the lines "Changed:", "Added:"
+   and "Removed:" of `changes`, quoted, and tell it to change only the deliverables that
+   list those criteria: `check build-plan` finds a changed deliverable that lists none. Run
+   `notes` for it with `--files`, as "Notes in a start" of `running-a-workflow` lists, and
+   give it the paths that the explorer's report lists under "Facts:". It drafts
+   `build-plan.md`. After each start of the planner, do "A criterion that the planner
+   rewords" before step 5.
 5. Run `check build-plan --inputs <input file> <folder>/build-plan.md`, as "Check before
    each review" lists. When a line starts with "Plan at most", the plan has more
    deliverables than the check allows, which is 7 unless a member's answer allows more: do
@@ -122,19 +124,33 @@ After a member picks Switch to Standard, the commits of the Fast track attempt c
 on the branch of the work item. This section takes them back with one commit, before any
 agent starts, so that the plan starts from the files as they were when the branch was cut.
 
+Do steps 1 to 3 for the working folder, then for each folder of "Folders of the run", in the
+order of the list: the attempt commits in each folder of its change. In a folder, add
+`--folder <name>` with its name to each call, in these forms: `<skill folder>/checks.cjs
+revert-attempt --inputs <input file> --folder <name> --due`, `step begin revert
+plan-implementation --inputs <input file> <folder>/.reports/build-ledger.json --folder
+<name>`, `<skill folder>/checks.cjs revert-attempt --inputs <input file> --folder <name>`,
+`step end revert done --folder <name>` and `step end revert failed --folder <name>`. The
+rest of this section is then the rest of the steps of that folder: after "Nothing to
+revert", go on with the next folder. Such a folder goes back to the commit where the attempt
+began in it, so the change request's own commits stay; a folder where the attempt made no
+commit stays as it is.
+
 1. Run `<skill folder>/checks.cjs revert-attempt --inputs <input file> --due`. It reads the
    build ledger that `resume` pulled, and changes nothing. After a line that starts with
    "Nothing to revert", skip the rest of this section: the ledger has no step
-   `small-change`, the step of the Fast track, or a step `revert` counts as done after the
-   newest one. A done `revert` counts unless it made a commit and the head is still the
-   `base` of its row, the commit it began on: then qory did not push that commit. After a
+   `small-change`, the step of the Fast track, a step `revert` counts as done after the
+   newest one, or the attempt made no commit in the folder. A done `revert` counts unless it
+   made a commit and the head is still the `base` of its row, the commit it began on: then
+   qory did not push that commit. After a
    line that starts with "Revert the attempt", go on.
 2. Run `step begin revert plan-implementation --inputs <input file>
    <folder>/.reports/build-ledger.json`, as "The build ledger" lists. Give it that file,
    the build ledger of the session, as its one file, and no skill or agent file: the ledger
    has other rows each time a revert is due, so the step never replays an earlier revert.
 3. Run `<skill folder>/checks.cjs revert-attempt --inputs <input file>`. The script reads
-   the commit where the branch was cut, `qory.branch_base`, from the input file.
+   the commit where the branch was cut, `qory.branch_base`, from the input file, or takes
+   the commit where the attempt began, as above.
    - With exit 0, run `step end revert done`. After the line "Reverted to the tree of", the
      branch has one more commit, whose files are those of that commit. Run no `git push`:
      qory pushes the commit after the session, without force. After a line that starts
@@ -147,6 +163,21 @@ agent starts, so that the plan starts from the files as they were when the branc
      branch started was not found."
    - With exit 2 or 3, run `step end revert failed`, and end as "Failures" lists for the
      checks script.
+
+## Folders of the run
+
+Read `qory.change_requests` of the input file. Each entry whose `why` is `source` and whose
+`folder` is not `.` is a folder of the run, the checkout of a change request that every run
+of the work item has. With no such entry, give no line of this section. Else, for the code
+explorer and the planner, at each start:
+
+- The line `Folders: <name> at <folder>; <name> at <folder>`, one item per folder, in the
+  order of the list, with its `name` and its `folder`. Ask the code explorer to settle the
+  files, the tests and the commands in each folder too.
+- For each folder, the line "Module lines of <name>:", then the lines of
+  `<skill folder>/checks.cjs commands --inputs <input file> --folder <name>`, which you run
+  once per folder in step 3. It reads the picks of that folder's `qory.yaml`. When it exits
+  with 1, do as "Module commands" lists.
 
 ## Module commands
 

@@ -63,9 +63,9 @@ const runLists = require('./lib/run-lists.cjs');
 const secrets = require('./lib/secrets.cjs');
 
 // The Blocked: lines that this skill lists by their start:
-// running-a-software-workflow (SKILL.md:35: "starts with `needs a change to criterion`"),
+// running-a-software-workflow (SKILL.md:58: "starts with `needs a change to criterion`"),
 // and the stop of the agents of a build step that the last line matches:
-// workflow-implement-plan (SKILL.md:306: "reports `Blocked: needs a change to the build plan"),
+// workflow-implement-plan (SKILL.md:369: "reports `Blocked: needs a change to the build plan"),
 // and the stop of the writer of the fix of a screen change that no demo criterion covers
 // (checking-acceptance, "Blocking in this area"), which is the line of verbs/screens.cjs, and
 // the line of an answer that an agent of Build cannot follow (running-a-software-workflow,
@@ -295,16 +295,17 @@ function workflowChecks(core) {
     // (lib/uncommitted.cjs).
     writes_in_any_stage: ['resolve-conflicts', 'fix-failed-checks'],
     // The rules of the ledger, which the verbs step and resume of core call with io first, but
-    // check, which takes the rows.
-    ledger: wrapped(ledger, Object.keys(ledger).filter((name) => name !== 'check'), withIo),
+    // check, which takes the rows, and folder, which takes a name.
+    ledger: wrapped(ledger, Object.keys(ledger).filter((name) => name !== 'check' &&
+      name !== 'folder'), withIo),
     // The state of the result of the full suite, which findings round reads.
     suite: require('./lib/suite.cjs'),
-    // The files that git tracks in the working folder, which notes --tree reads. It binds env
-    // to the home of plugin, the plugin folder of the verb, since a git call that fails shows
-    // its error line with the key shapes of the run.
+    // The files that git tracks in the working folder and in each other folder of the run,
+    // which notes --tree reads. It binds env to the home of plugin, the plugin folder of the
+    // verb, since a git call that fails shows its error line with the key shapes of the run.
     tree: (cwd, env, plugin) => {
       bind(env, plugin);
-      return trackedFiles(cwd, env);
+      return trackedFiles(cwd, env, plugin);
     },
     // The checks at the end of a session that writes commits: no change outside a commit, no
     // Blocked: line on a criterion or an answer without points.json, in a session of

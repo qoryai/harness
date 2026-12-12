@@ -1,7 +1,7 @@
 // command: runs one change command that a composed module offers, as lib/change-commands.cjs
 // reads the rows of change-commands.json.
 //
-//   command <name> [<argument>...] --inputs <path>
+//   command <name> [<argument>...] --inputs <path> [--folder <name>]
 //       runs the row of name whose when applies to the checkout, of the module that
 //       change_commands.<name> in qory.yaml picks when two modules offer it, in the top
 //       folder of the checkout, with each argument as a plain argument after the command,
@@ -10,6 +10,11 @@
 //       none. The command runs with the environment of the session, without the variables
 //       that mark an agent, as lib/supervise.cjs lists, so it reaches the network only
 //       through the proxy of the wall, and for at most the limit of the fast checks.
+//
+// With --folder <name>, the command runs in the checkout of the folder of that name in
+// qory.change_requests of inputs.json, as namedFolder of lib/start.cjs finds it, with the
+// files of that checkout, the picks of that folder's entry and its limits, as run --folder
+// does: a writer in that folder adds a package there. A name that the run lacks exits 3.
 //
 // Before and after the command, the verb reads each tracked file and each untracked file that
 // git does not ignore. The call fails when the command changed such a path that no glob of
@@ -24,13 +29,16 @@
 const git = require('../lib/git.cjs');
 const path = require('node:path');
 
-const { limits, takeInputs } = require('../lib/limits.cjs');
+const { limits, takeInputs, takeValue } = require('../lib/limits.cjs');
+const { FOLDER_NAME } = require('../lib/start.cjs');
 const repositorySettings = require('../lib/repository-settings.cjs');
 const secrets = require('../lib/secrets.cjs');
 const { INPUTS_USAGE } = require('./run.cjs');
 
 // The usage of the verb.
-const USAGE = 'command <name> [<argument>...] --inputs <path>';
+const USAGE = 'command <name> [<argument>...] --inputs <path> [--folder <name>]';
+// The line of a wrong --folder.
+const FOLDER_LINE = 'Give --folder once, with the name of a folder of the run.';
 // A name, as schemas/change-commands.schema.json has it.
 const NAME = /^[a-z][a-z0-9-]{0,39}$/;
 // The most changed paths that the record lists.
@@ -41,13 +49,30 @@ module.exports = (lib) => {
   const runner = require('../lib/runner.cjs')(lib);
   const { newRecord } = require('../lib/records.cjs')(lib);
   const change = require('../lib/change-commands.cjs')(lib);
+  const starts = require('../lib/start.cjs')(lib);
+
+  // split returns { inputs, folder, given } of rest, the arguments after the name: the values
+  // of --inputs and --folder, each undefined when not given, and the other arguments, or
+  // { problem } for a --folder given twice or with a value of another form.
+  function split(rest) {
+    const { inputs, rest: other } = takeInputs(rest);
+    const at = other.indexOf('--folder');
+    if (at < 0) return { inputs, folder: undefined, given: other };
+    const { value, rest: given } = takeValue(other, '--folder');
+    if (typeof value !== 'string' || !FOLDER_NAME.test(value)) {
+      return { problem: FOLDER_LINE };
+    }
+    return { inputs, folder: value, given };
+  }
 
   function args(io, name, rest) {
     if (!NAME.test(name || '')) {
       return 'Give command the name of a change command, such as add: lower-case letters, ' +
         'digits and -.';
     }
-    const { inputs, rest: given } = takeInputs(rest);
+    const parts = split(rest);
+    if (parts.problem) return parts.problem;
+    const { inputs, given } = parts;
     if (!inputs) return INPUTS_USAGE;
     const bad = given.find((one) => one.startsWith('-'));
     return bad === undefined ? null : `Give command ${name} arguments that start ` +
@@ -63,13 +88,14 @@ module.exports = (lib) => {
   }
 
   function run(io, name, rest) {
-    const { inputs, rest: given } = takeInputs(rest);
+    const { inputs, folder, given } = split(rest);
     if (!(io.walled || lib.walled)()) {
       throw stop(`Run command ${name} in a walled run: it needs the wall's proxy.`,
         ['This session runs outside the wall of a run, so the command could reach any ' +
         'address.']);
     }
-    const top = git.top(Missing, io.cwd, io.env);
+    const place = starts.namedFolder(io, inputs, folder, `command ${name}`);
+    const top = git.top(Missing, place.cwd, io.env);
     // The when of a row matches tracked files, and untracked files that git does not ignore,
     // such as the config of a tool that the step added and has not committed.
     const files = lib.listed(git.ok(Missing, top, ['ls-files', '--cached', '--others',
@@ -77,7 +103,7 @@ module.exports = (lib) => {
     { env: io.env, raw: true, maxBuffer: git.MAX_LIST }));
     // The pick of qory.yaml, as the guard reads it to name the row that runs.
     const settings = repositorySettings.read({ inputs: path.resolve(io.cwd, inputs), top,
-      env: io.env });
+      env: io.env, folder: place.folder });
     if (settings.problem) throw new Missing(settings.problem, settings.more);
     const picks = change.picksOf(settings.settings);
     const got = change.rowFor(change.changeRows(io.plugin), files, name, picks);
@@ -100,7 +126,8 @@ module.exports = (lib) => {
       io.print([problem], `Ran no command ${row.name} of ${module}.`);
       return 2;
     }
-    const limit = limits({ inputs: path.resolve(io.cwd, inputs), top, env: io.env });
+    const limit = limits({ inputs: path.resolve(io.cwd, inputs), top, env: io.env,
+      folder: place.folder });
     if (limit.problem) throw new Missing(limit.problem, limit.more, limit.listed);
     const minutes = limit.minutes.fast_checks;
     const record = newRecord(lib.artifactFolder(io));
@@ -121,7 +148,8 @@ module.exports = (lib) => {
         `${moved ? moved.slice(0, 12) : 'no commit'}.`);
     }
     const state = findings.length ? 'red' : 'green';
-    record.write({ verb: 'command', name: row.name, module, command: row.command,
+    record.write({ verb: 'command', ...(folder ? { folder } : {}), name: row.name, module,
+      command: row.command,
       arguments: given.map((one) => secrets.shown(one, values)), commit: head,
       changed: changed.slice(0, MAX_LISTED).map((one) => secrets.shown(one, values)),
       changed_count: changed.length, state,

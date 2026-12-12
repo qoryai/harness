@@ -226,6 +226,40 @@ run whose input file has no `target`.
    `running-a-workflow` lists, run `step end checks failed` with the writer's last report in
    its place, as "Failures" lists. Then do "The end".
 
+## Folders of the run
+
+Read `qory.change_requests` of the input file. Each entry whose `why` is `source` and whose
+`folder` is not `.` is a folder of the run, the checkout of a change request that every run
+of the work item has. With no such entry, give no line "Folders:" and run no step below.
+Else:
+
+- A Check cell `<name>: <path>`, with the name of such a folder, is a check path of that
+  folder when `<path>` is a check path, as step 2 of "The order of the run" lists.
+- Give the writer and the check reviewer, at each start, the line `Folders: <name> at
+  <folder>; <name> at <folder>`, one item per folder, in the order of the list, with its
+  `name` and its `folder`.
+- For each folder that a Check path names as `<name>: <path>`, run the calls of steps 5 to 7
+  of "The order of the run" in that folder too, in these forms. Step 5: `<skill
+  folder>/checks.cjs scope checks --inputs <inputs> --folder <name>`. Step 6: `git -C
+  .qory/change-requests/<name> status --porcelain --untracked-files=all` and `git -C
+  .qory/change-requests/<name> diff --name-only --no-renames <start commit>`, with the
+  `commit` of that folder's entry of `qory.start_commits`; put `<name>: ` before each path
+  of both outputs. Step 7: `<skill folder>/checks.cjs freeze checks --inputs <inputs>
+  --folder <name>`, and leave `commit` as it is after that `freeze`: `lock` records the head
+  of that folder.
+- A path `<name>: <path>` in the line "Undo each change that no report of the writer lists
+  under "Files:", or list it there." is the file `<folder>/<path>`: the writer lists it
+  under "Files:" by that path, and you undo it in that folder.
+- When each check path of step 2 is `<name>: <path>` of the same folder, the step `checks`
+  is in that folder. Give `step begin` of step 3 `--folder <name>`, and end the step only
+  with `step end checks done --folder <name>` and `step end checks failed --folder <name>`,
+  each call as "The order of the run" and "Failures" list it. Where "Failures" runs `git
+  stash push`, run `git -C .qory/change-requests/<name> stash push --include-untracked --
+  ':/' ':!/.qory'`. When `step begin` prints "Run the git command below", run the line under
+  it, `git -C .qory/change-requests/<name> stash push --include-untracked -- ':/'
+  ':!/.qory'` or `git -C .qory/change-requests/<name> reset --keep <commit>`, as it prints
+  it.
+
 ## The run on the start commit
 
 Each locked check must fail on the start commit, the code of the run's start with only the

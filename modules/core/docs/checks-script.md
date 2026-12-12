@@ -27,11 +27,11 @@ folder of its workflow skill, with `running-a-workflow` in place of the last nam
 ## Role notes
 
 `notes` writes the text of the role notes of an agent's start to `.notes/<agent>-<k>.md` of
-the artifact folder (`verbs/notes.cjs:242-246`). The file is outside `.reports`, because
+the artifact folder (`verbs/notes.cjs:286-290`). The file is outside `.reports`, because
 the guard of `.reports` denies a shell command that reads a file there on some runtimes.
 
 The record `.reports/note-starts.json` keeps the SHA-256 of each notes file
-(`verbs/notes.cjs:245-249`). The guard of `.reports` keeps agents from writing the record,
+(`verbs/notes.cjs:289-293`). The guard of `.reports` keeps agents from writing the record,
 but `.notes/` has no guard, so the SHA-256 shows when an agent changed a notes file.
 
 ## Versions of an artifact
@@ -50,7 +50,7 @@ push artifacts, and no call that removes one.
 ## Why trusted-checks.json marks the modules of the stack
 
 The registry loads `workflow-checks.cjs` only from a skill folder whose hash is in
-`trusted-checks.json` (`lib/registry.cjs:150-156`). That list, and no file that qory
+`trusted-checks.json` (`lib/registry.cjs:156-162`). That list, and no file that qory
 writes, decides which modules belong to the stack. These facts, read from qory at
 `0e02282`, are the reasons:
 
@@ -97,7 +97,7 @@ exits 4.
   file, and `surfaces` prints the same lines with or without `screens`.
 - No skill of the harness has a step that runs `checks.cjs surfaces`.
 - The `Start:` and `Wait:` lines of `panel` keep the whole name of the member
-  (`verbs/panel.cjs:281, 292`). With a module prefix such as `harness:`, such a line can be
+  (`verbs/panel.cjs:301, 312`). With a module prefix such as `harness:`, such a line can be
   longer than the limit of 100 characters for the first line of a finding.
 - Known limit: no check compares the `--reviewers` list of `findings round` with the group
   `reviewers` (`verbs/findings.cjs:5-7`). Replace it with a check of the list against the

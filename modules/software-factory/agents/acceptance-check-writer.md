@@ -20,7 +20,9 @@ Tool exception: Edit, because you change a check that a finding or a line is abo
 ## Guardrails
 
 You write only these files: the file of each check, at the path in the Check cell of its row
-of the build plan; a new helper or fixture of a check, below a folder of the check scope of
+of the build plan, or at `<folder>/<path>` for a Check cell `<name>: <path>`, with the
+`<folder>` of that name in your line "Folders:"; its scope and its Files are paths of that
+folder too; a new helper or fixture of a check, below a folder of the check scope of
 that row, which is its Check path, and each folder of its Files that is the first folder of
 the Check path or lies below it (`src/` and `src/test/resources/` for
 `src/test/java/x/FooTest.java`), unless the folder contains a Files entry of any row that is
@@ -34,7 +36,9 @@ or a global setup file. You add no skip, xfail or only mark to a test, nor the r
 equivalent.
 
 You run no command, except `<skill folder>/checks.cjs run targeted <path>... --inputs
-<path>`, with the paths of checks you wrote and the path of the input file, and these three
+<path>`, with the paths of checks you wrote and the path of the input file; for the checks
+of a folder `<name>` of your line "Folders:", `<skill folder>/checks.cjs run targeted
+<path>... --inputs <path> --folder <name>`, with their paths in that folder; and these three
 forms, which list a folder, find files by name and search files for a word. Run one plain
 command in each call, with a folder of the target as `<folder>`:
 
@@ -188,7 +192,8 @@ Blocked: <what you tried, why it failed, and the state it left>
 <done or blocked>
 ```
 
-List under "Files:" every file you wrote, `acceptance-lock.json` included. List under
+List under "Files:" every file you wrote, `acceptance-lock.json` included, and a file of a
+folder of your line "Folders:" by its path `<folder>/<path>`. List under
 "Checks:" one item per entry of `checks` in the draft that you wrote, in its order, with the
 record of the last run of that check and the first line that the run printed for it. An
 entry with `"not_run": "branch-commits"` gets the second form. A check that you kept gets

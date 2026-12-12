@@ -328,8 +328,9 @@ function readJson(file, shown, missing, most = MAX_BYTES) {
 // the line that a check prints, fix first, when the settings cannot be read, and more the
 // lines after it, with the reason; then settings is null. inputs is the path that --inputs
 // takes, or undefined, top the top folder of the checkout, and env the environment, whose
-// secret values are left out of every line.
-function read({ inputs, top, env }) {
+// secret values are left out of every line. With inputs and folder, a folder of the run other
+// than the working folder, the settings are those of its entry, as entryExtensions reads them.
+function read({ inputs, top, env, folder = '.' }) {
   if (inputs !== undefined) {
     const source = INPUTS;
     const fault = (why) => ({ settings: null, source, problem: 'Give --inputs the ' +
@@ -340,6 +341,7 @@ function read({ inputs, top, env }) {
     // qory writes both members in every run, also for a repository with no settings.
     const { qory } = got;
     if (qory === undefined) return fault(`${INPUTS} has no member qory, which qory writes`);
+    if (folder !== '.') return entryExtensions(qory, folder);
     const extensions = qory.harness_extensions;
     if (extensions === undefined) {
       return fault(`${INPUTS} has no member qory.harness_extensions, which qory writes`);
@@ -415,6 +417,32 @@ function parseQory(bytes, inputs, env) {
   return qoryOf(data);
 }
 
+// entryExtensions returns what read returns, for folder, a folder of the run other than the
+// working folder: the settings of its entry in qory.change_requests of qory, the member qory of
+// inputs.json. qory writes harness_extensions in each entry: the harness.extensions of the
+// qory.yaml of that folder at its start commit, {} with no qory.yaml. An entry with no such
+// member, or one that is no map, is a fault of the inputs, as at the top level. The entries
+// of one folder have the same value, so the first counts.
+function entryExtensions(qory, folder) {
+  const entries = isMap(qory) && Array.isArray(qory.change_requests) ? qory.change_requests : [];
+  const entry = entries.find((one) => isMap(one) && one.folder === folder);
+  const name = entry && typeof entry.name === 'string' ? entry.name : folder;
+  const fault = (why) => ({ settings: null, source: INPUTS, problem: 'Give --inputs the ' +
+    'inputs.json that qory wrote for the run.', more: [`${why}, so the settings of the ` +
+    'folder are unknown.'] });
+  if (!entry) return fault(`qory.change_requests in ${INPUTS} has no entry of ${folder}`);
+  const extensions = entry.harness_extensions;
+  if (extensions === undefined) {
+    return fault(`The entry ${name} of qory.change_requests in ${INPUTS} has no member ` +
+      'harness_extensions, which qory writes');
+  }
+  if (!isMap(extensions)) {
+    return fault(`harness_extensions of the entry ${name} of qory.change_requests in ${INPUTS} ` +
+      `is ${kindOf(extensions)}, not a map`);
+  }
+  return ofModule(extensions, INPUTS);
+}
+
 // ofModule returns the object software-factory of extensions, {} when it has none.
 function ofModule(extensions, source) {
   const settings = extensions[MODULE];
@@ -424,5 +452,5 @@ function ofModule(extensions, source) {
 
 module.exports = {
   INPUTS, REPORT, PLACE, LOADED, MAX_INPUTS, check, loadSchema, paths, read, readInputs, readQory,
-  parseQory, setting, kindOf, isMap,
+  parseQory, setting, kindOf, isMap, entryExtensions,
 };

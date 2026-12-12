@@ -55,7 +55,7 @@
 //                         The second form records a scenario with no film: the steps
 //                         before step N passed, step N, the last by default, failed with the
 //                         cause as its finding, and the later steps were not reached.
-//   film pages <path>... [--inputs <path>] [--artifacts <folder>]
+//   film pages <path>... [--inputs <path> [--folder <name>]] [--artifacts <folder>]
 //                         takes pictures of the pages that the paths open, for the two screen
 //                         reviewers and for the build report of the fast track:
 //                         pages-<N>-<width>.png in <folder>/.film/pages/ for the Nth path, at
@@ -71,7 +71,9 @@
 //                         checkout is put back, not a further repository in it. The call
 //                         prints a line with those paths, after the fix of a failure, and a
 //                         line "Could not restore: <paths>." for those that failed. The
-//                         artifact folder and .qory are left as they are.
+//                         artifact folder and .qory are left as they are. With --folder
+//                         <name>, on the fast track only, the app is that of ## Commands in
+//                         <name>, started in the checkout of that folder, which is put back.
 //
 // A call takes one scenario, and ends within CALL_MS of lib/budget.cjs, 585 s: the runner ends
 // within RUN_BUDGET_MS, 535 s, 15 s more at the latest, and the encode takes ENCODE_MS, 35 s.
@@ -216,15 +218,22 @@ module.exports = (lib) => {
   const checks = require('../lib/preflight.cjs')(lib);
   const restorer = require('../lib/restore.cjs')(lib);
 
-  // options returns { inputs, artifacts, rest } of the arguments, each undefined when it is not
-  // given, or { problem }, the line of wrong arguments.
+  // options returns { inputs, artifacts, folder, rest } of the arguments, each undefined when
+  // it is not given, or { problem }, the line of wrong arguments. --folder needs --inputs.
   function options(args) {
     const { inputs, rest: other } = takeInputs(args);
     if (inputs === null) return { problem: INPUTS_USAGE };
-    const { value: artifacts, rest: left } = takeValue(other, '--artifacts');
+    const { value: artifacts, rest: next } = takeValue(other, '--artifacts');
     if (artifacts === null) return { problem: ARTIFACTS_USAGE };
+    const { value: folder, rest: left } = takeValue(next, '--folder');
+    if (folder === null || (folder !== undefined && !startOf.FOLDER_NAME.test(folder))) {
+      return { problem: 'Give --folder once, with the name of a folder of the run.' };
+    }
+    if (folder !== undefined && inputs === undefined) {
+      return { problem: 'Give --folder with --inputs <path>.' };
+    }
     const film = left.includes('--film');
-    return { inputs, artifacts, film, rest: left.filter((one) => one !== '--film') };
+    return { inputs, artifacts, folder, film, rest: left.filter((one) => one !== '--film') };
   }
 
   // serveOf returns the serve row of the build plan, which film and film pages read from
@@ -241,6 +250,10 @@ module.exports = (lib) => {
         'the session.');
     }
     const fast = fastServe(io, given, verb);
+    if (fast === undefined && given.folder !== undefined) {
+      throw new Missing(`Give ${verb} --folder only on the fast track.\nOn the standard track ` +
+        'the app runs in the working folder.');
+    }
     return fast === undefined ? checks.serveOf(io, given, verb, 'record-demos') : fast;
   }
 
@@ -259,24 +272,31 @@ module.exports = (lib) => {
     const proposal = lib.approvedTrack(new Context(artifactFolder(pinned), 'check', io.home),
       pinned.track);
     if (!proposal || !proposal.fast) return undefined;
-    const row = lib.oneRow(lib.readPlan(pinned).commands, 'serve');
+    // With --folder, the app of that folder of the run: the serve row and the App address of
+    // ## Commands in <name>, started in the folder's checkout (namedFolder of lib/start.cjs).
+    const place = startOf(lib).namedFolder(io, given.inputs, given.folder, verb);
+    const title = lib.commandsTitle(place.name);
+    // fit cuts a long first line of a folder's section as folderLines of lib/build.cjs does.
+    const fit = (text) => (place.name === '.' ? text : lib.folderLines(text, `## ${title}`));
+    const row = lib.oneRow(lib.readPlan(pinned, { folder: place.name }).commands, 'serve');
     if (!row || !row.command) {
-      throw new Missing('Add a serve row with a command to ## Commands of the proposal, then get ' +
-        'it approved.\nThe approved proposal has no serve command, so there is no app to open.');
+      throw new Missing(fit(`Add a serve row with a command to ## ${title} of the proposal, ` +
+        'then get it approved.\nThe approved proposal has no serve command, so there is no app ' +
+        'to open.'));
     }
-    const part = lib.sections(lib.lines(proposal.text), 2).find((one) =>
-      one.title === 'Commands');
+    const part = lib.sections(lib.lines(proposal.text), 2).find((one) => one.title === title);
     const found = lib.appAddress(part ? part.lines : []);
     if (found.badHost) {
-      throw new Missing('Set the App address host in ## Commands of the proposal to letters, ' +
-        `digits, . and -.\nThe App address of the approved proposal is ${short(found.value, 80)}.`);
+      throw new Missing(fit(`Set the App address host in ## ${title} of the proposal to ` +
+        'letters, digits, . and -.\nThe App address of the approved proposal is ' +
+        `${short(found.value, 80)}.`));
     }
     if (!found.url) {
-      throw new Missing('Add the line "App address: <url>" to ## Commands of the proposal, then ' +
-        'get it approved.\nThe approved proposal has a serve command, and no http or https ' +
-        'address of the app.');
+      throw new Missing(fit(`Add the line "App address: <url>" to ## ${title} of the proposal, ` +
+        'then get it approved.\nThe approved proposal has a serve command, and no http or https ' +
+        'address of the app.'));
     }
-    return { command: row.command, url: found.url, cwd: git.top(Missing, io.cwd, io.env),
+    return { command: row.command, url: found.url, cwd: git.top(Missing, place.cwd, io.env),
       fast: true };
   }
 
@@ -957,7 +977,7 @@ module.exports = (lib) => {
     const dir = freshFolder(root, 'pages');
     // On the fast track the commit of the change comes after the pictures, so what the app
     // writes in the checkout is put back; the line of those paths follows the other lines.
-    const top = serve.fast ? git.top(Missing, io.cwd, io.env) : null;
+    const top = serve.fast ? serve.cwd : null;
     const before = top ? restorer.changes(io.env, top, root, true) : null;
     let restored = null;
     // told puts the line of restored into the finding of a thrown Missing, before its line Kind.
@@ -1007,7 +1027,7 @@ module.exports = (lib) => {
         'film recode <scenario>', 'film frames <scenario>', 'film todo',
         'film record <scenario> --review <file> [--media <N>]',
         'film record <scenario> --class <class> --cause <text> [--step <N>]',
-        'film pages <path>... [--inputs <path>] [--artifacts <folder>]'],
+        'film pages <path>... [--inputs <path> [--folder <name>]] [--artifacts <folder>]'],
       args: (io, what, rest) => {
         const given = options([what, ...rest].filter((one) => one !== undefined));
         if (given.problem) return given.problem;

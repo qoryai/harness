@@ -63,7 +63,7 @@ This template has five processes:
   required: a work item taken in with a draft may have no proposal. It has the outputs
   `feedback` and `questions`, and `build-ledger`, which it never writes:
   `analyze-feedback` reads the open fixes from the newest build ledger
-  (`skills/running-a-software-workflow/lib/feedback.cjs:154`), and a pull fetches the newest
+  (`skills/running-a-software-workflow/lib/feedback.cjs:201`), and a pull fetches the newest
   version of an output of the stage. An input would fetch the approved version, which is
   older than the newest after a Build that escalated. The gate shows only the versions that
   the stage made, so the output shows nothing new.
@@ -416,11 +416,11 @@ feedback sorts the note into points of feedback, and Build runs the loop of the 
 from round 1. `implement-fast-track` reads the open points with `feedback points`, and
 builds each as a step `fix:p<N>` of the build ledger, which closes the point until a later
 revert of a switch to Standard takes the change back
-(`skills/workflow-implement-fast-track/SKILL.md:60-74`, `:150-163`). With the change built
+(`skills/workflow-implement-fast-track/SKILL.md:63-77`, `:163-176`). With the change built
 and no open point or finding, such as after a note that sorts into no point, the session
 starts no agent. It pushes nothing, unless the newest feedback has a request outside the
 fast track that the newest build report lacks: then it pushes the build report with that
-request under `## Left out` (`:75-88`).
+request under `## Left out` (`:78-91`).
 
 ## The fast track
 
@@ -437,6 +437,8 @@ is `{track: fast-track}`.
   clean review leaves the loop. A second review with a blocking finding open ends
   `changes-requested` (`skills/workflow-review-fast-track/SKILL.md:97-99`), and the
   stage ends with `round_limit`, for a member.
+- A changed file of `## Track` can be in another folder of the run, as "Folders of a run"
+  lists.
 - The loops of `plan-implementation` and `write-acceptance-checks` have `unless`
   (`process.yaml:96-106`). A fast-track Build runs neither, also when the work item has
   acceptance criteria, and also after Request changes at Verify's gate. Analyze feedback
@@ -454,6 +456,106 @@ is `{track: fast-track}`.
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate
   (`skills/workflow-record-demos/SKILL.md:51-63`, `:244-245`).
+
+## Folders of a run
+
+A run can write in more than one folder. A folder is the checkout of a change request that
+`qory.change_requests` of `inputs.json` lists: the working folder, `.`, or
+`.qory/change-requests/<name>`, where `<name>` is the `name` of its entry
+(`skills/running-a-software-workflow/lib/start.cjs:57-61`, `:484-503`). A run with one
+folder works as if this section did not exist. This section cites qory at commit `a3104571`.
+
+### Lasting and named folders, files and commands
+
+The rules that the main session follows are in "Folders of a run" of
+`running-a-software-workflow` (`skills/running-a-software-workflow/SKILL.md:31-52`): a
+lasting folder of `why` `source` and a named one of `why` `named`, a file of another folder
+as `<name>: <path>`, one folder per deliverable, a section `## Commands in <name>` for each
+other folder that a plan changes, and `--folder <name>`. This section lists where the code
+holds them.
+
+- A change request with `why` `named` is in this run only
+  (`skills/running-a-software-workflow/lib/plan.cjs:90-101`). A finding of `implement-plan`
+  in a named folder goes to a member: the step ends failed with "Build can't fix <file>:
+  this run can only read its change request.", and the point's fix is "Fix it in that change
+  request." (`skills/workflow-implement-plan/SKILL.md:222-239`).
+- The form `<name>: <path>` is that of qory's file references
+  (`skills/running-a-software-workflow/lib/plan.cjs:32-49`). A deliverable has the files of
+  one folder (`skills/running-a-software-workflow/lib/plan.cjs:54-79`). In a run with one
+  folder, a name before a path breaks the form of a Files or Check cell.
+- `check build-plan` and `check proposal` report a folder with no section of commands and a
+  section of no such folder
+  (`skills/running-a-software-workflow/types/build-plan.cjs:494-522`,
+  `skills/running-a-software-workflow/types/proposal.cjs:121-143`).
+- Each of these verbs takes `--folder <name>` and then acts on that folder: `scope`,
+  `freeze`, `revert-attempt`, `probe`, `run targeted`, `run lint`, `run types`, `run build`,
+  `step begin`, `step end`, `command`, `checks.cjs commands`, `diff --from` and, on the fast
+  track only, `film pages`. In a session, the verb runs in the checkout of that
+  folder, and exits 3 when that checkout is gone. `run locked` takes no `--folder`: it runs
+  each locked check in the folder of its `repository`. [check-runners.md](check-runners.md)
+  describes each verb.
+
+### What each workflow does
+
+- `analyze-request` gives the code explorer, the proposal writer and the proposal reviewer
+  the line `Folders:` and the module lines of each folder, so that a fast-track proposal can
+  change a file there
+  (`skills/workflow-analyze-request/SKILL.md:218-230`).
+- `plan-implementation` gives the code explorer and the planner the line `Folders:` and the
+  module lines of each folder, and plans each deliverable in one folder
+  (`skills/workflow-plan-implementation/SKILL.md:167-181`).
+- `write-acceptance-checks` writes and commits a check whose Check cell is `<name>: <path>`
+  in that folder. `lock` records it with `repository` set to `<name>`, and the head of that
+  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:229-261`). The
+  second run puts that folder back from this base ([run-locked.md](run-locked.md)).
+- `implement-plan` builds each step in one folder: a deliverable in the folder of its Files
+  cell, a fix in the folder of its finding's file, else in the working folder. Each call of
+  the step but `run locked` gets `--folder <name>`, the developer and the debugger get the
+  line `Folder:`, and the git commands of the step run in that folder. A fix that needs a
+  file of another folder stops on the build plan, and the planner gets the folders of the
+  run, so that the plan can get a row there
+  (`skills/workflow-implement-plan/SKILL.md:181-220`). The build report lists the commits of
+  each folder with a row of the build ledger.
+- `review-implementation` has each reviewer read every folder. `screens` keeps the name of a
+  file of another folder, and `built` reads the first row of the build ledger of each folder
+  against the review commit of that folder ([reviewers.md](reviewers.md), "Several change
+  requests").
+- `implement-fast-track` makes the change in each folder that `## Track` names, and runs
+  `run lint`, `run build` and `freeze` with `--folder <name>` for each such folder. It takes
+  the pictures of the first folder with a screen file, with `film pages --folder`. `prove`,
+  `report-build --fast` and the check of `pull-request` prove each folder, and a folder with
+  no commit passes while another one has a commit
+  (`skills/workflow-implement-fast-track/SKILL.md:53-57`, `:134-150`, `:193-197`,
+  `skills/running-a-software-workflow/lib/proof.cjs:489-516`). The developer and the
+  reviewer of the fast track read such a file in its folder.
+- `verify-implementation` lists and diffs the change of every folder, and its walkthrough
+  shows a file of another folder as `<name>: <path>` ([check-runners.md](check-runners.md),
+  "The changed files of every folder"). `run locked` runs each locked check in its folder.
+- `notes` picks the role notes from the files of every folder
+  (`modules/core/skills/running-a-workflow/verbs/notes.cjs:128-160`, `:228-230`).
+
+### What qory does in each folder
+
+- qory's scope check of a folder other than `.` gives `scope` `--folder <name>`, with that
+  folder's `merge_start`, `unfinished_merge_commits` and `branch_base` as the top-level
+  members (qory `docs/run.md:4001-4003`).
+- The clone of qory's push check of a lock has the folder of each change request other than
+  `.` at its head, under `.qory/change-requests/<name>` (qory `docs/run.md:8926-8933`).
+- qory also runs the full suite of each folder whose `## Commands in <name>` the plan has,
+  after that of the working folder. The review reads it as that of the working folder, from
+  the `suite_result` of the folder's entry in `qory.review_session.repositories` (qory
+  `docs/run.md:5872-5883`, `:8213-8219`).
+
+### Limits that stay
+
+- A further repository under `.qory/repositories` stays read-only. A repository with no
+  change request in the run has no folder to write.
+- Shape gives its agents no line `Folders:`, so its code explorer reads and searches the
+  working folder only (`skills/exploring-code/SKILL.md:43-46`). Its proposal takes the
+  Standard track.
+- `built` counts a commit in a folder where the session has no row of the build ledger for
+  nothing, such as a commit that qory makes after the session: the next round reviews it
+  ([reviewers.md](reviewers.md)).
 
 ## Gates and approvals
 

@@ -143,8 +143,12 @@ test('the session runs screens and passes the line of the files that the script 
   const reviewers = section(WORKFLOW, 'The reviewers');
   // The script finds the screen files before panel starts the reviewers.
   inOrder(reviewers, 'Write those paths, one per line, to `<folder>/.notes/changed-files.txt`',
-    '2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <paths> --list ' +
-    '<folder>/.notes/screen-files.txt`.',
+    'Also write them, one per line, to `<folder>/.notes/folder-paths.txt`, which is `<folder ' +
+    'paths>`: a path of the diff at `qory.review_session.diff` as it is, and a path of the ' +
+    'diff of an entry as `<name>: <path>`, with the entry\'s `name`',
+    '2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <folder paths> --list ' +
+    '<folder>/.notes/screen-files.txt`. It matches the rules by the path after the name, and ' +
+    'shows a path of another folder with its name.',
     'With 0 or 1, keep the line that starts with `Check the review for screen changes: `, and ' +
     'pass it, unchanged, to `acceptance-reviewer` after the path of the input file',
     // The line lists at most 20 paths, and the file of --list has each of them.
@@ -256,9 +260,13 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
     'the lock proves, when the session of `review-implementation` passes their two paths in your ' +
     'prompt, after the path of the input file: first the lock, then the criteria.',
     'With no such path, no check is locked, and step 7 has nothing to judge.',
-    'Leave out an entry with `repository`, a check of a further repository: no review copy ' +
-    'holds its folder, which is under `.qory/repositories`. Each other check is of the first ' +
-    'folder: a file with the same path in another folder is not the file of the check.',
+    // A check of another folder of the run has the name of that folder as its repository.
+    'An entry whose `repository` is the `name` of an entry of `repositories` is a check of ' +
+    'that folder: read its `path` and trace its command in the `commit_folder` of that entry.',
+    'Leave out an entry with any other `repository`, a check of a further repository: no ' +
+    'review copy holds its folder, which is under `.qory/repositories`. Each check with no ' +
+    '`repository` is of the first folder. A file with the same path in another folder is not ' +
+    'the file of the check.',
     'The acceptance criteria: the version `criteria.version` of the lock, which the session ' +
     'pulled for this review.',
     'The criterion of a locked check is the entry of `criteria` whose `id` is the check\'s ' +
@@ -304,8 +312,16 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
     'acceptance lock that counts and of the criteria version that the lock proves, ' +
     '`criteria.version`.');
   says(build, 'The review covers every folder that a session of Build pushes: the first one, ' +
-    'and that of each other change request of the run. It judges no check of a further ' +
-    'repository: no review copy holds its folder, which is under `.qory/repositories`.');
+    'and that of each other change request of the run. It reads a check whose `repository` is ' +
+    'the name of another folder in the `commit_folder` of that folder');
+  says(build, 'It judges no check of a further repository: no review copy holds its folder, ' +
+    'which is under `.qory/repositories`.');
+  // The tamper review of Verify reads such a check in the same copy.
+  says(skill('checking-tampering'), 'A check whose `repository` is the `name` of an entry is ' +
+    'of that folder: read its file, and trace its command and imports, in the `commit_folder` ' +
+    'of that entry.');
+  says(agent('tamper-reviewer'), 'A locked check whose `repository` is the `name` of such a ' +
+    'folder is in the `commit_folder` of that folder.');
   // A dependency list goes to the code review, so the doc names Build's review, not one
   // reviewer.
   assert.doesNotMatch(doc, /only `test-reviewer` in Build/);
@@ -374,7 +390,9 @@ test('each reviewer reads every folder of the change, and a finding has the name
   inOrder(section(WORKFLOW, 'The reviewers'), 'When `qory.review_session` has `repositories`, ' +
     'the change has other folders: also read the file at the `diff` of each entry.',
     'each path once, also one that two diffs have, and with no name of a folder, because ' +
-    'qory selects the reviewers by the paths alone. When a diff cannot be read, end as ' +
+    'qory selects the reviewers by the paths alone.',
+    // screens gets the paths with the name of each other folder, from its own file.
+    'so that a path that two diffs have is two lines. When a diff cannot be read, end as ' +
     '"Failures" lists',
     'the other folders of the change in `repositories`');
   says(read(SOFTWARE, 'skills/workflow-review-fast-track/SKILL.md'),
@@ -619,14 +637,18 @@ function diffPaths(text) {
 
 // reviewers does "The reviewers" of the skill up to the starts: the paths of the change, then
 // those of each folder in repositories of the input file, then panel with the names of the six
-// members. It returns the names that panel starts, in order.
+// members. It also writes w.folderPaths, the paths with the name of each other folder, for
+// screens. It returns the names that panel starts, in order.
 function reviewers(w, call, previous) {
   const files = path.join(w.artifacts, '.notes/changed-files.txt');
   fs.mkdirSync(path.dirname(files), { recursive: true });
   const session = JSON.parse(read(w.inputs)).qory.review_session;
-  const diffs = [session, ...(session.repositories || [])].map((one) => read(one.diff));
-  const paths = new Set(diffs.flatMap(diffPaths));
+  const folders = [session, ...(session.repositories || [])];
+  const paths = new Set(folders.flatMap((one) => diffPaths(read(one.diff))));
   fs.writeFileSync(files, `${[...paths].join('\n')}\n`);
+  w.folderPaths = path.join(w.artifacts, '.notes/folder-paths.txt');
+  fs.writeFileSync(w.folderPaths, `${folders.flatMap((one, at) => diffPaths(read(one.diff))
+    .map((file) => (at ? `${one.name}: ${file}` : file))).join('\n')}\n`);
   const panel = call('panel', '--names', [...REVIEWERS, ...GROUP].join(', '), '--files', files,
     ...(previous ? ['--previous', previous] : []));
   assert.equal(panel.status, 0, panel.out);
@@ -703,6 +725,8 @@ test('a change in another folder counts for panel, notes and screens, and its fi
   inputs.qory.review_session.repositories = [{ name: 'web-35-1a2b3c4d',
     folder: '.qory/change-requests/web-35-1a2b3c4d', base: w.start, commit: w.head,
     commit_folder: w.repo, diff }];
+  inputs.qory.change_requests = [{ name: 'web-35-1a2b3c4d', why: 'source',
+    folder: '.qory/change-requests/web-35-1a2b3c4d' }];
   fs.writeFileSync(w.inputs, JSON.stringify(inputs));
   fs.copyFileSync(w.inputs, path.join(w.home, 'inputs.json'));
   const names = reviewers(w, call);
@@ -713,11 +737,21 @@ test('a change in another folder counts for panel, notes and screens, and its fi
   const noted = notes();
   assert.equal(noted.status, 0, noted.out + noted.err);
   assert.match(noted.out, /^Pass the notes file to code-reviewer: /m);
-  const screen = screens(w);
+  // screens gets each path of the other folder with its name, and shows it so.
+  assert.equal(read(w.folderPaths), 'src/jobs/export.cjs\nweb-35-1a2b3c4d: src/jobs/export.cjs\n' +
+    'web-35-1a2b3c4d: db/migrations/2.sql\nweb-35-1a2b3c4d: src/pages/list.cjs\n');
+  const list = path.join(w.artifacts, '.notes', 'screen-files.txt');
+  const screen = screens({ ...w, paths: w.folderPaths }, ['--list', list]);
   assert.equal(screen.status, 1, screen.out + screen.err);
-  assert.equal(screen.lines[0], 'needs a demo criterion for a screen change: src/pages/list.cjs');
+  assert.equal(screen.lines[0], 'needs a demo criterion for a screen change: web-35-1a2b3c4d: ' +
+    'src/pages/list.cjs');
   assert.deepEqual(passedLines(screen.lines), ['Check the review for screen changes: no screen ' +
-    'rule matches 1 of 3 changed files: db/migrations/2.sql.']);
+    'rule matches 1 of 4 changed files: web-35-1a2b3c4d: db/migrations/2.sql.']);
+  // The go-back point shows the file with the name of its folder.
+  const back = sessionWith(w, '2')('go-back', '--inputs', w.inputs, '--screens', list);
+  assert.equal(back.status, 1, back.out + back.err);
+  assert.equal(back.lines[0], 'The change alters a screen that has no demo in the acceptance ' +
+    'criteria: web-35-1a2b3c4d: src/pages/list.cjs.');
   for (const name of names) report(w, name, []);
   report(w, 'data-reviewer', [{ ...DEFECT_FINDING,
     file: 'web-35-1a2b3c4d: db/migrations/2.sql', line: 1 }]);
@@ -1101,6 +1135,34 @@ test('screens runs in a review session: an empty working folder, no .git and no 
     assert.equal(fs.existsSync(w.gitLog), false, 'screens called git');
     assert.deepEqual(logOf(w), [], 'screens called qory');
   }
+});
+
+// Catches a file of another folder that the Files of the working folder cover, and a call of
+// git for a file of another folder in a review session.
+test('screens judges a file of another folder by the Files of that folder', () => {
+  const changed = ['src/pages/list.cjs', 'web-35-1a2b3c4d: src/pages/list.cjs'];
+  const w = screenWork('Demo: A member sees the list of exports', changed);
+  const inputs = JSON.parse(read(w.inputs));
+  inputs.qory.change_requests = [{ name: 'web-35-1a2b3c4d', why: 'source',
+    folder: '.qory/change-requests/web-35-1a2b3c4d' }];
+  fs.writeFileSync(w.inputs, JSON.stringify(inputs));
+  // `src/pages/` of the working folder covers its file alone.
+  const found = screens(w);
+  assert.equal(found.status, 1, found.out + found.err);
+  assert.deepEqual(found.lines, ['needs a demo criterion for a screen change: ' +
+    'web-35-1a2b3c4d: src/pages/list.cjs', 'Checked 2 screen files against build plan ' +
+    'version 1: 1 with no demo criterion.']);
+  // A Files cell of that folder covers it.
+  const plan = path.join(w.store, 'build-plan/main/v1/build-plan.md');
+  fs.writeFileSync(plan, read(plan).replace('\n\n## Commands', '\n| d-2 | Show the list. | ' +
+    'AC-1, "The export has at most the limit of rows" | `web-35-1a2b3c4d: src/pages/` | n/a |' +
+    '\n\n## Commands'));
+  const passed = screens(w);
+  assert.equal(passed.status, 0, passed.out + passed.err);
+  assert.deepEqual(passed.lines,
+    ['Passed: 2 screen files of 2 changed files, each covered by build plan version 1.']);
+  assert.deepEqual(fs.readdirSync(w.empty), [], 'screens wrote into the working folder');
+  assert.equal(fs.existsSync(w.gitLog), false, 'screens called git');
 });
 
 // passedLines returns the lines of screens that step 2 of the skill passes to acceptance-reviewer.
@@ -1492,6 +1554,15 @@ test('go-back --screens records one go_back point for the screen files of the ch
   fs.writeFileSync(list, 'no screen rule matches: src/jobs/export.cjs\n');
   assert.deepEqual(goBack(made, '--screens', list).lines,
     ['Go on: no screen file of the change needs a demo criterion.']);
+  // A file of another folder keeps the name of its folder, as screens wrote it.
+  const named = (name) => 'needs a demo criterion for a screen change: ' +
+    `example-org-web-12-1a2b3c4d: src/pages/${name}.html`;
+  fs.writeFileSync(list, `${['a', 'b', 'c'].map(named).join('\n')}\n`);
+  assert.equal(goBack(made, '--screens', list).status, 1);
+  assert.deepEqual(JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json')), [{ text:
+    'The change alters a screen that has no demo in the acceptance criteria: ' +
+    'example-org-web-12-1a2b3c4d: src/pages/a.html, example-org-web-12-1a2b3c4d: ' +
+    'src/pages/b.html, example-org-web-12-1a2b3c4d: src/pages/c.html.', action: 'go_back' }]);
 });
 
 test('go-back exits 3 for a ledger or a file of screens that it cannot read, and 2 for wrong ' +
@@ -1554,6 +1625,37 @@ test('built goes on when the last session built a change or did not start at the
   fs.rmSync(path.join(w.artifacts, '.reports/build-ledger.json'));
   assert.equal(built().status, 0);
   assert.equal(fs.existsSync(path.join(w.artifacts, '.reports/nothing-built.json')), false);
+});
+
+// Catches a session that built nothing in each folder but whose other folder's first row is
+// read against the commit of the working folder, and a session that left commits in another
+// folder that counts as one that built nothing.
+test('built reads the first row of each folder against the commit of that folder', () => {
+  const failed = { id: 'fix:f1', state: 'failed', report: 'Change: none' };
+  const other = 'c'.repeat(40);
+  const ran = (rows, repositories) => {
+    const { w, built } = builtWork(rows);
+    const inputs = JSON.parse(read(w.inputs));
+    if (repositories) inputs.qory.review_session.repositories = repositories;
+    fs.writeFileSync(w.inputs, JSON.stringify(inputs));
+    return built();
+  };
+  const entry = (commit) => [{ name: 'r-2', folder: '.qory/change-requests/r-2',
+    base: 'd'.repeat(40), commit }];
+  // The folder r-2 starts at its commit of the review: nothing was built.
+  const inFolder = [failed, { ...failed, id: 'fix:f2', folder: 'r-2', base: other }];
+  assert.equal(ran(inFolder, entry(other)).status, 1);
+  // A first row of the folder that did not start at its commit of the review, or a folder with
+  // no entry: the session started elsewhere there, and the reviewers start.
+  for (const repositories of [entry('e'.repeat(40)), null, []]) {
+    const result = ran(inFolder, repositories);
+    assert.deepEqual([result.status, result.lines], [0, ['Review the change: the last ' +
+      'implement-plan session of this run has 0 done and 2 failed steps.']],
+    JSON.stringify(repositories));
+  }
+  // A row of the folder first: the working folder still reads its own commit.
+  assert.equal(ran([...inFolder].reverse(), entry(other)).status, 1);
+  assert.equal(ran([{ ...failed, folder: 'r-2', base: other }], entry(other)).status, 1);
 });
 
 // A failed fix of a non-blocking finding that needs a change to the build plan changes no plan,

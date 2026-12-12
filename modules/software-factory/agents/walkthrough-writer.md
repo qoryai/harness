@@ -74,7 +74,11 @@ In `<start>/index.json`, take the entries of `acceptance-criteria` that have an
 with no `cancelled` set to `true`, has no `withdrawn` set to `true`. Of them, take the
 entry whose `name` is `main`, missing or empty, else the one entry. `<name>` is its `name`,
 or `main` when it has none.
-Read each file of the change that a group describes, from the working folder. You get no
+Read each file of the change that a group describes, from the working folder. When the run
+changed other folders, the prompt has one more line for each, `<name>: <path>`: the path of
+the diff of the folder `.qory/change-requests/<name>` of the working folder. A file of that
+folder is `<name>: <path>` in the list of the changed files, and you read it at
+`.qory/change-requests/<name>/<path>`. You get no
 summary from another session. A refused tool call stays refused: do not retry it. Read
 through no link, and fetch no web page.
 

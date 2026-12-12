@@ -118,12 +118,11 @@ function listedPaths(file) {
   return { paths, folders };
 }
 
-// matcher returns a function that tells whether a path of the change matches patterns, the globs
-// of a member: a path matches as a file, and a folder also when a glob matches a path below
-// it, such as docs/guides for **/*.md. A folder is a path that the file of --files gave with
-// one / at the end, or a folder, no link, below top.
-function matcher(patterns, folders, top) {
-  const isFolder = (one) => {
+// folderTest returns a function that tells whether a path of the change is a folder: a path
+// that the file of --files gave with one / at the end, as folders of listedPaths has it, or a
+// folder, no link, below top.
+function folderTest(folders, top) {
+  return (one) => {
     if (folders.has(one)) return true;
     try {
       return fs.lstatSync(path.join(top, one)).isDirectory();
@@ -131,6 +130,27 @@ function matcher(patterns, folders, top) {
       return false;
     }
   };
+}
+
+// folderEntry returns { name, inside } of one, a path of the file of --files: for
+// `<name>: <path>`, where names has name, a folder of the run other than the working folder,
+// that name and the path after it, a path from the top of that folder with no empty, . or ..
+// part. Any other path is one of the working folder: '.' and one as it is.
+function folderEntry(one, names) {
+  const at = one.indexOf(': ');
+  const inside = one.slice(at + 2);
+  if (at > 0 && names.has(one.slice(0, at)) && inside !== '' && !inside.startsWith('/') &&
+    !inside.split('/').some((part) => part === '' || part === '.' || part === '..')) {
+    return { name: one.slice(0, at), inside };
+  }
+  return { name: '.', inside: one };
+}
+
+// matcher returns a function that tells whether a path of the change matches patterns, the globs
+// of a member: a path matches as a file, and a folder, as folderTest finds it, also when a glob
+// matches a path below it, such as docs/guides for **/*.md.
+function matcher(patterns, folders, top) {
+  const isFolder = folderTest(folders, top);
   return (one) => matchesAny(patterns, one) ||
     (isFolder(one) && patterns.some((pattern) => pattern.matchesBelow(one)));
 }
@@ -303,6 +323,10 @@ function panel(io, options) {
 
 module.exports = {
   changed,
+  listedPaths,
+  folderEntry,
+  folderTest,
+  workingTop,
   folderBytes,
   verbs: {
     panel: {

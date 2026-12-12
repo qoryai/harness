@@ -601,8 +601,10 @@ case "$1 $2" in
   *) exit 9;;
   esac
   cd '${w.store}' || exit 1
-  # qory gives the push check of a build plan the copy of inputs.json, push-inputs.json.
-  if [ "$3" = build-plan ] && [ -f '${w.bin}/push-inputs.json' ]; then
+  # qory gives the push check of a build plan or a lock the copy of inputs.json,
+  # push-inputs.json.
+  if { [ "$3" = build-plan ] || [ "$3" = acceptance-lock ]; } &&
+    [ -f '${w.bin}/push-inputs.json' ]; then
     out=$('${process.execPath}' "$program" push "$3" --inputs '${w.bin}/push-inputs.json' "$4" \
       2>&1) || { printf '%s\n' "$out" >&2; exit 4; }
   else
@@ -4050,4 +4052,155 @@ test('blocked-criterion: a Blocked: line of acceptance-check-writer on a criteri
     asWorkflow({ name, judges: true });
     assert.ok(checked([back]).lines.includes('Write point 1 as run_again.'), name);
   }
+});
+
+// ---- A check in the folder of a change request ---------------------------------------------
+
+// NAME is the name of the folder of a change request of the run, with its own runner and code,
+// and FOLDER that folder below the working folder. FOLDER_PLAN plans the check of AC-2 there,
+// with another command in ## Commands in NAME than in ## Commands.
+const NAME = 'example-org-web-12-1a2b3c4d';
+const FOLDER = `.qory/change-requests/${NAME}`;
+const FOLDER_PLAN = PLAN.replace(`| ${Q2} | \`src/orders.cjs\`, ${H} | ${H} |`,
+  `| ${Q2} | \`${NAME}: src/orders.cjs\`, \`${NAME}: tests/header.check.cjs\` | ` +
+  `${NAME}: tests/header.check.cjs |`) + `
+## Commands in ${NAME}
+
+| Kind | Command | Test files | Result file | Result format | Source |
+|---|---|---|---|---|---|
+| targeted | \`node ./check-runner.cjs\` | \`**\` | \`reports/junit.xml\` | junit | repository: \`check-runner.cjs\` |
+| lint | none | none | none | none | The repository has no linter. |
+| types | none | none | none | none | The repository has no type check. |
+| build | none | none | none | none | The repository has no build. |
+| full | \`node ./check-runner.cjs\` | none | \`reports/junit.xml\` | junit | found: \`check-runner.cjs:1\` |
+`;
+
+// folderWork returns work() with FOLDER_PLAN and FOLDER, a checkout of its change request
+// with the runner and the code at its start commit, which inputs.json lists with why source.
+function folderWork() {
+  const w = work({ plan: FOLDER_PLAN });
+  fs.appendFileSync(path.join(w.repo, '.git', 'info', 'exclude'), '/.qory\n');
+  w.folder = path.join(w.repo, FOLDER);
+  fs.mkdirSync(w.folder, { recursive: true });
+  git(w.folder, w.env, 'init', '-q');
+  for (const [name, text] of Object.entries({ '.gitignore': 'reports/\n',
+    'check-runner.cjs': RUNNER, 'src/orders.cjs': ORDERS })) {
+    fs.mkdirSync(path.dirname(path.join(w.folder, name)), { recursive: true });
+    fs.writeFileSync(path.join(w.folder, name), text);
+  }
+  git(w.folder, w.env, 'add', '-A');
+  git(w.folder, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Start');
+  const inputs = JSON.parse(fs.readFileSync(w.inputs, 'utf8'));
+  inputs.qory.start_commits.push({ path: w.folder,
+    commit: git(w.folder, w.env, 'rev-parse', 'HEAD') });
+  inputs.qory.change_requests = [{ collection: 'web', ref: 'main', why: 'source', name: NAME,
+    folder: FOLDER, harness_extensions: {} }];
+  composed.writeInputs(w.inputs, inputs);
+  fs.copyFileSync(w.inputs, path.join(w.home, 'inputs.json'));
+  // The push check of the lock reads the folders of the run from its copy of inputs.json.
+  fs.copyFileSync(w.inputs, path.join(w.bin, 'push-inputs.json'));
+  return w;
+}
+
+test('a check in the folder of a change request locks, runs there and passes lock --verify',
+  () => {
+    // Catches: a check of another folder that lock reads from the working folder, run locked
+    // runs with the commands of ## Commands or in the working folder, or lock --verify cannot
+    // find.
+    const w = folderWork();
+    const call = session(w);
+    writeChecks(w, call, { checks: [['ac-1', 'tests/lines.check.cjs', CHECK_1]] });
+    fs.mkdirSync(path.join(w.folder, 'tests'), { recursive: true });
+    fs.writeFileSync(path.join(w.folder, 'tests/header.check.cjs'), CHECK_2);
+    const ran = call('run', 'targeted', 'tests/header.check.cjs', '--inputs', w.inputs,
+      '--folder', NAME);
+    assert.equal(ran.status, 1, ran.out);
+    const file = path.join(w.artifacts, 'acceptance-lock.json');
+    const draft = JSON.parse(fs.readFileSync(file, 'utf8'));
+    draft.checks.push({ criterion: 'ac-2', repository: NAME, path: 'tests/header.check.cjs',
+      command: 'node ./check-runner.cjs tests/header.check.cjs',
+      failed_with: recordOf(w, ran).exit });
+    fs.writeFileSync(file, JSON.stringify(draft, null, 2));
+    // Steps 5 and 7 of the skill in the folder: scope and freeze with --folder.
+    const scoped = call('scope', 'checks', '--inputs', w.inputs, '--folder', NAME);
+    assert.equal(scoped.status, 0, scoped.out);
+    const frozen = call('freeze', 'checks', '--inputs', w.inputs, '--folder', NAME);
+    assert.equal(frozen.status, 0, frozen.out);
+    const head = git(w.folder, w.env, 'rev-parse', 'HEAD');
+    const { locked } = lockChecks(w, call);
+    assert.equal(locked.status, 0, locked.out);
+    const lock = newest(w, 'acceptance-lock', 'acceptance-lock.json');
+    assert.deepEqual(lock.step_manifest.put_back.base.at(-1), { repository: NAME, commit: head });
+    const verified = call('lock', '--verify');
+    assert.equal(verified.status, 0, verified.out);
+    // run locked runs the check of the folder there: its code lacks the header, so it fails a
+    // test, as the check of the working folder does.
+    const locally = call('run', 'locked', '--inputs', w.inputs);
+    assert.match(locally.lines.at(-1), /^Ran 2 locked checks of acceptance-lock version 1 on /,
+      locally.out);
+    const record = recordOf(w, locally);
+    assert.deepEqual(record.checks.map((one) => [one.criterion, one.state, one.counts.tests]),
+      [['ac-1', 'red', 1], ['ac-2', 'red', 1]]);
+    // The second run puts the folder back from its base in the lock, the folder's head when
+    // the checks were locked, not its start commit, which lacks the check.
+    const second = call('run', 'locked', '--second-run', '--inputs', w.inputs);
+    assert.deepEqual(recordOf(w, second).bases, [{ folder: '', commit: lock.commit },
+      { folder: FOLDER, commit: head }], second.out);
+    // The check of the folder is a locked file there: a change to it stops run locked.
+    fs.appendFileSync(path.join(w.folder, 'tests/header.check.cjs'), '// changed\n');
+    const changed = call('run', 'locked', '--inputs', w.inputs);
+    assert.equal(changed.status, 1, changed.out);
+    assert.match(changed.lines.at(-1), /^Ran no locked check on [0-9a-f]+/);
+  });
+
+// Catches the rules of the folders of a run kept only in the maintainers' docs, which no agent
+// reads.
+test('running-a-software-workflow has the rules of the folders of a run', () => {
+  const folders = section(skill('running-a-software-workflow'), 'Folders of a run');
+  for (const rule of ['With no entry whose `folder` is not `.`, the run has one folder: skip ' +
+    'this section.', 'Plan a row of the build plan, a locked check or a change of the Fast ' +
+    'track only in a lasting folder', 'Write a file of a folder other than `.` as `<name>: ' +
+    '<path>`, with the path from the top of that folder.', 'A deliverable has the files of ' +
+    'one folder.', 'a section `## Commands in <name>` after `## Commands`', 'run a git ' +
+    'command there as `git -C .qory/change-requests/<name>`. `run locked` takes no ' +
+    '`--folder`']) {
+    says(folders, rule);
+  }
+});
+
+test('the writer and the skill write a check of another folder in that folder', () => {
+  const writing = skill('writing-acceptance-checks');
+  says(writing, 'For a check whose Check cell is `<name>: <path>`, a check of another folder of ' +
+    'the run, write `"repository": "<name>"` and `"path": "<path>"`, the path relative to that ' +
+    'folder.');
+  says(agent('acceptance-check-writer'), 'or at `<folder>/<path>` for a Check cell `<name>: ' +
+    '<path>`, with the `<folder>` of that name in your line "Folders:"');
+  // Each form ends in --folder <name>, the one form that qory allows the writer to type.
+  says(agent('acceptance-check-writer'), 'for the checks of a folder `<name>` of your line ' +
+    '"Folders:", `<skill folder>/checks.cjs run targeted <path>... --inputs <path> --folder ' +
+    '<name>`, with their paths in that folder');
+  const folders = section(WORKFLOW, 'Folders of the run');
+  says(folders, 'A Check cell `<name>: <path>`, with the name of such a folder, is a check ' +
+    'path of that folder when `<path>` is a check path');
+  says(folders, 'Give the writer and the check reviewer, at each start, the line `Folders: ' +
+    '<name> at <folder>; <name> at <folder>`');
+  says(folders, 'For each folder that a Check path names as `<name>: <path>`, run the calls of ' +
+    'steps 5 to 7 of "The order of the run" in that folder too, in these forms.');
+  for (const form of [
+    '`<skill folder>/checks.cjs scope checks --inputs <inputs> --folder <name>`',
+    '`git -C .qory/change-requests/<name> status --porcelain --untracked-files=all`',
+    '`git -C .qory/change-requests/<name> diff --name-only --no-renames <start commit>`',
+    '`<skill folder>/checks.cjs freeze checks --inputs <inputs> --folder <name>`']) {
+    says(folders, form);
+  }
+  says(folders, 'leave `commit` as it is after that `freeze`: `lock` records the head of that ' +
+    'folder.');
+  says(agent('acceptance-check-writer'), 'and a file of a folder of your line "Folders:" by its ' +
+    'path `<folder>/<path>`');
+  says(folders, 'is the file `<folder>/<path>`: the writer lists it under "Files:" by that ' +
+    'path, and you undo it in that folder.');
+  for (const form of ['`step end checks done --folder <name>`',
+    '`step end checks failed --folder <name>`',
+    '`git -C .qory/change-requests/<name> stash push --include-untracked -- \':/\' \':!/.qory\'`',
+    '`git -C .qory/change-requests/<name> reset --keep <commit>`']) says(folders, form);
 });

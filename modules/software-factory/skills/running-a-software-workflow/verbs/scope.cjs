@@ -28,8 +28,15 @@
 // than the fast track: the revert of an attempt (verbs/revert-attempt.cjs). It is the only
 // commit since the base, its one parent is the base, and its tree is the tree of
 // qory.branch_base in the inputs.json of --inputs, which no agent can write. The check compares
-// the two tree ids, so it needs no object of the commit of qory.branch_base. The scan for
-// keys reads that commit as any other.
+// the two tree ids, so it needs no object of the commit of qory.branch_base. In a folder other
+// than the working folder, the tree is that of the base of the attempt's first row there in the
+// build ledger, as revert-attempt restores it (revertTree). The scan for keys reads that commit
+// as any other.
+// With --folder <name>, which needs --inputs, scope and freeze check the folder of that name in
+// qory.change_requests of inputs.json: the Files of its rows in the build plan, and the member
+// branch_base of its entry. In a session they run in its checkout below the working folder; in
+// qory's scope check of that folder, in the clone of it (namedFolder of lib/start.cjs). On the
+// fast track the proof reads that checkout and that member.
 'use strict';
 
 const fs = require('node:fs');
@@ -39,7 +46,7 @@ const path = require('node:path');
 const git = require('../lib/git.cjs');
 const { limits } = require('../lib/limits.cjs');
 const secrets = require('../lib/secrets.cjs');
-const { ARTIFACTS_USAGE } = require('../lib/start.cjs');
+const { ARTIFACTS_USAGE, FOLDER_NAME } = require('../lib/start.cjs');
 const { INPUTS_USAGE } = require('./run.cjs');
 
 // The author and committer of a frozen commit, as qory's commit of what an agent left.
@@ -67,6 +74,7 @@ const VALUES = {
   '--base': 'Give --base once, with the full id of the start commit.',
   '--inputs': INPUTS_USAGE,
   '--artifacts': ARTIFACTS_USAGE,
+  '--folder': 'Give --folder once, with the name of a folder of the run.',
 };
 
 // STEPS returns the first line of wrong arguments of verb, scope or freeze: the ids of a step.
@@ -97,9 +105,9 @@ module.exports = (lib) => {
     return got.values;
   }
 
-  // options returns { step, plan, base, inputs, artifacts } of the arguments of scope or
+  // options returns { step, plan, base, inputs, artifacts, folder } of the arguments of scope or
   // freeze, each option undefined when it is not given, or { problem }, the line of wrong
-  // arguments.
+  // arguments. --folder needs --inputs, whose qory.change_requests lists the folders.
   function options(io, verb, args) {
     const got = { step: null, plan: false };
     for (let at = 0; at < args.length; at += 1) {
@@ -109,7 +117,8 @@ module.exports = (lib) => {
         const value = args[at + 1];
         at += 1;
         if (got[name] !== undefined || typeof value !== 'string' || !value ||
-          value.startsWith('-') || (arg === '--base' && !git.COMMIT.test(value))) {
+          value.startsWith('-') || (arg === '--base' && !git.COMMIT.test(value)) ||
+          (arg === '--folder' && !FOLDER_NAME.test(value))) {
           return { problem: VALUES[arg] };
         }
         got[name] = value;
@@ -121,8 +130,8 @@ module.exports = (lib) => {
         // The cause prints indented by two spaces, so it has at most 98 characters.
         const shown = secrets.shown(String(arg), secrets.secretValues(io.env));
         return { problem: `${STEPS(verb)}\n` +
-          `${fitted(shown, (name) => `${name} is none of them, nor --base, --inputs or ` +
-            '--artifacts.', 98)}` };
+          `${fitted(shown, (name) => `${name} is none of them, nor --base, --inputs, ` +
+            '--artifacts or --folder.', 98)}` };
       }
     }
     if ((got.step === null) === !got.plan) {
@@ -130,8 +139,15 @@ module.exports = (lib) => {
         'A step is deliverable:d-<N>, fix:f<N>, fix:p<N>, checks or, fast track only, ' +
         'small-change.' };
     }
+    if (got.folder !== undefined && got.inputs === undefined) {
+      return { problem: 'Give --folder with --inputs <path>.' };
+    }
     return got;
   }
+
+  // placeOf returns the folder of the call, as namedFolder of lib/start.cjs returns it for the
+  // --folder of given: '.' and io.cwd without one.
+  const placeOf = (io, verb, given) => starts.namedFolder(io, given.inputs, given.folder, verb);
 
   // offTrack returns the line of wrong arguments for the step small-change in a run that is
   // not on the fast track, else null. Only the fast track has that step: on the standard
@@ -156,24 +172,61 @@ module.exports = (lib) => {
       ['rev-parse', `${commits[0]}^{tree}`], fix, { env: io.env }).trim() === tree;
   }
 
+  // ledgerSteps returns the rows of the build ledger of the artifact folder of planned, or
+  // null: .reports/build-ledger.json, which resume copies from the newest stored version, else
+  // the newest stored version.
+  function ledgerSteps(planned) {
+    try {
+      const root = lib.artifactFolder(planned);
+      const copy = lib.readLedger(root);
+      const stored = copy ? null : new lib.Context(root, 'check', null)
+        .newest('build-ledger', 'build-ledger.json');
+      const steps = copy ? copy.steps : stored && JSON.parse(stored.text).steps;
+      return Array.isArray(steps) ? steps : null;
+    } catch (error) {
+      if (!(error instanceof Missing) && !(error instanceof SyntaxError)) throw error;
+      return null;
+    }
+  }
+
+  // revertTree returns the tree that the revert of an attempt restores in the folder name, as
+  // revert-attempt does, or null: in a folder other than the working folder, that of the base
+  // of the attempt's first row there (attemptBase of lib/feedback.cjs), when the checkout has it
+  // before HEAD, as revert-attempt requires, else that of qory.branch_base.
+  function revertTree(io, planned, top, start, name) {
+    if (name === '.') return start.branchBase ? start.branchBase.tree : null;
+    const steps = ledgerSteps(planned);
+    const head = git.head(top, io.env);
+    const base = steps && lib.attemptBase(steps, name, head, lib.TRACK_STEP);
+    const got = base && git.git(top, ['rev-parse', '--verify', '-q', `${base}^{tree}`],
+      { env: io.env });
+    return got && got.status === 0 && git.git(top, ['merge-base', '--is-ancestor', base, head],
+      { env: io.env }).status === 0 ? got.stdout.trim() : null;
+  }
+
   // inScope returns { work, plan, scope, committedScope, counted, outside, committedOutside,
-  // base, merge, step, changedNow, narrow, revert, branchBase } for the options of verb: counted is
-  // each changed path that scope judges, and outside the ones that the write scope lacks. With a
-  // base, the paths of the commits since the base count too. With the base from --inputs,
-  // narrow is true for a deliverable step, and committedScope, the Files of that deliverable and
-  // of each one before it in the build plan, judges the committed paths; in every other case,
+  // base, merge, name, step, changedNow, narrow, revert, branchBase } for the options of verb:
+  // counted is each changed path that scope judges, and outside the ones that the write scope
+  // lacks. name is the name of the folder of --folder, '.' without one. With a base, the paths
+  // of the commits since the base count too. With the base from --inputs, narrow is true for a
+  // deliverable step, and committedScope, the Files of that deliverable and of each one before
+  // it in the build plan, judges the committed paths; in every other case,
   // committedScope is scope. A path that is also changed now is judged by scope.
   // committedOutside is the set of the outside paths that no change now has. A path under .qory
   // is outside. revert is true when the commits since the base are the revert of an attempt, as
-  // revertOnly finds it, in a run with no build plan on a track other than the fast track: then
-  // no path of that commit is outside, and a path that is changed now is judged by scope as
-  // ever. branchBase is qory.branch_base of the inputs.json of --inputs, or null, and merge
-  // the merge of the base, as git.baseMerge returns it, which says what each commit counts from.
+  // revertOnly finds it with the tree of revertTree, in a run with no build plan on a track
+  // other than the fast track: then no path of that commit is outside, and a path that is
+  // changed now is judged by scope as ever. branchBase is qory.branch_base of the inputs.json
+  // of --inputs, or null, and merge the merge of the base, as git.baseMerge returns it, which
+  // says what each commit counts from.
   function inScope(io, verb, given) {
-    const work = git.checkout(Missing, io);
-    const start = starts.readStart(io.cwd, given.inputs, io.env);
-    const plan = lib.readPlan(starts.planIo(io, given.artifacts, start), { none: true });
-    const scope = lib.writeScope(plan, given.step, false, verb);
+    const place = placeOf(io, verb, given);
+    const work = git.checkout(Missing, { ...io, cwd: place.cwd });
+    const start = starts.readStart(io.cwd, given.inputs, io.env, undefined, undefined,
+      place.folder);
+    const planned = starts.planIo(io, given.artifacts, start);
+    const plan = lib.readPlan(planned, { none: true });
+    const scope = lib.writeScope(plan, given.step, false, verb, place.name);
     // scope and freeze use no time limit; a bad file of --inputs still exits 3, as in run.
     if (given.inputs !== undefined) {
       const limit = limits({ inputs: path.resolve(io.cwd, given.inputs), top: work.top,
@@ -197,16 +250,20 @@ module.exports = (lib) => {
     // deliverable, and no build plan has none: only a deliverable has a narrower scope.
     const narrow = Boolean(start.commits && start.commits.length && given.step && !plan.none &&
       lib.STEP.exec(given.step)[1]);
-    const committedScope = narrow ? lib.writeScope(plan, given.step, true, verb) : scope;
+    const committedScope = narrow
+      ? lib.writeScope(plan, given.step, true, verb, place.name) : scope;
     // A path that is also uncommitted is judged by the scope of the step, as it is changed again.
     const now = new Set(changed);
-    const revert = Boolean(plan.none && base && start.branchBase &&
-      start.track !== lib.TRACK_LISTS.track) &&
-      revertOnly(io, work.top, base, start.branchBase.tree);
+    // The tree of the revert is read only where a revert counts: with no build plan, on a
+    // track other than the fast track.
+    const tree = plan.none && base && start.track !== lib.TRACK_LISTS.track
+      ? revertTree(io, planned, work.top, start, place.name) : null;
+    const revert = Boolean(tree) && revertOnly(io, work.top, base, tree);
     const outside = counted.filter((file) => !(revert && !now.has(file)) &&
       !within(now.has(file) ? scope : committedScope, file));
     const committedOutside = new Set(outside.filter((file) => !now.has(file)));
     return { work, plan, scope, committedScope, counted, outside, committedOutside, base, merge,
+      name: place.name,
       step: given.step, changedNow: now, narrow, revert, branchBase: start.branchBase };
   }
 
@@ -225,6 +282,11 @@ module.exports = (lib) => {
     const explain = (scope, some) => {
       if (!some.length) return [];
       if (found.plan.none) return [NO_PLAN];
+      // A folder of --folder may have no row of the step in the build plan.
+      if (!scope.paths.length && found.name !== '.') {
+        return [`The scope is ${scope.words}: build plan version ${found.plan.version} lists ` +
+          'none in this folder.'];
+      }
       const head = `The scope is ${scope.words}, which build plan version ${found.plan.version} ` +
         'lists as';
       const listed = scope.paths.join(', ');
@@ -316,16 +378,24 @@ module.exports = (lib) => {
   // none of, and each commit is scanned for keys as scope does. The start commit is --base, or
   // the start commit of inputs.json. verb is scope or freeze, for the lines.
   function scopeFast(io, given, track, verb = 'scope') {
-    const work = git.checkout(Missing, io);
-    const start = starts.readStart(io.cwd, given.inputs, io.env);
+    const place = placeOf(io, verb, given);
+    const work = git.checkout(Missing, { ...io, cwd: place.cwd });
+    const start = starts.readStart(io.cwd, given.inputs, io.env, undefined, undefined,
+      place.folder);
     const base = starts.baseOf(io, verb, work, given.base, start);
     if (!base) {
       throw new Missing(`Give ${verb} --plan --base, or --inputs: the proof of the fast track ` +
         'needs the start commit.');
     }
-    const done = lib.prove({ cwd: io.cwd, env: io.env, base,
-      inputs: given.inputs === undefined ? undefined : path.resolve(io.cwd, given.inputs),
+    const inputs = given.inputs === undefined ? undefined : path.resolve(io.cwd, given.inputs);
+    let done = lib.prove({ cwd: place.cwd, folder: place.folder, env: io.env, base, inputs,
       kind: track.kind, lists: track.lists });
+    // A folder with no commit since its start passes while another folder that the fast track
+    // changes has one: the commits of the change are there (lib.proveTrack).
+    if (done.empty === true && inputs !== undefined &&
+      lib.proveTrack({ cwd: io.cwd, env: io.env, inputs, track }).empty !== true) {
+      done = { findings: [], count: 0 };
+    }
     const keys = scanHistory(io, work.top, base, verb,
       git.baseMerge(work.top, io.env, start.merge));
     const scanned = `Scanned ${plural(keys.commits, 'commit')} ${since(base)} for keys: ` +
@@ -714,7 +784,7 @@ module.exports = (lib) => {
   const verb = (name, run) => {
     const all = (what, rest) => [what, ...rest].filter((one) => one !== undefined);
     return {
-      usage: [`${name} <step> | --plan [--base <commit>] [--inputs <path>] ` +
+      usage: [`${name} <step> | --plan [--base <commit>] [--inputs <path> [--folder <name>]] ` +
         '[--artifacts <folder>]'],
       args: (io, what, rest) => {
         const given = options(io, name, all(what, rest));

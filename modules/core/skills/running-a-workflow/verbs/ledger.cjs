@@ -11,23 +11,28 @@
 // - id: the pattern of a step id; ids: examples of ids, for the line of a wrong id;
 // - check(data): the schema findings of a ledger;
 // - flags: more flags of step end, each { member, valid(value), wrong };
+// - folder(name): whether name, the value of --folder of step begin and step end, has the form
+//   of the name of a folder of the run, where the step runs, which start, replay and finish
+//   get as folder; without it, --folder is a wrong argument;
 // - origin(io): at resume, where the session starts, as JSON, which the mark keeps;
-// - start(io, { ledger, mine, origin, crashed, id, workflow, run, inputs }): before a new
-//   row, { findings, members }, where mine is the rows that this session started, origin is
-//   what origin returned at resume, crashed is the rows that a session of the same run
+// - start(io, { ledger, mine, origin, crashed, id, workflow, run, inputs, folder }): before a
+//   new row, { findings, members }, where mine is the rows that this session started, origin
+//   is what origin returned at resume, crashed is the rows that a session of the same run
 //   started and left running, which resume of this session marked failed, id, workflow and
-//   run are those of the new row, and inputs is the argument --inputs, or undefined;
-// - replay(io, row, steps): whether a done row with the same inputs replays, where steps is
-//   the rows of the ledger;
+//   run are those of the new row, inputs is the argument --inputs, or undefined, and folder
+//   the argument --folder, or undefined;
+// - replay(io, row, steps, folder): whether a done row with the same inputs replays, where
+//   steps is the rows of the ledger and folder the argument --folder, or undefined;
 // - files(io, { id, workflow }): the files of the harness that rule the step id of workflow,
 //   such as its skill and the agent files of its roles, which the session may not be allowed
 //   to read: step begin adds their hashes to the inputs after the files that the call lists;
 // - model(io, agent): the model of a start of agent, which step end adds to each --attempt,
 //   or unknown;
-// - finish(io, { ledger, place, state, report, root, values }): at step end, { findings,
-//   members, answer, report }, where report is the text of --report, or null when the call
-//   has none or it is too long, root is the artifact folder, and values has the values of
-//   flags by member. A report that finish returns is the report that the row keeps.
+// - finish(io, { ledger, place, state, report, root, values, folder, origin }): at step end,
+//   { findings, members, answer, report }, where report is the text of --report, or null when
+//   the call has none or it is too long, root is the artifact folder, values has the values of
+//   flags by member, folder is the argument --folder, or undefined, and origin what origin
+//   returned at resume. A report that finish returns is the report that the row keeps.
 //   answer is true when the findings only answer the call, such as with the report to review;
 // - point(io, { ledger, root }): the point { text, action, fix } that step begin writes at
 //   the 101st row;
@@ -452,16 +457,17 @@ function begin(io, id, workflow, files, options) {
   const notes = options.notes ? noteIds(io) : null;
   return locked(io, root, ledger, 'step begin', () =>
     beginLocked(io, planIo, root, ledger,
-      { id, workflow, files, notes, given: options.inputs }));
+      { id, workflow, files, notes, given: options.inputs, folder: options.folder }));
 }
 
 // beginLocked is begin while the call holds the locks of the ledger. notes is the list of
-// noteIds for --notes, else null, and given is the argument --inputs. A step replays its highest
+// noteIds for --notes, else null, given is the argument --inputs, and folder the argument
+// --folder, or undefined. A step replays its highest
 // pass when that pass is done with the same inputs. With --notes, when the highest pass is done, it replays the done pass with
 // the highest number among those with the same inputs, also below it: a note that closed asks
 // for nothing new, and the work of the later pass stays. After a failed pass it replays none,
 // because the work of that pass may be on the head.
-function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes, given }) {
+function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes, given, folder }) {
   const mark = readMark(io, root);
   const rows = current(io, root, ledger);
   const open = rows.steps.findIndex((row) => row.state === 'running');
@@ -481,7 +487,7 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes, giv
     row.state === 'done' && row.inputs === hash) }, id) : null;
   const last = same || top;
   if (last && last.state === 'done' && last.inputs === hash &&
-      ledger.replay(io, last, rows.steps)) {
+      ledger.replay(io, last, rows.steps, folder)) {
     if (!mark.rows.includes(key(last)) && !mark.replayed.includes(key(last)) &&
         last.replays < MAX_REPLAYS) {
       last.replays += 1;
@@ -500,7 +506,7 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes, giv
   const mine = rows.steps.filter((row) => mark.rows.includes(key(row)));
   const crashed = rows.steps.filter((row) => mark.crashed.includes(key(row)));
   const start = ledger.start(io, { ledger: rows, mine, origin: mark.origin, crashed, id,
-    workflow, run: mark.run, inputs: given });
+    workflow, run: mark.run, inputs: given, folder });
   if (start.findings.length) {
     return { status: 1, findings: start.findings, last: `Started no row of ${id}: the ledger ` +
       'is unchanged.' };
@@ -523,16 +529,19 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes, giv
     last: `Run ${id} as pass ${pass}: start its agent, then run step end.` };
 }
 
-// beginOptions returns { files, inputs, artifacts, notes } of the arguments of step begin after
-// the workflow: --inputs <path>, --artifacts <folder> and --notes, each at most once, wherever
-// they are, and the rest as the files of the step's inputs. It returns { wrong } with the fix
-// of a flag without a value or given twice.
-function beginOptions(args) {
-  const options = { files: [], inputs: undefined, artifacts: undefined, notes: false };
+// beginOptions returns { files, inputs, artifacts, folder, notes } of the arguments of step
+// begin after the workflow: --inputs <path>, --artifacts <folder>, --folder <name> and
+// --notes, each at most once, wherever they are, and the rest as the files of the step's
+// inputs. It returns { wrong } with the fix of a flag without a value or given twice, and of a
+// --folder that the form of folder of the ledger does not take.
+function beginOptions(ledger, args) {
+  const options = { files: [], inputs: undefined, artifacts: undefined, folder: undefined,
+    notes: false };
   const lines = {
     '--inputs': 'Give --inputs once, with the path of inputs.json from the prompt.',
     '--artifacts': 'Give --artifacts once, with the path of the folder of the pulled build ' +
       'plans.',
+    '--folder': FOLDER_LINE,
   };
   for (let at = 0; at < args.length; at += 1) {
     const flag = args[at];
@@ -548,7 +557,7 @@ function beginOptions(args) {
     const name = flag.slice(2);
     const value = args[at + 1];
     if (options[name] !== undefined || typeof value !== 'string' || !value ||
-        value.startsWith('-')) {
+        value.startsWith('-') || (name === 'folder' && !folderValid(ledger, value))) {
       return { wrong: lines[flag] };
     }
     options[name] = value;
@@ -556,6 +565,11 @@ function beginOptions(args) {
   }
   return options;
 }
+
+// The fix of a wrong --folder, and folderValid, whether name is a value of --folder that the
+// ledger takes: none without the hook folder.
+const FOLDER_LINE = 'Give --folder once, with the name of a folder of the run.';
+const folderValid = (ledger, name) => typeof ledger.folder === 'function' && ledger.folder(name);
 
 // ---- step end -------------------------------------------------------------------------------
 
@@ -626,7 +640,7 @@ function end(io, id, state, options) {
 
 // endLocked is end while the call holds the locks of the ledger.
 function endLocked(io, root, ledger, { id, state, options }) {
-  readMark(io, root);
+  const mark = readMark(io, root);
   const rows = current(io, root, ledger);
   let place = -1;
   rows.steps.forEach((row, at) => {
@@ -646,7 +660,8 @@ function endLocked(io, root, ledger, { id, state, options }) {
     if (report.finding) notes.push(report.finding);
   }
   const finish = ledger.finish(io, { ledger: rows, place, state, report: text,
-    reported: options.report !== undefined, root, values: options.values });
+    reported: options.report !== undefined, root, values: options.values,
+    folder: options.folder, origin: mark.origin });
   const findings = [...finish.findings, ...(state === 'failed' ? [] : notes)];
   const flagged = options.report !== undefined || options.attempts.length ||
     options.pushed.length || Object.keys(options.values).length;
@@ -670,13 +685,14 @@ function endLocked(io, root, ledger, { id, state, options }) {
 
 // endOptions returns { options } from the flags of step end, or { wrong } with the fix.
 function endOptions(ledger, rest) {
-  const options = { attempts: [], pushed: [], values: {} };
+  const options = { attempts: [], pushed: [], values: {}, folder: undefined };
   const ok = (name) => NAME.test(name || '') && name.length <= NAME_LENGTH;
+  const own = ['--report', '--attempt', '--pushed', '--folder'];
   for (let at = 0; at < rest.length; at += 2) {
     const [flag, value] = [rest[at], rest[at + 1]];
     const more = ledger.flags[flag];
-    if (flag !== '--report' && flag !== '--attempt' && flag !== '--pushed' && !more) {
-      const all = ['--report', '--attempt', '--pushed', ...Object.keys(ledger.flags)];
+    if (!own.includes(flag) && !more) {
+      const all = [...own, ...Object.keys(ledger.flags)];
       return { wrong: 'Give step end only the flags that its usage lists.\nThe flags are ' +
         `${all.join(', ')}, and ${shown(flag)} is none of them.` };
     }
@@ -684,6 +700,11 @@ function endOptions(ledger, rest) {
     if (flag === '--report') {
       if (options.report !== undefined) return { wrong: 'Give --report once.' };
       options.report = value;
+    } else if (flag === '--folder') {
+      if (options.folder !== undefined || !folderValid(ledger, value)) {
+        return { wrong: FOLDER_LINE };
+      }
+      options.folder = value;
     } else if (flag === '--attempt') {
       // A value has no model: step end reads the model from the files of the harness.
       // shortcut: the session types the tier, and no check compares it with the tier of the
@@ -803,10 +824,11 @@ module.exports = {
   verbs: {
     step: {
       usage: [
-        'step begin <id> <workflow> [--inputs <path>] [--artifacts <folder>] [--notes] ' +
-          '<file>...',
-        'step end <id> done|failed [--report <file>] [--attempt <agent>,<role>,<tier>]...' +
-          '\n       [--pushed <type>/<name>/<version>]... and the flags of the skill',
+        'step begin <id> <workflow> [--inputs <path>] [--artifacts <folder>] [--folder <name>]' +
+          '\n       [--notes] <file>...',
+        'step end <id> done|failed [--folder <name>] [--report <file>]' +
+          '\n       [--attempt <agent>,<role>,<tier>]... [--pushed <type>/<name>/<version>]...' +
+          '\n       and the flags of the skill',
       ],
       crash: crash('step'),
       args(io, what, rest) {
@@ -822,7 +844,7 @@ module.exports = {
           if (!WORKFLOW.test(second || '')) {
             return `Give the workflow of the session in lower case.\n${shown(second)} is none.`;
           }
-          const options = beginOptions(more);
+          const options = beginOptions(ledger, more);
           if (options.wrong) return options.wrong;
           if (!ledger.pin && (options.inputs !== undefined || options.artifacts !== undefined)) {
             return 'Give step begin no --inputs or --artifacts: no skill reads a build plan ' +
@@ -838,8 +860,8 @@ module.exports = {
       run(io, what, rest) {
         const [id, second, ...more] = rest;
         if (what === 'begin') {
-          const { files, inputs, artifacts, notes } = beginOptions(more);
-          const result = begin(io, id, second, files, { inputs, artifacts, notes });
+          const { files, inputs, artifacts, folder, notes } = beginOptions(hook(io), more);
+          const result = begin(io, id, second, files, { inputs, artifacts, folder, notes });
           if (result.report) printReport(io, result.report);
           io.print(result.findings, result.last);
           return result.status;

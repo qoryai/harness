@@ -9,6 +9,10 @@
 // records go to the artifact
 // folder of the session. See running-checks (SKILL.md) for when a session and an agent run
 // each kind.
+// With --folder <name>, which needs --inputs, run targeted, lint, types and build run in the
+// checkout of the folder of that name in qory.change_requests of inputs.json (namedFolder of
+// lib/start.cjs), with the rows of ## Commands in <name> of the build plan and the limits of
+// the folder's entry, and the record has the name as folder. run locked takes no --folder.
 //
 // run locked is an early warning in Build: it reads the lock from a store that the agent can
 // change, as checks.cjs lock --verify does in Build. In Verify, qory runs each locked check in
@@ -32,7 +36,7 @@ const git = require('../lib/git.cjs');
 
 const { limits, takeInputs, takeValue } = require('../lib/limits.cjs');
 const secrets = require('../lib/secrets.cjs');
-const { ARTIFACTS_USAGE } = require('../lib/start.cjs');
+const { ARTIFACTS_USAGE, FOLDER_NAME, FOLDERS } = require('../lib/start.cjs');
 
 // The kinds that run takes, each with its key of command_limits_minutes. Each locked check
 // gets the limit of the targeted checks, and the row full of the fast track that of FULL.
@@ -65,8 +69,17 @@ const NO_STEPS = ['Run Verify on a qory that runs the locked checks before the s
   '$QORY_HARNESS_HOME/inputs.json has no member qory.step_results, so the locked checks have ' +
   'no results.'];
 
-// The folder of the further repositories of a run, below the working folder.
+// The folder of the further repositories of a run, below the working folder, and the folders
+// below it that hold another repository: those and the folders of change requests.
 const FURTHER = '.qory/repositories';
+const HOMES = [FURTHER, FOLDERS];
+
+// homesOf returns the folder of each repository of the listed files of lock other than the
+// run's, below the working folder, by its name in the step manifest, as lockedFiles of the
+// lock type gives both: a folder of a change request by its name, a further repository by
+// its path.
+const homesOf = (lock) => new Map(lock.files.filter((one) => one.name !== undefined)
+  .map((one) => [one.name, one.folder]));
 
 module.exports = (lib) => {
   const { Missing, cut, isObject, plural, quote, quoteBoth } = lib;
@@ -114,7 +127,7 @@ module.exports = (lib) => {
   // object qory.review_session, in a run or not, no kind starts a
   // command from the checkout: targeted, lint, types and build exit 3, and run locked reads
   // the step results, from the home copy only.
-  function run(io, kind, paths, given, artifacts, again = false) {
+  function run(io, kind, paths, given, artifacts, again = false, folder = undefined) {
     const member = starts.reviewOf(io, kind === 'locked' ? 'run locked' : `run ${kind}`);
     if (member && kind !== 'locked') throw starts.inReview(kind, member);
     const fromHome = kind === 'locked' && (starts.runId(io, 'run locked') || member);
@@ -139,7 +152,13 @@ module.exports = (lib) => {
     if (kind === 'locked') {
       return runLocked(io, pinned, paths, inputs, again && start, home && home.steps.folder);
     }
-    const plan = lib.readPlan(pinned);
+    // With --folder, the kind runs in the checkout of that folder, with the rows of
+    // ## Commands in <name>, its limits and its start commit.
+    const place = starts.namedFolder(io, given, folder, `run ${kind}`);
+    const section = `## ${lib.commandsTitle(place.name)}`;
+    // fit returns a finding whose first line names section, cut as folderLines cuts it.
+    const fit = (text) => (section === '## Commands' ? text : lib.folderLines(text, section));
+    const plan = lib.readPlan(pinned, { folder: place.name });
     // run targeted takes each targeted row of its paths, and a fast kind its one row. On the
     // fast track, run targeted takes the row full, with no path.
     const full = kind === 'targeted' && plan.fast;
@@ -152,11 +171,11 @@ module.exports = (lib) => {
     const row = rows ? rows[0] : lib.oneRow(plan.commands, kind);
     if (!row && plan.fast) {
       throw new Missing(`Run lint or build: the fast track has no ${kind} command.`,
-        ['## Commands of the approved proposal lists only lint, build and full.']);
+        [`${section} of the approved proposal lists only lint, build and full.`]);
     }
     if (!row) {
-      throw new Missing(`Add the kind ${kind} to ## Commands of the build plan, then push it: ` +
-        `version ${plan.version} has none.`);
+      throw new Missing(fit(`Add the kind ${kind} to ${section} of the build plan, then push ` +
+        `it: version ${plan.version} has none.`));
     }
     // groups has { row, values } for each targeted row that runs, in the order of the table:
     // the rows of the paths, as rowsFor picks them, or with no path each row with a command,
@@ -168,10 +187,10 @@ module.exports = (lib) => {
       : live.map((one) => ({ row: one, values: lib.valuesOf(one.command, []) })))
       .map((one) => ({ ...one, command: one.row.command && lib.fill(one.row.command,
         one.values) }));
-    const work = git.checkout(Missing, io);
+    const work = git.checkout(Missing, { ...io, cwd: place.cwd });
     // A bad file of --inputs exits 3; a bad harness report is a red check, below.
     const limit = limits({ inputs: inputs && path.resolve(io.cwd, inputs), top: work.top,
-      env: io.env });
+      env: io.env, folder: place.folder });
     if (inputs !== undefined && limit.problem) {
       throw new Missing(limit.problem, limit.more, limit.listed);
     }
@@ -186,7 +205,7 @@ module.exports = (lib) => {
       result_file: one.row.resultFile, format: one.row.format,
       exit: ran ? ran.result.exit : null, state: ran ? ran.state : 'red' });
     const base = {
-      verb: 'run', kind,
+      verb: 'run', kind, ...(folder === undefined ? {} : { folder }),
       ...(several ? { groups: groups.map((one) => group(one)) }
         : { command: groups.length ? group(groups[0]).command : row.command }),
       paths: paths.map(shown), commit: work.commit,
@@ -206,7 +225,8 @@ module.exports = (lib) => {
     }
     // A plan with no targeted command runs zero tests, and zero tests are red.
     if (kind === 'targeted' && !(groups.length && groups.every((one) => one.command))) {
-      return done('red', [['Set a targeted command in ## Commands of the build plan, then push it.',
+      return done('red', [[...fit(`Set a targeted command in ${section} of the build plan, ` +
+        'then push it.').split('\n'),
         'Without one no test runs, and a run with zero tests is red.']],
       `Ran no targeted command ${where}.`);
     }
@@ -389,7 +409,20 @@ module.exports = (lib) => {
   function runLocked(io, pinned, criteria, inputs, again, steps) {
     const { lockType, readLock, changedFiles } = lib.lockReader;
     const plan = steps ? null : lib.readPlan(pinned);
-    const table = plan && { version: plan.version, commands: plan.commands };
+    // table returns the commands of folder, the folder of a locked file: those of ## Commands
+    // in <name> for the folder of the change request <name>, else those of ## Commands.
+    const tables = new Map();
+    const table = plan && ((folder) => {
+      if (!folder.startsWith(`${FOLDERS}/`)) {
+        return { version: plan.version, commands: plan.commands };
+      }
+      const name = folder.slice(FOLDERS.length + 1);
+      if (!tables.has(name)) {
+        tables.set(name, { version: plan.version,
+          commands: lib.readPlan(pinned, { folder: name }).commands });
+      }
+      return tables.get(name);
+    });
     const work = git.checkout(Missing, io);
     // A record under .reports/ that git tracks is no record of this call, and matrix ignores
     // it; the call refuses a commit that tracks one, so the writer learns it at once.
@@ -545,7 +578,8 @@ module.exports = (lib) => {
   // placesOf returns a Map from each check of lock to { folder, file, command, problem }:
   // folder is the folder of its repository below top, '' for the run's repository, as the
   // listed files of the lock have it. With steps, in Verify, file is the result_file of its
-  // step in the step manifest. Else, with table, the { version, commands } of the build plan,
+  // step in the step manifest. Else, with table, which returns the { version, commands } of
+  // the build plan for that folder,
   // file is the Result file of the targeted row of its path relative to that folder, or null,
   // command that row's command filled with the path, or null, and problem the fix and the
   // cause of a path that checkRow of lib/plan.cjs picks no row for. A lock that differs from
@@ -563,7 +597,7 @@ module.exports = (lib) => {
           problem: null });
         return;
       }
-      const got = table ? lib.checkRow(table, check) : {};
+      const got = table ? lib.checkRow(table(folder), check) : {};
       const file = got.row && got.row.resultFile
         ? runner.relative(path.join(top, folder), got.row.resultFile) : null;
       out.set(check, { folder, file, command: got.command || null, problem: got.problem || null });
@@ -623,16 +657,17 @@ module.exports = (lib) => {
     // A first line has the path of a file shortened, as lock --verify has it.
     const locked = lock.files.map((file) => {
       const full = shown(file.folder ? `${file.folder}/${file.path}` : file.path);
-      // The manifest, and qory with it, names a further repository as the folder of the file.
+      // The manifest, and qory with it, names a repository as the lock names its folder.
       return { path: file.entry.path, entry: file.entry,
-        repository: file.folder ? file.folder.split('/').slice(2).join('/') : null,
+        repository: file.name !== undefined ? file.name : null,
         sha256: file.entry.sha256, shown: quote(full), brief: quote(secondRuns.brief(full)) };
     });
     const results = checks.map((check, place) => {
       const id = ids.get(check);
       const file = files.has(id) ? files.get(id) : '';
       const repository = repositories.get(id);
-      const folder = typeof repository === 'string' ? `${FURTHER}/${repository}` : '';
+      const folder = typeof repository === 'string'
+        ? homesOf(lock).get(repository) || `${FURTHER}/${repository}` : '';
       const full = folder ? `${folder}/${file}` : file;
       const foreign = foreignOf(lock, repository, file);
       const seen = committedOf(io.env, work, lock, full);
@@ -712,19 +747,20 @@ module.exports = (lib) => {
   // foreignOf returns the cause of a step of the step manifest, of the repository repository
   // and the Result file file, relative to the folder of that repository, that the lock has no
   // locked file of the repository for, or null: a step whose repository is no repository of a
-  // locked file, or a step of the run's repository whose Result file lies below the folder of
-  // the further repositories and in no folder of a locked file. The lock writes no such step,
-  // so qory ran one of a manifest that no lock wrote.
+  // locked file, or a step of the run's repository whose Result file lies below the folder of the
+  // further repositories or of the change requests, and in no folder of a locked file. The lock
+  // writes no such step, so qory ran one of a manifest that no lock wrote.
   function foreignOf(lock, repository, file) {
     const folders = lock.files.map((one) => one.folder).filter(Boolean);
     // A name matches byte for byte, as manifestProblem of the lock type compares it.
-    const names = new Set(folders.map((one) => one.split('/').slice(2).join('/')));
+    const names = homesOf(lock);
     if (typeof repository === 'string') {
       return names.has(repository) ? null
         : `Its step runs in ${repository}, and no locked file has that repository`;
     }
     const at = trimmed(file);
-    if (at.startsWith(`${FURTHER}/`) && !folders.some((one) => at.startsWith(`${one}/`))) {
+    if (HOMES.some((one) => at.startsWith(`${one}/`)) &&
+      !folders.some((one) => at.startsWith(`${one}/`))) {
       return `${file} lies in no repository of a locked file`;
     }
     return null;
@@ -961,11 +997,21 @@ module.exports = (lib) => {
 
   return {
     run: {
-      usage: ['run targeted [<path>...] [--inputs <path>] [--artifacts <folder>]',
-        'run lint | run types | run build [--inputs <path>] [--artifacts <folder>]',
+      usage: ['run targeted [<path>...] [--inputs <path> [--folder <name>]] ' +
+        '[--artifacts <folder>]',
+        'run lint | run types | run build [--inputs <path> [--folder <name>]] ' +
+        '[--artifacts <folder>]',
         'run locked [<criterion>...] [--second-run] [--inputs <path>] [--artifacts <folder>]'],
-      args: (io, kind, rest) => {
+      args: (io, kind, all) => {
+        const { value: folder, rest } = takeValue(all, '--folder');
+        if (folder === null || (folder !== undefined && !FOLDER_NAME.test(folder))) {
+          return 'Give --folder once, with the name of a folder of the run.';
+        }
+        if (folder !== undefined && kind === 'locked') return 'Give run locked no --folder.';
         const { inputs, rest: other } = takeInputs(rest);
+        if (folder !== undefined && inputs === undefined) {
+          return 'Give --folder with --inputs <path>.';
+        }
         const { value: artifacts, rest: more } = takeValue(other, '--artifacts');
         const { again, rest: paths } = takeAgain(more);
         if (inputs === null) return INPUTS_USAGE;
@@ -977,11 +1023,12 @@ module.exports = (lib) => {
         }
         return args(io, kind, paths);
       },
-      run: (io, kind, rest) => {
+      run: (io, kind, all) => {
+        const { value: folder, rest } = takeValue(all, '--folder');
         const { inputs, rest: other } = takeInputs(rest);
         const { value: artifacts, rest: more } = takeValue(other, '--artifacts');
         const { again, rest: paths } = takeAgain(more);
-        return run(io, kind, paths, inputs, artifacts, again);
+        return run(io, kind, paths, inputs, artifacts, again, folder);
       },
     },
   };

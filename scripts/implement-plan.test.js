@@ -397,7 +397,7 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
     // a merge of resolve-conflicts in the folder of a change request.
     contains(text, 'the line "Further repositories: yes" or "no"');
     assert.doesNotMatch(text.replace(/nothing (?:else )?under `\.qory\/`/, '')
-      .replace('`.qory/change-requests/<name>`', ''), /\.qory\//, name);
+      .replaceAll('`.qory/change-requests/<name>`', ''), /\.qory\//, name);
   }
   assert.match(agent('software-debugger'), /- \$\{qory:skills\/debugging-failures\}, next:/);
   assert.doesNotMatch(agent('software-developer'), /debugging-failures/);
@@ -2237,6 +2237,122 @@ test('a screen file inside the Files: the step goes on, and the end is the quest
     .includes('tests/view.tsx'), true);
 });
 
+test('screens: a folder of the change is a screen file when a screen rule matches a path ' +
+  'below it, and a folder cell covers it', () => {
+  const w = work();
+  // With a base, a path that is not in the checkout and not at the base counts as no change;
+  // a folder always counts.
+  withBase(w, git(w.repo, w.env, 'rev-parse', 'HEAD'));
+  const call = session(w);
+  const screens = screensOf(w, call);
+  lockFirst(w, call);
+  assert.equal(call('resume').status, 0);
+  assert.equal(call('step', 'begin', 'deliverable:d-1', 'implement-plan', '--inputs',
+    w.inputs, ...stepFiles(w)).status, 0);
+  const listed = (...paths) => {
+    const file = path.join(w.artifacts, '.notes', 'folder-files.txt');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, paths.map((one) => `${one}\n`).join(''));
+    return file;
+  };
+  // tests/support is below `tests/`, a Files cell of d-1, and tests/**/*.tsx matches a path
+  // below it. With ac-2 checked by Demo:, the folder cell covers it.
+  const covered = screens(listed('tests/support/'));
+  assert.equal(covered.status, 0, covered.lines.join('\n'));
+  assert.match(covered.lines.at(-1), /^Passed: 1 screen file of 1 changed file, /);
+  // The folder of the cell itself is below the cell too.
+  const cell = screens(listed('tests/'));
+  assert.equal(cell.status, 0, cell.lines.join('\n'));
+  assert.match(cell.lines.at(-1), /^Passed: 1 screen file of 1 changed file, /);
+  // A folder of the checkout with no / at the end counts the same.
+  fs.mkdirSync(path.join(w.repo, 'tests', 'support'), { recursive: true });
+  assert.match(screens(listed('tests/support')).lines.at(-1), /^Passed: 1 screen file of /);
+  // A folder below which no rule matches is a path that no rule matches.
+  const other = screens(listed('docs/'));
+  assert.equal(other.status, 0, other.lines.join('\n'));
+  assert.match(other.lines.at(-1), /no screen rule matches 1 changed file\.$/);
+  // app/pages is below no Files cell of d-1.
+  const outside = screens(listed('app/pages/'));
+  assert.equal(outside.status, 1, outside.lines.join('\n'));
+  assert.equal(outside.lines[0], screenLine('app/pages'));
+  assert.equal(read(path.join(w.artifacts, '.reports', 'outside-files.md')),
+    'Blocked: needs a file that the plan does not list: app/pages\n');
+  // With no criterion checked by Demo:, the folder inside the Files is not covered.
+  const criteria = path.join(w.artifacts, 'acceptance-criteria/main/v1/acceptance-criteria.json');
+  fs.writeFileSync(criteria, read(criteria).replace('"Demo: The header"', '"Tests"'));
+  const found = screens(listed('tests/support/'));
+  assert.equal(found.status, 1, found.lines.join('\n'));
+  assert.equal(found.lines[0], screenLine('tests/support'));
+});
+
+// Catches a path <name>: <path> of another folder of the run that screens reads as a path of the
+// working folder: by its rules, its Files, its folder test, its base or the name it shows.
+test('screens: a path of another folder is matched, covered and shown in that folder', () => {
+  const w = work();
+  withBase(w, git(w.repo, w.env, 'rev-parse', 'HEAD'));
+  const call = session(w);
+  const files = screensOf(w, call);
+  lockFirst(w, call);
+  assert.equal(call('resume').status, 0);
+  assert.equal(call('step', 'begin', 'deliverable:d-1', 'implement-plan', '--inputs',
+    w.inputs, ...stepFiles(w)).status, 0);
+  // The checkout of the folder r-2, with app/pages/a.tsx at the base of its entry.
+  const dir = path.join(w.repo, '.qory', 'change-requests', 'r-2');
+  fs.mkdirSync(path.join(dir, 'app', 'pages'), { recursive: true });
+  git(dir, w.env, 'init', '-q');
+  fs.writeFileSync(path.join(dir, 'app', 'pages', 'a.tsx'), 'export {};\n');
+  git(dir, w.env, 'add', '-A');
+  git(dir, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Start');
+  const base = git(dir, w.env, 'rev-parse', 'HEAD');
+  const data = JSON.parse(read(w.inputs));
+  data.qory.change_requests = [{ name: 'r-2', folder: '.qory/change-requests/r-2',
+    why: 'source', branch_base: { commit: base,
+      tree: git(dir, w.env, 'rev-parse', `${base}^{tree}`) } }];
+  fs.writeFileSync(w.inputs, JSON.stringify(data));
+  const listed = (...paths) => {
+    const file = path.join(w.artifacts, '.notes', 'folder-files.txt');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, paths.map((one) => `${one}\n`).join(''));
+    return file;
+  };
+  // tests/support/b.tsx is below `tests/`, a Files cell of d-1 in the working folder only: the
+  // same path in r-2 is outside the Files, and its lines show the name.
+  for (const top of [w.repo, dir]) {
+    fs.mkdirSync(path.join(top, 'tests', 'support'), { recursive: true });
+    fs.writeFileSync(path.join(top, 'tests', 'support', 'b.tsx'), 'export {};\n');
+  }
+  const both = files(listed('tests/support/b.tsx', 'r-2: tests/support/b.tsx'));
+  assert.equal(both.status, 1, both.lines.join('\n'));
+  assert.deepEqual(both.lines, [screenLine('r-2: tests/support/b.tsx'), 'Checked 2 screen ' +
+    'files against build plan version 1: 1 with no demo criterion.']);
+  assert.equal(read(path.join(w.artifacts, '.reports', 'outside-files.md')),
+    'Blocked: needs a file that the plan does not list: r-2: tests/support/b.tsx\n');
+  // A file of r-2 as at the base of its entry is no change; changed, it counts.
+  const same = files(listed('r-2: app/pages/a.tsx'));
+  assert.equal(same.status, 0, same.lines.join('\n'));
+  assert.equal(same.lines.at(-1), 'Passed: no screen file among 1 changed file.');
+  fs.writeFileSync(path.join(dir, 'app', 'pages', 'a.tsx'), 'export const a = 1;\n');
+  assert.equal(files(listed('r-2: app/pages/a.tsx')).lines[0], screenLine('r-2: app/pages/a.tsx'));
+  // A folder of the checkout of r-2, with no / at the end, is a folder.
+  const folder = files(listed('r-2: app/pages'));
+  assert.equal(folder.status, 1, folder.lines.join('\n'));
+  assert.equal(folder.lines[0], screenLine('r-2: app/pages'));
+  // A name that is no folder of the run is part of a path of the working folder.
+  const other = files(listed('r-9: app/pages/a.tsx'));
+  assert.equal(other.status, 0, other.lines.join('\n'));
+  assert.match(other.lines.at(-1), /no screen rule matches 1 changed file\.$/);
+  // screens --plan shows a Files cell of r-2 with its name.
+  const criteria = path.join(w.artifacts, 'acceptance-criteria/main/v1/acceptance-criteria.json');
+  fs.writeFileSync(criteria, read(criteria).replace('"Demo: The header"', '"Tests"'));
+  fs.writeFileSync(path.join(w.artifacts, 'build-plan.md'), PLAN.replace('\n\n## Commands',
+    '\n| d-3 | Show the page. | AC-2, "The export starts with a header line" | ' +
+    '`r-2: app/pages/b.tsx` | n/a |\n\n## Commands'));
+  const plan = screens(w, call.env, { rules: [{ glob: 'app/**/*.tsx',
+    surface: 'browser-screens' }], screens: ['browser-screens'] });
+  assert.equal(plan.status, 1, plan.out + plan.err);
+  assert.equal(plan.out.split('\n')[0], screenLine('r-2: app/pages/b.tsx'));
+});
+
 test('screens lists the paths outside the Files first, and the session restores them all', () => {
   const screen = oneLine(section(WORKFLOW, 'A screen file with no demo'));
   contains(screen, 'When `git add` exits with 128, a path of the line differs from the path ' +
@@ -2910,4 +3026,325 @@ test('escalates with the point that the run left changes uncommitted', () => {
   assert.deepEqual(JSON.parse(read(points)), [{ text: 'The run left changes uncommitted.',
     action: 'run_again' }]);
   assert.equal(call('check', 'points', points).status, 0);
+});
+
+// ---- Folders of the run -----------------------------------------------------------------------
+
+// WEB is the name of a folder of the run that lasts: the checkout of a change request with why
+// source, at .qory/change-requests/<name>. A step of a row of that folder runs there.
+const WEB = 'web-12-1a2b3c4d';
+const WEB_FOLDER = `.qory/change-requests/${WEB}`;
+const PAGE_START = "'use strict';\nmodule.exports = { title: () => '' };\n";
+const PAGE = "'use strict';\nmodule.exports = { title: () => 'Orders' };\n";
+const PAGE_TEST = `'use strict';
+const assert = require('node:assert');
+const { title } = require('../src/page.cjs');
+module.exports = [['the page has the title Orders', () => {
+  assert.equal(title(), 'Orders');
+}]];
+`;
+// TWO_FOLDERS is a plan with d-1 in the working folder and d-2 in WEB, with the commands of each.
+const COMMANDS_TABLE = PLAN.slice(PLAN.indexOf('\n## Commands\n') + '\n## Commands\n'.length);
+const TWO_FOLDERS = `## Summary
+
+The export gets a header, and the page of the orders a title.
+
+## Deliverables
+
+| Id | Change | Criteria | Files | Check |
+|---|---|---|---|---|
+| d-1 | Start the export with a header line. | AC-2, "The export starts with a header line" | \
+\`src/orders.cjs\`, \`tests/header.test.cjs\` | \`tests/header.test.cjs\` |
+| d-2 | Give the page of the orders its title. | AC-1, "The export has one line per order" | \
+\`${WEB}: src/page.cjs\`, \`${WEB}: tests/page.test.cjs\` | \`${WEB}: tests/page.test.cjs\` |
+
+## Commands
+${COMMANDS_TABLE}
+## Commands in ${WEB}
+${COMMANDS_TABLE}`;
+
+// twoFolders gives w the plan TWO_FOLDERS and the checkout of WEB below its working folder, as
+// qory makes it: its first commit is the branch_base of the change request, and its second,
+// with docs/notes.md, the change request as a member took it in, the start commit of the run.
+// inputs.json lists the folder with why source. It returns the path of the folder.
+function twoFolders(w) {
+  const sha = crypto.createHash('sha256').update(TWO_FOLDERS).digest('hex');
+  for (const root of [w.artifacts, w.store]) {
+    version(root, 'build-plan', 1, 'build-plan.md', TWO_FOLDERS);
+    const index = JSON.parse(read(root, 'index.json'));
+    index.artifacts.find((one) => one.type === 'build-plan').versions[0].files = [{
+      filename: 'build-plan.md', sha256: sha }];
+    fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
+  }
+  const folder = path.join(w.repo, WEB_FOLDER);
+  const files = { 'README.md': 'The web app.\n', '.gitignore': 'reports/\n',
+    'check-runner.cjs': RUNNER, 'src/page.cjs': PAGE_START };
+  for (const [name, text] of Object.entries(files)) writeFile(w, `${WEB_FOLDER}/${name}`, text);
+  git(folder, w.env, 'init', '-q');
+  git(folder, w.env, 'add', '-A');
+  git(folder, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Start');
+  const base = git(folder, w.env, 'rev-parse', 'HEAD');
+  const tree = git(folder, w.env, 'rev-parse', 'HEAD^{tree}');
+  writeFile(w, `${WEB_FOLDER}/docs/notes.md`, 'The page shows the orders.\n');
+  git(folder, w.env, 'add', '-A');
+  git(folder, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Note the page');
+  const data = JSON.parse(read(w.inputs));
+  composed.writeInputs(w.inputs, { ...data, qory: { ...data.qory,
+    start_commits: [...data.qory.start_commits,
+      { path: folder, commit: git(folder, w.env, 'rev-parse', 'HEAD') }],
+    change_requests: [{ name: WEB, folder: WEB_FOLDER, why: 'source',
+      branch_base: { commit: base, tree }, harness_extensions: {} }] } });
+  return folder;
+}
+
+// inWeb runs each git command in the checkout of WEB, as "The folder of a step" lists: with
+// git -C .qory/change-requests/<name> in place of git.
+const inWeb = (command) => command.replace(/^git /, `git -C ${WEB_FOLDER} `);
+
+// webPaths writes the paths that a step of WEB changed, by the two git commands of step 2.4 of
+// "A step" run in that folder, each with <name>: before it, and returns them.
+function webPaths(w) {
+  const commands = [...oneLine(section(WORKFLOW, 'A step'))
+    .matchAll(/`(git -c core\.quotePath=false [^`]+)`/g)].map((one) => one[1]);
+  assert.equal(commands.length, 2);
+  const base = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json')).steps.at(-1).base;
+  return commands.flatMap((command) => {
+    const ran = shell(w, inWeb(command.replace('<base>', base)));
+    assert.equal(ran.status, 0, ran.stderr);
+    return ran.stdout.split('\n').filter(Boolean).map((one) => `${WEB}: ${one}`);
+  }).sort();
+}
+
+// webChecks runs the calls after an agent of a step of WEB, each with --folder WEB but run
+// locked, and returns whether none is red.
+function webChecks(w, call, id, targeted) {
+  const calls = [['scope', id], ['run', 'lint'], ['run', 'types'], ['run', 'build'],
+    ['run', 'targeted', ...targeted]]
+    .map((argv) => call(...argv, '--inputs', w.inputs, '--folder', WEB));
+  for (const one of calls) assert.ok([0, 1].includes(one.status), one.out + one.err);
+  return calls.every((one) => one.status === 0);
+}
+
+test('the skill runs each step in the folder of its row or of its finding\'s file', () => {
+  const folder = section(WORKFLOW, 'The folder of a step');
+  contains(section(WORKFLOW, 'A step'), 'Each step is in one folder, as "The folder of a ' +
+    'step" lists.');
+  contains(folder, 'A deliverable is in the folder of its Files cell. A fix of a finding is in ' +
+    'the folder of the `file` of its finding when that file is `<name>: <path>` of such a ' +
+    'folder, else in the working folder, as a feedback point and a finding of Verify are. A ' +
+    'fix that needs a file of another folder ends with the writer\'s line `Blocked: needs a ' +
+    'change to the build plan:`, and "A change to the build plan" adds a row there.');
+  contains(folder, 'For a step in a folder `<name>`, give `--folder <name>` to `step begin` ' +
+    'and to each `step end` of the step, to `scope`, `freeze`, `run lint`, `run types`, `run ' +
+    'build` and `run targeted`. `run locked` takes none: it runs each locked check in its ' +
+    'own folder.');
+  contains(folder, 'Give the developer and the debugger of such a step the line `Folder: ' +
+    '<name> at .qory/change-requests/<name>` at each start.');
+  contains(folder, 'Write each path of the notes file and of the list of step 2.4 of "A step" ' +
+    'with `<name>: ` before it.');
+  contains(folder, 'Run each git command of the step in that folder\'s checkout, with `git -C ' +
+    '.qory/change-requests/<name>` in place of `git`: the two of step 2.4 of "A step", those ' +
+    'of "A screen file with no demo" and of "A step that fails".');
+  contains(folder, 'A path `<name>: <path>` of a line of `screens` or of the writer\'s ' +
+    '"Blocked:" line is the file `<path>` of the folder of that name: restore it there, by ' +
+    '`<path>`.');
+  contains(folder, 'The check paths of a fix are those of the rows of its folder.');
+  contains(section(WORKFLOW, 'A step'), 'with each check path of the build plan in the folder ' +
+    'of the fix that is not the path of a locked check');
+  contains(folder, 'run `git -C .qory/change-requests/<name> stash push --include-untracked -- ' +
+    '\':/\' \':!/.qory\'`');
+  contains(folder, 'give the planner the line `Folders: <name> at <folder>; <name> at ' +
+    '<folder>`, one item per folder');
+  contains(skill('changing-code'), 'With the line "Folder: <name> at <folder>", the step is in ' +
+    'that folder: a path `<name>: <path>` of a Files cell is `<path>` in `<folder>`, so change ' +
+    'it there.');
+  contains(skill('changing-code'), 'With the line "Folder: <name> at <folder>", add `--folder ' +
+    '<name>` after it to each `run` but `run locked`, which runs each locked check in its own ' +
+    'folder, and to `command`.');
+  for (const name of ['software-developer', 'software-debugger']) {
+    const text = agent(name);
+    contains(section(text, 'Guardrails'), 'With the line "Folder: <name> at <folder>", the ' +
+      'step is in that folder: a path `<name>: <path>` of a Files cell is `<path>` in ' +
+      '`<folder>`, and for a finding only the Files cells of that folder count.');
+    contains(section(text, 'Guardrails'), 'With the line "Folder:", give each `run` but `run ' +
+      'locked`, and `command`, `--folder <name>` after `--inputs <path>`.');
+    assert.doesNotMatch(text, /The check runs in/);
+    contains(section(text, 'Stop conditions'), 'A file of another folder than the step\'s, ' +
+      'which is that of your line "Folder:", else the working folder, is such a path: name ' +
+      'its folder in `<the change>`.');
+    contains(section(text, 'Stop conditions'), 'with the `file` of the finding as `<path>`. ' +
+      'A `file` `<name>: <path>` of another folder keeps its name there.');
+    contains(section(text, 'Expected output'), 'and a file of the folder of your line ' +
+      '"Folder:" by its path `<folder>/<path>`.');
+  }
+});
+
+test('a plan with rows in two folders builds both, and a fix in the folder of its finding', () => {
+  const w = work();
+  const folder = twoFolders(w);
+  const call = session(w);
+  assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
+  assert.equal(call('resume').status, 0);
+  const webHead = () => git(folder, w.env, 'rev-parse', 'HEAD');
+  const start = webHead();
+  // d-1 is in the working folder, as with one folder.
+  const first = doneStep(w, call, 'deliverable:d-1', 'src/orders.cjs', HEADER,
+    [['tests/header.test.cjs', HEADER_TEST]], TARGETED_2);
+  assert.equal(webHead(), start);
+  // d-2 is in WEB: each call has --folder, and git runs in that folder.
+  const id = 'deliverable:d-2';
+  const begun = call('step', 'begin', id, 'implement-plan', '--inputs', w.inputs,
+    ...stepFiles(w), '--folder', WEB);
+  assert.equal(begun.status, 0, begun.out + begun.err);
+  writeFile(w, `${WEB_FOLDER}/src/page.cjs`, PAGE);
+  writeFile(w, `${WEB_FOLDER}/tests/page.test.cjs`, PAGE_TEST);
+  // A screen file outside the Files of the step comes back as it was, in the folder of its
+  // name: the commands of "A screen file with no demo" run there, by the path after the name.
+  writeFile(w, `${WEB_FOLDER}/app/orders/page.tsx`, 'export default function O() {}\n');
+  assert.deepEqual(webPaths(w), [`${WEB}: app/orders/page.tsx`, `${WEB}: src/page.cjs`,
+    `${WEB}: tests/page.test.cjs`]);
+  // screens <id> judges the paths of WEB by the Files of d-2 in WEB: the page is outside them,
+  // and src/page.cjs, which the Files list as WEB: src/page.cjs, is inside.
+  const screens = screensOf(w, call);
+  const listed = path.join(w.artifacts, '.notes', 'step-files.txt');
+  fs.mkdirSync(path.dirname(listed), { recursive: true });
+  const judged = (paths) => {
+    fs.writeFileSync(listed, paths.map((one) => `${one}\n`).join(''));
+    return screens(listed, id);
+  };
+  const found = judged(webPaths(w));
+  assert.equal(found.status, 1, found.lines.join('\n'));
+  assert.deepEqual(found.lines.filter((one) => one.startsWith('needs a demo')),
+    [screenLine(`${WEB}: app/orders/page.tsx`)]);
+  assert.equal(read(w.artifacts, '.reports', 'outside-files.md'), 'Blocked: needs a file that ' +
+    `the plan does not list: ${WEB}: app/orders/page.tsx\n`);
+  const block = /```\n([\s\S]*?)\n *```/.exec(section(WORKFLOW, 'A screen file with no demo'));
+  const row = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json')).steps.at(-1);
+  assert.deepEqual([row.id, row.folder, row.base], [id, WEB, start]);
+  const line = found.lines[0];
+  const file = line.slice(line.indexOf(`${WEB}: `) + WEB.length + 2);
+  for (const command of block[1].split('\n').map((one) => one.trim())) {
+    const ran = shell(w, inWeb(command.replace('<base>', row.base).replace('<path>...', file)));
+    assert.equal(ran.status, 0, ran.stderr);
+  }
+  assert.equal(fs.existsSync(path.join(folder, 'app/orders/page.tsx')), false);
+  assert.deepEqual(webPaths(w), [`${WEB}: src/page.cjs`, `${WEB}: tests/page.test.cjs`]);
+  assert.equal(judged(webPaths(w)).status, 0);
+  // The working folder has no file of the step, so its git commands list none.
+  assert.equal(shell(w, 'git -c core.quotePath=false ls-files --others --exclude-standard -- ' +
+    "':!/[.]qory' ':!/[.]qory/*'").stdout, '');
+  const written = report(w, 'software-developer', writerReport([`${WEB_FOLDER}/src/page.cjs`,
+    `${WEB_FOLDER}/tests/page.test.cjs`], 'The page has its title.'));
+  assert.equal(call('report', 'software-developer', written).status, 0);
+  // The check of the folder runs only with --folder: the working folder has no such file.
+  assert.notEqual(call('run', 'targeted', 'tests/page.test.cjs', '--inputs', w.inputs).status,
+    0);
+  assert.ok(webChecks(w, call, id, ['tests/page.test.cjs']));
+  const frozen = call('freeze', id, '--inputs', w.inputs, '--folder', WEB);
+  assert.equal(frozen.status, 0, frozen.out + frozen.err);
+  const built = webHead();
+  assert.notEqual(built, start);
+  assert.equal(git(w.repo, w.env, 'rev-parse', 'HEAD'), first);
+  assert.equal(call('step', 'end', id, 'done', '--report', written, '--attempt', DEVELOPER,
+    '--folder', WEB).status, 0);
+  // A finding on a file of WEB is fixed in WEB, in the Files of the rows of WEB, and no other
+  // file of WEB.
+  const findings = path.join(path.dirname(w.inputs), 'open-findings.json');
+  fs.writeFileSync(findings, JSON.stringify({ round: 2, findings: [{ id: 'f1', stage: 'review',
+    source: { kind: 'reviewer', name: 'code-reviewer' }, severity: 'blocking', state: 'open',
+    quote: "title: () => 'Orders'", problem: 'The notes do not name the title.',
+    fix: 'Name the title in the notes.', proof: 'docs/notes.md:1',
+    point: 'The page title is not noted.', file: `${WEB}: src/page.cjs`, line: 2,
+    disputed: false, replies: [] }] }));
+  const open = call('findings', 'open', findings);
+  assert.equal(open.status, 0, open.out + open.err);
+  assert.equal(open.lines[0], `Fix first: f1 (blocking, from code-reviewer, ${WEB}: ` +
+    'src/page.cjs:2): The page title is not noted.');
+  const fix = 'fix:f1';
+  assert.equal(call('step', 'begin', fix, 'implement-plan', '--inputs', w.inputs,
+    ...stepFiles(w), findings, '--folder', WEB).status, 0);
+  writeFile(w, `${WEB_FOLDER}/src/page.cjs`, `${PAGE}// The page is titled Orders.\n`);
+  writeFile(w, `${WEB_FOLDER}/README.md`, 'The web app, with a title.\n');
+  assert.equal(call('scope', fix, '--inputs', w.inputs, '--folder', WEB).status, 1);
+  git(folder, w.env, 'checkout', '-q', '--', 'README.md');
+  const fixed = report(w, 'software-developer', writerReport([`${WEB_FOLDER}/src/page.cjs`],
+    'The page notes its title.\nReply: fixed: The page notes its title.'));
+  assert.equal(call('report', 'software-developer', fixed).status, 0);
+  // The check paths of the fix are those of the rows of WEB.
+  assert.ok(webChecks(w, call, fix, ['tests/page.test.cjs']));
+  assert.equal(call('freeze', fix, '--inputs', w.inputs, '--folder', WEB).status, 0);
+  assert.equal(call('step', 'end', fix, 'done', '--report', fixed, '--attempt', DEVELOPER,
+    '--folder', WEB).status, 0);
+  assert.equal(git(w.repo, w.env, 'rev-parse', 'HEAD'), first);
+  assert.equal(git(folder, w.env, 'rev-parse', 'HEAD^'), built);
+  const rows = newest(w, 'build-ledger', 'build-ledger.json').steps;
+  assert.deepEqual(rows.map((one) => [one.id, one.state, one.folder || '.']), [
+    ['deliverable:d-1', 'done', '.'], [id, 'done', WEB], [fix, 'done', WEB]]);
+  // The build report and the end check read the commits of both folders.
+  // The build report and pull-request.json cover both folders: the commits of WEB are its own
+  // list of steps, with its name, and the report names the head and the steps of WEB.
+  const sent = submit(w, call);
+  const fixedAt = webHead();
+  assert.deepEqual(JSON.parse(read(sent.handoff)).steps, [
+    { commit: first, step: 'deliverable:d-1' },
+    { commit: built, step: id, folder: WEB }, { commit: fixedAt, step: fix, folder: WEB }]);
+  const text = read(sent.report);
+  assert.ok(text.includes(`\nCommit: ${first}. Commit in ${WEB}: ${fixedAt}. Review rounds: 2.\n`),
+    text);
+  assert.ok(text.includes('\n| Step | Folder | Pass | Kind | State | Commit | Role | Tier | ' +
+    'Model |\n'), text);
+  // The working folder's cell is empty.
+  assert.ok(text.includes(`\n| deliverable:d-1 |  | 1 | deliverable | done | ${first} |`), text);
+  assert.ok(text.includes(`\n| ${id} | ${WEB} | 1 | deliverable | done | ${built} |`), text);
+  // The end check reads open-findings.json beside the inputs, as report-build did.
+  const inputs = withOutput(w);
+  fs.copyFileSync(findings, path.join(path.dirname(inputs), 'open-findings.json'));
+  const ended = call('end', w.artifacts, '--inputs', inputs);
+  assert.equal(ended.status, 0, ended.out + ended.err);
+});
+
+test('a finding in the folder of a change request of this run only goes to a member', () => {
+  const named = oneLine(section(WORKFLOW, 'A finding in a folder of this run only'));
+  contains(section(WORKFLOW, 'A step'), 'A fix of a finding in a folder of this run only is ' +
+    'done as "A finding in a folder of this run only" lists.');
+  contains(named, 'Start no agent. Write `<folder>/.notes/named-folder.md` with the one line ' +
+    '`Blocked: <text>`, and run `step end <id> failed --report ' +
+    '<folder>/.notes/named-folder.md`, with no `--attempt`.');
+  contains(named, 'A finding that counts as `non-blocking` stays open: go on with the next ' +
+    'step. For a `blocking` one, do no later step');
+  contains(named, 'Then end as "Points" of `running-a-workflow` lists, with `escalate` and ' +
+    'one `run_again` point.');
+  const text = /`<text>` is "([^"]+)"/.exec(named)[1];
+  const fix = /its `fix` is "([^"]+)"/.exec(named)[1];
+  assert.deepEqual([text, fix], ['Build can\'t fix <file>: this run can only read its change ' +
+    'request.', 'Fix it in that change request.']);
+  const name = 'docs-2b3c4d5e';
+  const w = work();
+  const data = JSON.parse(read(w.inputs));
+  composed.writeInputs(w.inputs, { ...data, qory: { ...data.qory, change_requests: [{ name,
+    folder: `.qory/change-requests/${name}`, why: 'named', harness_extensions: {} }] } });
+  const call = session(w);
+  assert.equal(call('resume').status, 0);
+  const findings = path.join(path.dirname(w.inputs), 'open-findings.json');
+  fs.writeFileSync(findings, JSON.stringify({ round: 2, findings: [{ id: 'f1', stage: 'review',
+    source: { kind: 'reviewer', name: 'code-reviewer' }, severity: 'blocking', state: 'open',
+    quote: 'Orders', problem: 'The guide names no export.', fix: 'Name the export.',
+    proof: 'guide.md:1', point: 'The guide names no export.', file: `${name}: guide.md`,
+    line: 1, disputed: false, replies: [] }] }));
+  const id = 'fix:f1';
+  assert.equal(call('step', 'begin', id, 'implement-plan', '--inputs', w.inputs,
+    ...stepFiles(w), findings).status, 0);
+  const blocked = path.join(w.artifacts, '.notes', 'named-folder.md');
+  fs.mkdirSync(path.dirname(blocked), { recursive: true });
+  const reason = text.replace('<file>', `${name}: guide.md`);
+  fs.writeFileSync(blocked, `Blocked: ${reason}\n`);
+  const ended = call('step', 'end', id, 'failed', '--report', blocked);
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  const row = newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1);
+  assert.deepEqual([row.id, row.state, row.attempts], [id, 'failed', []]);
+  // The point passes the check of points, so the member reads the text and its fix.
+  const points = path.join(w.artifacts, 'points.json');
+  fs.writeFileSync(points, JSON.stringify([{ text: reason, fix, action: 'run_again' }]));
+  const checked = call('check', 'points', points);
+  assert.equal(checked.status, 0, checked.out + checked.err);
 });
