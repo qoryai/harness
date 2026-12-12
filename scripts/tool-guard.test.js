@@ -66,6 +66,47 @@ const PLACE = { cwd: WORK, root: WORK };
 const locked = () => ({ what: 'acceptance-lock version 1', files: [LOCKED] });
 const RUN = { QORY_RUN_ID: 'run-1', HOME: os.homedir() };
 
+// HANG_MS kills a child that should end in about a second: only a hang takes 30 s.
+const HANG_MS = 30000;
+
+// cpuMs returns the CPU time of this process in ms, which a wait for a busy processor does not add.
+const cpuMs = () => (process.cpuUsage().user + process.cpuUsage().system) / 1000;
+
+// leastTimes returns the least CPU ms of each work over 3 rounds.
+function leastTimes(works) {
+  const least = works.map(() => Infinity);
+  for (let round = 0; round < 3; round += 1) {
+    works.forEach((work, at) => {
+      const begun = cpuMs();
+      work();
+      least[at] = Math.min(least[at], cpuMs() - begun);
+    });
+  }
+  return least;
+}
+
+// linearTime asserts that make(1) costs under 8 times make(1 / 4), both above make(0): 4 times
+// is linear and 16 times is square. Each of 5 rounds times the three works one after another,
+// on the same kind of processor, and one round under 8 times passes: a busy runner slows a
+// round, while a square cost is 16 times in each.
+function linearTime(label, make) {
+  const works = [make(0), make(1 / 4), make(1)];
+  const rounds = [];
+  for (let round = 0; round < 5; round += 1) {
+    const [base, part, all] = works.map((work) => {
+      const begun = cpuMs();
+      work();
+      return cpuMs() - begun;
+    });
+    if (all - base < 8 * Math.max(part - base, 1)) return;
+    rounds.push(`${base}, ${part}, ${all}`);
+  }
+  assert.fail(`${label}: ${rounds.join('; ')} ms`);
+}
+
+// sized returns count times scale, at least 1.
+const sized = (count, scale) => Math.max(1, Math.round(count * scale));
+
 // claude returns the input of Claude Code for a call of tool with args, from the main
 // session, or from an agent when agent is set.
 const claude = (tool, args, agent) => ({ session_id: 's-1', transcript_path: '/t.jsonl',
@@ -1670,17 +1711,19 @@ test('a deny names the path of a locked file on its second line', () => {
     .startsWith(`The call writes ${path.relative(WORK, deep)}.`), true);
 });
 
-test('the guard reads a command of 1 MB in under 2 seconds', () => {
+test('the guard reads a command of 1 MB in linear time', () => {
   const MB = 1 << 20;
-  const code = 'a.b(c);d&&e||f(g)/h.i>j;k=(l|m);'.repeat(Math.ceil(MB / 33));
-  for (const command of [`cat > src/min.js <<'EOF'\n${code}\nEOF`, '('.repeat(MB),
-    `sh ${'--a '.repeat(MB / 4)}x`, `sh -${'c'.repeat(MB)}`, 'sh -c "'.repeat(MB / 7),
-    // A group of zsh in each word, as f(g) of a minified script that is no here-document.
-    `echo ${'f(g)/h '.repeat(MB / 7)}`]) {
-    const start = process.hrtime.bigint();
-    guard(codex('Bash', { command }, 'default'));
-    const ms = Number(process.hrtime.bigint() - start) / 1e6;
-    assert.ok(ms < 2000, `${command.slice(0, 20)}: ${ms} ms`);
+  for (const command of [(scale) => `cat > src/min.js <<'EOF'\n${'a.b(c);d&&e||f(g)/h.i>j;k=(l|m);'
+    .repeat(sized(MB / 33, scale))}\nEOF`, (scale) => '('.repeat(sized(MB, scale)),
+  (scale) => `sh ${'--a '.repeat(sized(MB / 4, scale))}x`,
+  (scale) => `sh -${'c'.repeat(sized(MB, scale))}`,
+  (scale) => 'sh -c "'.repeat(sized(MB / 7, scale)),
+  // A group of zsh in each word, as f(g) of a minified script that is no here-document.
+  (scale) => `echo ${'f(g)/h '.repeat(sized(MB / 7, scale))}`]) {
+    linearTime(command(1).slice(0, 20), (scale) => {
+      const input = codex('Bash', { command: command(scale) }, 'default');
+      return () => guard(input);
+    });
   }
 });
 
@@ -3989,12 +4032,14 @@ test('quotes and backslashes inside a word, and simple braces, are read as the s
 test('braces are expanded in linear time, and a brace past the cap or nested is a wildcard',
   () => {
     const locked = 'Leave the locked file as it is: acceptance-lock version 1 locks it.';
-    for (const command of [`rm ${'{a,b}'.repeat(30)}`, `rm {${','.repeat(100 * 1024)}}`,
-      `rm ${'{'.repeat(100 * 1024)}`, `rm ${'{a,'.repeat(20 * 1024)}`]) {
-      const start = process.hrtime.bigint();
-      guard(codex('Bash', { command }, 'implementer'));
-      const ms = Number(process.hrtime.bigint() - start) / 1e6;
-      assert.ok(ms < 100, `${command.slice(0, 20)}: ${ms} ms`);
+    for (const command of [(scale) => `rm ${'{a,b}'.repeat(sized(30, scale))}`,
+      (scale) => `rm {${','.repeat(sized(100 * 1024, scale))}}`,
+      (scale) => `rm ${'{'.repeat(sized(100 * 1024, scale))}`,
+      (scale) => `rm ${'{a,'.repeat(sized(20 * 1024, scale))}`]) {
+      linearTime(command(1).slice(0, 20), (scale) => {
+        const input = codex('Bash', { command: command(scale) }, 'implementer');
+        return () => guard(input);
+      });
     }
     const many = Array.from({ length: 64 }, (_, at) => `z${at}`).join(',');
     for (const command of [`rm -rf {${many},checks}`, `rm -rf ${'{a,b}'.repeat(6)}{checks,x}`,
@@ -4114,16 +4159,16 @@ test('a wildcard path whose folder lies in the working folder counts as a write'
   }
 });
 
-test('the guard reads 256 KB of one character beside a here-document in under 1,500 ms', () => {
+test('the guard reads 256 KB of one character beside a here-document in linear time', () => {
   const run = 256 * 1024;
   for (const char of ['1', '<', '>', '&', "'", '\\']) {
-    const word = char.repeat(run);
-    for (const command of [`cat > a <<'EOF'\nx\nEOF\necho ${word}`,
-      `cat > a <<'EOF' ${word}\nx\nEOF`, `cat > a${word} <<'EOF'\nx\nEOF`]) {
-      const start = process.hrtime.bigint();
-      guard(codex('Bash', { command }, 'implementer'));
-      const ms = Number(process.hrtime.bigint() - start) / 1e6;
-      assert.ok(ms < 1500, `${JSON.stringify(char)}: ${ms} ms`);
+    for (const command of [(word) => `cat > a <<'EOF'\nx\nEOF\necho ${word}`,
+      (word) => `cat > a <<'EOF' ${word}\nx\nEOF`, (word) => `cat > a${word} <<'EOF'\nx\nEOF`]) {
+      linearTime(JSON.stringify(char), (scale) => {
+        const input = codex('Bash', { command: command(char.repeat(sized(run, scale))) },
+          'implementer');
+        return () => guard(input);
+      });
     }
   }
 });
@@ -4137,75 +4182,82 @@ test('a call of 1 MB with many words or operators returns a decision', () => {
   }
 });
 
-test('a path of 1 MB returns a decision in under 2 seconds, and .. parts reach a locked file',
+test('a path of 1 MB returns a decision in linear time, and .. parts reach a locked file',
   () => {
     const locked = 'Leave the locked file as it is: acceptance-lock version 1 locks it.';
-    const deep = 'a/'.repeat(500000);
-    const back = `${'a/'.repeat(3000)}${'../'.repeat(3000)}${CHECK_PATH}`;
-    const timed = (input) => {
-      const start = process.hrtime.bigint();
-      const reason = guard(input);
-      const ms = Number(process.hrtime.bigint() - start) / 1e6;
-      assert.ok(ms < 2000, `${ms} ms`);
-      return reason;
+    const deep = (scale) => 'a/'.repeat(sized(500000, scale));
+    const back = (scale) => `${'a/'.repeat(sized(3000, scale))}` +
+      `${'../'.repeat(sized(3000, scale))}${CHECK_PATH}`;
+    // timed checks the time of the input that make returns, and returns its full decision.
+    const timed = (make) => {
+      linearTime(make(1).tool_name, (scale) => {
+        const input = make(scale);
+        return () => guard(input);
+      });
+      return guard(make(1));
     };
-    assert.equal(timed(claude('Write', { file_path: path.join(WORK, deep), content: 'x' },
-      'implementer')), null);
-    firstLine(timed(codex('Bash', { command: `rm ${CHECK_PATH} ${deep}` }, 'implementer')),
-      locked);
-    firstLine(timed(claude('Write', { file_path: path.join(WORK, back), content: 'x' },
+    assert.equal(timed((scale) => claude('Write', { file_path: path.join(WORK, deep(scale)),
+      content: 'x' }, 'implementer')), null);
+    firstLine(timed((scale) => codex('Bash', { command: `rm ${CHECK_PATH} ${deep(scale)}` },
       'implementer')), locked);
-    firstLine(timed(codex('Bash', { command: `rm ${back}` }, 'implementer')), locked);
+    firstLine(timed((scale) => claude('Write', { file_path: path.join(WORK, back(scale)),
+      content: 'x' }, 'implementer')), locked);
+    firstLine(timed((scale) => codex('Bash', { command: `rm ${back(scale)}` }, 'implementer')),
+      locked);
   });
 
-test('a call past the work limit is denied in under 5 seconds and counts as no write', () => {
+test('a call past the work limit is denied by the count of its work, and is no write', () => {
   const files = Array.from({ length: 20 }, (_, at) => path.join(WORK, 'checks', `f${at}.check.ts`));
   const word = `zq${'{a,b}'.repeat(6)}*/* `;
   const command = `cd a1; cd a2; cd a3; cd a4; rm -f ${word.repeat(Math.ceil((128 << 10) /
     word.length))}; rm checks/f19.check.ts`;
-  const start = process.hrtime.bigint();
+  // The clock of the guard stands still, so only the count of work can stop the call.
   const reason = decide({ input: codex('Bash', { command }, 'implementer'), env: RUN, root: WORK,
-    locked: () => ({ what: 'acceptance-lock version 1', files }) });
-  const ms = Number(process.hrtime.bigint() - start) / 1e6;
-  assert.ok(ms < 5000, `${ms} ms`);
+    locked: () => ({ what: 'acceptance-lock version 1', files }), now: () => 0 });
   firstLine(reason, 'Split this command into smaller calls: the guard stopped before it read');
-  const counted = process.hrtime.bigint();
+  // With no deadline, only the count stops the read before the rm of a.ts, a write.
   assert.equal(countsAsWrite('Bash', { command: `rm -f ${'/tmp/x '.repeat(250000)}a.ts` },
-    PLACE), false);
-  assert.ok(Number(process.hrtime.bigint() - counted) / 1e6 < 5000);
+    PLACE, Infinity), false);
+  assert.equal(countsAsWrite('Bash', { command: 'rm -f /tmp/x a.ts' }, PLACE, Infinity), true);
 });
 
-test('many commands with paths end in under 2 seconds in under 300 MB of heap', () => {
+test('many commands with paths end in linear time in under 300 MB of heap', () => {
   // The heap limit ends the process when the guard keeps a list per command, as it did with
   // a copy of the paths made before each command.
   const script = `
+    const assert = require('node:assert/strict');
     const guard = require(${JSON.stringify(path.join(HOOKS, 'tool-guard.cjs'))});
     const [root, locked, runFolder] = process.argv.slice(1);
-    const out = [];
-    for (const command of ['A=1 B=2 rg -n x src ; '.repeat(40000),
-      'node x src/y ; '.repeat(20000)]) {
+    const cpuMs = ${cpuMs};
+    ${leastTimes}
+    ${linearTime}
+    const sized = ${sized};
+    let count = 0;
+    for (const command of [(scale) => 'A=1 B=2 rg -n x src ; '.repeat(sized(40000, scale)),
+      (scale) => 'node x src/y ; '.repeat(sized(20000, scale))]) {
       for (const agent of ['implementer', null]) {
-        const start = Date.now();
-        const input = { tool_name: 'Bash', tool_input: { command }, cwd: root,
-          ...(agent ? { agent_id: 'a1', agent_type: agent } : {}) };
-        const reason = guard.decide({ input, env: { QORY_RUN_ID: 'r', HOME: process.env.HOME },
-          locked: () => ({ what: 'lock', files: [locked] }), root, runFolder });
-        out.push({ ms: Date.now() - start, kind: typeof reason });
+        linearTime(String(agent), (scale) => {
+          const input = { tool_name: 'Bash', tool_input: { command: command(scale) }, cwd: root,
+            ...(agent ? { agent_id: 'a1', agent_type: agent } : {}) };
+          return () => guard.decide({ input, env: { QORY_RUN_ID: 'r', HOME: process.env.HOME },
+            locked: () => ({ what: 'lock', files: [locked] }), root, runFolder });
+        });
+        count += 1;
       }
-      const start = Date.now();
-      guard.countsAsWrite('Bash', { command }, { cwd: root, root });
-      out.push({ ms: Date.now() - start, kind: 'count' });
+      linearTime('count', (scale) => {
+        const one = command(scale);
+        return () => guard.countsAsWrite('Bash', { command: one }, { cwd: root, root });
+      });
+      count += 1;
     }
-    process.stdout.write(JSON.stringify(out));`;
+    process.stdout.write(String(count));`;
   const ran = childProcess.spawnSync(process.execPath, ['--max-old-space-size=300', '-e', script,
     WORK, LOCKED, RUN_FOLDER], { encoding: 'utf8' });
   assert.equal(ran.status, 0, ran.stderr.slice(-2000));
-  const out = JSON.parse(ran.stdout);
-  assert.equal(out.length, 6);
-  for (const one of out) assert.ok(one.ms < 2000, JSON.stringify(out));
+  assert.equal(ran.stdout, '6');
 });
 
-test('each loop of the guard ends in under 5 seconds on a large call', () => {
+test('each loop of the guard ends in linear time on a large call', () => {
   // A working folder whose .qory/build/ has 1,200 files, and a link L whose target goes 200
   // folders down and up again, so that each L costs 400 reads of the disk.
   const root = next('loops');
@@ -4219,23 +4271,26 @@ test('each loop of the guard ends in under 5 seconds on a large call', () => {
   const files = [path.join(root, 'checks', 'a.check.ts')];
   fs.writeFileSync(files[0], CHECK_TEXT);
   const deep = Array(41).fill('L').join('/');
-  const patched = `*** Begin Patch\n${`*** Add File: ${deep}/x\n`.repeat(1000)}*** End Patch\n`;
-  const calls = [['Bash', { command: `find . -name ${'['.repeat(60000)} -delete` }],
-    ['Bash', { command: `find . ${'-name z '.repeat(12500)}-delete` }],
-    ['Bash', { command: `git ${'-C d '.repeat(20000)}rm x` }],
-    ['Bash', { command: `env ${'-C d '.repeat(20000)}touch x` }],
-    ['Bash', { command: `find . ${'-exec rm + '.repeat(10000)}-delete` }],
-    ['Bash', { command: `cd d/${Array(200).fill('a').join('/')}; ${'cd a; cd ..; '.repeat(8000)}` +
-      'touch x' }],
-    ['apply_patch', { command: patched }]];
+  const patched = (scale) => `*** Begin Patch\n${`*** Add File: ${deep}/x\n`
+    .repeat(sized(1000, scale))}*** End Patch\n`;
+  const calls = [['Bash', (scale) => `find . -name ${'['.repeat(sized(60000, scale))} -delete`],
+    ['Bash', (scale) => `find . ${'-name z '.repeat(sized(12500, scale))}-delete`],
+    ['Bash', (scale) => `git ${'-C d '.repeat(sized(20000, scale))}rm x`],
+    ['Bash', (scale) => `env ${'-C d '.repeat(sized(20000, scale))}touch x`],
+    ['Bash', (scale) => `find . ${'-exec rm + '.repeat(sized(10000, scale))}-delete`],
+    ['Bash', (scale) => `cd d/${Array(200).fill('a').join('/')}; ` +
+      `${'cd a; cd ..; '.repeat(sized(8000, scale))}touch x`],
+    ['apply_patch', patched]];
   const place = { cwd: root, root };
-  for (const [tool, args] of calls) {
-    const start = process.hrtime.bigint();
-    decide({ input: { ...codex(tool, args, 'implementer'), cwd: root }, env: RUN, root,
-      locked: () => ({ what: 'acceptance-lock version 1', files }) });
-    countsAsWrite(tool, args, place);
-    const ms = Number(process.hrtime.bigint() - start) / 1e6;
-    assert.ok(ms < 5000, `${args.command.slice(0, 30)}: ${ms} ms`);
+  for (const [tool, command] of calls) {
+    linearTime(command(1).slice(0, 30), (scale) => {
+      const args = { command: command(scale) };
+      return () => {
+        decide({ input: { ...codex(tool, args, 'implementer'), cwd: root }, env: RUN, root,
+          locked: () => ({ what: 'acceptance-lock version 1', files }) });
+        countsAsWrite(tool, args, place);
+      };
+    });
   }
 });
 
@@ -4243,11 +4298,13 @@ test('the body of a here-document with a quoted end is text only for cat or tee'
   const locked = 'Leave the locked file as it is: acceptance-lock version 1 locks it.';
   const MB = 1 << 20;
   const body = 'a.b(c);d&&e||f(g)/h.i>j;k=(l|m);'.repeat(Math.ceil(MB / 33));
-  const start = process.hrtime.bigint();
-  assert.equal(guard(codex('Bash', { command: `cat > src/min.js <<'EOF'\n${body}\nEOF` },
-    'implementer')), null);
-  const ms = Number(process.hrtime.bigint() - start) / 1e6;
-  assert.ok(ms < 100, `${ms} ms`);
+  const heredoc = codex('Bash', { command: `cat > src/min.js <<'EOF'\n${body}\nEOF` },
+    'implementer');
+  assert.equal(guard(heredoc), null);
+  // The body of an unquoted end is read, and took 25 times as long as this one.
+  const read = codex('Bash', { command: `cat > src/min.js <<EOF\n${body}\nEOF` }, 'implementer');
+  const [unquoted, quoted] = leastTimes([() => guard(read), () => guard(heredoc)]);
+  assert.ok(quoted < unquoted / 4, `${quoted} ms, ${unquoted} ms for an unquoted end`);
   for (const command of [`cat > notes.md <<'EOF'\nrm ${CHECK_PATH}\nEOF`,
     `cat > notes.md <<"EOF"\nrm ${CHECK_PATH}\nEOF`,
     `cat > notes.md <<\\EOF\nrm ${CHECK_PATH}\nEOF`,
@@ -4344,8 +4401,7 @@ test('a disk that ignores case reads U+017F as s and U+212A as k: the guard does
     assert.equal(guard(claude('Write', { file_path: file, content: '{}' }, 'implementer')),
       reports.WRITE_REASON, file);
   }
-  const shell = (command) => reports.decide({ inline: true, kind: 'shell', args: { command }, env: RUN,
-    cwd: WORK });
+  const shell = (command) => reports.decide({ kind: 'shell', args: { command }, env: RUN });
   for (const command of ['rm .reportſ/end.json', 'cat ".reportſ"', 'cd x/.REPORTſ']) {
     assert.ok(shell(command).startsWith(SHELL_START), command);
   }
@@ -4359,11 +4415,11 @@ test('a disk that ignores case reads U+017F as s and U+212A as k: the guard does
 test('a call nested 3,000 levels deep is decided like any other call, and denied when it hides a .reports JSON path, on each of the three adapters; a throw of decide blocks the call', () => {
   const home = harnessHome();
   const env = { ...process.env, QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: home };
-  // run starts the real adapter as a process, and kills it after 5 s.
+  // run starts the real adapter as a process, and kills it after HANG_MS.
   const run = (runtime, input) => {
     const ran = childProcess.spawnSync(process.execPath,
       [path.join(home, 'hooks', `reports-guard-${runtime}.cjs`)], { input, env, cwd: WORK,
-        encoding: 'utf8', timeout: 5000, killSignal: 'SIGKILL', maxBuffer: 1 << 24 });
+        encoding: 'utf8', timeout: HANG_MS, killSignal: 'SIGKILL', maxBuffer: 1 << 24 });
     assert.equal(ran.error, undefined, `${runtime}: ${ran.error}`);
     return { status: ran.status, out: ran.stdout === '' ? null : JSON.parse(ran.stdout),
       err: ran.stderr };
@@ -4438,16 +4494,14 @@ test('the first word of a command is read only as a file of the size of checks.c
   }
   await new Promise((resolve) => server.once('listening', resolve));
   try {
-    // The real hook, killed after 2 s: it printed a deny in under 1 s, or it was still reading.
+    // The real hook, killed after HANG_MS: a read of a pipe, a socket or /dev/zero never ends,
+    // so a hook that reads one is killed, however busy the runner is.
     const hook = (command) => {
-      const begun = process.hrtime.bigint();
       const ran = childProcess.spawnSync(process.execPath,
         [path.join(home, 'hooks', 'reports-guard-gemini.cjs')], { cwd: WORK, env,
           input: JSON.stringify({ tool_name: 'run_shell_command', tool_input: { command } }),
-          encoding: 'utf8', timeout: 2000, killSignal: 'SIGKILL' });
-      const ms = Number(process.hrtime.bigint() - begun) / 1e6;
-      assert.equal(ran.error, undefined, `${command}: ${ran.error} after ${ms} ms`);
-      assert.ok(ms < 1000, `${command}: ${ms} ms at load average ${os.loadavg()[0].toFixed(1)}`);
+          encoding: 'utf8', timeout: HANG_MS, killSignal: 'SIGKILL' });
+      assert.equal(ran.error, undefined, `${command}: ${ran.error}`);
       return JSON.parse(ran.stdout);
     };
     // The deny cuts a word of over 60 characters to 59 and an ellipsis, as short does.
@@ -4535,47 +4589,12 @@ function adapterResult(call, ran, ms) {
 
 // adapter starts that adapter and kills it after limit ms. It returns whether the call is
 // denied, how many ms the adapter took, and whether it was killed.
-function adapter(home, runtime, kind, args, cwd, limit = 5000, extraEnv = {}) {
+function adapter(home, runtime, kind, args, cwd, limit = HANG_MS, extraEnv = {}) {
   const call = adapterCall(home, runtime, kind, args, cwd, extraEnv);
   const begun = process.hrtime.bigint();
   const ran = childProcess.spawnSync(process.execPath, [call.file], { input: call.input,
     env: call.env, cwd: WORK, encoding: 'utf8', timeout: limit, killSignal: 'SIGKILL',
     maxBuffer: 1 << 24 });
-  return adapterResult(call, ran, Number(process.hrtime.bigint() - begun) / 1e6);
-}
-
-// spawned starts the node script file with input on stdin and kills it after limit ms. It
-// resolves with { error, status, stdout } as spawnSync returns them, and error is set for a kill.
-// A check that runs it blocks this process for no long work meanwhile, so the kill is on time.
-function spawned(file, input, env, cwd, limit) {
-  return new Promise((resolve) => {
-    const child = childProcess.spawn(process.execPath, [file], { env, cwd,
-      stdio: ['pipe', 'pipe', 'ignore'] });
-    let stdout = '';
-    let error;
-    child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (data) => { stdout += data; });
-    child.stdin.on('error', () => {});
-    const killer = setTimeout(() => {
-      if (child.exitCode === null && child.signalCode === null) {
-        error = new Error('killed after the limit');
-        child.kill('SIGKILL');
-      }
-    }, limit);
-    child.on('error', (failed) => { error = failed; });
-    child.on('close', (status) => {
-      clearTimeout(killer);
-      resolve({ error, status, stdout });
-    });
-    child.stdin.end(input);
-  });
-}
-
-// adapterAsync is adapter that does not block this process, for pooled.
-async function adapterAsync(home, runtime, kind, args, cwd, limit = 5000, extraEnv = {}) {
-  const call = adapterCall(home, runtime, kind, args, cwd, extraEnv);
-  const begun = process.hrtime.bigint();
-  const ran = await spawned(call.file, call.input, call.env, WORK, limit);
   return adapterResult(call, ran, Number(process.hrtime.bigint() - begun) / 1e6);
 }
 
@@ -5215,8 +5234,9 @@ test('a hook process denies a call that takes its text past 8 MiB, whatever the 
   // The other runtimes: one call. The command is 'ls ' and 974 characters, with { command } 23 and the cwd.
   const call = limited(1000);
   for (const runtime of ['gemini', 'cursor', 'copilot']) {
-    assert.equal(adapter(call, runtime, 'shell', 'ls '.concat('a'.repeat(974)), normal, 5000).denied, false, runtime);
-    const over = adapter(call, runtime, 'shell', 'ls '.concat('a'.repeat(975)), normal, 5000);
+    assert.equal(adapter(call, runtime, 'shell', 'ls '.concat('a'.repeat(974)), normal).denied,
+      false, runtime);
+    const over = adapter(call, runtime, 'shell', 'ls '.concat('a'.repeat(975)), normal);
     assert.equal(over.denied, true, runtime);
     if (runtime !== 'cursor') assert.match(over.reason, line);
   }
@@ -5271,8 +5291,8 @@ test('the entries of an object and the items of an array count toward the 8 MiB 
     timeout: 10000, killSignal: 'SIGKILL', maxBuffer: 1 << 26 });
   const ms = Date.now() - begun;
   assert.equal(ran.error, undefined, `the hook ran past 10 s: ${ms} ms`);
+  // The reason is the count's: the time limit of the hook would give another.
   assert.match(JSON.parse(ran.stdout).reason, line);
-  assert.ok(ms < 6000, `${ms} ms`);
   // 300,000 fields of an empty string for Copilot CLI, with the deny field last, and a limit of
   // 100,000 in a copy of the hooks (each call is 23 + the cwd): denied by size, after about 600 calls.
   const small = patchedHome('const HOOK_CHARS = 8 * 1024 * 1024;', 'const HOOK_CHARS = 100000;');
@@ -5432,7 +5452,7 @@ test('the child that reads the input of a hook runs without NODE_OPTIONS', () =>
   const write = { file_path: 'art/.reports/x.json', content: '{}' };
   for (const runtime of ['gemini', 'cursor', 'copilot']) {
     assert.equal(adapter(home, runtime, 'write', write, normal).denied, true, `${runtime} without NODE_OPTIONS`);
-    const hooked = adapter(home, runtime, 'write', write, normal, 5000,
+    const hooked = adapter(home, runtime, 'write', write, normal, HANG_MS,
       { NODE_OPTIONS: `--require ${preload}` });
     assert.equal(hooked.killed, false, runtime);
     assert.equal(hooked.denied, true, `${runtime} with NODE_OPTIONS`);
@@ -5544,8 +5564,7 @@ test('the guard denies a write to .env and .gemini/.env, and lets .env.example a
   const work = next('envfile');
   fs.mkdirSync(path.join(work, '.gemini'), { recursive: true });
   const write = (args) => reports.decide({ kind: 'write', args, env: RUN, cwd: work });
-  const shell = (command) => reports.decide({ kind: 'shell', args: { command }, env: RUN, cwd: work,
-    inline: true });
+  const shell = (command) => reports.decide({ kind: 'shell', args: { command }, env: RUN });
   const at = (input) => ({ ...input, cwd: work });
   for (const file of ['.env', '.gemini/.env', `${work}/.env`, './.ENV', 'a/../.env', 'src/.env',
     'x/../.gemini/.Env']) {
