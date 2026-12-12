@@ -33,7 +33,7 @@ chain of stages. A work item can be in several processes at once, each in its ow
   apply.
 - `then` acts on the verdict of the process's last run, `passed` or `changes-requested`: it
   moves the named process to the named stage, or starts it there.
-- `round_limit`, from 1 to 10 and 3 by default, counts the starts of a process on one work
+- `round_limit`, from 1 to 10 and 2 by default, counts the starts of a process on one work
   item before a member is asked. `chain_limit`, from 1 to 20 and 5 by default, counts the
   starts that one start causes in a chain, through `then`. An answer resets both.
 - `access` sets the access level of a run of the process. On a stage with workflows it
@@ -565,7 +565,7 @@ approves the result (`process.yaml:52`, `:77`, `:191`, `:200`).
 Release has `hands_over: true` (`process.yaml:196`), and no earlier stage has the key. The
 change is handed over for people to review from the first stage with `true` on, and every
 later stage keeps it handed over. A stage without the key has `false` (qory
-`contracts/harness/v1/process.schema.json:167`, at commit `0379fe03`). qory checks that the
+`contracts/harness/v1/process.schema.json:167`, at commit `dc7435a0`). qory checks that the
 value is `true` or `false`, and sends nothing for it.
 
 Each stage has a `description`: one paragraph of plain text, at most 500 characters, on

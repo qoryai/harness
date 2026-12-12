@@ -177,7 +177,7 @@ module.exports = (lib) => {
 
   function build(io, context, rest, fast) {
     const data = storedFeedback(context);
-    const needed = openFixes(context, data, git.head(io.cwd, io.env)).length > 0 ||
+    const needed = openFixes(context, data, starts.headsOf(io, 'feedback build')).length > 0 ||
       criterionGroups(context, data, fast).length > 0 ||
       (!fast && unbuilt(io, context, data).length > 0);
     return print(io, [], `Build: ${needed ? 'needed' : 'not needed'}`);

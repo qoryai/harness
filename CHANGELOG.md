@@ -2733,13 +2733,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     failed checks; and Update from base, a stage with no workflow on the event
     `change.out_of_date`. Each process but Deliver has `round_limit: 2`, so it starts at
     most twice before a member is asked (1242 (a)).
+  - The copy of qory's `process.schema.json` gives `round_limit` the default 2, as qory's
+    does from `dc7435a0` (1242 (a)).
   - Build has no loop of `analyze-feedback`: new feedback starts Analyze feedback, so one
     feedback starts one run. Its stage reads Build's inputs, none of them required.
   - Build, Verify and the stage of Analyze feedback have `shared_run: true`, since the run
     contract no longer marks every stage from the work stage on.
   - `schemas/process.schema.json` of `running-a-software-workflow` is the schema of the
     file.
-  - `.github/workflows/check.yml` builds qory, and reads its contracts, at `0379fe03`, in
+  - `.github/workflows/check.yml` builds qory, and reads its contracts, at `dc7435a0`, in
     place of `8f103a38`: a qory that reads a `qory.process/v2` file. The copy of
     `process.schema.json` is qory's at that commit.
 - A file of a further repository is named by the repository's path below
