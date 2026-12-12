@@ -198,6 +198,29 @@ process:
           sequence: []
           outputs: []
           gate: {kind: person, approvers: members}
+    - id: pr_8htn51amwd
+      name: Resolve conflicts
+      start: {event: change.conflicted, member: true}
+      round_limit: 3
+      stages:
+        - id: st_7j81k6kkdz
+          name: Resolve conflicts
+          shared_run: true
+          inputs:
+            - type: proposal
+              required: false
+            - type: acceptance-criteria
+              required: false
+            - type: build-plan
+              required: false
+            - type: acceptance-lock
+              required: false
+          sequence:
+            - workflow: resolve-conflicts
+          outputs:
+            - type: questions
+              required: false
+          gate: {kind: none}
     - id: pr_sh3kxwa7kb
       name: Analyze feedback
       start:
@@ -225,9 +248,34 @@ process:
               required: false
             - type: questions
               required: false
+            - type: build-ledger
+              required: false
           gate: {kind: none}
       then:
         changes-requested: {process: pr_7whv0xsbsg, stage: st_6ns22c4pav}
+    - id: pr_1s52kpm3y1
+      name: Fix failed checks
+      start: {event: change.checks_failed, member: true}
+      round_limit: 3
+      stages:
+        - id: st_dv07zvw92x
+          name: Fix failed checks
+          shared_run: true
+          inputs:
+            - type: proposal
+              required: false
+            - type: acceptance-criteria
+              required: false
+            - type: build-plan
+              required: false
+            - type: acceptance-lock
+              required: false
+          sequence:
+            - workflow: fix-failed-checks
+          outputs:
+            - type: questions
+              required: false
+          gate: {kind: none}
     - id: pr_mk63qn1fdz
       name: Update from base
       start: {event: change.out_of_date}

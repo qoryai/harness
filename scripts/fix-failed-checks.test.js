@@ -325,3 +325,18 @@ test('the stash sets the change aside and keeps .qory, ignored or not', () => {
     assert.equal(sh('git stash show --include-untracked --name-only'), 'src/export.txt\nsrc/new.txt');
   }
 });
+
+// The stack declares the workflow with its plan, and the settings allow its skill and the agents
+// that it starts.
+test('the stack declares fix-failed-checks, and the settings allow its skill and agents', () => {
+  const stack = fs.readFileSync(path.join(__dirname, '../stacks/software/qory-stack.yaml'),
+    'utf8');
+  assert.ok(stack.includes('\n  fix-failed-checks: {name: Fix failed checks, tier: balanced, ' +
+    'access: write,\n    plan: build-plan}\n'));
+  const settings = JSON.parse(fs.readFileSync(path.join(MODULES,
+    'software-factory/settings/claude/settings.json'), 'utf8'));
+  for (const rule of ['Skill(harness:workflow-fix-failed-checks)', 'Agent(harness:code-explorer)',
+    'Agent(harness:software-developer)', 'Agent(harness:software-debugger)']) {
+    assert.ok(settings.permissions.allow.includes(rule), rule);
+  }
+});

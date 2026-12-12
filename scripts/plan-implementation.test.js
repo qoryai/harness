@@ -1797,8 +1797,9 @@ test('the skill gives a comment on the words of a criterion to the planner, and 
     'with `cm_`.');
   says(sorting, '**A criterion change in a comment or a reply.** Only for a point that ' +
     'changes or removes a criterion that a demo checks, or asks for other evidence');
-  says(flat(skill('workflow-analyze-feedback')), '`plan-implementation` of this run changes the ' +
-    'criteria and records the change, so this run writes no version and asks no member for it.');
+  says(flat(skill('workflow-analyze-feedback')), '`plan-implementation` of the next Build ' +
+    'changes the criteria and records the change, so this run writes no version and asks no ' +
+    'member for it.');
   says(flat(section(skill('running-a-software-workflow'), 'Change mode')), 'A line "Feedback ' +
     'changes: ac-2." before it lists the criteria whose words a person asks to change in a ' +
     'comment or a reply');

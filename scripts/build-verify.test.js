@@ -750,13 +750,14 @@ test('process.yaml declares the tracks standard and fast-track, and Explore\'s g
     'run. One session makes the change, and one short review reads it.');
   const gates = yaml.split('\n').filter((line) => /^ {10}gate: /.test(line));
   // Build's gate has kind none: Qory Apiary records its approval with no member. So do the
-  // one stages of Analyze feedback and Update from base, after Deliver.
+  // one stages of Resolve conflicts, Analyze feedback, Fix failed checks and Update from base,
+  // after Deliver.
   assert.deepEqual(gates, [
     'gate: {kind: person, approvers: members, tracks: [standard, fast-track]}',
     'gate: {kind: person, approvers: members}',
     'gate: {kind: none}',
     ...Array(2).fill('gate: {kind: person, approvers: members}'),
-    ...Array(2).fill('gate: {kind: none}'),
+    ...Array(4).fill('gate: {kind: none}'),
   ].map((line) => `          ${line}`));
 });
 
@@ -1662,6 +1663,28 @@ test('Build on a qory stub: the plan and the checks have no condition on the cri
   }
 });
 
+// Resolve conflicts and Fix failed checks each run their one workflow once, with no loop. Their
+// gate none approves the stage on passed, and on changes-requested too: neither process has a
+// then, so no stage of Deliver moves. A run that ends with questions makes the stage wait, and
+// a run with no verdict escalates.
+test('Resolve conflicts and Fix failed checks on a qory stub: one run of their workflow', () => {
+  for (const [name, workflow] of [['Resolve conflicts', 'resolve-conflicts'],
+    ['Fix failed checks', 'fix-failed-checks']]) {
+    const stage = stageOf(name);
+    const one = [{ workflow, round: 0 }];
+    assert.deepEqual(runStage(stage, shaped(), () => ({ verdict: 'passed', push: [] })),
+      { runs: one, end: 'approved', automatic: true }, name);
+    assert.equal(runStage(stage, fast(), () => ({ verdict: 'changes-requested', push: [] })).end,
+      'approved', name);
+    assert.equal(runStage(stage, workItem(), () => ({ verdict: 'passed', push: [] })).end,
+      'approved', name);
+    const asks = () => ({ verdict: 'escalate', questions: true, push: ['questions'] });
+    assert.deepEqual(runStage(stage, shaped(), asks), { runs: one, end: 'waiting_answers' }, name);
+    const silent = runStage(stage, shaped(), () => ({}));
+    assert.deepEqual([silent.end, silent.cause], ['escalated', 'run_stopped'], name);
+  }
+});
+
 // Build runs no analyze-feedback: new feedback starts the process Analyze feedback, whose one
 // stage runs it once, with no loop. Its then moves Deliver back to Build on changes-requested,
 // which scripts/process-file.test.js checks; this stub does not run then.
@@ -1696,30 +1719,25 @@ test('Analyze feedback on a qory stub: its stage runs analyze-feedback, and Buil
   // on the fast track Shape made no spec and no criteria.
   assert.equal(runStage(triage, workItem(), buildStub()).end, 'approved');
   assert.equal(runStage(triage, fast(), buildStub()).end, 'approved');
-  // shortcut: the skill still counts the rounds of Build's loop, read from stage.round and
-  // stage.rounds; replace these checks when the skill is reworked for its own process.
+  // The skill reads no round: its stage has no loop. It ends with changes-requested when
+  // Build has work to do, which moves Deliver back to Build, and escalates the feedback that it
+  // cannot sort.
   const skill = fs.readFileSync(path.join(MODULES,
     'software-factory/skills/workflow-analyze-feedback/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(skill.includes('## Feedback that cannot be sorted Push nothing more.'));
-  // The last round, and a round that is unknown, escalate with a point for the member.
-  assert.ok(skill.includes('In the last round of the loop, when `stage.round` of step 1 is ' +
-    '`stage.rounds` or more, and also when either is null or step 1 got no work item, end as ' +
+  assert.ok(skill.includes('The stage of Analyze feedback has this one workflow and no loop, ' +
+    'so an end through "Points" records `escalate`.'));
+  assert.ok(skill.includes('1. Pull, then run `<qory> work-item show`. 2.'));
+  assert.ok(skill.includes('## Feedback that cannot be sorted Push nothing more, and end as ' +
     '"Points" of `running-a-workflow` lists, with one `run_again` point. From step 4, its text ' +
     'is "The feedback could not be sorted." From step 5, its text is "The feedback could not ' +
     'be sorted: <why>." `<why>` is what in the feedback is unclear'));
-  assert.ok(skill.includes('Its verdict is `escalate`, so the member sees what still blocks.'));
-  assert.ok(skill.includes('1. Pull, then run `<qory> work-item show`. Also take its ' +
-    '`stage.round` and `stage.rounds`, for "Feedback that cannot be sorted".'));
-  // An earlier round ends with no verdict.
-  assert.ok(skill.includes('In an earlier round, write no `points.json`, run no `<qory> run ' +
-    'verdict` command, and end with "The run could not sort the feedback "<words>"."'));
-  assert.ok(skill.includes('With no verdict, the loop runs this workflow again, as its next ' +
-    'round. When the end check finds a draft that still fails its check, end again with no ' +
-    'fix: at its third failed check, it ends the run with no verdict, as "The end check" of ' +
-    '`running-a-workflow` lists for this workflow.'));
+  assert.ok(skill.includes('Its verdict is `escalate`, so the member sees what still blocks'));
   assert.ok(skill.includes('When `check` still exits with 1 after the writer\'s second start, ' +
     'push nothing and do "Feedback that cannot be sorted".'));
-  assert.doesNotMatch(skill, /run verdict changes-requested|goes round/);
+  assert.ok(skill.includes('`<qory> run verdict changes-requested` for "Build: needed", which ' +
+    'sends the work item back to Build, and `<qory> run verdict passed` for "Build: not ' +
+    'needed".'));
+  assert.doesNotMatch(skill, /stage\.round|earlier round|goes round|first step of a Build/);
   // On the fast track, Build runs the loop of the small change alone, which reads the points
   // that Analyze feedback sorted.
   const small = fast();

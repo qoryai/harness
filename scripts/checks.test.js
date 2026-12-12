@@ -14661,7 +14661,7 @@ test('end: a points.json beside a changes-requested of an earlier session ends n
   assert.equal(verdicts(qory.args).length, 1);
 });
 
-// A session of a workflow that the registry lists under ends_without_verdict, analyze-feedback,
+// A session of a workflow that the registry lists under ends_without_verdict, analyze-request,
 // whose draft still fails its check, ends with no verdict at the third failed check: end
 // writes no points.json and sends nothing, so that the loop of its stage runs it again. With a
 // points.json of its own, or for a workflow that the registry does not list, end writes the
@@ -14695,10 +14695,19 @@ test('end: a listed workflow ends with no verdict at the third failed check', ()
     }
     return end(root, env, plugin);
   };
-  const triage = homeOf('analyze-feedback');
+  // noProposal returns a folder of folder with no proposal in index.json: the loop of
+  // analyze-request ends once the work item has one.
+  const noProposal = (points) => {
+    const root = folder(points);
+    const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+    index.artifacts = index.artifacts.filter((one) => one.type !== 'proposal');
+    fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
+    return root;
+  };
+  const triage = homeOf('analyze-request');
   // Round 2 of 3: before the last round.
   const ROUND_2 = { round: 2, rounds: 3 };
-  const root = folder(null);
+  const root = noProposal(null);
   const qory = stub(0, { stage: ROUND_2 });
   const first = end(root, inSession(qory, '1'), triage);
   assert.match(first.lines.at(-1), /At check 3, the run ends with no verdict\.$/);
@@ -14723,7 +14732,7 @@ test('end: a listed workflow ends with no verdict at the third failed check', ()
     [() => sessionsQory({ 1: { verdict: 'passed' } }, ROUND_2), 'a recorded verdict'],
     [() => stub(0, { index: null, stage: ROUND_2 }), 'a failed lookup'],
   ]) {
-    const recorded = folder(null);
+    const recorded = noProposal(null);
     const own = qoryOf();
     const last = ends(recorded, inSession(own, '1'), triage);
     passes(last);
@@ -14733,18 +14742,19 @@ test('end: a listed workflow ends with no verdict at the third failed check', ()
     assert.match(verdicts(own.args)[0], ESCALATED, label);
   }
   // Without QORY_SESSION too.
-  const bare = folder(null);
+  const bare = noProposal(null);
   const once = stub(0, { stage: ROUND_2 });
   passes(ends(bare, once.env, triage));
   assert.deepEqual(verdicts(once.args), []);
   assert.equal(fs.existsSync(path.join(bare, 'points.json')), false);
   // A points.json of the session is work for a member: at the third failed check, end adds
   // its point and sends escalate.
-  const asked = folder([ANSWER]);
+  const asked = noProposal([ANSWER]);
   const person = stub(0, { stage: ROUND_2 });
   const kept = ends(asked, inSession(person, '1'), triage);
   passes(kept);
-  assert.match(kept.lines.at(-1), /; check 3 of 3, so the run ends: added 1 point to points\.json/);
+  assert.match(kept.lines.at(-1),
+    /; check 3 of 3, so the run ends: added \d+ points? to points\.json/);
   assert.equal(verdicts(person.args).length, 1);
   assert.match(verdicts(person.args)[0], ESCALATED);
   // A workflow that the registry does not list escalates, as before.
@@ -14766,7 +14776,7 @@ test('end: a listed workflow ends with no verdict at the third failed check', ()
     [{ round: 3, rounds: 3 }, false], [{ round: 4, rounds: 3 }, false],
     [{ round: 0, rounds: 3 }, false], [{ round: null, rounds: null }, false], [undefined, false]]) {
     const label = JSON.stringify(stage) || 'no stage';
-    const looped = folder(null);
+    const looped = noProposal(null);
     const own = stub(0, { stage });
     const last = ends(looped, inSession(own, '1'), triage);
     passes(last);
@@ -14808,8 +14818,7 @@ test('end: a listed workflow ends with no verdict at the third failed check', ()
     assert.equal(fs.existsSync(path.join(looped, 'points.json')), !quiet, label);
   }
   // The registry of the software factory lists these two workflows.
-  assert.deepEqual(loadRegistry(PLUGIN_FOLDER).ends_without_verdict,
-    ['analyze-feedback', 'analyze-request']);
+  assert.deepEqual(loadRegistry(PLUGIN_FOLDER).ends_without_verdict, ['analyze-request']);
   assert.deepEqual(loadRegistry(PLUGIN_FOLDER).loop_ends_with,
     { 'analyze-request': 'proposal' });
 });
@@ -15032,7 +15041,7 @@ test('end: with no point in the last round, the run escalates with one line', ()
     'qory-stack.yaml'), 'utf8');
   const block = /^workflows:\n([\s\S]*?)(?=^\S)/m.exec(stack)[1];
   const workflows = [...block.matchAll(/^ {2}([a-z-]+): /gm)].map((match) => match[1]);
-  assert.equal(workflows.length, 16, workflows.join(' '));
+  assert.equal(workflows.length, 18, workflows.join(' '));
   const lines = loadRegistry(PLUGIN_FOLDER).unfinished;
   assert.deepEqual(Object.keys(lines).sort(), [...workflows].sort());
   for (const [workflow, line] of Object.entries(lines)) {
@@ -15040,6 +15049,8 @@ test('end: with no point in the last round, the run escalates with one line', ()
     assert.ok(line.split(' ').length < 8, `${workflow}: ${line}`);
   }
   assert.equal(lines['analyze-feedback'], 'The feedback could not be sorted.');
+  assert.equal(lines['resolve-conflicts'], 'The conflict could not be resolved.');
+  assert.equal(lines['fix-failed-checks'], 'The failing checks could not be fixed.');
   passes(checkPoints([...new Set(Object.values(lines))]
     .map((text) => ({ text, action: 'run_again' }))));
 });

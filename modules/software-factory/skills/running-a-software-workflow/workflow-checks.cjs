@@ -258,20 +258,18 @@ function workflowChecks(core) {
     // The line of a criterion also has the finding of the fast track.
     stops: [blocked.stop(STOPS[0]), ...STOPS.slice(1)],
     finding_kinds: FINDING_KINDS,
-    // analyze-feedback sorts the feedback in a loop whose entry has {feedback: new}. Its verdict
-    // changes-requested would count the feedback as handled, so Qory Apiary would pass the
-    // loop over with the feedback unsorted. When a draft still fails its check at the end, it
-    // ends with no verdict, and the loop runs it again. analyze-request runs in a loop too:
-    // a draft or a report that still fails at the end is work of the agents, which the next
-    // round does again, and a member sees it only after the last round.
-    ends_without_verdict: ['analyze-feedback', 'analyze-request'],
+    // analyze-request runs in a loop: a draft or a report that still fails at the end is work
+    // of the agents, which the next round does again, and a member sees it only after the last
+    // round. The stages of resolve-conflicts, analyze-feedback and fix-failed-checks have no
+    // loop, so their sessions escalate there with their line under unfinished.
+    ends_without_verdict: ['analyze-request'],
     // Qory Apiary leaves Explore's loop once the take in has a proposal, so no round follows
     // an Explore run of a work item that has one.
     loop_ends_with: { 'analyze-request': 'proposal' },
     // What each workflow could not finish, in one line for a member. When the third failed end
     // check has no point for a member, the session recorded no verdict, its workflow judges
     // and no round follows, the run escalates with this line as its one point. analyze-feedback
-    // writes the same line itself in its last round.
+    // writes the same line itself when its drafts still fail their checks.
     unfinished: {
       'analyze-request': 'The proposal could not be written.',
       'write-requirements': 'The spec could not be written.',
@@ -279,7 +277,9 @@ function workflowChecks(core) {
       'draw-mockups': 'The mockup could not be made.',
       'write-demo-scenarios': 'The demo scenarios could not be written.',
       'write-specification': 'The Shape stage could not be finished.',
+      'resolve-conflicts': 'The conflict could not be resolved.',
       'analyze-feedback': 'The feedback could not be sorted.',
+      'fix-failed-checks': 'The failing checks could not be fixed.',
       'plan-implementation': 'The plan could not be finished.',
       'write-acceptance-checks': 'The acceptance checks could not be written.',
       'implement-plan': 'The change could not be built.',

@@ -94,12 +94,13 @@ function call(deps, argv) {
 }
 
 // run calls the checks script on root with a qory first on PATH whose `work-item show` prints
-// notes, or fails with notes null. The script starts that qory through /bin/sh, and started
-// lists the arguments of each such start. With plugin, the script starts from that plugin
+// notes, or fails with notes null, and whose `artifact pull` prints root. The script starts
+// that qory through /bin/sh, and started lists the arguments of each such start. With plugin, the script starts from that plugin
 // folder, such as one of a harness home in a run.
 function run(root, notes, argv, plugin, own) {
   const bin = fresh('bin');
-  write(path.join(bin, 'qory'), `#!/bin/sh\n[ "$1 $2" = "work-item show" ] || exit 9\n` +
+  write(path.join(bin, 'qory'), `#!/bin/sh\n[ "$1 $2" = "artifact pull" ] && echo '${root}' && ` +
+    'exit 0\n[ "$1 $2" = "work-item show" ] || exit 9\n' +
     (notes ? `cat <<'EOF'\n${JSON.stringify({ notes })}\nEOF\n` : 'exit 5\n'));
   fs.chmodSync(path.join(bin, 'qory'), 0o755);
   const before = process.env.PATH;
@@ -893,6 +894,52 @@ test('a fix ends with a done row of the build ledger', () => {
   assert.ok(!lines({ id: 'fix:p1', state: 'failed' }, { id: 'fix:p1', state: 'done' }).includes(FIX));
 });
 
+// feedback build gives the verdict of the run: changes-requested sends the work item back to
+// Build by the then of Analyze feedback, so Build is needed only while it has work to do.
+test('feedback build: Build is needed for an open fix, a group, or a version Build has not ' +
+  'built', () => {
+  // In a run, the verb pulls each verdict that it reads and checks its SHA-256.
+  const plugin = homes.runHome(fresh('home'));
+  const build = (types) => {
+    const root = store(types);
+    const file = path.join(root, 'index.json');
+    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+    for (const version of index.artifacts.find((one) => one.type === 'verdict')?.versions || []) {
+      const bytes = fs.readFileSync(path.join(root, 'verdict', 'main', `v${version.number}`,
+        'verdict.json'));
+      version.files = [{ filename: 'verdict.json',
+        sha256: require('crypto').createHash('sha256').update(bytes).digest('hex') }];
+    }
+    write(file, index);
+    return run(root, [], ['feedback', 'build'], plugin);
+  };
+  const NEEDED = [0, ['Build: needed']];
+  const NOT = [0, ['Build: not needed']];
+  const got = (result) => [result.status, result.lines];
+  // An open fix and a group of criterion changes.
+  assert.deepEqual(got(build({ feedback: [{ data: CASE }] })), NEEDED);
+  // No point, or a fix with a done row and no criterion change.
+  assert.deepEqual(got(build()), NOT);
+  const fixOnly = { sources: [S1], points: [P1] };
+  const done = ledger({ id: 'fix:p1', state: 'done' });
+  assert.deepEqual(got(build({ feedback: [{ data: fixOnly }], 'build-ledger': done })), NOT);
+  // The run wrote version 2 of the criteria for the group of gd_1: no group is open, and Build
+  // has not built the version until a passed review of Build is newer than it.
+  const LATER = '2026-11-25T10:00:00Z';
+  const made = [{ data: CRITERIA }, { data: CRITERIA, decision: 'gd_1', at: LATER }];
+  const amended = { feedback: [{ data: CASE }], 'build-ledger': done,
+    'acceptance-criteria': made };
+  assert.deepEqual(got(build(amended)), NEEDED);
+  const review = (verdict, at) => ({ data: { verdict }, at,
+    writer: { kind: 'run', run_id: 'run_2', workflow: 'review-implementation' } });
+  assert.deepEqual(got(build({ ...amended, verdict: [review('passed', '2026-11-25T11:00:00Z')] })),
+    NOT);
+  // A review of the same second, or one that requested changes, built nothing.
+  assert.deepEqual(got(build({ ...amended, verdict: [review('passed', LATER)] })), NEEDED);
+  assert.deepEqual(got(build({ ...amended,
+    verdict: [review('changes-requested', '2026-11-25T11:00:00Z')] })), NEEDED);
+});
+
 // On the fast track the work item has no acceptance criteria, so the check of feedback sorts no
 // criterion change, and feedback points prints no group: the run goes to its verdict.
 test('with no acceptance criteria, as on the fast track, feedback points prints no group', () => {
@@ -1082,7 +1129,8 @@ test('feedback takes open or points alone, or amended with an output and --decis
     ['feedback', 'amended', 'acceptance-criteria', '--decision', 'gd_1', '--all', 'p2']]) {
     const result = run(store(), [], argv);
     assert.equal(result.status, 2, argv.join(' '));
-    assert.match(result.err, /^Give feedback open, points, or amended <output> --decision <id> /);
+    assert.match(result.err,
+      /^Give feedback open, points, build, or amended <output> --decision <id> /);
   }
 });
 
@@ -2608,7 +2656,6 @@ test('each text that the skill ends with passes the check of the text of a point
     'A member exports the open list').replace('<why>',
     `it does not say which of the two lists "${wordsOf(P2.quote)}" means`);
   const texts = [
-    ['The run could not sort the feedback "<words>".'],
     ['The feedback could not be sorted.'],
     ['The feedback could not be sorted: <why>.'],
     ['The feedback "<words>" can be read 2 ways, and a user sees a different result for each.'],

@@ -1,6 +1,6 @@
 ---
 name: workflow-analyze-feedback
-description: "Orchestrate the first step of a Build run: sort the feedback that a person gave on the change into fixes, criterion changes and questions, start the feedback triager, the questions writer and the reply writer in that order, push the feedback and the questions, write each criterion change as a new version of the criteria or the scenarios linked to its source, and end with a question to a member when a point has one. Use in a headless run of the workflow analyze-feedback."
+description: "Orchestrate the sort of the feedback that a person gave on the change into fixes, criterion changes and questions, start the feedback triager, the questions writer and the reply writer in that order, push the feedback and the questions, write each criterion change as a new version of the criteria or the scenarios linked to its source, and end with the verdict that sends the work item back to Build when Build has work to do, or with a question to a member when a point has one. Use in a headless run of the workflow analyze-feedback."
 ---
 
 # Analyze feedback
@@ -10,7 +10,8 @@ This workflow requires subagents.
 - ${qory:skills/run-artifacts}: before step 1, in every run.
 - ${qory:skills/running-a-workflow}: before step 1, in every run. There, `<output>` is
   `feedback`, `<workflow>` is `analyze-feedback`, and in the lines of its section
-  "Failures", `<output>` stands for "feedback".
+  "Failures", `<output>` stands for "feedback". The stage of Analyze feedback has this one
+  workflow and no loop, so an end through "Points" records `escalate`.
 - ${qory:skills/running-a-software-workflow}: before step 1, in every run, after
   `running-a-workflow`.
 
@@ -39,8 +40,7 @@ checkout is the target also of a run whose input file has no `target`.
 
 ## The order of the run
 
-1. Pull, then run `<qory> work-item show`. Also take its `stage.round` and `stage.rounds`,
-   for "Feedback that cannot be sorted".
+1. Pull, then run `<qory> work-item show`.
 2. Run `<skill folder>/checks.cjs feedback open`. It prints one JSON line per source that no
    run sorted, with one line "Words of <id>: <words>" after each. After the words of an
    answer, a line "Question of <id>: <question>" is the question that the answer is to, and a
@@ -62,11 +62,7 @@ checkout is the target also of a run whose input file has no `target`.
      step 9.
    - With none of those three lines, in any other case, nothing is open. Start no agent,
      push nothing, run `<qory> run verdict passed`, and end with "The run found no new
-     feedback, so it changed nothing." This is also the end after a go-back with no new
-     feedback, as "Back to the plan" of `running-a-software-workflow` lists: the points of
-     the verdict that sent Build back are no feedback, so this run sorts none of them and
-     writes none again. They stay in the `inputs` of the work item, where
-     `plan-implementation` of this run reads them with `fixes`.
+     feedback, so it changed nothing."
    - With 2 or 3, end as "Failures" of `running-a-workflow` lists for the checks script.
 3. Start ${qory:agents/feedback-triager} with the input file's path, the artifact folder,
    the line "Working folder: read", the run's number, each line that step 2 printed,
@@ -104,20 +100,23 @@ checkout is the target also of a run whose input file has no `target`.
    because the `about` of a question can be a point of it.
 9. Run `<qory> artifact pull`, then `<skill folder>/checks.cjs feedback points`. It prints
    one line "Fix first: <id>: <change>" per fix that Build has not built, each followed by
-   the line "Words of <id>: <words>" with the person's words, and one JSON line
-   per group of criterion changes that no version has. Keep `<k>`, the number of lines that
-   start with "Fix first:". A fix of a comment or a reply that changes the words of a
-   criterion, adds a criterion or removes one is one of them: `plan-implementation` of this
-   run changes the criteria and records the change, so this run writes no version and asks
-   no member for it. With 2 or 3, end as "Failures" lists for the checks script. With a JSON
-   line, do "Criterion changes" before step 10.
+   the line "Words of <id>: <words>" with the person's words, and one JSON line per group of
+   criterion changes that no version has. Keep `<k>`, the number of lines that start with
+   "Fix first:". A fix of a comment or a reply that changes the words of a criterion, adds a
+   criterion or removes one is one of them: `plan-implementation` of the next Build changes
+   the criteria and records the change, so this run writes no version and asks no member for
+   it. With 2 or 3, end as "Failures" lists for the checks script. With a JSON line, do
+   "Criterion changes" before step 10.
 10. Run `<skill folder>/checks.cjs feedback open` again. With a line "Not asked:", end as
     "Failures" of `running-a-workflow` lists for a step after the push. With a line "Waiting
     for an answer:", or an `answer` point that "Criterion changes" kept, do "Questions with
     no answer", with those points too. A JSON line is a source that came during the run: the
-    next run of this workflow sorts it. Otherwise run
-    `<qory> run verdict passed` as the last command, and end with "The run sorted the
-    feedback: <k> to fix in Build."
+    next run of this workflow sorts it. Otherwise run `<skill folder>/checks.cjs feedback
+    build`. With 2 or 3, end as "Failures" lists for the checks script. Its last line is
+    "Build: needed" when Build has work to do, else "Build: not needed". As the last
+    command, run `<qory> run verdict changes-requested` for "Build: needed", which sends the
+    work item back to Build, and `<qory> run verdict passed` for "Build: not needed". End
+    with "The run sorted the feedback: <k> to fix in Build."
 
 "Notes in a start" of `running-a-workflow` applies to each start. The questions writer and
 the reply writer get one start each, besides the start with the time, the starts for a
@@ -172,7 +171,7 @@ ${qory:agents/scenario-reviewer} for `demo-scenarios`. `<file>` is
    run `<qory> artifact push acceptance-criteria
    <folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json --decision <decision>`,
    with the `<N>` of that line: the version, unchanged, links the answer and ends its group,
-   so the next round reads only a newer answer of the member. "Push only what changed" does
+   so the next run reads only a newer answer of the member. "Push only what changed" does
    not apply to this push. Then end as "Points" of `running-a-workflow` lists, with each
    `answer` point of this section and one `run_again` point. Its text is "The new criterion
    that the answer adds has an id that the acceptance criteria already use, so the run added
@@ -260,23 +259,13 @@ the words that follow in the context:
 
 ## Feedback that cannot be sorted
 
-Push nothing more. `<words>` is the text after "Words of <id>: " of the first source.
-
-In the last round of the loop, when `stage.round` of step 1 is `stage.rounds` or more, and
-also when either is null or step 1 got no work item, end as "Points" of `running-a-workflow`
-lists, with one `run_again` point. From step 4, its text is "The feedback could not be
-sorted." From step 5, its text is "The feedback could not be sorted: <why>." `<why>` is what
-in the feedback is unclear, in one clause, with the words of the feedback, such as "it does
-not say which of the two lists "<words>" means". Name no file, check, agent or run. Its
-verdict is `escalate`, so the member sees what still blocks.
-
-In an earlier round, write no `points.json`, run no `<qory> run verdict` command, and end
-with "The run could not sort the feedback "<words>"." A verdict `changes-requested` would
-handle the feedback, so Qory Apiary would pass the loop over with the feedback unsorted.
-With no verdict, the loop runs this workflow again, as its next round. When the end check
-finds a draft that still fails its check, end again with no fix: at its third failed check,
-it ends the run with no verdict, as "The end check" of `running-a-workflow` lists for this
-workflow.
+Push nothing more, and end as "Points" of `running-a-workflow` lists, with one `run_again`
+point. From step 4, its text is "The feedback could not be sorted." From step 5, its text is
+"The feedback could not be sorted: <why>." `<why>` is what in the feedback is unclear, in
+one clause, with the words of the feedback, such as "it does not say which of the two lists
+"<words>" means", with `<words>` the text after "Words of <id>: " of the first source. Name
+no file, check, agent or run. Its verdict is `escalate`, so the member sees what still
+blocks: `passed` or `changes-requested` would mark the feedback as handled.
 
 ## A point outside the fast track
 

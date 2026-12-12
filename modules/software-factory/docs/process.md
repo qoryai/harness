@@ -9,7 +9,7 @@ Paths are relative to `modules/software-factory/`. `qory <path>` is a file of qo
 ## Processes
 
 `process.yaml` is a `qory.process/v2` document (`process.yaml:11`). Its `processes` list
-every process of a workspace made from the template (`process.yaml:27-240`). A process is a
+every process of a workspace made from the template (`process.yaml:27-288`). A process is a
 chain of stages. A work item can be in several processes at once, each in its own stage.
 `skills/running-a-software-workflow/schemas/process.schema.json` is the schema of the file.
 
@@ -41,28 +41,48 @@ chain of stages. A work item can be in several processes at once, each in its ow
   level, and `write` takes the lock on the place that the run writes.
 - The order of `processes` is the rank: when runs of two processes wait to write the same
   place, the earlier process goes first. A file has at most 20 processes. This template
-  lists Deliver first. Analyze feedback may come after it: a member's note starts Analyze
-  feedback, and only its `changes-requested` moves Deliver back to Build, so Build never
-  runs before the note is sorted (1205 (a)).
+  lists them in the order of their lanes (1240 (a)): Deliver, Resolve conflicts, Analyze
+  feedback, Fix failed checks and Update from base. Analyze feedback may come after
+  Deliver: a member's note starts Analyze feedback, and only its `changes-requested` moves
+  Deliver back to Build, so Build never runs before the note is sorted (1205 (a)).
 - A `qory.process/v1` document has `stages` in place of `processes`, and Qory Apiary reads
   it as one process that starts at take in.
 
-This template has three processes:
+This template has five processes:
 
 - **Deliver** (`process.yaml:28-200`): Explore, Shape, Build, Verify and Release. It starts
   at take in. A work item taken in with a draft starts at Shape, Build or Verify, as
   Analyze feedback picks; Verify is offered first.
-- **Analyze feedback** (`process.yaml:201-230`): one stage that runs `analyze-feedback`. It
-  starts on new feedback or from the menu, once the work item has reached Build, at most 3
-  times before a member is asked. Its verdict `changes-requested` moves Deliver back to
-  Build. The stage has `shared_run: true`, as Build has. It reads Build's inputs, none of
-  them required: a work item taken in with a draft may have no proposal. It has the outputs
-  `feedback` and `questions`. Open: `analyze-feedback` reads the open fixes from the newest
-  `build-ledger` (`skills/running-a-software-workflow/lib/feedback.cjs:154`), which its
-  stage does not list.
-- **Update from base** (`process.yaml:231-240`): one stage with no workflow, on the event
-  `change.out_of_date`, at most 3 times before a member is asked. Its run merges the base
-  into the work item's branch, and `access: write` takes the lock on that branch.
+- **Resolve conflicts** (`process.yaml:201-223`): one stage that runs `resolve-conflicts`.
+  It starts on the event `change.conflicted` or from the menu. qory merges the base into the
+  work item's branch, the run resolves each conflict, and qory commits and pushes the merge
+  after the session.
+- **Analyze feedback** (`process.yaml:224-255`): one stage that runs `analyze-feedback`. It
+  starts on new feedback or from the menu, once the work item has reached Build. Its verdict
+  `changes-requested` moves Deliver back to Build. It reads Build's inputs, none of them
+  required: a work item taken in with a draft may have no proposal. It has the outputs
+  `feedback` and `questions`, and `build-ledger`, which it never writes:
+  `analyze-feedback` reads the open fixes from the newest build ledger
+  (`skills/running-a-software-workflow/lib/feedback.cjs:154`), and a pull fetches the newest
+  version of an output of the stage. An input would fetch the approved version, which is
+  older than the newest after a Build that escalated. The gate shows only the versions that
+  the stage made, so the output shows nothing new.
+- **Fix failed checks** (`process.yaml:256-278`): one stage that runs `fix-failed-checks`.
+  It starts on the event `change.checks_failed` or from the menu. The run fixes the checks
+  that failed on the change request, and qory pushes the fix after the session.
+- **Update from base** (`process.yaml:279-288`): one stage with no workflow, on the event
+  `change.out_of_date`. Its run merges the base into the work item's branch, and
+  `access: write` takes the lock on that branch.
+
+Resolve conflicts, Analyze feedback and Fix failed checks have the same shape. Each starts
+at most 3 times before a member is asked, and has one stage with one workflow, no loop and
+the gate `none`. The stage has `shared_run: true`, as Build has, so its run writes the work
+item's branch. Resolve conflicts and Fix failed checks read the approved `proposal`,
+`acceptance-criteria`, `build-plan` and `acceptance-lock`, none of them required: the
+versions that the change was built against. Their output is `questions`. They have no
+`then`, so they move no stage of Deliver and never run Verify again. Their workflow reads
+what started it from the notes of `<qory> work-item show`: the run's documents list the
+process, the trigger and `started_by`, but no session sees them yet.
 
 ## Conditions
 
@@ -103,7 +123,7 @@ not escalate.
 - At the third failed end check, the session ends with no verdict in a round before the
   last when the work item has no proposal, because the registry lists `analyze-request`
   under `ends_without_verdict` and names `proposal` for it under `loop_ends_with`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:267-270`). In the last round, or
+  (`skills/running-a-software-workflow/workflow-checks.cjs:265-268`). In the last round, or
   with a proposal, the end check escalates with the points of its findings, or with "The
   proposal could not be written." when no finding has a point.
 - Every other end escalates at once: a failure of the setup of the run, such as a pull, a
@@ -167,10 +187,16 @@ feedback that ends `passed` or `changes-requested` handles each such note older 
 start. A run that stopped, escalated or gave no verdict handles nothing. In a stage with
 `shared_run: true`, each session counts from its start.
 
-`analyze-feedback` records `passed` (`skills/workflow-analyze-feedback/SKILL.md:64`,
-`:119`), or it ends with `escalate` and its points for a member, as "Failures" of
-`running-a-workflow` lists (`skills/workflow-analyze-feedback/SKILL.md:12`). Its stage has
-one entry and no loop, so `passed` ends the stage and a run with no verdict escalates.
+`analyze-feedback` records `changes-requested` when Build has work to do, and `passed`
+otherwise (`skills/workflow-analyze-feedback/SKILL.md:64`, `:117-118`), or it ends with
+`escalate` and its points for a member, as "Failures" of `running-a-workflow` lists
+(`skills/workflow-analyze-feedback/SKILL.md:14`). Build has work when
+`checks.cjs feedback build` prints "Build: needed": a fix has no done row in the build
+ledger, a criterion change has no version, or a version that a criterion change made has no
+`passed` of `review-implementation` after it
+(`skills/running-a-software-workflow/verbs/feedback.cjs`, `build`). Its stage has one entry
+and no loop, so either verdict ends the stage, `then` moves Deliver back to Build on
+`changes-requested`, and a run with no verdict escalates.
 Feedback that only a member can clear up, because it is unclear, contradictory or outside
 the work, still ends with `escalate` and its points. When the run's own drafts,
 `feedback.json` or `questions.json`, still fail their checks after the starts of their
@@ -351,7 +377,7 @@ escalation (`process.yaml:5`). A stage with an open blocking finding stays at it
 a gate `none` too.
 
 Qory Apiary sends the pull request to the destination after that approval: `pull-request` has
-`deliver: {send: after_gate}` (`process.yaml:263`), and Qory Apiary sends such a type when
+`deliver: {send: after_gate}` (`process.yaml:311`), and Qory Apiary sends such a type when
 an approval at a gate covers the version.
 
 ## Verify and its returns
@@ -456,7 +482,7 @@ Qory Apiary's states are `running`, `waiting_inputs`, `waiting_answers`,
 ## The schemas of custom types
 
 For a custom type, `process.yaml` has the same JSON Schema as
-`skills/running-a-software-workflow/schemas/<type>.schema.json` (`process.yaml:264`).
+`skills/running-a-software-workflow/schemas/<type>.schema.json` (`process.yaml:312`).
 
 Qory Apiary checks a run's version of a custom structured type against the `json_schema`
 of the run's process version: the schema that the harness file had when that version was

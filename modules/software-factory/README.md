@@ -25,8 +25,11 @@ Each name links to the workflow's skill, in the folder `skills/workflow-<id>`.
   reviewers.
 - Release has no workflow: a person on your team reviews and merges each pull request that
   Build sends.
+- Resolve conflicts: [Resolve conflicts][] resolves the conflicts of a merge of the base
+  into the work item's branch.
 - Analyze feedback: [Analyze feedback][] sorts a person's feedback, once the work item has
   reached Build.
+- Fix failed checks: [Fix failed checks][] fixes the checks that failed on the change.
 - Update from base: merges the base into the work item's branch, with no workflow.
 
 ## Other parts
@@ -66,7 +69,9 @@ The plugins of the software factory are [`typescript`][], [`react`][], [`nextjs`
 [Record technical decisions]: skills/workflow-record-technical-decisions/SKILL.md
 [Draw mockups]: skills/workflow-draw-mockups/SKILL.md
 [Write demo scenarios]: skills/workflow-write-demo-scenarios/SKILL.md
+[Resolve conflicts]: skills/workflow-resolve-conflicts/SKILL.md
 [Analyze feedback]: skills/workflow-analyze-feedback/SKILL.md
+[Fix failed checks]: skills/workflow-fix-failed-checks/SKILL.md
 [Plan implementation]: skills/workflow-plan-implementation/SKILL.md
 [Write acceptance checks]: skills/workflow-write-acceptance-checks/SKILL.md
 [Implement plan]: skills/workflow-implement-plan/SKILL.md

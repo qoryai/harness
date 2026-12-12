@@ -463,12 +463,11 @@ A workflow of Build after `plan-implementation` cannot change the plan or the ac
 criteria. When its work needs such a change, the run asks no member: it ends with
 `changes-requested` and one `go_back` point for each cause. Qory Apiary then starts Build
 again at its first workflow, in a new run with a new checkout, where the process gives the
-workflow a `return`. `analyze-feedback` runs first, and `plan-implementation` reads the
-points, as its section "After a go-back" lists. Until Build's gate passes,
-`checks.cjs fixes` prints those points in every session of Build, above its line "Went
-back:". In a workflow other than `plan-implementation`, pass no "Fix first:" line above
-"Went back:" to an agent: the plan of this run already read them. These are the causes, and
-nothing else is one:
+workflow a `return`. `plan-implementation` reads the points, as its section "After a
+go-back" lists. Until Build's gate passes, `checks.cjs fixes` prints those points in every
+session of Build, above its line "Went back:". In a workflow other than
+`plan-implementation`, pass no "Fix first:" line above "Went back:" to an agent: the plan of
+this run already read them. These are the causes, and nothing else is one:
 
 - In `write-acceptance-checks`: a "Blocked:" line of the check writer that starts with `needs
   a change to criterion <ac-N>` or with `needs a change to the answer of <question id>`.
