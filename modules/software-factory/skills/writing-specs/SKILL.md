@@ -57,7 +57,8 @@ plain text, and `criteria`, a list of at least one criterion. Each criterion has
   answer comes.
 - Write a criterion only on what the product does for its users, never on internal work,
   such as lint, type checks, a build, passing tests, no regressions, code structure,
-  refactoring, updated docs or CI. Drop such a criterion.
+  refactoring, updated docs or CI. Write no such criterion; mark a stored one removed, as
+  Ids lists.
 - **Check:** a ticket that changes what people see on a screen has at least one criterion
   with `Demo: <title>`, on the change that a person sees. There, each criterion a person
   can see in the UI gets `Demo: <title>`, the rest `Tests`. A ticket that changes nothing
