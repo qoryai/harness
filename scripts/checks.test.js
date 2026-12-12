@@ -776,6 +776,10 @@ test('the track of short-path.json is a track id that process.yaml declares', ()
     '  stages:\n    - id: three\n';
   assert.deepEqual(trackIds(text), ['one', 'two-x']);
   assert.deepEqual(trackIds('process:\n  stages:\n    - id: three\n'), []);
+  // In a qory.process/v2 document, the tracks are under process: too, beside processes.
+  const v2 = 'process:\n  schema: qory.process/v2\n  tracks:\n    - id: one\n      name: One\n' +
+    '  processes:\n    - id: pr_0000000001\n      stages:\n        - id: st_0000000001\n';
+  assert.deepEqual(trackIds(v2), ['one']);
 });
 
 test('proposal: a file pattern matches by its parts, any depth for **/, and braces', () => {

@@ -1,12 +1,12 @@
 // A stand-in for the stage runner of Qory Apiary, for the tests of a stage of
-// modules/software-factory/process.yaml on a qory stub. processOf reads the stages of the
-// template; runStage runs one stage's sequence with a function in place of qory, and returns
-// the runs and how the stage ended. The rules follow lib/apiary/stages/runner.ex of Qory
-// Apiary: an entry or a loop whose condition is not met is passed over; in a loop, passed from
-// any workflow leaves the loop, escalate escalates, and another verdict or none runs the next
-// workflow; outside a loop, passed and changes-requested go on, no verdict from a workflow
-// whose stack entry has judges: false goes on too, and another verdict or none
-// escalates; at the end, a required output with no version made in the stage on the work
+// modules/software-factory/process.yaml on a qory stub. processOf reads the process document
+// of the template, and stageOf a stage of one of its processes; runStage runs one stage's
+// sequence with a function in place of qory, and returns the runs and how the stage ended.
+// The rules follow lib/apiary/stages/runner.ex of Qory Apiary: an entry or a loop whose
+// condition is not met is passed over; in a loop, passed from any workflow leaves the loop,
+// escalate escalates, and another verdict or none runs the next workflow; outside a loop,
+// passed and changes-requested go on, no verdict from a workflow whose stack entry has
+// judges: false goes on too, and another verdict or none escalates; at the end, a required output with no version made in the stage on the work
 // item runs another round of the last loop that was not passed over, and the gate follows.
 // Outside a loop, changes-requested from an entry with a return key to an earlier stage
 // returns the work item there, and escalates at the key's limit of returns. The limit applies
@@ -100,7 +100,7 @@ function block(lines, at, indent) {
       if (!text.startsWith('- ')) break;
       text = text.slice(2);
       keyIndent = indent + 2;
-      if (!/^[a-z_]+:( |$)/.test(text)) {
+      if (!/^[a-z_][a-z0-9_-]*:( |$)/.test(text)) {
         out.push(text.startsWith('{') || text.startsWith('[') ? flow(text) : scalar(text));
         i += 1;
         continue;
@@ -113,7 +113,7 @@ function block(lines, at, indent) {
     while (i < lines.length && (first || indentOf(lines[i]) === keyIndent)) {
       const line = first ? text : lines[i].slice(keyIndent);
       first = false;
-      const match = /^([a-z_]+):(?: (.*))?$/.exec(line);
+      const match = /^([a-z_][a-z0-9_-]*):(?: (.*))?$/.exec(line);
       if (!match) throw new Error(`Write line ${i + 1} as a key and a value: ${line}`);
       const [, key, rest = ''] = match;
       i += 1;
@@ -153,9 +153,20 @@ function processOf(text = fs.readFileSync(PROCESS, 'utf8')) {
   return doc;
 }
 
-// stageOf returns the stage of the process document whose name is name.
+// processesOf returns the processes of doc, a process document: its list processes in a
+// qory.process/v2 document, and in a v1 document one process of its stages that starts at take
+// in, as Qory Apiary reads a v1 document.
+function processesOf(doc) {
+  if (doc.schema === 'qory.process/v2') return doc.processes;
+  if (doc.schema === 'qory.process/v1') return [{ start: { take_in: true }, stages: doc.stages }];
+  throw new Error('Set schema under process: in process.yaml to qory.process/v1 or ' +
+    `qory.process/v2: ${doc.schema}`);
+}
+
+// stageOf returns the stage whose name is name, of any process of the process document.
 function stageOf(name, text) {
-  const stage = processOf(text).stages.find((one) => one.name === name);
+  const stage = processesOf(processOf(text)).flatMap((one) => one.stages)
+    .find((one) => one.name === name);
   if (!stage) throw new Error(`Add the stage ${name} to process.yaml.`);
   return stage;
 }
@@ -225,12 +236,16 @@ function holds(item, entry, key) {
     (!entry.unless || !met(item, entry.unless, key));
 }
 
-// earlierOf returns the ids of the stages before stage in process.yaml, the stages that a
-// return key may name (facts.earlier of runner.ex); none for a stage that is not in it.
+// earlierOf returns the ids of the stages before stage in its process of process.yaml, the
+// stages that a return key may name (facts.earlier of runner.ex); none for a stage that is not
+// in it.
 function earlierOf(stage) {
-  const ids = processOf().stages.map((one) => one.id);
-  const at = ids.indexOf(stage.id);
-  return at < 0 ? [] : ids.slice(0, at);
+  for (const one of processesOf(processOf())) {
+    const ids = one.stages.map((each) => each.id);
+    const at = ids.indexOf(stage.id);
+    if (at >= 0) return ids.slice(0, at);
+  }
+  return [];
 }
 
 // returnOf returns the stage of the return key of entry when that stage is earlier, else
@@ -395,4 +410,5 @@ function runStage(stage, item, qory) {
     : { runs, end: 'at_gate' };
 }
 
-module.exports = { processOf, stageOf, workItem, store, note, runStage, requestChanges };
+module.exports = { processOf, processesOf, stageOf, workItem, store, note, runStage,
+  requestChanges };
