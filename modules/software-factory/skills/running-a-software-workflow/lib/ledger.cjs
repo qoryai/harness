@@ -47,7 +47,7 @@ module.exports = (lib) => {
   // the buttons of the escalation are the steps for the person.
   const LIMIT = 'The build is at its limit of 100 steps, and';
   // The longest text of a point, as
-  // running-a-workflow (SKILL.md:264: "one line of 1 to 500 characters") lists.
+  // running-a-workflow (SKILL.md:268: "one line of 1 to 500 characters") lists.
   const POINT_TEXT = 500;
   const MORE = (m) => `and ${m} more, listed in the acceptance criteria of this work item.`;
   // A file name, which the check of a point refuses in its text: FILE_NAME of types/points.cjs.
@@ -221,7 +221,7 @@ module.exports = (lib) => {
   // harness writes, and a Result file of the build plan, of ## Commands for the working folder
   // and of ## Commands in <name> for another, the output of a check, count as none. A path of
   // another folder shows as <name>: <path>. The writer gets the line from
-  // workflow-write-acceptance-checks (SKILL.md:154-158: "Undo each change that no").
+  // workflow-write-acceptance-checks (SKILL.md:156-160: "Undo each change that no").
   function unlisted(io, places, root) {
     const cwd = realOf(path.resolve(io.cwd));
     const agent = agentOf(homeOf(io.plugin), 'check-writer', 'acceptance-check-writer');

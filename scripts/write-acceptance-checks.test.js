@@ -259,7 +259,7 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
   // the allow list of qory for the check-writer session matches byte for byte.
   assert.match(writer, /\ntools: Read, Skill, Write, Edit, Bash\n/);
   const forms = ['ls -a <folder>', "find <folder> -name '<pattern>'",
-    'grep -r -n -I --exclude-from=$QORY_HARNESS_HOME/modules/core/skills/run-artifacts/' +
+    'grep -r -n -I --exclude-from=<harness home>/modules/core/skills/run-artifacts/' +
       "secret-files.txt -- '<word>' <folder>"];
   assert.deepEqual(fenced(section(writer, 'Guardrails')).split('\n'), forms);
   says(section(writer, 'Guardrails'), 'and these three forms, which list a folder, find files ' +
@@ -1075,8 +1075,8 @@ test('a session on a test work item stores the checks and acceptance-lock and en
   const reported = call('report', 'acceptance-check-writer', writer);
   assert.equal(reported.status, 0, reported.out);
   // The runs on the start commit failed with a failed test, as the writer's skill asks.
-  assert.ok(items.every((item) => item.includes('"Fix the code or the test of each failed test, ' +
-    'then run targeted again."')), items.join('\n'));
+  assert.ok(items.every((item) => item.includes('failed with 1;') && !item.includes('"Fix ')),
+    items.join('\n'));
   assert.equal(call('report', 'check-reviewer',
     report(w, 'check-reviewer-1', 'What you read:\n- acceptance-lock.json\n\nclean\n')).status, 0);
   const { file: reviewed } = reviewFile(w, call);
@@ -3314,19 +3314,16 @@ test('run targeted in the step checks exits 0 only when its check failed a test'
   begin(w, call);
   writeFile(w, 'tests/lines.check.cjs', CHECK_1);
   writeFile(w, 'tests/header.check.cjs', CHECK_2);
-  // RUNNER names no file of a test, as many runners do: nothing runs again alone, and a
-  // failed test of the check exits 0.
-  const unnamed = targeted('tests/lines.check.cjs');
-  red(unnamed, 0);
-  assert.equal(unnamed.lines[0], 'Fix the code or the test of each failed test, then run ' +
-    'targeted again.');
-  // FILED names the check as the file of its failed test: the check fails alone too.
-  writeFile(w, 'check-runner.cjs', FILED);
-  const ran = targeted('tests/lines.check.cjs');
-  red(ran, 0);
-  assert.equal(ran.lines[0], 'Fix the failed tests of one file, then run targeted again.');
-  says(oneLine(skill('writing-acceptance-checks')), 'or "Fix the failed tests of one file, then ' +
-    'run targeted again.", and the output in the log shows');
+  // RUNNER names the file of a test only as its classname, as vitest does. A failed test of
+  // the check exits 0 with no finding, and its file does not run again, as its run alone is
+  // the same command.
+  for (const runner of [RUNNER, FILED]) {
+    writeFile(w, 'check-runner.cjs', runner);
+    const ran = targeted('tests/lines.check.cjs');
+    red(ran, 0);
+    assert.ok(!ran.lines.some((line) => line.startsWith('Fix ')), ran.out);
+    assert.deepEqual([recordOf(w, ran).reruns, recordOf(w, ran).logs.length], [[], 1]);
+  }
   says(oneLine(skill('writing-acceptance-checks')), 'and no failed test in another file that ' +
     'the result file names, exits with 0');
   says(oneLine(skill('running-checks')), 'and no failed test in another file that the result ' +
@@ -3754,7 +3751,7 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
   // step end checks the "Files:" of the writer's reports, so the reviewer gets none but the
   // newest report.
   says(order, 'the writer\'s newest report, unchanged, the two outputs under "Changed ' +
-    'paths:", in change mode the line "Causes of the run:" and the "Fix first:" lines of ' +
+    'paths:", the path that `diff` printed under "Diff:", in change mode the line "Causes of the run:" and the "Fix first:" lines of ' +
     '`changes` under it, quoted, and the lines');
   assert.ok(!WORKFLOW.includes('Writer reports:'));
   says(oneLine(skill('checking-acceptance-checks')), 'run in the working folder before each ' +

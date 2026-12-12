@@ -141,9 +141,10 @@ function mismatch(text, out, cases) {
 }
 
 // counts returns { tests, failed, skipped, failures, cases, mismatch } of text, or null when
-// it has no testsuite element: failures has { name, file, key } of each failed testcase,
-// cases has { key, state, file } of each testcase, and mismatch is null or its words. file
-// is the file attribute of the testcase, or null when it has none.
+// it has no testsuite element: failures has { name, file, classname, key } of each failed
+// testcase, cases has { key, state, file } of each testcase, and mismatch is null or its
+// words. file is the file attribute of the testcase, or null when it has none, and classname
+// its classname, or null: vitest and playwright write the path of the test file there.
 function counts(raw) {
   const text = plain(raw);
   if (!/<testsuites?\b/.test(text)) return null;
@@ -156,7 +157,7 @@ function counts(raw) {
       state = 'failed';
       out.failed += 1;
       out.failures.push({ name: attrs.name || attrs.classname || '', file: attrs.file || null,
-        key: key(attrs) });
+        classname: attrs.classname || null, key: key(attrs) });
     } else if (/<skipped\b/.test(body)) {
       state = 'skipped';
       out.skipped += 1;

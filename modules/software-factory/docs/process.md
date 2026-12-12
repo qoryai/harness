@@ -21,11 +21,11 @@ Paths are relative to `modules/software-factory/`. `qory <path>` is a file of qo
 
 ## Explore
 
-Explore's sequence is one loop of 3 rounds with the one entry `analyze-request`
+Explore's sequence is one loop of 2 rounds with the one entry `analyze-request`
 (`process.yaml:36-39`). Qory Apiary leaves the loop when the take in has a proposal, from
 this run or an earlier one, or when the run recorded `passed`. A run with neither runs the
 entry again, as the next round. A plain answer to questions also starts the next round, so
-a run can be in round 4 of 3. At the limit the stage ends with `round_limit`, and the
+a run can be in round 3 of 2. At the limit the stage ends with `round_limit`, and the
 member sees only how many rounds ran: Qory Apiary shows no point of an Explore run that did
 not escalate.
 
@@ -67,13 +67,13 @@ list (see "Gates and approvals").
 
 The sequence (`process.yaml:86-115`):
 
-1. A loop of at most 3 rounds with the one entry `analyze-feedback`, which has
+1. A loop of at most 2 rounds with the one entry `analyze-feedback`, which has
    `when: {feedback: new}`, on both tracks.
 2. `plan-implementation`, then `write-acceptance-checks`, each the one entry of a loop of at
-   most 3 rounds, with `unless: {track: fast-track}` on the loop and no `when`. On the
+   most 2 rounds, with `unless: {track: fast-track}` on the loop and no `when`. On the
    standard track, Qory Apiary skips neither. `passed` leaves the loop. A run whose starts
    of an agent ran out, with only `run_again` points, ends `changes-requested`, which runs
-   the entry again as the loop's next round; after the third round the stage ends with
+   the entry again as the loop's next round; after the second round the stage ends with
    `round_limit`, for a member. A run with no verdict runs the entry again too.
    `plan-implementation` also goes round after it pushed its plan with review findings left:
    it records the step `plan` as failed, so the next round plans again from the pushed plan,
@@ -86,7 +86,7 @@ The sequence (`process.yaml:86-115`):
    of the escalation of that step ends the cause: the run reads it from the work item's
    notes: the first escalation of the stage that a member resolved after the step ended
    must be the accept (`accepted`).
-3. A loop of at most 3 rounds of `implement-plan` and `review-implementation`.
+3. A loop of at most 2 rounds of `implement-plan` and `review-implementation`.
 
 `implement-plan` ends `changes-requested` when a step fails and the session committed
 nothing, so the loop's next round builds the step again. Two workflows still escalate when
