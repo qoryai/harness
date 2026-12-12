@@ -435,8 +435,8 @@ qory's scope check of a folder other than `.` gives the verb `--folder <name>` (
 runs the row of `## Commands in <name>` in the folder's checkout, with the
 `command_limits_minutes` of the `harness_extensions` of its entry, and its record has
 `folder: <name>`. `run locked` takes no `--folder`
-(`skills/running-a-software-workflow/verbs/run.cjs:155-161`, `:190-193`, `:208`, `:1005-1014`,
-`skills/running-a-software-workflow/lib/repository-settings.cjs:344`).
+(`skills/running-a-software-workflow/verbs/run.cjs:155-161`, `:190-193`, `:208`,
+`:1005-1014`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). `check walkthrough` matches
 each file by its whole path, and reads a source `` `<name>: <path>:<line>` `` as a
