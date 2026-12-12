@@ -73,15 +73,16 @@ plan and no acceptance criteria. Read that proposal first. `<start>` is
 `qory.start_artifacts` of the input file. In `<start>/index.json`, the entry of `artifacts`
 whose `type` is `proposal` has `approved_version`, the id of one of its `versions`, and
 `<N>` is the `number` of that version. Read `<start>/proposal/main/v<N>/proposal.md`: the
-first line of its `## Track` is "Fast track: <kind>. <exact change>". You may also get the
-path of a `feedback.json`: each entry of its `points` whose `sort` is `fix` is a point of
-feedback, with the id `p<N>` in `id`, the change to make in `change`, and the words of the
-member in `quote`. A member asked for each after the member saw the work, such as in the
-note of Request changes at Verify's gate. `## Track` together with these points is what the
-work item asks for: a change that follows a point is no departure from `## Track`, also where
-it changes the exact change or another file of the same kind. Of two points that ask for
-different things, the newer one, with the higher number, counts. Then add these three steps
-to the review of the code:
+first line of its `## Track` is "Fast track: <kind>. <exact change>". A file `<name>:
+<path>` in it is the file `<path>` of the entry of `repositories` with that `name`. You may
+also get the path of a `feedback.json`: each entry of its `points` whose `sort` is `fix` is
+a point of feedback, with the id `p<N>` in `id`, the change to make in `change`, and the
+words of the member in `quote`. A member asked for each after the member saw the work, such
+as in the note of Request changes at Verify's gate. `## Track` together with these points is
+what the work item asks for: a change that follows a point is no departure from `## Track`,
+also where it changes the exact change or another file of the same kind. Of two points that
+ask for different things, the newer one, with the higher number, counts. Then add these
+three steps to the review of the code:
 
 - Confirm that the change meets each point of feedback that counts. Report a point that the
   change does not meet as a `blocking` finding whose `point` quotes the words of the member,

@@ -34,7 +34,8 @@ Edit in place the copy of the newest `spec` or `acceptance-criteria` that the ru
 - **Exclusions:** each exclusion that a person recorded is a point of the part it concerns,
   `Stays: <what>, because <reason>.`, until a later word of a person removes it.
 - **Sources:** a page is a link, a file its path, and a file of a further repository the
-  folder's name, a colon and the path. With neither: "No public page and no file."
+  folder's path below `.qory/repositories`, a colon and the path. With neither: "No public
+  page and no file."
 
 ## The acceptance criteria
 

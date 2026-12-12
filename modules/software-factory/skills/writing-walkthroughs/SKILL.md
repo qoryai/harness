@@ -63,6 +63,12 @@ Write these five `##` sections, in this order, and no other:
 5. `## Not checked`: `Nothing.` when you checked everything you state. Otherwise one bullet
    for each fact that you did not check, with the reason.
 
+When the run changed other folders, `.reports/changed-files.json` has `folders`, and lists
+each file of such a folder as `<name>: <path>`, as `` `web-12-1a2b3c4d: src/cart.js` ``.
+Write its file line with that path. Write each source in that folder as
+`` `<name>: <path>:<line>` ``. The same path in two folders is two files. The header's
+commit is the verified commit of the working folder; a folder of `folders` is at its `head`.
+
 A Mermaid diagram is allowed in a numbered group whose call flow or state changes, at most 2
 in the walkthrough. Follow ${qory:skills/visuals}. No other code block, and no table but the
 one in `## Criteria`.
@@ -75,11 +81,13 @@ When the change has fewer than 30 changed lines, the sum of the added and delete
 
 ## The steps
 
-1. Read `.reports/changed-files.json`, the diff and the criteria. List each changed file once.
+1. Read `.reports/changed-files.json`, the diff of each folder and the criteria. List each
+   changed file once.
 2. Choose the order rule, and form at most 7 groups of files that serve one purpose.
 3. Write `## What and why`, then the groups, each file with its line, then the table.
-4. Check every `path:line` against the file at the commit, and every criterion row against
-   the criteria. Remove a claim that you cannot check, and list it under `## Not checked`.
+4. Check every `path:line` against the file at the commit of its folder, and every criterion
+   row against the criteria. Remove a claim that you cannot check, and list it under
+   `## Not checked`.
 5. Run through the check list of ${qory:skills/checking-walkthroughs}.
 
 ## When the check or the reviewer finds something

@@ -67,13 +67,15 @@ it exists, is the path of the file with the suite result, `{tests, failed, skipp
 output_tail}`, and `build_report`, when it exists, is the path of the file with the report
 of the build. `commit_folder` is the path of the read-only copy of the change at `commit`.
 The working folder is empty; read the change in the read-only folder at `commit_folder`.
-`repositories`, when it exists, lists the other folders of the change, as
-`judging-findings` lists. A
-file of a further repository is in its review copy, at the `review_copy` that
-`put-back.json` of the step results lists for that repository, except a file with `unread`
-set to `true`, a link or a submodule, which the copy leaves out. The log of each locked
-check, which qory ran before the session, is below `qory.step_results` of the input file, as
-"What the review reads" of `checking-tampering` lists. The report goes to
+`repositories`, when it exists, lists the other folders of the change, as `judging-findings`
+lists. A locked check whose `repository` is the `name` of such a folder is in the
+`commit_folder` of that folder. A file of a further repository is in its review copy, at the
+`review_copy` that `put-back.json` of the step results lists for that repository, except a
+file with `unread` set to `true`, a link or a submodule, which the copy leaves out. A file
+of another folder is in the `commit_folder` of that folder: its entry in `put-back.json` has
+the folder's `name` as `repository`, and no `review_copy`. The log of each locked check,
+which qory ran before the session, is below `qory.step_results` of the input file, as "What
+the review reads" of `checking-tampering` lists. The report goes to
 `<reports>/tamper-reviewer.json`, not to the path that `reviewing-changes` gives. You get no
 summary from another session. You fetch no web page. A refused tool call stays refused. Read
 through no link.
@@ -101,6 +103,8 @@ because your session ended with no report.
   the lock, or the entry has no list `files`: the review then has no list of the files of
   that repository. An entry with an empty list `files` is no such case: no file beside the
   checks changed there.
+- An entry of `put-back.json` with `repository` and no `review_copy` has a `repository` that
+  is the `name` of no entry of `repositories`: the review has no copy of that folder.
 
 These cases are no reason to stop:
 

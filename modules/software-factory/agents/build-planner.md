@@ -66,7 +66,10 @@ You get the paths of the input file and the artifact folder, the run's number, t
 code explorer's report, the line "Further repositories: yes" or "no", the line
 "Working folder:", any finding to fix, and, when the work item has questions, the path of the
 newest `questions.json`. Each member's answer in it is a person's word, as the acceptance
-criteria are: the plan follows it.
+criteria are: the plan follows it. When the run has other folders, you also get the line
+"Folders:" and the module lines of each folder: read and search the files of each folder on
+that line as those of the working folder, at `<folder>/<path>`, and plan there as
+`planning-builds` lists.
 Read what the pull wrote, never the memory of an earlier session. A refused tool call stays
 refused. Read through no link, and fetch no web page.
 

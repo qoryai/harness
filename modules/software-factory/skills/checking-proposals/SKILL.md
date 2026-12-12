@@ -36,7 +36,8 @@ not read `sources.json`, so a `why` or `ref` may contain a file name.
     from the top of the working folder for a file of the target, or from the top of the
     folder of the further repository or of the destination. For `page`, the page's
     `https://` address, under the link rule of `artifact-text`.
-  - `container`: for a `file` of a further repository, the folder's name, such as `web`, and
+  - `container`: for a `file` of a further repository, the folder's path below
+    `.qory/repositories`, such as `example-org/web`, and
     for a `file` of a destination, its id, such as `tg_8k2m4n6p8q0r2s4t`: one line of 1 to
     200 characters. A `container` that starts with `tg_` is an id of `destinations` in the
     input file. Leave it out for a file of the target in the working folder.
@@ -90,8 +91,9 @@ A reviewer does these three steps before the check list:
    decided question cites the answer drops and widens nothing. A step that a source settles,
    as the rule "Decide or ask" of `writing-questions` lists, widens nothing.
 2. Check each claim that the direction rests on against its source. A file of a further
-   repository, such as `web: src/cart.ts` or a `sources.json` entry with `container` `web`,
-   is at `.qory/repositories/web/src/cart.ts` in the working folder. A file of a
+   repository, such as `example-org/web: src/cart.ts` or a `sources.json` entry with
+   `container` `example-org/web`, is at `.qory/repositories/example-org/web/src/cart.ts` in
+   the working folder. A file of a
    destination, such as `tg_8k2m4n6p8q0r2s4t: src/cart.ts`, is at `src/cart.ts` in the
    folder of that id, which a line under "Destinations:" lists. A claim that its source
    contradicts is a finding. A claim you could not check goes under "Unverified:".

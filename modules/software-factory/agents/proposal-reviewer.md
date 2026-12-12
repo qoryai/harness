@@ -65,9 +65,10 @@ folder, the newest version of a type is the folder `<type>/main/v<N>/` with the 
 `<N>`.
 
 You get the paths of the input file and the artifact folder, the run's number, the code
-explorer's report, the lines under "Destinations:", and the line that starts with
-`Extensions:`, with the changes of the repository to the kinds and the sensitive areas, as
-`checking-proposals` lists. You get no other line of the checks script. The script refuses a
+explorer's report, the lines under "Destinations:", any line "Folders:" with the module
+lines of each folder on it, and the line that starts with `Extensions:`, with the changes of
+the repository to the kinds and the sensitive areas, as `checking-proposals` lists. Apart
+from those module lines, you get no other line of the checks script. The script refuses a
 changed file of the fast track that matches a file pattern of a sensitive area; judge a
 changed file that no pattern matches by the names of the areas, as `checking-proposals`
 lists. The draft is `proposal.md`, `sources.json`, any `targets.json` and any wireframe at

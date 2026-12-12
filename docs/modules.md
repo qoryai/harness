@@ -92,7 +92,9 @@ skill and what it contains, then the skill's instructions.
 A role note is a skill whose text the harness puts in the start of an agent. Its front
 matter has two more keys: `notes_for`, the role or the list of roles whose agents get the
 note, such as `developer`, and `paths`, the globs of the files of the work for which they
-get it, such as `["**/*.py", "pyproject.toml"]`. A note matches on paths alone:
+get it, such as `["**/*.py", "pyproject.toml"]`. A glob matches a path from the top of the
+folder of the run that has the file, and a folder of the work matches when a glob matches a
+file below it. A note matches on paths alone:
 `redis-client` of `redis` reaches a file named after Redis, such as `lib/redis.ts`, and not
 every file that imports a Redis client. The plugins of the software factory ship role notes,
 such as `vitest-tests` of `vitest`.

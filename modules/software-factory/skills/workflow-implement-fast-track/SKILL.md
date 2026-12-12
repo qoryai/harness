@@ -50,8 +50,11 @@ exact change, and the checks script proves that the commits of the run are of it
    in its `versions` whose `id` is its `approved_version`. Read
    `<start>/proposal/main/v<N>/proposal.md` with a read form of `run-artifacts`. Take the
    first line of `## Track`, "Fast track: <kind>. <exact change>", the line "Reason:" after
-   it, and each path that the first line has in a code span. `## Commands` has the commands
-   that `run lint` and `run build` read: type none of them.
+   it, and each path that the first line has in a code span. A path `<name>: <path>` is the
+   file `<path>` of the folder `.qory/change-requests/<name>`: each `<name>` that is the
+   `name` of an entry of `qory.change_requests` of the input file with `why` `source` is a
+   folder of the change. `## Commands` has the commands that `run lint` and `run build`
+   read: type none of them.
 3. Run `findings open <in>/open-findings.json`, as "Open findings of a review" of
    `running-a-workflow` lists. Each line that starts with `Fix first: <id>` is one open
    finding of the work item. When the file does not exist, no finding is open. With an
@@ -129,14 +132,22 @@ of each open finding.
    <step> done`.
 5. Do "Pictures".
 6. Commit the change with the two commands of "The end", with the exact change as the
-   message. The proof reads only commits, so the checks of step 7 need the commit. When
-   the checkout has no change, make no commit and go on: step 7 proves the commits since
-   the start commit of this session, the commit in `qory.start_commits`. qory writes it
-   before each session, as the newest commit that it pushed.
+   message, in the checkout of the working folder and in that of each folder of the change
+   of step 2 of "The order of the run". The proof reads only commits, so the checks of step
+   7 need the commit. When a checkout has no change, make no commit there and go on: step 7
+   proves the commits since the start commit of this session, the commit in
+   `qory.start_commits`. qory writes it before each session, as the newest commit that it
+   pushed.
 7. Run these calls, each in a separate Bash call, in this order:
    `<skill folder>/checks.cjs prove --inputs <inputs>`, `run lint --inputs <inputs>`,
-   `run build --inputs <inputs>` and `freeze <step> --inputs <inputs>`. On the fast
-   track, `freeze` makes no commit: it proves the commits and scans them for keys.
+   `run build --inputs <inputs>` and `freeze <step> --inputs <inputs>`, then
+   `run lint --inputs <inputs> --folder <name>`, `run build --inputs <inputs> --folder
+   <name>` and `freeze <step> --inputs <inputs> --folder <name>` for each folder of the
+   change of step 2 of "The order of the run". With `--folder`, `run` reads the commands of
+   `## Commands in <name>` of the proposal. On the fast track, `freeze` makes no
+   commit: it proves the commits and scans them for keys. `prove` proves the commits of the
+   working folder and of each folder of the change. A folder with no commit since the start
+   passes while another one has a commit.
    - When `prove` exits with 1 and its first line starts with "Commit the change of the
      fast track", no commit lies between the start commit of this session and the head: do
      "A session with no commit", and run no later call.
@@ -145,7 +156,9 @@ of each open finding.
    - Any other call that exits with 1 is red: do "A step that fails", and run no later call.
    - With 2 or 3, end as "Failures" of `running-a-workflow` lists for the checks script.
 8. Run `step end <step> done --report <file>`, as "The build ledger" lists, with the
-   report of the developer and `--attempt <agent>,developer,thinking`.
+   report of the developer and `--attempt <agent>,developer,thinking`. The row of the step
+   keeps where it began in each other folder where it committed, so that a switch to
+   Standard takes that folder back there.
 
 ## A point of feedback
 
@@ -177,10 +190,15 @@ screen. A picture that cannot be taken ends nothing.
    `<folder>/.reports/build-ledger.json`, the commit on which the step started. Run
    `<skill folder>/checks.cjs screens --inputs <inputs> --files
    <folder>/.notes/step-files.txt`.
-   - With 0, `screens` found no screen file: the change has none, no module has rules that
-     find screens, or no rule matches any changed path. Take no picture, write "The run took
-     no picture of the changed pages: " and the last line of `screens` in your output, and
-     skip the rest of this section.
+   - With 0 and a folder of the change of step 2 of "The order of the run" that this step
+     has not read yet, write the two lists of that folder's checkout to the same file, each
+     path with `<name>: ` before it, the folder's name, where `<base>` is the commit of that
+     checkout in `qory.start_commits`, and run `screens` again. The pictures are of the
+     first folder where `screens` exits with 1.
+   - With 0 otherwise, `screens` found no screen file: the change has none, no module has
+     rules that find screens, or no rule matches any changed path. Take no picture, write
+     "The run took no picture of the changed pages: " and the last line of `screens` in your
+     output, and skip the rest of this section.
    - With 1, each line that starts with `needs a demo criterion for a screen change: ` has a
      screen file. The fast track has no build plan, so `screens` lists each screen file so.
      Go on with step 2.
@@ -190,15 +208,16 @@ screen. A picture that cannot be taken ends nothing.
 2. With `Pages: none` in the report of the developer, or with no such line, take no
    picture, write "The run took no picture of the changed pages: the developer listed none."
    in your output, and skip the rest of this section.
-3. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with the first 3
-   address paths of that line, such as `film pages /orders /settings --inputs <inputs>`, and
-   a tool timeout of at least 600 s. One screenshot version has at most 10 files, and each
-   page has 3 pictures. The call reads the `serve` row and the line `App address:` of
-   `## Commands` of the approved proposal, and puts back each file of the checkout that the
-   app changed while it ran. Only the top checkout is put back; further repositories are
-   not. With an exit other than 0, write "The run took no picture of
-   the changed pages: " and the first line of `film pages` in your output, and skip the
-   rest of this section.
+3. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with `--folder
+   <name>` for the pictures of a folder of the change, with the first 3 address paths of
+   that line, such as `film pages /orders /settings --inputs <inputs>`, and a tool timeout
+   of at least 600 s. One screenshot version has at most 10 files, and each page has 3
+   pictures. The call reads the `serve` row and the line `App address:` of `## Commands` of
+   the approved proposal, or of `## Commands in <name>` with `--folder`, and puts back each
+   file of the checkout that the app changed while it ran: the top checkout, or that of the
+   folder. Further repositories are not put back. With an exit other than 0, write "The run
+   took no picture of the changed pages: " and the first line of `film pages` in your
+   output, and skip the rest of this section.
 4. Push the pictures:
 
    ```

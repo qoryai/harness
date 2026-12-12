@@ -1,6 +1,6 @@
 ---
 name: planning-builds
-description: Load before you write a build plan. Contains the three sections of the plan, the deliverables table and its Criteria cell, the limit of 7 deliverables, the Files of a deliverable and the check files, the commands table and the commands that modules offer, the App address line, a change to the build plan in `implement-plan`, and what to do with a plan of more than 7 deliverables.
+description: Load before you write a build plan. Contains the sections of the plan, the deliverables table and its Criteria cell, the limit of 7 deliverables, the Files of a deliverable and the check files, a deliverable in another folder of the run, the commands table and the commands that modules offer, the App address line, a change to the build plan in `implement-plan`, and what to do with a plan of more than 7 deliverables.
 ---
 
 # Planning builds
@@ -37,13 +37,16 @@ a changed deliverable that keeps its id is not built again. In a change by
 
 ## The sections
 
-`build-plan.md` has these three sections, in this order, and no other:
+`build-plan.md` has these three sections, in this order:
 
 1. `## Summary`: one to three sentences on what the build changes. When the Commands table
    has a `serve` row with a command, the Summary also has the line `App address: <url>`,
    as "The app address" lists.
 2. `## Deliverables`: one table.
 3. `## Commands`: one table.
+
+After them, it has one section `## Commands in <name>` for each other folder of the run that
+a deliverable has, as "Other folders of the run" lists, and no other section.
 
 ## The deliverables
 
@@ -63,16 +66,37 @@ deliverable.
   id alone, such as `AC-1` or `ac-1`. Each criterion that is not removed is in at least one
   row.
 - **Files:** every path that the change may write, below the top of the checkout, separated
-  by commas. End a folder with `/`. The scope check before the push refuses a commit with a
-  path that no Files cell lists. A path that does not exist yet is a file that the change
-  creates, unless an earlier row lists it. The Change contains the words "new file" for it,
-  or "new files" for several, with no path.
+  by commas, in one folder, as "Other folders of the run" lists. End a folder with `/`. The
+  scope check before the push refuses a commit with a path that no Files cell lists. A path
+  that does not exist yet is a file that the change creates, unless an earlier row lists it.
+  The Change contains the words "new file" for it, or "new files" for several, with no path.
 - **Check:** one value, so a deliverable lists criteria of one check only:
   - for criteria planned as `Tests`, the path of their test file, such as
     `tests/corrected-reply.test.ts`;
   - for criteria planned as `Demo: <title>`, the id of the scenario in the newest
     `demo-scenarios` that has that title, such as `scenario-1`;
   - for a deliverable with no such criterion, `n/a`.
+
+## Other folders of the run
+
+With the line "Folders:", the run has other folders besides the working folder: each is the
+checkout of a change request that every run of the work item has, as `<name> at <folder>`,
+such as `example-web-1a2b3c4d at .qory/change-requests/example-web-1a2b3c4d`. Plan a change
+there as in the working folder, with these rules:
+
+- **One folder per deliverable.** Write each path of its Files and its Check path as
+  `<name>: <path>`, with the path relative to that folder, such as
+  `example-web-1a2b3c4d: src/app/page.tsx`. A path with no name is a path of the working
+  folder. A change in two folders is two deliverables.
+- **No other name.** Use only a name of the line "Folders:". A change request that is in
+  this run only has no line there, and no deliverable: a later run lacks its folder.
+- **Its commands.** Add `## Commands in <name>`, with the heading as it is and no backticks,
+  and the table of "The commands", `full` included, with the commands of that folder. The
+  run gives you its module lines after the line "Module lines of <name>:".
+- **A built row stays.** Keep a row that the build ledger lists as built as it is, also when
+  the run lacks its folder.
+
+Without the line "Folders:", every path is a path of the working folder.
 
 ## The check files
 
@@ -106,10 +130,12 @@ plan, and change only what the step needs:
 - add a path to the Files of a deliverable that the build ledger does not list as built;
 - add a deliverable after the last row, such as for a fix whose deliverables are all built.
 
-Keep `## Commands`, the line `App address:`, each row that the ledger lists as built, the
-Id, Change, Criteria and Check of every row, and each path of each Files cell as the
-version before has them: the check of the push fails on any other change. When the step
-needs another change, leave the plan as it is, and write in your report what it needs.
+Keep `## Commands`, each `## Commands in <name>`, the line `App address:`, each row that the
+ledger lists as built, the Id, Change, Criteria and Check of every row, and each path of
+each Files cell and its folder as the version before has them: the check of the push fails
+on any other change. A new row in a folder that no row had before adds the section of that
+folder. When the step needs another change, leave the plan as it is, and write in your
+report what it needs.
 
 ## More than 7 deliverables
 

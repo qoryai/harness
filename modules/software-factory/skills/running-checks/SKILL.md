@@ -14,25 +14,30 @@ states for this skill. Run the script as the section "Checks" of `running-a-work
 describes, with these forms:
 
 ```
-<skill folder>/checks.cjs run targeted [<path>...] [--inputs <path>] [--artifacts <folder>]
-<skill folder>/checks.cjs run lint [--inputs <path>] [--artifacts <folder>]
-<skill folder>/checks.cjs run types [--inputs <path>] [--artifacts <folder>]
-<skill folder>/checks.cjs run build [--inputs <path>] [--artifacts <folder>]
+<skill folder>/checks.cjs run targeted [<path>...] [--inputs <path> [--folder <name>]]
+    [--artifacts <folder>]
+<skill folder>/checks.cjs run lint [--inputs <path> [--folder <name>]]
+    [--artifacts <folder>]
+<skill folder>/checks.cjs run types [--inputs <path> [--folder <name>]]
+    [--artifacts <folder>]
+<skill folder>/checks.cjs run build [--inputs <path> [--folder <name>]]
+    [--artifacts <folder>]
 <skill folder>/checks.cjs run locked [<criterion>...] [--inputs <path>]
     [--artifacts <folder>]
-<skill folder>/checks.cjs scope <step> | --plan [--base <commit>] [--inputs <path>]
-    [--artifacts <folder>]
-<skill folder>/checks.cjs freeze <step> | --plan [--base <commit>] [--inputs <path>]
-    [--artifacts <folder>]
-<skill folder>/checks.cjs diff --from <commit>
-<skill folder>/checks.cjs probe <patch> targeted <path> [--inputs <path>]
-    [--artifacts <folder>]
+<skill folder>/checks.cjs scope <step> | --plan [--base <commit>]
+    [--inputs <path> [--folder <name>]] [--artifacts <folder>]
+<skill folder>/checks.cjs freeze <step> | --plan [--base <commit>]
+    [--inputs <path> [--folder <name>]] [--artifacts <folder>]
+<skill folder>/checks.cjs diff --from <commit> [--folder <name>]
+<skill folder>/checks.cjs probe <patch> targeted <path>
+    [--inputs <path> [--folder <name>]] [--artifacts <folder>]
 <skill folder>/checks.cjs prove --inputs <path> [--base <commit>] [--artifacts <folder>]
-<skill folder>/checks.cjs revert-attempt --base <commit> | --inputs <path> [--due]
+<skill folder>/checks.cjs revert-attempt --base <commit>
+    | --inputs <path> [--folder <name>] [--due]
 <skill folder>/checks.cjs preflight [--inputs <path>] [--artifacts <folder>]
 <skill folder>/checks.cjs film <id> [--inputs <path>] [--artifacts <folder>]
 <skill folder>/checks.cjs demo run <id> [--inputs <path>] [--artifacts <folder>]
-<skill folder>/checks.cjs command <name> [<argument>...] --inputs <path>
+<skill folder>/checks.cjs command <name> [<argument>...] --inputs <path> [--folder <name>]
 ```
 
 In a run, the prompt contains the path of the run's inputs, a file that ends in
@@ -92,8 +97,8 @@ count every changed path as outside, and exit 1 with "Push a build plan before y
 files". An uncommitted path under `.qory` counts as none, as with a build plan, and a path
 under `.qory` in one of your commits is outside. With no changed path, they pass. One commit
 passes with no build plan, on a track other than the fast track: the commit of
-`revert-attempt`, when it is the only commit since the start commit and `--inputs` has the
-`qory.branch_base` of its tree. On the
+`revert-attempt`, when it is the only commit since the start commit and its tree is the one
+that `revert-attempt` restores with the same `--inputs`. On the
 fast track, `scope <step>` and `freeze` prove your commits in place of that check: see "The
 proof of the fast track". On the fast track, give `--inputs`, or they judge the change by
 the build plan.
@@ -152,6 +157,11 @@ The commands come from the newest version of `build-plan` that the session pulle
 from a draft. With `--inputs`, they come from the newest version that qory pulled at the
 start of the run: a version pushed during the run counts from the next run on. Without
 `--inputs`, a change to the plan counts once the plan is pushed and pulled again.
+
+With `--folder <name>` and `--inputs`, `run targeted`, `run lint`, `run types` and
+`run build` run in the folder of that name in `qory.change_requests`,
+`.qory/change-requests/<name>`, with the rows of `## Commands in <name>` of the build plan.
+Paths are paths of that folder. Run them from the working folder.
 
 On the fast track, which has no build plan, `run lint` and `run build` read their commands
 from `## Commands` of the approved proposal that qory pulled at the start of the run. The
@@ -473,7 +483,9 @@ module that a call runs directly, in every session.
    at most the number of arguments that the module sets. A command with no arguments takes
    none. Another argument exits 2.
 3. Run the call with a tool timeout of at least 3600 s. The command runs in the top folder
-   of the checkout, with the proxy of the run, for at most the limit of `fast_checks`.
+   of the checkout, with the proxy of the run, for at most the limit of `fast_checks`. With
+   `--folder <name>`, it runs in the checkout of that folder of the run, with the settings
+   of that folder.
 
 The call is red, and exits 1, when the command exits other than 0, makes a commit, or
 changes a path that the module does not list for it. A changed path is a tracked file, or
@@ -503,6 +515,11 @@ change, and freeze does not commit it. An untracked `.gitignore` file counts as 
 also one that ignores itself, because its patterns hide other files from git status. A
 tracked file whose content changed counts even when its times and size were set back.
 `scope` changes no file: undo a change outside the scope, or end the step as failed.
+
+With `--folder <name>` and `--inputs`, `scope` and `freeze` work in the folder of that name
+in `qory.change_requests`, `.qory/change-requests/<name>`: they judge its changes and
+commits by the Files of the build plan that start with `<name>: `, and commit there. Run
+them from the working folder.
 
 ## Freeze
 
@@ -538,7 +555,9 @@ gate for that.
 ## Diff and probe
 
 `diff` needs a checkout with no change: freeze first. Its file is written again at each
-call.
+call. With `--folder <name>`, it writes the diff of the folder of that name in
+`qory.change_requests`, `.qory/change-requests/<name>`, to a file whose name starts with
+`<name>`.
 
 `probe` copies the frozen commit to a temporary folder, runs the targeted check there, then
 applies the patch and runs the check again. The copy has the files of HEAD's tree, and the
@@ -555,7 +574,9 @@ probe also proves nothing when the Result file names no file for its tests, or h
 of the check's file. A link in the copy whose real
 path is in the checkout or its `.git` folder, or that leads to no file, stops the probe:
 make such a link relative, or remove it. A link to a file outside the checkout, such as the
-system interpreter of a `.venv`, stays a link. The checkout stays as it is.
+system interpreter of a `.venv`, stays a link. The checkout stays as it is. With
+`--folder <name>` and `--inputs`, `probe` copies the frozen commit of that folder, and
+`<path>` is a path of that folder.
 
 The copy keeps a test from finding the repository by a relative path, not from reaching
 it: a test runs as the same user and can open the checkout by its absolute path. Full
@@ -651,3 +672,8 @@ line that starts with "Nothing to revert", so the commits of a standard build st
 `--due` after the path, it changes nothing, and prints that line or one that starts with
 "Revert the attempt". When the input file has no `qory.branch_base`, it makes no commit and
 exits 1, and its first line starts with "Report to a member".
+With `--folder <name>` after the path, before `--due`, the call reverts that folder of
+`qory.change_requests` to the `base` of the attempt's first step in that folder in the build
+ledger, so the commits of the change request stay, and reads only the steps `revert` of that
+folder. A folder where the attempt made no commit stays as it is: "Nothing to revert". A
+step with no folder is of the working folder.

@@ -31,11 +31,21 @@ a run that writes"). This section cites qory at commit `1ce3b162`.
 - Each reviewer reads every folder, and its finding in another folder has the `file`
   `<name>: <path>` (`skills/judging-findings/SKILL.md`). `findings round` and `findings
   open` print a `file` as it is.
-- `panel`, `notes` and `screens` get the paths of every folder, with no folder name. qory
-  matches the `paths` of the reviewers with the same list (`readChanged` of qory's
-  `cmd/reviewwire.go`), so a name there would leave out a reviewer whose report qory
-  expects. The scope check of each folder compares its paths with the Files of the build
-  plan the same way (`scopeCheck` of qory's `cmd/scopecheck.go`).
-- `built` reads the commit of the first folder only: a row of the build ledger has no
-  commit of another one. `go-back` reads the rows and the list that `screens` wrote, and
-  `fixes` reads the newest verdict, so neither reads a folder.
+- `panel` and `notes` get the paths of every folder, with no folder name. qory matches the
+  `paths` of the reviewers with the same list (`readChanged` of qory's `cmd/reviewwire.go`),
+  so a name there would leave out a reviewer whose report qory expects. The scope check of
+  each folder compares its paths with the Files of the build plan the same way (`scopeCheck`
+  of qory's `cmd/scopecheck.go`).
+- `screens` gets a path of another folder as `<name>: <path>`
+  (`skills/workflow-review-implementation/SKILL.md:209-216`). It matches the surface rules
+  by the path, judges it by the Files of that folder, and keeps the name in each line, so a
+  `go-back` point shows `<name>: <path>`
+  (`skills/running-a-software-workflow/verbs/screens.cjs:193-226`, `:302-327`).
+- `built` reads the base of the first row of each folder in the session's rows of the build
+  ledger against the commit of that folder: `qory.review_session.commit` for the first
+  folder, and the `commit` of its entry in `repositories` for another. A folder with no such
+  entry starts the reviewers (`skills/running-a-software-workflow/verbs/built.cjs:135-162`,
+  `:338`). Commits in a folder where the session has no row, such as those that qory commits
+  after it, count for nothing: the next round reviews them. `go-back` reads the rows and the
+  list that `screens` wrote, and `fixes` reads the newest verdict, so neither reads a
+  folder.

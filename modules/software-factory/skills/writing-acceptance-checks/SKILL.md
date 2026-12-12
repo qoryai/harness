@@ -198,8 +198,10 @@ Write `acceptance-lock.json` at the top of the artifact folder, as JSON in this 
   from your claim in the report. `run locked` must then pass the check on the start commit,
   and the run records the criterion for the member as already met. Where a check has `not_run`, no
   check ran, so no check gets `already_met`.
-- Write no `sha256`, no `criterion_sha256`, no `/criteria/sha256` and no `repository`: the
-  lock fills each `sha256`, each `criterion_sha256` and `/criteria/sha256`.
+- Write no `sha256`, no `criterion_sha256` and no `/criteria/sha256`: the lock fills them.
+- For a check whose Check cell is `<name>: <path>`, a check of another folder of the run,
+  write `"repository": "<name>"` and `"path": "<path>"`, the path relative to that folder.
+  Write no `repository` for any other check.
 - Write no `build_plan` and no `step_manifest`: `lock` sets `build_plan` to `{"version":
   N, "sha256": "<hex>"}`, the newest build-plan version that the run pulled at its start
   and the SHA-256 of its file, and writes the step manifest from that plan. When the run

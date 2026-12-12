@@ -50,7 +50,7 @@ Edit those files in place, as `reading-the-work` lists.
 The proposal is Markdown with five sections, in this order and with these headings:
 `## Summary`, `## Background`, `## Proposed solution`, `## Track` and `## Sources`.
 On the fast track it has six: `## Commands` comes after `## Track`, as the section "The
-commands" lists.
+commands" lists, and "Another folder" adds a section `## Commands in <name>` after it.
 
 The proposal is a Markdown document and follows the section "Markdown documents" of
 `artifact-text`, with its parts under `## Proposed solution`. For a proposal, this skill
@@ -383,9 +383,9 @@ App address: `http://localhost:3000/`
   - A file of the target outside `.qory`: its path from the top of the working folder,
     with no link.
   - A file of a further repository, a folder under `.qory/repositories`: the folder's
-    name, a colon, then the path inside that folder, such as `web: src/cart.ts`, with no
-    link. Never write `.qory/repositories` in the proposal: the member who reads the
-    proposal does not know that folder.
+    path below `.qory/repositories`, a colon, then the path inside that folder, such as
+    `example-org/web: src/cart.ts`, with no link. Never write `.qory/repositories` in the
+    proposal: the member who reads the proposal does not know that folder.
   - A file of a destination, in a folder that you got under "Destinations:": the
     destination's id, a colon, then the path inside that folder, such as
     `tg_8k2m4n6p8q0r2s4t: src/cart.ts`, with no link. Never write the folder of a
@@ -546,6 +546,20 @@ reply, and it pushes only the proposal.
 - When you get a finding that only a person can settle and that does not decide the
   direction, follow the option you recommend, or with none, change the proposal so that it
   no longer states what the finding disputes.
+
+## Another folder
+
+With the line "Folders:", the run has the folder of another change request of the work item,
+`<name> at <folder>`, for each item on it. On the fast track, write a changed file there as
+`<name>: <path>` under `## Track`, with `<path>` from the top of that folder, such as
+`web-12-1a2b3c4d: src/cart.ts`. List it in `sources.json` with `container` `<name>`, and
+under `## Sources` as `<name>: <path>`.
+
+For each such folder, write a section `## Commands in <name>` after `## Commands`, with the
+heading as it is and no backticks. It has the table of "The commands", with the commands and
+the module lines of that folder. It counts toward no limit. `check proposal` reports a name
+of no folder that every run of the work item has, a folder of `## Track` with no such
+section, and a section of a folder that `## Track` does not change.
 
 ## Before you report
 

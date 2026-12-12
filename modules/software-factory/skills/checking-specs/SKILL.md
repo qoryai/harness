@@ -42,10 +42,10 @@ not a word of the system that runs you. `declines.md` is no part of a version.
    see on a screen with one, is a finding.
 5. A criterion dropped or merged to stay at 7 criteria that are not removed is a finding,
    marked `writer` and `break`. The count of criteria is no finding by itself.
-6. Check each rule against its source. A file `web: src/cart.ts` is at
-   `.qory/repositories/web/src/cart.ts` in the working folder. A rule on a page of the
-   proposal's `sources.json` states only what the entry or the proposal states. List a rule
-   that rests on another page under "Unverified:".
+6. Check each rule against its source. A file `example-org/web: src/cart.ts` is at
+   `.qory/repositories/example-org/web/src/cart.ts` in the working folder. A rule on a page
+   of the proposal's `sources.json` states only what the entry or the proposal states. List
+   a rule that rests on another page under "Unverified:".
 7. Of the review comments whose words concern the spec or the criteria, an open one is
    applied, asked by this run's questions or listed in `declines.md`. An open round comment,
    or one on another output, is also on the writer's list "Review comments": the check of

@@ -8,6 +8,121 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `implement-plan` builds each step in its folder of the run: a deliverable in the folder of
+  its Files cell, a fix in the folder of its finding's file, else in the working folder.
+  `step begin`, `step end`, `scope`, `freeze`, `run lint`, `run types`, `run build` and `run
+  targeted` get `--folder <name>`, the developer and the debugger get the line `Folder:`,
+  and the git commands of the step, a restore of a screen file included, run in that folder.
+  A fix there has the check paths of that folder's rows. A fix that needs a file of another
+  folder stops on the build plan, and the planner gets the folders of the run and their
+  module lines. A run with one folder is unchanged.
+- The build report and `pull-request.json` cover every folder of the run. `steps` lists the
+  commits of each folder with a row of the build ledger, from its own checkout, and an entry
+  of another folder has `folder`, its name. The summary adds `Commit in <name>: <commit>.`
+  for each such folder, and the table of steps gets a column `Folder`, empty for the working
+  folder. A run with one folder reads as before.
+- `command` takes `--folder <name>` and runs the change command in that folder of the run,
+  with its settings, so a developer of a step there can add a package.
+- `implement-plan` sends a finding in the folder of a change request that only this run has
+  to a member: no step can fix it there, so the step ends failed with "Build can't fix
+  <file>: this run can only read its change request.", and a blocking one ends the run with
+  that point, whose fix is "Fix it in that change request."
+- An acceptance check can live in another folder of the run: the folder of a change request
+  that every run of the work item has. A check whose Check cell is `<name>: <path>` is
+  written and committed in that folder, and the lock records it with `repository` set to the
+  folder's name, the command of its row of `## Commands in <name>`, and the folder's head as
+  its base in the step manifest. The Files of that folder's rows stay in that folder. `run
+  locked` runs the check there, the second run puts its folder back from that base, the tool
+  guard holds the file, and the push check reads it at `.qory/change-requests/<name>/` of
+  the clone, by the name that the copy of `inputs.json` lists. `lock` and `lock --verify`
+  stop on a folder that only this run has, a folder that the run lacks, a name that is also
+  the path of a repository of the run, and a repository path that the run has only as
+  folders. `lock --verify` also stops on a base of such a folder that lacks its locked
+  check. The step manifest gives the check the targeted-check limit of its folder, and that
+  folder's install takes the `install_command` and the full-suite limit of its entry. The
+  writer runs such a check with `run targeted <path>... --inputs <path> --folder <name>`,
+  and the workflow scopes, lists and freezes the checks of each folder, each call with
+  `--folder <name>` last and each git command with `git -C .qory/change-requests/<name>`,
+  the forms that qory allows. In a run with one folder, `lock` stops on an unknown
+  `repository` with "Remove `repository` from check <n> of acceptance-lock.json.", as
+  before. `lock --verify` of a stored lock with the check of a folder that such a run lacks
+  says "Lock the checks again."
+- Verify's walkthrough covers every folder of the run. `files` also lists the change of each
+  other folder of `qory.change_requests`, from the `branch_base` of its entry to its HEAD,
+  each file as `<name>: <path>`, with a member `folders` in `.reports/changed-files.json`.
+  `diff --from <commit> --folder <name>` writes the diff of such a folder, and Verify passes
+  each diff to the writer and the reviewer of the walkthrough. `check walkthrough` reads a
+  source `` `<name>: <path>:<line>` `` at the end of a file line as a `path:line`. A run
+  with one folder is unchanged.
+- A build plan can plan a change in another folder of the run: the folder of a change
+  request that every run of the work item has. Its Files and Check write a path there as
+  `<name>: <path>`, one folder per deliverable, and the plan has a section `## Commands in
+  <name>` with the table of `## Commands` for that folder, `full` included. `check
+  build-plan` reports a name that is no such folder, a deliverable in two folders, a folder
+  with no such section and a section of no folder, and looks a new file up in its folder. A
+  built row of a folder that the run lacks stays as it is. In a run with one folder, a name
+  before a path breaks the form of a Files or Check cell of a row that is not built, and a
+  changed file of the fast track with a name is no folder of the run. Without `--folder`,
+  `scope` and `freeze` take only the paths of the working folder. `checks.cjs commands
+  --folder <name>` prints the module lines of that folder, with the picks of that folder's
+  `qory.yaml`, which qory writes in its entry of `change_requests` as `harness_extensions`,
+  and `plan-implementation` gives the code explorer and the planner a line "Folders:" and
+  those module lines. With that line, both read and search the files of each folder on it,
+  and the explorer writes such a file as `<name>: <path>`.
+- `scope`, `freeze`, `revert-attempt` and `probe` take `--folder <name>` with `--inputs`,
+  for a folder of `qory.change_requests` other than the working folder. `scope` and `freeze`
+  judge that folder's changes and commits by the Files of its rows of the build plan, or by
+  the proof on the fast track; `revert-attempt` restores where the attempt began in it, and
+  `probe` copies its frozen commit. In a session the verb runs in the folder's checkout, and
+  exits 3 when it is gone; qory's scope check of the folder runs it in its clone. A run with
+  one folder is unchanged.
+- The build ledger keeps the folder of each step. `step begin` and `step end` take `--folder
+  <name>` for a folder of the run other than the working folder; its row has `folder`,
+  starts on the head of that folder, and replays when that folder still has its commit. A
+  revert takes back the steps of its folder, and counts by the head of that folder, also for
+  `feedback points`, `changes`, the build report and the rewrites of a lock. A folder of a
+  named change request takes steps too. At the end of the step `checks`, a changed file of
+  any folder of the run that no report of the writer lists is a finding, as `<name>:
+  <path>`. `built` reads the first step of each folder against the commit that
+  `qory.review_session` gives that folder, so a session whose steps changed another folder
+  gets its review. `revert-attempt --due` reads the newest step of the fast track and the
+  reverts of its folder, so after a switch to Standard, `plan-implementation` reverts the
+  attempt in the working folder and then in each folder of the run. A step with no folder is
+  of the working folder.
+- After a switch to Standard, `revert-attempt` takes a folder of a change request back to
+  the `base` of the attempt's first row in that folder, not to its `branch_base`, so the
+  commits of the change request stay; a folder where the attempt made no commit stays as it
+  is, and a base that is no ancestor of the folder's head is refused. The working folder
+  goes back to `branch_base`, as before. The scope check of the revert's commit takes the
+  same tree, with the same refusal. The steps `small-change` and `fix:p<N>` of the fast
+  track, which have no folder, keep in `folder_bases` where they began in each other folder
+  where they committed, also when they fail; the check of the build ledger allows
+  `folder_bases` only on such a row, and lets its `step end` only drop an entry.
+- The fast track can change files in another folder of the run. A changed file of
+  `## Track` is `<name>: <path>`, and `check proposal` reports a name that is no folder of a
+  change request that every run of the work item has, nor the path of a further repository
+  of the run. Each such folder has a section `## Commands in <name>` after `## Commands`,
+  checked as `## Commands` is, and `check proposal` reports a missing section and one of no
+  such folder. `analyze-request` gives the code explorer, the proposal writer and the
+  proposal reviewer the line `Folders:` and the module lines of each such folder.
+  `implement-fast-track` makes the change there, runs `run lint`, `run build` and `freeze`
+  with `--folder <name>` for each such folder, and takes the pictures of the first folder
+  with a screen file, with `film pages --folder <name>`, with the paths of each other folder
+  as `<name>: <path>` for `screens`. `prove`, `report-build --fast` and the check of
+  `pull-request` prove each one besides the working folder, and a folder with no commit
+  passes while another one has a commit. The developer and the reviewer of the fast track
+  read such a file in that folder. A run with one folder is unchanged.
+- `run targeted`, `run lint`, `run types` and `run build` take `--folder <name>` with
+  `--inputs`: the kind runs the row of `## Commands in <name>` of the build plan in that
+  folder's checkout, within the `command_limits_minutes` of that folder's entry, and its
+  record has `folder`. `probe --folder` takes its targeted row from that section, and the
+  time limit of the folder's entry. A run with one folder is unchanged.
+- `running-a-software-workflow` has a section "Folders of a run" with the rules that the
+  main session follows. `docs/process.md` has a section "Folders of a run": what a folder of
+  the run is, lasting and named folders, `<name>: <path>`, `## Commands in <name>`, the
+  verbs that take `--folder <name>`, what each workflow does in each folder, and the limits
+  that stay. `writing-proposals` lists a changed file of the fast track in another folder
+  and its section `## Commands in <name>`.
 - The review of a run with several change requests covers the folder of each one, from
   `qory.review_session.repositories`. Before, it covered only the first folder.
   - Each reviewer of `review-implementation`, `review-fast-track` and `review-verification`
@@ -2125,10 +2240,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   nothing. A path that leads outside the working folder or passes a link is refused. Both
   run in the working folder, where the session starts, and `acceptance-lock` refuses a
   folder that is not the top folder of its repository. A file with `repository` is in
-  `.qory/repositories/<path>`. In a run, `repository` must be a further repository in
-  `QORY_RUN_REPOSITORIES`, compared in lower case, and the file is read from the folder of
-  that path as written in the list. In a run where that list is not set, is empty or has an
-  empty first entry, `lock` and `lock --verify` exit 3. The push check does not test
+  `.qory/repositories/<path>`, or, with the name of a folder of a change request that every
+  run of the work item has, in `.qory/change-requests/<name>`. In a run, any other
+  `repository` must be a further repository in `QORY_RUN_REPOSITORIES`, compared in lower
+  case, and the file is read from the folder of that path as written in the list. In a run
+  where that list is not set, is empty or has an empty first entry, `lock` and `lock
+  --verify` exit 3. The push check does not test
   `repository`; Verify's `lock --verify` does.
 - The check of `acceptance-lock` and the reads of each type leave out each version that a
   cancelled run wrote: such a lock no longer blocks the next lock of the same approval, and
@@ -2553,6 +2670,28 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A file of a further repository is named by the repository's path below
+  `.qory/repositories`, where qory clones it, such as `example-org/web: src/cart.ts`, and
+  `sources.json` gives that path as `container`. Proposals, specs, decision records and
+  mockups write it so. `check proposal` reads a fact of the code explorer under
+  `.qory/repositories` as a file of the repository whose clone is there, or in `end
+  --offline` of a repository that `sources.json` or `QORY_RUN_REPOSITORIES` names, and in a
+  run with folders it refuses a repository path under `## Track` with no clone.
+- `review-implementation` reviews a screen file and a locked check in another folder of the
+  run. The session gives `screens` each path of another folder as `<name>: <path>`:
+  `screens` matches the surface rules by the path, judges it by the Files of that folder's
+  rows and the `branch_base` of its entry, and keeps the name in its lines, so a `go-back`
+  point reads "...: <name>: <path>". `screens --plan` shows a Files cell of another folder
+  the same way. `test-reviewer` and `tamper-reviewer` read a locked check whose `repository`
+  is the name of an entry of `qory.review_session.repositories` in the `commit_folder` of
+  that entry, and `tamper-reviewer` reads there each file of an entry of `put-back.json`
+  whose `repository` is such a name, with no `review_copy`. A name of no entry stops the
+  tamper review with no report. A run with one folder is unchanged.
+- `notes --tree` also lists the files that git tracks in each other folder of the run, from
+  `qory.change_requests` of `inputs.json`, so the role notes of a stack in a second change
+  request's folder reach the agent. Each path counts from the top of its folder.
+  `notes --files` reads a line `<name>: <path>` as the path in the run's folder of that
+  name.
 - `schemas/verification.schema.json` is qory's copy again, with `criteria_version` optional
   for a work item with no acceptance criteria. `check verification` asks for it where the
   work item has criteria, and the end check takes a verification without it as one that ran
@@ -4236,6 +4375,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A folder in the file of `notes --files` or `screens --files` matches the globs of the
+  files below it, as in `panel`: `tests/support/` gets the role notes for `**/*.py`, and
+  `app/pages/` is a screen file when a screen rule matches a file below it. A folder cell of
+  the build plan covers it. Before, a folder matched only a glob of the folder itself.
 - A check or a command that a signal stops, such as one that ran out of memory, counts as
   stopped by the signal also where the shell gives the signal as an exit, 129 to 143, as
   dash does on Ubuntu. Before, it counted there as a check that failed, so a lock could

@@ -226,9 +226,11 @@ every key of `software-factory` and its shape:
   plugin of the software factory and the module of your repository, the module whose
   command counts, with the optional keys `targeted`, `lint`, `types`, `build`, `full` and
   `serve`, each the name of a module, and no other key.
-- `install_command`: the command that installs what the checks need in the run's
-  repository, such as `npm ci`, one line of 1 to 1000 characters. It counts in place of the
-  install row of a module, and the acceptance lock writes it into the step manifest.
+- `install_command`: the command that installs what the checks need in the repository of
+  the file, such as `npm ci`, one line of 1 to 1000 characters. It counts in place of the
+  install row of a module, and the acceptance lock writes it into the step manifest. The
+  file of a change request's folder sets it for the checks in that folder, and so do its
+  `command_limits_minutes`.
 - `command_limits_minutes`: time limits for the checks' commands, in whole minutes, with
   the optional keys `full_suite`, `fast_checks` and `targeted_checks`, each a whole number
   from 1 to 60, and no other key.

@@ -40,6 +40,9 @@ They enforce these rules, with these limits:
   in parentheses fits the file's status (a moved file with a change may be moved or changed),
   and a change under 30 changed lines has exactly one group besides `### Other changes`.
 - The list is of the verified commit: its `head` is the verified commit.
+- A file of a folder of `folders` other than the working folder is `<name>: <path>`, in
+  the list and in its file line, so the same path in two folders is two files. A source
+  `` `<name>: <path>:<line>` `` at the end of a file line has the form of a `path:line`.
 
 In a push, the check reads `.reports/changed-files.json` only when the store has it, and
 skips the rules of the file list otherwise.
@@ -48,8 +51,9 @@ skips the rules of the file list otherwise.
 
 The script checks the layout, not the facts. You check:
 
-1. Each file line against the diff: what the line says changed is in the diff, and its
-   `path:line` shows it at the verified commit.
+1. Each file line against the diff of its folder: what the line says changed is in that
+   diff, and its `path:line` shows it at the verified commit, or at the `head` of its folder
+   in `folders`.
 2. Each claim of `## What and why` against the diff and the files: the problem, the
    approach, the way that was not chosen and the shortcoming are true, and none is a claim
    about a change that the diff does not make. Check that no significant change of the diff

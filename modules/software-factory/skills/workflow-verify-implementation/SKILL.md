@@ -173,7 +173,10 @@ is the write after the findings of round 2.
    other than 0, keep the reason "the list of changed files was not written". Then run
    `<skill folder>/checks.cjs diff --from <base>` once, from the working folder, with `base`
    of that file as `<base>`. It writes the diff of the change, and its last line is "Read
-   <path>.": `<diff>` is that path. No other file of the session has the diff. With a
+   <path>.": `<diff>` is that path. When the file has `folders`, the run changed other
+   folders too: for each entry, run `<skill folder>/checks.cjs diff --from <base> --folder
+   <name>` once, with its `base` and `name`, and add a line `<name>: <path>` to `<diff>`,
+   with the path of its last line. No other file of the session has the diff. With a
    status other than 0, keep the reason "an agent or the check script failed".
 2. Start the writer: round 1 here, and the rounds that 6a and 6c name. Run
    `<skill folder>/checks.cjs notes walkthrough-writer` with no `--files`, and count the
