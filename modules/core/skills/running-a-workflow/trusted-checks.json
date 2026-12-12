@@ -1,6 +1,6 @@
 {
   "about": "The sha256 of each skill folder of the stack's modules whose workflow-checks.cjs the checks script loads: of the JSON of the sorted pairs of path and sha256 of each .js, .cjs, .mjs, .json and .node file in the real folder, as treeHash of lib/registry.cjs computes it. scripts/check.sh compares the list with the skills under modules/.",
   "sha256": [
-    "4000274342d0f4c801c34a8b0558a513b52a692e98b879d9edeb0981499796cb"
+    "205a020f6371c838c705436d776071e8f26507af7a5f846a7ceecd9d82b61840"
   ]
 }

@@ -102,7 +102,7 @@ const FINDING_KINDS = { criterion: 'criterion', scenario: 'scenario' };
 // The writers that list their decision on each open review comment under "Review comments",
 // each with the types of its outputs, and feedback, true for a writer that also starts for a
 // change from a person's feedback. Such a start reads no review comment:
-// workflow-analyze-feedback (SKILL.md:182-184: "and no other source or note").
+// workflow-analyze-feedback (SKILL.md:179-181: "and no other source or note").
 const COMMENT_WRITERS = [
   { agent: 'spec-writer', types: ['spec', 'acceptance-criteria'], feedback: true },
   { agent: 'scenario-writer', types: ['demo-scenarios'], feedback: true },
