@@ -2087,6 +2087,48 @@ test('lockedFiles reads the files of the lock with the reader of checks.cjs', ()
     'Run `qory artifact pull acceptance-lock`, then write again.\nThe pull exited with 3.');
 });
 
+test('the guard denies a write to a locked check in the folder of a change request', () => {
+  // Catches: a check of another folder that the guard reads as a file of a further
+  // repository, so that a write to the check in its folder goes through.
+  const name = 'example-org-web-12-1a2b3c4d';
+  const folder = `.qory/change-requests/${name}`;
+  const dir = working();
+  fs.mkdirSync(path.join(dir, folder, 'checks'), { recursive: true });
+  fs.writeFileSync(path.join(dir, folder, CHECK_PATH), CHECK_TEXT);
+  const command = `npm test -- ${CHECK_PATH}`;
+  const step = (id, more) => ({ id, ...more, command, result_file: 'out/junit.xml', minutes: 5,
+    read_only: [{ path: CHECK_PATH }, { repository: name, path: CHECK_PATH }] });
+  const store = server({
+    checks: [{ criterion: 'ac-4', path: CHECK_PATH, command, format: 'junit', failed_with: 1,
+      sha256: sha(CHECK_TEXT) }, { criterion: 'ac-4', repository: name, path: CHECK_PATH,
+      command, format: 'junit', failed_with: 1, sha256: sha(CHECK_TEXT) }],
+    step_manifest: { steps: [step('ac-4-1', {}), step('ac-4-2', { repository: name })],
+      put_back: { base: [{ commit: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678' },
+        { repository: name, commit: '5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e' }],
+      folders: [{ path: 'checks' }, { repository: name, path: 'checks' }], keep: [],
+      steps: ['ac-4-1', 'ac-4-2'] } },
+  });
+  const guarded = (requests) => {
+    const home = harnessHome();
+    fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run-1',
+      change_requests: requests } }));
+    const env = { ...fakeQory(store), QORY_HARNESS_HOME: home, CLAUDE_PROJECT_DIR: dir };
+    lockCache.invalidate(fs.realpathSync(dir));
+    const ran = childProcess.spawnSync(process.execPath,
+      [path.join(home, 'hooks', 'tool-guard-claude.cjs')], { input: JSON.stringify(claude('Write',
+        { file_path: path.join(dir, folder, CHECK_PATH), content: 'x' }, 'implementer')), env,
+      cwd: dir, encoding: 'utf8' });
+    assert.equal(ran.status, 0, ran.stderr);
+    return ran.stdout === '' ? null : JSON.parse(ran.stdout).hookSpecificOutput;
+  };
+  const denied = guarded([{ collection: 'web', ref: 'main', why: 'source', name, folder }]);
+  assert.equal(denied.permissionDecision, 'deny');
+  firstLine(denied.permissionDecisionReason,
+    'Leave the locked file as it is: acceptance-lock version 1 locks it.');
+  // A run that lists no such folder reads the name as the path of a further repository.
+  assert.equal(guarded([]), null);
+});
+
 test('each adapter prints the deny of its runtime', () => {
   const home = harnessHome();
   const env = { ...fakeQory(server()), QORY_HARNESS_HOME: home };
@@ -9247,5 +9289,30 @@ test('the guard passes the restore of a screen file in implement-plan', () => {
     for (const agent of [undefined, 'software-developer', 'software-debugger']) {
       assert.equal(guard(claude('Bash', { command }, agent)), null, `${command} ${agent}`);
     }
+  }
+});
+
+test('the guard passes the git commands of a step of implement-plan in another folder', () => {
+  // Catches: a guard that reads git -C <folder of a change request> as a write under .qory, so
+  // that the session cannot list, restore or stash the files of a step in that folder.
+  const skill = fs.readFileSync(path.join(MODULES,
+    'software-factory/skills/workflow-implement-plan/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  const folder = '.qory/change-requests/web-12-1a2b3c4d';
+  const inFolder = (command) => command.replace(/^git /, `git -C ${folder} `);
+  const step = skill.slice(skill.indexOf('## A step '), skill.indexOf('## A step that fails'));
+  const lists = [...step.matchAll(/`(git -c core\.quotePath=false [^`]+)`/g)]
+    .map((one) => inFolder(one[1].replace('<base>', 'a'.repeat(40))));
+  const screen = skill.slice(skill.indexOf('## A screen file with no demo'));
+  const restores = [...screen.matchAll(/(git --literal-pathspecs (?:add|restore) [^\n]*?<path>\.\.\.)/g)]
+    .slice(0, 2).map((one) => inFolder(one[1].replace('<base>', 'a'.repeat(40))
+      .replace('<path>...', 'app/orders/page.tsx')));
+  const stash = /`(git -C \.qory\/change-requests\/<name> stash push [^`]+)`/.exec(skill);
+  assert.ok(stash, 'no stash in a folder');
+  const commands = [...lists, ...restores,
+    stash[1].replace('<name>', 'web-12-1a2b3c4d')];
+  assert.equal(commands.length, 5, commands.join('\n'));
+  for (const command of commands) {
+    assert.match(command, new RegExp(`^git -C ${folder} `));
+    assert.equal(guard(claude('Bash', { command })), null, command);
   }
 });

@@ -300,6 +300,15 @@ test('the session writes the short build report after the step, checks it and pu
     'the exact change of the first line of `## Track`');
 });
 
+// Catches a step of the fast track, small-change or the fix of a point, that commits in another
+// folder with no record of where it began there, which a switch to Standard needs to take that
+// folder back.
+test('a step of the fast track keeps where it began in each other folder where it committed',
+  () => {
+  contains(WORKFLOW, 'The row of the step keeps where it began in each other folder where it ' +
+    'committed, so that a switch to Standard takes that folder back there.');
+});
+
 test('a change that shows on a screen never stops the run, and the session takes pictures only of a screen file', () => {
   const text = section(WORKFLOW, 'Pictures');
   contains(text, 'A change that shows on a screen never stops this workflow.');
@@ -310,17 +319,22 @@ test('a change that shows on a screen never stops the run, and the session takes
     'session takes.',
     '`git -c core.quotePath=false diff --name-only --no-renames <base>`',
     'Run `<skill folder>/checks.cjs screens --inputs <inputs> --files ' +
-    '<folder>/.notes/step-files.txt`.', 'With 0, `screens` found no screen file: the change ' +
-    'has none, no module has rules that find screens, or no rule matches any changed path. ' +
-    'Take ' +
-    'no picture,',
+    '<folder>/.notes/step-files.txt`.', 'With 0 and a folder of the change of step 2 of "The ' +
+    'order of the run" that this step has not read yet,',
+    // screens reads a path with no name as one of the working folder.
+    'each path with `<name>: ` before it, the folder\'s name,', 'The pictures are of the first ' +
+    'folder where `screens` exits with 1.', 'With 0 otherwise, `screens` found no screen file: ' +
+    'the change has none, no module has rules that find screens, or no rule matches any ' +
+    'changed path. Take no picture,',
     'With 1, each line that starts with `needs a demo criterion for a screen change: ` has a ' +
     'screen file.', 'With `Pages: none` in the report of the developer',
-    'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with the first ' +
-    `${MOST_PAGES} address paths of that line`, 'and a tool timeout of at least 600 s. One ' +
+    'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with `--folder ' +
+    `<name>\` for the pictures of a folder of the change, with the first ${MOST_PAGES} address ` +
+    'paths of that line', 'and a tool timeout of at least 600 s. One ' +
     `screenshot version has at most ${SCREENSHOT_MOST_FILES} files, and each page has ` +
     `${PAGE_WIDTHS.length} pictures.`, 'puts back each file of the checkout that the app ' +
-    'changed while it ran. Only the top checkout is put back; further repositories are not.',
+    'changed while it ran: the top checkout, or that of the folder. Further repositories are ' +
+    'not put back.',
     '<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png',
     'When the push exits with 4, the check refused the pictures: push them no more. With any ' +
     'other exit than 0, push again, at most twice more. After a push that exits with 4, or a ' +
@@ -707,17 +721,17 @@ function commands() {
   return block.replace(/ \\\n +/g, ' ').trim().split('\n');
 }
 
-// commitChange runs the two commands of "The end" of the skill in the checkout of w, with no
-// git identity in the environment, and returns the new head.
-function commitChange(w, message) {
+// commitChange runs the two commands of "The end" of the skill in the checkout of w, or in
+// the checkout dir, with no git identity in the environment, and returns the new head.
+function commitChange(w, message, dir = w.repo) {
   const env = { PATH: process.env.PATH, HOME: fresh('home'), GIT_CONFIG_NOSYSTEM: '1' };
   const [add, commit] = commands();
   for (const command of [add, commit.replace('"<what changed>"', `"${message}"`)]) {
-    const ran = childProcess.spawnSync('/bin/sh', ['-c', command], { cwd: w.repo, env,
+    const ran = childProcess.spawnSync('/bin/sh', ['-c', command], { cwd: dir, env,
       encoding: 'utf8' });
     assert.equal(ran.status, 0, ran.stdout + ran.stderr);
   }
-  return git(w.repo, w.env, 'rev-parse', 'HEAD');
+  return git(dir, w.env, 'rev-parse', 'HEAD');
 }
 
 // developerReport is a report of the developer in implement-fast-track, with the line Pages: and
@@ -872,6 +886,127 @@ test('a change to a translation file passes with the short report and the text o
   const again = stepBegin(w, call);
   assert.equal(again.status, 0, again.out);
   assert.match(again.lines.at(-1), /^Replay small-change from pass 1: /);
+});
+
+// inFolder adds to w the folder of a change request with name, a checkout below its working
+// folder with the translation file of w and a lint tool of its own, as qory makes it, and lists
+// it in the inputs of w as a folder that every run of the work item has. The proposal gets
+// ## Commands in <name>, with that lint tool and no build. It returns the path of the folder.
+function inFolder(w, name) {
+  const folder = path.join(w.repo, '.qory/change-requests', name);
+  fs.mkdirSync(path.join(folder, 'locales'), { recursive: true });
+  fs.mkdirSync(path.join(folder, 'tool'));
+  fs.writeFileSync(path.join(folder, 'locales/en.json'), EN('Go'));
+  fs.writeFileSync(path.join(folder, 'tool/lint.cjs'), LINT.replace("['src', 'locales']",
+    "['locales']"));
+  const table = ['| Kind | Command | Test files | Result file | Result format | Source |',
+    '|---|---|---|---|---|---|',
+    '| lint | `node tool/lint.cjs` | none | none | none | repository: `package.json:12` |',
+    '| build | none | none | none | none | The repository has no build. |',
+    '| full | `node tool/runner.cjs` | none | `out/junit.xml` | junit | repository: ' +
+      '`package.json:14` |'].join('\n');
+  for (const root of [w.artifacts, w.store, w.start]) {
+    const file = path.join(root, 'proposal/main/v1/proposal.md');
+    fs.writeFileSync(file, `${read(file)}\n## Commands in ${name}\n\n${table}\n`);
+  }
+  git(folder, w.env, 'init', '-q');
+  git(folder, w.env, 'add', '-A');
+  git(folder, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Start');
+  const data = JSON.parse(read(w.inputs));
+  homes.writeInputs(w.inputs, { ...data, qory: { ...data.qory,
+    start_commits: [...data.qory.start_commits,
+      { path: folder, commit: git(folder, w.env, 'rev-parse', 'HEAD') }],
+    change_requests: [{ name: 'shop-3-0a0b0c0d', folder: '.', why: 'source' },
+      { name, folder: `.qory/change-requests/${name}`, why: 'source',
+        harness_extensions: {} }] } });
+  return folder;
+}
+
+test('a fast-track change in another folder of the run is made, proved and frozen there', () => {
+  // The skill and the agents read a file <name>: <path> of ## Track as a file of that folder.
+  contains(WORKFLOW, 'A path `<name>: <path>` is the file `<path>` of the folder ' +
+    '`.qory/change-requests/<name>`');
+  contains(WORKFLOW, 'then `run lint --inputs <inputs> --folder <name>`, `run build --inputs ' +
+    '<inputs> --folder <name>` and `freeze <step> --inputs <inputs> --folder <name>` for each ' +
+    'folder of the change');
+  contains(WORKFLOW, 'with `--folder <name>` for the pictures of a folder of the change');
+  contains(WORKFLOW, 'with the exact change as the message, in the checkout of the working ' +
+    'folder and in that of each folder of the change');
+  contains(skill('changing-code'), 'In implement-fast-track, a file `<name>: <path>` of ' +
+    '`## Track` is `<path>` in the folder `.qory/change-requests/<name>`: change it there.');
+  contains(agent('software-developer'), 'A file `<name>: <path>` there is `<path>` in the ' +
+    'folder `.qory/change-requests/<name>`.');
+  contains(agent('code-reviewer'), 'A file `<name>: <path>` in it is the file `<path>` of the ' +
+    'entry of `repositories` with that `name`.');
+  const name = 'web-12-1a2b3c4d';
+  const w = work({ change: `The label "Go" becomes "OK" in \`${name}: locales/en.json\`.` });
+  const folder = inFolder(w, name);
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  // With no commit in any folder, the session has no commit.
+  const none = call('prove', ...I(w));
+  assert.equal(none.status, 1, none.out);
+  assert.match(none.lines[0], /^Commit the change of the fast track: /);
+  const written = changed(w, call, [[`.qory/change-requests/${name}/locales/en.json`, EN('OK')]]);
+  const head = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  const commit = commitChange(w, 'Change the label "Go" to "OK"', folder);
+  assert.equal(git(w.repo, w.env, 'rev-parse', 'HEAD'), head);
+  // prove proves both folders; freeze passes the working folder, which has no commit, and
+  // proves the folder of the change with --folder.
+  const ran = checks(w, call);
+  assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 0], ['run lint', 0],
+    ['run build', 0], ['freeze small-change', 0]]);
+  assert.equal(ran[0][1].lines.at(-1), `Passed: 1 changed path prove "${TEXT_KIND}".`);
+  assert.equal(ran[3][1].lines.at(-1), `Passed: 0 changed paths prove "${TEXT_KIND}", 0 commits ` +
+    'with no key.');
+  // lint and build of the folder run in its checkout, with ## Commands in <name>.
+  const linted = call('run', 'lint', ...I(w), '--folder', name);
+  assert.equal(linted.status, 0, linted.out + linted.err);
+  assert.equal(linted.lines.at(-1), `Ran lint on ${commit.slice(0, 12)}: green.`);
+  const built = call('run', 'build', ...I(w), '--folder', name);
+  assert.equal(built.status, 0, built.out + built.err);
+  fs.writeFileSync(path.join(folder, 'locales/en.json'), EN('OK FIXME'));
+  assert.equal(call('run', 'lint', ...I(w), '--folder', name).status, 1);
+  assert.equal(call('run', 'lint', ...I(w)).status, 0);
+  git(folder, w.env, 'checkout', '-q', '--', 'locales/en.json');
+  // film pages of the folder reads its serve row there: the folder has none.
+  const pictures = call('film', 'pages', '/orders', ...I(w), '--folder', name);
+  assert.equal(pictures.status, 3, pictures.out + pictures.err);
+  assert.deepEqual(pictures.lines.slice(0, 2), ['Add a serve row with a command to the ' +
+    'folder\'s section of the proposal, then get it approved.',
+  `  The section is ## Commands in ${name}.`]);
+  const there = call('freeze', 'small-change', ...I(w), '--folder', name);
+  assert.equal(there.status, 0, there.out + there.err);
+  assert.equal(there.lines.at(-1), `Passed: 1 changed path prove "${TEXT_KIND}", 1 commit with ` +
+    'no key.');
+  assert.equal(git(folder, w.env, 'rev-parse', 'HEAD'), commit);
+  const ended = call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
+    DEVELOPER);
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  // report-build --fast proves both folders again, and the end check of the output passes.
+  submit(w, call);
+  const ready = call('end', w.artifacts, '--inputs', withOutput(w));
+  assert.equal(ready.status, 0, ready.out + ready.err);
+});
+
+test('a change of another kind in another folder of the run goes to a member', () => {
+  const name = 'web-12-1a2b3c4d';
+  const w = work({ change: `The label "Go" becomes "OK" in \`${name}: locales/en.json\`.` });
+  const folder = inFolder(w, name);
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  // The developer renames the key too, which is code, not a text that the product shows.
+  const written = changed(w, call, [[`.qory/change-requests/${name}/locales/en.json`,
+    '{\n  "checkout.ok": "OK"\n}\n']]);
+  commitChange(w, 'Change the label "Go" to "OK"', folder);
+  const ran = checks(w, call);
+  assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 1]]);
+  assert.ok(ran[0][1].lines.includes(`  In the folder ${name}.`), ran[0][1].out);
+  assert.equal(call('freeze', 'small-change', ...I(w), '--folder', name).status, 1);
+  assert.equal(call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
+    DEVELOPER).status, 0);
+  const text = escalated(w, call, { text: KIND_TEXT(TEXT_KIND, '1 of its changes is') });
+  assert.ok(text.includes(`In the folder ${name}.`), text);
 });
 
 test('the check of the short report compares its opening and sections with the records', () => {

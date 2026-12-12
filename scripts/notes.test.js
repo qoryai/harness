@@ -358,6 +358,66 @@ test('notes: a glob matches as lib/globs.cjs lists, from the top, and ? is one c
   assert.equal(notes(two).lines.some((line) => line.includes('single-letter')), false);
 });
 
+// The name of a folder of the run other than the working folder, as qory names it, and the
+// entries of qory.change_requests of a run with that folder.
+const OTHER = 'example-org-web-12-1a2b3c4d';
+const FOLDERS = [
+  { name: 'example-org-app-7-0a1b2c3d', folder: '.', collection: 'example-org/app', ref: '7',
+    why: 'source', write_path: 'example-org/app' },
+  { name: OTHER, folder: `.qory/change-requests/${OTHER}`, collection: 'example-org/web',
+    ref: '12', why: 'named', write_path: 'example-org/web' },
+];
+
+// inRun writes the inputs.json of a run whose qory has the members of qory to the home of run.
+function inRun(run, qory) {
+  composed.writeInputs(path.join(run.home, 'inputs.json'), { qory: { run_id: 'run_1',
+    harness_extensions: {}, start_commits: [], start_artifacts: '', ...qory } });
+}
+
+test('notes --files: <name>: <path> is the path in the folder of the run with that name', () => {
+  // pyproject.toml matches only at the top of a folder, so only the path after the name does.
+  const run = setup({ files: [`${OTHER}: pyproject.toml`] });
+  inRun(run, { change_requests: FOLDERS });
+  const result = notes(run);
+  assert.equal(result.status, 0, result.out);
+  assert.match(result.lines[0], /^Role note: python-naming /);
+  // A name that the run does not list is part of a path of the working folder.
+  const stranger = setup({ files: ['example-org-api-3-9f8e7d6c: pyproject.toml'] });
+  inRun(stranger, { change_requests: FOLDERS });
+  assert.match(notes(stranger).lines.at(-1), NONE);
+  // Outside a run, no name is known.
+  const outside = setup({ files: [`${OTHER}: pyproject.toml`] });
+  assert.match(notes(outside).lines.at(-1), NONE);
+});
+
+test('notes --files: a folder matches the role notes of the files below it', () => {
+  // A folder with a / at the end, as a Files cell of the build plan has it.
+  const marked = setup({ files: ['tests/support/'] });
+  assert.match(notes(marked).lines[0], /^Role note: python-naming /);
+  // A folder of the working folder, with no / at the end.
+  const plain = setup({ files: ['tests/support'] });
+  fs.mkdirSync(path.join(plain.work, 'tests', 'support'), { recursive: true });
+  assert.match(notes(plain).lines[0], /^Role note: python-naming /);
+  // A file of that path is a file: **/*.py matches nothing below it.
+  const file = setup({ files: ['tests/support'] });
+  fs.mkdirSync(path.join(file.work, 'tests'));
+  fs.writeFileSync(path.join(file.work, 'tests', 'support'), 'x\n');
+  assert.match(notes(file).lines.at(-1), NONE);
+  // A folder of another folder of the run, at its path there.
+  const named = setup({ files: [`${OTHER}: tests/support`] });
+  inRun(named, { change_requests: FOLDERS });
+  assert.match(notes(named).lines.at(-1), NONE);
+  fs.mkdirSync(path.join(named.work, '.qory', 'change-requests', OTHER, 'tests', 'support'),
+    { recursive: true });
+  assert.match(notes(named).lines[0], /^Role note: python-naming /);
+  // With --ranked, the folder's role notes come at its place in the file.
+  const ranked = setup({ files: ['src/app.ts', 'tests/support/'] });
+  const order = call(ranked.deps, ['notes', DEVELOPER, '--files', 'files.txt', '--ranked']);
+  assert.equal(order.status, 0, order.out);
+  assert.match(order.lines[0], /^Role note: typescript-naming /);
+  assert.match(order.lines[1], /^Role note: python-/);
+});
+
 test('notes: a role-notes.json or roles.json in another form exits 3 with the fix to compose again', () => {
   const write = (text) => setup({ edit: (home) => fs.writeFileSync(path.join(home,
     'role-notes.json'), text) });
@@ -698,6 +758,52 @@ test('notes --tree: a lister of a module picks the role notes for its paths', ()
   assert.match(long.lines[0], /^Register the file lister in l+\.\.\.l+-lister as a function: /);
   assert.equal(long.lines[0].length, 100, long.lines[0]);
   assert.match(long.lines[0], /: it registers an object\.$/);
+});
+
+// checkout makes folder a checkout of git that tracks the files of tracked.
+function checkout(folder, tracked) {
+  const clean = Object.fromEntries(Object.entries(process.env)
+    .filter(([name]) => !name.startsWith('GIT_')));
+  const gitIn = (...args) => assert.equal(spawnSync('git', args, { cwd: folder,
+    env: { ...clean, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }).status, 0);
+  fs.mkdirSync(folder, { recursive: true });
+  for (const one of tracked) {
+    fs.mkdirSync(path.dirname(path.join(folder, one)), { recursive: true });
+    fs.writeFileSync(path.join(folder, one), 'x\n');
+  }
+  gitIn('init', '-q');
+  gitIn('add', '--', ...tracked);
+}
+
+test('notes --tree: the files of each other folder of the run pick role notes too', () => {
+  const run = treeSetup({ tracked: ['src/app.ts'] });
+  const other = path.join(run.work, '.qory', 'change-requests', OTHER);
+  // pyproject.toml matches only at the top of a folder: the files of the other folder count
+  // from its top.
+  checkout(other, ['pyproject.toml']);
+  assert.deepEqual(tree(run).lines.slice(0, 1),
+    ['Role note: typescript-naming (module typescript), layer 0.']);
+  inRun(run, { change_requests: FOLDERS });
+  const result = tree(run);
+  assert.equal(result.status, 0, result.out);
+  assert.deepEqual(result.lines.slice(0, 3), [
+    'Role note: python-naming (module python), layer 0.',
+    'Role note: typescript-naming (module typescript), layer 0.',
+    `Checked the role notes of ${DEVELOPER}: 2 role notes, 0 left out.`]);
+  // A folder that is no checkout of its own, or that does not exist, adds no file.
+  const plain = treeSetup({ tracked: ['src/app.ts'] });
+  fs.mkdirSync(path.join(plain.work, '.qory', 'change-requests', OTHER), { recursive: true });
+  fs.writeFileSync(path.join(plain.work, '.qory', 'change-requests', OTHER, 'pyproject.toml'),
+    'x\n');
+  inRun(plain, { change_requests: FOLDERS });
+  const none = tree(plain);
+  assert.equal(none.status, 0, none.out);
+  assert.match(none.lines[0], /^Role note: typescript-naming /);
+  assert.equal(none.lines.some((line) => line.includes('python')), false);
+  const missing = treeSetup({ tracked: ['src/app.ts'] });
+  inRun(missing, { change_requests: FOLDERS });
+  assert.deepEqual(tree(missing).lines.slice(0, 1),
+    ['Role note: typescript-naming (module typescript), layer 0.']);
 });
 
 test('notes --tree: git runs only when a role note lists a role of the agent', () => {
