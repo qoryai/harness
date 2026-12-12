@@ -2569,6 +2569,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     contract no longer marks every stage from the work stage on.
   - `schemas/process.schema.json` of `running-a-software-workflow` is the schema of the
     file.
+  - `.github/workflows/check.yml` builds qory, and reads its contracts, at `0379fe03`, in
+    place of `8f103a38`: a qory that reads a `qory.process/v2` file. The copy of
+    `process.schema.json` is qory's at that commit.
 - `schemas/verification.schema.json` is qory's copy again, with `criteria_version` optional
   for a work item with no acceptance criteria. `check verification` asks for it where the
   work item has criteria, and the end check takes a verification without it as one that ran

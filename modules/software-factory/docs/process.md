@@ -427,7 +427,7 @@ approves the result (`process.yaml:52`, `:77`, `:191`, `:200`).
 Release has `hands_over: true` (`process.yaml:196`), and no earlier stage has the key. The
 change is handed over for people to review from the first stage with `true` on, and every
 later stage keeps it handed over. A stage without the key has `false` (qory
-`contracts/harness/v1/process.schema.json:29`, at commit `8f103a38`). qory checks that the
+`contracts/harness/v1/process.schema.json:167`, at commit `0379fe03`). qory checks that the
 value is `true` or `false`, and sends nothing for it.
 
 Each stage has a `description`: one paragraph of plain text, at most 500 characters, on
