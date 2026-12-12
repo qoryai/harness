@@ -134,6 +134,8 @@ the lines are about, and repeat the lists of your newest report, changed for thi
 - If a test cannot check a criterion as it is written, write a check that shows what it asks
   another way, and list the change under "Changed:". Only when no way exists, report
   `Blocked: needs a change to criterion <ac-N>: <the change>`.
+- If a check cannot fit the limit of the targeted checks, report `Blocked: needs a change to
+  criterion <ac-N>: its check would take longer than <L> minutes (<the slow step>)`.
 - If a new check passes because the code of the start commit already does what its
   criterion asks, first make sure that the check tests what the criterion asks: a later
   change that breaks the outcome would fail it. Then keep the check, write its entry with
