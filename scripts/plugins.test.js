@@ -331,22 +331,6 @@ test('the check writer and check-reviewer get the note of the test tool of a che
     assert.ok(first.includes('react-components'), `${agent}: ${first}`);
     assert.deepEqual(picked(agent, [...files.slice(1), files[0]]), [first, left], agent);
   }
-  // The report of check-reviewer passes the report check with the notes listed, and fails
-  // without them.
-  const artifacts = path.join(tmp, `artifacts-${++runs}`);
-  picked('check-reviewer', files, artifacts, true);
-  const report = (name, list) => {
-    const file = path.join(artifacts, '.reports', name);
-    fs.writeFileSync(file, ['What you read:', '- tests/e2e/orders.spec.ts', '', ...list,
-      'clean', ''].join('\n'));
-    return call(['report', 'check-reviewer', file], { artifacts });
-  };
-  const without = report('check-reviewer-1.md', []);
-  assert.equal(without.status, 1, without.out);
-  assert.match(without.out, /playwright-tests/);
-  const listed = report('check-reviewer-2.md', ['Role notes read:', '- playwright-tests',
-    '- typescript-code', '- nextjs-code', '']);
-  assert.equal(listed.status, 0, listed.out + listed.err);
 });
 
 // Explore and Shape run notes with --tree for the proposal writer, the proposal reviewer and

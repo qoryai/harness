@@ -310,8 +310,7 @@ test('the words of a quote pass the check of the text of a point', () => {
     'Show Export \'everywhere\', see the page');
   assert.equal(wordsOf(Array(25).fill('word').join(' ')), `${Array(20).fill('word').join(' ')} \u2026`);
   assert.equal(wordsOf('AC-2'), '\u2026');
-  const { pointCheck, pointRules } = require(path.join(CORE, 'types/points.cjs'));
-  const rules = pointRules(registry.loadRegistry(path.join(MODULES, 'core')));
+  const { pointCheck } = require(path.join(CORE, 'types/points.cjs'));
   const texts = [P2.quote, TEXT, 'See scenario-12, step-3 and q4: is d-1 right? No.',
     '1. *Use* __bold__ > AC-2 "and" AC-3.', '### Show \u201cExport\u201d e.g. on AC-21 and AC-2.'];
   for (const quote of texts) {
@@ -321,7 +320,7 @@ test('the words of a quote pass the check of the text of a point', () => {
       `The run could not sort the feedback "${wordsOf(quote)}".`,
       `The feedback "${wordsOf(quote)}" can be read 2 ways, and a user sees a different result ` +
         'for each.',
-    ]) pointCheck(at, { text, action: 'run_again' }, 1, new Set(), new Set(), rules);
+    ]) pointCheck(at, { text, action: 'run_again' }, 1, new Set());
     assert.deepEqual(found, [], quote);
   }
 });
@@ -956,12 +955,12 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   assert.equal(sourcesIn(open(store({ ...fast, feedback: [{ data: all }] }), notes)).length, 0);
   // The behaviour note ends the run with the run_again point of the one section for it, whose
   // text passes the check of the text of a point with a reason on what the product does.
-  const { pointCheck, pointRules } = require(path.join(CORE, 'types/points.cjs'));
+  const { pointCheck } = require(path.join(CORE, 'types/points.cjs'));
   const found = [];
   pointCheck({ did() {}, find: (line) => found.push(line) }, {
     text: 'The feedback "Make the button send the order twice" is not a text that the product ' +
       'shows: the button would then send each order twice.', action: 'run_again' }, 1,
-  new Set(), new Set(), pointRules(registry.loadRegistry(path.join(MODULES, 'core'))));
+  new Set());
   assert.deepEqual(found, []);
   // No point is a criterion change, and a question is about a point, not a criterion.
   fails(check(CASE, { types: fast }),
@@ -2600,8 +2599,7 @@ test('the settings allow the skills and the agent of the workflow', () => {
 });
 
 test('each text that the skill ends with passes the check of the text of a point', () => {
-  const { pointCheck, pointRules } = require(path.join(CORE, 'types/points.cjs'));
-  const rules = pointRules(registry.loadRegistry(path.join(MODULES, 'core')));
+  const { pointCheck } = require(path.join(CORE, 'types/points.cjs'));
   const fill = (text) => text.replace('<words>', wordsOf(P2.quote)).replace(/<kind>/g,
     'a text that the product shows').replace(/<(?:the )?(?:cause|built part|reason)[^>]*>/g,
     'the toolbar has 4 buttons').replace(/<criterion text>|<first sentence>/,
@@ -2629,7 +2627,7 @@ test('each text that the skill ends with passes the check of the text of a point
     }
     const found = [];
     pointCheck({ did() {}, find: (line) => found.push(line) }, { text: fill(text),
-      action: 'run_again', ...(fix ? { fix: fill(fix) } : {}) }, 1, new Set(), new Set(), rules);
+      action: 'run_again', ...(fix ? { fix: fill(fix) } : {}) }, 1, new Set());
     assert.deepEqual(found, [], text);
   }
   // No point tells the member to run Build or another round: the buttons are the steps.

@@ -42,8 +42,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  MAX_FINDINGS, Missing, artifactFolder, folderOf, inside, isObject, parseJson, plural, qoryPath,
-  quote, readFile, short, writeJson,
+  MAX_FINDING_LINES, Missing, artifactFolder, folderOf, inside, isObject, parseJson, plural,
+  qoryPath, quote, readFile, short, writeJson,
 } = require('../lib/base.cjs');
 const { Context } = require('../lib/context.cjs');
 const { checkFiles } = require('../lib/drafts.cjs');
@@ -91,13 +91,13 @@ function workingFolder(io, def, verb) {
 
 // printFindings prints findings, each a line or a list of lines, and last, as io.print does.
 // The lines of a list after its first line are its cause, which io.print indents. Past
-// MAX_FINDINGS lines, this keeps whole findings, so that no finding loses its second line,
+// MAX_FINDING_LINES lines, this keeps whole findings, so that no finding loses its second line,
 // and the line after them counts the findings not shown and ends with again, the step that
 // runs the check again.
 function printFindings(io, findings, again, last) {
   const lines = findings.flat();
   const whole = (one) => [].concat(one).join('\n');
-  if (lines.length <= MAX_FINDINGS) {
+  if (lines.length <= MAX_FINDING_LINES) {
     io.print(findings.map(whole), last);
     return;
   }
@@ -106,7 +106,7 @@ function printFindings(io, findings, again, last) {
   let kept = 0;
   for (const one of findings) {
     const more = [].concat(one);
-    if (used + more.length > MAX_FINDINGS - 1) break;
+    if (used + more.length > MAX_FINDING_LINES - 1) break;
     shown.push(whole(one));
     used += more.length;
     kept += 1;
@@ -345,7 +345,7 @@ function lockFile(io, def, draft) {
   if (!files) {
     // The check of the type has the finding on the form of the list.
     const checked = checkFiles('check', root, def, [draft], io.home, io.plugin, root, null,
-      { phraseFiles: io.registry().phraseFiles, env: io.env });
+      { env: io.env });
     const findings = checked.findings.length ? checked.findings
       : [`Write ${def.main} with its list of locked files.`];
     io.print(findings, `Locked nothing: ${def.main} has no list of locked files.`);
@@ -368,8 +368,7 @@ function lockFile(io, def, draft) {
   // below reads it from disk, and the end check reads the draft that lock filled and pushed.
   writeJson(draft, data);
   const checked = checkFiles('check', root, def, [draft], io.home, io.plugin, root, null,
-    { phraseFiles: io.registry().phraseFiles, workingFolder: path.resolve(io.cwd),
-      inputs: io.inputs, env: io.env });
+    { workingFolder: path.resolve(io.cwd), inputs: io.inputs, env: io.env });
   if (checked.findings.length) {
     io.print(checked.findings, `Locked nothing: ${checked.last}`);
     return 1;

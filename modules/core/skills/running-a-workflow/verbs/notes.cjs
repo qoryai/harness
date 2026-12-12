@@ -192,8 +192,7 @@ function shown(note, whole = false) {
 
 // The instruction that the notes file has before and after the role notes.
 const LIST_THEM = `List the name of each role note in this file under "${READ_HEADING}" in your ` +
-  'report, one "- <name>" line for each role note, directly under the heading. The check of ' +
-  'your report fails without them.';
+  'report, one "- <name>" line for each role note, directly under the heading.';
 
 // fenced returns body in a code fence of backticks that is longer than each run of backticks
 // in body, so that the text cannot close the fence.

@@ -258,7 +258,7 @@ Leave out "Failed:" when none failed. With one scenario, write
 ## Failures
 
 A checks script exit of 2, 3 or 4 that this skill lists no step for, a skill that does not
-load, a report that fails the check after two fixes, and a push that fails end the run as
+load, and a push that fails end the run as
 "Failures" of `running-a-workflow` lists, with the lines that this skill lists. Evidence
 that the run pushed before stays: a later run films only the scenarios with no evidence
 for the commit, or with evidence of the class `setup`.

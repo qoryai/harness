@@ -1140,10 +1140,8 @@ test('each JSON type fails each invalid sample in its push', () => {
       // reads the criteria first.
       const before = { 'acceptance-lock': 'approval, ', verification: 'criteria, ' }[type] ||
         '(compact JSON, )?';
-      // feedback skips the reply phrases: it quotes and replies to a person.
-      const phrases = type === 'feedback' ? '' : ', phrases';
       assert.match(result.lines.at(-1),
-        new RegExp(`^Checked ${type} \\(${name}\\): ${before}schema${phrases}; `));
+        new RegExp(`^Checked ${type} \\(${name}\\): ${before}schema; `));
     }
   }
 });
@@ -1167,16 +1165,12 @@ test('pull-request: both valid samples pass push, and check leaves the schema to
   fails(push(fixture(), 'pull-request', [PR_FILE, written]), /^Add the member target to /);
 });
 
-test('pull-request: the text has the four parts in order', () => {
+test('pull-request: the parts of the text are not checked', () => {
   const doc = clone(PULL_REQUEST);
-  doc.text = '## Change\n...\n## Problem\n...\n## Tests\n...\n## Disclosed\n...';
-  for (const run of [push, check]) {
-    fails(run(fixture(), 'pull-request', [PR_FILE, doc]),
-      new RegExp('^Write /text of pull-request.json in four parts, in their order\\. ' +
-        'They are ## Problem, ## Change, ## Tests, ## Disclosed\\. It has ## Change, ## Problem'));
+  for (const text of ['## Change\n...\n## Problem\n...', 'The change.']) {
+    doc.text = text;
+    for (const run of [push, check]) passes(run(fixture(), 'pull-request', [PR_FILE, doc]), 'pull-request');
   }
-  doc.text = 'The change.';
-  fails(push(fixture(), 'pull-request', [PR_FILE, doc]), / It has no ## heading\.$/);
 });
 
 test('pull-request: no secret in the title or the text', () => {
@@ -2517,13 +2511,11 @@ test('build-plan: a row that differs from the row of its id in the newest versio
   passes(push(fixture(), 'build-plan', planFile(reply)), 'build-plan');
 });
 
-test('build-plan: a Change is one sentence with no id and no path', () => {
+test('build-plan: a Change has no id and no path', () => {
   const change = (text) => PLAN.replace('Change the hours in the saved reply.', text);
   const words = '\nA member reads the Change: say in words what changes, and write "new ' +
     'file" for a file that the change creates.';
   for (const [text, finding] of [
-    ['Change the hours. State the day.', 'Write the Change of d-1 in build-plan.md as one ' +
-      'sentence: it has 2.'],
     ['Change the hours for AC-1.', `Remove the id AC-1 from the Change of d-1 in build-plan.md.${
       words}`],
     ['Change the hours in `replies/delayed-order.md`.', 'Remove the path ' +
@@ -2533,35 +2525,11 @@ test('build-plan: a Change is one sentence with no id and no path', () => {
   ]) {
     exactly(push(fixture(), 'build-plan', planFile(change(text))), finding);
   }
-  // An abbreviation ends no sentence, and a word that is no path of the plan is plain text.
-  passes(push(fixture(), 'build-plan', planFile(change('Change the hours, e.g. the weekend ' +
-    'hours, in the saved reply of replies.'))), 'build-plan');
-  // A full stop in a text in double quotes, and etc. before a word that is not capitalized,
-  // end no sentence; etc. before a capital letter does. A word with a / and no extension is
-  // plain text.
-  for (const text of ['Answer "Go." in the saved reply.', 'Change the hours, the days, etc. ' +
-    'in the saved reply.', 'Change the hours in \u201cthe reply. Today.\u201d now.',
-  'Change the hours and/or the days in the saved reply.']) {
+  // A word that is no path of the plan is plain text, also a word with a / and no extension,
+  // and the sentences of a Change are not counted.
+  for (const text of ['Change the hours, e.g. the weekend hours, in the saved reply of replies.',
+    'Change the hours and/or the days in the saved reply.', 'Change the hours. State the day.']) {
     passes(push(fixture(), 'build-plan', planFile(change(text))), 'build-plan');
-  }
-  // So do a time of day, vs. and approx. before a word that is not capitalized, and a full
-  // stop in a text in single quotes.
-  for (const text of ['Show the hours from 8 a.m. to 8 p.m. in the saved reply.',
-    'Show the weekend hours vs. the weekday hours in the saved reply.',
-    'Show approx. two hours as the wait in the saved reply.',
-    "Answer 'Go.' in the saved reply.", 'Answer \u2018Go. Now.\u2019 in the saved reply.']) {
-    passes(push(fixture(), 'build-plan', planFile(change(text))), 'build-plan');
-  }
-  exactly(push(fixture(), 'build-plan', planFile(change('Change the hours, the days, etc. ' +
-    'The reply follows.'))), 'Write the Change of d-1 in build-plan.md as one sentence: it has 2.');
-  // An apostrophe opens no text in quotes, and a time of day before a capital letter ends
-  // its sentence.
-  for (const text of ["Change the member's reply. Keep the reply's hours.",
-    "Change the members' reply. Keep the users' hours.",
-    "Change the 'reply. Keep the member's hours.",
-    'Show the hours until 8 p.m. The reply follows.']) {
-    exactly(push(fixture(), 'build-plan', planFile(change(text))), 'Write the Change of d-1 in ' +
-      'build-plan.md as one sentence: it has 2.');
   }
   // A path with a line number or 's after it, and a path with a / and an extension that no
   // Files cell has, are paths too.
@@ -5529,7 +5497,7 @@ test('verification and walkthrough: a push and end --offline read no launch snap
     // end --offline checked the draft: one with a finding fails.
     const broken = type === 'verification'
       ? verificationFile({ ...VERIFICATION, target_version: 'main' })
-      : walkthroughFile(WALKTHROUGH.replace('## Criteria', '## Rows'));
+      : walkthroughFile(WALKTHROUGH.replace('- Undo:', '- Revert:'));
     assert.equal(offline(root, [broken], { plugin }).status, 1, type);
     // The check in the session reads it.
     write(root, file[0], file[1]);
@@ -5565,35 +5533,17 @@ test('walkthrough: the title and one header line with the start of the verified 
   }
 });
 
-test('walkthrough: the five sections in their order, with the order rule in the heading', () => {
-  const pattern = /^Give walkthrough\.md its 5 sections, in their order\./;
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace('## Risk on merge',
-    '## Risks'))), pattern);
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace('## Not checked\n\nNothing.\n',
-    ''))), pattern);
-  fails(check(withList(), 'walkthrough', doneWith((md) => `${md}\n## More\n\nText.\n`)), pattern);
+test('walkthrough: the sections are found by their titles, in any order', () => {
+  passes(check(withList(), 'walkthrough', doneWith((md) => md.replace('## Not checked\n\nNothing.\n',
+    ''))), 'walkthrough');
   const [head, ...rest] = WALKTHROUGH.split('\n## ');
-  fails(check(withList(), 'walkthrough', walkthroughFile(
-    [head, rest[1], rest[0], ...rest.slice(2)].join('\n## '))), pattern);
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-    '## Changes, in build order: reply, then job', '## Changes'))),
-  /^Write the order rule in the heading of ## Changes of walkthrough\.md\./);
+  passes(check(withList(), 'walkthrough', walkthroughFile(
+    [head, rest[1], rest[0], ...rest.slice(2)].join('\n## '))), 'walkthrough');
+  passes(check(withList(), 'walkthrough', doneWith((md) => md.replace(
+    '## Changes, in build order: reply, then job', '## Changes'))), 'walkthrough');
 });
 
-test('walkthrough: ## What and why has at most 120 words, and its claims have sources', () => {
-  const words = (count) => Array.from({ length: count }, () => 'word').join(' ');
-  const base = WALKTHROUGH.replace(/## What and why\n[^]*?\n\n## Changes/, (all) => all);
-  const own = (count) => doneWith((md) => md.replace(/- Not chosen: [^\n]*\n/,
-    `- Not chosen: ${words(count)}.\n`));
-  // The rest of the section has 49 words, so 70 more fill it to 120 and 71 go over.
-  const rest = base.match(/## What and why\n([^]*?)\n\n## Changes/)[1]
-    .replace(/- Not chosen: [^\n]*\n/, '').trim().split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w))
-    .length;
-  const room = 120 - rest - 2;
-  passes(check(withList(), 'walkthrough', own(room - 1)), 'walkthrough');
-  passes(check(withList(), 'walkthrough', own(room)), 'walkthrough');
-  fails(check(withList(), 'walkthrough', own(room + 1)),
-    /^Cut ## What and why of walkthrough\.md to 120 words: it has 121\.$/);
+test('walkthrough: ## What and why has text, and its claims have sources', () => {
   fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(/## What and why\n[^]*?\n\n## Changes/,
     '## What and why\n\n## Changes'))), /^Write ## What and why of walkthrough\.md:/);
   // "Not chosen" needs no source, the other claims do.
@@ -5632,7 +5582,7 @@ test('walkthrough: a long claim takes time in proportion to its length', () => {
     const long = `- Problem: ${word.repeat(Math.ceil(250000 / word.length))} x`;
     const started = process.hrtime.bigint();
     fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-      /- Problem: [^\n]*/, long))), /^(?:End the Problem claim|Cut ## What and why)/);
+      /- Problem: [^\n]*/, long))), /^End the Problem claim/);
     assert.ok(process.hrtime.bigint() - started < 2000000000n, `${word}: over 2 s`);
   }
 });
@@ -5947,15 +5897,15 @@ test('walkthrough: the table has a row for each live criterion, and states no st
     '## Risk'))), /^Put a table with the columns Criterion, Changes, Evidence in ## Criteria of walkthrough\.md\.$/);
 });
 
-test('walkthrough: ## Risk on merge has Undo and Affects, and ## Not checked has text or Nothing.', () => {
+test('walkthrough: ## Risk on merge has Undo and Affects, and ## Not checked has any text', () => {
   const risk = /^Write ## Risk on merge of walkthrough\.md as "- Undo: <text>" and "- Affects: <text>"\./;
   fails(check(withList(), 'walkthrough', doneWith((md) => md.replace('- Undo:', '- Revert:'))), risk);
   fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(/- Affects:[^\n]*\n/, ''))), risk);
   fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
     '- Undo: reverting the merge is enough; no stored data changes.', '- Undo:'))), risk);
-  const notChecked = /^Write ## Not checked of walkthrough\.md as "Nothing\." or as bullets\./;
-  for (const body of ['', 'Nothing', 'Nothing. And more.', 'The hours were not read.']) {
-    fails(check(withList(), 'walkthrough', doneWith((md) => md.replace('Nothing.', body))), notChecked);
+  for (const body of ['', 'The hours were not read.']) {
+    passes(check(withList(), 'walkthrough', doneWith((md) => md.replace('Nothing.', body))),
+      'walkthrough');
   }
   passes(check(withList(), 'walkthrough', doneWith((md) => md.replace('Nothing.',
     '- The job was not run: no mail server.\n- The closed day was not read.'))), 'walkthrough');

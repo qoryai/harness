@@ -639,7 +639,7 @@ function writeFile(w, name, text) {
   fs.writeFileSync(path.join(w.repo, name), text);
 }
 
-// PLUGIN has the layout of the composed plugin that the report check reads: the agents of both
+// PLUGIN has the layout of the composed plugin that the checks script reads: the agents of both
 // modules, the skill that the reviewers' Expected output names, and the skill that adds the
 // types and the stops of software-factory. It is the plugin of Claude Code in HOME, a harness
 // home that qory composed: the checks take the run's ID and the lists of the run from its
@@ -774,7 +774,7 @@ function begin(w, call, more = []) {
 }
 
 // changed does steps 3 and 4 of "The step": the developer writes each [path, text] of files and
-// its report, which passes the report check. It returns the path of the report.
+// its report, which report records. It returns the path of the report.
 function changed(w, call, files, pages, leftOut) {
   for (const [name, text] of files) writeFile(w, name, text);
   const written = report(w, 'software-developer', developerReport(w, files.map((one) => one[0]),
@@ -803,7 +803,7 @@ const SUBMISSION = ['# Change the label of the order button to OK', '', '## Prob
   '## Disclosed', '', 'Nothing.', ''].join('\n');
 
 // submit does "The submission" of the skill: the submission writer writes its text and its
-// report, the report check passes, report-build --fast writes build-report.md and the outbox
+// report, report records it, report-build --fast writes build-report.md and the outbox
 // file, check build-report passes, and the push stores a version of build-report. It returns
 // the paths of the two files.
 function submit(w, call) {
@@ -1399,20 +1399,23 @@ test('a finding whose words break the rules of a point goes to a member with the
     'check(order): the label is compared.' });
   assert.ok(colon.includes('- Finding, src/orders.js line 1: Not a fast-track change: ' +
     'check(order): the label is compared.\n'), colon);
-  // A code span, bold, a link and a path of a machine: escalated runs check points and check
-  // build-report on what the script wrote.
+  // A code span, bold, a link and a second sentence stay as written; a path of a machine
+  // breaks the check of the report, so the point has the sentence alone. escalated runs check
+  // points and check build-report on what the script wrote.
   const bare = { text: 'The change can alter what the product does.' };
-  for (const words of ['`check(order)` compares the label.', 'the check **compares** the label.',
-    'see [the check](https://example.com/check) of an order.',
-    'the check in /Users/sam/code/shop/server/check.js compares the label.',
-    'the label is compared. A second sentence says more.']) {
+  for (const [words, point] of [
+    ['`check(order)` compares the label.', null], ['the check **compares** the label.', null],
+    ['see [the check](https://example.com/check) of an order.', null],
+    ['the check in /Users/sam/code/shop/server/check.js compares the label.', bare],
+    ['the label is compared. A second sentence says more.', null]]) {
     const marked = firstRound();
     const open = path.join(marked.w.in, 'open-findings.json');
     fs.writeFileSync(open, JSON.stringify({ round: 1, findings: [{ ...PREFIX_FINDING,
       point: `Not a fast-track change: ${words}`, proof: `failing input: ${words}`, id: 'f1',
       stage: 'review', source: { kind: 'reviewer', name: 'code-reviewer' }, state: 'open',
       disputed: false, replies: [] }] }));
-    toMember(marked.w, open, bare);
+    toMember(marked.w, open, point ||
+      { text: `The change can alter what the product does: ${words}` });
   }
 });
 
@@ -2394,9 +2397,8 @@ test('a criterion line fails its report in the step small-change, with the line 
   assert.equal(fixed.status, 0, fixed.out + fixed.err);
 });
 
-// The line of an answer that the developer cannot follow passes the report check in each step
-// of the fast track, and the step ends failed: the run asks the question again, as "A blocked
-// answer" of running-a-software-workflow lists.
+// The line of an answer that the developer cannot follow ends the step failed: the run asks
+// the question again, as "A blocked answer" of running-a-software-workflow lists.
 const ANSWER_LINE = 'What you read:\n- proposal.md\n\nBlocked: needs a change to the answer of ' +
   'q2: the shop opens each order in the same tab.\nblocked\n';
 

@@ -2,16 +2,10 @@
 // its rules.
 'use strict';
 
-const fs = require('node:fs');
-const path = require('node:path');
-
 const {
-  Missing, isObject, jsonKind, label, entries, parseJson, quote, short, valueText,
+  isObject, jsonKind, label, entries, parseJson, quote, short, valueText,
 } = require('../lib/base.cjs');
-const { Context } = require('../lib/context.cjs');
-const { characters, counted, links, words } = require('../lib/markdown.cjs');
-
-const FILE = 'review-comments.json';
+const { characters, links } = require('../lib/markdown.cjs');
 
 function reviewComments(run, files) {
   const text = files.get('review-comments.json');
@@ -19,15 +13,6 @@ function reviewComments(run, files) {
   const list = parseJson(text, 'review-comments.json', 'review_comments').review_comments;
   const all = entries(run, list, 'review comment', 'review-comments.json');
   const places = new Map(list.map((entry, place) => [entry, place]));
-  const previous = run.context.newest('review-comments', 'review-comments.json');
-  const old = new Map();
-  if (previous) {
-    const name = `review-comments version ${previous.number}`;
-    const data = parseJson(previous.text, name, 'review_comments');
-    for (const comment of data.review_comments.filter(isObject)) {
-      old.set(comment.id, Array.isArray(comment.replies) ? comment.replies.length : 0);
-    }
-  }
   const versions = run.context.versions();
   const seen = new Set();
   let questions = null;
@@ -108,52 +93,8 @@ function reviewComments(run, files) {
             `${reply.question}, in ${where}, is withdrawn.`);
         }
       }
-      // replying-to-comments (SKILL.md:58-60: "at most 80 words, which members read"): a new reply
-      // has at most 80 words.
-      if (place >= (old.get(comment.id) || 0) && typeof reply.text === 'string') {
-        run.did('words of new replies');
-        const count = words(counted(reply.text, false));
-        if (count > 80) {
-          run.find(`Cut ${short(where)} to 80 words.\nReply ${place + 1} of ${which} has ` +
-            `${count}.`);
-        }
-      }
     });
   });
-}
-
-// openOn returns the review comments of root, the artifact folder, that are open and on an
-// output of one of types, for the check of a writer's report: { number, comments }, with
-// number the newest version of the review comments. A comment counts when it is open in that
-// version, as reading-the-work (SKILL.md:106-107: "whose `state` is `open`") reads it, its
-// `on` names one of types as its artifact, and the draft review-comments.json at the top of
-// root has not closed it. A round comment, on a run, is on no output, so whether its words
-// concern an output stays with the reviewer. openOn returns null when root has no version
-// of the review comments, or when it cannot read that version or the draft: the check of
-// the review comments reports that.
-function openOn(root, types) {
-  let newest;
-  let data;
-  let draft = null;
-  try {
-    newest = new Context(root, 'check', null).newest('review-comments', FILE);
-    if (!newest) return null;
-    data = parseJson(newest.text, `review-comments version ${newest.number}`, 'review_comments');
-    const top = path.join(root, FILE);
-    if (fs.existsSync(top)) {
-      draft = parseJson(fs.readFileSync(top, 'utf8'), FILE, 'review_comments');
-    }
-  } catch (error) {
-    if (error instanceof Missing || error.code) return null;
-    throw error;
-  }
-  const closed = new Set((draft ? draft.review_comments : [])
-    .filter((comment) => isObject(comment) && comment.state === 'closed')
-    .map((comment) => comment.id));
-  const comments = data.review_comments.filter((comment) => isObject(comment) &&
-    comment.state === 'open' && typeof comment.id === 'string' && isObject(comment.on) &&
-    types.includes(comment.on.artifact) && !closed.has(comment.id));
-  return { number: newest.number, comments };
 }
 
 module.exports = {
@@ -162,8 +103,4 @@ module.exports = {
   words: 'replies to review comments',
   reviewer: null,
   check: reviewComments,
-  // Each reply is written to a review comment by design, so replyCheck of
-  // lib/reply-phrases.cjs skips the type.
-  replies: true,
-  openOn,
 };

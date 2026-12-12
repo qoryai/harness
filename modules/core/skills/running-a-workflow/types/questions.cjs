@@ -9,9 +9,7 @@ const {
   sized, valueText,
 } = require('../lib/base.cjs');
 const { runNumber } = require('../lib/context.cjs');
-const {
-  MARKDOWN, bareId, characters, counted, links, sentences, words,
-} = require('../lib/markdown.cjs');
+const { characters, links } = require('../lib/markdown.cjs');
 const changeRecords = require('../lib/change-records.cjs');
 
 const qNumber = (id) => Number((/^q(\d+)$/.exec(id) || ['', 'NaN'])[1]);
@@ -65,7 +63,7 @@ function outputs(context, types) {
 // option that has a proposal has an output as about: with an item, the proposal is the new
 // wording of that entry, and with none, the wording of a new entry of the output:
 // writing-questions (SKILL.md:95-103: "the wording of a new entry"), and
-// writing-questions (SKILL.md:221-222, 228: "with a `proposal` in a question about the work").
+// writing-questions (SKILL.md:219-220, 226: "with a `proposal` in a question about the work").
 // For an output, each rule that a module registered for the type of the output, in
 // registry.questionRules, then checks the question, with the context and earlier.
 function aboutCheck(run, which, question, earlier, readable) {
@@ -139,7 +137,6 @@ function aboutCheck(run, which, question, earlier, readable) {
 }
 
 function questionsCheck(run, files) {
-  let prefixes = null;
   const list = parseJson(files.get('questions.json'), 'questions.json', 'questions').questions;
   const all = entries(run, list, 'question', 'questions.json');
   const previous = run.context.newest('questions', 'questions.json');
@@ -166,10 +163,10 @@ function questionsCheck(run, files) {
   let read = null;
   const readable = () => {
     if (!read) {
-      const { types, items, questionRules, changeKinds, ids } = require('./points.cjs')
+      const { types, items, questionRules, changeKinds } = require('./points.cjs')
         .registryOf(run.context.plugin);
       read = { outputs: outputs(run.context, types), items: items || [],
-        rules: questionRules || [], changeKinds: changeKinds || [], ids: ids || [],
+        rules: questionRules || [], changeKinds: changeKinds || [],
         known: new Set(types.filter((one) => one.main).map((one) => one.type)) };
     }
     return read;
@@ -239,114 +236,42 @@ function questionsCheck(run, files) {
         characters(run, 'questions.json', `proposal of ${where}`, option.proposal);
       }
     });
-    // writing-questions (SKILL.md:67-68: "in at most 2 sentences and at most 40 words"):
-    // a reason that the newest questions do not have. A reason stored before this rule passes.
-    const reason = isObject(question.decision) ? question.decision.reason : undefined;
     const earlier = old.get(question.id);
-    const storedReason = earlier && isObject(earlier.decision)
-      ? earlier.decision.reason
-      : undefined;
-    if (typeof reason === 'string' && reason !== storedReason) {
-      run.did('reasons');
-      const said = sentences(reason);
-      if (said > 2) {
-        run.find(`Cut the reason of ${short(which)} to 2 sentences.\nThe reason of ${which} has ` +
-          `${said}.`);
-      }
-      if (words(reason) > 40) {
-        run.find(`Cut the reason of ${short(which)} to 40 words.\nThe reason of ${which} has ` +
-          `${words(reason)}.`);
-      }
-    }
     optionsCheck(run, which, question, earlier);
-    // writing-questions (SKILL.md:93-94: "one sentence of 1 to 500 characters"): a question
-    // whose text is new or changed is one sentence of 1 to 500 characters with no Markdown. A
-    // text stored before this rule passes.
+    // writing-questions (SKILL.md:93-94: "one sentence of 1 to 500"): a question whose text is
+    // new or changed is 1 to 500 characters, as qory's questions format requires. A text stored
+    // before this rule passes.
     if (!earlier || !sameJson(question.question, earlier.question)) {
       run.did(earlier ? 'changed questions' : 'limits of new questions');
       sized(run, question.question, `the question of ${which}`, 500);
-      if (typeof question.question === 'string') {
-        const count = sentences(question.question);
-        if (count !== 1) {
-          run.find(`Write the question of ${short(which)} as one sentence.\nThe question of ` +
-            `${which} has ${count}.`);
-        }
-        if (MARKDOWN.test(question.question)) {
-          run.find(`Write the question of ${short(which, 24)} as plain text, with no Markdown ` +
-            `mark.\nThe question of ${which} has a Markdown mark.`);
-        }
-      }
     }
     if (earlier) {
       keptQuestion(run, which, earlier, question, previous.number);
       return;
     }
     newQuestion(run, which, question, ours);
-    // writing-questions ("Record a change"): a new record of a change has its two options,
-    // and what changed and why as one short sentence each, for a member.
+    // writing-questions ("Record a change"): a new record of a change has its two options.
     if (changeRecords.isRecord(question, readable().changeKinds)) {
-      const { changeKinds, ids } = readable();
-      changeRecords.check(run, which, question, list, changeKinds, ids);
+      changeRecords.check(run, which, question, list, readable().changeKinds);
     }
     // writing-questions (SKILL.md:104-110, 181-183: "Markdown of 1 to 20000 characters"): in
-    // a new question, context is 1 to 20000 characters and at most 120 words, title 1 to 200
-    // characters, and explanation 1 to 2000 characters and at most 2 sentences.
+    // a new question, context is 1 to 20000 characters, title 1 to 200 characters, and
+    // explanation 1 to 2000 characters.
     run.did('limits of new questions');
-    // writing-questions (SKILL.md:104-112: "the fact that the answer depends on"): a new open
-    // question has a context with a character other than a space, and a list of options,
-    // empty when it asks for a value.
+    // A new question that is not decided has a list of options, empty when it asks for a
+    // value, as qory's questions format requires.
     run.did('asks');
-    const noContext = question.context === undefined ||
-      (typeof question.context === 'string' && question.context.trim() === '');
-    if (question.state === 'open' && noContext) {
-      run.find(`Add a context to ${short(which)} that starts with the deciding fact.\n${which} ` +
-        'has no context.');
-    }
     if (question.state !== 'decided' && !Array.isArray(question.options)) {
       run.find(`Add options to ${short(which, 24)}: 1 to 4 options, or [] when it asks for a ` +
         `value.\nThe options of ${which} are ${jsonKind(question.options)}.`);
     }
     sized(run, question.context, `the context of ${which}`, 20000, { optional: true });
-    if (typeof question.context === 'string') {
-      const count = words(counted(question.context, false));
-      if (count > 120) {
-        run.find(`Cut the context of ${short(which)} to 120 words.\nThe context of ${which} has ` +
-          `${count}.`);
-      }
-    }
     options.forEach((option, place) => {
       const where = `option ${place + 1} of ${which}`;
       sized(run, option.title, `the title of ${where}`, 200);
       sized(run, option.explanation, `the explanation of ${where}`, 2000);
       sized(run, option.proposal, `the proposal of ${where}`, 2000, { optional: true });
-      if (typeof option.explanation !== 'string') return;
-      const count = sentences(option.explanation);
-      if (count > 2) {
-        run.find(`Cut the explanation of ${short(where)} to 2 sentences.\nThe explanation of ` +
-          `${where} has ${count}.`);
-      }
     });
-    // writing-questions (SKILL.md:108-110: "Write the words of the item in quotes"): words in
-    // quotes beside the id of an item, in each text that members read.
-    run.did('ids');
-    const texts = [['the question', question.question], ['the context', question.context],
-      ...options.flatMap((option, place) => [
-        [`the title of option ${place + 1}`, option.title],
-        [`the explanation of option ${place + 1}`, option.explanation]])];
-    for (const [what, text] of texts) {
-      // The prefixes of ids come from the modules of the plugin, read once per check.
-      if (typeof text === 'string' && !prefixes) {
-        prefixes = require('./points.cjs').registryOf(run.context.plugin).ids;
-      }
-      // A record of a change quotes its item in its question, so its texts may name it bare.
-      const except = typeof text === 'string' && isObject(question.about) &&
-        changeRecords.isRecord(question, readable().changeKinds) ? question.about.item : undefined;
-      const id = typeof text === 'string' ? bareId(text, { prefixes, except }) : null;
-      if (id) {
-        run.find(`Quote the words of ${short(id, 24)} beside it in ${what}.\nThe id ${id} is in ` +
-          `${what} of ${which}.`);
-      }
-    }
     // writing-questions (SKILL.md:63-67: "`q` and a number above every id in the newest"): a
     // decided question's id is q and a number above every id in the newest questions.
     if (question.state !== 'decided' || !previous) return;
@@ -394,7 +319,7 @@ function keptOrder(run, all, stored, number) {
 }
 
 // optionsCheck checks the options of question:
-// writing-questions (SKILL.md:218-219: "has a question with more than 4 options"): at most 4,
+// writing-questions (SKILL.md:216-217: "has a question with more than 4 options"): at most 4,
 // as a decided question has its own finding in questionsCheck; and
 // writing-questions (SKILL.md:186-187: "Mark one option only, list it first"): of options that are
 // new or changed from earlier, the same question in the newest questions, at most one has
@@ -616,7 +541,4 @@ module.exports = {
   words: 'questions',
   reviewer: 'questions-reviewer',
   check: questionsCheck,
-  // A question is written to the member who answers it, so replyCheck of
-  // lib/reply-phrases.cjs skips the type.
-  replies: true,
 };

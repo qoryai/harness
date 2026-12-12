@@ -543,8 +543,8 @@ and qory's submit step stops on a submission with no commit; skip it by
    `running-a-workflow` lists, with the input file's path, `<folder>` and the path of the
    build plan of step 2 of "The order of the run". Check its report,
    `<folder>/.reports/submission-writer-1.md`, as "Check each report" lists.
-   A runtime with no tool that starts an agent, a start that fails, a report that still
-   fails its check after two fixes and a report whose last word is `blocked` end the run as
+   A runtime with no tool that starts an agent, a start that fails
+   and a report whose last word is `blocked` end the run as
    "Failures" of `running-a-workflow` lists. Every step before committed its change, and
    qory pushes those commits, so in place of the line of its case "Any other case", use
    "The run wrote no text of the change, because <the cause>, so qory pushes the commits of
@@ -651,8 +651,8 @@ changes it did not commit, so the suite and the review could not check them."
 
 ## Failures
 
-A failure of an agent, a report that the report check still finds fault with after two
-fixes, and an exit of the checks script with 2, 3 or 4 end the run as "Failures" of
+A failure of an agent and an exit of the checks script with 2, 3 or 4 end the run as
+"Failures" of
 `running-a-workflow` lists. There, the work is "The change of the step". After
 `step begin` and before `step end`, run `step end <id> failed` before you end the run on a
 failure. When `step begin` prints "Start no new step", end as "The build ledger" lists.

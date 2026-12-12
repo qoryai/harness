@@ -261,10 +261,9 @@ direction, added a question or changed a recommended option, the proposal writer
 option that a questions finding disputes, or the `declined` lines of the writer's newest
 report differ from those of the last review, which shows that `declines.md` changed. Repeat
 this section after each review. Every review counts: start a reviewer at most three times
-per artifact in one run, each time on the whole draft, as the section "Checks" lists. A
-start that fixes only its report does not count toward the agent's start limit. After the
-start that `starts` printed as the last, start no writer of that artifact on a finding or an
-"Unverified:" claim, except as the case of a finding marked `writer` and `sentence` in the
+per artifact in one run, each time on the whole draft, as the section "Checks" lists. After
+the start that `starts` printed as the last, start no writer of that artifact on a finding or
+an "Unverified:" claim, except as the case of a finding marked `writer` and `sentence` in the
 next list lists. Then take each finding left by the first case that applies:
 
 - A finding marked `person`, whatever its other marks, becomes an open question. A
@@ -300,9 +299,8 @@ allowed.
 
 ## Failures
 
-A start that fails, a report that the report check of the section "Checks" still finds
-fault with after two fixes, a report with `blocked`, and a finding with a missing or
-unknown mark all end the run. A reviewer's last word is `clean` or
+A start that fails, a report with `blocked`, and a finding with a missing or unknown mark
+all end the run. A reviewer's last word is `clean` or
 `changes-needed`, and every other agent's is `done`. A finding has `person` or `writer`,
 `direction` or `no direction`, and `break` or `no break`. A fourth mark, `sentence`, comes
 only with `writer`, `no direction` and `no break`: a finding marked `sentence` with any
@@ -326,11 +324,8 @@ again.
 - `<qory> destination clone` fails twice in a row, as the section "Destinations" lists: the
   error line of the second call, the line that starts with `✗ `, without that mark and
   otherwise unchanged, such as "Check the connection of tg_8k2m4n6p8q0r2s4t in Qory Apiary:
-  the host returned 403 to the clone." When `check points` exits with 1 on that line, such
-  as on the line on malformed destinations, which contains a file name, write in its place
-  "Report this run to the instance admin of Qory Apiary: copying the destinations failed
-  twice." This line and the line of the checks script are the two lines of this list that
-  start with a step, because qory or the script wrote them.
+  the host returned 403 to the clone." This line and the line of the checks script are the
+  two lines of this list that start with a step, because qory or the script wrote them.
 - A start fails: "The run could not start <the work>, so it pushed no proposal." The work
   is what the agent does, in plain words, such as "the review of the proposal".
 - The proposal still fails the checks of the proposal before a review after the proposal
@@ -350,9 +345,8 @@ again.
   `<script folder>/checks.cjs end <folder> --inputs <input file>`, and end as "Failures" of
   `running-a-workflow` lists for the result of that call.
 - Any other case: "<The work> did not finish, because <the cause>, so the run pushed no
-  proposal." The cause is the failure in one clause: it returned no report, its report
-  still broke its format rules after two fixes, a finding has a missing or unknown mark,
-  or it stopped with "<its Blocked: line, in plain words>".
+  proposal." The cause is the failure in one clause: it returned no report, a finding has
+  a missing or unknown mark, or it stopped with "<its Blocked: line, in plain words>".
 
 When the push of the proposal is still refused after the third attempt, which
 `run-artifacts` lists, push nothing more and end with "The run could not push its proposal."
@@ -374,8 +368,7 @@ Four ends are work of the agents, which another round can do again:
 - "The run could not make its proposal pass its checks, so it pushed no proposal."
 - "No proposal: the questions could not be written."
 - "<The work> did not finish, because <the cause>, so the run pushed no proposal.", when the
-  agent returned no report, its report still broke its format rules after two fixes, or a
-  finding has a missing or unknown mark.
+  agent returned no report, or a finding has a missing or unknown mark.
 - "The run could not settle its review findings, so it pushed no proposal."
 
 Such an end goes round, and records `changes-requested`, only when all of these hold:
@@ -482,8 +475,8 @@ proposal is then done, and the time is the largest `at` in `index.json`.
 
 ## Checks
 
-`checks.cjs` checks drafts and reports by rules that need no judgment, and counts the starts
-of each agent. It is in the folder of `versions.cjs`. Run it in the same way, in a run and
+`checks.cjs` checks drafts by rules that need no judgment, records reports, and counts the
+starts of each agent. It is in the folder of `versions.cjs`. Run it in the same way, in a run and
 outside one. On Claude Code, the allow rule matches these forms:
 
 ```
@@ -501,7 +494,7 @@ spaces after it give the cause and the values on stdout. Then it prints one line
 what it checked on stderr. It exits with 0 when it found nothing, with 1 when it found
 something, with 2 for wrong arguments, and with 3 when it cannot read an input. For 2, 3
 or a script that cannot run, the section "Failures" lists the end.
-- Before each start of a reviewer, except a start that fixes only its report, run `starts`
+- Before each start of a reviewer, run `starts`
   with `<run>`, the reviewer's name and the limit 3, such as
   `<script folder>/checks.cjs starts <run> proposal-reviewer 3`. `<run>` is `run.id`. When
   the session has no `run.id`, outside a run or after a `<qory> work-item show` that
@@ -520,8 +513,7 @@ or a script that cannot run, the section "Failures" lists the end.
   Its last line shows the path of the notes file, or that the start has no role note. Pass
   that file's absolute path to the agent, and tell it to read the file first. The agent
   lists the name of each role note of that file under "Role notes read:" in its report, one
-  `- <name>` line each, directly under the heading, and `report` checks that list. When you
-  start the agent again to fix its report, pass the same notes file and run no new `notes`.
+  `- <name>` line each, directly under the heading. No check reads that list.
 - The checks of the proposal before a review: before each start of the proposal reviewer,
   run `check` on the proposal:
 
@@ -588,22 +580,9 @@ or a script that cannot run, the section "Failures" lists the end.
   with the last word of the report that the agent returned, or `none`, and the count of its
   findings. When its last line ends with "then run report again.", write the report that
   the agent returned to that file, whole and unchanged, and run `report` on it again.
-  It checks the last word, each list that the agent's "Expected output" requires, and that
-  a "Blocked:" line that starts with `needs` is one that `running-a-workflow` or
-  `running-a-software-workflow` lists. The last word is the last line that is only one of
-  the agent's last words, with no indent, and with a blank line or the end of the report
-  after it. A line in a code block is no last word. A file whose last word or count of
-  findings differs from those of `--returned` fails the check, as any other finding.
-- With 1, fix the report: when the script's last line ends with "fix 1 of 2." or "fix 2 of
-  2.", start the same agent again with the input it got, the path of the report that failed
-  and every line that the script printed. Tell it to change no draft and to return its
-  report again with only those findings fixed. That start does not count toward the agent's
-  start limit. Run no `starts` before it: `report` allows at most 2 fixes in a row. Give it
-  the next `<agent>-<n>.md` as the path of its new report, and check that file. When the last line
-  starts its fix part with "Start no fix", the start failed, as the section "Failures" lists.
+  `report` checks none of the report's text.
 - When you end the session, a hook of the runtime runs `checks.cjs end` on the artifact
-  folder. It checks each draft at the top of the folder as `check` does, and that the
-  newest report of each agent passed `report`. When it prints findings, the session goes
+  folder. It checks each draft at the top of the folder as `check` does. When it prints findings, the session goes
   on: fix each one as this section lists, push what changed, and end again. At its third
   failed check, the hook adds one `run_again` point for each kind of problem to
   `points.json`, runs `<qory> run verdict escalate --points` itself, and the session ends.
@@ -617,7 +596,7 @@ or a script that cannot run, the section "Failures" lists the end.
   session still ends. When the session recorded a verdict other than `passed` and the folder
   has `points.json`, the hook checks nothing and runs no verdict. Beside a verdict `passed`
   of the session, `points.json` is
-  left from an earlier step: the hook checks the drafts and reports, and keeps none of its
+  left from an earlier step: the hook checks the drafts, and keeps none of its
   points. A runtime with no such hook ends the session with no check.
 
 ## Times

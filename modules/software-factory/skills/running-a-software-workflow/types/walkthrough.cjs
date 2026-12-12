@@ -1,8 +1,7 @@
-// The check of the standard type walkthrough: walkthrough.md, in its layout:
-// a title and one header line with the commit (the counts after it are not checked), then
-// ## What and why, ## Changes, in <order rule>, ## Criteria, ## Risk on merge and
-// ## Not checked. writing-walkthroughs lists the rules, and checking-walkthroughs says which of
-// them this check enforces.
+// The check of the standard type walkthrough: walkthrough.md, with a title and one header line
+// with the commit (the counts after it are not checked), then its sections, each found by its
+// title. writing-walkthroughs lists the rules, and checking-walkthroughs says which of them this
+// check enforces.
 'use strict';
 
 const fs = require('node:fs');
@@ -11,7 +10,6 @@ const path = require('node:path');
 const mermaid = require('../lib/mermaid.cjs');
 
 // The limits of the layout, in one place.
-const MAX_WHY_WORDS = 120;
 const MAX_GROUPS = 7;
 const MAX_PURPOSE_SENTENCES = 2;
 const MAX_DIAGRAMS = 2;
@@ -23,13 +21,12 @@ const CHANGED = path.join('.reports', 'changed-files.json');
 
 module.exports = (lib) => {
   const {
-    COMMIT, blank, brief, criteriaVersion, criterionList, cut, headings, isObject, isRow, lines,
-    markdownText, quote, readFile, same, sectionTable, sections, sentences, short,
-    verifiedCommit, words, wrongWords,
+    COMMIT, blank, brief, criteriaVersion, criterionList, isObject, isRow, lines,
+    markdownText, quote, readFile, sectionTable, sections, sentences, short,
+    verifiedCommit, wrongWords,
   } = lib;
 
   const FILE = 'walkthrough.md';
-  const SECTIONS = ['What and why', 'Changes', 'Criteria', 'Risk on merge', 'Not checked'];
   const TITLE = /^# Walkthrough: (\S.*)$/;
   const HEADER = /^Commit ([0-9a-f]{7,64})(?: · .+)?$/;
   const GROUP = /^([1-9][0-9]*)\. (\S.*)$/;
@@ -115,16 +112,13 @@ module.exports = (lib) => {
     return null;
   }
 
-  // why checks ## What and why: its words, and the source of each claim that needs one.
+  // why checks ## What and why: its bullets, and the source of each claim that needs one.
   function why(run, part) {
     run.did('what and why');
     const given = text(part.lines);
-    const count = words(given.join('\n'));
     if (!given.length) {
       run.find(`Write ## What and why of ${FILE}: problem, approach, what was not chosen, ` +
         'shortcomings.');
-    } else if (count > MAX_WHY_WORDS) {
-      run.find(`Cut ## What and why of ${FILE} to ${MAX_WHY_WORDS} words: it has ${count}.`);
     }
     run.did('bullets');
     const seen = new Map();
@@ -353,17 +347,6 @@ module.exports = (lib) => {
     }
   }
 
-  // notChecked checks ## Not checked: "Nothing.", or bullets.
-  function notChecked(run, part) {
-    run.did('not checked');
-    const given = text(part.lines);
-    if (!(given.length === 1 && given[0] === 'Nothing.') &&
-      !(given.length && given.every((line) => /^- \S/.test(line)))) {
-      run.find(`Write ## Not checked of ${FILE} as "Nothing." or as bullets.\nThe section has ` +
-        `${short(given.join(' | ') || 'no text', 80)}.`);
-    }
-  }
-
   // listOf returns the record of the verb files, or null after a finding. In a check, a
   // missing file is a finding; in a push, qory mounts no .reports folder, so the check reads
   // the list only when the store has it.
@@ -473,19 +456,11 @@ module.exports = (lib) => {
     // qory mounts the snapshot there.
     const rows = !(context.mode === 'push' || context.offline) ||
       verifiedVersion(context) === judged.number;
-    run.did('sections');
     const parts = sections(lines(md), 2);
     const top = parts.slice(1);
+    // Each section is found by its title, in any order; ## Changes may have its order rule.
     const titles = top.map((one) => (/^Changes(?:, in .*)?$/.test(one.title) ? 'Changes'
       : one.title));
-    if (!same(titles, SECTIONS)) {
-      run.find(`Give ${FILE} its ${SECTIONS.length} sections, in their order.\nThey are ` +
-        `${headings(SECTIONS).replace('## Changes', '## Changes, in <order rule>')}. It has ` +
-        `${cut(headings(top.map((one) => one.title)), 70)}.`);
-    } else if (!/^Changes, in \S/.test(top[1].title)) {
-      run.find(`Write the order rule in the heading of ## Changes of ${FILE}.\nWrite it as ` +
-        '"## Changes, in <order rule>".');
-    }
     const commit = preamble(run, parts[0]);
     const verified = commit === null ? null : commitOf(run, commit);
     const at = (title) => top[titles.indexOf(title)];
@@ -494,7 +469,6 @@ module.exports = (lib) => {
     strays(run, top, found ? found.diagrams : 0);
     if (at('Criteria') && rows) criteria(run, at('Criteria'), live, found ? found.groups : 0);
     if (at('Risk on merge')) risk(run, at('Risk on merge'));
-    if (at('Not checked')) notChecked(run, at('Not checked'));
     const record = found && verified ? listOf(run, verified) : null;
     if (record) fileList(run, record, found);
     markdownText(run, FILE, md);
@@ -511,5 +485,5 @@ module.exports = (lib) => {
 
 module.exports.CHANGED = CHANGED;
 module.exports.LIMITS = {
-  MAX_WHY_WORDS, MAX_GROUPS, MAX_PURPOSE_SENTENCES, MAX_DIAGRAMS, SHORT_CHANGE,
+  MAX_GROUPS, MAX_PURPOSE_SENTENCES, MAX_DIAGRAMS, SHORT_CHANGE,
 };

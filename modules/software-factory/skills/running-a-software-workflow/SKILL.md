@@ -423,12 +423,10 @@ each change, so that the member sees it in the work item's decisions:
    finding quoted, and tell it to change nothing but its list "Changed:".
 
 `check questions` refuses a record of a change whose form breaks its kind. The end check
-stops a session whose agents list a change in any report that no record in the questions
-covers: one whose `follows` lists the question, or whose `about.item` is the criterion and
-whose `decision.changed` is the kind of the change. An agent that fills two roles may
-have a record of the kind of either role.
+reads no list "Changed:". A record covers a change when its `follows` lists the question, or
+its `about.item` is the criterion, and its `decision.changed` is the kind of the change.
 
-The end check finds two changes with no list "Changed:", from what the tools stored:
+The end check finds two changes from what the tools stored:
 
 - A changed check. The lock of the run has other bytes or another result (`failed_with`,
   `already_met`) for the check of a criterion that did not change than the lock that the

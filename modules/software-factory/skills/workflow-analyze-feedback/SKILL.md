@@ -291,6 +291,6 @@ is "The feedback "<words>" is not <kind>: <reason>."
 
 ## Failures
 
-A failure of an agent, a report that the report check still finds fault with after two fixes, and
+A failure of an agent and
 any other "Blocked:" line end the run as "Failures" of `running-a-workflow` lists. When a push fails
 after the feedback is stored, the next run of this workflow finds the question as "Not asked:".

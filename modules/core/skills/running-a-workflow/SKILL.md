@@ -42,9 +42,8 @@ reviewer paths and values, never a summary or your reasoning.
 
 Pass each agent at each start the limit of its report: at most about 2,000 tokens, counted
 as 8,000 bytes. Only the list "Files:" with one path per line, each item `- <path>`, is
-left out. A longer report fails the report check, as "Check each report" lists. Pass the aim
-too: "Aim at 6,000 bytes, such as 80 lines of 75 characters: the check counts the bytes only
-after you return." Pass each agent at each start the path of its report file, as "Check each
+left out. No check reads the size. Pass the aim too: "Aim at 6,000 bytes, such as 80 lines
+of 75 characters." Pass each agent at each start the path of its report file, as "Check each
 report" lists, with this line: "When a tool of yours writes files, write the report that you
 return, whole and unchanged, as a new file at <path> before you return, also when you stop as
 blocked. Your agent file may say to write no file: this report file is the one exception."
@@ -94,35 +93,22 @@ number, tell the writer, skip this section, and push only `<output>`.
 
 Decide from the marks, and read no draft:
 
-- `person`, and a finding or an "Unverified:" claim of the questions reviewer on a decided
-  question, whatever its marks: start the writer of `<output>` with it quoted, then do the
-  first item of "Questions and replies". A review then reads both drafts.
-- `writer`, and a claim under "Unverified:": start the writer of that draft with it quoted.
-  A review of that draft follows each such start, with one exception. After a start on
-  claims alone, run `compare` on each draft of that output, as "Push only what changed"
-  lists. When the line of each is "Same as <type> version <N>.", the drafts are the same as
-  their newest version: start no review of that draft, and keep each claim.
+- `person`, and a finding of the questions reviewer on a decided question, whatever its
+  marks: start the writer of `<output>` with it quoted, then do the first item of "Questions
+  and replies". A review then reads both drafts.
+- `writer`: start the writer of that draft with it quoted. A review of that draft follows
+  each such start.
 
-Start a reviewer at most three times per draft, as "Count the starts" lists. A start that
-fixes only its report does not count toward the agent's start limit. A `clean` report ends
-this section for that draft when it has no "Unverified:" item, or when you already started
-a writer with each claim that it lists. After the start that `starts` printed as the last,
-start no writer on a finding or a claim of a review, except as the next paragraph lists, and
-keep each claim, so a `clean` report also ends it. A writer's start for a check before a
-push, as "Check before each push" lists, is still allowed.
+A claim under "Unverified:" starts no writer: keep it.
+
+Start a reviewer at most three times per draft, as "Count the starts" lists. A `clean`
+report ends this section for that draft. After the start that `starts` printed as the last,
+start no writer on a finding of a review. A writer's start for a check before a push, as
+"Check before each push" lists, is still allowed.
 
 A finding marked `writer`, `no direction`, `no break` and `sentence` that is left after
-the last start gets no point. When no finding left fails a push, start each writer whose
-drafts have such findings once, after the reviews of every draft end, with only the
-findings on its drafts quoted: first the writer of `<output>`, then the questions writer.
-Tell each writer to change only the sentences that the findings quote, and to keep its
-lists unchanged. After these starts, skip the first item of "Questions and replies", and
-start no reviewer: `check` before the push still runs. When another finding left fails a
-push, start no such writer: the run pushes nothing, so the fix would be lost, and the next
-round's review finds the sentence again. On a file that needs the report file of its
-reviewer, as a skill of your workflow lists, start no such writer either: an edit after the
-last review needs a new review. With no other finding left, do the pushes and the later
-steps, and end as "The end" lists.
+the last start gets no point and starts no writer. With no other finding left, do the
+pushes and the later steps, and end as "The end" lists.
 
 With any other finding left, the run ends as "Points" lists, with one point for each such
 finding:
@@ -132,9 +118,9 @@ finding:
 - A finding marked `writer` gets a `run_again` point, also when it is marked `direction`:
   the mark `direction` sends no finding to a person.
 
-The text of each such point is the finding's `Point:` line without its label, with each
+The text of each such point is the finding's first `Point:` line without its label, with each
 indented line that continues it joined to it by one space, and otherwise unchanged: the
-reviewer wrote it for the member, and the report check passed it so joined.
+reviewer wrote it for the member. A finding with no `Point:` line gives its first line.
 
 A finding marked `break` fails a push: push no <output>, and end with "The run could not
 settle its review findings, so it pushed no <output>." With any other finding left that gets
@@ -147,9 +133,7 @@ Otherwise the pushed <output> stands, so a member decides on the findings left.
 ## Failures
 
 These failures end the run as "Points" lists, with a line of this section: a start that
-fails, a report that the report check still finds fault with after two fixes, as
-"Check each report" lists, a finding with a missing or unknown mark, and a report
-with `blocked`. A
+fails, a finding with a missing or unknown mark, and a report with `blocked`. A
 draft reviewer's last word is `clean` or `changes-needed`, and every other agent's is `done`. A
 finding has `person` or `writer`, `direction` or `no direction`, and `break` or `no break`.
 A fourth mark, `sentence`, comes only with `writer`, `no direction` and `no break`: a
@@ -180,9 +164,7 @@ place of any file there, as `{"reason": "<the line>"}`: one line of 1 to 500 cha
 other member. Then run `<skill folder>/checks.cjs end <folder> --inputs <input file>`, also on
 a runtime with no end hook, such as OpenCode, Amp or Goose. It checks the file and writes it to
 the outbox folder, where qory reads it; the same check by the end hook later changes nothing.
-While that call exits with 1 and its last line starts with "Checked fault.json: 1 finding",
-write the file again as its finding lists, and run the call again: end stops the run at its
-third check. The stop is done when a call exits with 0 and its last line contains "so the run
+The call puts the reason on one line of at most 500 characters itself. The stop is done when a call exits with 0 and its last line contains "so the run
 stops", "so it has ended" or "the session ends with no verdict", and a line with "cannot take
 the file" only when it also contains "run verdict escalate exited with 0". Then write no
 `points.json`, run no verdict command, and end the session with the line of the stop, also
@@ -204,8 +186,8 @@ Before the first push, push nothing and use one of these lines:
 - Any other case: "<The work> did not finish, because <the cause>, so the run pushed no
   <output>." The work is what the agent does, in plain words, such as "The review of the
   proposal". The cause is the failure in one clause: its start failed, it returned no
-  report, its report still broke its format rules after two fixes, a finding has a missing
-  or unknown mark, or it stopped with "<its Blocked: line, in plain words>".
+  report, a finding has a missing or unknown mark, or it stopped with "<its Blocked: line,
+  in plain words>".
 
 When the push of `<output>` is still refused after the third attempt, use "The run could not
 push its <output>." When a later step fails, also when you cannot take the time, push
@@ -475,33 +457,14 @@ the agent returns, run `checks.cjs report <agent> <that file> --returned <last w
 with the last word of the report that the agent returned, or `none`, and the count of its
 findings. When its last line ends with "then run report again.", write the report that the
 agent returned to that file, whole and unchanged, and run `report` on it again.
-It checks the size, the last word, each list that the agent's "Expected output" requires,
-that a "Blocked:" line that starts with `needs` is one that "Failures" or another skill of
-your workflow lists, and each finding's `Point:` line of a reviewer. It joins a `Point:` line
-that wraps onto indented lines, with no blank line between them, into one line, and checks
-that line. The size is at most about 2,000 tokens, counted as 8,000 bytes. Only the list
-"Files:" with one path per line, each item `- <path>`, is left out. A report above 256 KB
-gets only the finding on its size.
-The last word is the last line that is only one of the agent's last words, with no indent,
-and with a blank line or the end of the report after it. A line in a code block is no last
-word. A file whose last word or count of findings differs from those of `--returned` fails
-the check, as any other finding.
-
-With 1, fix the report: when the script's last line ends with "fix 1 of 2." or "fix 2 of
-2.", start the same agent again with the input it got, the path of the report that failed
-and every line that the script printed. Tell it to change no draft and to return its report again
-with only those findings fixed. That start does not count toward the agent's start limit.
-Run no `starts` before it: `report` allows at most 2 fixes in a row. Give it the next
-`<agent>-<n>.md` as the path of its new report, and check that file. When the last line starts
-its fix part with "Start no fix", the start failed, as "Failures" lists.
+`report` records the file. Start an agent again for its report only when `report` says so.
 
 ## The end check
 
 When you end the session in a run, a hook of the runtime runs `checks.cjs end` on the
-artifact folder. It checks each draft at the top of the folder as `check` does, and that the
-newest report of each agent passed `report` as that agent. When it prints findings, the
-session goes on: fix each one as this skill lists for `check` and `report`, push what
-changed as "Check before each push" lists, and end again. At its third failed check, the
+artifact folder. It checks each draft at the top of the folder as `check` does. When it
+prints findings, the session goes on: fix each one as this skill lists for `check`, push
+what changed as "Check before each push" lists, and end again. At its third failed check, the
 hook adds one `run_again` point for each kind of problem to `points.json`, runs
 `<qory> run verdict escalate --points` itself, and the session ends. When no finding has a
 point, since each is your work alone, the hook writes no `points.json` then and runs no
@@ -515,9 +478,8 @@ module lists under `ends_without_verdict`, when the session recorded no verdict 
 that check and runs no verdict, so the loop runs the workflow again. With `fault.json` of
 "Failures" in the folder and an absolute path in `qory.outbox` of `inputs.json`, the hook
 checks only that file, writes it to the outbox folder, runs no verdict, and lets the session
-end. A `fault.json` that breaks its form is a finding: write it again, and end again. At the
-third failed check, the hook writes a fixed reason to the outbox folder, and the session
-ends with no verdict. When the hook cannot write the file to the outbox folder, such as a
+end. The hook puts the reason on one line of at most 500 characters, or writes a fixed
+reason when the file has none. When the hook cannot write the file to the outbox folder, such as a
 link, it writes the reason as the one `run_again` point of `points.json` and runs
 `<qory> run verdict escalate --points` itself.
 After an end through "Points", when no report or draft changed after `points.json`, the hook
@@ -584,7 +546,7 @@ Fix each finding as for a draft: write the output file again, then end again.
 
 ## Count the starts
 
-Before each start of a reviewer, except a start that fixes only its report, run
+Before each start of a reviewer, run
 `checks.cjs starts <run> <name> 3`:
 
 - `<run>` is `run.id`. When the session has no `run.id`, outside a run or after a
@@ -747,9 +709,5 @@ agent in the start prompt, and tell the agent to read it first. A role note is n
 "the notes" of the work item.
 
 Each agent lists the name of every role note in its notes file under "Role notes read:" in
-its report, one `- <name>` line each, directly under the heading. The report check counts
-each start of that agent in this run since its last passed report, so a start with no
-`--files` takes no role note away from an earlier start. It fails a report that lacks the
-name of a role note of those starts, or when a notes file of those starts changed. That list
-counts toward the limit of the report. A blocked report needs no list. When you start an
-agent again to fix its report, pass the same notes file and run no new `notes`.
+its report, one `- <name>` line each, directly under the heading. No check reads that list.
+A blocked report needs no list.

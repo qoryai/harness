@@ -168,9 +168,9 @@ question, as **Decide** lists, with these members:
 What changed and why are one sentence each, of at most 25 words, for the person who reads the
 decisions: no file name, no id of a question or a note, and the words of an item in quotes
 beside its id, except the item that the question is about. Such as "The reply lists the
-hours of each office, not one set of hours." and "The offices open at different times." The
-check of the questions finds each break of this form: then fix the sentence, keep what it
-states, and change no other member. Only a record has `changed` in its `decision`.
+hours of each office, not one set of hours." and "The offices open at different times." No
+script checks these two sentences: the record keeps them as you write them. Only a record
+has `changed` in its `decision`.
 
 ## Options
 
@@ -212,9 +212,7 @@ A push fails, and Qory Apiary stores nothing, when the version does one of these
 - has a decided question with no option, or with an option that has `recommended`;
 - adds a question whose `follows` has an id other than that of a question before it in
   the list;
-- adds an open question with no `context`, or a question with no `options` list;
-- adds a question whose `question`, `context` or option has an id of an item, such as `q4`,
-  or `step-2` when a module gives that prefix, with no words in quotes beside it;
+- adds a question with no `options` list;
 - has a question with more than 4 options, such as 5;
 - has two options marked `recommended: true` in one question;
 - has a key twice in one object, such as two `state` keys in one question;

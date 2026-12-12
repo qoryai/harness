@@ -18,15 +18,14 @@ and `node -e 0` took 27.4 ms.
   there can write any file. On Copilot CLI, qory drops Write from the `tools` key of an
   agent whose `writes` key lists no file, such as `questions-reviewer` (qory 13304f24).
   That agent's report reaches `.reports` only through the session's copy of it.
-- An agent can write its report file again after the report check, or write the file of
+- An agent can write its report file again after `report` took it, or write the file of
   another start, such as `questions-reviewer-1.md` in place of `questions-reviewer-2.md`.
-  The end check then finds a report that changed after its check, or a newest report with
-  no check.
-- The report check reads the report file, not the text that the agent returns. The agent
-  writes the text that it returns, and the session compares only the last word and the
-  count of findings, which it passes to `checks.cjs report --returned`.
+  No check compares the file with what `report` took.
+- `report` checks no text of the report file, and no text that the agent returns: the
+  session passes the last word and the count of findings to `checks.cjs report --returned`,
+  which reads neither.
 - When the agent wrote no report file, the main session writes the report that the agent
-  returned, on every runtime, and the report check cannot tell who wrote the file. The
+  returned, on every runtime, and `report` cannot tell who wrote the file. The
   guard denies the main session only a write over a report file that exists.
 - A tool of an MCP server that writes files passes without a check. Verify's
   `lock --verify --version <N>` still keeps the lock for its writes.

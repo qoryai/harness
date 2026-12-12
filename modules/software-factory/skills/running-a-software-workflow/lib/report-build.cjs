@@ -579,12 +579,11 @@ module.exports = (lib) => {
     return (now.notes || []).some((id) => !had.has(id));
   }
 
-  // passes reports whether text passes the check of a point, as check points runs it with
-  // checks, { agents, rules }, and whether the check of the report takes text as a line.
-  function passes(text, checks, machine) {
+  // passes reports whether text passes the check of a point, as check points runs it, and
+  // whether the check of the report takes text as a line.
+  function passes(text, machine) {
     const run = new lib.Run(null);
-    lib.pointCheck(run, { text, action: 'run_again' }, 1, new Set(), checks.agents,
-      checks.rules);
+    lib.pointCheck(run, { text, action: 'run_again' }, 1, new Set());
     return !run.findings.length && !refused(text, machine);
   }
 
@@ -601,10 +600,9 @@ module.exports = (lib) => {
   // A finding of a review is no cause while answered(data) holds: the member asked for
   // another try with a note. While the newest pass is running, its agent has not run, so
   // the proof of the commits is no cause yet: the session asks before it starts the agent.
-  // checks is { agents, rules } for the check of a point: the text of the point of a review
-  // has the words of the finding only when the point then passes that check and the check of
-  // the report.
-  function escalation(data, kind, proof, checks) {
+  // The text of the point of a review has the words of the finding only when the point then
+  // passes the check of a point and the check of the report.
+  function escalation(data, kind, proof) {
     const now = data.ledger.steps.at(-1);
     const begun = Boolean(now && now.state === 'running');
     const areas = begun ? [] : proof.areas || [];
@@ -630,7 +628,7 @@ module.exports = (lib) => {
       const start = 'The change can alter what the product does';
       const full = `${start}: ${clause}.`;
       return { ...base, cause: 'review',
-        text: clause && passes(full, checks, data.machine) ? full : `${start}.`,
+        text: clause && passes(full, data.machine) ? full : `${start}.`,
         why: capped(review.flatMap((one) => [
           shown(`Finding${one.file ? `, ${one.file}${one.line ? ` line ${one.line}` : ''}` : ''}` +
             `: ${one.point}`),

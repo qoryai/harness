@@ -8944,8 +8944,6 @@ test('report-build: a bad or missing text writes no file and removes the output'
   // A title that is blank but for joiners has no character to remove: the pattern refuses it.
   refused(TEXT.replace(/^# .*/, '# \u200D \u200C'),
     /^Write the title of submission\.md so that it matches its pattern\.$/);
-  refused(TEXT.replace('## Disclosed', '## Notes'),
-    /^Write the text of submission\.md in four parts, in their order\./);
   refused(TEXT.replace('Nothing is left out.', `Key ghp_${'A1b2C3d4E5'.repeat(4)}.`),
     /^Remove a key of the shape github-personal-access-token from the text of submission\.md\.$/);
   refused(TEXT.replace('# Add', 'Add'), /^Start submission\.md with the line # <title>\./);
@@ -9696,15 +9694,12 @@ test('report-build: spaces after the # of the title are trimmed', () => {
   assert.equal(outboxOf(dir).title, 'Add the sum helper');
 });
 
-test('report-build: text between the title and ## Problem is a finding', () => {
+test('report-build: the parts of the text are not checked', () => {
   const { dir } = buildRepo();
-  const file = outboxPath(dir);
-  write(dir, '.qory/artifacts/.reports/submission.md', TEXT.replace('\n## Problem', '\nSome words.\n\n## Problem'));
-  const got = bcall(dir, ['report-build']);
-  assert.equal(got.status, 1, got.out + got.err);
-  assert.match(got.lines[0], /^Write the text of submission\.md in four parts, in their order\./);
-  assert.ok(got.lines.includes('  Text comes before the first part.'), got.out);
-  assert.equal(fs.existsSync(file), false);
+  write(dir, '.qory/artifacts/.reports/submission.md', TEXT.replace('\n## Problem', '\nSome words.\n\n## Problem')
+    .replace('## Disclosed', '## Notes'));
+  assert.equal(bcall(dir, ['report-build']).status, 0);
+  assert.ok(fs.existsSync(outboxPath(dir)));
 });
 
 test('report-build: Left out accepts * bullets, blank lines after the header and **Left out:**', () => {

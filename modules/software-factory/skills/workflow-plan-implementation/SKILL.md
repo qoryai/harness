@@ -398,7 +398,7 @@ the report.
 
 ## Failures
 
-A failure of an agent, a report that the report check still finds fault with after two fixes, and a
+A failure of an agent and a
 finding with a missing or unknown mark end the run as "Failures" of `running-a-workflow` lists.
 Before the first push, a "Blocked:" line of the planner that starts with `needs a change to
 criterion` ends the run as "A blocked criterion" of `running-a-software-workflow` lists, one that

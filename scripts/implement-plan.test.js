@@ -422,7 +422,7 @@ test('the stack declares implement-plan, and binds developer and debugger', () =
   const manifest = read(SOFTWARE, 'qory-module.yaml');
   const provided = /\nprovides:\n {2}agents:\n((?: {4}.*\n| {6}.*\n)+)/.exec(manifest)[1];
   assert.doesNotMatch(provided, /^ {4}(explorer|developer|debugger):/m);
-  // The report check at a run's end expects spec-reviewer, so the module keeps spec-review.
+  // The end check after a run's session expects spec-reviewer, so the module keeps spec-review.
   assert.match(provided, /^ {4}spec-review: spec-reviewer$/m);
   contains(manifest, 'the workflow-implement-plan skill, which builds one ticket\'s planned ' +
     'changes');
@@ -711,7 +711,7 @@ exit 9
   return w;
 }
 
-// PLUGIN has the layout of the composed plugin that the report check reads: the agents of both
+// PLUGIN has the layout of the composed plugin that the checks script reads: the agents of both
 // modules, the skill that the reviewers' Expected output names, and the skill that adds the
 // types and the stops of software-factory.
 const PLUGIN = path.join(tmp, 'plugin');
@@ -891,7 +891,7 @@ const SUBMISSION = ['# Write the order lines and a header in the export', '', '#
   '## Disclosed', '', 'Nothing is left out.', ''].join('\n');
 
 // submit does "The submission" of the skill: the submission writer writes its text and its
-// report, the report check passes, report-build writes build-report.md and the outbox file,
+// report, report records it, report-build writes build-report.md and the outbox file,
 // check build-report passes, and the push stores version 1 of build-report. It returns the
 // paths of the two files.
 function submit(w, call) {
@@ -2712,11 +2712,17 @@ test('the session ends on another blocked report as "Failures" lists, with no re
     [`run verdict escalate --points ${points}`]);
 });
 
-// endThrice runs the end check of a session three times on a report that no check passed, and
+// brokenDraft writes a review-comments draft that is no JSON at the top of the artifact folder
+// of w, so that each end check fails on it alone, with one point.
+function brokenDraft(w) {
+  fs.writeFileSync(path.join(w.artifacts, 'review-comments.json'), '{');
+}
+
+// endThrice runs the end check of a session three times on a draft that fails its check, and
 // returns the three results. A stage never ends as failed: the third check records escalate,
 // whatever qory.workflow.judges is.
-function endThrice(w, call, agent, inputs) {
-  report(w, agent, 'What you read:\n- none\n\ndone\n');
+function endThrice(w, call, inputs) {
+  brokenDraft(w);
   return [1, 2, 3].map(() => call('end', w.artifacts, '--inputs', inputs));
 }
 
@@ -2733,7 +2739,7 @@ test('an implement-plan session whose end check fails three times records escala
   const call = session(w);
   assert.equal(call('resume').status, 0);
   // The inputs of implement-plan have judges false.
-  escalates(w, endThrice(w, call, 'software-developer', w.inputs));
+  escalates(w, endThrice(w, call, w.inputs));
 });
 
 // The qory.workflow of a review-implementation session, as qory writes it.
@@ -2748,7 +2754,7 @@ test('a review-implementation session whose end check fails three times records 
   const inputs = path.join(fresh('in'), 'inputs.json');
   const qory = JSON.parse(read(w.inputs)).qory;
   composed.writeInputs(inputs, { qory: { ...qory, workflow: REVIEW_WORKFLOW } });
-  escalates(w, endThrice(w, call, 'submission-writer', inputs));
+  escalates(w, endThrice(w, call, inputs));
 });
 
 // The stage has reviewers both when the member is true and when it is a group role.
@@ -2762,7 +2768,7 @@ for (const reviewers of [true, 'reviewers']) {
     const qory = JSON.parse(read(w.inputs)).qory;
     composed.writeInputs(inputs, { qory: { ...qory, workflow: REVIEW_WORKFLOW,
       stage: { reviewers } } });
-    escalates(w, endThrice(w, call, 'submission-writer', inputs));
+    escalates(w, endThrice(w, call, inputs));
   });
 }
 
@@ -2893,8 +2899,8 @@ test('at the third end check, the point counts the checks that found changes', (
   const w = work();
   const call = session(w);
   const inputs = buildInputs(w);
-  // The first check fails on a report alone, and the next two on a change.
-  report(w, 'software-developer', 'What you read:\n- none\n\ndone\n');
+  // The first check fails on a draft alone, and the next two on a change.
+  brokenDraft(w);
   const first = call('end', w.artifacts, '--inputs', inputs);
   assert.equal(first.status, 1);
   assert.equal(notCommitted(first), null);
@@ -2922,8 +2928,8 @@ test('the point counts each check with changes since a check passed, also after 
     assert.equal(end(), 1);
     undo();
     assert.equal(end(), 0);
-    // Changes at the first and the third check, and a report alone at the second.
-    report(w, 'software-developer', 'What you read:\n- none\n\ndone\n');
+    // Changes at the first and the third check, and a draft alone at the second.
+    brokenDraft(w);
     change();
     assert.equal(end(), 1);
     undo();
@@ -2952,8 +2958,8 @@ test('the point counts at most the failed checks since a check passed', () => {
   undo();
   assert.equal(end(), 0);
   assert.equal(read(count), before);
-  // Then a report alone at the first check, and changes at the second and the third.
-  report(w, 'software-developer', 'What you read:\n- none\n\ndone\n');
+  // Then a draft alone at the first check, and changes at the second and the third.
+  brokenDraft(w);
   assert.equal(end(), 1);
   change();
   assert.equal(end(), 1);
@@ -2965,7 +2971,7 @@ test('the point counts at most the failed checks since a check passed', () => {
     texts.join('\n'));
 });
 
-test('the point counts the one check with changes after an earlier count and a report', () => {
+test('the point counts the one check with changes after an earlier count and a draft', () => {
   const w = work();
   const call = session(w);
   const inputs = buildInputs(w);
@@ -2977,8 +2983,8 @@ test('the point counts the one check with changes after an earlier count and a r
   assert.equal(end(), 1);
   undo();
   assert.equal(end(), 0);
-  // A report alone at the first two checks, and changes at the third.
-  report(w, 'software-developer', 'What you read:\n- none\n\ndone\n');
+  // A draft alone at the first two checks, and changes at the third.
+  brokenDraft(w);
   assert.equal(end(), 1);
   assert.equal(end(), 1);
   change();

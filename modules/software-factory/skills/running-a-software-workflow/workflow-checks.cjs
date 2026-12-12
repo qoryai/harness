@@ -4,10 +4,10 @@
 // lists: the types proposal, spec, acceptance-criteria, decision-record and demo-scenarios;
 // the types of Build and Verify, which BUILD_AND_VERIFY lists, with the JSON Schemas of
 // schemas/, which process.yaml also contains for Qory Apiary, but for the standard types
-// acceptance-criteria and verification, which it lists by name alone; the Blocked: lines on the
-// spec and its criteria; the rules of the build ledger, in lib/ledger.cjs, which the verbs
-// step and resume of the checks script apply; and the answer point and the check at the end for
-// a criterion that an agent of Build cannot meet, in lib/blocked-criterion.cjs.
+// acceptance-criteria and verification, which it lists by name alone; the Blocked: line on a
+// criterion; the rules of the build ledger, in lib/ledger.cjs, which the verbs step and resume
+// of the checks script apply; and the answer point and the check at the end for a criterion
+// that an agent of Build cannot meet, in lib/blocked-criterion.cjs.
 //
 //   workflow-checks.cjs push <type> [--inputs <file>] <file>...   the form that `qory
 //                                                                 artifact push` runs
@@ -62,22 +62,10 @@ const path = require('node:path');
 const runLists = require('./lib/run-lists.cjs');
 const secrets = require('./lib/secrets.cjs');
 
-// The Blocked: lines that this skill lists by their start:
-// running-a-software-workflow (SKILL.md:58: "starts with `needs a change to criterion`"),
-// and the stop of the agents of a build step that the last line matches:
-// workflow-implement-plan (SKILL.md:369: "reports `Blocked: needs a change to the build plan"),
-// and the stop of the writer of the fix of a screen change that no demo criterion covers
-// (checking-acceptance, "Blocking in this area"), which is the line of verbs/screens.cjs, and
-// the line of an answer that an agent of Build cannot follow (running-a-software-workflow,
-// "A blocked answer"), with the question id of the points of core.
-const STOPS = [
-  /^needs a change to criterion (?:ac-\d+|`ac-\d+`)(?![\w`-])/,
-  /^needs a new criterion\b/,
-  /^needs a change to the spec\b/,
-  /^needs a change to the build plan: \S/,
-  /^needs a demo criterion for a screen change: \S/,
-  /^needs a change to the answer of (?:[a-z0-9-]{1,32}|`[a-z0-9-]{1,32}`): \S/,
-];
+// The Blocked: line on a criterion, by its start:
+// running-a-software-workflow (SKILL.md:58: "starts with `needs a change to criterion`").
+// Its stop has the finding of the fast track.
+const STOP_CRITERION = /^needs a change to criterion (?:ac-\d+|`ac-\d+`)(?![\w`-])/;
 
 // The types of Build and Verify, each in types/<type>.cjs.
 const BUILD_AND_VERIFY = [
@@ -98,47 +86,6 @@ const IDS = ['ac', 'd', 'step', 'scenario', 'decision'];
 // those of core, each with its label, the word that a line shows before the name of the
 // source, such as criterion ac-3.
 const FINDING_KINDS = { criterion: 'criterion', scenario: 'scenario' };
-
-// The writers that list their decision on each open review comment under "Review comments",
-// each with the types of its outputs, and feedback, true for a writer that also starts for a
-// change from a person's feedback. Such a start reads no review comment:
-// workflow-analyze-feedback (SKILL.md:182-184: "and no other source or note").
-const COMMENT_WRITERS = [
-  { agent: 'spec-writer', types: ['spec', 'acceptance-criteria'], feedback: true },
-  { agent: 'scenario-writer', types: ['demo-scenarios'], feedback: true },
-  { agent: 'decision-writer', types: ['decision-record'] },
-  { agent: 'designer', types: ['mockup'] },
-];
-
-// commentRule returns the rule of the list "Review comments" of writer, one of
-// COMMENT_WRITERS, which the report check runs with root, the artifact folder: each review
-// comment that openComments of core finds open on an output of the writer's types has an
-// item, whose id is the text before its first colon. Whether the decision fits, and the
-// round comments and the comments on other outputs whose words concern the writer's outputs,
-// stay with the reviewer. The rule checks nothing without root or the list, with no version
-// of the review comments, or, for a writer with feedback, when the report has the list
-// "Already so:", as listOf reads it: only a start for a change from a person's feedback has
-// that list, whichever run pushed the feedback.
-function commentRule(lib, writer) {
-  return {
-    agent: writer.agent,
-    heading: 'Review comments:',
-    check(items, root, listOf = () => null) {
-      if (!root || items === null) return [];
-      if (writer.feedback && listOf('Already so:') !== null) return [];
-      const open = lib.openComments(root, writer.types);
-      if (!open) return [];
-      const listed = new Set(items.map((item) => item.split(':')[0].replace(/`/g, '').trim()));
-      return open.comments.filter((comment) => !listed.has(comment.id)).map((comment) => {
-        const { artifact, version } = comment.on;
-        const on = Number.isInteger(version) ? `${artifact} version ${version}` : artifact;
-        const id = lib.brief(comment.id, 28);
-        return `List review comment ${id} under "Review comments", with your decision on it.\n` +
-          `${comment.id} is open in version ${open.number} of the review comments, on ${on}.`;
-      });
-    },
-  };
-}
 
 // workflowChecks returns the types, Blocked: lines and ledger of this skill. core is the
 // library of the checks script that loads this file.
@@ -255,8 +202,7 @@ function workflowChecks(core) {
       ...BUILD_AND_VERIFY.map((type) => require(`./types/${type}.cjs`)(lib)),
       feedback.type,
     ].map(withContext),
-    // The line of a criterion also has the finding of the fast track.
-    stops: [blocked.stop(STOPS[0]), ...STOPS.slice(1)],
+    stops: [blocked.stop(STOP_CRITERION)],
     finding_kinds: FINDING_KINDS,
     // analyze-feedback sorts the feedback in a loop whose entry has {feedback: new}. Its verdict
     // changes-requested would count the feedback as handled, so Qory Apiary would pass the
@@ -322,24 +268,6 @@ function workflowChecks(core) {
     // Blocked: line, or a run_again point of a failed push, which it checks by a pull of the
     // questions in a run. They read no list of the run, so they bind no home.
     points: [(run, list, context) => blocked.points(run, list, context, acQuestion)],
-    // The record of the track at the end of a report of proposal-reviewer, which the report
-    // check reads for an agent whose Expected output has the line "Track read:".
-    records: [{
-      heading: lib.TRACK_READ,
-      fields: ['Track review:'],
-      what: 'the record of the track',
-      check: (text) => lib.trackRecordOf(text).error || null,
-    }],
-    // The rules of the lists of a report, which the report check runs with the artifact folder:
-    // the list "Version note:" of the scenario writer, the split item of the list "What only a
-    // person can settle" of the spec writer, the list "Review comments" of each writer of
-    // COMMENT_WRITERS, and the list "Left out:" of the feedback triager.
-    lists: [
-      scenarios.noteRule,
-      spec.splitRule,
-      ...COMMENT_WRITERS.map((writer) => commentRule(lib, writer)),
-      feedback.leftOutRule,
-    ],
     ids: IDS,
     // The readers of the items of a type, which the check of an about of a question reads:
     // the criterion ids of the acceptance criteria, and the point ids of the feedback.

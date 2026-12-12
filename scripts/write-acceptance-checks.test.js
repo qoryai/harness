@@ -86,8 +86,8 @@ test('the texts say where the end check reads a changed check and a criterion al
     says(change, 'A criterion whose locked checks passed in `run locked` on the start commit, ' +
       'as "The run on the start commit" of `write-acceptance-checks` lists: `<kind>` is ' +
       '`already_met`');
-    says(change, 'The end check finds two changes with no list "Changed:", from what the ' +
-      'tools stored:');
+    says(change, 'The end check reads no list "Changed:".');
+    says(change, 'The end check finds two changes from what the tools stored:');
     says(change, 'The lock of the run has other bytes or another result (`failed_with`, ' +
       '`already_met`) for the check of a criterion that did not change than the lock that ' +
       'the newest stored verification ran on. Verify ran that check, so the change needs a ' +
@@ -101,7 +101,6 @@ test('the texts say where the end check reads a changed check and a criterion al
       'record of the kind `already_met`, whatever the report of the check writer says.');
     says(change, 'The record stays due in a later session and in the next round, until the ' +
       'questions have it.');
-    says(change, 'An agent that fills two roles may have a record of the kind of either role.');
     says(change, 'For a changed check that no report lists, start the check writer again ' +
       'with the finding quoted, and tell it to change nothing but its list "Changed:": the ' +
       'record takes its words from that item.');
@@ -681,7 +680,7 @@ exit 9
   return w;
 }
 
-// PLUGIN has the layout of the composed plugin that the report check reads: the agents of both
+// PLUGIN has the layout of the composed plugin that the checks script reads: the agents of both
 // modules, the skill that the reviewers' Expected output names, and the skill that adds the
 // types of software-factory. It is in a harness home, as qory composes it, whose modules hold
 // the manifest of core and the credential list of software-factory, which preflight reads
@@ -3209,7 +3208,7 @@ test('no rule of check-reviewer or of the writer asks to list a helper in the lo
   // A finding marked break fails the push, so the run locks nothing.
   says(read(CORE, 'skills/running-a-workflow/SKILL.md'), 'A finding marked `break` fails a ' +
     'push: push no <output>');
-  // The report with such a finding passes the report check as check-reviewer.
+  // report records the report with such a finding as that of check-reviewer.
   const w = work();
   const call = session(w);
   const finding = 'What you read:\n- acceptance-lock.json\n\nFindings:\n' +
@@ -3864,37 +3863,6 @@ test('the writer and the reviewer get the role notes of the check paths first', 
     '<folder>/.notes/acceptance-check-writer-files.txt --ranked`, as "Notes in a start" of ' +
     '`running-a-workflow` lists, so that it gets the role notes of the checks first.');
   assert.match(read(SOFTWARE, 'qory-module.yaml'), /\n {4}check-review: check-reviewer\n/);
-});
-
-// ---- The reports of the agents -------------------------------------------------------------
-
-test('report: the writer and the reviewer pass with the shapes that their agents list', () => {
-  const w = work();
-  const call = session(w);
-  const run = (name, text) => call('report', name, report(w, `${name}-1`, text));
-  const item = '- ac-1: tests/lines.check.cjs; command: node check-runner.cjs ' +
-    'tests/lines.check.cjs; failed with 1; record r1; "Fix the code or the test of each failed ' +
-    'test, then run targeted again."';
-  const written = writerReport([item], ['tests/lines.check.cjs']);
-  assert.equal(run('acceptance-check-writer', written).status, 0);
-  // The three kept forms pass too.
-  const keeps = writerReport([item, '- ac-2: tests/header.check.cjs; kept from acceptance-lock ' +
-    'version 1', '- ac-3: kept: the check asserts the total, and the finding is about the code',
-  '- ac-4: kept: the start commit already meets ac-4: the export writes the header line'],
-  ['tests/lines.check.cjs']);
-  assert.equal(run('acceptance-check-writer', keeps).status, 0);
-  for (const line of ['Blocked: needs a change to criterion ac-2: The start commit already ' +
-    'meets it.', 'Blocked: needs build-plan',
-  'Blocked: no folder of the check scope covers tests/fixtures/orders.json, which the check ' +
-    'of ac-1 needs.']) {
-    const blocked = `What you read:\n- a\n\nFiles:\n- none\n\n${line}\n\nblocked\n`;
-    const result = run('acceptance-check-writer', blocked);
-    assert.equal(result.status, 0, `${line}\n${result.out}`);
-  }
-  const clean = 'What you read:\n- acceptance-lock.json\n\nclean\n';
-  assert.equal(run('check-reviewer', clean).status, 0);
-  // The writer's report with no last word fails.
-  assert.equal(run('acceptance-check-writer', 'What you read:\n- a\n').status, 1);
 });
 
 // ---- The preflight -------------------------------------------------------------------------

@@ -19,11 +19,11 @@ They enforce these rules, with these limits:
 - The first line is `# Walkthrough: <title>`, and the next line starts with `Commit ` and 7
   or more hexadecimal digits, which are the start of the verified commit. The counts after it
   (`· <n> files · <n> lines`) are not checked. Nothing else is before the first `##`.
-- The five sections are there in order: `## What and why`, `## Changes, in <order rule>`,
-  `## Criteria`, `## Risk on merge`, `## Not checked`.
-- `## What and why` has at most 120 words, and exactly one bullet each for `Problem`,
-  `Approach`, `Not chosen` and `Shortcoming`, and no other line. The `Problem`, `Approach`
-  and `Shortcoming` bullets end with a `path:line` or `matrix row AC-N`.
+- Each section is found by its title. Their order, the order rule, the words of
+  `## What and why` and the form of `## Not checked` are not checked.
+- `## What and why` has exactly one bullet each for `Problem`, `Approach`, `Not chosen` and
+  `Shortcoming`, and no other line. The `Problem`, `Approach` and `Shortcoming` bullets end
+  with a `path:line` or `matrix row AC-N`.
 - `## Changes` has at most 7 numbered groups, in order, then `### Other changes` last. A
   purpose has at most 2 sentences, a file has one line that starts with its path in
   backticks, then new, changed, deleted or moved in parentheses, and a Mermaid diagram is one
@@ -34,7 +34,6 @@ They enforce these rules, with these limits:
   for each live criterion, each quoted as the criteria quote it, `Changes` with the numbers
   of existing groups, and `Evidence` as `matrix row AC-N`. It has no other text.
 - `## Risk on merge` has the two bullets `- Undo:` and `- Affects:`.
-- `## Not checked` reads `Nothing.`, or is bullets.
 - Each changed file of `.reports/changed-files.json` is in exactly one group, no listed file
   is outside it, each moved (`R100`) or generated file is under `### Other changes`, the word
   in parentheses fits the file's status (a moved file with a change may be moved or changed),

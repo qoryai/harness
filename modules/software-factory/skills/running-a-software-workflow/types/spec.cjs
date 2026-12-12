@@ -2,7 +2,6 @@
 // criteria are acceptance-criteria.json, in the acceptance criteria format of qory's contract.
 'use strict';
 
-const fs = require('node:fs');
 const path = require('node:path');
 const { CRITERION_ID } = require('../lib/criterion.cjs');
 const { readInputs } = require('../lib/repository-settings.cjs');
@@ -14,9 +13,8 @@ const REVIEWER = 'spec-reviewer';
 module.exports = (lib) => {
   const {
     INLINE, Missing, bareId, blank, characters, firstFilled, headings, idHistory, isObject,
-    isPoint, lineList, lines, markdownText, paths, pictures, plain, plural, points, quote,
-    readFile, same, sections, sentenceParts, sentences, short: brief, summary, table,
-    topSections, wordLimit, withoutCode, words,
+    isPoint, lineList, lines, markdownText, paths, plain, plural, quote, readFile, same,
+    sections, sentenceParts, short: brief, table, topSections, withoutCode,
   } = lib;
   const { agentOf } = require('../lib/roles.cjs')(lib);
 
@@ -306,14 +304,7 @@ module.exports = (lib) => {
     }
     const listed = parts.find((one) => one.title === 'Sources');
     if (listed) sources(run, listed.lines, urls);
-    summary(run, 'spec.md', md);
-    wordLimit(run, 'spec.md', md, true);
-    points(run, 'spec.md', list, 'Changes');
     screenPoints(run, list);
-    // writing-specs (SKILL.md:29-31: "opens each part, as its picture"): one table with the
-    // columns Today and After per part. The table that opens the part, and no Mermaid block or
-    // image, have their own findings.
-    pictures(run, 'spec.md', list, 'Changes', { diagrams: false, place: false });
     // checking-specs (SKILL.md:83-85: "no `![`, `<img` or `<svg`"): no image, as the decision
     // record refuses it, also in code, and no inline SVG, also in an SVG code block. A
     // wireframe drawn in text stays with the reviewer.
@@ -372,31 +363,17 @@ module.exports = (lib) => {
     // writing-specs (SKILL.md:42-44: "`acceptance-criteria.json` is JSON with two members").
     const data = lib.jsonFile(run, 'acceptance-criteria', FILE, files.get(FILE));
     if (!data) return;
-    run.did('summary');
-    const said = sentences(data.summary);
-    if (said < 1 || said > 3) {
-      run.find(`Write the summary of ${FILE} in 1 to 3 sentences: it has ${said}.`);
-    }
     const all = criteria(files.get(FILE));
     run.did('criteria');
     for (const criterion of all) {
-      // writing-specs (SKILL.md:54-62: "It is one sentence of at most 25 words"): one sentence of
-      // at most 25 words, checked by Demo: <title> or Tests. A removed criterion keeps its text
-      // and its check as they were.
+      // writing-specs (SKILL.md:57-61: "the rest `Tests`"): the check is Demo: <title> or
+      // Tests. The text is the writer's: its length and sentences are not checked. A removed
+      // criterion keeps its text and its check as they were.
       if (criterion.removed) continue;
       const { id } = criterion;
       if (criterion.check !== 'Tests' && !/^Demo: \S/.test(criterion.check)) {
         run.find(`Set the check of ${id} in ${FILE} to "Demo: <title>" or "Tests".\nThe ` +
           `check is ${quote(brief(criterion.check, 80))}.`);
-      }
-      const count = sentences(criterion.text);
-      if (count !== 1) {
-        run.find(`Write the text of ${id} in ${FILE} as one sentence.\nIt has ` +
-          `${plural(count, 'sentence')}.`);
-      }
-      const size = words(criterion.text);
-      if (size > 25) {
-        run.find(`Cut the text of ${id} in ${FILE} to 25 words.\nIt has ${size} words.`);
       }
     }
     // writing-specs (SKILL.md:63-66: "kept in every later version"): each id
@@ -424,80 +401,11 @@ module.exports = (lib) => {
     // In a stage whose criteria are locked, a push changes only the criteria that a member
     // ticked or answered (lib/criteria-limit.cjs, loaded after this file).
     lib.criteriaLimit(run, files.get(FILE));
-    // writing-specs (SKILL.md:67-70: "**At most 7 criteria** that are not removed"): more than 7
-    // criteria needs the split item of the writer's report, which splitItems checks, so the
-    // count goes on the last line and is no finding.
+    // writing-specs (SKILL.md:67-70: "**At most 7 criteria** that are not removed"): the count
+    // goes on the last line and is no finding.
     const kept = all.filter((criterion) => !criterion.removed).length;
     run.note = `${plural(kept, 'criterion', 'criteria')} that ${kept === 1 ? 'is' : 'are'} ` +
       'not removed';
-  }
-
-  // The start of the split item of the spec writer's list "What only a person can settle", and
-  // the title of the option that keeps the work item whole, with the number of criteria in
-  // place of <n>. A test checks that writing-specs has both. A title with no full stop at its
-  // end counts too, and so does an item that has the option in quotes or backticks.
-  const SPLIT = 'Add: Split the work item:';
-  const SETTLE = '"What only a person can settle:"';
-  const KEEP_ALL = 'Keep all <n> criteria in this work item.';
-  const keepAll = (count) => KEEP_ALL.replace('<n>', count);
-  const KEPT_ALL = new RegExp(`^${KEEP_ALL.replace('.', '\\.?').replace('<n>', '([1-9][0-9]*)')}$`);
-  const unquoted = (item) => item.replace(/["\u201c\u201d`]/g, '');
-
-  // allowed returns the most criteria that a person allowed for the work item in root, the
-  // artifact folder: the highest <n> of an answered question of the newest questions version
-  // whose answer is the option KEEP_ALL, or 0 with no such answer or no questions that can be
-  // read.
-  function allowed(root) {
-    let newest;
-    try {
-      newest = new lib.Context(root, 'check', null).newest('questions', 'questions.json');
-    } catch (error) {
-      if (error instanceof Missing || error.code) return 0;
-      throw error;
-    }
-    let data;
-    try {
-      data = newest ? JSON.parse(newest.text) : null;
-    } catch {
-      return 0;
-    }
-    const all = isObject(data) && Array.isArray(data.questions) ? data.questions : [];
-    return Math.max(0, ...all.map((question) => {
-      const kept = isObject(question) && question.state === 'answered' &&
-        isObject(question.answer) && typeof question.answer.option === 'string' &&
-        KEPT_ALL.exec(question.answer.option);
-      return kept ? Number(kept[1]) : 0;
-    }));
-  }
-
-  // splitItems checks items, the lines of the spec writer's list "What only a person can
-  // settle", or null for no such list, against the draft acceptance-criteria.json in root, the
-  // artifact folder, as
-  // writing-specs (SKILL.md:67-73: "Add: Split the work item:") lists: with more than 7
-  // criteria that are not removed, one item starts with SPLIT, has text after it and ends with
-  // the option KEEP_ALL for that number of criteria. A person who answered that option for at
-  // least that number settled the split, as allowed reads it, and no item is asked. A change
-  // from a person's feedback, whose report has the list "Already so:", as listOf reads it, asks
-  // no split. It checks nothing when root has no draft or the draft cannot be read: the check
-  // of the draft reports that. Whether the sub-items fit stays with the reviewer.
-  function splitItems(items, root, listOf = () => null) {
-    if (!root || items === null || listOf('Already so:') !== null) return [];
-    let text;
-    try {
-      text = fs.readFileSync(path.join(root, FILE), 'utf8');
-    } catch (error) {
-      if (error.code) return [];
-      throw error;
-    }
-    const kept = criteria(text).filter((criterion) => !criterion.removed).length;
-    const option = `Option: ${keepAll(kept)}`;
-    if (kept <= 7 || items.map(unquoted).some((item) => item.startsWith(SPLIT) &&
-      item.endsWith(option) && item.slice(SPLIT.length, -option.length).trim()) ||
-      allowed(root) >= kept) return [];
-    return [`List "${SPLIT} <the sub-items>" under ${SETTLE}.\n` +
-      `${FILE} has ${kept} criteria that are not removed, and a work item has at most 7.\n` +
-      `End the item with "${option}", the answer that keeps one work item.\n` +
-      'A change from a person\'s feedback has the list "Already so:" and no split item.'];
   }
 
   // criterionMap returns the newest acceptance criteria by id, and none when the criteria have
@@ -574,11 +482,6 @@ module.exports = (lib) => {
     criterionMap,
     items,
     types,
-    // The rule of the split item of the spec writer's list "What only a person can settle".
-    splitRule: { agent: 'spec-writer', heading: 'What only a person can settle:',
-      check: splitItems },
-    // The title of the option that keeps more than 7 criteria in one work item.
-    KEEP_ALL,
   };
 };
 

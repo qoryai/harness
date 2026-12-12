@@ -103,9 +103,8 @@ const REASON_WORDS = 40;
 
 const make = (lib) => {
   const {
-    CONTROL_ALL, Context, Missing, POINT_TEXT, Run, agentNames, artifactFolder, isObject,
-    plural, pointCheck, pointRules, qoryPath, readPlan, sentenceParts, storedFeedback, wordsOf,
-    writeJson,
+    CONTROL_ALL, Context, Missing, POINT_TEXT, Run, artifactFolder, isObject, plural,
+    pointCheck, qoryPath, readPlan, sentenceParts, storedFeedback, wordsOf, writeJson,
   } = lib;
   const starts = require('../lib/start.cjs')(lib);
 
@@ -291,16 +290,9 @@ const make = (lib) => {
 
   // findingOf returns the first finding of the check of a point on point, as check points
   // runs it, or null when it passes.
-  function findingOf(io, point) {
-    let registry = {};
-    try {
-      registry = io.registry ? io.registry() : {};
-    } catch (error) {
-      if (!(error instanceof Missing)) throw error;
-    }
+  function findingOf(point) {
     const run = new Run(null);
-    pointCheck(run, point, 1, new Set(), io.plugin ? agentNames(io.plugin) : new Set(),
-      pointRules(registry));
+    pointCheck(run, point, 1, new Set());
     return run.findings.length === 0 ? null : run.findings[0];
   }
 
@@ -357,7 +349,7 @@ const make = (lib) => {
     for (const text of texts) {
       const one = { text, action: 'run_again' };
       const found = secrets.scanLine(text, values) ? 'The text of the point has a key.'
-        : findingOf(io, one);
+        : findingOf(one);
       if (!found) {
         point = one;
         break;
@@ -393,7 +385,7 @@ const make = (lib) => {
     for (const text of texts) {
       const one = { text, action };
       const found = secrets.scanLine(text, values) ? 'The text of the point has a key.'
-        : findingOf(io, one);
+        : findingOf(one);
       if (!found) return one;
       finding = finding || found;
     }

@@ -238,10 +238,11 @@ test('each change of the plan is reviewed again, also after the last review', ()
   assert.ok(skill('workflow-implement-plan').replace(/\s+/g, ' ').includes('`<n>` is the ' +
     'pass that `step begin` printed in step 3, such as 2 for "Run plan as pass 2", so each ' +
     'change to the plan has 3 starts.'));
-  // The rules of every workflow make the same exception for a file that a report is needed for.
+  // The rules of every workflow review a file that a report is needed for again after each
+  // start, and start no writer after the last start.
   const core = read(CORE, 'skills/running-a-workflow/SKILL.md').replace(/\s+/g, ' ');
-  assert.ok(core.includes('On a file that needs the report file of its reviewer, as a skill of ' +
-    'your workflow lists, start no such writer either'));
+  assert.ok(core.includes('After the start that `starts` printed as the last, start no writer ' +
+    'on a finding of a review.'));
   assert.ok(core.includes('When a step needs the report file of its reviewer, review the file ' +
     'again after each such start.'));
 });
@@ -797,7 +798,7 @@ function git(repo, env, ...argv) {
   return ran.stdout.trim();
 }
 
-// PLUGIN has the layout of the composed plugin that the report check reads: the agents of both
+// PLUGIN has the layout of the composed plugin that the checks script reads: the agents of both
 // modules, the skill that the reviewers' Expected output names, and the skill that adds the
 // types of software-factory.
 const PLUGIN = path.join(tmp, 'plugin');
@@ -2786,23 +2787,18 @@ test('each question of a plan over 7 passes the questions check', () => {
   }
 });
 
-test('check questions passes the question, and fails it when its context is empty', () => {
+test('check questions passes the question, also with no context', () => {
   const w = work();
   const call = session(w);
   const file = path.join(w.artifacts, 'questions.json');
   const question = questionOf(8);
   fs.writeFileSync(file, questionsOf(question));
   assert.equal(call('check', 'questions', file).status, 0);
-  for (const context of ['', '   ']) {
-    fs.writeFileSync(file, questionsOf({ ...question, context }));
-    const result = call('check', 'questions', file);
-    assert.equal(result.status, 1, result.out);
-    assert.match(result.lines[0], /^Add a context to q1 that starts with the deciding fact\.$/);
-  }
   const missing = { ...question };
   delete missing.context;
   fs.writeFileSync(file, questionsOf(missing));
-  assert.equal(call('check', 'questions', file).status, 1);
+  const result = call('check', 'questions', file);
+  assert.equal(result.status, 0, result.out);
 });
 
 // LONG has criterion texts and changes that are too long for the limits of the question.
@@ -3183,30 +3179,6 @@ test('the scope check of build-plan runs the checks of freeze on the commits sin
   assert.equal(clean.status, 0, clean.out);
   assert.match(clean.out,
     /^Passed: 1 changed path in the files of the build plan, 1 commit with no key\.$/m);
-});
-
-// ---- The reports of the agents -------------------------------------------------------------
-
-test('report: the build planner and the plan reviewer pass with the shapes that their agents list', () => {
-  const w = work();
-  const call = session(w);
-  const run = (agentName, text) => call('report', agentName, report(w, `${agentName}-1`, text));
-  assert.equal(run('build-planner', plannerReport(3)).status, 0);
-  assert.equal(run('build-planner', plannerReport(8)).status, 0);
-  const blocked = 'What you read:\n- a\n\nBlocked: needs a change to criterion ac-3: The closed day has no rule.\n\nblocked\n';
-  assert.equal(run('build-planner', blocked).status, 0, run('build-planner', blocked).out);
-  const answer = 'What you read:\n- a\n\nBlocked: needs a change to the answer of q2: The ' +
-    'export service has no CSV format.\n\nblocked\n';
-  assert.equal(run('build-planner', answer).status, 0, run('build-planner', answer).out);
-  assert.equal(run('plan-reviewer', 'What you read:\n- build-plan.md\n\nclean\n').status, 0);
-  const finding = 'What you read:\n- build-plan.md\n\nFindings:\n1. Quote: "tests/part-1.test.ts"\n' +
-    '   Problem: The Files of d-1 lack the check file.\n   Fix: The Files list the path.\n' +
-    '   Point: The build plan lacks the path of a check file in the files of its change.\n' +
-    '   Marks: writer, no direction, no break\n\nchanges-needed\n';
-  const result = run('plan-reviewer', finding);
-  assert.equal(result.status, 0, result.out);
-  // The planner's report with no last word fails.
-  assert.equal(run('build-planner', 'What you read:\n- a\n').status, 1);
 });
 
 // ---- The question about a criterion that cannot be met (blocked-criterion) -----------------

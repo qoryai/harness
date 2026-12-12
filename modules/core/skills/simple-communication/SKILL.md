@@ -187,10 +187,8 @@ list](references/word-list.md).
     - "You are right, the hours were wrong." becomes "The reply lists 8:00 to 20:00."
     - "As requested, the form has a phone field." becomes "The form has a phone field."
 
-    The checks script of a run fails on each phrase in
-    [the list of reply phrases](references/reply-phrases.json), and on each phrase that a
-    module adds. It skips text in double quotes, and code in a Markdown file. A question and
-    a reply to a review comment are written to a person by design, so the check skips them.
+    No script checks this rule. A question and a reply to a review comment are written to a
+    person by design, so the rule does not apply to them.
 
 ## Length per kind of text
 

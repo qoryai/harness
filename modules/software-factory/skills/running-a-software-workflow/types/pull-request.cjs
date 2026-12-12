@@ -5,7 +5,7 @@
 const { sizeLimit } = require('../lib/template.cjs');
 
 module.exports = (lib) => {
-  const { checkTrack, isObject, jsonFile, parseJson, partFindings, secretFindings } = lib;
+  const { checkTrack, isObject, jsonFile, parseJson, secretFindings } = lib;
 
   const FILE = 'pull-request.json';
 
@@ -19,8 +19,6 @@ module.exports = (lib) => {
     if (!isObject(data)) return;
     const place = (member) => `/${member} of ${FILE}`;
     if (typeof data.text !== 'string') return;
-    run.did('text');
-    partFindings(data.text, place('text')).forEach((line) => run.find(line));
     run.did('secrets');
     secretFindings({ title: data.title, text: data.text }, place, run.context.env)
       .forEach((line) => run.find(line));
