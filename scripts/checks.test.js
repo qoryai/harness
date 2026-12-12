@@ -1887,17 +1887,6 @@ test('spec: each version in ### Versions is one number, and a waiting After has 
     /^Write the After of "Date from.*" in spec\.md as "Waits for the answer on <the point>\." /);
 });
 
-test('spec: no rule has the id of an item with no words in quotes beside it', () => {
-  const rule = 'Support hours in the reply';
-  fails(push(fixture(['spec.md', `| ${rule} |`, `| ${rule} of ac-2 |`]), 'spec'),
-    /^Remove the id ac-2 from the rule ".*" of spec\.md\. A member reads the rule: write in words what the id stands for\. The whole rule is "Support hours in the reply of ac-2"\.$/);
-  fails(push(fixture(['spec.md', 'Waits for the answer on the start date.',
-    'Waits for the answer on q3.']), 'spec'), /^Remove the id q3 from the rule ".*" of spec\.md\. .* The whole rule is "Date from which the reply lists the new hours"\.$/);
-  passes(push(fixture(['spec.md', `| ${rule} |`,
-    `| ${rule} of ac-2, "The reply lists the hours" |`]), 'spec'));
-  passes(push(fixture(['spec.md', `| ${rule} |`, `| ${rule} in UTF-8 and Q4 |`]), 'spec'));
-});
-
 test('spec: no rule has the path of a file with a folder', () => {
   const rule = 'Support hours in the reply';
   const ruled = (cell) => fixture(['spec.md', '| 9:00 to 17:00 |', `| ${cell} |`]);
@@ -2002,19 +1991,6 @@ test('scenarios: a check of the stored newest version finds a Screen the mockup 
     id: 'delayed-order-reply', title: 'Reply', file: 'delayed-order-reply.html', criteria: [],
     links: [] }] });
   passes(check(root, 'demo-scenarios', stored));
-});
-
-test('scenarios: no step has the id of an item with no words in quotes beside it', () => {
-  const step = 'The reply lists the support hours as 8:00 to 20:00.';
-  fails(push(fixture(['demo-scenarios.md', step, 'The reply meets ac-1.']), 'demo-scenarios'),
-    /^Remove the id ac-1 from step 1 of scenario-1\. A member reads the step: write in words what the id stands for\.$/);
-  fails(push(fixture(['demo-scenarios.md', 'Read the sentence after the hours.', 'Answer q3.']),
-    'demo-scenarios'), /^Remove the id q3 from step 2 of scenario-1\. /);
-  passes(push(fixture(['demo-scenarios.md', step, 'The reply meets AC-1, "The hours".']),
-    'demo-scenarios'));
-  // The Screen is a screen id or a name, and no id of an item.
-  passes(push(fixture(['demo-scenarios.md', '`delayed-order-reply` |\n| 2', 'step-1 |\n| 2']),
-    'demo-scenarios'));
 });
 
 test('scenarios: each scenario ends with Evidence: film or Evidence: pictures', () => {
@@ -4268,10 +4244,6 @@ test('proposal: sources.json and each wireframe are at the top of the artifact f
   const ended = offline(run);
   assert.ok([0, 1].includes(ended.status), ended.out + ended.err);
   assert.ok(!/Add sources\.json/.test(ended.out + ended.err), ended.out);
-  // It applies the rules for a writer to the draft of the run, such as an id in the prose.
-  const withId = offline(offlineRun({ edits: [['proposal.md',
-    'The change covers only this reply.', 'The change covers only this reply and ac-2.']] }));
-  assert.match(withId.out + withId.err, /Remove the id ac-2 from line 9 of proposal\.md\./);
 });
 
 test('proposal: ## Sources and sources.json list the same pages and files', () => {
@@ -4477,28 +4449,6 @@ test('proposal: each entry of sources.json has kind, ref and why, and no other m
   finds({ kind: 'Record' }, 'Write the kind of source 1 in sources.json as a lower-case word, ' +
     'such as file.\n  A kind starts with a letter, then letters, digits and hyphens. It is ' +
     '"Record".');
-});
-
-test('proposal: no line of the prose has the id of an item with no words in quotes beside it', () => {
-  const line = 'The change covers only this reply.';
-  const withId = fixture(['proposal.md', line, 'The change covers only this reply and ac-2.']);
-  // The rule is for a writer: a push, which may be a version that a person uploads, passes.
-  passes(push(withId, 'proposal'));
-  fails(checkProposal(withId),
-  /^Remove the id ac-2 from line 9 of proposal\.md\. A member reads the line: write in words what the id stands for\.$/);
-  fails(checkProposal(fixture(['proposal.md', '### Start date', '### Start date of q3'])),
-    /^Remove the id q3 from line 43 of proposal\.md\. /);
-  fails(checkProposal(fixture(['proposal.md', 'The start date waits for an answer.',
-    'The start date waits for step-2.'])), /^Remove the id step-2 from line 3 of /);
-  // Words in quotes beside the id, an upper-case Q, a code block and ## Track pass.
-  passes(checkProposal(fixture(['proposal.md', line,
-    'The change covers only this reply and ac-2, "The reply lists the hours".'])));
-  passes(checkProposal(fixture(['proposal.md', line, 'The change covers only this reply in Q4.'])));
-  passes(checkProposal(fixture(['proposal.md', 'B --> C[Corrected reply lists the new hours]',
-    'B --> C[Corrected reply of ac-2]'])));
-  const track = checkProposal(fixture(['proposal.md', 'Standard track.',
-    'Standard track.\n\nAs in ac-2.']));
-  assert.ok(!track.out.includes('Remove the id'), track.out);
 });
 
 test('proposal: a break such as * * * under ## Sources lists no source', () => {
@@ -11820,10 +11770,9 @@ test('report: the agent writes its report file, or the session copies the report
       assert.ok(skill.includes('and a report that its agent did not write, as'), file);
       assert.doesNotMatch(skill, /You write no report|Claude Code and Codex/, file);
     }
-    // report checks no text of the file but a Blocked: line that a stop finds, so the session
-    // starts an agent again for its report only when report says so.
+    // report checks no text of the file and starts no agent again.
     assert.ok(text('core/skills/running-a-workflow/SKILL.md').includes('`report` records the ' +
-      'file. Start an agent again for its report only when `report` says so.'));
+      'file and starts no agent again.'));
     for (const file of ['software-factory/skills/workflow-implement-fast-track/SKILL.md',
       'software-factory/skills/workflow-implement-plan/SKILL.md',
       'software-factory/skills/workflow-record-demos/SKILL.md',

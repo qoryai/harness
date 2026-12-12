@@ -582,7 +582,8 @@ or a script that cannot run, the section "Failures" lists the end.
   the agent returned to that file, whole and unchanged, and run `report` on it again.
   `report` checks none of the report's text.
 - When you end the session, a hook of the runtime runs `checks.cjs end` on the artifact
-  folder. It checks each draft at the top of the folder as `check` does. When it prints findings, the session goes
+  folder. It checks each draft as `check` does, and that each agent that started wrote a
+  report. When it prints findings, the session goes
   on: fix each one as this section lists, push what changed, and end again. At its third
   failed check, the hook adds one `run_again` point for each kind of problem to
   `points.json`, runs `<qory> run verdict escalate --points` itself, and the session ends.

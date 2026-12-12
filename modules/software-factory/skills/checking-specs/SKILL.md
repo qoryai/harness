@@ -68,8 +68,8 @@ script checks the four sections in order, at least one part under `## Changes`, 
 with the columns "Rule", "Today" and "After" that opens each part. It does not count the
 sentences of the summary, the words of the spec, or the points and tables of a part. It
 checks that no rule of a part other than
-`### Versions` has an id of an item, such as `ac-3` or `q4`, with no words in quotes beside
-it, or a file name with a folder, such as `src/cart.ts`. It checks that the first sentence
+`### Versions` has a file name with a folder, such as `src/cart.ts`. It does not check ids.
+It checks that the first sentence
 of the background is "This spec follows the ticket." or links to `work_item.url` when the
 inputs have one, and that no part has a Mermaid block. It checks that a part with the point
 `Mockup screen: <screen id>` has it as its first point, with exactly one screen id and no
@@ -92,7 +92,7 @@ Judge the rest of the check list.
   follows the ticket.", and adds only facts that the run found.
 - A part that changes a screen has `Mockup screen: <screen id>` as its first point.
 - No part has a wireframe drawn in text, such as boxes of characters in a code block.
-- No rule has an id that the script does not find, such as one beside its words in quotes, a
+- No rule has an id of an item, such as `ac-3` or `q4`, a
   file name with no folder or one that starts with `/`, a path with no extension, such as
   `src/Makefile`, a folder, such as `src/replies/`, a field name, a technology or a plan,
   except a package, its version and a setting that a move to newer versions changes.

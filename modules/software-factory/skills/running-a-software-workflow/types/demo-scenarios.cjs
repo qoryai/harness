@@ -6,7 +6,7 @@ const path = require('node:path');
 
 module.exports = (lib) => {
   const {
-    bareId, blank, criterionMap, firstFilled, headings, idHistory, lines, markdownText,
+    blank, criterionMap, firstFilled, headings, idHistory, lines, markdownText,
     quote, REMOVED, same, sections, short, table, topSections,
   } = lib;
 
@@ -180,21 +180,6 @@ module.exports = (lib) => {
     });
   }
 
-  // stepIds checks the Action and What the viewer sees of each row of the step table of the
-  // scenario id, as types/spec.cjs checks the rules of a spec, and
-  // checking-demo-scenarios (SKILL.md:60-61: "no id of an item") lists: no id, such as ac-3,
-  // with no words in quotes beside it. The Screen is a screen id. File names, field names and
-  // commands are the reviewer's.
-  function stepIds(run, id, rows) {
-    rows.forEach((row, at) => {
-      const found = [row[1] || '', row[2] || '']
-        .map((cell) => bareId(cell, { prefixes: lib.itemIds })).find(Boolean);
-      if (!found) return;
-      run.find(`Remove the id ${short(found, 24)} from step ${at + 1} of ${idOf(id)}.\nA ` +
-        `member reads the step: write in words what the id stands for.${whole(id)}`);
-    });
-  }
-
   // planned reports whether an open criterion of the newest acceptance criteria is planned as a
   // demo.
   function planned(run) {
@@ -285,9 +270,8 @@ module.exports = (lib) => {
         }
         evidence(run, scenario.id, tail.slice(shows + 1));
       }
-      if (found && same(found.header, STEP_COLUMNS)) {
-        if (mockup) screens(run, scenario.id, found.rows, mockup);
-        stepIds(run, scenario.id, found.rows);
+      if (mockup && found && same(found.header, STEP_COLUMNS)) {
+        screens(run, scenario.id, found.rows, mockup);
       }
       if (found && found.rows.length > 8) {
         run.find(`Cut ${name} to 8 steps: it has ${found.rows.length}.${full}`);

@@ -4,10 +4,10 @@
 // lists: the types proposal, spec, acceptance-criteria, decision-record and demo-scenarios;
 // the types of Build and Verify, which BUILD_AND_VERIFY lists, with the JSON Schemas of
 // schemas/, which process.yaml also contains for Qory Apiary, but for the standard types
-// acceptance-criteria and verification, which it lists by name alone; the Blocked: line on a
-// criterion; the rules of the build ledger, in lib/ledger.cjs, which the verbs step and resume
-// of the checks script apply; and the answer point and the check at the end for a criterion
-// that an agent of Build cannot meet, in lib/blocked-criterion.cjs.
+// acceptance-criteria and verification, which it lists by name alone; the rules of the build
+// ledger, in lib/ledger.cjs, which the verbs step and resume of the checks script apply; and
+// the answer point and the check at the end for a criterion that an agent of Build cannot
+// meet, in lib/blocked-criterion.cjs.
 //
 //   workflow-checks.cjs push <type> [--inputs <file>] <file>...   the form that `qory
 //                                                                 artifact push` runs
@@ -62,11 +62,6 @@ const path = require('node:path');
 const runLists = require('./lib/run-lists.cjs');
 const secrets = require('./lib/secrets.cjs');
 
-// The Blocked: line on a criterion, by its start:
-// running-a-software-workflow (SKILL.md:58: "starts with `needs a change to criterion`").
-// Its stop has the finding of the fast track.
-const STOP_CRITERION = /^needs a change to criterion (?:ac-\d+|`ac-\d+`)(?![\w`-])/;
-
 // The types of Build and Verify, each in types/<type>.cjs.
 const BUILD_AND_VERIFY = [
   'pull-request', 'build-plan', 'build-report', 'build-ledger', 'acceptance-lock', 'demo-script',
@@ -87,8 +82,8 @@ const IDS = ['ac', 'd', 'step', 'scenario', 'decision'];
 // source, such as criterion ac-3.
 const FINDING_KINDS = { criterion: 'criterion', scenario: 'scenario' };
 
-// workflowChecks returns the types, Blocked: lines and ledger of this skill. core is the
-// library of the checks script that loads this file.
+// workflowChecks returns the types and ledger of this skill. core is the library of the
+// checks script that loads this file.
 function workflowChecks(core) {
   // A stop of secretValues exits 3, as a Missing of the verbs does.
   secrets.stopWith(core.Missing);
@@ -202,7 +197,6 @@ function workflowChecks(core) {
       ...BUILD_AND_VERIFY.map((type) => require(`./types/${type}.cjs`)(lib)),
       feedback.type,
     ].map(withContext),
-    stops: [blocked.stop(STOP_CRITERION)],
     finding_kinds: FINDING_KINDS,
     // analyze-feedback sorts the feedback in a loop whose entry has {feedback: new}. Its verdict
     // changes-requested would count the feedback as handled, so Qory Apiary would pass the

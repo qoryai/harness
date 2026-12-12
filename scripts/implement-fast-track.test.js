@@ -2372,7 +2372,34 @@ test('a note that asks for more than the kind fails the step before any change, 
   assert.equal(versions(w, 'build-report'), 1);
 });
 
-test('a criterion line fails its report in the step small-change, with the line to report', () => {
+// blockedEnd does the end of a session whose developer stopped with a line on a criterion:
+// report records the report and exits 0, step end fails the step, and the end check finds
+// the line with no points.json. At its third check, end writes the answer point to
+// points.json and runs the verdict escalate once.
+function blockedEnd(w, call, step) {
+  const written = report(w, 'software-developer', 'What you read:\n- proposal.md\n\nBlocked: ' +
+    'needs a change to criterion ac-1: the button opens the order in a new tab.\nblocked\n');
+  const reported = call('report', 'software-developer', written);
+  assert.equal(reported.status, 0, reported.out + reported.err);
+  const failed = call('step', 'end', step, 'failed', '--report', written, '--attempt',
+    DEVELOPER);
+  assert.equal(failed.status, 0, failed.out + failed.err);
+  // The session pulls the ledger that step end pushed.
+  assert.equal(qory(w, call, 'artifact', 'pull', 'build-ledger').status, 0);
+  const verdicts = () => logOf(w).filter((one) => one.startsWith('run verdict'));
+  const before = verdicts().length;
+  const points = path.join(w.artifacts, 'points.json');
+  for (const status of [1, 1, 0]) {
+    const ended = call('end', w.artifacts, '--inputs', withOutput(w));
+    assert.equal(ended.status, status, ended.out + ended.err);
+    assert.ok((ended.out + ended.err).includes('Add an answer point for ac-1.'), ended.out);
+  }
+  assert.deepEqual(JSON.parse(read(points)), [{ text: 'The run stopped on a criterion that ' +
+    'cannot be met as approved and asked no question about it.', action: 'run_again' }]);
+  assert.deepEqual(verdicts().slice(before), [`run verdict escalate --points ${points}`]);
+}
+
+test('a criterion line in the step small-change ends the run with the answer point', () => {
   const w = work();
   passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],
     'Change the label "Go" to "OK"');
@@ -2380,21 +2407,7 @@ test('a criterion line fails its report in the step small-change, with the line 
     RETURN]);
   const call = laterSession(w);
   begin(w, call);
-  // The fast track has no acceptance criteria, so no question on one can end the run.
-  const written = report(w, 'software-developer', 'What you read:\n- proposal.md\n\nBlocked: ' +
-    'needs a change to criterion ac-1: the button opens the order in a new tab.\nblocked\n');
-  const reported = call('report', 'software-developer', written);
-  assert.equal(reported.status, 1, reported.out + reported.err);
-  const fix = 'Report "Blocked: the note asks for more than the Fast track: <what it asks for>".';
-  assert.ok(fix.length <= 100);
-  assert.ok((reported.out + reported.err).includes(`${fix}\n`), reported.out + reported.err);
-  assert.ok((reported.out + reported.err).includes('The step small-change has no acceptance ' +
-    'criteria, so no question on ac-1 can end the run.'), reported.out);
-  const again = report(w, 'software-developer', 'What you read:\n- proposal.md\n\nBlocked: ' +
-    'the note asks for more than the Fast track: the button opens the order in a new tab.\n' +
-    'blocked\n');
-  const fixed = call('report', 'software-developer', again);
-  assert.equal(fixed.status, 0, fixed.out + fixed.err);
+  blockedEnd(w, call, 'small-change');
 });
 
 // The line of an answer that the developer cannot follow ends the step failed: the run asks
@@ -2422,7 +2435,7 @@ test('an answer line in the step small-change ends the step failed and asks anew
   assert.equal(ended.status, 0, ended.out + ended.err);
 });
 
-test('a criterion line fails its report in a step fix:p<N> of the fast track too', () => {
+test('a criterion line in a step fix:p<N> of the fast track ends the run the same way', () => {
   const w = work();
   passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],
     'Change the label "Go" to "OK"');
@@ -2434,16 +2447,7 @@ test('a criterion line fails its report in a step fix:p<N> of the fast track too
   const begun = call('step', 'begin', 'fix:p1', 'implement-fast-track', ...I(w),
     path.join(w.artifacts, 'feedback/main/v1/feedback.json'));
   assert.equal(begun.status, 0, begun.out + begun.err);
-  const written = report(w, 'software-developer', 'What you read:\n- proposal.md\n\nBlocked: ' +
-    'needs a change to criterion ac-1: the button opens the order in a new tab.\nblocked\n');
-  const reported = call('report', 'software-developer', written);
-  assert.equal(reported.status, 1, reported.out + reported.err);
-  assert.ok((reported.out + reported.err).includes('The step fix:p1 has no acceptance ' +
-    'criteria, so no question on ac-1 can end the run.'), reported.out + reported.err);
-  // The line of an answer passes in this step too.
-  const answer = report(w, 'software-developer', ANSWER_LINE);
-  const asked = call('report', 'software-developer', answer);
-  assert.equal(asked.status, 0, asked.out + asked.err);
+  blockedEnd(w, call, 'fix:p1');
 });
 
 test('after a replay in a later session with no commit, the submission writes no report', () => {

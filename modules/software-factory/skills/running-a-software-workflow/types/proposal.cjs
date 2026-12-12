@@ -10,7 +10,7 @@ const { readQory } = require('../lib/repository-settings.cjs');
 module.exports = (lib) => {
   const {
     address, appAddress, areaOf, blank, brief, characters, commandsTable,
-    bareId, DESTINATION_ID,
+    DESTINATION_ID,
     factoryExtensions, filesCell, folderLines, lastingFolders, oneFolder, trackFiles,
     trackFolders,
     folderRef, headingLevel, INLINE, isObject, jsonKind,
@@ -48,9 +48,6 @@ module.exports = (lib) => {
     ['locator', 500], ['why', WHY]]);
 
   const REQUIRED_MEMBERS = ['kind', 'ref', 'why'];
-
-  // The sections of proposal.md whose lines the check of ids reads.
-  const PROSE = ['Summary', 'Background', 'Proposed solution'];
 
   const SOURCE_KIND = /^[a-z][a-z0-9-]{0,31}$/;
 
@@ -448,25 +445,6 @@ module.exports = (lib) => {
     }
   }
 
-  // itemIds finds each line of the summary, the background and the proposed solution of
-  // proposal.md, outside a fenced code block, with an id of an item, such as ac-3 or q4, and
-  // no words in quotes beside it, as bareId reads it, as
-  // artifact-text (SKILL.md:38-41: "or an id such as `q4` or `c2`") lists. A code block may
-  // hold existing text of the target. Field names and commands in prose are the reviewer's.
-  function itemIds(run, list) {
-    run.did('ids');
-    const numbered = list.map((line, index) => ({ ...line, number: index + 1 }));
-    for (const part of sections(numbered, 2).filter((one) => PROSE.includes(one.title))) {
-      for (const line of part.lines.filter((one) => !one.fenced)) {
-        const id = bareId(line.text, { prefixes: lib.itemIds });
-        if (id) {
-          run.find(`Remove the id ${brief(id, 24)} from line ${line.number} of proposal.md.\n` +
-            'A member reads the line: write in words what the id stands for.');
-        }
-      }
-    }
-  }
-
   // atTop finds, in a check of a session, sources.json and each wireframe of files that is not
   // at the top of the artifact folder, as
   // writing-proposals (SKILL.md:477-478: "in the artifact folder, next to `proposal.md`")
@@ -527,7 +505,6 @@ module.exports = (lib) => {
     // refuses it. The rules of the stored version, such as its sections, its links and the
     // members of sources.json, run in both.
     const written = run.context.mode === 'check';
-    if (written) itemIds(run, list);
     // writing-proposals (SKILL.md:478-480: "Link it from the proposed solution by its file name"):
     // an image links a wireframe of the same version by its file name.
     // artifact-text (SKILL.md:36-37: "The one exception is a file of the same artifact version")

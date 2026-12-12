@@ -56,8 +56,7 @@
 // that is a link, or a draft file above 256 KB or above the limit that its type sets, is
 // refused. The check reads no byte of a file that its type marks binary, such as a film.
 // report takes a file in `<artifact folder>/.reports/`, by the agent or the session, and checks
-// none of its text but each Blocked: line that a stop of a skill finds, as lib/registry.cjs
-// lists stops: with such a finding, it records nothing and exits 1. It takes --returned, the last word and the count of findings of the report
+// none of its text. It takes --returned, the last word and the count of findings of the report
 // that the agent returned, and reads neither. starts keeps its count per run in `<artifact
 // folder>/.reports/starts.json`: <run> is the run id, and `local` when the session has none,
 // outside a run or in a run whose `qory work-item show` failed. begin makes a new key for `local`

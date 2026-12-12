@@ -1,12 +1,12 @@
-// report: the record of an agent's report, after the agent returns. It checks no text but a
-// Blocked: line that a stop of a skill finds.
+// report: the record of an agent's report, after the agent returns. It checks none of its
+// text.
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  Missing, STARTED, folderOf, given, inside, plural, readFile, sha256,
+  Missing, STARTED, folderOf, given, inside, readFile, sha256,
 } = require('../lib/base.cjs');
 const { markPassed, runKey } = require('../lib/notes.cjs');
 const { record } = require('../lib/reports.cjs');
@@ -51,24 +51,8 @@ function unwritten(io, agent, file) {
   return 1;
 }
 
-// stopFindings returns the finding of each Blocked: line of text that a stop of the registry
-// matches and finds, as finding(reason, root) of the stop returns it. A line that matches no
-// stop, or whose stop finds nothing, is no finding.
-function stopFindings(io, text, root) {
-  const found = [];
-  for (const line of text.replace(/\r\n?/g, '\n').split('\n')) {
-    if (!line.startsWith('Blocked:')) continue;
-    const reason = line.slice('Blocked:'.length).trim();
-    const form = io.registry().stops.find((one) => one.test(reason));
-    const finding = form && form.finding ? form.finding(reason, root) : null;
-    if (finding) found.push(finding);
-  }
-  return found;
-}
-
 // report records the report file of agent, by the agent or the session, in results.json, and
-// adds the mark of the report to the role notes of agent (lib/notes.cjs, markPassed). A
-// report with a finding of stopFindings exits 1 and records nothing: the agent fixes it.
+// adds the mark of the report to the role notes of agent (lib/notes.cjs, markPassed).
 function report(io, agent, file) {
   let real;
   try {
@@ -83,13 +67,6 @@ function report(io, agent, file) {
       `${file} is not under ${path.join(root, '.reports')}.`);
   }
   const text = readFile(real, file);
-  const found = stopFindings(io, text, root);
-  if (found.length) {
-    io.print(found, `Checked the Blocked: line of the report of ${agent}: ` +
-      `${plural(found.length, 'finding')}. Start ${agent} again with these findings to fix ` +
-      'its report.');
-    return 1;
-  }
   const run = runKey(io, root, 'report');
   record(io, root, agent, real, text);
   markPassed(io, root, run, agent, path.basename(real), sha256(text));

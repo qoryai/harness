@@ -457,15 +457,15 @@ the agent returns, run `checks.cjs report <agent> <that file> --returned <last w
 with the last word of the report that the agent returned, or `none`, and the count of its
 findings. When its last line ends with "then run report again.", write the report that the
 agent returned to that file, whole and unchanged, and run `report` on it again.
-`report` records the file. Start an agent again for its report only when `report` says so.
+`report` records the file and starts no agent again.
 
 ## The end check
 
 When you end the session in a run, a hook of the runtime runs `checks.cjs end` on the
-artifact folder. It checks each draft at the top of the folder as `check` does. When it
-prints findings, the session goes on: fix each one as this skill lists for `check`, push
-what changed as "Check before each push" lists, and end again. At its third failed check, the
-hook adds one `run_again` point for each kind of problem to `points.json`, runs
+artifact folder. It checks each draft as `check` does, and that each agent that started wrote
+a report. When it prints findings, the session goes on: fix each one as this skill lists for
+`check`, push what changed as "Check before each push" lists, and end again. At its third
+failed check, the hook adds one `run_again` point for each kind of problem to `points.json`, runs
 `<qory> run verdict escalate --points` itself, and the session ends. When no finding has a
 point, since each is your work alone, the hook writes no `points.json` then and runs no
 verdict, and the session ends. It escalates then with one point, the line that the module of

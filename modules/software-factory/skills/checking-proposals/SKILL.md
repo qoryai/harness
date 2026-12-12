@@ -233,9 +233,9 @@ session has `sources.json`, and that `sources.json` and each wireframe are next 
 It checks that
 `## Sources` has only list items or only the line "No public page and no file.", that
 `## Sources` and `sources.json` list the same pages and files, that each page there is a
-link, and that no `file` ref has a `..` part. It checks that no line of the summary, the
-background or the proposed solution, outside a fenced code block, has an id of an item, such
-as `ac-3` or `q4`, with no words in quotes beside it. In `sources.json`, it checks the members
+link, and that no `file` ref has a `..` part. It does not check the ids in the summary, the
+background or the proposed solution.
+In `sources.json`, it checks the members
 of each entry and their lengths. It checks the characters of each file,
 `.qory/repositories`, `/tmp/qory-destinations` and each path of the machine the run is on.
 In `targets.json`, it checks the form, the count, each id against `destinations` and each

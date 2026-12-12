@@ -12,7 +12,7 @@ const REVIEWER = 'spec-reviewer';
 
 module.exports = (lib) => {
   const {
-    INLINE, Missing, bareId, blank, characters, firstFilled, headings, idHistory, isObject,
+    INLINE, Missing, blank, characters, firstFilled, headings, idHistory, isObject,
     isPoint, lineList, lines, markdownText, paths, plain, plural, quote, readFile, same,
     sections, sentenceParts, short: brief, table, topSections, withoutCode,
   } = lib;
@@ -186,23 +186,6 @@ module.exports = (lib) => {
     }
   }
 
-  // checking-specs (SKILL.md:71: "has an id of an item, such as `ac-3` or `q4`"): no id, such as
-  // ac-3 or q4, with no words in quotes beside it, in a cell of a rule. The rules of ### Versions
-  // are packages, which may look like an id. Other ids, file names and field names are the
-  // reviewer's.
-  function ruleIds(run, unit, found) {
-    if (!found || unit.title === 'Versions') return;
-    run.did('ids in rules');
-    for (const row of found.rows) {
-      const id = row.map((cell) => bareId(cell, { prefixes: lib.itemIds })).find(Boolean);
-      if (!id) continue;
-      const rule = row[0] || '';
-      run.find(`Remove the id ${brief(id, 24)} from the rule ${quote(brief(rule, 24))} of ` +
-        'spec.md.\nA member reads the rule: write in words what the id stands for.' +
-        (brief(rule, 24) === rule ? '' : `\nThe whole rule is ${quote(rule)}.`));
-    }
-  }
-
   // filePath returns the first word of text that is the path of a file, or null: a word with a
   // / whose last part is a name with a letter, then an extension, a . and a run of letters and
   // digits with a letter, as src/cart.ts or example-org/web: src/cart.ts has. A word runs up
@@ -298,7 +281,6 @@ module.exports = (lib) => {
         const ruled = found && same(found.header, RULE_COLUMNS) ? found : null;
         changePart(run, unit, ruled);
         waits(run, unit, ruled);
-        ruleIds(run, unit, ruled);
         ruleFiles(run, unit, ruled);
       }
     }

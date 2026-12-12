@@ -20,7 +20,7 @@ const questions = require('../types/questions.cjs');
 const reviewComments = require('../types/review-comments.cjs');
 
 // The file of a skill that adds to the registry. It exports a function that takes LIBRARY and
-// returns { types, stops, verbs, ledger }, each of which may be left out:
+// returns { types, verbs, ledger }, each of which may be left out:
 // - types: the types, each { type, main, words, reviewer, check(run, files) }, where
 //   reviewer is the name of the reviewer's agent, null, or a function of the harness home
 //   that returns the name, as lib/offline.cjs reads it, and
@@ -28,10 +28,6 @@ const reviewComments = require('../types/review-comments.cjs');
 //   for the recorded verdict body against the text of the main file, as lib/drafts.cjs and
 //   lib/end.cjs read them, and history, true for a type whose check reads the version that
 //   Context.history reads, which end --offline needs in --store;
-// - stops: the Blocked: lines that report reads, each an object with the method of a RegExp
-//   that matches a reason, and finding(reason, root):
-//   finding returns the finding on a line that the session in the artifact folder root cannot
-//   end as the skill lists, or null. A line that matches no stop is no finding;
 // - verbs: more verbs, each { usage, args(io, what, rest), run(io, what, rest) }, and
 //   optionally crash, the fix that a crash of the verb prints before it exits 4;
 // - items: the readers of the ids of a type, each { type, form, example, read(context, name) },
@@ -310,7 +306,7 @@ function part(file) {
 // finding_kinds of the files.
 function loadRegistry(pluginFolder, trusted = readTrusted()) {
   const registry = {
-    types: [], stops: [], verbs: {}, ids: [], items: [],
+    types: [], verbs: {}, ids: [], items: [],
     questionRules: [], changeKinds: [], points: [], ledger: null, suite: null, trees: [],
     end: null, inputs: null, finding_kinds: null, ends_without_verdict: [],
     unfinished: {}, loop_ends_with: {},
@@ -336,7 +332,6 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
   for (const file of files) {
     const added = part(file);
     registry.types.push(...(added.types || []));
-    registry.stops.push(...(added.stops || []));
     // Only a list adds prefixes: the string 'ac' would add a and c.
     if (Array.isArray(added.ids)) registry.ids.push(...added.ids);
     if (Array.isArray(added.items)) registry.items.push(...added.items);
