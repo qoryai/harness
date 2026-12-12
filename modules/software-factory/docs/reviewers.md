@@ -26,7 +26,7 @@ A run with several change requests has one folder for each pair of `collection` 
 `write_path` (qory `docs/run.md`, "Work on a person's change request").
 `qory.review_session` has the commit, the copy and the diff of the first folder, and its
 list `repositories` has those of each other folder (qory `docs/run.md`, "A review session in
-a run that writes"). This section cites qory at commit `6a684fcf`.
+a run that writes"). This section cites qory at commit `1ce3b162`.
 
 - Each reviewer reads every folder, and its finding in another folder has the `file`
   `<name>: <path>` (`skills/judging-findings/SKILL.md`). `findings round` and `findings

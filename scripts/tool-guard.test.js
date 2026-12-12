@@ -112,7 +112,7 @@ test('an edit from the main session is denied, on Claude Code and on Codex', () 
   assert.equal(guard(claude('Write', { file_path: path.join(artifacts, 'points.json') })), null);
   assert.equal(guard(codex('apply_patch', patch('.qory/artifacts/points.json'))), null);
   // The build planner writes its plan there, and the criteria copy when it rewords a
-  // criterion that blocks the plan (workflow-plan-the-build, "A criterion that the planner
+  // criterion that blocks the plan (workflow-plan-implementation, "A criterion that the planner
   // rewords").
   for (const name of ['build-plan.md', 'acceptance-criteria.json']) {
     assert.equal(guard(claude('Write', { file_path: path.join(artifacts, name), content: 'x' },
@@ -6888,8 +6888,8 @@ const PUSH_KEPT = 'Push verification only from verification.json of the artifact
 const MATRIX_KEPT = 'Leave verification.json and .reports/matrix-record.json of the artifact';
 
 test('a session with step results keeps the two files of matrix, and films in its folder', () => {
-  // The session of verify-a-ticket has qory.step_results and no review session. So has the
-  // session of capture-demos, which films in the artifact folder.
+  // The session of verify-implementation has qory.step_results and no review session. So has the
+  // session of record-demos, which films in the artifact folder.
   const { call, runFolder, home } = sessionSetup((dir) => ({ run: { id: 'r-1' },
     step_results: path.join(dir, 'steps') }));
   const inHome = path.join(home, 'in', 'inputs.json');
@@ -7134,13 +7134,13 @@ test('the checks script runs each verb of a review session there', () => {
   const verbs = ['resume', 'matrix --version 1',
     `check verification ${folder}/verification.json`, `check questions ${folder}/questions.json`,
     'files', `check walkthrough ${folder}/walkthrough.md`, 'notes walkthrough-writer',
-    'starts run-1 verify-a-ticket-1-walkthrough-reviewer 3',
+    'starts run-1 verify-implementation-1-walkthrough-reviewer 3',
     `findings round ${review.reports} --reviewers tamper-reviewer,verification-reviewer`,
-    'notes tamper-reviewer', 'starts run-1 verify-a-ticket-1-tamper-reviewer 3',
+    'notes tamper-reviewer', 'starts run-1 verify-implementation-1-tamper-reviewer 3',
     `notes code-reviewer --files ${folder}/.notes/changed-files.txt`,
     `panel --names code-reviewer,test-reviewer --files ${folder}/.notes/changed-files.txt`,
     `notes code-reviewer --files ${folder}/.notes/code-reviewer-files.txt`,
-    // review-changes lists the screen files of the change, with the input file of the home.
+    // review-implementation lists the screen files of the change, with the input file of the home.
     `screens --inputs ${inHome} --files ${folder}/.notes/changed-files.txt`,
     `screens --inputs ${path.join(next('session-in'), 'in', 'inputs.json')} --files ` +
       `${folder}/.notes/changed-files.txt`,
@@ -7196,10 +7196,10 @@ test('the checks script runs each verb of a review session there', () => {
   }
 });
 
-// review-changes runs feedback points, and built and go-back with the path of the input file,
-// which may lie in the harness home.
-test('the checks script runs feedback points, built and go-back of review-changes in a review ' +
-  'session', () => {
+// review-implementation runs feedback points, and built and go-back with the path of the input
+// file, which may lie in the harness home.
+test('the checks script runs feedback points, built and go-back of review-implementation in a ' +
+  'review session', () => {
   const review = sessionSetup();
   const inHome = path.join(review.home, 'in', 'inputs.json');
   assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} feedback points`)), null);
@@ -8373,10 +8373,12 @@ waiting('the guard denies a call when its hook process has used 8 s, also for th
   // The limit of the hook is 1.5 s in a copy of the hooks that the check patches; the real one is 8 s.
   const quick = patchedHome('const HOOK_MS = 8000;', 'const HOOK_MS = 1500;');
   const time = /^Send fewer or smaller arguments in one tool call\.\nThe guard of \.reports\/ used more than 8 seconds/;
-  // The real limit: 14,000 fields of 4,096 brace words and a deny field last. The run waits the
+  // A heavy field takes about 0.5 ms on a fast machine, so the fields below take four times the
+  // limit there: the hook stops at the limit, so a slower machine only adds margin.
+  // The real limit: 56,000 fields of 4,096 brace words and a deny field last. The run waits the
   // 8 s of the limit, so it starts first and the other runs of this check go on beside it.
-  const realRun = run(home, many(14000), 10000);
-  const [small, few] = await Promise.all([run(quick, many(3000), 10000),
+  const realRun = run(home, many(56000), 10000);
+  const [small, few] = await Promise.all([run(quick, many(12000), 10000),
     // A deny field in the last place is denied when the time has not run out, and when it has.
     run(quick, many(3), 10000)]);
   assert.equal(small.ran.error, undefined, 'the hook ran past 10 s');
@@ -9219,9 +9221,9 @@ test('the agent file of walkthrough-writer lists walkthrough.md in its writes ke
   assert.equal(steps.writesOf(home, 'none', WORK), null);
 });
 
-test('the guard passes the restore of a screen file in implement-changes', () => {
+test('the guard passes the restore of a screen file in implement-plan', () => {
   const skill = fs.readFileSync(path.join(MODULES,
-    'software-factory/skills/workflow-implement-changes/SKILL.md'), 'utf8');
+    'software-factory/skills/workflow-implement-plan/SKILL.md'), 'utf8');
   // The two commands that list the paths of a step, with .qory left out in brackets, as the
   // guard stops a git call with the name.
   const step = skill.slice(skill.indexOf('## A step\n'), skill.indexOf('## A step that fails'))

@@ -31,7 +31,7 @@
 // stays as the criteria give it. feedback lists the criteria planned as Tests whose words a
 // person's comment asks to change: the `item` of each fix point of the newest feedback that
 // Build has not built (openFixes of lib/feedback.cjs), until the newest questions have a later
-// word on that criterion, as feedbackAsks reads it. plan-the-build then starts its planner,
+// word on that criterion, as feedbackAsks reads it. plan-implementation then starts its planner,
 // which changes those words, also with no criterion that changed; mode stays as the criteria
 // give it, so write-acceptance-checks writes no check for it. The workflows print it, and the
 // check of a

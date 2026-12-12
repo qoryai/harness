@@ -134,7 +134,7 @@ const LOCK_DOC = {
 };
 
 const ledgerRow = (id, pass, extra = {}) => ({
-  id, pass, kind: id.split(':')[0], workflow: 'implement-changes', inputs: H, state: 'done',
+  id, pass, kind: id.split(':')[0], workflow: 'implement-plan', inputs: H, state: 'done',
   base: C1, commit: C2, replays: 0, started_at: T, ended_at: T, attempts: [], ...extra,
 });
 
@@ -287,7 +287,6 @@ const MORE_SAMPLES = {
       { why: 'a criterion id in upper case',
         doc: verified((doc) => { doc.matrix[0].criterion = 'AC-1'; }) },
       { why: 'no target_version', doc: verified((doc) => { delete doc.target_version; }) },
-      { why: 'no criteria_version', doc: verified((doc) => { delete doc.criteria_version; }) },
       { why: 'a criteria_version of 0', doc: verified((doc) => { doc.criteria_version = 0; }) },
       { why: 'a criteria_version as text',
         doc: verified((doc) => { doc.criteria_version = '1'; }) },
@@ -771,7 +770,7 @@ test('process.yaml: the stage Shape has unless on the fast track, and its entry 
   assert.deepEqual(lines.filter((line) => /^ +(when|unless): /.test(line)),
     ['      unless: {track: fast-track}'], 'the one condition is a key of the stage Shape');
   assert.deepEqual(lines.filter((line) => /^ {8}- workflow: /.test(line)),
-    ['        - workflow: shape-a-ticket']);
+    ['        - workflow: write-specification']);
 });
 
 // The draft check of build-ledger refuses what the push refuses, by the size_limit that
@@ -927,8 +926,8 @@ function stagesOf(yaml) {
     .map((block) => [/^      name: (.+)$/m.exec(block)[1], `    - id: ${block}\n`]));
 }
 
-// On the fast track, Verify runs nothing: capture-demos has no demo scenarios to read, and
-// verify-a-ticket has the condition. Its required output has the same condition, so the stage
+// On the fast track, Verify runs nothing: record-demos has no demo scenarios to read, and
+// verify-implementation has the condition. Its required output has the same condition, so the stage
 // fails no check and waits at its gate for a member. The spec and the criteria, which Shape
 // did not make, have it too, so the stage does not wait for them.
 test('Verify runs its three workflows in one run, on outputs of the stages before it', () => {
@@ -952,9 +951,9 @@ test('Verify runs its three workflows in one run, on outputs of the stages befor
     'walkthrough'].map(item(false))].join('');
   assert.equal(Verify, '    - id: st_m1mqbeywdg\n      name: Verify\n' +
     `      description: >-\n${text}      shared_run: true\n      inputs:\n${inputs}      sequence:\n` +
-    '        - workflow: capture-demos\n          return: {stage: st_6ns22c4pav, limit: 2}\n' +
+    '        - workflow: record-demos\n          return: {stage: st_6ns22c4pav, limit: 2}\n' +
     '          when: {input: demo-scenarios}\n' +
-    `        - workflow: verify-a-ticket\n${UNLESS}` +
+    `        - workflow: verify-implementation\n${UNLESS}` +
     '        - workflow: review-verification\n' +
     '          return: {stage: st_6ns22c4pav, limit: 2}\n' +
     `${UNLESS}` +
@@ -1419,10 +1418,10 @@ test('process.yaml has no submit step, lists pull-request as an output of Build'
 // is not waited for while the condition holds it back, so Build starts on a work item that
 // passed over Shape. A loop takes its condition beside the key loop, never inside it. The two
 // loops of the change are in one sequence, and the track decides which one runs.
-// plan-the-build and write-acceptance-checks are each the one entry of a loop of 3 rounds, so
+// plan-implementation and write-acceptance-checks are each the one entry of a loop of 3 rounds, so
 // that a run whose starts ran out goes round; each loop has unless on the track and no other
 // condition, because an item with when and unless is refused.
-// triage-review runs on new feedback on both tracks: it is the one entry of a loop of 3
+// analyze-feedback runs on new feedback on both tracks: it is the one entry of a loop of 3
 // rounds, and the entry has when on the feedback, and the loop no condition on the track.
 test('process.yaml runs Build as one shared run, with one loop for each track and the gate none', () => {
   const yaml = fs.readFileSync(PROCESS, 'utf8');
@@ -1440,28 +1439,28 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
     '        - loop:',
     '            rounds: 3',
     '            body:',
-    '              - workflow: triage-review',
+    '              - workflow: analyze-feedback',
     '                when: {feedback: new}',
-    // write-acceptance-checks and review-changes return to Build's own id, inside their
+    // write-acceptance-checks and review-implementation return to Build's own id, inside their
     // loops: a go_back point of their run starts Build again at its plan. The plan, the
-    // feedback entry and implement-changes, which records no request for changes, have none.
-    ...['plan-the-build', 'write-acceptance-checks'].flatMap((workflow) => ['        - loop:',
+    // feedback entry and implement-plan, which records no request for changes, have none.
+    ...['plan-implementation', 'write-acceptance-checks'].flatMap((workflow) => ['        - loop:',
       '            rounds: 3', '            body:', `              - workflow: ${workflow}`,
-      ...(workflow === 'plan-the-build' ? []
+      ...(workflow === 'plan-implementation' ? []
         : ['                return: {stage: st_6ns22c4pav, limit: 2}']),
       '          unless: {track: fast-track}']),
     '        - loop:',
     '            rounds: 3',
     '            body:',
-    '              - workflow: implement-changes',
-    '              - workflow: review-changes',
+    '              - workflow: implement-plan',
+    '              - workflow: review-implementation',
     '                return: {stage: st_6ns22c4pav, limit: 2}',
     '          unless: {track: fast-track}',
     '        - loop:',
     '            rounds: 2',
     '            body:',
-    '              - workflow: make-a-small-change',
-    '              - workflow: review-a-small-change',
+    '              - workflow: implement-fast-track',
+    '              - workflow: review-fast-track',
     '          when: {track: fast-track}',
     '      outputs:',
     ...[['pull-request', true], ['questions', false], ['build-report', true],
@@ -1476,9 +1475,9 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
   assert.doesNotMatch(build, /machine:/);
   const stack = fs.readFileSync(path.join(__dirname, '../stacks/software/qory-stack.yaml'),
     'utf8');
-  const levels = ['triage-review', 'plan-the-build', 'write-acceptance-checks',
-    'implement-changes', 'review-changes', 'make-a-small-change',
-    'review-a-small-change'].map((name) => {
+  const levels = ['analyze-feedback', 'plan-implementation', 'write-acceptance-checks',
+    'implement-plan', 'review-implementation', 'implement-fast-track',
+    'review-fast-track'].map((name) => {
     const entry = new RegExp(`\\n {2}${name}: \\{[^}\\n]*access: ([a-z-]+)`).exec(stack);
     assert.ok(entry, name);
     return entry[1];
@@ -1492,7 +1491,7 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
   // Explore runs in a loop of 3 rounds too. No description counts the rounds: an answer
   // and Another round each run one more.
   assert.deepEqual(stageOf('Explore').sequence,
-    [{ loop: { rounds: 3, body: [{ workflow: 'explore-a-ticket' }] } }]);
+    [{ loop: { rounds: 3, body: [{ workflow: 'analyze-request' }] } }]);
   for (const name of ['Explore', 'Build']) {
     assert.doesNotMatch(stageOf(name).description, /\d rounds/, name);
   }
@@ -1503,8 +1502,8 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
   const readme = fs.readFileSync(path.join(MODULES, 'software-factory/README.md'), 'utf8');
   assert.doesNotMatch(readme, /\d\s+rounds/);
   assert.deepEqual(stageOf('Build').sequence[0], { loop: { rounds: 3, body: [
-    { workflow: 'triage-review', when: { feedback: 'new' } }] } });
-  assert.deepEqual(stageOf('Build').sequence.slice(1, 3), [{ workflow: 'plan-the-build' },
+    { workflow: 'analyze-feedback', when: { feedback: 'new' } }] } });
+  assert.deepEqual(stageOf('Build').sequence.slice(1, 3), [{ workflow: 'plan-implementation' },
     { workflow: 'write-acceptance-checks', return: { stage: 'st_6ns22c4pav', limit: 2 } }]
     .map((entry) => ({ loop: { rounds: 3, body: [entry] }, unless: { track: 'fast-track' } })));
   assert.deepEqual(stageOf('Build').sequence.slice(3).map((entry) => [Object.keys(entry),
@@ -1520,25 +1519,25 @@ const { stageOf, workItem, store, note, runStage, requestChanges } =
 
 // The types that each workflow of Build stores in a clean run.
 const BUILD_PUSHES = {
-  'triage-review': ['feedback'],
-  'plan-the-build': ['build-plan', 'build-ledger'],
+  'analyze-feedback': ['feedback'],
+  'plan-implementation': ['build-plan', 'build-ledger'],
   'write-acceptance-checks': ['acceptance-lock'],
-  'implement-changes': ['build-ledger', 'pull-request', 'build-report'],
-  'review-changes': [],
-  'make-a-small-change': ['build-ledger', 'pull-request', 'build-report'],
-  'review-a-small-change': [],
+  'implement-plan': ['build-ledger', 'pull-request', 'build-report'],
+  'review-implementation': [],
+  'implement-fast-track': ['build-ledger', 'pull-request', 'build-report'],
+  'review-fast-track': [],
 };
 
-// buildStub returns a qory stub for Build: a review session, review-changes or
-// review-a-small-change, records the next verdict of reviews, passed when none is left;
-// implement-changes and make-a-small-change record none, as with judges: false; the other
+// buildStub returns a qory stub for Build: a review session, review-implementation or
+// review-fast-track, records the next verdict of reviews, passed when none is left;
+// implement-plan and implement-fast-track record none, as with judges: false; the other
 // three record passed. No run stores a type of skip.
 function buildStub(reviews = [], skip = []) {
   const left = [...reviews];
   return (workflow) => {
     const push = BUILD_PUSHES[workflow].filter((type) => !skip.includes(type));
     if (workflow.startsWith('review-')) return { verdict: left.shift() || 'passed', push };
-    const judges = !['implement-changes', 'make-a-small-change'].includes(workflow);
+    const judges = !['implement-plan', 'implement-fast-track'].includes(workflow);
     return { verdict: judges ? 'passed' : null, push };
   };
 }
@@ -1547,8 +1546,8 @@ function buildStub(reviews = [], skip = []) {
 const shaped = () => workItem({ proposal: 1, spec: 1, 'acceptance-criteria': 1 });
 const runsOf = (result) => result.runs.map(({ workflow, round }) =>
   (round ? `${workflow} ${round}` : workflow));
-const ROUND = (n) => [`implement-changes ${n}`, `review-changes ${n}`];
-const PLANNED = ['plan-the-build', 'write-acceptance-checks'];
+const ROUND = (n) => [`implement-plan ${n}`, `review-implementation ${n}`];
+const PLANNED = ['plan-implementation', 'write-acceptance-checks'];
 // The runs of the two loops of PLANNED, each in round n.
 const PLANS = (n) => PLANNED.map((workflow) => `${workflow} ${n}`);
 
@@ -1569,21 +1568,21 @@ test('Build on a qory stub: a go_back point of the checks or the review starts B
       return { verdict: 'changes-requested', go_back: true };
     };
   };
-  for (const [workflow, before] of [['write-acceptance-checks', ['plan-the-build 1']],
-    ['review-changes', [...PLANS(1), 'implement-changes 1']]]) {
+  for (const [workflow, before] of [['write-acceptance-checks', ['plan-implementation 1']],
+    ['review-implementation', [...PLANS(1), 'implement-plan 1']]]) {
     const item = shaped();
     const stub = goes(workflow, 2);
     // The run ends, and the stage starts again at its first entry: the return is feedback,
-    // so triage-review runs first, then the plan, each loop at round 1.
+    // so analyze-feedback runs first, then the plan, each loop at round 1.
     const first = runStage(build, item, stub);
     assert.deepEqual([runsOf(first), first.end, first.stage],
       [[...before, `${workflow} 1`], 'returned', build.id]);
     const second = runStage(build, item, stub);
     assert.deepEqual([runsOf(second), second.end],
-      [['triage-review 1', ...before, `${workflow} 1`], 'returned']);
+      [['analyze-feedback 1', ...before, `${workflow} 1`], 'returned']);
     const third = runStage(build, item, stub);
     assert.deepEqual([runsOf(third), third.end],
-      [['triage-review 1', ...PLANS(1), ...ROUND(1)], 'approved']);
+      [['analyze-feedback 1', ...PLANS(1), ...ROUND(1)], 'approved']);
     // Past the limit of 2 returns of the entry, the stage escalates.
     const many = shaped();
     const always = goes(workflow, 9);
@@ -1593,18 +1592,18 @@ test('Build on a qory stub: a go_back point of the checks or the review starts B
     assert.deepEqual([last.end, last.cause], ['escalated', 'return_limit']);
   }
   // A request for changes with no go_back point goes round the loop, as before, and so does
-  // a go_back point of an entry with no return key: implement-changes and the plan.
+  // a go_back point of an entry with no return key: implement-plan and the plan.
   let tries = 0;
   const round = runStage(build, shaped(), (one) => {
-    if (one !== 'review-changes' || tries > 0) return buildStub()(one);
+    if (one !== 'review-implementation' || tries > 0) return buildStub()(one);
     tries += 1;
     return { verdict: 'changes-requested' };
   });
   assert.deepEqual([runsOf(round), round.end], [[...PLANS(1), ...ROUND(1), ...ROUND(2)],
     'approved']);
-  const plan = runStage(build, shaped(), goes('plan-the-build', 1));
+  const plan = runStage(build, shaped(), goes('plan-implementation', 1));
   assert.deepEqual([runsOf(plan).slice(0, 2), plan.end],
-    [['plan-the-build 1', 'plan-the-build 2'], 'approved']);
+    [['plan-implementation 1', 'plan-implementation 2'], 'approved']);
 });
 
 test('Build on a qory stub: the plan and the checks have no condition on the criteria, before the loop', () => {
@@ -1613,8 +1612,8 @@ test('Build on a qory stub: the plan and the checks have no condition on the cri
   assert.deepEqual(build.sequence.slice(1, 3), PLANNED.map((workflow, at) =>
     ({ loop: { rounds: 3, body: [{ workflow, ...(at === 1 ? BACK : {}) }] },
       unless: { track: 'fast-track' } })));
-  assert.deepEqual(build.sequence[3].loop.body, [{ workflow: 'implement-changes' },
-    { workflow: 'review-changes', ...BACK }]);
+  assert.deepEqual(build.sequence[3].loop.body, [{ workflow: 'implement-plan' },
+    { workflow: 'review-implementation', ...BACK }]);
   assert.deepEqual(Object.keys(build.sequence[3]), ['loop', 'unless']);
   const item = shaped();
   assert.deepEqual(runsOf(runStage(build, item, buildStub())), [...PLANS(1), ...ROUND(1)]);
@@ -1651,46 +1650,46 @@ test('Build on a qory stub: the plan and the checks have no condition on the cri
   }
 });
 
-// The loop of triage-review, as Qory Apiary runs a loop of 3 rounds whose one entry has
+// The loop of analyze-feedback, as Qory Apiary runs a loop of 3 rounds whose one entry has
 // when: {feedback: new}. Feedback is a member's note, answer or comment, or a run's return of
 // the work item to the stage, such as one of Verify, a Move back on an escalation included.
-test('Build on a qory stub: triage-review runs first, and only on new feedback', () => {
+test('Build on a qory stub: analyze-feedback runs first, and only on new feedback', () => {
   const build = stageOf('Build');
   const names = (result) => result.runs.map((run) => run.workflow);
-  const REST = [...PLANNED, 'implement-changes', 'review-changes'];
+  const REST = [...PLANNED, 'implement-plan', 'review-implementation'];
   // With no feedback the entry is passed over, so the loop is passed over whole: no run, no
   // round, and the sequence goes on.
   const item = shaped();
   assert.deepEqual(runsOf(runStage(build, item, buildStub())), [...PLANS(1), ...ROUND(1)]);
-  // New feedback runs triage-review once, as round 1 of its loop. passed ends the loop, and
+  // New feedback runs analyze-feedback once, as round 1 of its loop. passed ends the loop, and
   // the sequence goes on.
   note(item);
   const sorted = runStage(build, item, buildStub());
-  assert.deepEqual(sorted.runs[0], { workflow: 'triage-review', round: 1 });
-  assert.deepEqual([names(sorted), sorted.end], [['triage-review', ...REST], 'approved']);
+  assert.deepEqual(sorted.runs[0], { workflow: 'analyze-feedback', round: 1 });
+  assert.deepEqual([names(sorted), sorted.end], [['analyze-feedback', ...REST], 'approved']);
   // That run handled the feedback: the next entry into Build passes the loop over, and new
   // feedback runs it again.
   assert.deepEqual(names(runStage(build, item, buildStub())), REST);
   note(item);
-  assert.deepEqual(names(runStage(build, item, buildStub())), ['triage-review', ...REST]);
+  assert.deepEqual(names(runStage(build, item, buildStub())), ['analyze-feedback', ...REST]);
   // A run that ends with questions makes the stage wait, with no check of the round. The
   // answers run the entry again, and passed then goes on.
   const asked = shaped();
   note(asked);
-  const asks = (workflow) => (workflow === 'triage-review'
+  const asks = (workflow) => (workflow === 'analyze-feedback'
     ? { verdict: 'escalate', questions: true, push: ['feedback', 'questions'] }
     : buildStub()(workflow));
   assert.deepEqual(runStage(build, asked, asks),
-    { runs: [{ workflow: 'triage-review', round: 1 }], end: 'waiting_answers' });
+    { runs: [{ workflow: 'analyze-feedback', round: 1 }], end: 'waiting_answers' });
   const answered = runStage(build, asked, buildStub());
-  assert.deepEqual([names(answered), answered.end], [['triage-review', ...REST], 'approved']);
+  assert.deepEqual([names(answered), answered.end], [['analyze-feedback', ...REST], 'approved']);
   assert.deepEqual(names(runStage(build, asked, buildStub())), REST);
   // No verdict handles nothing, so the entry runs in each round, and the stage escalates with
-  // the round limit after the third, with no later entry. triage-review ends so when its own
+  // the round limit after the third, with no later entry. analyze-feedback ends so when its own
   // drafts still fail their checks: it writes no points.json and records no verdict, and the
   // end check sends no escalate for it. Feedback that only a member can clear up escalates.
   const skill = fs.readFileSync(path.join(MODULES,
-    'software-factory/skills/workflow-triage-review/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+    'software-factory/skills/workflow-analyze-feedback/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   assert.ok(skill.includes('## Feedback that cannot be sorted Push nothing more.'));
   // The last round, and a round that is unknown, escalate with a point for the member.
   assert.ok(skill.includes('In the last round of the loop, when `stage.round` of step 1 is ' +
@@ -1716,38 +1715,39 @@ test('Build on a qory stub: triage-review runs first, and only on new feedback',
   note(again);
   let tries = 0;
   const second = runStage(build, again, (workflow) => {
-    if (workflow !== 'triage-review') return buildStub()(workflow);
+    if (workflow !== 'analyze-feedback') return buildStub()(workflow);
     tries += 1;
     return tries < 2 ? {} : buildStub()(workflow);
   });
-  assert.deepEqual([runsOf(second), second.end], [['triage-review 1', 'triage-review 2',
+  assert.deepEqual([runsOf(second), second.end], [['analyze-feedback 1', 'analyze-feedback 2',
     ...PLANS(1), ...ROUND(1)], 'approved']);
   const silent = shaped();
   note(silent);
-  const over = runStage(build, silent, (workflow) => (workflow === 'triage-review' ? {}
+  const over = runStage(build, silent, (workflow) => (workflow === 'analyze-feedback' ? {}
     : buildStub()(workflow)));
   assert.deepEqual([runsOf(over), over.end, over.cause],
-    [['triage-review 1', 'triage-review 2', 'triage-review 3'], 'escalated', 'round_limit']);
-  assert.deepEqual(names(runStage(build, silent, buildStub())), ['triage-review', ...REST]);
+    [['analyze-feedback 1', 'analyze-feedback 2', 'analyze-feedback 3'], 'escalated',
+      'round_limit']);
+  assert.deepEqual(names(runStage(build, silent, buildStub())), ['analyze-feedback', ...REST]);
   // changes-requested handles the feedback, so in round 2 the condition holds the entry back,
   // the loop is passed over, and the sequence goes on with the feedback unsorted. So
-  // triage-review never ends changes-requested: it ends with no verdict, as above.
+  // analyze-feedback never ends changes-requested: it ends with no verdict, as above.
   const handled = shaped();
   note(handled);
-  const lost = runStage(build, handled, (workflow) => (workflow === 'triage-review'
+  const lost = runStage(build, handled, (workflow) => (workflow === 'analyze-feedback'
     ? { verdict: 'changes-requested' } : buildStub()(workflow)));
-  assert.deepEqual([runsOf(lost), lost.end], [['triage-review 1', ...PLANS(1), ...ROUND(1)],
+  assert.deepEqual([runsOf(lost), lost.end], [['analyze-feedback 1', ...PLANS(1), ...ROUND(1)],
     'approved']);
   // A note that arrives while the run sorts the feedback is not handled by that run: it came
-  // after the run started, so the next entry into Build runs triage-review again.
+  // after the run started, so the next entry into Build runs analyze-feedback again.
   const late = shaped();
   note(late);
   const during = runStage(build, late, (workflow) => {
-    if (workflow === 'triage-review') note(late);
+    if (workflow === 'analyze-feedback') note(late);
     return buildStub()(workflow);
   });
-  assert.deepEqual([names(during), during.end], [['triage-review', ...REST], 'approved']);
-  assert.deepEqual(names(runStage(build, late, buildStub())), ['triage-review', ...REST]);
+  assert.deepEqual([names(during), during.end], [['analyze-feedback', ...REST], 'approved']);
+  assert.deepEqual(names(runStage(build, late, buildStub())), ['analyze-feedback', ...REST]);
   assert.deepEqual(names(runStage(build, late, buildStub())), REST);
   // Open questions come first: a run that ends passed with questions makes the stage wait
   // too, and handles nothing.
@@ -1755,45 +1755,45 @@ test('Build on a qory stub: triage-review runs first, and only on new feedback',
   note(both);
   assert.deepEqual(runStage(build, both, (workflow) => ({ verdict: 'passed', questions: true,
     push: BUILD_PUSHES[workflow] })),
-  { runs: [{ workflow: 'triage-review', round: 1 }], end: 'waiting_answers' });
-  assert.deepEqual(names(runStage(build, both, buildStub())), ['triage-review', ...REST]);
-  // escalate, as triage-review records it with a point that is no question, escalates.
+  { runs: [{ workflow: 'analyze-feedback', round: 1 }], end: 'waiting_answers' });
+  assert.deepEqual(names(runStage(build, both, buildStub())), ['analyze-feedback', ...REST]);
+  // escalate, as analyze-feedback records it with a point that is no question, escalates.
   const failed = shaped();
   note(failed);
-  const stopped = runStage(build, failed, (workflow) => (workflow === 'triage-review'
+  const stopped = runStage(build, failed, (workflow) => (workflow === 'analyze-feedback'
     ? { verdict: 'escalate' } : buildStub()(workflow)));
   assert.deepEqual([runsOf(stopped), stopped.end, stopped.cause],
-    [['triage-review 1'], 'escalated', 'escalate']);
+    [['analyze-feedback 1'], 'escalated', 'escalate']);
   // Feedback that cannot be sorted: rounds 1 and 2 end with no verdict, and round 3, the last,
   // escalates with its point, so the stage escalates on that point, not on round_limit.
   const unsorted = shaped();
   note(unsorted);
   const lastRound = runStage(build, unsorted, (workflow, round) => {
-    if (workflow !== 'triage-review') return buildStub()(workflow);
+    if (workflow !== 'analyze-feedback') return buildStub()(workflow);
     return round < 3 ? {} : { verdict: 'escalate' };
   });
   assert.deepEqual([runsOf(lastRound), lastRound.end, lastRound.cause],
-    [['triage-review 1', 'triage-review 2', 'triage-review 3'], 'escalated', 'escalate']);
-  // On the fast track too, new feedback runs triage-review first, then the loop of the small
+    [['analyze-feedback 1', 'analyze-feedback 2', 'analyze-feedback 3'], 'escalated', 'escalate']);
+  // On the fast track too, new feedback runs analyze-feedback first, then the loop of the small
   // change, which reads the points of that feedback.
   const small = fast();
   note(small);
   const quick = runStage(build, small, buildStub());
-  assert.deepEqual([runsOf(quick), quick.end], [['triage-review 1', ...SMALL(1)], 'approved']);
+  assert.deepEqual([runsOf(quick), quick.end], [['analyze-feedback 1', ...SMALL(1)], 'approved']);
   // A required output that no run stores runs the standard loop again, not the loop of
-  // triage-review: the last loop that ran.
+  // analyze-feedback: the last loop that ran.
   const gap = shaped();
   note(gap);
   const short = runStage(build, gap, buildStub([], ['build-report']));
-  assert.deepEqual(names(short), ['triage-review', ...PLANNED, ...Array(3).fill(
-    ['implement-changes', 'review-changes']).flat()]);
+  assert.deepEqual(names(short), ['analyze-feedback', ...PLANNED, ...Array(3).fill(
+    ['implement-plan', 'review-implementation']).flat()]);
   assert.deepEqual([short.end, short.cause, short.gaps],
     ['escalated', 'round_limit', ['build-report']]);
 });
 
 // A member's note at Verify's gate that changes one criterion, through Build on a qory stub.
-// The stand-in of triage-review runs the checks script on one artifact folder, as the steps of
-// "Criterion changes" of workflow-triage-review do: it sorts the note into one criterion change,
+// The stand-in of analyze-feedback runs the checks script on one artifact folder, as the steps of
+// "Criterion changes" of workflow-analyze-feedback do: it sorts the note into one criterion change,
 // writes the draft of the writer, runs feedback amended and the check of the type, and pushes
 // the draft as a version linked to the note. Each later workflow reads feedback points.
 test('Build on a qory stub: a note with one criterion change makes one linked criteria version, other lines kept', () => {
@@ -1831,7 +1831,7 @@ test('Build on a qory stub: a note with one criterion change makes one linked cr
   const NONE = 'Open points: 0 to fix; 0 groups of criterion changes.';
   const seen = [];
   const stand = (workflow, round) => {
-    if (workflow === 'triage-review') {
+    if (workflow === 'analyze-feedback') {
       const source = JSON.parse(checks('feedback', 'open').lines[0]);
       assert.equal(source.id, asked.id);
       const doc = { sources: [source], points: [{ id: 'p1', source: source.id,
@@ -1886,11 +1886,11 @@ test('Build on a qory stub: a note with one criterion change makes one linked cr
   };
   const result = runStage(build, item, stand);
   assert.deepEqual([runsOf(result), result.end],
-    [['triage-review 1', ...PLANNED.map((workflow) => `${workflow} 1`), ...ROUND(1)],
+    [['analyze-feedback 1', ...PLANNED.map((workflow) => `${workflow} 1`), ...ROUND(1)],
       'approved']);
-  // After the push no group is open, for triage-review and each later workflow.
-  assert.deepEqual(seen, [['triage-review', 1, [NONE]],
-    ...[...PLANNED, 'implement-changes', 'review-changes'].map((workflow) =>
+  // After the push no group is open, for analyze-feedback and each later workflow.
+  assert.deepEqual(seen, [['analyze-feedback', 1, [NONE]],
+    ...[...PLANNED, 'implement-plan', 'review-implementation'].map((workflow) =>
       [workflow, 1, [NONE]])]);
   // The rest records what the stand-in stored: one version made in Build, linked to the note.
   assert.equal(item.versions['acceptance-criteria'].filter((one) => one.stage === build.id)
@@ -1909,9 +1909,9 @@ test('Build on a qory stub: a note with one criterion change makes one linked cr
     [before.findIndex((line) => line.includes('"ac-4"'))]);
   assert.ok(after.join('\n').includes(JSON.stringify(NEW_TEXT)));
   // The run handled the note: feedback open prints no source, and the next entry into Build
-  // runs no triage-review.
+  // runs no analyze-feedback.
   assert.deepEqual(checks('feedback', 'open').lines.filter((line) => line.startsWith('{')), []);
-  assert.ok(!runsOf(runStage(build, item, buildStub())).includes('triage-review 1'));
+  assert.ok(!runsOf(runStage(build, item, buildStub())).includes('analyze-feedback 1'));
 });
 
 test('Build on a qory stub: the loop runs at most 3 rounds and ends after a clean review', () => {
@@ -1957,7 +1957,7 @@ test('Build on a qory stub: the gate is none, and the outputs are as declared', 
 // A work item that took the Fast track at Explore's gate: Shape was passed over, so it has the
 // proposal alone.
 const fast = (types = { proposal: 1 }) => workItem(types, 'fast-track');
-const SMALL = (n) => [`make-a-small-change ${n}`, `review-a-small-change ${n}`];
+const SMALL = (n) => [`implement-fast-track ${n}`, `review-fast-track ${n}`];
 
 test('Build on a qory stub: on the fast track only the loop of the small change runs, at most 2 rounds', () => {
   const build = stageOf('Build');
@@ -2009,9 +2009,9 @@ test('Build on a qory stub: the standard track and a work item with no track run
 test('Verify on a qory stub: the fast track runs no verification and waits at its gate', () => {
   const verify = stageOf('Verify');
   assert.deepEqual(verify.sequence, [
-    { workflow: 'capture-demos', return: { stage: 'st_6ns22c4pav', limit: 2 },
+    { workflow: 'record-demos', return: { stage: 'st_6ns22c4pav', limit: 2 },
       when: { input: 'demo-scenarios' } },
-    { workflow: 'verify-a-ticket', unless: { track: 'fast-track' } },
+    { workflow: 'verify-implementation', unless: { track: 'fast-track' } },
     { workflow: 'review-verification', return: { stage: 'st_6ns22c4pav', limit: 2 },
       unless: { track: 'fast-track' } }]);
   assert.deepEqual(verify.inputs.filter((one) => one.required), [
@@ -2020,20 +2020,20 @@ test('Verify on a qory stub: the fast track runs no verification and waits at it
     { type: 'acceptance-criteria', required: true, unless: { track: 'fast-track' } }]);
   assert.deepEqual(verify.outputs.filter((one) => one.required),
     [{ type: 'verification', required: true, unless: { track: 'fast-track' } }]);
-  // On the fast track the review, the entry after verify-a-ticket with the return key, is
-  // passed over before any verdict of it could return the work item. capture-demos has the
+  // On the fast track the review, the entry after verify-implementation with the return key, is
+  // passed over before any verdict of it could return the work item. record-demos has the
   // same return key.
   assert.equal(verify.sequence[1].return, undefined);
   const back = verify.sequence[2].return;
   const stage = verify;
-  // verify-a-ticket stores the verification and records no verdict, as with judges: false.
-  const stub = (push) => (workflow) => (workflow === 'verify-a-ticket'
+  // verify-implementation stores the verification and records no verdict, as with judges: false.
+  const stub = (push) => (workflow) => (workflow === 'verify-implementation'
     ? { verdict: null, push } : { verdict: 'passed', push: [] });
   // After Build on the fast track: the proposal and the pull request, no spec and no criteria.
   const item = fast({ proposal: 1, 'pull-request': 1 });
   assert.deepEqual(runStage(stage, item, stub(['verification'])), { runs: [], end: 'at_gate' });
   assert.deepEqual(runStage(stage, fast(), stub([])), { runs: [], end: 'waiting_inputs' });
-  // On the standard track the stage waits for the spec and the criteria, runs verify-a-ticket
+  // On the standard track the stage waits for the spec and the criteria, runs verify-implementation
   // and then review-verification, and fails its check when no run stored the verification.
   const types = { 'pull-request': 1, spec: 1, 'acceptance-criteria': 1 };
   for (const track of [null, 'standard']) {
@@ -2041,26 +2041,26 @@ test('Verify on a qory stub: the fast track runs no verification and waits at it
       { runs: [], end: 'waiting_inputs' }, track);
     const ran = runStage(stage, workItem(types, track), stub(['verification']));
     assert.deepEqual([runsOf(ran), ran.end],
-      [['verify-a-ticket', 'review-verification'], 'at_gate'], track);
+      [['verify-implementation', 'review-verification'], 'at_gate'], track);
     const none = runStage(stage, workItem(types, track), stub([]));
     assert.deepEqual([none.cause, none.gaps], ['check_failed', ['verification']], track);
   }
-  // capture-demos has no condition on the track: it runs only with demo scenarios, which
+  // record-demos has no condition on the track: it runs only with demo scenarios, which
   // Shape makes. If a work item on the fast track has them, it runs alone.
   const demos = runStage(stage, workItem({ ...types, 'demo-scenarios': 1 }, 'standard'),
     stub(['verification']));
-  assert.deepEqual(runsOf(demos), ['capture-demos', 'verify-a-ticket', 'review-verification']);
+  assert.deepEqual(runsOf(demos), ['record-demos', 'verify-implementation', 'review-verification']);
   const shown = runStage(stage, fast({ 'pull-request': 1, 'demo-scenarios': 1 }), stub([]));
-  assert.deepEqual([runsOf(shown), shown.end], [['capture-demos'], 'at_gate']);
+  assert.deepEqual([runsOf(shown), shown.end], [['record-demos'], 'at_gate']);
   assert.deepEqual(back, { stage: stageOf('Build').id, limit: 2 });
   // On the standard track a criterion that is not met returns the work item to Build, at
   // most 2 times; the third escalates for a member.
   const unmet = workItem(types, 'standard');
-  const requested = (workflow) => (workflow === 'verify-a-ticket'
+  const requested = (workflow) => (workflow === 'verify-implementation'
     ? { verdict: null, push: ['verification'] } : { verdict: 'changes-requested', push: [] });
   for (let n = 0; n < 2; n += 1) {
     assert.deepEqual(runStage(stage, unmet, requested), { runs: [{ workflow:
-      'verify-a-ticket', round: 0 }, { workflow: 'review-verification', round: 0 }],
+      'verify-implementation', round: 0 }, { workflow: 'review-verification', round: 0 }],
     end: 'returned', stage: back.stage });
   }
   // A workflow with no judges: false that records no verdict stops the run.
@@ -2070,35 +2070,36 @@ test('Verify on a qory stub: the fast track runs no verification and waits at it
   // Qory Apiary. With no later entry, or with each later entry held back, no workflow judges
   // and the run stops.
   // Catches: a silent entry that ends the sequence as passed, with no verdict of the stage.
-  const silentAt = verify.sequence.findIndex((one) => one.workflow === 'verify-a-ticket');
+  const silentAt = verify.sequence.findIndex((one) => one.workflow === 'verify-implementation');
   const ending = { ...verify, sequence: verify.sequence.slice(0, silentAt + 1) };
   const alone = runStage(ending, workItem(types, 'standard'), stub(['verification']));
   assert.deepEqual([runsOf(alone).at(-1), alone.end, alone.cause],
-    ['verify-a-ticket', 'escalated', 'run_stopped']);
+    ['verify-implementation', 'escalated', 'run_stopped']);
   const held = { ...verify, sequence: [...ending.sequence,
     { workflow: 'review-verification', when: { track: 'fast-track' } }] };
   const kept = runStage(held, workItem(types, 'standard'), stub(['verification']));
   assert.deepEqual([runsOf(kept).at(-1), kept.end, kept.cause],
-    ['verify-a-ticket', 'escalated', 'run_stopped']);
+    ['verify-implementation', 'escalated', 'run_stopped']);
   const third = runStage(stage, unmet, requested);
   assert.deepEqual([third.end, third.cause], ['escalated', 'return_limit']);
-  // capture-demos has the same return key. A setup fault, its changes-requested, returns the
-  // work item to Build before verify-a-ticket runs, and passed goes on to verify-a-ticket.
+  // record-demos has the same return key. A setup fault, its changes-requested, returns the
+  // work item to Build before verify-implementation runs, and passed goes on to
+  // verify-implementation.
   assert.deepEqual(verify.sequence[0].return, back);
   const filmed = workItem({ ...types, 'demo-scenarios': 1 }, 'standard');
-  const fault = (workflow) => (workflow === 'capture-demos'
+  const fault = (workflow) => (workflow === 'record-demos'
     ? { verdict: 'changes-requested', push: ['demo-evidence'] }
     : { verdict: null, push: ['verification'] });
-  assert.deepEqual(runStage(stage, filmed, fault), { runs: [{ workflow: 'capture-demos',
+  assert.deepEqual(runStage(stage, filmed, fault), { runs: [{ workflow: 'record-demos',
     round: 0 }], end: 'returned', stage: back.stage });
   // Qory Apiary counts the returns of each entry apart, so each reason returns the work item
-  // at most 2 times: after one return of capture-demos, the review still returns it 2
-  // times, and capture-demos once more, before either escalates. verify-a-ticket records no
+  // at most 2 times: after one return of record-demos, the review still returns it 2
+  // times, and record-demos once more, before either escalates. verify-implementation records no
   // verdict, and the review after it judges.
-  const film = (workflow) => ({ 'capture-demos': { verdict: 'passed', push: ['demo-evidence'] },
-    'verify-a-ticket': { verdict: null, push: ['verification'] } }[workflow] ||
+  const film = (workflow) => ({ 'record-demos': { verdict: 'passed', push: ['demo-evidence'] },
+    'verify-implementation': { verdict: null, push: ['verification'] } }[workflow] ||
     { verdict: 'changes-requested', push: [] });
-  const all = ['capture-demos', 'verify-a-ticket', 'review-verification'];
+  const all = ['record-demos', 'verify-implementation', 'review-verification'];
   for (let n = 0; n < 2; n += 1) {
     const again = runStage(stage, filmed, film);
     assert.deepEqual([runsOf(again), again.end], [all, 'returned']);
@@ -2107,13 +2108,13 @@ test('Verify on a qory stub: the fast track runs no verification and waits at it
   assert.deepEqual([runsOf(unverified), unverified.end, unverified.cause],
     [all, 'escalated', 'return_limit']);
   const second = runStage(stage, filmed, fault);
-  assert.deepEqual([runsOf(second), second.end], [['capture-demos'], 'returned']);
+  assert.deepEqual([runsOf(second), second.end], [['record-demos'], 'returned']);
   const last = runStage(stage, filmed, fault);
-  assert.deepEqual([runsOf(last), last.end, last.cause], [['capture-demos'], 'escalated',
+  assert.deepEqual([runsOf(last), last.end, last.cause], [['record-demos'], 'escalated',
     'return_limit']);
 });
 
-test('Request changes at Verify\'s gate on the fast track runs make-a-small-change again', () => {
+test('Request changes at Verify\'s gate on the fast track runs implement-fast-track again', () => {
   const build = stageOf('Build');
   const verify = stageOf('Verify');
   const item = fast();
@@ -2121,12 +2122,12 @@ test('Request changes at Verify\'s gate on the fast track runs make-a-small-chan
   assert.equal(runStage(verify, item, () => ({})).end, 'at_gate');
   // Request changes at the gate returns the work item to Build, the stage of the return keys
   // of Verify's entries, though the fast track passes review-verification over and the work
-  // item has no demo scenarios for capture-demos. Qory Apiary counts no return for it.
+  // item has no demo scenarios for record-demos. Qory Apiary counts no return for it.
   assert.equal(requestChanges(verify), build.id);
   assert.deepEqual(item.returns, {});
   // Build starts at its first entry: the plan and the checks are passed over again by their
   // unless on the track, and the loop of the small change runs from round 1. Its session
-  // reads the member's note in `work-item show` (scripts/make-a-small-change.test.js).
+  // reads the member's note in `work-item show` (scripts/implement-fast-track.test.js).
   const again = runStage(build, item, buildStub());
   assert.deepEqual([runsOf(again), again.end], [SMALL(1), 'approved']);
   for (const workflow of PLANNED) assert.ok(!runsOf(again).includes(workflow), workflow);
@@ -2135,9 +2136,9 @@ test('Request changes at Verify\'s gate on the fast track runs make-a-small-chan
 
 // A Request changes note at Verify's gate, through Build on a qory stub. The stand-ins of the
 // three workflows run the checks script on one artifact folder, as their sessions do: the
-// stand-in of triage-review sorts the open note into the point p1, implement-changes takes
+// stand-in of analyze-feedback sorts the open note into the point p1, implement-plan takes
 // the lines of feedback points and records a done row fix:p1 in a new version of the build
-// ledger, and review-changes requests changes while feedback points prints a point.
+// ledger, and review-implementation requests changes while feedback points prints a point.
 test('Build on a qory stub: a Request changes note becomes the point p1 and the step fix:p1', () => {
   const build = stageOf('Build');
   const verify = stageOf('Verify');
@@ -2172,7 +2173,7 @@ test('Build on a qory stub: a Request changes note becomes the point p1 and the 
   const steps = [];
   let ledgers = 0;
   const stand = (workflow, round) => {
-    if (workflow === 'triage-review') {
+    if (workflow === 'analyze-feedback') {
       const source = JSON.parse(checks('feedback', 'open').lines[0]);
       const doc = { sources: [source], points: [{ id: 'p1', source: source.id,
         quote: asked.note, sort: 'fix', change: 'Add a header row to the reply.' }] };
@@ -2184,7 +2185,7 @@ test('Build on a qory stub: a Request changes note becomes the point p1 and the 
     }
     const lines = checks('feedback', 'points').lines;
     seen.push([workflow, round, lines]);
-    if (workflow === 'implement-changes') {
+    if (workflow === 'implement-plan') {
       // Round 1 stops before the fix; round 2 builds each point that feedback points prints.
       for (const line of lines.filter((one) => one.startsWith('Fix first: '))) {
         const id = /^Fix first: (p[0-9]+):/.exec(line)[1];
@@ -2196,7 +2197,7 @@ test('Build on a qory stub: a Request changes note becomes the point p1 and the 
         { steps, escalations: [] });
       listed(root, 'build-ledger', ledgers, `av_bl${ledgers}`);
     }
-    if (workflow === 'review-changes') {
+    if (workflow === 'review-implementation') {
       const open = lines.some((line) => line.startsWith('Fix first: '));
       return { verdict: open ? 'changes-requested' : 'passed', push: [] };
     }
@@ -2204,24 +2205,24 @@ test('Build on a qory stub: a Request changes note becomes the point p1 and the 
   };
   const result = runStage(build, item, stand);
   assert.deepEqual([runsOf(result), result.end],
-    [['triage-review 1', ...PLANNED.map((workflow) => `${workflow} 1`), ...ROUND(1),
+    [['analyze-feedback 1', ...PLANNED.map((workflow) => `${workflow} 1`), ...ROUND(1),
       ...ROUND(2)], 'approved']);
   // The point is open until a done row fix:p1 builds it: the failed row of round 1 leaves it
   // open, so the review of round 1 requests changes, and round 2 builds it.
   assert.deepEqual(seen.map(([workflow, round, lines]) => [workflow, round, lines]), [
-    ['triage-review', 1, [...FIX, 'Open points: 1 to fix; 0 groups of criterion changes.']],
+    ['analyze-feedback', 1, [...FIX, 'Open points: 1 to fix; 0 groups of criterion changes.']],
     ...PLANNED.map((workflow) => [workflow, 1,
       [...FIX, 'Open points: 1 to fix; 0 groups of criterion changes.']]),
-    ['implement-changes', 1, [...FIX, 'Open points: 1 to fix; 0 groups of criterion changes.']],
-    ['review-changes', 1, [...FIX, 'Open points: 1 to fix; 0 groups of criterion changes.']],
-    ['implement-changes', 2, [...FIX, 'Open points: 1 to fix; 0 groups of criterion changes.']],
-    ['review-changes', 2, [NONE]]]);
+    ['implement-plan', 1, [...FIX, 'Open points: 1 to fix; 0 groups of criterion changes.']],
+    ['review-implementation', 1, [...FIX, 'Open points: 1 to fix; 0 groups of criterion changes.']],
+    ['implement-plan', 2, [...FIX, 'Open points: 1 to fix; 0 groups of criterion changes.']],
+    ['review-implementation', 2, [NONE]]]);
   assert.deepEqual(steps.map((row) => [row.id, row.state]), [['fix:p1', 'failed'],
     ['fix:p1', 'done']]);
   // The run handled the note: feedback open prints no source, and the next entry into Build
-  // runs no triage-review.
+  // runs no analyze-feedback.
   assert.deepEqual(checks('feedback', 'open').lines.filter((line) => line.startsWith('{')), []);
-  assert.ok(!runsOf(runStage(build, item, buildStub())).includes('triage-review 1'));
+  assert.ok(!runsOf(runStage(build, item, buildStub())).includes('analyze-feedback 1'));
 });
 
 test('stage-runner: the rules that Build does not reach, and the keys that it cannot run', () => {
@@ -2369,10 +2370,10 @@ function inputsOf(workflow) {
   return file;
 }
 
-const CHANGER = { name: 'implement-changes', judges: false };
+const CHANGER = { name: 'implement-plan', judges: false };
 
 // planPush runs the push check of build-plan on md, as qory runs it for a session whose
-// inputs.json has qory.workflow, that of implement-changes by default.
+// inputs.json has qory.workflow, that of implement-plan by default.
 function planPush(root, md, workflow = CHANGER) {
   const folder = path.join(tmp, `files-${++folders}`);
   fs.mkdirSync(folder);
@@ -2400,7 +2401,7 @@ const WIDER = PLAN.replace(D2, D2.replace('`jobs/corrected-reply.ts`',
   '`jobs/corrected-reply.ts`, `jobs/labels.ts`')).replace(D3, `${D3}\n${D4}`);
 const COMMANDS = PLAN.replace('| full | `npm test` |', '| full | `npm run test` |');
 
-test('build-plan: a plan of implement-changes may add paths and rows, and keeps the rest',
+test('build-plan: a plan of implement-plan may add paths and rows, and keeps the rest',
   () => {
   const root = planned(['d-1']);
   assert.ok(PLAN.includes(D2) && PLAN.includes(D3) && COMMANDS !== PLAN);
@@ -2432,10 +2433,10 @@ test('build-plan: a plan of implement-changes may add paths and rows, and keeps 
   passes(planCheck(planned(), WIDER), 'build-plan');
 });
 
-test('build-plan: only a plan of implement-changes keeps the version before it, of main', () => {
+test('build-plan: only a plan of implement-plan keeps the version before it, of main', () => {
   const root = planned();
-  passes(planPush(root, COMMANDS, { name: 'plan-the-build', judges: true }), 'build-plan');
-  passes(planCheck(planned(), COMMANDS, { name: 'plan-the-build', judges: true }),
+  passes(planPush(root, COMMANDS, { name: 'plan-implementation', judges: true }), 'build-plan');
+  passes(planCheck(planned(), COMMANDS, { name: 'plan-implementation', judges: true }),
     'build-plan');
   // Without --inputs, outside a run, and in a session with no qory.workflow, nothing compares.
   passes(push(root, 'build-plan', planFile(COMMANDS)), 'build-plan');
@@ -2457,14 +2458,14 @@ test('build-plan: only a plan of implement-changes keeps the version before it, 
   // With no version of main that is no withdrawal, the plan is a first plan.
   const first = fixture();
   listed(first, 'build-plan', 1, 'av_bp1', { withdrawn: true });
-  fails(planPush(first, PLAN), new RegExp('^Leave the first build plan to plan-the-build\\. ' +
-    'implement-changes only adds to a build plan, and no version of the build plan exists\\.$'));
-  fails(planPush(fixture(), PLAN), /^Leave the first build plan to plan-the-build\./);
+  fails(planPush(first, PLAN), new RegExp('^Leave the first build plan to plan-implementation\\. ' +
+    'implement-plan only adds to a build plan, and no version of the build plan exists\\.$'));
+  fails(planPush(fixture(), PLAN), /^Leave the first build plan to plan-implementation\./);
 });
 
 test('build-plan: a row that differs from the row of its id in the newest version has a new id',
   () => {
-  const PLANNER = { name: 'plan-the-build', judges: true };
+  const PLANNER = { name: 'plan-implementation', judges: true };
   const line = (differ) => 'Give d-2 of build-plan.md a new id above d-3: it differs from ' +
     'version 1.\nBuild builds each id once, so it would not build the changed row. Its ' +
     `${differ}.`;
@@ -2545,7 +2546,7 @@ test('build-plan: a Change is one sentence with no id and no path', () => {
   assert.ok(cut.lines[0].length <= 100, cut.lines[0]);
   fails(cut, new RegExp(`The whole value is "${long}"\\.$`));
   // A row that keeps its id and its cells from the newest version gets no such finding, as a
-  // change to it needs a new id; implement-changes may add a path to it.
+  // change to it needs a new id; implement-plan may add a path to it.
   const kept = change('Change the hours for AC-1.');
   const root = planned();
   version(root, 'build-plan', 'main', 2, 'build-plan.md', kept);
@@ -4947,10 +4948,14 @@ test('verification: the members and values of its schema', () => {
       exactly(mode(fixture(), 'verification', verificationFile(verified(change))), line);
     }
   };
-  for (const member of ['target_version', 'criteria_version', 'matrix', 'not_verified',
+  // criteria_version is optional in the schema, for a work item with no acceptance criteria;
+  // the check asks for it where the work item has criteria.
+  for (const member of ['target_version', 'matrix', 'not_verified',
     'failed_scenarios', 'model_families']) {
     schemaLine((doc) => { delete doc[member]; }, `Add the member ${member} to verification.json.`);
   }
+  schemaLine((doc) => { delete doc.criteria_version; }, 'Set criteria_version of ' +
+    'verification.json to 1, or run matrix again.\nThe work item has acceptance criteria.');
   schemaLine((doc) => { doc.matrix[0].state = 'Met'; }, 'Set /matrix/0/state of ' +
     'verification.json to a value that the schema lists.\nThe schema lists met, not_met. It is ' +
     '"Met".');
@@ -6912,7 +6917,7 @@ test('an added criterion needs an opening of its own, also beside a record or a 
   fails(both, UNTICKED('ac-2'));
   // A check in a run finds the same.
   const show = { stage: LOCKED_STAGE, notes: [] };
-  fails(checkCriteria(root, withAdded(['ac-5']), show, 'plan-the-build'), ADDED('ac-5'));
+  fails(checkCriteria(root, withAdded(['ac-5']), show, 'plan-implementation'), ADDED('ac-5'));
   // Where the criteria are not locked, such as in Shape, and with no version to compare
   // with, a run adds criteria as before.
   accepted(pushCriteria(root, withAdded(['ac-5']), { notes: [], stage: STAGE(false) }));
@@ -6971,7 +6976,7 @@ test('a removed criterion never comes back, with a record, a tick or a point', (
   storeRecord(root, RECORD('2026-10-19T13:00:00Z'));
   storeFeedback(root, [{ item: 'ac-4' }]);
   const back = pushCriteria(root, criteriaDoc(), { notes: [NOTE('gd_a', ['ac-4'])],
-    stage: LOCKED_STAGE, workflow: 'plan-the-build' });
+    stage: LOCKED_STAGE, workflow: 'plan-implementation' });
   fails(back, ADDED('ac-4'));
   fails(back, /^Keep ac-4 removed in acceptance-criteria\.json\./);
 });
@@ -7062,7 +7067,7 @@ function approvedAt(root, at) {
   });
 }
 
-const BY_PLAN = { notes: [], stage: LOCKED_STAGE, workflow: 'plan-the-build' };
+const BY_PLAN = { notes: [], stage: LOCKED_STAGE, workflow: 'plan-implementation' };
 
 test('a record of a changed criterion after the approval opens that criterion', () => {
   const root = fixture();
@@ -7089,20 +7094,20 @@ test('a record of a changed criterion after the approval opens that criterion', 
   accepted(pushCriteria(root, reworded(['ac-4']), BY_PLAN));
 });
 
-test('a record opens a criterion only for plan-the-build, and never its removal', () => {
+test('a record opens a criterion only for plan-implementation, and never its removal', () => {
   const root = fixture();
   approvedAt(root, '2026-10-18T10:00:00Z');
   storeRecord(root, RECORD('2026-10-18T12:00:00Z'));
   const limit = (workflow, doc = reworded(['ac-4'])) => pushCriteria(root, doc,
     { notes: [], stage: LOCKED_STAGE, workflow });
-  accepted(limit('plan-the-build'));
+  accepted(limit('plan-implementation'));
   // Another workflow, inputs that name none, and a push with no inputs fail closed.
-  for (const workflow of ['write-acceptance-checks', 'implement-changes', 'triage-review',
-    'shape-a-ticket', null, undefined]) {
+  for (const workflow of ['write-acceptance-checks', 'implement-plan', 'analyze-feedback',
+    'write-specification', null, undefined]) {
     fails(limit(workflow), UNTICKED('ac-4'));
   }
-  const told = limit('triage-review').lines;
-  assert.ok(told.includes('  plan-the-build may also change the words of a criterion, once ' +
+  const told = limit('analyze-feedback').lines;
+  assert.ok(told.includes('  plan-implementation may also change the words of a criterion, once ' +
     'the questions have the record of that change, but never a criterion whose change a ' +
     'member undid.'), told.join('\n'));
   assert.ok(told.includes('  For a criterion that a demo checks, the questions also need the ' +
@@ -7113,8 +7118,8 @@ test('a record opens a criterion only for plan-the-build, and never its removal'
   write(store, 'notes.json', []);
   write(store, 'stage.json', LOCKED_STAGE);
   write(store, 'acceptance-criteria.json', reworded(['ac-4']));
-  for (const bytes of ['{ not json', '{"qory":{"workflow":"plan-the-build"}}',
-    '{"qory":{"workflow":{"name":["plan-the-build"]}}}']) {
+  for (const bytes of ['{ not json', '{"qory":{"workflow":"plan-implementation"}}',
+    '{"qory":{"workflow":{"name":["plan-implementation"]}}}']) {
     fs.writeFileSync(path.join(store, 'in.json'), bytes);
     fails(call({ cwd: store, artifacts: [] }, ['push', 'acceptance-criteria', '--inputs',
       path.join(store, 'in.json'), path.join(store, 'acceptance-criteria.json')]),
@@ -7124,28 +7129,28 @@ test('a record opens a criterion only for plan-the-build, and never its removal'
   const removed = criteriaDoc((list) => {
     criterionOf(list, 'ac-4').removed = { reason: 'Dropped.' };
   });
-  fails(limit('plan-the-build', removed), UNTICKED('ac-4'));
+  fails(limit('plan-implementation', removed), UNTICKED('ac-4'));
   // A criterion that a demo checks, before or after the change, stays closed with the record
   // of its change alone: no run changed the demo scenario with it.
   const demo = (id) => ({ questions: RECORD('2026-10-18T12:00:00Z').questions
     .map((one) => ({ ...one, about: { ...one.about, item: id } })) });
   storeRecord(root, demo('ac-2'));
-  fails(limit('plan-the-build', reworded(['ac-2'])), UNTICKED('ac-2'));
+  fails(limit('plan-implementation', reworded(['ac-2'])), UNTICKED('ac-2'));
   storeRecord(root, RECORD('2026-10-18T12:00:00Z'));
   const shown = criteriaDoc((list) => { criterionOf(list, 'ac-4').check = 'Demo: Read it'; });
-  fails(limit('plan-the-build', shown), UNTICKED('ac-4'));
+  fails(limit('plan-implementation', shown), UNTICKED('ac-4'));
   storeRecord(root, demo('ac-2'));
   const tested = criteriaDoc((list) => { criterionOf(list, 'ac-2').check = 'Tests'; });
-  fails(limit('plan-the-build', tested), UNTICKED('ac-2'));
+  fails(limit('plan-implementation', tested), UNTICKED('ac-2'));
   storeRecord(root, RECORD('2026-10-18T12:00:00Z'));
   // A check in a run reads the same inputs.
   const show = { stage: LOCKED_STAGE, notes: [] };
-  accepted(checkCriteria(root, reworded(['ac-4']), show, 'plan-the-build'));
-  fails(checkCriteria(root, reworded(['ac-4']), show, 'implement-changes'), UNTICKED('ac-4'));
+  accepted(checkCriteria(root, reworded(['ac-4']), show, 'plan-implementation'));
+  fails(checkCriteria(root, reworded(['ac-4']), show, 'implement-plan'), UNTICKED('ac-4'));
   fails(checkCriteria(root, reworded(['ac-4']), show), UNTICKED('ac-4'));
-  // A tick still opens the removal, also for plan-the-build.
+  // A tick still opens the removal, also for plan-implementation.
   accepted(pushCriteria(root, removed, { notes: [NOTE('gd_a', ['ac-4'])], stage: LOCKED_STAGE,
-    workflow: 'plan-the-build' }));
+    workflow: 'plan-implementation' }));
 });
 
 test('a version that a record links is the approved one, and later records count from it', () => {
@@ -7212,7 +7217,7 @@ test('a record that is later than every time of index.json opens nothing', () =>
 });
 
 test('a record with the time of the approval opens its criterion', () => {
-  // Catches: the first session of plan-the-build after the gate, where the approval of the
+  // Catches: the first session of plan-implementation after the gate, where the approval of the
   // criteria is the largest `at` of index.json, so the run dates its record with that time.
   const root = fixture();
   const approved = new Date(Date.parse(T) + 3600000).toISOString();
@@ -7339,15 +7344,15 @@ test('a record opens a criterion that a demo checks only with the record of its 
   const onDemo = { ...RECORD(at).questions[0],
     about: { type: 'acceptance-criteria', name: 'main', item: 'ac-2' } };
   const both = (scene) => storeRecord(root, { questions: [onDemo, ...(scene ? [scene] : [])] });
-  const limit = (doc = reworded(['ac-2']), workflow = 'plan-the-build') =>
+  const limit = (doc = reworded(['ac-2']), workflow = 'plan-implementation') =>
     pushCriteria(root, doc, { notes: [], stage: LOCKED_STAGE, workflow });
   both(SCENE(at));
   accepted(limit());
   accepted(checkCriteria(root, reworded(['ac-2']), { stage: LOCKED_STAGE, notes: [] },
-    'plan-the-build'));
-  // The two records open the criterion of the first alone, and for plan-the-build alone.
+    'plan-implementation'));
+  // The two records open the criterion of the first alone, and for plan-implementation alone.
   fails(limit(reworded(['ac-2', 'ac-3'])), UNTICKED('ac-3'));
-  fails(limit(reworded(['ac-2']), 'triage-review'), UNTICKED('ac-2'));
+  fails(limit(reworded(['ac-2']), 'analyze-feedback'), UNTICKED('ac-2'));
   // The check of the criterion stays: another demo, tests in its place, and a demo in place
   // of tests are no change of words.
   const other = reworded(['ac-2']);
@@ -7415,24 +7420,24 @@ const recordsOf = (at, ids) => ({ questions: ids.map((id, place) => ({
   ...RECORD(at).questions[0], id: `q${place + 9}`,
   about: { type: 'acceptance-criteria', name: 'main', item: id } })) });
 
-test('a fix point that adds a criterion opens the criterion of its item for plan-the-build',
+test('a fix point that adds a criterion opens the criterion of its item for plan-implementation',
   () => {
     const root = fixture();
     approvedAt(root, '2026-10-18T10:00:00Z');
-    const limit = (doc, workflow = 'plan-the-build') => pushCriteria(root, doc,
+    const limit = (doc, workflow = 'plan-implementation') => pushCriteria(root, doc,
       { notes: [], stage: LOCKED_STAGE, workflow });
     byComment(root, [{ item: 'ac-5', criterion: 'add' }]);
     accepted(limit(withAdded(['ac-5'])));
     accepted(checkCriteria(root, withAdded(['ac-5']), { stage: LOCKED_STAGE, notes: [] },
-      'plan-the-build'));
-    // Only plan-the-build adds it, and only the criterion of the item, once.
-    for (const workflow of ['triage-review', 'implement-changes', null]) {
+      'plan-implementation'));
+    // Only plan-implementation adds it, and only the criterion of the item, once.
+    for (const workflow of ['analyze-feedback', 'implement-plan', null]) {
       fails(limit(withAdded(['ac-5']), workflow), ADDED('ac-5'));
     }
     fails(limit(withAdded(['ac-6'])), ADDED('ac-6'));
     fails(limit(withAdded(['ac-5', 'ac-6'])), ADDED('ac-6'));
     const told = limit(withAdded(['ac-6'])).lines;
-    assert.ok(told.includes('  plan-the-build also adds the criterion of the item of a fix ' +
+    assert.ok(told.includes('  plan-implementation also adds the criterion of the item of a fix ' +
       'point that adds one, with Tests as its check.'), told.join('\n'));
     // A demo checks no criterion that a point adds.
     const shown = withAdded(['ac-5']);
@@ -7466,18 +7471,18 @@ test('a record removes a criterion only with a fix point of a comment that remov
   const without = (ids) => criteriaDoc((list) => {
     for (const id of ids) criterionOf(list, id).removed = { reason: 'Dropped.' };
   });
-  const limit = (doc, workflow = 'plan-the-build') => pushCriteria(root, doc,
+  const limit = (doc, workflow = 'plan-implementation') => pushCriteria(root, doc,
     { notes: [], stage: LOCKED_STAGE, workflow });
   // The comment is of 2026-10-19T09:00:00Z, and the record is later.
   byComment(root, [{ item: 'ac-4', criterion: 'remove' }]);
   storeRecord(root, recordsOf('2026-10-19T13:00:00Z', ['ac-4']));
   accepted(limit(without(['ac-4'])));
   const told = limit(without(['ac-3'])).lines;
-  assert.ok(told.includes('  plan-the-build removes a criterion only with the record of the ' +
+  assert.ok(told.includes('  plan-implementation removes a criterion only with the record of the ' +
     'removal and a fix point of a person\'s comment that removes it.'), told.join('\n'));
   assert.ok(told.every((line) => line.length <= 200), told.join('\n'));
   // Another workflow, another criterion and a second criterion stay closed.
-  fails(limit(without(['ac-4']), 'triage-review'), UNTICKED('ac-4'));
+  fails(limit(without(['ac-4']), 'analyze-feedback'), UNTICKED('ac-4'));
   fails(limit(without(['ac-3'])), UNTICKED('ac-3'));
   fails(limit(without(['ac-3', 'ac-4'])), UNTICKED('ac-3'));
   // With no record, a record that is not later than the comment, or one that a member
@@ -7528,7 +7533,7 @@ test('a criterion whose change a member undid stays closed to every later record
   store(first, again('ac-4'));
   fails(pushCriteria(root, reworded(['ac-4']), BY_PLAN), UNTICKED('ac-4'));
   fails(checkCriteria(root, reworded(['ac-4']), { stage: LOCKED_STAGE, notes: [] },
-    'plan-the-build'), UNTICKED('ac-4'));
+    'plan-implementation'), UNTICKED('ac-4'));
   // Also after a later approval of the restoring version: the undo closes it for good.
   indexed(root, (index) => {
     index.artifacts.find((one) => one.type === 'acceptance-criteria').versions
@@ -7547,7 +7552,7 @@ test('a criterion whose change a member undid stays closed to every later record
   // A member's tick or answer still opens it: only a record does not.
   store(first, again('ac-4'));
   accepted(pushCriteria(root, reworded(['ac-4']), { notes: [NOTE('gd_a', ['ac-4'])],
-    stage: LOCKED_STAGE, workflow: 'plan-the-build' }));
+    stage: LOCKED_STAGE, workflow: 'plan-implementation' }));
 });
 
 // undoRoot returns a folder in which a person approved criteria version 1, run 3 recorded its
@@ -7576,9 +7581,9 @@ function undoRoot({ changed = 'criterion', answer = {}, more = {} } = {}) {
   return root;
 }
 
-// BY_TRIAGE is a push of triage-review in a stage that locks the criteria, and IN_TRIAGE what
+// BY_TRIAGE is a push of analyze-feedback in a stage that locks the criteria, and IN_TRIAGE what
 // `work-item show` prints for its check in a run.
-const BY_TRIAGE = { notes: [], stage: LOCKED_STAGE, workflow: 'triage-review' };
+const BY_TRIAGE = { notes: [], stage: LOCKED_STAGE, workflow: 'analyze-feedback' };
 const IN_TRIAGE = { stage: LOCKED_STAGE, notes: [] };
 // otherWords returns the testdata criteria with other words for ac-4 than version 1 or 2 has.
 const otherWords = () => criteriaDoc((list) => {
@@ -7589,15 +7594,15 @@ test('the undo of a recorded change opens its criterion, and only to the approve
   const root = undoRoot();
   // The push and the check of the approved words pass, for the workflow that sorts the pick.
   accepted(pushCriteria(root, criteriaDoc(), BY_TRIAGE));
-  accepted(checkCriteria(root, criteriaDoc(), IN_TRIAGE, 'triage-review'));
+  accepted(checkCriteria(root, criteriaDoc(), IN_TRIAGE, 'analyze-feedback'));
   // The pick opens the criterion of its record alone.
   const also = criteriaDoc((list) => {
     criterionOf(list, 'ac-3').text = 'The reply states that support is closed on 1 January.';
   });
   fails(pushCriteria(root, also, BY_TRIAGE), UNTICKED('ac-3'));
-  fails(checkCriteria(root, also, IN_TRIAGE, 'triage-review'), UNTICKED('ac-3'));
+  fails(checkCriteria(root, also, IN_TRIAGE, 'analyze-feedback'), UNTICKED('ac-3'));
   // Other words are no undo: the check in a run, whose store has version 1, refuses them.
-  fails(checkCriteria(root, otherWords(), IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+  fails(checkCriteria(root, otherWords(), IN_TRIAGE, 'analyze-feedback'), UNTICKED('ac-4'));
   // A push store has the newest criteria only, so the push cannot compare the words.
   accepted(pushCriteria(root, otherWords(), BY_TRIAGE));
   // A removal is no undo, in a push or a check.
@@ -7605,7 +7610,7 @@ test('the undo of a recorded change opens its criterion, and only to the approve
     criterionOf(list, 'ac-4').removed = { reason: 'Undone.' };
   });
   fails(pushCriteria(root, removed, BY_TRIAGE), UNTICKED('ac-4'));
-  fails(checkCriteria(root, removed, IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+  fails(checkCriteria(root, removed, IN_TRIAGE, 'analyze-feedback'), UNTICKED('ac-4'));
 });
 
 // madeRoot returns the store of undoRoot in which version 2, of the run of the record, has
@@ -7642,31 +7647,31 @@ test('the undo of the record of an added criterion opens its removal, and no oth
   const root = madeRoot('ac-5', withAc5());
   byComment(root, [{ item: 'ac-5', criterion: 'add' }]);
   accepted(pushCriteria(root, withAc5(true), BY_TRIAGE));
-  accepted(checkCriteria(root, withAc5(true), IN_TRIAGE, 'triage-review'));
+  accepted(checkCriteria(root, withAc5(true), IN_TRIAGE, 'analyze-feedback'));
   // Other words for it, and the removal of another criterion, stay closed.
   fails(checkCriteria(root, withAc5(false, 'The reply lists the hours of each phone line.'),
-    IN_TRIAGE, 'triage-review'), UNTICKED('ac-5'));
+    IN_TRIAGE, 'analyze-feedback'), UNTICKED('ac-5'));
   const both = criteriaDoc((list) => {
     list.push({ ...AC5, removed: { reason: 'Undone.' } });
     criterionOf(list, 'ac-4').removed = { reason: 'Undone.' };
   });
   fails(pushCriteria(root, both, BY_TRIAGE), UNTICKED('ac-4'));
-  fails(checkCriteria(root, both, IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+  fails(checkCriteria(root, both, IN_TRIAGE, 'analyze-feedback'), UNTICKED('ac-4'));
   // A push store cannot tell that the run added the criterion: with no point of a comment
   // that adds it, the removal stays closed there. The check in a run reads the versions.
   byComment(root, [{ item: 'ac-5', criterion: 'remove' }]);
   fails(pushCriteria(root, withAc5(true), BY_TRIAGE), UNTICKED('ac-5'));
-  accepted(checkCriteria(root, withAc5(true), IN_TRIAGE, 'triage-review'));
+  accepted(checkCriteria(root, withAc5(true), IN_TRIAGE, 'analyze-feedback'));
   // A criterion that another run added is none of the record's run: the check refuses.
   const other = madeRoot('ac-5', withAc5(), { run: { writer: { kind: 'run', run_id: 'run_9' } } });
   byComment(other, [{ item: 'ac-5', criterion: 'add' }]);
-  fails(checkCriteria(other, withAc5(true), IN_TRIAGE, 'triage-review'), UNTICKED('ac-5'));
+  fails(checkCriteria(other, withAc5(true), IN_TRIAGE, 'analyze-feedback'), UNTICKED('ac-5'));
   // A kept change and a pick that is older than the version open nothing.
   for (const answer of [{ option: RECORD_WHAT }, { at: '2026-10-18T12:20:00Z' }]) {
     const closed = madeRoot('ac-5', withAc5(), { answer });
     byComment(closed, [{ item: 'ac-5', criterion: 'add' }]);
     fails(pushCriteria(closed, withAc5(true), BY_TRIAGE), UNTICKED('ac-5'));
-    fails(checkCriteria(closed, withAc5(true), IN_TRIAGE, 'triage-review'), UNTICKED('ac-5'));
+    fails(checkCriteria(closed, withAc5(true), IN_TRIAGE, 'analyze-feedback'), UNTICKED('ac-5'));
   }
 });
 
@@ -7675,11 +7680,11 @@ test('the undo of the record of a removal brings the criterion back, with its wo
   const root = madeRoot('ac-4', noAc4());
   byComment(root, [{ item: 'ac-4', criterion: 'remove' }]);
   accepted(pushCriteria(root, criteriaDoc(), BY_TRIAGE));
-  accepted(checkCriteria(root, criteriaDoc(), IN_TRIAGE, 'triage-review'));
+  accepted(checkCriteria(root, criteriaDoc(), IN_TRIAGE, 'analyze-feedback'));
   // An unlocked stage has no limit, and the check of the ids reads the same undo.
   accepted(pushCriteria(root, criteriaDoc()));
   // Other words are no undo: the check in a run refuses them, by the ids and by the limit.
-  const words = checkCriteria(root, otherWords(), IN_TRIAGE, 'triage-review');
+  const words = checkCriteria(root, otherWords(), IN_TRIAGE, 'analyze-feedback');
   fails(words, STAYS_REMOVED);
   fails(words, /^Take out ac-4, or ask a question about it/);
   // With it, another criterion stays closed.
@@ -7690,7 +7695,7 @@ test('the undo of the record of a removal brings the criterion back, with its wo
   byComment(root, [{ item: 'ac-4', criterion: 'add' }]);
   fails(pushCriteria(root, criteriaDoc(), BY_TRIAGE), STAYS_REMOVED);
   fails(pushCriteria(root, criteriaDoc()), STAYS_REMOVED);
-  accepted(checkCriteria(root, criteriaDoc(), IN_TRIAGE, 'triage-review'));
+  accepted(checkCriteria(root, criteriaDoc(), IN_TRIAGE, 'analyze-feedback'));
   // A kept change, also with a note beside it, and a pick that is older than the version
   // bring nothing back: only the undo does.
   for (const more of [{ answer: { option: RECORD_WHAT } },
@@ -7699,7 +7704,7 @@ test('the undo of the record of a removal brings the criterion back, with its wo
     const closed = madeRoot('ac-4', noAc4(), more);
     byComment(closed, [{ item: 'ac-4', criterion: 'remove' }]);
     fails(pushCriteria(closed, criteriaDoc(), BY_TRIAGE), STAYS_REMOVED);
-    fails(checkCriteria(closed, criteriaDoc(), IN_TRIAGE, 'triage-review'), STAYS_REMOVED);
+    fails(checkCriteria(closed, criteriaDoc(), IN_TRIAGE, 'analyze-feedback'), STAYS_REMOVED);
     fails(pushCriteria(closed, criteriaDoc()), STAYS_REMOVED);
   }
   // Once the version that brings it back is stored, linked to the answer, no record opens
@@ -7735,16 +7740,16 @@ test('the record of a removal opens the removal alone, and no change of the word
 test('a kept change, a withdrawn record, another kind and an old pick open nothing', () => {
   const closed = (root) => {
     fails(pushCriteria(root, criteriaDoc(), BY_TRIAGE), UNTICKED('ac-4'));
-    fails(checkCriteria(root, criteriaDoc(), IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+    fails(checkCriteria(root, criteriaDoc(), IN_TRIAGE, 'analyze-feedback'), UNTICKED('ac-4'));
   };
-  // The first option keeps the change. For plan-the-build the record itself would open the
-  // criterion, so the push is one of triage-review.
+  // The first option keeps the change. For plan-implementation the record itself would open the
+  // criterion, so the push is one of analyze-feedback.
   closed(undoRoot({ answer: { option: RECORD_WHAT } }));
   // A note is the member's feedback, whatever option it sits beside: with a note beside the
   // first option, the answer opens the criterion as any answer with a note does (1220, ruled).
   const noted = undoRoot({ answer: { option: RECORD_WHAT, note: 'Say "on working days".' } });
   accepted(pushCriteria(noted, otherWords(), BY_TRIAGE));
-  accepted(checkCriteria(noted, otherWords(), IN_TRIAGE, 'triage-review'));
+  accepted(checkCriteria(noted, otherWords(), IN_TRIAGE, 'analyze-feedback'));
   fails(pushCriteria(noted, reworded(['ac-3']), BY_TRIAGE), UNTICKED('ac-3'));
   closed(undoRoot({ more: { state: 'withdrawn' } }));
   // A record of a kind with no opens in the data changes no criteria.
@@ -7769,7 +7774,7 @@ test('a kept change, a withdrawn record, another kind and an old pick open nothi
   });
   fs.rmSync(path.join(inCode, 'acceptance-criteria', 'main', 'v2'), { recursive: true });
   fails(pushCriteria(inCode, reworded(['ac-4']), BY_TRIAGE), UNTICKED('ac-4'));
-  fails(checkCriteria(inCode, reworded(['ac-4']), IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+  fails(checkCriteria(inCode, reworded(['ac-4']), IN_TRIAGE, 'analyze-feedback'), UNTICKED('ac-4'));
   // After a version that a member's note linked, later than the record and older than the
   // pick, the check still refuses: its store shows that the run wrote no criteria. A push
   // store does not show it, so the push passes there.
@@ -7779,13 +7784,13 @@ test('a kept change, a withdrawn record, another kind and an old pick open nothi
   indexed(inCode, (index) => {
     index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac2';
   });
-  fails(checkCriteria(inCode, reworded(['ac-4']), IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+  fails(checkCriteria(inCode, reworded(['ac-4']), IN_TRIAGE, 'analyze-feedback'), UNTICKED('ac-4'));
   accepted(pushCriteria(inCode, reworded(['ac-4']), BY_TRIAGE));
 });
 
 test('after the restoring version, the same pick opens no second change', () => {
   const root = undoRoot();
-  // The run of triage-review stored version 3 with the approved words, linked to the answer:
+  // The run of analyze-feedback stored version 3 with the approved words, linked to the answer:
   // Qory Apiary serves it as the approved version.
   version(root, 'acceptance-criteria', 'main', 3, 'acceptance-criteria.json', criteriaDoc());
   listed(root, 'acceptance-criteria', 3, 'av_ac3', { at: '2026-10-18T13:30:00Z',
@@ -7795,7 +7800,7 @@ test('after the restoring version, the same pick opens no second change', () => 
   });
   for (const doc of [reworded(['ac-4']), otherWords()]) {
     fails(pushCriteria(root, doc, BY_TRIAGE), UNTICKED('ac-4'));
-    fails(checkCriteria(root, doc, IN_TRIAGE, 'triage-review'), UNTICKED('ac-4'));
+    fails(checkCriteria(root, doc, IN_TRIAGE, 'analyze-feedback'), UNTICKED('ac-4'));
     fails(pushCriteria(root, doc, BY_PLAN), UNTICKED('ac-4'));
   }
 });

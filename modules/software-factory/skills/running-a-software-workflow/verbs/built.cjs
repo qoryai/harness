@@ -1,7 +1,7 @@
-// built --inputs <inputs>: in a review session of Build, whether the last implement-changes
+// built --inputs <inputs>: in a review session of Build, whether the last implement-plan
 // session of the run built nothing, so that the session starts no reviewer. It reads the rows
 // of .reports/build-ledger.json of the artifact folder, which resume writes: each row of the
-// workflow implement-changes whose run is qory.run_id of the harness home, as the ledger
+// workflow implement-plan whose run is qory.run_id of the harness home, as the ledger
 // writes it and whatever QORY_RUN_ID is, of the highest session of those rows
 // below QORY_SESSION, the session of the review. qory numbers the sessions of a run from 1 up,
 // so a row of this session or a later one is forged, and counts for none. A row with no run or
@@ -27,7 +27,7 @@
 //
 // go-back --inputs <inputs> [--screens <file>]: in a review session of Build, whether the plan
 // must change before a review can pass, so that the stage starts again at its first workflow.
-// With no --screens, it reads the failed rows of the same session of implement-changes whose
+// With no --screens, it reads the failed rows of the same session of implement-plan whose
 // step no later row of that session ended done: the report of such a row has a line "Blocked:
 // needs a change to criterion <ac-N>: <the change>", "Blocked: needs a change to the answer of
 // <question id>: <what blocks it>" or "Blocked: needs a demo criterion for a screen change:
@@ -64,7 +64,7 @@ const INPUTS_FIX = 'Give built --inputs the inputs.json that qory wrote for the 
 const LEDGER = path.join('.reports', 'build-ledger.json');
 const POINTS = path.join('.reports', 'nothing-built.json');
 const GO_BACK_POINTS = path.join('.reports', 'go-back.json');
-const WORKFLOW = 'implement-changes';
+const WORKFLOW = 'implement-plan';
 // The lines of a developer or the debugger whose step needs a change that only the plan
 // makes, as the agents software-developer and software-debugger report them, and the line of
 // screens for a screen file that no demo criterion covers.
@@ -153,7 +153,7 @@ const make = (lib) => {
     return data.steps.filter(isObject);
   }
 
-  // lastSession returns the rows of implement-changes of run, of the highest session below
+  // lastSession returns the rows of implement-plan of run, of the highest session below
   // current, the session of the review. A row of current or a later session is forged.
   function lastSession(steps, run, current) {
     const mine = steps.filter((row) => row.workflow === WORKFLOW && row.run === run &&
@@ -232,10 +232,10 @@ const make = (lib) => {
   }
 
   // deferred reports whether row is a failed step fix:f<N> whose severity is non-blocking and
-  // whose report has the line of a change to the build plan. implement-changes changes no plan
+  // whose report has the line of a change to the build plan. implement-plan changes no plan
   // for such a finding, which stays open, and goes on with the next step, so the row counts as
-  // neither done nor failed. The ledger check of review-changes has the same rule for its open
-  // step. step begin sets the severity from the open-findings.json of qory.
+  // neither done nor failed. The ledger check of review-implementation has the same rule for its
+  // open step. step begin sets the severity from the open-findings.json of qory.
   const deferred = (row) => row.state === 'failed' && /^fix:f[1-9][0-9]*$/.test(String(row.id)) &&
     row.severity === 'non-blocking' && causeOf(row).form === 'plan';
 
@@ -311,7 +311,7 @@ const make = (lib) => {
     const failed = steps.filter((row) => row.state === 'failed');
     const done = steps.filter((row) => row.state === 'done');
     if (!failed.length || done.length || rows[0].base !== commit) {
-      io.out.write('Review the change: the last implement-changes session of this run has ' +
+      io.out.write('Review the change: the last implement-plan session of this run has ' +
         `${done.length} done and ${plural(failed.length, 'failed step')}.\n`);
       return 0;
     }
@@ -496,7 +496,7 @@ const make = (lib) => {
     return [...new Set(paths)];
   }
 
-  // known throws when go-back cannot tell the rows of the last implement-changes session: with
+  // known throws when go-back cannot tell the rows of the last implement-plan session: with
   // no copy of the ledger, which resume writes, or with a QORY_SESSION that is no number. built
   // starts the reviewers then; go-back never counts either as no line.
   function known(root, current) {
@@ -510,7 +510,7 @@ const make = (lib) => {
     }
   }
 
-  // stops returns the stops of the last implement-changes session below the session of io, as
+  // stops returns the stops of the last implement-plan session below the session of io, as
   // stopsOf lists them, for the end check of a review session, which has root, the artifact
   // folder. It returns null when the session or the ledger is not known.
   function stops(io, root) {
@@ -578,7 +578,7 @@ const make = (lib) => {
     ].slice(0, MAX_POINTS).map((texts) => pointOf(io, texts, 'go_back'));
     if (!points.length) {
       io.out.write(screens === null
-        ? 'Go on: the last implement-changes session of this run reported no change that ' +
+        ? 'Go on: the last implement-plan session of this run reported no change that ' +
           'the plan must make.\n'
         : 'Go on: no screen file of the change needs a demo criterion.\n');
       return 0;

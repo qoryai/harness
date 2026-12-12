@@ -203,10 +203,10 @@ test('the skill reads the criteria, and ends with run_again for a Tests criterio
     'lists, with one `run_again` point for each such criterion.');
   says(order, '"The build plan has no check path for <criterion>, a criterion planned as ' +
     'Tests, so the run wrote no acceptance checks."');
-  says(order, '"Plan the build again, with a check path for <criterion>."');
+  says(order, '"Run Plan implementation again, with a check path for <criterion>."');
   // The points of the three cases pin their texts and pass the check of points.
   says(order, '"The work item has no build plan, so the run wrote no acceptance checks." and its ' +
-    '`fix` is "Plan the build, so that a run pushes the build plan."');
+    '`fix` is "Run Plan implementation, so that a run pushes the build plan."');
   says(order, '"The work item has no acceptance criteria, so the run wrote no acceptance ' +
     'checks." and its `fix` is "Move the work item back to Shape, so that a run there writes ' +
     'the acceptance criteria."');
@@ -219,10 +219,10 @@ test('the skill reads the criteria, and ends with run_again for a Tests criterio
   };
   const missing = (quote) => [{ text: `The build plan has no check path for ${quote}, a ` +
     'criterion planned as Tests, so the run wrote no acceptance checks.', action: 'run_again',
-  fix: `Plan the build again, with a check path for ${quote}.` }];
+  fix: `Run Plan implementation again, with a check path for ${quote}.` }];
   for (const points of [[{ text: 'The work item has no build plan, so the run wrote no ' +
     'acceptance checks.', action: 'run_again',
-  fix: 'Plan the build, so that a run pushes the build plan.' }],
+  fix: 'Run Plan implementation, so that a run pushes the build plan.' }],
   [{ text: 'The work item has no acceptance criteria, so the run wrote no acceptance checks.',
     action: 'run_again',
     fix: 'Move the work item back to Shape, so that a run there writes the acceptance criteria.' }],
@@ -364,18 +364,18 @@ test('the stack names the step manifest that qory runs before the session of Ver
     assert.ok(found, `no entry of ${name}`);
     return found[1].replace(/\n +/g, ' ');
   };
-  const entry = entryOf('verify-a-ticket');
+  const entry = entryOf('verify-implementation');
   assert.ok(entry.endsWith(', before_session: {artifact: acceptance-lock, member: ' +
     'step_manifest, pinned_by: {artifact: acceptance-criteria, member: criteria.version}, ' +
     'pushed_by: write-acceptance-checks}'), entry);
-  // capture-demos, the first session of the Verify run when the work item has demo
+  // record-demos, the first session of the Verify run when the work item has demo
   // scenarios, declares the same: qory runs the steps before the first session only, and
   // starts a later session only when its workflow has the same declaration.
   const declared = (name) => {
     const line = entryOf(name);
     return line.slice(line.indexOf(', before_session: '));
   };
-  assert.equal(declared('capture-demos'), declared('verify-a-ticket'));
+  assert.equal(declared('record-demos'), declared('verify-implementation'));
   // No other workflow runs steps before its session.
   assert.equal(stack.split('before_session:').length, 3);
 });
@@ -383,8 +383,8 @@ test('the stack names the step manifest that qory runs before the session of Ver
 test('the stack declares write-acceptance-checks with tier balanced, access write and its ' +
   'plan', () => {
   const stack = read(ROOT, 'stacks/software/qory-stack.yaml');
-  assert.match(stack,
-    /\n {2}write-acceptance-checks: \{tier: balanced, access: write, plan: build-plan\}\n/);
+  assert.ok(stack.includes('\n  write-acceptance-checks: {name: Write acceptance checks, tier: ' +
+    'balanced, access: write,\n    plan: build-plan}\n'));
   const settings = JSON.parse(read(SOFTWARE, 'settings/claude/settings.json'));
   for (const rule of ['Skill(harness:workflow-write-acceptance-checks)',
     'Skill(harness:writing-acceptance-checks)', 'Skill(harness:checking-acceptance-checks)',
@@ -1341,7 +1341,7 @@ test('with no criterion changed since the lock, the skill ends before any plan s
     says(oneLine(text), line);
   }
   // Build's developer gets each open finding as a fix step, those of Verify included.
-  says(oneLine(skill('workflow-implement-changes')), 'then each finding as the step ' +
+  says(oneLine(skill('workflow-implement-plan')), 'then each finding as the step ' +
     '`fix:<id>`');
 });
 
@@ -1775,7 +1775,7 @@ test('a kept check of a cause needs a review of the session, and its finding sta
     says(oneLine(text), said);
   }
   // Build's developer gets each open finding as a fix step, those of Verify included.
-  says(oneLine(skill('workflow-implement-changes')), 'then each finding as the step ' +
+  says(oneLine(skill('workflow-implement-plan')), 'then each finding as the step ' +
     '`fix:<id>`');
 });
 
@@ -2511,7 +2511,7 @@ const GUARD = require(path.join(CORE, 'hooks', 'tool-guard.cjs'));
 // A script of the hooks of a harness home whose modules are those of this repository: the
 // guard finds the checks script from it.
 const GUARD_SCRIPT = path.join(ROOT, 'hooks', 'tool-guard-claude.cjs');
-// The targeted command of the build plan that Plan the build pushes again in the run.
+// The targeted command of the build plan that Plan implementation pushes again in the run.
 const QUIET = 'node check-runner.cjs --quiet';
 
 // startOf returns an input file of a session whose qory.start_artifacts is a copy of the store
@@ -2526,7 +2526,7 @@ function startOf(w) {
 }
 
 // relocked returns a run of Build after its first lock. first is the input file of a session
-// that started before plan-the-build pushed build plan version 2, whose targeted command is
+// that started before plan-implementation pushed build plan version 2, whose targeted command is
 // QUIET; next is a later session of write-acceptance-checks, with an artifact folder and start
 // artifacts that qory pulled after that push, and call runs its checks script.
 // With criteria2 set, a member then approves criteria version 2, which changes no criterion,
@@ -2599,11 +2599,11 @@ function relocked({ criteria2 = false, text = null, lockFirst = null } = {}) {
   const plan = text || PLAN.replace('| targeted | `node check-runner.cjs` |',
     `| targeted | \`${QUIET}\` |`);
   assert.notEqual(plan, PLAN);
-  // A session of plan-the-build pushes the plan, with its workflow in the copy of inputs.json.
+  // A session of plan-implementation pushes the plan, with its workflow in the copy of inputs.json.
   const planFile = path.join(fresh('plan'), 'build-plan.md');
   fs.writeFileSync(planFile, plan);
   fs.writeFileSync(path.join(w.bin, 'push-inputs.json'), JSON.stringify({ qory: {
-    harness_extensions: {}, workflow: { name: 'plan-the-build', judges: true } } }));
+    harness_extensions: {}, workflow: { name: 'plan-implementation', judges: true } } }));
   const planned = qory(w, first, 'artifact', 'push', 'build-plan', planFile);
   assert.equal(planned.status, 0, planned.err);
   assert.equal(planned.out, 'Pushed build-plan version 2.\n');
@@ -4041,12 +4041,12 @@ test('blocked-criterion: a Blocked: line of acceptance-check-writer on a criteri
   fs.rmSync(path.join(w.artifacts, '.reports', 'acceptance-check-writer-2.md'));
   // In a session of a workflow that the checks cannot read, or of another workflow, the line
   // keeps its question: a go_back point is no answer point.
-  for (const workflow of [undefined, { name: 'plan-the-build', judges: true }, { name: 7 }]) {
+  for (const workflow of [undefined, { name: 'plan-implementation', judges: true }, { name: 7 }]) {
     asWorkflow(workflow);
     assert.ok(checked([back]).lines.includes(`Add an answer point for ${id}.`));
   }
   // A session of a workflow that records no go_back point takes none in points.json.
-  for (const name of ['plan-the-build', 'implement-changes', 'review-changes']) {
+  for (const name of ['plan-implementation', 'implement-plan', 'review-implementation']) {
     asWorkflow({ name, judges: true });
     assert.ok(checked([back]).lines.includes('Write point 1 as run_again.'), name);
   }

@@ -65,7 +65,7 @@ Judge these, and nothing else:
   files, the read forms of `run-artifacts`, starts agents, decides on each finding, and ends
   the run. It writes no file, except `points.json` in a small or high-level workflow, as
   `running-a-workflow` lists, or in a workflow that records `escalate` on a failure, such
-  as `explore-a-ticket`. An agent does each other task, and no protection that the
+  as `analyze-request`. An agent does each other task, and no protection that the
   run's session needs exists only in an agent.
 - A workspace with no code: a text in the `core` module assumes no repository, no code and
   no forge, and uses no word of software work.

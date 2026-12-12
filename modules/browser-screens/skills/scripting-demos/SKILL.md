@@ -1,6 +1,6 @@
 ---
 name: scripting-demos
-description: "Write, run and freeze the demo script of each approved demo scenario: start the demo author once per scenario, build the script from its actions and the approved scenario, have check-reviewer review it, run it once with video off, and push it. A script that passed is frozen, and a later change to it is a correction that check-reviewer reviews, at most 2 per scenario. Use in a Build run of implement-changes, after the last deliverable, when the check of demo scripts lists a scenario to script or refuses a script."
+description: "Write, run and freeze the demo script of each approved demo scenario: start the demo author once per scenario, build the script from its actions and the approved scenario, have check-reviewer review it, run it once with video off, and push it. A script that passed is frozen, and a later change to it is a correction that check-reviewer reviews, at most 2 per scenario. Use in a Build run of implement-plan, after the last deliverable, when the check of demo scripts lists a scenario to script or refuses a script."
 ---
 
 # Scripting demos
@@ -12,7 +12,7 @@ demo scenarios from the approved scenario, so no agent types them. The script re
 actions in a browser, so the screens must exist: this skill runs after the last deliverable
 of the build.
 
-`workflow-implement-changes` loads this skill when `demo check` lists a scenario with no
+`workflow-implement-plan` loads this skill when `demo check` lists a scenario with no
 demo script, or prints a fault of a script. Its words `<qory>`, `<folder>`, `<inputs>` and
 `<skill folder>/checks.cjs` mean here what they mean there. `<skill folder>` is the folder
 of the skill `running-a-workflow`, not the folder of this skill: put `running-a-workflow` in
@@ -60,7 +60,7 @@ copy is a correction, so the case "Start check-reviewer" of step 5 applies. To k
 frozen script instead, push the file of the frozen script again, which makes it the newest
 version; do this only for a script that this session wrote and still has as a file.
 
-1. Run `<skill folder>/checks.cjs step begin <step> implement-changes --inputs <inputs>
+1. Run `<skill folder>/checks.cjs step begin <step> implement-plan --inputs <inputs>
    <scenarios>`, as "The build ledger" of `running-a-software-workflow` lists. With
    "Replay", go to the next scenario. Run this step once for each `<step>`: a later start of
    the author or a later pass through step 5 does not repeat it.
@@ -107,14 +107,14 @@ version; do this only for a script that this session wrote and still has as a fi
      `<skill folder>/checks.cjs step end <step> done` for the path of the report file, as
      "The build ledger" of `running-a-software-workflow` lists. Count the start, as "Count
      the starts" of `running-a-workflow` lists. For the first review of `script:<id>`, run
-     `<skill folder>/checks.cjs starts <run> implement-changes-check-reviewer-<id> 1`. When
+     `<skill folder>/checks.cjs starts <run> implement-plan-check-reviewer-<id> 1`. When
      that `starts` exits with 1 because the first script of the scenario had its first
      review earlier in this run, count the review as a later review. With 0, run
-     `<skill folder>/checks.cjs starts <run> implement-changes-first-scripts 12`: the first
+     `<skill folder>/checks.cjs starts <run> implement-plan-first-scripts 12`: the first
      script of a scenario has 1 start, and only the first review of each first script counts
      toward the 12 of the run. For each later review of `script:<id>`, such as of a script
      that the author fixed after a finding, and for a correction, run
-     `<skill folder>/checks.cjs starts <run> implement-changes-<n>-check-reviewer 3`: these
+     `<skill folder>/checks.cjs starts <run> implement-plan-<n>-check-reviewer 3`: these
      reviews have the 3 starts of the corrections. All scenarios of a follow share these 3
      starts. When another `starts` exits with 1, run `step end <step> failed`, and end as
      "Failures" lists. Then start
@@ -130,7 +130,7 @@ version; do this only for a script that this session wrote and still has as a fi
      `step end` again for the report file, as "The build ledger" lists, and do no step 6 to
      9 while it prints a line that starts with "Start check-reviewer" or "Fix the blocking
      findings". With `changes-needed` and only non-blocking findings in its report file,
-     after a `starts` of `implement-changes-<n>-check-reviewer 3` in this follow printed
+     after a `starts` of `implement-plan-<n>-check-reviewer 3` in this follow printed
      "This is the last start.", no start of the 3 is left: start no author, and go on to
      step 6 with the script as it was reviewed. Only the line of that `starts` counts; the
      `starts` of a first review prints "This is the last start." every time. A session that
@@ -194,4 +194,4 @@ still break the rules for a demo script after two fixes".
 
 A script that an earlier round pushed and that `demo check` accepts is not written again.
 When every scenario has its script, go back to "The order of the run" of
-`workflow-implement-changes`.
+`workflow-implement-plan`.

@@ -52,7 +52,7 @@ Any workflow's skill orchestrates. The session that follows it does no task itse
 `qory` commands and, for files, the read forms of `run-artifacts`, starts agents, decides on
 each finding, and ends the run. It writes no file, except `points.json` in a small or
 high-level workflow, as `running-a-workflow` lists, or in a workflow that records `escalate`
-on a failure, such as `explore-a-ticket`. A specialized agent does each task, such as
+on a failure, such as `analyze-request`. A specialized agent does each task, such as
 reading the work or writing a draft, and loads the skills that the task needs. The
 workflow's skill refers to no skill except `run-artifacts`, `running-a-*` skills such as
 `running-a-workflow`, the skill of what small workflows have in common, and `workflow-*`

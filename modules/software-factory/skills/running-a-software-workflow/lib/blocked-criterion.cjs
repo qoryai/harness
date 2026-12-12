@@ -21,8 +21,8 @@
 // back to its first workflow (running-a-software-workflow, "Back to the plan"). GO_BACK lists
 // the workflows and their roles. A session of write-acceptance-checks records the go_back
 // point of its check writer, so the rule of points.json and the check at the end ask for that
-// point in place of the answer point. A session of implement-changes records no verdict, and
-// the next session, of review-changes, records the point with the verb go-back, so neither
+// point in place of the answer point. A session of implement-plan records no verdict, and
+// the next session, of review-implementation, records the point with the verb go-back, so neither
 // check asks for a point for a line of a developer or the debugger there. In a session of any
 // other workflow, or of one that the checks cannot read, each line keeps its question.
 'use strict';
@@ -33,16 +33,16 @@ const path = require('node:path');
 
 // The roles of Build whose agent's line ends the run with the question, each with the agent
 // of software-factory that fills it, and each report as .reports/<agent>-<n>.md of the
-// artifact folder: the planner and the check writer of plan-the-build and
-// write-acceptance-checks, and the developer and the debugger of implement-changes.
+// artifact folder: the planner and the check writer of plan-implementation and
+// write-acceptance-checks, and the developer and the debugger of implement-plan.
 const ROLES = [['planner', 'build-planner'], ['check-writer', 'acceptance-check-writer'],
   ['developer', 'software-developer'], ['debugger', 'software-debugger']];
 // The roles whose line sends the stage back to the plan, by the workflow of the session, and
 // whether that session records the go_back point.
 const GO_BACK = {
   'write-acceptance-checks': { roles: ['check-writer'], records: true },
-  'implement-changes': { roles: ['developer', 'debugger'], records: false },
-  'review-changes': { roles: ['developer', 'debugger'], records: false },
+  'implement-plan': { roles: ['developer', 'debugger'], records: false },
+  'review-implementation': { roles: ['developer', 'debugger'], records: false },
 };
 // The list of screens of a review session, and the points of go-back (verbs/built.cjs).
 const SCREEN_LIST = path.join('.notes', 'screen-files.txt');
@@ -479,15 +479,15 @@ module.exports = (lib) => {
       `and ${lacks}`;
   }
 
-  // review returns a result for a session of review-changes that did not send the stage back
-  // to its plan although the facts ask for it: a failed row of the last implement-changes
+  // review returns a result for a session of review-implementation that did not send the stage
+  // back to its plan although the facts ask for it: a failed row of the last implement-plan
   // session with a line that go-back reads, or a line of screens in .notes/screen-files.txt.
   // The session went back when it recorded changes-requested, with a go_back point or after
   // go-back wrote its points and qory refused them. A verdict that cannot be looked up counts
   // as none. The list of screens and the points of go-back count only with the mark of this
   // session (verbs/built.cjs, mine): a file of an earlier session of the run is stale.
   function review(io, home) {
-    if (goBack(home).name !== 'review-changes') return [];
+    if (goBack(home).name !== 'review-implementation') return [];
     const stops = facts.stops(io, io.root);
     const stopped = Boolean(stops) &&
       (stops.criteria.size + stops.answers.size + stops.screens.length +
@@ -513,14 +513,14 @@ module.exports = (lib) => {
         point.action === 'go_back')) || facts.mine(io, path.join(io.root, GO_BACK_POINTS)));
     if (sent) return [];
     return stopped ? [{
-      line: 'Run checks.cjs go-back --inputs <inputs>, as step 3 of workflow-review-changes ' +
-        'lists.\nA step of the last implement-changes session stopped on a change that only ' +
-        'the plan makes, and this session recorded no go_back point.',
+      line: 'Run checks.cjs go-back --inputs <inputs>, as step 3 of ' +
+        'workflow-review-implementation lists.\nA step of the last implement-plan session ' +
+        'stopped on a change that only the plan makes, and this session recorded no go_back point.',
       point: 'The build needs a change to its plan.',
     }] : [{
       line: 'Run checks.cjs go-back with --screens, as "The reviewers" of ' +
-        `workflow-review-changes lists.\n${SCREEN_LIST} has a screen file that needs a demo ` +
-        'criterion, and this session recorded no go_back point.',
+        `workflow-review-implementation lists.\n${SCREEN_LIST} has a screen file that needs a ` +
+        'demo criterion, and this session recorded no go_back point.',
       point: 'A changed screen has no demo in the acceptance criteria.',
     }];
   }
@@ -612,7 +612,7 @@ module.exports = (lib) => {
     };
   }
 
-  // The steps of make-a-small-change on the fast track: the change of the proposal, and the
+  // The steps of implement-fast-track on the fast track: the change of the proposal, and the
   // fix of a point of feedback.
   const FAST_STEP = /^(?:small-change|fix:p[1-9][0-9]*)$/;
 

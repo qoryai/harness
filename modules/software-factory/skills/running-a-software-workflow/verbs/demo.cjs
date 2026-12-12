@@ -397,7 +397,8 @@ module.exports = (lib) => {
     const serve = checks.serveOf(io, given, 'demo run');
     if (!serve) {
       throw new Missing('Add a serve row with a command to ## Commands of the build plan, then ' +
-        `plan the build again.\nThe build plan has no serve command, so ${id} has no app to run.`);
+        'run Plan implementation again.\nThe build plan has no serve command, so ' +
+        `${id} has no app to run.`);
     }
     const ran = checks.runScript(io, root, { serve, script: draft.data,
       keyFix: `Remove the key from ${path.join(FOLDER, `${id}.actions.json`)}, then run demo ` +

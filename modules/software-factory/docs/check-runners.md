@@ -120,8 +120,8 @@ The sessions it checks:
 - `outputs.json`, beside `inputs.json`, has an output of type `pull-request`, and `qory` of
   `inputs.json` has none of `review`, `review_session` and `hook_session`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:34-38`, `:106-109`).
-- These are the Build sessions of `triage-review` on both tracks, and of
-  `plan-the-build`, `write-acceptance-checks` and `implement-changes` on the standard
+- These are the Build sessions of `analyze-feedback` on both tracks, and of
+  `plan-implementation`, `write-acceptance-checks` and `implement-plan` on the standard
   track (`process.yaml:86-107`). Not checked: which other fast-track sessions match, since
   that depends on the members that qory writes.
 - With no `inputs.json`, in another stage, or with a stack of core alone, it finds
@@ -157,17 +157,18 @@ The finding and the count:
   then (`skills/running-a-software-workflow/lib/uncommitted.cjs:126-130`).
 - Its point is `The Build session ended <n> times with changes it did not commit, so the
   suite and the review could not check them.` At the third failed end check, the run ends
-  with the verdict escalate, or with no verdict in `triage-review` before the last round of
-  its loop, as the registry lists it under `ends_without_verdict`. A third failed end check
-  whose findings have no point sends no verdict in every workflow
+  with the verdict escalate, or with no verdict in `analyze-feedback` before the last round
+  of its loop, as the registry lists it under `ends_without_verdict`. A third failed end
+  check whose findings have no point sends no verdict in every workflow
   (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:661-712`). It escalates with
   one point in place of no verdict, the line of the workflow under `unfinished` of the
-  registry, such as "The plan could not be finished." for `plan-the-build`, only when the
-  session recorded no verdict, the workflow judges and no round follows. Each workflow of
-  the stack has one line (`skills/running-a-software-workflow/workflow-checks.cjs:275-292`).
-  - `implement-changes`, `make-a-small-change` and `verify-a-ticket` have `judges: false`
-    in the stack, so the end check never sends their lines: the review session that follows
-    them judges.
+  registry, such as "The plan could not be finished." for `plan-implementation`, only when
+  the session recorded no verdict, the workflow judges and no round follows. Each workflow
+  of the stack has one line
+  (`skills/running-a-software-workflow/workflow-checks.cjs:275-292`).
+  - `implement-plan`, `implement-fast-track` and `verify-implementation` have
+    `judges: false` in the stack, so the end check never sends their lines: the review
+    session that follows them judges.
   - A stage with no loop, as Shape and Verify, has no limit of rounds, so no round follows
     there and the line goes out.
   - Explore's loop ends once the work item has a proposal, as `loop_ends_with` of the
@@ -221,9 +222,9 @@ the verb:
 `preflight` reads only the setups, and only when the build plan has a serve command
 (`skills/running-a-software-workflow/lib/preflight.cjs:480-483`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:630-631`, `:952-953`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:631-632`, `:954-955`).
 `demo run` checks in `runScript`
-(`skills/running-a-software-workflow/verbs/demo.cjs:402-404`,
+(`skills/running-a-software-workflow/verbs/demo.cjs:403-405`,
 `skills/running-a-software-workflow/lib/preflight.cjs:564-566`).
 
 ## The size of a film
@@ -232,7 +233,7 @@ Pass 1 caps the bitrate at `min(1500, floor(0.8 x 25,153,536 x 8 / 1000 / second
 kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:119-144`). That is 300 kbit/s
 for a film of 535 s, the time budget of the runner (`RUN_BUDGET_MS`,
 `skills/running-a-software-workflow/lib/budget.cjs:28`), and 1,500 kbit/s for a film under
-about 107 s. `scripts/capture-demos.test.js:154-160` asserts 300 at 535 s and 274 at
+about 107 s. `scripts/record-demos.test.js:154-160` asserts 300 at 535 s and 274 at
 586 s.
 
 Measured sizes: the largest scenario that a script allows, 8 steps
@@ -309,12 +310,13 @@ row, the criteria not verified and the failed scenarios
 (`skills/running-a-software-workflow/verbs/matrix.cjs:343-346`). `check verification`
 reads that record: the commit must equal `target_version`, and no state may be above the
 state in the record (`skills/running-a-software-workflow/types/verification.cjs:98-124`).
-It also finds a `criteria_version` other than that version, which qory refuses. A push and
-`end --offline` compare none, as their containers have no launch snapshot, and check the
-criteria of the rows only when `criteria_version` is the version that their store has
-(`skills/running-a-software-workflow/types/verification.cjs:145-169`). `check walkthrough`
-checks `## Criteria` against the same version; a push and `end --offline` check it only
-when the newest verification of their store has the version that their store has
+It also finds a missing `criteria_version`, which qory's schema leaves optional for a work
+item with no acceptance criteria, and one other than that version, which qory refuses. A
+push and `end --offline` compare none, as their containers have no launch snapshot, and
+check the criteria of the rows only when `criteria_version` is the version that their store
+has (`skills/running-a-software-workflow/types/verification.cjs:145-176`). `check
+walkthrough` checks `## Criteria` against the same version; a push and `end --offline` check
+it only when the newest verification of their store has the version that their store has
 (`skills/running-a-software-workflow/types/walkthrough.cjs:445-470`).
 The evidence of a criterion is plain text that `matrix` builds from the records, such as
 ``Locked check `<path>` passed: exit 0, 3 tests.``, and quotes no criterion

@@ -1,6 +1,6 @@
 ---
 name: nextjs-reviewer
-description: Reviews a change to a Next.js app in a review round, as the main agent of a session that qory starts or as an agent of the review-changes session. Its paths are the app, action, proxy, middleware, config and env files. Reads the read-only copy, the diff and the suite result, and writes one report file with findings on secrets in the browser code, unchecked actions and handlers, cached user data, proxy matchers and renders that differ between server and browser, each with a proof. Use only as a reviewer of a change.
+description: Reviews a change to a Next.js app in a review round, as the main agent of a session that qory starts or as an agent of the review-implementation session. Its paths are the app, action, proxy, middleware, config and env files. Reads the read-only copy, the diff and the suite result, and writes one report file with findings on secrets in the browser code, unchecked actions and handlers, cached user data, proxy matchers and renders that differ between server and browser, each with a proof. Use only as a reviewer of a change.
 tools: Read, Grep, Glob, Skill, Write
 model: ${qory:thinking}
 paths: [

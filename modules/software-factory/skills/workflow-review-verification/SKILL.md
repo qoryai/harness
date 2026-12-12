@@ -1,15 +1,15 @@
 ---
 name: workflow-review-verification
-description: "Review the verification of a Verify run as a review session: start tamper-reviewer and verification-reviewer, the members of the group role verify-reviewers, each of which writes one report into the report folder, and print the findings of the round from the reports and the earlier findings. The session runs after the session of verify-a-ticket, on a read-only copy of the commit of each folder of the change. qory posts the reports, raises the findings of the newest verification of the stage and sends the verdict of Verify. Use in a headless run of the workflow review-verification."
+description: "Review the verification of a Verify run as a review session: start tamper-reviewer and verification-reviewer, the members of the group role verify-reviewers, each of which writes one report into the report folder, and print the findings of the round from the reports and the earlier findings. The session runs after the session of verify-implementation, on a read-only copy of the commit of each folder of the change. qory posts the reports, raises the findings of the newest verification of the stage and sends the verdict of Verify. Use in a headless run of the workflow review-verification."
 ---
 
-# Review a verification
+# Review verification
 
 This workflow requires subagents. The session is a review session: it reviews the
-newest verification of the stage, which the session of `verify-a-ticket` pushed, and the
-change under it, on a read-only copy of the commit of each folder of the change. Its working
-folder is empty. It changes no file, pushes no artifact and records no verdict: qory sends
-the verdict of Verify after it.
+newest verification of the stage, which the session of `verify-implementation` pushed, and
+the change under it, on a read-only copy of the commit of each folder of the change. Its
+working folder is empty. It changes no file, pushes no artifact and records no verdict: qory
+sends the verdict of Verify after it.
 
 - ${qory:skills/run-artifacts}: before step 1, in every run.
 - ${qory:skills/running-a-workflow}: before step 1, in every run. There, `<workflow>` is
@@ -61,7 +61,7 @@ The stage has no verification of the commit in three cases:
 `qory.review_session.commit`; or `criteria_version` of that file is not `criteria.version`
 of the newest `acceptance-lock.json` in the folder `qory.start_artifacts`. Read the two
 files to know.
-The session of `verify-a-ticket` then pushed none for the commit and its acceptance
+The session of `verify-implementation` then pushed none for the commit and its acceptance
 criteria, such as after a locked file that differs. Go on:
 `verification-reviewer` then writes a report with no finding, and qory raises a finding for
 the missing verification.
@@ -106,7 +106,7 @@ After the session, qory posts the reports to the findings of the work item, rais
 blocking finding for each criterion of the pushed verification that is not met or not
 verified, for each failed scenario and for each locked check that did not succeed, and
 sends the verdict: `changes-requested` while a blocking finding of the stage is open, else
-`passed`. The next session of `implement-changes` gets each open finding.
+`passed`. The next session of `implement-plan` gets each open finding.
 
 ## Failures
 

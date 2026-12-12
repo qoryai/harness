@@ -352,7 +352,8 @@ test('Shape plans a demo by the ticket, and no workflow of Shape reads the stack
   const agent = (name) => fs.readFileSync(path.join(MODULES, 'software-factory/agents',
     `${name}.md`), 'utf8').replace(/\s+/g, ' ');
   const texts = [
-    ...['workflow-shape-a-ticket', 'workflow-write-specs', 'workflow-write-demo-scenarios',
+    ...['workflow-write-specification', 'workflow-write-requirements',
+      'workflow-write-demo-scenarios',
       'planning-shape', 'writing-specs', 'checking-specs', 'checking-shape']
       .map((skill) => [skill, read(skill)]),
     ...['shape-planner', 'shape-reviewer'].map((name) => [name, agent(name)]),
@@ -371,7 +372,7 @@ test('Shape plans a demo by the ticket, and no workflow of Shape reads the stack
     'screen with one, is a finding.'));
   assert.ok(read('checking-shape').includes('A ticket that changes what people see on a ' +
     'screen with no check "Demo", or a ticket that changes nothing people see on a screen ' +
-    'with one, is a finding for `write-specs`.'));
+    'with one, is a finding for `write-requirements`.'));
 });
 
 // The allow rule on Claude Code of the agent of the module developers.
@@ -502,7 +503,7 @@ test('a composed harness takes the stack\'s agents, or the one that a module pro
   assert.deepEqual(roles(checkout),
     { ...stack, 'agents/developer': 'typed-developer from provides developers' });
   const skill = fs.readFileSync(path.join(checkout,
-    '.claude/skills/workflow-implement-changes/SKILL.md'), 'utf8');
+    '.claude/skills/workflow-implement-plan/SKILL.md'), 'utf8');
   assert.ok(skill.includes('The developer is typed-developer, the debugger is ' +
     'software-debugger, and'));
   // The allow rule that the module ships reaches the settings of the checkout and of a run.
@@ -885,7 +886,7 @@ ${command ? `| serve | \`${command}\` | none | none | none | repository: \`app/s
 // ledger writes the build ledger of root with a done script step for each id of ids, whose
 // hash is the sha256 of hashes[place].
 function ledger(root, ids, hashes) {
-  const row = (id, place) => ({ id, pass: 1, kind: 'script', workflow: 'implement-changes',
+  const row = (id, place) => ({ id, pass: 1, kind: 'script', workflow: 'implement-plan',
     inputs: 'a'.repeat(64), state: 'done', base: 'b'.repeat(40), commit: 'b'.repeat(40),
     script_sha256: crypto.createHash('sha256').update(hashes[place]).digest('hex'),
     attempts: [], replays: 0, started_at: AT, ended_at: AT });
@@ -1259,7 +1260,7 @@ test('demo run: no serve row, an app that does not start, and a browser that fai
   const none = call(root, ['demo', 'run', 'scenario-1'], OUTSIDE, deps);
   assert.equal(none.status, 3, none.out);
   assert.equal(none.lines[0], 'Add a serve row with a command to ## Commands of the build plan, ' +
-    'then plan the build again.');
+    'then run Plan implementation again.');
   const down = drafted();
   plan(down, 'http://127.0.0.1:9', 'node app/missing.cjs');
   const stopped = call(down, ['demo', 'run', 'scenario-1'], OUTSIDE, deps);
@@ -1371,7 +1372,7 @@ test('scripting-demos: the check of step 6 runs as the skill writes it', () => {
 test('scripting-demos: the steps of a scenario in order, with the freeze and the step id', () => {
   inText(SCRIPTING, 'For a correction it is `script:<id>#<k+1>`, where `<k>` is the number of ' +
     'done steps', 'Take it from the ledger, not from the output of `demo check`');
-  inText(SCRIPTING, '1. Run `<skill folder>/checks.cjs step begin <step> implement-changes',
+  inText(SCRIPTING, '1. Run `<skill folder>/checks.cjs step begin <step> implement-plan',
     '2. Run `<skill folder>/checks.cjs notes browser-demo-author`',
     '3. Start the demo author in the foreground',
     '4. Run `<skill folder>/checks.cjs demo write <id>`',
@@ -1402,16 +1403,16 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
     '`<skill folder>/checks.cjs step end <step> done` for the path of the report file',
     'Count the start, as "Count the starts" of `running-a-workflow` lists. For the first ' +
       'review of `script:<id>`, run `<skill folder>/checks.cjs starts <run> ' +
-      'implement-changes-check-reviewer-<id> 1`.',
+      'implement-plan-check-reviewer-<id> 1`.',
     // After a lost session, the first review of the scenario is in the counts of the run.
     'When that `starts` exits with 1 because the first script of the scenario had its first ' +
       'review earlier in this run, count the review as a later review. With 0, run ' +
-      '`<skill folder>/checks.cjs starts <run> implement-changes-first-scripts 12`: the first ' +
+      '`<skill folder>/checks.cjs starts <run> implement-plan-first-scripts 12`: the first ' +
       'script of a scenario has 1 start, and only the first review of each first script ' +
       'counts toward the 12 of the run.',
     'For each later review of `script:<id>`, such as of a script that the author fixed after ' +
       'a finding, and for a correction, run `<skill folder>/checks.cjs starts <run> ' +
-      'implement-changes-<n>-check-reviewer 3`: these reviews have the 3 starts of the ' +
+      'implement-plan-<n>-check-reviewer 3`: these reviews have the 3 starts of the ' +
       'corrections. All scenarios of a follow share these 3 starts. When another `starts` ' +
       'exits with 1, run `step end <step> failed`',
     'When `<step>` is `script:<id>`, add the line "Review the first demo script" and `<id>`',
@@ -1419,7 +1420,7 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
       'script that passed',
     // A review with only non-blocking findings after the last of the 3 starts gets no fix.
     'With `changes-needed` and only non-blocking findings in its report file, after a ' +
-      '`starts` of `implement-changes-<n>-check-reviewer 3` in this follow printed "This is ' +
+      '`starts` of `implement-plan-<n>-check-reviewer 3` in this follow printed "This is ' +
       'the last start.", no start of the 3 is left: start no author, and go on to step 6 with ' +
       'the script as it was reviewed.',
     // starts prints that line whenever a count reaches its limit, as each first review does.

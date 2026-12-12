@@ -5,7 +5,7 @@
 //   screens [<step>] --inputs <path> --files <file> [--list <file>]   for a change: the
 //                                             paths of --files, read as for panel, are the
 //                                             changed paths
-//   screens --inputs <path> --plan           for plan-the-build: the paths are the file cells
+//   screens --inputs <path> --plan           for plan-implementation: the paths are the file cells
 //                                             of Files in the draft build-plan.md
 //
 // With --plan, the draft is build-plan.md at the top of the artifact folder of the session, as

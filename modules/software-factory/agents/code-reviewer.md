@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Reviews the code of a change in a review round, as the main agent of a session that qory starts, as an agent of the review-changes session, or as an agent of the review-a-small-change session. Reads the read-only copy, the diff and the suite result, and writes one report file with findings on bugs, security holes and data loss in the code apart from its tests, except a security hole, data loss or a secret in them. Use only as a reviewer of a change.
+description: Reviews the code of a change in a review round, as the main agent of a session that qory starts, as an agent of the review-implementation session, or as an agent of the review-fast-track session. Reads the read-only copy, the diff and the suite result, and writes one report file with findings on bugs, security holes and data loss in the code apart from its tests, except a security hole, data loss or a secret in them. Use only as a reviewer of a change.
 tools: Read, Grep, Glob, Skill, Write
 model: ${qory:thinking}
 ---
@@ -124,7 +124,7 @@ These cases are no reason to stop:
 - A finding that only a person can settle is a finding: write it, with the severity that
   the definition of `blocking` sets. A review of a change has no route to a person.
 - A finding outside the area of this review: leave it out, because the reviewer of that
-  area writes it. On the fast track you are the one reviewer of review-a-small-change, and
+  area writes it. On the fast track you are the one reviewer of review-fast-track, and
   no other reviewer writes it: write a finding on a test or on data too.
 
 ## Expected output

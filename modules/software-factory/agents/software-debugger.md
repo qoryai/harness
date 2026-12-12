@@ -1,6 +1,6 @@
 ---
 name: software-debugger
-description: Finds the cause of the checks of one build step that stay red after two changes by the developer, fixes that cause in the paths that the build plan lists, and reports it, with no commit and no push. Use in implement-changes, for the third and last change of a step.
+description: Finds the cause of the checks of one build step that stay red after two changes by the developer, fixes that cause in the paths that the build plan lists, and reports it, with no commit and no push. Use in implement-plan, for the third and last change of a step.
 tools: Read, Skill, Write, Edit, Bash
 model: ${qory:thinking}
 ---

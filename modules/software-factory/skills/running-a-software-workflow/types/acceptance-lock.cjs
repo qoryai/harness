@@ -2026,7 +2026,7 @@ module.exports = (lib) => {
   // shortcut: a pull returns files, and an agent call that rewrites one of them after the pull
   // and before the read is not stopped; replace it when the read checks each file against the
   // SHA-256 of index.json or the pulls make a folder that no agent call can write.
-  // shortcut: a forged .qory/build/changes.json can steer what plan-the-build plans, and the
+  // shortcut: a forged .qory/build/changes.json can steer what plan-implementation plans, and the
   // guard no longer reads it; keptFiles and lock --verify reject a wrong result, replace it
   // when the record is written where no agent call can write.
   function writable({ io, agent, checks, fold }) {

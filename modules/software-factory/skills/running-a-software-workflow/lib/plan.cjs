@@ -439,7 +439,7 @@ module.exports = (lib) => {
   // STEP matches the id of a step of the build ledger that changes files: a deliverable, a
   // fix of a finding (f) or of a point of a member's feedback (p), checks, the step of
   // write-acceptance-checks that writes the acceptance checks, or small-change, the step of
-  // make-a-small-change on the fast track. small-change has no row in a build plan, so scope
+  // implement-fast-track on the fast track. small-change has no row in a build plan, so scope
   // and freeze exit 2 for it on the standard track.
   const STEP = /^(?:deliverable:(d-[1-9][0-9]*)|fix:([fp][1-9][0-9]*)|(checks)|(small-change))$/;
 

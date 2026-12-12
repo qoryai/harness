@@ -1,7 +1,7 @@
 // The check of the type build-plan: build-plan.md, with the sections Summary, Deliverables and
 // Commands, checked against the criteria version that criteriaTarget of lib/build.cjs returns.
 // A plan with a serve row has the line "App address: <url>" in Summary (lib/plan.cjs). A plan of
-// implement-changes keeps the version before it, and may only add to it (keptPlan).
+// implement-plan keeps the version before it, and may only add to it (keptPlan).
 'use strict';
 
 const fs = require('node:fs');
@@ -14,8 +14,8 @@ const { readQory, isMap, kindOf } = require('../lib/repository-settings.cjs');
 // workflow that adds to it, when a step needs a path or a row that the plan lacks: its plan
 // keeps the version before it. No other session may push one. A plugin of the software
 // factory that replaces the plan writer replaces it here.
-const PLAN_WRITER = 'plan-the-build';
-const PLAN_CHANGER = 'implement-changes';
+const PLAN_WRITER = 'plan-implementation';
+const PLAN_CHANGER = 'implement-plan';
 // The fix line of the other checks of --inputs, for inputs that the check cannot read.
 const INPUTS_FIX = 'Give --inputs the inputs.json that qory wrote for the run.';
 

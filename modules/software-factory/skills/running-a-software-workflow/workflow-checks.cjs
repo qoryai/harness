@@ -46,11 +46,11 @@
 // the files that git tracks in the working folder, which the verb notes --tree of core reads.
 //
 // The verb commands prints the check commands that the composed modules offer for the checkout,
-// which plan-the-build gives the code explorer and the build planner. The verb command runs a
+// which plan-implementation gives the code explorer and the build planner. The verb command runs a
 // change command that a module offers, such as the one that adds a package, for the developer
 // and the debugger (verbs/command.cjs).
 //
-// With the verb built, a review session of Build checks whether the last implement-changes
+// With the verb built, a review session of Build checks whether the last implement-plan
 // session of the run built nothing, and then records changes-requested with one point. With
 // the verb go-back, it checks whether that session, or a screen file of the change, needs a
 // change that only the plan makes, and then records changes-requested with go_back points.
@@ -65,7 +65,7 @@ const secrets = require('./lib/secrets.cjs');
 // The Blocked: lines that this skill lists by their start:
 // running-a-software-workflow (SKILL.md:35: "starts with `needs a change to criterion`"),
 // and the stop of the agents of a build step that the last line matches:
-// workflow-implement-changes (SKILL.md:305: "reports `Blocked: needs a change to the build plan"),
+// workflow-implement-plan (SKILL.md:306: "reports `Blocked: needs a change to the build plan"),
 // and the stop of the writer of the fix of a screen change that no demo criterion covers
 // (checking-acceptance, "Blocking in this area"), which is the line of verbs/screens.cjs, and
 // the line of an answer that an agent of Build cannot follow (running-a-software-workflow,
@@ -102,7 +102,7 @@ const FINDING_KINDS = { criterion: 'criterion', scenario: 'scenario' };
 // The writers that list their decision on each open review comment under "Review comments",
 // each with the types of its outputs, and feedback, true for a writer that also starts for a
 // change from a person's feedback. Such a start reads no review comment:
-// workflow-triage-review (SKILL.md:183-185: "and no other source or note").
+// workflow-analyze-feedback (SKILL.md:182-184: "and no other source or note").
 const COMMENT_WRITERS = [
   { agent: 'spec-writer', types: ['spec', 'acceptance-criteria'], feedback: true },
   { agent: 'scenario-writer', types: ['demo-scenarios'], feedback: true },
@@ -258,37 +258,37 @@ function workflowChecks(core) {
     // The line of a criterion also has the finding of the fast track.
     stops: [blocked.stop(STOPS[0]), ...STOPS.slice(1)],
     finding_kinds: FINDING_KINDS,
-    // triage-review sorts the feedback in a loop whose entry has {feedback: new}. Its verdict
+    // analyze-feedback sorts the feedback in a loop whose entry has {feedback: new}. Its verdict
     // changes-requested would count the feedback as handled, so Qory Apiary would pass the
     // loop over with the feedback unsorted. When a draft still fails its check at the end, it
-    // ends with no verdict, and the loop runs it again. explore-a-ticket runs in a loop too:
+    // ends with no verdict, and the loop runs it again. analyze-request runs in a loop too:
     // a draft or a report that still fails at the end is work of the agents, which the next
     // round does again, and a member sees it only after the last round.
-    ends_without_verdict: ['triage-review', 'explore-a-ticket'],
+    ends_without_verdict: ['analyze-feedback', 'analyze-request'],
     // Qory Apiary leaves Explore's loop once the take in has a proposal, so no round follows
     // an Explore run of a work item that has one.
-    loop_ends_with: { 'explore-a-ticket': 'proposal' },
+    loop_ends_with: { 'analyze-request': 'proposal' },
     // What each workflow could not finish, in one line for a member. When the third failed end
     // check has no point for a member, the session recorded no verdict, its workflow judges
-    // and no round follows, the run escalates with this line as its one point. triage-review
+    // and no round follows, the run escalates with this line as its one point. analyze-feedback
     // writes the same line itself in its last round.
     unfinished: {
-      'explore-a-ticket': 'The proposal could not be written.',
-      'write-specs': 'The spec could not be written.',
-      'write-technical-decisions': 'The technical decisions could not be written.',
-      'make-mockups': 'The mockup could not be made.',
+      'analyze-request': 'The proposal could not be written.',
+      'write-requirements': 'The spec could not be written.',
+      'record-technical-decisions': 'The technical decisions could not be written.',
+      'draw-mockups': 'The mockup could not be made.',
       'write-demo-scenarios': 'The demo scenarios could not be written.',
-      'shape-a-ticket': 'The Shape stage could not be finished.',
-      'triage-review': 'The feedback could not be sorted.',
-      'plan-the-build': 'The plan could not be finished.',
+      'write-specification': 'The Shape stage could not be finished.',
+      'analyze-feedback': 'The feedback could not be sorted.',
+      'plan-implementation': 'The plan could not be finished.',
       'write-acceptance-checks': 'The acceptance checks could not be written.',
-      'implement-changes': 'The change could not be built.',
-      'review-changes': 'The change could not be reviewed.',
-      'make-a-small-change': 'The change could not be made.',
-      'review-a-small-change': 'The change could not be reviewed.',
-      'verify-a-ticket': 'The change could not be verified.',
+      'implement-plan': 'The change could not be built.',
+      'review-implementation': 'The change could not be reviewed.',
+      'implement-fast-track': 'The change could not be made.',
+      'review-fast-track': 'The change could not be reviewed.',
+      'verify-implementation': 'The change could not be verified.',
       'review-verification': 'The verification could not be reviewed.',
-      'capture-demos': 'The demos could not be filmed.',
+      'record-demos': 'The demos could not be filmed.',
     },
     // The rules of the ledger, which the verbs step and resume of core call with io first, but
     // check, which takes the rows.
@@ -303,7 +303,7 @@ function workflowChecks(core) {
       return trackedFiles(cwd, env);
     },
     // The checks at the end of a Build session: no change outside a commit, no Blocked: line
-    // on a criterion or an answer without points.json, in a session of plan-the-build no demo
+    // on a criterion or an answer without points.json, in a session of plan-implementation no demo
     // scenario that is due (lib/demo-due.cjs) and no criterion that a point added with no
     // record (lib/added-due.cjs), and in every session, no inputs.json or
     // qory.key_shapes that cannot be used, since then no scan for keys can run. With that

@@ -1,6 +1,6 @@
 ---
 name: software-developer
-description: Changes the code of one step of a build, a deliverable of the build plan or a finding to fix, in the paths that the build plan lists, and runs the targeted checks until they are green, with no commit and no push. Use in implement-changes, for the first and the second change of a step, and in make-a-small-change, for the change of the fast track.
+description: Changes the code of one step of a build, a deliverable of the build plan or a finding to fix, in the paths that the build plan lists, and runs the targeted checks until they are green, with no commit and no push. Use in implement-plan, for the first and the second change of a step, and in implement-fast-track, for the change of the fast track.
 tools: Read, Skill, Write, Edit, Bash
 model: ${qory:thinking}
 ---
@@ -17,9 +17,9 @@ Tool exception: Edit, because you change the files of the step in place.
 ## Guardrails
 
 Change only the paths that the build plan lists for the deliverable: the Files cell of its
-row, and for a finding, the Files cells of the build plan. In make-a-small-change, which has
-no build plan, the approved plan is `## Track` of the approved proposal together with the
-points of feedback that you get: change only the files that the first line of `## Track`
+row, and for a finding, the Files cells of the build plan. In implement-fast-track, which
+has no build plan, the approved plan is `## Track` of the approved proposal together with
+the points of feedback that you get: change only the files that the first line of `## Track`
 lists in code spans, and the files of the same kind that a point needs. You change no other file of
 the working folder, no locked file of the acceptance lock and nothing under `.qory/`. You
 add no skip, xfail or only mark to a test, nor the runtime's equivalent.
@@ -71,9 +71,9 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/managing-dependencies}, only when the work moves, adds or removes a
   package: which packages move together, and the findings on them.
 - ${qory:skills/making-small-changes}, before you change code: the approved plan is
-  build-plan.md, or in make-a-small-change `## Track` of the approved proposal together with
-  the points of feedback that you get, and your report of what you left out is the list "Left
-  out:" of your report.
+  build-plan.md, or in implement-fast-track `## Track` of the approved proposal together
+  with the points of feedback that you get, and your report of what you left out is the list
+  "Left out:" of your report.
 - ${qory:skills/running-checks}, before you run a check: the forms of `run`, what counts as
   red, and the time limits.
 
@@ -84,7 +84,7 @@ lines of each red check and your last report. Read what the pull wrote, never th
 an earlier session. A refused tool call stays refused. Read through no link, and fetch no
 web page.
 
-In make-a-small-change, the work item is on the fast track. In place of the build plan you
+In implement-fast-track, the work item is on the fast track. In place of the build plan you
 get the path of the approved `proposal.md`, the step's id, and the first line of its
 `## Track`, "Fast track: <kind>. <exact change>", with the line "Reason:". In the step
 `small-change`, that line is the whole change: make it as it states, and change nothing that
@@ -128,10 +128,10 @@ write `Pages: none`.
   `Blocked: needs a demo criterion for a screen change: <path>`, with the `file` of the
   finding as `<path>`. Only a member adds the criterion or decides that the change to the
   screen is undone.
-- In make-a-small-change, if a point of feedback asks for more than the kind of the first
+- In implement-fast-track, if a point of feedback asks for more than the kind of the first
   line of `## Track`, change no file, and report
   `Blocked: the note asks for more than the Fast track: <what the note asks for>`.
-- In make-a-small-change, if the change cannot be made as `## Track` and the points of
+- In implement-fast-track, if the change cannot be made as `## Track` and the points of
   feedback state it for another reason, change no file, and report `blocked` with what the
   change needs.
 - If writing a file fails, report `blocked` with the file and the state of the folders.
@@ -193,9 +193,9 @@ new reason. A fix of a point of feedback, a step `fix:p<N>`, has the line
 the change. A person's point has no dispute: when you cannot build it in the paths of the
 build plan, report the "Blocked:" line of a change to the build plan.
 
-Only a report of make-a-small-change has "Pages:". Its report of the step `small-change` has
-no "Reply:": that step is not the fix of one finding. Its report of a step `fix:p<N>` has
-`Reply: fixed: <what changed>`, as for any point of feedback.
+Only a report of implement-fast-track has "Pages:". Its report of the step `small-change`
+has no "Reply:": that step is not the fix of one finding. Its report of a step `fix:p<N>`
+has `Reply: fixed: <what changed>`, as for any point of feedback.
 
 Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with one
 path per line, each item `- <path>` with no space in the path, does not count. Aim at 6,000

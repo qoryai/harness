@@ -1,6 +1,6 @@
 ---
 name: failure-reviewer
-description: Reviews how a change handles failure in a review round, as the main agent of a session that qory starts or as an agent of the review-changes session. Its paths are the files of error handling, retries, timeouts, queues, jobs, background workers and clients of other systems. Reads the read-only copy, the diff and the suite result, and writes one report file with findings on a failure that the change drops, repeats or leaves half done, each with a proof. Use only as a reviewer of a change.
+description: Reviews how a change handles failure in a review round, as the main agent of a session that qory starts or as an agent of the review-implementation session. Its paths are the files of error handling, retries, timeouts, queues, jobs, background workers and clients of other systems. Reads the read-only copy, the diff and the suite result, and writes one report file with findings on a failure that the change drops, repeats or leaves half done, each with a proof. Use only as a reviewer of a change.
 tools: Read, Grep, Glob, Skill, Write
 model: ${qory:thinking}
 paths: [

@@ -17,7 +17,7 @@
 //   checks reads it; and the criterion of each record of a change whose second option a
 //   member picked, when the kind of the record has rechecks in change-kinds.json, such as "It
 //   isn't met yet" of a criterion already met, while Build has not built the fix point that
-//   triage-review sorted the pick into (pickCauses); and each criterion whose check a lock
+//   analyze-feedback sorted the pick into (pickCauses); and each criterion whose check a lock
 //   changed that the run stored in a step checks that then failed, so that the next round
 //   does that work again, though no criterion changed since that lock (unfinished);
 // - lock: each criterion whose kept check proves nothing with the build plan's new command

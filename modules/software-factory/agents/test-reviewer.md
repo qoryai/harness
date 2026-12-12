@@ -1,6 +1,6 @@
 ---
 name: test-reviewer
-description: Reviews the tests of a change in a review round, as the main agent of a session that qory starts or as an agent of the review-changes session. Reads the read-only copy, the diff and the suite result, and writes one report file with findings on tests that the change removes, skips or loosens, on changed code with no test, on tests that pass whatever the code does, and on a change after which a locked acceptance check no longer proves its criterion. Use only as a reviewer of a change.
+description: Reviews the tests of a change in a review round, as the main agent of a session that qory starts or as an agent of the review-implementation session. Reads the read-only copy, the diff and the suite result, and writes one report file with findings on tests that the change removes, skips or loosens, on changed code with no test, on tests that pass whatever the code does, and on a change after which a locked acceptance check no longer proves its criterion. Use only as a reviewer of a change.
 tools: Read, Grep, Glob, Skill, Write
 model: ${qory:thinking}
 ---

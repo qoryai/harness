@@ -241,7 +241,7 @@ module.exports = (lib) => {
         'the session.');
     }
     const fast = fastServe(io, given, verb);
-    return fast === undefined ? checks.serveOf(io, given, verb, 'capture-demos') : fast;
+    return fast === undefined ? checks.serveOf(io, given, verb, 'record-demos') : fast;
   }
 
   // fastServe returns { command, url, cwd, fast } of the serve row and the line "App address:"
@@ -252,7 +252,7 @@ module.exports = (lib) => {
   // the fast track, film pages runs in the session that builds the change, and its stop in a
   // review session is the one line that this call gives serveStart as fast.
   function fastServe(io, given, verb) {
-    const start = checks.serveStart(io, given, verb, 'capture-demos', verb === 'film pages'
+    const start = checks.serveStart(io, given, verb, 'record-demos', verb === 'film pages'
       ? 'Run film pages in the session that builds the change, not in a review session.' : null);
     const pinned = startOf(lib).planIo(io, given.artifacts, start);
     if (!pinned.pinned || pinned.track !== lib.TRACK_LISTS.track) return undefined;
@@ -620,7 +620,8 @@ module.exports = (lib) => {
     const serve = serveOf(io, given, 'film');
     if (!serve) {
       throw new Missing('Add a serve row with a command to ## Commands of the build plan, then ' +
-        `plan the build again.\nThe build plan has no serve command, so ${id} has no app to run.`);
+        'run Plan implementation again.\nThe build plan has no serve command, so ' +
+        `${id} has no app to run.`);
     }
     const script = checks.demoScripts(root, io).find((one) => one.scenario === id);
     if (!script) {
@@ -938,7 +939,8 @@ module.exports = (lib) => {
     const serve = serveOf(io, given, 'film pages');
     if (!serve) {
       throw new Missing('Add a serve row with a command to ## Commands of the build plan, then ' +
-        'plan the build again.\nThe build plan has no serve command, so there is no app to open.');
+        'run Plan implementation again.\nThe build plan has no serve command, so there is no ' +
+        'app to open.');
     }
     const outside = paths.find((one) => !one.startsWith('/') || !within(one, serve.url));
     if (outside) {
