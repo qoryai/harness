@@ -4380,6 +4380,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The check writer reads the time of a check in its run record, with no assertion turned off.
 - An "Unverified:" claim that only a later stage can settle starts no writer.
 - A folder in the file of `notes --files` or `screens --files` matches the globs of the
   files below it, as in `panel`: `tests/support/` gets the role notes for `**/*.py`, and

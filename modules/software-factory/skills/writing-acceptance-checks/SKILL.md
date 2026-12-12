@@ -87,7 +87,9 @@ after the build: `command_limits_minutes.targeted_checks` of
 `qory.harness_extensions.software-factory` in the input file, or 5 minutes when it is not
 set. The checks script stops the command at the limit, and the check is red. Give each step
 that a check starts, such as a build, a server start or a run of a test suite, a time limit,
-and keep the sum of these time limits below the limit of the check.
+and keep the sum of these time limits below the limit of the check. Read the time of a run
+of a check in `seconds` of its record, `.reports/runs/<id>.json`, and never turn off an
+assertion to time a check.
 
 When the steps of a criterion need more time and the plan has more than one check path for
 it, the paths of the rows whose Criteria cell lists it, split the steps over checks at these
