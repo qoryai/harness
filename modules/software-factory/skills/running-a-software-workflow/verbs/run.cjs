@@ -1,5 +1,6 @@
 // run: the targeted checks and the fast checks, lint, types and build, with the command that
-// the newest pulled build plan lists for the kind, and the locked checks, with the commands of
+// the newest pulled build plan lists for the kind, or on the fast track the approved proposal
+// (run targeted takes its row full), and the locked checks, with the commands of
 // the acceptance lock that counts. The build plan is the one of the folder of --artifacts, or
 // of qory.start_artifacts in inputs.json, else of the artifact folder of the session
 // (lib/start.cjs). In a run, whose inputs.json in the harness home has qory.run_id, every kind
@@ -34,9 +35,10 @@ const secrets = require('../lib/secrets.cjs');
 const { ARTIFACTS_USAGE } = require('../lib/start.cjs');
 
 // The kinds that run takes, each with its key of command_limits_minutes. Each locked check
-// gets the limit of the targeted checks.
+// gets the limit of the targeted checks, and the row full of the fast track that of FULL.
 const KINDS = { targeted: 'targeted_checks', lint: 'fast_checks', types: 'fast_checks',
   build: 'fast_checks', locked: 'targeted_checks' };
+const FULL = 'full_suite';
 
 // A criterion as the lock has it.
 const { CRITERION_ID: CRITERION } = require('../lib/criterion.cjs');
@@ -138,8 +140,15 @@ module.exports = (lib) => {
       return runLocked(io, pinned, paths, inputs, again && start, home && home.steps.folder);
     }
     const plan = lib.readPlan(pinned);
-    // run targeted takes each targeted row of its paths, and a fast kind its one row.
-    const rows = kind === 'targeted' ? plan.commands.targeted || [] : null;
+    // run targeted takes each targeted row of its paths, and a fast kind its one row. On the
+    // fast track, run targeted takes the row full, with no path.
+    const full = kind === 'targeted' && plan.fast;
+    if (full && paths.length) {
+      throw new Missing('Give run targeted no path: the fast track runs only its full suite.',
+        ['## Commands of the approved proposal has no targeted row.']);
+    }
+    const rows = full ? (plan.commands.full || []).filter((one) => one.command).slice(0, 1)
+      : kind === 'targeted' ? plan.commands.targeted || [] : null;
     const row = rows ? rows[0] : lib.oneRow(plan.commands, kind);
     if (!row && plan.fast) {
       throw new Missing(`Run lint or build: the fast track has no ${kind} command.`,
@@ -210,25 +219,31 @@ module.exports = (lib) => {
         `${where}: its time limit is unknown, so the check is red.`,
       { limit_source: limit.source });
     }
-    const minutes = limit.minutes[KINDS[kind]];
+    const minutes = limit.minutes[full ? FULL : KINDS[kind]];
     const extra = { limit_minutes: minutes, limit_source: limit.source };
     let result;
     // In the step checks, a run of one new check on the start commit must fail a test.
     let designed = false;
     let mustFail = false;
-    if (kind === 'targeted') {
+    // The words of the findings of the row full, whose command takes no path.
+    const words = full ? runner.planWords(kind, { plan: 'proposal', paths: false, key: FULL })
+      : undefined;
+    // The row full may have no Result file: its exit status is then the result.
+    if (kind === 'targeted' && !(full && !row.resultFile)) {
       const files = groups.map((one) => one.row.resultFile &&
         runner.relative(work.top, one.row.resultFile));
       if (!files.every(Boolean)) {
-        return done('red', [['Set the Result file of targeted in the build plan to a path in the ' +
-          'checkout, then push it.', 'Without it no test counts, so the check is red.']],
+        return done('red', [[`Set the Result file of ${full ? 'full in the proposal'
+          : 'targeted in the build plan'} to a path in the checkout, then push it.`,
+        'Without it no test counts, so the check is red.']],
         `Ran no targeted command ${where}.`, extra);
       }
       // A failed test runs alone only from a path of the run, or with no path, from a file
-      // that git tracks.
-      const tracked = paths.length ? null : new Set(git.ok(Missing, work.top, ['ls-files', '-z'],
-        'Run the verb in the checkout of the work', { env: io.env }).split('\0'));
-      const allowed = (file) => (tracked ? tracked.has(file) : paths.some((one) =>
+      // that git tracks. The row full runs no test alone: its command takes no path.
+      const tracked = paths.length || full ? null : new Set(git.ok(Missing, work.top,
+        ['ls-files', '-z'], 'Run the verb in the checkout of the work', { env: io.env })
+        .split('\0'));
+      const allowed = full ? null : (file) => (tracked ? tracked.has(file) : paths.some((one) =>
         file === one || file.startsWith(one.endsWith('/') ? one : `${one}/`)));
       // The rows share the limit of the call. A row with a Result file and no Result format,
       // which the check of a plan finds, gets the finding of a format with no reader.
@@ -237,7 +252,7 @@ module.exports = (lib) => {
         command: one.row.command, values: one.values, resultFile: files[at],
         format: one.row.format || 'none', minutes, deadline,
         logOf: several ? (run) => record.log(`${at + 1}-${run}`) : record.log, env: io.env,
-        allowed, minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc }));
+        allowed, words, minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc }));
       result = several ? together(ran) : ran[0];
       const inStep = paths.length === 1 && onStart(start, work) && checksRunning(io);
       designed = inStep && result.state === 'red' && failedRight(ran[0], paths[0], work.top,
@@ -246,7 +261,7 @@ module.exports = (lib) => {
       if (several) extra.groups = groups.map((one, at) => group(one, ran[at]));
     } else {
       result = runner.fast({ cwd: work.top, kind, command: row.command, minutes,
-        logOf: record.log, env: io.env, minuteMs: io.minuteMs, cap: runner.capOf(io),
+        logOf: record.log, env: io.env, words, minuteMs: io.minuteMs, cap: runner.capOf(io),
         proc: io.proc });
     }
     const { counts } = result;

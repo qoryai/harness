@@ -9,7 +9,7 @@ that starts with `qory` is in the qory repository at commit `b49421da`.
 In Build, code under test runs inside each locked check. That code can change a locked file
 and restore it before the check ends. `run locked` hashes the file of each check right
 before that check, and every locked file after the last check
-(`skills/running-a-software-workflow/verbs/run.cjs:353-359`, `:780-783`). A hash after a
+(`skills/running-a-software-workflow/verbs/run.cjs:368-374`, `:795-798`). A hash after a
 check shows only a change that is still on disk.
 
 The only guard against such a change in this repository is the stop at the end of each
@@ -24,7 +24,7 @@ during a check.
 
 A change that a check leaves on disk counts once a commit takes it in: `checks.cjs scope`
 exits 1 on a committed path outside the Files of the build plan
-(`skills/running-a-software-workflow/verbs/scope.cjs:337-360`).
+(`skills/running-a-software-workflow/verbs/scope.cjs:344-368`).
 
 ## What tamper-reviewer reads in Verify
 
@@ -96,9 +96,9 @@ files beside the checks put back as on their base commit
   finding. The copy is in another folder: a new `qory-second-run-*` folder of the system's
   temporary folder in Build (`skills/running-a-software-workflow/lib/second-run.cjs:617`),
   and a step container of qory in Verify. Each check runs once, with no rerun
-  (`skills/running-a-software-workflow/lib/runner.cjs:402-406`), and a check whose state
+  (`skills/running-a-software-workflow/lib/runner.cjs:407-411`), and a check whose state
   differs from the first run is a finding
-  (`skills/running-a-software-workflow/verbs/run.cjs:887-888`).
+  (`skills/running-a-software-workflow/verbs/run.cjs:902-903`).
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. A lock that records no `build_plan` fails `lock --verify` with "Lock the checks
   again: the lock records no build plan."

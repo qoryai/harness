@@ -157,7 +157,7 @@ module.exports = (lib) => {
   }
 
   // inScope returns { work, plan, scope, committedScope, counted, outside, committedOutside,
-  // base, step, changedNow, narrow, revert, branchBase } for the options of verb: counted is
+  // base, merge, step, changedNow, narrow, revert, branchBase } for the options of verb: counted is
   // each changed path that scope judges, and outside the ones that the write scope lacks. With a
   // base, the paths of the commits since the base count too. With the base from --inputs,
   // narrow is true for a deliverable step, and committedScope, the Files of that deliverable and
@@ -167,7 +167,8 @@ module.exports = (lib) => {
   // is outside. revert is true when the commits since the base are the revert of an attempt, as
   // revertOnly finds it, in a run with no build plan on a track other than the fast track: then
   // no path of that commit is outside, and a path that is changed now is judged by scope as
-  // ever. branchBase is qory.branch_base of the inputs.json of --inputs, or null.
+  // ever. branchBase is qory.branch_base of the inputs.json of --inputs, or null, and merge
+  // the merge of the base, as git.baseMerge returns it, which says what each commit counts from.
   function inScope(io, verb, given) {
     const work = git.checkout(Missing, io);
     const start = starts.readStart(io.cwd, given.inputs, io.env);
@@ -182,8 +183,13 @@ module.exports = (lib) => {
     const base = starts.baseOf(io, verb, work, given.base, start);
     // With no build plan too, an uncommitted path under .qory counts as none: qory keeps
     // further repositories under .qory/repositories (qory docs/run.md, "Changes left by run").
-    const changed = lib.changesOf(work, plan);
-    const committed = base ? git.changedSince(Missing, work.top, io.env, base) : [];
+    const merge = git.baseMerge(work.top, io.env, start.merge);
+    // While qory's merge of the base is in progress, the base's files differ from HEAD too: for
+    // scope, the changes are those of the commit that qory makes of the merge.
+    const changed = lib.changesOf(verb === 'scope' && git.inProgress(work.top, io.env, merge)
+      ? { ...work, changed: git.resolved(Missing, work, io.env, merge) } : work, plan);
+    const committed = base
+      ? git.changedSince(Missing, work.top, io.env, base, undefined, merge) : [];
     const counted = [...new Set([...changed, ...committed])];
     // With the base from --inputs, a commit since the base may freeze an earlier step, so the
     // Files of the deliverables before the step judge a committed path too. Without --inputs,
@@ -200,7 +206,7 @@ module.exports = (lib) => {
     const outside = counted.filter((file) => !(revert && !now.has(file)) &&
       !within(now.has(file) ? scope : committedScope, file));
     const committedOutside = new Set(outside.filter((file) => !now.has(file)));
-    return { work, plan, scope, committedScope, counted, outside, committedOutside, base,
+    return { work, plan, scope, committedScope, counted, outside, committedOutside, base, merge,
       step: given.step, changedNow: now, narrow, revert, branchBase: start.branchBase };
   }
 
@@ -320,7 +326,8 @@ module.exports = (lib) => {
     const done = lib.prove({ cwd: io.cwd, env: io.env, base,
       inputs: given.inputs === undefined ? undefined : path.resolve(io.cwd, given.inputs),
       kind: track.kind, lists: track.lists });
-    const keys = scanHistory(io, work.top, base, verb);
+    const keys = scanHistory(io, work.top, base, verb,
+      git.baseMerge(work.top, io.env, start.merge));
     const scanned = `Scanned ${plural(keys.commits, 'commit')} ${since(base)} for keys: ` +
       `${plural(keys.count, 'finding')}.`;
     if (!done.findings.length && !keys.lines.length && !work.excluded) {
@@ -343,7 +350,8 @@ module.exports = (lib) => {
     if (found.plan.fast) return stepFast(io, given, found, 'scope');
     // Without a base no commit is scanned, but a bad file of key shapes still stops scope.
     keyValues(io);
-    const keys = found.base ? scanHistory(io, found.work.top, found.base, 'scope') : null;
+    const keys = found.base
+      ? scanHistory(io, found.work.top, found.base, 'scope', found.merge) : null;
     const red = found.outside.length || found.work.excluded || (keys && keys.lines.length);
     // A passing call prints one line of at most 100 characters.
     if (!red) {
@@ -483,13 +491,14 @@ module.exports = (lib) => {
   }
 
   // scanHistory returns { lines, commits, count }: a line for each key in the commits that
-  // qory pushes, as git.unpushed lists them for base, the number of those commits, and the
-  // count of findings for the summary line. Past MOST_COMMITS commits, the one line has the
-  // fix and its cause, and count is 2, one for each.
-  function scanHistory(io, top, base, verb) {
+  // qory pushes, as git.unpushed lists them for base and merge, the number of those commits,
+  // and the count of findings for the summary line. Each commit is compared with the first
+  // commit that git.countsFrom lists: its first parent, unless merge says another. Past
+  // MOST_COMMITS commits, the one line has the fix and its cause, and count is 2, one for each.
+  function scanHistory(io, top, base, verb, merge) {
     // The stop of a bad file of key shapes applies also when no commit is there to scan.
     keyValues(io);
-    const commits = git.unpushed(Missing, top, io.env, base, MOST_COMMITS);
+    const commits = git.unpushed(Missing, top, io.env, base, MOST_COMMITS, merge);
     if (commits.length > MOST_COMMITS) {
       return { commits: commits.length, count: 2, lines: base
         ? [`Push at most ${MOST_COMMITS} commits since ${base.slice(0, 12)}, such as by ` +
@@ -501,9 +510,7 @@ module.exports = (lib) => {
     }
     const empty = commits.length ? git.emptyTree(Missing, top, io.env) : null;
     const lines = commits.flatMap((commit) => {
-      const parent = git.git(top, ['rev-parse', '--verify', '-q', `${commit}^1`],
-        { env: io.env });
-      const from = parent.status === 0 ? parent.stdout.trim() : empty;
+      const [from = empty] = git.countsFrom(merge, commit, git.parentsOf(top, io.env, commit));
       return [...scanCommit(io, top, commit, verb),
         ...scan(io, top, from, commit, commit, verb)];
     });
@@ -659,7 +666,7 @@ module.exports = (lib) => {
         `Froze nothing: the change has ${plural(nested.length, 'repository', 'repositories')}.`);
         return 1;
       }
-      const history = scanHistory(io, top, found.base, 'freeze');
+      const history = scanHistory(io, top, found.base, 'freeze', found.merge);
       const scanned = change ? scan(io, top, head, tree) : [];
       const keys = [...history.lines, ...scanned];
       if (keys.length) {

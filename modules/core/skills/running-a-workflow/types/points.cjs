@@ -84,10 +84,11 @@ function pointRules(registry = {}) {
 // subject is what each finding names, such as "the text of point 2", file and where locate a
 // character, linked states how the point links to its question, agents has the agent names,
 // and rules is what pointRules returns. step is true for the fix of a point, which states the
-// step for the person. check points and report both run it, so a reviewer's Point: line that
-// passes report also passes as the text of a point.
-function pointText(run, text, { subject, file, where, linked, step = false }, agents,
-  rules = pointRules()) {
+// step for the person, and asks for the text of an answer point, which may end with a question
+// mark. check points and report both run it, so a reviewer's Point: line that passes report
+// also passes as the text of a point.
+function pointText(run, text, { subject, file, where, linked, step = false, asks = false },
+  agents, rules = pointRules()) {
   sized(run, text, subject, POINT_TEXT);
   if (typeof text !== 'string') return;
   characters(run, file, where, text, { oneLine: true });
@@ -98,7 +99,7 @@ function pointText(run, text, { subject, file, where, linked, step = false }, ag
       : `Write ${subject} as one sentence on what is wrong or missing.\n${has} ` +
         'Leave the step for the person out of it.');
   }
-  if (!/\.$/.test(text)) run.find(`End ${subject} with a full stop.`);
+  if (!(asks ? /[.?]$/ : /\.$/).test(text)) run.find(`End ${subject} with a full stop.`);
   if (MARKDOWN.test(text)) run.find(`Write ${subject} as plain text, with no Markdown mark.`);
   if (FINDING_LABEL.test(text)) {
     run.find(`Write ${subject} in plain words, with no label.\nThe labels are Quote, ` +
@@ -107,7 +108,7 @@ function pointText(run, text, { subject, file, where, linked, step = false }, ag
   if (QUESTION_REF.test(text)) {
     run.find(`Remove the question id from ${subject}.\n${linked}`);
   }
-  // running-a-workflow (SKILL.md:272-275: "write the item's words in quotes"): no name of a
+  // running-a-workflow (SKILL.md:272-276: "write the item's words in quotes"): no name of a
   // file of the run, and words in quotes beside the id of an item.
   const name = [...text.matchAll(FILE_NAME)]
     .find((match) => rules.isRunFile(match[2], match[1]));
@@ -142,15 +143,16 @@ function pointCheck(run, point, place, open, agents, rules = pointRules()) {
       run.find(`Remove ${key} from ${which}: a point has only text, action, question and fix.`);
     }
   }
-  // running-a-workflow (SKILL.md:264-275: "one line of 1 to 500 characters"): the text is
+  // running-a-workflow (SKILL.md:264-276: "one line of 1 to 500 characters"): the text is
   // one sentence of plain text on one line, on what is wrong or missing: Qory Apiary shows the
   // step for the action.
   run.did('texts');
   const { text, action, question } = point;
   pointText(run, text, { subject: `the text of ${which}`, file: 'points.json',
-    where: `text of ${which}`, linked: 'The member question links the point to its question.' },
+    where: `text of ${which}`, linked: 'The member question links the point to its question.',
+    asks: action === 'answer' },
   agents, rules);
-  // running-a-workflow (SKILL.md:282-284: "the id of an open question"): an answer point
+  // running-a-workflow (SKILL.md:283-285: "the id of an open question"): an answer point
   // has the id of an open question of the draft questions.json, and a run_again point none.
   run.did('actions');
   if (!ACTIONS.includes(action)) {

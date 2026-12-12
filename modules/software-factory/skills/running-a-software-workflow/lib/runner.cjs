@@ -106,9 +106,10 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
   }
 
   // The finding of each fault of a run, each a list of the entries of a record with its fix
-  // first: planWords for the command of a kind of the build plan, and lockedWords for the
-  // command of a locked check, which the session cannot change. An entry may have more lines:
-  // the fix on the first line, and the cause on the lines after it.
+  // first: planWords for the command of a kind of plan, with paths false for a run targeted
+  // that takes no path, and key the key of its limit, and lockedWords for the command of a
+  // locked check, which the session cannot change. An entry may have more lines: the fix on
+  // the first line, and the cause on the lines after it.
   // A limit of MOST minutes cannot be raised, so the first line for it is another step.
   const raise = (key) => setting('command_limits_minutes', `/${key}`);
   // The reason when the command ran until the reserve before the cap of the Bash call.
@@ -119,23 +120,24 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     'command still ran after SIGKILL, so the check is red.';
   const ranPast = (minutes) => `It ran past its limit of ${minutes} minutes and was stopped` +
     `${minutes >= MOST ? ', the most that qory.yaml allows' : ''}.`;
-  const planWords = (name) => ({
+  const planWords = (name, { plan = 'build plan', paths = name === 'targeted',
+    key = KEYS(name) } = {}) => ({
     timeout: (minutes) => [minutes < MOST
-      ? `Make the ${name} command faster, or raise ${raise(KEYS(name))}.`
-      : `${name === 'targeted' ? 'Give run targeted fewer paths, or make' : 'Split'} the ` +
-        `${name} command${name === 'targeted' ? ' faster' : ' into faster commands'}.`,
+      ? `Make the ${name} command faster, or raise ${raise(key)}.`
+      : `${paths ? 'Give run targeted fewer paths, or make' : 'Split'} the ` +
+        `${name} command${paths ? ' faster' : ' into faster commands'}.`,
     ranPast(minutes)],
-    capped: () => [name === 'targeted'
+    capped: () => [paths
       ? 'Give run targeted fewer paths, or make the targeted command faster.'
       : `Split the ${name} command into faster commands.`, CAPPED],
     error: (why) => ['Start the session again, and report a fault of the harness if it repeats.',
       `The ${name} command could not start (${why}).`],
     missing: (exit) => [`Install the tool that the ${name} command needs, or fix it in the ` +
-      'build plan.', `The shell exited ${exit}, so the program does not exist or cannot run.`],
+      `${plan}.`, `The shell exited ${exit}, so the program does not exist or cannot run.`],
     signal: (signal) => [`Find what stopped the ${name} command, then run it again.\nIt ` +
       `ended on the signal ${signal}.`],
     noFile: (file) => [`Make the ${name} command write its results to its Result file, as the ` +
-      'build plan states.', `The Result file is ${file}. This run wrote no such file, so no ` +
+      `${plan} states.`, `The Result file is ${file}. This run wrote no such file, so no ` +
       'test counts.'],
     noReader: (format) => [`Set the Result format of ${name} in build-plan.md to a format ` +
       `that the harness reads: ${FORMATS.join(', ')}.`,
@@ -144,7 +146,8 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       'file.', `The Result file ${file} ${reader.empty}, so no test counts.`],
     mismatch: (file, why, reader) => [`Fix the ${reader.name} that the ${name} command writes ` +
       'to its Result file.', `The Result file is ${file}. The run is red: ${why}.`],
-    zero: () => [`Give run ${name} the path of a test file, or fix the command.`,
+    zero: () => [paths ? `Give run ${name} the path of a test file, or fix the command.`
+      : `Fix the ${name} command.`,
       'It ran zero tests, and a run with zero tests is red.'],
     // A probe of a check under a {folder} row judges the testcases of the check's file only.
     unnamed: () => ['Make the test tool write the file of each test into the result file, ' +
@@ -298,14 +301,15 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
   // targeted runs command, the command of one targeted row, once, filled with values as fill
   // of lib/plan.cjs fills it, and once more for each file of a failed test, filled with that
   // file alone, all within one limit, which ends at deadline, and judges each run by the
-  // reader of format. allowed(file) reports whether a file may run alone. It returns { state,
-  // findings, reasons, counts, reruns, result, logs, timedOut }, with findings and reasons as
-  // found returns them: timedOut is true when a run ran past the deadline, or the deadline
-  // came before the reruns. With only, a test file below cwd, each run is judged by the
-  // testcases of that file alone, as judge does with only. minuteMs is the milliseconds of a
-  // minute, and proc the process table: only a test sets them.
+  // reader of format. allowed(file) reports whether a file may run alone; null is a command
+  // that takes no path, so no file does. words has the findings, as planWords returns them. It
+  // returns { state, findings, reasons, counts, reruns, result, logs, timedOut }, with findings
+  // and reasons as found returns them: timedOut is true when a run ran past the deadline, or
+  // the deadline came before the reruns. With only, a test file below cwd, each run is judged
+  // by the testcases of that file alone, as judge does with only. minuteMs is the milliseconds
+  // of a minute, and proc the process table: only a test sets them.
   function targeted({
-    cwd, command, resultFile, format, values: given, minutes, logOf, env, allowed,
+    cwd, command, resultFile, format, values: given, minutes, logOf, env, allowed, words,
     minuteMs = 60000,
     deadline: limitEnd = Date.now() + minutes * minuteMs, cap = Infinity, proc, only = null,
   }) {
@@ -322,13 +326,13 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       const result = execute({ cwd, command: lib.fill(command, args), paths: [], limitMs, log,
         env, proc });
       return { result, log, ...judge({ result, before, after: stamp(file), resultFile, format,
-        minutes, capped, only: inFile }) };
+        minutes, words, capped, only: inFile }) };
     };
     const first = once(given, 0);
     const out = { ...first, reruns: [], logs: [first.log],
       timedOut: Boolean(first.result.timedOut) };
     const failures = first.counts ? first.counts.failures : [];
-    if (first.state === 'green' || !failures.length || first.counts.tests === 0 ||
+    if (!allowed || first.state === 'green' || !failures.length || first.counts.tests === 0 ||
       first.counts.skipped > 0 || first.counts.mismatch) {
       return out;
     }
@@ -384,14 +388,15 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
   // fast runs the command of a fast check, lint, types or build, once: its exit status is the
   // result. It returns { state, findings, reasons, result, logs }.
   function fast({
-    cwd, kind, command, minutes, logOf, env, minuteMs = 60000, cap = Infinity, proc,
+    cwd, kind, command, minutes, logOf, env, words = planWords(kind), minuteMs = 60000,
+    cap = Infinity, proc,
   }) {
     const log = logOf(0);
     const limitMs = minutes * minuteMs;
     const capped = cap < Date.now() + limitMs;
     const result = execute({ cwd, command, paths: [],
       limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc });
-    const reason = exitReason(planWords(kind), result, minutes, capped) ||
+    const reason = exitReason(words, result, minutes, capped) ||
       (result.exit === 0 ? null
       : [`Fix what the ${kind} command reports, then run ${kind} again.\nIt exited ` +
         `${result.exit}.`]);
@@ -626,9 +631,10 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
 
   // capOf returns the time, in milliseconds since the epoch, at which every command of the
   // call of io stops: RESERVE_MS before the cap of the Bash call, counted from the start of
-  // this process. io.callStart and io.capMs replace the start and the cap only in a test.
-  const capOf = (io) => (io.callStart === undefined ? performance.timeOrigin : io.callStart) +
-    (io.capMs === undefined ? CAP_MS : io.capMs) - RESERVE_MS;
+  // this process. io.callStart and io.capMs replace the start and the cap only in a test. It
+  // is a whole number, as spawnSync takes no other timeout.
+  const capOf = (io) => Math.floor(io.callStart === undefined ? performance.timeOrigin
+    : io.callStart) + (io.capMs === undefined ? CAP_MS : io.capMs) - RESERVE_MS;
 
   // changeWords returns the findings of a fault of the run of command name of a module, which
   // the verb command runs, as planWords does for a kind of the build plan. takes is true when
@@ -673,7 +679,8 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     return { state: reason ? 'red' : 'green', ...found(reason ? [reason] : []), result };
   }
 
-  return { targeted, fast, locked, readStep, change, judge, relative, capOf, RESERVE_MS };
+  return { targeted, fast, locked, readStep, change, judge, planWords, relative, capOf,
+    RESERVE_MS };
 };
 
 module.exports.MAX_STEP_BYTES = MAX_STEP_BYTES;

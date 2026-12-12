@@ -5404,6 +5404,9 @@ test('points: each text is plain text for a person, on one line', () => {
   fails(text('The checks\nfailed.'), /^Remove the control character U\+000A from text of point 1 of points\.json\.$/);
   fails(text('The checks failed. Run another round.'), /^Write the text of point 1 as one sentence on what is wrong or missing\. The text has 2 sentences\. Leave the step for the person out of it\.$/);
   fails(text('The checks failed'), /^End the text of point 1 with a full stop\.$/);
+  // Only a point that a member answers may end with a question.
+  fails(text('Does the list show 20 orders?'), /^End the text of point 1 with a full stop\.$/);
+  passes(checkPoints([{ ...ANSWER, text: 'Does the list show 20 orders?' }]));
   fails(text('The `spec` breaks a rule.'), /^Write the text of point 1 as plain text, with no Markdown mark\.$/);
   fails(text('Quote: "the price".'), /^Write the text of point 1 in plain words, with no label\. The labels are Quote, Problem, Fix, Point and Marks\.$/);
   fails(text('Marks: writer, no direction.'), /with no label\. The labels are Quote, Problem, Fix, Point and Marks/);
@@ -7768,7 +7771,7 @@ test('each module file that uses <skill folder>/ says once that it is running-a-
     assert.doesNotMatch(flat, /is the checks script of `running-a-workflow`/,
       path.relative(MODULES, file));
   }
-  assert.equal(users, 18);
+  assert.equal(users, 20);
 });
 
 // Grep prints no text for a match on a line that is too long: in runs, an agent searched a

@@ -42,6 +42,9 @@ or a folder that ends with `/`, whose files you may add or change.
 - Change no locked file: the file of each check of the acceptance lock. A locked check
   states what the change must meet, so you fix the code, not the check.
 - Change nothing under `.qory/` and add no `.gitignore` file: the session commits neither.
+- In resolve-conflicts, when the prompt of the session states "Change only these files.",
+  change exactly the files that it names, in place of the Files cells. They can be in a
+  folder `.qory/change-requests/<name>`.
 - Write no key, token or password into a file. Use the name of the variable that contains
   it.
 

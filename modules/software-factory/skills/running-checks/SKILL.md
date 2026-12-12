@@ -154,8 +154,11 @@ start of the run: a version pushed during the run counts from the next run on. W
 `--inputs`, a change to the plan counts once the plan is pushed and pulled again.
 
 On the fast track, which has no build plan, `run lint` and `run build` read their commands
-from `## Commands` of the approved proposal that qory pulled at the start of the run. The
-proposal has no command for `run targeted` or `run types`: they exit 3.
+from `## Commands` of the approved proposal that qory pulled at the start of the run. `run
+targeted` with no path runs the command of the row `full` once, with no rerun, within the
+limit of the full suite. When that row has no Result file, its exit status is the
+result. The proposal has no command for `run targeted` with a path or for `run types`: they
+exit 3.
 
 ## The locked checks
 

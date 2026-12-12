@@ -582,8 +582,7 @@ review read only committed work. A change is a tracked, staged or untracked file
 does not ignore, or a submodule whose commit or files changed, outside `.qory/`. The check
 prints `Commit these changes, then end the session: the suite and the review read only
 committed work.`, then `Not committed:` with at most 20 of the paths and their count. At its
-third failed check, the run ends with the point "The Build session ended <n> times with
-changes it did not commit, so the suite and the review could not check them."
+third failed check, the run ends with the point "Changes were left uncommitted <n> times."
 
 ## Failures
 

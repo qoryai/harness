@@ -186,7 +186,7 @@ test('the session reads the approved proposal, starts the developer once and com
   for (const call of step.match(/`(?:<skill folder>\/checks\.cjs )?(?:prove|run lint|run build|freeze small-change|step begin small-change)[^`]*`/g)) {
     if (call !== '`prove`') assert.match(call, /--inputs <inputs>/, call);
   }
-  // The fast track has no command for these two, which exit 3 there.
+  // The small change runs only lint and build.
   assert.doesNotMatch(WORKFLOW, /run types|run targeted|run locked/);
   // One start of the developer, and no debugger.
   assert.doesNotMatch(WORKFLOW, /debugger/);
@@ -355,17 +355,18 @@ test('a change that shows on a screen never stops the run, and the session takes
 
 test('the developer takes ## Track with the points of feedback as the approved plan, and ends with Left out:', () => {
   const text = agent('software-developer');
-  assert.match(text, /\ndescription: [^\n]*Use in implement-plan, for the first and the second change of a step, and in implement-fast-track, for the change of the fast track\.\n/);
+  assert.match(text, /\ndescription: [^\n]*Use in implement-plan, for the first and the second change of a step, in implement-fast-track, for the change of the fast track, /);
   // One rule in each place: the approved plan is ## Track together with the points of
   // feedback.
   contains(text, '${qory:skills/making-small-changes}, before you change code: the approved ' +
-    'plan is build-plan.md, or in implement-fast-track `## Track` of the approved proposal ' +
+    'plan is build-plan.md, or on the fast track `## Track` of the approved proposal ' +
     'together with the points of feedback that you get, and your report of what you left out ' +
     'is the list "Left out:" of your report.');
-  contains(section(text, 'Guardrails'), 'In implement-fast-track, which has no build plan, the ' +
-    'approved plan is `## Track` of the approved proposal together with the points of ' +
-    'feedback that you get: change only the files that the first line of `## Track` lists in ' +
-    'code spans, and the files of the same kind that a point needs.');
+  contains(section(text, 'Guardrails'), 'In implement-fast-track, and in fix-failed-checks on ' +
+    'the fast track, which have no build plan, the approved plan is `## Track` of the approved ' +
+    'proposal together with the points of feedback that you get: change only the files that ' +
+    'the first line of `## Track` lists in code spans, and the files of the same kind that a ' +
+    'point needs.');
   contains(text, 'In the step `small-change`, that line is the whole change: make it as it ' +
     'states, and change nothing that it does not state.');
   assert.doesNotMatch(oneLine(text), /the exact change in `## Track`/);

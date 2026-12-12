@@ -33,6 +33,11 @@
 // where the work branch was cut and the id of its tree. qory leaves it out when it cannot
 // compute it. revert-attempt restores that tree, and scope and freeze allow the one commit
 // that has it (verbs/scope.cjs).
+// The members merge_start, a full id, and unfinished_merge_commits, a list of full ids, are of
+// the last merge of the base that had conflicts, and say which commit the changes of each
+// commit count from (baseMerge and countsFrom of lib/git.cjs). qory leaves them out before
+// such a merge. branch_base, merge_start and unfinished_merge_commits are those of the working
+// folder of the run; the entry of qory.change_requests with another folder has that folder's.
 'use strict';
 
 const fs = require('node:fs');
@@ -90,8 +95,8 @@ module.exports = (lib) => {
   const homeFault = (why) => new Missing(runLists.FIX,
     [`${why}, so the start of the run is unknown.`]);
 
-  // readStart returns { commits, artifacts, review, track, branched, branchBase } of the file
-  // inputs, the path of --inputs from the folder cwd, or of none when inputs is undefined.
+  // readStart returns { commits, artifacts, review, track, branched, branchBase, merge } of the
+  // file inputs, the path of --inputs from the folder cwd, or of none when inputs is undefined.
   // commits is the list start_commits, each { path, commit }, without the entries of read
   // targets, read_only
   // true: no verb commits there, so a folder of a read target is no checkout of the run.
@@ -101,13 +106,16 @@ module.exports = (lib) => {
   // run. review is review_session when qory has that object, the mark of a review session, as
   // reviewOf returns it, else null. All three are null without inputs. track
   // is the member track when it is a text, else null. branchBase is { commit, tree } of
-  // qory.branch_base, null without the member. A file without a member of qory or with a
+  // qory.branch_base, null without the member, and merge is { start, unfinished } of
+  // qory.merge_start and qory.unfinished_merge_commits, null without the first. Both are those
+  // of folder, as membersOf reads them. A file without a member of qory or with a
   // bad one, such as a read_only that is not true or false, throws Missing. No line shows a
   // secret value of env. With bytes, the bytes of inputs that the caller read, it reads no
   // file. fail returns the Missing of a cause: fault, or homeFault for the file of the home.
-  function readStart(cwd, inputs, env, bytes, fail = fault) {
+  function readStart(cwd, inputs, env, bytes, fail = fault, folder = '.') {
     if (inputs === undefined) {
-      return { commits: null, artifacts: null, review: null, track: null, branchBase: null };
+      return { commits: null, artifacts: null, review: null, track: null, branchBase: null,
+        merge: null };
     }
     const got = bytes ? extensions.parseQory(bytes, inputs, env)
       : extensions.readQory(cwd, inputs, env);
@@ -143,20 +151,42 @@ module.exports = (lib) => {
     }).filter((entry) => !entry.read).map(({ path: where, commit }) => ({ path: where, commit }));
     const review = extensions.isMap(qory.review_session) ? 'review_session' : null;
     const branched = qory.start_commits.length > 0;
-    const cut = qory.branch_base;
+    const { branch_base: cut, merge_start: mergeStart,
+      unfinished_merge_commits: unfinished = [] } = membersOf(qory, folder);
     if (cut !== undefined && !(extensions.isMap(cut) && [cut.commit, cut.tree].every((id) =>
       typeof id === 'string' && FULL.test(id)))) {
       throw fail('qory.branch_base in inputs.json has no commit and tree of 40 or 64 ' +
         'lower-case hexadecimal digits');
     }
     const branchBase = cut === undefined ? null : { commit: cut.commit, tree: cut.tree };
+    const isId = (id) => typeof id === 'string' && FULL.test(id);
+    if (mergeStart !== undefined && !isId(mergeStart)) {
+      throw fail('qory.merge_start in inputs.json is no commit of 40 or 64 lower-case ' +
+        'hexadecimal digits');
+    }
+    if (!Array.isArray(unfinished) || !unfinished.every(isId)) {
+      throw fail('qory.unfinished_merge_commits in inputs.json is no list of commits of 40 or ' +
+        '64 lower-case hexadecimal digits');
+    }
+    const merge = mergeStart === undefined ? null : { start: mergeStart, unfinished };
     if (qory.start_artifacts === '') {
-      return { commits, artifacts: null, review, track, branched, branchBase };
+      return { commits, artifacts: null, review, track, branched, branchBase, merge };
     }
     if (typeof qory.start_artifacts !== 'string' || !path.isAbsolute(qory.start_artifacts)) {
       throw fail('qory.start_artifacts in inputs.json is not an absolute path');
     }
-    return { commits, artifacts: qory.start_artifacts, review, track, branched, branchBase };
+    return { commits, artifacts: qory.start_artifacts, review, track, branched, branchBase,
+      merge };
+  }
+
+  // membersOf returns the object that has branch_base, merge_start and
+  // unfinished_merge_commits of folder, a folder of the run as an entry of
+  // qory.change_requests has it: qory for ".", the working folder, else the entry of folder,
+  // or an empty object without one.
+  function membersOf(qory, folder) {
+    if (folder === '.') return qory;
+    const entries = Array.isArray(qory.change_requests) ? qory.change_requests : [];
+    return entries.find((one) => extensions.isMap(one) && one.folder === folder) || {};
   }
 
   // startOnly throws Missing for verb in a run, whose inputs.json in the harness home has

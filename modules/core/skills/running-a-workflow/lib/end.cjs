@@ -33,7 +33,7 @@ const capital = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
 
 // The point that end writes last when the points would pass MAX_POINTS, with left, the count
 // of the points left out, as the session writes it:
-// running-a-workflow (SKILL.md:292: "The run left out <m> more points").
+// running-a-workflow (SKILL.md:293: "The run left out <m> more points").
 const END_POINT = (left) => `The run left out ${plural(left, 'more point')}.`;
 
 // The points of end on reports, each of a list of agents.
@@ -96,7 +96,7 @@ const DRAFT_BROKEN = (draft, count) => `The draft of the ${draft} breaks ` +
 
 // The point of points.json with points that break the rules for points: left of them, or
 // null when the file is no list, as the session writes it:
-// running-a-workflow (SKILL.md:297: "that broke the rules for points").
+// running-a-workflow (SKILL.md:298: "that broke the rules for points").
 const POINTS_BROKEN = (left) => (left
   ? `The run left out ${plural(left, 'point')} that broke the rules for points.`
   : 'The list of what the run needs from you breaks the rules for points.');

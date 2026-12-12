@@ -64,4 +64,4 @@ The command sets the reporters and the result file, so the project needs no chan
   `targeted` run does not run once more alone, as `run targeted` does for a tool that writes
   the attribute. Code:
   `modules/software-factory/skills/running-a-software-workflow/lib/junit.cjs:158` and
-  `modules/software-factory/skills/running-a-software-workflow/lib/runner.cjs:339-342`.
+  `modules/software-factory/skills/running-a-software-workflow/lib/runner.cjs:342-345`.

@@ -393,9 +393,11 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
     assert.match(section(text, 'Expected output'),
       /\nBlocked: needs a demo criterion for a screen change: <path>\n/);
     assert.match(section(text, 'Expected output'), /\nLeft out: none\n<done or blocked>\n```/);
-    // The guardrail forbids a change under .qory/, so no sentence sends a writer there.
+    // The guardrail forbids a change under .qory/, so no sentence sends a writer there, but for
+    // a merge of resolve-conflicts in the folder of a change request.
     contains(text, 'the line "Further repositories: yes" or "no"');
-    assert.doesNotMatch(text.replace(/nothing under `\.qory\/`/, ''), /\.qory\//, name);
+    assert.doesNotMatch(text.replace(/nothing (?:else )?under `\.qory\/`/, '')
+      .replace('`.qory/change-requests/<name>`', ''), /\.qory\//, name);
   }
   assert.match(agent('software-debugger'), /- \$\{qory:skills\/debugging-failures\}, next:/);
   assert.doesNotMatch(agent('software-developer'), /debugging-failures/);
@@ -2786,8 +2788,7 @@ test('at the third end check, the point counts the checks that found changes', (
   assert.deepEqual(results.map((one) => one.status), [1, 0]);
   const points = path.join(w.artifacts, 'points.json');
   const texts = JSON.parse(read(points)).map((one) => one.text);
-  assert.ok(texts.includes('The Build session ended 2 times with changes it did not commit, ' +
-    'so the suite and the review could not check them.'), texts.join('\n'));
+  assert.ok(texts.includes('Changes were left uncommitted 2 times.'), texts.join('\n'));
   const checked = call('check', 'points', points);
   assert.equal(checked.status, 0, checked.out + checked.err);
 });
@@ -2814,7 +2815,7 @@ test('the point counts each check with changes since a check passed, also after 
     change();
     assert.equal(end(), 0);
     const texts = JSON.parse(read(w.artifacts, 'points.json')).map((one) => one.text);
-    assert.ok(texts.some((text) => text.startsWith('The Build session ended 2 times with ')),
+    assert.ok(texts.includes('Changes were left uncommitted 2 times.'),
       texts.join('\n'));
   });
 
@@ -2844,7 +2845,7 @@ test('the point counts at most the failed checks since a check passed', () => {
   fs.writeFileSync(count, JSON.stringify({ count: 40 }));
   assert.equal(end(), 0);
   const texts = JSON.parse(read(w.artifacts, 'points.json')).map((one) => one.text);
-  assert.ok(texts.some((text) => text.startsWith('The Build session ended 3 times with ')),
+  assert.ok(texts.includes('Changes were left uncommitted 3 times.'),
     texts.join('\n'));
 });
 
@@ -2867,7 +2868,7 @@ test('the point counts the one check with changes after an earlier count and a r
   change();
   assert.equal(end(), 0);
   const texts = JSON.parse(read(w.artifacts, 'points.json')).map((one) => one.text);
-  assert.ok(texts.some((text) => text.startsWith('The Build session ended 1 time with ')),
+  assert.ok(texts.includes('Changes were left uncommitted 1 time.'),
     texts.join('\n'));
 });
 
@@ -2966,8 +2967,7 @@ test('a single end check with changes escalates with a point of 1 time', () => {
   const ended = call('end', w.artifacts, '--inputs', buildInputs(w));
   assert.equal(ended.status, 0, ended.out);
   const points = path.join(w.artifacts, 'points.json');
-  assert.deepEqual(JSON.parse(read(points)), [{ text: 'The Build session ended 1 time with ' +
-    'changes it did not commit, so the suite and the review could not check them.',
-  action: 'run_again' }]);
+  assert.deepEqual(JSON.parse(read(points)), [{ text: 'Changes were left uncommitted 1 time.',
+    action: 'run_again' }]);
   assert.equal(call('check', 'points', points).status, 0);
 });

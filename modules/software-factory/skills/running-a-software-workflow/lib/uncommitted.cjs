@@ -1,6 +1,6 @@
-// The registry member end: a Build write session cannot end while a checkout that it can write
-// has a change that no commit contains. modules/software-factory/docs/check-runners.md lists
-// the sessions and the changes that count, in "Uncommitted changes at the end of a Build session".
+// The registry member end: a session that writes commits cannot end while a checkout that it can
+// write has a change that no commit contains. modules/software-factory/docs/check-runners.md lists
+// the sessions and the changes that count, in "Uncommitted changes at the end of a session".
 'use strict';
 
 const fs = require('node:fs');
@@ -14,6 +14,9 @@ const secrets = require('./secrets.cjs');
 // reviewer and a hook's agent.
 const READERS = ['review', 'review_session', 'hook_session'];
 
+// The workflows that write commits at every stage, whatever outputs the stage has.
+const ANY_STAGE = ['resolve-conflicts', 'fix-failed-checks'];
+
 // The most paths that a finding lists.
 const MAX_PATHS = 20;
 
@@ -25,17 +28,26 @@ module.exports = (lib) => {
   const { CONTROL_ALL, LINE, Missing, cut, isObject, plural } = lib;
 
   // The point of the escalation, with the count of the end checks that found changes.
-  const UNCOMMITTED = ([tries]) => `The Build session ended ${plural(tries, 'time')} with ` +
-    'changes it did not commit, so the suite and the review could not check them.';
+  const UNCOMMITTED = ([tries]) => `Changes were left uncommitted ${plural(tries, 'time')}.`;
 
   const FIX = 'Commit these changes, then end the session: the suite and the review read only ' +
     'committed work.';
 
-  // writes reports whether the session makes commits: its qory has none of READERS, and
-  // outputs, the entries of outputs.json beside the inputs file, has the type pull-request.
+  // writes reports whether the session makes commits: its qory has none of READERS, and its
+  // workflow is one of ANY_STAGE, or outputs, the entries of outputs.json beside the inputs
+  // file, has the type pull-request.
   const writes = (qory, outputs) => isObject(qory) &&
     !READERS.some((name) => Object.hasOwn(qory, name)) &&
-    outputs.some((one) => one.type === 'pull-request');
+    ((isObject(qory.workflow) && ANY_STAGE.includes(qory.workflow.name)) ||
+      outputs.some((one) => one.type === 'pull-request'));
+
+  // merging reports whether qory's merge of the base is in progress in the checkout top: qory
+  // commits it after the session, with every change. The commit of merge_start of one folder is
+  // in no other checkout, so each merge_start of qory counts.
+  const merging = (qory, top, env) => [qory,
+    ...(Array.isArray(qory.change_requests) ? qory.change_requests : [])]
+    .some((one) => isObject(one) && typeof one.merge_start === 'string' && git.inProgress(top,
+      env, git.baseMerge(top, env, { start: one.merge_start, unfinished: [] })));
 
   // writable reports whether the session can write folder: qory mounts the checkout of a
   // review read-only.
@@ -121,7 +133,7 @@ module.exports = (lib) => {
       const work = left(one.path, io.env);
       if (!work || seen.has(work.top)) continue;
       seen.add(work.top);
-      if (work.files.length) found.push(work.files);
+      if (work.files.length && !merging(got.qory, work.top, io.env)) found.push(work.files);
     }
     // io.failed is 0 at the first check after one that passed, so the count starts again there.
     // The file is written when its count differs, so that no later check adds an old count.

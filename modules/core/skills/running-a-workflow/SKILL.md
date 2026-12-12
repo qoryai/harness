@@ -261,18 +261,19 @@ this skill's lines and findings, such as:
 
 Each point has these members, and no other:
 
-- `text`: one sentence on one line of 1 to 500 characters, plain text with no Markdown, that
-  ends with a full stop: what is wrong or missing, and no step for the member. Name each
-  output and each step of the run in plain words, such as "the proposal" or "the review of
-  the proposal". In a part that you write, such as the cause of a stop, use no word of how
-  the run works, such as "the writer", "the reviewer", "a start", "a later step", "the lock"
-  or "the verdict": a line that a skill lists keeps its words. Write no question id, agent
-  name or name of a file that the run writes, and no Quote, Problem, Fix, Point or Marks
-  label: the words of a finding stay in the reports of the run. In place of the name of a
-  file of the run, write what the file contains. Beside the id of an item, such as
-  `step-2`, write the item's words in quotes, such as `step-2, "Send the refund"`, or write
-  only its words: an id alone means nothing to the member. The path of a file that the
-  member must change in the target, such as `config/hours.yaml`, may stay.
+- `text`: one sentence on one line of 1 to 500 characters, plain text with no Markdown,
+  that ends with a full stop, or in an `answer` point with a question mark: what is wrong
+  or missing, and no step for the member. Name each output and each step of the run in
+  plain words, such as "the proposal" or "the review of the proposal". In a part that you
+  write, such as the cause of a stop, use no word of how the run works, such as "the
+  writer", "the reviewer", "a start", "a later step", "the lock" or "the verdict": a line
+  that a skill lists keeps its words. Write no question id, agent name or name of a file
+  that the run writes, and no Quote, Problem, Fix, Point or Marks label: the words of a
+  finding stay in the reports of the run. In place of the name of a file of the run, write
+  what the file contains. Beside the id of an item, such as `step-2`, write the item's
+  words in quotes, such as `step-2, "Send the refund"`, or write only its words: an id
+  alone means nothing to the member. The path of a file that the member must change in the
+  target, such as `config/hours.yaml`, may stay.
 - `action`: `answer` when the member answers a question, and `run_again` when another
   round can fix what is wrong. `go_back` only where the workflow you follow lists it: the
   stage must start again at its first workflow, because an earlier workflow of the stage

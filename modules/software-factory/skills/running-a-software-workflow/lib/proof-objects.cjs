@@ -4,8 +4,10 @@
 // without a check. This module hashes the bytes of each object as git does (SHA-1 or SHA-256 of
 // "<type> <size>\0<bytes>", by the length of the id) and throws Forged when one differs.
 // verifyHistory checks the commits of the range and the trees that the listing of changed paths
-// reads: the new objects of base..HEAD, the base commit, and each tree of the base. The proof
-// checks each blob that it reads with verifyBlob.
+// reads: the new objects of base..HEAD, the base commit, and each tree of the base. With the
+// merge of the base that git.baseMerge returns, it checks the four commits of the merge and
+// their trees too, and each commit between the merge base and the two sides; the objects of the
+// base count as no new objects. The proof checks each blob that it reads with verifyBlob.
 'use strict';
 
 const crypto = require('node:crypto');
@@ -71,8 +73,9 @@ module.exports = (lib) => {
     .filter((word) => OID.test(word));
 
   // verifyHistory throws Forged for a commit or tree that the proof reads and whose bytes have
-  // another hash than the id: the base commit, each new commit and tree of base..HEAD, and each
-  // tree of the base. It throws Missing for a repository that git cannot list.
+  // another hash than the id: the base commit and the commits of ctx.merge, each of their trees,
+  // each commit on one side of ctx.merge alone, and each new commit and tree of base..HEAD. It
+  // throws Missing for a repository that git cannot list.
   function verifyHistory(ctx) {
     const fix = 'Run the proof again';
     const env = { env: ctx.env, timeout: left(ctx) };
@@ -86,12 +89,18 @@ module.exports = (lib) => {
         throw new Forged(ctx.base, `or an object below it cannot be read by git (${args[0]})`);
       }
     };
-    const listed = oids(run(['rev-list', '--objects', `${ctx.base}..HEAD`]));
-    const tree = run(['rev-parse', `${ctx.base}^{tree}`]).trim();
-    const nested = run(['ls-tree', '-r', '-t', '-z', ctx.base]).split('\0')
-      .map((entry) => /^[0-7]+ tree ([0-9a-f]+)\t/.exec(entry)).filter(Boolean)
-      .map((found) => found[1]);
-    const ids = [...new Set([ctx.base, tree, ...nested, ...listed])];
+    const { merge } = ctx;
+    const listed = oids(run(['rev-list', '--objects', 'HEAD', '--not', ctx.base,
+      ...(merge ? [merge.tip] : []), '--']));
+    // The commits that make merge.fork the merge base.
+    const sides = merge ? oids(run(['rev-list', `${merge.draft}...${merge.tip}`, '--'])) : [];
+    const roots = [ctx.base,
+      ...(merge ? [merge.start, merge.draft, merge.tip, merge.fork] : [])];
+    const trees = roots.flatMap((root) => [run(['rev-parse', `${root}^{tree}`]).trim(),
+      ...run(['ls-tree', '-r', '-t', '-z', root]).split('\0')
+        .map((entry) => /^[0-7]+ tree ([0-9a-f]+)\t/.exec(entry)).filter(Boolean)
+        .map((found) => found[1])]);
+    const ids = [...new Set([...roots, ...trees, ...listed, ...sides])];
     if (ids.length > MOST_OBJECTS) {
       throw new Missing('Propose the standard track: the change has too many objects to check.',
         [`The repository lists ${ids.length} commits and trees, and the proof checks at most ` +
