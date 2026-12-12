@@ -27,10 +27,10 @@ Each value is one of "The values of the review" of `judging-findings`.
 - `build_report`, when it exists. A claim in it is no proof. Judge the tests.
 
 The review also reads the acceptance lock and the acceptance criteria that the lock proves,
-when the session of `review-changes` passes their two paths in your prompt, after the path
-of the input file: first the lock, then the criteria. These two paths are the one thing that
-you read from your prompt besides the path of the input file. With no such path, no check
-is locked, and step 7 has nothing to judge.
+when the session of `review-implementation` passes their two paths in your prompt, after the
+path of the input file: first the lock, then the criteria. These two paths are the one thing
+that you read from your prompt besides the path of the input file. With no such path, no
+check is locked, and step 7 has nothing to judge.
 
 - The lock: each entry of `checks` in it is a locked check, written before the change to
   prove one acceptance criterion. The entry has `criterion`, the id of that criterion, such

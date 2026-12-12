@@ -35,7 +35,7 @@ jobs:
       # `plan` key of a workflow in stacks/software/qory-stack.yaml and on the
       # `scope_checks` key in modules/software-factory/qory-module.yaml. This commit, on
       # qory's main branch, has all eight, reads the `judges` key of
-      # the implement-changes entry in stacks/software/qory-stack.yaml, writes
+      # the implement-plan entry in stacks/software/qory-stack.yaml, writes
       # `web_search = "disabled"` into the `config.toml` of a Codex home, and posts the
       # findings of a review and the replies of the build ledger. Its scope check gets the
       # session's inputs.json as --inputs before --base, which the fast track reads its track

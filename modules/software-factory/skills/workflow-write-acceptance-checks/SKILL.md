@@ -73,8 +73,8 @@ run whose input file has no `target`.
    Then decide, in this order, and go no further in this list when a case ends the run:
    - When `index.json` lists no version of `build-plan`, start no agent, push nothing, and
      end as "Points" lists, with one `run_again` point. Its text is "The work item has no
-     build plan, so the run wrote no acceptance checks." and its `fix` is "Plan the build,
-     so that a run pushes the build plan."
+     build plan, so the run wrote no acceptance checks." and its `fix` is "Run Plan
+     implementation, so that a run pushes the build plan."
    - When `index.json` lists no version of `acceptance-criteria`, start no agent, push
      nothing, and end the same way, with one `run_again` point. Its text is "The work item
      has no acceptance criteria, so the run wrote no acceptance checks." and its `fix` is
@@ -85,10 +85,10 @@ run whose input file has no `target`.
      no agent, push nothing, and do not end the run as `passed`. End as "Points" lists, with
      one `run_again` point for each such criterion. Its text is "The build plan has no check
      path for <criterion>, a criterion planned as Tests, so the run wrote no acceptance
-     checks." and its `fix` is "Plan the build again, with a check path for <criterion>.",
-     where `<criterion>` is the id of the criterion in upper case and the first sentence of
-     the criterion, without its full stop, in quotes, such as `AC-4, "Each customer gets a
-     corrected reply"`. Read that sentence as "Stops on the spec" of
+     checks." and its `fix` is "Run Plan implementation again, with a check path for
+     <criterion>.", where `<criterion>` is the id of the criterion in upper case and the
+     first sentence of the criterion, without its full stop, in quotes, such as `AC-4, "Each
+     customer gets a corrected reply"`. Read that sentence as "Stops on the spec" of
      `running-a-software-workflow` lists. While the text or the `fix` has more than 500
      characters, cut the quote of the criterion in both to its first 8 words and "...".
 

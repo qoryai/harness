@@ -1,6 +1,6 @@
 ---
 name: acceptance-reviewer
-description: Reviews in a review round whether a change meets each approved acceptance criterion and builds each planned change, as the main agent of a session that qory starts or as an agent of the review-changes session, and writes one report file of findings. Use only as a reviewer of a change.
+description: Reviews in a review round whether a change meets each approved acceptance criterion and builds each planned change, as the main agent of a session that qory starts or as an agent of the review-implementation session, and writes one report file of findings. Use only as a reviewer of a change.
 tools: Read, Grep, Glob, Skill, Write
 model: ${qory:thinking}
 ---

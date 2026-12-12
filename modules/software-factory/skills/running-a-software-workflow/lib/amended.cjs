@@ -38,7 +38,7 @@ module.exports = (lib) => {
   const ADD = /^Add (AC-[1-9][0-9]*): /;
   const PARTS = /\n[ \t]*\n/;
   // The reason of `removed` of a criterion that a run added and a member undid, as
-  // workflow-triage-review gives it to the writer. A member reads it in the criteria.
+  // workflow-analyze-feedback gives it to the writer. A member reads it in the criteria.
   const UNDONE_ADDITION = 'A member undid the change that added it.';
   // A table row, as its text up to the last cell and the last cell.
   const LAST_CELL = /^([ \t]*\|.*\|)([^|]*)\|[ \t]*$/;

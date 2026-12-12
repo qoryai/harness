@@ -593,7 +593,7 @@ test('notes --tree: the files that git tracks in the working folder pick the rol
 
 test('notes --tree: with no --inputs, a run with no target reads the working folder', () => {
   // qory writes no target to the inputs of a run without a run code, such as a run from a run
-  // key, and the checkout is still the target of plan-the-build there.
+  // key, and the checkout is still the target of plan-implementation there.
   const run = treeSetup({ tracked: ['src/app.ts'], target: false });
   const result = call(run.deps, ['notes', DEVELOPER, '--tree']);
   assert.equal(result.status, 0, result.out);

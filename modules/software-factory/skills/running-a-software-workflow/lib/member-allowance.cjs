@@ -2,7 +2,7 @@
 // build-plan accepts. The limit is 7 unless a note of the kind answer is "Build all <n>
 // changes in this work item." with n of 8 or more: then the newest such note sets it.
 // The question that offers that answer is in running-a-software-workflow/SKILL.md, which
-// plan-the-build and implement-changes load.
+// plan-implementation and implement-plan load.
 'use strict';
 
 const childProcess = require('node:child_process');

@@ -79,7 +79,7 @@
 // decided about the scenario of that check: the one whose title in the newest demo scenarios
 // is the text of the check after "Demo: ". The run then changes the demo scenario with the
 // criterion, and Qory Apiary links the new scenarios to that record, as it links the
-// criteria to the first (workflow-plan-the-build, "A criterion that a demo checks"). With no
+// criteria to the first (workflow-plan-implementation, "A criterion that a demo checks"). With no
 // such record, a run would leave a scenario that shows the earlier words: the demo scenarios
 // follow a criterion by themselves only through a member's feedback (ripples of
 // lib/amended.cjs).
@@ -108,7 +108,7 @@ const OWN_KINDS = require('../change-kinds.json');
 
 // RECORDED_BY is the workflow of this module whose record of a change opens a criterion: every
 // change of a criterion that blocks Build comes back through it.
-const RECORDED_BY = 'plan-the-build';
+const RECORDED_BY = 'plan-implementation';
 
 // The start of the check of a criterion that a demo checks.
 const DEMO = 'Demo: ';

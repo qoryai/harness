@@ -44,7 +44,7 @@ module.exports = (lib) => {
   // A file name, which the check of a point refuses in its text: FILE_NAME of types/points.cjs.
   const FILE_NAME = /(?:^|[^\w.-])[a-z0-9][a-z0-9_-]*\.(?:md|json|js|cjs|svg)(?![\w-])/;
 
-  // The most changes to the build plan in implement-changes for one run, which start counts.
+  // The most changes to the build plan in implement-plan for one run, which start counts.
   const PLAN_CHANGES = 3;
   // The line that finish writes at that limit to the report of a failed step that needs a
   // change to the build plan (PLAN_STOP, the line of its writer), which stopsOf of
@@ -55,10 +55,10 @@ module.exports = (lib) => {
   const REPORT_BYTES = 8192;
   const PLAN_STOP = /^(?:\*\*)?Blocked:(?:\*\*)?[ \t]+needs a change to the build plan:/;
   // planLimit reports whether the rows steps have PLAN_CHANGES rows plan with the run run, in
-  // any state, of a workflow other than plan-the-build, whose step plan is the first plan
+  // any state, of a workflow other than plan-implementation, whose step plan is the first plan
   // and no change to it: a row under any other name counts, so a wrong name passes no limit.
   const planLimit = (steps, run) => steps.filter((row) => row.id === 'plan' &&
-    row.workflow !== 'plan-the-build' && row.run === run).length >= PLAN_CHANGES;
+    row.workflow !== 'plan-implementation' && row.run === run).length >= PLAN_CHANGES;
 
   // sessionWorkflow returns the workflow of the session, qory.workflow.name of the
   // inputs.json in the harness home of the plugin of io, which no argument of a call sets, or
@@ -268,9 +268,9 @@ module.exports = (lib) => {
   // open-findings.json beside inputs, the inputs.json of --inputs, lists f<N> as non-blocking,
   // else blocking. qory writes that file read-only, but the session gives the --inputs path,
   // and nothing checks that the file beside it is the one of qory. The row then leaves the
-  // fix out of the counts of review-changes; qory keeps the finding open either way. A finding of
-  // Verify is in no such file and counts as blocking, as implement-changes lists, and so does a
-  // finding when the file is missing or cannot be read.
+  // fix out of the counts of review-implementation; qory keeps the finding open either way. A
+  // finding of Verify is in no such file and counts as blocking, as implement-plan lists, and so
+  // does a finding when the file is missing or cannot be read.
   function severityOf(io, id, inputs) {
     if (typeof inputs !== 'string' || !inputs) return 'blocking';
     const file = path.join(path.dirname(path.resolve(io.cwd, inputs)), 'open-findings.json');
@@ -299,20 +299,20 @@ module.exports = (lib) => {
   // lines of a failed step. For the step checks, start first records the input causes of the
   // run (lib/rewrites.cjs), before any start of the writer of the checks.
   //
-  // A run changes the build plan in implement-changes at most PLAN_CHANGES times: start
+  // A run changes the build plan in implement-plan at most PLAN_CHANGES times: start
   // refuses the next row plan of that workflow, in any session of the run, before any other
   // line, so that the session stashes nothing for a step that does not start. The workflow
-  // is that of the session (sessionWorkflow), and a session of implement-changes names it in
+  // is that of the session (sessionWorkflow), and a session of implement-plan names it in
   // the argument too. Where the session's workflow is not known, the argument counts, and
-  // only plan-the-build has no limit.
+  // only plan-implementation has no limit.
   function start(io, { ledger, mine, origin: first, crashed = [], id, workflow, run, inputs }) {
     const real = id === 'plan' ? sessionWorkflow(io) : null;
-    if (real === 'implement-changes' && workflow !== real) {
-      return { findings: ['Give step begin plan the workflow implement-changes.\nThe session ' +
-        `runs implement-changes, and the argument is ${quote(workflow)}.`], members: {} };
+    if (real === 'implement-plan' && workflow !== real) {
+      return { findings: ['Give step begin plan the workflow implement-plan.\nThe session ' +
+        `runs implement-plan, and the argument is ${quote(workflow)}.`], members: {} };
     }
-    if (id === 'plan' && (real === null ? workflow !== 'plan-the-build'
-      : real === 'implement-changes') && planLimit(ledger.steps, run)) {
+    if (id === 'plan' && (real === null ? workflow !== 'plan-implementation'
+      : real === 'implement-plan') && planLimit(ledger.steps, run)) {
       return { findings: ['Change no plan, and go on as step 3 of "A change to the build ' +
         `plan" lists.\nThe run started ${PLAN_CHANGES} changes to the build plan, the most ` +
         'for one run.'], members: {} };
@@ -342,8 +342,8 @@ module.exports = (lib) => {
     }
     const newest = newestCommit(mine);
     const base = newest ? newest.row.commit : (stopped ? stopped.base : first);
-    // The severity of the finding of a fix, which built and the ledger check of review-changes
-    // read for a fix that needs a change to the build plan.
+    // The severity of the finding of a fix, which built and the ledger check of
+    // review-implementation read for a fix that needs a change to the build plan.
     const severity = FINDING_STEP.test(String(id))
       ? { severity: severityOf(io, id, inputs) } : {};
     const since = id === 'revert' ? lastPoint(io) : {};
@@ -509,13 +509,13 @@ module.exports = (lib) => {
   function finish(io, { ledger, place, state, report, reported, root, values }) {
     const row = ledger.steps[place];
     if (state === 'failed') {
-      // A failed step of implement-changes whose writer needs a change to the build plan,
+      // A failed step of implement-plan whose writer needs a change to the build plan,
       // in a run at the limit of such changes: the row keeps PLAN_LIMIT_LINE as the first
       // line of its report, cut at its end to the bytes of a report, so that go-back of the
       // review session sends Build back to its plan. A fix of a non-blocking finding
       // changes no plan, so it gets no line. The workflow is that of the session where it
       // is known, as in start, so a step begun under another name gets the line too.
-      const limit = (sessionWorkflow(io) || row.workflow) === 'implement-changes' &&
+      const limit = (sessionWorkflow(io) || row.workflow) === 'implement-plan' &&
         row.id !== 'plan' &&
         row.severity !== 'non-blocking' && typeof report === 'string' &&
         report.replace(/\r\n?/g, '\n').split('\n').some((line) => PLAN_STOP.test(line.trim())) &&

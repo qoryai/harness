@@ -14,8 +14,8 @@ const MODULES = path.join(__dirname, '../modules');
 const SCRIPT = path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs');
 const SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
 const TESTDATA = path.join(MODULES, 'software-factory/testdata');
-// The questions over the limit are in running-a-software-workflow, which plan-the-build and
-// implement-changes load.
+// The questions over the limit are in running-a-software-workflow, which plan-implementation and
+// implement-plan load.
 const PLAN_SKILL = path.join(SKILL, 'SKILL.md');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');

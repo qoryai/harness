@@ -9,18 +9,21 @@ stack has this module, with `core` and `browser-screens`: write `stack: software
 
 ## Workflows
 
-- Explore: [`explore-a-ticket`][] writes a proposal and questions for the ticket.
-- Shape: [`shape-a-ticket`][] runs those it needs of [`write-specs`][] (spec and criteria),
-  [`write-technical-decisions`][] (decision record), [`make-mockups`][] (a clickable mockup
-  of the changed screens) and [`write-demo-scenarios`][].
-- Build: [`triage-review`][] sorts a person's feedback on the change. [`plan-the-build`][]
-  writes the build plan, [`write-acceptance-checks`][] writes and locks the acceptance
-  checks, [`implement-changes`][] builds the plan and fixes open findings, and
-  [`review-changes`][] starts the reviewers once per round.
-- Fast track: the work item skips Shape, and Build runs only [`make-a-small-change`][],
-  which makes the change of the proposal, and [`review-a-small-change`][], its review.
-- Verify: [`capture-demos`][] films each approved demo scenario, [`verify-a-ticket`][] marks
-  each criterion Met or Not met, and [`review-verification`][] starts its two reviewers.
+Each name links to the workflow's skill, in the folder `skills/workflow-<id>`.
+
+- Explore: [Analyze request][] writes a proposal and questions for the ticket.
+- Shape: [Write specification][] runs those it needs of [Write requirements][] (spec and
+  criteria), [Record technical decisions][] (decision record), [Draw mockups][] (a
+  clickable mockup of the changed screens) and [Write demo scenarios][].
+- Build: [Analyze feedback][] sorts a person's feedback on the change.
+  [Plan implementation][] writes the build plan, [Write acceptance checks][] writes and
+  locks the acceptance checks, [Implement plan][] builds the plan and fixes open findings,
+  and [Review implementation][] starts the reviewers once per round.
+- Fast track: the work item skips Shape, and Build runs only [Implement (fast track)][],
+  which makes the change of the proposal, and [Review (fast track)][], its review.
+- Verify: [Record demos][] films each approved demo scenario, [Verify implementation][]
+  marks each criterion Met or Not met, and [Review verification][] starts its two
+  reviewers.
 - Release has no workflow: a person on your team reviews and merges each pull request that
   Build sends.
 
@@ -51,26 +54,26 @@ The plugins of the software factory are [`typescript`][], [`react`][], [`nextjs`
   [`read-access.md`][], what a run may read on Claude Code and Codex; [`tool-guard.md`][],
   the limits of the tool guard in a reviewer session.
 - Workflows: why the decision record has no spec version ([`decision-record.md`][]), the
-  answer to the limit of 7 deliverables ([`plan-the-build.md`][]), why `scripting-demos` is
-  loaded by name ([`implement-changes.md`][]) and why three reviewers have no `paths` key
-  ([`reviewers.md`][]).
+  answer to the limit of 7 deliverables ([`plan-implementation.md`][]), why
+  `scripting-demos` is loaded by name ([`implement-plan.md`][]) and why three reviewers have
+  no `paths` key ([`reviewers.md`][]).
 
-[`explore-a-ticket`]: skills/workflow-explore-a-ticket/SKILL.md
-[`shape-a-ticket`]: skills/workflow-shape-a-ticket/SKILL.md
-[`write-specs`]: skills/workflow-write-specs/SKILL.md
-[`write-technical-decisions`]: skills/workflow-write-technical-decisions/SKILL.md
-[`make-mockups`]: skills/workflow-make-mockups/SKILL.md
-[`write-demo-scenarios`]: skills/workflow-write-demo-scenarios/SKILL.md
-[`triage-review`]: skills/workflow-triage-review/SKILL.md
-[`plan-the-build`]: skills/workflow-plan-the-build/SKILL.md
-[`write-acceptance-checks`]: skills/workflow-write-acceptance-checks/SKILL.md
-[`implement-changes`]: skills/workflow-implement-changes/SKILL.md
-[`review-changes`]: skills/workflow-review-changes/SKILL.md
-[`make-a-small-change`]: skills/workflow-make-a-small-change/SKILL.md
-[`review-a-small-change`]: skills/workflow-review-a-small-change/SKILL.md
-[`capture-demos`]: skills/workflow-capture-demos/SKILL.md
-[`verify-a-ticket`]: skills/workflow-verify-a-ticket/SKILL.md
-[`review-verification`]: skills/workflow-review-verification/SKILL.md
+[Analyze request]: skills/workflow-analyze-request/SKILL.md
+[Write specification]: skills/workflow-write-specification/SKILL.md
+[Write requirements]: skills/workflow-write-requirements/SKILL.md
+[Record technical decisions]: skills/workflow-record-technical-decisions/SKILL.md
+[Draw mockups]: skills/workflow-draw-mockups/SKILL.md
+[Write demo scenarios]: skills/workflow-write-demo-scenarios/SKILL.md
+[Analyze feedback]: skills/workflow-analyze-feedback/SKILL.md
+[Plan implementation]: skills/workflow-plan-implementation/SKILL.md
+[Write acceptance checks]: skills/workflow-write-acceptance-checks/SKILL.md
+[Implement plan]: skills/workflow-implement-plan/SKILL.md
+[Review implementation]: skills/workflow-review-implementation/SKILL.md
+[Implement (fast track)]: skills/workflow-implement-fast-track/SKILL.md
+[Review (fast track)]: skills/workflow-review-fast-track/SKILL.md
+[Record demos]: skills/workflow-record-demos/SKILL.md
+[Verify implementation]: skills/workflow-verify-implementation/SKILL.md
+[Review verification]: skills/workflow-review-verification/SKILL.md
 [`process.yaml`]: process.yaml
 [skills]: skills/
 [agents]: agents/
@@ -96,6 +99,6 @@ The plugins of the software factory are [`typescript`][], [`react`][], [`nextjs`
 [`read-access.md`]: docs/read-access.md
 [`artifact-checks.md`]: docs/artifact-checks.md
 [`decision-record.md`]: docs/decision-record.md
-[`plan-the-build.md`]: docs/plan-the-build.md
-[`implement-changes.md`]: docs/implement-changes.md
+[`plan-implementation.md`]: docs/plan-implementation.md
+[`implement-plan.md`]: docs/implement-plan.md
 [`reviewers.md`]: docs/reviewers.md

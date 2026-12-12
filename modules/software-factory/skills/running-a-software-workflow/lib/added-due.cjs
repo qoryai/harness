@@ -2,14 +2,14 @@
 // feedback has a fix point of the acceptance criteria with `criterion: add`, the newest
 // criteria have the criterion of its item, and the questions have no record of a change
 // about it, of a kind that opens a criterion (change-kinds.json). A session of
-// plan-the-build pushes the criteria with the new criterion first and its record after
-// (workflow-plan-the-build, "A person's comment that adds or removes a criterion"): Qory
+// plan-implementation pushes the criteria with the new criterion first and its record after
+// (workflow-plan-implementation, "A person's comment that adds or removes a criterion"): Qory
 // Apiary takes a record only about a criterion that a stored version has. When the push of
 // the record fails, or the session ends between the two pushes, no person is told of the
 // new criterion.
 //
 // A withdrawn record is no record; one that a member answered is. The check at the end of a
-// session of plan-the-build finds each such criterion: its result has a line for the session
+// session of plan-implementation finds each such criterion: its result has a line for the session
 // and no point, so no member reads it, and at the third failed check the session ends with
 // no verdict, and the next run finds the criterion again.
 //
@@ -29,7 +29,7 @@ const OWN_KINDS = require('../change-kinds.json');
 // The type of the criteria, and the workflow whose session adds a criterion for a point:
 // RECORDED_BY of lib/criteria-limit.cjs.
 const TYPE = 'acceptance-criteria';
-const WORKFLOW = 'plan-the-build';
+const WORKFLOW = 'plan-implementation';
 // The most milliseconds of the pull of the criteria: the end hook counts it in its time
 // (verbs/end.cjs of core), as that of the questions in lib/blocked-criterion.cjs.
 const PULL_MS = 5000;
@@ -114,7 +114,7 @@ module.exports = (lib) => {
     return ids.map((id) => ({
       line: `Record the change for ${id}, and push the questions.\nA point of a person's ` +
         `comment added ${id}, and the questions have no record of it: ` +
-        'workflow-plan-the-build, "A person\'s comment that adds or removes a criterion".',
+        'workflow-plan-implementation, "A person\'s comment that adds or removes a criterion".',
       point: null,
     }));
   }

@@ -106,13 +106,13 @@ those cases, a deliverable whose Files the diff does not change is a finding of 
 6. A criterion whose `check` is `Demo: <title>`: check its code path only. The Verify stage
    runs the demo.
 7. Screen changes with no demo criterion. A screen file that `checks.cjs screens` finds is
-   no finding: the session of `review-changes` runs that script on the whole change, and
-   sends the work back to the plan for such a file before it starts you.
-   When the script did not check some files of the change, the session of `review-changes`
-   copies its line that starts with `Check the review for screen changes: ` into your
-   prompt, after the path of the input file. `judging-findings` lists no such value,
-   because every other value comes from the input file. With that line, judge those files
-   from the diff:
+   no finding: the session of `review-implementation` runs that script on the whole change,
+   and sends the work back to the plan for such a file before it starts you.
+   When the script did not check some files of the change, the session of
+   `review-implementation` copies its line that starts with `Check the review for screen
+   changes: ` into your prompt, after the path of the input file. `judging-findings` lists
+   no such value, because every other value comes from the input file. With that line, judge
+   those files from the diff:
    - When the line lists paths after "changed files: ", no rule matches those paths, though
      a rule matches other files of the change: judge each path that it lists. When the line
      ends with ", and <n> more.", it lists only the first 20, and the path of a file follows

@@ -368,16 +368,16 @@ each change, so that the member sees it in the work item's decisions:
    `change-records.json`.
    - A criterion that the planner, the developer or the debugger met another way: `<kind>`
      is `criterion`.
-   - A criterion whose words the planner changed in plan-the-build: `<kind>` is `criterion`
-     too. Record it before the criteria are pushed, as "A criterion that the planner
-     rewords" of that workflow lists: the record links the new version. Record a criterion
-     that the planner added after the criteria are pushed, as "A person's comment that adds
-     or removes a criterion" of that workflow lists.
+   - A criterion whose words the planner changed in plan-implementation: `<kind>` is
+     `criterion` too. Record it before the criteria are pushed, as "A criterion that the
+     planner rewords" of that workflow lists: the record links the new version. Record a
+     criterion that the planner added after the criteria are pushed, as "A person's comment
+     that adds or removes a criterion" of that workflow lists.
    - The demo scenario of a criterion that a demo checks, whose words the planner changed
-     in plan-the-build: one more record, whose `<kind>` is `demo`. `<about>` is `{"type":
-     "demo-scenarios", "name": "main", "item": "<scenario-N>"}`, `<words>` is the title of
-     that scenario, "Record:" says what the demo shows now, and "Why:" that the criterion
-     it shows changed, each in one sentence.
+     in plan-implementation: one more record, whose `<kind>` is `demo`. `<about>` is
+     `{"type": "demo-scenarios", "name": "main", "item": "<scenario-N>"}`, `<words>` is the
+     title of that scenario, "Record:" says what the demo shows now, and "Why:" that the
+     criterion it shows changed, each in one sentence.
    - A criterion that the check writer lists: `<kind>` is `check`. Its check shows the
      criterion another way, or the criterion did not change and the writer wrote its locked
      check again.
@@ -459,26 +459,26 @@ questions in the run does not have it.
 
 ## Back to the plan
 
-A workflow of Build after `plan-the-build` cannot change the plan or the acceptance criteria.
+A workflow of Build after `plan-implementation` cannot change the plan or the acceptance criteria.
 When its work needs such a change, the run asks no member: it ends with `changes-requested`
 and one `go_back` point for each cause. Qory Apiary then starts Build again at its first
 workflow, in a new run with a new checkout, where the process gives the workflow a `return`.
-`triage-review` runs first, and `plan-the-build` reads the points, as its section "After a
-go-back" lists. Until Build's gate passes, `checks.cjs fixes` prints those points in every
-session of Build, above its line "Went back:". In a workflow other than `plan-the-build`,
-pass no "Fix first:" line above "Went back:" to an agent: the plan of this run already read
-them. These are the causes, and nothing else is one:
+`analyze-feedback` runs first, and `plan-implementation` reads the points, as its section
+"After a go-back" lists. Until Build's gate passes, `checks.cjs fixes` prints those points
+in every session of Build, above its line "Went back:". In a workflow other than
+`plan-implementation`, pass no "Fix first:" line above "Went back:" to an agent: the plan of
+this run already read them. These are the causes, and nothing else is one:
 
 - In `write-acceptance-checks`: a "Blocked:" line of the check writer that starts with `needs
   a change to criterion <ac-N>` or with `needs a change to the answer of <question id>`.
-- In `implement-changes`: such a line of a developer or the debugger, its line `Blocked:
+- In `implement-plan`: such a line of a developer or the debugger, its line `Blocked:
   needs a demo criterion for a screen change: <path>`, a line `Blocked: needs a file that
   the plan does not list: <path>` that `checks.cjs screens <id>` wrote for a screen file
   that the step changed outside its Files, or a line `Blocked: needs the build plan done
   again` that `step end` wrote to the row of a failed step that needs a change to the build
   plan when the run had started 3 changes to the build plan.
-- In `review-changes`: a line `needs a demo criterion for a screen change: <path>` that
-  `checks.cjs screens` prints for the change.
+- In `review-implementation`: a line `needs a demo criterion for a screen change: <path>`
+  that `checks.cjs screens` prints for the change.
 
 Every other end stays `run_again`, `answer` or a failure, as its workflow lists: a `go_back`
 point for work that the next round can fix sends the plan back for nothing. "A blocked
@@ -518,11 +518,12 @@ leave no change of a done step outside a commit. Each workflow ends this way:
   <folder>/points.json` as the last command. Start no `questions-writer`. `check points` exits
   with 1 for such a line with no `go_back` point in one of these forms, and the end check stops
   a session that ends with such a line and no `points.json`.
-- `implement-changes`: its session records no verdict, as its section "A criterion that a
+- `implement-plan`: its session records no verdict, as its section "A criterion that a
   writer cannot meet, or an answer it cannot follow" lists. The report of the failed step
   keeps the line in the build ledger.
-- `review-changes`: `checks.cjs go-back` reads those lines from the build ledger, or the
-  lines of `screens`, writes the points, and records the verdict, before any reviewer starts.
+- `review-implementation`: `checks.cjs go-back` reads those lines from the build ledger, or
+  the lines of `screens`, writes the points, and records the verdict, before any reviewer
+  starts.
 
 ## A screen change with no demo
 
@@ -544,8 +545,8 @@ one. Your workflow lists the step to end first. Then:
      "Add a demo of the changed order list to the acceptance criteria?"
    - `context`: a paragraph "**Why:** Build changed <paths>, which members see, and the
      approved acceptance criteria plan no demo for it.", where "it" is "them" for more than
-     one path, and in plan-the-build and after a change to the build plan in
-     implement-changes "**Why:** The build plan changes <paths>, which members see, and the
+     one path, and in plan-implementation and after a change to the build plan in
+     implement-plan "**Why:** The build plan changes <paths>, which members see, and the
      approved acceptance criteria plan no demo for it.", and a paragraph that
      starts with `**Checked:**` and states what the run checked, such as "**Checked:** the
      build plan lists the file for d-2, "Show the status filter"."
@@ -575,14 +576,15 @@ criteria is a fault that no agent fixes: start no agent, and end as "Failures" l
 
 ## Change mode
 
-`plan-the-build` and `write-acceptance-checks` redo only what a changed criterion touches.
-Right after `checks.cjs resume`, run `checks.cjs changes` once. It pulls the criteria version
-that the newest acceptance lock locks, compares it with the criteria version that the run
-reads, prints the ids, and writes `.qory/build/changes.json` in the working folder. The tool
-guard denies an agent's writes below `.qory/build/`. A file written past it can change what is
-planned, but not a check's result: `keptFiles` and `lock --verify` refuse a wrong result. The
-last line of its output is one of these three. Of the build plan it reads only that a
-version exists and the targeted rows of the newest version (Test files, command and format):
+`plan-implementation` and `write-acceptance-checks` redo only what a changed criterion
+touches. Right after `checks.cjs resume`, run `checks.cjs changes` once. It pulls the
+criteria version that the newest acceptance lock locks, compares it with the criteria
+version that the run reads, prints the ids, and writes `.qory/build/changes.json` in the
+working folder. The tool guard denies an agent's writes below `.qory/build/`. A file written
+past it can change what is planned, but not a check's result: `keptFiles` and
+`lock --verify` refuse a wrong result. The last line of its output is one of these three. Of
+the build plan it reads only that a version exists and the targeted rows of the newest
+version (Test files, command and format):
 
 - "Full run: <reason>." There is no lock that counts, no build plan or no approved criteria.
   A stored lock that the schema of its type refuses counts as no lock. Do the workflow
@@ -597,7 +599,7 @@ version exists and the targeted rows of the newest version (Test files, command 
   locks again as its section "Commands to lock again" lists. A line "Feedback changes:
   ac-2." before it lists the criteria whose words a person asks to change in a comment or a
   reply, with the line "Fix first: p<N>: <change>" of each such point of the feedback under
-  it: `plan-the-build` then starts its planner, as its section "A person's comment on a
+  it: `plan-implementation` then starts its planner, as its section "A person's comment on a
   criterion" lists, and `write-acceptance-checks` does nothing for the line. The line is
   also printed before "Full run:" and after the lines of the next case.
 - "Changes since acceptance-lock version <N>: <a> changed, <b> added, <c> removed." The

@@ -142,7 +142,7 @@ module.exports = (lib) => {
     starts.runTrack({ plugin: context.plugin, env: context.env }, 'check feedback');
 
   // wordsFix checks a new fix point, named which, that has an output or an item: a fix that
-  // changes the words of one criterion, which the build planner of plan-the-build changes with
+  // changes the words of one criterion, which the build planner of plan-implementation changes with
   // a record of the change (`changes` of verbs/changes.cjs lists the criterion). It is the
   // route of a comment or a reply, whose id no version can link to: any other source has an
   // id, and its change of a criterion is a criterion-change, which this run writes. The
@@ -376,7 +376,7 @@ module.exports = (lib) => {
       if (ask && !all) all = picksOf(run.context);
       let pick = ask && all.find((one) => one.title.test(ask.option));
       // On the Fast track, which changes no criteria, the undo stays a fix: a person's
-      // decision is never outside, and make-a-small-change builds it.
+      // decision is never outside, and implement-fast-track builds it.
       const found = pick && pick.any ? lib.restoreOf(run.context, ask.asked) : null;
       if (found && fast === undefined) fast = runTrack(run.context) === lib.TRACK_LISTS.track;
       const restore = found && !fast ? found : null;

@@ -2458,7 +2458,7 @@ test('a home inputs.json that the reader of the lists cannot read: every verb pr
       ['run', 'lint'], ['run', 'locked'], ['changes'], ['matrix', '--version', '1'],
       ['lock', path.join(root, 'acceptance-lock/main/v1/acceptance-lock.json')],
       ['lock', '--verify'], ['end', root], ['notes', 'code-reviewer'],
-      ['step', 'begin', 'deliverable:d-1', 'implement-changes', 'src/a.js']];
+      ['step', 'begin', 'deliverable:d-1', 'implement-plan', 'src/a.js']];
     const broken = [['{', 'is no JSON'], ['[]', 'is not a JSON object']];
     for (const [text, cause] of broken) {
       const plugin = pluginIn(harnessHome({}, { 'inputs.json': text }));
@@ -3446,7 +3446,7 @@ test('every kind of run in a run reads the build plan of qory.start_artifacts on
   // A run is a harness home whose inputs.json has qory.run_id; QORY_RUN_ID alone makes none.
   // run locked there reads that file, as its tests list, so the other kinds stop here.
   const plugin = composed.runHome(fs.mkdtempSync(path.join(tmp, 'kinds-')));
-  const stop = /^(Give --inputs|Plan the build)/;
+  const stop = /^(Give --inputs|Run Plan implementation)/;
   for (const kind of ['targeted', 'lint', 'types', 'build']) {
     const argv = ['run', kind];
     // With no --inputs, also with --artifacts, the plan of the session counts for none.
@@ -4651,7 +4651,7 @@ function ledgerOf(where, rows) {
   const head = sh(where, 'rev-parse', 'HEAD');
   const steps = rows.map(([id, state, commit, base = head]) => {
     passes.set(id, (passes.get(id) || 0) + 1);
-    return { id, pass: passes.get(id), kind: id.split(':')[0], workflow: 'make-a-small-change',
+    return { id, pass: passes.get(id), kind: id.split(':')[0], workflow: 'implement-fast-track',
       inputs: 'e'.repeat(64), state, base,
       ...(state === 'done' ? { commit: commit || base } : {}), replays: 0, attempts: [],
       started_at: '2026-11-15T10:00:00Z',
@@ -8491,7 +8491,7 @@ function buildRepo(report) {
   const commits = ['change', 'fix 1', 'fix 2'].map((message, at) =>
     commitFiles(dir, message, { [`src/part${at}.js`]: `exports.n = ${at};\n` }));
   const row = (id, kind, base, commit, extra = {}) => ({
-    id, pass: 1, kind, workflow: 'implement-changes', inputs: 'a'.repeat(64), state: 'done', base,
+    id, pass: 1, kind, workflow: 'implement-plan', inputs: 'a'.repeat(64), state: 'done', base,
     commit, attempts: [], replays: 0, started_at: T0, ended_at: T0, ...extra,
   });
   const ledger = { steps: [
@@ -8652,19 +8652,19 @@ test('report-build: ## Replies has a row for each point of feedback after the fi
 
 // A point fixed on the fast track, then a switch to Standard: the revert of the switch takes the
 // fix back, so the Standard build report lists the point as not built, and feedback points
-// lists it again for implement-changes. A point fixed on Standard after the revert stays fixed
+// lists it again for implement-plan. A point fixed on Standard after the revert stays fixed
 // when the work item goes back to the fast track, which reverts nothing, and the items Left out
 // and the replies to findings of a row before the revert are gone from the report. A point
 // outside the fast track has no row on Standard, whose Shape and criteria take the request.
 test('report-build and feedback points: a done revert after a fix opens its point again', () => {
   const { dir, start, ledger } = buildRepo();
   const fast = (id, kind, extra) => ({ ...ledger.steps[0], id, kind,
-    workflow: 'make-a-small-change', base: start, commit: start, ...extra });
+    workflow: 'implement-fast-track', base: start, commit: start, ...extra });
   ledger.steps.unshift(fast('small-change', 'small-change'),
     fast('fix:p1', 'fix', { reply: { kind: 'fixed', reason: 'The button reads "Okay".' },
       report: 'Changed the label.\n\nLeft out:\n- Tooltip: the fast track keeps it.\n\ndone\n' }),
     fast('fix:f9', 'fix', { reply: { kind: 'fixed', reason: 'The old fix of f9.' } }),
-    fast('revert', 'revert', { workflow: 'plan-the-build' }));
+    fast('revert', 'revert', { workflow: 'plan-implementation' }));
   ledger.steps.push({ ...ledger.steps[4], id: 'fix:p2', kind: 'fix',
     reply: { kind: 'fixed', reason: 'The total shows cents.' } });
   write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
@@ -8714,7 +8714,7 @@ test('report-build and feedback points: a revert that qory did not push takes no
   const { dir, commits, ledger } = buildRepo();
   ledger.steps.push({ ...ledger.steps[2], id: 'fix:p1', base: commits[2], commit: commits[2],
     reply: { kind: 'fixed', reason: 'The button reads "Okay".' } },
-  { ...ledger.steps[2], id: 'revert', kind: 'revert', workflow: 'plan-the-build',
+  { ...ledger.steps[2], id: 'revert', kind: 'revert', workflow: 'plan-implementation',
     base: commits[2], commit: commits[0] });
   write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
   storeVersion(dir, 'build-ledger', 'build-ledger.json', JSON.stringify(ledger));
@@ -8953,7 +8953,7 @@ function fastRepo({ track = 'Fast track: a document. Change the hours.\n\nReason
     approved_version: 'ver_p1', newest_version: 1, versions: [{ id: 'ver_p1', number: 1,
       writer: { kind: 'person' }, files: [] }] }] }));
   const ledger = { steps: [{ id: 'small-change', pass: 1, kind: 'small-change',
-    workflow: 'make-a-small-change', inputs: 'a'.repeat(64), state: 'done', base: start, commit,
+    workflow: 'implement-fast-track', inputs: 'a'.repeat(64), state: 'done', base: start, commit,
     attempts: [], replays: 0, started_at: T0, ended_at: T0, ...(report ? { report } : {}) }],
   escalations: [] };
   write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
@@ -9014,7 +9014,7 @@ test('report-build --fast: after a revert, Left out lists only the requests sort
   const file = path.join(dir, '.qory/artifacts/.reports/build-ledger.json');
   const ledger = JSON.parse(fs.readFileSync(file, 'utf8'));
   ledger.steps.unshift({ ...ledger.steps[0], id: 'revert', kind: 'revert',
-    workflow: 'plan-the-build', commit: start, last_point: 'p1' });
+    workflow: 'plan-implementation', commit: start, last_point: 'p1' });
   write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
   outsideFeedback(dir, [['gd_old', '2026-11-18T10:00:00Z'], ['gd_new', T0]]);
   assert.equal(bcall(dir, ['report-build', '--fast']).status, 0);
@@ -9035,7 +9035,7 @@ test('report-build --fast: a criterion change that has not ended is listed as no
   const file = path.join(dir, '.qory/artifacts/.reports/build-ledger.json');
   const ledger = JSON.parse(fs.readFileSync(file, 'utf8'));
   ledger.steps.unshift({ ...ledger.steps[0], id: 'revert', kind: 'revert',
-    workflow: 'plan-the-build', commit: start, last_point: 'p1' });
+    workflow: 'plan-implementation', commit: start, last_point: 'p1' });
   write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
   const ask = 'Raise the row limit of AC-2 to 100.';
   storeVersion(dir, 'feedback', 'feedback.json', JSON.stringify({
@@ -10024,7 +10024,7 @@ test('run targeted and run locked: off the base, the workflows of branch-commits
       commit: other }, start_commits: entry }, [head.slice(0, 12), other.slice(0, 12)]],
     ['a short start commit', { workflow: named, branch_base: base,
       start_commits: [{ path: dir, commit: head.slice(0, 12) }] }, ['unknown', head.slice(0, 12)]],
-    ['another workflow', { workflow: { name: 'implement-changes' }, branch_base: { ...base,
+    ['another workflow', { workflow: { name: 'implement-plan' }, branch_base: { ...base,
       commit: other }, start_commits: entry }, null],
     ['no workflow', { branch_base: { ...base, commit: other }, start_commits: entry }, null],
     // A run with no work branch: no start commits and no branch_base, so no commit of Build.
@@ -10178,7 +10178,7 @@ test('run lint, run types, run build and probe: off the base, the rule runs noth
   assert.match(probed.lines.at(-1), /^The tests catch the planted fault: /);
 });
 
-test('run lint, run types, run build and probe: implement-changes and a session with no ' +
+test('run lint, run types, run build and probe: implement-plan and a session with no ' +
   'qory.workflow run as before off the base', () => {
   // Catches: a rule that stops a workflow that branch-commits.json does not list, or a
   // qory that writes no qory.workflow.
@@ -10187,7 +10187,7 @@ test('run lint, run types, run build and probe: implement-changes and a session 
   const base = { commit: 'b'.repeat(40), tree: 'c'.repeat(40) };
   const entry = [{ path: dir, commit: head }];
   for (const [what, qory] of [
-    ['implement-changes', { workflow: { name: 'implement-changes' }, branch_base: base,
+    ['implement-plan', { workflow: { name: 'implement-plan' }, branch_base: base,
       start_commits: entry }],
     ['no workflow', { branch_base: base, start_commits: entry }]]) {
     const env = branchHome(qory);
@@ -10286,7 +10286,7 @@ test('run locked in Verify: a workflow off the list reads its step results off t
   // the fix of Build; and that fix for a workflow that the list has.
   const dir = lockedCheckout();
   const head = sh(dir, 'rev-parse', 'HEAD');
-  for (const [workflow, status, fix] of [[{ name: 'verify-a-ticket', judges: true }, 0],
+  for (const [workflow, status, fix] of [[{ name: 'verify-implementation', judges: true }, 0],
     [{ judges: true }, 3, UNNAMED], [null, 3, UNNAMED],
     [{ name: 'write-acceptance-checks' }, 3, OFF_LOCKED]]) {
     const run = verifyRun(dir);
@@ -10324,7 +10324,7 @@ test('in a run, the verbs that read the build plan stop without --inputs, but sc
   const prove = ['prove', '--base', 'a'.repeat(40), '--artifacts', '.qory/artifacts'];
   const verbs = [['scope', 'deliverable:d-1'], ['freeze', 'deliverable:d-1'], prove,
     ['run', 'targeted', 'tests/a.test.js'], ['run', 'lint'],
-    ['step', 'begin', 'deliverable:d-1', 'implement-changes', 'README.md']];
+    ['step', 'begin', 'deliverable:d-1', 'implement-plan', 'README.md']];
   for (const argv of verbs) {
     const got = call(dir, argv, { plugin: inRun, env: { QORY_SESSION: '1' } });
     assert.equal(got.status, 3, `${argv.join(' ')}: ${got.out}`);
@@ -10357,7 +10357,7 @@ test('in a run, the verbs that read the build plan stop without --inputs, but sc
     assert.match(got.lines[1], new RegExp('^ {2}qory\\.start_artifacts in ".*start-only-forged' +
       '\\.json" is empty, and the run started with a build plan\\.$'), argv.join(' '));
   }
-  // scope --plan runs in the push of plan-the-build, probe in the session that writes a build
+  // scope --plan runs in the push of plan-implementation, probe in the session that writes a build
   // plan, before qory pulls it, and a session outside a run reads the artifact folder of the
   // session.
   assert.notEqual(call(dir, ['scope', '--plan'], { plugin: inRun }).lines[0], line);

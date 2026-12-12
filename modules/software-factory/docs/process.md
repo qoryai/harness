@@ -21,7 +21,7 @@ Paths are relative to `modules/software-factory/`. `qory <path>` is a file of qo
 
 ## Explore
 
-Explore's sequence is one loop of 3 rounds with the one entry `explore-a-ticket`
+Explore's sequence is one loop of 3 rounds with the one entry `analyze-request`
 (`process.yaml:36-39`). Qory Apiary leaves the loop when the take in has a proposal, from
 this run or an earlier one, or when the run recorded `passed`. A run with neither runs the
 entry again, as the next round. A plain answer to questions also starts the next round, so
@@ -38,12 +38,12 @@ not escalate.
   rules, and review findings that the run could not settle. In every other case such an
   end records `escalate` with the same points, so the member reads what blocks: with a
   proposal version, in the last round or a later one, and when the round or its limit is
-  null (`skills/workflow-explore-a-ticket/SKILL.md`, "Failures").
+  null (`skills/workflow-analyze-request/SKILL.md`, "Failures").
 - Each round runs `checks.cjs fixes` first and passes its "Fix first:" lines to the proposal
   writer and the proposal reviewer. The end on review findings has one `run_again` point
   for each finding left, so the next round reads them.
 - At the third failed end check, the session ends with no verdict in a round before the
-  last when the work item has no proposal, because the registry lists `explore-a-ticket`
+  last when the work item has no proposal, because the registry lists `analyze-request`
   under `ends_without_verdict` and names `proposal` for it under `loop_ends_with`
   (`skills/running-a-software-workflow/workflow-checks.cjs:267-270`). In the last round, or
   with a proposal, the end check escalates with the points of its findings, or with "The
@@ -61,22 +61,22 @@ the next-session request, and the answer starts the next session or ends the run
 (`qory docs/run.md:3296-3305`).
 
 Build needs `proposal`, `spec` and `acceptance-criteria`, and reads `demo-scenarios` when
-they exist (`process.yaml:75-85`). `demo-scenarios` is an input because `implement-changes`
+they exist (`process.yaml:75-85`). `demo-scenarios` is an input because `implement-plan`
 reads the approved scenarios, and Qory Apiary reads the inputs of a stage from its `inputs`
 list (see "Gates and approvals").
 
 The sequence (`process.yaml:86-115`):
 
-1. A loop of at most 3 rounds with the one entry `triage-review`, which has
+1. A loop of at most 3 rounds with the one entry `analyze-feedback`, which has
    `when: {feedback: new}`, on both tracks.
-2. `plan-the-build`, then `write-acceptance-checks`, each the one entry of a loop of at most
-   3 rounds, with `unless: {track: fast-track}` on the loop and no `when`. On the standard
-   track, Qory Apiary skips neither. `passed` leaves the loop. A run whose starts of an
-   agent ran out, with only `run_again` points, ends `changes-requested`, which runs the
-   entry again as the loop's next round; after the third round the stage ends with
+2. `plan-implementation`, then `write-acceptance-checks`, each the one entry of a loop of at
+   most 3 rounds, with `unless: {track: fast-track}` on the loop and no `when`. On the
+   standard track, Qory Apiary skips neither. `passed` leaves the loop. A run whose starts
+   of an agent ran out, with only `run_again` points, ends `changes-requested`, which runs
+   the entry again as the loop's next round; after the third round the stage ends with
    `round_limit`, for a member. A run with no verdict runs the entry again too.
-   `plan-the-build` also goes round after it pushed its plan with review findings left: it
-   records the step `plan` as failed, so the next round plans again from the pushed plan,
+   `plan-implementation` also goes round after it pushed its plan with review findings left:
+   it records the step `plan` as failed, so the next round plans again from the pushed plan,
    with the findings' points as its lines "Fix first:". `write-acceptance-checks` goes round
    the same way after it locked checks with review findings left, or with a locked check
    that still does not fail on the start commit: it records the step `checks` as failed, and
@@ -86,13 +86,13 @@ The sequence (`process.yaml:86-115`):
    of the escalation of that step ends the cause: the run reads it from the work item's
    notes: the first escalation of the stage that a member resolved after the step ended
    must be the accept (`accepted`).
-3. A loop of at most 3 rounds of `implement-changes` and `review-changes`.
+3. A loop of at most 3 rounds of `implement-plan` and `review-implementation`.
 
-`implement-changes` ends `changes-requested` when a step fails and the session committed
+`implement-plan` ends `changes-requested` when a step fails and the session committed
 nothing, so the loop's next round builds the step again. Two workflows still escalate when
-the starts of an agent run out. `make-a-small-change` makes one attempt, and in its loop a
-`changes-requested` would run `review-a-small-change` next, not the change again.
-`capture-demos` escalates when no start of its reviewer is left, because its
+the starts of an agent run out. `implement-fast-track` makes one attempt, and in its loop a
+`changes-requested` would run `review-fast-track` next, not the change again.
+`record-demos` escalates when no start of its reviewer is left, because its
 `changes-requested` would return the work item to Build.
 
 ### The feedback entry
@@ -110,10 +110,10 @@ return older than its start. A run that stopped, escalated or gave no verdict ha
 nothing. In a stage with `shared_run: true`, each session counts from its start.
 
 With no such feedback, Qory Apiary passes over the loop and counts no round.
-`triage-review` records `passed` and the sequence goes on
-(`skills/workflow-triage-review/SKILL.md:64`, `:120`), or it ends with `escalate` and its
+`analyze-feedback` records `passed` and the sequence goes on
+(`skills/workflow-analyze-feedback/SKILL.md:64`, `:119`), or it ends with `escalate` and its
 points for a member, as "Failures" of `running-a-workflow` lists
-(`skills/workflow-triage-review/SKILL.md:12`).
+(`skills/workflow-analyze-feedback/SKILL.md:12`).
 The session records no `changes-requested`, also when the starts of an agent run out: that
 verdict handles the feedback, so in the next round the entry's condition holds it back, Qory
 Apiary passes the loop over, and the sequence goes on with the feedback unsorted. Feedback
@@ -121,9 +121,9 @@ that only a member can clear up, because it is unclear, contradictory or outside
 still ends with `escalate` and its points. When the run's own drafts, `feedback.json` or
 `questions.json`, still fail their checks after the starts of their agents, the session
 writes no `points.json` and records no verdict in a round before the last
-(`skills/workflow-triage-review/SKILL.md`, "Feedback that cannot be sorted"). At the third
-failed end check, the end check then sends no `escalate` either, because the registry of the
-checks script lists `triage-review` under `ends_without_verdict`
+(`skills/workflow-analyze-feedback/SKILL.md`, "Feedback that cannot be sorted"). At the
+third failed end check, the end check then sends no `escalate` either, because the registry
+of the checks script lists `analyze-feedback` under `ends_without_verdict`
 (`skills/running-a-software-workflow/workflow-checks.cjs`). Only the harness reads that
 list. A run with no verdict handles nothing, so the entry runs again in the next round. In
 the last round, when `stage.round` of `work-item show` is `stage.rounds` or more, as after
@@ -141,8 +141,8 @@ finished." (`skills/running-a-software-workflow/workflow-checks.cjs`, `unfinishe
 when the session recorded no verdict, the workflow judges and no round follows:
 
 - A verdict that the session recorded stands.
-- `implement-changes`, `make-a-small-change` and `verify-a-ticket` have `judges: false` in
-  the stack, so their lines never go out: the review session after them judges.
+- `implement-plan`, `implement-fast-track` and `verify-implementation` have `judges: false`
+  in the stack, so their lines never go out: the review session after them judges.
 - No round follows the last round of a loop or a later one, a stage with no loop, where Qory
   Apiary sends round 1 and no limit of rounds, as Shape and Verify, and Explore's loop once
   the work item has a proposal. A stage with no round at all sends no verdict.
@@ -179,8 +179,8 @@ check again, or keep a check of a criterion that is already met, the run records
   locks a changed check only after the check review of the draft. Such a lock keeps its
   criteria version and needs no approval: qory runs the newest lock of the approved criteria
   version that a run of write-acceptance-checks pushed before Verify, and `lock --verify`
-  takes it in place of the approved lock (`skills/workflow-verify-a-ticket/SKILL.md`, step
-  4). A lock that a person stores still needs its approval.
+  takes it in place of the approved lock (`skills/workflow-verify-implementation/SKILL.md`,
+  step 4). A lock that a person stores still needs its approval.
 - A stored lock that the schema of its type refuses: it counts as no lock. The run writes a
   first lock, with its check review, and that lock needs its approval: it does not count by
   the approval of the refused one. `lock --verify` exits 1 on the refused lock, and the tool
@@ -197,7 +197,7 @@ check again, or keep a check of a criterion that is already met, the run records
   each criterion whose locked checks passed there to its row of the build ledger, and the
   end check stops a session whose questions lack the record. The record stays due in the
   next round. A member who answers "It isn't met yet" writes what is missing;
-  `triage-review` sorts the answer as a fix, and until Build built it, the criterion is a
+  `analyze-feedback` sorts the answer as a fix, and until Build built it, the criterion is a
   cause of the run
   (`skills/workflow-write-acceptance-checks/SKILL.md`, "A locked check that does not fail").
   A new check of such a criterion has `"already_met": true` in place of `failed_with` in
@@ -233,7 +233,7 @@ are locked, the push check of the criteria reads the same answers
 
 ### Going back to the plan
 
-`write-acceptance-checks` and `review-changes` each have the return key
+`write-acceptance-checks` and `review-implementation` each have the return key
 `{stage: st_6ns22c4pav, limit: 2}`, Build's own id (`process.yaml:101`, `:108`). Both are
 entries of a loop. There, Qory Apiary returns the work item only when the run's verdict
 `changes-requested` has a point with the action `go_back`: the run ends, and Build starts
@@ -253,7 +253,7 @@ A run goes back only for work that the plan must do again:
 - A step changed a screen file outside the Files of its plan: the row of the step has the
   line `Blocked: needs a file that the plan does not list: <path>`.
 - The change has a screen file that no demo criterion covers: `checks.cjs screens` prints it
-  for the change in `review-changes`, or the writer of a fix reports it.
+  for the change in `review-implementation`, or the writer of a fix reports it.
 - A step needs a change to the build plan after the run started 3 changes to it: `step end`
   writes the line `Blocked: needs the build plan done again` to the row of the failed step,
   and `step begin plan` starts no row (`skills/running-a-software-workflow/lib/ledger.cjs`,
@@ -261,30 +261,30 @@ A run goes back only for work that the plan must do again:
   reads "Qory could not change the build plan for <the step>, so it is not built."
 
 A session of `write-acceptance-checks` records the verdict with the points. A session of
-`implement-changes` records no verdict, as `judges: false` sets: it ends the step failed with
-the report, and the session of `review-changes` after it runs `checks.cjs go-back`, which
-reads the line from the build ledger and records the verdict before a reviewer starts
+`implement-plan` records no verdict, as `judges: false` sets: it ends the step failed with
+the report, and the session of `review-implementation` after it runs `checks.cjs go-back`,
+which reads the line from the build ledger and records the verdict before a reviewer starts
 (`skills/running-a-software-workflow/verbs/built.cjs`). `check points` and the end check ask
 for the `go_back` point only in the session that records it, and refuse a `go_back` point
-that no such line backs. The end check of a `review-changes` session asks for `go-back`
-when a failed row of the last `implement-changes` session, or the list of screens, has such
-a line and the session recorded no go-back
+that no such line backs. The end check of a `review-implementation` session asks for
+`go-back` when a failed row of the last `implement-plan` session, or the list of screens,
+has such a line and the session recorded no go-back
 (`skills/running-a-software-workflow/lib/blocked-criterion.cjs`). When qory refuses the
 points, `go-back` records `changes-requested` with no point. The same lines of the
 planner, and of a developer on the Fast track, still end with a question to a member.
 
-After the return, `{feedback: new}` is met, so `triage-review` runs first. It sorts new
+After the return, `{feedback: new}` is met, so `analyze-feedback` runs first. It sorts new
 feedback, if any, and changes no point. The verdict of the return stays in the work item's
-`inputs` with `"from": "return"` until Build's gate passes, also after `triage-review`
-recorded `passed`. `checks.cjs fixes` of `plan-the-build` reads it there, pulls that version
-of `verdict`, and prints its points as "Fix first:" lines and the line "Went back: <path>"
-after them. No other workflow of Build passes a line above "Went back:" to an agent. `inputs`
-may list the return of a later stage, such as Verify, beside it: `fixes` takes the entry of
-Build, and `implement-changes` the entries of the later stages.
-With that line the planner starts also when no criterion changed since the lock, and
-`step begin` gets the file of the verdict, so one go-back is planned once. The planner then
-rewords the criterion, plans another way, or reports that it is blocked, which ends with the
-planner's question. `fixes` exits with 3 when it cannot read that verdict.
+`inputs` with `"from": "return"` until Build's gate passes, also after `analyze-feedback`
+recorded `passed`. `checks.cjs fixes` of `plan-implementation` reads it there, pulls that
+version of `verdict`, and prints its points as "Fix first:" lines and the line "Went back:
+<path>" after them. No other workflow of Build passes a line above "Went back:" to an agent.
+`inputs` may list the return of a later stage, such as Verify, beside it: `fixes` takes the
+entry of Build, and `implement-plan` the entries of the later stages. With that line the
+planner starts also when no criterion changed since the lock, and `step begin` gets the file
+of the verdict, so one go-back is planned once. The planner then rewords the criterion,
+plans another way, or reports that it is blocked, which ends with the planner's question.
+`fixes` exits with 3 when it cannot read that verdict.
 
 A screen file that a step changed outside the Files of its plan is restored and is in no
 commit. `checks.cjs screens <id>` writes its path to `.reports/outside-files.md`, the step
@@ -310,15 +310,15 @@ an approval at a gate covers the version.
 
 ## Verify and its returns
 
-Verify has `shared_run: true` (`process.yaml:145`). Its sessions are `capture-demos`, when
-the work item has `demo-scenarios`, then `verify-a-ticket`, then `review-verification`
+Verify has `shared_run: true` (`process.yaml:145`). Its sessions are `record-demos`, when
+the work item has `demo-scenarios`, then `verify-implementation`, then `review-verification`
 (`process.yaml:165-173`).
 
-`capture-demos` and `review-verification` each have the return key
+`record-demos` and `review-verification` each have the return key
 `{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:167`, `:172`). When either
 entry ends `changes-requested`, Qory Apiary returns the work item to Build, at its first
-entry. `capture-demos` ends so after a setup fault
-(`skills/workflow-capture-demos/SKILL.md:201`). Qory Apiary counts the returns of each
+entry. `record-demos` ends so after a setup fault
+(`skills/workflow-record-demos/SKILL.md:201`). Qory Apiary counts the returns of each
 entry apart, so each returns the work item at most 2 times. At the third
 `changes-requested` of the same entry, the stage escalates with the cause `return_limit`.
 
@@ -330,11 +330,11 @@ reads the first entry with a return key, whatever the condition of that entry, a
 no return for Request changes.
 
 The note stays open until Verify's gate has an approval after it. On the fast track, Build
-then runs `triage-review`, which sorts the note into points of feedback, and the loop of the
-small change from round 1. `make-a-small-change` reads the open points with `feedback
+then runs `analyze-feedback`, which sorts the note into points of feedback, and the loop of
+the small change from round 1. `implement-fast-track` reads the open points with `feedback
 points`, and builds each as a step `fix:p<N>` of the build ledger, which closes the point
 until a later revert of a switch to Standard takes the change back
-(`skills/workflow-make-a-small-change/SKILL.md:60-74`, `:150-163`). With the change built
+(`skills/workflow-implement-fast-track/SKILL.md:60-74`, `:150-163`). With the change built
 and no open point or finding, such as after a note that sorts into no point, the session
 starts no agent. It pushes nothing, unless the newest feedback has a request outside the
 fast track that the newest build report lacks: then it pushes the build report with that
@@ -349,29 +349,29 @@ is `{track: fast-track}`.
 - Build's inputs `spec` and `acceptance-criteria` have `unless` (`process.yaml:78-83`).
   Qory Apiary does not wait for a skipped input, so Build starts on a work item with a
   proposal alone.
-- Build's loop of `implement-changes` and `review-changes` has `unless`. A second loop has
-  `when`: at most 2 rounds of `make-a-small-change` and `review-a-small-change`
+- Build's loop of `implement-plan` and `review-implementation` has `unless`. A second loop
+  has `when`: at most 2 rounds of `implement-fast-track` and `review-fast-track`
   (`process.yaml:103-115`). The condition of a loop is a key of its entry, beside `loop`. A
   clean review leaves the loop. A second review with a blocking finding open ends
-  `changes-requested` (`skills/workflow-review-a-small-change/SKILL.md:97-99`), and the
+  `changes-requested` (`skills/workflow-review-fast-track/SKILL.md:97-99`), and the
   stage ends with `round_limit`, for a member.
-- The loops of `plan-the-build` and `write-acceptance-checks` have `unless`
+- The loops of `plan-implementation` and `write-acceptance-checks` have `unless`
   (`process.yaml:92-102`). A fast-track Build runs neither, also when the work item has
   acceptance criteria, and also after Request changes at Verify's gate. The loop of
-  `triage-review` has no track condition: on the fast track, it sorts a member's note into
-  points before `make-a-small-change` reads them.
+  `analyze-feedback` has no track condition: on the fast track, it sorts a member's note
+  into points before `implement-fast-track` reads them.
 - When no run stored a required output of Build, Qory Apiary runs another round of the last
   loop that no condition passes over: the loop of the track.
 - Verify's inputs `spec` and `acceptance-criteria` have `unless`, and so have the entries
-  `verify-a-ticket` and `review-verification` and the output `verification`
-  (`process.yaml:146-185`). `capture-demos` has no track condition: it runs only with
+  `verify-implementation` and `review-verification` and the output `verification`
+  (`process.yaml:146-185`). `record-demos` has no track condition: it runs only with
   `demo-scenarios`, which Shape makes. So on a work item that skipped Shape, Verify runs no
   workflow, fails no check of an output, and stays at its gate. A member checks the change
   and approves it.
-- If a work item on the fast track has demo scenarios, `capture-demos` runs and films each
+- If a work item on the fast track has demo scenarios, `record-demos` runs and films each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate
-  (`skills/workflow-capture-demos/SKILL.md:51-63`, `:244-245`).
+  (`skills/workflow-record-demos/SKILL.md:51-63`, `:244-245`).
 
 ## Gates and approvals
 

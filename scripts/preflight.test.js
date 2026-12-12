@@ -2631,8 +2631,8 @@ function serveCalls() {
   const pinned = pinnedPlan([], 'node app/server.cjs');
   return { here, calls: [['preflight', ['preflight', '--artifacts', pinned], 'Build'],
     ['demo run', ['demo', 'run', 'scenario-1', '--artifacts', pinned], 'Build'],
-    ['film', ['film', 'scenario-1', '--artifacts', pinned], 'capture-demos'],
-    ['film pages', ['film', 'pages', '/', '--artifacts', pinned], 'capture-demos']] };
+    ['film', ['film', 'scenario-1', '--artifacts', pinned], 'record-demos'],
+    ['film pages', ['film', 'pages', '/', '--artifacts', pinned], 'record-demos']] };
 }
 
 const NO_ADDRESS = 'Add the line "App address: <url>" to ## Summary of the build plan, then ' +
@@ -2700,17 +2700,17 @@ test('preflight, demo run, film and film pages stop in a review session before t
   }
 });
 
-test('preflight, film and film pages in capture-demos run as outside a session, off the base ' +
+test('preflight, film and film pages in record-demos run as outside a session, off the base ' +
   'too', () => {
-  // Catches: a stop that also applies to capture-demos, which films the app of the change, and
+  // Catches: a stop that also applies to record-demos, which films the app of the change, and
   // step results taken as the mark of a review session: as the first session of a Verify run,
-  // capture-demos has qory.step_results and no qory.review_session.
+  // record-demos has qory.step_results and no qory.review_session.
   // In the run, the build plan is the one of qory.start_artifacts, which --inputs gives; outside
   // a run, a home with no inputs.json, the same call reads the same plan.
   const { here, calls } = serveCalls();
   const pinned = calls[0][1].at(-1);
   for (const steps of [{}, { step_results: path.join(tmp, 'steps') }]) {
-    const env = serveHome({ workflow: { name: 'capture-demos' },
+    const env = serveHome({ workflow: { name: 'record-demos' },
       branch_base: { commit: 'b'.repeat(40), tree: 'c'.repeat(40) },
       start_commits: [{ path: here.dir, commit: 'a'.repeat(40) }], start_artifacts: pinned,
       ...steps });

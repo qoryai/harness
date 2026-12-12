@@ -3575,7 +3575,7 @@ test('lock --verify takes a newer lock of the same criteria version with no appr
   // A lock of the same criteria version that a person stored, or that a run of another
   // workflow or with no workflow wrote, is no lock that the run made again: qory runs none.
   for (const writer of [PERSON, { kind: 'run', run_id: 'run_7c3k1' },
-    { ...RELOCKER, workflow: 'implement-changes' }]) {
+    { ...RELOCKER, workflow: 'implement-plan' }]) {
     const by = stored(stored(artifacts(), 1, LOCK), 2, again, { at: LATER, writer });
     indexed(by, (index) => {
       index.artifacts.find((one) => one.type === 'acceptance-lock').approved_version =
@@ -4956,7 +4956,7 @@ test('lock: a new check has failed_with on the base, and not_run off it, under t
     ['no workflow, not_run', { base: C2, workflow: null }, notRun(DRAFT, 'ac-4'), NEEDS_RUN],
     ['no workflow, failed_with', { base: C2, workflow: null }, DRAFT, null],
     ['a workflow with no name, failed_with', { base: C2, workflow: {} }, DRAFT, NEEDS_NOT_RUN],
-    ['another workflow, not_run', { base: C2, workflow: { name: 'implement-changes' } },
+    ['another workflow, not_run', { base: C2, workflow: { name: 'implement-plan' } },
       notRun(DRAFT, 'ac-4'), NEEDS_RUN],
   ];
   const judge = (root, [what, options, draft, finding]) => {

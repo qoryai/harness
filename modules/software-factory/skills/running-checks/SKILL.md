@@ -141,8 +141,8 @@ before the build."
    reads the file whose path the line prints.
 5. `probe <patch> targeted <path>` proves a planted fault, with the patch in a file in the
    artifact folder. It runs only outside a review session: in a review session, such as
-   `review-changes` of Build or `review-verification` of Verify, `probe` exits 3 and runs
-   nothing, as `run targeted` does.
+   `review-implementation` of Build or `review-verification` of Verify, `probe` exits 3 and
+   runs nothing, as `run targeted` does.
 6. In Build, the session runs `run locked`, as an early warning.
 
 The full suite runs after the session, started by qory; a red or missing result reaches the
@@ -242,10 +242,10 @@ first.". `probe` then ends with "Checked nothing: the rule for Build's commits s
 probe.". `preflight`, `demo run`, `film` and `film pages` start the `serve` command of
 the build plan, so they stop in the same order, with the verb of the call: in a review
 session with "Run preflight in Build: a review session runs no command from the checkout.",
-for `film` and `film pages` "Run film in capture-demos: a review session runs no command
+for `film` and `film pages` "Run film in record-demos: a review session runs no command
 from the checkout.", and for `film pages` on the fast track only the line "Run film pages
 in the session that builds the change, not in a review session.", and then with "Run no
-preflight on this checkout: Verify runs the locked checks first.". `capture-demos` is not
+preflight on this checkout: Verify runs the locked checks first.". `record-demos` is not
 on the list, and its `preflight` and `film` run off the base. A `qory.workflow` with no
 `name` puts every workflow under the rule, and in Verify, off the base, each of these verbs
 then exits 3 with its name in the line, such as

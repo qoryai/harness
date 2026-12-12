@@ -18,7 +18,7 @@ const PREFIXED = /^([a-z0-9][a-z0-9-]*-[0-9]+-)?[A-Za-z0-9][A-Za-z0-9._-]*:([a-z
 
 // The name that starts counts: lower-case letters, digits, hyphens and underscores, at most
 // 128 characters, so that it can end with the id of a source of feedback as it is, such as
-// triage-review-1-scenario-reviewer-rc_<32 characters>. Two ids give two names.
+// analyze-feedback-1-scenario-reviewer-rc_<32 characters>. Two ids give two names.
 const COUNTED = /^[a-z0-9][a-z0-9_-]{0,127}$/;
 
 // The most characters of a name that bare takes apart: PREFIXED can split a long name in many

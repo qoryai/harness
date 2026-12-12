@@ -1,6 +1,6 @@
 ---
 name: data-reviewer
-description: Reviews a change to stored data in a review round, as the main agent of a session that qory starts or as an agent of the review-changes session. Its paths are the migration, schema and model files. Reads the read-only copy, the diff and the suite result, and writes one report file with findings on data that a migration or a schema change loses, makes fail or leaves wrong, each with a proof. Use only as a reviewer of a change.
+description: Reviews a change to stored data in a review round, as the main agent of a session that qory starts or as an agent of the review-implementation session. Its paths are the migration, schema and model files. Reads the read-only copy, the diff and the suite result, and writes one report file with findings on data that a migration or a schema change loses, makes fail or leaves wrong, each with a proof. Use only as a reviewer of a change.
 tools: Read, Grep, Glob, Skill, Write
 model: ${qory:thinking}
 paths: [

@@ -619,7 +619,7 @@ module.exports = (lib) => {
   // that a member approved: a version with an approval, one with the `decision` of a note,
   // or one of a run of linkingRuns. A version of a run with no record, such as a session
   // whose push of the record failed, was never served, and is no base. A version of the run
-  // of the record with a `decision` is a member's change, which triage-review pushed in an
+  // of the record with a `decision` is a member's change, which analyze-feedback pushed in an
   // earlier session of the run: the undo keeps it.
   // It returns null when the run wrote no criteria version, or none is below them: the run
   // then met the criterion another way, and the undo changes no criteria. It returns

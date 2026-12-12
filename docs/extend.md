@@ -180,13 +180,14 @@ your repository can ship the file too. For example, for an app whose pages are t
 
 A changed file that the rules map to a screen counts at four places:
 
-1. `plan-the-build`: a file of the Files of the build plan needs a live `Demo:` criterion.
-2. `implement-changes`: a file that a step changes needs its path in the Files, or a folder
+1. `plan-implementation`: a file of the Files of the build plan needs a live `Demo:`
+   criterion.
+2. `implement-plan`: a file that a step changes needs its path in the Files, or a folder
    cell of the Files that contains it while a live `Demo:` criterion exists. At the end of
    the session, each file of the whole change needs the same, by the Files of every
    deliverable.
-3. `review-changes`: the acceptance reviewer judges from the diff only the paths that no row
-   matches, and reports each such screen change with no demo as a `blocking` finding.
+3. `review-implementation`: the acceptance reviewer judges from the diff only the paths that
+   no row matches, and reports each such screen change with no demo as a `blocking` finding.
 4. The fast track: the session takes pictures of the changed pages with `film pages`, when
    the proposal has a `serve` row and the line `App address: <url>`.
 

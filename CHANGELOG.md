@@ -10,33 +10,33 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The review of a run with several change requests covers the folder of each one, from
   `qory.review_session.repositories`. Before, it covered only the first folder.
-  - Each reviewer of `review-changes`, `review-a-small-change` and `review-verification`
+  - Each reviewer of `review-implementation`, `review-fast-track` and `review-verification`
     reads the diff and the copy of every folder, as `judging-findings` lists. A finding in
     another folder has the `file` `<name>: <path>`.
-  - `review-changes` gives `panel`, `notes` and `screens` the paths of every folder.
+  - `review-implementation` gives `panel`, `notes` and `screens` the paths of every folder.
 - Build goes back to its plan when a later workflow finds that the plan must change. The
   check writer, a developer or the debugger that cannot meet a criterion as approved, or
   cannot follow a member's answer, and a changed screen file that no demo criterion covers,
   no longer end the run with a question to a member. The run ends `changes-requested` with
   a point of the new action `go_back`, and Qory Apiary starts Build again at
-  `plan-the-build`, at most 2 times for each of the two workflows. It needs a Qory Apiary
+  `plan-implementation`, at most 2 times for each of the two workflows. It needs a Qory Apiary
   that takes `return` on a workflow in a loop, and a qory whose verdict format has
   `go_back`.
-  - `process.yaml`: `write-acceptance-checks` and `review-changes` have
+  - `process.yaml`: `write-acceptance-checks` and `review-implementation` have
     `return: {stage: st_6ns22c4pav, limit: 2}`, inside their loops.
   - `check points` takes a `go_back` point, with an optional `fix` and no `question`, and
     refuses it beside an `answer` point.
-  - `write-acceptance-checks` records the verdict itself. `implement-changes` records none:
-    the new verb `checks.cjs go-back` of the `review-changes` session reads the "Blocked:"
+  - `write-acceptance-checks` records the verdict itself. `implement-plan` records none:
+    the new verb `checks.cjs go-back` of the `review-implementation` session reads the "Blocked:"
     line from the build ledger, or the screen files from `screens --list`, and records
     `changes-requested` with the points before any reviewer starts.
   - `checks.cjs fixes` reads the verdict that returned the work item from the `inputs` entry
-    with `"from": "return"`, also after `triage-review` recorded `passed`, and prints its
+    with `"from": "return"`, also after `analyze-feedback` recorded `passed`, and prints its
     points and the line "Went back: <path>". It exits with 3 when it cannot read that
-    verdict. `plan-the-build` then starts its planner, also with no changed criterion. Every
+    verdict. `plan-implementation` then starts its planner, also with no changed criterion. Every
     other workflow of Build passes no line above "Went back:" to an agent. `inputs` may list
     the return of each later stage beside it; two entries of one stage are refused.
-  - The end check of a `review-changes` session asks for `go-back` when a step stopped so
+  - The end check of a `review-implementation` session asks for `go-back` when a step stopped so
     or the list of screens has such a file, and the session recorded no go-back.
     `check points` refuses a `go_back` point that no such "Blocked:" line backs.
   - `go-back` and `built` record `changes-requested` with no point when qory refuses the
@@ -51,14 +51,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     session goes back for it. Before, it was a finding of the review only for an input with
     no `qory.branch_base`.
 - The build planner rewords an approved criterion that blocks the plan, and
-  `plan-the-build` stores the change with no question to a member: the record of the
+  `plan-implementation` stores the change with no question to a member: the record of the
   change first, then the criteria, which the record links. For a criterion that a person's
   comment adds, the criteria come first and the record after.
   - `check questions` refuses a new decided question whose `decision.at` is later than the
     largest `at` of `index.json`, and the limit counts no such record: a record that a run
     dated ahead opened its criterion again after each version.
   - The limit on a locked stage lets a record of a change open the words of its criterion
-    for `plan-the-build` only, read from the inputs of the push or the check. A record
+    for `plan-implementation` only, read from the inputs of the push or the check. A record
     alone opens no removal. The record that a version links is earlier than it, and opens no
     second change.
   - A version that adds a criterion in a locked stage needs a point of the feedback that
@@ -66,11 +66,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     the limit let any push add criteria, also beside a record of another criterion. The
     push check of the acceptance criteria now reads the feedback.
   - A person's comment that adds a criterion, or removes one that tests check, is applied
-    and recorded. `triage-review` sorts it as a `fix` point with the new member `criterion`
-    (`add` or `remove`), `plan-the-build` changes the criteria, and the limit opens that one
-    addition or that one removal, with its record, for `plan-the-build` only, until a
+    and recorded. `analyze-feedback` sorts it as a `fix` point with the new member `criterion`
+    (`add` or `remove`), `plan-implementation` changes the criteria, and the limit opens that one
+    addition or that one removal, with its record, for `plan-implementation` only, until a
     person approves the criteria after the comment. The end check
-    of `plan-the-build` finds a new criterion with no record, also when the session did not
+    of `plan-implementation` finds a new criterion with no record, also when the session did not
     pull after its push: it then reads the criteria from Qory Apiary. Before, such a comment
     became a question. The record of a removal opens the removal alone, and no other words
     for that criterion. Once the version after the addition, or after that record, is
@@ -80,7 +80,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     a record of the run that pushed it. `checks.cjs changes` lists the point of the comment
     until the approved version has the criterion.
   - A member who picks "Undo this change" on the record of such an addition or removal gets
-    the criteria back as they were. `triage-review` sorts the pick as a change of that
+    the criteria back as they were. `analyze-feedback` sorts the pick as a change of that
     criterion and pushes the criteria, linked to the answer: the added criterion is removed,
     or the removed criterion is back with its id and its words. A removed criterion comes
     back only by that undo. After the undo, `checks.cjs changes` lists a criterion that the
@@ -101,16 +101,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - The record of a demo opens only the criterion whose check has the title of its scenario,
     and only when the run of the criterion's record decided it. The push check of the
     acceptance criteria reads the demo scenarios for it.
-  - The check at the end of a session of `plan-the-build` finds a demo scenario whose
+  - The check at the end of a session of `plan-implementation` finds a demo scenario whose
     recorded change no version of the demo scenarios follows: after a failed push of the
     scenarios, and after a member undid the change of the demo. The session writes the
     scenario again from its criteria and pushes the scenarios, also with unchanged text.
-    `triage-review` sorts the undo of a demo's change as a `criterion-change` of
+    `analyze-feedback` sorts the undo of a demo's change as a `criterion-change` of
     `demo-scenarios` on that scenario, and writes it again in the group of the answer.
   - The planner rewords a criterion that a demo checks too, and never its check. The run
     records the change of its demo scenario with a record of the new kind `demo`, about
     the demo scenarios, and the limit opens such a criterion only with that record. After
-    the criteria, `plan-the-build` has the scenario writer change the scenario and pushes
+    the criteria, `plan-implementation` has the scenario writer change the scenario and pushes
     the demo scenarios, which that record links.
   - A criterion whose recorded change a member undid stays closed to every later record:
     the planner reports it as blocked, and the run asks. `checks.cjs changes` lists a
@@ -124,12 +124,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - A criteria version that a record links is the approved version with no approval of its
     own. Answers and records then count from the time it was stored.
   - A member who picks "Undo this change" on such a record gets the approved words back:
-    `triage-review` sorts the pick as a change of that criterion and pushes the criteria
+    `analyze-feedback` sorts the pick as a change of that criterion and pushes the criteria
     with the words of the version before the reword, linked to the answer.
   - A comment or a reply that asks for other words of a criterion that tests check no
     longer ends in a question to a member. The triager sorts it as a fix with that
     criterion as its `item`, `checks.cjs changes` prints "Feedback changes:" with the
-    point, and the planner changes the words, with a record. `plan-the-build` also runs
+    point, and the planner changes the words, with a record. `plan-implementation` also runs
     `checks.cjs fixes` before its first agent.
 - The check of the acceptance criteria limits a change in a stage whose criteria are
   locked: a run may change only the criteria that a member ticked under a request for
@@ -233,12 +233,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `scripts/check.sh` checks each `check-commands.json` of a module against its schema, and
   runs `scripts/plugins.test.js`.
 - The workflow `review-verification` of `software-factory`, the review session of Verify.
-  Before, the session of `verify-a-ticket`, at `write-no-push`, started `tamper-reviewer`
+  Before, the session of `verify-implementation`, at `write-no-push`, started `tamper-reviewer`
   and `verification-reviewer`, ran the round and recorded `passed` or `changes-requested`.
   qory stops a run whose workflow at `write-no-push` has a `review_group`, so one round of
-  Verify is three sessions of one run: `capture-demos`, when the work item has demo
-  scenarios, `verify-a-ticket`, then `review-verification`.
-  - The stack entry `verify-a-ticket` has `judges: false` and no `review_group`. Its
+  Verify is three sessions of one run: `record-demos`, when the work item has demo
+  scenarios, `verify-implementation`, then `review-verification`.
+  - The stack entry `verify-implementation` has `judges: false` and no `review_group`. Its
     session verifies the lock, judges the locked checks, writes and pushes the
     verification and the walkthrough, starts no reviewer and records no verdict. With a
     locked file that differs from the lock, it pushes nothing and ends with the same line
@@ -256,9 +256,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     locked check that did not succeed, and sends the verdict. A workflow with `judges:
     false` runs no verdict command because a later workflow of the stage judges, inside a
     loop or not.
-  - In `process.yaml`, Verify's sequence has `review-verification` after `verify-a-ticket`,
+  - In `process.yaml`, Verify's sequence has `review-verification` after `verify-implementation`,
     with `unless: {track: fast-track}` and the return to Build, `{stage: st_6ns22c4pav,
-    limit: 2}`, which `verify-a-ticket` had.
+    limit: 2}`, which `verify-implementation` had.
   - `verification-reviewer` reads the pushed verification at
     `qory.review_session.verification`. `tamper-reviewer` reads the changed files beside
     the locked checks in `second/put-back.json` of the step results, and a further
@@ -266,10 +266,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     entry for a repository of the lock's step manifest, or with an entry that has no list
     `files`, it writes no report, which is one blocking finding of the round.
   - The walkthrough agents take the verified commit from `target_version` of the draft
-    `verification.json`, and the session of `verify-a-ticket` writes the diff with
+    `verification.json`, and the session of `verify-implementation` writes the diff with
     `checks.cjs diff --from <base>`, from `base` of `.reports/changed-files.json`, and
     passes its path. Before, they read `qory.review_session`, which that session has not.
-  - `verify-a-ticket` pushes the verification in every round, with no `compare`, also when
+  - `verify-implementation` pushes the verification in every round, with no `compare`, also when
     the draft equals the newest version: Verify's sessions share one run, and after a
     return Build gets only the versions made in the run of that round.
   - In Verify, `run locked --second-run` and `matrix` take the base of a further repository
@@ -282,7 +282,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     `qory.step_results` cannot be read gives one first line in each verb that reads them:
     "Start the run again with qory, which writes inputs.json: the run's lists cannot be
     read." Before, the line differed by member.
-  - The stack entries `verify-a-ticket` and `capture-demos` are wrapped onto lines of at
+  - The stack entries `verify-implementation` and `record-demos` are wrapped onto lines of at
     most 100 characters.
   - The tool guard keeps `verification.json` and `.reports/matrix-record.json` for the
     verb `matrix` in a session with `qory.step_results` too, and holds a push of
@@ -299,12 +299,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `failed_scenarios`, as for a work item with no demo, so a failed scenario that no
   criterion rests on was left out, and each criterion of a demo was not verified with "The
   demo evidence cannot be pulled from the run, so it shows nothing."
-- `workflow-review-changes` runs no `lock --verify`. The verb reads the checkout of the
+- `workflow-review-implementation` runs no `lock --verify`. The verb reads the checkout of the
   work with git, and a review session has a copy of the commit with no git folder, so the
   call could not pass there.
   The tool guard no longer lists `lock --verify` or `run locked` among the verbs of a
   review session, so such a call with a path of the harness home is denied there. Verify
-  runs both in the session of `verify-a-ticket`, which is no review session.
+  runs both in the session of `verify-implementation`, which is no review session.
 - A module, such as a plugin of the software factory, can offer change commands in
   `change-commands.json`, such as the command that adds a package or the one that
   generates a migration: each row has a `name`, `when` globs, the `command`, optional
@@ -321,21 +321,21 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   module whose row runs; without a pick, the verb stops. See "Commands and surfaces of a
   module" in `docs/modules.md`.
 - With `checks.cjs built --inputs <inputs>`, a verb of `running-a-software-workflow`, the
-  review session of Build checks whether the last session of `implement-changes` in the run
+  review session of Build checks whether the last session of `implement-plan` in the run
   built nothing. `built` reads the rows of `.reports/build-ledger.json` whose `run` is this
   run, of the highest `session` below `QORY_SESSION`. That session built nothing when it
   has a failed row, no done row, and a first row whose base is the commit of the review.
   Then `built` runs `qory run verdict changes-requested --points` with one `run_again`
   point, such as "Nothing was built: the run could not build the planned change d-1, "Send
   the refund": <reason>.", with the reason from the report of the last failed row, and
-  exits 1. In a run, `review-changes` runs `built` before the ledger check, and with exit 1
+  exits 1. In a run, `review-implementation` runs `built` before the ledger check, and with exit 1
   starts no reviewer. The tool guard lets a review session run `built` with the path of
   the input file. A row with no `run` or no `session` counts for none.
-- `review-changes` ends with changes requested and the line "<k> of <n> points of feedback
+- `review-implementation` ends with changes requested and the line "<k> of <n> points of feedback
   are not built: p1, "<words>"." while a `fix` point of the newest feedback has no done row
   `fix:p<N>`, after the other cases of the ledger check. For that line, `feedback points`
   prints the line "Words of <id>: <words>" after each line "Fix first:".
-- `plan-the-build` takes the commits of a Fast track attempt back before it plans. Before,
+- `plan-implementation` takes the commits of a Fast track attempt back before it plans. Before,
   nothing reverted them: the build plan was drafted on top of them, and with no build plan
   the scope check refused every commit, a revert too. Now, right after `resume`, the session
   runs `checks.cjs revert-attempt --inputs <path> --due`, which reads the build ledger. A
@@ -374,12 +374,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   build plan is refused as before.
 - Shape's planner and spec writer get the build report of the build that a member moved
   the work item out of, such as a Fast track attempt after Switch to Standard.
-  `shape-a-ticket` takes each entry of `inputs` in `qory work-item show` whose `type` is
+  `write-specification` takes each entry of `inputs` in `qory work-item show` whose `type` is
   `build-report` and whose `from` is `move`, pulls that version, and gives the line "Moved
-  build report: <path>" to `shape-planner` and to `write-specs` for `spec-writer`, and to no
+  build report: <path>" to `shape-planner` and to `write-requirements` for `spec-writer`, and to no
   other small workflow. `spec-writer` reads in `## Escalation` of that report why the change
   left the Fast track, and no text of the report is copied.
-- A session of `make-a-small-change` sends a change that is not for the fast track to a
+- A session of `implement-fast-track` sends a change that is not for the fast track to a
   member, in place of its normal end. Before, a red `prove` ended the run with the point
   "The change did not finish, because the change did not pass the check of the Fast track,
   so the run pushed no build report.", and a finding of the review whose `point` starts
@@ -433,15 +433,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   report, the first line of the section, the line that starts with "The run sent no change
   to the destination for review.", and the `###` heading with a line under it. Before, any
   text under `## Escalation` passed.
-- In `make-a-small-change`, the point for a note that asks for more than the kind has the
+- In `implement-fast-track`, the point for a note that asks for more than the kind has the
   `fix` "Pick Switch to Standard to build this change on the Standard track."
 
 - Build's stage in the `process.yaml` of `software-factory` lists the workflow
-  `triage-review` first, as the one entry of a loop of 3 rounds. The entry has
+  `analyze-feedback` first, as the one entry of a loop of 3 rounds. The entry has
   `when: {feedback: new}`. Qory Apiary starts the session only on new feedback, which a
   member's note or a return by a run of Verify makes. With no new feedback it passes the
-  loop over. Before, no run started `triage-review`.
-- `implement-changes` builds each point of the feedback that `triage-review` sorts as a
+  loop over. Before, no run started `analyze-feedback`.
+- `implement-plan` builds each point of the feedback that `analyze-feedback` sorts as a
   fix. After the demo scripts and before the open findings, the session runs `checks.cjs
   feedback points` and runs one step `fix:p<N>` for each line "Fix first: p<N>: <change>".
   The file of the step is the stored `feedback.json`, and the developer gets the line.
@@ -477,18 +477,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   such paths and, beside paths that a rule matches, lists at most 20 of them. See "The
   verb screens" in `modules/software-factory/docs/check-runners.md`.
 - The acceptance review reports a screen change with no demo as `blocking`. The session of
-  `review-changes` runs `checks.cjs screens --inputs <inputs> --files <paths>`, which the tool
-  guard lets a review session run, and goes back to the plan for each line "needs a demo
-  criterion for a screen change: <path>", as the entry on the go-back above lists.
-  The session passes `acceptance-reviewer` the line "Check the review for screen changes:
-  ...", printed in place of those lines when no module has rules that find screens or no
-  rule matches any path of the change, and beside them for the paths that no rule matches.
-  The reviewer
-  judges from the diff each file that the script did not check: with no live `Demo:`
-  criterion, a file whose lines change what a person sees is a `blocking` finding with a
-  `failing input` proof, the point "The change alters a screen
-  that the acceptance criteria plan no demo for: <path>." and the fix "Either a member adds a
-  demo of the screen in <path> to the acceptance criteria, or the change to <path> is undone."
+  `review-implementation` runs `checks.cjs screens --inputs <inputs> --files <paths>`, which
+  the tool guard lets a review session run, and goes back to the plan for each line "needs a
+  demo criterion for a screen change: <path>", as the entry on the go-back above lists. The
+  session passes `acceptance-reviewer` the line "Check the review for screen changes: ...",
+  printed in place of those lines when no module has rules that find screens or no rule
+  matches any path of the change, and beside them for the paths that no rule matches. The
+  reviewer judges from the diff each file that the script did not check: with no live
+  `Demo:` criterion, a file whose lines change what a person sees is a `blocking` finding
+  with a `failing input` proof, the point "The change alters a screen that the acceptance
+  criteria plan no demo for: <path>." and the fix "Either a member adds a demo of the screen
+  in <path> to the acceptance criteria, or the change to <path> is undone."
   `software-developer` and `software-debugger` change no file for such a finding and report
   `Blocked: needs a demo criterion for a screen change: <path>`, which `checks.cjs report`
   accepts, and Build goes back to its plan. See the skill `checking-acceptance`.
@@ -514,8 +513,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   writes no point that adds a scenario: the criteria version with the new `Demo:` criterion
   adds a ripple point to the group of `demo-scenarios`, and `scenario-writer` writes the
   scenario from the criterion. No step reads the demo steps of the `proposal`. See the
-  skills `sorting-feedback` and `workflow-triage-review`.
-- `plan-the-build` runs `checks.cjs screens --inputs <input file> --plan` at its step 5,
+  skills `sorting-feedback` and `workflow-analyze-feedback`.
+- `plan-implementation` runs `checks.cjs screens --inputs <input file> --plan` at its step 5,
   when `check build-plan` passes and before the plan review. A screen file in the Files of
   the draft with no live `Demo:` criterion ends the run with the question about a screen
   change: `step end plan failed`, no push of the build plan, and one `answer` point. So does
@@ -524,17 +523,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   demo" of `running-a-software-workflow` lists the question, its two options, the point
   "The change alters a screen that the acceptance criteria plan no demo for: <paths>." and
   the last line "Answer the question on the screen change, so that Build can go on:
-  <paths>." Its `**Why:**` reads "The build plan changes <paths>" in `plan-the-build` and
-  after a change to the build plan in `implement-changes`, else "Build changed <paths>",
+  <paths>." Its `**Why:**` reads "The build plan changes <paths>" in `plan-implementation` and
+  after a change to the build plan in `implement-plan`, else "Build changed <paths>",
   and the option `Undo the screen change` explains "Build undoes the change to <paths> in
   its next round, and adds no demo." When an open question already has that option, the
   point goes on it, and the run writes no new question. See "A screen change with no
   demo" in the skill `running-a-software-workflow`.
-- `implement-changes` checks the paths that each attempt of a step changed with
+- `implement-plan` checks the paths that each attempt of a step changed with
   `checks.cjs screens <id> --files`, which reads the Files by which `scope <id>` judges the
   step. A screen file below a Files cell that ends in `/`, of the step's deliverable or, for
   a fix, of any deliverable, is inside the Files: the step and the later steps go on, and
-  `review-changes` sends the work back to the plan for the file.
+  `review-implementation` sends the work back to the plan for the file.
   Any other screen file of a line "needs a demo criterion for a screen change:
   <path>" is outside the Files: the session restores each
   such path with `git --literal-pathspecs add -- <path>...` and
@@ -546,7 +545,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   path to restore. `screens --files` counts no screen file that the change
   leaves as it is at `qory.branch_base.commit`, so the step that undoes a screen change ends
   the round. A step lists no file under `.qory`, which no commit has.
-- The workflow `make-a-small-change` of `software-factory`, the Build session of the fast
+- The workflow `implement-fast-track` of `software-factory`, the Build session of the fast
   track. The stack lists it with `tier: balanced`, `access: write`, `plan: proposal` and
   `judges: false`. Its skill reads the approved proposal that the run started with, and runs
   one step of the build ledger, `small-change`: `software-developer` makes the exact change
@@ -559,7 +558,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   changed a file after the run committed the change" or "a commit of the change did not
   pass the scan for keys". A red `prove`, and any other red `freeze`, go to a member as the
   entry above lists. A note of a member, such as the note of Request changes at
-  Verify's gate, is sorted by `triage-review` into points of feedback, and the session
+  Verify's gate, is sorted by `analyze-feedback` into points of feedback, and the session
   builds each open point as its own step `fix:p<N>`: `software-developer` meets the point,
   also in another file of the same kind, and replies to it. With the change built and no
   open point or finding, the session starts no agent. `prove` checks that the commits are
@@ -570,7 +569,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   After the step, `submission-writer` writes the text of the change, `report-build --fast`
   writes the short build report and the outbox file, and the session checks and pushes
   `build-report`. It records no verdict: the review session comes next.
-- In `make-a-small-change`, a session with no commit since its start commit is no failed
+- In `implement-fast-track`, a session with no commit since its start commit is no failed
   proof. qory writes the start commit before each session, so a later session that changes
   no file has nothing to prove, and `prove` exits 1 with "Commit the change of the fast
   track". With an open finding, the session then ends the step as `done`, writes no report
@@ -622,7 +621,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   pages, because a `screenshot` version has at most 10 files in Qory Apiary. A version with
   pictures of pages and of a scenario is a finding, and the pictures of a scenario are
   checked as before.
-- The workflow `review-a-small-change` of `software-factory`, the review session of the
+- The workflow `review-fast-track` of `software-factory`, the review session of the
   fast track. The stack lists it with `tier: thinking`, `access: read` and `review_group:
   small-change-reviewers`, the group role whose one member is `code-reviewer`. Its skill
   reads no build plan, no acceptance lock and no build ledger: it starts `code-reviewer`
@@ -632,11 +631,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   small change. Each condition is `{track: fast-track}`:
   - Build's inputs `spec` and `acceptance-criteria` have `unless`, so Build starts on a work
     item that passed over Shape.
-  - Build's loop of `implement-changes` and `review-changes` has `unless`. A second loop has
-    `when`: at most 2 rounds of `make-a-small-change` and `review-a-small-change`.
-    `plan-the-build` and `write-acceptance-checks` have `unless`, so a fast-track Build
+  - Build's loop of `implement-plan` and `review-implementation` has `unless`. A second loop has
+    `when`: at most 2 rounds of `implement-fast-track` and `review-fast-track`.
+    `plan-implementation` and `write-acceptance-checks` have `unless`, so a fast-track Build
     runs neither, also after Request changes at Verify's gate.
-  - Verify's inputs `spec` and `acceptance-criteria`, its entry `verify-a-ticket` and its
+  - Verify's inputs `spec` and `acceptance-criteria`, its entry `verify-implementation` and its
     output `verification` have `unless`. On a work item that passed over Shape, Verify then
     runs no workflow and waits at its gate, where a member checks the change and approves
     it.
@@ -648,7 +647,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   product does as a `blocking` finding whose `point` starts with `Not a fast-track change:`.
   It gets each note of a member, and counts the notes with `## Track` as what the work item
   asks for.
-- In `make-a-small-change`, `software-developer` takes `## Track` of the approved proposal
+- In `implement-fast-track`, `software-developer` takes `## Track` of the approved proposal
   together with the notes of members as the approved plan, changes only the files that the
   line lists and the files of the same kind that a note needs, meets the newer of two notes
   that ask for different things, and runs only `run lint` and `run build`.
@@ -728,16 +727,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   with the base commit of each repository, the folders of the locked files, the Files cells
   that the second run keeps and the steps that run again. `lock` stops when the run pulled
   no build plan or the plan has no Result file of targeted, and `lock --verify` computes
-  the manifest again and fails on a difference. The stack entry `verify-a-ticket` declares
+  the manifest again and fails on a difference. The stack entry `verify-implementation` declares
   `before_session: {artifact: acceptance-lock, member: step_manifest, pinned_by: {artifact:
   acceptance-criteria, member: criteria.version}, pushed_by: write-acceptance-checks}`, and
-  qory writes the results to the folder of `qory.step_results`. The entry `capture-demos`
+  qory writes the results to the folder of `qory.step_results`. The entry `record-demos`
   declares the same `before_session`: when the work item has demo scenarios, it is the
   first session of the Verify run, and qory runs the steps once, before the first session,
-  and starts `verify-a-ticket` after it only when both declare the same. Only the object
+  and starts `verify-implementation` after it only when both declare the same. Only the object
   `qory.review_session` marks a review session, not `qory.step_results`, which qory writes
   for each session of a run whose steps ran: `preflight`, `demo run`, `film` and `film
-  pages` in `capture-demos` with step results start the app as before. In Verify, `run
+  pages` in `record-demos` with step results start the app as before. In Verify, `run
   locked` and `run locked --second-run` run no check: they judge `first/<id>/` and
   `second/<id>/` of that folder, and each check of
   their records has `step`, `result_sha256`, and `no_result`, `stopped` and `oom_killed`
@@ -799,7 +798,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   that is newer than the approved one gives the point "A member approved acceptance lock
   version 1, but version 2 is newer, so the change was not verified.", as before.
   `tamper-reviewer` reads that version of the lock, not the newest one, and
-  `review-changes` reads a line "Restore the history of <repository> on its HEAD, then
+  `review-implementation` reads a line "Restore the history of <repository> on its HEAD, then
   verify again." as a repository, not a locked file, as Verify does. In Verify, a
   locked file directly in the top folder makes the top folder a check folder, `.` in
   `check-folders.json`, as qory then puts back the whole repository.
@@ -815,7 +814,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   missing there. It reads the files without following a link and runs
   nothing from the clone. A file with `repository` is read in the clone of that further
   repository, at `.qory/repositories/<path>`. Without `--clone` it compares no file.
-- A role note can name the roles `planner` and `check-writer`. `plan-the-build` gives such a
+- A role note can name the roles `planner` and `check-writer`. `plan-implementation` gives such a
   note to `build-planner`, and `write-acceptance-checks` to `acceptance-check-writer`.
   Before, the compose stopped on such a note.
 - When your harness binds `planner`, `check-writer` or `spec-review` to another agent, a
@@ -830,7 +829,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `checks.cjs notes <agent> --tree` picks the role notes for the files of the whole working
   folder, as the listers of the registry list them: each skill may add one, and the first
   that returns a list sets the files. `running-a-software-workflow` adds a lister of the
-  files that `git ls-files` lists. plan-the-build and Explore run it before each start of
+  files that `git ls-files` lists. plan-implementation and Explore run it before each start of
   the code explorer that reads files. Explore adds `--inputs <input file>`, so for a run
   with no `target` in the input file the script reads nothing in the working folder, and the
   start gets `No role note: the run has no target, so <agent> starts with no files.` With no
@@ -844,7 +843,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   The build planner uses a module's command for a kind, such as `targeted`, only where the
   repository has no command that fits that kind. When two modules offer commands for one
   kind, set `harness.extensions.software-factory.check_commands` in `qory.yaml`, such as
-  `{targeted: vitest}`; without it, the run of `plan-the-build` stops with that fix. The
+  `{targeted: vitest}`; without it, the run of `plan-implementation` stops with that fix. The
   rows come from the modules of the harness home that the checks run from, and none from
   `QORY_HARNESS_HOME`. See `verbs/commands.cjs` of `running-a-software-workflow`.
 - A repository can use the `targeted` commands of two modules or more, one per test tool. A
@@ -931,22 +930,23 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the command of the plan before. The record of a run of two rows or more has `groups`, one
   `{ command, result_file, format, exit, state }` per row, and no `command`.
 - Build's stage in the `process.yaml` of `software-factory` runs its workflows as sessions
-  of one run (`shared_run: true`): `triage-review` on new feedback, then `plan-the-build`,
-  then `write-acceptance-checks`, each on its own loop of at most 3 rounds, then a loop of
-  at most 3 rounds of `implement-changes` and `review-changes`. Each of these loops but the first
-  has the one condition `unless: {track: fast-track}`. A last loop, of at most 2 rounds of
-  `make-a-small-change` and `review-a-small-change`, has `when: {track: fast-track}`. Each of
-  `plan-the-build` and `write-acceptance-checks` ends `passed` and pushes nothing when no
-  criterion changed since the newest acceptance lock and the run has no cause. Build needs a
-  `proposal`, a `spec` and `acceptance-criteria`, and reads `demo-scenarios` when they
-  exist. Its outputs are `pull-request` and `build-report`, both required, and `questions`,
-  `build-plan`, `acceptance-lock`, `build-ledger`, `demo-script` and `screenshot`, which are
-  optional. Its gate has the kind `none`, so Qory Apiary records the stage's approval with
-  no member after a clean review, or with the member who accepts an escalation, and Qory
-  Apiary sends the pull request after that approval. `artifact_types` lists `questions` by its
-  name. The template's description says so; Build's says that Qory Apiary sends the change for
-  review when the review is clean or a member accepts an escalation; Release's says that a
-  member reviews and merges the change there.
+  of one run (`shared_run: true`): `analyze-feedback` on new feedback, then
+  `plan-implementation`, then `write-acceptance-checks`, each on its own loop of at most 3
+  rounds, then a loop of at most 3 rounds of `implement-plan` and `review-implementation`.
+  Each of these loops but the first has the one condition `unless: {track: fast-track}`. A
+  last loop, of at most 2 rounds of `implement-fast-track` and `review-fast-track`, has
+  `when: {track: fast-track}`. Each of `plan-implementation` and `write-acceptance-checks`
+  ends `passed` and pushes nothing when no criterion changed since the newest acceptance
+  lock and the run has no cause. Build needs a `proposal`, a `spec` and
+  `acceptance-criteria`, and reads `demo-scenarios` when they exist. Its outputs are
+  `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
+  `acceptance-lock`, `build-ledger`, `demo-script` and `screenshot`, which are optional. Its
+  gate has the kind `none`, so Qory Apiary records the stage's approval with no member after
+  a clean review, or with the member who accepts an escalation, and Qory Apiary sends the
+  pull request after that approval. `artifact_types` lists `questions` by its name. The
+  template's description says so; Build's says that Qory Apiary sends the change for review
+  when the review is clean or a member accepts an escalation; Release's says that a member
+  reviews and merges the change there.
 - Reviewers, the builder and Verify work on one list of findings of the work item, which
   Qory Apiary keeps. Each finding has an id `f<n>`. Run **Update from harness** in each
   workspace: Qory Apiary checks a pushed build ledger against the schema that it stored, and
@@ -969,14 +969,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     <file>` prints the open findings after the round, and its last line is `Checked <n>
     reports and the suite result: <b> blocking, <k> non-blocking open findings; <c>
     closed.`
-  - `review-changes` records no verdict after the round: qory posts the reports and sends
+  - `review-implementation` records no verdict after the round: qory posts the reports and sends
     the verdict. Verify still records its verdict, after qory posts its reports.
   - The builder fixes each open finding of every stage. The report of a step `fix:f<n>`
     has one line `Reply: fixed: <what changed>` or `Reply: disputed: <why>`; `step end
     done` exits with 1 without it, and the build-ledger row gets `reply`, which qory posts.
     `findings open` prints the source and the dispute of each open finding. The build
     report has the section `## Replies`, and `## Review rounds` has the column Source and
-    no line "Frozen commit". `implement-changes` ends with "The change is ready for
+    no line "Frozen commit". `implement-plan` ends with "The change is ready for
     review: <k> planned changes built, <m> findings fixed, <d> disputed."
 - The tool guard denies an agent's redirect to a brace list of more than one word, such as
   `> checks/{a,b}.check`, because zsh writes to each word. A brace list of one word, a quoted
@@ -992,7 +992,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   allowed, a locked file that is gone is no link, and any other failed read of either path
   denies the call.
 - `checks.cjs changes` lists the acceptance criteria that changed since the newest
-  acceptance lock and writes `.qory/build/changes.json`. The workflows `plan-the-build` and
+  acceptance lock and writes `.qory/build/changes.json`. The workflows `plan-implementation` and
   `write-acceptance-checks` run it after `resume`. With no changed criterion they start no
   agent, push nothing and end `passed`, also when a build plan is newer than the lock. With
   changes, the build planner changes only the deliverables that list a changed criterion,
@@ -1015,7 +1015,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `index.json` that changed during the pulls, lifts nothing, and the deny of the locked file
   then has a third line with the cause and the command to run again. Outside a run it reads the artifact folder,
   which an agent can write. A check of a criterion that left Tests stays locked. A forged
-  `.qory/build/changes.json` can steer what `plan-the-build` plans: `keptFiles` and
+  `.qory/build/changes.json` can steer what `plan-implementation` plans: `keptFiles` and
   `lock --verify` reject a wrong result. The check of a build plan reads no `changes.json` that
   is a link or has more than one link. Two limits stay: a hard link outside the working folder to a
   locked file passes the file tools, which `keptFiles`, the push check and `lock --verify`
@@ -1040,9 +1040,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   version 1, and a lock made before the member counts every criterion as changed.
 - A new acceptance lock keeps the checks of each criterion that did not change, as a whole
   list. When the push store lacks the newest lock, the check fails closed.
-- The workflow `triage-review`, which sorts the feedback that a person gave on a change into
+- The workflow `analyze-feedback`, which sorts the feedback that a person gave on a change into
   points: a fix, a change of a criterion, or a question. With it come the skills
-  `workflow-triage-review` and `sorting-feedback`, the agent `feedback-triager`, the custom type
+  `workflow-analyze-feedback` and `sorting-feedback`, the agent `feedback-triager`, the custom type
   `feedback` with its push check, the rule for the question of a point, and the verbs `feedback
   open` and `feedback points`. `reply-writer` also adds the `reply` of each entry of a file
   whose path it gets from a workflow. Build's process entry starts the workflow on new
@@ -1087,7 +1087,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   edited wording. The group of an answer changes only the criterion that its question is
   about, and none when the question's `about` has no item, and `feedback amended` fails a
   change of another criterion with "Remove the change of ac-4."
-- `triage-review` writes each group of criterion changes of a source as a new version of the
+- `analyze-feedback` writes each group of criterion changes of a source as a new version of the
   acceptance criteria or the demo scenarios, linked to that source: `spec-writer` or
   `scenario-writer` changes only the items of the group, `feedback amended` checks the draft,
   and `spec-reviewer` or `scenario-reviewer` reviews it. The writers report the points that
@@ -1102,7 +1102,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   goes back to its plan, as the entry on the go-back above lists. The developer and the
   debugger report it with
   `Blocked: needs a change to criterion <ac-N>: <the change>`, and the session of
-  `implement-changes` then ends that step `failed` and skips "The submission". `check
+  `implement-plan` then ends that step `failed` and skips "The submission". `check
   points` exits with 1 for a `points.json` with no such point, and the check at the end
   stops a session that ends with such a `Blocked:` line and no `points.json`. Core's
   registry has the member `points`, the rules of `points.json`.
@@ -1122,7 +1122,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   starts once for the first review of the first script of each demo scenario, and at most 12
   times for those reviews in a run together; each later review of that script, as after a
   finding or after a lost session, and each correction share 3 starts in each follow of
-  `implement-changes`, for all scenarios together, and a start that writes only the report
+  `implement-plan`, for all scenarios together, and a start that writes only the report
   of an unchanged file counts toward no limit. The reviewed content changed when the path in
   the line "The report of this file is <path>." differs from the path that the call before
   the start printed. For `checks`, the reviewed content also includes the files that the
@@ -1143,7 +1143,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `cp -at /tmp stage/.`, with a copy by `ditto`, as in `ditto stage /tmp`, with a glob whose
   wildcard matches a link, as in `cp x lin?/.step-report?/`, or with a copy by `gcp`, as in
   `gcp --parents a/b /tmp`; and on Gemini CLI, Cursor and Copilot CLI any agent can write
-  it. Any edit after the review needs a new review, so `workflow-plan-the-build` fixes no
+  it. Any edit after the review needs a new review, so `workflow-plan-implementation` fixes no
   sentence after the last one. Every other kind of step ends as before, and on Claude Code
   the step limit leaves the two agents out, as before.
 - The end check of a Build write session that ends without `points.json` stops the end while
@@ -1161,7 +1161,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - After a step that fails in a session with a step done, the Build session commits the files
   that the failed step left, before it writes the text of the change. `git reset -q <base>`,
   with the `base` of the last row of the build ledger, keeps each file and takes the commits
-  of the failed step off the branch. The skill `workflow-implement-changes` lists the two
+  of the failed step off the branch. The skill `workflow-implement-plan` lists the two
   commands for a commit: with the identity `qory` and `qory@localhost`, as `freeze` sets it,
   because `git commit` exits with 128 where no identity is set, with no hook and no
   signature, and with no path under `.qory`. `git reset -q` ends a merge or a cherry-pick in
@@ -1243,7 +1243,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   Apiary returns 422 for a verdict with a track that the gate does not offer.
 - The stage Shape has `unless: {track: fast-track}`: Qory Apiary passes over the whole stage,
   with its output checks and its gate, for a work item on the fast track. The entry
-  `shape-a-ticket` has no condition.
+  `write-specification` has no condition.
 - `trackFix` of `lib/short-path.cjs` returns the finding "Set `track` in `short-path.json` to
   a track id of `process.yaml`: <ids>" when the track of `short-path.json` is no track id under
   `tracks` of `process.yaml`, which `trackIds` of `lib/template.cjs` lists. A test of the
@@ -1256,7 +1256,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   removed, and when the check script is still red after the removal the session pushes no
   walkthrough, so the run ends as it would have ended without it. The reviewer is the
   group `walkthrough-reviewers`, which no stack entry names as a `review_group`.
-- The workflow `verify-a-ticket` makes the walkthrough after it pushes the verification and
+- The workflow `verify-implementation` makes the walkthrough after it pushes the verification and
   before the questions and the verdict: it runs `files`, starts `walkthrough-writer`, runs
   `check walkthrough`, starts `walkthrough-reviewer` for at most 2 rounds, and pushes
   `walkthrough`. A failed walkthrough or a refused push ends nothing: the end line gets one
@@ -1332,7 +1332,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   after its agent exits. `reviewing-changes` takes the report path from
   `qory.hook_session.report` first, then `qory.review.report`, then the report folder of a
   review session.
-- The review session of Build. `workflow-review-changes` reviews the change inside its
+- The review session of Build. `workflow-review-implementation` reviews the change inside its
   session: it starts each member of the group role `reviewers` that `checks.cjs panel`
   starts for the paths of the change, in turn, as agents of the session. `code-reviewer`,
   `test-reviewer` and `acceptance-reviewer` are members with no `paths`, so they start for
@@ -1347,7 +1347,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   session records no verdict after the round: qory posts the reports to the findings of the
   work item and sends `changes-requested` while a blocking finding of the stage is open,
   else `passed`. The session writes no build report and no submission text. Build is a
-  loop of at most 3 rounds of `implement-changes` and `review-changes`, which Apiary runs.
+  loop of at most 3 rounds of `implement-plan` and `review-implementation`, which Apiary runs.
   Rule 13 of `scripts/check.sh` fails when such a workflow starts a `-reviewer` agent that
   is no member of its `review_group`, or when a member of a group is no agent that a module
   defines.
@@ -1367,7 +1367,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   mount of the home in a walled run is the main control. Every other rule follows the
   access of the session, as before. In every other session the guard denies the write tools
   to a `-reviewer` agent, as before.
-- The workflow `capture-demos` of `software-factory`, which films each approved demo scenario
+- The workflow `record-demos` of `software-factory`, which films each approved demo scenario
   that has no `demo-evidence` for the commit of the work. The session runs `preflight`, then
   `film <scenario>` for each scenario, starts the agent `demo-reviewer` (tier `balanced`, skill
   `checking-demos`) on two frames of each step, pushes the `demo-video` or `screenshot`, and
@@ -1387,7 +1387,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `demo-reviewer`, and `film` exits 5. A rerun films only the scenarios with no `demo-evidence`
   for the commit and the script version, or with evidence of the class `setup`, and `film todo`
   lists the `demo-evidence`, `demo-video` and `screenshot` of removed scenarios, which the
-  session withdraws. The stack entry is `capture-demos: {tier: light, access: write-no-push}`,
+  session withdraws. The stack entry is `record-demos: {tier: light, access: write-no-push}`,
   with no `plan`: `film`, `preflight` and `demo run` read the approved `build-plan` from
   `qory.start_artifacts` only in a run, whose `inputs.json` in the harness home has
   `qory.run_id`. They exit 3 without `--inputs`, or with an `--artifacts` that is another
@@ -1417,14 +1417,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   correct.
 - The module `browser-screens`, which the `software` stack lists after `software-factory`.
   It ships the agent `browser-demo-author`, on the tier `balanced`, which fills the role
-  `demo-author`, and the skill `scripting-demos`. `workflow-implement-changes` loads that
+  `demo-author`, and the skill `scripting-demos`. `workflow-implement-plan` loads that
   skill by name after its last deliverable and before its first finding fix. For each
   approved demo scenario with no demo script, the skill starts the agent, which writes only
   the browser actions of the scenario (open, click, type, press and wait), and then builds
   the script and pushes it. The title, the expected result of each step, the evidence and
   the version of the demo scenarios come from the approved scenario, so no agent types them.
   No entry of `software-factory` references the role `demo-author`, so a stack without the
-  module composes, `implement-changes` included. A compose of a stack whose workflow starts
+  module composes, `implement-plan` included. A compose of a stack whose workflow starts
   that role with no module to fill it fails with qory's fix "Add a module that fills
   agents/demo-author, or drop <workflow> from the workflows and process."
 - Shape decides per ticket whether the ticket gets a demo. A ticket that changes what
@@ -1439,7 +1439,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   write` builds `.demo/<scenario>.json` from the approved scenario and the actions in
   `.demo/<scenario>.actions.json`, and checks it against `demo-script.schema.json`.
 - The parts of Verify that exist. The agents `tamper-reviewer` and `verification-reviewer`,
-  which the `verify-a-ticket` session starts, and which read `commit`, `diff`, `reports`
+  which the `verify-implementation` session starts, and which read `commit`, `diff`, `reports`
   and, from the second round, `previous_findings` from `qory.review_session` in
   `inputs.json`, stop with no report when `commit`, `diff` or `reports` is missing or the
   file of a given `previous_findings` cannot be read, go on with no `previous_findings` as
@@ -1467,8 +1467,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   record of `run locked` for the lock and commit and the run id of the session, and only
   when it is a full, clean run with results; `run locked` exits 3 for a commit that tracks a
   file under `.reports/`. The two agents are the group role `verify-reviewers` of
-  `software-factory`, with no `paths`. `workflow-verify-a-ticket` and the stack entry
-  `verify-a-ticket` (`write-no-push`, `judges: false`) run the first session of Verify: the
+  `software-factory`, with no `paths`. `workflow-verify-implementation` and the stack entry
+  `verify-implementation` (`write-no-push`, `judges: false`) run the first session of Verify: the
   lock at the approved version, `run locked`, `matrix` and the push of the verification,
   with no question. The review session `review-verification` then starts both reviewers and
   runs the round, and qory sends the verdict: a criterion that is not met makes it
@@ -1482,8 +1482,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   check of `scripts/check.sh` for the group of Verify reads `review_group` of the stack
   entry.
 - Verify's stage in `process.yaml` of `software-factory`. Its workflows run as sessions of
-  one run (`shared_run: true`). `capture-demos` runs first, when the work item has
-  `demo-scenarios`. Then `verify-a-ticket` runs, and `review-verification` after it. After
+  one run (`shared_run: true`). `record-demos` runs first, when the work item has
+  `demo-scenarios`. Then `verify-implementation` runs, and `review-verification` after it. After
   a `changes-requested` of that review, the work item returns to Build, at most 2 times.
   The stage needs `pull-request`, `spec` and
   `acceptance-criteria`, and reads `acceptance-lock`, `build-ledger`, `build-plan`,
@@ -1510,11 +1510,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - A tier for each workflow of the `software` stack, and a plan for each write workflow. Each
   entry of `workflows` in `stacks/software/qory-stack.yaml` sets `tier`, the tier whose
-  model and effort the workflow's session runs on: `thinking` for `explore-a-ticket`,
-  `shape-a-ticket`, `write-specs`, `write-technical-decisions`, `plan-the-build` and
-  `review-changes`, and `balanced` for `make-mockups`, `write-demo-scenarios` and
-  `write-acceptance-checks`. Each entry with `access: write` also sets
-  `plan: build-plan`. `software-factory` declares the scope check of `build-plan` under
+  model and effort the workflow's session runs on: `thinking` for `analyze-request`,
+  `write-specification`, `write-requirements`, `record-technical-decisions`,
+  `plan-implementation` and `review-implementation`, and `balanced` for `draw-mockups`,
+  `write-demo-scenarios` and `write-acceptance-checks`. Each entry with `access: write` also
+  sets `plan: build-plan`. `software-factory` declares the scope check of `build-plan` under
   `scope_checks` in its `qory-module.yaml`: `workflow-checks.cjs scope --plan`. The command
   takes `--base <start commit>` and `--artifacts <folder>` as its last arguments. With the
   base, `scope --plan` runs the checks that `freeze` runs on the commits since the base, by
@@ -1523,7 +1523,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   repositories. `workflow-checks.cjs` runs `scope` as it runs `push`, and exits 2 on any
   other verb. `.github/workflows/check.yml` builds qory at `afee80c`, the merge of
   qoryai/qory#136, which reads `plan` and `scope_checks`, in place of `0e02282`.
-- The workflow `implement-changes`, with `tier: balanced`, `access: write`,
+- The workflow `implement-plan`, with `tier: balanced`, `access: write`,
   `plan: build-plan` and `judges: false` in the `software` stack. Its session builds each
   planned change of the build plan that the build ledger does not list as done, in the order
   of the plan, then fixes each open finding: the findings of `open-findings.json` in the
@@ -1553,7 +1553,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   upload and each withdrawal that exits with 4. After the last step, and after a step that
   fails, the session starts `submission-writer` and runs `checks.cjs report-build`, which
   writes `build-report.md` and the outbox file `pull-request.json`, which qory pushes, then
-  runs `check build-report` and pushes `build-report`, as `review-changes` does. A stop on
+  runs `check build-report` and pushes `build-report`, as `review-implementation` does. A stop on
   the build plan runs none of these, and neither does a session that ran no `step end done`,
   because qory opens a pull request only from the commits of the run. `submission-writer`
   describes what the round built, also after a step that fails. When the end check fails
@@ -1709,8 +1709,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     requires, so a title with a tab fails;
   - a description of at most 20000 characters with no `<!-- qory:start -->` or
     `<!-- qory:end -->` marker line.
-- The `review-changes` workflow in the `software` stack, with `tier: thinking` and
-  `access: write`: the skills `workflow-review-changes`, `checking-code`, `checking-tests`
+- The `review-implementation` workflow in the `software` stack, with `tier: thinking` and
+  `access: write`: the skills `workflow-review-implementation`, `checking-code`, `checking-tests`
   and `checking-acceptance`, and the agents `code-reviewer`, `test-reviewer` and
   `acceptance-reviewer`. The session reads the build plan of the run's start and
   `.reports/build-ledger.json`. With no build plan, it ends with a `run_again` point. While
@@ -1777,8 +1777,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `checks.cjs lock`, `check acceptance-lock` and its push check fail on a lock with no check
   of a criterion that its criteria version plans as Tests, with the fix line "Add a check
   of <id> to acceptance-lock.json, then lock again."
-- The `plan-the-build` workflow in the `software` stack, with `tier: thinking` and
-  `access: write`: the skills `workflow-plan-the-build`, `planning-builds` and
+- The `plan-implementation` workflow in the `software` stack, with `tier: thinking` and
+  `access: write`: the skills `workflow-plan-implementation`, `planning-builds` and
   `checking-build-plans`, and the agents `build-planner` and `plan-reviewer`. The session
   starts `code-explorer`, `build-planner` and `plan-reviewer` in that order and pushes
   `build-plan` after the review. `code-explorer` and `exploring-code` also report, for
@@ -1956,7 +1956,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   newest report of `proposal-reviewer`, which passed `report`, records the exact `## Track`
   it read with the result "clean".
   `report` requires that record from `proposal-reviewer`. Otherwise the proposal takes the
-  standard track before the push. `workflow-explore-a-ticket` gives `proposal-reviewer` the
+  standard track before the push. `workflow-analyze-request` gives `proposal-reviewer` the
   code explorer's report, unchanged, and a changed file outside the places of that report
   is a finding on the fast track.
 - Each sensitive area of `short-path.json` has file patterns, globs from the repository
@@ -2238,10 +2238,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   of qoryai/qory#127.
 - The `software` stack, `stacks/software/qory-stack.yaml`, with the modules `core` and
   `software-factory`, for a checkout in a software-factory workspace to extend. It
-  declares the workflow `explore-a-ticket` with `access: read`.
+  declares the workflow `analyze-request` with `access: read`.
 - The `software-factory` module: `process.yaml`, the process template that a
   software-factory workspace starts with, with the stages Explore, Shape, Build, Verify
-  and Release, of which only Explore runs a workflow; the `workflow-explore-a-ticket` skill,
+  and Release, of which only Explore runs a workflow; the `workflow-analyze-request` skill,
   which explores one ticket; and the Claude Code settings for that run.
 - `qory.yaml` exports the stacks `core` and `software` and the modules `core` and
   `software-factory`.
@@ -2252,17 +2252,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   diagram types it draws and the look it sets for them, and how to draw a wireframe in
   SVG. `scripts/check.sh` checks that the composes of the `core` and `software` stacks
   list `skills/visuals` with `--runtime claude` and with `--runtime codex`. The
-  `workflow-explore-a-ticket` skill loads it before it draws, and its run settings allow
+  `workflow-analyze-request` skill loads it before it draws, and its run settings allow
   `Skill(harness:visuals)`.
 - `scripts/check.sh` checks that a temporary checkout that extends the `software` stack
   by path composes with `--runtime claude` and with `--runtime codex`, and that both
-  composes list `skills/workflow-explore-a-ticket`.
+  composes list `skills/workflow-analyze-request`.
 - `modules/software-factory/process.yaml` lists `artifact_types`: the standard types
   `acceptance-criteria`, `mockup`, `screenshot`, `demo-video`, `explainer` and
   `decision-record`.
 - Each stage in `modules/software-factory/process.yaml` has a `description`: what the
   stage does and what exists when it ends.
-- The `workflow-explore-a-ticket` skill reads the target's files in the working folder,
+- The `workflow-analyze-request` skill reads the target's files in the working folder,
   read-only, when there is a target, and bases the proposal on them. The target's files
   include each further repository under `.qory/repositories`. With no target or no files of
   the target, it works from the ticket alone. The skill's rule is that the run reads, lists
@@ -2270,7 +2270,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   read run, qory sets Claude Code's `dontAsk` mode, which denies, with no prompt, each tool
   call that needs a permission and that no rule of the run's settings allows. Of the target,
   only a public library's name goes into a web query.
-- The `workflow-explore-a-ticket` skill starts with `qory artifact pull` and reads the work
+- The `workflow-analyze-request` skill starts with `qory artifact pull` and reads the work
   item's newest `proposal`, `questions` and `review-comments`. During the run it pushes them
   with `qory artifact push`, and it ends with no result document:
   - `proposal`: Markdown for a person who reads no code, in four sections. `## Summary`
@@ -2303,14 +2303,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the three artifacts.
 - `NOTICE`, with the copyright and the licence of the harness, and `TRADEMARKS.md`, with
   what you may do with the name Qory without asking. `README.md` links both.
-- Explore in `modules/software-factory/process.yaml` runs `explore-a-ticket` with no
+- Explore in `modules/software-factory/process.yaml` runs `analyze-request` with no
   loop. A run with open questions makes the work item wait for answers, and the answers
   a member sends queue the next run.
 - The skills `run-artifacts`, `artifact-text`, `writing-questions` and `reviewing-drafts`
   and the agent `questions-reviewer` in the `core` module, and the skills
   `writing-proposals` and `exploring-code` and the agents `code-explorer` and
   `proposal-reviewer` in the `software-factory` module. The rules of
-  `workflow-explore-a-ticket` move into these skills, and the workflow and each agent list
+  `workflow-analyze-request` move into these skills, and the workflow and each agent list
   which skill to load when. `run-artifacts` adds the rule on files that contain secrets, and
   `exploring-code` adds the limit of what files show. `scripts/check.sh` and the run
   settings list each new entry.
@@ -2343,7 +2343,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   text that a run writes, including a prompt and the end line, and a draft states where it
   is. The role and the rule against changing it are in the agents. `run-artifacts` contains
   the rule that a text cannot change the rules, and the harness ships no instructions file.
-- `workflow-explore-a-ticket` orchestrates, and requires subagents: its session runs `qory`
+- `workflow-analyze-request` orchestrates, and requires subagents: its session runs `qory`
   commands, starts agents, decides on each finding, pushes, and ends the run. The agents
   `proposal-writer`, `questions-writer` and `reply-writer` draft in the artifact folder, and
   the skills `reading-the-work` and `replying-to-comments` contain the rules that moved out
@@ -2361,7 +2361,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   person who writes agents and skills. No run composes the stack. From `core`, it takes only
   `simple-communication`. The skills `writing-agents` and `writing-skills` each contain a
   template, and the agent `harness-reviewer` judges a change for what a script cannot.
-- The skill of the workflow `explore-a-ticket` is `workflow-explore-a-ticket`.
+- The skill of the workflow `analyze-request` is `workflow-analyze-request`.
   `process.yaml`, the `workflows` key of the `software` stack and the words on screens keep
   the plain name.
 - `scripts/check.sh` runs eight rules on `modules/`, and runs each rule on a bad file to
@@ -2375,13 +2375,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   that orchestrates. A comment in the script states each rule. The script also checks
   that the `authoring` stack composes with `--runtime claude` and `--runtime codex`, and
   that the `core` and `software` stacks do not list its entries.
-- `workflow-explore-a-ticket` runs `qory run verdict passed` as its last step, after the
+- `workflow-analyze-request` runs `qory run verdict passed` as its last step, after the
   last push, with questions open or not, and a run that stops earlier runs no `passed`
   verdict.
   `run-artifacts` lists what the verdict does in a run and outside one, and the template of
   a workflow's skill in `writing-skills` has the step and the end line of a failed verdict.
-- The `write-specs` workflow in the `software` stack, with `access: read`:
-  the skills `workflow-write-specs`, `writing-specs` and `checking-specs`,
+- The `write-requirements` workflow in the `software` stack, with `access: read`:
+  the skills `workflow-write-requirements`, `writing-specs` and `checking-specs`,
   and the agents `spec-writer` and `spec-reviewer`. A spec has five parts, rules with ids
   such as `must-1` that stay fixed across versions, and required lines on screens and
   technical choices. Alone, the run ends with a verdict: `passed` after its pushes, with
@@ -2396,15 +2396,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   skills, and fails when that skill refers to a skill other than `run-artifacts`, when it
   has another skill name with a hyphen, when an agent loads it, or when a text of
   `modules/core` contains `software-factory`.
-- The `write-technical-decisions` workflow in the `software` stack, with `access: read`:
-  the skills `workflow-write-technical-decisions`, `writing-decisions` and
+- The `record-technical-decisions` workflow in the `software` stack, with `access: read`:
+  the skills `workflow-record-technical-decisions`, `writing-decisions` and
   `checking-decisions`, and the agents `decision-writer` and `decision-reviewer`. It pushes
   one `decision-record` file. Decision ids such as `decision-1` stay fixed across versions,
   and each decision cites the spec's rule ids it rests on. The session starts
   `code-explorer` first and passes its report to the writer. "Changed" replaces the rule
   ids with `ac-N` ids.
-- The `make-mockups` workflow in the `software` stack, with `access: read`:
-  the skills `workflow-make-mockups`, `designing-mockups`, with the render
+- The `draw-mockups` workflow in the `software` stack, with `access: read`:
+  the skills `workflow-draw-mockups`, `designing-mockups`, with the render
   script `render-mockups.cjs`, and `checking-mockups`, and the agents `designer` and
   `mockup-reviewer`. The script prints one picture per screen and `screens.json`, with
   JavaScript and the network off, and reads files only in the working folder and the
@@ -2418,8 +2418,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   pushes the custom type `demo-scenarios`, one Markdown file. Each scenario has an id such
   as `scenario-1` that stays fixed across versions, and cites the spec's rule ids and the
   screens it covers. A rule that no step shows is a finding.
-- The `shape-a-ticket` workflow in the `software` stack, with `access: read`:
-  the skills `workflow-shape-a-ticket`, `planning-shape` and
+- The `write-specification` workflow in the `software` stack, with `access: read`:
+  the skills `workflow-write-specification`, `planning-shape` and
   `checking-shape`, and the agents `shape-planner` and `shape-reviewer`, both read-only. The
   planner lists every small workflow that the work needs, also before a spec exists, so
   every needed writer drafts in one run, in the recommended direction. It runs them in a
@@ -2430,7 +2430,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   after a `clean` report, with questions open or not, or `escalate` with its points on a
   failure. It ends with none when a command prints that the run has ended, and when a
   verdict command fails. An open question stops no draft and no verdict.
-- Shape in `modules/software-factory/process.yaml` runs `shape-a-ticket` in the browser
+- Shape in `modules/software-factory/process.yaml` runs `write-specification` in the browser
   image, reads an optional `proposal`, and has `spec` as its required output, with
   `decision-record`, `mockup` and `test-features` as optional outputs. `artifact_types` adds
   the custom types `spec` and `test-features`, each one Markdown file of at most 1 MiB.
@@ -2551,6 +2551,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Each workflow of the software stack has a `name` in `stacks/software/qory-stack.yaml`, which
+  a person reads in place of its id, such as "Plan implementation". 13 workflows have a new
+  id, which also names the skill folder `workflow-<id>`: `explore-a-ticket` is
+  `analyze-request`, `shape-a-ticket` is `write-specification`, `write-specs` is
+  `write-requirements`, `write-technical-decisions` is `record-technical-decisions`,
+  `make-mockups` is `draw-mockups`, `plan-the-build` is `plan-implementation`,
+  `implement-changes` is `implement-plan`, `review-changes` is `review-implementation`,
+  `make-a-small-change` is `implement-fast-track`, `review-a-small-change` is
+  `review-fast-track`, `verify-a-ticket` is `verify-implementation`, `capture-demos` is
+  `record-demos` and `triage-review` is `analyze-feedback`. The old ids no longer work. A
+  text that named a workflow names it by its name, such as "Run Plan implementation again".
 - The acceptance lock holds only the files of the checks. The member `support` is gone: a
   lock lists no helper, fixture, setup file or config of a test tool. Build's test review
   and the tamper review of Verify read each change to such a file.
@@ -2651,7 +2662,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - An agent that `roles.json` binds to two roles has both: a record of the kind of either
     role covers a criterion that it lists under "Changed:".
   - A member's pick of "It isn't met yet", or of "Undo this change" on the record of a
-    check, is sorted as a fix by `triage-review`. Until Build built that fix, `changes`
+    check, is sorted as a fix by `analyze-feedback`. Until Build built that fix, `changes`
     lists its criterion under "Causes of the run:" with the line "Fix first: p<N>:
     <change>", so the writer writes the check again. A kind takes part with `rechecks:
     true` in `change-kinds.json`.
@@ -2878,7 +2889,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `hands_over` on a stage, stores a `pull-request` with no `draft`, has `go_back` in its
   verdict format, and gives a push check the approved version beside the newest one.
 - On the fast track, Build sorts a member's feedback before it changes the code, as on the
-  standard track. `triage-review` runs on new feedback on both tracks, and on a fast-track
+  standard track. `analyze-feedback` runs on new feedback on both tracks, and on a fast-track
   item the triager sorts each point by the kind of `## Track` of the approved version of the
   proposal: a fix of that kind, a question, or a change of another kind, of what the product
   does, or of the criteria or the demo scenarios, which is Shape's work on Standard. Such a
@@ -2894,13 +2905,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `inputs.json` is not `fast-track`, and a new `criterion-change` point in a run whose
   `track` is `fast-track`, also when the work item has criteria from an earlier switch to
   Standard. There an answer that picks Change AC-N, Withdraw AC-N or Add AC-N, to a question
-  that Standard asked, needs an `outside` point. `make-a-small-change` builds each open
-  point of `feedback points` as its own step `fix:p<N>`, as `implement-changes` does, with a
+  that Standard asked, needs an `outside` point. `implement-fast-track` builds each open
+  point of `feedback points` as its own step `fix:p<N>`, as `implement-plan` does, with a
   reply to the point, so a built point is listed no more. A work item can switch tracks both
   ways: a done row before the newest done `revert` of a switch to Standard counts as not
   built, unless qory did not push the commit of that revert. The point is open again, the
   step runs again with the same inputs as a new pass (the replay hook of the ledger gets the
-  rows), and step 5 of `make-a-small-change`, the files of the submission, `## Left out`,
+  rows), and step 5 of `implement-fast-track`, the files of the submission, `## Left out`,
   the replies to findings and the point of the full ledger read only the rows after the
   revert. The row `revert` records `last_point`, the highest id of a point of the newest
   feedback when it began (in the schema of `build-ledger` in `process.yaml` too). Back on
@@ -2913,7 +2924,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   newest build report lacks, such as after a note with only such a request,
   `report-build --fast` writes the short build report alone, with no commit, no
   `submission.md` and no outbox file, and the session pushes it and ends: it starts no
-  submission writer and runs no other `report-build`. `review-a-small-change` passes
+  submission writer and runs no other `report-build`. `review-fast-track` passes
   `code-reviewer` the newest feedback, and the reviewer reports a point that the change does
   not meet as a blocking finding. Before, Build on the fast track passed the notes unsorted
   to one step `small-change`.
@@ -3021,42 +3032,42 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - An agent writes no `test.skip` or `test.fixme` in a Playwright test, because the checks
   count a skipped test as red (`playwright-tests`).
 
-- `implement-changes` changes the build plan when a step needs it. Before, a writer's line
+- `implement-plan` changes the build plan when a step needs it. Before, a writer's line
   `Blocked: needs a change to the build plan: <the change>` ended the session with a
-  question to a member. Now the session runs `step begin plan implement-changes`, starts
+  question to a member. Now the session runs `step begin plan implement-plan`, starts
   `build-planner` with that line and the writer's report, checks the plan with `check
   build-plan --inputs` and `screens --plan`, starts `plan-reviewer` at most 3 times, pushes
   `build-plan` and ends with "The run added to the build plan what <the step> needs, so the
-  next round can build it." `review-changes` runs next, and the next round builds the step
+  next round can build it." `review-implementation` runs next, and the next round builds the step
   from the changed plan; this session keeps the scope of the plan of its start. When the
   changed plan adds a screen file that no demo criterion covers, the session pushes no plan
   and asks a member the question about a screen change. With no push for another reason,
   it ends
   with "The run could not change the build plan for <the step>, so <the step> is not
-  built." `step begin plan implement-changes` counts the `plan` rows of the run in the
-  build ledger, in any state and under any workflow name but `plan-the-build`, and starts
+  built." `step begin plan implement-plan` counts the `plan` rows of the run in the
+  build ledger, in any state and under any workflow name but `plan-implementation`, and starts
   no fourth: "Change no plan, and go on as step 3 of "A change to
   the build plan" lists." `step end` writes the line `Blocked: needs the build plan done
   again` to the row of the failed step, the session ends with "Qory could not change the build plan
-  for <the step>, so it is not built.", and `go-back` of `review-changes` sends
+  for <the step>, so it is not built.", and `go-back` of `review-implementation` sends
   Build back to its plan with that sentence as the `go_back` point.
   A fix of a `non-blocking` finding
   changes no plan: the finding stays open, the session goes on with the next step, and the
   end line adds "<f> non-blocking findings stay open, because their fix needs a change to
   the build plan."
-- The push check of `build-plan` lets a session of `implement-changes` push a plan, and
+- The push check of `build-plan` lets a session of `implement-plan` push a plan, and
   compares it with the version before it: the plan may add a path to the Files of a row
   that the build ledger does not list as built, and add rows after the last. A changed
   `## Commands` or `App address:` line, a changed row that the ledger lists as built, and a
   missing, moved or changed row, or a path taken out of its Files, are stopped. So is a
-  first plan of `implement-changes`. `check build-plan --inputs` makes the same compare. The
+  first plan of `implement-plan`. `check build-plan --inputs` makes the same compare. The
   push check reads `build-ledger` for the built rows.
 - A row of a step `fix:f<N>` in the build ledger has `severity`, `blocking` or
   `non-blocking`, from the `open-findings.json` beside the input file. `built` and the
-  ledger check of `review-changes` leave out a failed non-blocking fix whose report needs a
+  ledger check of `review-implementation` leave out a failed non-blocking fix whose report needs a
   change to the build plan.
 - The sections "More than 7 deliverables" and "More than a member allowed" move from
-  `workflow-plan-the-build` to `running-a-software-workflow`, which `implement-changes`
+  `workflow-plan-implementation` to `running-a-software-workflow`, which `implement-plan`
   loads too. The text stays the same, except that each start of `questions-writer` is
   written with no `${qory:...}`: with one, a compose writes the skill as a folder of links,
   and the run refuses the checks of such a folder. `planning-builds` has the section "A
@@ -3080,10 +3091,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the `serve` command of the build plan, or of the approved proposal for `film pages` on the
   fast track, so they stop in the same order as `probe`. In a
   review session they stop with "Run preflight in Build: a review session runs no command
-  from the checkout.", and `film` and `film pages` with "Run film in capture-demos: a review
+  from the checkout.", and `film` and `film pages` with "Run film in record-demos: a review
   session runs no command from the checkout.". Off the base they stop with "Run no preflight
   on this checkout: Verify runs the locked checks first.". Each line names the command that
-  you ran. `capture-demos` is not under the rule, so its `preflight` and `film` run as
+  you ran. `record-demos` is not under the rule, so its `preflight` and `film` run as
   before. A check of `acceptance-lock` has exactly one of `failed_with` and `"not_run":
   "branch-commits"`; a check with neither or both gets "Set exactly one of failed_with and
   not_run in /checks/0 of acceptance-lock.json.", the line of each `oneOf` whose forms each
@@ -3098,8 +3109,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   workflow under the rule is off the base, so its new checks first run in Verify. With a
   `qory.workflow` that has no `name`, the rule applies to every workflow: off the base, `run
   targeted`, `run lint`, `run types`, `run build`, `run locked`, `probe`, `preflight`, `demo
-  run`, `film` and `film pages` exit 3 in every session, `implement-changes` and
-  `capture-demos` included.
+  run`, `film` and `film pages` exit 3 in every session, `implement-plan` and
+  `record-demos` included.
   In Verify, whose `inputs.json` has `qory.step_results`, `run locked` then exits 3 with
   "Run Verify on a qory that sets qory.workflow.name: the rule for Build's commits stops
   run locked."; each other verb of the list has its name in that line.
@@ -3109,7 +3120,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   locked` for a lock.
 - Build's stage in the `process.yaml` of `software-factory` lists `feedback` as an optional
   output, beside `demo-script`. Build's approval then covers the newest version of
-  `feedback` that `triage-review` pushed in the stage, and members see Feedback among
+  `feedback` that `analyze-feedback` pushed in the stage, and members see Feedback among
   Build's outputs.
 - Each new row of the build ledger has `run` and `session`: the run id, `qory.run_id` of
   `inputs.json` in the harness home, and the number of the session in the run,
@@ -3122,15 +3133,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   proposes before a member answers is not approved, so its scenarios get no demo script and
   no film. When the store lacks the approved version, the read exits 3 with the pull. In a
   run, the three verbs pull what they read. When no version is approved yet, `film todo`
-  prints "End the run, and film nothing: ...", and `capture-demos` films nothing and ends
-  passed, as with nothing to film. See the skill `workflow-capture-demos`.
-- A setup fault in `capture-demos` returns the work item to Build with the points to fix.
-  Verify's entry `capture-demos` in the `process.yaml` of `software-factory` has the
+  prints "End the run, and film nothing: ...", and `record-demos` films nothing and ends
+  passed, as with nothing to film. See the skill `workflow-record-demos`.
+- A setup fault in `record-demos` returns the work item to Build with the points to fix.
+  Verify's entry `record-demos` in the `process.yaml` of `software-factory` has the
   return key `{stage: st_6ns22c4pav, limit: 2}`, the key of `review-verification`, and the
   session ends with `run verdict changes-requested --points <folder>/points.json`. The
   points are those that a failed `preflight` wrote, or one `run_again` point with the
   scenario that failed, its title, the cause and what Build changes. Before, the session
-  recorded `changes-requested` with no point, `verify-a-ticket` ran on the same commit, and
+  recorded `changes-requested` with no point, `verify-implementation` ran on the same commit, and
   Build read the cause only from the row of a criterion that rests on the scenario. An
   outside cause still ends with `escalate`, and a run with nothing to film, or with a
   scenario that failed with the class `product` or `script`, still ends `passed`. Qory
@@ -3139,16 +3150,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   times for each reason." Before, the description had only a criterion that is not met as
   the reason, with at most 2 returns. The stand-in stage runner of the tests,
   `scripts/stage-runner.cjs`, counts the returns of each entry apart too.
-- The point of an outside cause in `capture-demos` has the id of the scenario that failed
+- The point of an outside cause in `record-demos` has the id of the scenario that failed
   and its title in quotes, "The run could not film <id>, "<title>", because <cause>.", with
   the title from the newest demo script of the scenario. Before, the text had the bare ids,
   and `check points` exited 1 with "Quote the words of scenario-1 beside it in the text of
   point 1." The line of a review that did not finish has the title too. The point of a setup
   fault that a review finds is "The demo of <id>, "<title>", failed in step <k> in the
   setup: <finding>.", because the film exists.
-- `plan-the-build` gives `step begin` the `acceptance-criteria.json` of the target version,
+- `plan-implementation` gives `step begin` the `acceptance-criteria.json` of the target version,
   `acceptance-criteria/main/v<T>/acceptance-criteria.json`, and passes its path to the code
-  explorer and the planner. A criteria version that `triage-review` pushed for a member's
+  explorer and the planner. A criteria version that `analyze-feedback` pushed for a member's
   feedback then starts a new pass of the step `plan`.
 - `planning-builds` gives a deliverable that the planner changes a new id, the next unused
   number above the highest id of the newest build plan, because Build builds each id once.
@@ -3178,7 +3189,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `read_only: true` is a read target: no verb counts its folder as a checkout, the end check
   looks for no uncommitted work there, and a `read_only` that is not `true` or `false` exits
   3.
-- Only the workflow that writes the build plan, `plan-the-build`, may push one: the push
+- Only the workflow that writes the build plan, `plan-implementation`, may push one: the push
   check of `build-plan` with `--inputs` stops a plan from a session of another workflow, or
   of none in `qory.workflow.name`. Before, any session could push a build plan.
 - The push check of `acceptance-lock` also reads `build-plan`, and fails a lock with a
@@ -3214,7 +3225,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   it. The line after it starts with "Then run step begin again:". Before, the line had the
   first 12 digits.
 - An agent that follows `exploring-code` reads the working folder as the line
-  "Working folder:" of its start says. plan-the-build gives "Working folder: read" to
+  "Working folder:" of its start says. plan-implementation gives "Working folder: read" to
   `code-explorer`, `build-planner` and `plan-reviewer`, so they read the checkout also for a
   run with no `target` in the input file. Explore gives "Working folder: only with a target"
   to `code-explorer`, which keeps the earlier rule: no `target`, nothing read in the working
@@ -3334,7 +3345,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the inputs.json that qory wrote for the run." when it has no `inputs.json`. Findings and
   skills write the outbox path as `<outbox>`.
 
-- `review-changes` is read-only: the `software` stack lists it with `tier: thinking`,
+- `review-implementation` is read-only: the `software` stack lists it with `tier: thinking`,
   `access: read` and `review_group: reviewers`, the group role whose reports qory checks the
   verdict against, and no `plan`, which qory refuses on a workflow that cannot write. The
   session starts no `submission-writer`, writes no outbox file and no file into the
@@ -3372,7 +3383,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   file has no `target`, and the questions writer and reviewer get those lines.
   `exploring-code` searches the folder of each line, and writes a file there as its id, a
   colon and the path, as `sources.json` does with `container`. `reading-the-work` lists
-  `destinations`, each read only in its copied folder. Shape and plan-the-build keep
+  `destinations`, each read only in its copied folder. Shape and plan-implementation keep
   `.qory/repositories`.
 - A path under `/tmp/qory-destinations` is a path of the machine the run is on, and the
   check of paths of a software document refuses it with the fix to write the destination's
@@ -3510,18 +3521,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   file were `explainer` and `explainer.md`.
 - Shape routes a word that asks for a screen that the newest spec does not list as
   `Mockup screen:`, such as the comment "draw a mockup of the export screen" at the gate,
-  to `write-specs` and then `make-mockups`. Before, `shape-planner` sent a comment that
-  is about the mockup only to `make-mockups`, `designer` drew only the screens that the
+  to `write-requirements` and then `draw-mockups`. Before, `shape-planner` sent a comment that
+  is about the mockup only to `draw-mockups`, `designer` drew only the screens that the
   spec lists, and the run ended with "The spec states no screen change, so the run pushed
   no mockup." Now `spec-writer` adds a part with a `Mockup screen:` line for such a word, as
   `writing-specs` lists, `check` runs on the spec, and the planner starts again after the
-  spec push, so the mockup workflow follows. After a follow of `write-specs` in the log
-  after the word's `at`, the planner lists `write-specs` no more for the word: it lists
-  `make-mockups` when the spec lists the screen and the newest mockup lacks it, and else,
-  when nothing else needs it, puts it under "Not run". The session of `shape-a-ticket`
-  starts the planner again after a follow of `write-specs` that pushed no spec, while a
+  spec push, so the mockup workflow follows. After a follow of `write-requirements` in the log
+  after the word's `at`, the planner lists `write-requirements` no more for the word: it lists
+  `draw-mockups` when the spec lists the screen and the newest mockup lacks it, and else,
+  when nothing else needs it, puts it under "Not run". The session of `write-specification`
+  starts the planner again after a follow of `write-requirements` that pushed no spec, while a
   later workflow of the same pass is still listed or has a pending item. `shape-reviewer`
-  sends no finding to `write-specs` for a word whose last reply of the spec writer has
+  sends no finding to `write-requirements` for a word whose last reply of the spec writer has
   outcome `declined`, `answered` or `asked`, so the run does not loop to its limit.
 
 - The acceptance criteria are `acceptance-criteria.json`, in the acceptance criteria format
@@ -3873,12 +3884,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   later answers, "Why not" reasons that rest on who asked, repetition between sections,
   and sentences that do not help the person decide.
 
-- Shape in `modules/software-factory/process.yaml` runs `shape-a-ticket` on the machine
+- Shape in `modules/software-factory/process.yaml` runs `write-specification` on the machine
   type `browser` (`machine: browser`), in place of `image: browser`. The process keeps
   `machine: default`, the instance's default type.
   `modules/software-factory/docs/process.md` documents `machine:` and the default type for
   a key the instance does not have. The `no browser` text of
-  `workflow-make-mockups` is about the image of the stage's machine type, in place of the
+  `workflow-draw-mockups` is about the image of the stage's machine type, in place of the
   Browser image box.
 
 - A mockup version is `screens.json` and one self-contained HTML page per screen, in place
@@ -3911,7 +3922,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Shape in `modules/software-factory/process.yaml` no longer sets `machine: browser`, and
   runs on the process's `machine: default`. A machine type sets only a size, and every run
   uses the standard image, which has Chromium. The `no browser` text of
-  `workflow-make-mockups` is about the run's image.
+  `workflow-draw-mockups` is about the run's image.
 
 - An escalated run lists what it needs from a person in `points.json`, in place of
   `gaps.md`, and runs `qory run verdict escalate --points <file>`. Each point is one
@@ -3922,7 +3933,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `person`, and the run asks a person about no other finding. Every other failure gets
   `run_again`. So does every other finding of a small workflow, also one marked `writer`
   and `direction`. Explore keeps one marked `writer`, `direction` and `no break` with a
-  reason and adds no point for it. `shape-a-ticket` passes a small workflow's
+  reason and adds no point for it. `write-specification` passes a small workflow's
   `points.json` on. `checks.cjs check points` checks the file, and `checks.cjs end` writes
   it.
 
@@ -4012,7 +4023,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   not" for each alternative that the writer weighed. `writing-proposals` lists the rule
   and its example, `checking-proposals` lists it for the reviewer, and no rule of
   `checks.cjs` checks it. The proposal of the testdata follows it.
-- An `explore-a-ticket` run that pushes no proposal because of a failure records the
+- An `analyze-request` run that pushes no proposal because of a failure records the
   verdict `escalate`. Before, such a run recorded no verdict. The ends before the first
   push, the end after a refused push of the proposal, the end on review findings that the
   run could not settle, and the ends of a run with no number now write `points.json` with
@@ -4078,7 +4089,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   changes a screen names its mockup screen. Rule ids such as `must-1`, the open-question
   form and the sections "What changes for people", "What stays as it is" and "Where it
   lands" are gone. `writing-specs` and `checking-specs` contain these rules.
-- `write-specs` also pushes `acceptance-criteria`, a standard type, right after the spec,
+- `write-requirements` also pushes `acceptance-criteria`, a standard type, right after the spec,
   and Shape in `process.yaml` requires it. Its one file has a summary and a table with the
   columns "Id", "Criterion" and "Planned check": at most 7 criteria, with fixed ids such as
   `ac-1` that are never reused, each planned as `Demo: <title>` or `Tests`. A rule that
@@ -4137,7 +4148,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   redraws it. Before each push, the session runs `versions.cjs compare <type> <N>` with the
   files of the push. The script lists each changed, added and dropped file, so a dropped
   wireframe counts as a change, and the session pushes an output only when the list has a
-  file. `write-specs` checks the spec and the acceptance criteria apart, and `make-mockups`
+  file. `write-requirements` checks the spec and the acceptance criteria apart, and `draw-mockups`
   compares only `screens.json`, not the pictures. The script accepts a type of lower-case
   letters and hyphens and a number of digits, works only in `/tmp/qory-artifacts`, and exits
   with 1 for two files with the same name. Outside a run, the artifact folder is
@@ -4199,7 +4210,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   run's `run.id`, or `local` with no `run.id`: then the session runs `checks.cjs begin` once
   before its first `starts`, which makes a new key, so a lost session counts from 0 again. A
   small workflow's reviewer counts under `<workflow>-<n>-<reviewer>`, such as
-  `write-specs-1-questions-reviewer`, where `<n>` is the number of the follow. After a check
+  `write-requirements-1-questions-reviewer`, where `<n>` is the number of the follow. After a check
   before a push finds something, or qory's checks refuse a push, the writer changes only the
   lines that the findings quote or name, and adds a section that a finding names as missing.
   The check must pass before the push, also after the reviewer's last start. When the script
@@ -4302,10 +4313,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   The message now says to name `.reports/` only in a `checks.cjs` command, and to write the
   `.md` reports with the file write tool.
 - In Shape, review findings that the writers can fix go back to their small workflow while
-  it has follows left, and no longer to the member. Before, `write-specs` ended after its
+  it has follows left, and no longer to the member. Before, `write-requirements` ended after its
   third review with one such finding: two acceptance criteria conflicted. The run then gave
-  the finding to the member, although `write-specs` had used one of its three follows.
-  - `workflow-shape-a-ticket` keeps the points of each stop in the log. `planning-shape`
+  the finding to the member, although `write-requirements` had used one of its three follows.
+  - `workflow-write-specification` keeps the points of each stop in the log. `planning-shape`
     lists the stopped workflow again when its review left findings and no point is for a
     person: no `answer` point, no `run_again` point of a finding marked `person`, and no
     point on points that the run left out. Each other stop still goes to the member.
@@ -4356,8 +4367,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - In a review session, when the file of `--inputs` has `qory.review_session`, `end` asks
   for no report under `.reports/` for each agent that `starts.json` counts: each reviewer
   writes its report to `qory.review_session.reports`, and `findings round` counts a missing
-  one as a blocking finding. Before, every session of `review-changes`,
-  `review-a-small-change` and `review-verification` failed the end check three times and
+  one as a blocking finding. Before, every session of `review-implementation`,
+  `review-fast-track` and `review-verification` failed the end check three times and
   ended with the verdict escalate.
 - When the working folder cannot be written, as in a run that only reads it, the step limit
   keeps the step counts in `qory-steps-<hash>` under the temporary folder, which the tool
@@ -4369,11 +4380,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `checks.cjs report` and `starts` take an agent with the prefix of the runtime, such as
   `harness:questions-writer` or `<workflow>-1-harness:questions-reviewer`, and use the name
   without the prefix, as `notes` and `panel` do. The skills `running-a-workflow` and
-  `make-a-small-change` now state that `<agent>` in a report file is the name without that
+  `implement-fast-track` now state that `<agent>` in a report file is the name without that
   prefix. Before, a session that passed the name it starts on Claude Code got exit status 2,
   and the run ended.
 - `checks.cjs starts` counts a name of up to 128 lower-case letters, digits, hyphens and
-  underscores, so that the name `triage-review-<n>-<reviewer>-<decision>` of Triage review
+  underscores, so that the name `analyze-feedback-<n>-<reviewer>-<decision>` of Analyze feedback
   keeps the id of its source, such as `rc_8k2m4n6p8q0r2s4t`, and each decision has a separate
   count. Before, `starts` refused the underscore and a name over 64 characters with exit
   status 2, and the run ended.
@@ -4383,13 +4394,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the verdict failed with exit status 2.
 - `checks.cjs step end --attempt` takes an agent with the prefix of the runtime, such as
   `harness:software-developer`, and records the name without the prefix. The skills
-  `implement-changes`, `write-acceptance-checks` and `running-a-software-workflow` now
+  `implement-plan`, `write-acceptance-checks` and `running-a-software-workflow` now
   state that `<agent>` of `--attempt` is the name without the prefix. Before, a session
   that passed the name it started got exit status 2 at the end of a step, and the run ended.
 - `checks.cjs findings round --reviewers` takes the names as the `Start:` lines of `panel`
   show them, with the prefix of the runtime, such as `harness:code-reviewer`, and reads the
   report of the name without the prefix. Before, a review session that copied the names of
-  the `Start:` lines, as `review-changes` asks, got exit status 2, and the run ended.
+  the `Start:` lines, as `review-implementation` asks, got exit status 2, and the run ended.
 - The Explore session writes the reason of the standard track, which it sends as
   `--track-reason`, in at most 300 characters, the limit of `qory run verdict`. Before, the
   skill set no limit, and a longer reason made the verdict fail with exit status 2, so the
@@ -4463,21 +4474,21 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   place of comparing those tables. Before, the end hook gave them the inputs.json of the
   run, so every `tg_` container stopped, as the run has no destinations, and the tables
   were compared with records the run does not have.
-- `workflow-verify-a-ticket` pushes `verification` in every round, also when the draft has
+- `workflow-verify-implementation` pushes `verification` in every round, also when the draft has
   the same bytes as the newest version, because Build gets only the verification that the
   run of that round pushed. It is the one exception to "Push only what changed".
 - `step begin` prints "Run git reset --keep <base>" with no full stop after the commit id.
   With the full stop, a rule that allows only `git reset --keep` with a full commit id
   denied the command as the session copied it.
-- `review-changes` reads the step at which the build stopped: the newest row of the build
-  ledger whose `workflow` is `implement-changes`, when its state is `failed`, whatever the
+- `review-implementation` reads the step at which the build stopped: the newest row of the build
+  ledger whose `workflow` is `implement-plan`, when its state is `failed`, whatever the
   kind of the step. An older failed row and a row of another workflow never count. Before,
   it read only the steps of the deliverables, so a run whose fix of a review finding failed
   went on to the reviewers. After this change, the session ends with `changes-requested`
   and the line "The build stopped at the step fix:f1, which did not finish.", with the id of
   the step, after the line of the planned changes that are not built, when both apply. When
   the step is that of a planned change, the session ends with the line of the planned
-  changes only. See "The ledger check" in the skill `workflow-review-changes`.
+  changes only. See "The ledger check" in the skill `workflow-review-implementation`.
 - `film` and `film pages` stop on a demo script that types a secret of the run before they
   look for ffmpeg or a browser, so the key stops on every machine. Before, a machine with
   no ffmpeg stopped on the missing ffmpeg first.
@@ -4530,7 +4541,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   denied, and the first line of the deny says "Run only read commands: cat, head, tail, ls,
   wc, grep, rg, find, and git with the options below.". Before, the git configuration of the
   reviewed folder could run a program, and `git status` wrote the index.
-- The descriptions of 14 skills, such as `workflow-implement-changes`, are in double quotes,
+- The descriptions of 14 skills, such as `workflow-implement-plan`, are in double quotes,
   so their front matter parses as strict YAML, and GitHub shows it as a table. Before, a
   `: ` in the plain value stopped the parse, and GitHub showed "Error in user YAML". Rule 15
   of `scripts/check.sh` reads the front matter of each text file whose first line is `---`.
@@ -4870,9 +4881,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   sections of `reviewing-drafts` and `exploring-code`, and the agent template of
   `writing-agents` now state that any other line, such as a list of sources, goes before the
   last line.
-- An agent of `explore-a-ticket` no longer searches `.qory/repositories` when qory did not
+- An agent of `analyze-request` no longer searches `.qory/repositories` when qory did not
   create it, which made Glob end with "Directory does not exist". The session of
-  `workflow-explore-a-ticket` checks once for the folder with `find`, before the first
+  `workflow-analyze-request` checks once for the folder with `find`, before the first
   agent, and gives each agent that reads the working folder the line
   "Further repositories: yes" or "Further repositories: no". `exploring-code` and
   `checking-questions` search or list the folder only with "yes", and drop the claims that

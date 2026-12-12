@@ -18,8 +18,8 @@ shows what the state says.
 
 - The verification: the file at `qory.review_session.verification`, a read-only copy of the
   newest verification of the stage, which `matrix` wrote. It is of an earlier commit when
-  the session of `verify-a-ticket` pushed none for `qory.review_session.commit`. qory reads
-  the same bytes for the findings of the round. Read no `verification` from
+  the session of `verify-implementation` pushed none for `qory.review_session.commit`. qory
+  reads the same bytes for the findings of the round. Read no `verification` from
   `qory.start_artifacts` and none at the top of the artifact folder.
 - The `acceptance-criteria` of the version that the verification checked and the newest
   `acceptance-lock`, from `<start>`, the folder in `qory.start_artifacts` of the input

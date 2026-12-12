@@ -36,7 +36,7 @@ process:
         - loop:
             rounds: 3
             body:
-              - workflow: explore-a-ticket
+              - workflow: analyze-request
       outputs:
         - type: proposal
           required: true
@@ -53,7 +53,7 @@ process:
         - type: proposal
           required: false
       sequence:
-        - workflow: shape-a-ticket
+        - workflow: write-specification
       outputs:
         - type: spec
           required: true
@@ -87,12 +87,12 @@ process:
         - loop:
             rounds: 3
             body:
-              - workflow: triage-review
+              - workflow: analyze-feedback
                 when: {feedback: new}
         - loop:
             rounds: 3
             body:
-              - workflow: plan-the-build
+              - workflow: plan-implementation
           unless: {track: fast-track}
         - loop:
             rounds: 3
@@ -103,15 +103,15 @@ process:
         - loop:
             rounds: 3
             body:
-              - workflow: implement-changes
-              - workflow: review-changes
+              - workflow: implement-plan
+              - workflow: review-implementation
                 return: {stage: st_6ns22c4pav, limit: 2}
           unless: {track: fast-track}
         - loop:
             rounds: 2
             body:
-              - workflow: make-a-small-change
-              - workflow: review-a-small-change
+              - workflow: implement-fast-track
+              - workflow: review-fast-track
           when: {track: fast-track}
       outputs:
         - type: pull-request
@@ -163,10 +163,10 @@ process:
         - type: demo-script
           required: false
       sequence:
-        - workflow: capture-demos
+        - workflow: record-demos
           return: {stage: st_6ns22c4pav, limit: 2}
           when: {input: demo-scenarios}
-        - workflow: verify-a-ticket
+        - workflow: verify-implementation
           unless: {track: fast-track}
         - workflow: review-verification
           return: {stage: st_6ns22c4pav, limit: 2}

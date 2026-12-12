@@ -249,7 +249,7 @@ function reviewedFile(call, id, { text = '{}\n', findings = [] } = {}) {
 
 // begin starts the step id, and writes the passing review of a step that has a reviewer.
 function begin(call, w, id, inputs = w.inputs) {
-  const result = call('step', 'begin', id, 'implement-changes', ...inputs);
+  const result = call('step', 'begin', id, 'implement-plan', ...inputs);
   if (/^(?:plan|checks|script:)/.test(id)) reviewedFile(call, id);
   return result;
 }
@@ -301,9 +301,9 @@ const pushes = (w) => (fs.existsSync(w.args) ? fs.readFileSync(w.args, 'utf8') :
   .split('\n').filter((line) => line.startsWith('artifact push')).length;
 
 // OWN is the files of the harness that step begin adds to the files of a step deliverable: or
-// fix: of implement-changes, after them: the skill of the workflow and the agent files of the
+// fix: of implement-plan, after them: the skill of the workflow and the agent files of the
 // developer and the debugger, which the plugin folders of PLUGIN link to this checkout.
-const OWN = ['skills/workflow-implement-changes/SKILL.md', 'agents/software-developer.md',
+const OWN = ['skills/workflow-implement-plan/SKILL.md', 'agents/software-developer.md',
   'agents/software-debugger.md'].map((one) => path.join(MODULES, 'software-factory', one));
 
 // inputHash returns the hash of the inputs of such a step of w as step begin computes it: the
@@ -316,13 +316,13 @@ const inputHash = (w) => sha(JSON.stringify(hashes([...w.inputs, ...OWN])));
 function fullLedger(w, count = 0) {
   const top = headOf(w);
   const row = (n) => ({
-    id: `fix:f${n}`, pass: 1, kind: 'fix', workflow: 'implement-changes', inputs: inputHash(w),
+    id: `fix:f${n}`, pass: 1, kind: 'fix', workflow: 'implement-plan', inputs: inputHash(w),
     state: 'done', base: top, commit: top, attempts: [], replays: 0, started_at: T, ended_at: T,
   });
   return {
     steps: Array.from({ length: 100 }, (_, n) => row(n + 1)),
     escalations: Array.from({ length: count },
-      () => ({ workflow: 'implement-changes', reason: 'other', at: T })),
+      () => ({ workflow: 'implement-plan', reason: 'other', at: T })),
   };
 }
 
@@ -499,8 +499,8 @@ test('ledger: --attempt takes an agent with the prefix of the runtime, and keeps
   assert.deepEqual(stored(w).ledger.steps[0].attempts.map((one) => [one.agent, one.role]), [
     ['software-developer', 'developer'], ['software-debugger', 'debugger']]);
   // Each skill that defines <agent> of --attempt asks for the name without the prefix.
-  for (const skill of ['workflow-implement-changes', 'running-a-software-workflow',
-    'workflow-write-acceptance-checks', 'workflow-make-a-small-change']) {
+  for (const skill of ['workflow-implement-plan', 'running-a-software-workflow',
+    'workflow-write-acceptance-checks', 'workflow-implement-fast-track']) {
     const text = fs.readFileSync(path.join(MODULES, 'software-factory/skills', skill, 'SKILL.md'),
       'utf8').replace(/\s+/g, ' ');
     assert.match(text, /--attempt[^.]*without the prefix of the runtime/, skill);
@@ -714,12 +714,12 @@ test('ledger: a commit between resume and the first row is refused', () => {
   assert.equal(stored(w).ledger.steps[0].base, start);
 });
 
-// A step of plan-the-build or write-acceptance-checks that did not end done runs as a new pass
+// A step of plan-implementation or write-acceptance-checks that did not end done runs as a new pass
 // in the next round, a later session of the same run in the same artifact folder. Its
 // reviewer's starts count by that pass, so the next round can start the reviewer again, while
 // the count of the earlier pass stays used up.
 test('ledger: the next round runs a failed step as a new pass, whose reviewer has its starts', () => {
-  for (const [id, workflow, reviewer] of [['plan', 'plan-the-build', 'plan-reviewer'],
+  for (const [id, workflow, reviewer] of [['plan', 'plan-implementation', 'plan-reviewer'],
     ['checks', 'write-acceptance-checks', 'check-reviewer']]) {
     const w = work();
     const first = resumed(w, { number: '1' });
@@ -741,7 +741,7 @@ test('ledger: the next round runs a failed step as a new pass, whose reviewer ha
   }
 });
 
-// plan-the-build pushes its plan with review findings left, records the step plan as failed
+// plan-implementation pushes its plan with review findings left, records the step plan as failed
 // with that version, and ends changes-requested. The next round, a later session of the same
 // run, then runs plan as a new pass from the pushed plan: a done row with the same inputs would
 // replay, and the round would pass with the findings unfixed.
@@ -749,7 +749,7 @@ test('ledger: a plan pushed with findings left is redone in the next round, not 
   for (const state of ['failed', 'done']) {
     const w = work();
     const first = resumed(w, { number: '1' });
-    first('step', 'begin', 'plan', 'plan-the-build', ...w.inputs);
+    first('step', 'begin', 'plan', 'plan-implementation', ...w.inputs);
     reviewedFile(first, 'plan', { findings: [] });
     const planner = report(first, 'build-planner-1', 'The plan.\n\ndone\n');
     const ended = first('step', 'end', 'plan', state, '--report', planner,
@@ -760,7 +760,7 @@ test('ledger: a plan pushed with findings left is redone in the next round, not 
       [state, [{ type: 'build-plan', name: 'main', version: 1 }]]);
     const next = session(w, { artifacts: first.artifacts, run: first.run, number: '2' });
     assert.equal(next('resume').status, 0);
-    const begun = next('step', 'begin', 'plan', 'plan-the-build', ...w.inputs).lines.at(-1);
+    const begun = next('step', 'begin', 'plan', 'plan-implementation', ...w.inputs).lines.at(-1);
     assert.equal(begun, state === 'failed'
       ? 'Run plan as pass 2: start its agent, then run step end.'
       : 'Replay plan from pass 1: start no agent and push nothing again; its report is above.',
@@ -880,7 +880,7 @@ test('ledger: row 101 is refused with no agent start and no commit', () => {
   const { ledger } = stored(w);
   assert.equal(ledger.steps.length, 100);
   assert.deepEqual(ledger.escalations.map((one) => [one.workflow, one.reason]),
-    [['implement-changes', 'ledger-full']]);
+    [['implement-plan', 'ledger-full']]);
   // points.json has the point of the 101st row, which passes the check of points. With no
   // build plan, no criteria and no deliverable row, it counts no planned change.
   const points = path.join(call.artifacts, 'points.json');
@@ -1099,7 +1099,7 @@ function runInputs(w, branchBase) {
   return file;
 }
 
-// attempt runs the step small-change of a session of the fast track, as make-a-small-change
+// attempt runs the step small-change of a session of the fast track, as implement-fast-track
 // does: with the commit of file when file is set, and done, else failed with no commit. Each
 // call has other inputs, as an attempt on a new proposal has. It returns the head.
 let attempts = 0;
@@ -1107,7 +1107,7 @@ function attempt(w, file) {
   const call = resumed(w);
   const proposal = path.join(fresh('proposal'), 'proposal.md');
   fs.writeFileSync(proposal, `The proposal of attempt ${++attempts}.\n`);
-  const begun = call('step', 'begin', 'small-change', 'make-a-small-change', proposal);
+  const begun = call('step', 'begin', 'small-change', 'implement-fast-track', proposal);
   assert.equal(begun.status, 0, begun.out);
   assert.match(begun.lines.at(-1), /^Run small-change as pass \d+: start its agent/);
   if (file) commit(w, file, `A file of attempt ${attempts}.\n`);
@@ -1122,14 +1122,14 @@ const DUE = 'Revert the attempt: the build ledger has a step small-change with n
 const REVERTED = 'Nothing to revert: the step revert is done after the newest step small-change ' +
   'of the build ledger.';
 
-// revert does "The revert of a Fast track attempt" of plan-the-build in the session call:
+// revert does "The revert of a Fast track attempt" of plan-implementation in the session call:
 // the question, and when a revert is due, the step revert with the ledger of the session as
 // its one file, and the call. It returns { due, begun, reverted }, the three results.
 function revert(call, inputs) {
   const due = call('revert-attempt', '--inputs', inputs, '--due');
   assert.equal(due.status, 0, due.out + due.err);
   if (due.lines.at(-1) !== DUE) return { due };
-  const begun = call('step', 'begin', 'revert', 'plan-the-build', '--inputs', inputs,
+  const begun = call('step', 'begin', 'revert', 'plan-implementation', '--inputs', inputs,
     path.join(call.artifacts, '.reports', 'build-ledger.json'));
   assert.equal(begun.status, 0, begun.out);
   return { due, begun, reverted: call('revert-attempt', '--inputs', inputs) };
@@ -1205,7 +1205,7 @@ test('ledger: after the revert of a switch, a point fixed on the fast track runs
   const fast = resumed(w);
   const feedback = path.join(fresh('feedback'), 'feedback.json');
   fs.writeFileSync(feedback, '{"sources":[],"points":[]}\n');
-  const begun = fast('step', 'begin', 'fix:p1', 'make-a-small-change', feedback);
+  const begun = fast('step', 'begin', 'fix:p1', 'implement-fast-track', feedback);
   assert.match(begun.lines.at(-1), /^Run fix:p1 as pass 1: /);
   commit(w, 'point.txt', 'The change of p1.\n');
   assert.equal(fast('step', 'end', 'fix:p1', 'done', '--report', report(fast,
@@ -1229,7 +1229,7 @@ test('ledger: after the revert of a switch, a point fixed on the fast track runs
   assert.equal(standard('step', 'end', 'revert', 'done').status, 0);
   assert.equal(stored(w).ledger.steps.at(-1).last_point, 'p2');
   assert.equal(fs.existsSync(path.join(w.repo, 'point.txt')), false);
-  const again = standard('step', 'begin', 'fix:p1', 'make-a-small-change', feedback);
+  const again = standard('step', 'begin', 'fix:p1', 'implement-fast-track', feedback);
   assert.equal(again.status, 0, again.out);
   assert.match(again.lines.at(-1), /^Run fix:p1 as pass 2: start its agent/);
 });
@@ -1245,8 +1245,8 @@ test('ledger: back on the fast track after a revert, steps before the revert run
   fs.writeFileSync(proposal, 'The proposal of the round trip.\n');
   const feedback = path.join(fresh('feedback'), 'feedback.json');
   fs.writeFileSync(feedback, '{"sources":[],"points":[]}\n');
-  // step runs id of make-a-small-change with file, commits name, and ends it done.
-  const step = (call, id, file, name, workflow = 'make-a-small-change') => {
+  // step runs id of implement-fast-track with file, commits name, and ends it done.
+  const step = (call, id, file, name, workflow = 'implement-fast-track') => {
     const begun = call('step', 'begin', id, workflow, file);
     assert.equal(begun.status, 0, begun.out);
     commit(w, name, `The change of ${name}.\n`);
@@ -1264,18 +1264,18 @@ test('ledger: back on the fast track after a revert, steps before the revert run
   assert.equal(standard('step', 'end', 'revert', 'done').status, 0);
   const second = path.join(fresh('feedback'), 'feedback.json');
   fs.writeFileSync(second, '{"sources":[],"points":[{"id":"p2"}]}\n');
-  assert.match(step(standard, 'fix:p2', second, 'standard.txt', 'implement-changes'),
+  assert.match(step(standard, 'fix:p2', second, 'standard.txt', 'implement-plan'),
     /^Run fix:p2 as pass 1: /);
   // Back on the fast track: the same inputs run as new passes, and the fix of Standard stays.
   const again = resumed(w);
   assert.match(step(again, 'small-change', proposal, 'change-2.txt'),
     /^Run small-change as pass 2: /);
   assert.match(step(again, 'fix:p1', feedback, 'point-2.txt'), /^Run fix:p1 as pass 2: /);
-  const kept = again('step', 'begin', 'fix:p2', 'implement-changes', second);
+  const kept = again('step', 'begin', 'fix:p2', 'implement-plan', second);
   assert.equal(kept.status, 0, kept.out);
   assert.match(kept.lines.at(-1), /^Replay fix:p2 from pass 1: /);
   // A later session replays the fast-track passes after the revert.
-  assert.match(resumed(w)('step', 'begin', 'small-change', 'make-a-small-change', proposal)
+  assert.match(resumed(w)('step', 'begin', 'small-change', 'implement-fast-track', proposal)
     .lines.at(-1), /^Replay small-change from pass 2: /);
 });
 
@@ -1402,7 +1402,7 @@ test('ledger: a head with the tree of the branch cut, and no qory.branch_base, g
   assert.equal(round.begun.lines.at(-1), 'Run revert as pass 3: start its agent, then run step end.');
   // The point of the skill for this case passes the check of a point.
   const text = fs.readFileSync(path.join(MODULES,
-    'software-factory/skills/workflow-plan-the-build/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+    'software-factory/skills/workflow-plan-implementation/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   const point = /point and no `fix`\. Its text is "(The Fast track change is still on [^"]+)"/
     .exec(text);
   assert.ok(point, 'the skill has the point of a run with no commit of the branch cut');
@@ -1519,7 +1519,7 @@ test('ledger: step end done needs a passing report of the reviewer for the file'
   for (const [id, reviewer, name] of REVIEWED) {
     const w = work();
     const call = resumed(w);
-    assert.equal(call('step', 'begin', id, 'implement-changes', ...w.inputs).status, 0);
+    assert.equal(call('step', 'begin', id, 'implement-plan', ...w.inputs).status, 0);
     const before = JSON.stringify(stored(w).ledger);
     const start = `Start ${reviewer} on ${name}, then run step end ${id} done again.`;
     const stopped = (...lines) => {
@@ -1610,7 +1610,7 @@ test('ledger: step end done needs a passing report of the reviewer for the file'
 test('ledger: the report of the checks is named by the lock and its files, not by commit', () => {
   const w = work();
   const call = resumed(w);
-  assert.equal(call('step', 'begin', 'checks', 'implement-changes', ...w.inputs).status, 0);
+  assert.equal(call('step', 'begin', 'checks', 'implement-plan', ...w.inputs).status, 0);
   // The writer's report lists both files, so step end finds no unlisted change.
   const writer = path.join(call.artifacts, '.reports', 'acceptance-check-writer-1.md');
   fs.mkdirSync(path.dirname(writer), { recursive: true });
@@ -1703,7 +1703,7 @@ test('ledger: step end with no flag prints the report file and records nothing',
   for (const [id, reviewer, name] of REVIEWED) {
     const w = work();
     const call = resumed(w);
-    assert.equal(call('step', 'begin', id, 'implement-changes', ...w.inputs).status, 0);
+    assert.equal(call('step', 'begin', id, 'implement-plan', ...w.inputs).status, 0);
     const before = JSON.stringify(stored(w).ledger);
     const { reported } = reviewedFile(call, id);
     const clean = fs.readFileSync(reported);
@@ -1746,7 +1746,7 @@ test('ledger: step end with no flag exits 1 on an edit outside checks, a missing
   for (const [id, reviewer, name] of REVIEWED) {
     const w = work();
     const call = resumed(w);
-    assert.equal(call('step', 'begin', id, 'implement-changes', ...w.inputs).status, 0);
+    assert.equal(call('step', 'begin', id, 'implement-plan', ...w.inputs).status, 0);
     const before = JSON.stringify(stored(w).ledger);
     const { file, reported } = reviewedFile(call, id);
     const stopped = (first) => {
@@ -1811,7 +1811,7 @@ test('ledger: a passing report through a link is no report', () => {
   for (const [id, reviewer, name] of REVIEWED) {
     const w = work();
     const call = resumed(w);
-    assert.equal(call('step', 'begin', id, 'implement-changes', ...w.inputs).status, 0);
+    assert.equal(call('step', 'begin', id, 'implement-plan', ...w.inputs).status, 0);
     const before = JSON.stringify(stored(w).ledger);
     const { reported } = reviewedFile(call, id);
     const folder = path.dirname(path.dirname(reported));
@@ -1859,10 +1859,10 @@ test('ledger: a first script with a finding ends done after a review of the fixe
   const call = resumed(w);
   const id = 'script:scenario-1';
   const count = (name, limit) => call('starts', call.run, name, String(limit));
-  assert.equal(call('step', 'begin', id, 'implement-changes', ...w.inputs).status, 0);
+  assert.equal(call('step', 'begin', id, 'implement-plan', ...w.inputs).status, 0);
   // The first review: the 1 start of the scenario and 1 of the 12 of the run.
-  assert.equal(count('implement-changes-check-reviewer-scenario-1', 1).status, 0);
-  assert.equal(count('implement-changes-first-scripts', 12).status, 0);
+  assert.equal(count('implement-plan-check-reviewer-scenario-1', 1).status, 0);
+  assert.equal(count('implement-plan-first-scripts', 12).status, 0);
   const first = '{"steps":1}\n';
   reviewedFile(call, id, { text: first,
     findings: [finding('blocking', 'failing input: "Export each order."')] });
@@ -1871,8 +1871,8 @@ test('ledger: a first script with a finding ends done after a review of the fixe
   assert.equal(stopped.lines[0], 'Fix the blocking findings on .demo/scenario-1.json, then ' +
     'start check-reviewer again.');
   // The review of the fixed script has the 3 starts of the corrections, in the same step.
-  assert.equal(count('implement-changes-check-reviewer-scenario-1', 1).status, 1);
-  assert.equal(count('implement-changes-1-check-reviewer', 3).status, 0);
+  assert.equal(count('implement-plan-check-reviewer-scenario-1', 1).status, 1);
+  assert.equal(count('implement-plan-1-check-reviewer', 3).status, 0);
   const fixed = '{"steps":2}\n';
   reviewedFile(call, id, { text: fixed });
   const old = call('step', 'end', id, 'done', '--script-sha256', sha(first));
@@ -1891,12 +1891,12 @@ test('ledger: a third later review with only non-blocking findings ends the step
   const call = resumed(w);
   const id = 'script:scenario-1';
   const count = (name, limit) => call('starts', call.run, name, String(limit));
-  assert.equal(call('step', 'begin', id, 'implement-changes', ...w.inputs).status, 0);
-  assert.equal(count('implement-changes-check-reviewer-scenario-1', 1).status, 0);
-  assert.equal(count('implement-changes-first-scripts', 12).status, 0);
+  assert.equal(call('step', 'begin', id, 'implement-plan', ...w.inputs).status, 0);
+  assert.equal(count('implement-plan-check-reviewer-scenario-1', 1).status, 0);
+  assert.equal(count('implement-plan-first-scripts', 12).status, 0);
   const lines = [];
   for (let at = 1; at <= 3; at += 1) {
-    const started = count('implement-changes-1-check-reviewer', 3);
+    const started = count('implement-plan-1-check-reviewer', 3);
     assert.equal(started.status, 0, started.out);
     lines.push(started.lines[0]);
   }
@@ -1915,21 +1915,21 @@ test('ledger: a third later review with only non-blocking findings ends the step
   const row = stored(w).ledger.steps.at(-1);
   assert.deepEqual([row.id, row.state, row.script_sha256], [id, 'done', sha(text)]);
   assert.deepEqual(JSON.parse(fs.readFileSync(reported, 'utf8')).findings, [low]);
-  assert.equal(count('implement-changes-1-check-reviewer', 3).status, 1);
+  assert.equal(count('implement-plan-1-check-reviewer', 3).status, 1);
 });
 
 test('ledger: the first scripts of a run have 12 starts of check-reviewer together', () => {
   const call = resumed(work());
   for (let at = 1; at <= 12; at += 1) {
-    assert.equal(call('starts', call.run, `implement-changes-check-reviewer-scenario-${at}`, '1')
+    assert.equal(call('starts', call.run, `implement-plan-check-reviewer-scenario-${at}`, '1')
       .status, 0);
-    assert.equal(call('starts', call.run, 'implement-changes-first-scripts', '12').status, 0);
+    assert.equal(call('starts', call.run, 'implement-plan-first-scripts', '12').status, 0);
   }
-  assert.equal(call('starts', call.run, 'implement-changes-check-reviewer-scenario-13', '1')
+  assert.equal(call('starts', call.run, 'implement-plan-check-reviewer-scenario-13', '1')
     .status, 0);
-  const capped = call('starts', call.run, 'implement-changes-first-scripts', '12');
+  const capped = call('starts', call.run, 'implement-plan-first-scripts', '12');
   assert.equal(capped.status, 1, capped.out);
-  assert.equal(capped.lines[0], 'Start no more implement-changes-first-scripts: it has had 12 ' +
+  assert.equal(capped.lines[0], 'Start no more implement-plan-first-scripts: it has had 12 ' +
     'starts, and the limit is 12.');
 });
 
@@ -1937,7 +1937,7 @@ test('ledger: a failed step and a step of another kind end with no review', () =
   const w = work();
   const call = resumed(w);
   for (const [id] of REVIEWED) {
-    assert.equal(call('step', 'begin', id, 'implement-changes', ...w.inputs).status, 0);
+    assert.equal(call('step', 'begin', id, 'implement-plan', ...w.inputs).status, 0);
     assert.equal(call('step', 'end', id, 'failed').status, 0, id);
   }
   // A fix of a finding ends done only with its reply.
@@ -2258,9 +2258,9 @@ test('ledger: wrong arguments exit 2 with the usage, and show no undefined', () 
   const cases = [
     [['step'], /^Give step begin or step end\.\n  nothing is neither\./],
     [['step', 'begin'], /^Give the id of a step, such as plan, checks, deliverable:d-1, fix:f1 or fix:p1\.\n  nothing is none\./],
-    [['step', 'begin', 'deliverable:d-0', 'implement-changes', 'x'], /^Give the id of a step.*\.\n  "deliverable:d-0" is none\./],
+    [['step', 'begin', 'deliverable:d-0', 'implement-plan', 'x'], /^Give the id of a step.*\.\n  "deliverable:d-0" is none\./],
     [['step', 'begin', 'plan'], /^Give the workflow of the session in lower case\.\n  nothing is none\./],
-    [['step', 'begin', 'plan', 'implement-changes'], /^Give step begin the files/],
+    [['step', 'begin', 'plan', 'implement-plan'], /^Give step begin the files/],
     [['step', 'end', 'plan'], /^Give step end the state done or failed\.\n  nothing is neither\./],
     // Line 2 of a wrong --attempt has the cause: the parts, the name or the tier.
     ...[['a,b,slow', 'The tier "slow" is not light, balanced or thinking\\.'],
@@ -2280,15 +2280,15 @@ test('ledger: wrong arguments exit 2 with the usage, and show no undefined', () 
     [['step', 'end', 'plan', 'done', '--script-sha256', 'ABC'], /^Give --script-sha256 64 lower-case hex digits\.\n  "ABC" is not\./],
     [['step', 'end', 'plan', 'done', '--ot\u0007her', 'x'], /^Give step end only the flags that its usage lists\.\n  The flags are --report, --attempt, --pushed, --script-sha256, --escalated, and "--ot her" is none of them\./],
     [['resume', 'now'], /^Give resume no argument\./],
-    [['step', 'begin', 'plan', 'implement-changes', 'x', '--inputs'],
+    [['step', 'begin', 'plan', 'implement-plan', 'x', '--inputs'],
       /^Give --inputs once, with the path of inputs\.json from the prompt\./],
-    [['step', 'begin', 'plan', 'implement-changes', '--inputs', 'a', '--inputs', 'b', 'x'],
+    [['step', 'begin', 'plan', 'implement-plan', '--inputs', 'a', '--inputs', 'b', 'x'],
       /^Give --inputs once/],
-    [['step', 'begin', 'plan', 'implement-changes', '--artifacts', '--inputs', 'a', 'x'],
+    [['step', 'begin', 'plan', 'implement-plan', '--artifacts', '--inputs', 'a', 'x'],
       /^Give --artifacts once, with the path of the folder of the pulled build plans\./],
-    [['step', 'begin', 'plan', 'implement-changes', '--inputs', 'a'], /^Give step begin the files/],
-    [['step', 'begin', 'plan', 'implement-changes', '--notes', 'x', '--notes'], /^Give --notes once\./],
-    [['step', 'begin', 'plan', 'implement-changes', '--notes'], /^Give step begin the files/],
+    [['step', 'begin', 'plan', 'implement-plan', '--inputs', 'a'], /^Give step begin the files/],
+    [['step', 'begin', 'plan', 'implement-plan', '--notes', 'x', '--notes'], /^Give --notes once\./],
+    [['step', 'begin', 'plan', 'implement-plan', '--notes'], /^Give step begin the files/],
   ];
   for (const [argv, pattern] of cases) {
     const result = call(...argv);
@@ -2314,7 +2314,7 @@ function openNotes(w, notes) {
 
 // noted runs step begin of id with --notes, and inputs as the files of the step.
 const noted = (call, w, id = 'deliverable:d-1', inputs = w.inputs) =>
-  call('step', 'begin', id, 'implement-changes', '--notes', ...inputs);
+  call('step', 'begin', id, 'implement-plan', '--notes', ...inputs);
 
 // ended commits a change, unless change is false, and ends the step id with state.
 function ended(call, w, state, id = 'deliverable:d-1', change = true) {
@@ -2646,7 +2646,7 @@ test('ledger: the point of the full ledger counts no deliverable before a revert
   const w = work();
   const ledger = fullLedger(w);
   ['d-1', 'revert', 'd-2', 'd-3'].forEach((id, n) => Object.assign(ledger.steps[n],
-    id === 'revert' ? { id, kind: 'revert', workflow: 'plan-the-build' }
+    id === 'revert' ? { id, kind: 'revert', workflow: 'plan-implementation' }
       : { id: `deliverable:${id}`, kind: 'deliverable' }));
   store(w, ledger);
   const call = resumed(w);
@@ -2709,7 +2709,7 @@ test('ledger: with --inputs, the point reads the build plan of the start of the 
   const points = path.join(call.artifacts, 'points.json');
   const pointOf = (...flags) => {
     fs.rmSync(points, { force: true });
-    const refused = call('step', 'begin', 'plan', 'implement-changes', ...flags, ...w.inputs);
+    const refused = call('step', 'begin', 'plan', 'implement-plan', ...flags, ...w.inputs);
     assert.deepEqual(refused.lines, [FULL], refused.out);
     return JSON.parse(fs.readFileSync(points, 'utf8'))[0].text;
   };
@@ -2724,7 +2724,7 @@ test('ledger: with --inputs, the point reads the build plan of the start of the 
   assert.equal(pointOf('--inputs', inputs), pinned);
   // --artifacts reads the same folder, and the flags may follow the files.
   fs.rmSync(points, { force: true });
-  const after = call('step', 'begin', 'plan', 'implement-changes', ...w.inputs,
+  const after = call('step', 'begin', 'plan', 'implement-plan', ...w.inputs,
     '--artifacts', start);
   assert.deepEqual(after.lines, [FULL], after.out);
   assert.equal(JSON.parse(fs.readFileSync(points, 'utf8'))[0].text, pinned);
@@ -2873,7 +2873,7 @@ test('ledger: a call that waits for the lock too long exits 3 with nothing pushe
     // A lock that a running process holds, as another call does during its push.
     const lock = path.join(call.artifacts, '.reports', `${name}.lock`);
     fs.writeFileSync(lock, String(process.pid));
-    const argv = { 'step begin': ['step', 'begin', 'plan', 'implement-changes', ...w.inputs],
+    const argv = { 'step begin': ['step', 'begin', 'plan', 'implement-plan', ...w.inputs],
       'step end': ['step', 'end', 'plan', 'failed'], resume: ['resume'] }[verb];
     const result = other(...argv);
     assert.equal(result.status, 3, result.out);
@@ -2943,7 +2943,7 @@ test('ledger: each step call in parallel that passes is in the newest stored ver
   const call = resumed(w);
   const ids = [...done, 'deliverable:d-5'];
   const runs = await parallel(w, call, ids.map((id) =>
-    ['step', 'begin', id, 'implement-changes', ...w.inputs]));
+    ['step', 'begin', id, 'implement-plan', ...w.inputs]));
   const passed = runs.filter((run) => run.status === 0);
   assert.ok(passed.length >= 1, JSON.stringify(runs));
   for (const run of runs.filter((one) => one.status !== 0)) {
@@ -2994,14 +2994,14 @@ function ownHome(files, roles) {
   return { plugin: path.join(modules, 'core'), home, own };
 }
 
-const SKILL = 'skills/workflow-implement-changes/SKILL.md';
+const SKILL = 'skills/workflow-implement-plan/SKILL.md';
 const DEVELOPER = 'agents/software-developer.md';
 const DEBUGGER = 'agents/software-debugger.md';
 
 test('ledger: step begin adds the skill and the agent files of the step after its files', () => {
   const w = work();
   const { plugin, own } = ownHome([SKILL, DEVELOPER, DEBUGGER]);
-  const listed = (call) => call('step', 'begin', 'deliverable:d-1', 'implement-changes',
+  const listed = (call) => call('step', 'begin', 'deliverable:d-1', 'implement-plan',
     ...w.inputs);
   const first = resumed(w, { plugin });
   assert.equal(listed(first).lines.at(-1),
@@ -3034,9 +3034,9 @@ function claudeHome() {
 }
 
 test('ledger: from the plugin of Claude Code, each step adds its skill and its agent', () => {
-  for (const [id, workflow, agent] of [['plan', 'plan-the-build', 'build-planner'],
+  for (const [id, workflow, agent] of [['plan', 'plan-implementation', 'build-planner'],
     ['checks', 'write-acceptance-checks', 'acceptance-check-writer'],
-    ['small-change', 'make-a-small-change', 'software-developer']]) {
+    ['small-change', 'implement-fast-track', 'software-developer']]) {
     const w = work();
     const { plugin } = claudeHome();
     const call = resumed(w, { plugin });
@@ -3108,7 +3108,8 @@ function runtimeHome(runtime) {
 }
 
 test('ledger: step begin adds the agent file of each runtime where qory writes it', () => {
-  const SKILL_FILE = path.join(MODULES, 'software-factory/skills/workflow-plan-the-build/SKILL.md');
+  const SKILL_FILE = path.join(MODULES,
+    'software-factory/skills/workflow-plan-implementation/SKILL.md');
   // Each row: the runtime, the plugin folder that the session starts the checks from, in the
   // home or the checkout, and the agent file that the step adds, null for none.
   const rows = [
@@ -3136,7 +3137,8 @@ test('ledger: step begin adds the agent file of each runtime where qory writes i
       const [where, file] = spec.split(':');
       return path.join(at[where], file);
     };
-    const begun = resumed(w, { plugin: place(start) })('step', 'begin', 'plan', 'plan-the-build',
+    const begun = resumed(w, { plugin: place(start) })('step', 'begin', 'plan',
+      'plan-implementation',
       w.inputs[0]);
     assert.equal(begun.status, 0, begun.out);
     assert.equal(stored(w).ledger.steps[0].inputs, sha(JSON.stringify(hashes([w.inputs[0],
@@ -3151,13 +3153,13 @@ test('ledger: step begin leaves out an agent with no file, and a revert adds non
     { role: 'agents/developer', agent: 'no-such-developer' },
     { role: 'agents/debugger', agent: 'software-debugger' }]);
   const call = resumed(w, { plugin });
-  const begun = call('step', 'begin', 'fix:f1', 'implement-changes', ...w.inputs);
+  const begun = call('step', 'begin', 'fix:f1', 'implement-plan', ...w.inputs);
   assert.equal(begun.status, 0, begun.out);
   assert.equal(stored(w).ledger.steps[0].inputs,
     sha(JSON.stringify(hashes([...w.inputs, own(SKILL), own(DEBUGGER)]))));
   assert.equal(call('step', 'end', 'fix:f1', 'failed').status, 0);
   // A revert starts no agent, so its key is that of its one file.
-  const reverted = call('step', 'begin', 'revert', 'plan-the-build', w.inputs[0]);
+  const reverted = call('step', 'begin', 'revert', 'plan-implementation', w.inputs[0]);
   assert.equal(reverted.status, 0, reverted.out);
   assert.equal(stored(w).ledger.steps[1].inputs, sha(JSON.stringify(hashes([w.inputs[0]]))));
 });
@@ -3182,19 +3184,19 @@ test('ledger: a script: step takes its skill and roles from the module that decl
   const key = (files) => sha(JSON.stringify(hashes(files)));
   // With no agent bound to the role, the step takes the skill alone.
   let call = resumed(w, { plugin });
-  let begun = call('step', 'begin', 'script:scenario-1', 'implement-changes', scenarios);
+  let begun = call('step', 'begin', 'script:scenario-1', 'implement-plan', scenarios);
   assert.equal(begun.status, 0, begun.out);
   assert.equal(stored(w).ledger.steps[0].inputs, key([scenarios, skill]));
   assert.equal(call('step', 'end', 'script:scenario-1', 'failed').status, 0);
   roles([{ role: 'agents/scene-writer', agent: 'kit-scene-writer' }]);
   call = resumed(w, { plugin });
-  begun = call('step', 'begin', 'script:scenario-1', 'implement-changes', scenarios);
+  begun = call('step', 'begin', 'script:scenario-1', 'implement-plan', scenarios);
   assert.equal(begun.status, 0, begun.out);
   assert.equal(stored(w).ledger.steps[1].inputs, key([scenarios, skill, agent]));
   assert.equal(call('step', 'end', 'script:scenario-1', 'failed').status, 0);
   // A file in another form is a fault of its module.
   put('step-roles.json', JSON.stringify({ script: { skill: 'kit-scripts' } }));
-  begun = resumed(w, { plugin })('step', 'begin', 'script:scenario-1', 'implement-changes',
+  begun = resumed(w, { plugin })('step', 'begin', 'script:scenario-1', 'implement-plan',
     scenarios);
   assert.equal(begun.status, 3, begun.out);
   assert.equal(begun.lines[0], 'Fix step-roles.json of a module, then compose the harness ' +
@@ -3215,7 +3217,7 @@ test('ledger: a broken step-roles.json or roles.json stops step begin with its c
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const begin3 = () => {
     const begun = resumed(w, { plugin })('step', 'begin', 'script:scenario-1',
-      'implement-changes', w.inputs[0]);
+      'implement-plan', w.inputs[0]);
     assert.equal(begun.status, 3, begun.out);
     return begun.lines;
   };
@@ -3261,7 +3263,7 @@ test('ledger: a broken step-roles.json or roles.json stops step begin with its c
     fs.rmSync(roles, { recursive: true, force: true });
     const call = resumed(w, { plugin });
     write();
-    const begun = call('step', 'begin', 'plan', 'plan-the-build', w.inputs[0]);
+    const begun = call('step', 'begin', 'plan', 'plan-implementation', w.inputs[0]);
     assert.equal(begun.status, 3, begun.out);
     assert.equal(begun.lines[0], first);
     assert.ok(begun.lines[1].endsWith(second), begun.lines[1]);
@@ -3419,10 +3421,10 @@ test('ledger: step begin of the checks records the criteria of the open findings
       // A finding that is no longer open is no cause.
       finding('f4', { state: 'fixed', point: 'AC-7 is not met.' })] }));
     // A step of another id records nothing.
-    assert.equal(call('step', 'begin', 'plan', 'implement-changes', ...w.inputs).status, 0);
+    assert.equal(call('step', 'begin', 'plan', 'implement-plan', ...w.inputs).status, 0);
     assert.equal(fs.existsSync(record), false);
     const session = resumed(w);
-    assert.equal(session('step', 'begin', 'checks', 'implement-changes', ...w.inputs).status, 0);
+    assert.equal(session('step', 'begin', 'checks', 'implement-plan', ...w.inputs).status, 0);
     const caused = path.join(session.artifacts, '.reports', 'rewrites', session.run, '0',
       'input.json');
     assert.deepEqual(JSON.parse(fs.readFileSync(caused, 'utf8')), ['ac-2', 'ac-4']);

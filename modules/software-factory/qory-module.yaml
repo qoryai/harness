@@ -2,12 +2,12 @@ apiVersion: qory.dev/v1alpha1
 name: software-factory
 description: >-
   The software factory: process.yaml, the process template that a software-factory workspace
-  starts with; the workflow-explore-a-ticket skill, which orchestrates one ticket's
+  starts with; the workflow-analyze-request skill, which orchestrates one ticket's
   exploration in a headless run: it starts agents, decides on each finding, and pushes a
   proposal, questions and replies to review comments; the skills writing-proposals,
   checking-proposals and exploring-code; the agents code-explorer, proposal-writer and
   proposal-reviewer, which fill the roles proposal-author and proposal-review; the skill
-  managing-dependencies, on the packages that move together; the workflow-write-specs
+  managing-dependencies, on the packages that move together; the workflow-write-requirements
   skill, which orchestrates one ticket's spec and acceptance criteria; the skill
   running-a-software-workflow, which a small workflow's session loads after
   running-a-workflow of core, and whose workflow-checks.cjs adds the checks of the
@@ -19,26 +19,26 @@ description: >-
   change-commands.json of a module for the developer and the debugger; the skills
   writing-specs and checking-specs; the agents
   spec-writer, which fills the role spec-author, and spec-reviewer; the
-  workflow-write-technical-decisions skill, which
+  workflow-record-technical-decisions skill, which
   orchestrates one ticket's decision record; the skills writing-decisions and
   checking-decisions; the agents decision-writer and decision-reviewer; the
-  workflow-make-mockups skill, which orchestrates one ticket's clickable mockup; the skills
+  workflow-draw-mockups skill, which orchestrates one ticket's clickable mockup; the skills
   designing-mockups, which has the render script, and checking-mockups; the agents designer
   and mockup-reviewer; the workflow-write-demo-scenarios skill, which orchestrates one
   ticket's demo scenarios; the
   skills writing-demo-scenarios and checking-demo-scenarios; the agents scenario-writer and
-  scenario-reviewer; the workflow-shape-a-ticket skill, which orchestrates one ticket's Shape
+  scenario-reviewer; the workflow-write-specification skill, which orchestrates one ticket's Shape
   stage through those four workflows; the skills planning-shape and checking-shape; the agents
-  shape-planner and shape-reviewer; the workflow-triage-review skill, which sorts the feedback
+  shape-planner and shape-reviewer; the workflow-analyze-feedback skill, which sorts the feedback
   of a person on one ticket's change; the skill sorting-feedback; the agent feedback-triager;
-  the workflow-plan-the-build skill, which orchestrates one ticket's build plan; the skills
-  planning-builds and checking-build-plans; the skill judging-findings, which defines a
-  blocking finding of a change; the agents build-planner, which fills the role planner, and
-  plan-reviewer; the workflow-write-acceptance-checks skill, which orchestrates one ticket's
-  acceptance checks and their lock; the skills writing-acceptance-checks and
+  the workflow-plan-implementation skill, which orchestrates one ticket's build plan; the
+  skills planning-builds and checking-build-plans; the skill judging-findings, which defines
+  a blocking finding of a change; the agents build-planner, which fills the role planner,
+  and plan-reviewer; the workflow-write-acceptance-checks skill, which orchestrates one
+  ticket's acceptance checks and their lock; the skills writing-acceptance-checks and
   checking-acceptance-checks; the agents acceptance-check-writer, which fills the role
   check-writer, and check-reviewer, which fills the role check-review; the
-  workflow-review-changes skill, the review session of
+  workflow-review-implementation skill, the review session of
   one ticket's Build run, which starts the reviewers as its agents and prints the findings
   that are open after the round, while qory posts their reports and sends the verdict, passed
   or changes-requested; the skills checking-code, checking-tests, checking-acceptance and
@@ -49,7 +49,7 @@ description: >-
   agents security-reviewer, data-reviewer and failure-reviewer, which start only for a
   change in their paths; the group role reviewers, whose members are the six reviewers; the
   group role small-change-reviewers, whose one member is code-reviewer; the
-  workflow-implement-changes skill, which builds one ticket's planned changes and fixes its
+  workflow-implement-plan skill, which builds one ticket's planned changes and fixes its
   open findings, one step of the build ledger each, withdraws the demo script of a removed
   demo scenario, loads the skill scripting-demos of the module browser-screens by name after
   the last deliverable when the approved demo scenarios have a scenario, and, after the last
@@ -57,11 +57,11 @@ description: >-
   pushes build-report; the skills changing-code,
   debugging-failures and making-small-changes; the agents software-developer and
   software-debugger, which fill the roles developer and debugger; the
-  workflow-make-a-small-change skill, the Build session of the fast track, which has the
+  workflow-implement-fast-track skill, the Build session of the fast track, which has the
   developer make the exact change of the approved proposal as the step small-change of the
   build ledger, commits it, proves the commits against the kind, runs lint and build with
   the commands of the proposal, and starts submission-writer and report-build --fast, then
-  checks and pushes build-report; the workflow-review-a-small-change skill, the review
+  checks and pushes build-report; the workflow-review-fast-track skill, the review
   session of the fast track, which starts code-reviewer alone and prints the findings of
   the round, while qory sends the verdict; the skills
   checking-tampering and judging-criteria and the agents tamper-reviewer and
@@ -70,11 +70,11 @@ description: >-
   write and review the walkthrough of Verify, where the group role walkthrough-reviewers has
   the reviewer; the verb matrix of the checks script, which writes the draft verification of
   Verify from the records of the run; the verb files, which writes the list of the changed
-  files of the pull request; the skill workflow-verify-a-ticket, which judges the locked
-  checks and pushes the verification; the skill workflow-review-verification, the review
-  session of Verify, which starts the two reviewers; and the skill workflow-capture-demos,
-  which films the demo scenarios and stores their demo evidence, with the skill
-  checking-demos and the agent demo-reviewer, which judges the frames.
+  files of the pull request; the skill workflow-verify-implementation, which judges the
+  locked checks and pushes the verification; the skill workflow-review-verification, the
+  review session of Verify, which starts the two reviewers; and the skill
+  workflow-record-demos, which films the demo scenarios and stores their demo evidence, with
+  the skill checking-demos and the agent demo-reviewer, which judges the frames.
 roles:
   agents:
     reviewers: many
