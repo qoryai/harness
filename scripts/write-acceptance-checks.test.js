@@ -259,7 +259,7 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
   // the allow list of qory for the check-writer session matches byte for byte.
   assert.match(writer, /\ntools: Read, Skill, Write, Edit, Bash\n/);
   const forms = ['ls -a <folder>', "find <folder> -name '<pattern>'",
-    'grep -r -n -I --exclude-from=$QORY_HARNESS_HOME/modules/core/skills/run-artifacts/' +
+    'grep -r -n -I --exclude-from=<harness home>/modules/core/skills/run-artifacts/' +
       "secret-files.txt -- '<word>' <folder>"];
   assert.deepEqual(fenced(section(writer, 'Guardrails')).split('\n'), forms);
   says(section(writer, 'Guardrails'), 'and these three forms, which list a folder, find files ' +

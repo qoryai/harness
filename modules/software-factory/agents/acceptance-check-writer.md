@@ -45,8 +45,10 @@ command in each call, with a folder of the target as `<folder>`:
 ```
 ls -a <folder>
 find <folder> -name '<pattern>'
-grep -r -n -I --exclude-from=$QORY_HARNESS_HOME/modules/core/skills/run-artifacts/secret-files.txt -- '<word>' <folder>
+grep -r -n -I --exclude-from=<harness home>/modules/core/skills/run-artifacts/secret-files.txt -- '<word>' <folder>
 ```
+
+Type the real path for `<harness home>`: the folder that holds `modules/`.
 
 These three forms replace each shell form that a skill you load lists to list, search or read
 files, such as the forms of `run-artifacts` and `exploring-code`. You read files with Read,
