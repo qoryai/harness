@@ -4127,6 +4127,17 @@ function checksVerb(command, env, script) {
   return words.slice(words[0] === 'node' ? 2 : 1);
 }
 
+// runsCheck reports whether the call of the tool name with input runs the checks script alone
+// with run. The step limit counts such a call as a write, so an agent that runs its checks
+// between its writes is not idle.
+// shortcut: a run that exits 2 or 3 ran no check and still counts; replace this when the end
+// of a step gets the exit of each call.
+function runsCheck(name, input, env, script) {
+  const call = kindOf(name, input);
+  const words = call.kind === 'shell' && checksVerb(call.command, env, script);
+  return Boolean(words) && words[0] === 'run';
+}
+
 // sessionExempt reports whether command may contain a path in the report folder of a review
 // session although the guard does not read what it writes: the checks script alone with
 // findings round, which reads the reports and writes no file.
@@ -4455,7 +4466,8 @@ function run({ runtime, before } = {}) {
         const batch = Array.isArray(input.tool_calls) ? input.tool_calls : [];
         const denied = steps.takeDenied(args);
         wrote = batch.some((one) => one !== null && typeof one === 'object' &&
-          !denied.has(one.tool_use_id) && countsAsWrite(one.tool_name, one.tool_input, place));
+          !denied.has(one.tool_use_id) && (countsAsWrite(one.tool_name, one.tool_input, place) ||
+          runsCheck(one.tool_name, one.tool_input, env, script)));
       });
       if (wrote) end(() => steps.endStep(args, true));
       end(() => releaseLock(input, args.root, script));
@@ -4482,7 +4494,9 @@ function run({ runtime, before } = {}) {
   try {
     const deadline = Date.now() + TIME_LIMIT;
     const place = placeOf(input, args.root, env);
-    const write = countsAsWrite(input.tool_name, input.tool_input, place, deadline);
+    // A run of a check passes the limit and resets the count, as a write does.
+    const write = countsAsWrite(input.tool_name, input.tool_input, place, deadline) ||
+      runsCheck(input.tool_name, input.tool_input, env, script);
     // A write of a report file passes the limit, and still counts as no write.
     const report = !write && reportWrite(input.tool_name, input.tool_input, place);
     reason = steps.limited(args, write || report) || (before && before(input)) ||

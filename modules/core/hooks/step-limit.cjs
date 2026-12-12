@@ -1,9 +1,11 @@
 // The step limit of an agent that writes files, which the adapters of tool-guard.cjs run in
 // a run, when QORY_RUN_ID is set. After the limit of the agent, steps in a row that write no
-// file and push no artifact, the guard denies each call of the agent except a write, until a
-// step writes. Until the agent's first write, the limit is LIMIT plus one step for each skill
-// that the agent's file tells it to load, as limitOf reads it, so that the loads of those
-// skills leave LIMIT steps to read; after it, the limit is LIMIT. A step is one model step:
+// file, push no artifact and run no check, the guard denies each call of the agent except a
+// write or a run of a check, until a step writes or runs a check, as runsCheck of
+// tool-guard.cjs reads it. Until the agent's first write, the limit is LIMIT plus one step
+// for each skill that the agent's file tells it to load, as limitOf reads it, so that the
+// loads of those skills leave LIMIT steps to read; after it, the limit is LIMIT. A step is
+// one model step:
 // one answer of the model with its calls, however many run at once.
 // A step writes when one of its calls writes a file below the working folder outside .qory/,
 // or in the artifact folder (.qory/artifacts or /tmp/qory-artifacts), or pushes an
@@ -57,7 +59,8 @@ const path = require('node:path');
 const LIMIT = 12;
 // reasonOf returns the deny of an agent that reached limit, its limit.
 const reasonOf = (limit) => `Write your output now: ${limit} steps in a row wrote nothing.\n` +
-  'A write or `qory artifact push` resets the count; until then every other call is denied.';
+  'A write, `qory artifact push` or a run of a check resets the count; until then every ' +
+  'other call is denied.';
 const REASON = reasonOf(LIMIT);
 // A reference to a skill in the file of an agent, `${qory:skills/<name>}`, as the module
 // source has it: qory links or copies each module of the home from its source.

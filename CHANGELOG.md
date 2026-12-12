@@ -4380,6 +4380,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A call of `checks.cjs run` counts as progress for the step limit, as a write does.
 - A read-only call reads a | or a line break inside single quotes as text, as in `grep 'a\|b'` of a file under `.reports/`.
 - The check writer stops with a Blocked: line when a check cannot fit the limit of the targeted checks.
 - A reviewer looks for its report file before it reads it.
