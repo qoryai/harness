@@ -250,6 +250,7 @@ module.exports = (lib) => {
         'Run the verb in the checkout of the work', { env: io.env }).split('\0'));
       const allowed = (file) => (tracked ? tracked.has(file) : paths.some((one) =>
         file === one || file.startsWith(one.endsWith('/') ? one : `${one}/`)));
+      const inStep = paths.length === 1 && onStart(start, work) && checksRunning(io);
       // The rows share the limit of the call. A row with a Result file and no Result format,
       // which the check of a plan finds, gets the finding of a format with no reader.
       const deadline = Date.now() + minutes * (io.minuteMs || 60000);
@@ -257,9 +258,9 @@ module.exports = (lib) => {
         command: one.row.command, values: one.values, resultFile: files[at],
         format: one.row.format || 'none', minutes, deadline,
         logOf: several ? (run) => record.log(`${at + 1}-${run}`) : record.log, env: io.env,
-        allowed, minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc }));
+        allowed, tests: tracked ? [...tracked] : paths, repeat: !inStep, minuteMs: io.minuteMs,
+        cap: runner.capOf(io), proc: io.proc }));
       result = several ? together(ran) : ran[0];
-      const inStep = paths.length === 1 && onStart(start, work) && checksRunning(io);
       designed = inStep && result.state === 'red' && failedRight(ran[0], paths[0], work.top,
         groups[0].command);
       mustFail = inStep && result.state === 'green';
@@ -282,10 +283,11 @@ module.exports = (lib) => {
       flaky.length ? `, ${plural(alone.length, 'file')} green only alone` : '',
     ].join('');
     // A red run that the checks step needs exits 0, so that the runtime records no failed call,
-    // and a green one there exits 1.
+    // and a green one there exits 1. Its failed test is the result that the step needs, so it
+    // prints no finding.
     const as = designed ? ' The check failed a test, as a new check must before the build.'
       : mustFail ? ' A new check must fail a test before the build.' : '';
-    return done(result.state, [...result.findings, ...flaky],
+    return done(result.state, designed ? [] : [...result.findings, ...flaky],
       `Ran ${kind} ${where}: ${result.state}${told}.${as}`, {
       ...extra,
       exit: result.result.exit,

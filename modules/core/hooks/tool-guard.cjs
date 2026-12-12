@@ -413,11 +413,22 @@ const FED = new RegExp(`(^|[\\s/])(${[...FED_TOOLS, ...Object.keys(ALIASES)
   .filter((name) => FED_TOOLS.includes(ALIASES[name]))].join('|')})(?=\\s|$)`);
 // readsOnlyCall reports whether each simple command of command, from cwd, is a command of
 // READ_ONLY with only the options of its list, and writes no file, as in `ls .reports` or
-// `tail .reports/runs/<n>.log`, so that the call reads and writes nothing.
+// `tail .reports/runs/<n>.log`, so that the call reads and writes nothing. It reads the
+// command as inertQuoted returns it, so that a pattern such as 'a\|b' splits nothing.
 function readsOnlyCall(command, cwd) {
-  return segments(command, cwd).every((one) => !one.words.length ||
+  return segments(inertQuoted(command), cwd).every((one) => !one.words.length ||
     (READ_ONLY.has(path.basename(plainWords(one.words)[0] || '')) && !segmentWrites(one) &&
       !opaque(one) && !FED.test(one.text)));
+}
+
+// inertQuoted returns command with each ; & | < > ( ) ` and line break inside single quotes
+// replaced by _, as the shell passes them there as text. A command with a double quote, a
+// backslash, a backtick, a $, a #, a <<, a (( or a single quote that does not end outside
+// single quotes, as in $'...', stays as it is: there a single quote can be text, as zsh reads
+// one inside (( )).
+function inertQuoted(command) {
+  if (/["\\`$#']|<<|\(\(/.test(command.replace(/'[^']*'/g, ''))) return command;
+  return command.replace(/'[^']*'/g, (quoted) => quoted.replace(/[;&|<>()`\n\r]/g, '_'));
 }
 
 // shellArgs reports whether segment runs a shell with a -c text and words after the text, its
@@ -4117,6 +4128,17 @@ function checksVerb(command, env, script) {
   return words.slice(words[0] === 'node' ? 2 : 1);
 }
 
+// runsCheck reports whether the call of the tool name with input runs the checks script alone
+// with run. The step limit counts such a call as a write, so an agent that runs its checks
+// between its writes is not idle.
+// shortcut: a run that exits 2 or 3 ran no check and still counts; replace this when the end
+// of a step gets the exit of each call.
+function runsCheck(name, input, env, script) {
+  const call = kindOf(name, input);
+  const words = call.kind === 'shell' && checksVerb(call.command, env, script);
+  return Boolean(words) && words[0] === 'run';
+}
+
 // sessionExempt reports whether command may contain a path in the report folder of a review
 // session although the guard does not read what it writes: the checks script alone with
 // findings round, which reads the reports and writes no file.
@@ -4445,7 +4467,8 @@ function run({ runtime, before } = {}) {
         const batch = Array.isArray(input.tool_calls) ? input.tool_calls : [];
         const denied = steps.takeDenied(args);
         wrote = batch.some((one) => one !== null && typeof one === 'object' &&
-          !denied.has(one.tool_use_id) && countsAsWrite(one.tool_name, one.tool_input, place));
+          !denied.has(one.tool_use_id) && (countsAsWrite(one.tool_name, one.tool_input, place) ||
+          runsCheck(one.tool_name, one.tool_input, env, script)));
       });
       if (wrote) end(() => steps.endStep(args, true));
       end(() => releaseLock(input, args.root, script));
@@ -4472,7 +4495,9 @@ function run({ runtime, before } = {}) {
   try {
     const deadline = Date.now() + TIME_LIMIT;
     const place = placeOf(input, args.root, env);
-    const write = countsAsWrite(input.tool_name, input.tool_input, place, deadline);
+    // A run of a check passes the limit and resets the count, as a write does.
+    const write = countsAsWrite(input.tool_name, input.tool_input, place, deadline) ||
+      runsCheck(input.tool_name, input.tool_input, env, script);
     // A write of a report file passes the limit, and still counts as no write.
     const report = !write && reportWrite(input.tool_name, input.tool_input, place);
     reason = steps.limited(args, write || report) || (before && before(input)) ||

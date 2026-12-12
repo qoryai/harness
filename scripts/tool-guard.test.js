@@ -2414,6 +2414,25 @@ test('on Claude Code, the calls of one step count once, and a push resets the co
   assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 0, wrote: true });
 });
 
+// An agent that runs its checks between its writes is not idle: a run of the checks script
+// alone passes the limit and resets the count, and another verb of it does not.
+test('a run of a check passes the step limit and resets the count', () => {
+  const { root, home, hook } = stepRun();
+  const checks = path.join(home, 'modules', 'core', 'skills', 'running-a-workflow', 'checks.cjs');
+  const call = (id, words) => ({ tool_name: 'Bash', tool_input: { command: `${checks} ${words}` },
+    tool_use_id: id });
+  const targeted = call('t4', 'run targeted tests/a.test.ts --inputs /tmp/in/inputs.json');
+  const notes = call('t6', 'notes acceptance-check-writer');
+  const who = claudeAgent('spec-writer');
+  const file = path.join(root, '.qory', 'build', 'steps', 's-1--a380cc41002eba5f8.json');
+  for (let step = 1; step <= steps.LIMIT; step += 1) {
+    assert.equal(claudeStep(hook, who, [READ, notes]), null, `step ${step}`);
+  }
+  firstLine(claudeStep(hook, who, [notes]), LIMITED);
+  assert.equal(claudeStep(hook, who, [targeted]), null);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 0, wrote: true });
+});
+
 test('on Codex, an agent that wrote nothing in 12 steps may only write', () => {
   const { root, home, hook } = stepRun();
   // A name with no file of the harness has the limit of 12 steps.
@@ -3735,6 +3754,21 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
       'tail .qory/artifacts/.reports/runs/x.log', 'grep -rn red .qory/artifacts/.reports/runs',
       'cd .qory/artifacts && head -n 20 .reports/results.json', 'ls .qory/artifacts/.r*']) {
       assert.equal(guard(make('Bash', { command }, 'implementer')), null, command);
+    }
+    // A | or line break inside single quotes is text, as in the grep of run 30.
+    const log = '.qory/artifacts/.reports/runs/x-0.log';
+    for (const command of [`grep -n -I -- 'passed\\|failed (' ${log}`, `grep -n 'a\nb' ${log}`]) {
+      assert.equal(guard(make('Bash', { command }, 'implementer')), null, command);
+    }
+    // Every other form keeps the strict reading.
+    for (const command of [`grep -n 'a|b' ${log} | tee copy.log`, `grep -n $'a|b' ${log}`,
+      `grep -n 'a|b' \\\n${log}`, `grep -n 'a|b' "$(rm -rf x)" ${log}`,
+      `grep -n 'a|b' "\`rm -rf x\`" ${log}`, `cat \`cat 'b\` ; rm ${log} ; cat \`c' x\``,
+      `grep -n 'a|b' $(rm -rf x) ${log}`,
+      "(( true ' )) ; rm -rf .qory/artifacts/.reports ; (( ' ))",
+      "(( echo ' )) ; echo forged > .qory/artifacts/.reports/f.json ; (( ' ))",
+      "ls ; (( true ' )) ; mv .qory/artifacts/.reports/f.json g ; (( ' ))"]) {
+      starts(guard(make('Bash', { command }, 'implementer')), shell);
     }
     for (const command of ['cat .qory/artifacts/.reports/f.json > copy.json',
       'ls .qory/artifacts/.reports | xargs rm', 'rg --pre rm x .qory/artifacts/.reports',

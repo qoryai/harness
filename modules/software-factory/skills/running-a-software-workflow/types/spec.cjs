@@ -348,7 +348,7 @@ module.exports = (lib) => {
     const all = criteria(files.get(FILE));
     run.did('criteria');
     for (const criterion of all) {
-      // writing-specs (SKILL.md:57-61: "the rest `Tests`"): the check is Demo: <title> or
+      // writing-specs (SKILL.md:60-64: "the rest `Tests`"): the check is Demo: <title> or
       // Tests. The text is the writer's: its length and sentences are not checked. A removed
       // criterion keeps its text and its check as they were.
       if (criterion.removed) continue;
@@ -358,7 +358,7 @@ module.exports = (lib) => {
           `check is ${quote(brief(criterion.check, 80))}.`);
       }
     }
-    // writing-specs (SKILL.md:63-66: "kept in every later version"): each id
+    // writing-specs (SKILL.md:67-70: "kept in every later version"): each id
     // once, kept in every later version, and a removed criterion stays removed. Only a
     // member's undo of the record of its removal brings it back (undoneBack of
     // lib/criteria-limit.cjs).
@@ -366,7 +366,7 @@ module.exports = (lib) => {
     const before = previous ? criteria(previous.text) : [];
     idHistory(run, FILE, 'criterion', all, previous && { number: previous.number,
       items: before, back: lib.undoneBack(run.context, files.get(FILE), previous.text) });
-    // writing-specs (SKILL.md:63-66: "kept in every later version"): a criterion that the newest
+    // writing-specs (SKILL.md:67-70: "kept in every later version"): a criterion that the newest
     // version has as removed keeps its text and its check.
     for (const old of before.filter((criterion) => criterion.removed && criterion.id)) {
       const kept = all.find((criterion) => criterion.id === old.id && criterion.removed);
@@ -383,7 +383,7 @@ module.exports = (lib) => {
     // In a stage whose criteria are locked, a push changes only the criteria that a member
     // ticked or answered (lib/criteria-limit.cjs, loaded after this file).
     lib.criteriaLimit(run, files.get(FILE));
-    // writing-specs (SKILL.md:67-70: "**At most 7 criteria** that are not removed"): the count
+    // writing-specs (SKILL.md:71-74: "**At most 7 criteria** that are not removed"): the count
     // goes on the last line and is no finding.
     const kept = all.filter((criterion) => !criterion.removed).length;
     run.note = `${plural(kept, 'criterion', 'criteria')} that ${kept === 1 ? 'is' : 'are'} ` +

@@ -47,7 +47,9 @@ const TOKEN = `ghp_${'A1b2C3d4E5'.repeat(4)}`;
 // nofile fails a test with no file attribute, stuck fails every file and never ends with one
 // file, other fails a test of tests/ok.test.js on the first call of FAKE_COUNT and passes it
 // later alone, rename fails a test on the first call that passes later under another name,
-// and suite counts more tests than it has.
+// suite counts more tests than it has, and vitest and playwright fail each test on the first
+// call of FAKE_COUNT and pass it later, with no file attribute and the path of the file as
+// classname: vitest from the top of the checkout, playwright from tests/, its testDir.
 const RUNNER = `
 const fs = require('fs');
 const path = require('path');
@@ -71,7 +73,7 @@ const files = process.argv.slice(2).length ? process.argv.slice(2)
 // A later call of a run, after the first call made the file FAKE_COUNT, or a call with one
 // path when FAKE_COUNT is not set.
 let alone = process.argv.length === 3;
-if (process.env.FAKE_COUNT && ['other', 'rename'].includes(mode)) {
+if (process.env.FAKE_COUNT && ['other', 'rename', 'vitest', 'playwright'].includes(mode)) {
   alone = fs.existsSync(process.env.FAKE_COUNT);
   fs.writeFileSync(process.env.FAKE_COUNT, 'ran');
 }
@@ -81,6 +83,8 @@ const fixed = {
   stuck: () => files.map((file) => '<testcase name="' + file + '" file="' + file + '"><failure/></testcase>'),
   other: () => ['<testcase name="real" file="tests/ok.test.js">' + (alone && files[0] === 'tests/ok.test.js' ? '' : '<failure/>') + '</testcase>'],
   rename: () => ['<testcase name="' + (alone ? 'renamed' : 'first') + '" file="tests/a.test.js">' + (alone ? '' : '<failure/>') + '</testcase>'],
+  vitest: () => files.map((file) => '<testcase classname="' + file + '" name="adds">' + (alone ? '' : '<failure/>') + '</testcase>'),
+  playwright: () => files.map((file) => '<testcase classname="' + file.slice('tests/'.length) + '" name="adds">' + (alone ? '' : '<failure/>') + '</testcase>'),
 };
 if (mode === 'stuck' && alone) setInterval(() => {}, 1000);
 else if (fixed[mode] || mode === 'suite') {
@@ -690,6 +694,16 @@ test('run targeted: the record keeps the fix and the cause of a finding as two r
   const skip = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'skip' } });
   assert.equal(skip.status, 1, skip.out);
   assert.equal(lastRecord(dir).reasons.length, 1);
+});
+
+test('run targeted: a failed test that vitest or playwright names by its classname runs again alone', () => {
+  for (const mode of ['vitest', 'playwright']) {
+    const dir = checkout();
+    const got = call(dir, ['run', 'targeted'],
+      { env: { FAKE_MODE: mode, FAKE_COUNT: path.join(dir, 'count') } });
+    assert.equal(got.status, 0, got.out);
+    assert.deepEqual(lastRecord(dir).reruns, [{ file: 'tests/a.test.js', state: 'green' }], mode);
+  }
 });
 
 test('run targeted: a failed test that passes alone counts as passed, and the line says so', () => {
@@ -2548,6 +2562,29 @@ test('diff: the change from --from to the frozen HEAD, new files included and .q
   assert.equal(call(dir, ['diff', '--from', 'abcdef1'.repeat(6).slice(0, 40)]).status, 3);
 });
 
+test('diff --uncommitted: the change from --from to the checkout as it is, index untouched', () => {
+  const dir = checkout();
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  write(dir, 'lib/new.js', 'exports.x = 1;\n');
+  write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
+  const before = sh(dir, 'status', '--porcelain', '--untracked-files=all');
+  const got = call(dir, ['diff', '--from', start, '--uncommitted']);
+  assert.equal(got.status, 0, got.out);
+  const file = path.join(dir, '.qory/artifacts/.reports/diff',
+    `${start.slice(0, 12)}..uncommitted.diff`);
+  assert.deepEqual(got.lines, [`The change from ${start.slice(0, 12)} to the working folder: ` +
+    '2 files changed, 2 insertions(+), 1 deletion(-).', `Read ${path.relative(dir, file)}.`]);
+  const text = fs.readFileSync(file, 'utf8');
+  assert.match(text, /^diff --git a\/lib\/new\.js b\/lib\/new\.js\nnew file mode/m);
+  assert.match(text, /^-exports\.add = \(a, b\) => a \+ b;\n\+exports\.add = \(a, b\) => b \+ a;$/m);
+  // The index of the checkout and its changes stay as they were.
+  assert.equal(sh(dir, 'status', '--porcelain', '--untracked-files=all'), before);
+  for (const argv of [['diff', '--from', start, '--staged'],
+    ['diff', '--from', start, '--uncommitted', '--folder', 'web']]) {
+    assert.equal(call(dir, argv).status, 2, argv.join(' '));
+  }
+});
+
 // ---- revert-attempt ----------------------------------------------------------------------
 
 // attempted makes a checkout whose later commit changes, adds and deletes files, and returns its
@@ -3937,7 +3974,8 @@ test('junit: one pass over a file of unclosed elements, and a > inside an attrib
   junit.counts(`<testsuite><testcase ${'a'.repeat(2000000)}`);
   assert.ok(Date.now() - started < 2000, `${Date.now() - started} ms`);
   assert.deepEqual(junit.counts('<testsuite><testcase name="a>b" file="t/a.js"><failure/></testcase><testcase name="c"/></testsuite>'),
-    { tests: 2, failed: 1, skipped: 0, failures: [{ name: 'a>b', file: 't/a.js', key: '\na>b' }],
+    { tests: 2, failed: 1, skipped: 0, failures: [{ name: 'a>b', file: 't/a.js', classname: null,
+      key: '\na>b' }],
       cases: [{ key: '\na>b', state: 'failed', file: 't/a.js' },
         { key: '\nc', state: 'passed', file: null }], mismatch: null });
 });
