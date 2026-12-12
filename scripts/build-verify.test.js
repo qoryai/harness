@@ -750,14 +750,13 @@ test('process.yaml declares the tracks standard and fast-track, and Explore\'s g
     'run. One session makes the change, and one short review reads it.');
   const gates = yaml.split('\n').filter((line) => /^ {10}gate: /.test(line));
   // Build's gate has kind none: Qory Apiary records its approval with no member. So do the
-  // one stages of Analyze feedback, before Deliver, and of Update from base, after it.
+  // one stages of Analyze feedback and Update from base, after Deliver.
   assert.deepEqual(gates, [
-    'gate: {kind: none}',
     'gate: {kind: person, approvers: members, tracks: [standard, fast-track]}',
     'gate: {kind: person, approvers: members}',
     'gate: {kind: none}',
     ...Array(2).fill('gate: {kind: person, approvers: members}'),
-    'gate: {kind: none}',
+    ...Array(2).fill('gate: {kind: none}'),
   ].map((line) => `          ${line}`));
 });
 
@@ -1516,8 +1515,18 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
 
 // ---- Build's stage on a qory stub ---------------------------------------------------------
 
-const { stageOf, workItem, store, note, runStage, requestChanges } =
+const { processOf, processesOf, stageOf, workItem, store, note, runStage, requestChanges } =
   require('./stage-runner.cjs');
+
+// movesDeliver returns the stage of Deliver that the changes-requested of Analyze feedback
+// moves it to, by its then (1205 (a)).
+const movesDeliver = () => {
+  const processes = processesOf(processOf());
+  const { then } = processes.find((one) => one.name === 'Analyze feedback');
+  assert.equal(then['changes-requested'].process,
+    processes.find((one) => one.name === 'Deliver').id);
+  return then['changes-requested'].stage;
+};
 
 // The types that each workflow of Build, and analyze-feedback of Analyze feedback, stores in a
 // clean run.
@@ -1738,7 +1747,6 @@ test('Build on a qory stub: a note with one criterion change makes one linked cr
   const verify = stageOf('Verify');
   const item = shaped();
   assert.equal(runStage(build, item, buildStub()).end, 'approved');
-  assert.equal(requestChanges(verify), build.id);
   const NEW_TEXT = 'Each customer who got the reply with the old hours receives a corrected ' +
     'reply within one day.';
   const asked = { id: 'gd_01jd7c', kind: 'request_changes', stage_id: verify.id,
@@ -1816,14 +1824,16 @@ test('Build on a qory stub: a note with one criterion change makes one linked cr
       version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', draft);
       listed(root, 'acceptance-criteria', 2, 'av_ac2', { decision });
       seen.push([workflow, round, checks('feedback', 'points').lines]);
-      return { verdict: 'passed', push: ['feedback', 'acceptance-criteria'] };
+      return { verdict: 'changes-requested', push: ['feedback', 'acceptance-criteria'] };
     }
     seen.push([workflow, round, checks('feedback', 'points').lines]);
     return buildStub()(workflow);
   };
-  // Request changes moved Deliver back to Build; the note starts Analyze feedback.
+  // The note starts Analyze feedback, and its changes-requested moves Deliver back to Build
+  // by its then (1205 (a)).
   const triage = stageOf('Analyze feedback');
   const sorted = runStage(triage, item, stand);
+  assert.equal(movesDeliver(), build.id);
   const result = runStage(build, item, stand);
   assert.deepEqual([runsOf(sorted), sorted.end, runsOf(result), result.end],
     [['analyze-feedback'], 'approved',
@@ -2084,7 +2094,6 @@ test('Build on a qory stub: a Request changes note becomes the point p1 and the 
   const verify = stageOf('Verify');
   const item = shaped();
   assert.equal(runStage(build, item, buildStub()).end, 'approved');
-  assert.equal(requestChanges(verify), build.id);
   const asked = { id: 'gd_01jd5r', kind: 'request_changes', stage_id: verify.id,
     by: { name: 'Sam Example' }, note: 'The reply has no header row.', artifact_version_id: null,
     at: T };
@@ -2141,10 +2150,15 @@ test('Build on a qory stub: a Request changes note becomes the point p1 and the 
       const open = lines.some((line) => line.startsWith('Fix first: '));
       return { verdict: open ? 'changes-requested' : 'passed', push: [] };
     }
+    if (workflow === 'analyze-feedback') {
+      return { ...buildStub()(workflow), verdict: 'changes-requested' };
+    }
     return buildStub()(workflow);
   };
-  // The note starts Analyze feedback, and Request changes moves Deliver back to Build.
+  // The note starts Analyze feedback, and its changes-requested moves Deliver back to Build
+  // by its then (1205 (a)).
   const sorted = runStage(stageOf('Analyze feedback'), item, stand);
+  assert.equal(movesDeliver(), build.id);
   const result = runStage(build, item, stand);
   assert.deepEqual([runsOf(sorted), runsOf(result), result.end],
     [['analyze-feedback'], [...PLANNED.map((workflow) => `${workflow} 1`), ...ROUND(1),

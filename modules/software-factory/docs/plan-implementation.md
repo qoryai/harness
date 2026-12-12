@@ -151,7 +151,7 @@ After the undo, no record opens that criterion again
 planner reports it as blocked when it still cannot be built, and the run asks. A member's
 tick or answer still opens it.
 
-The member's new answer reaches Analyze feedback as feedback (`docs/process.md:161`). When
+The member's new answer reaches Analyze feedback as feedback (`docs/process.md:162`). When
 no criterion changed since the acceptance lock, `plan-implementation` plans nothing
 (`skills/workflow-plan-implementation/SKILL.md:359-366`), so the plan does not change for
 the new answer.

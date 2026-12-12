@@ -116,17 +116,17 @@ test('process.yaml matches the schema of the process file, and so does its v1 fo
 // in; Analyze feedback picks its start stage. Analyze feedback runs once Deliver has reached
 // Build, and moves Deliver back to Build. Update from base has one stage with no workflow,
 // whose run writes.
-test('process.yaml has the processes Analyze feedback, Deliver and Update from base', () => {
+test('process.yaml has the processes Deliver, Analyze feedback and Update from base', () => {
   const doc = processOf();
   assert.equal(doc.schema, 'qory.process/v2');
   assert.equal(doc.chain_limit, 5);
-  const [analyze, deliver, update] = doc.processes;
+  const [deliver, analyze, update] = doc.processes;
   const BUILD = 'st_6ns22c4pav';
-  // The order is the rank. Analyze feedback comes before Deliver: after Request changes
-  // with a note, both wait to write the work item's place, and the feedback is sorted
-  // before Build runs.
+  // The order is the rank, and Deliver comes first. Analyze feedback may come after it: a
+  // member's note starts Analyze feedback, and only its changes-requested moves Deliver back
+  // to Build, so Build never runs before the note is sorted (1205 (a)).
   assert.deepEqual(doc.processes.map(({ id, name }) => [id, name]), [
-    ['pr_sh3kxwa7kb', 'Analyze feedback'], ['pr_7whv0xsbsg', 'Deliver'],
+    ['pr_7whv0xsbsg', 'Deliver'], ['pr_sh3kxwa7kb', 'Analyze feedback'],
     ['pr_mk63qn1fdz', 'Update from base']]);
   assert.deepEqual(deliver.stages.map((stage) => stage.name),
     ['Explore', 'Shape', 'Build', 'Verify', 'Release']);
@@ -142,7 +142,7 @@ test('process.yaml has the processes Analyze feedback, Deliver and Update from b
       when: { stage_reached: { process: deliver.id, stage: BUILD } } },
     round_limit: 3, then: { 'changes-requested': { process: deliver.id, stage: BUILD } } });
   // The stage reads Build's inputs, none of them required: a work item taken in with a
-  // draft has no proposal, and Analyze feedback picks its start stage before any stage.
+  // draft may have no proposal, and Analyze feedback picks its start stage before any stage.
   const item = (type, required) => ({ type, required });
   assert.deepEqual(triage, { id: 'st_zr4p98sye1', name: 'Analyze feedback', shared_run: true,
     inputs: ['proposal', 'spec', 'acceptance-criteria', 'demo-scenarios']
@@ -154,7 +154,7 @@ test('process.yaml has the processes Analyze feedback, Deliver and Update from b
   assert.deepEqual(deliver.stages.flatMap((stage) => workflows(stage) || [])
     .filter((one) => one.includes('analyze-feedback')), []);
   assert.deepEqual(update, { id: update.id, name: 'Update from base',
-    start: { event: 'change.out_of_date' }, access: 'write',
+    start: { event: 'change.out_of_date' }, round_limit: 3, access: 'write',
     stages: [{ id: 'st_2p9202s6j9', name: 'Update from base', sequence: [],
       gate: { kind: 'none' } }] });
   // A run has shared_run only at write access, for a change request, or in a stage with
@@ -163,7 +163,7 @@ test('process.yaml has the processes Analyze feedback, Deliver and Update from b
   // by its access.
   const shared = doc.processes.flatMap((one) => one.stages)
     .filter((stage) => stage.shared_run === true).map((stage) => stage.name);
-  assert.deepEqual(shared, ['Analyze feedback', 'Build', 'Verify']);
+  assert.deepEqual(shared, ['Build', 'Verify', 'Analyze feedback']);
   // No two stages of the file have the same id.
   const ids = doc.processes.flatMap((one) => one.stages.map((stage) => stage.id));
   assert.equal(new Set(ids).size, ids.length);

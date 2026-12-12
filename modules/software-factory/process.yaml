@@ -25,36 +25,6 @@ process:
         skips Shape and Verify's run. One session makes the change, and one short review
         reads it.
   processes:
-    - id: pr_sh3kxwa7kb
-      name: Analyze feedback
-      start:
-        feedback: new
-        member: true
-        when: {stage_reached: {process: pr_7whv0xsbsg, stage: st_6ns22c4pav}}
-      round_limit: 3
-      stages:
-        - id: st_zr4p98sye1
-          name: Analyze feedback
-          shared_run: true
-          inputs:
-            - type: proposal
-              required: false
-            - type: spec
-              required: false
-            - type: acceptance-criteria
-              required: false
-            - type: demo-scenarios
-              required: false
-          sequence:
-            - workflow: analyze-feedback
-          outputs:
-            - type: feedback
-              required: false
-            - type: questions
-              required: false
-          gate: {kind: none}
-      then:
-        changes-requested: {process: pr_7whv0xsbsg, stage: st_6ns22c4pav}
     - id: pr_7whv0xsbsg
       name: Deliver
       start: {take_in: true}
@@ -228,9 +198,40 @@ process:
           sequence: []
           outputs: []
           gate: {kind: person, approvers: members}
+    - id: pr_sh3kxwa7kb
+      name: Analyze feedback
+      start:
+        feedback: new
+        member: true
+        when: {stage_reached: {process: pr_7whv0xsbsg, stage: st_6ns22c4pav}}
+      round_limit: 3
+      stages:
+        - id: st_zr4p98sye1
+          name: Analyze feedback
+          shared_run: true
+          inputs:
+            - type: proposal
+              required: false
+            - type: spec
+              required: false
+            - type: acceptance-criteria
+              required: false
+            - type: demo-scenarios
+              required: false
+          sequence:
+            - workflow: analyze-feedback
+          outputs:
+            - type: feedback
+              required: false
+            - type: questions
+              required: false
+          gate: {kind: none}
+      then:
+        changes-requested: {process: pr_7whv0xsbsg, stage: st_6ns22c4pav}
     - id: pr_mk63qn1fdz
       name: Update from base
       start: {event: change.out_of_date}
+      round_limit: 3
       access: write
       stages:
         - id: st_2p9202s6j9
