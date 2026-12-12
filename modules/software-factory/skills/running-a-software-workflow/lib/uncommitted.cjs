@@ -14,31 +14,24 @@ const secrets = require('./secrets.cjs');
 // reviewer and a hook's agent.
 const READERS = ['review', 'review_session', 'hook_session'];
 
-// The workflows that write commits at every stage, whatever outputs the stage has.
-const ANY_STAGE = ['resolve-conflicts', 'fix-failed-checks'];
-
 // The most paths that a finding lists.
 const MAX_PATHS = 20;
 
-// The count of the end checks that found changes since a check passed, for the point. No agent
-// writes a .json file in .reports of the artifact folder.
-const COUNT = path.join('.reports', 'uncommitted.json');
-
 module.exports = (lib) => {
-  const { CONTROL_ALL, LINE, Missing, cut, isObject, plural } = lib;
+  const { CONTROL_ALL, LINE, Missing, cut, isObject } = lib;
 
-  // The point of the escalation, with the count of the end checks that found changes.
-  const UNCOMMITTED = ([tries]) => `Changes were left uncommitted ${plural(tries, 'time')}.`;
+  // The point of the escalation.
+  const UNCOMMITTED = 'The run left changes uncommitted.';
 
-  const FIX = 'Commit these changes, then end the session: the suite and the review read only ' +
-    'committed work.';
+  const FIX = 'Commit these changes, then end the session: qory pushes only committed work.';
 
   // writes reports whether the session makes commits: its qory has none of READERS, and its
-  // workflow is one of ANY_STAGE, or outputs, the entries of outputs.json beside the inputs
-  // file, has the type pull-request.
-  const writes = (qory, outputs) => isObject(qory) &&
+  // workflow is one of anyStage, the workflows that the registry lists under
+  // writes_in_any_stage, or outputs, the entries of outputs.json beside the inputs file, has
+  // the type pull-request.
+  const writes = (qory, outputs, anyStage) => isObject(qory) &&
     !READERS.some((name) => Object.hasOwn(qory, name)) &&
-    ((isObject(qory.workflow) && ANY_STAGE.includes(qory.workflow.name)) ||
+    ((isObject(qory.workflow) && anyStage.includes(qory.workflow.name)) ||
       outputs.some((one) => one.type === 'pull-request'));
 
   // merging reports whether qory's merge of the base is in progress in the checkout top: qory
@@ -89,34 +82,17 @@ module.exports = (lib) => {
     return line(shown);
   }
 
-  // tries returns the count of COUNT in root, 0 when it cannot be read.
-  function tries(root) {
-    try {
-      const { count } = JSON.parse(fs.readFileSync(path.join(root, COUNT), 'utf8'));
-      return Number.isInteger(count) && count > 0 ? count : 0;
-    } catch {
-      return 0;
-    }
-  }
-
-  // save writes count to COUNT in root. A file that cannot be written keeps the count of this
-  // check alone.
-  function save(root, count) {
-    try {
-      lib.writeJson(path.join(root, COUNT), { count });
-    } catch (error) {
-      if (!(error instanceof Missing)) throw error;
-    }
-  }
-
-  // end returns the results of the check, as `checks.cjs end` lists them: { line, point,
-  // item } for each checkout with changes. io is the io of end, with root, the artifact folder,
-  // and failed, the count of the failed checks before this one.
+  // end returns the results of the check, as `checks.cjs end` lists them: { line, point } for
+  // each checkout with changes. io is the io of end, with registry, the registry of the
+  // checks.
   function end(io) {
     if (!io.inputs) return [];
     const got = readQory(io.cwd, io.inputs, io.env);
     const { outputs } = lib.readOutputs(path.resolve(io.cwd, io.inputs));
-    if (got.problem || !writes(got.qory, outputs) || !Array.isArray(got.qory.start_commits)) {
+    const anyStage = typeof io.registry === 'function' &&
+      Array.isArray(io.registry().writes_in_any_stage) ? io.registry().writes_in_any_stage : [];
+    if (got.problem || !writes(got.qory, outputs, anyStage) ||
+      !Array.isArray(got.qory.start_commits)) {
       return [];
     }
     const found = [];
@@ -135,16 +111,11 @@ module.exports = (lib) => {
       seen.add(work.top);
       if (work.files.length && !merging(got.qory, work.top, io.env)) found.push(work.files);
     }
-    // io.failed is 0 at the first check after one that passed, so the count starts again there.
-    // The file is written when its count differs, so that no later check adds an old count.
-    const before = tries(io.root);
-    const count = Math.min(before, io.failed) + (found.length ? 1 : 0);
-    if (count !== before) save(io.root, count);
     if (!found.length) return [];
     // shortcut: with two checkouts, the check reports two findings with the same fix, and no
     // line shows the checkout of a path; add its folder when a session writes two checkouts.
     return found.map((files) => ({ line: `${FIX}\n${listed(files, io.env)}`,
-      point: UNCOMMITTED, item: count }));
+      point: UNCOMMITTED }));
   }
 
   return { end };

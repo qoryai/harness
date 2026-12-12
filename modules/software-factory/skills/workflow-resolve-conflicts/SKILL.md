@@ -63,8 +63,12 @@ change, and `MERGE_HEAD` is the base.
 
 1. Pull, then run `<qory> work-item show`. Run the `find` of "Further repositories" of
    `running-a-software-workflow`, and run no `checks.cjs fixes`.
-2. Find each checkout whose merge is in progress, as "The merge" lists. With none, start no
-   agent, keep the point "The conflict could not be resolved.", and go to step 5.
+2. Find each checkout whose merge is in progress, as "The merge" lists. When `qory` of the
+   input file and its `change_requests` have no `merge_start`, and
+   `git rev-parse -q --verify MERGE_HEAD` prints nothing in `.`, qory merged the base with
+   no conflict: start no agent, run `<qory> run verdict passed` as the last command, and end
+   with "The base merged with no conflict." With no merge in progress in any other case,
+   start no agent, keep the point "The conflicts could not be resolved.", and go to step 5.
 3. When `.` is one of them, read what the change may touch, with a read form of
    `run-artifacts`:
    - The build plan, `<start>/build-plan/main/v<N>/build-plan.md`, with `<N>` the
@@ -179,12 +183,12 @@ Keep one point for the merge, and go on with the next checkout:
   conflicts with <base>: <question>?", as an `answer` point. `<File>` is `<path>`, and
   `<base>` is the branch in the line "Merge branch <base>, with conflict markers" that
   `git -C <checkout> show -s --format=%s <merge start>` prints. Write `<question>` in plain
-  words, with one question mark at its end.
+  words, with no question mark.
 - It has a line that starts with `Blocked: needs a change to criterion` or `Blocked: needs a
   change to the answer of`: take back each other merge in progress, and end as "A blocked
   criterion" or "A blocked answer" of `running-a-software-workflow` lists, without its
   `step end`.
-- In any other case: "The conflict could not be resolved.", as a `run_again` point with no
+- In any other case: "The conflicts could not be resolved.", as a `run_again` point with no
   `fix`. Write this point once.
 
 ## The end
@@ -195,4 +199,4 @@ with "The run resolved the conflict." Otherwise never record `passed`: end as "P
 
 A failure ends the run as "Failures" of `running-a-workflow` lists, after the two commands
 of "A merge taken back" in each checkout whose merge is in progress. In place of its line of
-the case "Any other case", use "The conflict could not be resolved."
+the case "Any other case", use "The conflicts could not be resolved."

@@ -337,8 +337,7 @@ A line "Went back: <path>" of `fixes` in step 1 means that Build started again a
 workflow: a later workflow of the stage ended with a request to go back, because the plan or
 a criterion must change, as "Back to the plan" of `running-a-software-workflow` lists.
 `<path>` is the file of that verdict, and each line "Fix first:" above the line "Went back:"
-is one of its points. `analyze-feedback` ran first and sorted any new feedback; it changes
-no point.
+is one of its points.
 
 - In step 2, give `step begin` one more file: `<path>`. A done `plan` then replays only for
   the same go-back, so a later round of this run, and a later run before the gate of Build,

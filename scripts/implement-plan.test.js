@@ -1139,8 +1139,8 @@ function endsWithPoint(w, call, step) {
 }
 
 // The first line of the end check on changes that no commit contains.
-const COMMIT_FIX = 'Commit these changes, then end the session: the suite and the review read ' +
-  'only committed work.';
+const COMMIT_FIX = 'Commit these changes, then end the session: qory pushes only committed ' +
+  'work.';
 
 // buildInputs writes inputs of w for a Build write session, with pull-request in outputs.json
 // and the members of extra, where extra.outputs replaces the list. It returns the path.
@@ -2774,7 +2774,7 @@ test('the end check finds no change for a session that makes no commit, or with 
       '  Not committed: notes/new.txt (1 in all)');
   });
 
-test('at the third end check, the point counts the checks that found changes', () => {
+test('at the third end check with changes, the point says that the run left them', () => {
   const w = work();
   const call = session(w);
   const inputs = buildInputs(w);
@@ -2788,88 +2788,10 @@ test('at the third end check, the point counts the checks that found changes', (
   assert.deepEqual(results.map((one) => one.status), [1, 0]);
   const points = path.join(w.artifacts, 'points.json');
   const texts = JSON.parse(read(points)).map((one) => one.text);
-  assert.ok(texts.includes('Changes were left uncommitted 2 times.'), texts.join('\n'));
+  assert.ok(texts.includes('The run left changes uncommitted.'), texts.join('\n'));
+  assert.ok(!fs.existsSync(path.join(w.artifacts, '.reports', 'uncommitted.json')));
   const checked = call('check', 'points', points);
   assert.equal(checked.status, 0, checked.out + checked.err);
-});
-
-test('the point counts each check with changes since a check passed, also after one with none',
-  () => {
-    const w = work();
-    const call = session(w);
-    const inputs = buildInputs(w);
-    const end = () => call('end', w.artifacts, '--inputs', inputs).status;
-    const change = () => writeFile(w, 'notes/new.txt', 'new\n');
-    const undo = () => fs.rmSync(path.join(w.repo, 'notes/new.txt'));
-    // A check with changes before the check that passes does not count.
-    change();
-    assert.equal(end(), 1);
-    undo();
-    assert.equal(end(), 0);
-    // Changes at the first and the third check, and a report alone at the second.
-    report(w, 'software-developer', 'What you read:\n- none\n\ndone\n');
-    change();
-    assert.equal(end(), 1);
-    undo();
-    assert.equal(end(), 1);
-    change();
-    assert.equal(end(), 0);
-    const texts = JSON.parse(read(w.artifacts, 'points.json')).map((one) => one.text);
-    assert.ok(texts.includes('Changes were left uncommitted 2 times.'),
-      texts.join('\n'));
-  });
-
-test('the point counts at most the failed checks since a check passed', () => {
-  const w = work();
-  const call = session(w);
-  const inputs = buildInputs(w);
-  const end = () => call('end', w.artifacts, '--inputs', inputs).status;
-  const change = () => writeFile(w, 'notes/new.txt', 'new\n');
-  const undo = () => fs.rmSync(path.join(w.repo, 'notes/new.txt'));
-  const count = path.join(w.artifacts, '.reports', 'uncommitted.json');
-  // A check that passes writes no count, with no file and after a check with changes.
-  assert.equal(end(), 0);
-  assert.equal(fs.existsSync(count), false);
-  change();
-  assert.equal(end(), 1);
-  const before = read(count);
-  undo();
-  assert.equal(end(), 0);
-  assert.equal(read(count), before);
-  // Then a report alone at the first check, and changes at the second and the third.
-  report(w, 'software-developer', 'What you read:\n- none\n\ndone\n');
-  assert.equal(end(), 1);
-  change();
-  assert.equal(end(), 1);
-  // A count above the failed checks, such as one that a crash left, counts as those checks.
-  fs.writeFileSync(count, JSON.stringify({ count: 40 }));
-  assert.equal(end(), 0);
-  const texts = JSON.parse(read(w.artifacts, 'points.json')).map((one) => one.text);
-  assert.ok(texts.includes('Changes were left uncommitted 3 times.'),
-    texts.join('\n'));
-});
-
-test('the point counts the one check with changes after an earlier count and a report', () => {
-  const w = work();
-  const call = session(w);
-  const inputs = buildInputs(w);
-  const end = () => call('end', w.artifacts, '--inputs', inputs).status;
-  const change = () => writeFile(w, 'notes/new.txt', 'new\n');
-  const undo = () => fs.rmSync(path.join(w.repo, 'notes/new.txt'));
-  change();
-  assert.equal(end(), 1);
-  assert.equal(end(), 1);
-  undo();
-  assert.equal(end(), 0);
-  // A report alone at the first two checks, and changes at the third.
-  report(w, 'software-developer', 'What you read:\n- none\n\ndone\n');
-  assert.equal(end(), 1);
-  assert.equal(end(), 1);
-  change();
-  assert.equal(end(), 0);
-  const texts = JSON.parse(read(w.artifacts, 'points.json')).map((one) => one.text);
-  assert.ok(texts.includes('Changes were left uncommitted 1 time.'),
-    texts.join('\n'));
 });
 
 test('the end check lists a checkout once, whatever paths of it the session has', () => {
@@ -2967,7 +2889,7 @@ test('a single end check with changes escalates with a point of 1 time', () => {
   const ended = call('end', w.artifacts, '--inputs', buildInputs(w));
   assert.equal(ended.status, 0, ended.out);
   const points = path.join(w.artifacts, 'points.json');
-  assert.deepEqual(JSON.parse(read(points)), [{ text: 'Changes were left uncommitted 1 time.',
+  assert.deepEqual(JSON.parse(read(points)), [{ text: 'The run left changes uncommitted.',
     action: 'run_again' }]);
   assert.equal(call('check', 'points', points).status, 0);
 });

@@ -1,9 +1,9 @@
 ---
 name: workflow-fix-failed-checks
-description: "Orchestrate the fix of the failing checks of one work item's change: take the failed checks from the event notes of the work item, have the code explorer find the command of each in the repository, and run it with the checks script. The developer, then the debugger, fixes each check that fails, inside what the approved plan allows. The session commits a fix when the check passes, and ends with a point for a check that it leaves failing. Use in a headless run of the workflow fix-failed-checks."
+description: "Orchestrate the fix of the failed checks of one work item's change: take the failed checks from the event notes of the work item, have the code explorer find the command of each in the repository, and run it with the checks script. The developer, then the debugger, fixes each check that fails, inside what the approved plan allows. The session commits a fix when the check passes, and ends with a point for a check that it leaves failing. Use in a headless run of the workflow fix-failed-checks."
 ---
 
-# Fix checks
+# Fix failed checks
 
 This workflow requires subagents.
 
@@ -44,24 +44,29 @@ checkout is the target also of a run whose input file has no `target`.
 
 ## The folder of the change
 
-An event note states its change request in `event.change_ref`, an object with `collection`
-and `ref`. The checks that the note names ran on the folder of that change: the `folder` of
-the entry of `qory.change_requests` of the input file with the same `collection` and `ref`.
-With no `change_ref`, or no such entry, that folder is `.`, the working folder.
+No note names its change request yet, so each failed check is of `.`, the working folder:
+the check, the fix and the commit are there.
 
-The session works in `.`: the check, the fix and the commit are there. The checks script and
-the plan cover no other folder yet, so a check of another folder cannot run here.
+## The open notes
+
+A note of `work-item show` is open when its `kind` is `event`, its `event.kind` is
+`change.checks_failed`, and its `at` is later than the `at` of the last `passed` of this
+workflow. Find that `passed`: take the versions of `verdict` in `<folder>/index.json` whose
+`writer.workflow` is `fix-failed-checks`, newest first. For each, run
+`<qory> artifact pull verdict --version <N>`, with `<N>` its `number`, and read
+`verdict/main/v<N>/verdict.json` in the folder that the pull prints last, until one has the
+`verdict` `passed`. With none, each such note is open. The `note` of an open note is a line
+that names the failed checks.
 
 ## The order of the run
 
-1. Pull, then run `<qory> work-item show`. Of the entries of `notes` whose `kind` is `event`
-   and whose `event.kind` is `change.checks_failed`, take the last one of each
-   `event.change_ref`, and the last one with none: `notes` are oldest first, and an older
-   entry names the checks of an earlier commit. Its `note` is a line that names the failed
-   checks. Take the folder of each line, as "The folder of the change" lists. A check
-   that a line of another folder than `.` names cannot run here: leave it failing. With no
-   line of the folder `.`, start no agent, and go to step 6. Run the `find` of "Further
-   repositories" of `running-a-software-workflow`, and run no `checks.cjs fixes`.
+1. Pull, then run `<qory> work-item show`. When `git rev-parse -q --verify MERGE_HEAD`
+   prints a commit, a merge of the base is in progress: start no agent, and end as "Points"
+   of `running-a-workflow` lists, with the one point "The change has a conflict with its
+   base." Take every open note, as "The open notes" lists, oldest first. With none, start no
+   agent, and end as "Points" lists, with the one point "No check failed on the change."
+   Run the `find` of "Further repositories" of `running-a-software-workflow`, and run no
+   `checks.cjs fixes`.
 2. Read what the change may touch, with a read form of `run-artifacts`:
    - The build plan, `<start>/build-plan/main/v<N>/build-plan.md`, with `<N>` the
      `newest_version` of `build-plan` in `<start>/index.json`. Take the Files cells and the
@@ -73,11 +78,11 @@ the plan cover no other folder yet, so a check of another folder cannot run here
    - When `<start>/index.json` lists no such version, no check can run here: start no agent,
      leave each check failing, and go to step 6.
 3. Run `notes <agent> --tree`, and start the explorer with the input file's path,
-   `<folder>`, the line "Further repositories", and each line of the folder `.`, quoted,
+   `<folder>`, the line "Further repositories", and the line of each open note, quoted,
    with this question: "For each failed check that these lines name, which command of the
    repository runs it? Report one fact for each, with the check's name, the command, and the
    file and line that state it."
-4. For each check that the lines of the folder `.` name, find the row of `## Commands` that
+4. For each check that the lines of the open notes name, find the row of `## Commands` that
    runs its command in the explorer's report or the same check, and take its call of
    `<skill folder>/checks.cjs`: `run lint --inputs <inputs>`, `run types --inputs <inputs>`
    or `run build --inputs <inputs>` for the row of that kind, and `run targeted --inputs
@@ -141,8 +146,9 @@ When the checkout has a change, run
 fixes nothing. A commit of an earlier fix stays. Keep one point for the check, and go on
 with the next check:
 
-- It could not run here: "<Check> fails, but could not run here."
-- The check passed in step 5 of "The order of the run": "<Check> fails, but passes here."
+- It could not run here: "<Check> fails, but the run could not run it."
+- The check passed in step 5 of "The order of the run": "<Check> fails, but passed when
+  the run ran it."
 - The report has the line `Blocked: the fix changes what users see: <what>`: "<Check> fails,
   and the fix changes what users see: <what>."
 - It has the line `Blocked: the cause is outside the change: <cause>`: "<Check> fails for a
@@ -154,7 +160,7 @@ with the next check:
   criterion" or "A blocked answer" of `running-a-software-workflow` lists, without its
   `step end`.
 - The last attempt was red, or a `lock --verify` was: "<Check> could not be fixed."
-- In any other case: "The failing checks could not be fixed." Write this point once.
+- In any other case: "The failed checks could not be fixed." Write this point once.
 
 `<Check>` is the check's name. Write `<what>` and `<cause>` in plain words, with no full
 stop.
@@ -167,7 +173,7 @@ joined as "The end" of `running-a-workflow` joins types.
 
 Otherwise never record `passed`: it would close the event while a check still fails. End as
 "Points" of `running-a-workflow` lists, with `escalate` and the points of the checks left
-failing, each as `run_again` with no `fix`. With no point, write "The failing checks could
+failing, each as `run_again` with no `fix`. With no point, write "The failed checks could
 not be fixed."
 
 Commit a fix with these two commands, with what changed as the message:
@@ -180,4 +186,4 @@ git -c user.name=qory -c user.email=qory@localhost -c core.hooksPath=/dev/null \
 
 A failure ends the run as "Failures" of `running-a-workflow` lists, after the `git stash` of
 "A check that stays failing". In place of its line of the case "Any other case", use "The
-failing checks could not be fixed."
+failed checks could not be fixed."

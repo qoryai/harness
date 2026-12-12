@@ -1,7 +1,7 @@
 // Tests of the workflow resolve-conflicts: what its skill makes the session do, the texts of
-// its points, the lines that it gives the developer, its git commands on a merge with conflicts
-// as qory leaves it, and the end check of its sessions and those of fix-failed-checks, which looks for
-// changes in no commit at every stage.
+// its points, the lines that it gives the developer, its git commands on a merge with
+// conflicts as qory leaves it, and the end check of its sessions and those of
+// fix-failed-checks, which looks for changes in no commit at every stage.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -169,8 +169,12 @@ test('a choice goes to a member, and the criteria and the locked checks stay', (
     'the product does, a member decides, never the run.', 'The acceptance criteria and the ' +
     'locked checks stay as they are.');
   inOrder(section('A merge taken back'), '`Blocked: a choice for a member: <path>: <question>`',
-    'as an `answer` point', 'In any other case: "The conflict could not be resolved.", as a ' +
+    'as an `answer` point', 'In any other case: "The conflicts could not be resolved.", as a ' +
     '`run_again` point with no `fix`.');
+  // The point adds the question mark, so the question has none of its own.
+  assert.ok(section('A merge taken back').includes('Write `<question>` in plain words, with no ' +
+    'question mark.'));
+  assert.doesNotMatch(FLAT, /with one question mark/);
 });
 
 test('the session may push the questions of a choice, which no output of its stage lists', () => {
@@ -193,7 +197,7 @@ test('the session passes only with every merge resolved', () => {
     'the last command, and end with "The run resolved the conflict."', 'Otherwise never record ' +
     '`passed`', 'with `escalate`', 'after the two commands of "A merge taken back" in each ' +
     'checkout whose merge is in progress');
-  assert.equal(FLAT.match(/run verdict passed/g).length, 1);
+  assert.equal(FLAT.match(/run verdict passed/g).length, 2);
   // The stage has no loop: changes-requested would pass it with the conflict left.
   assert.ok(FLAT.includes('The stage of Resolve conflicts has this one workflow and no loop, ' +
     'so an end through "Points" records `escalate`.'));
@@ -209,7 +213,7 @@ test('the developer may change the files of a merge in the folder of a change re
   inOrder(agent, 'In resolve-conflicts, when the prompt of the session states "Change only ' +
     'these files.", change exactly the files that it names, also in a folder ' +
     '`.qory/change-requests/<name>`.', 'no locked file of the acceptance lock and nothing ' +
-    'else under `.qory/`.', '`run targeted --inputs <path>`, with no path, on the fast track');
+    'else under `.qory/`.', '`run targeted --inputs <path>`, with no path, only when the');
   inOrder(file('skills/changing-code/SKILL.md'), 'Change nothing under `.qory/`',
     'In resolve-conflicts, when the prompt of the session states "Change only these files.", ' +
     'change exactly the files that it names, in place of the Files cells. They can be in a ' +
@@ -217,6 +221,18 @@ test('the developer may change the files of a merge in the folder of a change re
 });
 
 // ---- The texts and the lines ------------------------------------------------------------------
+
+// A start with no merge of the base in progress, and none that qory left, is a base that
+// merged with no conflict: the run passes. A merge_start whose merge is no longer in progress
+// is a merge that the run cannot finish, and escalates.
+test('with no merge_start and no merge in progress, the run passes with no agent', () => {
+  inOrder(section('The order of the run'), 'When `qory` of the input file and its ' +
+    '`change_requests` have no `merge_start`, and `git rev-parse -q --verify MERGE_HEAD` prints ' +
+    'nothing in `.`, qory merged the base with no conflict: start no agent, run `<qory> run ' +
+    'verdict passed` as the last command, and end with "The base merged with no conflict."',
+  'With no merge in progress in any other case, start no agent, keep the point "The ' +
+    'conflicts could not be resolved.", and go to step 5.', '3. When `.` is one of them');
+});
 
 test('each text that a person reads is in the skill, and each point passes its check', () => {
   const rules = pointRules(registry.loadRegistry(path.join(MODULES, 'core')));
@@ -227,12 +243,14 @@ test('each text that a person reads is in the skill, and each point passes its c
     return found;
   };
   for (const text of ['<File> conflicts with <base>: <question>?',
-    'The conflict could not be resolved.', 'The run resolved the conflict.']) {
+    'The conflicts could not be resolved.', 'The run resolved the conflict.',
+    'The base merged with no conflict.']) {
     assert.ok(FLAT.includes(`"${text}"`), text);
   }
   assert.deepEqual(check({ action: 'answer', question: 'q4',
     text: 'src/list.ts conflicts with main: does the list show 10 or 20 orders?' }), []);
-  assert.deepEqual(check({ text: 'The conflict could not be resolved.', action: 'run_again' }), []);
+  assert.deepEqual(check({ text: 'The conflicts could not be resolved.', action: 'run_again' }),
+    []);
 });
 
 test('the lines of the developer pass the report check and need no other question', () => {
@@ -248,7 +266,7 @@ test('the lines of the developer pass the report check and need no other questio
     const got = call(tmp, root, 'report', 'software-developer',
       path.join(root, '.reports/software-developer-1.md'), '--returned', word, '0');
     assert.equal(got.status, 0, got.out);
-    write(root, 'points.json', [{ text: 'The conflict could not be resolved.',
+    write(root, 'points.json', [{ text: 'The conflicts could not be resolved.',
       action: 'run_again' }]);
     const checked = call(tmp, root, 'check', 'points', path.join(root, 'points.json'));
     assert.equal(checked.status, 0, checked.out);
@@ -431,6 +449,9 @@ function found(workflow, starts, more = {}) {
 }
 
 test('the end check looks for changes in no commit at every stage', () => {
+  // The registry lists the two workflows whose session commits in any stage.
+  assert.deepEqual(registry.loadRegistry(plugin).writes_in_any_stage,
+    ['resolve-conflicts', 'fix-failed-checks']);
   const dir = fresh('work');
   sh(dir, 'git init -q');
   write(dir, 'a.txt', 'a\n');

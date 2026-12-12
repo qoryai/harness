@@ -121,7 +121,7 @@ does (`qory docs/run.md`, "The merge of the base"):
 |---|---|
 | its parents are the draft and the base, in that order | `merge_start` |
 | an unfinished merge commit whose one parent is the draft | `merge_start` |
-| its parents are an unfinished merge commit and the base, in that order | that unfinished commit |
+| its parents are an unfinished merge commit, then the base | that unfinished commit |
 | any other, also with the base as a parent | each of its parents |
 
 - The base's commits count nowhere: not in the scope, the proof, the scan for keys or its
@@ -142,9 +142,8 @@ does (`qory docs/run.md`, "The merge of the base"):
   the base's version. A file that the base deleted and the draft changed is no change of the
   draft when the deletion is taken, and a new file when the file is kept
   (`skills/running-a-software-workflow/lib/proof.cjs`, `netChanges`).
-- `readStart` reads the two members and `qory.branch_base` of one folder of the run: of the
-  working folder, or of the entry of `qory.change_requests` with another folder
-  (`skills/running-a-software-workflow/lib/start.cjs`, `membersOf`). Known limit: each verb
+- `readStart` reads the two members and `qory.branch_base` of the working folder
+  (`skills/running-a-software-workflow/lib/start.cjs`, `readStart`). Known limit: each verb
   reads those of the working folder.
 - While the merge is in progress, when `MERGE_HEAD` is the head of the base, every file that
   the base changed differs from `HEAD`. `scope` then reads, in place of those changes, the
@@ -162,10 +161,12 @@ write has a change that no commit contains.
 
 The sessions it checks:
 
-- The workflow of the session, `qory.workflow.name` of `inputs.json`, is `resolve-conflicts`
-  or `fix-failed-checks`, or `outputs.json`, beside `inputs.json`, has an output of type
-  `pull-request`. `qory` has none of `review`, `review_session` and `hook_session`
-  (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-18`, `:36-42`, `:118-121`).
+- The workflow of the session, `qory.workflow.name` of `inputs.json`, is one that the
+  registry lists under `writes_in_any_stage`, `resolve-conflicts` and `fix-failed-checks`
+  (`skills/running-a-software-workflow/workflow-checks.cjs:293-296`), or `outputs.json`,
+  beside `inputs.json`, has an output of type `pull-request`. `qory` has none of `review`,
+  `review_session` and `hook_session`
+  (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:28-35`, `:88-97`).
 - The second case is the Build sessions of `plan-implementation`, `write-acceptance-checks`
   and `implement-plan` on the standard track (`process.yaml:95-111`). A session of
   `analyze-feedback` is in the stage of Analyze feedback, which has no `pull-request`. Not
@@ -174,14 +175,14 @@ The sessions it checks:
 - With no `inputs.json`, for another workflow in another stage, or with a stack of core
   alone, it finds nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:305-319`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:309-323`).
 
 The changes that count:
 
 - It reads each entry of `qory.start_commits` with an absolute path, except a read target
   (`read_only: true`) and a folder that the session cannot write, such as the read-only
   checkout of a review. Two entries in one checkout count as one
-  (`skills/running-a-software-workflow/lib/uncommitted.cjs:52-61`, `:124-135`).
+  (`skills/running-a-software-workflow/lib/uncommitted.cjs:45-54`, `:100-111`).
 - A change is a path that `git status` lists, outside `.qory/`: a tracked, staged or
   untracked file that git does not ignore, or a submodule whose commit or files changed,
   whatever its `ignore` setting (`skills/running-a-software-workflow/lib/git.cjs:169-199`).
@@ -190,23 +191,20 @@ The changes that count:
 - A checkout where qory's merge of the base is in progress has no such change: qory commits
   it after the session. The merge is in progress when `MERGE_HEAD` is the second parent of a
   `merge_start` of `qory`, or of an entry of `qory.change_requests`
-  (`skills/running-a-software-workflow/lib/uncommitted.cjs:44-50`).
+  (`skills/running-a-software-workflow/lib/uncommitted.cjs:37-43`).
 - When a git call fails, the check finds no change in that checkout
-  (`skills/running-a-software-workflow/lib/uncommitted.cjs:63-74`).
+  (`skills/running-a-software-workflow/lib/uncommitted.cjs:56-67`).
 
-The finding and the count:
+The finding and the point:
 
-- Line 1 is `Commit these changes, then end the session: the suite and the review read
-  only committed work.` Line 2 is `Not committed:` with at most 20 paths, sorted, each cut
+- Line 1 is `Commit these changes, then end the session: qory pushes only committed
+  work.` Line 2 is `Not committed:` with at most 20 paths, sorted, each cut
   at 80 characters, fewer when the line would pass 200 characters, then `, …` when paths
   are left out, and `(<n> in all)`. A path with a key in it shows as
   `a path with a key in its name`
-  (`skills/running-a-software-workflow/lib/uncommitted.cjs:76-90`,
+  (`skills/running-a-software-workflow/lib/uncommitted.cjs:69-83`,
   `skills/running-a-software-workflow/lib/secrets.cjs:198-200`).
-- `.reports/uncommitted.json` counts the end checks that found a change. The count starts
-  again at the first check after one that passed, and is at most the failed checks since
-  then (`skills/running-a-software-workflow/lib/uncommitted.cjs:138-142`).
-- Its point is `Changes were left uncommitted <n> times.` At the third failed end check,
+- Its point is `The run left changes uncommitted.` At the third failed end check,
   the run ends with the verdict escalate, or with no verdict in `analyze-request` before the
   last round of its loop, as the registry lists it under `ends_without_verdict`. A third
   failed end check whose findings have no point sends no verdict in every workflow

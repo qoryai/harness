@@ -2297,8 +2297,8 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
     'no line above it to an agent'));
   assert.ok(back.includes('In step 2, give `step begin` one more file: `<path>`. A done ' +
     '`plan` then replays only for the same go-back'), back);
-  assert.ok(back.includes('`analyze-feedback` ran first and sorted any new feedback; it changes ' +
-    'no point.'), back);
+  // analyze-feedback runs in its own process, not first in Build.
+  assert.ok(!back.includes('`analyze-feedback` ran first'), back);
   assert.ok(back.includes('In step 4, give the planner those lines, as step 1 lists, and ' +
     'tell it that each states what the plan must change'), back);
   assert.ok(none.includes('run no `step begin`, start no agent, and push nothing. The build ' +

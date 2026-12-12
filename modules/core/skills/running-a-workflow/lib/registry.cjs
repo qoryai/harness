@@ -95,6 +95,9 @@ const reviewComments = require('../types/review-comments.cjs');
 // - loop_ends_with: an object from the name of a workflow to an artifact type. The platform
 //   leaves the loop of the workflow once the work item has a version of that type, so the
 //   end check then counts no next round. A value that is no text adds none;
+// - writes_in_any_stage: the names of the workflows whose session writes the work item's
+//   place in any stage, whatever outputs its stage has. Only the end checks of the skills,
+//   end(io), read it;
 // - inputs(io): the fix and the cause, as a list of lines, of an inputs.json of the harness
 //   home of io that the skill cannot read, or null. runId of lib/run-id.cjs prints them before
 //   its other reasons, so that every verb has the same lines for that file. One skill at
@@ -326,7 +329,7 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
     types: [], stops: [], verbs: {}, records: [], lists: [], ids: [], items: [],
     questionRules: [], changeKinds: [], points: [], ledger: null, suite: null, trees: [],
     end: null, inputs: null, finding_kinds: null, phraseFiles: [], ends_without_verdict: [],
-    unfinished: {}, loop_ends_with: {},
+    unfinished: {}, loop_ends_with: {}, writes_in_any_stage: [],
   };
   const kinds = [];
   const seen = new Set();
@@ -379,9 +382,10 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
       }
     }
     if (Array.isArray(added.points)) registry.points.push(...added.points);
-    if (Array.isArray(added.ends_without_verdict)) {
-      registry.ends_without_verdict.push(...added.ends_without_verdict
-        .filter((name) => typeof name === 'string' && name));
+    for (const key of ['ends_without_verdict', 'writes_in_any_stage']) {
+      if (Array.isArray(added[key])) {
+        registry[key].push(...added[key].filter((name) => typeof name === 'string' && name));
+      }
     }
     for (const key of ['unfinished', 'loop_ends_with']) {
       for (const [name, text] of Object.entries(base.isObject(added[key]) ? added[key] : {})) {

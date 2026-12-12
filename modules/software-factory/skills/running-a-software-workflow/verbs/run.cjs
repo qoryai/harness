@@ -226,7 +226,7 @@ module.exports = (lib) => {
     let designed = false;
     let mustFail = false;
     // The words of the findings of the row full, whose command takes no path.
-    const words = full ? runner.planWords(kind, { plan: 'proposal', paths: false, key: FULL })
+    const words = full ? runner.planWords('full', { plan: 'proposal', paths: false, key: FULL })
       : undefined;
     // The row full may have no Result file: its exit status is then the result.
     if (kind === 'targeted' && !(full && !row.resultFile)) {
@@ -236,7 +236,7 @@ module.exports = (lib) => {
         return done('red', [[`Set the Result file of ${full ? 'full in the proposal'
           : 'targeted in the build plan'} to a path in the checkout, then push it.`,
         'Without it no test counts, so the check is red.']],
-        `Ran no targeted command ${where}.`, extra);
+        `Ran no ${full ? 'full' : 'targeted'} command ${where}.`, extra);
       }
       // A failed test runs alone only from a path of the run, or with no path, from a file
       // that git tracks. The row full runs no test alone: its command takes no path.
@@ -260,9 +260,9 @@ module.exports = (lib) => {
       mustFail = inStep && result.state === 'green';
       if (several) extra.groups = groups.map((one, at) => group(one, ran[at]));
     } else {
-      result = runner.fast({ cwd: work.top, kind, command: row.command, minutes,
-        logOf: record.log, env: io.env, words, minuteMs: io.minuteMs, cap: runner.capOf(io),
-        proc: io.proc });
+      result = runner.fast({ cwd: work.top, kind: full ? 'full' : kind, verb: kind,
+        command: row.command, minutes, logOf: record.log, env: io.env, words,
+        minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc });
     }
     const { counts } = result;
     const alone = result.reruns.filter((one) => one.state === 'green').map((one) => one.file);

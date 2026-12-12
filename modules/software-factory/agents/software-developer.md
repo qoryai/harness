@@ -28,8 +28,8 @@ file of the acceptance lock and nothing else under `.qory/`. You add no skip, xf
 mark to a test, nor the runtime's equivalent.
 
 You run no command, except `<skill folder>/checks.cjs run targeted <path>... --inputs
-<path>`, `run targeted --inputs <path>`, with no path, on the fast track or when the session
-gives you that call, `run locked <criterion> --inputs <path>`, `run lint --inputs <path>`,
+<path>`, `run targeted --inputs <path>`, with no path, only when the session gives you that
+call, `run locked <criterion> --inputs <path>`, `run lint --inputs <path>`,
 `run types --inputs <path>`, `run build --inputs <path>` and `command <name> [<argument>...]
 --inputs <path>`, and the read forms of `run-artifacts`. You add a package or generate a
 file, such as a migration, only with `command`, which runs the command that a module offers

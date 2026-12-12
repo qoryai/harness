@@ -102,7 +102,7 @@ const FINDING_KINDS = { criterion: 'criterion', scenario: 'scenario' };
 // The writers that list their decision on each open review comment under "Review comments",
 // each with the types of its outputs, and feedback, true for a writer that also starts for a
 // change from a person's feedback. Such a start reads no review comment:
-// workflow-analyze-feedback (SKILL.md:179-181: "and no other source or note").
+// workflow-analyze-feedback (SKILL.md:183-185: "and no other source or note").
 const COMMENT_WRITERS = [
   { agent: 'spec-writer', types: ['spec', 'acceptance-criteria'], feedback: true },
   { agent: 'scenario-writer', types: ['demo-scenarios'], feedback: true },
@@ -277,9 +277,9 @@ function workflowChecks(core) {
       'draw-mockups': 'The mockup could not be made.',
       'write-demo-scenarios': 'The demo scenarios could not be written.',
       'write-specification': 'The Shape stage could not be finished.',
-      'resolve-conflicts': 'The conflict could not be resolved.',
+      'resolve-conflicts': 'The conflicts could not be resolved.',
       'analyze-feedback': 'The feedback could not be sorted.',
-      'fix-failed-checks': 'The failing checks could not be fixed.',
+      'fix-failed-checks': 'The failed checks could not be fixed.',
       'plan-implementation': 'The plan could not be finished.',
       'write-acceptance-checks': 'The acceptance checks could not be written.',
       'implement-plan': 'The change could not be built.',
@@ -290,6 +290,10 @@ function workflowChecks(core) {
       'review-verification': 'The verification could not be reviewed.',
       'record-demos': 'The demos could not be filmed.',
     },
+    // The workflows whose session commits in any stage, whatever outputs its stage has: the
+    // end check looks for changes outside a commit in each of their sessions
+    // (lib/uncommitted.cjs).
+    writes_in_any_stage: ['resolve-conflicts', 'fix-failed-checks'],
     // The rules of the ledger, which the verbs step and resume of core call with io first, but
     // check, which takes the rows.
     ledger: wrapped(ledger, Object.keys(ledger).filter((name) => name !== 'check'), withIo),
@@ -302,10 +306,10 @@ function workflowChecks(core) {
       bind(env, plugin);
       return trackedFiles(cwd, env);
     },
-    // The checks at the end of a Build session: no change outside a commit, no Blocked: line
-    // on a criterion or an answer without points.json, in a session of plan-implementation no demo
-    // scenario that is due (lib/demo-due.cjs) and no criterion that a point added with no
-    // record (lib/added-due.cjs), and in every session, no inputs.json or
+    // The checks at the end of a session that writes commits: no change outside a commit, no
+    // Blocked: line on a criterion or an answer without points.json, in a session of
+    // plan-implementation no demo scenario that is due (lib/demo-due.cjs) and no criterion that
+    // a point added with no record (lib/added-due.cjs), and in every session, no inputs.json or
     // qory.key_shapes that cannot be used, since then no scan for keys can run. With that
     // finding, the check of the changes outside a commit does not run: it shows their paths
     // only with the key shapes of the deployment.

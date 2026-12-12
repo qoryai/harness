@@ -80,9 +80,9 @@ the gate `none`. The stage has `shared_run: true`, as Build has, so its run writ
 item's branch. Resolve conflicts and Fix failed checks read the approved `proposal`,
 `acceptance-criteria`, `build-plan` and `acceptance-lock`, none of them required: the
 versions that the change was built against. Their output is `questions`. They have no
-`then`, so they move no stage of Deliver and never run Verify again. Their workflow reads
-what started it from the notes of `<qory> work-item show`: the run's documents list the
-process, the trigger and `started_by`, but no session sees them yet.
+`then`, so they move no stage of Deliver and never run Verify again. `fix-failed-checks`
+reads the failed checks from the notes of `<qory> work-item show`: the run's documents list
+the process, the trigger and `started_by`, but no session sees them yet.
 
 ## Conditions
 
@@ -188,9 +188,9 @@ start. A run that stopped, escalated or gave no verdict handles nothing. In a st
 `shared_run: true`, each session counts from its start.
 
 `analyze-feedback` records `changes-requested` when Build has work to do, and `passed`
-otherwise (`skills/workflow-analyze-feedback/SKILL.md:64`, `:117-118`), or it ends with
+otherwise (`skills/workflow-analyze-feedback/SKILL.md:67-68`, `:121-122`), or it ends with
 `escalate` and its points for a member, as "Failures" of `running-a-workflow` lists
-(`skills/workflow-analyze-feedback/SKILL.md:14`). Build has work when
+(`skills/workflow-analyze-feedback/SKILL.md:13-14`). Build has work when
 `checks.cjs feedback build` prints "Build: needed": a fix has no done row in the build
 ledger, a criterion change has no version, or a version that a criterion change made has no
 `passed` of `review-implementation` after it

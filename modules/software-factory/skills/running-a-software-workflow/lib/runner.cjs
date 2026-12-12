@@ -139,7 +139,8 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     noFile: (file) => [`Make the ${name} command write its results to its Result file, as the ` +
       `${plan} states.`, `The Result file is ${file}. This run wrote no such file, so no ` +
       'test counts.'],
-    noReader: (format) => [`Set the Result format of ${name} in build-plan.md to a format ` +
+    noReader: (format) => [`Set the Result format of ${name} in ` +
+      `${plan === 'build plan' ? 'build-plan.md' : `the ${plan}`} to a format ` +
       `that the harness reads: ${FORMATS.join(', ')}.`,
       `The harness has no reader for ${quote(format)}.`],
     noSuite: (file, reader) => [`Make the ${name} command write ${reader.name} to its Result ` +
@@ -385,11 +386,12 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       'alone.']]);
   }
 
-  // fast runs the command of a fast check, lint, types or build, once: its exit status is the
-  // result. It returns { state, findings, reasons, result, logs }.
+  // fast runs the command of a fast check, lint, types or build, or the row full of the fast
+  // track, once: its exit status is the result. verb is the kind of run that runs it again. It
+  // returns { state, findings, reasons, result, logs }.
   function fast({
-    cwd, kind, command, minutes, logOf, env, words = planWords(kind), minuteMs = 60000,
-    cap = Infinity, proc,
+    cwd, kind, command, minutes, logOf, env, words = planWords(kind), verb = kind,
+    minuteMs = 60000, cap = Infinity, proc,
   }) {
     const log = logOf(0);
     const limitMs = minutes * minuteMs;
@@ -398,7 +400,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc });
     const reason = exitReason(words, result, minutes, capped) ||
       (result.exit === 0 ? null
-      : [`Fix what the ${kind} command reports, then run ${kind} again.\nIt exited ` +
+      : [`Fix what the ${kind} command reports, then run ${verb} again.\nIt exited ` +
         `${result.exit}.`]);
     return { state: reason ? 'red' : 'green', ...found(reason ? [reason] : []), result,
       logs: [log], reruns: [], counts: null };

@@ -14,14 +14,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `shared_run: true`, and starts at most 3 times before a member is asked. Resolve conflicts
   starts on the event `change.conflicted` and Fix failed checks on `change.checks_failed`,
   each also from the menu. Neither has a `then`: they move no stage of Deliver. The stack
-  `software` declares both workflows, and the settings allow their skills.
+  `software` declares both workflows, and the settings allow their skills. The registry
+  lists both under the new member `writes_in_any_stage`, the workflows whose session writes
+  in any stage, which the end check of uncommitted changes reads.
 - The workflow `fix-failed-checks`, in the skill `workflow-fix-failed-checks`: when the
   checks of an open change request fail, it fixes them in the change. It takes the failed
-  checks from the last `change.checks_failed` note of each change request, finds the command
-  of each in the repository, and runs it with the checks script. The developer changes the
-  code at most twice and the debugger once, inside what the approved plan allows. A check
-  that it cannot fix or run ends with a point for a member, with its name, never with
-  `passed`. A check outside the working folder does not run yet.
+  checks from each open `change.checks_failed` note, one that came after the last `passed`
+  of the workflow, as checks of the working folder: no note names its change request yet. It
+  finds the command of each in the repository, and runs it with the checks script. The
+  developer changes the code at most twice and the debugger once, inside what the approved
+  plan allows. A check that it cannot fix or run ends with a point for a member, with its
+  name, never with `passed`. A merge of the base in progress, and a run with no open note,
+  start no agent and end with a point.
 - The workflow `resolve-conflicts`, in the skill `workflow-resolve-conflicts`: when qory's
   merge of the base has conflicts, the developer resolves them in at most 2 attempts, and
   the session runs the build and the tests of the plan. qory commits the merge. A conflict
@@ -29,17 +33,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the run cannot resolve is taken back, so qory pushes nothing more of it. In the folder of
   another change request, the developer may change the files that conflict, and no check
   runs there yet. There and on the fast track, the session finds each other file that the
-  developer changed.
+  developer changed. With no merge of the base in progress and none that qory left, the run
+  passes with "The base merged with no conflict."
   - `scope`, `freeze`, `prove` and the scan for keys read `qory.merge_start` and
     `qory.unfinished_merge_commits`, and take only the resolution as the change while that
     merge is in progress.
   - `check points` takes the text of an `answer` point that ends with a question mark.
-  - `run targeted` with no path runs the row `full` on the fast track.
+  - `run targeted` with no path runs the row `full` on the fast track, and its findings name
+    `full` and the proposal. The developer and the debugger run it only when the session
+    gives them that call, so the fast track of Deliver runs as before.
 - `checks.cjs feedback build` prints "Build: needed" when Build has work to do after
   `analyze-feedback`, else "Build: not needed". Build has work for a fix with no done row in
   the build ledger, a criterion change with no version, and a version that a criterion
   change made with no `passed` of `review-implementation` after it.
-
 - The review of a run with several change requests covers the folder of each one, from
   `qory.review_session.repositories`. Before, it covered only the first folder.
   - Each reviewer of `review-implementation`, `review-fast-track` and `review-verification`
@@ -1185,13 +1191,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `pull-request`, its checkout is writable, and it has no `qory.review`,
   `qory.review_session` or `qory.hook_session`. A change is a tracked, staged or untracked
   file that git does not ignore, or a changed submodule, outside `.qory/`. The finding is
-  `Commit these changes, then end the session: the suite and the review read only committed
-  work.`, then `Not committed:` with at most 20 paths and their count. At the third failed
-  check, the point is "Changes were left uncommitted <n> times.", where `<n>` counts the
-  checks that found a change. A session of `resolve-conflicts` or `fix-failed-checks` counts
-  in any stage, and a checkout with qory's merge of the base in progress has no such change.
-  The check is the new registry member `end(io)`, which `running-a-software-workflow` adds;
-  other stacks are unchanged.
+  `Commit these changes, then end the session: qory pushes only committed work.`, then
+  `Not committed:` with at most 20 paths and their count. At the third failed check, the
+  point is "The run left changes uncommitted." A session of a workflow that the registry
+  lists under `writes_in_any_stage` counts in any stage, and a checkout with qory's merge of
+  the base in progress has no such change. The check is the new registry member `end(io)`,
+  which `running-a-software-workflow` adds; other stacks are unchanged.
 - After a step that fails in a session with a step done, the Build session commits the files
   that the failed step left, before it writes the text of the change. `git reset -q <base>`,
   with the `base` of the last row of the build ledger, keeps each file and takes the commits
@@ -2588,9 +2593,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `analyze-feedback` runs in its own process and records `changes-requested` when
   `feedback build` prints "Build: needed", so `then` moves Deliver back to Build, and
-  `passed` otherwise. Its stage has no loop, so feedback that it cannot sort always ends
-  with `escalate` and the point "The feedback could not be sorted.", and the registry no
-  longer lists it under `ends_without_verdict`. The stage of Analyze feedback has the
+  `passed` otherwise, also when it finds no new feedback, so that fixes that an earlier run
+  sorted still reach Build. Its stage has no loop, so feedback that it cannot sort always
+  ends with `escalate` and the point "The feedback could not be sorted.", and the registry
+  no longer lists it under `ends_without_verdict`. The stage of Analyze feedback has the
   optional output `build-ledger`, so that a pull fetches the newest build ledger, which the
   open fixes come from.
 - `process.yaml` is a `qory.process/v2` document. One file lists every process of a

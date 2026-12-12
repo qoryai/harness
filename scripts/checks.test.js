@@ -15049,8 +15049,8 @@ test('end: with no point in the last round, the run escalates with one line', ()
     assert.ok(line.split(' ').length < 8, `${workflow}: ${line}`);
   }
   assert.equal(lines['analyze-feedback'], 'The feedback could not be sorted.');
-  assert.equal(lines['resolve-conflicts'], 'The conflict could not be resolved.');
-  assert.equal(lines['fix-failed-checks'], 'The failing checks could not be fixed.');
+  assert.equal(lines['resolve-conflicts'], 'The conflicts could not be resolved.');
+  assert.equal(lines['fix-failed-checks'], 'The failed checks could not be fixed.');
   passes(checkPoints([...new Set(Object.values(lines))]
     .map((text) => ({ text, action: 'run_again' }))));
 });

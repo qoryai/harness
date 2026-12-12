@@ -95,8 +95,8 @@ function call(deps, argv) {
 
 // run calls the checks script on root with a qory first on PATH whose `work-item show` prints
 // notes, or fails with notes null, and whose `artifact pull` prints root. The script starts
-// that qory through /bin/sh, and started lists the arguments of each such start. With plugin, the script starts from that plugin
-// folder, such as one of a harness home in a run.
+// that qory through /bin/sh, and started lists the arguments of each such start. With plugin,
+// the script starts from that plugin folder, such as one of a harness home in a run.
 function run(root, notes, argv, plugin, own) {
   const bin = fresh('bin');
   write(path.join(bin, 'qory'), `#!/bin/sh\n[ "$1 $2" = "artifact pull" ] && echo '${root}' && ` +
@@ -896,49 +896,133 @@ test('a fix ends with a done row of the build ledger', () => {
 
 // feedback build gives the verdict of the run: changes-requested sends the work item back to
 // Build by the then of Analyze feedback, so Build is needed only while it has work to do.
+// build runs it on a store whose index.json has the SHA-256 of each stored file, as qory
+// writes it: in a run, the verb pulls each verdict that it reads and checks that hash. A
+// version with no file keeps the files that it is given.
+const sha = (bytes) => require('crypto').createHash('sha256').update(bytes).digest('hex');
+function build(types, plugin = homes.runHome(fresh('home'))) {
+  const root = store(types);
+  const file = path.join(root, 'index.json');
+  const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const artifact of index.artifacts) {
+    for (const version of artifact.versions) {
+      const stored = path.join(root, artifact.type, 'main', `v${version.number}`,
+        `${artifact.type}.json`);
+      if (!fs.existsSync(stored)) continue;
+      version.files = [{ filename: `${artifact.type}.json`,
+        sha256: sha(fs.readFileSync(stored)) }];
+    }
+  }
+  write(file, index);
+  return run(root, [], ['feedback', 'build'], plugin);
+}
+const NEEDED = [0, ['Build: needed']];
+const NOT_NEEDED = [0, ['Build: not needed']];
+const builds = (result) => [result.status, result.lines];
+const MADE_AT = '2026-11-25T10:00:00Z';
+const REVIEWED_AT = '2026-11-25T12:00:00Z';
+const DONE = ledger({ id: 'fix:p1', state: 'done' });
+// review is a verdict version of review-implementation at the time at.
+const review = (verdict, at) => ({ data: { verdict }, at,
+  writer: { kind: 'run', run_id: 'run_2', workflow: 'review-implementation' } });
+// The run wrote version 2 of the criteria for the group of gd_1, so no group is open, and the
+// fix p1 has a done row.
+const AMENDED = { feedback: [{ data: CASE }], 'build-ledger': DONE,
+  'acceptance-criteria': [{ data: CRITERIA },
+    { data: `${CRITERIA}\n`, decision: 'gd_1', at: MADE_AT }] };
+
 test('feedback build: Build is needed for an open fix, a group, or a version Build has not ' +
   'built', () => {
-  // In a run, the verb pulls each verdict that it reads and checks its SHA-256.
-  const plugin = homes.runHome(fresh('home'));
-  const build = (types) => {
-    const root = store(types);
-    const file = path.join(root, 'index.json');
-    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
-    for (const version of index.artifacts.find((one) => one.type === 'verdict')?.versions || []) {
-      const bytes = fs.readFileSync(path.join(root, 'verdict', 'main', `v${version.number}`,
-        'verdict.json'));
-      version.files = [{ filename: 'verdict.json',
-        sha256: require('crypto').createHash('sha256').update(bytes).digest('hex') }];
-    }
-    write(file, index);
-    return run(root, [], ['feedback', 'build'], plugin);
-  };
-  const NEEDED = [0, ['Build: needed']];
-  const NOT = [0, ['Build: not needed']];
-  const got = (result) => [result.status, result.lines];
   // An open fix and a group of criterion changes.
-  assert.deepEqual(got(build({ feedback: [{ data: CASE }] })), NEEDED);
+  assert.deepEqual(builds(build({ feedback: [{ data: CASE }] })), NEEDED);
   // No point, or a fix with a done row and no criterion change.
-  assert.deepEqual(got(build()), NOT);
+  assert.deepEqual(builds(build()), NOT_NEEDED);
   const fixOnly = { sources: [S1], points: [P1] };
-  const done = ledger({ id: 'fix:p1', state: 'done' });
-  assert.deepEqual(got(build({ feedback: [{ data: fixOnly }], 'build-ledger': done })), NOT);
-  // The run wrote version 2 of the criteria for the group of gd_1: no group is open, and Build
-  // has not built the version until a passed review of Build is newer than it.
-  const LATER = '2026-11-25T10:00:00Z';
-  const made = [{ data: CRITERIA }, { data: CRITERIA, decision: 'gd_1', at: LATER }];
-  const amended = { feedback: [{ data: CASE }], 'build-ledger': done,
-    'acceptance-criteria': made };
-  assert.deepEqual(got(build(amended)), NEEDED);
-  const review = (verdict, at) => ({ data: { verdict }, at,
-    writer: { kind: 'run', run_id: 'run_2', workflow: 'review-implementation' } });
-  assert.deepEqual(got(build({ ...amended, verdict: [review('passed', '2026-11-25T11:00:00Z')] })),
-    NOT);
+  assert.deepEqual(builds(build({ feedback: [{ data: fixOnly }], 'build-ledger': DONE })),
+    NOT_NEEDED);
+  // Build has not built version 2 until a passed review of Build is newer than it.
+  assert.deepEqual(builds(build(AMENDED)), NEEDED);
+  assert.deepEqual(builds(build({ ...AMENDED, verdict: [review('passed', REVIEWED_AT)] })),
+    NOT_NEEDED);
   // A review of the same second, or one that requested changes, built nothing.
-  assert.deepEqual(got(build({ ...amended, verdict: [review('passed', LATER)] })), NEEDED);
-  assert.deepEqual(got(build({ ...amended,
-    verdict: [review('changes-requested', '2026-11-25T11:00:00Z')] })), NEEDED);
+  assert.deepEqual(builds(build({ ...AMENDED, verdict: [review('passed', MADE_AT)] })), NEEDED);
+  assert.deepEqual(builds(build({ ...AMENDED,
+    verdict: [review('changes-requested', REVIEWED_AT)] })), NEEDED);
+  // A review of another workflow builds nothing either.
+  const other = { ...review('passed', REVIEWED_AT), writer: { kind: 'run', run_id: 'run_2',
+    workflow: 'verify-implementation' } };
+  assert.deepEqual(builds(build({ ...AMENDED, verdict: [other] })), NEEDED);
 });
+
+// A passed review older than the version builds nothing: only a newer one does.
+test('feedback build: a passed review before the version, then a newer one', () => {
+  const EARLIER = '2026-11-25T09:30:00Z';
+  assert.deepEqual(builds(build({ ...AMENDED, verdict: [review('passed', EARLIER)] })), NEEDED);
+  assert.deepEqual(builds(build({ ...AMENDED,
+    verdict: [review('passed', EARLIER), review('passed', REVIEWED_AT)] })), NOT_NEEDED);
+  // A newer review that requested changes after the passed one keeps the version built.
+  assert.deepEqual(builds(build({ ...AMENDED,
+    verdict: [review('passed', EARLIER), review('passed', REVIEWED_AT),
+      review('changes-requested', '2026-11-25T13:00:00Z')] })), NOT_NEEDED);
+});
+
+// A push that links the source with the bytes of the version before it, as a run does when the
+// newest criteria already meet the change, made nothing new: the version that counts is the
+// first of those bytes, here one that a person wrote before the review.
+test('feedback build: a version with the bytes of the one before it counts from that one', () => {
+  const EARLIER = '2026-11-25T09:30:00Z';
+  const person = { kind: 'person', name: 'Sam Example' };
+  const same = { feedback: [{ data: CASE }], 'build-ledger': DONE,
+    'acceptance-criteria': [{ data: CRITERIA, writer: person },
+      { data: CRITERIA, decision: 'gd_1', at: MADE_AT }],
+    verdict: [review('passed', EARLIER)] };
+  assert.deepEqual(builds(build(same)), NOT_NEEDED);
+  // With other bytes, version 2 is new, and the review is older than it.
+  const other = { ...same, 'acceptance-criteria': AMENDED['acceptance-criteria'] };
+  assert.deepEqual(builds(build(other)), NEEDED);
+});
+
+// A version of the demo scenarios that a criterion change made counts as one of the criteria
+// does.
+test('feedback build: a version of the demo scenarios that Build has not built', () => {
+  const scenarios = { ...AMENDED, 'demo-scenarios': [{ at: AT },
+    { decision: 'gd_1', at: '2026-11-25T13:00:00Z',
+      files: [{ filename: 'demo-scenarios.md', sha256: 'b'.repeat(64) }] }] };
+  assert.deepEqual(builds(build({ ...scenarios, verdict: [review('passed', REVIEWED_AT)] })),
+    NEEDED);
+  assert.deepEqual(builds(build({ ...scenarios,
+    verdict: [review('passed', '2026-11-25T14:00:00Z')] })), NOT_NEEDED);
+});
+
+// On the fast track no Build reviews a criterion change, so a version that one made is no work
+// of Build: only the open fixes count.
+test('feedback build: the fast track counts only the open fixes', () => {
+  assert.deepEqual(builds(build(AMENDED, trackHome('fast-track'))), NOT_NEEDED);
+  assert.deepEqual(builds(build({ ...AMENDED, 'build-ledger': [] }, trackHome('fast-track'))),
+    NEEDED);
+});
+
+// A run that pushed its feedback and then escalated, and a member's start while fixes are
+// open, find nothing open in feedback open: feedback build still sends the work item to Build,
+// as step 2 of the skill runs it there too.
+test('feedback build: with nothing open, the fixes that an earlier run sorted still need Build',
+  () => {
+    const sorted = { feedback: [{ data: { sources: [S1], points: [P1] } }] };
+    const open = run(store(sorted), [GD1], ['feedback', 'open']);
+    assert.equal(open.status, 0, open.out);
+    assert.ok(!open.lines.some((line) => line.startsWith('{')), open.out);
+    assert.deepEqual(builds(build(sorted)), NEEDED);
+    // A member's start with the fix still open: no new note, and Build is still needed.
+    const started = run(store(sorted), [], ['feedback', 'open']);
+    assert.ok(!started.lines.some((line) => line.startsWith('{')), started.out);
+    assert.deepEqual(builds(build(sorted)), NEEDED);
+    const step = flat(WORKFLOW);
+    assert.ok(step.includes('With none of those three lines, in any other case, nothing is ' +
+      'open. Start no agent, push nothing, and run `<skill folder>/checks.cjs feedback build`'));
+    assert.ok(step.includes('As the last command, run `<qory> run verdict changes-requested` ' +
+      'for "Build: needed", and `<qory> run verdict passed` for "Build: not needed". End with ' +
+      '"The run found no new feedback, so it changed nothing."'));
+  });
 
 // On the fast track the work item has no acceptance criteria, so the check of feedback sorts no
 // criterion change, and feedback points prints no group: the run goes to its verdict.

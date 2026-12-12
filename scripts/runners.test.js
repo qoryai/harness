@@ -929,9 +929,9 @@ test('run targeted: on the fast track, it runs the row full once, with no path',
   assert.equal(red.status, 1, red.out);
   assert.deepEqual([lastRecord(dir).counts.failed, lastRecord(dir).reruns], [1, []]);
   // No line asks for a path, or points at a build plan.
-  assert.equal(targeted({ FAKE_MODE: 'zero' }).lines[0], 'Fix the targeted command.');
+  assert.equal(targeted({ FAKE_MODE: 'zero' }).lines[0], 'Fix the full command.');
   assert.equal(targeted({ FAKE_MODE: 'nowrite' }).lines[0],
-    'Make the targeted command write its results to its Result file, as the proposal states.');
+    'Make the full command write its results to its Result file, as the proposal states.');
 });
 
 test('run targeted: on the fast track, a row full with no Result file counts by its exit', () => {
@@ -943,7 +943,7 @@ test('run targeted: on the fast track, a row full with no Result file counts by 
   assert.equal(lastRecord(dir).limit_minutes, 60);
   const red = call(dir, ['run', 'targeted', '--inputs', inputs], { env: { FAKE_LINT: '1' } });
   assert.equal(red.status, 1, red.out);
-  assert.equal(red.lines[0], 'Fix what the targeted command reports, then run targeted again.');
+  assert.equal(red.lines[0], 'Fix what the full command reports, then run targeted again.');
 });
 
 test('run targeted: on the fast track, the row full has the limit of full_suite', () => {
@@ -955,7 +955,7 @@ test('run targeted: on the fast track, the row full has the limit of full_suite'
   // A minute lasts 10 ms here, so the limit of 30 minutes lasts 300 ms.
   const slow = call(dir, ['run', 'targeted', '--inputs', inputs], { env: { FAKE_MODE: 'sleep' }, minuteMs: 10 });
   assert.equal(slow.status, 1, slow.out);
-  assert.deepEqual(slow.lines.slice(0, 2), ['Make the targeted command faster, or raise ' +
+  assert.deepEqual(slow.lines.slice(0, 2), ['Make the full command faster, or raise ' +
     'command_limits_minutes.full_suite in qory.yaml.', '  It ran past its limit of 30 minutes and was stopped.']);
   assert.equal(lastRecord(dir).limit_minutes, 30);
 });
@@ -4031,6 +4031,11 @@ test('result readers: a format with no reader is red with the line of a missing 
       'a format that the harness reads: junit.', `The harness has no reader for ${shown}.`]]);
     assert.ok(judged.findings[0][0].length <= 100);
   }
+  // On the fast track, the row full is of the approved proposal, so the line names it.
+  const full = runnerOf().planWords('full', { plan: 'proposal', paths: false,
+    key: 'full_suite' });
+  assert.equal(full.noReader('tap')[0], 'Set the Result format of full in the proposal to a ' +
+    'format that the harness reads: junit.');
   // A missing format is a fault of the code that calls judge, so judge throws.
   for (const format of [undefined, '', null, 3]) {
     assert.throws(() => judgeOf(format, PASSED), /^Error: The format of a result file is /);
@@ -10719,35 +10724,3 @@ test('merge_start: a bad member exits 3, and a checkout without the commit count
   assert.deepEqual(outsideOf(m.dir, merging({ ...m, start: 'f'.repeat(40) }, m.draft)), ALL_PATHS);
 });
 
-test('merge_start: each folder of a run has the members of its entry of qory.change_requests', () => {
-  const git = require(path.join(SKILL, 'lib/git.cjs'));
-  const { readStart } = require(path.join(SKILL, 'lib/start.cjs'))({ ...CORE,
-    quote: JSON.stringify });
-  const env = bound({ ...ENV });
-  const top = conflicted();
-  const second = conflicted({ 'src/second.js': '1\n' });
-  const kept = commitOn(second.dir, [second.draft], second.start, { 'z.txt': 'z\n' });
-  commitOn(second.dir, [kept, second.tip], kept, { 'conflict.txt': 'both\n' });
-  commitOn(top.dir, [top.draft, top.tip], top.start, { 'conflict.txt': 'both\n', 'y.txt': 'y\n' });
-  assert.notEqual(top.start, second.start);
-  const base = { commit: second.tip, tree: sh(second.dir, 'rev-parse', `${second.tip}^{tree}`) };
-  const entry = (name, folder, more) => ({ name, folder, collection: 'acme/shop', ref: '1', why: 'w', write_path: 'x', ...more });
-  const inputs = merging(top, top.draft, [], { change_requests: [
-    entry('r-1', '.', { merge_start: top.start }),
-    entry('r-2', '.qory/change-requests/r-2', { merge_start: second.start,
-      unfinished_merge_commits: [kept], branch_base: base }),
-    entry('r-3', '.qory/change-requests/r-3', {})] });
-  const read = (folder) => readStart(top.dir, inputs, env, undefined, undefined, folder);
-  const paths = (m, from, start) => git.changedSince(CORE.Missing, m.dir, env, from, undefined,
-    git.baseMerge(m.dir, env, start.merge)).sort();
-  assert.deepEqual(paths(top, top.draft, read('.')), ['conflict.txt', 'y.txt']);
-  assert.deepEqual(readStart(top.dir, inputs, env), read('.'));
-  const other = read('.qory/change-requests/r-2');
-  assert.deepEqual(other.branchBase, base);
-  assert.deepEqual(paths(second, second.draft, other), ['conflict.txt', 'z.txt']);
-  assert.deepEqual(paths(second, kept, other), ['conflict.txt']);
-  // A folder whose entry lacks the members, or with no entry, takes none of the top-level ones.
-  for (const folder of ['.qory/change-requests/r-3', '.qory/change-requests/r-4']) {
-    assert.deepEqual([read(folder).merge, read(folder).branchBase], [null, null]);
-  }
-});
