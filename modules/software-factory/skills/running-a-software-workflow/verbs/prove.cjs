@@ -1,5 +1,6 @@
 // prove: the proof of the fast track on the commits of the run (lib/proof.cjs), the one entry point
-// that scope --plan, check and end call. The start commit is --base, a full commit id, when
+// that scope --plan, check and end call. It proves the working folder and each folder of the run
+// that ## Track names (lib.proveTrack). The start commit is --base, a full commit id, when
 // given, else qory.start_commits of the inputs.json that --inputs gives; with both, they must be
 // the same commit. The proposal is the approved one in the folder of qory.start_artifacts, or
 // of --artifacts, so that a proposal that an agent writes into the artifact folder of the
@@ -68,8 +69,8 @@ module.exports = (lib) => {
         : 'Proved nothing: the run is on the standard track.');
       return 0;
     }
-    const done = lib.prove({ cwd: io.cwd, env: io.env, inputs: context.inputs, base: given.base,
-      kind: track.kind, lists: track.lists });
+    const done = lib.proveTrack({ cwd: io.cwd, env: io.env, inputs: context.inputs,
+      base: given.base, track });
     if (!done.findings.length) {
       io.print([], `Passed: ${plural(done.count, 'changed path')} prove ${quote(track.kind)}.`);
       return 0;

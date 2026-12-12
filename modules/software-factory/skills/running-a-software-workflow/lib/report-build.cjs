@@ -60,6 +60,7 @@ module.exports = (lib) => {
     plainText, readFile, readLimited, readOpen, schema, sections, trackName,
   } = lib;
   const LEDGER = schema.load(SCHEMAS, 'build-ledger');
+  const { headsOf } = require('./start.cjs')(lib);
 
   // esc returns text as the content of a table cell: a | is \|, and each backslash
   // before it is doubled, so that the backslash in the text is not an escape.
@@ -244,11 +245,14 @@ module.exports = (lib) => {
 
   // gather returns what render needs, or null when the artifact folder has no build
   // ledger. context is the Context of the artifact folder, cwd the working folder, env the
-  // environment for git, inputs the path of the inputs.json of the session, or null, and kinds
-  // the map of the finding kinds of the registry.
-  function gather({ context, cwd, env, inputs, kinds }) {
+  // environment for git, inputs the path of the inputs.json of the session, or null, kinds
+  // the map of the finding kinds of the registry, and plugin the plugin folder, whose harness
+  // home lists the other folders of the run. heads has the head of each folder, as headsOf of
+  // lib/start.cjs returns them, for the rows of the ledger of each folder.
+  function gather({ context, cwd, env, inputs, kinds, plugin }) {
     const ledger = readLedger(context.root);
     if (!ledger) return null;
+    const heads = headsOf({ cwd, env, plugin }, 'report-build');
     const head = git.head(cwd, env);
     if (!head) {
       throw new Missing('Run the verb in the checkout of the work.\ngit has no HEAD there.');
@@ -259,25 +263,25 @@ module.exports = (lib) => {
     const locked = stored && lib.lockCounts(stored) ? stored : null;
     const previous = context.history('build-report', FILE);
     return {
-      ledger, head, records: readRecords(context.root),
+      ledger, head, heads, records: readRecords(context.root),
       checks: locked && Array.isArray(locked.checks) ? locked.checks.filter(isObject) : [],
       round: readRound(inputs, kinds), previous: previous ? previous.text : null,
-      machine: context.machine, points: pointRows(context, ledger.steps, head),
-      outside: outsidePoints(context, ledger.steps, head),
+      machine: context.machine, points: pointRows(context, ledger.steps, heads),
+      outside: outsidePoints(context, ledger.steps, heads),
     };
   }
 
   // outsidePoints returns the points of the newest feedback that the fast track does not
   // build, in their order. One is a point whose sort is OUTSIDE_SORT and that the fast track of
   // now sorted: with a revert that counts in steps, as revertAt of lib/feedback.cjs finds it
-  // with head, only a point whose id is higher than last_point of that row, the highest id
+  // with heads, only a point whose id is higher than last_point of that row, the highest id
   // when it began. The fast track sorted the points before it, then the work item switched to
   // Standard, whose Shape and criteria take the request. A row with no last_point began with
   // no point. The other is a criterion change that has not ended, as changeEnded of
   // lib/amended.cjs reads it, whatever its id: Standard sorted it before a switch back to the
   // fast track, which changes no criteria.
-  function outsidePoints(context, steps, head) {
-    const at = lib.revertAt(steps, head);
+  function outsidePoints(context, steps, heads) {
+    const at = lib.revertAt(steps, heads);
     const since = at < 0 ? 0 : lib.pointNumber(steps[at].last_point);
     return lib.storedFeedback(context).points.filter((point) => isObject(point) &&
       ((point.sort === lib.OUTSIDE_SORT && lib.pointNumber(point.id) > since) ||
@@ -302,20 +306,20 @@ module.exports = (lib) => {
   // pointRows returns the rows of ## Replies of the standard track for the points of the newest
   // feedback, in its order, each { id, words, word, text }, with words of the point's quote. A
   // fix is fixed, with the reply of its row fix:<id> of the highest pass after the newest
-  // revert that counts, as standing of lib/feedback.cjs reads the rows with head, when that row
+  // revert that counts, as standing of lib/feedback.cjs reads the rows with heads, when that row
   // is done, else not built. A point of the sort OUTSIDE_SORT has no row: only the report of
   // the fast track that sorted it lists it, and on Standard, Shape and the criteria take the
   // request. A criterion change is criterion changed or scenario changed when it ended, as
   // changeEnded of lib/amended.cjs reads it, else not changed. A question is answered when the
   // newest questions have its question answered or decided, else not answered. Each row but
   // fixed has the reply that the reply writer wrote for the point, else its change.
-  function pointRows(context, steps, head) {
+  function pointRows(context, steps, heads) {
     const data = lib.storedFeedback(context);
     if (!data.points.length) return [];
     const newest = context.newest('questions', 'questions.json');
     const questions = newest ? parseJson(newest.text, `questions version ${newest.number}`,
       'questions').questions.filter(isObject) : [];
-    const rows = lib.standing(steps, head);
+    const rows = lib.standing(steps, heads);
     return data.points.filter((point) => isObject(point) &&
       point.sort !== lib.OUTSIDE_SORT).map((point) => {
       const id = point.id;
@@ -368,12 +372,12 @@ module.exports = (lib) => {
   }
 
   // leftLines returns the lines of ## Left out of the ledger rows after the newest revert that
-  // counts, as standing of lib/feedback.cjs reads them with head, or none of them. An item that
+  // counts, as standing of lib/feedback.cjs reads them with heads, or none of them. An item that
   // the check of the report fails, such as a path of the machine or a link that is not
   // https://, is replaced. A list that leftOut cannot read adds one line and the report goes
   // on: a done row never changes, so a stop would loop.
-  function leftLines(rows, machine, head) {
-    return lib.standing(rows, head).flatMap((row) => {
+  function leftLines(rows, machine, heads) {
+    return lib.standing(rows, heads).flatMap((row) => {
       const read = leftOut(row.report || '');
       return [...read.items
         .map((item) => cut(plainText(item), POINT_TEXT)).filter(Boolean)
@@ -386,7 +390,7 @@ module.exports = (lib) => {
   // render returns the text of build-report.md of the standard track for what gather
   // returned.
   function render(data) {
-    const { ledger, head, records, checks, round } = data;
+    const { ledger, head, heads, records, checks, round } = data;
     const earlier = earlierRounds(data.previous)
       .filter((one) => !round || one.number < round.round).sort((a, b) => a.number - b.number);
     const rounds = earlier.map((one) => ({ ...one, blocking: blockingRound(one.text) }));
@@ -397,7 +401,15 @@ module.exports = (lib) => {
     const count = rounds.reduce((most, one) => Math.max(most, one.number), 0);
     const rows = ledger.steps;
     const out = [];
-    out.push(['Summary', [`Commit: ${head}. Review rounds: ${count}.`]]);
+    // Each other folder of the run with a row adds the head of its checkout, in the order of
+    // its first row, and a column Folder in Steps, empty for the working folder: a run with
+    // one folder reads as before.
+    const folderOf = (row) => (typeof row.folder === 'string' ? row.folder : '.');
+    const folderCell = (row) => (folderOf(row) === '.' ? '' : folderOf(row));
+    const others = [...new Set(rows.map(folderOf))].filter((name) => name !== '.');
+    const commits = others.map((name) =>
+      ` Commit in ${name}: ${(heads && heads(name)) || 'none'}.`);
+    out.push(['Summary', [`Commit: ${head}.${commits.join('')} Review rounds: ${count}.`]]);
     // Role, Tier and Model have one value per agent start of the row, in the order of the
     // starts, or none. A model that fails the check of the report, such as a link that is
     // not https://, is unknown: a done row never changes, so the check would fail each run.
@@ -405,15 +417,17 @@ module.exports = (lib) => {
       ? row.attempts.map(value).join(', ') : 'none');
     const model = (one) => (refused(one.model, data.machine) ? 'unknown' : one.model);
     out.push(['Steps', rows.length
-      ? table(['Step', 'Pass', 'Kind', 'State', 'Commit', 'Role', 'Tier', 'Model'],
-        rows.map((row) => [row.id, row.pass, row.kind, row.state, row.commit || 'none',
-          each(row, (one) => one.role), each(row, (one) => one.tier), each(row, model)]))
+      ? table(['Step', ...(others.length ? ['Folder'] : []), 'Pass', 'Kind', 'State', 'Commit',
+        'Role', 'Tier', 'Model'], rows.map((row) => [row.id,
+        ...(others.length ? [folderCell(row)] : []), row.pass, row.kind, row.state,
+        row.commit || 'none', each(row, (one) => one.role), each(row, (one) => one.tier),
+        each(row, model)]))
       : ['None.']]);
     out.push(['Review rounds', [
       ...(rounds.length ? rounds.flatMap((one) => [one.text, '']) : ['None.', '']), CLOSING]]);
     // A done row of a fix of a finding after the newest revert that counts has the builder's
     // reply, which qory posts. The points of feedback follow, each with the word of its end.
-    out.push(['Replies', repliesText([...lib.standing(rows, head).filter((row) =>
+    out.push(['Replies', repliesText([...lib.standing(rows, heads).filter((row) =>
       row.state === 'done' && row.reply && /^fix:f/.test(row.id)).map((row) => ({
       id: row.id.replace(/^fix:/, ''),
       word: row.reply.kind, text: row.reply.reason })), ...(data.points || [])],
@@ -437,7 +451,7 @@ module.exports = (lib) => {
     const open = rows.filter((row) => row.state !== 'done');
     out.push(['Not run', open.length
       ? open.map((row) => `- ${row.id}, pass ${row.pass}: ${row.state}`) : ['None.']]);
-    const left = leftLines(rows, data.machine, head);
+    const left = leftLines(rows, data.machine, heads);
     out.push(['Left out', left.length ? left : ['none']]);
     return `${out.map(([title, body]) => `## ${title}\n\n${body.join('\n')}`).join('\n\n')}\n`;
   }
@@ -513,7 +527,7 @@ module.exports = (lib) => {
   // shortcut: ## Escalation names the last commit by its id, not by a link: the input file has
   // no link to a pushed commit. Replace the id when qory gives the session that link.
   function renderFast(data, kind, escalated = null, pages = []) {
-    const left = [...leftLines(data.ledger.steps, data.machine, data.head),
+    const left = [...leftLines(data.ledger.steps, data.machine, data.heads),
       ...outsideLines(data.outside || [], kind, data.machine)];
     const shots = pageLines(pages, data.machine);
     return [

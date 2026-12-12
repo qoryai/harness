@@ -2780,8 +2780,9 @@ function machineRoutes(text) {
 // machinePathOf returns the offset and the text of the first path of the machine in the page
 // that the designer wrote, or null. As in a Markdown text, a path inside a <code> element is no
 // such path when the element is a method and the path, such as GET /home/orders, or a link
-// address of the page has the path. An address {{checkout}}/.qory/repositories/<name>/<path> is
-// no such path either, because the pack puts its file into the page.
+// address of the page has the path. An address {{checkout}}/.qory/repositories/<repository>/
+// <path>, with the repository's path below .qory/repositories, such as example-org/web, is no
+// such path either, because the pack puts its file into the page.
 function machinePathOf(text, pattern, elements) {
   const machines = new RegExp(pattern.source, pattern.flags);
   const isCode = (el) => el.ns === 'html' && el.lname === 'code' && el.endStart !== undefined;

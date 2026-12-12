@@ -171,6 +171,16 @@ module.exports = (lib) => {
   const full = (value, size) => (brief(value, size) === value ? ''
     : `\nThe whole value is ${short(value, 80)}.`);
 
+  // folderLines returns text, a finding whose first line names section, the heading of the
+  // section of a folder: a first line over FIRST characters, as a long name of the folder makes
+  // it, says "the folder's section" in place of section, and the next line has the heading.
+  function folderLines(text, section) {
+    const [first, ...more] = text.split('\n');
+    if ([...first].length <= FIRST) return text;
+    return [first.split(section).join("the folder's section"), `The section is ${section}.`,
+      ...more].join('\n');
+  }
+
   // commandsTable checks the table of ## Commands in part, a section of file, whose columns
   // are Kind, Command, Test files, Result file, Result format and Source. Each row has a kind
   // of kinds once, and the kind targeted may have a row per test tool. A row has a
@@ -185,9 +195,20 @@ module.exports = (lib) => {
   // moduleSource of lib/check-commands.cjs reads it. Each row has Test files, a
   // Result file, a Result format and placeholders as rowCells reads them. In a check with a
   // checkout, no tracked file matches the Test files of two rows of one kind. A row of a kind
-  // with several rows has no #, ; or && in its command.
-  function commandsTable(run, part, { file, kinds, required, noSuite, steps }) {
-    const found = sectionTable(run, file, part, COMMAND_COLUMNS);
+  // with several rows has no #, ; or && in its command. folder is the folder of the checkout
+  // whose files count, as checkoutFiles of lib/check-commands.cjs takes it: '.', the working
+  // folder, for ## Commands, and for ## Commands in <name> the folder of that name, or null when
+  // the run lacks it.
+  function commandsTable(run, part, { file, kinds, required, noSuite, steps, folder = '.' }) {
+    // section is the heading in the words of a finding, and where the place of a cell: the file
+    // alone for ## Commands, which has one table of commands.
+    const section = `## ${part.title} of ${file}`;
+    const where = part.title === 'Commands' ? file : section;
+    // find is run.find. In a section of a folder, a long first line names it as folderLines
+    // does.
+    const find = (text) => run.find(where === file ? text : folderLines(text, section));
+    const finder = Object.assign(Object.create(run), { find });
+    const found = sectionTable(finder, file, part, COMMAND_COLUMNS);
     if (!found) return null;
     run.did('commands');
     const plain = (cell) => cell.replace(/`/g, '').trim();
@@ -199,28 +220,28 @@ module.exports = (lib) => {
       const [kind = '', command = '', tests = '', result = '', format = '', source = ''] = cells;
       const name = plain(kind);
       if (name === 'locked' && !kinds.includes(name)) {
-        run.find(`Remove the locked row from ## Commands of ${file}: the table has no kind ` +
+        find(`Remove the locked row from ${section}: the table has no kind ` +
           'locked.\nThe command of a locked check comes from a targeted row of the build plan.');
         continue;
       }
       if (!kinds.includes(name)) {
-        run.find(`Set the kind ${shown(name, 24)} in ## Commands of ${file} to one of the ` +
+        find(`Set the kind ${shown(name, 24)} in ${section} to one of the ` +
           `${kinds.length} kinds.\nThe kinds are ${kinds.join(', ')}.${full(name, 24)}`);
         continue;
       }
       const several = testsRule(name) === 'needed';
       if (seen.has(name) && !several) {
-        run.find(`Give the kind ${name} one row in ## Commands of ${file}.`);
+        find(`Give the kind ${name} one row in ${section}.`);
       }
       seen.add(name);
       if (name === 'full' && ['none', ''].includes(plain(command))) {
-        run.find(noSuite);
+        find(noSuite);
         continue;
       }
-      const globs = rowCells(run, file, name, { command: plain(command), tests,
+      const globs = rowCells(finder, where, name, { command: plain(command), tests,
         result: plain(result), format: plain(format) });
       if (plain(command) === 'none') {
-        if (!source.trim()) run.find(`Write in Source why ${name} has no command in ${file}.`);
+        if (!source.trim()) find(`Write in Source why ${name} has no command in ${where}.`);
         continue;
       }
       given.add(name);
@@ -228,7 +249,7 @@ module.exports = (lib) => {
       // {folder} or at its end, so a # or a second command would leave them out.
       const operators = several ? [...new Set(plain(command).match(/#|;|&&/g) || [])] : [];
       if (operators.length) {
-        run.find(`Remove #, ; and && from the ${name} command in ${file}.\nThe run adds the ` +
+        find(`Remove #, ; and && from the ${name} command in ${where}.\nThe run adds the ` +
           `paths of the test files to the command, and the command has ${operators.join(' ')}.`);
       }
       if (several && globs) {
@@ -238,7 +259,7 @@ module.exports = (lib) => {
       const step = steps && /^plan: `?(d-[1-9][0-9]*)`?$/.exec(source);
       if (step) {
         if (!steps.has(step[1])) {
-          run.find(`Write a step ${step[1]} in the plan, or cite another source for ${name}.`);
+          find(`Write a step ${step[1]} in the plan, or cite another source for ${name}.`);
         }
       } else if (!/^(?:repository|module): \S/.test(source) &&
         !/^found: `?[^\s`]+:[1-9][0-9]*`?$/.test(source)) {
@@ -247,32 +268,32 @@ module.exports = (lib) => {
             '"found: <file>:<line>" and "plan: d-<N>"'
           : 'three forms.\nThe forms are "repository: <file>", "module: <name>" and ' +
             '"found: <file>:<line>"';
-        run.find(`Write the Source of ${name} in ${file} in one of its ${forms}. The Source ` +
+        find(`Write the Source of ${name} in ${where} in one of its ${forms}. The Source ` +
           `is ${short(source, 80)}.`);
       } else if (source.startsWith('module: ')) {
         // A Source of the form "module: <name>" is true only when that module offers the
         // command for the kind, as the verb commands prints it (lib/check-commands.cjs).
         const cited = plain(source.slice('module: '.length));
-        const why = moduleSource(run.context, name, cited, plain(command));
+        const why = moduleSource(run.context, name, cited, plain(command), folder);
         if (why) {
-          run.find(`Set the Source of ${name} in ${file} to a module that offers its command.` +
+          find(`Set the Source of ${name} in ${where} to a module that offers its command.` +
             `\nThe Source is ${short(source, 60)}, and ${why}. The lines of checks.cjs commands ` +
             'list the command that each module offers.');
         }
       }
     }
     for (const kind of required.filter((one) => !seen.has(one))) {
-      run.find(`Add the kind ${kind} to ## Commands of ${file}.` + (kind === 'full' ? '' :
+      find(`Add the kind ${kind} to ${section}.` + (kind === 'full' ? '' :
         '\nWith no command, write none in Command and the reason in Source.'));
     }
     // shortcut: a push check has no checkout, so no file is compared there; replace it when
     // qory gives the push check the list of files.
     const files = [...tested.values()].some((rows) => rows.length > 1)
-      ? checkoutFiles(run.context) : null;
+      ? checkoutFiles(run.context, folder) : null;
     for (const [kind, rows] of files ? tested : []) {
       const both = sharedFile(rows.map((row) => row.globs), files);
       if (both) {
-        run.find(`Change the Test files of the ${kind} rows in ${file} so that no file ` +
+        find(`Change the Test files of the ${kind} rows in ${where} so that no file ` +
           `matches two rows.\n${brief(plainLine(both.path), 80)} matches the Test files of ` +
           `rows ${rowNumbers(both.at.map((place) => rows[place].number))}.`);
       }
@@ -1198,7 +1219,8 @@ module.exports = (lib) => {
   }
 
   return {
-    COMMIT, MATRIX_RECORD, SCENARIO_JSON, brief, short, shown, full, commandsTable, jsonFile,
+    COMMIT, MATRIX_RECORD, SCENARIO_JSON, brief, short, shown, full, commandsTable, folderLines,
+    jsonFile,
     newestNamed, scenarioFile, sectionTitles,
     inOrder, sectionTable, commitLine, verifiedCommit, approvedNumber, approved, num, byPerson,
     versionsOf, countedOf, timeOf, linked, criterionHash, criterionHashes, CRITERIA_HASHES,

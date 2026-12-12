@@ -11,8 +11,8 @@
 //
 // feedback points: prints each point that has not ended, for the steps that build it:
 // "Fix first: <id>: <change>" for a fix with no done row fix:<id> in the newest build ledger
-// after its newest row revert that counts, as openFixes of lib/feedback.cjs reads it with the
-// head of the working folder,
+// after the newest row revert of its folder that counts, as openFixes of lib/feedback.cjs
+// reads it with the head of each folder of the run,
 // then "Words of <id>: <words>" with the words of its quote that a text of the run quotes,
 // and one JSON group per source and output for the criterion changes, as criterionGroups of
 // lib/amended.cjs returns them: the groups of acceptance-criteria first, then those of
@@ -32,7 +32,6 @@
 // line of a source, a point or a group is not cut: a source has up to 20,000 characters.
 'use strict';
 
-const git = require('../lib/git.cjs');
 
 module.exports = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
@@ -140,7 +139,8 @@ module.exports = (lib) => {
 
   function points(io, context, rest, fast) {
     const data = storedFeedback(context);
-    const fixes = openFixes(context, data, git.head(io.cwd, io.env));
+    const heads = starts.headsOf(io, 'feedback points');
+    const fixes = openFixes(context, data, heads);
     const groups = criterionGroups(context, data, fast);
     return print(io, [
       ...fixes.flatMap((point) => [`Fix first: ${point.id}: ${point.change}`,

@@ -215,7 +215,7 @@ module.exports = (lib) => {
     // writing-decisions (SKILL.md:32-48, 80-81: "Use this form, in this order"): ## Decisions only,
     // each decision with its items in order, or only its reason when removed. The no-choice line
     // alone only
-    // checking-decisions (SKILL.md:76-77, 101: "The spec leaves no technical choice open.") has.
+    // checking-decisions (SKILL.md:77-78, 102: "The spec leaves no technical choice open.") has.
     run.did('sections');
     const parts = topSections(run, 'decision-record.md', list);
     const titles = parts.map((part) => part.title);
@@ -307,7 +307,7 @@ module.exports = (lib) => {
             whole(decision.id));
         } else if (!copies.includes(id) && copied(field.value, criterion.text)) copies.push(id);
       }
-      // checking-decisions (SKILL.md:90: "copies no sentence of a criterion it cites"): "Rests
+      // checking-decisions (SKILL.md:91: "copies no sentence of a criterion it cites"): "Rests
       // on:" copies no sentence of a criterion that it cites.
       if (copies.length) {
         run.find(`Cut the criterion text from "Rests on:" of ${idOf(decision.id)}: list only ` +
@@ -316,7 +316,7 @@ module.exports = (lib) => {
     }
     // writing-decisions (SKILL.md:43: "- Question: `q6`."): "Question:" cites a question
     // of this run. That it is decided or answered, and open for an open decision, only
-    // checking-decisions (SKILL.md:91: "in the state that the decision needs") states.
+    // checking-decisions (SKILL.md:92: "in the state that the decision needs") states.
     let questions = null;
     // The run's number and the open questions of the newest version, each read once, and only
     // for an open decision that cites an open question.
@@ -352,7 +352,7 @@ module.exports = (lib) => {
         }
         found.push(question);
       }
-      // checking-decisions (SKILL.md:92-94: "that this run asked"): in a run, each open
+      // checking-decisions (SKILL.md:93-95: "that this run asked"): in a run, each open
       // question that an open decision cites is open in the newest questions, or is one that
       // the run asked.
       for (const [place, question] of found.entries()) {
@@ -370,7 +370,7 @@ module.exports = (lib) => {
           `${valueText(asked)}, and the run's number is ${number}. No stored questions ` +
           `version has ${cited[place]} open.${whole(decision.id)}`);
       }
-      // checking-decisions (SKILL.md:90-91: "for an open decision, one"): an open decision
+      // checking-decisions (SKILL.md:91-92: "for an open decision, one"): an open decision
       // cites a question that recommends no option. Only when each cited question is there and
       // open: one that is not there may be a new question of this run.
       if (decision.open && found.length &&

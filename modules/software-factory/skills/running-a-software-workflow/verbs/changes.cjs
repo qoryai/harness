@@ -45,7 +45,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { FILE } = require('../lib/change-record.cjs');
-const git = require('../lib/git.cjs');
 // The kinds of a record of a change of this module, for a run with no registry.
 const OWN_KINDS = require('../change-kinds.json');
 
@@ -163,7 +162,8 @@ module.exports = (lib) => {
       ((point.criterion !== 'add' && lib.isObject(one.decision) &&
         opening.includes(one.decision.changed) && lib.timeOf(one.decision.at) > since) ||
        (lib.isObject(one.answer) && lib.timeOf(one.answer.at) > since)));
-    const points = lib.openFixes(context, data, git.head(io.cwd, io.env)).filter((point) => {
+    const heads = starts.headsOf(io, 'changes');
+    const points = lib.openFixes(context, data, heads).filter((point) => {
       const source = data.sources.find((one) => one.id === point.source);
       // A point with `criterion` has ended once a person approved the criteria after its
       // comment, as the limit counts it (gateApproved of lib/criteria-limit.cjs).
@@ -302,7 +302,7 @@ module.exports = (lib) => {
     // second call reads the causes of that step from the record of input causes that step
     // begin wrote: each one that no finding, point or pick names.
     const open = inRun ? rewrites.openCauses(io, home && path.join(home, 'inputs.json')) : [];
-    const picks = inRun ? rewrites.pickCauses(io, artifactFolder(io)) : [];
+    const picks = inRun ? rewrites.pickCauses(io, artifactFolder(io), 'changes') : [];
     let left = inRun ? rewrites.unfinished(io, artifactFolder(io), lock.number, lock.data) : [];
     const recorded = inRun && !left.length ? rewrites.inputIds(artifactFolder(io), io.env)
       : null;

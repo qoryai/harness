@@ -3,7 +3,8 @@
 // has HEAD as its only parent, and no history is rewritten, so a push needs no force. The
 // checkout must be clean, since the revert replaces every tracked file. The call moves HEAD to the
 // new commit and makes the index and the files the same, so that nothing is left uncommitted. It
-// checks no ancestry: a checkout with the base at depth one has no history to check it against.
+// checks no ancestry of that base: a checkout with it at depth one has no history to check it
+// against.
 // It stops when the checkout already has a path that the base adds, whatever the case or the
 // normalisation rules of the file system, because the reset would overwrite it.
 // It stops at a submodule that differs between HEAD and the base, at a tracked path under .qory
@@ -20,6 +21,15 @@
 // nothing: the session runs it before it begins the ledger step of the commit. Without
 // qory.branch_base, which qory leaves out when it cannot compute it, the call makes no commit
 // and exits 1: a member decides.
+// With --folder <name> after the path, the call reverts the folder of that name in
+// qory.change_requests of inputs.json, in its checkout below the working folder
+// (namedFolder of lib/start.cjs). Whether a revert is due reads the newest step of the fast
+// track in any folder, and the steps revert of that folder only: a row with no folder is of
+// the working folder. Such a folder goes back to the base of the first row of the attempt in
+// it (attemptBase of lib/feedback.cjs), not to branch_base, which would take back the commits
+// of the change request. A folder with no row of the attempt, or whose HEAD is that base,
+// stays as it is. The call refuses a base from the build ledger that is not an ancestor of
+// HEAD.
 // shortcut: a revert across a submodule stops, replace it when a run needs submodules.
 // shortcut: a clean filter can hide a change from status, replace it when a run uses filters.
 'use strict';
@@ -29,11 +39,13 @@ const path = require('node:path');
 
 const git = require('../lib/git.cjs');
 const secrets = require('../lib/secrets.cjs');
+const { FOLDER_NAME } = require('../lib/start.cjs');
 
 // The author and committer of the commit, as the commit of freeze.
 const AUTHOR = { name: 'qory', email: 'qory@localhost' };
 const SLASH = Buffer.from('/');
-const USAGE = 'Give revert-attempt --base <full commit id>, or --inputs <path> [--due].';
+const USAGE = 'Give revert-attempt --base <full commit id>, or --inputs <path> [--folder <name>] ' +
+  '[--due].';
 // The id of the ledger step of the revert, as IDS of types/build-ledger.cjs has it.
 const STEP = 'revert';
 
@@ -41,42 +53,62 @@ module.exports = (lib) => {
   const { Missing, plural, quote } = lib;
   const starts = require('../lib/start.cjs')(lib);
 
-  // given returns { base } or { inputs, ask } of the arguments, or null for wrong ones. ask is
-  // true with --due.
+  // given returns { base } or { inputs, folder, ask } of the arguments, or null for wrong ones.
+  // folder is the name of --folder, undefined without it, and ask is true with --due.
   function given(flag, rest) {
     if (flag === '--base' && rest.length === 1 && git.COMMIT.test(rest[0])) {
       return { base: rest[0] };
     }
     const plain = typeof rest[0] === 'string' && rest[0] !== '' && !rest[0].startsWith('-');
-    const ask = rest.length === 2 && rest[1] === '--due';
-    return flag === '--inputs' && plain && (rest.length === 1 || ask) ? { inputs: rest[0], ask }
-      : null;
+    const named = rest[1] === '--folder';
+    if (named && !FOLDER_NAME.test(rest[2] || '')) return null;
+    const more = rest.slice(named ? 3 : 1);
+    const ask = more.length === 1 && more[0] === '--due';
+    return flag === '--inputs' && plain && (!more.length || ask)
+      ? { inputs: rest[0], folder: named ? rest[2] : undefined, ask } : null;
   }
 
-  // notDue returns why no attempt is due for a revert in the run of start, or null when one
-  // is: the run is on a track other than that of short-path.json, the build ledger has a step
-  // of that track, and no step revert counts after the newest one, as revertCounts of
-  // lib/feedback.cjs reads it with HEAD.
-  function notDue(io, start) {
+  // ownBase reports whether the folder name goes back to where the attempt began in it: a
+  // folder other than the working folder.
+  const ownBase = (name) => name !== '.';
+
+  // notDue returns { reason } with why no attempt is due for a revert in the run of start, or
+  // { base } when one is: the run is on a track other than that of short-path.json, the build
+  // ledger has a step of that track, no step revert of the folder name counts after the newest
+  // one, as revertCounts of lib/feedback.cjs reads it with HEAD of the checkout at cwd, and, for
+  // a folder of ownBase, the attempt has a row there, whose base is base, and HEAD is not at it:
+  // a step that ended before it committed there, such as one stopped by a crash, keeps that
+  // folder's head in folder_bases.
+  function notDue(io, start, cwd, name) {
     if (start.track === lib.TRACK_LISTS.track) {
-      return `the run is on the ${lib.trackName(lib.TRACK_LISTS.track)}`;
+      return { reason: `the run is on the ${lib.trackName(lib.TRACK_LISTS.track)}` };
     }
     const ledger = lib.readLedger(lib.artifactFolder(io));
     const steps = ledger ? ledger.steps : [];
     const newest = steps.findLastIndex((row) => row.id === lib.TRACK_STEP);
-    if (newest < 0) return `the build ledger has no step ${lib.TRACK_STEP}`;
-    const head = git.head(io.cwd, io.env);
-    return steps.slice(newest + 1).some((row) => lib.revertCounts(row, head))
-      ? `the step ${STEP} is done after the newest step ${lib.TRACK_STEP} of the build ledger`
-      : null;
+    if (newest < 0) return { reason: `the build ledger has no step ${lib.TRACK_STEP}` };
+    const head = git.head(cwd, io.env);
+    const mine = (row) => (typeof row.folder === 'string' ? row.folder : '.') === name;
+    if (steps.slice(newest + 1).some((row) => mine(row) && lib.revertCounts(row, head))) {
+      return { reason: `the step ${STEP} is done after the newest step ${lib.TRACK_STEP} of ` +
+        'the build ledger' };
+    }
+    if (!ownBase(name)) return {};
+    const base = lib.attemptBase(steps, name, head, lib.TRACK_STEP);
+    const where = name === '.' ? 'the working folder' : name;
+    if (!base) return { reason: `the attempt has no step in ${where}` };
+    return base === head ? { reason: `${where} is where the attempt began` } : { base };
   }
 
-  // baseOfRun returns { base }, the commit of qory.branch_base in the inputs.json of the run,
-  // or { exit } after the line of a call that reverts nothing: 0 when no revert is due, or
-  // after the answer of --due, and 1 when inputs.json has no qory.branch_base.
-  function baseOfRun(io, { inputs, ask }) {
-    const start = starts.readStart(io.cwd, inputs, io.env);
-    const reason = notDue(io, start);
+  // baseOfRun returns { base, cwd, began }, the commit of qory.branch_base in the inputs.json of
+  // the run, of the entry of folder with --folder, or with began, the commit where the attempt
+  // began in the folder by the build ledger, and the folder of its checkout, or { exit } after
+  // the line of a call that reverts nothing: 0 when no revert is due, or after the answer of
+  // --due, and 1 when inputs.json has no such branch_base.
+  function baseOfRun(io, { inputs, folder, ask }) {
+    const place = starts.namedFolder(io, inputs, folder, 'revert-attempt');
+    const start = starts.readStart(io.cwd, inputs, io.env, undefined, undefined, place.folder);
+    const { reason, base } = notDue(io, start, place.cwd, place.name);
     if (reason) {
       io.print([], `Nothing to revert: ${reason}.`);
       return { exit: 0 };
@@ -86,13 +118,14 @@ module.exports = (lib) => {
         `done step ${STEP} after it.`);
       return { exit: 0 };
     }
+    if (base) return { base, cwd: place.cwd, began: true };
     if (!start.branchBase) {
       io.print(['Report to a member: the run does not have the commit where the work branch ' +
         'was cut.\ninputs.json has no qory.branch_base, so the tree to restore is unknown.'],
       'Reverted nothing.');
       return { exit: 1 };
     }
-    return { base: start.branchBase.commit };
+    return { base: start.branchBase.commit, cwd: place.cwd };
   }
 
   // cut returns the parts of bytes, split at each byte of the value.
@@ -183,9 +216,9 @@ module.exports = (lib) => {
 
   function run(io, flag, rest) {
     const from = given(flag, rest);
-    const { base, exit } = from.base ? from : baseOfRun(io, from);
+    const { base, exit, cwd = io.cwd, began } = from.base ? from : baseOfRun(io, from);
     if (exit !== undefined) return exit;
-    const work = git.checkout(Missing, io);
+    const work = git.checkout(Missing, { ...io, cwd });
     if (work.excluded) throw new Missing(work.excluded);
     // A commit during a rebase would land on the detached HEAD of the rebase.
     for (const state of ['rebase-merge', 'rebase-apply']) {
@@ -203,6 +236,17 @@ module.exports = (lib) => {
     }
     const fix = 'Run revert-attempt again';
     const commit = git.resolve(work.top, io.env, base);
+    const ledger = `${quote(base)}, where the attempt began by the build ledger,`;
+    if (!commit && began) {
+      throw new Missing('Report to a member: the checkout lacks the commit where the attempt ' +
+        'began.', [`${ledger} is no commit of this checkout.`]);
+    }
+    // A revert to a commit of another branch would take the branch's own commits back too.
+    if (began && git.git(work.top, ['merge-base', '--is-ancestor', commit, work.commit],
+      { env: io.env }).status !== 0) {
+      throw new Missing('Report to a member: the attempt did not begin on this branch.',
+        [`${ledger} is no ancestor of HEAD.`]);
+    }
     if (!commit && !from.base) {
       throw new Missing('Report to a member: the checkout lacks the commit where the work ' +
         'branch was cut.', [`${quote(base)}, the commit of qory.branch_base in inputs.json, is ` +
@@ -258,7 +302,7 @@ module.exports = (lib) => {
 
   return {
     'revert-attempt': {
-      usage: ['revert-attempt --base <commit> | --inputs <path> [--due]'],
+      usage: ['revert-attempt --base <commit> | --inputs <path> [--folder <name>] [--due]'],
       args: (io, flag, rest) => (given(flag, rest) ? null : USAGE),
       run: (io, flag, rest) => run(io, flag, rest),
     },
