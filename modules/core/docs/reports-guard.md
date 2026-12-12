@@ -31,10 +31,10 @@ with `./` is relative to the current folder
 - A call of 80 MB on Cursor, and a field of 40 MB before a `.reports` write on Copilot CLI,
   ran past the 10 s of the hook, although the guard read the 8 s clock before the call. So
   the guard adds up the length of the text before it reads any text, and denies a call past
-  8 MiB (`hooks/reports-guard.cjs:465-468`).
+  8 MiB (`hooks/reports-guard.cjs:471-474`).
 - `/dev/zero` as the first word of a command made the hook grow to 44.8 GB, and a FIFO would
   block it. So the guard reads that word as a file only when it is a regular file of the
-  size of `checks.cjs` (`hooks/reports-guard.cjs:222-227`).
+  size of `checks.cjs` (`hooks/reports-guard.cjs:224-229`).
 
 ## When a hook fails
 
@@ -48,6 +48,6 @@ The documentation of each runtime says this about a hook that fails:
   preToolUse hook (hook errored)".
 
 So each adapter of Gemini CLI, Cursor and Copilot CLI calls `safeDecide`
-(`hooks/reports-guard.cjs:458-460`). When `decide` throws, the adapter prints the deny of
+(`hooks/reports-guard.cjs:464-466`). When `decide` throws, the adapter prints the deny of
 its runtime and exits with the code that blocks there: 2 on Cursor. The adapter cannot catch
 a crash outside `decide`, such as running out of memory or an error before `safeDecide`.

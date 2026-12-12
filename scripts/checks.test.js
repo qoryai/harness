@@ -16845,7 +16845,7 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
     '/tmp/qory-artifacts/.reports/starts.json.lock.break',
     '/tmp/qory-artifacts/.reports/results.json.lock',
     '/tmp/qory-artifacts/.reports/build-ledger.json.lock',
-    '.qory/artifacts/.reports/ledger.json.lock']) {
+    '.qory/artifacts/.reports/ledger.json.lock', '/w/.reports/a b/end.json']) {
     assert.match(denied('write', { file_path: file }), /^Write no file under \.reports\//, file);
   }
   assert.ok(denied('write', '*** Update File: /tmp/qory-artifacts/.reports/end.json\n@@\n-1\n+0\n'));
@@ -16857,7 +16857,7 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
   for (const command of [`echo '{}' > /tmp/qory-artifacts/.reports/end.json`, 'rm -f .reports/end.json',
     'cd /tmp/qory-artifacts/.reports', `${checks} report a .reports/a-1.md; rm .reports/end.json`,
     `node /tmp/fake/running-a-workflow/checks.cjs report a .reports/a-1.md`,
-    `${checks} report a $(rm .reports/end.json)`]) {
+    `${checks} report a $(rm .reports/end.json)`, 'mkdir .reports\\']) {
     assert.match(denied('shell', { command }), SHELL_FIRST,
       command);
   }
