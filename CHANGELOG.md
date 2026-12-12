@@ -4380,6 +4380,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A reviewer looks for its report file before it reads it.
 - The grep form of the check writer names `<harness home>`, which the agent types as the real path.
 - In the step checks, an expected red run prints no fix line and runs no file again with the same command; a failed vitest or playwright test runs again alone.
 - `checks.cjs diff --from <commit> --uncommitted` gives the check reviewer the diff under "Diff:".
