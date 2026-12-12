@@ -69,14 +69,14 @@ jobs:
       # requires a name on each workflow of stacks/software/qory-stack.yaml. It reads a
       # qory.process/v2 file, which modules/software-factory/process.yaml is.
       # Move to a release when one has them.
-      QORY_COMMIT: dc7435a0cd24aa3c5f1b18f3fc1ecf365dbea35f
+      QORY_COMMIT: f714a91c0c9a22923e96ea60f797448f4b73b908
       # qory's commit that the tests read the contract files from, such as
       # contracts/harness/v1/review-report.schema.json, and scripts/check.sh compares the
       # primitives, verification and acceptance-criteria files with. It is the commit of
       # QORY_COMMIT, on qory's main branch. The step "Fetch qory's contracts" sets
       # QORY_SOURCE to the folder of that commit.
       # scripts/findings.test.js reads this pin to name the commit in its error.
-      QORY_CONTRACTS_COMMIT: dc7435a0cd24aa3c5f1b18f3fc1ecf365dbea35f
+      QORY_CONTRACTS_COMMIT: f714a91c0c9a22923e96ea60f797448f4b73b908
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

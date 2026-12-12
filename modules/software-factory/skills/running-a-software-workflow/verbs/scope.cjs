@@ -686,18 +686,9 @@ module.exports = (lib) => {
     const options = { env: io.env, index };
     try {
       const fix = 'Freeze the step again';
-      git.ok(Missing, top, ['read-tree', head], fix, options);
       const staged = found.work.changed.filter((file) => found.counted.includes(file));
-      // An untracked .gitignore file that git ignores needs -f; no other path gets it, so
-      // that git add takes no ignored file below a folder of the change.
-      const forced = staged.filter((file) => found.work.ignores.has(file));
-      const plain = staged.filter((file) => !found.work.ignores.has(file));
-      for (const [list, flags] of [[plain, ['-A']], [forced, ['-f']]]) {
-        if (!list.length) continue;
-        git.ok(Missing, top, ['add', ...flags, '--pathspec-from-file=-', '--pathspec-file-nul'],
-          fix, { ...options, input: list.join('\0') });
-      }
-      const tree = git.ok(Missing, top, ['write-tree'], fix, options).trim();
+      const tree = git.stagedTree(Missing, top, io.env, head, staged, found.work.ignores, index,
+        fix);
       const headTree = git.ok(Missing, top, ['rev-parse', `${head}^{tree}`], fix, options).trim();
       const change = tree !== headTree;
       // A step with no change and no base has nothing to freeze. With a base, such as on

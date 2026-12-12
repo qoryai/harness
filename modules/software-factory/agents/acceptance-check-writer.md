@@ -45,8 +45,10 @@ command in each call, with a folder of the target as `<folder>`:
 ```
 ls -a <folder>
 find <folder> -name '<pattern>'
-grep -r -n -I --exclude-from=$QORY_HARNESS_HOME/modules/core/skills/run-artifacts/secret-files.txt -- '<word>' <folder>
+grep -r -n -I --exclude-from=<harness home>/modules/core/skills/run-artifacts/secret-files.txt -- '<word>' <folder>
 ```
+
+Type the real path for `<harness home>`: the folder that holds `modules/`.
 
 These three forms replace each shell form that a skill you load lists to list, search or read
 files, such as the forms of `run-artifacts` and `exploring-code`. You read files with Read,
@@ -132,6 +134,8 @@ the lines are about, and repeat the lists of your newest report, changed for thi
 - If a test cannot check a criterion as it is written, write a check that shows what it asks
   another way, and list the change under "Changed:". Only when no way exists, report
   `Blocked: needs a change to criterion <ac-N>: <the change>`.
+- If a check cannot fit the limit of the targeted checks, report `Blocked: needs a change to
+  criterion <ac-N>: its check would take longer than <L> minutes (<the slow step>)`.
 - If a new check passes because the code of the start commit already does what its
   criterion asks, first make sure that the check tests what the criterion asks: a later
   change that breaks the outcome would fail it. Then keep the check, write its entry with

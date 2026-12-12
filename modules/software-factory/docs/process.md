@@ -33,18 +33,18 @@ chain of stages. A work item can be in several processes at once, each in its ow
   apply.
 - `then` acts on the verdict of the process's last run, `passed` or `changes-requested`: it
   moves the named process to the named stage, or starts it there.
-- `round_limit`, from 1 to 10 and 2 by default, counts the starts of a process on one work
-  item before a member is asked. `chain_limit`, from 1 to 20 and 5 by default, counts the
+- `round_limit`, 1 or more and 2 by default, counts the starts of a process on one work
+  item before a member is asked. `chain_limit`, 1 or more and 5 by default, counts the
   starts that one start causes in a chain, through `then`. An answer resets both.
 - `access` sets the access level of a run of the process. On a stage with workflows it
   lowers the level that the stack declares. On a stage with no workflow it is the run's
   level, and `write` takes the lock on the place that the run writes.
 - The order of `processes` is the rank: when runs of two processes wait to write the same
-  place, the earlier process goes first. A file has at most 20 processes. This template
-  lists them in the order of their lanes (1240 (a)): Deliver, Resolve conflicts, Analyze
-  feedback, Fix failed checks and Update from base. Analyze feedback may come after
-  Deliver: a member's note starts Analyze feedback, and only its `changes-requested` moves
-  Deliver back to Build, so Build never runs before the note is sorted (1205 (a)).
+  place, the earlier process goes first. This template lists them in the order of their
+  lanes (1240 (a)): Deliver, Resolve conflicts, Analyze feedback, Fix failed checks and
+  Update from base. Analyze feedback may come after Deliver: a member's note starts Analyze
+  feedback, and only its `changes-requested` moves Deliver back to Build, so Build never
+  runs before the note is sorted (1205 (a)).
 - A `qory.process/v1` document has `stages` in place of `processes`, and Qory Apiary reads
   it as one process that starts at take in.
 
@@ -121,11 +121,11 @@ Its starts, on new feedback or by a member, have no `started_by`.
 
 ## Explore
 
-Explore's sequence is one loop of 3 rounds with the one entry `analyze-request`
+Explore's sequence is one loop of 2 rounds with the one entry `analyze-request`
 (`process.yaml:45-48`). Qory Apiary leaves the loop when the take in has a proposal, from
 this run or an earlier one, or when the run recorded `passed`. A run with neither runs the
 entry again, as the next round. A plain answer to questions also starts the next round, so
-a run can be in round 4 of 3. At the limit the stage ends with `round_limit`, and the
+a run can be in round 3 of 2. At the limit the stage ends with `round_limit`, and the
 member sees only how many rounds ran: Qory Apiary shows no point of an Explore run that did
 not escalate.
 
@@ -168,10 +168,10 @@ list (see "Gates and approvals").
 The sequence (`process.yaml:95-119`):
 
 1. `plan-implementation`, then `write-acceptance-checks`, each the one entry of a loop of at
-   most 3 rounds, with `unless: {track: fast-track}` on the loop and no `when`. On the
+   most 2 rounds, with `unless: {track: fast-track}` on the loop and no `when`. On the
    standard track, Qory Apiary skips neither. `passed` leaves the loop. A run whose starts
    of an agent ran out, with only `run_again` points, ends `changes-requested`, which runs
-   the entry again as the loop's next round; after the third round the stage ends with
+   the entry again as the loop's next round; after the second round the stage ends with
    `round_limit`, for a member. A run with no verdict runs the entry again too.
    `plan-implementation` also goes round after it pushed its plan with review findings left:
    it records the step `plan` as failed, so the next round plans again from the pushed plan,
@@ -184,7 +184,7 @@ The sequence (`process.yaml:95-119`):
    of the escalation of that step ends the cause: the run reads it from the work item's
    notes: the first escalation of the stage that a member resolved after the step ended
    must be the accept (`accepted`).
-2. A loop of at most 3 rounds of `implement-plan` and `review-implementation`.
+2. A loop of at most 2 rounds of `implement-plan` and `review-implementation`.
 
 Build has no entry of `analyze-feedback`: new feedback starts the process Analyze feedback.
 
@@ -577,7 +577,7 @@ approves the result (`process.yaml:52`, `:77`, `:191`, `:200`).
 Release has `hands_over: true` (`process.yaml:196`), and no earlier stage has the key. The
 change is handed over for people to review from the first stage with `true` on, and every
 later stage keeps it handed over. A stage without the key has `false` (qory
-`contracts/harness/v1/process.schema.json:167`, at commit `dc7435a0`). qory checks that the
+`contracts/harness/v1/process.schema.json:165`, at commit `f714a91c`). qory checks that the
 value is `true` or `false`, and sends nothing for it.
 
 Each stage has a `description`: one paragraph of plain text, at most 500 characters, on

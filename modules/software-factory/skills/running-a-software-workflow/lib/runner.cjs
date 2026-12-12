@@ -303,15 +303,17 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
   // of lib/plan.cjs fills it, and once more for each file of a failed test, filled with that
   // file alone, all within one limit, which ends at deadline, and judges each run by the
   // reader of format. allowed(file) reports whether a file may run alone; null is a command
-  // that takes no path, so no file does. words has the findings, as planWords returns them. It
-  // returns { state, findings, reasons, counts, reruns, result, logs, timedOut }, with findings
-  // and reasons as found returns them: timedOut is true when a run ran past the deadline, or
-  // the deadline came before the reruns. With only, a test file below cwd, each run is judged
-  // by the testcases of that file alone, as judge does with only. minuteMs is the milliseconds
-  // of a minute, and proc the process table: only a test sets them.
+  // that takes no path, so no file does. tests lists the paths of the run, or with none the
+  // files that git tracks. With repeat false, a file whose run alone is the first run again
+  // does not run again. words has the findings, as planWords returns them. It returns { state,
+  // findings, reasons, counts, reruns, result, logs, timedOut }, with findings and reasons as
+  // found returns them: timedOut is true when a run ran past the deadline, or the deadline
+  // came before the reruns. With only, a test file below cwd, each run is judged by the
+  // testcases of that file alone, as judge does with only. minuteMs is the milliseconds of a
+  // minute, and proc the process table: only a test sets them.
   function targeted({
     cwd, command, resultFile, format, values: given, minutes, logOf, env, allowed, words,
-    minuteMs = 60000,
+    tests = [], repeat = true, minuteMs = 60000,
     deadline: limitEnd = Date.now() + minutes * minuteMs, cap = Infinity, proc, only = null,
   }) {
     const inFile = only === null ? null : (one) => relative(cwd, one) === only;
@@ -341,7 +343,17 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     const finish = (findings) => Object.assign(out, found(findings));
     const noRerun = (why) => finish([...first.findings,
       ['Fix each failed test: none ran again alone.', why]]);
-    const files = [...new Set(failures.map((one) => relative(cwd, one.file)))];
+    // fileOf returns the file of a failed test below cwd: its file in the result file, else its
+    // classname as vitest writes it, a path of tests, or as playwright writes it, the end of
+    // the one path of tests that ends in it.
+    const fileOf = (test) => {
+      if (test.file) return relative(cwd, test.file);
+      const named = relative(cwd, test.classname);
+      if (!named || tests.includes(named)) return named;
+      const ends = tests.filter((one) => one.endsWith(`/${named}`));
+      return ends.length === 1 ? ends[0] : null;
+    };
+    const files = [...new Set(failures.map(fileOf))];
     if (files.includes(null)) {
       return noRerun('The result file has no file below the checkout for a failed test.');
     }
@@ -352,6 +364,10 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     if (!files.every((one) => allowed(one))) {
       return noRerun('The result file has a failed test in a file that is not a path of the ' +
         'run, or that git does not track.');
+    }
+    if (!repeat && files.every((one) =>
+      lib.fill(command, lib.valuesOf(command, [one])) === lib.fill(command, given))) {
+      return out;
     }
     for (const [at, one] of files.entries()) {
       if (Date.now() >= deadline) {
@@ -369,7 +385,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       if (again.result.timedOut) out.timedOut = true;
       const passed = new Set(again.counts ? again.counts.cases
         .filter((test) => test.state === 'passed').map((test) => test.key) : []);
-      const same = failures.filter((test) => relative(cwd, test.file) === one)
+      const same = failures.filter((test) => fileOf(test) === one)
         .every((test) => passed.has(test.key));
       out.reruns.push({ file: secrets.shown(one, values),
         state: again.state === 'green' && same ? 'green' : 'red' });

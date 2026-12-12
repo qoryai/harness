@@ -43,7 +43,7 @@ process:
           inputs: []
           sequence:
             - loop:
-                rounds: 3
+                rounds: 2
                 body:
                   - workflow: analyze-request
           outputs:
@@ -94,18 +94,18 @@ process:
               required: false
           sequence:
             - loop:
-                rounds: 3
+                rounds: 2
                 body:
                   - workflow: plan-implementation
               unless: {track: fast-track}
             - loop:
-                rounds: 3
+                rounds: 2
                 body:
                   - workflow: write-acceptance-checks
                     return: {stage: st_6ns22c4pav, limit: 2}
               unless: {track: fast-track}
             - loop:
-                rounds: 3
+                rounds: 2
                 body:
                   - workflow: implement-plan
                   - workflow: review-implementation

@@ -245,13 +245,10 @@ test('the schema refuses each wrong key of a v2 document', () => {
     'Give /process/processes of process.yaml at least 1 entry.');
   refused((doc) => { doc.processes = { [ANSWER]: doc.processes[0] }; },
     'Write /process/processes of process.yaml as a list.');
-  refused((doc) => {
-    doc.processes = Array.from({ length: 21 }, () => doc.processes[2]);
-  }, 'Cut /process/processes of process.yaml to at most 20 entries.');
   refused((doc) => { doc.machine = 'Large'; },
     'Write /process/machine of process.yaml so that it matches its pattern.');
   refused((doc) => { doc.tracks = {}; }, 'Write /process/tracks of process.yaml as a list.');
-  for (const [limit, verb, line] of [[0, 'Set', 'to at least 1'], [21, 'Set', 'to at most 20'],
+  for (const [limit, verb, line] of [[0, 'Set', 'to at least 1'],
     [2.5, 'Write', 'as a whole number'], ['5', 'Write', 'as a whole number']]) {
     refused((doc) => { doc.chain_limit = limit; },
       `${verb} /process/chain_limit of process.yaml ${line}.`);
@@ -282,7 +279,7 @@ test('the schema refuses each wrong key of a process', () => {
   }
   refused((doc) => { doc.processes[1].stages = []; },
     `Give ${at}/stages of process.yaml at least 1 entry.`);
-  for (const [limit, verb, line] of [[0, 'Set', 'to at least 1'], [11, 'Set', 'to at most 10'],
+  for (const [limit, verb, line] of [[0, 'Set', 'to at least 1'],
     [1.5, 'Write', 'as a whole number']]) {
     refused((doc) => { doc.processes[1].round_limit = limit; },
       `${verb} ${at}/round_limit of process.yaml ${line}.`);
@@ -327,10 +324,9 @@ test('the schema refuses each wrong start', () => {
     refused((doc) => { doc.processes[1].start.event = kind; },
       `Write ${at}/event of process.yaml in another form.`);
   }
-  for (const kind of ['Case.replied', 'case..replied', 'case.replied.', 'x'.repeat(65)]) {
+  for (const kind of ['Case.replied', 'case..replied', 'case.replied.']) {
     refused((doc) => { doc.processes[1].start.event = kind; },
-      ...(kind.length > 64 ? [`Cut ${at}/event of process.yaml to at most 64 characters.`]
-        : [`Write ${at}/event of process.yaml so that it matches its pattern.`]));
+      `Write ${at}/event of process.yaml so that it matches its pattern.`);
   }
   // when has one form: stage_reached, with a process id and a stage id.
   const when = `${at}/when`;

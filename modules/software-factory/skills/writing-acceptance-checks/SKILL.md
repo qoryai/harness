@@ -59,6 +59,7 @@ every row.
 - A check has no skip, xfail or only mark, nor the runtime's equivalent, such as
   `test.skip`, `it.only`, `xit`, `@pytest.mark.skip`, `@pytest.mark.xfail`, `t.Skip()` or
   `@Disabled`. A skipped test is red in every run of a locked check.
+- A check runs only the tests that its criterion needs, not the whole test suite.
 - Stub each service on an outside host that the code under test calls, such as error
   reporting, a shop or a captcha, in the files of the check, such as with a mock or a route
   of the browser. A check reaches no outside host that its files can stub: its result would
@@ -87,8 +88,9 @@ after the build: `command_limits_minutes.targeted_checks` of
 `qory.harness_extensions.software-factory` in the input file, or 5 minutes when it is not
 set. The checks script stops the command at the limit, and the check is red. Give each step
 that a check starts, such as a build, a server start or a run of a test suite, a time limit,
-and keep the sum of these time limits below the limit of the check. A step that fails fast
-on the start commit still takes its full time in Verify.
+and keep the sum of these time limits below the limit of the check. Read the time of a run
+of a check in `seconds` of its record, `.reports/runs/<id>.json`, and never turn off an
+assertion to time a check.
 
 When the steps of a criterion need more time and the plan has more than one check path for
 it, the paths of the rows whose Criteria cell lists it, split the steps over checks at these
@@ -109,11 +111,10 @@ the last name of the folder that your runtime states for this skill.
 `<path>` is the Check path, and `<input file>` is the path of the input file that you got.
 Give each such Bash call the timeout 3600000 ms, and run no other command in the same call.
 
-- A check fails right when the run prints the line "Fix the code or the test of each failed test,
-  then run targeted again." with a count of failed tests after it, or "Fix the failed tests of one
-  file, then run targeted again.", and the output in the log shows that an assertion of the check
-  failed because the outcome of the criterion is missing. The last line of the run has the id of the
-  record, "The output and the record are in .reports/runs/, as <id>.": read
+- A check fails right when the last line of the run ends with "The check failed a test, as a
+  new check must before the build.", and the output in the log shows that an assertion of the
+  check failed because the outcome of the criterion is missing. The line before it has the id
+  of the record, "The output and the record are in .reports/runs/, as <id>.": read
   `.reports/runs/<id>.json` of the artifact folder, and its `exit` is the value of `failed_with`.
 - Every other result is wrong, but for the green run of the next item: a green run, a
   missing tool, zero tests, a skipped test, no result file, a time-out, or a failure that

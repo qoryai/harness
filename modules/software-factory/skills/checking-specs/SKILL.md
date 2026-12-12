@@ -105,6 +105,8 @@ in this work item." for at least that number. Judge the rest of the check list.
 - Each exclusion that a person recorded is a `Stays:` point with its reason, and no rule
   contradicts it.
 - Each criterion is one checkable statement, and no text states a criterion as met.
+- A criterion on internal work, such as lint, type checks, a build, passing tests or CI, is
+  no finding: the writer drops it.
 - The drafts follow the latest word of a person. Nothing in them comes from no source.
 - "Sources" lists every page and file used, and no ticket, comment, answer or review
   comment.
