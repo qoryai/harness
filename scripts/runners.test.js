@@ -10724,3 +10724,35 @@ test('merge_start: a bad member exits 3, and a checkout without the commit count
   assert.deepEqual(outsideOf(m.dir, merging({ ...m, start: 'f'.repeat(40) }, m.draft)), ALL_PATHS);
 });
 
+test('merge_start: each folder of a run has the members of its entry of qory.change_requests', () => {
+  const git = require(path.join(SKILL, 'lib/git.cjs'));
+  const { readStart } = require(path.join(SKILL, 'lib/start.cjs'))({ ...CORE,
+    quote: JSON.stringify });
+  const env = bound({ ...ENV });
+  const top = conflicted();
+  const second = conflicted({ 'src/second.js': '1\n' });
+  const kept = commitOn(second.dir, [second.draft], second.start, { 'z.txt': 'z\n' });
+  commitOn(second.dir, [kept, second.tip], kept, { 'conflict.txt': 'both\n' });
+  commitOn(top.dir, [top.draft, top.tip], top.start, { 'conflict.txt': 'both\n', 'y.txt': 'y\n' });
+  assert.notEqual(top.start, second.start);
+  const base = { commit: second.tip, tree: sh(second.dir, 'rev-parse', `${second.tip}^{tree}`) };
+  const entry = (name, folder, more) => ({ name, folder, collection: 'acme/shop', ref: '1', why: 'w', write_path: 'x', ...more });
+  const inputs = merging(top, top.draft, [], { change_requests: [
+    entry('r-1', '.', { merge_start: top.start }),
+    entry('r-2', '.qory/change-requests/r-2', { merge_start: second.start,
+      unfinished_merge_commits: [kept], branch_base: base }),
+    entry('r-3', '.qory/change-requests/r-3', {})] });
+  const read = (folder) => readStart(top.dir, inputs, env, undefined, undefined, folder);
+  const paths = (m, from, start) => git.changedSince(CORE.Missing, m.dir, env, from, undefined,
+    git.baseMerge(m.dir, env, start.merge)).sort();
+  assert.deepEqual(paths(top, top.draft, read('.')), ['conflict.txt', 'y.txt']);
+  assert.deepEqual(readStart(top.dir, inputs, env), read('.'));
+  const other = read('.qory/change-requests/r-2');
+  assert.deepEqual(other.branchBase, base);
+  assert.deepEqual(paths(second, second.draft, other), ['conflict.txt', 'z.txt']);
+  assert.deepEqual(paths(second, kept, other), ['conflict.txt']);
+  // A folder whose entry lacks the members, or with no entry, takes none of the top-level ones.
+  for (const folder of ['.qory/change-requests/r-3', '.qory/change-requests/r-4']) {
+    assert.deepEqual([read(folder).merge, read(folder).branchBase], [null, null]);
+  }
+});

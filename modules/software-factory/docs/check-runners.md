@@ -142,8 +142,9 @@ does (`qory docs/run.md`, "The merge of the base"):
   the base's version. A file that the base deleted and the draft changed is no change of the
   draft when the deletion is taken, and a new file when the file is kept
   (`skills/running-a-software-workflow/lib/proof.cjs`, `netChanges`).
-- `readStart` reads the two members and `qory.branch_base` of the working folder
-  (`skills/running-a-software-workflow/lib/start.cjs`, `readStart`). Known limit: each verb
+- `readStart` reads the two members and `qory.branch_base` of one folder of the run: of the
+  working folder, or of the entry of `qory.change_requests` with another folder
+  (`skills/running-a-software-workflow/lib/start.cjs`, `membersOf`). Known limit: each verb
   reads those of the working folder.
 - While the merge is in progress, when `MERGE_HEAD` is the head of the base, every file that
   the base changed differs from `HEAD`. `scope` then reads, in place of those changes, the

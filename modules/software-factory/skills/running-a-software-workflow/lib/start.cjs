@@ -107,12 +107,12 @@ module.exports = (lib) => {
   // reviewOf returns it, else null. All three are null without inputs. track
   // is the member track when it is a text, else null. branchBase is { commit, tree } of
   // qory.branch_base, null without the member, and merge is { start, unfinished } of
-  // qory.merge_start and qory.unfinished_merge_commits, null without the first: those of the
-  // working folder. A file without a member of qory or with a bad one, such as a read_only
-  // that is not true or false, throws Missing. No line shows a secret value of env. With
-  // bytes, the bytes of inputs that the caller read, it reads no file. fail returns the
-  // Missing of a cause: fault, or homeFault for the file of the home.
-  function readStart(cwd, inputs, env, bytes, fail = fault) {
+  // qory.merge_start and qory.unfinished_merge_commits, null without the first. Both are those
+  // of folder, as membersOf reads them. A file without a member of qory or with a
+  // bad one, such as a read_only that is not true or false, throws Missing. No line shows a
+  // secret value of env. With bytes, the bytes of inputs that the caller read, it reads no
+  // file. fail returns the Missing of a cause: fault, or homeFault for the file of the home.
+  function readStart(cwd, inputs, env, bytes, fail = fault, folder = '.') {
     if (inputs === undefined) {
       return { commits: null, artifacts: null, review: null, track: null, branchBase: null,
         merge: null };
@@ -152,7 +152,7 @@ module.exports = (lib) => {
     const review = extensions.isMap(qory.review_session) ? 'review_session' : null;
     const branched = qory.start_commits.length > 0;
     const { branch_base: cut, merge_start: mergeStart,
-      unfinished_merge_commits: unfinished = [] } = qory;
+      unfinished_merge_commits: unfinished = [] } = membersOf(qory, folder);
     if (cut !== undefined && !(extensions.isMap(cut) && [cut.commit, cut.tree].every((id) =>
       typeof id === 'string' && FULL.test(id)))) {
       throw fail('qory.branch_base in inputs.json has no commit and tree of 40 or 64 ' +
@@ -177,6 +177,16 @@ module.exports = (lib) => {
     }
     return { commits, artifacts: qory.start_artifacts, review, track, branched, branchBase,
       merge };
+  }
+
+  // membersOf returns the object that has branch_base, merge_start and
+  // unfinished_merge_commits of folder, a folder of the run as an entry of
+  // qory.change_requests has it: qory for ".", the working folder, else the entry of folder,
+  // or an empty object without one.
+  function membersOf(qory, folder) {
+    if (folder === '.') return qory;
+    const entries = Array.isArray(qory.change_requests) ? qory.change_requests : [];
+    return entries.find((one) => extensions.isMap(one) && one.folder === folder) || {};
   }
 
   // startOnly throws Missing for verb in a run, whose inputs.json in the harness home has
