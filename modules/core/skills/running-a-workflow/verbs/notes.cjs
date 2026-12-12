@@ -141,7 +141,7 @@ function runFolders(io) {
 // where name is the name of a folder of the run, as runFolders reads it, is the path <path>
 // of that folder, as folderEntry of panel.cjs splits it; any other entry is a path of the
 // working folder. The path matches as a file, and a folder also when a glob matches a path
-// below it, such as tests/support for **/*.py, as panel matches it. A folder is an entry that
+// below it, such as guides/ for **/*.md, as panel matches it. A folder is an entry that
 // the file gave with one / at the end, as folders of listedPaths has it, or a folder, no
 // link, at its path in its folder. The folders of the run are read only for a file with an
 // entry that has ": ".
