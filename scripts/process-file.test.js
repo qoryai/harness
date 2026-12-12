@@ -138,15 +138,24 @@ test('process.yaml has the processes Deliver, Analyze feedback and Update from b
     start: { feedback: 'new', member: true,
       when: { stage_reached: { process: deliver.id, stage: BUILD } } },
     round_limit: 3, then: { 'changes-requested': { process: deliver.id, stage: BUILD } } });
+  // The stage reads Build's inputs, with only the proposal required, as on the fast track.
+  const item = (type, required) => ({ type, required });
   assert.deepEqual(triage, { id: 'st_zr4p98sye1', name: 'Analyze feedback', shared_run: true,
-    sequence: [{ workflow: 'analyze-feedback' }], gate: { kind: 'none' } });
+    inputs: [item('proposal', true), ...['spec', 'acceptance-criteria', 'demo-scenarios']
+      .map((type) => item(type, false))],
+    sequence: [{ workflow: 'analyze-feedback' }],
+    outputs: [item('feedback', false), item('questions', false)], gate: { kind: 'none' } });
+  // Build runs no analyze-feedback: one feedback starts one run, of Analyze feedback.
+  const workflows = (stage) => JSON.stringify(stage.sequence).match(/"workflow":"[a-z-]+"/g);
+  assert.deepEqual(deliver.stages.flatMap((stage) => workflows(stage) || [])
+    .filter((one) => one.includes('analyze-feedback')), []);
   assert.deepEqual(update, { id: update.id, name: 'Update from base',
     start: { event: 'change.out_of_date' }, access: 'write',
     stages: [{ id: 'st_2p9202s6j9', name: 'Update from base', sequence: [],
       gate: { kind: 'none' } }] });
   // A run has shared_run only at write access, for a change request, or in a stage with
   // shared_run: true. Build and Verify have it, and so does the stage of Analyze feedback,
-  // whose workflow also runs inside Build. Release runs nothing, and Update from base writes
+  // whose workflow ran inside Build before. Release runs nothing, and Update from base writes
   // by its access.
   const shared = doc.processes.flatMap((one) => one.stages)
     .filter((stage) => stage.shared_run === true).map((stage) => stage.name);

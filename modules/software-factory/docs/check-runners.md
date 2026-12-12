@@ -120,10 +120,11 @@ The sessions it checks:
 - `outputs.json`, beside `inputs.json`, has an output of type `pull-request`, and `qory` of
   `inputs.json` has none of `review`, `review_session` and `hook_session`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:34-38`, `:106-109`).
-- These are the Build sessions of `analyze-feedback` on both tracks, and of
-  `plan-implementation`, `write-acceptance-checks` and `implement-plan` on the standard
-  track (`process.yaml:95-116`). Not checked: which other fast-track sessions match, since
-  that depends on the members that qory writes.
+- These are the Build sessions of `plan-implementation`, `write-acceptance-checks` and
+  `implement-plan` on the standard track (`process.yaml:95-111`). A session of
+  `analyze-feedback` is in the stage of Analyze feedback, which has no `pull-request`. Not
+  checked: which other fast-track sessions match, since that depends on the members that
+  qory writes.
 - With no `inputs.json`, in another stage, or with a stack of core alone, it finds
   nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that

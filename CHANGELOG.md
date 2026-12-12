@@ -2563,6 +2563,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - `process.yaml` has three processes: Deliver, with today's five stages; Analyze
     feedback, whose `changes-requested` moves Deliver back to Build; and Update from base, a
     stage with no workflow on the event `change.out_of_date`.
+  - Build has no loop of `analyze-feedback`: new feedback starts Analyze feedback, so one
+    feedback starts one run. Its stage reads Build's inputs, with only `proposal` required.
   - A stage keeps `shared_run: true`: Build, Verify and the stage of Analyze feedback have
     it.
   - `schemas/process.schema.json` of `running-a-software-workflow` is the schema of the
