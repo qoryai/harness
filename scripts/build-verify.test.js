@@ -739,8 +739,8 @@ test('process.yaml lists the eight custom types of Build and Verify last, with t
 // for a verdict with another track.
 test('process.yaml declares the tracks standard and fast-track, and Explore\'s gate offers both', () => {
   const yaml = fs.readFileSync(PROCESS, 'utf8');
-  const declared = /\n {2}tracks:\n((?: {4}.*\n| {6}.*\n| {8}.*\n)+) {2}stages:\n/.exec(yaml);
-  assert.ok(declared, 'tracks sits between machine and stages');
+  const declared = /\n {2}tracks:\n((?: {4}.*\n| {6}.*\n| {8}.*\n)+) {2}processes:\n/.exec(yaml);
+  assert.ok(declared, 'tracks sits before processes');
   assert.equal(declared[1].replace(/\s+/g, ' ').trim(),
     '- id: standard name: Standard description: >- Shape writes a spec and acceptance ' +
     'criteria. Build then plans, tests and reviews the change. ' +
@@ -748,14 +748,16 @@ test('process.yaml declares the tracks standard and fast-track, and Explore\'s g
     'button name or the look (colour, typography, spacing, borders, corner radius or ' +
     'shadows) that keeps what the product does. The work item skips Shape and Verify\'s ' +
     'run. One session makes the change, and one short review reads it.');
-  const gates = yaml.split('\n').filter((line) => /^ {6}gate: /.test(line));
-  // Build's gate has kind none: Qory Apiary records its approval with no member.
+  const gates = yaml.split('\n').filter((line) => /^ {10}gate: /.test(line));
+  // Build's gate has kind none: Qory Apiary records its approval with no member. So do the
+  // one stages of Analyze feedback and Update from base.
   assert.deepEqual(gates, [
-    '      gate: {kind: person, approvers: members, tracks: [standard, fast-track]}',
-    '      gate: {kind: person, approvers: members}',
-    '      gate: {kind: none}',
-    ...Array(2).fill('      gate: {kind: person, approvers: members}'),
-  ]);
+    'gate: {kind: person, approvers: members, tracks: [standard, fast-track]}',
+    'gate: {kind: person, approvers: members}',
+    'gate: {kind: none}',
+    ...Array(2).fill('gate: {kind: person, approvers: members}'),
+    ...Array(2).fill('gate: {kind: none}'),
+  ].map((line) => `          ${line}`));
 });
 
 // Qory Apiary passes over the whole stage Shape, with its output checks and its gate, on a
@@ -764,13 +766,13 @@ test('process.yaml declares the tracks standard and fast-track, and Explore\'s g
 // condition, and a track condition names a track that an earlier gate offers.
 test('process.yaml: the stage Shape has unless on the fast track, and its entry has no condition', () => {
   const yaml = fs.readFileSync(PROCESS, 'utf8');
-  const shape = /\n {4}- id: st_p9w5cvh311\n((?: {6}.*\n|\n| {8}.*\n| {10}.*\n)+)/.exec(yaml);
+  const shape = /\n {8}- id: st_p9w5cvh311\n((?: {10}.*\n|\n| {12}.*\n| {14}.*\n)+)/.exec(yaml);
   assert.ok(shape, 'the stage Shape has its id');
   const lines = shape[1].split('\n');
   assert.deepEqual(lines.filter((line) => /^ +(when|unless): /.test(line)),
-    ['      unless: {track: fast-track}'], 'the one condition is a key of the stage Shape');
-  assert.deepEqual(lines.filter((line) => /^ {8}- workflow: /.test(line)),
-    ['        - workflow: write-specification']);
+    ['          unless: {track: fast-track}'], 'the one condition is a key of the stage Shape');
+  assert.deepEqual(lines.filter((line) => /^ {12}- workflow: /.test(line)),
+    ['            - workflow: write-specification']);
 });
 
 // The draft check of build-ledger refuses what the push refuses, by the size_limit that
@@ -919,12 +921,18 @@ test('both copies of the build-ledger schema take a reply of a fix, and reject a
 // types returns the type of each input and output in text, a part of a stage.
 const types = (text) => [...text.matchAll(/^\s+- type: ([a-z-]+)$/gm)].map((one) => one[1]);
 
-// stagesOf returns the text of each stage of the template yaml, by the stage's name.
+// stagesOf returns the text of each stage of Deliver, the first process of the template yaml,
+// by the stage's name.
 function stagesOf(yaml) {
-  const stages = yaml.slice(yaml.indexOf('\n  stages:\n'), yaml.indexOf('\nartifact_types:\n'));
-  return Object.fromEntries(stages.split(/\n    - id: /).slice(1)
-    .map((block) => [/^      name: (.+)$/m.exec(block)[1], `    - id: ${block}\n`]));
+  const from = yaml.indexOf('\n      stages:\n');
+  const stages = yaml.slice(from, yaml.indexOf('\n    - id: pr_', from));
+  return Object.fromEntries(stages.split(/\n {8}- id: /).slice(1)
+    .map((block) => [/^ {10}name: (.+)$/m.exec(block)[1], `        - id: ${block}\n`]));
 }
+
+// deeper returns text with 4 more spaces before each line that is not empty: a stage of
+// Deliver, as process.yaml writes it, is 4 spaces deeper than a stage of a v1 document.
+const deeper = (text) => text.replace(/^(?=.)/gm, '    ');
 
 // On the fast track, Verify runs nothing: record-demos has no demo scenarios to read, and
 // verify-implementation has the condition. Its required output has the same condition, so the stage
@@ -933,12 +941,13 @@ function stagesOf(yaml) {
 test('Verify runs its three workflows in one run, on outputs of the stages before it', () => {
   const { Explore, Shape, Build, Verify } = stagesOf(fs.readFileSync(PROCESS, 'utf8'));
   const text = [
-    'Agents record each demo scenario as a demo video or pictures on the approved commit.',
-    'They run the acceptance checks from Build. Then they mark each acceptance criterion',
-    'Met or Not met. If a criterion is not met, or a demo fails in the app\'s setup, the',
-    'work item returns to Build, at most 2 times for each reason. The stage changes no',
-    'code. It ends with the verification and the recorded demos. On the Fast track, no',
-    'agent runs here: you check and approve the change.'].map((line) => `        ${line}\n`).join('');
+    'Agents record each demo scenario as a demo video or pictures on the approved',
+    'commit. They run the acceptance checks from Build. Then they mark each',
+    'acceptance criterion Met or Not met. If a criterion is not met, or a demo fails',
+    'in the app\'s setup, the work item returns to Build, at most 2 times for each',
+    'reason. The stage changes no code. It ends with the verification and the',
+    'recorded demos. On the Fast track, no agent runs here: you check and approve the',
+    'change.'].map((line) => `        ${line}\n`).join('');
   // A save in Qory Apiary fails for a description of more than 500 characters.
   assert.ok(text.replace(/\s+/g, ' ').trim().length <= 500);
   const item = (required) => (type) => `        - type: ${type}\n          required: ${required}\n`;
@@ -949,7 +958,7 @@ test('Verify runs its three workflows in one run, on outputs of the stages befor
       .map(item(false))].join('');
   const outputs = [standard('verification'), ...['demo-evidence', 'demo-video', 'screenshot',
     'walkthrough'].map(item(false))].join('');
-  assert.equal(Verify, '    - id: st_m1mqbeywdg\n      name: Verify\n' +
+  assert.equal(Verify, deeper('    - id: st_m1mqbeywdg\n      name: Verify\n' +
     `      description: >-\n${text}      shared_run: true\n      inputs:\n${inputs}      sequence:\n` +
     '        - workflow: record-demos\n          return: {stage: st_6ns22c4pav, limit: 2}\n' +
     '          when: {input: demo-scenarios}\n' +
@@ -957,12 +966,12 @@ test('Verify runs its three workflows in one run, on outputs of the stages befor
     '        - workflow: review-verification\n' +
     '          return: {stage: st_6ns22c4pav, limit: 2}\n' +
     `${UNLESS}` +
-    `      outputs:\n${outputs}      gate: {kind: person, approvers: members}\n`);
+    `      outputs:\n${outputs}      gate: {kind: person, approvers: members}\n`));
   // Each input is an output of an earlier stage, and the return is to an earlier stage.
   const earlier = [Explore, Shape, Build].flatMap((stage) =>
-    types(stage.slice(stage.indexOf('\n      outputs:'))));
+    types(stage.slice(stage.indexOf('\n          outputs:'))));
   assert.deepEqual(types(inputs).filter((type) => !earlier.includes(type)), []);
-  assert.ok(Build.startsWith('    - id: st_6ns22c4pav\n'));
+  assert.ok(Build.startsWith('        - id: st_6ns22c4pav\n'));
 });
 
 test('each type that a stage names has an entry in artifact_types, proposal by name only', () => {
@@ -1405,7 +1414,7 @@ test('process.yaml has no submit step, lists pull-request as an output of Build'
   assert.ok(!/^submit:/m.test(yaml));
   assert.ok(!yaml.includes('submission'));
   assert.ok(yaml.includes(
-    '      outputs:\n        - type: pull-request\n          required: true\n'));
+    deeper('      outputs:\n        - type: pull-request\n          required: true\n')));
   const entry = artifactEntries().find((one) => one.name === 'pull-request');
   assert.equal(entry.size_limit, 786432);
   assert.equal(entry.base_view, 'structured');
@@ -1425,10 +1434,10 @@ test('process.yaml has no submit step, lists pull-request as an output of Build'
 // rounds, and the entry has when on the feedback, and the loop no condition on the track.
 test('process.yaml runs Build as one shared run, with one loop for each track and the gate none', () => {
   const yaml = fs.readFileSync(PROCESS, 'utf8');
-  const from = yaml.indexOf('    - id: st_6ns22c4pav\n');
-  const build = yaml.slice(from, yaml.indexOf('    - id: st_m1mqbeywdg\n'));
-  const keys = build.slice(build.indexOf('      shared_run:'));
-  assert.equal(keys, [
+  const from = yaml.indexOf('\n        - id: st_6ns22c4pav\n');
+  const build = yaml.slice(from, yaml.indexOf('        - id: st_m1mqbeywdg\n'));
+  const keys = build.slice(build.indexOf('          shared_run:'));
+  assert.equal(keys, deeper([
     '      shared_run: true',
     '      inputs:',
     '        - type: proposal', '          required: true',
@@ -1470,7 +1479,7 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
         [`        - type: ${type}`, `          required: ${required}`]),
     '      gate: {kind: none}',
     '',
-  ].join('\n'));
+  ].join('\n')));
   // No entry sets machine, so every entry runs on the process's machine type.
   assert.doesNotMatch(build, /machine:/);
   const stack = fs.readFileSync(path.join(__dirname, '../stacks/software/qory-stack.yaml'),
@@ -1486,8 +1495,8 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
   // A condition on a track needs an earlier gate that offers the track, and a loop reads a
   // condition only as a key of its entry: the parsed entry has it beside loop.
   const offer = yaml.indexOf(
-    '\n      gate: {kind: person, approvers: members, tracks: [standard, fast-track]}\n');
-  assert.ok(offer > 0 && offer < yaml.indexOf('\n    - id: st_6ns22c4pav\n'));
+    '\n          gate: {kind: person, approvers: members, tracks: [standard, fast-track]}\n');
+  assert.ok(offer > 0 && offer < yaml.indexOf('\n        - id: st_6ns22c4pav\n'));
   // Explore runs in a loop of 3 rounds too. No description counts the rounds: an answer
   // and Another round each run one more.
   assert.deepEqual(stageOf('Explore').sequence,
@@ -1496,7 +1505,7 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
     assert.doesNotMatch(stageOf(name).description, /\d rounds/, name);
   }
   // Nor does a track's description or the module's README.
-  const tracks = yaml.slice(yaml.indexOf('\n  tracks:\n'), yaml.indexOf('\n  stages:\n'));
+  const tracks = yaml.slice(yaml.indexOf('\n  tracks:\n'), yaml.indexOf('\n  processes:\n'));
   assert.ok(tracks.includes('- id: fast-track'));
   assert.doesNotMatch(tracks, /\d rounds/);
   const readme = fs.readFileSync(path.join(MODULES, 'software-factory/README.md'), 'utf8');
@@ -2275,10 +2284,10 @@ test('stage-runner: the rules that Build does not reach, and the keys that it ca
   }
   // A line that the process cannot place stops the read, with its line number.
   const yaml = fs.readFileSync(PROCESS, 'utf8');
-  const at = yaml.split('\n').indexOf('      name: Verify');
-  const shifted = yaml.replace('\n      name: Verify\n', '\n       name: Verify\n');
+  const at = yaml.split('\n').indexOf('          name: Verify');
+  const shifted = yaml.replace('\n          name: Verify\n', '\n           name: Verify\n');
   assert.throws(() => stageOf('Build', shifted),
-    new RegExp(`^Error: Indent line ${at + 1} of process\\.yaml as its block:  {7}name: Verify$`));
+    new RegExp(`^Error: Indent line ${at + 1} of process\\.yaml as its block:  {11}name: Verify$`));
   // A key or a condition that the file does not run throws.
   assert.throws(() => runStage(stage([{ workflow: 'a', first_attempt: true }]), workItem(),
     stub({})), /^Error: Add first_attempt of the entry at 0 to scripts\/stage-runner\.cjs\.$/);

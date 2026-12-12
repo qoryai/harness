@@ -2553,6 +2553,20 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `process.yaml` is a `qory.process/v2` document. One file lists every process of a
+  workspace, and a work item can be in several processes at once. Each process has a `pr_`
+  id, a name and its stages, and may have `start` (`take_in`, `event`, `feedback: new`,
+  `member: true`, and `when`), `then`, `round_limit`, `access` and `machine`. The process
+  that starts at take in may have `start_stage`, and the file may have `chain_limit`. A
+  `qory.process/v1` file still reads as one process that starts at take in. It needs a qory
+  and a Qory Apiary that read v2.
+  - `process.yaml` has three processes: Deliver, with today's five stages; Analyze
+    feedback, whose `changes-requested` moves Deliver back to Build; and Update from base, a
+    stage with no workflow on the event `change.out_of_date`.
+  - A stage keeps `shared_run: true`: Build, Verify and the stage of Analyze feedback have
+    it.
+  - `schemas/process.schema.json` of `running-a-software-workflow` is the schema of the
+    file.
 - `schemas/verification.schema.json` is qory's copy again, with `criteria_version` optional
   for a work item with no acceptance criteria. `check verification` asks for it where the
   work item has criteria, and the end check takes a verification without it as one that ran

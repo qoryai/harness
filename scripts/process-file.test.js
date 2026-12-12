@@ -69,7 +69,7 @@ function full() {
         start: { feedback: 'new', member: true,
           when: { stage_reached: { process: ANSWER, stage: 'st_0000000002' } } },
         round_limit: 3, access: 'read', machine: 'large',
-        stages: [{ id: 'st_0000000004', name: 'Check a reply',
+        stages: [{ id: 'st_0000000004', name: 'Check a reply', shared_run: true,
           sequence: [{ workflow: 'check-the-tone' }] }],
         then: { 'changes-requested': { process: ANSWER, stage: 'st_0000000002' },
           passed: { process: FOLLOW, stage: 'st_0000000005' } },
@@ -103,8 +103,57 @@ function refused(change, ...lines) {
   assert.deepEqual(errorsOf(changed(change)).map(firstLine), lines);
 }
 
-test('process.yaml matches the schema of the process file', () => {
-  assert.deepEqual(errorsOf(processOf()), []);
+test('process.yaml matches the schema of the process file, and so does its v1 form', () => {
+  const doc = processOf();
+  assert.deepEqual(errorsOf(doc), []);
+  // The v1 document that process.yaml was before v2: Deliver's stages alone.
+  const { machine, tracks, processes } = doc;
+  assert.deepEqual(errorsOf({ schema: 'qory.process/v1', machine, tracks,
+    stages: processes[0].stages }), []);
+});
+
+// process.yaml has three processes. Deliver has the stages of the v1 file and starts at take
+// in; Analyze feedback picks its start stage. Analyze feedback runs once Deliver has reached
+// Build, and moves Deliver back to Build. Update from base has one stage with no workflow,
+// whose run writes.
+test('process.yaml has the processes Deliver, Analyze feedback and Update from base', () => {
+  const doc = processOf();
+  assert.equal(doc.schema, 'qory.process/v2');
+  assert.equal(doc.chain_limit, 5);
+  const [deliver, analyze, update] = doc.processes;
+  const BUILD = 'st_6ns22c4pav';
+  assert.deepEqual(doc.processes.map(({ id, name }) => [id, name]), [
+    ['pr_7whv0xsbsg', 'Deliver'], ['pr_sh3kxwa7kb', 'Analyze feedback'],
+    ['pr_mk63qn1fdz', 'Update from base']]);
+  assert.deepEqual(deliver.stages.map((stage) => stage.name),
+    ['Explore', 'Shape', 'Build', 'Verify', 'Release']);
+  assert.deepEqual(deliver.start, { take_in: true });
+  assert.deepEqual(deliver.start_stage, { picked_by: analyze.id,
+    from: ['st_p9w5cvh311', BUILD, 'st_m1mqbeywdg'], default: 'st_m1mqbeywdg' });
+  assert.deepEqual(deliver.stages.filter((stage) => deliver.start_stage.from.includes(stage.id))
+    .map((stage) => stage.name), ['Shape', 'Build', 'Verify']);
+  assert.equal(deliver.stages[2].id, BUILD);
+  const { stages: [triage], ...analyzeKeys } = analyze;
+  assert.deepEqual(analyzeKeys, { id: analyze.id, name: 'Analyze feedback',
+    start: { feedback: 'new', member: true,
+      when: { stage_reached: { process: deliver.id, stage: BUILD } } },
+    round_limit: 3, then: { 'changes-requested': { process: deliver.id, stage: BUILD } } });
+  assert.deepEqual(triage, { id: 'st_zr4p98sye1', name: 'Analyze feedback', shared_run: true,
+    sequence: [{ workflow: 'analyze-feedback' }], gate: { kind: 'none' } });
+  assert.deepEqual(update, { id: update.id, name: 'Update from base',
+    start: { event: 'change.out_of_date' }, access: 'write',
+    stages: [{ id: 'st_2p9202s6j9', name: 'Update from base', sequence: [],
+      gate: { kind: 'none' } }] });
+  // A run has shared_run only at write access, for a change request, or in a stage with
+  // shared_run: true. Build and Verify have it, and so does the stage of Analyze feedback,
+  // which ran inside Build before. Release runs nothing, and Update from base writes by its
+  // access.
+  const shared = doc.processes.flatMap((one) => one.stages)
+    .filter((stage) => stage.shared_run === true).map((stage) => stage.name);
+  assert.deepEqual(shared, ['Build', 'Verify', 'Analyze feedback']);
+  // No two stages of the file have the same id.
+  const ids = doc.processes.flatMap((one) => one.stages.map((stage) => stage.id));
+  assert.equal(new Set(ids).size, ids.length);
 });
 
 test('a v2 document with every key passes, and so does a v1 document', () => {
@@ -202,6 +251,8 @@ test('the schema refuses each wrong key of a process', () => {
     `Set ${at}/access of process.yaml to a value that the schema lists.`);
   refused((doc) => { doc.processes[1].machine = 'big machine'; },
     `Write ${at}/machine of process.yaml so that it matches its pattern.`);
+  refused((doc) => { doc.processes[1].stages[0].shared_run = 'yes'; },
+    `Write ${at}/stages/0/shared_run of process.yaml as true or false.`);
   // The st_ rules of a stage hold in a process too.
   refused((doc) => { doc.processes[1].stages[0].id = 'st_00000000o1'; },
     `Write ${at}/stages/0/id of process.yaml so that it matches its pattern.`);

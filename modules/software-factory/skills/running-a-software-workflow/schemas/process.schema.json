@@ -159,6 +159,7 @@
       "properties": {
         "id": {"description": "The stage's id. Optional. No other stage of the file has the same id, which qory checks and this schema cannot state.", "$ref": "#/$defs/stage_id"},
         "name": {"description": "A stage name is one line of text, as $defs line defines it.", "$ref": "#/$defs/line"},
+        "shared_run": {"description": "Whether the workflows of the stage run as sessions of one run, on one machine. Optional: true or false, false when left out.", "type": "boolean", "default": false},
         "hands_over": {"description": "Whether the change is handed over for people to review from this stage on. The first stage with true hands it over, and every later stage keeps it handed over. Optional: true or false, false when left out.", "type": "boolean", "default": false},
         "outputs": {
           "description": "The artifact types the stage produces. Optional. Each type is listed in artifact_types of the same file and once in the stage, which qory checks and this schema cannot state. when, unless and check are optional, as Qory Apiary's process schema defines them; qory checks no value of them.",
