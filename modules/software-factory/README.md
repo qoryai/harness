@@ -15,10 +15,9 @@ Each name links to the workflow's skill, in the folder `skills/workflow-<id>`.
 - Shape: [Write specification][] runs those it needs of [Write requirements][] (spec and
   criteria), [Record technical decisions][] (decision record), [Draw mockups][] (a
   clickable mockup of the changed screens) and [Write demo scenarios][].
-- Build: [Analyze feedback][] sorts a person's feedback on the change.
-  [Plan implementation][] writes the build plan, [Write acceptance checks][] writes and
-  locks the acceptance checks, [Implement plan][] builds the plan and fixes open findings,
-  and [Review implementation][] starts the reviewers once per round.
+- Build: [Plan implementation][] writes the build plan, [Write acceptance checks][] writes
+  and locks the acceptance checks, [Implement plan][] builds the plan and fixes open
+  findings, and [Review implementation][] starts the reviewers once per round.
 - Fast track: the work item skips Shape, and Build runs only [Implement (fast track)][],
   which makes the change of the proposal, and [Review (fast track)][], its review.
 - Verify: [Record demos][] films each approved demo scenario, [Verify implementation][]
@@ -26,6 +25,9 @@ Each name links to the workflow's skill, in the folder `skills/workflow-<id>`.
   reviewers.
 - Release has no workflow: a person on your team reviews and merges each pull request that
   Build sends.
+- Analyze feedback: [Analyze feedback][] sorts a person's feedback, once the work item has
+  reached Build.
+- Update from base: merges the base into the work item's branch, with no workflow.
 
 ## Other parts
 

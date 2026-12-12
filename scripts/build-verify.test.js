@@ -750,13 +750,14 @@ test('process.yaml declares the tracks standard and fast-track, and Explore\'s g
     'run. One session makes the change, and one short review reads it.');
   const gates = yaml.split('\n').filter((line) => /^ {10}gate: /.test(line));
   // Build's gate has kind none: Qory Apiary records its approval with no member. So do the
-  // one stages of Analyze feedback and Update from base.
+  // one stages of Analyze feedback, before Deliver, and of Update from base, after it.
   assert.deepEqual(gates, [
+    'gate: {kind: none}',
     'gate: {kind: person, approvers: members, tracks: [standard, fast-track]}',
     'gate: {kind: person, approvers: members}',
     'gate: {kind: none}',
     ...Array(2).fill('gate: {kind: person, approvers: members}'),
-    ...Array(2).fill('gate: {kind: none}'),
+    'gate: {kind: none}',
   ].map((line) => `          ${line}`));
 });
 
@@ -921,10 +922,10 @@ test('both copies of the build-ledger schema take a reply of a fix, and reject a
 // types returns the type of each input and output in text, a part of a stage.
 const types = (text) => [...text.matchAll(/^\s+- type: ([a-z-]+)$/gm)].map((one) => one[1]);
 
-// stagesOf returns the text of each stage of Deliver, the first process of the template yaml,
-// by the stage's name.
+// stagesOf returns the text of each stage of Deliver, a process of the template yaml, by the
+// stage's name.
 function stagesOf(yaml) {
-  const from = yaml.indexOf('\n      stages:\n');
+  const from = yaml.indexOf('\n      stages:\n', yaml.indexOf('\n      name: Deliver\n'));
   const stages = yaml.slice(from, yaml.indexOf('\n    - id: pr_', from));
   return Object.fromEntries(stages.split(/\n {8}- id: /).slice(1)
     .map((block) => [/^ {10}name: (.+)$/m.exec(block)[1], `        - id: ${block}\n`]));
@@ -1682,9 +1683,9 @@ test('Analyze feedback on a qory stub: its stage runs analyze-feedback, and Buil
   assert.deepEqual([failed.end, failed.cause], ['escalated', 'escalate']);
   const silent = runStage(triage, shaped(), () => ({}));
   assert.deepEqual([silent.end, silent.cause], ['escalated', 'run_stopped']);
-  // The stage needs the proposal alone: the spec and the criteria are optional, as on the
-  // fast track, where Shape made neither.
-  assert.deepEqual(runStage(triage, workItem(), buildStub()), { runs: [], end: 'waiting_inputs' });
+  // The stage needs no input: a work item taken in with a draft may have no proposal, and
+  // on the fast track Shape made no spec and no criteria.
+  assert.equal(runStage(triage, workItem(), buildStub()).end, 'approved');
   assert.equal(runStage(triage, fast(), buildStub()).end, 'approved');
   // shortcut: the skill still counts the rounds of Build's loop, read from stage.round and
   // stage.rounds; replace these checks when the skill is reworked for its own process.
@@ -1820,7 +1821,7 @@ test('Build on a qory stub: a note with one criterion change makes one linked cr
     seen.push([workflow, round, checks('feedback', 'points').lines]);
     return buildStub()(workflow);
   };
-  // The note starts Analyze feedback, and its then moves Deliver back to Build.
+  // Request changes moved Deliver back to Build; the note starts Analyze feedback.
   const triage = stageOf('Analyze feedback');
   const sorted = runStage(triage, item, stand);
   const result = runStage(build, item, stand);
@@ -2073,12 +2074,11 @@ test('Request changes at Verify\'s gate on the fast track runs implement-fast-tr
   assert.equal(runStage(verify, item, () => ({})).end, 'at_gate');
 });
 
-// A Request changes note at Verify's gate, through Analyze feedback and Build on a qory stub.
-// The stand-ins of the
-// three workflows run the checks script on one artifact folder, as their sessions do: the
-// stand-in of analyze-feedback sorts the open note into the point p1, implement-plan takes
-// the lines of feedback points and records a done row fix:p1 in a new version of the build
-// ledger, and review-implementation requests changes while feedback points prints a point.
+// A Request changes note at Verify's gate, through Analyze feedback and Build on a qory stub. The
+// stand-ins of the three workflows run the checks script on one artifact folder, as their sessions
+// do: the stand-in of analyze-feedback sorts the open note into the point p1, implement-plan takes
+// the lines of feedback points and records a done row fix:p1 in a new version of the build ledger,
+// and review-implementation requests changes while feedback points prints a point.
 test('Build on a qory stub: a Request changes note becomes the point p1 and the step fix:p1', () => {
   const build = stageOf('Build');
   const verify = stageOf('Verify');

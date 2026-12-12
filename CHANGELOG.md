@@ -2560,13 +2560,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   that starts at take in may have `start_stage`, and the file may have `chain_limit`. A
   `qory.process/v1` file still reads as one process that starts at take in. It needs a qory
   and a Qory Apiary that read v2.
-  - `process.yaml` has three processes: Deliver, with today's five stages; Analyze
-    feedback, whose `changes-requested` moves Deliver back to Build; and Update from base, a
-    stage with no workflow on the event `change.out_of_date`.
+  - `process.yaml` has three processes: Analyze feedback, whose `changes-requested` moves
+    Deliver back to Build; Deliver, with today's five stages; and Update from base, a stage
+    with no workflow on the event `change.out_of_date`. Analyze feedback comes first, so
+    the feedback of Request changes is sorted before Build runs.
   - Build has no loop of `analyze-feedback`: new feedback starts Analyze feedback, so one
-    feedback starts one run. Its stage reads Build's inputs, with only `proposal` required.
-  - A stage keeps `shared_run: true`: Build, Verify and the stage of Analyze feedback have
-    it.
+    feedback starts one run. Its stage reads Build's inputs, none of them required.
+  - Build, Verify and the stage of Analyze feedback have `shared_run: true`, since the run
+    contract no longer marks every stage from the work stage on.
   - `schemas/process.schema.json` of `running-a-software-workflow` is the schema of the
     file.
 - `schemas/verification.schema.json` is qory's copy again, with `criteria_version` optional

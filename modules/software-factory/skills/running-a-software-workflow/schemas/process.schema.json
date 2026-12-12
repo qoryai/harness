@@ -14,7 +14,7 @@
     "type": {"description": "The workspace type a workspace made from the template has: a workspace type key, such as qory.software.", "type": "string", "pattern": "\\S"},
     "stack": {"description": "The stack the template's workflows run on: a name that exports.stacks of the same repository lists. Each workflow of a stage is declared under workflows in that stack's qory-stack.yaml.", "type": "string", "pattern": "^[^./\\\\@\\p{Cc}][^/\\\\@\\p{Cc}]*$", "allOf": [{"$ref": "#/$defs/line"}]},
     "process": {
-      "description": "The process document of a workspace made from the template: a qory.process/v2 document, or a qory.process/v1 document, which reads as one process that starts at take in. qory checks its schema, that each workflow of a stage is a non-empty string of one line of text that the stack declares, that each stage name is one line of text (no control character, no U+2028 or U+2029, and no format character but U+200C and U+200D), that each stage id is a stage id that no other stage of the file has, that each stage's outputs are as outputs has them, and that each hands_over is true or false. In a v2 document, qory also checks that each process id is one that no other process has, that at most one process starts at take in, and that each process and stage that start, start_stage and then name is in the file. This schema checks the same, except whether the stack declares a workflow, whether two stages or two processes have the same id, whether a named process or stage is in the file, and the rules of outputs that outputs says this schema cannot state.",
+      "description": "The process document of a workspace made from the template: a qory.process/v2 document, or a qory.process/v1 document, which reads as one process that starts at take in. qory checks its schema, that each workflow of a stage is a non-empty string of one line of text that the stack declares, that each stage name is one line of text (no control character, no U+2028 or U+2029, and no format character but U+200C and U+200D), that each stage id is a stage id that no other stage of the file has, that each stage's outputs are as outputs has them, and that each hands_over is true or false. In a v2 document, qory also checks that each process id is one that no other process has, that at most one process starts at take in, and that each process and stage that start, start_stage and then name is in the file. This schema checks the same, except whether the stack declares a workflow, whether two stages or two processes have the same id, whether more than one process starts at take in, whether a named process or stage is in the file, and the rules of outputs that outputs says this schema cannot state.",
       "type": "object",
       "required": ["schema"],
       "properties": {
@@ -42,8 +42,9 @@
   },
   "$defs": {
     "process_v1": {
-      "description": "A qory.process/v1 document: the stages of one process, which starts at take in.",
+      "description": "A qory.process/v1 document: the stages of one process, which starts at take in. The keys processes, chain_limit and start_stage belong to qory.process/v2.",
       "required": ["stages"],
+      "not": {"anyOf": [{"required": ["processes"]}, {"required": ["chain_limit"]}, {"required": ["start_stage"]}]},
       "properties": {
         "stages": {"type": "array", "items": {"$ref": "#/$defs/stage"}}
       }
@@ -98,7 +99,7 @@
       "properties": {
         "take_in": {"description": "Starts the process when the work item is taken in. The work item is done when this process ends. Only true.", "const": true},
         "event": {"description": "Starts the process on a work item event of this kind.", "$ref": "#/$defs/start_event"},
-        "feedback": {"description": "Starts the process on new feedback from a member. Only the value new.", "const": "new"},
+        "feedback": {"description": "Starts the process on new feedback from a person: a note, an answer or a comment. A return of a run or a move by then is no feedback. Only the value new.", "const": "new"},
         "member": {"description": "Lets a member start the process from the work item's menu. Only true.", "const": true},
         "when": {"$ref": "#/$defs/start_condition"}
       },
@@ -119,12 +120,12 @@
       "properties": {"stage_reached": {"$ref": "#/$defs/process_stage"}}
     },
     "start_stage": {
-      "description": "The stages that a work item may start at when it is taken in with a draft, such as an open change request. The run of the process picked_by picks one of from; with no picked_by, or when that run picks none, a member picks, and default is the stage offered first. default is one of from, which qory checks and this schema cannot state.",
+      "description": "The stages that a work item may start at when it is taken in with a draft, such as an open change request. The run of the process picked_by picks one of from; with no picked_by, or when that run picks none, a member picks, and default is the stage offered first. At take in with a draft, the process picked_by names starts before any stage; its when does not apply. default is one of from, which qory checks and this schema cannot state.",
       "type": "object",
       "required": ["from", "default"],
       "additionalProperties": false,
       "properties": {
-        "picked_by": {"description": "Optional: the id of the process whose run picks the stage.", "$ref": "#/$defs/process_id"},
+        "picked_by": {"description": "Optional: the id of the process whose run picks the stage. At take in with a draft, that process starts before any stage; its when does not apply.", "$ref": "#/$defs/process_id"},
         "from": {"description": "The ids of the stages that may be picked, each once.", "type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/stage_id"}},
         "default": {"description": "The id of the stage that a member is offered first.", "$ref": "#/$defs/stage_id"}
       }
@@ -156,6 +157,7 @@
     },
     "stage": {
       "description": "A stage of a process. A stage with no workflow has sequence [], and starts no agent.",
+      "type": "object",
       "properties": {
         "id": {"description": "The stage's id. Optional. No other stage of the file has the same id, which qory checks and this schema cannot state.", "$ref": "#/$defs/stage_id"},
         "name": {"description": "A stage name is one line of text, as $defs line defines it.", "$ref": "#/$defs/line"},
@@ -200,6 +202,7 @@
           }
         },
         "sequence": {
+          "type": "array",
           "items": {
             "properties": {
               "workflow": {"$ref": "#/$defs/workflow"},

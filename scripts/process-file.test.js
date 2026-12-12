@@ -109,21 +109,24 @@ test('process.yaml matches the schema of the process file, and so does its v1 fo
   // The v1 document that process.yaml was before v2: Deliver's stages alone.
   const { machine, tracks, processes } = doc;
   assert.deepEqual(errorsOf({ schema: 'qory.process/v1', machine, tracks,
-    stages: processes[0].stages }), []);
+    stages: processes.find((one) => one.name === 'Deliver').stages }), []);
 });
 
 // process.yaml has three processes. Deliver has the stages of the v1 file and starts at take
 // in; Analyze feedback picks its start stage. Analyze feedback runs once Deliver has reached
 // Build, and moves Deliver back to Build. Update from base has one stage with no workflow,
 // whose run writes.
-test('process.yaml has the processes Deliver, Analyze feedback and Update from base', () => {
+test('process.yaml has the processes Analyze feedback, Deliver and Update from base', () => {
   const doc = processOf();
   assert.equal(doc.schema, 'qory.process/v2');
   assert.equal(doc.chain_limit, 5);
-  const [deliver, analyze, update] = doc.processes;
+  const [analyze, deliver, update] = doc.processes;
   const BUILD = 'st_6ns22c4pav';
+  // The order is the rank. Analyze feedback comes before Deliver: after Request changes
+  // with a note, both wait to write the work item's place, and the feedback is sorted
+  // before Build runs.
   assert.deepEqual(doc.processes.map(({ id, name }) => [id, name]), [
-    ['pr_7whv0xsbsg', 'Deliver'], ['pr_sh3kxwa7kb', 'Analyze feedback'],
+    ['pr_sh3kxwa7kb', 'Analyze feedback'], ['pr_7whv0xsbsg', 'Deliver'],
     ['pr_mk63qn1fdz', 'Update from base']]);
   assert.deepEqual(deliver.stages.map((stage) => stage.name),
     ['Explore', 'Shape', 'Build', 'Verify', 'Release']);
@@ -138,11 +141,12 @@ test('process.yaml has the processes Deliver, Analyze feedback and Update from b
     start: { feedback: 'new', member: true,
       when: { stage_reached: { process: deliver.id, stage: BUILD } } },
     round_limit: 3, then: { 'changes-requested': { process: deliver.id, stage: BUILD } } });
-  // The stage reads Build's inputs, with only the proposal required, as on the fast track.
+  // The stage reads Build's inputs, none of them required: a work item taken in with a
+  // draft has no proposal, and Analyze feedback picks its start stage before any stage.
   const item = (type, required) => ({ type, required });
   assert.deepEqual(triage, { id: 'st_zr4p98sye1', name: 'Analyze feedback', shared_run: true,
-    inputs: [item('proposal', true), ...['spec', 'acceptance-criteria', 'demo-scenarios']
-      .map((type) => item(type, false))],
+    inputs: ['proposal', 'spec', 'acceptance-criteria', 'demo-scenarios']
+      .map((type) => item(type, false)),
     sequence: [{ workflow: 'analyze-feedback' }],
     outputs: [item('feedback', false), item('questions', false)], gate: { kind: 'none' } });
   // Build runs no analyze-feedback: one feedback starts one run, of Analyze feedback.
@@ -159,7 +163,7 @@ test('process.yaml has the processes Deliver, Analyze feedback and Update from b
   // by its access.
   const shared = doc.processes.flatMap((one) => one.stages)
     .filter((stage) => stage.shared_run === true).map((stage) => stage.name);
-  assert.deepEqual(shared, ['Build', 'Verify', 'Analyze feedback']);
+  assert.deepEqual(shared, ['Analyze feedback', 'Build', 'Verify']);
   // No two stages of the file have the same id.
   const ids = doc.processes.flatMap((one) => one.stages.map((stage) => stage.id));
   assert.equal(new Set(ids).size, ids.length);
@@ -204,6 +208,13 @@ test('the schema refuses a document of another schema, and each v1 refusal stays
   assert.deepEqual(lines(v1([{ sequence: [{ workflow: ' ' }] }])),
     ['Write /process/stages/0/sequence/0/workflow of process.yaml so that it matches its ' +
       'pattern.']);
+  // A v1 document has none of the keys of v2.
+  const { processes: [answer], chain_limit } = full();
+  for (const extra of [{ processes: [answer] }, { chain_limit },
+    { start_stage: answer.start_stage }]) {
+    assert.deepEqual(lines({ ...v1(answer.stages), ...extra }),
+      ['Write /process of process.yaml in another form.']);
+  }
 });
 
 test('the schema refuses each wrong key of a v2 document', () => {
@@ -215,6 +226,8 @@ test('the schema refuses each wrong key of a v2 document', () => {
     'Remove the member "work_stage" from /process of process.yaml.');
   refused((doc) => { doc.processes = []; },
     'Give /process/processes of process.yaml at least 1 entry.');
+  refused((doc) => { doc.processes = { [ANSWER]: doc.processes[0] }; },
+    'Write /process/processes of process.yaml as a list.');
   refused((doc) => {
     doc.processes = Array.from({ length: 21 }, () => doc.processes[2]);
   }, 'Cut /process/processes of process.yaml to at most 20 entries.');
@@ -230,6 +243,7 @@ test('the schema refuses each wrong key of a v2 document', () => {
 
 test('the schema refuses each wrong key of a process', () => {
   const at = '/process/processes/1';
+  refused((doc) => { doc.processes[1] = CHECK; }, `Write ${at} of process.yaml as an object.`);
   for (const key of ['id', 'name', 'stages']) {
     refused((doc) => { delete doc.processes[1][key]; },
       `Add the member ${key} to ${at} of process.yaml.`);
@@ -260,6 +274,10 @@ test('the schema refuses each wrong key of a process', () => {
     `Set ${at}/access of process.yaml to a value that the schema lists.`);
   refused((doc) => { doc.processes[1].machine = 'big machine'; },
     `Write ${at}/machine of process.yaml so that it matches its pattern.`);
+  refused((doc) => { doc.processes[1].stages[0] = 'st_0000000003'; },
+    `Write ${at}/stages/0 of process.yaml as an object.`);
+  refused((doc) => { doc.processes[1].stages[0].sequence = { workflow: 'check-reply' }; },
+    `Write ${at}/stages/0/sequence of process.yaml as a list.`);
   refused((doc) => { doc.processes[1].stages[0].shared_run = 'yes'; },
     `Write ${at}/stages/0/shared_run of process.yaml as true or false.`);
   // The st_ rules of a stage hold in a process too.
@@ -271,6 +289,8 @@ test('the schema refuses each wrong start', () => {
   const at = '/process/processes/1/start';
   refused((doc) => { doc.processes[1].start = {}; },
     `Write ${at} of process.yaml in one of its 4 forms.`);
+  refused((doc) => { doc.processes[1].start = 'member'; },
+    `Write ${at} of process.yaml as an object.`);
   // when alone starts nothing.
   refused((doc) => {
     delete doc.processes[1].start.feedback;
@@ -324,6 +344,8 @@ test('the schema refuses each wrong start_stage, and start_stage on another proc
   }
   refused((doc) => { doc.processes[0].start_stage.from = []; },
     `Give ${at}/from of process.yaml at least 1 entry.`);
+  refused((doc) => { doc.processes[0].start_stage.from[0] = 'Draft'; },
+    `Write ${at}/from/0 of process.yaml so that it matches its pattern.`);
   refused((doc) => { doc.processes[0].start_stage.from.push('st_0000000002'); },
     `Give ${at}/from of process.yaml each entry once.`);
   refused((doc) => { doc.processes[0].start_stage.default = 'Send'; },
@@ -358,7 +380,7 @@ test('stage-runner reads the processes of a v1 and of a v2 document', () => {
   assert.throws(() => processesOf({ schema: 'qory.process/v3' }), new RegExp('^Error: Set ' +
     'schema under process: in process.yaml to qory.process/v1 or qory.process/v2: ' +
     'qory.process/v3$'));
-  // processOf parses a flow start, a block then with a key of a hyphen, and a key of digits.
+  // processOf parses a flow start, and a block then with a key of a hyphen.
   const text = 'process:\n  schema: qory.process/v2\n  processes:\n' +
     `    - id: ${CHECK}\n      name: Check a reply\n` +
     `      start: {feedback: new, when: {stage_reached: {process: ${ANSWER}, stage: st_1}}}\n` +
