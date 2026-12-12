@@ -287,7 +287,6 @@ const MORE_SAMPLES = {
       { why: 'a criterion id in upper case',
         doc: verified((doc) => { doc.matrix[0].criterion = 'AC-1'; }) },
       { why: 'no target_version', doc: verified((doc) => { delete doc.target_version; }) },
-      { why: 'no criteria_version', doc: verified((doc) => { delete doc.criteria_version; }) },
       { why: 'a criteria_version of 0', doc: verified((doc) => { doc.criteria_version = 0; }) },
       { why: 'a criteria_version as text',
         doc: verified((doc) => { doc.criteria_version = '1'; }) },
@@ -4949,10 +4948,14 @@ test('verification: the members and values of its schema', () => {
       exactly(mode(fixture(), 'verification', verificationFile(verified(change))), line);
     }
   };
-  for (const member of ['target_version', 'criteria_version', 'matrix', 'not_verified',
+  // criteria_version is optional in the schema, for a work item with no acceptance criteria;
+  // the check asks for it where the work item has criteria.
+  for (const member of ['target_version', 'matrix', 'not_verified',
     'failed_scenarios', 'model_families']) {
     schemaLine((doc) => { delete doc[member]; }, `Add the member ${member} to verification.json.`);
   }
+  schemaLine((doc) => { delete doc.criteria_version; }, 'Set criteria_version of ' +
+    'verification.json to 1, or run matrix again.\nThe work item has acceptance criteria.');
   schemaLine((doc) => { doc.matrix[0].state = 'Met'; }, 'Set /matrix/0/state of ' +
     'verification.json to a value that the schema lists.\nThe schema lists met, not_met. It is ' +
     '"Met".');

@@ -137,8 +137,10 @@ module.exports = (lib) => {
   // never the baseline, and its checks are never compared.
   // With no live verification, or no such lock, it returns null. With later set, it also
   // returns null, with no further pull, when lock itself is stored before the verification:
-  // then the run stored no lock since. A verification with no time or no whole
-  // criteria_version, and a live lock of a run with no time, exit 3.
+  // then the run stored no lock since. A verification with no criteria_version, of a work
+  // item with no acceptance criteria, ran no lock, so it returns null too. A verification with
+  // no time or a criteria_version that is no whole number, and a live lock of a run with no
+  // time, exit 3.
   function baseline(io, lock, verb, later = false) {
     const seen = versionsOf(lock.store, 'verification', verb).filter(live)
       .sort((a, b) => a.number - b.number).at(-1);
@@ -160,6 +162,7 @@ module.exports = (lib) => {
     if (!before.length || (later && before[0].number === lock.number)) return null;
     const file = 'verification.json';
     const criteria = docOf(io, 'verification', file, seen.number, verb).data.criteria_version;
+    if (criteria === undefined) return null;
     if (!Number.isInteger(criteria)) {
       throw new Missing(`Run \`qory artifact pull verification --version ${seen.number}\`, ` +
         `then ${verb} again.\n${file} of verification version ${seen.number} has no whole ` +

@@ -1,7 +1,7 @@
 // The check of the type verification: verification.json, against
 // schemas/verification.schema.json, the verification format of qory's contract, and the rules
-// that the schema cannot state: target_version is a full commit id, criteria_version is the
-// version of the acceptance criteria that the lock that qory ran locks, which qory requires,
+// that the schema cannot state: target_version is a full commit id, criteria_version is
+// present and is the version of the acceptance criteria that the lock that qory ran locks,
 // each live criterion of that version is in matrix or in not_verified, once (criteriaVersion
 // of lib/build.cjs), the evidence of a met criterion with a demo check names its scenario,
 // and, in a check, no state is above the record that the verb matrix wrote, and each failed
@@ -141,6 +141,13 @@ module.exports = (lib) => {
       run.find(`Set target_version of ${FILE} to the verified commit's full id.\nIt is ` +
         `${short(data.target_version, 80)}, and a full id is 40 or 64 lower-case hexadecimal ` +
         'digits.');
+    }
+    // The schema, qory's file byte for byte, has criteria_version optional for a work item
+    // with no acceptance criteria; a work item with criteria needs it.
+    if (data.criteria_version === undefined) {
+      run.find(`Set criteria_version of ${FILE} to ${judged.number}, or run matrix again.\n` +
+        'The work item has acceptance criteria.');
+      return;
     }
     // criteria_version is the version that the rows are judged against, the one that the lock
     // that qory ran locks, which qory compares, or without a snapshot the version of

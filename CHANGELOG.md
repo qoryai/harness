@@ -2553,6 +2553,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `schemas/verification.schema.json` is qory's copy again, with `criteria_version` optional
+  for a work item with no acceptance criteria. `check verification` asks for it where the
+  work item has criteria, and the end check takes a verification without it as one that ran
+  no lock.
 - Each workflow of the software stack has a `name` in `stacks/software/qory-stack.yaml`,
   which a person reads in place of its id, such as "Plan implementation". 13 workflows have
   a new id, which also names the skill folder `workflow-<id>`: `explore-a-ticket` is

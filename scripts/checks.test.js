@@ -11081,9 +11081,13 @@ test('a changed check: the end check compares the lock of the run with the one V
       { checks: [check('a')] })).includes('Run `qory artifact pull acceptance-lock`, then end ' +
       'again.\n  The stored acceptance-lock.json of acceptance-lock version 2 differs from ' +
       'index.json.'));
-    assert.ok(endedWith([], all(both, (root) => store(root, 'verification', 1, {}, at(11))))
-      .out.includes('Run `qory artifact pull verification --version 1`, then end again.\n  ' +
-        'verification.json of verification version 1 has no whole number criteria_version.'));
+    const versioned = (data) => endedWith([], all(both, (root) => store(root, 'verification',
+      1, data, at(11)))).out.includes('Run `qory artifact pull verification --version 1`, ' +
+      'then end again.\n  verification.json of verification version 1 has no whole number ' +
+      'criteria_version.');
+    assert.ok(versioned({ criteria_version: 'one' }));
+    // A verification of a work item with no acceptance criteria has none, and ran no lock.
+    assert.equal(versioned({}), false);
     assert.ok(endedWith([], all(both, seen({ at: null }))).out.includes('Run `qory artifact ' +
       'pull`, then end again.\n  index.json has no time of verification version 1.'));
     // A lock of a run with no time is a line too: the baseline never moves to an older lock.
