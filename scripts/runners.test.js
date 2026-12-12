@@ -2548,6 +2548,29 @@ test('diff: the change from --from to the frozen HEAD, new files included and .q
   assert.equal(call(dir, ['diff', '--from', 'abcdef1'.repeat(6).slice(0, 40)]).status, 3);
 });
 
+test('diff --uncommitted: the change from --from to the checkout as it is, index untouched', () => {
+  const dir = checkout();
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  write(dir, 'lib/new.js', 'exports.x = 1;\n');
+  write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
+  const before = sh(dir, 'status', '--porcelain', '--untracked-files=all');
+  const got = call(dir, ['diff', '--from', start, '--uncommitted']);
+  assert.equal(got.status, 0, got.out);
+  const file = path.join(dir, '.qory/artifacts/.reports/diff',
+    `${start.slice(0, 12)}..uncommitted.diff`);
+  assert.deepEqual(got.lines, [`The change from ${start.slice(0, 12)} to the working folder: ` +
+    '2 files changed, 2 insertions(+), 1 deletion(-).', `Read ${path.relative(dir, file)}.`]);
+  const text = fs.readFileSync(file, 'utf8');
+  assert.match(text, /^diff --git a\/lib\/new\.js b\/lib\/new\.js\nnew file mode/m);
+  assert.match(text, /^-exports\.add = \(a, b\) => a \+ b;\n\+exports\.add = \(a, b\) => b \+ a;$/m);
+  // The index of the checkout and its changes stay as they were.
+  assert.equal(sh(dir, 'status', '--porcelain', '--untracked-files=all'), before);
+  for (const argv of [['diff', '--from', start, '--staged'],
+    ['diff', '--from', start, '--uncommitted', '--folder', 'web']]) {
+    assert.equal(call(dir, argv).status, 2, argv.join(' '));
+  }
+});
+
 // ---- revert-attempt ----------------------------------------------------------------------
 
 // attempted makes a checkout whose later commit changes, adds and deletes files, and returns its

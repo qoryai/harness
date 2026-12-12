@@ -144,9 +144,11 @@ run whose input file has no `target`.
    input file whose `path` is the working folder. Leave out of both outputs each line of a
    path under `.qory/`: the harness writes there. Run them again before each later review.
    The reviewer reads files only, so it judges the changes by these lists. The first command
-   lists each new file, not only its folder. Then run `<skill folder>/checks.cjs step end
-   checks done` for the path of the report file, as "The build ledger" lists, also when no
-   file changed. The SHA-256 in the path covers the draft, but for `commit`, each `sha256`,
+   lists each new file, not only its folder. Also run `<skill folder>/checks.cjs diff --from
+   <start commit> --uncommitted` in the working folder before each review. Then run `<skill
+   folder>/checks.cjs step end checks done` for the path of the report file, as "The build
+   ledger" lists, also when no file changed. The SHA-256 in the path covers the draft, but
+   for `commit`, each `sha256`,
    each `command` and each `format`, which `lock` writes, and the files that it lists, so
    any other edit of them needs a new review. It also covers the session, each cause of the
    run that names a criterion of the draft, and each `run locked` in which the check of such
@@ -166,8 +168,9 @@ run whose input file has no `target`.
    step that did not end done as a new pass.
    Start ${qory:agents/check-reviewer} with the input file's path, the artifact folder, the
    line "Working folder: read", the run's number, the notes, the path of the report file, the
-   writer's newest report, unchanged, the two outputs under "Changed paths:", in change
-   mode the line "Causes of the run:" and the "Fix first:" lines of `changes` under it,
+   writer's newest report, unchanged, the two outputs under "Changed paths:", the path that
+   `diff` printed under "Diff:", in change mode the line "Causes of the run:" and the "Fix
+   first:" lines of `changes` under it,
    quoted, and the lines that step 2 of "The run on the start commit" lists for a check with
    two results, with no other change. Run no `check` on the draft: it has no `sha256` until
    `lock` fills it. After each review, run the same call again for the

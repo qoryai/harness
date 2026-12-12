@@ -3754,7 +3754,7 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
   // step end checks the "Files:" of the writer's reports, so the reviewer gets none but the
   // newest report.
   says(order, 'the writer\'s newest report, unchanged, the two outputs under "Changed ' +
-    'paths:", in change mode the line "Causes of the run:" and the "Fix first:" lines of ' +
+    'paths:", the path that `diff` printed under "Diff:", in change mode the line "Causes of the run:" and the "Fix first:" lines of ' +
     '`changes` under it, quoted, and the lines');
   assert.ok(!WORKFLOW.includes('Writer reports:'));
   says(oneLine(skill('checking-acceptance-checks')), 'run in the working folder before each ' +

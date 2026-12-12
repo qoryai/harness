@@ -370,6 +370,24 @@ function emptyBlob(Missing, cwd, env) {
     'Freeze the step again', { env, input: '' }).trim();
 }
 
+// stagedTree writes the tree of head with each path of paths as the checkout has it, through
+// the index file index, and returns its id: freeze commits that tree, and diff --uncommitted
+// compares with it. An untracked .gitignore file that git ignores, a path of ignores, needs
+// -f; no other path gets it, so that git add takes no ignored file below a folder of the
+// change.
+function stagedTree(Missing, cwd, env, head, paths, ignores, index, fix) {
+  const options = { env, index };
+  ok(Missing, cwd, ['read-tree', head], fix, options);
+  const forced = paths.filter((file) => ignores.has(file));
+  const plain = paths.filter((file) => !ignores.has(file));
+  for (const [list, flags] of [[plain, ['-A']], [forced, ['-f']]]) {
+    if (!list.length) continue;
+    ok(Missing, cwd, ['add', ...flags, '--pathspec-from-file=-', '--pathspec-file-nul'], fix,
+      { ...options, input: list.join('\0') });
+  }
+  return ok(Missing, cwd, ['write-tree'], fix, options).trim();
+}
+
 // isQory reports whether file is .qory or under it: qory leaves .qory out of every commit (qory
 // docs/run.md, "Changes left by run"), so the runners count no such path.
 const isQory = (file) => file === '.qory' || file.startsWith('.qory/');
@@ -395,5 +413,5 @@ function checkout(Missing, io) {
 module.exports = {
   SAFE, COMMIT, OWNER, MAX_LIST, git, ok, top, head, resolve, changes, changedSince, unpushed,
   emptyTree,
-  emptyBlob, names, isQory, checkout,
+  emptyBlob, names, isQory, checkout, stagedTree,
 };

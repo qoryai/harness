@@ -4380,6 +4380,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `checks.cjs diff --from <commit> --uncommitted` gives the check reviewer the diff under "Diff:".
 - An acceptance check runs only the tests that its criterion needs, not the whole suite.
 - The check writer reads the time of a check in its run record, with no assertion turned off.
 - An "Unverified:" claim that only a later stage can settle starts no writer.
