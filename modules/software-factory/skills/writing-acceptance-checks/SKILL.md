@@ -113,8 +113,8 @@ Give each such Bash call the timeout 3600000 ms, and run no other command in the
 
 - A check fails right when the last line of the run ends with "The check failed a test, as a
   new check must before the build.", and the output in the log shows that an assertion of the
-  check failed because the outcome of the criterion is missing. The last line of the run has the id of the
-  record, "The output and the record are in .reports/runs/, as <id>.": read
+  check failed because the outcome of the criterion is missing. The line before it has the id
+  of the record, "The output and the record are in .reports/runs/, as <id>.": read
   `.reports/runs/<id>.json` of the artifact folder, and its `exit` is the value of `failed_with`.
 - Every other result is wrong, but for the green run of the next item: a green run, a
   missing tool, zero tests, a skipped test, no result file, a time-out, or a failure that
