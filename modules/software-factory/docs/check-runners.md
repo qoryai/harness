@@ -311,12 +311,12 @@ row, the criteria not verified and the failed scenarios
 reads that record: the commit must equal `target_version`, and no state may be above the
 state in the record (`skills/running-a-software-workflow/types/verification.cjs:98-124`).
 It also finds a missing `criteria_version`, which qory's schema leaves optional for a work
-item with no acceptance criteria, and one other than that version, which qory refuses. A push
-and `end --offline` compare none, as their containers have no launch snapshot, and check the
-criteria of the rows only when `criteria_version` is the version that their store has
-(`skills/running-a-software-workflow/types/verification.cjs:145-176`). `check walkthrough`
-checks `## Criteria` against the same version; a push and `end --offline` check it only
-when the newest verification of their store has the version that their store has
+item with no acceptance criteria, and one other than that version, which qory refuses. A
+push and `end --offline` compare none, as their containers have no launch snapshot, and
+check the criteria of the rows only when `criteria_version` is the version that their store
+has (`skills/running-a-software-workflow/types/verification.cjs:145-176`). `check
+walkthrough` checks `## Criteria` against the same version; a push and `end --offline` check
+it only when the newest verification of their store has the version that their store has
 (`skills/running-a-software-workflow/types/walkthrough.cjs:445-470`).
 The evidence of a criterion is plain text that `matrix` builds from the records, such as
 ``Locked check `<path>` passed: exit 0, 3 tests.``, and quotes no criterion
