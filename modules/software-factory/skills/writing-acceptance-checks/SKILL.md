@@ -111,10 +111,9 @@ the last name of the folder that your runtime states for this skill.
 `<path>` is the Check path, and `<input file>` is the path of the input file that you got.
 Give each such Bash call the timeout 3600000 ms, and run no other command in the same call.
 
-- A check fails right when the run prints the line "Fix the code or the test of each failed test,
-  then run targeted again." with a count of failed tests after it, or "Fix the failed tests of one
-  file, then run targeted again.", and the output in the log shows that an assertion of the check
-  failed because the outcome of the criterion is missing. The last line of the run has the id of the
+- A check fails right when the last line of the run ends with "The check failed a test, as a
+  new check must before the build.", and the output in the log shows that an assertion of the
+  check failed because the outcome of the criterion is missing. The last line of the run has the id of the
   record, "The output and the record are in .reports/runs/, as <id>.": read
   `.reports/runs/<id>.json` of the artifact folder, and its `exit` is the value of `failed_with`.
 - Every other result is wrong, but for the green run of the next item: a green run, a

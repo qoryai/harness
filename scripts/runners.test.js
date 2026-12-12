@@ -47,7 +47,9 @@ const TOKEN = `ghp_${'A1b2C3d4E5'.repeat(4)}`;
 // nofile fails a test with no file attribute, stuck fails every file and never ends with one
 // file, other fails a test of tests/ok.test.js on the first call of FAKE_COUNT and passes it
 // later alone, rename fails a test on the first call that passes later under another name,
-// and suite counts more tests than it has.
+// suite counts more tests than it has, and vitest and playwright fail each test on the first
+// call of FAKE_COUNT and pass it later, with no file attribute and the path of the file as
+// classname: vitest from the top of the checkout, playwright from tests/, its testDir.
 const RUNNER = `
 const fs = require('fs');
 const path = require('path');
@@ -71,7 +73,7 @@ const files = process.argv.slice(2).length ? process.argv.slice(2)
 // A later call of a run, after the first call made the file FAKE_COUNT, or a call with one
 // path when FAKE_COUNT is not set.
 let alone = process.argv.length === 3;
-if (process.env.FAKE_COUNT && ['other', 'rename'].includes(mode)) {
+if (process.env.FAKE_COUNT && ['other', 'rename', 'vitest', 'playwright'].includes(mode)) {
   alone = fs.existsSync(process.env.FAKE_COUNT);
   fs.writeFileSync(process.env.FAKE_COUNT, 'ran');
 }
@@ -81,6 +83,8 @@ const fixed = {
   stuck: () => files.map((file) => '<testcase name="' + file + '" file="' + file + '"><failure/></testcase>'),
   other: () => ['<testcase name="real" file="tests/ok.test.js">' + (alone && files[0] === 'tests/ok.test.js' ? '' : '<failure/>') + '</testcase>'],
   rename: () => ['<testcase name="' + (alone ? 'renamed' : 'first') + '" file="tests/a.test.js">' + (alone ? '' : '<failure/>') + '</testcase>'],
+  vitest: () => files.map((file) => '<testcase classname="' + file + '" name="adds">' + (alone ? '' : '<failure/>') + '</testcase>'),
+  playwright: () => files.map((file) => '<testcase classname="' + file.slice('tests/'.length) + '" name="adds">' + (alone ? '' : '<failure/>') + '</testcase>'),
 };
 if (mode === 'stuck' && alone) setInterval(() => {}, 1000);
 else if (fixed[mode] || mode === 'suite') {
@@ -690,6 +694,16 @@ test('run targeted: the record keeps the fix and the cause of a finding as two r
   const skip = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'skip' } });
   assert.equal(skip.status, 1, skip.out);
   assert.equal(lastRecord(dir).reasons.length, 1);
+});
+
+test('run targeted: a failed test that vitest or playwright names by its classname runs again alone', () => {
+  for (const mode of ['vitest', 'playwright']) {
+    const dir = checkout();
+    const got = call(dir, ['run', 'targeted'],
+      { env: { FAKE_MODE: mode, FAKE_COUNT: path.join(dir, 'count') } });
+    assert.equal(got.status, 0, got.out);
+    assert.deepEqual(lastRecord(dir).reruns, [{ file: 'tests/a.test.js', state: 'green' }], mode);
+  }
 });
 
 test('run targeted: a failed test that passes alone counts as passed, and the line says so', () => {
@@ -3960,7 +3974,8 @@ test('junit: one pass over a file of unclosed elements, and a > inside an attrib
   junit.counts(`<testsuite><testcase ${'a'.repeat(2000000)}`);
   assert.ok(Date.now() - started < 2000, `${Date.now() - started} ms`);
   assert.deepEqual(junit.counts('<testsuite><testcase name="a>b" file="t/a.js"><failure/></testcase><testcase name="c"/></testsuite>'),
-    { tests: 2, failed: 1, skipped: 0, failures: [{ name: 'a>b', file: 't/a.js', key: '\na>b' }],
+    { tests: 2, failed: 1, skipped: 0, failures: [{ name: 'a>b', file: 't/a.js', classname: null,
+      key: '\na>b' }],
       cases: [{ key: '\na>b', state: 'failed', file: 't/a.js' },
         { key: '\nc', state: 'passed', file: null }], mismatch: null });
 });

@@ -4380,6 +4380,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- In the step checks, an expected red run prints no fix line and runs no file again with the same command; a failed vitest or playwright test runs again alone.
 - `checks.cjs diff --from <commit> --uncommitted` gives the check reviewer the diff under "Diff:".
 - An acceptance check runs only the tests that its criterion needs, not the whole suite.
 - The check writer reads the time of a check in its run record, with no assertion turned off.
