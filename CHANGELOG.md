@@ -552,7 +552,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `fix` "Pick Switch to Standard to build this change on the Standard track."
 
 - Build's stage in the `process.yaml` of `software-factory` lists the workflow
-  `analyze-feedback` first, as the one entry of a loop of 3 rounds. The entry has
+  `analyze-feedback` first, as the one entry of a loop of 2 rounds. The entry has
   `when: {feedback: new}`. Qory Apiary starts the session only on new feedback, which a
   member's note or a return by a run of Verify makes. With no new feedback it passes the
   loop over. Before, no run started `analyze-feedback`.
@@ -1046,8 +1046,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `{ command, result_file, format, exit, state }` per row, and no `command`.
 - Build's stage in the `process.yaml` of `software-factory` runs its workflows as sessions
   of one run (`shared_run: true`): `analyze-feedback` on new feedback, then
-  `plan-implementation`, then `write-acceptance-checks`, each on its own loop of at most 3
-  rounds, then a loop of at most 3 rounds of `implement-plan` and `review-implementation`.
+  `plan-implementation`, then `write-acceptance-checks`, each on its own loop of at most 2
+  rounds, then a loop of at most 2 rounds of `implement-plan` and `review-implementation`.
   Each of these loops but the first has the one condition `unless: {track: fast-track}`. A
   last loop, of at most 2 rounds of `implement-fast-track` and `review-fast-track`, has
   `when: {track: fast-track}`. Each of `plan-implementation` and `write-acceptance-checks`
@@ -1464,7 +1464,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   session records no verdict after the round: qory posts the reports to the findings of the
   work item and sends `changes-requested` while a blocking finding of the stage is open,
   else `passed`. The session writes no build report and no submission text. Build is a
-  loop of at most 3 rounds of `implement-plan` and `review-implementation`, which Apiary
+  loop of at most 2 rounds of `implement-plan` and `review-implementation`, which Apiary
   runs. Rule 13 of `scripts/check.sh` fails when such a workflow starts a `-reviewer` agent
   that is no member of its `review_group`, or when a member of a group is no agent that a
   module defines.
@@ -2692,6 +2692,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   request's folder reach the agent. Each path counts from the top of its folder.
   `notes --files` reads a line `<name>: <path>` as the path in the run's folder of that
   name.
+- Each loop in the `process.yaml` of `software-factory` runs at most 2 rounds: one try, then
+  one round to fix what the review found. These are Explore's loop and Build's loops of
+  `analyze-feedback`, `plan-implementation`, `write-acceptance-checks`, and
+  `implement-plan` with `review-implementation`. Before, each ran at most 3 rounds. The
+  fast track's loop already ran at most 2. At the limit, a member is asked, as before.
 - `schemas/verification.schema.json` is qory's copy again, with `criteria_version` optional
   for a work item with no acceptance criteria. `check verification` asks for it where the
   work item has criteria, and the end check takes a verification without it as one that ran
@@ -2948,7 +2953,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `workflow-checks.cjs`, and the artifact type that ends a workflow's loop under
   `loop_ends_with`. The software factory has a line for each workflow. With no line, or no
   round to read, the end sends no verdict.
-- Explore runs in a loop of 3 rounds. A run that could not write its proposal because of
+- Explore runs in a loop of 2 rounds. A run that could not write its proposal because of
   the agents' work runs again as the next round while the work item has no proposal and a
   round is left; else it escalates with its points, as before. A failure of the setup, and
   a finding that only a person can settle, escalate at once as before. Each round runs
