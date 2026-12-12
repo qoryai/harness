@@ -11294,3 +11294,24 @@ test('run --folder: with a long folder name, a first line says the folder\'s sec
   assert.equal(inIt('lint').status, 0);
   assert.equal(calls(run.folder, 'lint2').length, 1);
 });
+
+test('run --folder: on the fast track, a path for run targeted names the folder\'s section', () => {
+  const run = argsFolder();
+  const index = JSON.parse(fs.readFileSync(path.join(run.snapshot, 'index.json'), 'utf8'));
+  index.artifacts.push({ type: 'proposal', name: 'main', approved_version: 'ver_p1',
+    newest_version: 1, versions: [{ id: 'ver_p1', number: 1, writer: { kind: 'person' },
+      files: [] }] });
+  fs.writeFileSync(path.join(run.snapshot, 'index.json'), JSON.stringify(index));
+  const table = ['| Kind | Command | Test files | Result file | Result format | Source |',
+    '|---|---|---|---|---|---|', ...FOLDER_ROWS.slice(1)].join('\n');
+  write(run.snapshot, 'proposal/main/v1/proposal.md',
+    `${proposalText(FAST_TRACK, COMMAND_ROWS)}\n## Commands in r-2\n\n${table}\n`);
+  const inputs = run.inputs();
+  const data = JSON.parse(fs.readFileSync(inputs, 'utf8'));
+  fs.writeFileSync(inputs, JSON.stringify({ ...data, track: 'fast-track' }));
+  const got = call(run.dir, ['run', 'targeted', 'tests/a.test.js', '--inputs', inputs,
+    '--folder', 'r-2']);
+  assert.equal(got.status, 3, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Give run targeted no path: the fast track runs ' +
+    'only its full suite.', '  ## Commands in r-2 of the approved proposal has no targeted row.']);
+});

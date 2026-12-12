@@ -1021,7 +1021,8 @@ test('feedback build: with nothing open, the fixes that an earlier run sorted st
       'open. Start no agent, push nothing, and run `<skill folder>/checks.cjs feedback build`'));
     assert.ok(step.includes('As the last command, run `<qory> run verdict changes-requested` ' +
       'for "Build: needed", and end with "The run sent the open fixes back to Build." For ' +
-      '"Build: not needed", run `<qory> run verdict passed`, and end with "The run found no ' +
+      '"Build: not needed", run `<qory> run verdict passed` as the last command, and end with ' +
+      '"The run found no ' +
       'new feedback, so it changed nothing."'));
   });
 

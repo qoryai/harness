@@ -210,7 +210,7 @@ start. A run that stopped, escalated or gave no verdict handles nothing. In a st
 `shared_run: true`, each session counts from its start.
 
 `analyze-feedback` records `changes-requested` when Build has work to do, and `passed`
-otherwise (`skills/workflow-analyze-feedback/SKILL.md:67-68`, `:121-122`), or it ends with
+otherwise (`skills/workflow-analyze-feedback/SKILL.md:67-69`, `:122-123`), or it ends with
 `escalate` and its points for a member, as "Failures" of `running-a-workflow` lists
 (`skills/workflow-analyze-feedback/SKILL.md:13-14`). Build has work when
 `checks.cjs feedback build` prints "Build: needed": a fix has no done row in the build

@@ -9,7 +9,7 @@ is in the qory repository at commit `b49421da`.
 - In a run of a read workflow, qory sets `permissions.defaultMode` to `dontAsk`
   (`qory cmd/settings_inline.go:227-247`). That mode denies, with no prompt, each tool call
   that needs a permission and that no rule of the run's settings allows.
-- `settings/claude/settings.json:105` sets `blockReadsOutsideWorkingDirectories`, so Claude
+- `settings/claude/settings.json:108` sets `blockReadsOutsideWorkingDirectories`, so Claude
   Code denies a Read call outside the working directories. In a read run, qory adds the
   artifact folder and the folder of destination clones to
   `permissions.additionalDirectories`. It allows Read and Edit in the artifact folder, and

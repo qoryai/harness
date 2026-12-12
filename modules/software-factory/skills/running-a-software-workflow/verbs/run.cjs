@@ -164,7 +164,7 @@ module.exports = (lib) => {
     const full = kind === 'targeted' && plan.fast;
     if (full && paths.length) {
       throw new Missing('Give run targeted no path: the fast track runs only its full suite.',
-        ['## Commands of the approved proposal has no targeted row.']);
+        [`${section} of the approved proposal has no targeted row.`]);
     }
     const rows = full ? (plan.commands.full || []).filter((one) => one.command).slice(0, 1)
       : kind === 'targeted' ? plan.commands.targeted || [] : null;

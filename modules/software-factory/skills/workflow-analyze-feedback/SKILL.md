@@ -66,7 +66,8 @@ checkout is the target also of a run whose input file has no `target`.
      With 2 or 3, end as "Failures" lists for the checks script. As the last command, run
      `<qory> run verdict changes-requested` for "Build: needed", and end with "The run
      sent the open fixes back to Build." For "Build: not needed", run `<qory> run verdict
-     passed`, and end with "The run found no new feedback, so it changed nothing."
+     passed` as the last command, and end with "The run found no new feedback, so it
+     changed nothing."
    - With 2 or 3, end as "Failures" of `running-a-workflow` lists for the checks script.
 3. Start ${qory:agents/feedback-triager} with the input file's path, the artifact folder,
    the line "Working folder: read", the run's number, each line that step 2 printed,
