@@ -68,7 +68,7 @@ function full() {
         id: CHECK, name: 'Check a reply',
         start: { feedback: 'new', member: true,
           when: { stage_reached: { process: ANSWER, stage: 'st_0000000002' } } },
-        round_limit: 3, access: 'read', machine: 'large',
+        round_limit: 2, access: 'read', machine: 'large',
         stages: [{ id: 'st_0000000004', name: 'Check a reply', shared_run: true,
           sequence: [{ workflow: 'check-the-tone' }] }],
         then: { 'changes-requested': { process: ANSWER, stage: 'st_0000000002' },
@@ -143,7 +143,7 @@ test('process.yaml has the five processes in the order of their lanes', () => {
   assert.deepEqual(analyzeKeys, { id: analyze.id, name: 'Analyze feedback',
     start: { feedback: 'new', member: true,
       when: { stage_reached: { process: deliver.id, stage: BUILD } } },
-    round_limit: 3, then: { 'changes-requested': { process: deliver.id, stage: BUILD } } });
+    round_limit: 2, then: { 'changes-requested': { process: deliver.id, stage: BUILD } } });
   // The stage reads Build's inputs, none of them required: a work item taken in with a
   // draft may have no proposal, and Analyze feedback picks its start stage before any stage.
   const item = (type, required) => ({ type, required });
@@ -159,7 +159,7 @@ test('process.yaml has the five processes in the order of their lanes', () => {
     [resolve, 'change.conflicted', 'st_7j81k6kkdz', 'resolve-conflicts'],
     [fix, 'change.checks_failed', 'st_dv07zvw92x', 'fix-failed-checks']]) {
     assert.deepEqual(one, { id: one.id, name: one.name, start: { event, member: true },
-      round_limit: 3, stages: [{ id: stage, name: one.name, shared_run: true,
+      round_limit: 2, stages: [{ id: stage, name: one.name, shared_run: true,
         inputs: ['proposal', 'acceptance-criteria', 'build-plan', 'acceptance-lock']
           .map((type) => item(type, false)),
         sequence: [{ workflow }], outputs: [item('questions', false)],
@@ -170,7 +170,7 @@ test('process.yaml has the five processes in the order of their lanes', () => {
   assert.deepEqual(deliver.stages.flatMap((stage) => workflows(stage) || [])
     .filter((one) => one.includes('analyze-feedback')), []);
   assert.deepEqual(update, { id: update.id, name: 'Update from base',
-    start: { event: 'change.out_of_date' }, round_limit: 3, access: 'write',
+    start: { event: 'change.out_of_date' }, round_limit: 2, access: 'write',
     stages: [{ id: 'st_2p9202s6j9', name: 'Update from base', sequence: [],
       gate: { kind: 'none' } }] });
   // A run has shared_run only at write access, for a change request, or in a stage with

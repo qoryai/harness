@@ -75,7 +75,7 @@ This template has five processes:
   `access: write` takes the lock on that branch.
 
 Resolve conflicts, Analyze feedback and Fix failed checks have the same shape. Each starts
-at most 3 times before a member is asked, and has one stage with one workflow, no loop and
+at most 2 times before a member is asked, and has one stage with one workflow, no loop and
 the gate `none`. The stage has `shared_run: true`, as Build has, so its run writes the work
 item's branch. Resolve conflicts and Fix failed checks read the approved `proposal`,
 `acceptance-criteria`, `build-plan` and `acceptance-lock`, none of them required: the

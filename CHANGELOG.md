@@ -11,7 +11,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The processes Resolve conflicts and Fix failed checks in `process.yaml`, in the order of
   their lanes (1240 (a)): Deliver, Resolve conflicts, Analyze feedback, Fix failed checks
   and Update from base. Each has one stage with one workflow, no loop, the gate `none` and
-  `shared_run: true`, and starts at most 3 times before a member is asked. Resolve conflicts
+  `shared_run: true`, and starts at most 2 times before a member is asked. Resolve conflicts
   starts on the event `change.conflicted` and Fix failed checks on `change.checks_failed`,
   each also from the menu. Neither has a `then`: they move no stage of Deliver. The stack
   `software` declares both workflows, and the settings allow their skills. The registry
@@ -2609,7 +2609,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - `process.yaml` has five processes: Deliver, with today's five stages; Resolve
     conflicts; Analyze feedback, whose `changes-requested` moves Deliver back to Build; Fix
     failed checks; and Update from base, a stage with no workflow on the event
-    `change.out_of_date`.
+    `change.out_of_date`. Each process but Deliver has `round_limit: 2`, so it starts at
+    most twice before a member is asked (1242 (a)).
   - Build has no loop of `analyze-feedback`: new feedback starts Analyze feedback, so one
     feedback starts one run. Its stage reads Build's inputs, none of them required.
   - Build, Verify and the stage of Analyze feedback have `shared_run: true`, since the run

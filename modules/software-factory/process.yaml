@@ -201,7 +201,7 @@ process:
     - id: pr_8htn51amwd
       name: Resolve conflicts
       start: {event: change.conflicted, member: true}
-      round_limit: 3
+      round_limit: 2
       stages:
         - id: st_7j81k6kkdz
           name: Resolve conflicts
@@ -227,7 +227,7 @@ process:
         feedback: new
         member: true
         when: {stage_reached: {process: pr_7whv0xsbsg, stage: st_6ns22c4pav}}
-      round_limit: 3
+      round_limit: 2
       stages:
         - id: st_zr4p98sye1
           name: Analyze feedback
@@ -256,7 +256,7 @@ process:
     - id: pr_1s52kpm3y1
       name: Fix failed checks
       start: {event: change.checks_failed, member: true}
-      round_limit: 3
+      round_limit: 2
       stages:
         - id: st_dv07zvw92x
           name: Fix failed checks
@@ -279,7 +279,7 @@ process:
     - id: pr_mk63qn1fdz
       name: Update from base
       start: {event: change.out_of_date}
-      round_limit: 3
+      round_limit: 2
       access: write
       stages:
         - id: st_2p9202s6j9
