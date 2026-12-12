@@ -1071,11 +1071,6 @@ test('the session ends a step failed after its third red attempt, and starts no 
     // The locked check of ac-1 stays red, so the attempt is red and nothing is frozen.
     assert.equal(checksOf(w, call, id, LOCKED_1), false);
   }
-  // A fourth start has no --attempt: the ledger takes at most 3.
-  const four = call('step', 'end', id, 'failed', '--report', last,
-    ...[...attempts, DEVELOPER].flatMap((one) => ['--attempt', one]));
-  assert.equal(four.status, 2, four.out + four.err);
-  assert.match(four.out + four.err, /Give --attempt at most 3 times: one per start of the step's writer, for its last 3 starts\./);
   const failed = call('step', 'end', id, 'failed', '--report', last,
     ...attempts.flatMap((one) => ['--attempt', one]));
   assert.equal(failed.status, 0, failed.out);

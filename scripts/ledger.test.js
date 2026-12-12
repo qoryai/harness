@@ -313,8 +313,8 @@ const sha = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 const hashes = (files) => files.map((file) => sha(fs.readFileSync(file)));
 const inputHash = (w) => sha(JSON.stringify(hashes([...w.inputs, ...OWN])));
 
-// fullLedger returns 100 done rows on the head of w, with count escalations.
-function fullLedger(w, count = 0) {
+// fullLedger returns 100 done rows on the head of w, with no escalation.
+function fullLedger(w) {
   const top = headOf(w);
   const row = (n) => ({
     id: `fix:f${n}`, pass: 1, kind: 'fix', workflow: 'implement-plan', inputs: inputHash(w),
@@ -322,8 +322,7 @@ function fullLedger(w, count = 0) {
   });
   return {
     steps: Array.from({ length: 100 }, (_, n) => row(n + 1)),
-    escalations: Array.from({ length: count },
-      () => ({ workflow: 'implement-plan', reason: 'other', at: T })),
+    escalations: [],
   };
 }
 
@@ -2256,8 +2255,6 @@ test('ledger: --report takes only a file under .reports, and no link', () => {
 test('ledger: wrong arguments exit 2 with the usage, and show no undefined', () => {
   const w = work();
   const call = resumed(w);
-  const attempt = ['--attempt', 'a,b,balanced'];
-  const pushed = ['--pushed', 'spec/main/1'];
   const cases = [
     [['step'], /^Give step begin or step end\.\n  nothing is neither\./],
     [['step', 'begin'], /^Give the id of a step, such as plan, checks, deliverable:d-1, fix:f1 or fix:p1\.\n  nothing is none\./],
@@ -2275,9 +2272,7 @@ test('ledger: wrong arguments exit 2 with the usage, and show no undefined', () 
     ].map(([value, cause]) => [['step', 'end', 'plan', 'done', '--attempt', value],
       new RegExp('^Give --attempt as <agent>,<role>,<tier>, with a tier of light, balanced, ' +
         `thinking\\.\\n {2}${cause}\\n`)]),
-    [['step', 'end', 'plan', 'done', ...attempt, ...attempt, ...attempt, ...attempt], /^Give --attempt at most 3 times/],
     [['step', 'end', 'plan', 'done', '--pushed', 'spec/main/0'], /^Give --pushed as/],
-    [['step', 'end', 'plan', 'done', ...pushed, ...pushed, ...pushed, ...pushed, ...pushed], /^Give --pushed at most 4 times/],
     [['step', 'end', 'plan', 'done', '--report'], /^Give --report a value\./],
     [['step', 'end', 'plan', 'done', '--report', 'a', '--report', 'b'], /^Give --report once\./],
     [['step', 'end', 'plan', 'done', '--script-sha256', 'ABC'], /^Give --script-sha256 64 lower-case hex digits\.\n  "ABC" is not\./],
@@ -2517,13 +2512,7 @@ test('ledger: a push that stored the version and failed leaves the draft behind;
   assert.equal(begin(call, w, 'checks').status, 0);
 });
 
-test('ledger: the 20-escalation limit, and a failed escalation push', () => {
-  const w = work();
-  store(w, fullLedger(w, 20));
-  const call = resumed(w);
-  const before = pushes(w);
-  assert.deepEqual(begin(call, w, 'plan').lines, [FULL]);
-  assert.equal(pushes(w), before, 'with 20 escalations, step begin pushes none');
+test('ledger: a failed escalation push', () => {
   const other = work();
   store(other, fullLedger(other));
   const second = resumed(other);

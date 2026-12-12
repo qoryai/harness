@@ -62,12 +62,8 @@ const { Context } = require('../lib/context.cjs');
 const lockCache = require('../lib/lock-cache.cjs');
 const { runId } = require('../lib/run-id.cjs');
 
-// The limits of the rows that the frame keeps.
+// The most rows of the ledger: the bound that ends a session that starts steps without end.
 const MAX_ROWS = 100;
-const MAX_ESCALATIONS = 20;
-const MAX_REPLAYS = 100;
-const MAX_ATTEMPTS = 3;
-const MAX_PUSHED = 4;
 const MAX_VERSION = 999999;
 const MAX_POINTS = 20;
 
@@ -432,7 +428,7 @@ function full(io, planIo, root, ledger, rows, mark, workflow) {
     if (!(error instanceof Missing)) throw error;
     findings.push(error.message);
   }
-  if (!mark.full && rows.escalations.length < MAX_ESCALATIONS) {
+  if (!mark.full) {
     rows.escalations.push({ workflow, reason: 'ledger-full', at: now() });
     try {
       push(io, root, ledger, rows, 'step begin');
@@ -488,8 +484,7 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes, giv
   const last = same || top;
   if (last && last.state === 'done' && last.inputs === hash &&
       ledger.replay(io, last, rows.steps, folder)) {
-    if (!mark.rows.includes(key(last)) && !mark.replayed.includes(key(last)) &&
-        last.replays < MAX_REPLAYS) {
+    if (!mark.rows.includes(key(last)) && !mark.replayed.includes(key(last))) {
       last.replays += 1;
       push(io, root, ledger, rows, 'step begin');
       mark.replayed.push(key(last));
@@ -737,13 +732,6 @@ function endOptions(ledger, rest) {
       if (!more.valid(value)) return { wrong: `${more.wrong}.\n${shown(value)} is not.` };
       options.values[more.member] = value;
     }
-  }
-  if (options.attempts.length > MAX_ATTEMPTS) {
-    return { wrong: `Give --attempt at most ${MAX_ATTEMPTS} times: one per start of the step's ` +
-      `writer, for its last ${MAX_ATTEMPTS} starts.` };
-  }
-  if (options.pushed.length > MAX_PUSHED) {
-    return { wrong: `Give --pushed at most ${MAX_PUSHED} times, once per version.` };
   }
   return { options };
 }
