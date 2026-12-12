@@ -2774,6 +2774,24 @@ test('the end check finds no change for a session that makes no commit, or with 
       '  Not committed: notes/new.txt (1 in all)');
   });
 
+// Each skill that tells its session of the end check quotes its first line and its point as
+// lib/uncommitted.cjs has them.
+test('implement-plan and implement-fast-track quote the fix and the point of the end check', () => {
+  const code = read(SOFTWARE, 'skills', 'running-a-software-workflow', 'lib', 'uncommitted.cjs');
+  const constant = (name) => {
+    const found = new RegExp(`const ${name} = '([^']+)';`).exec(code);
+    assert.ok(found, name);
+    return found[1];
+  };
+  const fix = constant('FIX');
+  assert.equal(fix, COMMIT_FIX);
+  const flat = (text) => text.replace(/\s+/g, ' ');
+  for (const name of ['workflow-implement-plan', 'workflow-implement-fast-track']) {
+    assert.ok(flat(skill(name)).includes(`prints \`${fix}\`, then \`Not committed:\``), name);
+  }
+  assert.ok(flat(WORKFLOW).includes(`the run ends with the point "${constant('UNCOMMITTED')}"`));
+});
+
 test('at the third end check with changes, the point says that the run left them', () => {
   const w = work();
   const call = session(w);
@@ -2879,7 +2897,7 @@ test('the end check reads each checkout, hides a key in a path, and skips a fold
   assert.ok(!(ended.out + ended.err).includes('example-value-1234'));
 });
 
-test('a single end check with changes escalates with a point of 1 time', () => {
+test('escalates with the point that the run left changes uncommitted', () => {
   const w = work();
   const call = session(w);
   // An end.json that cannot be read counts as the last check.

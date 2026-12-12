@@ -418,9 +418,9 @@ area or with a key fails the scope check of qory's push, and qory pushes no comm
 run.
 
 When this session ends without `points.json`, the end check stops the end while a checkout
-of `qory.start_commits` has a change that no commit contains, because the full suite and the
-review read only committed work. It prints `Commit these changes, then end the session: the
-suite and the review read only committed work.`, then `Not committed:` with the paths.
+of `qory.start_commits` has a change that no commit contains, because qory pushes only
+committed work. It prints `Commit these changes, then end the session: qory pushes only
+committed work.`, then `Not committed:` with the paths.
 
 ## Failures
 

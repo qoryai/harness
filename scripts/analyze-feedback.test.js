@@ -1020,8 +1020,9 @@ test('feedback build: with nothing open, the fixes that an earlier run sorted st
     assert.ok(step.includes('With none of those three lines, in any other case, nothing is ' +
       'open. Start no agent, push nothing, and run `<skill folder>/checks.cjs feedback build`'));
     assert.ok(step.includes('As the last command, run `<qory> run verdict changes-requested` ' +
-      'for "Build: needed", and `<qory> run verdict passed` for "Build: not needed". End with ' +
-      '"The run found no new feedback, so it changed nothing."'));
+      'for "Build: needed", and end with "The run sent the open fixes back to Build." For ' +
+      '"Build: not needed", run `<qory> run verdict passed`, and end with "The run found no ' +
+      'new feedback, so it changed nothing."'));
   });
 
 // On the fast track the work item has no acceptance criteria, so the check of feedback sorts no
@@ -2766,7 +2767,8 @@ test('each text that the skill ends with passes the check of the text of a point
   // No point tells the member to run Build or another round: the buttons are the steps.
   assert.doesNotMatch(flat(WORKFLOW), /Run Build again|run another round/i);
   for (const line of ['The run sorted the feedback: <k> to fix in Build.',
-    'The run found no new feedback, so it changed nothing.']) {
+    'The run found no new feedback, so it changed nothing.',
+    'The run sent the open fixes back to Build.']) {
     assert.ok(flat(WORKFLOW).includes(line), line);
   }
 });

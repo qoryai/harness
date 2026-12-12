@@ -577,12 +577,12 @@ fails the scope check of qory's push: the check does not scan the files of a rep
 folder or a submodule for keys, so it exits with 1, and qory pushes no commit of the run.
 
 When this session ends without `points.json`, the end check stops the end while a checkout
-of `qory.start_commits` has a change that no commit contains, because the full suite and the
-review read only committed work. A change is a tracked, staged or untracked file that git
-does not ignore, or a submodule whose commit or files changed, outside `.qory/`. The check
-prints `Commit these changes, then end the session: the suite and the review read only
-committed work.`, then `Not committed:` with at most 20 of the paths and their count. At its
-third failed check, the run ends with the point "Changes were left uncommitted <n> times."
+of `qory.start_commits` has a change that no commit contains, because qory pushes only
+committed work. A change is a tracked, staged or untracked file that git does not ignore, or
+a submodule whose commit or files changed, outside `.qory/`. The check prints `Commit these
+changes, then end the session: qory pushes only committed work.`, then `Not committed:` with
+at most 20 of the paths and their count. At its third failed check, the run ends with the
+point "The run left changes uncommitted."
 
 ## Failures
 

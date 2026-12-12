@@ -92,13 +92,13 @@ has no fix.
 In a run, the build plan comes from `qory.start_artifacts`, so most verbs that read it call
 `startOnly` and exit 3 without `--inputs`, such as `run targeted`, `scope` without
 `--plan`, `freeze` and `prove`
-(`skills/running-a-software-workflow/lib/start.cjs:192-214`). `probe` does not call
+(`skills/running-a-software-workflow/lib/start.cjs:197-219`). `probe` does not call
 `startOnly`: without `--inputs`, it reads the build plan from `--artifacts` or from the
 artifact folder of the session
 (`skills/running-a-software-workflow/verbs/probe.cjs:200-214`). The session that writes a
 build plan probes it before qory pulls it. With `--inputs`, `probe` reads the folder of
 `qory.start_artifacts`, and an `--artifacts` with another real path exits 3
-(`skills/running-a-software-workflow/lib/start.cjs:216-229`).
+(`skills/running-a-software-workflow/lib/start.cjs:222-234`).
 
 ## Git and the user of the checkout
 
@@ -227,7 +227,7 @@ The finding and the point:
 
 With `--inputs`, `revert-attempt` first reads `qory.branch_base`, and exits 3 when it has
 no full commit id and tree id, also with `--due`
-(`skills/running-a-software-workflow/lib/start.cjs:154-160`). Off the fast track, it exits
+(`skills/running-a-software-workflow/lib/start.cjs:159-165`). Off the fast track, it exits
 3 when `.reports/build-ledger.json` breaks its schema
 (`skills/running-a-software-workflow/lib/report-build.cjs:74-84`). When the checkout lacks
 the commit of `qory.branch_base`, it exits 3 with "Report to a member: the checkout lacks

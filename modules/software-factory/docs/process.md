@@ -72,7 +72,8 @@ This template has five processes:
   that failed on the change request, and qory pushes the fix after the session.
 - **Update from base** (`process.yaml:279-288`): one stage with no workflow, on the event
   `change.out_of_date`. Its run merges the base into the work item's branch, and
-  `access: write` takes the lock on that branch.
+  `access: write` takes the lock on that branch. It starts at most 2 times before a member
+  is asked.
 
 Resolve conflicts, Analyze feedback and Fix failed checks have the same shape. Each starts
 at most 2 times before a member is asked, and has one stage with one workflow, no loop and
@@ -86,7 +87,8 @@ reads the failed checks from the notes of `<qory> work-item show`.
 What started a session is in `qory` of its `inputs.json`: `process`, the process and the
 stage, `trigger`, such as `event`, `feedback` or `member`, and `started_by`, the event or
 the run that started the process. Each is absent when the run documents have none. The
-verbs that read `--inputs` refuse a member whose shape is not that of the run documents
+verbs that read the start of the run from `--inputs`, such as `run`, `scope`, `prove` and
+`probe`, refuse a member whose shape is not that of the run documents
 (`skills/running-a-software-workflow/lib/started.cjs`). No workflow needs them yet:
 `fix-failed-checks` reads the failed checks from the notes, `resolve-conflicts` reads
 `merge_start` and `MERGE_HEAD`, and `analyze-feedback` reads the sources from the notes.

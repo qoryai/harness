@@ -47,24 +47,25 @@ checkout is the target also of a run whose input file has no `target`.
 No note names its change request yet, so each failed check is of `.`, the working folder:
 the check, the fix and the commit are there.
 
-## The open notes
+## The open note
 
-A note of `work-item show` is open when its `kind` is `event`, its `event.kind` is
-`change.checks_failed`, and its `at` is later than the `at` of the last `passed` of this
-workflow. Find that `passed`: take the versions of `verdict` in `<folder>/index.json` whose
+The run takes one note of `work-item show`: the newest whose `kind` is `event` and whose
+`event.kind` is `change.checks_failed`: an older note is of checks that ran before it.
+The note is open when its `at` is later than the `at` of the last `passed` of this workflow.
+Find that `passed`: take the versions of `verdict` in `<folder>/index.json` whose
 `writer.workflow` is `fix-failed-checks`, newest first. For each, run
 `<qory> artifact pull verdict --version <N>`, with `<N>` its `number`, and read
 `verdict/main/v<N>/verdict.json` in the folder that the pull prints last, until one has the
-`verdict` `passed`. With none, each such note is open. The `note` of an open note is a line
-that names the failed checks.
+`verdict` `passed`. With none, the note is open. The `note` of the open note is a line that
+names the failed checks.
 
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`. When `git rev-parse -q --verify MERGE_HEAD`
    prints a commit, a merge of the base is in progress: start no agent, and end as "Points"
    of `running-a-workflow` lists, with the one point "The change has a conflict with its
-   base." Take every open note, as "The open notes" lists, oldest first. With none, start no
-   agent, and end as "Points" lists, with the one point "No check failed on the change."
+   base." Take the open note, as "The open note" lists. With none, start no agent, and end
+   as "Points" lists, with the one point "No check failed on the change."
    Run the `find` of "Further repositories" of `running-a-software-workflow`, and run no
    `checks.cjs fixes`.
 2. Read what the change may touch, with a read form of `run-artifacts`:
@@ -78,11 +79,11 @@ that names the failed checks.
    - When `<start>/index.json` lists no such version, no check can run here: start no agent,
      leave each check failing, and go to step 6.
 3. Run `notes <agent> --tree`, and start the explorer with the input file's path,
-   `<folder>`, the line "Further repositories", and the line of each open note, quoted,
+   `<folder>`, the line "Further repositories", and the line of the open note, quoted,
    with this question: "For each failed check that these lines name, which command of the
    repository runs it? Report one fact for each, with the check's name, the command, and the
    file and line that state it."
-4. For each check that the lines of the open notes name, find the row of `## Commands` that
+4. For each check that the line of the open note names, find the row of `## Commands` that
    runs its command in the explorer's report or the same check, and take its call of
    `<skill folder>/checks.cjs`: `run lint --inputs <inputs>`, `run types --inputs <inputs>`
    or `run build --inputs <inputs>` for the row of that kind, and `run targeted --inputs

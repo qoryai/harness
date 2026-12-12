@@ -8,9 +8,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- The verbs that read `--inputs` take `qory.process`, `qory.trigger` and `qory.started_by`
-  of `inputs.json`, what started the session, in the shapes of the run documents. A member
-  with another shape exits 3 with its fix; an absent member is no fault, and a trigger that
+- The verbs that read the start of the run from `--inputs`, such as `run`, `scope`, `prove`
+  and `probe`, take `qory.process`, `qory.trigger` and `qory.started_by` of `inputs.json`,
+  what started the session, in the shapes of the run documents. A member with another shape
+  exits 3 with its fix; an absent member is no fault, and a trigger that
   the contract does not list counts. No workflow reads them yet.
 - The processes Resolve conflicts and Fix failed checks in `process.yaml`, in the order of
   their lanes (1240 (a)): Deliver, Resolve conflicts, Analyze feedback, Fix failed checks
@@ -23,7 +24,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   in any stage, which the end check of uncommitted changes reads.
 - The workflow `fix-failed-checks`, in the skill `workflow-fix-failed-checks`: when the
   checks of an open change request fail, it fixes them in the change. It takes the failed
-  checks from each open `change.checks_failed` note, one that came after the last `passed`
+  checks from the newest `change.checks_failed` note, when it came after the last `passed`
   of the workflow, as checks of the working folder: no note names its change request yet. It
   finds the command of each in the repository, and runs it with the checks script. The
   developer changes the code at most twice and the debugger once, inside what the approved

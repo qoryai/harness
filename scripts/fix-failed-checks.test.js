@@ -85,10 +85,10 @@ test('the skill loads the shared skills and starts the explorer, the developer a
 
 test('the failed checks come from the event notes, and their commands from the repository', () => {
   const order = section('The order of the run');
-  inOrder(order, 'Take every open note, as "The open notes" lists, oldest first.',
-    'With none, start no agent', 'start the explorer', 'the line of each open note, quoted',
-  'which command of the repository runs it?', 'For each check that the lines of the open notes ' +
-    'name, find the row of `## Commands`', 'A check with no call, or that the report does not ' +
+  inOrder(order, 'Take the open note, as "The open note" lists.',
+    'With none, start no agent', 'start the explorer', 'the line of the open note, quoted',
+  'which command of the repository runs it?', 'For each check that the line of the open note ' +
+    'names, find the row of `## Commands`', 'A check with no call, or that the report does not ' +
     'have, cannot run here: leave it failing.', 'Type no command of the report.',
   'Run each call once', 'before any fix. With 0, the check passes here, so nothing here shows ' +
     'its cause: leave it failing.', 'A check whose call stopped at its time limit cannot run here: leave it ' +
@@ -103,23 +103,27 @@ test('the rules name no forge, vendor, language or tool that runs checks', () =>
   assert.doesNotMatch(FLAT, /\b(github|gitlab|bitbucket|gitea|jenkins|circleci|buildkite|travis|actions|CI|gh|pull requests?|npm|pnpm|yarn|node|python|go test|ruby|java|typescript|javascript|rust|eslint|vitest|jest|aws)\b/i);
 });
 
-// No note names its change request yet, so every open note is of the working folder. With two
-// open notes, as after two pushes whose checks failed, the explorer gets the line of each.
-test('every open note is of the working folder, and two open notes both go to the explorer', () => {
+// No note names its change request yet, so the open note is of the working folder.
+test('the open note is of the working folder', () => {
   assert.ok(section('The folder of the change').includes('No note names its change request ' +
     'yet, so each failed check is of `.`, the working folder'));
   assert.doesNotMatch(FLAT, /change_ref|change_requests|another folder/);
-  const open = section('The open notes');
-  inOrder(open, 'is open when its `kind` is `event`, its `event.kind` is ' +
-    '`change.checks_failed`, and its `at` is later than the `at` of the last `passed` of this ' +
-    'workflow.', 'whose `writer.workflow` is `fix-failed-checks`, newest first.',
-  '`<qory> artifact pull verdict --version <N>`', 'until one has the `verdict` `passed`. With ' +
-    'none, each such note is open.');
+});
+
+// After two pushes whose checks failed, the older note names checks that ran before the newer
+// ones: a check of it that passes now, when the run would run it, is no work. The run takes the
+// newest note alone, and it is open only after the last passed of the workflow.
+test('the run takes the newest checks_failed note alone, open after the last passed', () => {
+  const open = section('The open note');
+  inOrder(open, 'The run takes one note of `work-item show`: the newest whose `kind` is ' +
+    '`event` and whose `event.kind` is `change.checks_failed`: an older note is of checks that ' +
+    'ran before it.', 'The note is open when its `at` is later than the `at` of the last ' +
+    '`passed` of this workflow.', 'whose `writer.workflow` is `fix-failed-checks`, newest ' +
+    'first.', '`<qory> artifact pull verdict --version <N>`', 'until one has the `verdict` ' +
+    '`passed`. With none, the note is open.');
   const order = section('The order of the run');
-  assert.ok(order.includes('Take every open note'));
-  assert.doesNotMatch(order, /the last one of each|take the last/);
-  // The two notes of the explorer's start are each quoted, the older first.
-  inOrder(order, 'oldest first', 'and the line of each open note, quoted');
+  assert.doesNotMatch(order, /every open note|each open note|oldest first|open notes/);
+  inOrder(order, 'Take the open note', 'and the line of the open note, quoted');
 });
 
 // A merge of the base in progress is no failed check to fix: it ends at once with a point.
@@ -128,7 +132,7 @@ test('a merge in progress and a run with no open note start no agent and end wit
   inOrder(section('The order of the run'), 'When `git rev-parse -q --verify MERGE_HEAD` prints ' +
     'a commit, a merge of the base is in progress: start no agent, and end as "Points" of ' +
     '`running-a-workflow` lists, with the one point "The change has a conflict with its base."',
-  'Take every open note', 'With none, start no agent, and end as "Points" lists, with the one ' +
+  'Take the open note', 'With none, start no agent, and end as "Points" lists, with the one ' +
     'point "No check failed on the change."', 'start the explorer');
   // The command prints a commit only while a merge is in progress.
   const command = /`(git rev-parse -q --verify MERGE_HEAD)`/.exec(WORKFLOW)[1];
