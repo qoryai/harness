@@ -98,10 +98,11 @@ Read each fact with the file tool of your runtime or a read form of `run-artifac
   change, which `analyze-feedback` sorted and stored in `feedback.json`. Run
   `<skill folder>/checks.cjs feedback points`. Each line `Fix first: p<N>: <change>` is one
   feedback point that Build has not built, with the id `p<N>` and the change to make. Take
-  no other line: a JSON line is a change to the criteria, which `analyze-feedback` writes. With
-  2 or 3, end as "Failures" lists for the checks script. With a feedback point, take `<F>`, the largest
-  `number` of the versions of `feedback` in `<folder>/index.json` with no `cancelled` set to
-  `true`: the file of each feedback point is `<folder>/feedback/main/v<F>/feedback.json`.
+  no other line: a JSON line is a change to the criteria, which `analyze-feedback` writes.
+  With 2 or 3, end as "Failures" lists for the checks script. With a feedback point, take
+  `<F>`, the largest `number` of the versions of `feedback` in `<folder>/index.json` with no
+  `cancelled` set to `true`: the file of each feedback point is
+  `<folder>/feedback/main/v<F>/feedback.json`.
 - **Findings of Verify:** for each entry of `inputs` that step 1 took, find the entry of
   `artifacts` in `<folder>/index.json` whose `type` is the entry's `type` and whose
   `versions` have the version's `id`. Leave out an entry whose version there has the
@@ -375,8 +376,8 @@ built in the next round, from the changed plan.
    per start of the planner in this section, the last 3 when it started more than 3 times,
    where `<agent>` is the name of ${qory:agents/planner} without the prefix of the runtime.
 8. When a `deliverable:` or `fix:` step of this session ended done, do "The submission".
-   Write no `points.json`, run no verdict command, and do no later step: `review-implementation`
-   runs next, and the next round builds the step.
+   Write no `points.json`, run no verdict command, and do no later step:
+   `review-implementation` runs next, and the next round builds the step.
 
 After the push of step 7, end with "The run added to the build plan what <the step> needs,
 so the next round can build it." A screen file of step 5 ends the run as step 5 lists. When
@@ -400,8 +401,9 @@ the path of the writer's "Blocked:" line.
 - **Inside the Files:** a path below a Files cell that ends in `/`, of the deliverable of
   the step, or of any deliverable for a fix: the Files by which `scope <id>` judges the
   step, which `screens <id>` reads too. Go on with the step: it can end done, and the later
-  steps run. `review-implementation` runs `screens` on the whole change, and sends the work back to
-  the plan for the file, as "Back to the plan" of `running-a-software-workflow` lists.
+  steps run. `review-implementation` runs `screens` on the whole change, and sends the work
+  back to the plan for the file, as "Back to the plan" of `running-a-software-workflow`
+  lists.
 - **Outside the Files:** any other path of a line of `screens` that starts with `needs a
   demo criterion for a screen change: `. The step changed a screen that the build plan does
   not list for it.

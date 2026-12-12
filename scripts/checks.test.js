@@ -1296,8 +1296,8 @@ test('each workflow outside Explore has its agents read the checkout with no tar
     assert.ok(skills[name].includes('the line "Destinations:'),
       `${name}: give the line "Destinations:", or give ${LINE}`);
   }
-  for (const pair of ['workflow-draw-mockups designer', 'workflow-write-requirements ' +
-    'questions-reviewer',
+  for (const pair of ['workflow-draw-mockups designer',
+    'workflow-write-requirements questions-reviewer',
     'workflow-write-specification questions-writer', 'scripting-demos check-reviewer',
     'workflow-implement-plan `<agent>`', 'workflow-analyze-feedback `<writer>`',
     'running-a-software-workflow `questions-writer`', 'workflow-write-requirements other items',
@@ -10066,7 +10066,7 @@ test('blocked-criterion: the question quotes the criterion, has the proof and th
   const missing = 'Add an answer point for ac-3.\n  build-planner-1.md has a Blocked: line for it.';
   // No point on the question, a question with no options, a question on another criterion,
   // and no question at all fail.
-  exactly(points(blockedRun({ points: [{ text: 'The run could not plan the build.',
+  exactly(points(blockedRun({ points: [{ text: 'The run could not plan the implementation.',
     action: 'run_again' }] })), missing);
   const twoOptions = blockedRun({ question: blockedQuestion({ options: q7().options }) });
   fails(questions(twoOptions), /^Give q7 3 options: /);
@@ -10078,7 +10078,7 @@ test('blocked-criterion: the question quotes the criterion, has the proof and th
   fails(none, /^Set the question of point 1 to the id of an open question/);
   assert.ok(none.lines.join('\n').includes(missing), none.out);
   // A later report of the same agent with no such line ends the line of the earlier one.
-  const later = blockedRun({ points: [{ text: 'The run could not plan the build.',
+  const later = blockedRun({ points: [{ text: 'The run could not plan the implementation.',
     action: 'run_again' }] });
   write(later, '.reports/build-planner-2.md', 'What you read:\n- a\n\ndone\n');
   passes(points(later));
@@ -10368,7 +10368,7 @@ const BLOCKED_ANSWER = 'What you read:\n- a\n\nBlocked: needs a change to the an
   `${ANSWER_CAUSE}.\n\nblocked\n`;
 const ANSWER_POINT = { action: 'answer', question: 'q1',
   text: `The build cannot follow the answer "The same hours": ${ANSWER_CAUSE}.` };
-const PLAN_AGAIN = [{ text: 'The run could not plan the build.', action: 'run_again' }];
+const PLAN_AGAIN = [{ text: 'The run could not plan the implementation.', action: 'run_again' }];
 
 // answerRun returns an artifact folder with the report name that has text, and with q7, a new
 // open question of run 4 that follows q1 and says what blocks its answer, as "A blocked
@@ -12009,7 +12009,7 @@ test('plugin: checks.cjs started from .agents/skills reads the home of the link'
 // agent counts, and the line of the factory's agent no longer does.
 test('blocked-criterion: the Blocked: line of the agent bound to the role counts', () => {
   const points = (root) => check(root, 'points', path.join(root, 'points.json'));
-  const again = [{ text: 'The run could not plan the build.', action: 'run_again' }];
+  const again = [{ text: 'The run could not plan the implementation.', action: 'run_again' }];
   for (const [role, agent, factory] of [['planner', 'typed-planner', 'build-planner'],
     ['check-writer', 'typed-check-writer', 'acceptance-check-writer']]) {
     const home = boundHome([{ role, agent }]);

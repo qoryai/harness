@@ -242,7 +242,7 @@ test('the stack declares analyze-feedback and plan-implementation with the tier 
   'access write and their plan', () => {
   const stack = read(ROOT, 'stacks/software/qory-stack.yaml');
   assert.ok(stack.includes('\n  analyze-feedback: {name: Analyze feedback, tier: thinking, ' +
-    'access: write, plan: build-plan}\n'));
+    'access: write,\n    plan: build-plan}\n'));
   assert.ok(stack.includes('\n  plan-implementation: {name: Plan implementation, tier: thinking, ' +
     'access: write,\n    plan: build-plan}\n'));
   const settings = JSON.parse(read(SOFTWARE, 'settings/claude/settings.json'));
@@ -326,7 +326,8 @@ test('each stack workflow has a tier, and only a write workflow has a plan', () 
     ['draw-mockups', 'Draw mockups', 'balanced'],
     ['write-demo-scenarios', 'Write demo scenarios', 'balanced']]) {
     assert.match(stack,
-      new RegExp(`\\n {2}${id}: \\{name: ${name}, tier: ${tier}, access: read\\}\\n`), id);
+      new RegExp(`\\n {2}${id}: \\{name: ${name}, tier: ${tier},(?: |\\n {4})access: read\\}\\n`),
+      id);
   }
   // review-implementation also names its review group, as
   // scripts/review-implementation.test.js checks.
@@ -361,10 +362,10 @@ test('each stack workflow has a tier, and only a write workflow has a plan', () 
     'access: read}', 'write-specification:\n    tier: thinking'),
   ['Write write-specification on one line, as <name>: {<key>: <value>, ...}.']);
   // An entry wrapped onto lines of 4 or more spaces is read as one: its members count.
-  assert.match(stack,
-    /\n {2}verify-implementation: \{[^\n]*,\n {4}judges: false,\n {4}before_session: \{/);
-  assert.deepEqual(changed('verify-implementation: {name: Verify implementation, tier: thinking, ',
-    'verify-implementation: {name: Verify implementation, tier: fast, '),
+  assert.match(stack, new RegExp('\\n {2}verify-implementation: \\{[^\\n]*,\\n {4}access: ' +
+    'write-no-push, judges: false,\\n {4}before_session: \\{'));
+  assert.deepEqual(changed('verify-implementation: {name: Verify implementation, tier: thinking,',
+    'verify-implementation: {name: Verify implementation, tier: fast,'),
     ['Set the tier of verify-implementation to light, balanced or thinking: it is fast.']);
   assert.deepEqual(changed('      pushed_by: write-acceptance-checks}}\n  review-verification',
     '      pushed_by: write-acceptance-checks}, plan: spec}\n  review-verification'),
@@ -376,8 +377,9 @@ test('each stack workflow has a tier, and only a write workflow has a plan', () 
     ['Set the tier of extra-flow to light, balanced or thinking: it is missing.',
       'Set the plan of extra-flow to build-plan or proposal: its access is write.']);
   // A nested value: its members are not the entry's.
-  assert.deepEqual(changed('tier: balanced, access: read}',
-    'tier: balanced, access: read, hook_points: {x: {at: end}}}'), []);
+  assert.deepEqual(changed('draw-mockups: {name: Draw mockups, tier: balanced, access: read}',
+    'draw-mockups: {name: Draw mockups, tier: balanced, access: read, ' +
+    'hook_points: {x: {at: end}}}'), []);
   assert.deepEqual(changed('draw-mockups: {name: Draw mockups, tier: balanced, access: read}',
     'draw-mockups: {access: write, hook_points: {x: {tier: light, plan: build-plan}}}'),
   ['Set the tier of draw-mockups to light, balanced or thinking: it is missing.',
@@ -3183,7 +3185,7 @@ test('blocked answer: a Blocked: line of build-planner on an answer asks one new
   const points = path.join(w.artifacts, 'points.json');
   const file = path.join(w.artifacts, 'questions.json');
   // A run_again point alone fails: the run asks a new question.
-  fs.writeFileSync(points, JSON.stringify([{ text: 'The run could not plan the build.',
+  fs.writeFileSync(points, JSON.stringify([{ text: 'The run could not plan the implementation.',
     action: 'run_again' }]));
   const refused = call('check', 'points', points);
   assert.equal(refused.status, 1, refused.out);

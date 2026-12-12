@@ -3298,7 +3298,8 @@ expect "the implement-plan tests pass" 0 "$ROOT" node --test scripts/implement-p
 # track: scripted sessions on a qory stub that change a translation file and a button label in
 # a code file, each with the short build report and the text of the change, end on a failed
 # proof with a point, and run a review round with one reviewer and no build plan.
-expect "the implement-fast-track tests pass" 0 "$ROOT" node --test scripts/implement-fast-track.test.js
+expect "the implement-fast-track tests pass" \
+	0 "$ROOT" node --test scripts/implement-fast-track.test.js
 # The tests of the verb demo and of the module browser-screens: the check that a stack with a
 # demo scenario has the skill scripting-demos, and the build of a demo script from the actions
 # of the demo author and the approved scenario.

@@ -98,13 +98,13 @@ and `fix:p<N>` in "A point of feedback".
 The step `small-change` of the build ledger is the exact change of the proposal and the fix
 of each open finding.
 
-1. Run `step begin small-change implement-fast-track --inputs <inputs> --notes <file>...`, as
-   "The build ledger" lists. Its files are the proposal of step 2 of "The order of the run"
-   and `<in>/open-findings.json` when it exists. With `--notes`, the script also keys the
-   step on the ids of the notes of the work item and records them in the row: a note after
-   the session went to a member for a finding asks for another try, as "Escalation" lists.
-   So a new note runs the step as a new pass, also a note that asks for nothing, such as a
-   thanks, while a finding is open: the developer then works on the open findings. With
+1. Run `step begin small-change implement-fast-track --inputs <inputs> --notes <file>...`,
+   as "The build ledger" lists. Its files are the proposal of step 2 of "The order of the
+   run" and `<in>/open-findings.json` when it exists. With `--notes`, the script also keys
+   the step on the ids of the notes of the work item and records them in the row: a note
+   after the session went to a member for a finding asks for another try, as "Escalation"
+   lists. So a new note runs the step as a new pass, also a note that asks for nothing, such
+   as a thanks, while a finding is open: the developer then works on the open findings. With
    "Replay small-change", an earlier session made this change with the same notes and
    findings: skip the rest of this section. Otherwise, with an open finding, do the first case of
    "Escalation" before step 2.
@@ -154,9 +154,9 @@ Each open point of step 4 of "The order of the run" is one step of the build led
 `fix:p<N>` ends the point, so `feedback points` lists it no more, until a later done row
 `revert` takes the change back.
 
-1. Run `step begin fix:p<N> implement-fast-track --inputs <inputs> <F file>`, where `<F file>`
-   is the `feedback.json` of step 4 of "The order of the run". With "Replay fix:p<N>", take
-   the next point.
+1. Run `step begin fix:p<N> implement-fast-track --inputs <inputs> <F file>`, where
+   `<F file>` is the `feedback.json` of step 4 of "The order of the run". With "Replay
+   fix:p<N>", take the next point.
 2. Do steps 2 to 8 of "The step", with `fix:p<N>` as `<step>`. In step 3, pass the developer
    the `Fix first:` line of the point and its line `Words of`, unchanged, and the path of
    the `feedback.json`, in place of the open findings. The report of the developer has the

@@ -2027,7 +2027,7 @@ test('the stack lists verify-implementation with write-no-push and the review wi
   assert.ok(stack.includes('\n  review-verification: {name: Review verification, tier: thinking, ' +
     'access: read,\n    review_group: verify-reviewers}\n'));
   assert.ok(stack.includes('\n  verify-implementation: {name: Verify implementation, tier: ' +
-    'thinking, access: write-no-push,\n    judges: false,\n    before_session: {artifact: ' +
+    'thinking,\n    access: write-no-push, judges: false,\n    before_session: {artifact: ' +
     'acceptance-lock, member: step_manifest,\n      pinned_by: {artifact: acceptance-criteria, ' +
     'member: criteria.version},\n      pushed_by: write-acceptance-checks}}\n'));
   // No line of the stack is over 100 characters.

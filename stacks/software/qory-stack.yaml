@@ -16,11 +16,13 @@ bind:
 workflows:
   analyze-request: {name: Analyze request, tier: thinking, access: read}
   write-requirements: {name: Write requirements, tier: thinking, access: read}
-  record-technical-decisions: {name: Record technical decisions, tier: thinking, access: read}
+  record-technical-decisions: {name: Record technical decisions, tier: thinking,
+    access: read}
   draw-mockups: {name: Draw mockups, tier: balanced, access: read}
   write-demo-scenarios: {name: Write demo scenarios, tier: balanced, access: read}
   write-specification: {name: Write specification, tier: thinking, access: read}
-  analyze-feedback: {name: Analyze feedback, tier: thinking, access: write, plan: build-plan}
+  analyze-feedback: {name: Analyze feedback, tier: thinking, access: write,
+    plan: build-plan}
   plan-implementation: {name: Plan implementation, tier: thinking, access: write,
     plan: build-plan}
   write-acceptance-checks: {name: Write acceptance checks, tier: balanced, access: write,
@@ -33,8 +35,8 @@ workflows:
     plan: proposal, judges: false}
   review-fast-track: {name: Review (fast track), tier: thinking, access: read,
     review_group: small-change-reviewers}
-  verify-implementation: {name: Verify implementation, tier: thinking, access: write-no-push,
-    judges: false,
+  verify-implementation: {name: Verify implementation, tier: thinking,
+    access: write-no-push, judges: false,
     before_session: {artifact: acceptance-lock, member: step_manifest,
       pinned_by: {artifact: acceptance-criteria, member: criteria.version},
       pushed_by: write-acceptance-checks}}

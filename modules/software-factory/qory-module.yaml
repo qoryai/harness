@@ -27,24 +27,24 @@ description: >-
   and mockup-reviewer; the workflow-write-demo-scenarios skill, which orchestrates one
   ticket's demo scenarios; the
   skills writing-demo-scenarios and checking-demo-scenarios; the agents scenario-writer and
-  scenario-reviewer; the workflow-write-specification skill, which orchestrates one ticket's Shape
-  stage through those four workflows; the skills planning-shape and checking-shape; the agents
-  shape-planner and shape-reviewer; the workflow-analyze-feedback skill, which sorts the feedback
-  of a person on one ticket's change; the skill sorting-feedback; the agent feedback-triager;
-  the workflow-plan-implementation skill, which orchestrates one ticket's build plan; the
-  skills planning-builds and checking-build-plans; the skill judging-findings, which defines
-  a blocking finding of a change; the agents build-planner, which fills the role planner,
-  and plan-reviewer; the workflow-write-acceptance-checks skill, which orchestrates one
-  ticket's acceptance checks and their lock; the skills writing-acceptance-checks and
-  checking-acceptance-checks; the agents acceptance-check-writer, which fills the role
-  check-writer, and check-reviewer, which fills the role check-review; the
-  workflow-review-implementation skill, the review session of
-  one ticket's Build run, which starts the reviewers as its agents and prints the findings
-  that are open after the round, while qory posts their reports and sends the verdict, passed
-  or changes-requested; the skills checking-code, checking-tests, checking-acceptance and
-  writing-submissions; the agents code-reviewer, test-reviewer and acceptance-reviewer, the
-  reviewers of a change; the agent submission-writer, which writes the title and the text of
-  the pull request;
+  scenario-reviewer; the workflow-write-specification skill, which orchestrates one ticket's
+  Shape stage through those four workflows; the skills planning-shape and checking-shape;
+  the agents shape-planner and shape-reviewer; the workflow-analyze-feedback skill, which
+  sorts the feedback of a person on one ticket's change; the skill sorting-feedback; the
+  agent feedback-triager; the workflow-plan-implementation skill, which orchestrates one
+  ticket's build plan; the skills planning-builds and checking-build-plans; the skill
+  judging-findings, which defines a blocking finding of a change; the agents build-planner,
+  which fills the role planner, and plan-reviewer; the workflow-write-acceptance-checks
+  skill, which orchestrates one ticket's acceptance checks and their lock; the skills
+  writing-acceptance-checks and checking-acceptance-checks; the agents
+  acceptance-check-writer, which fills the role check-writer, and check-reviewer, which
+  fills the role check-review; the workflow-review-implementation skill, the review session
+  of one ticket's Build run, which starts the reviewers as its agents and prints the
+  findings that are open after the round, while qory posts their reports and sends the
+  verdict, passed or changes-requested; the skills checking-code, checking-tests,
+  checking-acceptance and writing-submissions; the agents code-reviewer, test-reviewer and
+  acceptance-reviewer, the reviewers of a change; the agent submission-writer, which writes
+  the title and the text of the pull request;
   the skills checking-security, checking-data-changes and checking-failure-handling; the
   agents security-reviewer, data-reviewer and failure-reviewer, which start only for a
   change in their paths; the group role reviewers, whose members are the six reviewers; the

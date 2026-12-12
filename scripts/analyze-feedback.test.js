@@ -2487,7 +2487,8 @@ function pushed(root, text, more = {}) {
   return root;
 }
 
-test('a stub of the triage step for a question answered with Change AC-4: one version linked to the answer', () => {
+test('a stub of the Analyze feedback step for a question answered with Change AC-4: one version ' +
+  'linked to the answer', () => {
   const edited = 'Each customer gets a corrected reply within 2 hours.';
   const root = answerStore([blocked({ note: `Change AC-4: ${edited}` })]);
   const group = groupOfAnswer(root);
@@ -2529,9 +2530,10 @@ test('a question answered with Change AC-2, a Demo criterion, prints the scenari
     'wording' in ripple], ['demo-scenarios', [['ac-2', 'scenario-1']], false]);
 });
 
-// The triage step of plan.md as a stub of its calls, with no agent and no qory: the points, a
-// draft of the writer, amended, the check of the type, and the push as a linked version.
-test('a stub of the triage step: one change makes one linked criteria version, other lines kept', () => {
+// The Analyze feedback step of plan.md as a stub of its calls, with no agent and no qory: the
+// points, a draft of the writer, amended, the check of the type, and the push as a linked version.
+test('a stub of the Analyze feedback step: one change makes one linked criteria version, other ' +
+  'lines kept', () => {
   const root = store({ feedback: [{ data: ON_AC4 }] });
   const [group] = sourcesIn(points(root));
   assert.deepEqual([group.decision, group.output, group.points.map((point) => point.item)],
