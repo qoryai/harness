@@ -1856,7 +1856,9 @@ for case in plain bare-demos screen-demos; do
 			>"$TMP/screens-$case/home/qory.yaml" || exit 1
 		awk '{ print $0 }
 			$0 == "  - name: software-factory" { print "  - name: fixture-demos" }
-			$0 == "workflows:" { print "  fixture-demos: {tier: balanced, access: read}" }' \
+			$0 == "workflows:" {
+				print "  fixture-demos: {name: Fixture demos, tier: balanced, access: read}"
+			}' \
 			"$STACK" >"$STACK.new" && mv "$STACK.new" "$STACK" || exit 1
 		;;
 	esac

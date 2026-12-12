@@ -2568,8 +2568,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `review-fast-track`, `verify-a-ticket` is `verify-implementation`, `capture-demos` is
   `record-demos` and `triage-review` is `analyze-feedback`. The old ids no longer work. A
   text that named a workflow names it by its name, such as "Run Plan implementation again".
-- `.github/workflows/check.yml` builds qory, and reads its contracts, at `1ce3b162`, in
-  place of `6a684fcf`: a qory that requires a `name` on each workflow of a stack.
+- `.github/workflows/check.yml` builds qory, and reads its contracts, at `8f103a38`, in
+  place of `6a684fcf`: a qory that requires a `name` on each workflow of a stack. The copy
+  of `step-manifest.schema.json` is qory's at that commit, and the step manifest of
+  `acceptance-lock.schema.json` has its definitions.
 - The acceptance lock holds only the files of the checks. The member `support` is gone: a
   lock lists no helper, fixture, setup file or config of a test tool. Build's test review
   and the tamper review of Verify read each change to such a file.

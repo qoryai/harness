@@ -68,14 +68,14 @@ jobs:
       # its push check has the approved version in its store beside the newest one. It
       # requires a name on each workflow of stacks/software/qory-stack.yaml.
       # Move to a release when one has them.
-      QORY_COMMIT: 1ce3b162cd430a478e1fcbeb320d1ced17a40c09
+      QORY_COMMIT: 8f103a38fddfc157d5fb748e3bc05ffa714ed8a3
       # qory's commit that the tests read the contract files from, such as
       # contracts/harness/v1/review-report.schema.json, and scripts/check.sh compares the
       # primitives, verification and acceptance-criteria files with. It is the commit of
       # QORY_COMMIT, on qory's main branch. The step "Fetch qory's contracts" sets
       # QORY_SOURCE to the folder of that commit.
       # scripts/findings.test.js reads this pin to name the commit in its error.
-      QORY_CONTRACTS_COMMIT: 1ce3b162cd430a478e1fcbeb320d1ced17a40c09
+      QORY_CONTRACTS_COMMIT: 8f103a38fddfc157d5fb748e3bc05ffa714ed8a3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
