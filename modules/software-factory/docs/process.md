@@ -83,6 +83,18 @@ item's branch. Resolve conflicts and Fix failed checks read the approved `propos
 versions that the change was built against. Their output is `questions`. They have no
 `then`, so they move no stage of Deliver and never run Verify again. `fix-failed-checks`
 reads the failed checks from the notes of `<qory> work-item show`.
+It takes the newest `change.checks_failed` note, and works on it only while its `event.key`
+is the head commit of `.` at the start of the session. The key is the version that the event
+is about (`integrations contracts/integration/v1/work-item-events.schema.json:12`), which
+the run API sends as the note's `event.key` (`apiary
+lib/apiary_web/contract/run_api/wire.ex:386`). For `change.checks_failed`, the GitHub
+adapter sends the head as the key, and a new head clears the old key (`qory-github
+internal/serve/transitions.go:276-277`). Each session starts at the head of the branch at
+the forge, and qory pushes its merge of the base before the first session and after each
+session that pushes (qory docs/run.md, "Work on a person's change request" and "The merge of
+the base"), so `git rev-parse HEAD` is that head. No time decides it: a `passed` marks as
+handled only the notes from before the session, so one that arrives during it stays open for
+the next session (`apiary lib/apiary/stages.ex:2860-2870`).
 
 What started a session is in `qory` of its `inputs.json`: `process`, the process and the
 stage, `trigger`, such as `event`, `feedback` or `member`, and `started_by`, the event or
