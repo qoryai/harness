@@ -3764,7 +3764,10 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
     for (const command of [`grep -n 'a|b' ${log} | tee copy.log`, `grep -n $'a|b' ${log}`,
       `grep -n 'a|b' \\\n${log}`, `grep -n 'a|b' "$(rm -rf x)" ${log}`,
       `grep -n 'a|b' "\`rm -rf x\`" ${log}`, `cat \`cat 'b\` ; rm ${log} ; cat \`c' x\``,
-      `grep -n 'a|b' $(rm -rf x) ${log}`]) {
+      `grep -n 'a|b' $(rm -rf x) ${log}`,
+      "(( true ' )) ; rm -rf .qory/artifacts/.reports ; (( ' ))",
+      "(( echo ' )) ; echo forged > .qory/artifacts/.reports/f.json ; (( ' ))",
+      "ls ; (( true ' )) ; mv .qory/artifacts/.reports/f.json g ; (( ' ))"]) {
       starts(guard(make('Bash', { command }, 'implementer')), shell);
     }
     for (const command of ['cat .qory/artifacts/.reports/f.json > copy.json',
