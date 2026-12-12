@@ -97,11 +97,12 @@ Decide from the marks, and read no draft:
 - `person`, and a finding or an "Unverified:" claim of the questions reviewer on a decided
   question, whatever its marks: start the writer of `<output>` with it quoted, then do the
   first item of "Questions and replies". A review then reads both drafts.
-- `writer`, and a claim under "Unverified:": start the writer of that draft with it quoted.
-  A review of that draft follows each such start, with one exception. After a start on
-  claims alone, run `compare` on each draft of that output, as "Push only what changed"
-  lists. When the line of each is "Same as <type> version <N>.", the drafts are the same as
-  their newest version: start no review of that draft, and keep each claim.
+- `writer`, and a claim under "Unverified:": start the writer of that draft with it
+  quoted, except as the last item lists. A review of that draft follows each such start,
+  with one exception. After a start on claims alone, run `compare` on each draft of that
+  output, as "Push only what changed" lists. When the line of each is "Same as <type>
+  version <N>.", the drafts are the same as their newest version: start no review of that
+  draft, and keep each claim.
 - A claim of a `clean` report that only a later stage can settle: start no writer with it,
   and leave it to that stage.
 
