@@ -105,7 +105,7 @@ that is no ancestor of the head is refused
 (`skills/running-a-software-workflow/verbs/revert-attempt.cjs:71-101`, `:238-249`,
 `skills/running-a-software-workflow/lib/feedback.cjs:144-171`). The scope check of the
 revert's commit takes the same tree, which it reads only with no build plan, off the fast
-track (`skills/running-a-software-workflow/verbs/scope.cjs:192-205`, `:250-254`). So
+track (`skills/running-a-software-workflow/verbs/scope.cjs:192-205`, `:251-255`). So
 `plan-implementation` reverts the working folder and then each folder of the run. The steps
 `small-change` and `fix:p<N>` of `implement-fast-track` have no folder: `step begin` records
 the head of each other folder of the run in their member `folder_bases`, a list of `folder`
@@ -129,7 +129,7 @@ has no fix.
 - `scope`, and `freeze` on the fast track:
   `Scanned <N> commits since <commit> for keys: <M> findings.`, with
   `on no remote branch` in place of `since <commit>` when there is no base
-  (`skills/running-a-software-workflow/verbs/scope.cjs:349`, `:393`, `:424`, `:594-603`).
+  (`skills/running-a-software-workflow/verbs/scope.cjs:350`, `:394`, `:425`, `:595-604`).
 - `run`, `probe` and `command`:
   `The output and the record are in .reports/runs/, as <id>.`
   (`skills/running-a-software-workflow/lib/records.cjs:28`). `probe` prints it as its last
@@ -364,28 +364,31 @@ the record then has `folders`, one `{ name, folder, base, head }` each
 not the top folder of a git checkout, or is reached through a link, exits 3, so git never
 reads the working folder under its name
 (`skills/running-a-software-workflow/lib/start.cjs:544-553`). `scope`, `freeze`,
-`revert-attempt` and `probe` take `--folder <name>` with `--inputs`. `scope` and `freeze`
-then judge that folder's changes and commits by the Files of its rows of the build plan;
+`revert-attempt` and `probe` take `--folder <name>` with `--inputs`, and read
+`qory.branch_base` of that folder's entry
+(`skills/running-a-software-workflow/lib/start.cjs`, `membersOf`). `scope` and `freeze` then
+judge that folder's changes and commits by the Files of its rows of the build plan;
 `revert-attempt` restores the commit where the attempt began in that folder
-(`skills/running-a-software-workflow/verbs/scope.cjs:221-227`, `:247`, `:374-385`,
+(`skills/running-a-software-workflow/verbs/scope.cjs:222-228`, `:248`, `:375-386`,
 `skills/running-a-software-workflow/verbs/revert-attempt.cjs:109-128`). On the fast track,
 `scope` and `freeze` prove that folder's commits against the kind, and a folder with no
 commit passes while another folder that `## Track` names has one
-(`skills/running-a-software-workflow/verbs/scope.cjs:383-391`). In a session the verb runs
+(`skills/running-a-software-workflow/verbs/scope.cjs:384-392`). In a session the verb runs
 in the folder's checkout, which `qory.start_commits` lists below the working folder, and
 exits 3 when that checkout is gone; in qory's scope check, which runs in a clone of the
 folder, it runs in that clone (`skills/running-a-software-workflow/lib/start.cjs:481-502`).
 qory's scope check of a folder other than `.` gives the verb `--folder <name>` (qory
-`docs/run.md:4001-4003` at `a3104571`). `probe --folder` takes the targeted row of `##
-Commands in <name>` of the build plan, and the time limit of the `command_limits_minutes` of
-the folder's entry (`skills/running-a-software-workflow/verbs/probe.cjs:219-220`,
-`:254-255`). `run targeted`, `run lint`, `run types` and `run build` take `--folder <name>`
-with `--inputs` too: the kind runs the row of `## Commands in <name>` in the folder's
-checkout, with the `command_limits_minutes` of the `harness_extensions` of its entry, and
-its record has `folder: <name>`. `run locked` takes no `--folder`
+`docs/run.md:4001-4003` at `a3104571`). `probe --folder` takes the targeted row of
+`## Commands in <name>` of the build plan, and the time limit of the
+`command_limits_minutes` of the folder's entry
+(`skills/running-a-software-workflow/verbs/probe.cjs:219-220`, `:254-255`). `run targeted`,
+`run lint`, `run types` and `run build` take `--folder <name>` with `--inputs` too: the kind
+runs the row of `## Commands in <name>` in the folder's checkout, with the
+`command_limits_minutes` of the `harness_extensions` of its entry, and its record has
+`folder: <name>`. `run locked` takes no `--folder`
 (`skills/running-a-software-workflow/verbs/run.cjs:153-159`, `:181-184`, `:199`, `:990-999`,
-`skills/running-a-software-workflow/lib/repository-settings.cjs:344`). `diff --from <commit>
---folder <name>` writes the diff of that folder
+`skills/running-a-software-workflow/lib/repository-settings.cjs:344`).
+`diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). `check walkthrough` matches
 each file by its whole path, and reads a source `` `<name>: <path>:<line>` `` as a
 `path:line` at the end of a file line

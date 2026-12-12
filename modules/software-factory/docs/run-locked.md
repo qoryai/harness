@@ -24,7 +24,7 @@ during a check.
 
 A change that a check leaves on disk counts once a commit takes it in: `checks.cjs scope`
 exits 1 on a committed path outside the Files of the build plan
-(`skills/running-a-software-workflow/verbs/scope.cjs:406-429`).
+(`skills/running-a-software-workflow/verbs/scope.cjs:407-430`).
 
 ## What tamper-reviewer reads in Verify
 

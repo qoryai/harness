@@ -203,6 +203,7 @@ module.exports = (lib) => {
     return got && got.status === 0 && git.git(top, ['merge-base', '--is-ancestor', base, head],
       { env: io.env }).status === 0 ? got.stdout.trim() : null;
   }
+
   // inScope returns { work, plan, scope, committedScope, counted, outside, committedOutside,
   // base, name, step, changedNow, narrow, revert, branchBase } for the options of verb: counted
   // is each changed path that scope judges, and outside the ones that the write scope lacks.

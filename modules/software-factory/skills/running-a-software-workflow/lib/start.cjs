@@ -108,11 +108,11 @@ module.exports = (lib) => {
   // run. review is review_session when qory has that object, the mark of a review session, as
   // reviewOf returns it, else null. All three are null without inputs. track
   // is the member track when it is a text, else null. branchBase is { commit, tree } of
-  // qory.branch_base of folder, as membersOf reads it, null without the member. A file
-  // without a member of qory or with a
-  // bad one, such as a read_only that is not true or false, throws Missing. No line shows a
-  // secret value of env. With bytes, the bytes of inputs that the caller read, it reads no
-  // file. fail returns the Missing of a cause: fault, or homeFault for the file of the home.
+  // qory.branch_base of folder, as membersOf reads it, null without the member. A file without a
+  // member of qory or with a bad one, such as a read_only that is not true or false, throws
+  // Missing. No line shows a secret value of env. With bytes, the bytes of inputs that the caller
+  // read, it reads no file. fail returns the Missing of a cause: fault, or homeFault for the file
+  // of the home.
   function readStart(cwd, inputs, env, bytes, fail = fault, folder = '.') {
     if (inputs === undefined) {
       return { commits: null, artifacts: null, review: null, track: null, branchBase: null };
