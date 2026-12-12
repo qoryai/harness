@@ -55,6 +55,9 @@ plain text, and `criteria`, a list of at least one criterion. Each criterion has
   data, and rests on a rule of the spec. It is one sentence of at most 25 words. Each rule
   has a criterion. A rule whose "After" waits for an answer has no criterion until the
   answer comes.
+- Write a criterion only on what the product does for its users, never on internal work,
+  such as lint, type checks, a build, passing tests, no regressions, code structure,
+  refactoring, updated docs or CI. Drop such a criterion.
 - **Check:** a ticket that changes what people see on a screen has at least one criterion
   with `Demo: <title>`, on the change that a person sees. There, each criterion a person
   can see in the UI gets `Demo: <title>`, the rest `Tests`. A ticket that changes nothing
