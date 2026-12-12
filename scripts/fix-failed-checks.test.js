@@ -112,18 +112,55 @@ test('the open note is of the working folder', () => {
 
 // After two pushes whose checks failed, the older note names checks that ran before the newer
 // ones: a check of it that passes now, when the run would run it, is no work. The run takes the
-// newest note alone, and it is open only after the last passed of the workflow.
-test('the run takes the newest checks_failed note alone, open after the last passed', () => {
+// newest note alone. Its event.key is the head commit that the checks failed on (integrations
+// work-item-events.schema.json, key; the run API sends it as the note's event.key), and the
+// note is open only while that commit is the head of the change. No time decides it: Qory
+// Apiary keeps a note that arrives during a session open for the next one.
+test('the newest checks_failed note is open only while its key is the head of the change', () => {
   const open = section('The open note');
   inOrder(open, 'The run takes one note of `work-item show`: the newest whose `kind` is ' +
     '`event` and whose `event.kind` is `change.checks_failed`: an older note is of checks that ' +
-    'ran before it.', 'The note is open when its `at` is later than the `at` of the last ' +
-    '`passed` of this workflow.', 'whose `writer.workflow` is `fix-failed-checks`, newest ' +
-    'first.', '`<qory> artifact pull verdict --version <N>`', 'until one has the `verdict` ' +
-    '`passed`. With none, the note is open.');
+    'ran before it.', 'Its `event.key` is the version of the change that the checks failed on: ' +
+    'the head commit of the change.', 'The note is open when its `event.key` is the commit ' +
+    'that `git rev-parse HEAD` prints in `.` in step 1, before any agent starts',
+  'With another key, or none, the change has moved on since, and a new head gets its own ' +
+    'checks, so the note is not open.');
+  assert.doesNotMatch(open, /`at`|last `passed`|artifact pull verdict/);
   const order = section('The order of the run');
   assert.doesNotMatch(order, /every open note|each open note|oldest first|open notes/);
   inOrder(order, 'Take the open note', 'and the line of the open note, quoted');
+
+  // openNote follows the section: the newest checks_failed note of notes, oldest first as
+  // work-item show prints them, when its event.key is the head that the command prints in dir.
+  const command = /`(git rev-parse HEAD)` prints in `\.`/.exec(FLAT)[1];
+  const dir = fresh('head');
+  const who = 'GIT_AUTHOR_NAME=q GIT_AUTHOR_EMAIL=q@x GIT_COMMITTER_NAME=q GIT_COMMITTER_EMAIL=q@x';
+  const sh = (line) => childProcess.spawnSync('/bin/sh', ['-c', `${who} ${line}`],
+    { cwd: dir, encoding: 'utf8' }).stdout.trim();
+  const openNote = (notes) => {
+    const newest = notes.filter((one) => one.kind === 'event' &&
+      one.event.kind === 'change.checks_failed').at(-1);
+    return newest && newest.event.key === sh(command) ? newest : null;
+  };
+  const note = (key, text, at) => ({ id: null, kind: 'event', note: text, at,
+    event: { kind: 'change.checks_failed', ...(key ? { key } : {}) } });
+  write(dir, 'a.txt', 'start\n');
+  sh('git init -q -b main && git add -A && git commit -qm start');
+  const first = sh('git rev-parse HEAD');
+  // A live note on the current head is open; an older note beside it counts for nothing.
+  const older = note('a'.repeat(40), 'Checks failed: lint.', '2026-11-25T09:00:00Z');
+  const live = note(first, 'Checks failed: unit tests.', '2026-11-25T10:00:00Z');
+  assert.equal(openNote([older, live]), live);
+  // A note of an older head is not open: the change moved on, and its head gets its own checks.
+  write(dir, 'a.txt', 'fixed\n');
+  sh('git commit -qam fix');
+  assert.equal(openNote([older, live]), null);
+  assert.equal(openNote([note(undefined, 'Checks failed: lint.', live.at)]), null);
+  // A note that arrives during a session on the same head stays open for the next session, as
+  // Qory Apiary keeps it, whatever its time: the next session takes it.
+  const later = note(sh('git rev-parse HEAD'), 'Checks failed: build.', '2026-11-25T11:00:00Z');
+  assert.equal(openNote([older, live, later]), later);
+  assert.notEqual(first, later.event.key);
 });
 
 // A merge of the base in progress is no failed check to fix: it ends at once with a point.

@@ -50,14 +50,12 @@ the check, the fix and the commit are there.
 ## The open note
 
 The run takes one note of `work-item show`: the newest whose `kind` is `event` and whose
-`event.kind` is `change.checks_failed`: an older note is of checks that ran before it.
-The note is open when its `at` is later than the `at` of the last `passed` of this workflow.
-Find that `passed`: take the versions of `verdict` in `<folder>/index.json` whose
-`writer.workflow` is `fix-failed-checks`, newest first. For each, run
-`<qory> artifact pull verdict --version <N>`, with `<N>` its `number`, and read
-`verdict/main/v<N>/verdict.json` in the folder that the pull prints last, until one has the
-`verdict` `passed`. With none, the note is open. The `note` of the open note is a line that
-names the failed checks.
+`event.kind` is `change.checks_failed`: an older note is of checks that ran before it. Its
+`event.key` is the version of the change that the checks failed on: the head commit of the
+change. The note is open when its `event.key` is the commit that `git rev-parse HEAD` prints
+in `.` in step 1, before any agent starts: the checks failed on the change as it is. With
+another key, or none, the change has moved on since, and a new head gets its own checks, so
+the note is not open. The `note` of the open note is a line that names the failed checks.
 
 ## The order of the run
 

@@ -24,13 +24,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   in any stage, which the end check of uncommitted changes reads.
 - The workflow `fix-failed-checks`, in the skill `workflow-fix-failed-checks`: when the
   checks of an open change request fail, it fixes them in the change. It takes the failed
-  checks from the newest `change.checks_failed` note, when it came after the last `passed`
-  of the workflow, as checks of the working folder: no note names its change request yet. It
-  finds the command of each in the repository, and runs it with the checks script. The
-  developer changes the code at most twice and the debugger once, inside what the approved
-  plan allows. A check that it cannot fix or run ends with a point for a member, with its
-  name, never with `passed`. A merge of the base in progress, and a run with no open note,
-  start no agent and end with a point.
+  checks from the newest `change.checks_failed` note, while its `event.key` is the head
+  commit of the change, as checks of the working folder: no note names its change request
+  yet. A note of an older head is no work: the new head gets its own checks. It finds the
+  command of each in the repository, and runs it with the checks script. The developer
+  changes the code at most twice and the debugger once, inside what the approved plan
+  allows. A check that it cannot fix or run ends with a point for a member, with its name,
+  never with `passed`. A merge of the base in progress, and a run with no open note, start
+  no agent and end with a point.
 - The workflow `resolve-conflicts`, in the skill `workflow-resolve-conflicts`: when qory's
   merge of the base has conflicts, the developer resolves them in at most 2 attempts, and
   the session runs the build and the tests of the plan. qory commits the merge. A conflict
