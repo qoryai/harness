@@ -440,8 +440,8 @@ test('software-factory declares the scope check of build-plan, the plan of each 
 test('exploring-code keeps the form of its Report, so checking-proposals still reads it', () => {
   const headings = ['What you searched:', 'Facts:', 'What the files cannot show:'];
   const form = fenced(section(skill('exploring-code'), 'Report'));
-  const explorer = fenced(section(agent('code-explorer'), 'Expected output'));
-  assert.equal(form, explorer);
+  assert.ok(section(agent('code-explorer'), 'Expected output')
+    .includes('in the shape of the section "Report" of `exploring-code`'));
   for (const heading of headings) assert.ok(form.includes(heading), heading);
   // The check of a proposal reads the places of the fast track from "Facts:" of this report.
   assert.match(skill('checking-proposals'), /report lists each changed\sfile under\s"Facts:"/);

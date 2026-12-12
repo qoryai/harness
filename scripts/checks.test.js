@@ -1198,8 +1198,8 @@ test('Explore copies only the destinations that the code explorer names, with on
     'Ask the code explorer to settle the files, the tests and the commands in each folder too.');
   has(read('skills/running-a-software-workflow/SKILL.md'),
     'find . -maxdepth 2 -path ./.qory/repositories -type d');
-  has(read('agents/code-explorer.md'), 'Leave out "Destinations:", "Facts:" or "What the ' +
-    'files cannot show:" when it has no item.');
+  has(read('skills/exploring-code/SKILL.md'), 'Leave out "Destinations:", "Facts:" or ' +
+    '"What the files cannot show:" when it has no item.');
 });
 
 // Catches an Explore whose proposal writer never learns the folders of the run, so a fast
