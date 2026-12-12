@@ -173,12 +173,11 @@ one entry and no loop, so `passed` ends the stage and a run with no verdict esca
 Feedback that only a member can clear up, because it is unclear, contradictory or outside
 the work, still ends with `escalate` and its points. When the run's own drafts,
 `feedback.json` or `questions.json`, still fail their checks after the starts of their
-agents (`skills/workflow-analyze-feedback/SKILL.md`, "Feedback that cannot be sorted"): the
-stage has no loop, so `stage.round` and `stage.rounds` of `work-item show` are null, and the
-session always ends with `escalate` and one point, so the member sees what still blocks:
-"The feedback could not be sorted." when `feedback.json` fails, and "The feedback could not
-be sorted: <why>." when `questions.json` fails, with what in the feedback is unclear. The
-end check escalates there too.
+agents, the session always ends with `escalate` and one point, since the stage has no loop
+(`skills/workflow-analyze-feedback/SKILL.md`, "Feedback that cannot be sorted"). The member
+sees what still blocks: "The feedback could not be sorted." when `feedback.json` fails, and
+"The feedback could not be sorted: <why>." when `questions.json` fails, with what in the
+feedback is unclear. The end check escalates there too.
 
 In every workflow, a third failed end check whose findings have no point for a member sends
 no verdict, and in a loop the next round runs. The end check escalates there with one point,

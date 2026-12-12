@@ -44,9 +44,11 @@
     "process_v1": {
       "description": "A qory.process/v1 document: the stages of one process, which starts at take in. The keys processes, chain_limit and start_stage belong to qory.process/v2.",
       "required": ["stages"],
-      "not": {"anyOf": [{"required": ["processes"]}, {"required": ["chain_limit"]}, {"required": ["start_stage"]}]},
       "properties": {
-        "stages": {"type": "array", "items": {"$ref": "#/$defs/stage"}}
+        "stages": {"type": "array", "items": {"$ref": "#/$defs/stage"}},
+        "processes": {"not": {}},
+        "chain_limit": {"not": {}},
+        "start_stage": {"not": {}}
       }
     },
     "process_v2": {
@@ -113,7 +115,7 @@
       "not": {"enum": ["change.review_commented", "change.base_failed"]}
     },
     "start_condition": {
-      "description": "The process starts, on any of its starts, only while this holds. stage_reached holds once the work item has reached that stage of that process: it is in the stage or a later one.",
+      "description": "The process starts, on any of its starts, only while this holds; at take in with a draft, the process that start_stage picked_by names starts before any stage, and its when does not apply. stage_reached holds once the work item has reached that stage of that process: it is in the stage or a later one.",
       "type": "object",
       "required": ["stage_reached"],
       "additionalProperties": false,
@@ -125,7 +127,7 @@
       "required": ["from", "default"],
       "additionalProperties": false,
       "properties": {
-        "picked_by": {"description": "Optional: the id of the process whose run picks the stage. At take in with a draft, that process starts before any stage; its when does not apply.", "$ref": "#/$defs/process_id"},
+        "picked_by": {"description": "Optional: the id of the process whose run picks the stage.", "$ref": "#/$defs/process_id"},
         "from": {"description": "The ids of the stages that may be picked, each once.", "type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/stage_id"}},
         "default": {"description": "The id of the stage that a member is offered first.", "$ref": "#/$defs/stage_id"}
       }
@@ -256,7 +258,7 @@
       "properties": {"track": {"$ref": "#/$defs/track_id"}}
     },
     "feedback_condition": {
-      "description": "Met while a member's feedback on the work item is open, or a run returned the work item to the stage, and no run of the stage handled it: a run of an entry with this condition, or of any entry of the stage for an answer given while no escalation is open, that started after it and ended `passed` or `changes-requested`. Only the value `new`, and only on a workflow entry: the schema allows it wherever a condition is; saving a process with it on a stage, a loop, an input or an output fails (`condition_feedback_entry_only`).",
+      "description": "Met while a person's feedback on the work item is open, and no run of the stage handled it; a return of a run or a move by then is no feedback: a run of an entry with this condition, or of any entry of the stage for an answer given while no escalation is open, that started after it and ended `passed` or `changes-requested`. Only the value `new`, and only on a workflow entry: the schema allows it wherever a condition is; saving a process with it on a stage, a loop, an input or an output fails (`condition_feedback_entry_only`).",
       "type": "object",
       "required": ["feedback"],
       "additionalProperties": false,

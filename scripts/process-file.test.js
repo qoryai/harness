@@ -213,7 +213,7 @@ test('the schema refuses a document of another schema, and each v1 refusal stays
   for (const extra of [{ processes: [answer] }, { chain_limit },
     { start_stage: answer.start_stage }]) {
     assert.deepEqual(lines({ ...v1(answer.stages), ...extra }),
-      ['Write /process of process.yaml in another form.']);
+      [`Write /process/${Object.keys(extra)[0]} of process.yaml in another form.`]);
   }
 });
 
