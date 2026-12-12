@@ -8373,10 +8373,12 @@ waiting('the guard denies a call when its hook process has used 8 s, also for th
   // The limit of the hook is 1.5 s in a copy of the hooks that the check patches; the real one is 8 s.
   const quick = patchedHome('const HOOK_MS = 8000;', 'const HOOK_MS = 1500;');
   const time = /^Send fewer or smaller arguments in one tool call\.\nThe guard of \.reports\/ used more than 8 seconds/;
-  // The real limit: 14,000 fields of 4,096 brace words and a deny field last. The run waits the
+  // A heavy field takes about 0.5 ms on a fast machine, so the fields below take four times the
+  // limit there: the hook stops at the limit, so a slower machine only adds margin.
+  // The real limit: 56,000 fields of 4,096 brace words and a deny field last. The run waits the
   // 8 s of the limit, so it starts first and the other runs of this check go on beside it.
-  const realRun = run(home, many(14000), 10000);
-  const [small, few] = await Promise.all([run(quick, many(3000), 10000),
+  const realRun = run(home, many(56000), 10000);
+  const [small, few] = await Promise.all([run(quick, many(12000), 10000),
     // A deny field in the last place is denied when the time has not run out, and when it has.
     run(quick, many(3), 10000)]);
   assert.equal(small.ran.error, undefined, 'the hook ran past 10 s');
