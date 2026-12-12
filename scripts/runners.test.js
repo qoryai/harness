@@ -4059,7 +4059,8 @@ test('result readers: the formats of check-commands.json and of a lock have read
 test('the build plan check refuses a Files cell that is no list of paths', () => {
   const lib = { quote: (text) => JSON.stringify(text) };
   const { filesCell } = require(path.join(SKILL, 'lib/plan.cjs'))(lib);
-  assert.deepEqual(filesCell('`src/a.js`, lib/, `qory.yaml`'), { paths: ['src/a.js', 'lib/', 'qory.yaml'], problem: null });
+  const { paths, problem } = filesCell('`src/a.js`, lib/, `qory.yaml`');
+  assert.deepEqual({ paths, problem }, { paths: ['src/a.js', 'lib/', 'qory.yaml'], problem: null });
   for (const cell of ['', '`a b.js`', '../x', '/etc/x', 'a//b', '-x', 'src/*.js']) {
     assert.notEqual(filesCell(cell).problem, null, cell);
   }
@@ -4644,15 +4645,19 @@ test('no build plan: a pinned folder that lists build-plan only as withdrawn cou
 // ---- the revert of an attempt in a run: revert-attempt --inputs, and the scope of its commit --
 
 // ledgerOf writes the build ledger of the artifact folder of the checkout where, as resume
-// leaves it, with one row for each [id, state, commit, base] of rows, and returns where. A row
-// has base, by default the head of where, and a done row has commit, by default its base.
+// leaves it, with one row for each [id, state, commit, base, folder, bases] of rows, and
+// returns where. A row has base, by default the head of where, a done row has commit, by
+// default its base, a row with folder has that member, and one with bases, an object of the
+// name of a folder to its base, has them as folder_bases, as step begin writes them.
 function ledgerOf(where, rows) {
   const passes = new Map();
   const head = sh(where, 'rev-parse', 'HEAD');
-  const steps = rows.map(([id, state, commit, base = head]) => {
+  const steps = rows.map(([id, state, commit, base = head, folder, bases]) => {
     passes.set(id, (passes.get(id) || 0) + 1);
     return { id, pass: passes.get(id), kind: id.split(':')[0], workflow: 'implement-fast-track',
-      inputs: 'e'.repeat(64), state, base,
+      inputs: 'e'.repeat(64), state, ...(folder ? { folder } : {}), base,
+      ...(bases ? { folder_bases: Object.entries(bases).map(([name, one]) =>
+        ({ folder: name, base: one })) } : {}),
       ...(state === 'done' ? { commit: commit || base } : {}), replays: 0, attempts: [],
       started_at: '2026-11-15T10:00:00Z',
       ...(state === 'running' ? {} : { ended_at: '2026-11-15T10:00:00Z' }) };
@@ -4805,7 +4810,8 @@ test('revert-attempt --inputs: a base that the checkout lacks and bad arguments 
     ['revert-attempt', '--inputs', inputs, '--base', start]]) {
     const got = call(dir, argv);
     assert.equal(got.status, 2, argv.join(' '));
-    assert.equal(got.err.split('\n')[0], 'Give revert-attempt --base <full commit id>, or --inputs <path> [--due].');
+    assert.equal(got.err.split('\n')[0], 'Give revert-attempt --base <full commit id>, or --inputs <path> [--folder <name>] ' +
+      '[--due].');
   }
   assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
 });
@@ -7308,6 +7314,63 @@ test('run locked in Verify: a step of a repository with no locked file is red', 
     'locked file has that repository, so the check has no result.']);
 });
 
+test('run locked in Verify: a step of a check in the folder of a change request reads that ' +
+  'folder', () => {
+  // Catches: the name of a folder of a change request read as the path of a further
+  // repository, so the check has no result, and a Result file of that folder looked up in the
+  // run's repository, where it is absent, so a committed one passes as a fresh result.
+  const name = 'example-org-web-12-1a2b3c4d';
+  const dir = webCheckout();
+  const folder = path.join(dir, '.qory/change-requests', name);
+  fs.mkdirSync(folder, { recursive: true });
+  sh(folder, 'init', '-q');
+  const base = commitFiles(folder, 'checks', { 'src/login.js': 'exports.ok = true;\n',
+    'checks/fixture': 'x\n', 'checks/login.test.js': LOGIN_CHECK });
+  lockOf(dir, [{ commit: sh(dir, 'rev-parse', 'HEAD'), checks: [{ criterion: 'ac-1',
+    repository: name, path: 'checks/login.test.js', command: WEB_COMMAND,
+    sha: sha256(path.join(folder, 'checks/login.test.js')) }] }]);
+  const doc = path.join(dir, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
+  const lock = JSON.parse(fs.readFileSync(doc, 'utf8'));
+  lock.step_manifest.put_back.base.push({ repository: name, commit: base });
+  fs.writeFileSync(doc, JSON.stringify(lock));
+  // inFolder runs ac-1 in Verify, with fields in its step and the folder in the run's inputs.
+  const inFolder = (fields) => {
+    fs.writeFileSync(doc, JSON.stringify(stepOf(doc, fields)));
+    const run = verifyRun(dir);
+    const inputs = path.join(run.home, 'inputs.json');
+    const data = JSON.parse(fs.readFileSync(inputs, 'utf8'));
+    data.qory.change_requests = [{ collection: 'web', ref: 'main', why: 'source', name,
+      folder: `.qory/change-requests/${name}` }];
+    fs.writeFileSync(inputs, JSON.stringify(data));
+    stepResults(dir, run.folder);
+    return call(dir, ['run', 'locked', 'ac-1'], run);
+  };
+  const read = inFolder({ repository: name, result_file: 'out/r.xml' });
+  assert.equal(read.status, 0, read.out);
+  assert.deepEqual(lastRecord(dir).checks.map((one) => one.state), ['green']);
+  // The commit of the folder has the Result file: the check wrote none of its own.
+  commitFiles(folder, 'plant', { 'out/r.xml': junitOf() });
+  const planted = inFolder({ repository: name, result_file: 'out/r.xml' });
+  assert.equal(planted.status, 1, planted.out);
+  assert.equal(planted.lines[0], 'Remove ".qory/change-reques...1a2b3c4d/out/r.xml" from the ' +
+    'commit: the locked checks write it.');
+  // A name of no folder of a locked file, and a Result file below another folder of a change
+  // request, are red with no result.
+  const first = 'Report to a member: the locked check of ac-1 runs in a repository with no ' +
+    'locked file.';
+  const other = inFolder({ repository: 'example-org-web-13-1a2b3c4d', result_file: 'out/r.xml' });
+  assert.equal(other.status, 1, other.out);
+  assert.deepEqual(other.lines.slice(0, 2), [first, '  Its step runs in ' +
+    'example-org-web-13-1a2b3c4d, and no locked file has that repository, so the check has no ' +
+    'result.']);
+  const below = inFolder({ repository: undefined,
+    result_file: '.qory/change-requests/example-org-web-13-1a2b3c4d/out/r.xml' });
+  assert.equal(below.status, 1, below.out);
+  assert.deepEqual(below.lines.slice(0, 2), [first, '  .qory/change-requests/' +
+    'example-org-web-13-1a2b3c4d/out/r.xml lies in no repository of a locked file, so the ' +
+    'check has no result.']);
+});
+
 test('run locked in Verify: the line of a step with no locked repository fits a 4-digit id', () => {
   // Catches: a first line over 100 characters, which a log viewer cuts, from ac-1000 up.
   const { LIBRARY } = require(path.join(MODULES,
@@ -8456,7 +8519,7 @@ test('scope and freeze print no line over 100 characters for a long argument, pa
   // A wrong argument exits 2 and the checks script adds its own usage text, which has no
   // limit here: only the lines of the verb count.
   const ours = (got) => got.lines.filter((line) => /^(Give |"x+|"foo")/.test(line) ||
-    /is none of them, nor --base, --inputs or --artifacts\.$/.test(line));
+    /is none of them, nor --base, --inputs, --artifacts or --folder\.$/.test(line));
   assert.deepEqual(outputs.slice(0, 2).map(({ got }) => ours(got).length), [2, 2]);
   for (const { argv, got } of outputs) {
     assert.ok(got.lines.length > 0, argv.join(' '));
@@ -10378,4 +10441,415 @@ test('in a run, the verbs that read the build plan stop without --inputs, but sc
   const none = call(dir, ['demo', 'check'], { plugin: inRun, env: { QORY_SESSION: '1',
     PATH: `${pullBin}:${process.env.PATH}` } });
   assert.equal(none.status, 0, none.out);
+});
+
+// ---- a folder of the run other than the working folder -------------------------------------
+
+// FOLDER_PLAN is PLAN of commands with d-2 in the folder r-2 of the run, and d-1 in the working
+// folder, and the section ## Commands in r-2 with rows, by default the rows of PLAN().
+const FOLDER_PLAN = (rows, commands) => {
+  const plan = PLAN(commands).replace('`qory.yaml`, `hooks/` | `tests/a.test.js`',
+    '`r-2: src/b.js` | none');
+  const table = rows ? ['| Kind | Command | Test files | Result file | Result format | Source |',
+    '|---|---|---|---|---|---|', ...rows, ''].join('\n') : PLAN().split('## Commands\n\n')[1];
+  return `${plan}\n## Commands in r-2\n\n${table}`;
+};
+
+// inFolder makes a working folder with plan and moves the checkout from below it as the
+// folder of name, r-2 by default, as qory makes it for a session. It returns { dir, folder,
+// snapshot, inputs }: inputs(entry, at) writes the inputs.json of the session, where the folder
+// starts at at, its HEAD by default, and its entry of qory.change_requests has the members of
+// entry only.
+function inFolder(from = checkout(null), plan = FOLDER_PLAN(), name = 'r-2') {
+  const dir = checkout(plan);
+  const folder = path.join(dir, `.qory/change-requests/${name}`);
+  fs.mkdirSync(path.dirname(folder), { recursive: true });
+  fs.renameSync(from, folder);
+  const head = sh(dir, 'rev-parse', 'HEAD');
+  const start = sh(folder, 'rev-parse', 'HEAD');
+  const made = { dir, folder, snapshot: snapshot(dir) };
+  made.inputs = (entry = {}, at = start, where = folder) => inputsFile({ qory: {
+    harness_extensions: {}, start_artifacts: made.snapshot,
+    start_commits: [{ path: dir, commit: head }, { path: where, commit: at }],
+    change_requests: [{ name: 'r-1', folder: '.', why: 'source' },
+      { name, folder: `.qory/change-requests/${name}`, why: 'source', ...entry }] } });
+  return made;
+}
+
+test('scope and freeze --folder: the Files of the folder judge its checkout, not those of the working folder', () => {
+  const run = inFolder();
+  const inputs = run.inputs();
+  const start = sh(run.folder, 'rev-parse', 'HEAD');
+  const head = sh(run.dir, 'rev-parse', 'HEAD');
+  const inR2 = (verb, step) => call(run.dir, [verb, step, '--inputs', inputs, '--folder', 'r-2']);
+  write(run.folder, 'src/b.js', 'b\n');
+  const passed = inR2('scope', 'deliverable:d-2');
+  assert.equal(passed.status, 0, passed.out);
+  assert.deepEqual(passed.lines, ['Passed: 1 changed path in the files of d-2, 0 commits with no key.']);
+  // src/a.js is in the Files of d-1, a row of the working folder: in r-2 it is outside.
+  write(run.folder, 'src/a.js', 'exports.add = () => 0;\n');
+  const outside = inR2('scope', 'deliverable:d-2');
+  assert.equal(outside.status, 1, outside.out);
+  assert.equal(outside.lines[0], 'Undo the change to "src/a.js", or end the step as failed: it is outside the scope.');
+  // A step with no row in the folder has an empty scope there.
+  const none = inR2('scope', 'deliverable:d-1');
+  assert.equal(none.status, 1, none.out);
+  assert.ok(none.lines.includes('  The scope is the files of d-1: build plan version 1 lists none in this folder.'), none.out);
+  sh(run.folder, 'checkout', '-q', '--', 'src/a.js');
+  const frozen = inR2('freeze', 'deliverable:d-2');
+  assert.equal(frozen.status, 0, frozen.out);
+  assert.equal(sh(run.folder, 'rev-parse', 'HEAD^'), start);
+  assert.equal(sh(run.folder, 'log', '-1', '--format=%s'), 'deliverable:d-2: Change the settings.');
+  assert.equal(sh(run.dir, 'rev-parse', 'HEAD'), head);
+  // A commit of the folder outside its Files is red, and the working folder keeps its own scope.
+  commitFiles(run.folder, 'outside', { 'src/a.js': 'exports.add = () => 1;\n' });
+  const committed = call(run.dir, ['scope', '--plan', '--inputs', inputs, '--folder', 'r-2']);
+  assert.equal(committed.status, 1, committed.out);
+  assert.match(committed.lines[0], /^Take "src\/a\.js" out of the commits since the base: it is outside the scope\.$/);
+  const working = call(run.dir, ['scope', '--plan', '--inputs', inputs]);
+  assert.equal(working.status, 0, working.out);
+  assert.deepEqual(working.lines, ['Passed: 0 changed paths in the files of the build plan, 0 commits with no key.']);
+});
+
+test('scope --folder: wrong arguments exit 2, and a name or a checkout that the run lacks exits 3', () => {
+  const run = inFolder();
+  const inputs = run.inputs();
+  for (const [argv, line] of [[['--folder', 'r-2'], 'Give --folder with --inputs <path>.'],
+    [['--inputs', inputs, '--folder', 'R_2'], 'Give --folder once, with the name of a folder of the run.'],
+    [['--inputs', inputs, '--folder', 'r-2', '--folder', 'r-2'], 'Give --folder once, with the name of a folder of the run.']]) {
+    const got = call(run.dir, ['scope', '--plan', ...argv]);
+    assert.equal(got.status, 2, `${argv.join(' ')}: ${got.out}`);
+    assert.equal(got.err.split('\n')[0], line);
+  }
+  const unknown = call(run.dir, ['freeze', 'deliverable:d-2', '--inputs', inputs, '--folder', 'r-9']);
+  assert.equal(unknown.status, 3, unknown.out);
+  assert.deepEqual(unknown.lines.slice(0, 2), ['Give --folder the name of a folder of the run, then run freeze again.',
+    '  qory.change_requests in inputs.json lists no folder r-9.']);
+  // With the checkout of the folder gone, the session stops: it never checks the working folder
+  // against the Files of r-2.
+  write(run.dir, 'src/b.js', 'b\n');
+  fs.renameSync(run.folder, `${run.folder}-gone`);
+  for (const verb of ['scope', 'freeze']) {
+    const gone = call(run.dir, [verb, 'deliverable:d-2', '--inputs', inputs, '--folder', 'r-2']);
+    assert.equal(gone.status, 3, gone.out);
+    assert.deepEqual(gone.lines.slice(0, 2), ['Start the run again from the work item.',
+      '  .qory/change-requests/r-2 is not the top folder of a git checkout.']);
+  }
+  assert.equal(sh(run.dir, 'status', '--porcelain'), '?? src/b.js');
+});
+
+test('scope --folder: qory\'s check of the folder runs in a clone of it, with the Files of the folder', () => {
+  const run = inFolder();
+  const start = sh(run.folder, 'rev-parse', 'HEAD');
+  commitFiles(run.folder, 'b', { 'src/b.js': 'b\n' });
+  // As qory copies the inputs.json for the check: the start commit of the folder has the path
+  // of the clone.
+  const check = () => {
+    const copy = clean(run.folder);
+    return call(copy, ['scope', '--plan', '--inputs', run.inputs({}, start, copy), '--folder',
+      'r-2', '--base', start, '--artifacts', run.snapshot]);
+  };
+  const passed = check();
+  assert.equal(passed.status, 0, passed.out);
+  assert.deepEqual(passed.lines, ['Passed: 1 changed path in the files of the build plan, 1 commit with no key.']);
+  commitFiles(run.folder, 'a', { 'src/a.js': 'exports.add = () => 0;\n' });
+  const refused = check();
+  assert.equal(refused.status, 1, refused.out);
+  assert.match(refused.lines[0], /^Take "src\/a\.js" out of the commits since the base: it is outside the scope\.$/);
+});
+
+// attemptedInFolder returns the checkout of attempted, whose commit after the branch cut is
+// the change request of the person, with an attempt of the fast track committed on it that adds
+// src/extra.js, a file of no commit of the change request, in the folder r-2 of a run: { run,
+// cut, person, at, inputs }, the commits of the branch cut, of the person and of the attempt,
+// and the inputs.json of the run, whose entry of r-2 has the branch cut as branch_base.
+function attemptedInFolder(plan) {
+  const att = attempted();
+  const person = att.head;
+  const at = commitFiles(att.dir, 'the attempt', { 'src/extra.js': 'exports.e = 1;\n' });
+  const run = inFolder(att.dir, plan);
+  const tree = sh(run.folder, 'rev-parse', `${att.start}^{tree}`);
+  const inputs = run.inputs({ branch_base: { commit: att.start, tree } });
+  return { run, cut: att.start, person, at, inputs };
+}
+
+// Catches a revert of another folder to its branch cut, which takes back the commits of the
+// person's change request, a revert of a folder where the attempt has no row or is still where
+// it began, and a folder whose first commit of the attempt is that of the fix of a point.
+test('revert-attempt --folder: the folder goes back to where the attempt began in it', () => {
+  const { run, cut, person, at, inputs } = attemptedInFolder();
+  const head = sh(run.dir, 'rev-parse', 'HEAD');
+  const due = (...more) => call(run.dir, ['revert-attempt', '--inputs', inputs, ...more, '--due'])
+    .lines;
+  // The step of the fast track has no folder; it began in r-2 on the person's commit, and in
+  // the working folder, the source's, before its head.
+  const inR2 = ['small-change', 'done', undefined, 'd'.repeat(40), undefined, { 'r-2': person }];
+  const inDot = ['small-change', 'done'];
+  // A folder with no row of the attempt stays as it is.
+  ledgerOf(run.dir, [inDot]);
+  const none = 'Nothing to revert: the attempt has no step in r-2.';
+  assert.deepEqual(due('--folder', 'r-2'), [none]);
+  assert.deepEqual(call(run.dir, ['revert-attempt', '--inputs', inputs, '--folder', 'r-2']).lines,
+    [none]);
+  assert.equal(sh(run.folder, 'rev-parse', 'HEAD'), at);
+  // Each folder counts only its own reverts. A done revert whose commit qory did not push
+  // counts for nothing while the folder's HEAD is still at its base.
+  const done = 'Nothing to revert: the step revert is done after the newest step small-change ' +
+    'of the build ledger.';
+  ledgerOf(run.dir, [inR2, ['revert', 'done', 'f'.repeat(40), at, 'r-2']]);
+  assert.deepEqual(due('--folder', 'r-2'), [DUE]);
+  ledgerOf(run.dir, [inR2, ['revert', 'done']]);
+  assert.deepEqual(due('--folder', 'r-2'), [DUE]);
+  assert.deepEqual(due(), [done]);
+  const revertedR2 = ['revert', 'done', undefined, undefined, 'r-2'];
+  ledgerOf(run.dir, [inR2, revertedR2]);
+  assert.deepEqual(due('--folder', 'r-2'), [done]);
+  assert.deepEqual(due(), [DUE]);
+  // A later attempt is due again in r-2, from where it began there; one whose step began there
+  // on the head of r-2 made no commit in it.
+  ledgerOf(run.dir, [inR2, revertedR2, inR2]);
+  assert.deepEqual(due('--folder', 'r-2'), [DUE]);
+  ledgerOf(run.dir, [inR2, revertedR2, ['small-change', 'failed', undefined, undefined,
+    undefined, { 'r-2': at }]]);
+  assert.deepEqual(due('--folder', 'r-2'), ['Nothing to revert: r-2 is where the attempt began.']);
+  // The attempt's first commit in r-2 is that of the fix of a point.
+  ledgerOf(run.dir, [inDot, ['fix:p1', 'done', undefined, undefined, undefined,
+    { 'r-2': person }]]);
+  assert.deepEqual(due('--folder', 'r-2'), [DUE]);
+  const got = call(run.dir, ['revert-attempt', '--inputs', inputs, '--folder', 'r-2']);
+  assert.equal(got.status, 0, got.out + got.err);
+  const made = sh(run.folder, 'rev-parse', 'HEAD');
+  assert.deepEqual(got.lines,
+    [`Reverted to the tree of ${person.slice(0, 12)} in commit ${made}.`]);
+  // The person's commits stay: the tree is that of their commit, not of the branch cut.
+  assert.equal(sh(run.folder, 'rev-parse', 'HEAD^{tree}'),
+    sh(run.folder, 'rev-parse', `${person}^{tree}`));
+  assert.notEqual(sh(run.folder, 'rev-parse', 'HEAD^{tree}'),
+    sh(run.folder, 'rev-parse', `${cut}^{tree}`));
+  assert.equal(sh(run.dir, 'rev-parse', 'HEAD'), head);
+  for (const argv of [['--inputs', inputs, '--due', '--folder', 'r-2'], ['--inputs', inputs, '--folder'],
+    ['--inputs', inputs, '--folder', 'R_2'], ['--base', cut, '--folder', 'r-2']]) {
+    assert.equal(call(run.dir, ['revert-attempt', ...argv]).status, 2, argv.join(' '));
+  }
+});
+
+// Catches a revert to a base of the build ledger that the folder lacks, with the text of the
+// commit of the branch cut, and to one of another branch, which would take back commits of
+// the branch that the attempt did not make.
+test('revert-attempt --folder: a base of the ledger must be a commit before HEAD', () => {
+  const { run, at, inputs } = attemptedInFolder();
+  const revert = (base) => {
+    ledgerOf(run.dir, [['small-change', 'done', undefined, undefined, undefined,
+      { 'r-2': base }]]);
+    return call(run.dir, ['revert-attempt', '--inputs', inputs, '--folder', 'r-2']);
+  };
+  const lacks = revert('1'.repeat(40));
+  assert.equal(lacks.status, 3, lacks.out);
+  assert.deepEqual(lacks.lines.slice(0, 2), ['Report to a member: the checkout lacks the commit ' +
+    'where the attempt began.', `  "${'1'.repeat(40)}", where the attempt began by the build ` +
+    'ledger, is no commit of this checkout.']);
+  sh(run.folder, 'checkout', '-q', '-b', 'other', 'HEAD~1');
+  const other = commitFiles(run.folder, 'another branch', { 'src/other.js': 'exports.o = 1;\n' });
+  sh(run.folder, 'checkout', '-q', '-');
+  const off = revert(other);
+  assert.equal(off.status, 3, off.out);
+  assert.deepEqual(off.lines.slice(0, 2), ['Report to a member: the attempt did not begin on ' +
+    'this branch.', `  "${other}", where the attempt began by the build ledger, is no ancestor ` +
+    'of HEAD.']);
+  assert.equal(sh(run.folder, 'rev-parse', 'HEAD'), at);
+});
+
+// Catches a revert in a folder that qory's scope check of its commit refuses: with no build
+// plan, only the revert of the attempt passes there, to where the attempt began.
+test('revert-attempt --folder: the scope check passes the revert in the folder', () => {
+  const { run, person, inputs } = attemptedInFolder(null);
+  ledgerOf(run.dir, [['small-change', 'done', undefined, undefined, undefined,
+    { 'r-2': person }]]);
+  // The scope check reads the ledger of the artifact folder of the run's start.
+  write(run.snapshot, '.reports/build-ledger.json',
+    fs.readFileSync(path.join(run.dir, '.qory/artifacts/.reports/build-ledger.json'), 'utf8'));
+  const scope = () => call(run.dir, ['scope', '--plan', '--inputs', inputs, '--folder', 'r-2']);
+  write(run.folder, 'src/other.js', 'exports.o = 1;\n');
+  sh(run.folder, 'add', '-A');
+  sh(run.folder, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m',
+    'by hand');
+  const other = scope();
+  assert.equal(other.status, 1, other.out);
+  sh(run.folder, 'reset', '-q', '--hard', 'HEAD~1');
+  assert.equal(call(run.dir, ['revert-attempt', '--inputs', inputs, '--folder', 'r-2']).status, 0);
+  const passed = scope();
+  assert.equal(passed.status, 0, passed.out);
+  assert.match(passed.lines.at(-1), /^Passed: 1 changed path in the revert of the attempt/);
+});
+
+// Catches a scope check that passes, as the revert of the attempt, a commit with the tree of a
+// base of the build ledger that is no commit before HEAD, which revert-attempt refuses.
+test('scope --folder: the revert is to a base of the ledger before HEAD', () => {
+  const { run, inputs } = attemptedInFolder(null);
+  sh(run.folder, 'checkout', '-q', '-b', 'other', 'HEAD~1');
+  const other = commitFiles(run.folder, 'another branch', { 'src/other.js': 'exports.o = 1;\n' });
+  sh(run.folder, 'checkout', '-q', '-');
+  ledgerOf(run.dir, [['small-change', 'done', undefined, undefined, undefined,
+    { 'r-2': other }]]);
+  write(run.snapshot, '.reports/build-ledger.json',
+    fs.readFileSync(path.join(run.dir, '.qory/artifacts/.reports/build-ledger.json'), 'utf8'));
+  // The commit that a revert to that base would make.
+  const head = sh(run.folder, 'rev-parse', 'HEAD');
+  const made = sh(run.folder, '-c', 'user.name=t', '-c', 'user.email=t@example.com',
+    'commit-tree', `${other}^{tree}`, '-p', head, '-m', 'Revert the attempt');
+  sh(run.folder, 'reset', '-q', '--hard', made);
+  const got = call(run.dir, ['scope', '--plan', '--inputs', inputs, '--folder', 'r-2']);
+  assert.equal(got.status, 1, got.out);
+});
+
+// Catches a scope check that reads the build ledger for the tree of a revert where no revert
+// can count: in a folder with a build plan.
+test('scope --folder: with a build plan, the check reads no build ledger', () => {
+  const run = inFolder();
+  write(run.snapshot, '.reports/build-ledger.json', '{"steps":[],"escalations":[]}');
+  write(run.folder, 'src/b.js', 'b\n');
+  const read = [];
+  const exists = fs.existsSync;
+  fs.existsSync = (file) => {
+    if (String(file).includes('build-ledger')) read.push(String(file));
+    return exists(file);
+  };
+  let got;
+  try {
+    got = call(run.dir, ['scope', 'deliverable:d-2', '--inputs', run.inputs(), '--folder', 'r-2']);
+  } finally {
+    fs.existsSync = exists;
+  }
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(read, []);
+});
+
+test('probe --folder: the copy is of the folder\'s frozen commit', () => {
+  const from = checkout();
+  commitFiles(from, 'swap', { 'src/a.js': 'exports.add = (a, b) => b + a;\n' });
+  // Only the targeted row of ## Commands in r-2 has the path of the check.
+  const run = inFolder(from, FOLDER_PLAN(undefined, { targeted: '| targeted | `node tool/runner.js` | ' +
+    '`e2e/**` | `out/junit.xml` | junit | repository: `package.json` |' }));
+  // The folder's entry sets the limit of the targeted checks: the probe takes it.
+  const inputs = run.inputs({ harness_extensions: { 'software-factory': {
+    command_limits_minutes: { targeted_checks: 7 } } } });
+  write(run.dir, '.qory/artifacts/p.patch', PATCH('exports.add = (a, b) => b + a;', 'exports.add = (a, b) => a - b;'));
+  const probe = (...more) => call(run.dir, ['probe', '.qory/artifacts/p.patch', 'targeted',
+    'tests/a.test.js', '--inputs', inputs, ...more]);
+  const caught = probe('--folder', 'r-2');
+  assert.equal(caught.status, 0, caught.out);
+  assert.match(caught.lines.at(-1), /^The tests catch the planted fault: "tests\/a\.test\.js" turns red with the patch on [0-9a-f]{12}\./);
+  assert.deepEqual([lastRecord(run.dir).commit, lastRecord(run.dir).limit_minutes],
+    [sh(run.folder, 'rev-parse', 'HEAD'), 7]);
+  // In the working folder no targeted row has the path of the check.
+  const working = probe();
+  assert.equal(working.status, 3, working.out);
+  assert.match(working.lines[0], /^Probe a check whose path matches the Test files of a /);
+  const wrong = probe('--folder', 'R_2');
+  assert.equal(wrong.status, 2, wrong.out);
+  assert.equal(wrong.err.split('\n')[0], 'Give --folder once, with the name of a folder of the run.');
+  const unknown = probe('--folder', 'r-9');
+  assert.equal(unknown.status, 3, unknown.out);
+  assert.equal(unknown.lines[0], 'Give --folder the name of a folder of the run, then run probe again.');
+  const bare = call(run.dir, ['probe', '.qory/artifacts/p.patch', 'targeted', 'tests/a.test.js', '--folder', 'r-2']);
+  assert.equal(bare.status, 2, bare.out);
+  assert.equal(bare.err.split('\n')[0], 'Give --folder with --inputs <path>.');
+});
+
+// FOLDER_ROWS are the rows of ## Commands in r-2: each kind runs ARGS under its own name, so
+// calls-<name>.log shows in which checkout the row of that section ran.
+const FOLDER_ROWS = [
+  targetedRow('t2', '**'),
+  ...['lint', 'types', 'build'].map((kind) =>
+    `| ${kind} | \`node tool/args.js ${kind}2\` | none | none | none | found: \`package.json:7\` |`),
+  '| full | `node tool/args.js full2` | none | `out/full2.xml` | junit | found: `package.json:7` |',
+];
+
+// argsFolder returns inFolder of a checkout with ARGS, whose outputs git ignores, plan and
+// name.
+function argsFolder(plan = FOLDER_PLAN(FOLDER_ROWS), name = undefined) {
+  const from = checkout(null);
+  commitFiles(from, 'tools', { 'tool/args.js': ARGS, '.gitignore': '.qory/\ncalls-*.log\nout/\n' });
+  return inFolder(from, plan, name);
+}
+
+test('run --folder: each kind runs its row of ## Commands in <name> in the folder, with the folder\'s limits', () => {
+  const run = argsFolder();
+  const inputs = run.inputs({ harness_extensions: { 'software-factory': {
+    command_limits_minutes: { fast_checks: 7 } } } });
+  const head = sh(run.folder, 'rev-parse', 'HEAD');
+  for (const [kind, name, minutes, ...paths] of [['lint', 'lint2', 7], ['types', 'types2', 7],
+    ['build', 'build2', 7], ['targeted', 't2', 5, 'tests/a.test.js']]) {
+    const got = call(run.dir, ['run', kind, ...paths, '--inputs', inputs, '--folder', 'r-2']);
+    assert.equal(got.status, 0, `${kind}: ${got.out}`);
+    assert.match(got.lines.at(-1), new RegExp(`^Ran ${kind} on ${head.slice(0, 12)}: green`));
+    assert.equal(calls(run.folder, name).length, 1, kind);
+    assert.equal(calls(run.dir, name).length, 0, kind);
+    const record = lastRecord(run.dir);
+    assert.deepEqual([record.folder, record.commit, record.clean, record.limit_minutes],
+      ['r-2', head, true, minutes], kind);
+  }
+  // Without --folder, the working folder runs its own row, with its own limit, and its record
+  // has no folder.
+  const working = call(run.dir, ['run', 'lint', '--inputs', inputs]);
+  assert.equal(working.status, 0, working.out);
+  assert.deepEqual(calls(run.folder, 'lint2').length, 1);
+  const record = lastRecord(run.dir);
+  assert.deepEqual([Object.hasOwn(record, 'folder'), record.commit, record.limit_minutes],
+    [false, sh(run.dir, 'rev-parse', 'HEAD'), 10]);
+});
+
+test('run --folder: a section, a row or a checkout that the folder lacks exits 3, and wrong arguments exit 2', () => {
+  const run = argsFolder(FOLDER_PLAN(FOLDER_ROWS.filter((row) => !row.startsWith('| types '))));
+  const inputs = run.inputs({ harness_extensions: {} });
+  const inR2 = (...argv) => call(run.dir, ['run', ...argv, '--inputs', inputs, '--folder', 'r-2']);
+  const types = inR2('types');
+  assert.equal(types.status, 3, types.out);
+  assert.equal(types.lines[0], 'Add the kind types to ## Commands in r-2 of the build plan, then push it: version 1 has none.');
+  for (const [argv, line] of [[['run', 'lint', '--folder', 'r-2'], 'Give --folder with --inputs <path>.'],
+    [['run', 'lint', '--inputs', inputs, '--folder', 'R_2'], 'Give --folder once, with the name of a folder of the run.'],
+    [['run', 'lint', '--inputs', inputs, '--folder', 'r-2', '--folder', 'r-2'], 'Give --folder once, with the name of a folder of the run.'],
+    [['run', 'locked', '--inputs', inputs, '--folder', 'r-2'], 'Give run locked no --folder.']]) {
+    const got = call(run.dir, argv);
+    assert.equal(got.status, 2, `${argv.join(' ')}: ${got.out}`);
+    assert.equal(got.err.split('\n')[0], line);
+  }
+  const unknown = call(run.dir, ['run', 'lint', '--inputs', inputs, '--folder', 'r-9']);
+  assert.equal(unknown.status, 3, unknown.out);
+  assert.equal(unknown.lines[0], 'Give --folder the name of a folder of the run, then run run lint again.');
+  fs.renameSync(run.folder, `${run.folder}-gone`);
+  const gone = inR2('lint');
+  assert.equal(gone.status, 3, gone.out);
+  assert.deepEqual(gone.lines.slice(0, 2), ['Start the run again from the work item.',
+    '  .qory/change-requests/r-2 is not the top folder of a git checkout.']);
+  fs.renameSync(`${run.folder}-gone`, run.folder);
+  // A build plan with no section of the folder.
+  const bare = argsFolder(FOLDER_PLAN().split('\n## Commands in r-2')[0]);
+  const none = call(bare.dir, ['run', 'lint', '--inputs', bare.inputs({ harness_extensions: {} }),
+    '--folder', 'r-2']);
+  assert.equal(none.status, 3, none.out);
+  assert.deepEqual(none.lines.slice(0, 2), ['Push a build plan that passes its check.',
+    '  The newest version has no table with the columns Kind, Command, Test files, Result file, Result format, Source under ## Commands in r-2.']);
+});
+
+test('run --folder: with a long folder name, a first line says the folder\'s section and the next line names it', () => {
+  const name = 'example-org-web-12-1a2b3c4d';
+  const run = argsFolder(FOLDER_PLAN([
+    '| targeted | none | none | none | none | The folder has no tests. |',
+    '| lint | `node tool/args.js lint2` | none | none | none | found: `package.json:7` |',
+    '| full | `node tool/args.js full2` | none | `../full2.xml` | junit | found: `package.json:7` |',
+  ]).replaceAll('r-2', name), name);
+  const inputs = run.inputs({ harness_extensions: {} });
+  const inIt = (kind) => call(run.dir, ['run', kind, '--inputs', inputs, '--folder', name]);
+  const section = `  The section is ## Commands in ${name}.`;
+  const types = inIt('types');
+  assert.equal(types.status, 3, types.out);
+  assert.deepEqual(types.lines.slice(0, 2), ['Add the kind types to the folder\'s section of the build plan, then push it: version 1 has none.', section]);
+  const targeted = inIt('targeted');
+  assert.equal(targeted.status, 1, targeted.out);
+  assert.deepEqual(targeted.lines.slice(0, 3), ['Set a targeted command in the folder\'s section of the build plan, then push it.', section,
+    '  Without one no test runs, and a run with zero tests is red.']);
+  // The lint row of the section runs in the folder.
+  assert.equal(inIt('lint').status, 0);
+  assert.equal(calls(run.folder, 'lint2').length, 1);
 });

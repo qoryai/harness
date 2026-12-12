@@ -448,6 +448,32 @@ test('the scope check of proposal runs as qory runs it, with --inputs before --b
   assert.match(standard.stdout, NO_PLAN);
 });
 
+test('the scope check of a folder runs as qory runs it, with --folder before --base', () => {
+  // For a folder of a change request other than the working folder, qory runs the check in a
+  // clone of that folder, with --folder <name> after --inputs.
+  const manifest = fs.readFileSync(path.join(MODULES, 'software-factory/qory-module.yaml'), 'utf8');
+  const entry = /\n {2}proposal: \[([^\]\n]*)\]\n/.exec(manifest.slice(manifest.indexOf('\nscope_checks:')));
+  const [program, ...args] = entry[1].split(',').map((word) => word.trim());
+  const run = scene(BASE);
+  commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  const inputs = path.join(tmp, `folder-inputs-${count += 1}`, 'inputs.json');
+  fs.mkdirSync(path.dirname(inputs), { recursive: true });
+  composed.writeInputs(inputs, { track: FAST, qory: { harness_extensions: {},
+    start_commits: [{ path: run.dir, commit: run.base }], start_artifacts: run.artifacts,
+    change_requests: [{ name: 'r-1', folder: '.', why: 'source' }, { name: 'r-2',
+      folder: '.qory/change-requests/r-2', why: 'source' }] } });
+  const check = (...folder) => childProcess.spawnSync(process.execPath, [
+    path.join(MODULES, 'software-factory', program), ...args, '--inputs', inputs, ...folder,
+    '--base', run.base, '--artifacts', run.artifacts], { cwd: run.dir, env: ENV, encoding: 'utf8' });
+  const passed = check('--folder', 'r-2');
+  assert.equal(passed.status, 0, passed.stdout + passed.stderr);
+  assert.match(passed.stdout, /^Passed: 1 changed path prove "a document"/m);
+  commit(run.dir, { 'src/app.js': 'exports.a = 3;\n' });
+  const refused = check('--folder', 'r-2');
+  assert.equal(refused.status, 1, refused.stdout + refused.stderr);
+  assert.match(refused.stdout, /"src\/app\.js".*it is not a document file/);
+});
+
 // freeze runs the verb freeze in the checkout of the run, with the inputs of the run.
 const freeze = (run, ...more) => call(run.dir, ['freeze', ...more, '--inputs', run.inputs()]);
 
@@ -544,12 +570,12 @@ test('scope and freeze small-change: off the fast track both exit 2 and judge no
   assert.deepEqual(lines(wrong), [
     'Give scope deliverable:d-<N>, fix:f<N>, fix:p<N>, checks, --plan or, fast track only, ' +
       'small-change.',
-    '  "small-change:a" is none of them, nor --base, --inputs or --artifacts.']);
+    '  "small-change:a" is none of them, nor --base, --inputs, --artifacts or --folder.']);
   // A fix is of a finding, f, or of a point of a member's feedback, p, numbered from 1.
   for (const id of ['fix:p0', 'fix:q1', 'fix:p', 'fix:fp1']) {
     const other = call(standard.dir, ['scope', id, '--inputs', standard.inputs()]);
     assert.deepEqual([other.status, lines(other)[1]],
-      [2, `  "${id}" is none of them, nor --base, --inputs or --artifacts.`]);
+      [2, `  "${id}" is none of them, nor --base, --inputs, --artifacts or --folder.`]);
   }
   // A step and --plan together, and neither, get the line of the two forms.
   for (const [verb, argv] of [['scope', ['fix:f1', '--plan']], ['freeze', []]]) {

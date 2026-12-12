@@ -42,7 +42,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const git = require('./git.cjs');
 // SESSION is the form of QORY_SESSION, as verbs/end.cjs of the core checks reads it.
 const SESSION = /^[1-9][0-9]{0,5}$/;
 // The kinds of a record of a change of this module, for a call with no registry.
@@ -85,6 +84,7 @@ const idsIn = (texts) => [...new Set(texts.filter((one) => typeof one === 'strin
 module.exports = (lib) => {
   const { isObject, writeJson } = lib;
   const { fits } = require('./stored-locks.cjs')(lib);
+  const starts = require('./start.cjs')(lib);
 
   // fixLine returns text as one "Fix first:" line, each run of white space as one space. The
   // print of a verb makes each line plain and cuts it (plainLine of the core checks).
@@ -314,7 +314,7 @@ module.exports = (lib) => {
     const context = new lib.Context(root, 'check', io.home);
     const steps = ledgerSteps(context, root);
     if (!steps.some((row) => row.id === 'checks' && row.state === 'failed')) return [];
-    const rows = lib.standing(steps, git.head(io.cwd, io.env))
+    const rows = lib.standing(steps, starts.headsOf(io, 'step begin'))
       .filter((row) => row.id === 'checks');
     if (!rows.length || rows.at(-1).state !== 'failed' || accepted(io, rows.at(-1))) return [];
     let lock = { number, data };
@@ -373,14 +373,14 @@ module.exports = (lib) => {
   // "It isn't met yet" of a criterion already met. ids has the criterion of the record, its
   // about.item, and line is the "Fix first:" line of the point. The cause ends with the done
   // row fix:<id> of the point. A feedback or a build ledger that cannot be read throws
-  // Missing, so that the verb exits 3.
-  function pickCauses(io, root) {
+  // Missing, so that verb exits 3.
+  function pickCauses(io, root, verb = 'step begin') {
     const context = new lib.Context(root, 'check', io.home);
     const data = lib.storedFeedback(context);
     const fixes = data.points.filter((point) => point.sort === 'fix');
     if (!fixes.length) return [];
-    const done = new Set(lib.standing(ledgerSteps(context, root),
-      git.head(io.cwd, io.env)).filter((step) => step.state === 'done').map((step) => step.id));
+    const done = new Set(lib.standing(ledgerSteps(context, root), starts.headsOf(io, verb))
+      .filter((step) => step.state === 'done').map((step) => step.id));
     const questions = storedList(context, 'questions', 'questions');
     const answers = lib.questionsOf(data.sources, questions);
     const kinds = lib.changeKindsOf(io.plugin, OWN_KINDS);

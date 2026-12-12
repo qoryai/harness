@@ -138,23 +138,70 @@ module.exports = (lib) => {
   const revertCounts = (row, head) => row.id === 'revert' && row.state === 'done' &&
     !(row.commit !== row.base && head === row.base);
 
-  // revertAt returns the place of the newest step revert that counts in steps, the rows of a
-  // build ledger in their order, as revertCounts reads it with head, or -1: a revert restores
-  // the tree at the start of the work branch, so it takes back the work of each row before it.
-  // A work item can switch tracks both ways.
-  const revertAt = (steps, head) => steps.findLastIndex((row) => revertCounts(row, head));
+  // folderOf returns the folder of row: its member folder, else '.', the working folder.
+  const folderOf = (row) => (typeof row.folder === 'string' ? row.folder : '.');
 
-  // standing returns the rows of steps after the newest step revert that counts, as revertAt
-  // finds it with head. A point closes, and a step counts as built, only with a row of these.
-  const standing = (steps, head) => steps.slice(revertAt(steps, head) + 1);
+  // attemptBase returns the base of the first row in the folder name of the newest attempt of
+  // the fast track in steps, the rows of a build ledger in their order, or null when that
+  // attempt has no row there, nor a base in folder_bases of a step with no folder that commits
+  // in each folder of its change (trackStep of lib/short-path.cjs): the attempt is the rows of
+  // the workflow implement-fast-track after the newest step revert of that folder that counts
+  // (revertCounts, with head, the head of the folder) before the newest step of id step, the
+  // step of the fast track. The base is where the attempt began in that folder, so a revert to
+  // it keeps the commits of the change request before it.
+  const attemptBase = (steps, name, head, step) => {
+    const newest = steps.findLastIndex((row) => isObject(row) && row.id === step);
+    if (newest < 0) return null;
+    const from = steps.slice(0, newest).findLastIndex((row) => isObject(row) &&
+      folderOf(row) === name && revertCounts(row, head)) + 1;
+    // A row of the folder has its base; a step with no folder has the base of each other
+    // folder where it committed in folder_bases, which the check of the build ledger checks.
+    const baseIn = (row) => {
+      if (!isObject(row) || row.workflow !== 'implement-fast-track') return null;
+      if (folderOf(row) === name) return typeof row.base === 'string' ? row.base : null;
+      const other = name !== '.' && Array.isArray(row.folder_bases)
+        ? row.folder_bases.find((one) => isObject(one) && one.folder === name) : null;
+      return other && typeof other.base === 'string' ? other.base : null;
+    };
+    for (const row of steps.slice(from)) {
+      const base = baseIn(row);
+      if (base) return base;
+    }
+    return null;
+  };
+
+  // headOf returns the head of the folder of row from heads: a function of the name of a
+  // folder, as headsOf of lib/start.cjs returns it, or one commit for rows of one folder.
+  const headOf = (heads, row) => (typeof heads === 'function' ? heads(folderOf(row)) : heads);
+
+  // revertAt returns the place of the newest step revert that counts in steps, the rows of a
+  // build ledger in their order, as revertCounts reads it with the head of its folder in heads,
+  // or -1: a revert restores the tree at the start of the work branch of its folder, so it takes
+  // back the work of each row of that folder before it. A work item can switch tracks both ways.
+  const revertAt = (steps, heads) => steps.findLastIndex((row) =>
+    revertCounts(row, headOf(heads, row)));
+
+  // standing returns the rows of steps, in their order, after the newest step revert of their
+  // folder that counts, as revertAt finds it with heads. A row with no folder is of the working
+  // folder. A point closes, and a step counts as built, only with a row of these.
+  const standing = (steps, heads) => {
+    const since = new Map();
+    for (const name of new Set(steps.map(folderOf))) {
+      const rows = steps.filter((row) => folderOf(row) === name);
+      const at = revertAt(rows, heads);
+      since.set(name, at < 0 ? -1 : steps.indexOf(rows[at]));
+    }
+    return steps.filter((row, at) => at > since.get(folderOf(row)));
+  };
 
   // openFixes returns the fix points of data, a feedback, that Build has not built: each with
-  // no done row fix:<id> among the rows of the newest build ledger that stand at head.
-  function openFixes(context, data, head) {
+  // no done row fix:<id> among the rows of the newest build ledger that stand at heads, the
+  // heads of the folders as headsOf of lib/start.cjs returns them.
+  function openFixes(context, data, heads) {
     const newest = context.newest('build-ledger', 'build-ledger.json');
     const steps = newest ? lib.parseJson(newest.text, `build-ledger version ${newest.number}`,
       'steps').steps.filter(isObject) : [];
-    const done = new Set(standing(steps, head).filter((step) => step.state === 'done')
+    const done = new Set(standing(steps, heads).filter((step) => step.state === 'done')
       .map((step) => step.id));
     return data.points.filter((point) => point.sort === 'fix' && !done.has(`fix:${point.id}`));
   }
@@ -240,8 +287,7 @@ module.exports = (lib) => {
     return finds;
   }
 
-  return { OUTSIDE_SORT, commentKey, kindOf, lists, openFixes, pairingOrder, pointQuestion,
-    questionsOf,
-    pointNumber, readableFeedback, revertAt, revertCounts, sourcesOf, standing, storedFeedback,
-    wordsOf };
+  return { OUTSIDE_SORT, attemptBase, commentKey, kindOf, lists, openFixes, pairingOrder,
+    pointQuestion, questionsOf, pointNumber, readableFeedback, revertAt, revertCounts, sourcesOf,
+    standing, storedFeedback, wordsOf };
 };

@@ -1098,7 +1098,7 @@ test('lock stops on a step manifest that breaks a rule of qory', () => {
   // of the working folder, and a Result file that is a locked file is read-only.
   const { problem, of } = lockType().manifest;
   const work = fs.realpathSync(working());
-  const manifest = () => of(LOCK, { results: [RESULT_FILE], cells: PLAN_FILES, minutes: 5,
+  const manifest = () => of(LOCK, { results: [RESULT_FILE], cells: PLAN_FILES, minutes: [5],
     homes: new Map(), bases: new Map() });
   assert.deepEqual(manifest(), LOCK.step_manifest);
   assert.equal(problem(manifest(), work, new Map()), null);
@@ -1106,7 +1106,7 @@ test('lock stops on a step manifest that breaks a rule of qory', () => {
   // folder is a check folder and each Files cell is kept.
   const TOP_CHECK = 'reply.check.ts';
   const wide = () => of({ ...LOCK, checks: [{ ...LOCK.checks[0], path: TOP_CHECK }] },
-    { results: [RESULT_FILE], cells: PLAN_FILES, minutes: 5, homes: new Map(),
+    { results: [RESULT_FILE], cells: PLAN_FILES, minutes: [5], homes: new Map(),
       bases: new Map() });
   assert.deepEqual(wide().put_back.keep[0], { path: 'src/reply.ts' });
   const broken = (change) => {
@@ -5483,4 +5483,325 @@ test('a relock keeps the install of the lock, which the check computes again', (
         result.out);
     }
   }
+});
+
+// ---- A check in the folder of a change request ---------------------------------------------
+
+// NAME is the name of the folder of a change request, FOLDER that folder below the working
+// folder, and FOLDER_CHECK a check in it, by its path in the folder.
+const NAME = 'example-org-web-12-1a2b3c4d';
+const FOLDER = `.qory/change-requests/${NAME}`;
+const FOLDER_CHECK = 'checks/web.check.ts';
+
+// folderPlan returns build-plan version number of planText with a second deliverable in
+// FOLDER, whose Files and Check have its name, and ## Commands in NAME, whose targeted row has
+// another command and Result file than the one of ## Commands.
+const folderPlan = (number) => planText(number).replace(`${CHECK_PATH} |\n\n## Commands\n`,
+  `${CHECK_PATH} |\n| d-2 | Show the hours on the web | ac-4 | \`${NAME}: src/web.ts\`, ` +
+  `\`${NAME}: checks/web-data.json\` | ${NAME}: ${FOLDER_CHECK} |\n\n## Commands\n`) +
+  `\n## Commands in ${NAME}\n\n` +
+  '| Kind | Command | Test files | Result file | Result format | Source |\n' +
+  '|---|---|---|---|---|---|\n' +
+  '| targeted | pnpm vitest run | `**` | out/web.xml | junit | package.json |\n';
+
+// folderArtifacts returns a new artifact folder whose build-plan version 1 is folderPlan.
+function folderArtifacts() {
+  const root = artifacts({ plan: false });
+  listed(root, 'build-plan', 1, { files: [{ filename: 'build-plan.md',
+    sha256: sha(folderPlan(1)) }] });
+  writeJson(path.join(root, 'build-plan', 'main', 'v1', 'build-plan.md'), folderPlan(1));
+  return root;
+}
+
+// folderWork returns { work, start, head }: a new working folder whose FOLDER is a checkout
+// with a start commit, and a later commit, head, that adds FOLDER_CHECK, as the writer
+// commits it in the session.
+function folderWork() {
+  const work = working();
+  const folder = path.join(work, FOLDER);
+  writeJson(path.join(folder, 'src/web.ts'), 'export const hours = "";\n');
+  const start = commitAll(folder);
+  writeJson(path.join(folder, FOLDER_CHECK), CHECK_TEXT);
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+  const git = (...args) => childProcess.execFileSync('git', ['-C', folder, ...args],
+    { env, encoding: 'utf8' }).trim();
+  git('add', '-A');
+  git('-c', 'user.name=Sam Example', '-c', 'user.email=sam@example.com', 'commit', '-q', '-m',
+    'Write the check');
+  return { work, start, head: git('rev-parse', 'HEAD') };
+}
+
+// folderRun returns a fake qory of a run of work, whose change requests are requests, each
+// { name, why, extensions }, each with its folder and extensions as its harness_extensions,
+// whose start commit is start for each folder that work has, and whose start artifacts are
+// root. list is QORY_RUN_REPOSITORIES, and pulls has the server and the store of fakeQory.
+function folderRun(root, work, start, { requests = [{ name: NAME, why: 'source' }],
+  list = 'example-org/shop', pulls = {} } = {}) {
+  const qory = fakeQory({ run: true, repositories: list, ...pulls });
+  const folders = requests.map((one) => `.qory/change-requests/${one.name}`)
+    .filter((folder) => fs.existsSync(path.join(work, folder)));
+  writeJson(path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json'), { qory: {
+    run_id: 'run-1', harness_extensions: {}, start_artifacts: root,
+    start_commits: [{ path: work, commit: C1 },
+      ...folders.map((folder) => ({ path: path.join(work, folder), commit: start }))],
+    change_requests: requests.map((one) => ({ collection: 'web', ref: 'main', why: one.why,
+      name: one.name, folder: `.qory/change-requests/${one.name}`,
+      harness_extensions: one.extensions || {} })) } });
+  return qory;
+}
+
+// FOLDER_DRAFT is DRAFT with a second check of ac-4 in FOLDER, whose command lock fills.
+const FOLDER_DRAFT = clone(DRAFT);
+FOLDER_DRAFT.checks.push({ criterion: 'ac-4', repository: NAME, path: FOLDER_CHECK,
+  command: `npm test -- ${FOLDER_CHECK}`, format: 'junit', failed_with: 1 });
+
+test('lock locks a check in the folder of a change request, with that folder\'s head as base',
+  () => {
+    // Catches: a name read as the path of a further repository, the commands of ## Commands
+    // for a check of another folder, a base that is the folder's start commit, which lacks the
+    // check, and the Files of another folder kept as paths of the working folder.
+    const { work, start, head } = folderWork();
+    const root = folderArtifacts();
+    const result = lock(root, work, FOLDER_DRAFT, folderRun(root, work, start));
+    exitsWith(result, 0);
+    const written = readJson(result.file);
+    assert.equal(written.checks[1].repository, NAME);
+    assert.equal(written.checks[1].command, `pnpm vitest run ${FOLDER_CHECK}`);
+    assert.equal(written.checks[1].sha256, sha(CHECK_TEXT));
+    const readOnly = [{ path: CHECK_PATH }, { repository: NAME, path: FOLDER_CHECK }];
+    assert.deepEqual(written.step_manifest, {
+      steps: [{ id: 'ac-4-1', command: DRAFT.checks[0].command, result_file: RESULT_FILE,
+        minutes: 5, read_only: readOnly }, { id: 'ac-4-2', repository: NAME,
+        command: `pnpm vitest run ${FOLDER_CHECK}`, result_file: 'out/web.xml', minutes: 5,
+        read_only: readOnly }],
+      put_back: {
+        base: [{ commit: C2 }, { repository: NAME, commit: head }],
+        folders: [{ path: 'checks' }, { repository: NAME, path: 'checks' }],
+        keep: [{ path: 'checks/orders.json' }, { repository: NAME, path: 'checks/web-data.json' }],
+        steps: ['ac-4-1', 'ac-4-2'],
+      },
+    });
+    // lock --verify passes the lock in a later session of the run.
+    const server = next('server');
+    fs.cpSync(root, server, { recursive: true });
+    stored(server, 1, written);
+    exitsWith(verify(server, work, [], folderRun(root, work, start,
+      { pulls: { server, store: next('store') } })), 0);
+    // The push check reads the check in the clone at the folder of its name, as the copy of
+    // inputs.json of the push lists it; without that list, the clone lacks the file.
+    const shut = next('clone');
+    writeJson(path.join(shut, CHECK_PATH), CHECK_TEXT);
+    writeJson(path.join(shut, FOLDER, FOLDER_CHECK), CHECK_TEXT);
+    const inputs = path.join(next('run'), 'in', 'inputs.json');
+    writeJson(inputs, { qory: { harness_extensions: {}, change_requests: [{ collection: 'web',
+      ref: 'main', why: 'source', name: NAME, folder: FOLDER }],
+    start_commits: [{ path: '/host/work', commit: C1 },
+      { path: `/host/work/${FOLDER}`, commit: start }] } });
+    const files = next('files');
+    writeJson(path.join(files, 'acceptance-lock.json'), written);
+    const push = (more) => call({ cwd: pushStore(root, false, folderPlan(1)), artifacts: [] },
+      ['push', 'acceptance-lock', ...more, '--clone', shut,
+        path.join(files, 'acceptance-lock.json')]);
+    exitsWith(push(['--inputs', inputs]), 0);
+    const blind = push([]);
+    exitsWith(blind, 1);
+    assert.ok(blind.out.includes(`acceptance-lock.json locks ".qory/repositories/${NAME}/` +
+      `${FOLDER_CHECK}", and the pushed commit has no such file.`), blind.out);
+  });
+
+test('lock --verify and a relock hold the step of a folder check to its folder and its commands',
+  () => {
+    // Catches: a step of a check in another folder that runs in the working folder, or with
+    // the Result file or the command of ## Commands in place of those of ## Commands in <name>,
+    // or on the folder's start commit, which lacks the check: qory runs the steps as written.
+    const { work, start, head } = folderWork();
+    const root = folderArtifacts();
+    const written = readJson(lock(root, work, FOLDER_DRAFT, folderRun(root, work, start)).file);
+    const tampered = {
+      'no repository': (doc) => { delete doc.step_manifest.steps[1].repository; },
+      'the Result file of ## Commands': (doc) => {
+        doc.step_manifest.steps[1].result_file = RESULT_FILE;
+      },
+      'the command of ## Commands': (doc) => {
+        doc.checks[1].command = `npm test -- ${FOLDER_CHECK}`;
+        doc.step_manifest.steps[1].command = doc.checks[1].command;
+      },
+      'the start commit': (doc) => { doc.step_manifest.put_back.base[1].commit = start; },
+    };
+    const verifyOne = (doc) => {
+      const server = next('server');
+      fs.cpSync(root, server, { recursive: true });
+      stored(server, 1, doc);
+      return verify(server, work, [], folderRun(root, work, start,
+        { pulls: { server, store: next('store') } }));
+    };
+    exitsWith(verifyOne(written), 0);
+    // A relock pushes version 2 over version 1, written: its manifest must be the one that
+    // lock records from the plan.
+    const shut = next('clone');
+    writeJson(path.join(shut, CHECK_PATH), CHECK_TEXT);
+    writeJson(path.join(shut, FOLDER, FOLDER_CHECK), CHECK_TEXT);
+    const inputs = path.join(next('run'), 'in', 'inputs.json');
+    writeJson(inputs, { qory: { harness_extensions: {}, change_requests: [{ collection: 'web',
+      ref: 'main', why: 'source', name: NAME, folder: FOLDER }],
+    start_commits: [{ path: '/host/work', commit: C1 },
+      { path: `/host/work/${FOLDER}`, commit: start }] } });
+    const pushOne = (doc) => {
+      const files = next('files');
+      writeJson(path.join(files, 'acceptance-lock.json'), doc);
+      return call({ cwd: pushStore(stored(folderArtifacts(), 1, written), false, folderPlan(1)),
+        artifacts: [] }, ['push', 'acceptance-lock', '--inputs', inputs, '--clone', shut,
+        path.join(files, 'acceptance-lock.json')]);
+    };
+    exitsWith(pushOne(written), 0);
+    for (const [name, change] of Object.entries(tampered)) {
+      const doc = clone(written);
+      change(doc);
+      // lock --verify holds each step's command to its check's command, and the push check
+      // holds that command to the row of its folder; the push reads no folder's history.
+      if (name !== 'the command of ## Commands') {
+        const verified = verifyOne(doc);
+        assert.equal(verified.status, 1, `lock --verify with ${name}`);
+        if (name === 'the start commit') {
+          assert.ok(verified.out.includes(`Lock the checks again: the base of ${NAME} lacks a ` +
+            'locked check.'), verified.out);
+        }
+      }
+      if (name !== 'the start commit') {
+        assert.equal(pushOne(doc).status, 1, `a relock with ${name}`);
+      }
+    }
+    assert.notEqual(start, head);
+  });
+
+test('lock takes the install command and the limits of a check\'s folder from its entry', () => {
+  // Catches: a step of a check of another folder with the targeted-check limit of the working
+  // folder, and an install of that folder without the install_command of its entry.
+  const { work, start } = folderWork();
+  const root = folderArtifacts();
+  const options = { requests: [{ name: NAME, why: 'source', extensions: { 'software-factory': {
+    install_command: 'pnpm install --frozen-lockfile',
+    command_limits_minutes: { targeted_checks: 7, full_suite: 20 } } } }] };
+  const result = lock(root, work, FOLDER_DRAFT, folderRun(root, work, start, options));
+  exitsWith(result, 0);
+  const manifest = readJson(result.file).step_manifest;
+  assert.deepEqual(manifest.steps.map((one) => one.minutes), [5, 7]);
+  assert.deepEqual(manifest.install, [{ repository: NAME,
+    command: 'pnpm install --frozen-lockfile', minutes: 20 }]);
+  // lock --verify computes the same install, and holds the steps of one folder to one limit.
+  const server = next('server');
+  fs.cpSync(root, server, { recursive: true });
+  stored(server, 1, readJson(result.file));
+  const again = () => verify(server, work, [], folderRun(root, work, start,
+    { ...options, pulls: { server, store: next('store') } }));
+  exitsWith(again(), 0);
+  const changed = readJson(result.file);
+  changed.step_manifest.install[0].command = 'pnpm install';
+  stored(server, 2, changed);
+  exitsWith(again(), 1, /^ *\/install\/0\/command is "pnpm install", and the lock and /);
+  // The push of a relock, which lists no files of a commit, takes that install from the entry
+  // of the folder in the copy of inputs.json, and no other command or a higher limit. The
+  // store's version 1 differs, so that the push checks the relock.
+  const written = readJson(result.file);
+  const shut = next('clone');
+  writeJson(path.join(shut, CHECK_PATH), CHECK_TEXT);
+  writeJson(path.join(shut, FOLDER, FOLDER_CHECK), CHECK_TEXT);
+  const inputs = path.join(next('run'), 'in', 'inputs.json');
+  writeJson(inputs, { qory: { harness_extensions: {}, change_requests: [{ collection: 'web',
+    ref: 'main', why: 'source', name: NAME, folder: FOLDER,
+    harness_extensions: options.requests[0].extensions }],
+  start_commits: [{ path: '/host/work', commit: C1 },
+    { path: `/host/work/${FOLDER}`, commit: start }] } });
+  const pushOne = (doc) => {
+    const files = next('files');
+    writeJson(path.join(files, 'acceptance-lock.json'), doc);
+    return call({ cwd: pushStore(stored(folderArtifacts(), 1, changed), false, folderPlan(1)),
+      artifacts: [] }, ['push', 'acceptance-lock', '--inputs', inputs, '--clone', shut,
+      path.join(files, 'acceptance-lock.json')]);
+  };
+  exitsWith(pushOne(written), 0);
+  const longer = clone(written);
+  longer.step_manifest.install[0].minutes = 21;
+  exitsWith(pushOne(longer), 1);
+});
+
+test('lock stops on a folder that only this run has, that the run lacks, or that is a path too',
+  () => {
+    // Catches: a check locked in a folder that a later run lacks, a name of no folder taken as
+    // a path, and a name that is also the path of a repository of the run.
+    const { work, start } = folderWork();
+    const root = folderArtifacts();
+    const refused = (draft, options) => {
+      const result = lock(root, work, draft, folderRun(root, work, start, options));
+      exitsWith(result, 1);
+      assert.deepEqual(result.calls, []);
+      return result.lines;
+    };
+    const named = refused(FOLDER_DRAFT, { requests: [{ name: NAME, why: 'named' }] });
+    assert.deepEqual(named, ['Write check 2 of acceptance-lock.json in another folder: this ' +
+      'run alone has its folder.', `  \`repository\` is "${NAME}", a folder that the next run ` +
+      'of the work item lacks.', 'Locked nothing: 1 finding on the listed files.']);
+    const other = clone(FOLDER_DRAFT);
+    other.checks[1].repository = 'example-org-api-7-5e6f7a8b';
+    assert.deepEqual(refused(other).slice(0, 2), ['Set `repository` of check 2 of ' +
+      'acceptance-lock.json to the name of a folder of the run.', '  `repository` is ' +
+      '"example-org-api-7-5e6f7a8b", and the run has no such folder.']);
+    const both = refused(FOLDER_DRAFT, { list: `example-org/shop,${NAME}` });
+    assert.deepEqual(both.slice(0, 2), ['Report to a member: a folder of the run has the name ' +
+      'of a repository.', `  \`repository\` is "${NAME}", the name of a folder and the path of ` +
+      'a repository of the run.']);
+  });
+
+test('lock stops on a repository path that the run has only as the folder of a change request',
+  () => {
+    // Catches: an older lock whose `repository` is the path of a repository that the run
+    // checks out only in the folders of its change requests, which the lock would read from a
+    // folder that does not exist.
+    const { work, start } = folderWork();
+    const root = folderArtifacts();
+    const old = clone(FOLDER_DRAFT);
+    old.checks[1].repository = 'example-org/web';
+    for (const list of ['example-org/shop,example-org/web', 'example-org/shop']) {
+      const result = lock(root, work, old, folderRun(root, work, start, { list }));
+      exitsWith(result, 1);
+      assert.deepEqual(result.lines.slice(0, 2), ['Set `repository` of check 2 of ' +
+        'acceptance-lock.json to the name of the check\'s folder.', '  `repository` is ' +
+        '"example-org/web", a repository path, and the run has no read-only copy of it.']);
+    }
+    // A further repository that the run fetched read-only locks as before.
+    writeJson(path.join(work, '.qory/repositories/example-org/web', FOLDER_CHECK), CHECK_TEXT);
+    const fetched = lock(root, work, old, folderRun(root, work, start,
+      { list: 'example-org/shop,example-org/web' }));
+    exitsWith(fetched, 3, /^Report to a member: inputs\.json lists no single start commit of /);
+  });
+
+test('lock --verify stops on a check of a folder that the run lacks', () => {
+  // Catches: a later run without the change request, whose check the lock --verify would read
+  // from a folder that the run does not have, or pass unread.
+  const { work, start } = folderWork();
+  const root = folderArtifacts();
+  const result = lock(root, work, FOLDER_DRAFT, folderRun(root, work, start));
+  exitsWith(result, 0);
+  const server = next('server');
+  fs.cpSync(root, server, { recursive: true });
+  stored(server, 1, readJson(result.file));
+  const lacking = verify(server, work, [], folderRun(root, work, start,
+    { requests: [{ name: 'example-org-api-7-5e6f7a8b', why: 'source' }],
+      pulls: { server, store: next('store') } }));
+  exitsWith(lacking, 1);
+  assert.deepEqual(lacking.lines.slice(0, 2), ['Set `repository` of check 2 of ' +
+    'acceptance-lock.json to the name of a folder of the run.', `  \`repository\` is "${NAME}", ` +
+    'and the run has no such folder.']);
+  // Catches: a run with one folder, whose fix would take `repository` out of a stored lock:
+  // the checks are locked again.
+  const one = verify(server, work, [], folderRun(root, work, start,
+    { requests: [], pulls: { server, store: next('store') } }));
+  exitsWith(one, 1);
+  assert.deepEqual(one.lines.slice(0, 2), ['Lock the checks again.',
+    `  \`repository\` is "${NAME}", and the run has no such folder.`]);
+  // A draft with that name in a run with one folder keeps the line of a repository it lacks.
+  const draft = lock(root, work, FOLDER_DRAFT, folderRun(root, work, start, { requests: [] }));
+  exitsWith(draft, 1);
+  assert.deepEqual(draft.lines.slice(0, 2), ['Remove `repository` from check 2 of ' +
+    'acceptance-lock.json.', `  \`repository\` is "${NAME}", and the run has no such repository.`]);
 });

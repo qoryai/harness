@@ -16,10 +16,10 @@ const MOST = 60;
 // whose command_limits_minutes breaks the schema, more the lines after it, and then minutes is
 // null. With listed set, problem and each line of more are separate findings of the
 // schema; else more is the cause of problem. No other key of
-// software-factory is a problem here. inputs, top and env are those of read of
+// software-factory is a problem here. inputs, top, env and folder are those of read of
 // lib/repository-settings.cjs.
-function limits({ inputs, top, env }) {
-  const got = extensions.read({ inputs, top, env });
+function limits({ inputs, top, env, folder }) {
+  const got = extensions.read({ inputs, top, env, folder });
   if (got.problem) {
     return { minutes: null, source: got.source, problem: got.problem, more: got.more };
   }

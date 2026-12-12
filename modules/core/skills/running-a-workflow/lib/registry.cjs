@@ -70,7 +70,8 @@ const reviewComments = require('../types/review-comments.cjs');
 //   most adds it;
 // - tree(cwd, env, plugin): the paths of the files of the working folder cwd, each from cwd, or
 //   null when it lists none there, which notes --tree reads, with plugin the plugin folder of
-//   the verb, from which a lister finds the harness home. Each skill may add one, and the
+//   the verb, from which a lister finds the harness home. A lister may add the files of the
+//   other folders of the run, each from the top of its folder. Each skill may add one, and the
 //   registry keeps them in trees, in the order in which the registry loads the skills: by
 //   folder, then by skill name;
 // - points: the rules of points.json, each (run, list, context), which the check of points runs
@@ -132,10 +133,15 @@ const LIBRARY = Object.freeze({
   hasTarget: require('./run-target.cjs').hasTarget,
   registryOf: points.registryOf,
   // The surface rules of the modules, the surfaces that paths reach by them, and the paths of
-  // a file of --files, as the verb surfaces reads them.
+  // a file of --files, as the verb surfaces reads them, with the folders among them and the
+  // top of the checkout that panel reads them in.
   readRules: require('./surfaces.cjs').readRules,
   reach: require('./surfaces.cjs').reach,
   changed: require('../verbs/panel.cjs').changed,
+  listedPaths: require('../verbs/panel.cjs').listedPaths,
+  folderEntry: require('../verbs/panel.cjs').folderEntry,
+  folderTest: require('../verbs/panel.cjs').folderTest,
+  workingTop: require('../verbs/panel.cjs').workingTop,
   // The open review comments on the outputs of some types, for the rule of a writer's list
   // "Review comments".
   openComments: reviewComments.openOn,

@@ -23,7 +23,7 @@ for one.
 
 A `targeted` row has no placeholder, so a run adds the paths of the test files at the end of
 the command. Code:
-`modules/software-factory/skills/running-a-software-workflow/lib/plan.cjs:290`.
+`modules/software-factory/skills/running-a-software-workflow/lib/plan.cjs:381`.
 
 The `tests` of a `targeted` row are `**/*.test.ts` and `**/*.test.tsx`
 (`check-commands.json:2-4`). A `*.spec.ts` file, which the role note `playwright-tests`

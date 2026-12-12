@@ -29,20 +29,101 @@ module.exports = (lib) => {
   // of them . or .., the first not starting with -. A folder ends with /.
   const PART = /^[A-Za-z0-9._@+][A-Za-z0-9._@+-]*$/;
 
-  // filesCell returns { paths, problem } for the Files cell of a deliverable: paths separated
-  // by commas, each in backticks or not. problem is the words of the first path that breaks
-  // the form, or null.
-  function filesCell(cell) {
+  // A path of a folder of the run other than the working folder: `<name>: <path>`, the form of
+  // qory's file references (docs/run.md, "change_requests"). A name has lower-case letters
+  // and digits, with one - between two of them, as qory writes it.
+  const NAMED = /^([a-z0-9]+(?:-[a-z0-9]+)*): +(\S.*)$/;
+
+  // A path of a further repository: `<repository>: <path>`, with the path of the repository
+  // below .qory/repositories, two parts or more, such as example-org/web, as qory clones it.
+  const REPOSITORY = /^([A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)+): +(\S.*)$/;
+
+  // inFolder returns { folder, path } of item, a path of a Files or Check cell: the name and
+  // the path after it, without backticks, or '.', the working folder, and item as it is. With
+  // names false, as in a run with one folder, item has no name. With further, a path of a
+  // further repository has the repository's path as its folder, which no name of a folder has.
+  function inFolder(item, names = true, further = false) {
+    const named = names && (NAMED.exec(item) || (further && REPOSITORY.exec(item)));
+    return named ? { folder: named[1], path: named[2].replace(/^`([^`]*)`$/, '$1').trim() }
+      : { folder: '.', path: item };
+  }
+
+  // folderWords returns folder, '.' or a name, as a finding shows it.
+  const folderWords = (folder) => (folder === '.' ? 'the working folder' : brief(folder, 56));
+
+  // filesCell returns { paths, folder, folders, problem } for the Files cell of a deliverable:
+  // paths separated by commas, each in backticks or not, each relative to folder, the folder
+  // of the first path. folders has each folder of the paths once. problem is the words of the
+  // first path that breaks the form, or of the folders when they are two or more, or null.
+  // With names false, as in a run with one folder, a name before a path breaks the form. With
+  // further, as ## Track of a proposal has it, a path of a further repository keeps it too
+  // (inFolder).
+  function filesCell(cell, names = true, further = false) {
     const items = String(cell).split(',').map((item) => item.trim())
       .map((item) => item.replace(/^`([^`]*)`$/, '$1').trim());
-    if (items.length === 1 && !items[0]) return { paths: [], problem: 'the cell is empty' };
-    for (const item of items) {
+    if (items.length === 1 && !items[0]) {
+      return { paths: [], folder: '.', folders: [], problem: 'the cell is empty' };
+    }
+    const found = items.map((item) => inFolder(item, names, further));
+    for (const { path: item } of found) {
       const parts = item.replace(/\/$/, '').split('/');
       if (!item || !parts.every((part) => PART.test(part) && part !== '.' && part !== '..')) {
-        return { paths: [], problem: `${quote(item)} is no path in the checkout` };
+        return { paths: [], folder: '.', folders: [], problem: `${quote(item)} is no path in ` +
+          'the checkout' };
       }
     }
-    return { paths: items, problem: null };
+    const folders = [...new Set(found.map((one) => one.folder))];
+    return { paths: found.map((one) => one.path), folder: folders[0], folders,
+      problem: folders.length > 1 ? `the paths are in ${folders.slice(0, -1).map(folderWords)
+        .join(', ')} and ${folderWords(folders.at(-1))}` : null };
+  }
+
+  // checkCell returns { folder, check } of cell, a Check cell without backticks: the folder and
+  // the path of a check path with a name before it, else '.' and cell as it is. With names
+  // false, as in a run with one folder, cell has no name.
+  function checkCell(cell, names = true) {
+    const found = inFolder(cell, names);
+    return found.folder !== '.' && isPath(found.path) ? { folder: found.folder,
+      check: found.path } : { folder: '.', check: cell };
+  }
+
+  // lastingFolders returns a Map of the folder of each name that qory, the member qory of
+  // inputs.json, lists in change_requests with why source and a folder other than '.': a
+  // folder that every run of the work item has. A change request with why named is in one run
+  // only, so no row of a plan is planned there. qory with no list has none. It returns null
+  // when qory is no object.
+  function lastingFolders(qory) {
+    if (!isObject(qory)) return null;
+    const list = Array.isArray(qory.change_requests) ? qory.change_requests : [];
+    return new Map(list.filter((one) => isObject(one) && one.why === 'source' &&
+      typeof one.name === 'string' && typeof one.folder === 'string' && one.folder !== '.')
+      .map((one) => [one.name, one.folder]));
+  }
+
+  // oneFolder reports whether qory, the member qory of inputs.json, lists no change request
+  // in a folder other than '.': the run writes in the working folder only.
+  const oneFolder = (qory) => !isObject(qory) || !Array.isArray(qory.change_requests) ||
+    !qory.change_requests.some((one) => isObject(one) && typeof one.folder === 'string' &&
+      one.folder !== '.');
+
+  // trackFiles returns the text of each code span of change, the exact change of the fast
+  // track, where writing-proposals (SKILL.md:288-289: "Write each changed file in a code span")
+  // puts each changed file.
+  function trackFiles(change) {
+    return lib.codeSpans(change)
+      .map((span) => change.slice(span.start, span.end).replace(/^`+|`+$/g, '').trim());
+  }
+
+  // trackFolders returns the name of each folder that a file of trackFiles of change has
+  // before its path, as `<name>: <path>`, the form of a Files cell (filesCell), once each, in
+  // order: the folders that the fast track changes besides '.'. With lasting, what
+  // lastingFolders returns, it keeps only the names of lasting. A file of another form, such
+  // as one of a destination, has no name.
+  function trackFolders(change, lasting = null) {
+    return [...new Set(trackFiles(change).map((file) => filesCell(file))
+      .filter((one) => !one.problem && one.folder !== '.' &&
+        (!lasting || lasting.has(one.folder)))
+      .map((one) => one.folder))];
   }
 
   // covers reports whether one of paths, a file or a folder ending in /, has file.
@@ -212,9 +293,10 @@ module.exports = (lib) => {
     return /^[0-9a-f]{64}$/.test(hash) ? hash : null;
   }
 
-  // planAt returns { version, deliverables, commands, sha256 } of build-plan version number in
-  // root: the deliverables and the commands as readPlan reads them, and the SHA-256 of the bytes
-  // of the file, read once. It returns null when index.json of root does not list that
+  // planAt returns { version, deliverables, commands, sha256, text } of build-plan version
+  // number in root: the deliverables and the commands as readPlan reads them, the SHA-256 of
+  // the bytes of the file, read once, and its text, of which commandsOf reads the commands of
+  // another folder. It returns null when index.json of root does not list that
   // version, as planListed reads it, or root lacks its file.
   function planAt(root, io, number) {
     const name = planListed(root, io, number);
@@ -229,26 +311,35 @@ module.exports = (lib) => {
     }
     const text = bytes.toString('utf8').replace(/\r\n?/g, '\n');
     return { version: number, deliverables: deliverablesOf(text), commands: commandsOf(text),
-      sha256: crypto.createHash('sha256').update(bytes).digest('hex') };
+      sha256: crypto.createHash('sha256').update(bytes).digest('hex'), text };
   }
 
   // deliverablesOf returns the deliverables of the table ## Deliverables of text, as readPlan
   // returns them.
   const deliverablesOf = (text) => sectionRows(text, 'Deliverables',
     ['Id', 'Change', 'Criteria', 'Files', 'Check']).map((row) => {
-    const files = filesCell(row.Files);
+    const { folders, ...files } = filesCell(row.Files);
+    const { folder, check } = checkCell(plainCell(row.Check));
+    const both = !files.problem && isPath(check) && folder !== files.folder;
     return { id: plainCell(row.Id), change: row.Change.trim(),
-      criteria: lib.criterionList(row.Criteria).map((one) => one.id),
-      check: plainCell(row.Check), ...files };
+      criteria: lib.criterionList(row.Criteria).map((one) => one.id), check, ...files,
+      folder: files.paths.length ? files.folder : folder,
+      problem: both ? `the paths are in ${folderWords(files.folder)} and ` +
+        `${folderWords(folder)}` : files.problem };
   });
 
+  // commandsTitle returns the title of the section of the commands of folder, '.' or the name
+  // of a folder of the run: Commands for the working folder, else Commands in <name>.
+  const commandsTitle = (folder = '.') => (folder === '.' ? 'Commands' : `Commands in ${folder}`);
+
   // commandsOf returns the rows of the table ## Commands of text by their kind, each kind a
-  // list in the order of the table. A row is { row, command, tests, resultFile, format,
-  // source }: row is its number in the table, from 1, tests is the list of the globs of Test
-  // files, and none is null.
-  function commandsOf(text, lack) {
+  // list in the order of the table, or of ## Commands in <name> for folder, the name of a
+  // folder of the run. A row is { row, command, tests, resultFile, format, source }: row is
+  // its number in the table, from 1, tests is the list of the globs of Test files, and none
+  // is null.
+  function commandsOf(text, lack, folder = '.') {
     const commands = {};
-    sectionRows(text, 'Commands', COMMAND_COLUMNS, lack).forEach((row, at) => {
+    sectionRows(text, commandsTitle(folder), COMMAND_COLUMNS, lack).forEach((row, at) => {
       const none = (cell) => (['none', ''].includes(plainCell(cell)) ? null : plainCell(cell));
       const kind = plainCell(row.Kind);
       if (!Object.hasOwn(commands, kind)) commands[kind] = [];
@@ -409,18 +500,19 @@ module.exports = (lib) => {
   // each kind of command, as commandsOf returns them. With none set, and a folder that
   // --artifacts or qory.start_artifacts gives (io.pinned), an index.json that lists no
   // version of build-plan gives { none: true }, a plan with no deliverable: the session
-  // started with no build plan, so every changed path is outside it.
+  // started with no build plan, so every changed path is outside it. With folder, the name of
+  // a folder of the run, the commands are those of ## Commands in <name>.
   // On the fast track, which approvedTrack finds in a pinned folder with io.track, it returns
   // the commands of ## Commands of the approved proposal, with version null, no address, no
   // deliverable, none true and fast true. A folder that is not pinned has no fast track: an
   // agent can write to it.
-  function readPlan(io, { none = false } = {}) {
+  function readPlan(io, { none = false, folder = '.' } = {}) {
     const root = artifactFolder(io);
     const proposal = io.pinned ? approvedTrack(new Context(root, 'check', io.home), io.track)
       : null;
     if (proposal && proposal.fast) {
       return { root, version: null, address: null, badHost: null, deliverables: [],
-        commands: commandsOf(proposal.text, PROPOSAL_LACK), none: true, fast: true };
+        commands: commandsOf(proposal.text, PROPOSAL_LACK, folder), none: true, fast: true };
     }
     const newest = pulled(root, io, none && io.pinned);
     if (!newest) {
@@ -433,7 +525,7 @@ module.exports = (lib) => {
     const badHost = found.badHost ? found.value : null;
     const deliverables = deliverablesOf(newest.text);
     return { root, version: newest.number, address, badHost, deliverables,
-      commands: commandsOf(newest.text) };
+      commands: commandsOf(newest.text, undefined, folder) };
   }
 
   // STEP matches the id of a step of the build ledger that changes files: a deliverable, a
@@ -475,7 +567,9 @@ module.exports = (lib) => {
   // With through set and a deliverable step, it is the Files of that deliverable and of each
   // deliverable before it in the order of the build plan, with the words "the files of d-1 and
   // d-2".
-  function writeScope(plan, step, through = false, verb = 'scope') {
+  // It has the paths of folder only, '.' or the name of a folder of the run: a deliverable of
+  // another folder adds none, so a step of another folder has no path in the working folder.
+  function writeScope(plan, step, through = false, verb = 'scope', folder = '.') {
     if (plan.none) return { paths: [], words: 'an empty build plan' };
     const match = step ? STEP.exec(step) : [];
     let rows = match[1] ? plan.deliverables.filter((row) => row.id === match[1])
@@ -497,7 +591,8 @@ module.exports = (lib) => {
           `it.\nIn the Files of ${bad.id}, ${bad.problem}.`);
       }
       return {
-        paths: [...new Set(rows.flatMap((row) => row.paths))],
+        paths: [...new Set(rows.filter((row) => row.folder === folder)
+          .flatMap((row) => row.paths))],
         words: `the files of ${named.length > 1 ? `${named.slice(0, -1).join(', ')} and ` : ''}` +
           `${named.at(-1)}`,
       };
@@ -507,9 +602,10 @@ module.exports = (lib) => {
       throw new Missing(`Fix the Files of ${brief(bad.id, 24)} in the build plan, then push ` +
         `it.\nIn the Files of ${bad.id}, ${bad.problem}.`);
     }
+    const own = plan.deliverables.filter((row) => row.folder === folder);
     return {
-      paths: [...new Set(rows.flatMap((row) => (match[3]
-        ? checkScope(row, plan.deliverables) : row.paths)))],
+      paths: [...new Set(rows.filter((row) => row.folder === folder).flatMap((row) => (match[3]
+        ? checkScope(row, own) : row.paths)))],
       words: match[1] ? `the files of ${match[1]}`
         : match[3] ? 'the files of the acceptance checks'
           : step ? 'the files of the deliverables' : 'the files of the build plan',
@@ -527,8 +623,10 @@ module.exports = (lib) => {
   }
 
   return {
-    filesCell, covers, plainCell, isPath, appAddress, readPlan, writeScope, changesOf, STEP,
+    filesCell, checkCell, folderWords, lastingFolders, oneFolder, trackFiles, trackFolders, covers,
+    plainCell, isPath, appAddress,
+    readPlan, writeScope, changesOf, STEP,
     planAt, planHash, planListed, newestPulled, sectionRows, approvedTrack, commandsOf,
-    deliverablesOf, oneRow, rowsFor, checkRow, valuesOf, fill,
+    commandsTitle, deliverablesOf, oneRow, rowsFor, checkRow, valuesOf, fill,
   };
 };

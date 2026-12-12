@@ -39,7 +39,8 @@ the stage, when the input file has that member, and nothing when it has none.
 Write nothing in the checkout: the review changes no file of the change. The files are:
 
 - `<reports>/<agent>.json`, the report of each reviewer, which only that reviewer writes;
-- `<folder>/.notes/changed-files.txt`, the paths of the change, which you write;
+- `<folder>/.notes/changed-files.txt` and `<folder>/.notes/folder-paths.txt`, the paths of
+  the change, which you write;
 - the files under `<folder>/.reports/` that the checks script writes.
 
 Write `points.json` in `<folder>` only for an end through "Points" of `running-a-workflow`,
@@ -207,22 +208,26 @@ each other member starts only when a path of the change matches its paths.
 
    Write those paths, one per line, to `<folder>/.notes/changed-files.txt`, which is
    `<paths>`: each path once, also one that two diffs have, and with no name of a folder,
-   because qory selects the reviewers by the paths alone. When a diff cannot be read, end
-   as "Failures" lists, with "The review of the change did not start, because its diff
-   could not be read."
-2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <paths> --list
-   <folder>/.notes/screen-files.txt`. When no module has rules that find screens, or no
-   rule matches any path of the change, it prints one line that starts with `Check the
+   because qory selects the reviewers by the paths alone. Also write them, one per line, to
+   `<folder>/.notes/folder-paths.txt`, which is `<folder paths>`: a path of the diff at
+   `qory.review_session.diff` as it is, and a path of the diff of an entry as `<name>:
+   <path>`, with the entry's `name`, such as `web-35-1a2b3c4d: src/cart.js`, so that a path
+   that two diffs have is two lines. When a diff cannot be read, end as "Failures" lists,
+   with "The review of the change did not start, because its diff could not be read."
+2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <folder paths> --list
+   <folder>/.notes/screen-files.txt`. It matches the rules by the path after the name, and
+   shows a path of another folder with its name. When no module has rules that find screens,
+   or no rule matches any path of the change, it prints one line that starts with `Check the
    review for screen changes: `: the script checked no file, so the reviewer judges the
    change from the diff. When a rule matches some paths of the change and no rule matches
    others, it also prints such a line, which lists those others: the reviewer judges them
    from the diff. With 0 or 1, keep the line that starts with `Check the review for screen
    changes: `, and pass it, unchanged, to `acceptance-reviewer` after the path of the input
    file when step 3 starts it. When that line ends with ", and <n> more.", pass the path
-   `<folder>/.notes/screen-files.txt` after it: that file lists every such path. With 1
-   and a line `needs a demo criterion for a screen change: `, a screen file of the change
-   has no demo criterion, so the plan must change: run `<skill folder>/checks.cjs go-back
-   --inputs <inputs> --screens <folder>/.notes/screen-files.txt`. With 1, it recorded
+   `<folder>/.notes/screen-files.txt` after it: that file lists every such path. With 1 and
+   a line `needs a demo criterion for a screen change: `, a screen file of the change has no
+   demo criterion, so the plan must change: run `<skill folder>/checks.cjs go-back --inputs
+   <inputs> --screens <folder>/.notes/screen-files.txt`. With 1, it recorded
    `changes-requested` with one `go_back` point, recorded it with no point because qory
    refused the points, or printed that `qory run verdict` failed:
    start no reviewer, run no verdict, and end with the first line that it printed, the

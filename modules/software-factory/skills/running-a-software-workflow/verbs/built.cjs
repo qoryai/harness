@@ -9,8 +9,13 @@
 // row plan, the change to the build plan, counts as neither done nor failed, and so does a
 // failed fix of a non-blocking finding that needs a change to the build plan (deferred).
 //
-// The session built nothing when it has a failed row, no done row, and the base of its first
-// row is the commit of the review, qory.review_session.commit of the inputs. Then built writes
+// The session built nothing when it has a failed row, no done row, and in each folder where it
+// has a row, the base of its first row there is the commit of the review of that folder:
+// qory.review_session.commit of the inputs for the working folder, and for another folder the
+// commit of its entry in qory.review_session.repositories, by name. A row with no folder is of
+// the working folder. A folder with no such commit is not where the review started, so the
+// reviewers start. Commits in a folder where the session has no row count for nothing, such
+// as those that qory commits after the session: the next round reviews them. Then built writes
 // one point run_again to .reports/nothing-built.json, checks it as check points checks a point,
 // runs `<qory> run verdict changes-requested --points` with that file, prints the point and the
 // line of the verdict, and exits 1. Its text starts "Nothing was built:" with the cause, from
@@ -25,27 +30,27 @@
 // Qory Apiary. built skips a text with a key and takes the next, which has fewer words of the
 // report and the plan.
 //
-// go-back --inputs <inputs> [--screens <file>]: in a review session of Build, whether the plan
-// must change before a review can pass, so that the stage starts again at its first workflow.
-// With no --screens, it reads the failed rows of the same session of implement-plan whose
-// step no later row of that session ended done: the report of such a row has a line "Blocked:
-// needs a change to criterion <ac-N>: <the change>", "Blocked: needs a change to the answer of
-// <question id>: <what blocks it>" or "Blocked: needs a demo criterion for a screen change:
-// <path>" of a developer or the debugger, or a line "Blocked: needs a file that the plan does
-// not list: <path>" that screens <step> wrote, or a line "Blocked: needs the build plan done
-// again: ..." that step end wrote at the limit of changes to the build plan. With
-// --screens, it reads only the lines "needs a
-// demo criterion for a screen change: <path>" of that file, which screens --list wrote for
-// the paths of the change. For each criterion, each answer, the screen files together, the
-// files that the plan does not list together and each step at the limit it
-// writes one point go_back to .reports/go-back.json, checks it as check points checks a point,
-// runs `<qory> run verdict changes-requested --points` with that file, prints each point and
-// the line of the verdict, and exits 1. Qory Apiary starts the stage again only where the
-// process gives the workflow a return; elsewhere the point counts as run_again. It exits 0
-// with no such line, 2 for wrong arguments, and 3 for an input that it cannot read: a ledger
-// that is missing or cannot be read, a QORY_SESSION that is no number, or a file of --screens
-// that cannot be read never counts as no line. It reads no qory.review_session: the rows of
-// the session before it are the facts, whatever commit the review has.
+// go-back --inputs <inputs> [--screens <file>]: in a review session of Build, whether the plan must
+// change before a review can pass, so that the stage starts again at its first workflow. With no
+// --screens, it reads the failed rows of the same session of implement-plan whose step no later
+// row of that session ended done: the report of such a row has a line "Blocked: needs a change to
+// criterion <ac-N>: <the change>", "Blocked: needs a change to the answer of <question id>: <what
+// blocks it>" or "Blocked: needs a demo criterion for a screen change: <path>" of a developer or
+// the debugger, or a line "Blocked: needs a file that the plan does not list: <path>" that screens
+// <step> wrote, or a line "Blocked: needs the build plan done again: ..." that step end wrote at
+// the limit of changes to the build plan. With --screens, it reads only the lines "needs a demo
+// criterion for a screen change: <path>" of that file, which screens --list wrote for the paths of
+// the change. A point shows <path> as screens wrote it, `<name>: <path>` for a file of another
+// folder of the run. For each criterion, each answer, the screen files together, the files that the
+// plan does not list together and each step at the limit it writes one point go_back to
+// .reports/go-back.json, checks it as check points checks a point, runs `<qory> run verdict
+// changes-requested --points` with that file, prints each point and the line of the verdict, and
+// exits 1. Qory Apiary starts the stage again only where the process gives the workflow a return;
+// elsewhere the point counts as run_again. It exits 0 with no such line, 2 for wrong arguments, and
+// 3 for an input that it cannot read: a ledger that is missing or cannot be read, a QORY_SESSION
+// that is no number, or a file of --screens that cannot be read never counts as no line. It reads
+// no qory.review_session: the rows of the session before it are the facts, whatever commit the
+// review has.
 //
 // A member reads the text of a point go_back when the stage went back as often as its limit
 // allows, so each text says in plain words what the plan must change. The words after the
@@ -124,8 +129,10 @@ const make = (lib) => {
     return { run, session: number };
   }
 
-  // commitOf returns qory.review_session.commit of the inputs, the commit of the review.
-  function commitOf(io, inputs) {
+  // commitsOf returns a Map of each folder of the review to its commit: '.' to
+  // qory.review_session.commit of the inputs, the commit of the review, and the name of each
+  // entry of qory.review_session.repositories with a name and a commit to that commit.
+  function commitsOf(io, inputs) {
     const got = readQory(io.cwd, inputs, io.env);
     if (got.problem) throw new Missing(INPUTS_FIX, [`${got.problem}.`]);
     const session = isObject(got.qory) ? got.qory.review_session : undefined;
@@ -133,7 +140,25 @@ const make = (lib) => {
     if (typeof commit !== 'string' || !commit) {
       throw new Missing(INPUTS_FIX, [`${inputs} has no qory.review_session.commit.`]);
     }
-    return commit;
+    const commits = new Map([['.', commit]]);
+    for (const one of Array.isArray(session.repositories) ? session.repositories : []) {
+      if (isObject(one) && typeof one.name === 'string' && one.name !== '.' &&
+        typeof one.commit === 'string' && one.commit && !commits.has(one.name)) {
+        commits.set(one.name, one.commit);
+      }
+    }
+    return commits;
+  }
+
+  // fromReview reports whether rows, the rows of a session, start at the commits of the review:
+  // the base of the first row of each folder is the commit of that folder in commits.
+  function fromReview(rows, commits) {
+    const firsts = new Map();
+    for (const row of rows) {
+      const folder = typeof row.folder === 'string' ? row.folder : '.';
+      if (!firsts.has(folder)) firsts.set(folder, row.base);
+    }
+    return [...firsts].every(([folder, base]) => commits.get(folder) === base);
   }
 
   // rowsOf returns the steps of the copy of the ledger, or none when resume wrote no copy.
@@ -304,13 +329,13 @@ const make = (lib) => {
 
   function run(io, inputs) {
     const current = runOf(io);
-    const commit = commitOf(io, inputs);
+    const commits = commitsOf(io, inputs);
     const root = artifactFolder(io);
     const rows = lastSession(rowsOf(root), current.run, current.session);
     const steps = rows.filter((row) => row.id !== 'plan' && !deferred(row));
     const failed = steps.filter((row) => row.state === 'failed');
     const done = steps.filter((row) => row.state === 'done');
-    if (!failed.length || done.length || rows[0].base !== commit) {
+    if (!failed.length || done.length || !fromReview(rows, commits)) {
       io.out.write('Review the change: the last implement-plan session of this run has ' +
         `${done.length} done and ${plural(failed.length, 'failed step')}.\n`);
       return 0;

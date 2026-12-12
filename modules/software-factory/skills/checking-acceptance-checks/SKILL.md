@@ -28,7 +28,8 @@ The reviewer reads files only, so the run passes the real changes under "Changed
 the output of `git status --porcelain --untracked-files=all` and of `git diff --name-only
 --no-renames <start commit>`, run in the working folder before each review, with no line of
 a path under `.qory/`. A path of a `git status --porcelain` line is the text after its two
-status characters and a space, and a rename lists both of its paths.
+status characters and a space, and a rename lists both of its paths. A path `<name>: <path>`
+is the path `<path>` of the folder of that name in your line "Folders:".
 
 In this review, the mark `break` on every finding means that the run must not push the lock
 while the finding is left, not what `reviewing-drafts` defines for it.
@@ -140,6 +141,7 @@ file.
 - No test has a skip, xfail or only mark, nor the runtime's equivalent.
 - No check reaches a service on an outside host that the code under test calls.
 - `criteria.version` is the approved version, `start_commit` is the start commit, and the
-  draft has no `sha256` and no `repository`.
+  draft has no `sha256`. A check has `repository` only when its Check cell is
+  `<name>: <path>`, and then it is that `<name>`, with `path` the path after it.
 - No check and no report contains a secret.
 - Each finding has its three marks, and is plain text with no backticks and no asterisks.

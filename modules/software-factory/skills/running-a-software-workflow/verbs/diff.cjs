@@ -2,6 +2,10 @@
 // gives to the frozen HEAD, new files included and .qory left out. A session has no start
 // commit to read, so --from is required. diff writes the file again from git at each call,
 // so an edit of the file lasts only until the next call.
+// With --folder <name>, diff reads the folder of that name in qory.change_requests of
+// inputs.json, .qory/change-requests/<name>, a checkout of the run other than the working
+// folder, and writes its diff to a file whose name starts with the name. The paths in that diff
+// are of that folder.
 'use strict';
 
 const fs = require('node:fs');
@@ -9,23 +13,43 @@ const path = require('node:path');
 
 const git = require('../lib/git.cjs');
 const secrets = require('../lib/secrets.cjs');
+const { FOLDER_NAME } = require('../lib/start.cjs');
 
 module.exports = (lib) => {
   const { Missing, artifactFolder, plural, quote } = lib;
+  const starts = require('../lib/start.cjs')(lib);
 
   function args(io, flag, rest) {
-    if (flag !== '--from' || rest.length !== 1 || !git.COMMIT.test(rest[0])) {
+    if (flag !== '--from' || !(rest.length === 1 || rest.length === 3) ||
+      !git.COMMIT.test(rest[0])) {
       return 'Give diff --from with the full id of the commit that the change starts from.';
+    }
+    if (rest.length === 3 && (rest[1] !== '--folder' || !FOLDER_NAME.test(rest[2]))) {
+      return 'Give --folder after --from <commit>, with the name of a folder of the run.';
     }
     return null;
   }
 
-  function run(io, flag, [given]) {
-    const work = git.checkout(Missing, io);
+  // checkoutOf returns the checkout of the folder name of the run, as homeFolders lists it, or
+  // of the working folder when name is undefined.
+  function checkoutOf(io, name) {
+    if (name === undefined) return git.checkout(Missing, io);
+    const found = starts.homeFolders(io, 'diff').find((one) => one.name === name);
+    if (!found) {
+      throw new Missing('Give --folder the name of a folder of the run, then run diff again.',
+        [`qory.change_requests in inputs.json lists no folder ${name}.`]);
+    }
+    const top = starts.folderTop(io, git.top(Missing, io.cwd, io.env), found.folder);
+    return git.checkout(Missing, { ...io, cwd: top });
+  }
+
+  function run(io, flag, [given, , name]) {
+    const work = checkoutOf(io, name);
     // An untracked result file of a check is no change. Without a pulled plan, every path is.
+    // The result files of the plan are of the working folder.
     let changed = work.changed;
     try {
-      changed = lib.changesOf(work, lib.readPlan(io));
+      if (name === undefined) changed = lib.changesOf(work, lib.readPlan(io));
     } catch (error) {
       if (!(error instanceof Missing)) throw error;
     }
@@ -52,7 +76,8 @@ module.exports = (lib) => {
       '--no-textconv', '--binary', '--full-index', ...range], fix, { ...options, raw: true });
     const stat = git.ok(Missing, work.top, ['diff', '--shortstat', ...range], fix, options).trim();
     const folder = path.join(artifactFolder(io), '.reports', 'diff');
-    const file = path.join(folder, `${from.slice(0, 12)}..${work.commit.slice(0, 12)}.diff`);
+    const file = path.join(folder, `${name === undefined ? '' : `${name}-`}` +
+      `${from.slice(0, 12)}..${work.commit.slice(0, 12)}.diff`);
     // The file is written in a new folder of a random name, then renamed over the old one, so
     // that a link planted at a known name cannot point the write elsewhere.
     let temporary = null;
@@ -69,14 +94,15 @@ module.exports = (lib) => {
     // The path is relative to the working folder, so that a long artifact folder does not push
     // it past the length at which the line is cut. The counts come on the line before it.
     const shown = path.relative(io.cwd, file);
-    io.print([`The change from ${from.slice(0, 12)} to ${work.commit.slice(0, 12)}: ` +
+    io.print([`The change ${name === undefined ? '' : `in ${name} `}from ` +
+      `${from.slice(0, 12)} to ${work.commit.slice(0, 12)}: ` +
       `${stat || 'no file changed'}.`], `Read ${shown.startsWith('..') ? file : shown}.`);
     return 0;
   }
 
   return {
     diff: {
-      usage: ['diff --from <commit>'],
+      usage: ['diff --from <commit> [--folder <name>]'],
       args: (io, flag, rest) => args(io, flag, rest),
       run: (io, flag, rest) => run(io, flag, rest),
     },

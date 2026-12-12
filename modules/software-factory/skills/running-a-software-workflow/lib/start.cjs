@@ -32,7 +32,8 @@
 // The member branch_base of qory, {"commit": "<full id>", "tree": "<full id>"}, is the commit
 // where the work branch was cut and the id of its tree. qory leaves it out when it cannot
 // compute it. revert-attempt restores that tree, and scope and freeze allow the one commit
-// that has it (verbs/scope.cjs).
+// that has it (verbs/scope.cjs). branch_base is that of the working folder of the run; the
+// entry of qory.change_requests with another folder has that folder's.
 'use strict';
 
 const fs = require('node:fs');
@@ -45,6 +46,12 @@ const secrets = require('./secrets.cjs');
 
 // A full commit id: 40 lower-case hexadecimal digits for SHA-1, 64 for SHA-256.
 const FULL = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+
+// The folder of the checkouts of the change requests other than the working folder, and the
+// form of the name of one: lower-case letters, digits and "-", as qory writes it
+// (cmd/changerequests.go, changeRequestName).
+const FOLDERS = '.qory/change-requests';
+const FOLDER_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 // The copy of inputs.json that qory writes in the harness home, and the fix of a call of verb
 // that cannot read it. qory writes the copy for every run, a run that a person starts too,
@@ -101,11 +108,12 @@ module.exports = (lib) => {
   // run. review is review_session when qory has that object, the mark of a review session, as
   // reviewOf returns it, else null. All three are null without inputs. track
   // is the member track when it is a text, else null. branchBase is { commit, tree } of
-  // qory.branch_base, null without the member. A file without a member of qory or with a
-  // bad one, such as a read_only that is not true or false, throws Missing. No line shows a
-  // secret value of env. With bytes, the bytes of inputs that the caller read, it reads no
-  // file. fail returns the Missing of a cause: fault, or homeFault for the file of the home.
-  function readStart(cwd, inputs, env, bytes, fail = fault) {
+  // qory.branch_base of folder, as membersOf reads it, null without the member. A file without a
+  // member of qory or with a bad one, such as a read_only that is not true or false, throws
+  // Missing. No line shows a secret value of env. With bytes, the bytes of inputs that the caller
+  // read, it reads no file. fail returns the Missing of a cause: fault, or homeFault for the file
+  // of the home.
+  function readStart(cwd, inputs, env, bytes, fail = fault, folder = '.') {
     if (inputs === undefined) {
       return { commits: null, artifacts: null, review: null, track: null, branchBase: null };
     }
@@ -143,7 +151,7 @@ module.exports = (lib) => {
     }).filter((entry) => !entry.read).map(({ path: where, commit }) => ({ path: where, commit }));
     const review = extensions.isMap(qory.review_session) ? 'review_session' : null;
     const branched = qory.start_commits.length > 0;
-    const cut = qory.branch_base;
+    const { branch_base: cut } = membersOf(qory, folder);
     if (cut !== undefined && !(extensions.isMap(cut) && [cut.commit, cut.tree].every((id) =>
       typeof id === 'string' && FULL.test(id)))) {
       throw fail('qory.branch_base in inputs.json has no commit and tree of 40 or 64 ' +
@@ -157,6 +165,15 @@ module.exports = (lib) => {
       throw fail('qory.start_artifacts in inputs.json is not an absolute path');
     }
     return { commits, artifacts: qory.start_artifacts, review, track, branched, branchBase };
+  }
+
+  // membersOf returns the object that has branch_base of folder, a folder of the run as an
+  // entry of qory.change_requests has it: qory for ".", the working folder, else the entry of
+  // folder, or an empty object without one.
+  function membersOf(qory, folder) {
+    if (folder === '.') return qory;
+    const entries = Array.isArray(qory.change_requests) ? qory.change_requests : [];
+    return entries.find((one) => extensions.isMap(one) && one.folder === folder) || {};
   }
 
   // startOnly throws Missing for verb in a run, whose inputs.json in the harness home has
@@ -402,11 +419,13 @@ module.exports = (lib) => {
   // the bytes of that file. artifacts, the path of --artifacts, must be the artifact folder of
   // the session when qory.start_artifacts is empty; planIo tests it against a start_artifacts
   // that is set. Any other file or folder exits 3. verb is the command that the fix of a
-  // missing file names. It parses the bytes that it compared, and reads the file once.
+  // missing file names. It parses the bytes that it compared, and reads the file once. start
+  // is of folder, a folder of the run, as readStart reads it: ".", the working folder, else the
+  // folder of an entry of qory.change_requests.
   // shortcut: in Build, code that a locked check runs, as a child process, can rewrite the
   // home copy, which qory writes with mode 0644, before a later call reads it; replace it when
   // qory writes the copy where no process of the run can write.
-  function homeStart(io, given, artifacts, verb = 'run locked') {
+  function homeStart(io, given, artifacts, verb = 'run locked', folder = '.') {
     const home = homeInputs(io, verb);
     if (given !== undefined) {
       const file = path.resolve(io.cwd, given);
@@ -416,7 +435,7 @@ module.exports = (lib) => {
           'so the start of the run in it counts for nothing.']);
       }
     }
-    const start = readStart(io.cwd, home.file, io.env, home.bytes, homeFault);
+    const start = readStart(io.cwd, home.file, io.env, home.bytes, homeFault, folder);
     const steps = stepsOf(extensions.parseQory(home.bytes, home.file, io.env).qory, homeFault);
     if (artifacts !== undefined && start.artifacts === null) {
       const folder = path.resolve(io.cwd, artifacts);
@@ -429,9 +448,116 @@ module.exports = (lib) => {
     return { inputs: home.file, start, steps };
   }
 
+  // homeFolders returns { name, folder } of each folder of qory.change_requests in inputs.json
+  // of the harness home other than ".", the working folder, once each, in the order of the list,
+  // or [] outside a run, as homeQory reads the file for verb. qory writes such a folder as
+  // .qory/change-requests/<name>, relative to the working folder (qory docs/run.md, "Work on a
+  // person's change request"): an entry of another form throws Missing, as homeFault does.
+  function homeFolders(io, verb) {
+    return foldersOf(homeQory(io, verb), homeFault);
+  }
+
+  // foldersOf returns { name, folder } of each folder of qory.change_requests of qory, the
+  // member qory of an inputs.json, as homeFolders returns them, or [] when qory has no list.
+  // An entry of another form throws the Missing that fail returns for its cause.
+  function foldersOf(qory, fail) {
+    const list = extensions.isMap(qory) && Array.isArray(qory.change_requests)
+      ? qory.change_requests : [];
+    const out = [];
+    for (const one of list) {
+      if (!extensions.isMap(one) || one.folder === '.') continue;
+      if (typeof one.name !== 'string' || !FOLDER_NAME.test(one.name) ||
+        one.folder !== `${FOLDERS}/${one.name}`) {
+        throw fail('an entry of qory.change_requests has a folder other than . and ' +
+          `${FOLDERS}/<name>`);
+      }
+      if (!out.some((seen) => seen.folder === one.folder)) {
+        out.push({ name: one.name, folder: one.folder });
+      }
+    }
+    return out;
+  }
+
+  // namedFolder returns { name, folder, cwd } for name, the value of --folder of verb, with
+  // inputs, the path of --inputs from io.cwd: folder is the folder of name as foldersOf reads
+  // qory.change_requests of inputs, which readStart takes, and cwd the folder where the verb
+  // runs git. In a session, qory.start_commits lists the checkout of folder below the top of
+  // io.cwd (qory cmd/rundocs.go, startCommits): cwd is that checkout, as folderTop finds it.
+  // In qory's scope check, io.cwd is the clone of that folder, which start_commits lists in its
+  // place: cwd is io.cwd. So a session whose checkout of folder is gone exits 3, and never
+  // checks the working folder in its place. With name undefined, it returns '.' and io.cwd,
+  // and reads no file. A name that the list lacks throws Missing.
+  function namedFolder(io, inputs, name, verb) {
+    if (name === undefined) return { name: '.', folder: '.', cwd: io.cwd };
+    const got = extensions.readQory(io.cwd, inputs, io.env);
+    if (got.problem) throw fault(got.problem);
+    const found = foldersOf(got.qory, fault).find((one) => one.name === name);
+    if (!found) throw noFolder(name, verb);
+    const top = git.top(Missing, io.cwd, io.env);
+    const listed = Array.isArray(got.qory.start_commits) ? got.qory.start_commits : [];
+    const below = listed.some((one) => extensions.isMap(one) && typeof one.path === 'string' &&
+      one.path.endsWith(`/${found.folder}`) &&
+      real(one.path.slice(0, -found.folder.length - 1)) === real(top));
+    return { ...found, cwd: below ? folderTop(io, real(top), found.folder) : io.cwd };
+  }
+
+  // noFolder returns the Missing of a call of verb whose --folder names no folder of the run.
+  const noFolder = (name, verb) => new Missing(`Give --folder the name of a folder of the run, ` +
+    `then run ${verb} again.`, [`qory.change_requests in inputs.json lists no folder ${name}.`]);
+
+  // homeFolder returns { name, folder, cwd } for name, a folder of the session's run: folder
+  // and cwd as namedFolder returns them, from inputs.json of the harness home, as homeFolders
+  // reads it for verb, and with cwd always the checkout below the top of io.cwd, as folderTop
+  // finds it. With name '.', it returns the working folder and io.cwd, and reads no file. A
+  // name that the list lacks throws Missing, and so does a checkout that is gone.
+  function homeFolder(io, name, verb) {
+    if (name === '.') return { name, folder: '.', cwd: io.cwd };
+    const found = homeFolders(io, verb).find((one) => one.name === name);
+    if (!found) throw noFolder(name, verb);
+    return { ...found, cwd: folderTop(io, real(git.top(Missing, io.cwd, io.env)), found.folder) };
+  }
+
+  // headsOf returns a function of the name of a folder of the run, '.' for the working folder,
+  // that returns the head of its checkout, as homeFolder finds it for verb, or null where it
+  // has none, such as outside a run, for a name that the run lacks or for a checkout that is
+  // gone. It reads each head once.
+  function headsOf(io, verb) {
+    const known = new Map();
+    return (name) => {
+      if (!known.has(name)) {
+        let head = null;
+        try {
+          head = git.head(homeFolder(io, name, verb).cwd, io.env) || null;
+        } catch (error) {
+          if (!(error instanceof Missing)) throw error;
+        }
+        known.set(name, head);
+      }
+      return known.get(name);
+    };
+  }
+
+  // folderTop returns the path of folder, a folder of homeFolders, in top, the top of the
+  // working folder, after it checks that folder is the top folder of a git checkout, with no
+  // link on the way: else git would read the working folder, or another folder, under the
+  // name of folder.
+  function folderTop(io, top, folder) {
+    const dir = path.join(top, folder);
+    const ran = real(dir) === dir ? git.git(dir, ['rev-parse', '--show-toplevel'],
+      { env: io.env }) : null;
+    if (!ran || ran.status !== 0 || real(ran.stdout.trim()) !== dir) {
+      throw new Missing('Start the run again from the work item.',
+        [`${folder} is not the top folder of a git checkout.`]);
+    }
+    return dir;
+  }
+
   return { readStart, startOnly, planIo, baseOf, homeInputs, homeQory, homeTrack, runTrack,
-    homeStart, sessionOf, reviewOf, runId, inReview };
+    homeStart, sessionOf, reviewOf, runId, inReview, homeFolders, foldersOf, namedFolder,
+    homeFolder, headsOf, folderTop };
 };
 
 module.exports.ARTIFACTS_USAGE = ARTIFACTS_USAGE;
 module.exports.FULL = FULL;
+module.exports.FOLDER_NAME = FOLDER_NAME;
+module.exports.FOLDERS = FOLDERS;

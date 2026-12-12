@@ -19,12 +19,23 @@
 // judges the step by, from the same call of writeScope: the step's deliverable, every
 // deliverable for a fix; with no step, as for a review, every deliverable. A screen file is
 // covered when a file cell of those Files is its path, or when a folder cell of them contains
-// it and a live `Demo: ` criterion exists. No folder is inferred from a file cell.
+// it and a live `Demo: ` criterion exists. No folder is inferred from a file cell. A folder of
+// --files, as panel finds one, is a screen file when a rule that reaches a screen matches a
+// path below it, and is covered as the files below it are: by a folder cell that contains it.
+//
+// A path of --files `<name>: <path>`, where name is a folder of the run in
+// qory.change_requests of inputs.json (foldersOf of lib/start.cjs), as folderEntry of core
+// splits it, is <path> of that folder: the rules match <path>, the Files of that folder cover
+// it (writeScope of lib/plan.cjs), and each line shows it as it is, with the name, as a
+// finding names a file there. With --plan, a Files cell of another folder is shown the same
+// way. Any other path is one of the working folder.
 //
 // With --files, a screen file that the change leaves as it is at the base counts as none: a
 // file with the bytes and the mode that the base has, or a deleted path that the base does
 // not have. So a step that undoes a screen change, as a member asked, ends. The base is
-// qory.branch_base.commit of inputs.json, the commit where the work branch was cut. qory
+// qory.branch_base.commit of inputs.json, the commit where the work branch was cut, and for
+// a path of another folder the branch_base of its entry in qory.change_requests, read in the
+// checkout of that folder (folderTop of lib/start.cjs). qory
 // reviews the change from the base that Qory Apiary stores for the target, which is the
 // start of the first run that pushed the branch: that commit, when no run pushed a commit
 // before the branch was cut. shortcut: with no branch_base, a base that the checkout lacks,
@@ -126,9 +137,9 @@ function options(args, STEP) {
 
 module.exports = (lib) => {
   const {
-    Context, Missing, STEP, artifactFolder, brief, changed, covers, filesCell, isObject,
-    liveCriteria, plainText, plural, reach, readFile, readPlan, readRules, sectionRows,
-    writeScope,
+    Context, Missing, STEP, artifactFolder, brief, covers, filesCell, folderEntry, folderTest,
+    isObject, listedPaths, liveCriteria, plainText, plural, reach, readFile, readPlan, readRules,
+    sectionRows, workingTop, writeScope,
   } = lib;
   const starts = require('../lib/start.cjs')(lib);
 
@@ -145,7 +156,8 @@ module.exports = (lib) => {
     return live.some((criterion) => criterion.check.startsWith('Demo: '));
   }
 
-  // draftCells returns the cells of Files of each deliverable of the draft, in its order.
+  // draftCells returns the paths of the cells of Files of each deliverable of the draft, in
+  // its order, each as entryOf returns it, with the folder of its cell.
   function draftCells(io) {
     const file = path.join(artifactFolder(io), FILE);
     if (!fs.existsSync(file)) {
@@ -166,30 +178,93 @@ module.exports = (lib) => {
         throw new Missing(`Fix the Files of ${brief(id, 24)} in ${FILE}, then run screens ` +
           `again.`, [`In the Files of ${id}, ${cell.problem}.`]);
       }
-      return cell.paths;
+      return cell.paths.map((one) => entryOf(cell.folder, one));
     });
   }
 
-  // screenFiles returns { screens, unknown }: the paths that reach a surface that a module lists
-  // under screens, and those that no rule matches, each in the order of paths.
-  function screenFiles(rules, paths) {
-    const names = new Set(rules.flatMap((one) => one.screens));
-    const found = reach(rules, paths);
-    const hit = new Set(found.reached.filter((one) => names.has(one.surface))
-      .flatMap((one) => one.files));
-    return { screens: paths.filter((one) => hit.has(one)), unknown: found.unknown };
+  // entryOf returns { name, inside, shown } of inside, a path of name, '.' or a folder of the
+  // run: shown is the path as a line shows it, `<name>: <path>` in another folder.
+  const entryOf = (name, inside) => ({ name, inside,
+    shown: name === '.' ? inside : `${name}: ${inside}` });
+
+  // runFolders returns a Map of the name of each folder of the run in qory.change_requests of
+  // inputs to its folder, as foldersOf of lib/start.cjs reads them. It reads inputs only when
+  // a path of paths has ": ".
+  function runFolders(io, inputs, paths) {
+    if (!paths.some((one) => one.includes(': '))) return new Map();
+    const got = readQory(io.cwd, inputs, io.env);
+    const fail = (why) => new Missing('Give --inputs the inputs.json that qory wrote for the ' +
+      'run.', [`${why}.`]);
+    if (got.problem) throw fail(got.problem);
+    return new Map(starts.foldersOf(got.qory, fail).map((one) => [one.name, one.folder]));
   }
 
-  // unchanged returns the set of files, paths from the top of the checkout of io, that the
-  // change leaves as they are at the base of inputs, as the head of this file lists it.
-  function unchanged(io, inputs, files) {
+  // screenFiles returns { screens, unknown }: the entries of entries, each as entryOf returns
+  // it, whose path in its folder reaches a surface that a module lists under screens, and
+  // those whose path no rule matches, each in the order of entries. An entry that isFolder
+  // finds a folder reaches the surface of each rule whose glob matches it or a path below it,
+  // such as src/pages for **/*.html, as panel matches a folder.
+  function screenFiles(rules, entries, isFolder) {
+    const names = new Set(rules.flatMap((one) => one.screens));
+    const folders = new Set(entries.filter((one) => isFolder(one)));
+    const found = reach(rules, [...new Set(entries.filter((one) => !folders.has(one))
+      .map((one) => one.inside))]);
+    const reached = new Set(found.reached.filter((one) => names.has(one.surface))
+      .flatMap((one) => one.files));
+    const none = new Set(found.unknown);
+    const hit = new Set(entries.filter((one) => !folders.has(one) && reached.has(one.inside)));
+    const unknown = new Set(entries.filter((one) => !folders.has(one) && none.has(one.inside)));
+    const rows = rules.flatMap((one) => one.rows);
+    for (const folder of folders) {
+      const below = rows.filter((row) => row.pattern.matches(folder.inside) ||
+        row.pattern.matchesBelow(folder.inside));
+      if (below.some((row) => names.has(row.surface))) hit.add(folder);
+      if (below.length === 0) unknown.add(folder);
+    }
+    return { screens: entries.filter((one) => hit.has(one)),
+      unknown: entries.filter((one) => unknown.has(one)) };
+  }
+
+  // unchanged returns the set of the entries of entries, each as entryOf returns it, that the
+  // change leaves as they are at the base of their folder in inputs, as the head of this file
+  // lists it: the working folder in the checkout of io, and another folder of folders, what
+  // runFolders returns, in its checkout below the top of that checkout.
+  function unchanged(io, inputs, entries, folders) {
     const got = readQory(io.cwd, inputs, io.env);
-    const base = got.qory && isObject(got.qory.branch_base) ? got.qory.branch_base.commit : null;
+    const qory = isObject(got.qory) ? got.qory : {};
+    const lists = Array.isArray(qory.change_requests) ? qory.change_requests : [];
+    const baseOf = (name) => {
+      const members = name === '.' ? qory
+        : lists.find((one) => isObject(one) && one.name === name) || {};
+      const base = isObject(members.branch_base) ? members.branch_base.commit : null;
+      return typeof base === 'string' && git.COMMIT.test(base) ? base : null;
+    };
+    const names = [...new Set(entries.map((one) => one.name))].filter(baseOf);
     const same = new Set();
-    if (!files.length || typeof base !== 'string' || !git.COMMIT.test(base)) return same;
+    if (!names.length) return same;
     const top = git.git(io.cwd, ['rev-parse', '--show-toplevel'], { env: io.env });
     if (top.error || top.status !== 0) return same;
-    const dir = top.stdout.trim();
+    for (const name of names) {
+      let dir = top.stdout.trim();
+      if (name !== '.') {
+        try {
+          dir = starts.folderTop(io, fs.realpathSync(dir), folders.get(name));
+        } catch (error) {
+          if (!(error instanceof Missing) && !error.code) throw error;
+          continue;
+        }
+      }
+      const mine = entries.filter((one) => one.name === name);
+      const kept = sameFiles(io, dir, baseOf(name), mine.map((one) => one.inside));
+      for (const one of mine) if (kept.has(one.inside)) same.add(one);
+    }
+    return same;
+  }
+
+  // sameFiles returns the set of files, paths from dir, the top of a checkout, that the change
+  // leaves as they are at base.
+  function sameFiles(io, dir, base, files) {
+    const same = new Set();
     const listed = git.git(dir, ['ls-tree', '-z', '--full-tree', base, '--', ...files],
       { env: io.env, raw: true });
     if (listed.error || listed.status !== 0) return same;
@@ -224,21 +299,28 @@ module.exports = (lib) => {
     return same;
   }
 
-  // stepMissing returns { missing, words }: the screen files that the Files of step do not
-  // cover, and the words of the build plan. The Files come from writeScope, the call of scope
-  // <step>, so both verbs judge a path by the same Files; a null step has every deliverable.
-  // start is what readStart returns. missing has first the paths below no folder cell of those
-  // Files, which the session restores, so that the lines of at most MOST show them first.
-  function stepMissing(io, start, screens, step) {
+  // stepMissing returns { missing, words }: the screen files, entries as entryOf returns them,
+  // that the Files of step in their folder do not cover, and the words of the build plan. The
+  // Files come from writeScope, the call of scope <step>, so both verbs judge a path by the
+  // same Files; a null step has every deliverable. start is what readStart returns. missing
+  // has first the entries below no folder cell of those Files, which the session restores, so
+  // that the lines of at most MOST show them first. An entry that isFolder finds a folder is
+  // below a folder cell that has the folder.
+  function stepMissing(io, start, screens, step, isFolder) {
     const plan = readPlan(starts.planIo(io, undefined, start), { none: true });
-    const cells = writeScope(plan, step, false, 'screens').paths;
-    const files = cells.filter((one) => !one.endsWith('/'));
-    const folders = cells.filter((one) => one.endsWith('/'));
-    const open = screens.filter((file) => !files.includes(file));
-    const outside = open.filter((file) => !covers(folders, file));
-    const inside = open.filter((file) => covers(folders, file));
+    const cells = new Map();
+    const cellsOf = (name) => {
+      if (!cells.has(name)) cells.set(name, writeScope(plan, step, false, 'screens', name).paths);
+      return cells.get(name);
+    };
+    const open = screens.filter((one) => !cellsOf(one.name)
+      .some((cell) => !cell.endsWith('/') && cell === one.inside));
+    const below = (one) => covers(cellsOf(one.name).filter((cell) => cell.endsWith('/')),
+      isFolder(one) ? `${one.inside}/` : one.inside);
+    const outside = open.filter((one) => !below(one));
+    const inside = open.filter((one) => below(one));
     const missing = inside.length && !hasDemo(io) ? [...outside, ...inside] : outside;
-    if (step) writeOutside(io, outside);
+    if (step) writeOutside(io, outside.map((one) => one.shown));
     const words = plan.fast ? 'the fast track, which has no build plan'
       : plan.none ? 'no build plan' : `build plan version ${plan.version}`;
     return { missing, words };
@@ -268,12 +350,12 @@ module.exports = (lib) => {
     mark(io, file);
   }
 
-  // writeList writes the file of --list of given, when it is given: the line of each path of
-  // missing, then of each path of unknown, as the head of this file lists them.
+  // writeList writes the file of --list of given, when it is given: the line of each entry of
+  // missing, then of each entry of unknown, as the head of this file lists them.
   function writeList(io, given, missing, unknown) {
     if (given.list === undefined) return;
-    const lines = [...missing.map((file) => uncoveredLine(plainText(file))),
-      ...unknown.map((file) => unknownLine(plainText(file)))];
+    const lines = [...missing.map((one) => uncoveredLine(plainText(one.shown))),
+      ...unknown.map((one) => unknownLine(plainText(one.shown)))];
     const file = path.resolve(io.cwd, given.list);
     try {
       fs.writeFileSync(file, lines.map((line) => `${line}\n`).join(''));
@@ -292,17 +374,31 @@ module.exports = (lib) => {
     // (startOnly of lib/start.cjs), as scope does.
     const start = starts.readStart(io.cwd, given.inputs, io.env);
     if (!given.plan) starts.startOnly(io, given.inputs, 'screens');
-    const paths = given.plan ? [...new Set(draftCells(io).filter((one) => !one.endsWith('/')))]
-      : changed(path.resolve(io.cwd, given.files));
+    // A path of --files is a folder as panel finds it: given with / at the end, or a folder of
+    // the checkout of its folder.
+    const listed = given.plan ? null : listedPaths(path.resolve(io.cwd, given.files));
+    const folders = given.plan ? new Map() : runFolders(io, given.inputs, listed.paths);
+    const paths = given.plan ? [...new Map(draftCells(io).filter((one) => !one.inside
+      .endsWith('/')).map((one) => [one.shown, one])).values()]
+      : listed.paths.map((one) => {
+        const { name, inside } = folderEntry(one, folders);
+        return entryOf(name, inside);
+      });
+    const top = given.plan ? null : workingTop(io.cwd);
+    const isFolder = given.plan ? () => false : (one) => listed.folders.has(one.shown) ||
+      folderTest(new Set(), one.name === '.' ? top : path.join(top, folders.get(one.name)))(
+        one.inside);
     const rules = readRules(io.plugin);
     if (!rules.some((one) => one.screens.length)) {
       writeList(io, given, [], []);
       io.print([], `${REVIEW}no module has rules that find screens.`);
       return 0;
     }
-    const found = screenFiles(rules, paths);
+    const found = screenFiles(rules, paths, isFolder);
     const { unknown } = found;
-    const same = given.plan ? new Set() : unchanged(io, given.inputs, found.screens);
+    // A folder never counts as unchanged.
+    const same = given.plan ? new Set()
+      : unchanged(io, given.inputs, found.screens.filter((one) => !isFolder(one)), folders);
     const screens = found.screens.filter((one) => !same.has(one));
     if (paths.length && unknown.length === paths.length) {
       writeList(io, given, [], unknown);
@@ -311,13 +407,13 @@ module.exports = (lib) => {
     }
     const { missing, words } = given.plan
       ? { missing: screens.length && !hasDemo(io) ? screens : [], words: `the Files of ${FILE}` }
-      : stepMissing(io, start, screens, given.step);
+      : stepMissing(io, start, screens, given.step, isFolder);
     // The paths that no rule matches, beside paths that a rule matches: one line lists them,
     // whole, as the lines of screen files do.
-    const listed = unknown.slice(0, MOST).map(plainText).join(', ') +
+    const shown = unknown.slice(0, MOST).map((one) => plainText(one.shown)).join(', ') +
       (unknown.length > MOST ? `, and ${unknown.length - MOST} more` : '');
     const others = unknown.length ? [`${REVIEW}no screen rule matches ${unknown.length} of ` +
-      `${plural(paths.length, 'changed file')}: ${listed}.`] : [];
+      `${plural(paths.length, 'changed file')}: ${shown}.`] : [];
     writeList(io, given, missing, unknown);
     if (!missing.length) {
       io.out.write(others.map((line) => `${line}\n`).join(''));
@@ -330,7 +426,7 @@ module.exports = (lib) => {
     }
     // The lines are no findings, whose lines are cut at 200 characters, so a long path stays
     // whole.
-    const lines = missing.slice(0, MOST).map((file) => uncoveredLine(plainText(file)));
+    const lines = missing.slice(0, MOST).map((one) => uncoveredLine(plainText(one.shown)));
     if (missing.length > MOST) {
       lines.push(`${plural(missing.length - MOST, 'more screen file')} with no demo criterion.`);
     }

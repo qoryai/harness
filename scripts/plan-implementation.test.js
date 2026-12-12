@@ -97,6 +97,28 @@ test('the skill takes a Fast track attempt back before any agent, with the ledge
       'branch: the commit where the branch started was not found."']) {
     assert.ok(revert.includes(words), words);
   }
+  // The attempt commits in each folder of its change, so each folder of the run gets its
+  // revert, with --folder in each call.
+  for (const words of ['Do steps 1 to 3 for the working folder, then for each folder of ' +
+    '"Folders of the run", in the order of the list',
+  '`<skill folder>/checks.cjs revert-attempt --inputs <input file> --folder <name> --due`',
+  '`step begin revert plan-implementation --inputs <input file> <folder>/.reports/build-ledger.json ' +
+    '--folder <name>`',
+  '`<skill folder>/checks.cjs revert-attempt --inputs <input file> --folder <name>`',
+  '`step end revert done --folder <name>`', '`step end revert failed --folder <name>`',
+  'after "Nothing to revert", go on with the next folder.',
+  // A folder goes back to where the attempt began in it, never to its branch cut, which would
+  // take back the person's commits of the change request.
+  'Such a folder goes back to the commit where the attempt began in it, so the change ' +
+    'request\'s own commits stay; a folder where the attempt made no commit stays as it is.',
+  'or the attempt made no commit in the folder.']) {
+    assert.ok(revert.includes(words), words);
+  }
+  const checks = flat(fs.readFileSync(path.join(MODULES,
+    'software-factory/skills/running-checks/SKILL.md'), 'utf8'));
+  assert.ok(checks.includes('the call reverts that folder of `qory.change_requests` to the ' +
+    '`base` of the attempt\'s first step in that folder in the build ledger, so the commits of ' +
+    'the change request stay'));
   // The point names no button and no other round: the buttons of the escalation do.
   assert.doesNotMatch(revert, /Run another round|pick Close/);
   // The one file of the step is the ledger, which differs each time a revert is due, so
@@ -2900,6 +2922,183 @@ test('scope --plan lets a locked check and its helper in when the Files list the
     refused.out);
   assert.ok(refused.lines.includes('Undo the change to "tests/helpers/orders.ts": it is outside the scope.'),
     refused.out);
+});
+
+// ---- Folders of the run ------------------------------------------------------------------
+
+// WEB is the name of a folder of the run that lasts: the folder of a change request with why
+// source, as long as qory writes one, 49 characters. DOCS is the name of one with why named,
+// which is in one run only.
+const WEB = 'example-org-web-application-frontend-rep-1a2b3c4d';
+const DOCS = 'example-docs-2b3c4d5e';
+
+// folderPlan is the plan of planOf(2) with d-2 in the folder WEB, and the section of its
+// commands.
+const folderPlan = () => planOf(2).replace('`src/part-2.ts`, `tests/part-2.test.ts` | ' +
+  '`tests/part-2.test.ts`', `\`${WEB}: app/page.ts\`, \`${WEB}: tests/page.test.ts\` | ` +
+  `\`${WEB}: tests/page.test.ts\``) + `\n${COMMANDS.replace('## Commands', `## Commands in ${WEB}`)}`;
+
+// folderWork returns { w, call, inputs, check }: a work whose folder WEB is a checkout with
+// app/page.ts, and inputs.json that lists it, with why source, and DOCS, with why named.
+// check(md) runs the check of build-plan on md with those inputs.
+function folderWork() {
+  const w = work();
+  const web = path.join(w.repo, '.qory/change-requests', WEB);
+  fs.mkdirSync(path.join(web, 'app'), { recursive: true });
+  fs.writeFileSync(path.join(web, 'app/page.ts'), 'export {};\n');
+  git(web, w.env, 'init', '-q');
+  git(web, w.env, 'add', 'app');
+  git(web, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Start');
+  fs.mkdirSync(path.join(w.repo, '.qory/change-requests', DOCS), { recursive: true });
+  const inputs = path.join(fresh('in'), 'inputs.json');
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {},
+    start_commits: [{ path: w.repo, commit: git(w.repo, w.env, 'rev-parse', 'HEAD') }],
+    start_artifacts: '', change_requests: [
+      { name: 'example-shop-0a1b2c3d', folder: '.', why: 'source', harness_extensions: {} },
+      { name: WEB, folder: `.qory/change-requests/${WEB}`, why: 'source', harness_extensions: {} },
+      { name: DOCS, folder: `.qory/change-requests/${DOCS}`, why: 'named',
+        harness_extensions: {} }] } }));
+  const call = session(w);
+  const check = (md) => {
+    const file = path.join(w.artifacts, 'build-plan.md');
+    fs.writeFileSync(file, md);
+    return call('check', 'build-plan', '--inputs', inputs, file);
+  };
+  return { w, call, inputs, check };
+}
+
+const findingOf = (result, start) => result.out.split('\n')
+  .findIndex((line) => line.startsWith(start));
+
+test('build-plan: a row in another folder of the run passes, with its new files looked up there', () => {
+  const { check } = folderWork();
+  const passed = check(folderPlan());
+  assert.equal(passed.status, 0, passed.out);
+  assert.match(passed.err, /; 2 deliverables; 0 findings\.\n$/);
+  // src/part-2.ts is a file of the working folder, not of WEB: a new file there.
+  const moved = check(folderPlan().replace(`\`${WEB}: app/page.ts\``, `\`${WEB}: src/part-2.ts\``));
+  assert.equal(moved.status, 1, moved.out);
+  assert.match(moved.out, /Write "new file" in the Change of d-2 of build-plan\.md, or fix its Files\.\n\s*"src\/part-2\.ts" of its Files does not exist in the checkout/);
+});
+
+test('build-plan: a name that is no lasting folder of the run is a finding with its fix', () => {
+  const { check } = folderWork();
+  for (const name of ['example-shop-9f9f9f9f', DOCS, 'example-shop-0a1b2c3d']) {
+    const result = check(folderPlan().split(WEB).join(name));
+    assert.equal(result.status, 1, result.out);
+    assert.ok(findingOf(result, 'Write the paths of d-2 of build-plan.md in a folder of the run, ' +
+      'or with no name.') >= 0, result.out);
+    assert.ok(result.out.includes(`"${name}" is no folder of a change request that every run of ` +
+      `the work item has. The folders are ${WEB}.`), result.out);
+  }
+});
+
+// Catches a run with one folder, whose inputs.json lists no change request in another folder,
+// that takes a path with a name before it as a path of a folder that it does not have.
+test('build-plan: in a run with one folder, a name before a path breaks the form', () => {
+  const { w, call } = folderWork();
+  const file = path.join(w.artifacts, 'build-plan.md');
+  fs.writeFileSync(file, folderPlan());
+  const start = [{ path: w.repo, commit: git(w.repo, w.env, 'rev-parse', 'HEAD') }];
+  for (const more of [{}, { change_requests: [{ name: 'example-shop-0a1b2c3d', folder: '.',
+    why: 'source', harness_extensions: {} }] }]) {
+    const inputs = path.join(fresh('in'), 'inputs.json');
+    fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {},
+      start_commits: start, start_artifacts: '', ...more } }));
+    const result = call('check', 'build-plan', '--inputs', inputs, file);
+    assert.equal(result.status, 1, result.out);
+    assert.ok(findingOf(result, 'Write the Files of d-2 in build-plan.md as paths below the ' +
+      'top of the checkout.') >= 0, result.out);
+    assert.ok(result.out.includes(`"${WEB}: app/page.ts" is no path in the checkout.`),
+      result.out);
+  }
+});
+
+test('build-plan: a row in two folders is a finding with its fix', () => {
+  const { check } = folderWork();
+  const fix = 'Put the Files and Check of d-2 of build-plan.md in one folder, or split the row.';
+  const cases = [
+    folderPlan().replace(`\`${WEB}: app/page.ts\``, '`src/part-2.ts`'),
+    folderPlan().replace(` | \`${WEB}: tests/page.test.ts\` |`, ' | `tests/part-2.test.ts` |'),
+  ];
+  for (const md of cases) {
+    assert.notEqual(md, folderPlan());
+    const result = check(md);
+    assert.equal(result.status, 1, result.out);
+    assert.ok(findingOf(result, fix) >= 0, result.out);
+    assert.match(result.out, new RegExp(`Its paths are in (the working folder and ${WEB}|${WEB} ` +
+      'and the working folder)\\. Write a path of another folder as <name>: <path>\\.'));
+  }
+});
+
+test('build-plan: each folder of a row has its section of commands, and only such a folder', () => {
+  const { check } = folderWork();
+  const without = folderPlan().split(`\n## Commands in ${WEB}`)[0];
+  const missing = check(without);
+  assert.equal(missing.status, 1, missing.out);
+  assert.ok(findingOf(missing, `Add ## Commands in ${WEB} to build-plan.md.`) >= 0, missing.out);
+  assert.ok(missing.out.includes('d-2 has files in that folder, and the run checks each folder ' +
+    'with the commands of its section.'), missing.out);
+  const other = `${planOf(2)}\n${COMMANDS.replace('## Commands', `## Commands in ${WEB}`)}`;
+  const extra = check(other);
+  assert.equal(extra.status, 1, extra.out);
+  assert.ok(findingOf(extra, `Remove ## Commands in ${WEB} from build-plan.md.`) >= 0, extra.out);
+  assert.ok(extra.out.includes('No deliverable has files in that folder.'), extra.out);
+  // The section has the rows of ## Commands, full too.
+  const bare = check(folderPlan().replace(/\| full \| `npm test` \|[^\n]*\n$/, ''));
+  assert.equal(bare.status, 1, bare.out);
+  // A first line that the name makes too long names the section on the next line.
+  assert.ok(findingOf(bare, 'Add the kind full to the folder\'s section.') >= 0, bare.out);
+  assert.ok(bare.out.includes(`The section is ## Commands in ${WEB} of build-plan.md.`), bare.out);
+  const section = COMMANDS.replace('## Commands', `## Commands in ${WEB}`);
+  const empty = check(folderPlan().replace(section, section.replace(
+    '| lint | none | none | none | none |', '| lint | none | none |  | none |')));
+  assert.equal(empty.status, 1, empty.out);
+  assert.ok(findingOf(empty, 'Write a path or none in the Result file of lint in the folder\'s ' +
+    'section: the cell is empty.') >= 0, empty.out);
+  assert.ok(empty.out.includes(`The section is ## Commands in ${WEB} of build-plan.md.`), empty.out);
+});
+
+test('build-plan: a built row of a folder that the run lacks stays as it is', () => {
+  const gone = 'example-old-3c4d5e6f';
+  const md = folderPlan().split(WEB).join(gone);
+  const { w, call, check } = folderWork();
+  const unbuilt = check(md);
+  assert.equal(unbuilt.status, 1, unbuilt.out);
+  assert.ok(findingOf(unbuilt, 'Write the paths of d-2 of build-plan.md in a folder of the run')
+    >= 0, unbuilt.out);
+  // The ledger lists d-2 as built.
+  const row = { id: 'deliverable:d-2', pass: 1, kind: 'deliverable', workflow: 'implement-plan',
+    inputs: H, state: 'done', base: 'a'.repeat(40), commit: 'b'.repeat(40), replays: 0,
+    started_at: T, ended_at: T, attempts: [] };
+  version(w.artifacts, 'build-ledger', 1, 'build-ledger.json',
+    JSON.stringify({ steps: [row], escalations: [] }));
+  const file = path.join(w.artifacts, 'index.json');
+  const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+  index.artifacts.push({ type: 'build-ledger', name: 'main', approved_version: null,
+    newest_version: 1, versions: [{ id: 'ver_bl1', number: 1,
+      writer: { kind: 'run', run_id: 'run_0' }, at: T, files: [] }] });
+  fs.writeFileSync(file, JSON.stringify(index));
+  const built = check(md);
+  assert.equal(built.status, 0, built.out);
+  // A later run with one folder keeps it too: a built row reads its name.
+  const inputs = path.join(fresh('in'), 'inputs.json');
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {}, start_artifacts: '',
+    start_commits: [{ path: w.repo, commit: git(w.repo, w.env, 'rev-parse', 'HEAD') }] } }));
+  const plan = path.join(w.artifacts, 'build-plan.md');
+  fs.writeFileSync(plan, md);
+  const alone = call('check', 'build-plan', '--inputs', inputs, plan);
+  assert.equal(alone.status, 0, alone.out);
+});
+
+test('scope --plan refuses a change in the working folder at a path that only a row of another folder has', () => {
+  const md = folderPlan();
+  const refused = checkout(md, ['app/page.ts']).scope();
+  assert.equal(refused.status, 1, refused.out);
+  assert.ok(refused.lines.includes('Undo the change to "app/page.ts": it is outside the scope.'),
+    refused.out);
+  const allowed = checkout(md, ['src/part-1.ts']).scope();
+  assert.equal(allowed.status, 0, allowed.out);
 });
 
 // scopeCheck runs the scope check of build-plan in a separate node process: the command of

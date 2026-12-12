@@ -42,6 +42,13 @@ or a folder that ends with `/`, whose files you may add or change.
 - Change no locked file: the file of each check of the acceptance lock. A locked check
   states what the change must meet, so you fix the code, not the check.
 - Change nothing under `.qory/` and add no `.gitignore` file: the session commits neither.
+- In implement-fast-track, a file `<name>: <path>` of `## Track` is `<path>` in the folder
+  `.qory/change-requests/<name>`: change it there.
+- With the line "Folder: <name> at <folder>", the step is in that folder: a path
+  `<name>: <path>` of a Files cell is `<path>` in `<folder>`, so change it there. Without
+  that line, the step is in the working folder. For a finding, only the Files cells of the
+  step's folder count, and a change that needs a file of another folder is a change that the
+  build plan needs.
 - Write no key, token or password into a file. Use the name of the variable that contains
   it.
 
@@ -56,7 +63,9 @@ or a folder that ends with `/`, whose files you may add or change.
 ## The checks you run
 
 Run each check in the forms that `running-checks` lists, with the path of the input file as
-`--inputs <path>`.
+`--inputs <path>`. With the line "Folder: <name> at <folder>", add `--folder <name>` after
+it to each `run` but `run locked`, which runs each locked check in its own folder, and to
+`command`.
 
 1. After each change, run `checks.cjs run targeted <path>... --inputs <path>` with the test
    files of your change, until they are green.

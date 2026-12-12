@@ -30,7 +30,8 @@
 // the first line is `# <title>`, and the rest is text, with the four parts of the type
 // pull-request. steps lists { commit, step } for each commit of a done row, the commits of
 // base..commit of the row, within <base of the first row>..HEAD, oldest first; a commit in
-// two rows goes to the later row.
+// two rows goes to the later row. Each folder of the run with a row has its own list, from its
+// rows in its checkout, and its entries have folder, its name: the working folder first.
 // The session writes no target and no member that qory fills. With a text that breaks a rule
 // the verb writes no file and exits 1. With an output of more than the size limit of the type,
 // which only the list of steps can cause and no step of the session can shorten, it exits 3.
@@ -124,16 +125,33 @@ module.exports = (lib) => {
       .split('\n').filter(Boolean);
   }
 
-  // stepsOf returns [{ commit, step }] as the header lists.
+  // stepsOf returns [{ commit, step }] as the header lists, for each folder of the run with a
+  // row, from the rows of that folder in its checkout (homeFolder of lib/start.cjs): the
+  // working folder first, then each other folder in the order of its first row, whose entries
+  // also have folder, its name. A row with no folder is of the working folder. A folder whose
+  // checkout is gone has no entry.
   function stepsOf(io, top, ledger) {
-    if (!ledger.steps.length) return [];
-    const kept = revList(io, top, ledger.steps[0].base, 'HEAD').reverse();
-    const owner = new Map();
-    for (const row of ledger.steps.filter((one) => one.state === 'done')) {
-      for (const commit of revList(io, top, row.base, row.commit)) owner.set(commit, row.id);
-    }
-    return kept.filter((commit) => owner.has(commit))
-      .map((commit) => ({ commit, step: owner.get(commit) }));
+    const folderOf = (row) => (typeof row.folder === 'string' ? row.folder : '.');
+    return [...new Set(['.', ...ledger.steps.map(folderOf)])].flatMap((name) => {
+      const rows = ledger.steps.filter((one) => folderOf(one) === name);
+      if (!rows.length) return [];
+      let at = top;
+      if (name !== '.') {
+        try {
+          at = starts.homeFolder(io, name, 'report-build').cwd;
+        } catch (error) {
+          if (!(error instanceof Missing)) throw error;
+          return [];
+        }
+      }
+      const kept = revList(io, at, rows[0].base, 'HEAD').reverse();
+      const owner = new Map();
+      for (const row of rows.filter((one) => one.state === 'done')) {
+        for (const commit of revList(io, at, row.base, row.commit)) owner.set(commit, row.id);
+      }
+      return kept.filter((commit) => owner.has(commit)).map((commit) => ({ commit,
+        step: owner.get(commit), ...(name === '.' ? {} : { folder: name }) }));
+    });
   }
 
   // dropOutput removes the output file in the outbox of inputs, so qory's push never reads the
@@ -244,8 +262,8 @@ module.exports = (lib) => {
       throw new Missing('Run report-build without --fast.\nThe run is on the standard track: ' +
         'track of inputs.json is not fast-track, or ## Track has no kind.');
     }
-    return { ...lib.prove({ cwd: io.cwd, env: io.env, inputs: file, kind: track.kind,
-      lists: track.lists }), kind: track.kind };
+    return { ...lib.proveTrack({ cwd: io.cwd, env: io.env, inputs: file, track }),
+      kind: track.kind };
   }
 
   // gathered returns { root, top, data } for the verb: the artifact folder, the checkout and
@@ -256,7 +274,8 @@ module.exports = (lib) => {
     const context = new Context(root, 'check', io.home, root);
     context.workingFolder = top;
     const data = lib.gatherReport({ context, cwd: top, env: io.env,
-      inputs: inputs && path.resolve(io.cwd, inputs), kinds: io.registry().finding_kinds });
+      inputs: inputs && path.resolve(io.cwd, inputs), kinds: io.registry().finding_kinds,
+      plugin: io.plugin });
     if (!data) {
       throw new Missing('Run checks.cjs resume first.\n.reports/build-ledger.json does not exist.');
     }

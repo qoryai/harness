@@ -214,11 +214,38 @@ module.exports = (lib) => {
 
   // picks returns the object check_commands of settings, the object software-factory, or {}.
   // A value in another form exits 3 with the findings of the schema, as limits of
-  // lib/limits.cjs does for its key.
-  function picks(settings) {
-    const findings = repositorySettings.check(settings, [KEY]);
+  // lib/limits.cjs does for its key, each with the qory.yaml of folder (fileOf).
+  function picks(settings, folder = '.') {
+    const findings = repositorySettings.check(settings, [KEY]).map((one) => fileOf(one, folder));
     if (findings.length) throw new Missing(findings[0], findings.slice(1), true);
     return (settings && settings[KEY]) || {};
+  }
+
+  // fileOf returns finding, a finding on a setting of qory.yaml, with the qory.yaml of folder
+  // named at the end of its second line, for a folder of the run other than '.': its picks
+  // come from that file. The first line keeps the words "in qory.yaml": with the path of the
+  // folder it would pass the limit of a first line, and a point of the run takes its text
+  // from the second line.
+  function fileOf(finding, folder) {
+    if (folder === '.' || folder === null) return finding;
+    const [first, second, ...more] = finding.split('\n');
+    const file = `The file is ${folder}/qory.yaml.`;
+    return [first, second === undefined ? file : `${second} ${file}`, ...more].join('\n');
+  }
+
+  // folderSettings returns the object software-factory of the settings of folder, a folder of
+  // the run below the working folder of context, from its entry in qory.change_requests of the
+  // inputs of context (entryExtensions), or undefined with no inputs or a folder of null. A
+  // fault of the inputs exits 3.
+  function folderSettings(context, folder) {
+    if (folder === null || !context.inputs) return undefined;
+    const got = repositorySettings.readQory(context.workingFolder || process.cwd(),
+      context.inputs, context.env);
+    const found = got.problem ? { problem: 'Give --inputs the inputs.json that qory wrote ' +
+      'for the run.', more: [`${got.problem}.`] }
+      : repositorySettings.entryExtensions(got.qory, folder);
+    if (found.problem) throw new Missing(found.problem, found.more);
+    return found.settings;
   }
 
   // installSetting returns install_command of settings, the object software-factory, or
@@ -263,7 +290,9 @@ module.exports = (lib) => {
 
   // setting returns the words of the pick of kind in qory.yaml, with its whole path, as a
   // person writes it in qory.yaml.
-  const setting = (kind) => `harness.extensions.software-factory.${KEY}.${kind} in qory.yaml`;
+  // For a folder of the run other than '.', it names the qory.yaml of that folder.
+  const setting = (kind, folder = '.') => `harness.extensions.software-factory.${KEY}.${kind} ` +
+    `in ${folder === '.' || folder === null ? '' : `${folder}/`}qory.yaml`;
 
   // pickLine returns { line, named }: line is the first line of a finding on the pick of kind,
   // the fix, with the names of modules when it keeps at most LINE characters, else with no
@@ -335,46 +364,76 @@ module.exports = (lib) => {
   // offeredCommands returns { lines, findings } of the modules of plugin for the checkout whose
   // top folder is top, with the picks of settings, the object software-factory. A failed
   // git ls-files exits 3.
-  function offeredCommands({ plugin, env, top, settings }) {
+  function offeredCommands({ plugin, env, top, settings, folder = '.' }) {
     const files = listed(git.ok(Missing, top, ['ls-files', '-z'],
       'Run commands in the checkout of the work', { env, raw: true }));
-    return choose(offers(moduleRows(plugin), files), picks(settings), files);
+    const got = choose(offers(moduleRows(plugin), files), picks(settings, folder), files);
+    return { lines: got.lines, findings: got.findings.map((one) => fileOf(one, folder)) };
   }
 
-  // checkoutFiles returns the tracked files of the checkout of the check of context, read
-  // once, or null when the check has none: a push check, a check in a folder that is in no
-  // checkout, and end --offline, which runs no program.
-  function checkoutFiles(context) {
-    if (context.offline || context.mode !== 'check' || !context.workingFolder) return null;
-    if (context.trackedFiles === undefined) {
-      context.trackedFiles = trackedFiles(context.workingFolder, context.env);
+  // checkoutFiles returns the tracked files of the checkout of folder in the check of context,
+  // read once: '.', the working folder, or the path of a folder of the run below it, which is
+  // the top of a checkout. It returns null when the check has none: a push check, a check in a
+  // folder that is in no checkout, a folder that is no top of a checkout, a folder of null, which
+  // the run lacks, and end --offline, which runs no program.
+  function checkoutFiles(context, folder = '.') {
+    if (context.offline || context.mode !== 'check' || !context.workingFolder ||
+      folder === null) return null;
+    if (folder === '.') {
+      if (context.trackedFiles === undefined) {
+        context.trackedFiles = trackedFiles(context.workingFolder, context.env);
+      }
+      return context.trackedFiles;
     }
-    return context.trackedFiles;
+    if (!context.folderFiles) context.folderFiles = new Map();
+    if (!context.folderFiles.has(folder)) {
+      const top = path.join(context.workingFolder, folder);
+      context.folderFiles.set(folder, isTop(top, context.env) ? trackedFiles(top, context.env)
+        : null);
+    }
+    return context.folderFiles.get(folder);
+  }
+
+  // isTop reports whether folder is the top folder of a checkout: git finds the checkout of a
+  // folder above it too.
+  function isTop(folder, env) {
+    const ran = git.git(folder, ['rev-parse', '--show-toplevel'], { env });
+    if (ran.error || ran.status !== 0) return false;
+    try {
+      return fs.realpathSync(ran.stdout.trim()) === fs.realpathSync(folder);
+    } catch {
+      return false;
+    }
   }
 
   // moduleSource returns null when module offers command for kind, as offers reads the files of
-  // the checkout of the check, or why not. A pick of another module for kind counts: the
-  // module of a pick is the one that offers kind. A push check, and a check in a folder that
-  // is in no checkout, take a row of any when. end --offline checks nothing here.
+  // the checkout of folder, as checkoutFiles takes it, or why not. A pick of another module for
+  // kind counts: the module of a pick is the one that offers kind. The picks are those of the
+  // qory.yaml of folder: of the run's repository for '.', else of its entry in
+  // qory.change_requests (folderSettings), and none for a folder that the run lacks. A push
+  // check, and a check in a folder that is in no checkout, take a row of any when. end
+  // --offline checks nothing here.
   // shortcut: a push check has no checkout, so a row of any when counts there; replace it when
   // qory gives the push check the list of files.
-  function moduleSource(context, kind, module, command) {
+  function moduleSource(context, kind, module, command, folder = '.') {
     // end --offline runs no program and reads no variable but HOME, so it checks no such
     // Source: the push check of the version checked it.
     if (context.offline) return null;
-    if (!context.moduleOffers) {
-      const files = checkoutFiles(context);
-      const settings = context.extensions()['software-factory'];
-      context.moduleOffers = { byKind: offers(moduleRows(context.plugin), files),
-        chosen: picks(settings === undefined ? {} : settings) };
+    if (!context.moduleOffers) context.moduleOffers = new Map();
+    if (!context.moduleOffers.has(folder)) {
+      const files = checkoutFiles(context, folder);
+      const settings = folder === '.' ? context.extensions()['software-factory']
+        : folderSettings(context, folder);
+      context.moduleOffers.set(folder, { byKind: offers(moduleRows(context.plugin), files),
+        chosen: picks(settings === undefined ? {} : settings, folder) });
     }
-    const { byKind, chosen } = context.moduleOffers;
+    const { byKind, chosen } = context.moduleOffers.get(folder);
     const pick = Object.hasOwn(chosen, kind) ? chosen[kind] : undefined;
     const rows = (byKind.get(kind) || []).filter((one) => one.module === module &&
       (pick === undefined || pick === module)).map((one) => one.row.command);
     if (rows.includes(command)) return null;
     if (pick !== undefined && pick !== module) {
-      return `${setting(kind)} picks ${cut(pick, 40)}`;
+      return `${setting(kind, folder)} picks ${cut(pick, 40)}`;
     }
     if (!rows.length) {
       return `module ${cut(module, 40)} offers no ${kind} command for this checkout`;
@@ -383,7 +442,8 @@ module.exports = (lib) => {
   }
 
   return {
-    offeredCommands, lineText, moduleSource, checkoutFiles, sharedFile, placeholders, testsRule,
+    offeredCommands, lineText, moduleSource, checkoutFiles, isTop, sharedFile, placeholders,
+    testsRule,
     testFiles, COMMAND_COLUMNS, PLACEHOLDER, moduleRows, applies, listed,
     CHANGE_FILE, fileLabel, INSTALL, installSetting, installOf,
     // The kinds whose row may have Test files, and the kinds whose command may have a

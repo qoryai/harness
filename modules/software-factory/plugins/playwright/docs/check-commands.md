@@ -19,7 +19,7 @@ its repository. Code, lines 231 and 686:
 The `targeted` rows run `playwright test` with the paths of the test files in place of
 `{path}` (`check-commands.json:2-4`). Their `tests` globs match no file that the `tests` of
 `vitest` match. `fill` puts the paths in the command:
-`modules/software-factory/skills/running-a-software-workflow/lib/plan.cjs:289`.
+`modules/software-factory/skills/running-a-software-workflow/lib/plan.cjs:382-383`.
 
 A build plan has a `targeted` row per test tool. So a repository with both modules gets both
 rows, and `qory.yaml` needs no pick. Code, lines 5-7 and 32-34:
@@ -56,7 +56,7 @@ The command sets the reporters and the result file, so the project needs no chan
 - A path with a character that a regular expression reads in another way, such as `+`,
   matches no file: `e2e/a+b.spec.ts` finds no test, and the run is red. `fill` adds no
   quotes, and a path may contain `+`:
-  `modules/software-factory/skills/running-a-software-workflow/lib/plan.cjs:282-288`.
+  `modules/software-factory/skills/running-a-software-workflow/lib/plan.cjs:374-380`.
 - The JUnit XML of Playwright has no `file` attribute on a testcase. The `classname` is the
   path of the test file relative to the `testDir` of the config, such as
   `orders/list.spec.ts` for `e2e/orders/list.spec.ts` with `testDir: './e2e'`. The reader

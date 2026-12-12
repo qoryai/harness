@@ -2433,6 +2433,37 @@ test('build-plan: a plan of implement-plan may add paths and rows, and keeps the
   passes(planCheck(planned(), WIDER), 'build-plan');
 });
 
+test('build-plan: a plan of implement-plan keeps each section of a folder and each row\'s folder',
+  () => {
+  const web = 'example-web-1a2b3c4d';
+  const docs = 'example-docs-2b3c4d5e';
+  // The run lists both folders, as qory does in a run with more than one.
+  const inRun = JSON.stringify({ qory: { workflow: CHANGER, change_requests: [web, docs]
+    .map((name) => ({ collection: name, ref: 'main', why: 'source', name,
+      folder: `.qory/change-requests/${name}`, harness_extensions: {} })) } });
+  const commands = PLAN.slice(PLAN.indexOf('## Commands\n'));
+  const inWeb = `${commands.replace('## Commands', `## Commands in ${web}`)}`;
+  const foldered = `${PLAN.replace('`jobs/corrected-reply.ts` | `tests/corrected-reply.test.ts`',
+    `\`${web}: jobs/corrected-reply.ts\` | \`${web}: tests/corrected-reply.test.ts\``)}\n${inWeb}`;
+  assert.notEqual(foldered, `${PLAN}\n${inWeb}`);
+  const root = fixture();
+  version(root, 'build-plan', 'main', 1, 'build-plan.md', foldered);
+  listed(root, 'build-plan', 1, 'av_bp1');
+  passes(planPush(root, foldered, inRun), 'build-plan');
+  // The section of a folder stays as version 1 has it.
+  fails(planPush(root, foldered.replace(inWeb, inWeb.replace('| `npm test` |',
+    '| `npm run test` |')), inRun),
+    new RegExp(`^Keep the section Commands in ${web} of build-plan\\.md as version 1 has it\\.$`));
+  // A row keeps the folder of its Files.
+  fails(planPush(root, foldered.replace(`\`${web}: jobs/corrected-reply.ts\``,
+    '`jobs/corrected-reply.ts`'), inRun), new RegExp(`^${KEEP_ROW}$`));
+  // A new row in a new folder adds the section of that folder.
+  const added = foldered.replace(D3, `${D3}\n${D4.replace('`jobs/labels.ts`',
+    `\`${docs}: jobs/labels.ts\``)}`);
+  passes(planPush(root, `${added}\n${commands.replace('## Commands', `## Commands in ${docs}`)}`,
+    inRun), 'build-plan');
+});
+
 test('build-plan: only a plan of implement-plan keeps the version before it, of main', () => {
   const root = planned();
   passes(planPush(root, COMMANDS, { name: 'plan-implementation', judges: true }), 'build-plan');
@@ -3841,6 +3872,52 @@ test('build-ledger: each row of the newest version stays, but a running row may 
   removed.steps.pop();
   fails(push(root(), 'build-ledger', ledgerFile(removed)),
     /^Keep the 5 rows of build-ledger version 1 in build-ledger.json\. It has 4\.$/);
+  // The step of the fast track keeps, at its end, only some of the bases of other folders
+  // where it began: no other base comes in.
+  const fastRow = (extra) => ledgerRow('small-change', 1, { workflow: 'implement-fast-track',
+    ...extra });
+  const bases = { steps: [fastRow({ state: 'running', commit: undefined, ended_at: undefined,
+    folder_bases: [{ folder: 'r-2', base: C1 }, { folder: 'r-3', base: C1 }] })],
+  escalations: [] };
+  const narrowRoot = () => {
+    const folder = fixture();
+    version(folder, 'build-ledger', 'main', 1, 'build-ledger.json', bases);
+    return folder;
+  };
+  const endedFast = (kept) => ({ steps: [fastRow({ folder_bases: kept })], escalations: [] });
+  for (const kept of [[{ folder: 'r-2', base: C1 }], undefined]) {
+    passes(push(narrowRoot(), 'build-ledger', ledgerFile(endedFast(kept))), 'build-ledger');
+  }
+  for (const wider of [[{ folder: 'r-2', base: C2 }],
+    [{ folder: 'r-2', base: C1 }, { folder: 'r-4', base: C1 }]]) {
+    exactly(push(narrowRoot(), 'build-ledger', ledgerFile(endedFast(wider))), 'Keep row 1 of ' +
+      'build-ledger.json as build-ledger version 1 has it.\nThese members changed: folder_bases.');
+  }
+});
+
+// Catches folder_bases on a row that commits in one folder, a folder named twice, and a base
+// that is no commit, on a new row as on a stored one.
+test('build-ledger: only a step of the fast track with no folder has folder_bases', () => {
+  const bases = [{ folder: 'r-2', base: C1 }];
+  const ledger = (row) => ledgerFile({ steps: [row], escalations: [] });
+  const fast = (extra) => ledgerRow('fix:p1', 1, { workflow: 'implement-fast-track',
+    folder_bases: bases, ...extra });
+  passes(push(fixture(), 'build-ledger', ledger(fast())), 'build-ledger');
+  passes(push(fixture(), 'build-ledger', ledger(fast({ id: 'small-change',
+    kind: 'small-change' }))), 'build-ledger');
+  const placed = 'Remove folder_bases from row 1 of build-ledger.json.\nOnly a step ' +
+    'small-change or fix:p<N> of implement-fast-track with no folder has it.';
+  exactly(push(fixture(), 'build-ledger', ledger(fast({ workflow: 'implement-plan' }))),
+    placed);
+  exactly(push(fixture(), 'build-ledger', ledger(fast({ folder: 'r-3' }))), placed);
+  exactly(push(fixture(), 'build-ledger', ledger(fast({ id: 'fix:f1' }))), placed);
+  exactly(push(fixture(), 'build-ledger', ledger(fast({ folder_bases: [...bases,
+    { folder: 'r-2', base: C2 }] }))), 'Name each folder once in folder_bases of row 1 of ' +
+    'build-ledger.json.\nr-2 is there twice.');
+  for (const wrong of [[], [{ folder: 'r-2', base: 'main' }], [{ folder: 'R 2', base: C1 }],
+    [{ folder: 'r-2' }], { 'r-2': C1 }]) {
+    fails(push(fixture(), 'build-ledger', ledger(fast({ folder_bases: wrong }))), /./);
+  }
 });
 
 // ---- acceptance-lock ----------------------------------------------------------------------

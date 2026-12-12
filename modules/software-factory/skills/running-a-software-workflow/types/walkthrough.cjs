@@ -62,6 +62,11 @@ module.exports = (lib) => {
   // whether the source shows the change, is the reviewer's.
   const SOURCE_END = /^\(?`[^\s`:]*[/.][^\s`:]*:L?[0-9][^\s`]*`\)?\.?$/;
   const MATRIX_END = /(?:^|\s)\(?matrix row\s+(?:ac|[0-9])\S*$/i;
+  // A source in another folder of the run starts with the name of the folder and ": ", as
+  // `web-12-1a2b3c4d: src/cart.js:12`. unnamed takes the name out of the last code span of a
+  // line, so that the source has the form of one in the working folder.
+  const NAMED_END = /`[a-z0-9][a-z0-9-]*: ([^\s`]+`\)?\.?)$/;
+  const unnamed = (line) => line.replace(NAMED_END, '`$1');
 
   // text returns the trimmed lines of list that are not blank and not in a code block.
   const text = (list) => list.filter((line) => !line.fenced).map((line) => line.text.trim())
@@ -198,8 +203,8 @@ module.exports = (lib) => {
             `${FILE}.\n${word ? `The text in parentheses is (${brief(word[1], 40)}).`
               : 'The line has no word in parentheses after the path.'}`);
         }
-        const last = trimmed.split(/\s/).pop();
-        if ((SOURCE_END.test(last) || MATRIX_END.test(trimmed)) && !sourced(trimmed)) {
+        const last = unnamed(trimmed).split(/\s/).pop();
+        if ((SOURCE_END.test(last) || MATRIX_END.test(trimmed)) && !sourced(unnamed(trimmed))) {
           run.find(`End the line of ${quote(brief(file[1], 24))} in ${FILE} with a path:line ` +
             `or a matrix row.\nThe line is ${short(trimmed, 80)}.`);
         }

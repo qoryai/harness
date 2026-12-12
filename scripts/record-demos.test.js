@@ -566,6 +566,21 @@ test('film pages: a setup that types a credential exits 3 before the app', () =>
   assert.equal((done.out + done.err).includes('ghp_fake'), false);
 });
 
+// Catches a film pages call with --folder on the standard track, where the app runs in the
+// working folder only.
+test('film pages: --folder stops off the fast track, before the app', () => {
+  const here = checkout([script('scenario-1')]);
+  const started = path.join(here.dir, 'started.txt');
+  const deps = { ...here.deps, preflight: { ...here.deps.preflight,
+    runner: keyRunner(started) } };
+  const done = call(['film', 'pages', '/orders', '--inputs', inputsOf(here, here.plan),
+    '--folder', 'example-web-1a2b3c4d'], deps);
+  assert.equal(done.status, 3, done.out + done.err);
+  assert.deepEqual(done.out.split('\n').slice(0, 2), ['Give film pages --folder only on the ' +
+    'fast track.', '  On the standard track the app runs in the working folder.']);
+  assert.equal(fs.existsSync(started), false);
+});
+
 test('film: a title with --> is a fault of the script at its step, with no film', () => {
   const arrow = script('scenario-1');
   arrow.steps[0].title = 'Open --> the order.';

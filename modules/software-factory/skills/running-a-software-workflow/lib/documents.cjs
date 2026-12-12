@@ -12,17 +12,17 @@ module.exports = (lib) => {
   // and a path of the machine the run is on:
   // writing-proposals (SKILL.md:182-183, 353-360, 426-427: "Never write a path of the machine").
   // For the spec and the decision record,
-  // writing-specs (SKILL.md:36-37: "a file of a further repository the folder's name") and
-  // writing-decisions (SKILL.md:55-56: "A file of a further repository is the folder's name") state
-  // only the form of a file of a further repository, and only
+  // writing-specs (SKILL.md:36-37: "a file of a further repository the folder's path") and
+  // writing-decisions (SKILL.md:55-56: "A file of a further repository is the folder's path")
+  // state only the form of a file of a further repository, and only
   // checking-specs (SKILL.md:84-85: "each path of the machine the run is on") and
-  // checking-decisions (SKILL.md:98-99: "each path of the machine the run is on") list paths.
+  // checking-decisions (SKILL.md:99-100: "each path of the machine the run is on") list paths.
   function paths(run, file, where, text) {
     run.did('paths');
     const at = where ? `${where} of ${file}` : file;
     if (text.includes('.qory/repositories')) {
-      run.find(`Remove .qory/repositories from ${short(at)}.\nIn ${at}, write the folder's ` +
-        'name, a colon and the path.');
+      run.find(`Remove .qory/repositories from ${short(at)}.\nIn ${at}, write the path below ` +
+        'it, a colon and the path.');
     }
     if (DESTINATIONS.test(text)) {
       run.find(`Remove /tmp/qory-destinations from ${short(at)}.\nIn ${at}, write the ` +
@@ -42,7 +42,7 @@ module.exports = (lib) => {
   // idHistory checks that each id is there once, and against the newest version: an id stays, a
   // removed id stays removed, unless previous.back, when it has one, returns true for it, and
   // a new id takes a number above the highest:
-  // writing-specs (SKILL.md:62-65: "kept in every later version"),
+  // writing-specs (SKILL.md:63-66: "kept in every later version"),
   // writing-demo-scenarios (SKILL.md:67-70: "An id is `scenario-` and a number") and
   // writing-decisions (SKILL.md:80-81: "An id is `decision-` and a number"). kind is the word for
   // one item, such as "criterion".

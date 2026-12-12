@@ -49,7 +49,7 @@ module.exports = (lib) => {
       context.workingFolder);
     const inputs = person ? null : context.inputs;
     const data = gatherReport({ context, cwd: context.workingFolder, env: context.env,
-      inputs, kinds: registryOf(context.plugin).finding_kinds });
+      inputs, kinds: registryOf(context.plugin).finding_kinds, plugin: context.plugin });
     if (!data) {
       run.tell('The tables of the report were not checked: the artifact folder has no ' +
         'build-ledger.json.');
@@ -127,7 +127,7 @@ module.exports = (lib) => {
     }
     // renderFast reads no round, so the rounds of open-findings.json are not read.
     const data = gatherReport({ context, cwd: context.workingFolder, env: context.env,
-      inputs: null, kinds: registryOf(context.plugin).finding_kinds });
+      inputs: null, kinds: registryOf(context.plugin).finding_kinds, plugin: context.plugin });
     if (!data) {
       run.tell('The sections of the report were not checked: the artifact folder has no ' +
         'build-ledger.json.');

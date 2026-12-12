@@ -1,6 +1,6 @@
 ---
 name: running-a-software-workflow
-description: Load in the main session of a small or high-level workflow of the software factory, after running-a-workflow, and never in an agent. Contains the further repositories, the stops on the spec and its criteria, a criterion that Build cannot meet, a change that an agent of Build made, an answer that Build cannot follow, a screen change with no demo, Change mode, the files that each check takes, the plain words of each type, and the steps of the build ledger.
+description: Load in the main session of a small or high-level workflow of the software factory, after running-a-workflow, and never in an agent. Contains the further repositories, the folders of a run, the stops on the spec and its criteria, a criterion that Build cannot meet, a change that an agent of Build made, an answer that Build cannot follow, a screen change with no demo, Change mode, the files that each check takes, the plain words of each type, and the steps of the build ledger.
 ---
 
 # Running a software workflow
@@ -27,6 +27,29 @@ writer and reviewer one line at each start: "Further repositories: yes" when the
 printed the folder, else "Further repositories: no". When it printed the folder, also give
 the questions writer and reviewer the line "Also search: .qory/repositories" at each
 start.
+
+## Folders of a run
+
+A run can write in more than one folder: the checkout of each change request that
+`qory.change_requests` of the input file lists. Its `folder` is `.`, the working folder, or
+`.qory/change-requests/<name>`, where `<name>` is the `name` of its entry. With no entry
+whose `folder` is not `.`, the run has one folder: skip this section.
+
+- The folder of an entry with `why` `source` is lasting: every run of the work item has it.
+  An entry with `why` `named` is in this run only. Plan a row of the build plan, a locked
+  check or a change of the Fast track only in a lasting folder, as a later run has no named
+  folder.
+- Write a file of a folder other than `.` as `<name>: <path>`, with the path from the top of
+  that folder. A path with no name is of the working folder. The Files and Check cells of
+  the build plan, the changed files of `## Track`, the `file` of a finding, and the lines of
+  `screens`, `files` and the build report have this form.
+- A deliverable has the files of one folder. For each folder other than `.` that its rows
+  change, a build plan, or a proposal on the Fast track, has a section
+  `## Commands in <name>` after `## Commands`, with the table of `## Commands` for that
+  folder.
+- Act on a folder other than `.` with `--folder <name>`, in the form that each workflow
+  writes, and run a git command there as `git -C .qory/change-requests/<name>`. `run locked`
+  takes no `--folder`: it runs each locked check in the folder of its `repository`.
 
 ## Stops on the spec
 
@@ -203,7 +226,9 @@ or 4 otherwise, end as "Failures" lists for the checks script.
    inputs, the file that ends in `/in/inputs.json` in the prompt, and the data files that
    your workflow lists for the step. Name no skill or agent file: `step begin` adds the
    `SKILL.md` of the step's skill and the agent file of each role of the step, so a change
-   to either runs the step again.
+   to either runs the step again. For a step in another folder of the run, add
+   `--folder <name>` with the folder's name, and give `step end` of that step the same
+   `--folder <name>`.
    - With "Replay <id>", start no agent and push nothing for the step: read the report
      above that line, and go on to the next step.
    - With "Run <id> as pass <N>", start the step's agent.
@@ -211,8 +236,10 @@ or 4 otherwise, end as "Failures" lists for the checks script.
      with `escalate`, as "Points" of `running-a-workflow` lists. The script wrote the point.
    - With "Run git stash push" or "Run git reset --keep" and exit 1, a failed step left a
      change or a commit: run that command as the line prints it, with the full commit id of
-     `git reset --keep`, with which its line ends, then the same `step begin` again. Both
-     commands keep the step's files: in a stash, and in the reflog of git.
+     `git reset --keep`, with which its line ends, then the same `step begin` again. With
+     "Run the git command below" and exit 1, a failed step in another folder did so: run the
+     line under it, which starts with `git -C`, as it prints it, then the same `step begin`
+     again. These commands keep the step's files: in a stash, and in the reflog of git.
    - With any other line and exit 1, start no agent, and end as "Failures" lists.
 3. The steps `plan`, `checks` and each step of a demo script, `script:scenario-1` and
    `script:scenario-1#2`, end `done` only with a valid report of their reviewer for the file

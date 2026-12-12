@@ -8,6 +8,12 @@
 // generated is true when .gitattributes of head marks the path linguist-generated, read from
 // the commit, so that a file of the working folder changes no mark. A binary file has 0 added
 // and 0 deleted lines, and changed_lines is the sum of added and deleted lines.
+// A run whose qory.change_requests lists a folder other than the working folder,
+// .qory/change-requests/<name>, changed that folder too: files lists its changes from the
+// branch_base of its entry, where its branch meets its base branch, to its HEAD, each path and
+// old_path as "<name>: <path>", the form of a file of another folder, and the record has
+// folders, one { name, folder, base, head } for each such folder. changed_lines counts every
+// folder. A run with no such folder has no member folders.
 // shortcut: after more than one Build run, pull-request.base is the start of the last run, until
 // the ledger base reaches Verify.
 'use strict';
@@ -22,6 +28,39 @@ const STATUS = { A: 'A', M: 'M', D: 'D', T: 'M', R: 'R' };
 module.exports = (lib) => {
   const { Context, Missing, artifactFolder, isObject, parseJson, plural, writeJson } = lib;
   const { pull } = lib.lockReader;
+  const starts = require('../lib/start.cjs')(lib);
+
+  // present returns commit, or throws Missing when the checkout lacks it: name is base or head,
+  // and folder the folder of the checkout.
+  function present(io, top, name, commit, folder) {
+    if (!git.resolve(top, io.env, commit)) {
+      throw new Missing(`Give ${folder} the ${name} commit ${commit.slice(0, 12)}, then run ` +
+        'files again.\nThe checkout has no such commit.');
+    }
+    return commit;
+  }
+
+  // others returns { name, folder, top, base, head } of each folder of the run other than the
+  // working folder, as homeFolders lists them: base is branch_base of its entry, and head its
+  // HEAD.
+  function others(io, top) {
+    return starts.homeFolders(io, 'files').map(({ name, folder }) => {
+      const dir = starts.folderTop(io, top, folder);
+      const { branchBase } = starts.homeStart(io, undefined, undefined, 'files', folder).start;
+      if (!branchBase) {
+        throw new Missing('Write no walkthrough: the change request has no known start commit.',
+          [`The entry of ${folder} in qory.change_requests has no branch_base: the branch ` +
+            'meets its base branch at no commit or at several, or qory could not read where.']);
+      }
+      const head = git.head(dir, io.env);
+      if (!head) {
+        throw new Missing('Start the run again from the work item.',
+          [`The checkout ${folder} has no commit.`]);
+      }
+      return { name, folder, top: dir, base: present(io, dir, 'base', branchBase.commit, folder),
+        head };
+    });
+  }
 
   // endpoints returns { base, head } of the newest pull-request version of the run, both
   // checked against the checkout.
@@ -124,14 +163,30 @@ module.exports = (lib) => {
     return found;
   }
 
+  // listed returns the files of changes from base to head in the checkout top, each with
+  // generated, and with name, the name of a folder other than the working folder, each path as
+  // "<name>: <path>".
+  function listed(io, top, base, head, name = null) {
+    const list = changes(io, top, base, head);
+    const marked = generated(io, top, head, list.map((one) => one.path));
+    const named = (file) => (name && file !== null ? `${name}: ${file}` : file);
+    return list.map((one) => ({ ...one, path: named(one.path), old_path: named(one.old_path),
+      generated: marked.has(one.path) }));
+  }
+
   function run(io) {
     const top = git.top(Missing, io.cwd, io.env);
     const { base, head } = endpoints(io, top);
-    const list = changes(io, top, base, head);
-    const marked = generated(io, top, head, list.map((one) => one.path));
-    const files = list.map((one) => ({ ...one, generated: marked.has(one.path) }));
+    const folders = others(io, top);
+    const files = [listed(io, top, base, head),
+      ...folders.map((one) => listed(io, one.top, one.base, one.head, one.name))].flat();
     const total = files.reduce((sum, one) => sum + one.added + one.deleted, 0);
-    writeJson(path.join(artifactFolder(io), CHANGED), { base, head, changed_lines: total, files });
+    const record = { base, head, changed_lines: total, files };
+    if (folders.length) {
+      record.folders = folders.map((one) => ({ name: one.name, folder: one.folder,
+        base: one.base, head: one.head }));
+    }
+    writeJson(path.join(artifactFolder(io), CHANGED), record);
     io.print([], `Wrote ${CHANGED} for ${head.slice(0, 12)}: ${plural(files.length, 'file')}, ` +
       `${plural(total, 'changed line')}.`);
     return 0;

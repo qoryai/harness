@@ -730,16 +730,19 @@ lock binds only walled runs.
 Before each start of an agent, run `<skill folder>/checks.cjs notes <agent>`. When its work
 has files, such as the files that a writer's deliverable lists or the files of the change
 that a reviewer reviews, write those paths to `<folder>/.notes/<agent>-files.txt`, one per
-line, from the top of the working folder, and add `--files <that file>`. When the work is
-the whole working folder, such as an explorer's, add `--tree` in place of `--files`: the
-script matches the files that a module lists in the working folder. It lists no file when no
-module lists files there. When the workflow reads the working folder only for a run with a
-target, add `--inputs <input file>` after `--tree`: the script then lists no file when the
-input file has no `target`. The script prints each role note that applies, at most 3, and
-its last line shows the path of the notes file, or that the start has no role note. The
-order of the paths in the file does not change the notes, unless the workflow says to add
-`--ranked` after `--files <that file>`: then the script takes the role notes of the first
-path first, then those of the next path. Pass the notes file's absolute path to the
+line, from the top of the working folder, and add `--files <that file>`. Write a file of
+another folder of the run as `<name>: <path>`, with the folder's `name` from
+`qory.change_requests` of the input file and the path from the top of that folder. A folder
+gets the role notes of the files below it. When the work is the whole working folder, such
+as an explorer's, add `--tree` in place of `--files`: the script matches the files that a
+module lists in the working folder and in each other folder of the run. It lists no file
+when no module lists files there. When the workflow reads the working folder only for a run
+with a target, add `--inputs <input file>` after `--tree`: the script then lists no file
+when the input file has no `target`. The script prints each role note that applies, at most
+3, and its last line shows the path of the notes file, or that the start has no role note.
+The order of the paths in the file does not change the notes, unless the workflow says to
+add `--ranked` after `--files <that file>`: then the script takes the role notes of the
+first path first, then those of the next path. Pass the notes file's absolute path to the
 agent in the start prompt, and tell the agent to read it first. A role note is not one of
 "the notes" of the work item.
 

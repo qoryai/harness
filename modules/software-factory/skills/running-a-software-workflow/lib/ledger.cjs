@@ -13,12 +13,21 @@
 // from the commit before a failed step. step begin and step end done need a checkout with no
 // change, an untracked file that git does not ignore included; step end done records the head
 // as its commit. So each change of the checkout after a failed step is that step's change.
+//
+// A step runs in one folder of the run: the working folder, or with --folder <name> the folder
+// of that name in qory.change_requests, whose row has the member folder. A row with no folder
+// is of the working folder. Each folder has its own chain: a row takes the commit of the
+// newest row of its folder in the session, else the head of that folder's checkout at resume,
+// and base, commit, the checks of changes and the replay read that checkout. A revert takes
+// back the rows of its folder only. Only git runs in the folder's checkout: the artifact
+// folder and the path of --inputs stay those of the call.
 'use strict';
 
 const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { FOLDER_NAME } = require('./start.cjs');
 const { SCHEMAS } = require('./template.cjs');
 
 module.exports = (lib) => {
@@ -199,35 +208,22 @@ module.exports = (lib) => {
     }
   }
 
-  // unlisted returns the line of each path that changed in the checkout since base, the base
-  // of the row of the step checks, that no list "Files:" of a report of the writer of checks
-  // in root lists, or null. A report of the writer is .reports/<agent>-<n>.md of root, with
-  // the agent of the role check-writer as roles.json binds it, and each start of the writer
-  // lists only the files of that start, so every report counts. A listed path is from the
-  // working folder, or absolute, and git's paths are from the top of the checkout, so each
-  // listed path and each Result file counts by its path from the top, as changesOf of
-  // lib/plan.cjs reads a Result file. A path under .qory/, which the harness writes, and a
-  // Result file of the build plan, the output of a check, count as none. The writer gets the
-  // line from workflow-write-acceptance-checks (SKILL.md:154-158: "Undo each change that no").
-  function unlisted(io, base, root) {
-    const diff = git(io, ['diff', '--name-only', '--no-renames', '-z', base]);
-    const shown = git(io, ['rev-parse', '--show-toplevel']);
-    if (diff.status !== 0 || shown.status !== 0 || !shown.stdout.trim()) return null;
-    const top = realOf(shown.stdout.trim());
+  // unlisted returns the line of each path that changed since its base in the checkout of each
+  // of places, each { name, io, base }: the name of a folder of the run, the io of its checkout
+  // and the commit to compare with, that no list "Files:" of a report of the writer of checks
+  // in root lists, or null. A place whose checkout git cannot read is left out. A report of the
+  // writer is .reports/<agent>-<n>.md of root, with the agent of the role check-writer as
+  // roles.json binds it, and each start of the writer lists only the files of that start, so
+  // every report counts. A listed path is from the working folder of io, or absolute, and git's
+  // paths are from the top of each checkout, so each listed path and each Result file counts by
+  // its path from that top, as changesOf of lib/plan.cjs reads a Result file: a file of another
+  // folder is listed by its path below the working folder. A path under .qory/, which the
+  // harness writes, and a Result file of the build plan, of ## Commands for the working folder
+  // and of ## Commands in <name> for another, the output of a check, count as none. A path of
+  // another folder shows as <name>: <path>. The writer gets the line from
+  // workflow-write-acceptance-checks (SKILL.md:154-158: "Undo each change that no").
+  function unlisted(io, places, root) {
     const cwd = realOf(path.resolve(io.cwd));
-    // fromTop returns file, absolute or from the folder from, as a path from the top.
-    const fromTop = (file, from) => path.relative(top, realOf(path.resolve(from, file)));
-    let results = [];
-    try {
-      results = Object.values(lib.readPlan(io, { none: true }).commands).flat()
-        .map((row) => row.resultFile).filter(Boolean).map((file) => fromTop(file, top));
-    } catch (error) {
-      if (!(error instanceof Missing)) throw error;
-    }
-    const paths = [...new Set([...changed(io), ...diff.stdout.split('\0').filter(Boolean)])]
-      .filter((file) => file !== '.qory' && !file.startsWith('.qory/') &&
-        !results.includes(path.normalize(file)));
-    if (!paths.length) return null;
     const agent = agentOf(homeOf(io.plugin), 'check-writer', 'acceptance-check-writer');
     const name = (one) => one.startsWith(`${agent}-`) &&
       /^[0-9]{1,9}\.md$/.test(one.slice(agent.length + 1));
@@ -237,20 +233,57 @@ module.exports = (lib) => {
     } catch {
       names = [];
     }
-    const listed = new Set(names.flatMap((one) => {
+    const given = names.flatMap((one) => {
       try {
-        return listedFiles(fs.readFileSync(path.join(root, '.reports', one), 'utf8'))
-          .map((file) => fromTop(file, cwd));
+        return listedFiles(fs.readFileSync(path.join(root, '.reports', one), 'utf8'));
       } catch {
         return [];
       }
-    }));
-    const missing = paths.filter((file) => !listed.has(path.normalize(file)));
+    });
+    const missing = [];
+    for (const place of places) {
+      const diff = git(place.io, ['diff', '--name-only', '--no-renames', '-z', place.base]);
+      const shown = git(place.io, ['rev-parse', '--show-toplevel']);
+      if (diff.status !== 0 || shown.status !== 0 || !shown.stdout.trim()) continue;
+      const top = realOf(shown.stdout.trim());
+      // fromTop returns file, absolute or from the folder from, as a path from the top.
+      const fromTop = (file, from) => path.relative(top, realOf(path.resolve(from, file)));
+      let results = [];
+      try {
+        results = Object.values(lib.readPlan(io, { none: true, folder: place.name }).commands)
+          .flat().map((row) => row.resultFile).filter(Boolean).map((file) => fromTop(file, top));
+      } catch (error) {
+        if (!(error instanceof Missing)) throw error;
+      }
+      const listed = new Set(given.map((file) => fromTop(file, cwd)));
+      missing.push(...[...new Set([...changed(place.io),
+        ...diff.stdout.split('\0').filter(Boolean)])]
+        .filter((file) => file !== '.qory' && !file.startsWith('.qory/') &&
+          !results.includes(path.normalize(file)) && !listed.has(path.normalize(file)))
+        .map((file) => (place.name === '.' ? file : `${place.name}: ${file}`)));
+    }
     if (!missing.length) return null;
     const are = missing.length === 1 ? 'is' : 'are';
     return 'Undo each change that no report of the writer lists under "Files:", or list it ' +
       `there.\n${lib.plural(missing.length, 'changed path')} ${are} in no such list, such as ` +
       `${quote(missing[0])}.`;
+  }
+
+  // checkPlaces returns the places of unlisted for row, a row of the step checks of the folder
+  // began, whose checkout at has: that checkout from the base of the row, and each other folder
+  // of the run whose head resume recorded in origin, from that head, since the writer of
+  // checks may write in any folder of the run. A folder whose checkout is gone is left out.
+  function checkPlaces(io, row, began, at, origin) {
+    const places = [{ name: began, io: at, base: row.base }];
+    for (const name of isObject(origin) ? Object.keys(origin) : []) {
+      if (name === began || typeof origin[name] !== 'string') continue;
+      try {
+        places.push({ name, io: placeOf(io, name, 'step end').io, base: origin[name] });
+      } catch (error) {
+        if (!(error instanceof Missing)) throw error;
+      }
+    }
+    return places;
   }
 
   // newestCommit returns the newest row of rows with a commit, and its place, or null.
@@ -261,8 +294,67 @@ module.exports = (lib) => {
     return null;
   }
 
-  // origin returns the head at which the session starts, which resume records.
-  const origin = (io) => head(io);
+  // folderOf returns the folder of row: its member folder, else '.', the working folder.
+  const folderOf = (row) => (typeof row.folder === 'string' ? row.folder : '.');
+
+  // placeOf returns { name, folder, io } of name, a folder of the run or '.', as homeFolder of
+  // lib/start.cjs finds it for verb: folder is its path from the working folder, and io the io
+  // of the call with the folder's checkout as cwd, for the calls of git only.
+  function placeOf(io, name, verb) {
+    const found = starts.homeFolder(io, name, verb);
+    return { name, folder: found.folder,
+      io: found.cwd === io.cwd ? io : { ...io, cwd: found.cwd } };
+  }
+
+  // shownFile returns file, a path from the top of the checkout of the folder name, as a
+  // finding shows it: <name>: <path> outside the working folder.
+  const shownFile = (name, file) => quote(name === '.' ? file : `${name}: ${file}`);
+
+  // replay reports whether row, a done row of steps, replays for a step begin in the folder
+  // folder, '.' by default: row is of that folder, and its commit is the head of the folder's
+  // checkout or an ancestor of it. A row before the newest revert of that folder that counts
+  // replays none: the revert took its change back. A folder that the run lacks replays none.
+  function replay(io, row, steps, folder = '.') {
+    if (folderOf(row) !== folder) return false;
+    let at;
+    try {
+      at = placeOf(io, folder, 'step begin').io;
+    } catch (error) {
+      if (error instanceof Missing) return false;
+      throw error;
+    }
+    const top = head(at);
+    const rows = steps.filter((one) => folderOf(one) === folder);
+    return rows.indexOf(row) >= lib.revertAt(rows, top) && follows(at, row.commit, top);
+  }
+
+  // origin returns the head at which the session starts, which resume records: the head of the
+  // working folder, or, in a run with other folders, an object with the head of the working
+  // folder under '.' and the head of each other folder under its name. A folder whose
+  // checkout cannot be read, such as in a session that has none, is left out, and so are all
+  // when inputs.json cannot list them: step begin in such a folder stops (originOf).
+  function origin(io) {
+    const top = head(io);
+    const heads = {};
+    try {
+      for (const { name } of starts.homeFolders(io, 'resume')) {
+        try {
+          heads[name] = head(placeOf(io, name, 'resume').io);
+        } catch (error) {
+          if (!(error instanceof Missing)) throw error;
+        }
+      }
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+    }
+    return Object.keys(heads).length ? { '.': top, ...heads } : top;
+  }
+
+  // originOf returns the head of the folder name in first, what origin returned at resume, or
+  // undefined when it has none.
+  const originOf = (first, name) => (isObject(first)
+    ? (Object.hasOwn(first, name) ? first[name] : undefined)
+    : (name === '.' ? first : undefined));
 
   // severityOf returns the severity of the finding of a step fix:f<N>: non-blocking when the
   // open-findings.json beside inputs, the inputs.json of --inputs, lists f<N> as non-blocking,
@@ -305,7 +397,12 @@ module.exports = (lib) => {
   // is that of the session (sessionWorkflow), and a session of implement-plan names it in
   // the argument too. Where the session's workflow is not known, the argument counts, and
   // only plan-implementation has no limit.
-  function start(io, { ledger, mine, origin: first, crashed = [], id, workflow, run, inputs }) {
+  //
+  // folder is the name of --folder, or undefined for the working folder: the rows, the origin
+  // and the checkout above are those of that folder, and the row gets the member folder. The
+  // command of a finding in another folder names its checkout with git -C.
+  function start(io, { ledger, mine: all, origin: given, crashed = [], id, workflow, run, inputs,
+    folder = '.' }) {
     const real = id === 'plan' ? sessionWorkflow(io) : null;
     if (real === 'implement-plan' && workflow !== real) {
       return { findings: ['Give step begin plan the workflow implement-plan.\nThe session ' +
@@ -318,26 +415,40 @@ module.exports = (lib) => {
         'for one run.'], members: {} };
     }
     if (id === 'checks') rewrites.recordInput(io, lib.artifactFolder(io), inputs);
-    const top = head(io);
+    const place = placeOf(io, folder, 'step begin');
+    const at = place.io;
+    const top = head(at);
+    const first = originOf(given, folder);
     if (typeof first !== 'string' || !COMMIT.test(first)) {
       throw new Missing('Run checks.cjs resume, then step begin again.\n.reports/ledger.json has ' +
         'no head at which the session started.');
     }
-    const before = ledger.steps.filter((row) => !mine.includes(row)).at(-1);
+    const here = (row) => folderOf(row) === folder;
+    const mine = all.filter(here);
+    const before = ledger.steps.filter((row) => !all.includes(row) && here(row)).at(-1);
     const stopped = before && crashed.includes(before) && typeof before.base === 'string' &&
-      follows(io, before.base, first) ? before : null;
-    const files = changed(io);
+      follows(at, before.base, first) ? before : null;
+    const files = changed(at);
+    // elsewhere returns the lines of command, a command of git that the session runs in another
+    // folder, then step begin again, and cause: the path of the folder makes the first line too
+    // long, so the command, with git -C and that path, is the second line. In the working
+    // folder, the command is in the first line. Each line is written out whole, as the rules of
+    // qory that allow the session's commands are compared with this file.
+    const elsewhere = (command, cause) => 'Run the git command below, then step begin ' +
+      `again.\ngit -C ${place.folder} ${command}\n${cause}`;
     const last = mine.length ? mine[mine.length - 1] : stopped;
     const count = (n) => `${n} ${n === 1 ? 'file' : 'files'}`;
     // The checkout had no change when the failed step began, so each change is that step's.
     if (files.length && last && last.state === 'failed') {
-      return { findings: [`Run git stash push --include-untracked -- ':/' ':!/.qory', then step ` +
-        `begin again.\nThe failed step ${last.id} left ${count(files.length)} changed.`],
-      members: {} };
+      const cause = `The failed step ${last.id} left ${count(files.length)} changed.`;
+      return { findings: [folder === '.'
+        ? `Run git stash push --include-untracked -- ':/' ':!/.qory', then step begin ` +
+          `again.\n${cause}`
+        : elsewhere("stash push --include-untracked -- ':/' ':!/.qory'", cause)], members: {} };
     }
     if (files.length) {
       return { findings: ['End the session, and keep the checkout as it is.\n' +
-        `${count(files.length)} changed outside a step, such as ${quote(files[0])}.`],
+        `${count(files.length)} changed outside a step, such as ${shownFile(folder, files[0])}.`],
       members: {} };
     }
     const newest = newestCommit(mine);
@@ -347,7 +458,11 @@ module.exports = (lib) => {
     const severity = FINDING_STEP.test(String(id))
       ? { severity: severityOf(io, id, inputs) } : {};
     const since = id === 'revert' ? lastPoint(io) : {};
-    if (top === base) return { findings: [], members: { base, ...severity, ...since } };
+    const where = folder === '.' ? {} : { folder };
+    if (top === base) {
+      return { findings: [], members: { ...where, base, ...severity, ...since,
+        ...(lib.trackStep(id, workflow) && folder === '.' ? folderBases(io, given) : {}) } };
+    }
     // A failed step after the base whose commit the head follows left that commit: the session
     // goes on from the base, so the line is the command that moves the checkout back to it.
     const failed = mine.slice(newest ? newest.place + 1 : 0).reverse()
@@ -355,16 +470,56 @@ module.exports = (lib) => {
     // The first line has the full id of the base, 40 or 64 digits, so that a rule that allows
     // only git reset --keep with a full commit id takes the command as it is, and stays within
     // 100 characters for both. The line ends with the id, with no full stop: a full stop after
-    // the id is part of the command that such a rule reads, and the rule denies it.
-    if (failed && follows(io, base, top)) {
-      return { findings: [`Run git reset --keep ${base}\nThen run step begin again: the ` +
-        `failed step ${failed.id} left the commit ${brief(top)}.`], members: {} };
+    // the id is part of the command that such a rule reads, and the rule denies it. In another
+    // folder, the second line has the command, as elsewhere writes it.
+    if (failed && follows(at, base, top)) {
+      const cause = `failed step ${failed.id} left the commit ${brief(top)}.`;
+      return { findings: [folder === '.'
+        ? `Run git reset --keep ${base}\nThen run step begin again: the ${cause}`
+        : elsewhere(`reset --keep ${base}`, `The ${cause}`)], members: {} };
     }
-    const where = newest ? `where ${newest.row.id} ended`
+    const spot = newest ? `where ${newest.row.id} ended`
       : (stopped ? `where ${stopped.id} started` : 'where the session started');
-    // A step id has at most 44 characters, fix: and 40, so the first line stays within 100.
-    return { findings: [`Return the checkout to ${brief(base)}, ${where}.\nThe head ` +
-      `${brief(top)} has a change that no step of this session made.`], members: {} };
+    // A step id has at most 44 characters, fix: and 40, so the first line stays within 100;
+    // the second line names another folder.
+    const of = folder === '.' ? '' : ` of ${place.folder}`;
+    return { findings: [`Return the checkout to ${brief(base)}, ${spot}.\nThe head ` +
+      `${brief(top)}${of} has a change that no step of this session made.`], members: {} };
+  }
+
+  // folderBases returns { folder_bases } for a step of the fast track that has no folder and
+  // commits in each folder of its change, as trackStep of lib/short-path.cjs reads it: for each
+  // other folder of the run, as first, what origin returned at resume, lists the folders, its
+  // name and its head, where the step begins there. step end keeps those of the folders where
+  // the step committed, so a revert after a switch to Standard takes such a folder back to where
+  // the attempt began in it (attemptBase of lib/feedback.cjs). A folder whose checkout is gone
+  // has none. It returns {} with none.
+  function folderBases(io, first) {
+    const bases = [];
+    for (const name of isObject(first) ? Object.keys(first).filter((one) => one !== '.') : []) {
+      try {
+        bases.push({ folder: name, base: head(placeOf(io, name, 'step begin').io) });
+      } catch (error) {
+        if (!(error instanceof Missing)) throw error;
+      }
+    }
+    return bases.length ? { folder_bases: bases } : {};
+  }
+
+  // movedBases returns { folder_bases } of row at step end, done or failed: those of the folders
+  // whose head is no longer the base, or undefined with none, so that the row keeps only the
+  // folders where the step committed. A row with no folder_bases gets {}.
+  function movedBases(io, row) {
+    if (!Array.isArray(row.folder_bases)) return {};
+    const moved = row.folder_bases.filter(({ folder, base }) => {
+      try {
+        return head(placeOf(io, folder, 'step end').io) !== base;
+      } catch (error) {
+        if (!(error instanceof Missing)) throw error;
+        return false;
+      }
+    });
+    return { folder_bases: moved.length ? moved : undefined };
   }
 
   // lastPoint returns { last_point } for a row revert: the highest id of a point of the newest
@@ -505,9 +660,23 @@ module.exports = (lib) => {
   // with the reply disputed, and in the checks step of a change that no report of the writer
   // lists (unlisted). A failed row gets none of them, and a call of the checks step with
   // no --report no finding of an edit. answer is true when the findings are only those of a
-  // missing flag and of the review to run or to fix.
-  function finish(io, { ledger, place, state, report, reported, root, values }) {
+  // missing flag and of the review to run or to fix. A done or failed row keeps folder_bases
+  // only of the folders where it committed (movedBases).
+  //
+  // folder is the name of --folder, or undefined for the working folder: it must be the folder
+  // of the row, whose checkout the checks of a done row read. origin is what origin returned
+  // at resume, the heads of the folders where the session started.
+  function finish(io, { ledger, place, state, report, reported, root, values, folder = '.',
+    origin }) {
     const row = ledger.steps[place];
+    const began = folderOf(row);
+    if (folder !== began) {
+      // A step id has at most 44 characters, so the first line stays within 100; a name of a
+      // folder, of up to 64, is on the second.
+      return { findings: [began === '.' ? `Give step end no --folder: ${row.id} began in the ` +
+        'working folder.' : 'Give step end --folder with the name of the folder where the step ' +
+        `began.\n${row.id} began in ${began}.`], members: {} };
+    }
     if (state === 'failed') {
       // A failed step of implement-plan whose writer needs a change to the build plan,
       // in a run at the limit of such changes: the row keeps PLAN_LIMIT_LINE as the first
@@ -520,14 +689,16 @@ module.exports = (lib) => {
         row.severity !== 'non-blocking' && typeof report === 'string' &&
         report.replace(/\r\n?/g, '\n').split('\n').some((line) => PLAN_STOP.test(line.trim())) &&
         planLimit(ledger.steps, row.run);
-      if (!limit) return { findings: [], members: {} };
+      const moved = movedBases(io, row);
+      if (!limit) return { findings: [], members: moved };
       let text = `${PLAN_LIMIT_LINE}\n${report}`;
       while (Buffer.byteLength(JSON.stringify(text), 'utf8') - 2 > REPORT_BYTES) {
         text = [...text].slice(0, -64).join('');
       }
-      return { findings: [], members: {}, report: text };
+      return { findings: [], members: moved, report: text };
     }
-    const top = head(io);
+    const at = placeOf(io, began, 'step end').io;
+    const top = head(at);
     const findings = [];
     const { problems } = typeof report === 'string' ? lib.leftOut(report) : { problems: [] };
     if (problems.length) findings.push(['Fix the list Left out: of your report.', ...problems]
@@ -538,18 +709,18 @@ module.exports = (lib) => {
     // A call of the checks step with no --report records nothing, and the checks are frozen
     // after their review (workflow-write-acceptance-checks, SKILL.md:174-179), so an edit
     // that no step committed is no finding of it: the call with --report checks the edits.
-    const files = row.kind === 'checks' && !reported ? [] : changed(io);
+    const files = row.kind === 'checks' && !reported ? [] : changed(at);
     if (files.length) {
       const differ = files.length === 1 ? 'file of the checkout differs'
         : 'files of the checkout differ';
       findings.push(`Commit each change in the step, or undo it.\n${files.length} ${differ} ` +
-        `from ${brief(top)}, such as ${quote(files[0])}.`);
+        `from ${brief(top)}, such as ${shownFile(began, files[0])}.`);
     }
     if (row.kind === 'checks') {
-      const line = unlisted(io, row.base, root);
+      const line = unlisted(io, checkPlaces(io, row, began, at, origin), root);
       if (line) findings.push(line);
     }
-    if (!follows(io, row.base, top)) {
+    if (!follows(at, row.base, top)) {
       findings.push(`Check out a commit that follows ${brief(row.base)}, the base of the step.` +
         `\n${row.id} started on ${brief(row.base)}, and the head ${brief(top)} does not follow ` +
         'it.');
@@ -582,7 +753,8 @@ module.exports = (lib) => {
     findings.push(...review.findings);
     return { findings, answer: findings.length > 0 && faults === 0 && review.answer === true,
       members: findings.length ? {}
-        : { commit: top, ...(answer.reply ? { reply: answer.reply } : {}), ...start.members } };
+        : { commit: top, ...(answer.reply ? { reply: answer.reply } : {}), ...start.members,
+          ...movedBases(io, row) } };
   }
 
   // startResults returns { findings, members } for the end of the step checks as done in
@@ -734,17 +906,11 @@ module.exports = (lib) => {
   // the build plan that lists it has no done row at its highest pass, or when none lists it.
   // With no build plan or no criteria, the text counts the deliverables of the ledger, the
   // planned changes, instead, since no criterion was read. Only the rows after the newest
-  // revert that counts, as standing of lib/feedback.cjs reads them, count: the revert took back
-  // the change of each row before it. io is what pin returns, and planned reads the build plan
-  // with it.
+  // revert of their folder that counts, as standing of lib/feedback.cjs reads them with the
+  // head of each folder, count: the revert took back the change of each row of its folder
+  // before it. io is what pin returns, and planned reads the build plan with it.
   function point(io, { ledger, root }) {
-    let at = null;
-    try {
-      at = head(io);
-    } catch (error) {
-      if (!(error instanceof Missing)) throw error;
-    }
-    const rows = lib.standing(ledger.steps, at);
+    const rows = lib.standing(ledger.steps, starts.headsOf(io, 'step begin'));
     const top = (id) => rows.filter((row) => row.id === id)
       .reduce((best, row) => (!best || row.pass > best.pass ? row : best), null);
     const built = (id) => {
@@ -807,14 +973,12 @@ module.exports = (lib) => {
         wrong: 'Give --escalated the value finding',
       },
     },
+    // The form of the name of --folder of step begin and step end, a folder of the run, as
+    // FOLDER_NAME of lib/start.cjs.
+    folder: (name) => FOLDER_NAME.test(name),
     origin,
     start,
-    // A row before the newest revert that counts replays none: the revert took its change
-    // back.
-    replay: (io, row, steps) => {
-      const top = head(io);
-      return steps.indexOf(row) >= lib.revertAt(steps, top) && follows(io, row.commit, top);
-    },
+    replay,
     // The skill and the agent files of a step, as lib/step-files.cjs finds them.
     files: stepFiles,
     // The model of an agent start, as lib/models.cjs reads it from the plugin folder.

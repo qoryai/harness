@@ -53,7 +53,7 @@ When the input file has no `target` and you got no line "Working folder: read", 
 "The ticket has no target." When the input file has `target` or you got that line, "Today:"
 comes from the files of the working folder, and with no files in the code explorer's report
 it is "The run has no files of the target." A file of a further repository is the folder's
-name, a colon and the path.
+path below `.qory/repositories`, a colon and the path.
 
 ## Which choices get a decision
 
