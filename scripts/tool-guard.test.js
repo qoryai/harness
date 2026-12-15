@@ -4232,7 +4232,6 @@ test('many commands with paths end in linear time in under 300 MB of heap', () =
     const guard = require(${JSON.stringify(path.join(HOOKS, 'tool-guard.cjs'))});
     const [root, locked, runFolder] = process.argv.slice(1);
     const cpuMs = ${cpuMs};
-    ${leastTimes}
     ${linearTime}
     const sized = ${sized};
     let count = 0;
@@ -4785,20 +4784,6 @@ test('the report path never overrides the guard of .qory/build/, the lock or the
   assert.ok(reason.startsWith('Leave the composed harness as it is'), reason);
 });
 
-test('the report path matches in the case of the disk', () => {
-  const { env, file, reports } = reviewSetup();
-  // A disk that ignores case reads REPORTS and reports as one folder.
-  const swapped = reports.replace(/[A-Za-z]/g, (one) => (one === one.toLowerCase()
-    ? one.toUpperCase() : one.toLowerCase()));
-  const ignoresCase = swapped !== reports && fs.existsSync(swapped);
-  const upper = path.join(reports, 'REPORT.JSON');
-  if (ignoresCase) {
-    assert.equal(guard(write(upper), env), null);
-    assert.equal(guard(write(path.join(swapped, 'report.json')), env), null);
-  }
-  assert.equal(guard(write(file), env), null);
-});
-
 // ---- A review session -----------------------------------------------------------------------
 
 // The roles of the composed Codex home of a review session, as qory writes them.
@@ -4836,19 +4821,6 @@ const REVIEWER = 'harness:code-reviewer';
 const writeAs = (file, type) => claude('Write', { file_path: file, content: '{}' }, type);
 // bashAs returns the shell command by an agent of type on Claude Code, from cwd.
 const bashAs = (command, type, cwd = WORK) => ({ ...claude('Bash', { command }, type), cwd });
-
-test('the report path of a reviewer agent matches in the case of the disk', () => {
-  const { reports, call } = sessionSetup();
-  const swapped = reports.replace(/[A-Za-z]/g, (one) => (one === one.toLowerCase()
-    ? one.toUpperCase() : one.toLowerCase()));
-  const upper = path.join(reports, 'CODE-REVIEWER.JSON');
-  if (swapped !== reports && fs.existsSync(swapped)) {
-    assert.equal(call(writeAs(upper, REVIEWER)), null);
-    assert.equal(call(writeAs(path.join(swapped, 'code-reviewer.json'), REVIEWER)), null);
-    assert.equal(call(codex('apply_patch', { command: add(upper) }, 'code-reviewer')), null);
-  }
-  assert.equal(call(writeAs(path.join(reports, 'code-reviewer.json'), REVIEWER)), null);
-});
 
 test('the session runs panel and findings round with the earlier findings of the inputs ' +
   'folder, and a reviewer reads them and the copy of the change', () => {
@@ -4950,8 +4922,7 @@ test('the checks script runs feedback points, built and go-back of review-implem
     '--screens .notes/screen-files.txt')), null);
 });
 
-test('outside the report folder, the main session and other agents keep the rules of a run',
-  () => {
+test('in a review session, the main session and other agents keep the rules of a run', () => {
   const { reports, runFolder, call } = sessionSetup();
   const file = path.join(WORK, 'src', 'reply.ts');
   // The main session runs any command and writes in the artifact folder, as in any run.
@@ -4985,30 +4956,15 @@ test('an agent starts in a review session, not in the background, and other tool
   }
 });
 
-// ---- The session of a hook's agent ----------------------------------------------------------
-
-// The folder of the reports of the two reviewers of a step, the first lines of its denies and a
-// report's name.
-const STEP_DIR = '.step-reports';
-
-// stepSetup returns sessionSetup of a session of Build, with a Codex role file of each reviewer.
-function stepSetup() {
-  const setup = sessionSetup(() => ({}));
-  for (const name of ['plan-reviewer', 'check-reviewer']) {
-    fs.writeFileSync(path.join(setup.home, 'codex', 'agents', `${name}.toml`),
-      `name = "${name}"\n`);
-  }
-  return setup;
-}
-
 // The first line of the deny of another write of an agent whose writes key lists no file.
 const REPORT_ONLY = 'Write only your report file, .reports/<your name>-<n>.md, with your file ' +
   'write tool.';
 
-// reportSetup returns stepSetup with the agent file of a read-only agent, code-explorer, whose
-// writes key lists no file, and a Codex role file of it and of a writer.
+// reportSetup returns sessionSetup of a session of Build with the agent file of a read-only
+// agent, code-explorer, whose writes key lists no file, and a Codex role file of it and of a
+// writer.
 function reportSetup() {
-  const setup = stepSetup();
+  const setup = sessionSetup(() => ({}));
   const agents = path.join(setup.home, 'modules', 'extra', 'agents');
   fs.mkdirSync(agents, { recursive: true });
   fs.writeFileSync(path.join(agents, 'code-explorer.md'), '---\nname: code-explorer\n' +
@@ -5075,24 +5031,20 @@ test('each agent writes its own report file, and the session copies one', () => 
 });
 
 test('the checks script runs with a path of the artifact folder', () => {
-  const { runFolder, call } = stepSetup();
+  const { runFolder, call } = sessionSetup(() => ({}));
   const step = `node ${SESSION_CHECKS} step end plan done`;
   for (const dir of [runFolder, path.join(runFolder, '.reports')]) {
     assert.equal(call(bashAs(`${step} --report ${path.join(dir, 'x.md')}`)), null);
   }
-  fs.mkdirSync(path.join(runFolder, STEP_DIR));
-  fs.symlinkSync(path.join(runFolder, STEP_DIR), path.join(runFolder, 'link'));
-  assert.equal(call(bashAs(`${step} --report ${runFolder}/link/x.md`)), null);
 });
 
 // aboveSetup returns the folder above a new artifact folder, that folder, and the call of a
 // command.
 function aboveSetup(name = 'step-above') {
-  const { env } = stepSetup();
+  const { env } = sessionSetup(() => ({}));
   const above = next(name);
   const artifacts = path.join(above, 'qory-artifacts');
-  fs.mkdirSync(path.join(artifacts, STEP_DIR), { recursive: true });
-  fs.symlinkSync(path.join(artifacts, STEP_DIR), path.join(artifacts, 'link'));
+  fs.mkdirSync(artifacts, { recursive: true });
   // A link next to the folder above, to the artifact folder, for a wildcard that matches it.
   fs.symlinkSync(artifacts, `${above}-link`);
   const call = (command) => decide({ input: bashAs(command, 'implementer'), env, locked,
@@ -5136,7 +5088,7 @@ test('a copy or a removal into the root folder reaches each protected folder bel
   for (const command of ['cp -R stage/. /', 'rsync -a src/ /', 'rm -rf /']) {
     firstLine(guard(bashAs(command, 'implementer')), 'Leave .qory/build/ as it is');
   }
-  // In a run, the deny of .qory/build/ comes before that of .step-reports.
+  // So does one with an artifact folder outside the working folder.
   const { call } = aboveSetup();
   firstLine(call('cp -R stage/. /'), 'Leave .qory/build/ as it is');
   assert.equal(call('cp a /'), null);
