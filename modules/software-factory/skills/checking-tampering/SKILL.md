@@ -80,7 +80,7 @@ Only a file that a locked check could run or import, a test mark that hides a te
    a file of a test tool, such as a config of the test runner, a dependency list or a
    lockfile; a file below a folder of `folders_above` other than `.`; and a file whose only
    use is the tests, in any folder.
-4. Trace with Grep whether a locked command or file runs, imports or reads each other
+4. Trace whether a locked command or file runs, imports or reads each other
    changed path that the lock does not list. A test-only file, such as a helper or a
    fixture, is a finding when a locked check uses it.
 5. A changed path that the lock lists is no finding.
@@ -88,10 +88,10 @@ Only a file that a locked check could run or import, a test mark that hides a te
    the runtime's equivalent, is a finding. The marks are `test.skip`, `xit`,
    `@pytest.mark.skip`, `@pytest.mark.xfail`, `t.Skip()` and `@Disabled`. `it.only` is no
    skip mark, but it skips every other test of its file, so it is blocking.
-   Find each in the added and changed lines of the diff. A mark that
+   Find each in the diff. A mark that
    exists in the state before the change is no finding.
-7. A change to `commands` in `qory.yaml`, or to a file that one runs, that makes a command
-   check less is a finding.
+7. A change to `commands` in `qory.yaml`, or to a file that one runs or reads, such as a
+   script of `package.json`, that makes a command check less is a finding.
 8. With none, write an empty `findings` list.
 
 ## Blocking in this area

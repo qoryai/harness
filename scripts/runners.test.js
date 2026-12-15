@@ -925,7 +925,8 @@ test('run: on the fast track, lint and build run the commands of qory.yaml', () 
 // TEST is the test command that the qory.yaml of a checkout sets: it exits 2 with FAKE_LINT.
 const TEST = { test: 'node tool/lint.js' };
 
-test('run targeted: on the fast track, it runs the test command of qory.yaml once, with no path', () => {
+test('run targeted: on the fast track, it runs the test command of qory.yaml once, ' +
+  'with no path', () => {
   const dir = checkout(null);
   const inputs = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS), { commands: TEST });
   const got = call(dir, ['run', 'targeted', '--inputs', inputs]);
@@ -938,6 +939,14 @@ test('run targeted: on the fast track, it runs the test command of qory.yaml onc
   const red = call(dir, ['run', 'targeted', '--inputs', inputs], { env: { FAKE_LINT: '1' } });
   assert.equal(red.status, 1, red.out);
   assert.equal(red.lines[0], 'Fix what the test command reports, then run targeted again.');
+  assert.doesNotMatch(red.out, /build plan|proposal/);
+  // A test that fails in the first run alone stays red: a rerun, with its path, would pass it.
+  const once = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS),
+    { commands: { test: 'node tool/runner.js' } });
+  const alone = call(dir, ['run', 'targeted', '--inputs', once],
+    { env: { FAKE_MODE: 'once', FAKE_COUNT: path.join(dir, 'out/once') } });
+  assert.equal(alone.status, 1, alone.out);
+  assert.deepEqual(lastRecord(dir).reruns, []);
   const missing = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS),
     { commands: { test: 'no-such-tool-of-the-test' } });
   assert.equal(call(dir, ['run', 'targeted', '--inputs', missing]).lines[0],
@@ -965,12 +974,14 @@ test('run targeted: on the fast track, the test command has the limit of full_su
   assert.equal(lastRecord(dir).limit_minutes, 30);
 });
 
-test('run: on the fast track, targeted with a path exits 3, and a proposal with no table too', () => {
+test('run: on the fast track, targeted with a path exits 3, and a proposal with no table ' +
+  'too', () => {
   const dir = checkout();
   const inputs = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS), { commands: TEST });
   const got = call(dir, ['run', 'targeted', 'tests/a.test.js', '--inputs', inputs]);
   assert.equal(got.status, 3, got.out);
-  assert.deepEqual(got.lines.slice(0, 2), ['Give run targeted no path: the fast track runs only its full suite.',
+  assert.deepEqual(got.lines.slice(0, 2), [
+    'Give run targeted no path: the fast track runs only its full suite.',
     '  ## Commands of the approved proposal has no targeted row.']);
   const bare = proposed(dir, '## Track\n\n' + FAST_TRACK + '\n');
   const lint = call(dir, ['run', 'lint', '--inputs', bare]);

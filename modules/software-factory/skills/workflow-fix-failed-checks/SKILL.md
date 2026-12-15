@@ -43,7 +43,7 @@ on. The `note` names the failed checks.
 4. For each check of the note, take what runs it in the report, or the same check: a kind
    of `commands` in `qory` of `<inputs>`, or a row of `## Commands`. Its `checks.cjs` call,
    with `--inputs <inputs>`, is `run <kind>` for `lint`, `types` or `build`, and `run
-   targeted` with no path for a `targeted` row, or on the Fast track for `test`. Type no
+   targeted` with no path for a `targeted` row or for `test`. Type no
    command of the report.
 5. Run each call once. With 2 or 3, end as "Failures" lists. Do "A
    check" for each check whose call exits with 1, in the order of the note.

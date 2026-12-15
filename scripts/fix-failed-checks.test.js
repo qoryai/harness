@@ -178,7 +178,7 @@ test('a merge in progress and a run with no open note end with a point', () => {
 
 test('the Fast track runs its full suite', () => {
   assert.ok(section('The order of the run').includes('`run targeted` with no path for a ' +
-    '`targeted` row, or on the Fast track for `test`.'));
+    '`targeted` row or for `test`.'));
 });
 
 // One attempt: the developer starts once, and a red check after it asks a member.

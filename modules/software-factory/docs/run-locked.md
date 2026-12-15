@@ -104,7 +104,7 @@ another folder of the run is the head of that folder when the checks were locked
   and a step container of qory in Verify. Each check runs once, with no rerun
   (`skills/running-a-software-workflow/lib/runner.cjs:421-422`), and a check whose state
   differs from the first run is a finding
-  (`skills/running-a-software-workflow/verbs/run.cjs:947-948`).
+  (`skills/running-a-software-workflow/verbs/run.cjs:949-950`).
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. A lock that records no `build_plan` fails `lock --verify` with "Lock the checks
   again: the lock records no build plan."
