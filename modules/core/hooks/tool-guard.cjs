@@ -33,10 +33,9 @@
 // word to $HOME. It reads a shell command as text and runs no shell, so a write whose path
 // only a variable, $HOME, ${HOME}, a ~user, a $( ... ), a backtick or eval makes passes, as
 // in `D=lock; echo x > ${D}ed/f`. Verify's `lock --verify --version <N>` keeps the lock for
-// that write, and the push check of build-ledger and the report checks keep the build
-// ledger, whose copy is .reports/build-ledger.json, and the reports. No rule covers
-// qory.yaml, .qory/ outside .qory/build/ and the harness home, the hooks or the modules
-// outside a harness home below the working folder: agents may change them.
+// that write. No rule covers qory.yaml, .qory/ outside .qory/build/ and the harness home, the
+// hooks or the modules outside a harness home below the working folder: agents may change
+// them.
 //
 // The adapter lies at <home>/hooks/, and checks.cjs at
 // <home>/modules/core/skills/running-a-workflow/checks.cjs, as end-gate.cjs lists.
