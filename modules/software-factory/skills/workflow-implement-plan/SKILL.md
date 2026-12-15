@@ -249,12 +249,12 @@ fix of the feedback "<words>"` for a feedback point, with its line `Words of p<N
    and skip "The submission". With 2 or 3, end as "Failures" lists for the checks script.
 6. Run `<skill folder>/checks.cjs step end plan done` for the path of the report file.
    Count each start of ${qory:agents/plan-reviewer} with
-   `implement-plan-<n>-plan-reviewer`, where `<n>` is the pass of step 3. Start it as the
-   planner, with the "Blocked:" line, the report of step 4 and the path of the report file.
-   After each review, run the same call for the reviewer's report, and do no step 7 while
-   it prints a line that starts with "Start plan-reviewer" or "Fix the blocking findings".
-   Decide as "Findings" of `running-a-workflow` lists, and after each start of the planner,
-   do steps 5 and 6 again.
+   `<skill folder>/checks.cjs starts <run> implement-plan-<n>-plan-reviewer 3`, where `<n>`
+   is the pass of step 3. Start it as the planner, with the "Blocked:" line, the report of
+   step 4 and the path of the report file. After each review, run the same call for the
+   reviewer's report, and do no step 7 while it prints a line that starts with "Start
+   plan-reviewer" or "Fix the blocking findings". Decide as "Findings" of
+   `running-a-workflow` lists, and after each start of the planner, do steps 5 and 6 again.
 7. Push the build plan, as "Check before each push" lists:
 
    ```
@@ -373,8 +373,8 @@ stay open, because their fix needs a change to the build plan." at the end of th
 one. With no step of the other kinds, that sentence follows "The change is ready for review:
 each planned change was built before this run."
 
-Commit every change before you end. When a merge or a cherry-pick is in progress, run
-`git reset -q` first. In each checkout with a change, run these two commands, with what
+Commit every change before you end. When a merge or a cherry-pick is in progress,
+run `git reset -q` first. In each checkout with a change, run these two commands, with what
 changed as the message:
 
 ```
@@ -388,5 +388,5 @@ git -c user.name=qory -c user.email=qory@localhost -c core.hooksPath=/dev/null \
 A failure of an agent and an exit of the checks script with 2, 3 or 4 end the run as
 "Failures" of `running-a-workflow` lists, with "The change of the step" as the work, and
 "the build report" as the step of `report-build`. After `step begin` and before `step end`,
-run `step end <id> failed` first. When `step begin`
-prints "Start no new step", end as "The build ledger" lists.
+run `step end <id> failed` first. When `step begin` prints "Start no new step", end as "The
+build ledger" lists.

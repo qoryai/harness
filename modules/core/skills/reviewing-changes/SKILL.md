@@ -46,9 +46,8 @@ A break of a format or a template is no finding, in a change of any type.
 ## Severity
 
 - `blocking`: the finding breaks what the work item asks for, loses data, opens a security
-  hole or fails a required check. The skill for your kind of
-  work may add to this list. It needs a proof of the form `failing check` or
-  `failing input`, and gets a round of fixes.
+  hole or fails a required check. The skill for your kind of work may add to this list. It
+  needs a proof of the form `failing check` or `failing input`, and gets a round of fixes.
 - `non-blocking`: every other finding. The run does not fix them.
 
 ## Earlier findings

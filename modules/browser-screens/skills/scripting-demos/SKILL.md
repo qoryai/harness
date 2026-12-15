@@ -45,8 +45,7 @@ go on from step 5. When it starts with "Push the frozen script", copy the pushed
    "demo script" as `<output>`.
 4. Run `<skill folder>/checks.cjs demo write <id>`. With 0, `.demo/<id>.json` is built.
    With 1 and a first line "Fix the scenario", run `step end <step> failed`, and end as
-   "Failures" lists, with that line's cause. With another 1, do "Start
-   the author again".
+   "Failures" lists, with that line's cause. With another 1, do "Start the author again".
 5. Run `<skill folder>/checks.cjs demo check <id> --inputs <inputs>`, and take only the
    lines about `<id>`.
    - With 1 and a first line that starts with "Keep the script of": when a line starts
@@ -61,8 +60,9 @@ go on from step 5. When it starts with "Push the frozen script", copy the pushed
      `starts <run> implement-plan-first-scripts 12`; else
      `starts <run> implement-plan-<n>-check-reviewer 3`. When a `starts` but the first
      exits with 1, run `step end <step> failed`, and end as "Failures" lists. Start
-     ${qory:agents/check-reviewer} with the input file's path, `<folder>`, the run's number, the notes, the path of `<scenarios>`, `<folder>/.demo/<id>.json`, and the
-     path of the report file. For `script:<id>`, add the line "Review the first demo
+     ${qory:agents/check-reviewer} with the input file's path, `<folder>`, the run's number,
+     the notes, the path of `<scenarios>`, `<folder>/.demo/<id>.json`, and the path of the
+     report file. For `script:<id>`, add the line "Review the first demo
      script" and `<id>`; for a correction, the line "Review the change to a demo script"
      and the path of the script that passed. With `blocked`, run `step end <step> failed`,
      and end as "Failures" lists. Run the same `step end` again for the report file, and do

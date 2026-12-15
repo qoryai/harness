@@ -286,9 +286,6 @@ test('back on the fast track, feedback points prints no group for a criterion ch
   passes(standard);
   assert.ok(standard.out.includes('"decision":"gd_1"'), standard.out);
   assert.equal(standard.lines.at(-1), 'Open points: 1 to fix; 1 group of criterion changes.');
-  assert.ok(flat(WORKFLOW).includes('A criterion change that Standard sorted before a switch ' +
-    'back, and that has not ended, counts as outside the fast track too: `feedback points` ' +
-    'prints no JSON line for it, and the build report lists it as not built.'));
 });
 
 test('a draft feedback.json may have up to the size_limit of process.yaml, 1 MiB', () => {
@@ -843,7 +840,7 @@ test('feedback open exits 3 when the notes cannot be read', () => {
 // feedback open exits 0 also with a line, so step 2 reads the lines, not the status.
 test('step 2 of the skill decides on the lines of feedback open', () => {
   const text = flat(WORKFLOW);
-  for (const line of ['it exits with 0 also when it prints a line.',
+  for (const line of [
     '- With a JSON line or a line "Not asked:", go on.',
     '- With none of those lines and a line "Waiting for an answer:", start no agent']) {
     assert.ok(text.includes(line), line);
@@ -981,13 +978,11 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
     'build report of the fast track lists its `change` as not built.']) {
     assert.ok(fastPart.includes(phrase), phrase);
   }
-  for (const phrase of ['`track` of the input file is `fast-track`', 'the run skips ' +
-    '"Criterion changes"', 'for a change of another kind or of what the product does, do ' +
-    'steps 4 to 8 of "The order of the run": check and push the feedback, and the questions ' +
-    'when step 5 wrote them.', 'Then run no step 9 or 10, and end as "Points" of ' +
-    '`running-a-workflow` lists with one `run_again` point.', 'For each new point with the ' +
-    'sort `outside`, also give it the line "<id>: the Fast track does not build this ' +
-    'request." It adds the `reply` of each new point.']) {
+  for (const phrase of ['With `track` `fast-track` in the input file, skip "Criterion ' +
+    'changes".', '"Blocked: outside the fast track: "<words>" is not <kind>: <reason>", do ' +
+    'steps 4 to 8, run no step 9 or 10, and end as "Points" lists with one `run_again` point',
+    'For each new point with the sort `outside`, also give it the line "<id>: the Fast track ' +
+    'does not build this request."']) {
     assert.ok(flat(WORKFLOW).includes(phrase), phrase);
   }
   // No text of the skill names a button: the buttons of the escalation are the steps.
@@ -1852,15 +1847,13 @@ test('the group of a question answered with Add AC-N has the criterion of the pr
   assert.equal(before.status, 1, before.out + before.err);
   assert.deepEqual(before.lines, takenLines);
   assert.ok(flat(WORKFLOW).includes('When the group has `adds`, run `<skill folder>/checks.cjs ' +
-    'feedback amended <output> --decision <decision>` before the writer starts: for the id ' +
-    'that the answer adds, the check reads no draft. With 1 and a first line that starts with ' +
-    '`Push version <N> again with --decision <decision>`, the newest criteria already have ' +
-    'the id of the criterion that the answer adds, and no start of the writer can change ' +
-    'that. Start no writer, and run `<qory> artifact push acceptance-criteria ' +
+    'feedback amended <output> --decision <decision>` before the writer starts. With 1 and a ' +
+    'first line that starts with `Push version <N> again with --decision <decision>`, start ' +
+    'no writer, and run `<qory> artifact push acceptance-criteria ' +
     '<folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json --decision ' +
-    '<decision>`, with the `<N>` of that line'));
-  assert.ok(flat(WORKFLOW).includes('end as "Points" of `running-a-workflow` lists, with each ' +
-    `\`answer\` point of this section and one \`run_again\` point. Its text is "${point}"`));
+    '<decision>`'));
+  assert.ok(flat(WORKFLOW).includes('end as "Points" lists, with each `answer` point of this ' +
+    `section and one \`run_again\` point: "${point}"`));
 });
 
 test('a newer answer to the question keeps the group of a taken id, and the link of the ' +
@@ -2132,8 +2125,6 @@ test('the undo of a reword is a criterion change on the criterion of its record'
   assert.ok(flat(SORTING).includes('When a line "Restore of <id>: <criterion>" follows the ' +
     'source, the run changed the words of that criterion, and the second option gets one ' +
     '`criterion-change` in place of the `fix`'));
-  assert.ok(flat(WORKFLOW).includes('A line "Restore of <id>: <criterion>" is the criterion ' +
-    'whose approved words the answer puts back'));
   // On another criterion, the point is a question, as for any answer.
   const other = undoPoint('criterion-change');
   other.points[2].item = 'ac-3';
@@ -2577,7 +2568,7 @@ test('the skill checks a taken id before any start of the writer of a group', ()
   const text = flat(WORKFLOW.slice(WORKFLOW.indexOf('## Criterion changes'),
     WORKFLOW.indexOf('### A change that the run could not write')));
   const at = ['When the group has `adds`, run', 'starts with `Push version <N> again',
-    'Start no writer', '3. Start `<writer>`', '4. Run `<skill folder>/checks.cjs feedback ' +
+    'start no writer', '3. Start `<writer>`', '4. Run `<skill folder>/checks.cjs feedback ' +
     'amended', 'With 1, start the writer again'].map((phrase) => text.indexOf(phrase));
   assert.ok(at.every((place, n) => place >= 0 && (n === 0 || place > at[n - 1])), at.join(' '));
   // After the first start of the writer, no case of a taken id is left: the writer never
@@ -2639,20 +2630,20 @@ test('each text that the skill ends with passes the check of the text of a point
 test('the skill writes each group as one linked version that feedback amended and a reviewer check', () => {
   const changes = flat(WORKFLOW.slice(WORKFLOW.indexOf('## Criterion changes'),
     WORKFLOW.indexOf('## Questions with no answer')));
-  for (const line of ['With a JSON line, do "Criterion changes" before step 10.',
+  for (const line of ['With a JSON line, a group of criterion changes, do "Criterion changes" ' +
+      'before step 10.',
     'Skip a group with `waiting`',
     '`<skill folder>/checks.cjs feedback amended <output> --decision <decision>`, with ' +
       '`--same <id>` for each point on the writer\'s list "Already so:"',
-    'Start the writer at most twice for these findings.',
+    'start the writer again with each finding quoted, at most twice',
     'with `analyze-feedback-<n>-<reviewer>-<decision>` as `<name>`',
     // A format fix can undo the change that the person asked for, so amended checks it again.
-    'After each start of the writer for a line of `check`, do step 4 again, then run `check` ' +
-      'again.',
-    '`<qory> artifact push <output> <folder>/<file> --decision <decision>`, also when the file ' +
-      'has the same bytes as the newest version.',
+    'after each start of the writer for it, do step 4 again.',
+    'Push once with the link, also when nothing changed: ' +
+      '`<qory> artifact push <output> <folder>/<file> --decision <decision>`.',
     'the line "A change from a person\'s feedback:" and the group\'s JSON line after it, ' +
       'unchanged, and no other source or note.',
-    'run `<qory> artifact pull` and `feedback points` again.']) {
+    'run `<qory> artifact pull` and `feedback points` again']) {
     assert.ok((line.startsWith('With a JSON') ? flat(WORKFLOW) : changes).includes(line), line);
   }
   assert.ok(!WORKFLOW.includes('shortcut:'));

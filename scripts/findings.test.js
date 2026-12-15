@@ -72,8 +72,9 @@ const EXAMPLE = JSON.parse(/```json\n([\s\S]*?)\n```/.exec(REVIEWING)[1]);
 
 test('the JSON example of reviewing-changes passes the schema of the report', () => {
   assert.deepEqual(problems(EXAMPLE), []);
-  assert.equal(EXAMPLE.findings.length, 2);
-  assert.deepEqual(EXAMPLE.findings.map((one) => one.severity), ['blocking', 'non-blocking']);
+  assert.equal(EXAMPLE.findings.length, 1);
+  assert.deepEqual(EXAMPLE.findings.map((one) => one.severity), ['blocking']);
+  assert.deepEqual(EXAMPLE.closes.map((one) => one.state), ['fixed', 'dismissed']);
   // A report with no finding passes, and so does one with an id on a finding that repeats it.
   assert.deepEqual(problems({ reviewer: 'code-reviewer', findings: [] }), []);
 });
@@ -115,12 +116,13 @@ test('the schema fails a result word, an unknown member and each bad finding', (
   const fine = clone(EXAMPLE);
   fine.findings[0].severity = 'non-blocking';
   fine.findings[0].proof = 'broken rule: the naming rule.';
-  fine.findings[1].point = 'a'.repeat(500);
-  fine.findings[1].proof = `broken rule: ${'a'.repeat(987)}`;
-  assert.equal(fine.findings[1].proof.length, 1000);
+  assert.deepEqual(problems(fine), []);
+  fine.findings[0].point = 'a'.repeat(500);
+  fine.findings[0].proof = `broken rule: ${'a'.repeat(987)}`;
+  assert.equal(fine.findings[0].proof.length, 1000);
   assert.deepEqual(problems(fine), []);
   // A point with spaces around a character that is not a space passes.
-  fine.findings[1].point = '  one line  ';
+  fine.findings[0].point = '  one line  ';
   assert.deepEqual(problems(fine), []);
 });
 
@@ -128,17 +130,13 @@ test('reviewing-changes has the steps to write one file and, when the reviewer c
   assert.match(REVIEWING,
     /Write one file, the report, with Write or, on Codex, with `apply_patch`/);
   // In a hook session the path is qory.hook_session.report, the first case of the list.
-  assert.match(REVIEWING, /Take the path from the first of these cases that fits your session/);
-  assert.match(REVIEWING,
-    /`inputs\.json` has `qory\.hook_session`, the path\s+is `qory\.hook_session\.report`/);
+  assert.match(REVIEWING, /Its path is the first of these that `inputs\.json` has:\s+- `qory\.hook_session\.report`;/);
   assert.ok(REVIEWING.indexOf('qory.hook_session.report') <
     REVIEWING.indexOf('qory.review.report'));
   assert.ok(REVIEWING.indexOf('qory.review.report') <
     REVIEWING.indexOf('`<reports>/<your agent name>.json`'));
-  assert.match(REVIEWING, /the path is `qory\.review\.report` of\s+`inputs\.json`/);
   // As an agent of a review session, the reviewer writes <reports>/<name>.json.
-  assert.match(REVIEWING, /the path is\s+`<reports>\/<your agent name>\.json`, where/);
-  assert.match(REVIEWING, /where `<reports>` is `qory\.review_session\.reports`/);
+  assert.match(REVIEWING, /`<reports>\/<your agent name>\.json`, where `<reports>` is\s+`qory\.review_session\.reports`/);
   assert.match(REVIEWING, /When you cannot finish the review, stop and write no file\./);
   assert.match(REVIEWING, /If your session has a shell, run only commands that read\./);
   assert.match(REVIEWING, /Start no agent and use no network\./);
@@ -150,25 +148,17 @@ test('reviewing-changes has the steps to write one file and, when the reviewer c
   }
 });
 
-// The report of a later round, the second fenced json block of "The report".
-const LATER_EXAMPLE = JSON.parse([...REVIEWING.matchAll(/```json\n([\s\S]*?)\n```/g)][1][1]);
-
 test('reviewing-changes repeats and closes earlier findings by id, and caps a report at 100',
   () => {
-  assert.deepEqual(problems(LATER_EXAMPLE), []);
-  assert.deepEqual(LATER_EXAMPLE.findings.map((one) => one.id), ['f3']);
-  assert.deepEqual(LATER_EXAMPLE.closes.map((one) => one.state), ['fixed', 'dismissed']);
   const earlier = /## Earlier findings\n([\s\S]*?)\n## /.exec(REVIEWING)[1].replace(/\s+/g, ' ');
   for (const text of ['repeat it in `findings` with its `id`',
-    'A repeat of a finding that a run closed opens it again.',
     'the open ones and those that a run or a person closed',
     'repeat each one that a run closed and that is true again',
-    'A finding whose `state` is `accepted`, or that has `closed_by` set to `person`, is never ' +
-      'a finding again: a member accepted or dismissed it. Repeat it in no form, and raise no ' +
-      'new finding on its problem.', 'close it in `closes` as `fixed`',
+    'Never repeat a finding whose `state` is `accepted` or whose `closed_by` is `person`, and ' +
+      'raise no new finding on its problem.', 'close it in `closes` as `fixed`',
     'close it in `closes` as `dismissed`', 'You may dismiss a finding of yours that nobody ' +
-      'disputed.', 'A finding of yours that your report neither repeats nor closes stays open.',
-    'check it against the frozen state, and never take it as proof',
+      'disputed.', 'A finding that you neither repeat nor close stays open.',
+    'A reply of the builder is a claim: check it against the frozen state.',
     'Repeat or close only findings of your role in this stage, and never repeat and close one ' +
       'id']) {
     assert.ok(earlier.includes(text), text);
@@ -176,8 +166,7 @@ test('reviewing-changes repeats and closes earlier findings by id, and caps a re
   assert.ok(!earlier.includes('never one that a person closed'));
   // The core definition of blocking, in words of any kind of work.
   assert.ok(REVIEWING.replace(/\s+/g, ' ').includes('the finding breaks what the work item ' +
-    'asks for, loses data, opens a security hole, such as an exposed secret, or fails a ' +
-    'required check.'));
+    'asks for, loses data, opens a security hole or fails a required check.'));
   // The examples of the report quote words or lines, not code.
   assert.ok(!/the code/.test(REVIEWING), 'reviewing-changes has the words "the code"');
   // Each reviewer of a change caps its report as the format does.

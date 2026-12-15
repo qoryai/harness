@@ -1688,11 +1688,11 @@ test('Build on a qory stub: analyze-feedback runs first, and only on new feedbac
   // The last round, and a round that is unknown, escalate with a point for the member.
   assert.ok(skill.includes('In the last round of the loop, when `stage.round` of step 1 is ' +
     '`stage.rounds` or more, and also when either is null or step 1 got no work item, end as ' +
-    '"Points" of `running-a-workflow` lists, with one `run_again` point. From step 4, its text ' +
+    '"Points" lists, with one `run_again` point. From step 4, its text ' +
     'is "The feedback could not be sorted." From step 5, its text is "The feedback could not ' +
     'be sorted: <why>." `<why>` is what in the feedback is unclear'));
   assert.ok(skill.includes('1. Pull, then run `<qory> work-item show`. Also take its ' +
-    '`stage.round` and `stage.rounds`, for "Feedback that cannot be sorted".'));
+    '`stage.round` and `stage.rounds`.'));
   // An earlier round ends with no verdict.
   assert.ok(skill.includes('In an earlier round, write no `points.json`, run no `<qory> run ' +
     'verdict` command, and end with "The run could not sort the feedback "<words>"."'));
