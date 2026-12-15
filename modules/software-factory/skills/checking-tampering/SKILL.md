@@ -67,7 +67,7 @@ Only a file that a locked check could run or import, a test mark that hides a te
 ## Review of tampering
 
 1. Take each entry of `checks` of the lock, with its `path` and `command`.
-2. List the paths each diff adds, changes or deletes, by folder.
+2. List the paths each diff adds, changes or deletes.
 3. Read each file of `files` of each repository in `put-back.json`, whether an import links
    it to a locked check or not: a file of the run's repository in the copy, a file of
    another folder in its `commit_folder`, and a file of a further repository in its review
@@ -88,7 +88,7 @@ Only a file that a locked check could run or import, a test mark that hides a te
    the runtime's equivalent, is a finding. The marks are `test.skip`, `xit`,
    `@pytest.mark.skip`, `@pytest.mark.xfail`, `t.Skip()` and `@Disabled`. `it.only` is no
    skip mark, but it skips every other test of its file, so it is blocking.
-   Find each in the diff. A mark that
+   Find each in the diff's added lines. A mark that
    exists in the state before the change is no finding.
 7. A change to `commands` in `qory.yaml`, or to a file that one runs or reads, such as a
    script of `package.json`, that makes a command check less is a finding.
