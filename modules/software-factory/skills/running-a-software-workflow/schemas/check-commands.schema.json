@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Check commands of a module, version 1",
-  "description": "check-commands.json at the top of a module: the commands that the module offers for the kinds of checks of a build plan, one row per kind and tool, such as a package manager. A row applies when each glob of its when matches at least one file that git ls-files lists, as lib/globs.cjs of core matches globs. Of the rows of one kind in one file, the first row that applies counts. A targeted command may have one placeholder, {path} or {folder}, where the paths of the test files or their folders go. A placeholder is {path} or {folder} with no $ directly before it, so ${path} and $${path} have none. The code that fills a command reads a placeholder by the same rule.",
+  "description": "check-commands.json at the top of a module: the commands that the module offers for each kind of check, one row per kind and tool, such as a package manager. A row applies when each glob of its when matches at least one file that git ls-files lists, as lib/globs.cjs of core matches globs. Of the rows of one kind in one file, the first row that applies counts. A targeted command may have one placeholder, {path} or {folder}, where the paths of the test files or their folders go. A placeholder is {path} or {folder} with no $ directly before it, so ${path} and $${path} have none. The code that fills a command reads a placeholder by the same rule.",
   "type": "array",
   "items": {
     "type": "object",
@@ -13,13 +13,13 @@
     "additionalProperties": false,
     "properties": {
       "kind": {
-        "description": "The kind of check, or install: the command that installs what the checks need, which the acceptance lock writes into the step manifest.",
+        "description": "The kind of check. targeted and serve are the kinds of a build plan. install, lint, types, build and test are fixed for a checkout: install is the command that installs what the checks need, and test runs the full test suite.",
         "enum": [
           "targeted",
           "lint",
           "types",
           "build",
-          "full",
+          "test",
           "serve",
           "install"
         ]
@@ -41,8 +41,14 @@
         "pattern": "^[^|`]+$",
         "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
       },
+      "script": {
+        "description": "The name of a script of package.json at the top of the checkout, such as test. The row applies only when package.json has that script, and it counts before a row with no script. Only lint, types, build and test have it.",
+        "type": "string",
+        "minLength": 1,
+        "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
+      },
       "tests": {
-        "description": "Globs of the test files that the command runs, matched from the top of the checkout, such as **/*.test.ts. targeted needs it, full may have it, and no other kind has it. On full the verb commands prints it, and no run reads it.",
+        "description": "Globs of the test files that the command runs, matched from the top of the checkout, such as **/*.test.ts. Only targeted has it, and needs it.",
         "type": "array",
         "minItems": 1,
         "maxItems": 50,
@@ -56,7 +62,7 @@
         }
       },
       "result": {
-        "description": "The result file that the command writes. Only targeted and full have it.",
+        "description": "The result file that the command writes. targeted has it, and test may have it.",
         "type": "object",
         "required": [
           "file",
@@ -128,10 +134,7 @@
           "properties": {
             "kind": {
               "not": {
-                "enum": [
-                  "targeted",
-                  "full"
-                ]
+                "const": "targeted"
               }
             }
           }
@@ -148,10 +151,7 @@
         "if": {
           "properties": {
             "kind": {
-              "enum": [
-                "targeted",
-                "full"
-              ]
+              "const": "targeted"
             }
           }
         },
@@ -159,6 +159,22 @@
           "required": [
             "result"
           ],
+          "properties": {
+            "address": {
+              "not": {}
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "test"
+            }
+          }
+        },
+        "then": {
           "properties": {
             "address": {
               "not": {}
@@ -204,6 +220,28 @@
               "not": {}
             },
             "address": {
+              "not": {}
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "required": [
+            "script"
+          ]
+        },
+        "then": {
+          "properties": {
+            "kind": {
+              "enum": [
+                "lint",
+                "types",
+                "build",
+                "test"
+              ]
+            },
+            "result": {
               "not": {}
             }
           }

@@ -1,3 +1,7 @@
 [
-  {"kind": "install", "when": ["pnpm-lock.yaml"], "command": "pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store"}
+  {"kind": "install", "when": ["pnpm-lock.yaml"], "command": "pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store"},
+  {"kind": "lint", "when": ["pnpm-lock.yaml"], "script": "lint", "command": "pnpm --config.verify-deps-before-run=false run lint"},
+  {"kind": "types", "when": ["pnpm-lock.yaml"], "script": "typecheck", "command": "pnpm --config.verify-deps-before-run=false run typecheck"},
+  {"kind": "build", "when": ["pnpm-lock.yaml"], "script": "build", "command": "pnpm --config.verify-deps-before-run=false run build"},
+  {"kind": "test", "when": ["pnpm-lock.yaml"], "script": "test", "command": "pnpm --config.verify-deps-before-run=false run test"}
 ]

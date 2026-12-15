@@ -491,7 +491,7 @@ module.exports = (lib) => {
   // their full-suite limit (relockSettings), and those of the entry of each folder of a change
   // request in the inputs of context (folderSettings); for an install that installsOf cannot
   // compute, such as one of files that git cannot list, two modules whose rows apply or an
-  // install_command of another form, it returns that Missing, whose fix the check gives. A
+  // commands.install of another form, it returns that Missing, whose fix the check gives. A
   // push check and end --offline list no files of a commit, so there install is the one of
   // data when acceptedInstall accepts it. env is the environment of the call, and top the
   // working folder.
@@ -556,9 +556,9 @@ module.exports = (lib) => {
   // relock, holds only commands that the composed harness gives without the files of a
   // commit: at most one entry for each repository of base, each with the command of an
   // install row of a module of the plugin of context, or, for the run's repository, the
-  // setting install_command, and minutes from 1 to the full-suite limit of the settings of
+  // setting commands.install, and minutes from 1 to the full-suite limit of the settings of
   // context. A repository whose folder in homes is that of a change request takes the
-  // install_command and the full-suite limit of its entry instead (folderSettings), as
+  // commands.install and the full-suite limit of its entry instead (folderSettings), as
   // installsOf does. No install is accepted only when kept, the install of the newest lock, is
   // none too. Settings or rows that cannot be read return their Missing, whose fix the check
   // gives.
@@ -1541,7 +1541,7 @@ module.exports = (lib) => {
   // installsOf returns the member install of a step manifest whose put_back.base is base: one
   // entry { repository?, command, minutes } for each repository of base that has an install
   // command, in the order of base, with minutes the full-suite limit. The run's repository
-  // takes install_command of settings, the object software-factory, and the folder of a change
+  // takes commands.install of settings, the object software-factory, and the folder of a change
   // request that of its settings, which folders returns for its folder below top as
   // { settings, minutes }, with its full-suite limit; else, as a further repository does, it
   // takes the install row of a module of plugin that applies to its files at its commit of base

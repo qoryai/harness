@@ -18,7 +18,7 @@ run with pnpm.
 | Part | Kind | What it is for |
 |---|---|---|
 | [`pnpm-packages`][] | role note | Dependencies, the lockfile, filters, versions to read. |
-| [`check-commands.json`][] | checks | `install` runs before checks and the full suite. |
+| [`check-commands.json`][] | checks | `install`; `lint`, `types`, `build`, `test` by script. |
 | [`change-commands.json`][] | changes | `add` and `update` change the packages. |
 
 The role note is for the developer, the debugger, the planner, the reviewers, the proposal
@@ -26,8 +26,10 @@ writer, the proposal reviewer and the spec writer, on `package.json`, `pnpm-lock
 `pnpm-workspace.yaml`. The developer and the debugger run `add` and `update` through the
 checks script, with at most 5 packages per command. These commands download packages from
 `registry.npmjs.org`, which the policy of the run must allow.
-For the store folder, the option before `exec` and the arguments of `add` and `update`,
-read [pnpm commands](docs/commands.md).
+The `lint`, `types`, `build` and `test` rows run the `lint`, `typecheck`, `build` and `test`
+scripts of `package.json`, each only when `package.json` has it. Such a row counts before the
+row of a tool, such as `vitest`. For the store folder, the option before `exec` and `run`, and
+the arguments of `add` and `update`, read [pnpm commands](docs/commands.md).
 
 [`pnpm-packages`]: skills/pnpm-packages/SKILL.md
 [`check-commands.json`]: check-commands.json

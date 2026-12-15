@@ -64,9 +64,7 @@ and the fact's source, a file the reviewer can read. Remove a comment you no lon
 
 - If a skill or the input file cannot be read, or a write fails, report `blocked` with
   what failed and the files you wrote.
-- If the code explorer's report shows no command for a kind of `## Commands` other than `full`,
-  write `none` in its Command and the reason in Source. Never write a command that no report
-  and no file shows. Never write `none` in `full`.
+- Never write a command in `## Commands` that no report and no file shows.
 - If only a person can settle something, list it. Do not settle it.
 
 ## Expected output

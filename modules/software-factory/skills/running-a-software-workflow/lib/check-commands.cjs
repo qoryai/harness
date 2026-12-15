@@ -1,13 +1,11 @@
 // The check commands that the composed modules offer: the rows of check-commands.json at the
 // top of each module, in the form of schemas/check-commands.schema.json, read from the folders
-// that moduleFolders of core returns. The verb commands prints them for the build planner, and
-// the check of ## Commands of a build plan and a proposal reads them for a Source of the form
-// "module: <name>". A repository picks one module for a kind under
-// harness.extensions.software-factory.check_commands of its qory.yaml. The kind targeted takes
-// a row of each module, one per test tool, while no tracked file matches the tests of two. A
-// row of the kind install is no check: installOf picks it for the step manifest of the
-// acceptance lock and for the start of the full row, and the setting install_command counts in
-// its place.
+// that moduleFolders of core returns. The kinds of a plan, targeted and serve: the verb
+// commands prints them for the build planner, and the check of ## Commands of a build plan and
+// a proposal reads them for a Source of the form "module: <name>". The kind targeted takes a
+// row of each module, one per test tool. The fixed kinds, install, lint, types, build and
+// test, are no rows of a plan: fixedOf works out each one for a checkout, as the verb fixed
+// prints it, and run lint, types and build, the acceptance lock and qory's full suite run it.
 'use strict';
 
 const fs = require('node:fs');
@@ -26,11 +24,17 @@ const CHANGE_FILE = 'change-commands.json';
 // look for the file in the checkout of the run; the name finds the module where its
 // repository keeps it and in the harness home, where qory composes it at modules/<name>/.
 const fileLabel = (name, base = FILE) => `${base} of the module ${name}`;
-const KEY = 'check_commands';
-// The kind of the rows that install what the checks need, and the setting of the run's
-// repository that counts in their place: a command, not a module name.
+// The setting of a repository with a command for each fixed kind, which counts before the
+// rows of the modules.
+const KEY = 'commands';
+// The kind of the rows that install what the checks need.
 const INSTALL = 'install';
-const INSTALL_KEY = 'install_command';
+// The fixed kinds, in the order of the schema of extensions.schema.json.
+const FIXED = [INSTALL, 'lint', 'types', 'build', 'test'];
+// The Result file and Result format of a fixed command with none: its exit status judges it.
+const NONE = 'none';
+// The most bytes of package.json that fixedOf reads for its scripts.
+const PACKAGE_BYTES = 1024 * 1024;
 // The most bytes of one check-commands.json: a module has a few rows.
 const MAX_BYTES = 256 * 1024;
 // The most characters of the first line of a finding: the fix.
@@ -38,8 +42,6 @@ const LINE = 100;
 // The kinds that take the row of each module, each for the files of its tests. Another kind
 // takes the row of one module.
 const BY_TESTS = new Set(['targeted']);
-// The kinds whose row may have tests that nothing but the verb reads.
-const MAY_TEST = new Set(['full']);
 // A placeholder of a command: {path} or {folder} with no $ directly before it. The schema of
 // check-commands.json has the same pattern, and the code that fills a command reads it here.
 const PLACEHOLDER = /(?<!\$)\{(?:path|folder)\}/g;
@@ -57,10 +59,10 @@ module.exports = (lib) => {
     if (!loaded.has(base)) loaded.set(base, schema.load(SCHEMAS, base.replace(/\.json$/, '')));
     return loaded.get(base);
   };
-  // kinds returns the kinds of a row, in the order of the schema, which the verb prints, with
-  // no install: no build plan has that kind.
+  // kinds returns the kinds of a plan, in the order of the schema, which the verb prints: the
+  // kinds of a row that are not fixed.
   const kinds = () => rowSchema().schema.items.properties.kind.enum
-    .filter((kind) => kind !== INSTALL);
+    .filter((kind) => !FIXED.includes(kind));
 
   // fitted returns make(label), where label is the fileLabel of the file base of the module
   // name, with name cut so that the first line of the text keeps at most LINE characters. A
@@ -175,21 +177,11 @@ module.exports = (lib) => {
     return null;
   }
 
-  // shared returns { modules, path } of the first of files that the tests of the rows of two
-  // or more of offered match: the modules of those rows and the file, or null. Only the verb
-  // pays the cost of sharedFile here, with two or more modules for a kind of BY_TESTS and no
-  // pick.
-  function shared(offered, files) {
-    const both = sharedFile(offered.map((one) => one.row.tests), files);
-    return both && { modules: both.at.map((place) => offered[place].module), path: both.path };
-  }
-
   // placeholders returns each placeholder of command, in order, such as ['{path}'].
   const placeholders = (command) => command.match(PLACEHOLDER) || [];
 
-  // testsRule returns what the Test files of a row of kind are: 'needed', 'optional' or 'none'.
-  const testsRule = (kind) => (BY_TESTS.has(kind) ? 'needed' : MAY_TEST.has(kind) ? 'optional'
-    : 'none');
+  // testsRule returns what the Test files of a row of kind are: 'needed' or 'none'.
+  const testsRule = (kind) => (BY_TESTS.has(kind) ? 'needed' : 'none');
 
   // testFiles returns the globs of cell, the Test files cell of a table of commands, as
   // lineText writes them: each in backticks, with commas or spaces between them. It returns
@@ -209,21 +201,12 @@ module.exports = (lib) => {
   }
 
   // kindWords returns the kinds of list in words, with the verb for their number, such as
-  // "targeted and full have" from have, or "targeted takes" from take.
+  // "targeted and serve have" from have, or "targeted takes" from take.
   const kindWords = (list, verb) => `${names(list, 'and')} ` +
     (list.length > 1 ? verb : { have: 'has' }[verb] || `${verb}s`);
 
-  // picks returns the object check_commands of settings, the object software-factory, or {}.
-  // A value in another form exits 3 with the findings of the schema, as limits of
-  // lib/limits.cjs does for its key, each with the qory.yaml of folder (fileOf).
-  function picks(settings, folder = '.') {
-    const findings = repositorySettings.check(settings, [KEY]).map((one) => fileOf(one, folder));
-    if (findings.length) throw new Missing(findings[0], findings.slice(1), true);
-    return (settings && settings[KEY]) || {};
-  }
-
   // fileOf returns finding, a finding on a setting of qory.yaml, with the qory.yaml of folder
-  // named at the end of its second line, for a folder of the run other than '.': its picks
+  // named at the end of its second line, for a folder of the run other than '.': its settings
   // come from that file. The first line keeps the words "in qory.yaml": with the path of the
   // folder it would pass the limit of a first line, and a point of the run takes its text
   // from the second line.
@@ -234,35 +217,32 @@ module.exports = (lib) => {
     return [first, second === undefined ? file : `${second} ${file}`, ...more].join('\n');
   }
 
-  // folderSettings returns the object software-factory of the settings of folder, a folder of
-  // the run below the working folder of context, from its entry in qory.change_requests of the
-  // inputs of context (entryExtensions), or undefined with no inputs or a folder of null. A
-  // fault of the inputs exits 3.
-  function folderSettings(context, folder) {
-    if (folder === null || !context.inputs) return undefined;
-    const got = repositorySettings.readQory(context.workingFolder || process.cwd(),
-      context.inputs, context.env);
-    const found = got.problem ? { problem: 'Give --inputs the inputs.json that qory wrote ' +
-      'for the run.', more: [`${got.problem}.`] }
-      : repositorySettings.entryExtensions(got.qory, folder);
-    if (found.problem) throw new Missing(found.problem, found.more);
-    return found.settings;
+  // installSetting returns commands.install of settings, the object software-factory, or
+  // undefined. A commands of another form exits 3 with the findings of the schema.
+  function installSetting(settings) {
+    return configured(settings)[INSTALL];
   }
 
-  // installSetting returns install_command of settings, the object software-factory, or
-  // undefined. A value in another form exits 3 with the findings of the schema, as picks does.
-  function installSetting(settings) {
-    const findings = repositorySettings.check(settings, [INSTALL_KEY]);
+  // configured returns the object commands of settings, the object software-factory, or {}. A
+  // value in another form exits 3 with the findings of the schema, as limits of lib/limits.cjs
+  // does for its key.
+  function configured(settings) {
+    const findings = repositorySettings.check(settings, [KEY]);
     if (findings.length) throw new Missing(findings[0], findings.slice(1), true);
-    return settings ? settings[INSTALL_KEY] : undefined;
+    return (settings && settings[KEY]) || {};
   }
+
+  // fixFor returns the first line of the finding of two modules that offer kind: the setting
+  // that fixes it.
+  const fixFor = (kind) => `Set harness.extensions.software-factory.${KEY}.${kind} in qory.yaml ` +
+    `to the ${kind} command.`;
 
   // installOf returns the install command of a repository whose tracked files are files: the
   // setting, when given, else the first install row that applies of the one module of modules
   // that has such a row, else null. repository is the name of a further repository, undefined
-  // for the run's repository, which alone takes the setting. Two modules or more with a row
-  // that applies exit 3: the setting joins their commands in the run's repository, and only a
-  // member can change the modules of a further one.
+  // for the run's repository and a folder of the run, which take the setting. Two modules or
+  // more with a row that applies exit 3: the setting picks the command, and only a member can
+  // change the modules of a further repository.
   function installOf({ modules, files, setting, repository }) {
     if (setting !== undefined) return setting;
     const offered = modules.flatMap(({ name, rows }) => {
@@ -273,8 +253,7 @@ module.exports = (lib) => {
     const list = offered.map((one) => one.module);
     const count = (word) => (list.length === 2 ? word : String(list.length));
     if (repository === undefined) {
-      throw new Missing(`Set harness.extensions.software-factory.${INSTALL_KEY} in qory.yaml to ` +
-        'the install command.', [`${count('Two')} modules offer install commands: ` +
+      throw new Missing(fixFor(INSTALL), [`${count('Two')} modules offer install commands: ` +
         `${names(list, 'and')}.`]);
     }
     throw new Missing(`Report to a member: ${count('two')} modules offer install commands for ` +
@@ -282,77 +261,71 @@ module.exports = (lib) => {
       'qory.yaml applies to the run\'s repository only.']);
   }
 
+  // scriptsOf returns the names of the scripts of package.json at top, the top folder of a
+  // checkout: none when it has no such file, or one that is no JSON object with scripts.
+  function scriptsOf(top) {
+    try {
+      const file = path.join(top, 'package.json');
+      if (fs.statSync(file).size > PACKAGE_BYTES) return new Set();
+      const { scripts } = JSON.parse(fs.readFileSync(file, 'utf8'));
+      return new Set(scripts !== null && typeof scripts === 'object'
+        ? Object.keys(scripts).filter((name) => typeof scripts[name] === 'string') : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  // fixedOf returns { install, command, result, format } of kind, a fixed kind, for the
+  // checkout whose top folder is top, whose tracked files are files, with settings, the object
+  // software-factory, and modules, as moduleRows returns them. The command is, in this order:
+  // commands.<kind> of settings; else the row of kind with a script that package.json has, of
+  // the one module with such a row that applies; else the row of kind with no script, of the
+  // one module with such a row that applies; else null. install is the install command of the
+  // checkout (installOf), null for none and for the kind install. result and format are those
+  // of the row, and none for a command with no result. Two modules with a row of one step
+  // exit 3 with the fix that sets the command, the qory.yaml of folder named for a folder of
+  // the run other than '.'.
+  function fixedOf({ modules, files, top, settings, kind, folder = '.' }) {
+    const set = configured(settings);
+    const missing = (error) => {
+      const [first, ...more] = fileOf([error.message, ...error.more].join('\n'), folder)
+        .split('\n');
+      return new Missing(first, more);
+    };
+    let install;
+    try {
+      install = installOf({ modules, files, setting: set[INSTALL] });
+    } catch (error) {
+      throw error instanceof Missing ? missing(error) : error;
+    }
+    if (kind === INSTALL) return { install: null, command: install, result: NONE, format: NONE };
+    if (set[kind] !== undefined) {
+      return { install, command: set[kind], result: NONE, format: NONE };
+    }
+    const scripts = scriptsOf(top);
+    for (const fits of [(row) => scripts.has(row.script), (row) => row.script === undefined]) {
+      const offered = modules.flatMap(({ name, rows }) => {
+        const row = rows.find((one) => one.kind === kind && fits(one) && applies(one, files));
+        return row ? [{ module: name, row }] : [];
+      });
+      if (offered.length > 1) {
+        throw missing(new Missing(fixFor(kind), [`${names(offered.map((one) => one.module),
+          'and')} offer ${kind} commands.`]));
+      }
+      if (offered.length) {
+        const { row } = offered[0];
+        return { install, command: row.command, result: row.result ? row.result.file : NONE,
+          format: row.result ? row.result.format : NONE };
+      }
+    }
+    return { install, command: null, result: NONE, format: NONE };
+  }
   // names returns the names of list, one module each, joined with word, such as "jest or
   // vitest", and with commas from three names on, such as "ava, jest, or vitest".
   const names = (list, word) => {
     if (list.length < 3) return list.join(` ${word} `);
     return `${list.slice(0, -1).join(', ')}, ${word} ${list[list.length - 1]}`;
   };
-
-  // setting returns the words of the pick of kind in qory.yaml, with its whole path, as a
-  // person writes it in qory.yaml.
-  // For a folder of the run other than '.', it names the qory.yaml of that folder.
-  const setting = (kind, folder = '.') => `harness.extensions.software-factory.${KEY}.${kind} ` +
-    `in ${folder === '.' || folder === null ? '' : `${folder}/`}qory.yaml`;
-
-  // pickLine returns { line, named }: line is the first line of a finding on the pick of kind,
-  // the fix, with the names of modules when it keeps at most LINE characters, else with no
-  // name, and named says which.
-  function pickLine(kind, modules) {
-    const full = `Set ${setting(kind)} to ${names(modules, 'or')}.`;
-    return [...full].length <= LINE ? { line: full, named: true }
-      : { line: `Set ${setting(kind)} to one module.`, named: false };
-  }
-
-  // choose returns { lines, findings } for the offers of byKind and the picks of chosen: one
-  // { kind, module, row } per kind that a module offers. A pick wins for its kind. Two modules
-  // or more for a kind with no pick, and a pick of a module that offers no command for its
-  // kind, are findings, the fix first. The line after the fix names the modules. A kind of
-  // BY_TESTS with no pick gets one line per module, and a finding only when one of files, the
-  // tracked files of the checkout, matches the tests of two modules. With no such file the
-  // kind needs no pick, so the fix of a pick of a module that offers nothing is to take the
-  // pick out of qory.yaml.
-  function choose(byKind, chosen, files) {
-    const lines = [];
-    const findings = [];
-    for (const kind of kinds()) {
-      const offered = byKind.get(kind);
-      const modules = offered.map((one) => one.module);
-      const pick = Object.hasOwn(chosen, kind) ? chosen[kind] : undefined;
-      if (pick !== undefined) {
-        const picked = offered.find((one) => one.module === pick);
-        if (picked) {
-          lines.push({ kind, ...picked });
-        } else if (offered.length && BY_TESTS.has(kind) && !shared(offered, files)) {
-          findings.push(`Remove harness.extensions.software-factory.${KEY}.${kind} from ` +
-            `qory.yaml.\n${cut(pick, 40)} offers no ${kind} check command for this checkout.`);
-        } else if (offered.length) {
-          const { line, named } = pickLine(kind, modules);
-          const offer = modules.length === 1 ? 'offers' : 'offer';
-          findings.push(`${line}\n${cut(pick, 40)} offers no ${kind} check command for this ` +
-            `checkout.${named ? '' : ` ${names(modules, 'and')} ${offer} one.`}`);
-        } else {
-          findings.push(`Remove harness.extensions.software-factory.${KEY}.${kind} from ` +
-            `qory.yaml.\nNo module offers ${kind} check commands for this checkout.`);
-        }
-      } else if (offered.length === 1) {
-        lines.push({ kind, ...offered[0] });
-      } else if (BY_TESTS.has(kind)) {
-        const both = shared(offered, files);
-        if (both) {
-          const example = short(plainLine(both.path), 80);
-          findings.push(`${pickLine(kind, both.modules).line}\n${names(both.modules, 'and')} ` +
-            `offer ${kind} commands for the same files, such as ${example}.`);
-        } else {
-          for (const one of offered) lines.push({ kind, ...one });
-        }
-      } else if (offered.length > 1) {
-        findings.push(`${pickLine(kind, modules).line}\n${names(modules, 'and')} offer ` +
-          `${kind} check commands.`);
-      }
-    }
-    return { lines, findings };
-  }
 
   // lineText returns the line of a command as the verb prints it: the kind, the command, the
   // globs of tests, each in backticks, the result file, its format and the module, with none
@@ -362,47 +335,35 @@ module.exports = (lib) => {
     row.result ? row.result.file : 'none', row.result ? row.result.format : 'none',
     `module: ${module}`].join(' | ') + (row.address ? `\nApp address: ${row.address}` : '');
 
-  // withInstall returns command, the full row of a module, as `<install> && <command>`, so that
-  // the full suite installs what it needs first, as qory runs it in a fresh copy with sh -c.
-  // With install null, the checkout has no install command, and it returns command.
-  const withInstall = (command, install) => (install === null ? command
-    : `${install} && ${command}`);
-
-  // installsOf returns each install command that may come before the full row of a checkout
-  // whose tracked files are files, with settings, the object software-factory: the one of
-  // installOf. With files null, as in a push check, any install row may apply, so it returns
-  // null, for none, and the setting or each install command that a module offers.
-  function installsOf(modules, files, settings) {
-    const setting = settings === undefined ? undefined : installSetting(settings);
-    if (files !== null) return [installOf({ modules, files, setting })];
-    const rows = modules.flatMap(({ rows: all }) => all.filter((row) => row.kind === INSTALL)
-      .map((row) => row.command));
-    return [null, ...new Set(setting === undefined ? rows : [setting])];
-  }
-
-  // offeredCommands returns { lines, findings } of the modules of plugin for the checkout whose
-  // top folder is top, with the picks of settings, the object software-factory. The full row
-  // has the install command of the checkout before it (withInstall). Two modules that offer an
-  // install command, with no setting, leave the full row out with the finding of installOf. A
-  // failed git ls-files exits 3.
-  function offeredCommands({ plugin, env, top, settings, folder = '.' }) {
+  // offeredCommands returns { lines } of the modules of plugin for the checkout whose top
+  // folder is top: one line per module that offers a kind of a plan. A failed git ls-files
+  // exits 3.
+  function offeredCommands({ plugin, env, top }) {
     const files = listed(git.ok(Missing, top, ['ls-files', '-z'],
       'Run commands in the checkout of the work', { env, raw: true }));
-    const modules = moduleRows(plugin);
-    const got = choose(offers(modules, files), picks(settings, folder), files);
-    const full = got.lines.find((one) => one.kind === 'full');
-    if (full) {
-      const setting = settings === undefined ? undefined : installSetting(settings);
-      try {
-        const install = installOf({ modules, files, setting });
-        full.row = { ...full.row, command: withInstall(full.row.command, install) };
-      } catch (error) {
-        if (!(error instanceof Missing)) throw error;
-        got.lines.splice(got.lines.indexOf(full), 1);
-        got.findings.push([error.message, ...error.more].join('\n'));
-      }
+    const byKind = offers(moduleRows(plugin), files);
+    return { lines: kinds().flatMap((kind) => byKind.get(kind).map((one) => ({ kind, ...one }))) };
+  }
+
+  // fixedCommand returns fixedOf of kind for the checkout whose top folder is top, with the
+  // modules of plugin, settings and folder, as fixedOf takes them. A failed git ls-files exits 3.
+  function fixedCommand({ plugin, env, top, settings, kind, folder = '.' }) {
+    const files = listed(git.ok(Missing, top, ['ls-files', '-z'],
+      'Run fixed in the checkout of the work', { env, raw: true }));
+    return fixedOf({ modules: moduleRows(plugin), files, top, settings, kind, folder });
+  }
+
+  // testResults returns the Result file of each test row of the modules of plugin, of which
+  // fixedOf takes at most one: output of the full test suite, not a change. A
+  // check-commands.json that cannot be read gives none.
+  function testResults(plugin) {
+    try {
+      return moduleRows(plugin).flatMap(({ rows }) => rows.filter((row) => row.kind === 'test' &&
+        row.result).map((row) => row.result.file));
+    } catch (error) {
+      if (error instanceof Missing) return [];
+      throw error;
     }
-    return { lines: got.lines, findings: got.findings.map((one) => fileOf(one, folder)) };
   }
 
   // checkoutFiles returns the tracked files of the checkout of folder in the check of context,
@@ -441,13 +402,8 @@ module.exports = (lib) => {
   }
 
   // moduleSource returns null when module offers command for kind, as offers reads the files of
-  // the checkout of folder, as checkoutFiles takes it, or why not. A pick of another module for
-  // kind counts: the module of a pick is the one that offers kind. The picks are those of the
-  // qory.yaml of folder: of the run's repository for '.', else of its entry in
-  // qory.change_requests (folderSettings), and none for a folder that the run lacks. A push
-  // check, and a check in a folder that is in no checkout, take a row of any when. The command
-  // of full has the install command of the checkout before it, as offeredCommands prints it.
-  // end --offline checks nothing here.
+  // the checkout of folder, as checkoutFiles takes it, or why not. A push check, and a check in
+  // a folder that is in no checkout, take a row of any when. end --offline checks nothing here.
   // shortcut: a push check has no checkout, so a row of any when counts there; replace it when
   // qory gives the push check the list of files.
   function moduleSource(context, kind, module, command, folder = '.') {
@@ -456,26 +412,12 @@ module.exports = (lib) => {
     if (context.offline) return null;
     if (!context.moduleOffers) context.moduleOffers = new Map();
     if (!context.moduleOffers.has(folder)) {
-      const files = checkoutFiles(context, folder);
-      const settings = folder === '.' ? context.extensions()['software-factory']
-        : folderSettings(context, folder);
-      const modules = moduleRows(context.plugin);
-      context.moduleOffers.set(folder, { byKind: offers(modules, files),
-        chosen: picks(settings === undefined ? {} : settings, folder), modules, files, settings });
+      context.moduleOffers.set(folder, offers(moduleRows(context.plugin),
+        checkoutFiles(context, folder)));
     }
-    const offered = context.moduleOffers.get(folder);
-    if (kind === 'full' && !offered.installs) {
-      offered.installs = installsOf(offered.modules, offered.files, offered.settings);
-    }
-    const { byKind, chosen, installs } = offered;
-    const pick = Object.hasOwn(chosen, kind) ? chosen[kind] : undefined;
-    const rows = (byKind.get(kind) || []).filter((one) => one.module === module &&
-      (pick === undefined || pick === module)).flatMap((one) => (kind === 'full'
-      ? installs.map((install) => withInstall(one.row.command, install)) : [one.row.command]));
+    const rows = (context.moduleOffers.get(folder).get(kind) || [])
+      .filter((one) => one.module === module).map((one) => one.row.command);
     if (rows.includes(command)) return null;
-    if (pick !== undefined && pick !== module) {
-      return `${setting(kind, folder)} picks ${cut(pick, 40)}`;
-    }
     if (!rows.length) {
       return `module ${cut(module, 40)} offers no ${kind} command for this checkout`;
     }
@@ -483,13 +425,13 @@ module.exports = (lib) => {
   }
 
   return {
-    offeredCommands, lineText, moduleSource, checkoutFiles, isTop, sharedFile, placeholders,
-    testsRule,
+    offeredCommands, fixedCommand, fixedOf, testResults, lineText, moduleSource, checkoutFiles, isTop,
+    sharedFile, placeholders, testsRule,
     testFiles, COMMAND_COLUMNS, PLACEHOLDER, moduleRows, applies, listed,
-    CHANGE_FILE, fileLabel, INSTALL, installSetting, installOf,
-    // The kinds whose row may have Test files, and the kinds whose command may have a
-    // placeholder, each in words with a verb, as kindWords returns them.
-    testKinds: (verb) => kindWords([...BY_TESTS, ...MAY_TEST], verb),
+    CHANGE_FILE, fileLabel, INSTALL, FIXED, installSetting, installOf,
+    // The kinds whose row has Test files and whose command may have a placeholder, in words
+    // with a verb, as kindWords returns them.
+    testKinds: (verb) => kindWords([...BY_TESTS], verb),
     pathKinds: (verb) => kindWords([...BY_TESTS], verb),
     // rowNumbers returns list, the numbers of rows, in words: "1 and 2", or "1, 2, and 3".
     rowNumbers: (list) => names(list.map(String), 'and'),

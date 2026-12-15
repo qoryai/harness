@@ -8,6 +8,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `checks.cjs fixed --kind <kind> [--inputs <path> [--folder <name>]]` prints the install,
+  lint, types, build or test command of a checkout as one line of JSON:
+  `{"install", "command", "result", "format"}`. The command comes from `commands.<kind>`
+  under `harness.extensions.software-factory` in `qory.yaml`, else from a module row with
+  `script` whose script `package.json` has, else from a tool's row. The `pnpm` module offers
+  `pnpm run lint`, `typecheck`, `build` and `test` (1247 (a)).
+
 - `.github/workflows/check.yml` runs the check writer tests of qory's main against the
   pull request, so a skill that types a checks script command that qory's rules deny
   fails the check before it merges.
@@ -2660,6 +2667,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A build plan and a fast-track proposal have no `lint`, `types`, `build` or `full` row.
+  `run lint`, `run types` and `run build` run the fixed commands of `checks.cjs fixed`, and
+  a stored plan with those rows still passes its check, which ignores them. The kind `full`
+  of a module row is `test`, and the result file of a module's `test` row counts as no
+  change. The tamper review reads a change to the `scripts` of `package.json` or to
+  `commands` (1247 (a)).
+
 - Prose checks never refuse a draft or a report, and never start an agent again (1243 (a)).
   A script fixes what it can, such as the line of a point or the reason of `fault.json`,
   and the rest stays as written.
@@ -4368,6 +4382,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `push_checks`.
 
 ### Removed
+
+- The settings `check_commands` and `install_command`: `commands.<kind>` sets a command, and
+  `commands.install` takes the place of `install_command`. `checks.cjs commands` prints only
+  the `targeted` and `serve` lines, and has no findings (1247 (a)).
 
 - Guards and limits that no run needed: the tool guard's rules for review, reviewer and hook
   sessions, `verification.json`, `.reports/matrix-record.json` and `.step-reports/`; the

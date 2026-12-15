@@ -5147,11 +5147,11 @@ test('lock writes the install command of a pnpm repository, and none with no loc
   assert.equal('install' in readJson(staged.file).step_manifest, false);
 });
 
-test('lock writes install_command in place of a row, with the full-suite limit', () => {
+test('lock writes commands.install in place of a row, with the full-suite limit', () => {
   // Catches: a row that wins over the setting, and the limit of the targeted checks on an
   // install.
   const { work, commit } = installWork();
-  settingsIn(work, { install_command: 'npm ci', command_limits_minutes: { full_suite: 30 } });
+  settingsIn(work, { commands: { install: 'npm ci' }, command_limits_minutes: { full_suite: 30 } });
   const result = lock(artifacts(), work, { ...DRAFT, commit }, fakeQory(), true);
   exitsWith(result, 0);
   const manifest = readJson(result.file).step_manifest;
@@ -5159,16 +5159,16 @@ test('lock writes install_command in place of a row, with the full-suite limit',
   assert.equal(manifest.steps[0].minutes, 5);
   // The setting counts with no module of an install row, and with no lockfile.
   const bare = installWork(false);
-  settingsIn(bare.work, { install_command: 'npm ci' });
+  settingsIn(bare.work, { commands: { install: 'npm ci' } });
   const alone = lock(artifacts(), bare.work, { ...DRAFT, commit: bare.commit });
   exitsWith(alone, 0);
   assert.deepEqual(readJson(alone.file).step_manifest.install, [{ command: 'npm ci',
     minutes: 60 }]);
   // A setting on two lines stops the lock with the fix of the setting.
-  settingsIn(bare.work, { install_command: 'npm ci\nrm -rf /' });
+  settingsIn(bare.work, { commands: { install: 'npm ci\nrm -rf /' } });
   const broken = lock(artifacts(), bare.work, { ...DRAFT, commit: bare.commit });
   exitsWith(broken, 3);
-  assert.equal(broken.lines[0], 'Write install_command in qory.yaml on one line.');
+  assert.equal(broken.lines[0], 'Write commands.install in qory.yaml on one line.');
 });
 
 test('lock stops when git cannot list the files of the lock\'s commit', () => {
@@ -5204,7 +5204,7 @@ test('lock gives a further repository the row of its base, and never the setting
   exitsWith(rows, 0);
   assert.deepEqual(readJson(rows.file).step_manifest.install, [{ repository: WEB,
     ...PNPM_ENTRY }]);
-  const set = lock(root, work, draft, run({ install_command: 'npm ci' }), true);
+  const set = lock(root, work, draft, run({ commands: { install: 'npm ci' } }), true);
   exitsWith(set, 0);
   const written = readJson(set.file);
   assert.deepEqual(written.step_manifest.install, [{ command: 'npm ci', minutes: 60 },
@@ -5214,7 +5214,7 @@ test('lock gives a further repository the row of its base, and never the setting
   fs.cpSync(root, server, { recursive: true });
   stored(server, 1, written);
   const pulls = { server, store: next('store') };
-  const passing = run({ install_command: 'npm ci' });
+  const passing = run({ commands: { install: 'npm ci' } });
   const checked = furtherRun(root, work, { [WEB]: base }, pulls);
   fs.copyFileSync(path.join(passing.env.QORY_HARNESS_HOME, 'inputs.json'),
     path.join(checked.env.QORY_HARNESS_HOME, 'inputs.json'));
@@ -5280,7 +5280,7 @@ test('two modules whose install rows apply stop lock and lock --verify', () => {
   writeJson(path.join(work, 'bun.lock'), '{}\n');
   const commit = commitAll(work);
   const both = [['bun', bunModule()]];
-  const lines = ['Set harness.extensions.software-factory.install_command in qory.yaml to the ' +
+  const lines = ['Set harness.extensions.software-factory.commands.install in qory.yaml to the ' +
     'install command.', '  Two modules offer install commands: bun and pnpm.'];
   const result = lock(artifacts(), work, { ...DRAFT, commit }, fakeQory(), both);
   exitsWith(result, 3);
@@ -5293,7 +5293,7 @@ test('two modules whose install rows apply stop lock and lock --verify', () => {
   assert.deepEqual(checked.lines.slice(0, 2), lines);
   // The setting joins the two commands, and both pass.
   const joined = 'pnpm install --frozen-lockfile && bun install --frozen-lockfile';
-  settingsIn(work, { install_command: joined });
+  settingsIn(work, { commands: { install: joined } });
   const set = lock(artifacts(), work, { ...DRAFT, commit }, fakeQory(), both);
   exitsWith(set, 0);
   assert.deepEqual(readJson(set.file).step_manifest.install, [{ command: joined,
@@ -5385,7 +5385,7 @@ test('a relock takes a new install at the push only of a composed row or the set
   const npm = clone(relock);
   npm.step_manifest.install[0].command = 'npm ci';
   asks(push(npm));
-  passes(push(npm, { install_command: 'npm ci' }));
+  passes(push(npm, { commands: { install: 'npm ci' } }));
   // Criteria version 2, linked to a member's answer, opens a lock with the new setup: the
   // lock is the first one of that version.
   const answered = (root) => criteriaVersion(root, 2, { at: LATER, decision: 'an_1',
@@ -5456,10 +5456,10 @@ test('a relock keeps the install of the lock, which the check computes again', (
   assert.deepEqual(results(relock).map((one) => one.status), [0, 0]);
   // An install that the check cannot compute gives its fix, not the line to ask a member.
   // Catches: each such stop read as a lock that differs.
-  settingsIn(work, { install_command: 'npm ci\nrm -rf /' });
+  settingsIn(work, { commands: { install: 'npm ci\nrm -rf /' } });
   const [broken] = results(relock);
   assert.equal(broken.status, 1, broken.out);
-  assert.equal(broken.lines[0], 'Write install_command in qory.yaml on one line.');
+  assert.equal(broken.lines[0], 'Write commands.install in qory.yaml on one line.');
   fs.rmSync(path.join(work, '.qory', 'harness-report.json'));
   // A further repository with no folder in the working folder gets that cause.
   // Catches: the cause of a commit that is no full commit, given for a missing folder.
@@ -5672,11 +5672,11 @@ test('lock --verify and a relock hold the step of a folder check to its folder a
 
 test('lock takes the install command and the limits of a check\'s folder from its entry', () => {
   // Catches: a step of a check of another folder with the targeted-check limit of the working
-  // folder, and an install of that folder without the install_command of its entry.
+  // folder, and an install of that folder without the commands.install of its entry.
   const { work, start } = folderWork();
   const root = folderArtifacts();
   const options = { requests: [{ name: NAME, why: 'source', extensions: { 'software-factory': {
-    install_command: 'pnpm install --frozen-lockfile',
+    commands: { install: 'pnpm install --frozen-lockfile' },
     command_limits_minutes: { targeted_checks: 7, full_suite: 20 } } } }] };
   const result = lock(root, work, FOLDER_DRAFT, folderRun(root, work, start, options));
   exitsWith(result, 0);

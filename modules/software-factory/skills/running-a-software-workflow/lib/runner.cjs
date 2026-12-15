@@ -130,8 +130,9 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       : `Split the ${name} command into faster commands.`, CAPPED],
     error: (why) => ['Start the session again, and report a fault of the harness if it repeats.',
       `The ${name} command could not start (${why}).`],
-    missing: (exit) => [`Install the tool that the ${name} command needs, or fix it in the ` +
-      'build plan.', `The shell exited ${exit}, so the program does not exist or cannot run.`],
+    missing: (exit) => [`Install the tool that the ${name} command needs` +
+      `${name === 'targeted' ? ', or fix it in the build plan' : ''}.`,
+    `The shell exited ${exit}, so the program does not exist or cannot run.`],
     signal: (signal) => [`Find what stopped the ${name} command, then run it again.\nIt ` +
       `ended on the signal ${signal}.`],
     noFile: (file) => [`Make the ${name} command write its results to its Result file, as the ` +

@@ -44,7 +44,7 @@ plan reviewer, the scenario writer and the questions writer.
    "Further repositories" line, the module lines, the lines of "Folders of the run", and
    what to settle: for each criterion of the `acceptance-criteria.json` of step 2, whose
    path you give it, the files that its change touches, the tests of that area, and the
-   commands that run the tests, the linter, the type check, the build and the app. In change
+   commands that run one test file and the app. In change
    mode, give it the lines "Changed:" and "Added:" of `changes`, quoted, for those criteria
    only.
 4. Run `notes` for the planner with `--files` and the paths under the explorer's "Facts:".
@@ -121,13 +121,8 @@ start:
 ## Module commands
 
 The lines that `checks.cjs commands` prints, or the one line "No module offers check
-commands.", are the module lines: give them unchanged.
-
-When it exits with 1, each line after the module lines that starts with `Set ` or `Remove `
-is a finding. Run `step end plan failed`, start no agent, push nothing, and end the run as
-"Points" lists, with one `run_again` point per finding: its text is the indented line after
-it, without the indent, and its `fix` is the finding's line. With 2 or 3, end as "Failures"
-lists for the checks script.
+commands.", are the module lines: give them unchanged. When it exits with 2 or 3, end as
+"Failures" lists for the checks script.
 
 ## A person's comment on a criterion
 

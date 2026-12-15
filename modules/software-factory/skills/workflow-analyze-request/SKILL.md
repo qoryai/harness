@@ -85,7 +85,7 @@ file: this report file is the one exception."
    today.
 3. Copy the newest proposal, as "Copy and compare the proposal" lists. Then start
    ${qory:agents/proposal-writer} with the input file's path, the artifact folder, the
-   run's number, the code explorer's report, the module lines, any module points, the lines
+   run's number, the code explorer's report, the module lines, the lines
    of "Folders of the run" and, after the first `check proposal` of the run, its
    `Extensions:` line. At its first start, tell it that no check has run. It drafts
    `proposal.md`, `sources.json`, any wireframe and, when the input file has `destinations`,
@@ -151,16 +151,9 @@ Run the checks script once, after the copy of the destinations:
 <script folder>/checks.cjs commands --inputs <input file> --only-with-target
 ```
 
-With 0, its lines are the module lines. With 1, the run goes on, and adds no `run_again`
-point for it. It prints the module lines of the other kinds first, or none, then the
-findings, each with an indented line after it.
-With no module line before the findings, the module lines are the one line "No module
-offers check commands.". Each finding is a module point, which only a person can settle.
-Give each start of the proposal writer the module points, quoted: the first line of each,
-the fix, and the line after it, without the indent.
-
-Give the module lines unchanged to each start of the code explorer and the proposal writer.
-With 2 or 3, end the run as the section "Failures" lists for the checks script.
+With 0, its lines are the module lines: give them unchanged to each start of the code
+explorer and the proposal writer. With 2 or 3, end the run as the section "Failures" lists
+for the checks script.
 
 ## Folders of the run
 
@@ -297,7 +290,6 @@ When `<qory> work-item show` gives the run no number:
   recommended option decides no direction.
 - Send a finding marked `person` and `no direction` to the writer, to change the proposal
   so that it no longer states what the finding disputes.
-- A module point never decides the direction, so it never stops the push.
 
 ## Copy and compare the proposal
 

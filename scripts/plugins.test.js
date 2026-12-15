@@ -117,7 +117,7 @@ test('each module has one row set per package manager, pnpm first', () => {
     ...MANAGERS.map(([lock, run]) => `serve ${lock} ${run} next dev`)]);
   const vitest = (run) => `${run} vitest run --reporter=default --reporter=junit ` +
     '--outputFile.junit=node_modules/.cache/qory/junit.xml';
-  assert.deepEqual(rows('vitest'), ['targeted', 'full'].flatMap((kind) =>
+  assert.deepEqual(rows('vitest'), ['targeted', 'test'].flatMap((kind) =>
     MANAGERS.map(([lock, run]) => `${kind} ${lock} ${vitest(run)}`)));
   // The targeted rows run the unit tests only, so a Playwright spec matches no row.
   for (const row of readJson(path.join(PLUGINS, 'vitest/check-commands.json'))) {
@@ -137,9 +137,13 @@ test('each module has one row set per package manager, pnpm first', () => {
 test('pnpm offers one install row, with the store folder of its variables', () => {
   // Catches: a row with no --store-dir, whose pnpm uses another store than the session and
   // stops pnpm add (ERR_PNPM_UNEXPECTED_STORE), as the step gets no variable of the module.
+  // The other rows run a script of package.json, with the option before run.
+  const run = (kind, script) => ({ kind, when: ['pnpm-lock.yaml'], script,
+    command: `pnpm --config.verify-deps-before-run=false run ${script}` });
   assert.deepEqual(readJson(path.join(PLUGINS, 'pnpm/check-commands.json')), [{
     kind: 'install', when: ['pnpm-lock.yaml'],
-    command: 'pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store' }]);
+    command: 'pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store' },
+  run('lint', 'lint'), run('types', 'typecheck'), run('build', 'build'), run('test', 'test')]);
   const store = /^ {2}pnpm_config_store_dir: (.+)$/m.exec(fs.readFileSync(path.join(PLUGINS,
     'pnpm/qory-module.yaml'), 'utf8'))[1];
   assert.ok(readJson(path.join(PLUGINS, 'pnpm/check-commands.json'))[0].command
@@ -378,17 +382,11 @@ const TESTS = '`**/*.test.ts`, `**/*.test.tsx`';
 const SPECS = `${SPEC_GLOBS.map((glob) => `\`${glob}\``).join(', ')} | ${PLAYWRIGHT_JUNIT} | junit`;
 
 // expectedLines returns the lines of the verb for the package manager whose commands start
-// with run, with a lint line when lint is true. The targeted lines come in the order of the
-// modules in qory.yaml: playwright, then vitest. The full line of pnpm installs first, with the
-// install row of the pnpm module.
-const expectedLines = (run, lint = true) => [
+// with run. The targeted lines come in the order of the modules in qory.yaml: playwright, then
+// vitest.
+const expectedLines = (run) => [
   `targeted | ${playwrightLine(run)} | ${SPECS} | module: playwright`,
   `targeted | ${vitestLine(run)} | ${TESTS} | ${JUNIT} | module: vitest`,
-  ...(lint ? [`lint | ${run} eslint . | none | none | none | module: typescript`] : []),
-  `types | ${run} tsc --noEmit | none | none | none | module: typescript`,
-  `build | ${run} next build | none | none | none | module: nextjs`,
-  `full | ${run === PNPM ? 'pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store && ' : ''}` +
-    `${vitestLine(run)} | none | ${JUNIT} | module: vitest`,
   `serve | ${run} next dev | none | none | none | module: nextjs`,
   'App address: http://localhost:3000',
 ];
@@ -398,9 +396,6 @@ test('the verb commands prints the rows of the package manager of the checkout',
     expectedLines(PNPM));
   assert.deepEqual(commandLines('package-lock.json', '.eslintrc.json'), expectedLines('npx'));
   assert.deepEqual(commandLines('yarn.lock', 'eslint.config.js'), expectedLines('yarn'));
-  // With no ESLint configuration at the top, no module offers lint.
-  assert.deepEqual(commandLines('yarn.lock', 'web/eslint.config.js'),
-    expectedLines('yarn', false));
   // With two lockfiles, the first row of each kind whose when applies counts: pnpm, then npm.
   assert.deepEqual(commandLines('yarn.lock', 'package-lock.json', 'pnpm-lock.yaml',
     '.eslintrc.cjs'), expectedLines(PNPM));
@@ -408,6 +403,32 @@ test('the verb commands prints the rows of the package manager of the checkout',
     expectedLines('npx'));
   // With no lockfile, no module offers a command.
   assert.deepEqual(commandLines('package.json'), ['No module offers check commands.']);
+});
+
+test('the verb fixed takes a script of package.json before the row of a tool', () => {
+  // fixedOf returns the command of kind in a checkout with files, whose package.json has
+  // scripts.
+  const fixedOf = (kind, scripts, ...files) => {
+    const cwd = checkoutWith('package.json', ...files);
+    fs.writeFileSync(path.join(cwd, 'package.json'), JSON.stringify({ scripts }));
+    const result = call(['fixed', '--kind', kind], { cwd });
+    assert.equal(result.status, 0, result.out + result.err);
+    return JSON.parse(result.out);
+  };
+  const pnpm = 'pnpm --config.verify-deps-before-run=false run';
+  assert.deepEqual(fixedOf('lint', { lint: 'eslint .' }, 'pnpm-lock.yaml', 'eslint.config.mjs'),
+    { install: 'pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store',
+      command: `${pnpm} lint`, result: 'none', format: 'none' });
+  assert.equal(fixedOf('types', {}, 'pnpm-lock.yaml').command, `${PNPM} tsc --noEmit`);
+  assert.equal(fixedOf('types', { typecheck: 'tsc -b' }, 'pnpm-lock.yaml').command,
+    `${pnpm} typecheck`);
+  assert.deepEqual(fixedOf('test', {}, 'pnpm-lock.yaml'), { install: 'pnpm install ' +
+    '--frozen-lockfile --store-dir /tmp/pnpm-store', command: vitestLine(PNPM),
+  result: 'node_modules/.cache/qory/junit.xml', format: 'junit' });
+  // No pnpm module row for npm: the tool's row counts, and no ESLint configuration, no lint.
+  assert.equal(fixedOf('test', { test: 'vitest' }, 'package-lock.json').command,
+    vitestLine('npx'));
+  assert.equal(fixedOf('lint', { lint: 'eslint .' }, 'yarn.lock').command, null);
 });
 
 // The test files of usual layouts: Playwright specs in e2e/ or tests/, and Vitest tests beside

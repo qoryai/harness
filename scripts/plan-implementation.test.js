@@ -576,11 +576,8 @@ const COMMANDS = `## Commands
 
 | Kind | Command | Test files | Result file | Result format | Source |
 |---|---|---|---|---|---|
+| serve | none | none | none | none | The repository has no app. |
 | targeted | \`npm test --\` | \`**\` | \`reports/junit.xml\` | junit | repository: \`package.json\` |
-| lint | none | none | none | none | The repository has no linter. |
-| types | none | none | none | none | The repository has no type check. |
-| build | none | none | none | none | \`package.json\` has no build script. |
-| full | \`npm test\` | none | \`reports/junit.xml\` | junit | found: \`package.json:7\` |
 `;
 
 // planOf returns a build plan of count deliverables, each with its test file in its Files. A
@@ -2961,17 +2958,17 @@ test('build-plan: each folder of a row has its section of commands, and only suc
   assert.equal(extra.status, 1, extra.out);
   assert.ok(findingOf(extra, `Remove ## Commands in ${WEB} from build-plan.md.`) >= 0, extra.out);
   assert.ok(extra.out.includes('No deliverable has files in that folder.'), extra.out);
-  // The section has the rows of ## Commands, full too.
-  const bare = check(folderPlan().replace(/\| full \| `npm test` \|[^\n]*\n$/, ''));
+  // The section has the rows of ## Commands, targeted too.
+  const bare = check(folderPlan().replace(/\| targeted \| `npm test --` \|[^\n]*\n$/, ''));
   assert.equal(bare.status, 1, bare.out);
   // A first line that the name makes too long names the section on the next line.
-  assert.ok(findingOf(bare, 'Add the kind full to the folder\'s section.') >= 0, bare.out);
+  assert.ok(findingOf(bare, 'Add the kind targeted to the folder\'s section.') >= 0, bare.out);
   assert.ok(bare.out.includes(`The section is ## Commands in ${WEB} of build-plan.md.`), bare.out);
   const section = COMMANDS.replace('## Commands', `## Commands in ${WEB}`);
   const empty = check(folderPlan().replace(section, section.replace(
-    '| lint | none | none | none | none |', '| lint | none | none |  | none |')));
+    '| serve | none | none | none | none |', '| serve | none | none |  | none |')));
   assert.equal(empty.status, 1, empty.out);
-  assert.ok(findingOf(empty, 'Write a path or none in the Result file of lint in the folder\'s ' +
+  assert.ok(findingOf(empty, 'Write a path or none in the Result file of serve in the folder\'s ' +
     'section: the cell is empty.') >= 0, empty.out);
   assert.ok(empty.out.includes(`The section is ## Commands in ${WEB} of build-plan.md.`), empty.out);
 });

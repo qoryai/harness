@@ -201,8 +201,9 @@ module.exports = (lib) => {
   // paths are from the top of each checkout, so each listed path and each Result file counts by
   // its path from that top, as changesOf of lib/plan.cjs reads a Result file: a file of another
   // folder is listed by its path below the working folder. A path under .qory/, which the
-  // harness writes, and a Result file of the build plan, of ## Commands for the working folder
-  // and of ## Commands in <name> for another, the output of a check, count as none. A path of
+  // harness writes, a Result file of the build plan, of ## Commands for the working folder
+  // and of ## Commands in <name> for another, and a Result file of a test row of the modules
+  // (testResults of lib/check-commands.cjs), the output of a check, count as none. A path of
   // another folder shows as <name>: <path>. The writer gets the line from
   // workflow-write-acceptance-checks (SKILL.md:89-90: "Undo each change that no").
   function unlisted(io, places, root) {
@@ -231,13 +232,14 @@ module.exports = (lib) => {
       const top = realOf(shown.stdout.trim());
       // fromTop returns file, absolute or from the folder from, as a path from the top.
       const fromTop = (file, from) => path.relative(top, realOf(path.resolve(from, file)));
-      let results = [];
+      let results = lib.testResults(io.plugin);
       try {
-        results = Object.values(lib.readPlan(io, { none: true, folder: place.name }).commands)
-          .flat().map((row) => row.resultFile).filter(Boolean).map((file) => fromTop(file, top));
+        results = [...results, ...Object.values(lib.readPlan(io, { none: true,
+          folder: place.name }).commands).flat().map((row) => row.resultFile)];
       } catch (error) {
         if (!(error instanceof Missing)) throw error;
       }
+      results = results.filter(Boolean).map((file) => fromTop(file, top));
       const listed = new Set(given.map((file) => fromTop(file, cwd)));
       missing.push(...[...new Set([...changed(place.io),
         ...diff.stdout.split('\0').filter(Boolean)])]

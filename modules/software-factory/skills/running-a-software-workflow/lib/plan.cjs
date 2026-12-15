@@ -354,7 +354,7 @@ module.exports = (lib) => {
   }
 
   // oneRow returns the row of kind in commands, as commandsOf returns them, that a caller of
-  // a kind with one row, such as lint or serve, takes: the first row with a command, else the
+  // a kind with one row, such as serve, takes: the first row with a command, else the
   // first row, or undefined. A targeted row is picked by path, with rowsFor or checkRow.
   function oneRow(commands, kind) {
     const rows = commands[kind] || [];
@@ -614,12 +614,13 @@ module.exports = (lib) => {
   }
 
   // changesOf returns the changed paths of work, a git.checkout, that count as a change: an
-  // untracked result file of the plan, or of files when given, is output of a check, not a
-  // change.
+  // untracked result file of the plan, or of files when given, or of a test row of the modules
+  // of plugin (testResults), is output of a check, not a change.
   function changesOf(work, plan, files = Object.values(plan.commands).flat()
-    .map((row) => row.resultFile)) {
-    const results = new Set(files.filter(Boolean).map((file) => (path.isAbsolute(file)
-      ? path.relative(work.top, file) : path.normalize(file))));
+    .map((row) => row.resultFile), plugin = null) {
+    const results = new Set([...files, ...lib.testResults(plugin)].filter(Boolean)
+      .map((file) => (path.isAbsolute(file) ? path.relative(work.top, file)
+        : path.normalize(file))));
     return work.changed.filter((file) => !(work.untracked.has(file) && results.has(file)));
   }
 

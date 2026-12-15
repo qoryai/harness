@@ -17,10 +17,13 @@ The rows that run a tool with pnpm start with
 - `modules/software-factory/plugins/playwright/check-commands.json:2`
 - `modules/software-factory/plugins/drizzle/change-commands.json:2`
 
-The option keeps `pnpm exec` from installing packages before the tool runs. pnpm 11 installs
-them by default when `node_modules` does not match `pnpm-lock.yaml`, and pnpm 10 does when
-the repository sets `verifyDepsBeforeRun`. The option stands before `exec`, because pnpm
-passes each word after `exec` to the tool.
+The rows that run a script of `package.json` start with
+`pnpm --config.verify-deps-before-run=false run <script>` (`check-commands.json:3-6`).
+
+The option keeps `pnpm exec` and `pnpm run` from installing packages first. pnpm 11
+installs them by default when `node_modules` does not match `pnpm-lock.yaml`, and pnpm 10
+does when the repository sets `verifyDepsBeforeRun`. The option stands before `exec` and
+`run`, because pnpm passes each word after them to the tool or the script.
 
 ## The store folder
 

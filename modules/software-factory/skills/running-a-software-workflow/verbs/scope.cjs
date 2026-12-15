@@ -235,7 +235,7 @@ module.exports = (lib) => {
     const base = starts.baseOf(io, verb, work, given.base, start);
     // With no build plan too, an uncommitted path under .qory counts as none: qory keeps
     // further repositories under .qory/repositories (qory docs/run.md, "Changes left by run").
-    const changed = lib.changesOf(work, plan);
+    const changed = lib.changesOf(work, plan, undefined, io.plugin);
     const committed = base ? git.changedSince(Missing, work.top, io.env, base) : [];
     const counted = [...new Set([...changed, ...committed])];
     // With the base from --inputs, a commit since the base may freeze an earlier step, so the
