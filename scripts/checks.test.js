@@ -5401,6 +5401,17 @@ test('check: an index.json that contradicts itself exits 3', () => {
   assert.match(result.lines[1], /^ {2}newest_version of proposal in index.json is 3/);
 });
 
+test('check: newest_version leaves out a version of a cancelled run, as the run API sets it', () => {
+  const cancelled = ['index.json', /"number": 2,/, '"number": 2,\n"cancelled": true,'];
+  const current = fixture(cancelled, ['index.json', /"newest_version": 2,/,
+    '"newest_version": 1,']);
+  passes(check(current, 'spec', path.join(current, 'spec.md')));
+  const root = fixture(cancelled);
+  const result = check(root, 'spec', path.join(root, 'spec.md'));
+  assert.equal(result.status, 3);
+  assert.match(result.lines[1], /^ {2}newest_version of proposal in index.json is 2/);
+});
+
 test('check: approved_version is the id of a version, as the run API sets it', () => {
   const index = JSON.parse(fs.readFileSync(path.join(TESTDATA, 'index.json'), 'utf8'));
   assert.equal(index.artifacts[0].approved_version, 'av_prop2');
