@@ -25,15 +25,15 @@ content.
 
 Load each skill when its step comes, and no other:
 
-- ${qory:skills/reading-the-work}, first.
-- ${qory:skills/replying-to-comments}, next.
-- ${qory:skills/artifact-text}, before you write.
-- ${qory:skills/simple-communication}, before you write.
+- ${qory:skills/reading-the-work}, first: the input.
+- ${qory:skills/replying-to-comments}, next: the replies.
+- ${qory:skills/artifact-text} and ${qory:skills/simple-communication}, before you write.
 - ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, the run's number, the time, the
-decisions on open review comments, the ids of the questions added, and any artifact type. With a file of entries, you get its path, the ids of its new
-entries and the ids of the questions, and no decisions.
+decisions on open review comments, the ids of the questions added, and any artifact type.
+With a file of entries, you get its path, the ids of its new entries and the ids of the
+questions, and no decisions.
 
 ## Stop conditions
 

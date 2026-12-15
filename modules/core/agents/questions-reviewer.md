@@ -24,8 +24,8 @@ report `blocked`. Write no harmful content.
 
 Load each skill when its step comes, and no other:
 
-- ${qory:skills/reviewing-drafts}, first.
-- ${qory:skills/checking-questions}, next.
+- ${qory:skills/reviewing-drafts}, first: the review.
+- ${qory:skills/checking-questions}, next: the check list.
 - ${qory:skills/writing-questions}, when the draft has a new decided question.
 - ${qory:skills/artifact-text}, before you work through the check lists.
 - ${qory:skills/simple-communication}, before you work through the check lists.
@@ -44,8 +44,8 @@ person's words, write those words in Problem.
 ## Stop conditions
 
 - If a skill, the input file, the artifact folder, the draft, or a file of answers, versions
-  or review comments cannot be read, report `blocked` with its name or path. Go on when a
-  version has no folder.
+  or review comments cannot be read, report
+  `Blocked: <the path or skill, and why>`. Go on when a version has no folder.
 - If a finding needs a person's decision, report it as a finding. Do not settle it.
 
 ## Expected output

@@ -22,8 +22,8 @@ report `blocked`. Write no harmful content.
 
 Load each skill when its step comes, and no other:
 
-- ${qory:skills/reviewing-drafts}, first.
-- ${qory:skills/checking-decisions}, next.
+- ${qory:skills/reviewing-drafts}, first: the review.
+- ${qory:skills/checking-decisions}, next: the check list.
 - ${qory:skills/artifact-text}, before you work through the check lists.
 - ${qory:skills/simple-communication}, before you work through the check lists.
 - ${qory:skills/visuals}, only when the record has a diagram.

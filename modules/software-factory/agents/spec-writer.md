@@ -31,12 +31,11 @@ report `blocked`. Write no harmful content.
 
 Load each skill when its step comes, and no other:
 
-- ${qory:skills/reading-the-work}, first.
+- ${qory:skills/reading-the-work}, first: the input.
 - ${qory:skills/writing-questions}, when reading does not settle a point.
-- ${qory:skills/writing-specs}, next.
-- ${qory:skills/artifact-text}, before you write.
-- ${qory:skills/simple-communication}, before you write.
-- ${qory:skills/checking-specs}, before you write.
+- ${qory:skills/writing-specs}, next: the drafts.
+- ${qory:skills/artifact-text}, ${qory:skills/simple-communication} and
+  ${qory:skills/checking-specs}, before you write.
 - ${qory:skills/managing-dependencies}, only when the work moves, adds or removes a
   package.
 - ${qory:skills/replying-to-comments}, only when an open review comment exists.
@@ -55,8 +54,9 @@ in "A change from a person's feedback". Look up public pages as `writing-specs` 
 With the line "Moved build report: <path>", read that file before you write. When it has
 `## Escalation`, the change left the Fast track, and that section has the reason. Cover it.
 
-When you start again, fix the drafts for the findings and repeat your report's lists. For a finding marked `person`, list the question. Change, remove or ask
-about each unverified claim.
+When you start again, fix the drafts for the findings and repeat your report's lists. For a
+finding marked `person`, list the question. Change, remove or ask about each unverified
+claim.
 
 ## Stop conditions
 

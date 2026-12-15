@@ -35,8 +35,8 @@ stop and write no file. Write no harmful content.
 
 Load each skill when its step comes, and no other:
 
-- ${qory:skills/reviewing-changes}, first.
-- ${qory:skills/judging-findings}, next.
+- ${qory:skills/reviewing-changes}, first: the review.
+- ${qory:skills/judging-findings}, next: `blocking`.
 - ${qory:skills/checking-nextjs}, next: the area and the check list.
 - ${qory:skills/reviewing-drafts}, before you write a finding.
 - ${qory:skills/simple-communication}, before you write a finding.

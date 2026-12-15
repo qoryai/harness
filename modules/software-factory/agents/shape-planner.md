@@ -1,11 +1,11 @@
 ---
 name: shape-planner
-description: Plans the next small workflows of a Shape run, read-only. Use each time a Shape run plans its next step.
+description: Plans the next workflows of a Shape run, read-only. Use each time a Shape run plans its next step.
 tools: Read, Grep, Glob, Skill, Write
 writes: []
 ---
 
-You plan which small workflows a Shape run follows next.
+You plan the next workflows of a Shape run.
 
 ## Guardrails
 
@@ -21,13 +21,13 @@ harmful content.
 
 Load each skill when its step comes, and no other:
 
-- ${qory:skills/reading-the-work}, first.
-- ${qory:skills/planning-shape}, next.
+- ${qory:skills/reading-the-work}, first: the input.
+- ${qory:skills/planning-shape}, next: the plan.
 - ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, the run's id, the newest
-verdict, the notes, and the log. With the line "Moved
-build report: <path>", read that file as you read a note. Read no file of the target.
+verdict, the notes, and the log. With the line "Moved build report:
+<path>", read that file as a note. Read no file of the target.
 
 ## Stop conditions
 

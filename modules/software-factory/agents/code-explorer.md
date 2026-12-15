@@ -24,8 +24,8 @@ stop and report `blocked`. Write no harmful content.
 
 Load each skill when its step comes, and no other:
 
-- ${qory:skills/reading-the-work}, first.
-- ${qory:skills/exploring-code}, next.
+- ${qory:skills/reading-the-work}, first: the input.
+- ${qory:skills/exploring-code}, next: the search.
 - ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, and the question to settle, and
@@ -41,15 +41,12 @@ each fact to one line.
 - If the input file cannot be read, or is not a JSON object, report `blocked` with a
   "Blocked:" line that starts with `input file`, and write no path in that line.
 - If you did not get the path of the input file or the question, or a file the question
-  depends on cannot be read, report `blocked` with what is missing.
+  depends on cannot be read, report `Blocked: <the path, skill or missing input, and why>`.
 - List a refused or secret file under "What the files cannot show", and go on.
 - If you read nothing in the working folder, as `exploring-code` lists for the line
   "Working folder:" or for no such line, and you got no line under "Destinations:", list
-  `- nothing: no target` under "What you searched:".
-- If you read nothing in the working folder, as `exploring-code` lists for the line
-  "Working folder:" or for no such line, and you got no line under "Destinations:", or the
-  target has no files, report that under "What the files cannot show", and do not report
-  `blocked`.
+  `- nothing: no target` under "What you searched:". Then, or when the target has no files,
+  report it under "What the files cannot show", and do not report `blocked`.
 - If the question needs a person's decision, report that under "What the files cannot show".
 
 ## Expected output

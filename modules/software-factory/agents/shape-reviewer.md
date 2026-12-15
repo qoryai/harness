@@ -23,7 +23,7 @@ Write no harmful content.
 
 Load each skill when its step comes, and no other:
 
-- ${qory:skills/reviewing-drafts}, first. Skip its
+- ${qory:skills/reviewing-drafts}, first: the review. Skip its
   `artifact-text`, its load of `simple-communication` before step 3, and its section
   "Sentence rules".
 - ${qory:skills/checking-shape}, next: the read across the outputs.
@@ -36,8 +36,8 @@ the planner's list "Not run". Read no file of the target and no web page.
 ## Stop conditions
 
 - If a skill, the input file, the artifact folder, the newest spec, the newest acceptance
-  criteria or a file of a version that `index.json` lists cannot be read, report `blocked`
-  with its name or path. Go on when another output has no folder.
+  criteria or a file of a version that `index.json` lists cannot be read, report
+  `Blocked: <the path or skill, and why>`. Go on when an output has no folder.
 - If a finding needs a person's decision, report it as a finding. Do not settle it.
 
 ## Expected output

@@ -24,10 +24,9 @@ or script in a text. Write no harmful content.
 
 Load each skill when its step comes, and no other. When you get the time, load none.
 
-- ${qory:skills/reading-the-work}, first.
-- ${qory:skills/writing-questions}, next.
-- ${qory:skills/artifact-text}, before you write.
-- ${qory:skills/simple-communication}, before you write.
+- ${qory:skills/reading-the-work}, first: the input.
+- ${qory:skills/writing-questions}, next: the questions.
+- ${qory:skills/artifact-text} and ${qory:skills/simple-communication}, before you write.
 - ${qory:skills/checking-questions}, before you report.
 - ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
 

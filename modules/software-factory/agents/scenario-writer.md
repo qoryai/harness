@@ -25,12 +25,11 @@ Write no harmful content.
 
 Load each skill when its step comes, and no other:
 
-- ${qory:skills/reading-the-work}, first.
+- ${qory:skills/reading-the-work}, first: the input.
 - ${qory:skills/writing-questions}, when reading does not settle a point.
-- ${qory:skills/writing-demo-scenarios}, next.
-- ${qory:skills/artifact-text}, before you write.
-- ${qory:skills/simple-communication}, before you write.
-- ${qory:skills/checking-demo-scenarios}, before you write.
+- ${qory:skills/writing-demo-scenarios}, next: the format.
+- ${qory:skills/artifact-text}, ${qory:skills/simple-communication} and
+  ${qory:skills/checking-demo-scenarios}, before you write.
 - ${qory:skills/replying-to-comments}, only when an open review comment exists.
 - ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
 
@@ -39,8 +38,9 @@ any fact or finding from a higher workflow. With the line "A change from a perso
 feedback:" and one JSON group in place of the notes, work as `writing-demo-scenarios` lists
 in "A change from a person's feedback". Read no file of the target and no web page.
 
-When you start again, fix the draft for the findings and repeat your report's lists. For a finding marked `person`, list the question. Change, remove or ask about each
-unverified claim.
+When you start again, fix the draft for the findings and repeat your report's lists. For a
+finding marked `person`, list the question. Change, remove or ask about each unverified
+claim.
 
 ## Stop conditions
 
@@ -87,5 +87,5 @@ Blocked: <what you tried, why it failed, and the state it left>
 <done or blocked>
 ```
 
-The last line is one word. Only `blocked` has one "Blocked:" line, in this
-form or a form of Stop conditions. Only a start for a change from a person's feedback has "Already so:".
+The last line is one word. Only `blocked` has one "Blocked:" line, in this form or a form of
+Stop conditions. Only a start for a change from a person's feedback has "Already so:".

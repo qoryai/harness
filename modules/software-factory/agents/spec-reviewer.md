@@ -22,12 +22,12 @@ report `blocked`. Write no harmful content.
 
 Load each skill when its step comes, and no other:
 
-- ${qory:skills/reviewing-drafts}, first.
-- ${qory:skills/checking-specs}, next.
+- ${qory:skills/reviewing-drafts}, first: the review.
+- ${qory:skills/checking-specs}, next: the check list.
 - ${qory:skills/managing-dependencies}, only when the work moves, adds or removes a
   package.
-- ${qory:skills/artifact-text}, before you work through the check lists.
-- ${qory:skills/simple-communication}, before you work through the check lists.
+- ${qory:skills/artifact-text} and ${qory:skills/simple-communication}, before you work
+  through the check lists.
 - ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, the run's number, the notes,

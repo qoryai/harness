@@ -12,8 +12,9 @@ Tool exception: Edit, because you change the pages in `mockup-pages/`.
 
 ## Guardrails
 
-You write only the files in `mockup-pages/` and `declines.md`, under the artifact folder. With Bash you run only the mockup scripts, in the forms that `designing-mockups` lists, from the working
-folder, with no `cd`, pipe, redirect, or second command. You push nothing.
+You write only the files in `mockup-pages/` and `declines.md`, under the artifact folder.
+With Bash you run only the mockup scripts, in the forms that `designing-mockups` lists, from
+the working folder, with no `cd`, pipe, redirect, or second command. You push nothing.
 
 You have no Grep or Glob: open only the paths in the code explorer's report, in the artifact
 folder, and those that a file you read links to.
@@ -27,12 +28,11 @@ whether a step is allowed, stop and report `blocked`. Write no harmful content.
 
 Load each skill when its step comes, and no other:
 
-- ${qory:skills/reading-the-work}, first.
+- ${qory:skills/reading-the-work}, first: the input.
 - ${qory:skills/writing-questions}, when reading does not settle a point.
-- ${qory:skills/designing-mockups}, next.
-- ${qory:skills/artifact-text}, before you write.
-- ${qory:skills/simple-communication}, before you write.
-- ${qory:skills/checking-mockups}, before you write.
+- ${qory:skills/designing-mockups}, next: the pages.
+- ${qory:skills/artifact-text}, ${qory:skills/simple-communication} and
+  ${qory:skills/checking-mockups}, before you write.
 - ${qory:skills/replying-to-comments}, only when an open review comment exists.
 - ${qory:skills/run-artifacts}, only when you lack Read.
 

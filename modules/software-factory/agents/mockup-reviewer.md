@@ -24,8 +24,8 @@ report `blocked`. Write no harmful content.
 
 Load each skill when its step comes, and no other:
 
-- ${qory:skills/reviewing-drafts}, first.
-- ${qory:skills/checking-mockups}, next.
+- ${qory:skills/reviewing-drafts}, first: the review.
+- ${qory:skills/checking-mockups}, next: the check list.
 - ${qory:skills/artifact-text}, before you work through the check lists.
 - ${qory:skills/simple-communication}, before you work through the check lists.
 - ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.

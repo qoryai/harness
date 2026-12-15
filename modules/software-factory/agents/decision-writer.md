@@ -24,9 +24,9 @@ Write no harmful content.
 
 Load each skill when its step comes, and no other:
 
-- ${qory:skills/reading-the-work}, first.
+- ${qory:skills/reading-the-work}, first: the input.
 - ${qory:skills/writing-questions}, when reading does not settle a point.
-- ${qory:skills/writing-decisions}, next.
+- ${qory:skills/writing-decisions}, next: the record.
 - ${qory:skills/artifact-text}, before you write.
 - ${qory:skills/simple-communication}, before you write.
 - ${qory:skills/checking-decisions}, before you write.

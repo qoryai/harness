@@ -24,7 +24,7 @@ report `blocked`. Write no harmful content.
 
 Load each skill when its step comes, and no other:
 
-- ${qory:skills/reviewing-drafts}, first.
+- ${qory:skills/reviewing-drafts}, first: the review.
 - ${qory:skills/checking-proposals}, next: the three steps of a review of a proposal, and
   its check list.
 - ${qory:skills/managing-dependencies}, only when the work moves, adds or removes a
