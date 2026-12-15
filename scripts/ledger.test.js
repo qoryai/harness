@@ -1405,7 +1405,7 @@ test('ledger: a head with the tree of the branch cut, and no qory.branch_base, g
   // The point of the skill for this case passes the check of a point.
   const text = fs.readFileSync(path.join(MODULES,
     'software-factory/skills/workflow-plan-implementation/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
-  const point = /point and no `fix`\. Its text is "(The Fast track change is still on [^"]+)"/
+  const point = /point and no `fix`: "(The Fast track change is still on [^"]+)"/
     .exec(text);
   assert.ok(point, 'the skill has the point of a run with no commit of the branch cut');
   const points = path.join(next.artifacts, 'points.json');

@@ -78,33 +78,28 @@ test('the skill takes a Fast track attempt back before any agent, with the ledge
   // The revert comes after resume, which the ledger needs, and before changes, which can end
   // the run early.
   const order = flat(section(text, 'The order of the run'));
-  const at = ['checks.cjs resume`', 'do "The revert of a Fast track attempt"', 'checks.cjs changes`']
+  const at = ['checks.cjs resume`', 'Do "The revert of a Fast track attempt"', 'checks.cjs changes`']
     .map((words) => order.indexOf(words));
   assert.ok(at.every((place) => place > 0), `a step is missing: ${at}`);
   assert.deepEqual([...at].sort((a, b) => a - b), at);
   assert.ok(at[2] < order.indexOf('start ${qory:agents/explorer}'));
   const revert = flat(section(text, 'The revert of a Fast track attempt'));
   for (const words of ['`<skill folder>/checks.cjs revert-attempt --inputs <input file> --due`',
-    'After a line that starts with "Nothing to revert", skip the rest of this section',
-    'After a line that starts with "Revert the attempt", go on.',
+    'After "Nothing to revert", skip the rest; after "Revert the attempt", go on.',
     '`step begin revert plan-implementation --inputs <input file> ' +
     '<folder>/.reports/build-ledger.json`',
     'Run `<skill folder>/checks.cjs revert-attempt --inputs <input file>`.',
-    'run `step end revert done`', 'Run no `git push`: qory pushes the commit after the session, without force.',
+    'run `step end revert done`', 'Run no `git push`.',
     'run `step end revert failed`, start no agent, push nothing',
-    'one `run_again` point and no `fix`. Its text is "The Fast track change is still on the ' +
+    'one `run_again` point and no `fix`: "The Fast track change is still on the ' +
       'branch: the commit where the branch started was not found."']) {
     assert.ok(revert.includes(words), words);
   }
   // The attempt commits in each folder of its change, so each folder of the run gets its
   // revert, with --folder in each call.
   for (const words of ['Do steps 1 to 3 for the working folder, then for each folder of ' +
-    '"Folders of the run", in the order of the list',
-  '`<skill folder>/checks.cjs revert-attempt --inputs <input file> --folder <name> --due`',
-  '`step begin revert plan-implementation --inputs <input file> <folder>/.reports/build-ledger.json ' +
-    '--folder <name>`',
-  '`<skill folder>/checks.cjs revert-attempt --inputs <input file> --folder <name>`',
-  '`step end revert done --folder <name>`', '`step end revert failed --folder <name>`',
+    '"Folders of the run", in order, with `--folder <name>` after `--inputs <input file>` in ' +
+    '`revert-attempt` and at the end of each `step` call',
   'after "Nothing to revert", go on with the next folder.']) {
     assert.ok(revert.includes(words), words);
   }
@@ -117,7 +112,7 @@ test('the skill takes a Fast track attempt back before any agent, with the ledge
   assert.doesNotMatch(revert, /Run another round|pick Close/);
   // The one file of the step is the ledger, which differs each time a revert is due, so
   // that the step of a second attempt is no replay of the first.
-  assert.match(revert, /as its one file, and no skill or agent file: the ledger has other rows each time/);
+  assert.match(revert, /with that file as its one file, and no skill or agent file\./);
   // Build lists no moved build report, so the section reads none and the planner gets none.
   for (const gone of ['build-report', 'from` is `move`', '--report']) {
     assert.equal(revert.includes(gone), false, gone);
@@ -131,12 +126,11 @@ test('the planner and the spec writer of Shape get the path of the moved build r
   for (const words of ['whose `type` is `build-report` and whose `from` is `move`',
     '`<qory> artifact pull build-report --version <N>`',
     `"${line} <folder>/build-report/main/v<N>/build-report.md" at each start of the planner`,
-    'to `write-requirements`, which gives it to the spec writer.',
-    'Give the line to no other small workflow.',
-    'Give the path, and copy no text of the report.']) {
+    'and, with the notes, to `write-requirements` alone.']) {
     assert.ok(shape.includes(words), words);
   }
-  assert.ok(flat(skill('workflow-write-requirements')).includes(`such as the line "${line}"`));
+  assert.ok(flat(skill('workflow-write-requirements')).includes('any fact or finding of a ' +
+    'higher workflow'));
   for (const name of ['shape-planner', 'spec-writer']) {
     assert.ok(flat(agent(name)).includes(`With the line "${line} <path>", read that file`), name);
   }
@@ -170,11 +164,11 @@ test('each change of the plan is reviewed again, also after the last review', ()
     .replace(/\s+/g, ' ');
   assert.ok(order.includes('6. Run `<skill folder>/checks.cjs step end plan done` for the path ' +
     'of the report file'));
-  assert.ok(order.includes('After each start of the planner, whatever its reason, do steps 5 ' +
-    'and 6 again, also when the plan did not change'));
-  assert.ok(order.includes('After each review, run the same call again for the report that the ' +
-    'reviewer wrote, as "The build ledger" lists, and do no step 7 while it prints a line that ' +
-    'starts with "Start plan-reviewer" or "Fix the blocking findings".'));
+  assert.ok(order.includes('After each start of the planner, do steps 5 and 6 again, also when ' +
+    'the plan did not change'));
+  assert.ok(order.includes('After each review, run the same call for the reviewer\'s report, ' +
+    'and do no step 7 while it prints a line that starts with "Start plan-reviewer" or "Fix ' +
+    'the blocking findings".'));
   // The rule of each reviewed step, for the call with no flag before and after a review.
   const ledger = section(skill('running-a-software-workflow'), 'The build ledger')
     .replace(/\s+/g, ' ');
@@ -200,39 +194,33 @@ test('each change of the plan is reviewed again, also after the last review', ()
     'blocking finding: push, lock and run nothing.']) {
     assert.ok(ledger.includes(part), part);
   }
-  assert.ok(order.includes('After the last review, start the planner no more, not for a ' +
-    'sentence either.'));
+  assert.ok(order.includes('After the last review, start the planner no more.'));
   // The plan reviewer's starts count by the pass of the step, as implement-plan counts its
   // plan reviewer, so the next round, which runs a step that did not end done as a new pass,
   // has 3 starts again.
-  assert.ok(order.includes('Before each start of the plan reviewer, run `<skill ' +
-    'folder>/checks.cjs starts <run> plan-implementation-<n>-plan-reviewer 3`, as "Count the ' +
-    'starts" of `running-a-workflow` lists. `<n>` is the pass that `step begin` printed in step ' +
-    '2, such as 2 for "Run plan as pass 2".'));
+  assert.ok(order.includes('Count each start of the plan reviewer with ' +
+    '`plan-implementation-<n>-plan-reviewer` as `<name>`, where `<n>` is the pass that `step ' +
+    'begin` printed in step 2, such as 2 for "Run plan as pass 2".'));
   // The run goes round when the starts of the plan reviewer ran out, and fails its step first,
   // so the next round runs it as a new pass.
   const failures = section(skill('workflow-plan-implementation'), 'Failures').replace(/\s+/g, ' ');
   assert.ok(failures.includes('The run goes round, as "Points" of `running-a-workflow` lists. ' +
-    'Besides the ends that it names there, the end of "The build ledger" of ' +
-    '`running-a-software-workflow` when no start of the plan reviewer is left is an end where ' +
-    'the starts of an agent ran out. Before an end on a finding left that fails a push, run ' +
-    '`step end plan failed` too.'));
+    'The end of "The build ledger" when no start of the plan reviewer is left is an end where ' +
+    'the starts of an agent ran out'));
   // The plan pushed with review findings left goes round too: the step is recorded as failed,
   // so the next round plans again from the pushed plan with the points as "Fix first:" lines
   // (scripts/ledger.test.js runs the ledger part).
-  assert.ok(failures.includes('The end "The run pushed build plan with review findings left." ' +
-    'of "Findings" of `running-a-workflow` goes round too. Step 8 then records `plan` as failed, ' +
-    'with the version that the push stored.'));
+  assert.ok(failures.includes('and so is "The run pushed build plan with review findings ' +
+    'left." Before such an end, run `step end plan failed`, with the version that the push ' +
+    'stored.'));
   assert.ok(order.includes('When findings are left that get a point, run `step end plan ' +
-    'failed` with the same flags instead, as "Failures" lists.'));
+    'failed` with the same flags instead.'));
   assert.ok(skill('workflow-implement-plan').replace(/\s+/g, ' ').includes('`<n>` is the ' +
-    'pass that `step begin` printed in step 3, such as 2 for "Run plan as pass 2", so each ' +
-    'change to the plan has 3 starts.'));
+    'pass of step 3.'));
   // The rules of every workflow review a file that a report is needed for again after each
   // start, and start no writer after the last start.
   const core = read(CORE, 'skills/running-a-workflow/SKILL.md').replace(/\s+/g, ' ');
-  assert.ok(core.includes('After the start that `starts` printed as the last, start no writer ' +
-    'on a finding of a review.'));
+  assert.ok(core.includes('After a reviewer\'s last start, start no writer on its findings'));
   assert.ok(core.includes('When a step needs the report file of its reviewer, review the file ' +
     'again after each such start.'));
 });
@@ -476,12 +464,9 @@ test('plan-implementation has code-explorer, build-planner and plan-reviewer rea
   const flat = (text) => text.replace(/\s+/g, ' ');
   // The checkout is the target also of a run with no target in the input file.
   const workflow = flat(skill('workflow-plan-implementation'));
-  assert.match(workflow,
-    /Then start \$\{qory:agents\/explorer\} with [^.]*, the line "Working folder: read", and/);
   // Also each start that a section of running-a-workflow asks for, such as a fix.
   assert.ok(workflow.includes('Give the line "Working folder: read" at each start of the code ' +
-    'explorer, the planner, the plan reviewer, the scenario writer and the questions writer, ' +
-    'whatever its reason'));
+    'explorer, the planner, the plan reviewer, the scenario writer and the questions writer.'));
   // Every start of an agent that loads exploring-code has the line, also a start once more.
   // The agents of the roles that software-factory provides and that the stack binds.
   const provided = Object.fromEntries([read(SOFTWARE, 'qory-module.yaml'),
@@ -499,8 +484,11 @@ test('plan-implementation has code-explorer, build-planner and plan-reviewer rea
       .map((match) => [match[0], 'planner', match[1]]));
   assert.deepEqual(starts.map((match) => match[1]).sort(),
     ['explorer', 'plan-reviewer', 'planner', 'planner']);
+  // The workflow gives the line at each start in one sentence, checked above.
   for (const [start, , rest] of starts) {
-    assert.ok(rest.includes('the line "Working folder: read"'), start);
+    if (/^start the planner once more/i.test(start)) {
+      assert.ok(rest.includes('the line "Working folder: read"'), start);
+    }
   }
   // reading-the-work, which these agents load before exploring-code, makes the same exception.
   assert.ok(flat(read(CORE, 'skills/reading-the-work/SKILL.md')).includes('read nothing in ' +
@@ -1282,9 +1270,9 @@ test('the planner rewords a criterion that a demo checks: the push needs the rec
   const reword = flat(section(text, 'A criterion that the planner rewords'));
   assert.ok(reword.includes('For a criterion whose `check` starts with `Demo: `, add the ' +
     'record of step 1 of "A criterion that a demo checks" to the same push.'), reword);
-  assert.ok(reword.includes('do steps 2 to 4 of "A criterion that a demo checks" now.'));
+  assert.ok(reword.includes('do steps 2 to 4 of "A criterion that a demo checks".'));
   const shown = flat(section(text, 'A criterion that a demo checks'));
-  const places = ['1. Record the change of the scenario with the record of the criterion',
+  const places = ['1. Record the change of the scenario with that of the criterion',
     '2. After the criteria are pushed, copy the newest `demo-scenarios`',
     'Start ${qory:agents/scenario-writer}', '3. Run `check demo-scenarios',
     '${qory:agents/scenario-reviewer}', '4. Push the scenarios, also when the writer ' +
@@ -1386,19 +1374,18 @@ test('the skill and the planner state the order of a reword, and what stays with
   const flat = (text) => text.replace(/\s+/g, ' ').trim();
   const text = skill('workflow-plan-implementation');
   const order = flat(section(text, 'The order of the run'));
-  assert.ok(order.includes('copy `acceptance-criteria` with `<T>` in place of its newest ' +
-    'version'), order);
+  assert.ok(order.includes('copy `acceptance-criteria` with `<T>` as its version'), order);
   assert.ok(order.includes('After each start of the planner, do "A criterion that the planner ' +
     'rewords" before step 5.'), order);
   const reword = flat(section(text, 'A criterion that the planner rewords'));
   // The record is stored before the criteria, the check runs with the inputs before the push,
   // and `changes` runs again after it.
-  const places = ['2. Record the change first.', 'and push the questions.', 'Then pull. 3. Run ' +
+  const places = ['2. Do "A change an agent made"', 'and push the questions.', 'Then pull. 3. Run ' +
     '`check acceptance-criteria --inputs <input file> <folder>/acceptance-criteria.json`',
-  '4. Push the criteria, with no `--decision`: the record links them.',
+  '4. Push the criteria, with no `--decision`:',
   '<qory> artifact push acceptance-criteria <folder>/acceptance-criteria.json',
   '5. Pull, then run `<skill folder>/checks.cjs changes` again.',
-  'Run no second `step begin`: the step goes on.'].map((one) => reword.indexOf(one));
+  'Run no second `step begin`.'].map((one) => reword.indexOf(one));
   assert.ok(places.every((at, n) => at >= 0 && (n === 0 || at > places[n - 1])),
     JSON.stringify(places));
   assert.ok(reword.includes('Start the planner at most twice for the findings of steps 3 and ' +
@@ -1764,24 +1751,21 @@ test('the skill gives a comment on the words of a criterion to the planner, and 
   const text = skill('workflow-plan-implementation');
   const order = flat(section(text, 'The order of the run'));
   const head = order.slice(0, order.indexOf(' 2. Run `step begin`'));
-  says(head, 'Then run `<skill folder>/checks.cjs fixes` once, as "Points to fix first" of ' +
-    '`running-a-workflow` lists: give each line that starts with "Fix first:", quoted, to the ' +
-    'planner and the plan reviewer at each start, ahead of the notes.');
+  says(head, 'run `<qory> work-item show` and `<skill folder>/checks.cjs fixes` once. Give ' +
+    'each "Fix first:" line to the planner and the plan reviewer, as "Points to fix first" ' +
+    'lists.');
   assert.ok(head.indexOf('checks.cjs fixes') < head.indexOf('checks.cjs resume'), head);
   says(head, 'With a line "Feedback changes:", also do "A person\'s comment on a criterion" ' +
-    'in steps 2 to 4.');
+    'in steps 2 to 4');
   const comment = flat(section(text, 'A person\'s comment on a criterion'));
-  says(comment, 'In step 2, give `step begin` one more file: the `feedback.json` of the ' +
-    'newest `feedback`');
+  says(comment, 'In step 2, give `step begin` one more file: ' +
+    '`<folder>/feedback/main/v<N>/feedback.json`, with `<N>` the `newest_version` of `feedback`');
   says(comment, 'In step 4, give the planner the line, the "Fix first:" lines under it and ' +
     'the path of that `feedback.json`');
   says(comment, 'When the planner changed no criterion and reports no "Blocked:" line, go on ' +
     'to step 5.');
   says(comment, 'A "Blocked:" line of the planner that starts with `needs a change to ' +
     'criterion` ends the run as "Failures" lists');
-  says(flat(section(text, 'A criterion that the planner rewords')), 'When a criterion blocks ' +
-    'the plan as a member approved it, or a line "Feedback changes:" lists it, the planner ' +
-    'changes its words in the copy of `acceptance-criteria.json`');
   const planner = flat(agent('build-planner'));
   says(planner, 'For each criterion on the line whose check is `Tests`, change its `text` in ' +
     '`acceptance-criteria.json` at the top of the artifact folder to say what the person asks');
@@ -2242,8 +2226,7 @@ test('with no lock, a later session replays the plan and stores one version of t
     'end".'));
   // The session then ends with "The build plan did not change, so the run pushed no new
   // version.": the line of "The end", with the words of the skill for `<output>`.
-  assert.ok(text.includes('In the lines of its sections "Failures" and "The end", `<output>` ' +
-    'stands for "build plan".'));
+  assert.ok(text.includes('in "Failures" and "The end", `<output>` stands for "build plan".'));
   assert.ok(read(CORE, 'skills/running-a-workflow/SKILL.md').replace(/\s+/g, ' ').includes(
     'When the run pushed nothing, because no file changed, end with "The <output> did not ' +
     'change, so the run pushed no new version."'));
@@ -2277,28 +2260,24 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
   const head = first.slice(0, first.indexOf(' 2. Run `step begin`'));
   assert.ok(head.includes('`<skill folder>/checks.cjs changes` once'), head);
   assert.ok(head.includes('With the line "No criterion changed since", no line "Feedback ' +
-    'changes:" and no line "Went back:" of `fixes`, do "No criterion changed" and go no ' +
-    'further in this list.'), head);
+    'changes:" and no line "Went back:" of `fixes`, do "No criterion changed" and stop here.'),
+  head);
   const none = flat(section(text, 'No criterion changed'));
-  assert.ok(none.includes('When `changes` prints "No criterion changed since ' +
-    'acceptance-lock version <N>." and no line "Feedback changes:", and `fixes` printed no ' +
-    'line "Went back:", run no `step begin`'), none);
   // After a go-back the planner starts also with no changed criterion, and the file of the
   // verdict makes the step plan a new pass once.
-  assert.ok(head.includes('With a line "Went back:", also do "After a go-back" in steps 2 to ' +
-    '4.'), head);
+  assert.ok(head.includes('with "Went back:", "After a go-back".'), head);
   const back = flat(section(text, 'After a go-back'));
   // Only this workflow takes the points of a go-back: fixes prints them in every session of
   // Build, above "Went back:", and the shared section keeps them from the other agents.
   assert.ok(flat(section(skill('running-a-software-workflow'), 'Back to the plan')).includes(
     'In a workflow other than `plan-implementation`, pass no "Fix first:" line above "Went ' +
     'back:" to an agent: the plan of this run already read them.'));
-  assert.ok(flat(read(CORE, 'skills', 'running-a-workflow', 'SKILL.md')).includes('a workflow that lists nothing passes ' +
-    'no line above it to an agent'));
+  assert.ok(flat(read(CORE, 'skills', 'running-a-workflow', 'SKILL.md')).includes('Pass no line ' +
+    'above "Went back:" to an agent unless your workflow says what to do with it.'));
   assert.ok(back.includes('In step 2, give `step begin` one more file: `<path>`.'), back);
-  assert.ok(back.includes('In step 4, give the planner those lines, as step 1 lists, and ' +
-    'tell it that each states what the plan must change'), back);
-  assert.ok(none.includes('run no `step begin`, start no agent, and push nothing.'), none);
+  assert.ok(back.includes('In step 4, tell the planner that each of those lines states what ' +
+    'the plan must change'), back);
+  assert.ok(none.includes('Run no `step begin`, start no agent, and push nothing.'), none);
   assert.ok(none.includes('When the run is alone, run `<qory> run verdict passed`, and end ' +
     'with "No criterion changed since acceptance-lock version <N>, so the run changed no ' +
     'plan and wrote no checks."'), none);
@@ -2328,11 +2307,11 @@ test('with no criterion changed since the lock, a newer build plan starts no age
 test('the plan pins the criteria file, and a changed deliverable gets a new id', () => {
   const flat = (text) => text.replace(/\s+/g, ' ').trim();
   const order = flat(section(skill('workflow-plan-implementation'), 'The order of the run'));
-  assert.ok(order.includes('Its files are the `acceptance-criteria.json` of the target ' +
-    'version, `<folder>/acceptance-criteria/main/v<T>/acceptance-criteria.json`'), order);
+  assert.ok(order.includes('Its files are ' +
+    '`<folder>/acceptance-criteria/main/v<T>/acceptance-criteria.json`'), order);
   assert.ok(order.includes('`<T>` is the `target` of `.qory/build/changes.json` in the ' +
     'working folder'), order);
-  assert.ok(order.includes('`<T>` is the largest `number` of the versions of ' +
+  assert.ok(order.includes('else the largest `number` of the versions of ' +
     '`acceptance-criteria` in `<folder>/index.json` with no `cancelled` set to `true`'), order);
   const planning = flat(skill('planning-builds'));
   assert.ok(planning.includes('Plan from the `acceptance-criteria.json` whose path the run ' +
@@ -2544,7 +2523,7 @@ test('the two sections on more than 7 deliverables are in running-a-software-wor
   const plan = skill('workflow-plan-implementation');
   assert.doesNotMatch(plan, /^## More than/m);
   assert.ok(plan.replace(/\s+/g, ' ').includes('do "More than 7 deliverables" of ' +
-    '`running-a-software-workflow`, and go no further in this list.'));
+    '`running-a-software-workflow`, and stop here.'));
 });
 
 // questionOf fills the item that the skill gives the questions writer, by the rules that the
@@ -2669,7 +2648,7 @@ test('a plan of 8 deliverables ends escalate: no plan is pushed, a question and 
   // The section ends as "Points" lists, and "Points" lists the verdict that this call runs.
   assert.match(section(MORE, 'More than 7 deliverables'), /Then end as "Points" lists\./);
   assert.match(read(CORE, 'skills/running-a-workflow/SKILL.md'),
-    /`<qory> run verdict <verdict> --points <folder>\/points\.json`/);
+    /`<qory> run verdict escalate --points <folder>\/points\.json`/);
   assert.equal(qory(w, call, 'run', 'verdict', 'escalate', '--points', points).status, 0);
   const log = logOf(w);
   assert.equal(log.at(-1), `run verdict escalate --points ${points}`);
@@ -3162,8 +3141,8 @@ test('blocked-criterion: a Blocked: line of build-planner on a criterion ends wi
   const call = session(w);
   begin(w, call);
   const failures = section(skill('workflow-plan-implementation'), 'Failures').replace(/\s+/g, ' ');
-  assert.ok(failures.includes('starts with `needs a change to criterion` ends the run as "A ' +
-    'blocked criterion" of `running-a-software-workflow` lists'), failures);
+  assert.ok(failures.includes('`running-a-software-workflow` lists: one that starts with ' +
+    '`needs a change to criterion` as "A blocked criterion"'), failures);
   const [id, sentence] = CRITERIA[2];
   const name = id.toUpperCase();
   const quoted = `${name}, "${sentence.replace(/\.$/, '')}"`;
@@ -3310,9 +3289,8 @@ test('blocked answer: a Blocked: line of build-planner on an answer asks one new
   const call = session(w);
   begin(w, call);
   const failures = flat(section(skill('workflow-plan-implementation'), 'Failures'));
-  assert.ok(failures.includes('one that starts with `needs a change to the answer of` as "A ' +
-    'blocked answer" lists there, another one that starts with `needs` ends it as "Stops on ' +
-    'the spec"'), failures);
+  assert.ok(failures.includes('`needs a change to the answer of` as "A blocked answer", and ' +
+    'any other `needs` as "Stops on the spec"'), failures);
   // A member answered q1 in an earlier run.
   const answer = { option: 'CSV', by: { name: 'Sam Example' }, at: T };
   const stored = { id: 'q1', question: 'Which format does the export write?',
@@ -3422,8 +3400,7 @@ test('screens --plan: step 5 runs it before the review, and a screen file ends t
     'criterion for a screen change: `.'), order);
   // The planner's line ends the run as "Stops on the spec" lists too, through "Failures".
   const failures = flatText(section(plan, 'Failures'));
-  assert.ok(failures.includes('another one that starts with `needs` ends it as "Stops on the ' +
-    'spec" lists there'), failures);
+  assert.ok(failures.includes('and any other `needs` as "Stops on the spec"'), failures);
   const stops = flatText(section(skill('running-a-software-workflow'), 'Stops on the spec'));
   assert.ok(stops.includes('In Build, one that starts with `needs a demo criterion for a ' +
     'screen change: `, also as a line that `checks.cjs screens` prints: end as "A screen ' +

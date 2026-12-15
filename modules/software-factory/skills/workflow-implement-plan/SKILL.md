@@ -18,8 +18,8 @@ it changed no code."
 that is `""`. Give each Bash call of `run` the timeout 3600000 ms, and run no other command
 in the same call.
 
-The developer is ${qory:agents/developer} and the debugger ${qory:agents/debugger}.
-`<agent>` is the name of the one that you start, without the prefix of the runtime.
+The developer is ${qory:agents/developer} and the debugger ${qory:agents/debugger}. In
+`--attempt` and elsewhere, `<agent>` is the one you start, without the prefix of the runtime.
 
 Give the line "Working folder: read" at each start of the developer, the debugger, the
 planner, the plan reviewer and the questions writer.

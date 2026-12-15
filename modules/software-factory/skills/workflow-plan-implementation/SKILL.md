@@ -38,9 +38,9 @@ plan reviewer, the scenario writer and the questions writer.
    set to `true`. With "Replay plan", start no agent and push nothing: go to "The end".
 3. Copy the newest `build-plan`, and copy `acceptance-criteria` with `<T>` as its version.
    Run `<skill folder>/checks.cjs commands --inputs <input file>` once, as "Module commands"
-   lists, and do "Folders of the run". Run `notes` for the explorer with `--tree`, and start
-   ${qory:agents/explorer} with the input file's path, the artifact folder, the "Further
-   repositories" line, the module lines, the lines of "Folders of the run", and what to
+   lists, and do "Folders of the run". Run `notes` for the explorer with `--tree`, and
+   start ${qory:agents/explorer} with the input file's path, the artifact folder, the
+   "Further repositories" line, the module lines, the lines of "Folders of the run", and what to
    settle: for each criterion of the `acceptance-criteria.json` of step 2, whose path you
    give it, the files that its change touches, the tests of that area, and the commands that
    run the tests, the linter, the type check, the build and the app. In change mode, give it
@@ -81,15 +81,15 @@ plan reviewer, the scenario writer and the questions writer.
 8. Run `step end plan done` with the planner's last report, the version that the push
    stored, and one `--attempt <agent>,planner,thinking` per start of the planner, the last 3
    when it started more than 3 times. `<agent>` is the planner's name without the
-   runtime's prefix, such as `build-planner`. When findings are left that
-   get a point, run `step end plan failed` with the same flags instead.
+   runtime's prefix. When findings are left that get a point, run `step end plan failed`
+   with the same flags instead.
 9. Do "The end".
 
 ## The revert of a Fast track attempt
 
 Do steps 1 to 3 for the working folder, then for each folder of "Folders of the run", in
-order, with `--folder <name>` at the end of each call; after "Nothing to revert", go on with
-the next folder.
+order, with `--folder <name>` after `--inputs <input file>` in `revert-attempt` and at the
+end of each `step` call; after "Nothing to revert", go on with the next folder.
 
 1. Run `<skill folder>/checks.cjs revert-attempt --inputs <input file> --due`. After
    "Nothing to revert", skip the rest; after "Revert the attempt", go on.
@@ -107,8 +107,8 @@ the next folder.
 ## Folders of the run
 
 Each entry of `qory.change_requests` of the input file whose `why` is `source` and whose
-`folder` is not `.` is a folder of the run. Give the
-code explorer and the planner, at each start:
+`folder` is not `.` is a folder of the run. Give the code explorer and the planner, at each
+start:
 
 - The line `Folders: <name> at <folder>; <name> at <folder>`, one item per folder, in
   order. Ask the code explorer to settle each folder too.
@@ -233,10 +233,10 @@ the verdict at `<path>`.
 
 ## No criterion changed
 
-In this case of step 1, run no `step begin`, start no agent, and push nothing. When the run
-is alone, run `<qory> run verdict passed`, and end with "No criterion changed since
-acceptance-lock version <N>, so the run changed no plan and wrote no checks." Under a higher
-workflow, return that line as the report.
+Run no `step begin`, start no agent, and push nothing. When the run is alone, run
+`<qory> run verdict passed`, and end with "No criterion changed since acceptance-lock
+version <N>, so the run changed no plan and wrote no checks." Under a higher workflow,
+return that line as the report.
 
 ## Failures
 
