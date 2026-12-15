@@ -104,17 +104,19 @@ Give the line "Working folder: read" at each start of the developer.
 No exit of a call of this section ends the run or fails the step.
 
 1. At the first step of this session, remove `<folder>/.film/pages/`. Write the paths that
-   the step changed to `<folder>/.notes/step-files.txt`, one per line: the lines that `git
-   -c core.quotePath=false diff --name-only --no-renames <base>` and `git -c
-   core.quotePath=false ls-files --others --exclude-standard` print at the top of the
+   the step changed to `<folder>/.notes/step-files.txt`, one per line: the lines that
+   `git -c core.quotePath=false diff --name-only --no-renames <base>` and
+   `git -c core.quotePath=false ls-files --others --exclude-standard` print at the top of the
    checkout, where `<base>` is the `base` of the last row of `steps` in
    `<folder>/.reports/build-ledger.json`. Run `<skill folder>/checks.cjs screens --inputs
-   <inputs> --files <folder>/.notes/step-files.txt`. - With 0 and a folder of the change not
-   read yet, write the two lists of that folder's checkout to the same file, each path with
-   `<name>: ` before it, with its commit in `qory.start_commits` as `<base>`, and run
-   `screens` again. - With 1, go on with step 2. - Otherwise write "The run took no picture
-   of the changed pages: " and the last line of `screens` with 0, or its first line, in your
-   output, and skip the rest of this section.
+   <inputs> --files <folder>/.notes/step-files.txt`.
+   - With 0 and a folder of the change not read yet, write the two lists of that folder's
+     checkout to the same file, each path with `<name>: ` before it, with its commit in
+     `qory.start_commits` as `<base>`, and run `screens` again.
+   - With 1, go on with step 2.
+   - Otherwise write "The run took no picture of the changed pages: " and the last line of
+     `screens` with 0, or its first line, in your output, and skip the rest of this
+     section.
 2. With `Pages: none` in the report of the developer, or with no such line, write "The run
    took no picture of the changed pages: the developer listed none." in your output, and
    skip the rest of this section.

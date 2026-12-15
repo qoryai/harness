@@ -111,7 +111,7 @@ nothing. In a stage with `shared_run: true`, each session counts from its start.
 
 With no such feedback, Qory Apiary passes over the loop and counts no round.
 `analyze-feedback` records `passed` and the sequence goes on
-(`skills/workflow-analyze-feedback/SKILL.md:50`, `:94`), or it ends with `escalate` and its
+(`skills/workflow-analyze-feedback/SKILL.md:36`, `:75`), or it ends with `escalate` and its
 points for a member, as "Failures" of `running-a-workflow` lists
 (`skills/workflow-analyze-feedback/SKILL.md:12`).
 The session records no `changes-requested`, also when the starts of an agent run out: that
@@ -318,7 +318,7 @@ the work item has `demo-scenarios`, then `verify-implementation`, then `review-v
 `{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:167`, `:172`). When either
 entry ends `changes-requested`, Qory Apiary returns the work item to Build, at its first
 entry. `record-demos` ends so after a setup fault
-(`skills/workflow-record-demos/SKILL.md:114`). Qory Apiary counts the returns of each
+(`skills/workflow-record-demos/SKILL.md:115`). Qory Apiary counts the returns of each
 entry apart, so each returns the work item at most 2 times. At the third
 `changes-requested` of the same entry, the stage escalates with the cause `return_limit`.
 
@@ -373,7 +373,7 @@ is `{track: fast-track}`.
 - If a work item on the fast track has demo scenarios, `record-demos` runs and films each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate
-  (`skills/workflow-record-demos/SKILL.md:26-35`, `:142`).
+  (`skills/workflow-record-demos/SKILL.md:26-35`, `:143`).
 
 ## Folders of a run
 
@@ -421,7 +421,7 @@ holds them.
   (`skills/workflow-analyze-request/SKILL.md:165-176`).
 - `plan-implementation` gives the code explorer and the planner the line `Folders:` and the
   module lines of each folder, and plans each deliverable in one folder
-  (`skills/workflow-plan-implementation/SKILL.md:167-181`).
+  (`skills/workflow-plan-implementation/SKILL.md:107-117`).
 - `write-acceptance-checks` writes and commits a check whose Check cell is `<name>: <path>`
   in that folder. `lock` records it with `repository` set to `<name>`, and the head of that
   folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:133-151`). The

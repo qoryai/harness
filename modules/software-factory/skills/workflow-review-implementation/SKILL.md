@@ -111,13 +111,17 @@ ${qory:agents/code-reviewer}, ${qory:agents/test-reviewer} and
 ${qory:agents/acceptance-reviewer}.
 
 1. Read the diff at `qory.review_session.diff`, and the `diff` of each entry of
-   `repositories`. Take the path of each file from the header lines: - From each line that
-   starts with `+++ `, take the rest of the line; when it is `/dev/null`, take the rest of
-   the `--- ` line before it. - Remove one tab at the end. - When the rest starts with `"`,
-   remove the quotes and read the C escapes, so that `\303\251` is `é`. - Remove the `a/` or
-   `b/` in front. - For `rename from <old>` and `rename to <new>`, or `copy from` and `copy
-   to`, take both paths, unquoted. - For any other file with no `+++ ` line, take the path
-   of `diff --git a/<path> b/<path>`.
+   `repositories`. Take the path of each file from the header lines:
+   - From each line that starts with `+++ `, take the rest of the line; when it is
+     `/dev/null`, take the rest of the `--- ` line before it.
+   - Remove one tab at the end.
+   - When the rest starts with `"`, remove the quotes and read the C escapes, so that
+     `\303\251` is `é`.
+   - Remove the `a/` or `b/` in front.
+   - For `rename from <old>` and `rename to <new>`, or `copy from` and `copy to`, take both
+     paths, unquoted.
+   - For any other file with no `+++ ` line, take the path of
+     `diff --git a/<path> b/<path>`.
 
    Write each path once, one per line, to `<folder>/.notes/changed-files.txt`, which is
    `<paths>`. Also write them to `<folder>/.notes/folder-paths.txt`, which is `<folder

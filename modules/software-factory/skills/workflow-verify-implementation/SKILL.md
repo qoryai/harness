@@ -90,8 +90,8 @@ end". Round 1 is the first write of `walkthrough.md`, and round 2 the write afte
 findings.
 
 1. Run `<skill folder>/checks.cjs files` once. With a status other than 0, keep the reason
-   "the list of changed files was not written". From the working folder, run `<skill
-   folder>/checks.cjs diff --from <base>` with `base` of
+   "the list of changed files was not written". From the working folder, run
+   `<skill folder>/checks.cjs diff --from <base>` with `base` of
    `<folder>/.reports/changed-files.json`, and `diff --from <base> --folder <name>` with the
    `base` and `name` of each entry of its `folders`. `<diff>` is the path on the last line
    of the first, "Read <path>.", with a line `<name>: <path>` for each other. With a status
@@ -115,13 +115,15 @@ findings.
    findings are the findings of the round: after round 1 go to 6a, and after round 2 go to
    6b. For any other result, keep the reason "the review of the walkthrough did not
    finish".
-6. The findings of a round: - 6a, after round 1: start the writer again as in step 2, with
-   the findings quoted unchanged. Do steps 3, 4 and 5 again. - 6b, after round 2, the
-   removal: start the writer as in step 2, with the findings quoted and these words: "Remove
-   the false words of each claim that the reviewer disproved, and keep the line and the
-   group of each changed file. List under ## Not checked what you could not check. Write no
-   note under a false claim." Then run step 3 once. With 0, go to 7. With another status,
-   keep the reason "the check still failed after the removal".
+6. The findings of a round:
+   - 6a, after round 1: start the writer again as in step 2, with the findings quoted
+     unchanged. Do steps 3, 4 and 5 again.
+   - 6b, after round 2, the removal: start the writer as in step 2, with the findings quoted
+     and these words: "Remove the false words of each claim that the reviewer disproved,
+     and keep the line and the group of each changed file. List under ## Not checked what
+     you could not check. Write no note under a false claim." Then run step 3 once. With 0,
+     go to 7. With another status, keep the reason "the check still failed after the
+     removal".
 7. Push with `<qory> artifact push walkthrough <folder>/walkthrough.md`. When the push is
    still refused after the third attempt, keep the reason "the push was refused 3 times".
 

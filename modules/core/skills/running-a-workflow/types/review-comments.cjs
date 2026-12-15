@@ -18,7 +18,7 @@ function reviewComments(run, files) {
   let questions = null;
   all.forEach((comment) => {
     const which = label(comment, 'comment', places.get(comment) + 1);
-    // replying-to-comments (SKILL.md:36-37: "never remove a review comment or change its `id`")
+    // replying-to-comments (SKILL.md:37-38: "never remove a review comment or change its `id`")
     // keeps each comment and its id, so each id is there once.
     // reading-the-work (SKILL.md:69: "A round comment is on the round of run N") describes
     // both forms of "on"; no skill states that the output form names a version of index.json.
@@ -78,7 +78,7 @@ function reviewComments(run, files) {
         links(run, 'review-comments.json', where, reply.text);
       }
       if (reply.question !== undefined) {
-        // replying-to-comments (SKILL.md:22-23: "is the id of the question"):
+        // replying-to-comments (SKILL.md:23-24: "is the id of the question"):
         // a reply cites a question that exists, and an asked reply one that is not withdrawn.
         run.did('questions of replies');
         if (!questions) {
