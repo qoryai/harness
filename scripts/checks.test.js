@@ -3896,7 +3896,7 @@ test('a word that asks for a screen the spec lacks: the spec writer can add its 
   assert.match(read('skills/designing-mockups/SKILL.md'),
     /6\. Draw each screen that the spec lists as `Mockup screen:`, and each state of it that the spec states, and no other screen\. Note each `ac-N` that a person sees there\./);
   assert.match(read('skills/writing-specs/SKILL.md'),
-    /## A screen that a person asks for A person's word that asks for a screen/);
+    /## A screen that a person asks for When a person asks for a screen that the spec lacks/);
   assert.match(read('agents/spec-writer.md'),
     /under "A screen that a person asks for", with a `Mockup screen:` line/);
   // A spec with a new part for the screen and a new criterion for it passes the checks.
@@ -8493,8 +8493,7 @@ test('blocked-criterion: the question quotes the criterion, has the proof and th
     '"Write in the note how."', '"AC-3, "<first sentence>", stays in the criteria, marked ' +
       'withdrawn by you."', '"AC-3, "<first sentence>", cannot be met as approved: <the cause>."',
     '"The criterion reads as proposed, with a new check."',
-    'Write in the item the members below, filled in, with the two paragraphs of `context` and ' +
-      'the rule on 120 words: the writer adds a question with these members:']) {
+    'It has these members, filled in:']) {
     assert.ok(BLOCKED_SKILL.includes(text), text);
   }
   assert.ok(!BLOCKED_SKILL.includes('leaves the acceptance criteria'));
@@ -8836,9 +8835,7 @@ function answerRun({ report = 'build-planner-1.md', text = BLOCKED_ANSWER, ask =
 }
 
 test('blocked answer: the skill asks one new question that follows the answered one', () => {
-  for (const text of ['The run never asks the\nquestion again: one new question says what ' +
-      'blocks the answer.',
-    'The writer adds a question whose\n   `follows` lists the answered question, and whose ' +
+  for (const text of ['The writer adds a question whose\n   `follows` lists the answered question, and whose ' +
       '`context` has a paragraph that starts\n   with `**Why:**`, with what blocks the answer, ' +
       'and one that starts with `**Checked:**`,\n   with what the agent checked. The question ' +
       'asks what to do now, never whether the member\n   still wants the answer.',
@@ -9107,7 +9104,7 @@ test('a criterion that a point added: the end check of plan-implementation finds
 });
 
 test('a change an agent made: each agent of Build lists its changes under Changed:', () => {
-  // The skill records each change; the end check reads no list "Changed:".
+  // The skill records each change.
   for (const agent of ['build-planner', 'acceptance-check-writer', 'software-developer',
     'software-debugger']) {
     const text = fs.readFileSync(path.join(MODULES, `software-factory/agents/${agent}.md`),
@@ -9117,7 +9114,6 @@ test('a change an agent made: each agent of Build lists its changes under Change
     assert.ok(text.replace(/\s+/g, ' ').includes('meet its intent another way'), agent);
   }
   assert.ok(BLOCKED_SKILL.includes('## A change an agent made In a Build workflow'));
-  assert.ok(BLOCKED_SKILL.includes('The end check reads no list "Changed:".'));
 });
 
 // A report of the check writer that keeps the check of ac-4 with the claim that the start

@@ -13,7 +13,8 @@ spec", then the check list.
 1. Before you read the drafts, list what the person's words ask: in `notes`, in the newest
    proposal, in the answers and the decided questions, and in the review comments on the
    drafts. A quote that differs from its source is a finding, and so is each item that the
-   drafts drop, narrow or widen, unless the writer's questions or a `Stays:` point cover it.
+   drafts drop, narrow or widen, such as a value that a decided question settles and the
+   spec leaves out, unless the writer's questions or a `Stays:` point cover it.
 2. A criterion whose text moved to another id than in the newest version is a finding.
 3. A rule with no criterion, unless its "After" waits for an answer, a criterion that rests
    on no rule, and a criterion whose values differ from its rule are findings that quote

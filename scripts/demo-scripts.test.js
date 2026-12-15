@@ -361,11 +361,9 @@ test('Shape plans a demo by the ticket, and no workflow of Shape reads the stack
   for (const [name, text] of texts) {
     assert.doesNotMatch(text, /demo surface|surface line|surface module/, name);
   }
-  assert.ok(read('writing-specs').includes('**Check:** a ticket that changes what people see ' +
-    'on a screen has at least one criterion with `Demo: <title>`, on the change that a ' +
-    'person sees. There, each criterion a person can see in the UI gets `Demo: <title>`, the ' +
-    'rest `Tests`. A ticket that changes nothing people see on a screen gets `Tests` on each ' +
-    'criterion.'));
+  assert.ok(read('writing-specs').includes('**Check:** `Demo: <title>` for each criterion that ' +
+    'a person can see on a screen, at least one when the ticket changes a screen, else ' +
+    '`Tests`.'));
   // The two reviews of Shape flag a check that breaks the rule.
   assert.ok(read('checking-specs').includes('A ticket that changes what people see on a ' +
     'screen with no `Demo` criterion, or a ticket that changes nothing people see on a ' +

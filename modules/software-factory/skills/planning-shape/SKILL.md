@@ -84,8 +84,8 @@ change. Route only these:
   review findings left." or "The run could not settle its review findings, so it pushed no
   <output>." No point starts with `answer:`, `person:` or "The run left out". List the
   stopped workflow, with the fact "Its review left findings for the writers; the points of
-  the stop are in the log." At the limit of follows, the session ends the run with the
-  points of the stop.
+  the stop are in the log." Count no follows: at the limit, the session ends the run with
+  the points of the stop.
 
 Write each other stop after "Stop:", and list no workflow. These stops go there too:
 

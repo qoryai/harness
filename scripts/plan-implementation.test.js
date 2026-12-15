@@ -2550,7 +2550,7 @@ test('the two sections on more than 7 deliverables are in running-a-software-wor
     MORE.indexOf('## Checks per type\n'));
   // The SHA-256 of the two sections, as cut to half for 1243 (a).
   assert.equal(require('node:crypto').createHash('sha256').update(text).digest('hex'),
-    '9d39ade6c4e62e538b55a7d60e1e28c5e700dfbd830f741f673fe3b96b1ee98b');
+    'b21024086224fa01a937de1a126d4342f4e1fb69da546c637a24d857716816eb');
   // The skill has no ${qory:...}: a compose writes a skill with one as a folder of links to
   // its files, and the checks script refuses the checks of a folder with a link.
   assert.doesNotMatch(MORE, /\$\{qory:/);

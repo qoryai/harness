@@ -8,7 +8,8 @@ description: Load in the main session of a small or high-level workflow of the s
 This skill adds to `running-a-workflow` the parts of a run that use the words of software.
 
 Give the line "Working folder: read" at each start of `questions-writer`,
-`questions-reviewer` and `reply-writer`.
+`questions-reviewer` and `reply-writer`, whatever its reason: the checkout is the target also
+of a run whose input file has no `target`.
 
 ## Further repositories
 
@@ -188,8 +189,10 @@ record" for `decision-record`, "mockups" for `mockup`, "demo scenarios" for
 
 ## The build ledger
 
-In a Build session, run each command with `<skill folder>/checks.cjs`, where `<skill folder>`
-is the folder of this skill with `running-a-workflow` as its last name. When it exits 3 with
+In a Build session, run each command with `<skill folder>/checks.cjs`. `<skill folder>` is
+the folder of the skill `running-a-workflow`, not the folder of this skill: put
+`running-a-workflow` in place of the last name of the folder that your runtime states for
+this skill. When it exits 3 with
 a first line "Run <verb> again after the other call finishes", run the same command again,
 once, after that call has ended. On any other exit 2, 3 or 4, end as "Failures" lists for
 the checks script.
