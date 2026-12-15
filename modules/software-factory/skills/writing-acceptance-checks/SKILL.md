@@ -21,7 +21,7 @@ and a newer criterion differ, the criterion applies.
 
 The check scope of a row is as step 3 of `checking-acceptance-checks` lists.
 
-- Write the check at its Check path, and nowhere else. Edit it in place when it exists.
+- Write the check at its Check path only. Edit it in place when it exists.
 - Write a new helper or fixture only below a folder of the check scope of the same row.
 - Change no other file: not code under test, a file of another row, or a test setup file.
 - Write checks only in the working folder, never under `.qory/repositories`.
@@ -32,10 +32,8 @@ The check scope of a row is as step 3 of `checking-acceptance-checks` lists.
   assertion. Name the test by the criterion, such as `AC-4: each customer with the old hours
   gets a corrected reply`.
 - Call the code through its public functions, routes or commands, where the build plan puts
-  it, with the test framework and helpers of that area.
-- A check has no skip, xfail or only mark, nor the runtime's equivalent, such as
-  `test.skip`, `it.only`, `xit`, `@pytest.mark.skip`, `@pytest.mark.xfail`, `t.Skip()` or
-  `@Disabled`.
+  it, with that area's test framework and helpers.
+- A check has no skip, xfail or only mark of any runtime.
 - A check runs only the tests that its criteria need.
 - Stub each service on an outside host that the code calls, in the files of the check.
 
@@ -63,8 +61,9 @@ cover a criterion that has several check paths.
 
 ## The run on the start commit
 
-`<skill folder>` is the folder of this skill with
-`running-a-workflow` as its last name.
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill: put `running-a-workflow` in place of the last name of the folder that your runtime
+states for this skill.
 
 ```
 <skill folder>/checks.cjs run targeted <path> --inputs <input file>

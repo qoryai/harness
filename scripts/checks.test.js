@@ -3961,8 +3961,7 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
         'newer versions changes.',
       'such as a value that a decided question settles and the spec leaves out',
       'The table of a `### Versions` part is one rule, with one criterion.',
-      'that no version today or after in a `### Versions` part is a range, such as ^4.2, 4.2+, ' +
-        '"at least 4.2" or "the newest release"',
+      'no range as a version in a `### Versions` part',
     ],
     'agents/spec-writer.md': [
       'tools: Read, Grep, Glob, Skill, Write, Edit, WebFetch, WebSearch',
