@@ -1291,11 +1291,10 @@ function escaped(text, which, put) {
 // segments returns the simple commands of a shell command and of the text of each shell in
 // it that commands finds: each text split at ; & | ( ) ` and line breaks, but not at the |
 // or & of a redirect, which plainRedirects reads, so that a group such as `( cp a b )` or
-// `$(cp a b)` reads as its command, each as { text, words, cwds, at, dots, cut }. cut tells
-// that the split at a ( or a `, or at the & of a redirect such as 2>&1, can leave out words of
-// the command. words are the words that commandWords keeps; cwds the known folders that the
-// command can run in, as folders finds them from cwd; at the folder it runs in, as walk finds
-// it, or null when that is unknown; and dots whether a wildcard matches a leading dot.
+// `$(cp a b)` reads as its command, each as { text, words, cwds, at, dots }. words are the
+// words that commandWords keeps; cwds the known folders that the command can run in, as
+// folders finds them from cwd; at the folder it runs in, as walk finds it, or null when that
+// is unknown; and dots whether a wildcard matches a leading dot.
 function segments(command, cwd = process.cwd(), keep = () => true) {
   const texts = commands(dropBodies(command)).map((one, index) => {
     // An escaped parenthesis, as in `find . \( -name a \) -delete`, is a word of the command.
@@ -1311,9 +1310,7 @@ function segments(command, cwd = process.cwd(), keep = () => true) {
     const out = [];
     for (let at = 0; at < pieces.length; at += 2) {
       const after = pieces[at + 1] || '';
-      const cut = /^[(`]/.test(after) || (/[<>]\s*$/.test(pieces[at]) &&
-        !/^\s*[\d-]+(?:\s+\d*[<>]+\s*[^\s'"\\<>$]+)*\s*$/.test(pieces[at + 2]));
-      out.push({ text: pieces[at], before: pieces[at - 1] || '', after, cut, index,
+      out.push({ text: pieces[at], before: pieces[at - 1] || '', after, index,
         ...commandWords(pieces[at].trim().split(/\s+/).filter(Boolean).flatMap(braces)) });
     }
     return out;
@@ -1336,12 +1333,12 @@ function segments(command, cwd = process.cwd(), keep = () => true) {
   // A wildcard matches a leading dot only after the shell is set to: dotglob in bash,
   // globdots in zsh in any spelling, or GLOBIGNORE, which turns dotglob on.
   const dots = optionsIn(command, all, ['dotglob', 'globdots', 'globignore']);
-  return parts.filter(keep).map(({ text, words, dirs, outputs, at, lost, vars, blind, cut }) => {
+  return parts.filter(keep).map(({ text, words, dirs, outputs, at, lost, vars, blind }) => {
     const chdirs = [...dirs, ...toolDirs(words)];
     const known = chdirs.filter((dir) => !vague(dir));
     const cwds = from.map((one) => into(one, known));
     const sure = at !== null && known.length === chdirs.length;
-    return { text, words, outputs, cwds, lost, vars, blind, cut,
+    return { text, words, outputs, cwds, lost, vars, blind,
       at: sure ? into(at, known) : null, dots };
   });
 }
@@ -2159,55 +2156,6 @@ function contentsInto(words) {
   return has('rRa', ['--recursive', '--archive']) && has('T', ['--no-target-directory']);
 }
 
-// keepsPaths reports whether words, a cp or an rsync, write each source by its path below the
-// destination: cp with --parents, --path or a prefix from --pa, as GNU getopt reads one, and
-// rsync with -R, --relative or --files-from; rsync's popt reads no shortened long option.
-function keepsPaths(words) {
-  const tool = path.basename(words[0] || '');
-  const end = words.indexOf('--');
-  const options = words.slice(1, end < 0 ? words.length : end);
-  if (tool === 'cp') {
-    return options.some((word) => word.length >= 4 &&
-      ['--parents', '--path'].some((name) => name.startsWith(word)));
-  }
-  return tool === 'rsync' && options.some((word) => word === '--relative' ||
-    /^--files-from(?:=|$)/.test(word) || /^-[^-]*R/.test(word));
-}
-
-// movesInto reports whether words, a move of COPY_FORMS with dest and sources as copyParts
-// reads them, move the sources into the folder dest, so that dest itself stays where it is:
-// with a source, or with sources that xargs or parallel add, as FED finds in text, and with no
-// -T or --no-target-directory, or a start of that name, which moves a source to dest itself;
-// and with no option after a source, since a move that reads its options up to the first
-// source, as the mv of macOS does, reads such an option as a source, as in mv a <folder> -f.
-function movesInto(text, words, dest, sources) {
-  if (dest === undefined || sources.includes(dest)) return false;
-  const end = words.indexOf('--');
-  const options = words.slice(1, end < 0 ? words.length : end);
-  const first = options.findIndex((word) => !word.startsWith('-') || word === '-');
-  if (first >= 0 && options.slice(first).some((word) => word.startsWith('-') && word !== '-')) {
-    return false;
-  }
-  if (options.some((word) => (/^-[^-]/.test(word) && /^-[A-Za-z]*T/.test(word)) ||
-    (word.length > 4 && '--no-target-directory'.startsWith(word.split('=')[0])))) return false;
-  return sources.length > 0 || FED.test(text);
-}
-
-// copyWords returns the words of the copy or move of segment, a simple command, as the step
-// rule reads them: from the subcommand mv of a tool, as in `<tool> mv a <folder>`, and else
-// from the command; without a comment, which starts with a word that starts with #, and
-// without the words of its redirects, as unredirected leaves them out. It returns null for a
-// command that is neither a copy nor a move.
-function copyWords(segment) {
-  const plain = plainWords(segment.words);
-  const sub = subWrites(segment.words) ? subIndex(plain) : -1;
-  const from = sub > 0 && plain[sub] === 'mv' ? sub : 0;
-  const tool = from > 0 ? 'mv' : path.basename(plain[0] || '');
-  if (!Object.hasOwn(COPY_FORMS, tool) || tool === 'link' || archives(plain)) return null;
-  const cut = segment.words.findIndex((word, at) => at > from && word.startsWith('#'));
-  return unredirected(segment.words.slice(from, cut < 0 ? segment.words.length : cut));
-}
-
 // archives reports whether words, plain words of a command of COPY_FORMS, have a short option
 // of its archive letters before --, as in ditto -x -k a.zip <folder>.
 function archives(words) {
@@ -2217,55 +2165,13 @@ function archives(words) {
     /^-[^-]/.test(word) && [...word.slice(1)].some((one) => archive.includes(one)));
 }
 
-// unredirected returns words, as written, with no redirect and no file of one, as in 2>x, > x,
-// > "a b" or 2>&1. The file of a redirect ends at the first word after which its quotes are
-// closed. A redirect whose quote stays open to the end of words stays, with its words, since
-// the split of the command at a ; or | in the quote can have left out the rest.
-function unredirected(words) {
-  const out = [];
-  for (let at = 0; at < words.length; at += 1) {
-    if (!/^\d*[<>]/.test(words[at])) {
-      out.push(words[at]);
-      continue;
-    }
-    let end = at;
-    let file = words[at].replace(/^\d*[<>]+[&|!]?/, '');
-    if (file === '' && end + 1 < words.length) file = words[(end += 1)];
-    while (openQuote(file) && end + 1 < words.length) file += ` ${words[(end += 1)]}`;
-    if (openQuote(file)) out.push(...words.slice(at, end + 1));
-    at = end;
-  }
-  return out;
-}
-
-// openQuote reports whether text ends inside a quote, as the shell reads ' and ", or after a
-// backslash outside single quotes, which escapes a character that the split left out.
-function openQuote(text) {
-  let quote = null;
-  for (let at = 0; at < text.length; at += 1) {
-    const char = text[at];
-    if (quote === "'") {
-      if (char === "'") quote = null;
-    } else if (char === '\\') {
-      if (at + 1 === text.length) return true;
-      at += 1;
-    }
-    else if (quote === '"') {
-      if (char === '"') quote = null;
-    } else if (char === "'" || char === '"') quote = char;
-  }
-  return quote !== null;
-}
-
 // pathHits reports whether a simple command that writes changes full, as its words read once
 // each is resolved from a folder of the command's cwds: a word that is full, or below full
 // when folder is true, or a folder above full for a command of REMOVERS or, when full is a
 // file, a restore or a checkout of a path. A checkout with no `--` reads a word as a path only
 // when it exists, so `checkout .` is one and `checkout <name>` of a name that is no path is
-// not. fold and realOf compare and resolve paths. With step, full is the folder of the step
-// reports: a copy and a move read their words with no redirect, and a move that movesInto finds
-// counts as a copy of its sources.
-function pathHits(segment, full, folder, how, step = false) {
+// not. fold and realOf compare and resolve paths.
+function pathHits(segment, full, folder, how) {
   const { fold, realOf, spend } = how;
   const words = plainWords(segment.words);
   const sub = subWrites(segment.words) ? words[subIndex(words)] : null;
@@ -2280,7 +2186,7 @@ function pathHits(segment, full, folder, how, step = false) {
     // The redirects of the text are find's, so an -exec command is read by its words.
     // found tells that find adds paths to the words of the command.
     return find.exec.some((exec) => pathHits({ ...segment, words: exec, text: exec.join(' '),
-      outputs: [], found: true }, full, folder, how, step)) ||
+      outputs: [], found: true }, full, folder, how)) ||
       segment.cwds.some((cwd) => find.starts.some((start) => {
         spend();
         const at = fold(realOf(joined(cwd, start)));
@@ -2292,25 +2198,17 @@ function pathHits(segment, full, folder, how, step = false) {
   }
   // A copy into a folder above full writes full when a source has the name of the part of
   // full's path below that folder, or a source is vague, is . or .., or ends with /, /. or
-  // /... A recursive cp with -T or --no-target-directory, a command whose form copies the
-  // contents of a folder, and a move with -T write the contents of a source into that folder.
+  // /... A recursive cp with -T or --no-target-directory and a command whose form copies the
+  // contents of a folder write the contents of a source into that folder.
   // The sources that find or xargs add are vague: find's {} and each word that xargs adds.
-  // For the step reports, the copy and the move read as copyWords reads them.
-  const args = step ? copyWords(segment) : segment.words;
-  const tool = path.basename((args && plainWords(args)[0]) || words[0]);
-  const copies = LAST_WRITTEN.has(tool) && !archives(args ? plainWords(args) : words);
-  const moving = step && args !== null && COPY_FORMS[tool].move === true;
-  const parts = copies || moving ? copyParts(args) : {};
+  const tool = path.basename(words[0]);
+  const copies = LAST_WRITTEN.has(tool) && !archives(words);
+  const parts = copies ? copyParts(segment.words) : {};
   const { dest } = parts;
   const fed = segment.found || FED.test(segment.text);
   const sources = parts.sources && fed ? [...parts.sources, ''] : parts.sources;
-  const moves = moving && !segment.cut && movesInto(segment.text, plainWords(args), dest, sources);
-  const allInto = moving && !moves && !segment.cut && dest !== undefined && sources.length > 0;
-  if (copies || moves || allInto) {
-    // A copy that keepsPaths finds writes a source by its path, as a copy of contents does.
-    const plain = plainWords(args);
-    const into = allInto || contentsInto(plain) || (step && keepsPaths(plain)) ||
-      COPY_FORMS[tool].contents === true;
+  if (copies) {
+    const into = contentsInto(words) || COPY_FORMS[tool].contents === true;
     const named = (first) => into || sources.some((source) => vague(source) ||
       /(?:^|\/)\.{0,2}$/.test(source) ||
       globMatch(path.basename(source), first, { nocase, dots: segment.dots }));
@@ -2333,13 +2231,12 @@ function pathHits(segment, full, folder, how, step = false) {
   }
   return pathWords(segment).some((shown) => segment.cwds.some((cwd) => {
     spend(1 + (shown.length >> 8));
-    const removes = remover && !(moves && shown === dest);
     if (wild(shown)) {
       // A glob writes each path it matches: full, a folder above it for a remover or a
       // restore, or a path below full when full is a folder.
       const reach = globReach(path.resolve(cwd, shown), full, fold, segment.dots);
       return reach === 'equal' || (reach === 'below' && folder) ||
-        (reach === 'above' && (removes || (!folder && restorer)));
+        (reach === 'above' && (remover || (!folder && restorer)));
     }
     const word = literal(shown);
     const resolved = realOf(joined(cwd, word));
@@ -2348,7 +2245,7 @@ function pathHits(segment, full, folder, how, step = false) {
     if (!folder && sameFile(resolved, full)) return true;
     if (!under(target, exact)) return false;
     // A restore writes only tracked files, and .qory/build/ has none.
-    return removes || (!folder && restorer && (named || disk.exists(resolved)));
+    return remover || (!folder && restorer && (named || disk.exists(resolved)));
   }));
 }
 
@@ -2716,8 +2613,7 @@ function readsOnly(name, words) {
 // folder, is read from cwd, the working folder of the call, as well as by its name, and an
 // absolute word from any folder. The folder of a cd, which walk follows, is no word that
 // reaches.
-function reaches(parts, files, folder, root, { realOf, fold, spend, cwd, spare = false },
-  skip = null) {
+function reaches(parts, files, folder, root, { realOf, fold, spend, cwd, spare = false }) {
   const top = fold(root);
   const sizeOf = (full) => full.split(path.sep).filter(Boolean).length;
   const depth = sizeOf(top);
@@ -2743,9 +2639,7 @@ function reaches(parts, files, folder, root, { realOf, fold, spend, cwd, spare =
   }
   const longest = Math.max(0, ...[...named.keys()].map((name) => name.length));
   const full = fold(folder);
-  const left = skip && fold(skip);
-  const hit = (at) => reached.get(at) ||
-    (under(at, full) && !(left && under(at, left)) ? folder : null);
+  const hit = (at) => reached.get(at) || (under(at, full) ? folder : null);
   // reachedIn returns { word, file } of the first word of raw, a text of the command one,
   // that reaches a file, or null. With plain, raw is a word without quotes, read as it is.
   const reachedIn = (raw, plain, one) => {
@@ -2833,8 +2727,7 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend, spare }) {
   };
   const how = { realOf, spend, cwd, listed: new Map(),
     fold: (full) => (nocase ? foldCase(full) : full) };
-  const hit = (full, folder, step) => parts.some((one) => pathHits(one, full, folder, how,
-    step)) ||
+  const hit = (full, folder) => parts.some((one) => pathHits(one, full, folder, how)) ||
     names(full, cwds, root).some((name) => parts.some((one) => {
       spend(1 + (one.text.length >> 12));
       return writes(one, name, nocase);
