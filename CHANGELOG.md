@@ -2668,7 +2668,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   acceptance lock takes the install command from `commands.install` the same way. The tamper
   review reads a change to `commands` in `qory.yaml`, and to a file that such a command runs,
   such as a script of `package.json`. When the repository has no test suite, the plan's
-  first deliverable sets `commands.test` in `qory.yaml` (1247 (a)).
+  first deliverable sets `commands.test` in `qory.yaml`. The suite result that `findings
+  round --suite` reads is `{exit, output_tail}`: exit 0 passed, any other exit failed
+  (1247 (a)).
 
 - Prose checks never refuse a draft or a report, and never start an agent again (1243 (a)).
   A script fixes what it can, such as the line of a point or the reason of `fault.json`,

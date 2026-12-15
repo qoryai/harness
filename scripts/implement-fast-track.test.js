@@ -2495,8 +2495,7 @@ function reviewWork(options) {
   w.diff = path.join(fresh('diff'), 'change.diff');
   fs.writeFileSync(w.diff, `${git(w.repo, w.env, 'diff', `${w.startCommit}..HEAD`)}\n`);
   w.suite = path.join(fresh('suite'), 'suite-result.json');
-  fs.writeFileSync(w.suite, JSON.stringify({ tests: 8, failed: 0, skipped: 0,
-    output_tail: '# pass 8' }));
+  fs.writeFileSync(w.suite, JSON.stringify({ exit: 0, output_tail: '# pass 8' }));
   const data = JSON.parse(read(w.inputs));
   fs.writeFileSync(w.inputs, JSON.stringify({ ...data, qory: { ...data.qory,
     workflow: { name: 'review-fast-track', judges: true },

@@ -407,10 +407,10 @@ function groupRows() {
   });
 }
 
-// The suite results in qory's form {tests, failed, skipped, output_tail}.
+// The suite results in qory's form {exit, output_tail}.
 const SUITES = {
-  passed: { tests: 8, failed: 0, skipped: 0, output_tail: '# pass 8' },
-  failed: { tests: 8, failed: 1, skipped: 0, output_tail: 'not ok 3 - first keeps the limit' },
+  passed: { exit: 0, output_tail: '# pass 8' },
+  failed: { exit: 1, output_tail: 'not ok 3 - first keeps the limit' },
 };
 
 // work returns a checkout whose change commits text to src/jobs/export.cjs, an artifact folder with
