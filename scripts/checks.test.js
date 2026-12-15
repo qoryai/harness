@@ -3820,11 +3820,7 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
     'stop and `--back`, run `<qory> run verdict escalate --points <folder>/points.json`'));
   assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes(
     '<skill folder>/checks.cjs keep-points <name> [--back]'));
-  // A session lost between a stop and its follow finds points.json still at the top: the log
-  // never kept it, so the run ends with its points, which are not lost.
-  assert.ok(shape.includes('A lost log starts again with the entry `lost`; then pass on the ' +
-    'points of a `points.json` at the top of the artifact folder as on a "Stop:" line, with ' +
-    'no `--back`, and end with the text of its first point.'));
+  assert.ok(shape.includes('A lost log starts again with the entry `lost`.'));
   assert.ok(stop.includes('When the workflow wrote `points.json`, the log also has the points ' +
     'of the stop, each as `<action>: <text>` or `person: <text>`.'));
   // Follows left: only the two lines of "Findings" route, with no point for a person and no
@@ -3863,10 +3859,12 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
     '4, that needs that start ends it with a `run_again` point: "This run had no round left ' +
     'for a needed change to the <output>."'));
   // Each small workflow of Shape gives the points of a stop to the questions writer and
-  // reviewer, and starts them also when the lists did not change (F1, F8): Shape states it
-  // once for the four.
-  assert.ok(shape.includes('it quotes them to its questions writer and reviewer, and starts ' +
-    'both even when the lists did not change.'));
+  // reviewer, and starts them also when the lists did not change (F1, F8): running-a-workflow,
+  // which the four load, states it once.
+  assert.ok(running.includes('When a higher workflow gives the points of a stop, quote them to ' +
+    'the questions writer and the questions reviewer at each start. If `questions.json` is at ' +
+    'the top of the artifact folder, start the two also when the lists did not change, the ' +
+    'writer first.'));
   assert.ok(read('core/agents/questions-writer.md').includes('You may also get a fact or ' +
     'finding that a higher workflow gives, such as the points of a stop'));
   assert.ok(read('core/agents/questions-reviewer.md').includes('You may also get a fact or ' +
@@ -13549,21 +13547,35 @@ test('The end: the result on the Run page claims only what the records show', ()
     'utf8');
   const end = text.slice(text.indexOf('\n## The end\n'), text.indexOf('\n## Open findings'))
     .replace(/\s+/g, ' ');
-  // A session that added a summary of the run reached the member: the end text is the lines
-  // of its case alone.
-  assert.ok(end.includes('Add no sentence of your own: that text is the run\'s result on the ' +
-    'Run page.'));
+  assert.ok(end.includes('In a run, the text you end the session with is the run\'s result ' +
+    'on the Run page, whichever case of this skill ends the run.'));
+  assert.ok(end.includes('State only what the output of your commands and the agents\' ' +
+    'reports show: count no file and name no cause that they do not show.'));
+  assert.ok(end.includes('the version of a verdict, or the name or state of a step as ' +
+    'a record of the run lists it: name a step in plain words, as "Points" lists.'));
+  // A session that added a summary with "the writer", "the lock" and what a change of the
+  // plan needs reached the member: the end text is the lines of its case alone.
+  assert.ok(end.includes('Write only the lines that the case lists, as short as they can be, ' +
+    'and add no sentence of your own: no summary of the run and no list of findings.'));
+  // A line of a case can have a cause that the output shows, such as "<reason>".
+  assert.ok(!end.includes('and no cause'));
+  assert.ok(end.includes('In a part that you write, write no word that the member cannot act ' +
+    'on, such as "the writer", "the reviewer", "a start", "the lock", "escalate", the version ' +
+    'of a verdict'));
+  assert.ok(end.includes('Write no claim about what people, a later round or a change needs ' +
+    'or will do.'));
   const points = text.slice(text.indexOf('\n## Points\n'), text.indexOf('\n## The versions'))
     .replace(/\s+/g, ' ');
   // A point that said what another round does claimed what a later round will do.
-  assert.ok(points.includes('A point says nothing about what another round does.'));
+  assert.ok(points.includes('A point says nothing about what another round does: it has no ' +
+    'instruction, such as "Run another round.", and no question number.'));
   assert.ok(points.includes('Each line that ends the run as this section lists, here or in ' +
     'your workflow\'s skill, keeps its words'));
   assert.ok(!points.includes('It may say what another round does.'));
   // The point of a line of lock that starts with "Ask a member" said "the lock".
   const locked = text.slice(text.indexOf('\n## Locked files\n')).replace(/\s+/g, ' ');
-  assert.ok(locked.includes('Leave out the step after "then", and name a version of the lock ' +
-    'with no number.'));
+  assert.ok(locked.includes('Name a version of the lock in the words of its type, as "Points" ' +
+    'lists for `<type>`, with no version number and no words such as "the lock that counts".'));
   assert.ok(locked.includes('"Ask a member to approve X, then lock the checks: no version is ' +
     'approved." becomes "Approve X: no version is approved."'));
   // No lock prints the line of a second lock of a version any more: the run locks again by
@@ -13775,7 +13787,7 @@ test('Points: changes-requested only for a run that goes round, after its starts
       'an agent ran out: a finding left after a reviewer\'s last start that fails a push, a ' +
       'draft that still fails `check` when its writer has no more starts, or an end that your ' +
       'workflow\'s skill names as one.',
-    '`<skill folder>/checks.cjs fixes` once per session, before the first agent starts.',
+    'before the first agent starts: once per session, and again only when you lost its output.',
     // A check or lock line for a member never goes round: only a member can do that work.
     'An end with a line of the checks script that starts with "Ask a member" is none of these.',
     '- `escalate` in every other case.',

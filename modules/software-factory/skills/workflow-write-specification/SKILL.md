@@ -12,8 +12,8 @@ ${qory:skills/running-a-workflow}, then ${qory:skills/running-a-software-workflo
 `<workflow>` is `write-specification`, and the rules on agents, failures and points also
 apply to this skill's two agents. Load ${qory:skills/workflow-write-requirements},
 ${qory:skills/workflow-record-technical-decisions}, ${qory:skills/workflow-draw-mockups} and
-${qory:skills/workflow-write-demo-scenarios} when step 3 first reaches each. When a skill
-cannot be loaded, end with "The run could not load the rules it needs."
+${qory:skills/workflow-write-demo-scenarios} when step 3 first reaches each. Without one,
+end with "The run could not load the rules it needs."
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. Write each report in the turn of your next tool call.
@@ -22,7 +22,7 @@ Give the line "Working folder: read" at each start of the planner and the questi
 
 ## The order of the run
 
-1. Pull, then run `<qory> work-item show`, and take `run.id` and `verdict` too. A small
+1. Pull, then run `<qory> work-item show`, and take `run.id` and `verdict`. A small
    skill's step 1 then only pulls. After
    "Nothing pulled", follow only `write-requirements`, alone. With an entry of `inputs`
    whose `type` is `build-report` and whose `from` is `move`, run
@@ -32,24 +32,20 @@ Give the line "Working folder: read" at each start of the planner and the questi
 2. Pull, except right after step 1, and start ${qory:agents/shape-planner} with the input
    file's path, the artifact folder, `run.id`, the newest verdict, the notes, and the log:
    each small workflow you followed, with its report, and each start of `shape-reviewer`.
-   A lost log starts again with the entry `lost`; then pass on the points of a `points.json`
-   at the top of the artifact folder as on a "Stop:" line, with no `--back`, and end with
-   the text of its first point. For each version under "Pull:", run
+   A lost log starts again with the entry `lost`. For each version under "Pull:", run
    `<qory> artifact pull <type> --version <N>`, then start the planner again.
 3. Follow each workflow under "Run:" or with a pending item, once per pass, in the order
    spec, technical decision, mockups, demo scenarios. Each new list and each return from
    step 4 starts a pass. Give the workflow the planner's fact and its pending items, quoted,
    with the notes. When the fact names the points of a stop, also give it those points from
-   the log, quoted: it quotes them to its questions writer and reviewer, and starts both
-   even when the lists did not change. Then, by the first case that fits its report:
+   the log, quoted. Then, by the first case that fits its report:
    - With a path of `points.json`, keep each point in the log with the report, a `run_again`
      point of a finding marked `person` as `person: <text>` and each other as
      `<action>: <text>`. Run `<skill folder>/checks.cjs keep-points <workflow>-<n>`, with
      `<n>` the follow's number that `starts` printed, keep that name with the points, and do
-     step 2. With 1, pass the points on as on a "Stop:" line, with no `--back`. On a "Stop:"
-     line, run `keep-points` with the name of the newest stop and `--back`, run
-     `<qory> run verdict escalate --points <folder>/points.json`, and end with the line that
-     ended the small workflow.
+     step 2. On a "Stop:" line, run `keep-points` with the name of the newest stop and
+     `--back`, run `<qory> run verdict escalate --points <folder>/points.json`, and end with
+     the line that ended the small workflow.
    - With any other line that ended it, except that no screen changes or that no criterion
      is shown in a demo, end the run as "Points" lists, with that line.
    - After a push of the spec or the acceptance criteria, or after a follow of
@@ -69,16 +65,14 @@ Give the line "Working folder: read" at each start of the planner and the questi
 ## Limits
 
 Follow `write-requirements` at most three times and each other workflow twice, and start
-`shape-reviewer` at most three times. Before each, but not before a start that fixes only a
-report, run `<skill folder>/checks.cjs starts <run> <name> <limit>`. It prints the `<n>` of
-that follow. When it exits with 1, a finding that needs that start ends the run as a finding
-left.
+`shape-reviewer` at most three times. Before each, run
+`<skill folder>/checks.cjs starts <run> <name> <limit>`. When it exits with 1, a finding
+that needs that start ends the run as a finding left.
 A planner's fact that names the points of a stop ends it as a "Stop:" line does in step 3.
 Any other planner's fact, and a line of a `check` of step 4, that needs that start ends it
 with a `run_again` point: "This run had no round left for a needed change to the <output>."
-There, `<output>` is "spec and acceptance criteria", "technical decision record", "mockups"
-or "demo scenarios". For a line of a `check`, start no `shape-reviewer` and push nothing
-more first.
+There, `<output>` names that workflow's types in plain words. For a line of a `check`, start
+no `shape-reviewer` and push nothing more first.
 
 ## Failures
 

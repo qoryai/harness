@@ -8,7 +8,7 @@ repository root. `qory <path>` is a file of qory at commit `b49421da`.
 ## Agents in the foreground
 
 The session starts every agent in the foreground when its runtime offers that, and waits
-for its report (`modules/core/skills/running-a-workflow/SKILL.md:28`).
+for its report (`modules/core/skills/running-a-workflow/SKILL.md:27`).
 
 - `settings/claude/settings.json:3` sets `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` to `1`. The
   compose moves the variable from the settings file to the environment of the process, and
