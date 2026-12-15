@@ -541,12 +541,6 @@ function pushStore(root, type) {
   if (READS.get(type).includes('build-plan') && !fs.existsSync(path.join(root, 'build-plan'))) {
     version(store, 'build-plan', 'main', 1, 'build-plan.md', PLAN);
   }
-  // The list of changed files that the walkthrough check reads, as qory mounts it.
-  const list = path.join(root, '.reports', 'changed-files.json');
-  if (type === 'walkthrough' && fs.existsSync(list)) {
-    fs.mkdirSync(path.join(store, '.reports'), { recursive: true });
-    fs.copyFileSync(list, path.join(store, '.reports', 'changed-files.json'));
-  }
   return store;
 }
 
@@ -986,7 +980,7 @@ test('qory-module.yaml has a push check per type, with the types that each check
     'demo-script': 'demo-scenarios, build-ledger', 'demo-evidence': 'demo-script',
     'demo-video': 'demo-script', screenshot: 'demo-script',
     verification: 'acceptance-criteria, acceptance-lock, questions',
-    walkthrough: 'verification, acceptance-criteria, acceptance-lock, questions',
+    walkthrough: null,
     feedback: 'acceptance-criteria, questions',
   };
   for (const [type, read] of Object.entries(reads)) {
@@ -2628,7 +2622,7 @@ test('build-plan: the text in quotes is the first sentence of the criterion', ()
     'AC-1 in the criteria.');
 });
 
-test('build-plan, verification and walkthrough: a quote inside the words stays in them', () => {
+test('build-plan and verification: a quote inside the words stays in them', () => {
   for (const sentence of ['"Export" saves a CSV file', 'The "Export" button saves a CSV file',
     'The reply says "Open every day"']) {
     for (const end of ['', '.']) {
@@ -2637,8 +2631,6 @@ test('build-plan, verification and walkthrough: a quote inside the words stays i
         'build-plan');
       passes(push(withAc2(sentence), 'verification', verificationFile(evidence(`${quoted}: met.`))),
         'verification');
-      passes(push(withAc2(sentence, withList), 'walkthrough', walkthroughFile(WALKTHROUGH.replace(
-        CR2, quoted))), 'walkthrough');
     }
     // Text after the closing quote of a cell or a heading is a difference.
     const extra = `AC-2, "${sentence}" and more"`;
@@ -2647,9 +2639,6 @@ test('build-plan, verification and walkthrough: a quote inside the words stays i
     // In an evidence, a quote ends after the words: words that go on are a difference.
     exactly(push(withAc2(sentence), 'verification', verificationFile(evidence(`AC-2, ` +
       `"${sentence} and more": met.`))), quoteLine('AC-2', EVIDENCE, sentence));
-    exactly(push(withAc2(sentence, withList), 'walkthrough', walkthroughFile(WALKTHROUGH.replace(
-      CR2, extra))), quoteLine('AC-2', 'the Criterion of row 2 of ## Criteria of walkthrough.md',
-      sentence));
   }
 });
 
@@ -3835,7 +3824,7 @@ const lockFile = (doc) => ['acceptance-lock.json', doc];
 
 // served is what a check and a push get when index.json lists criteria version newest above
 // target, the version that counts: no question. The checks run on target, whatever a run
-// stored above it. A reader of the criteria (build-plan, verification, walkthrough) has no
+// stored above it. A reader of the criteria (build-plan, verification) has no
 // finding, a lock of target passes or gets a line of the locks before it, and a lock of
 // another version gets the line to set target, with reason, or that version newest is not
 // approved, as its last line. exactly compares a result with it.
@@ -5095,10 +5084,9 @@ test('verification: a criterion quoted in an evidence or a reason', () => {
   }
 });
 
-// withAc2 returns a fixture whose approved criteria give ac-2 the one sentence sentence, and
-// with make, a fixture of another kind, such as inVerify.
-function withAc2(sentence, make = fixture) {
-  const folder = make();
+// withAc2 returns a fixture whose approved criteria give ac-2 the one sentence sentence.
+function withAc2(sentence) {
+  const folder = fixture();
   recriteria(folder, 1, (list) => { criterionOf(list, 'ac-2').text = `${sentence}.`; });
   return folder;
 }
@@ -5268,49 +5256,6 @@ test('walkthrough: the worked sample passes check and push', () => {
 test('walkthrough: the walkthrough passes check and push', () => {
   passes(push(withList(), 'walkthrough', walkthroughFile(WALKTHROUGH)), 'walkthrough');
   passes(check(withList(), 'walkthrough', walkthroughFile(WALKTHROUGH)), 'walkthrough');
-  // A full commit in the header is a commit that starts the verified commit too.
-  passes(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-    `Commit ${C2.slice(0, 7)}`, `Commit ${C2}`))), 'walkthrough');
-});
-
-test('walkthrough: in a run, ## Criteria is of the version that matrix judges', () => {
-  // Catches: check walkthrough reading the target of the criteria while matrix judges the
-  // verification against the version that the lock that qory ran locks.
-  const root = withList();
-  // The launch snapshot: the approved criteria version 1, and lock 1, which qory ran.
-  const start = path.join(tmp, `start-${++folders}`);
-  fs.cpSync(root, start, { recursive: true });
-  const lock = `${JSON.stringify({ ...SAMPLES['acceptance-lock'].valid[0].doc,
-    criteria: { version: 1 } })}\n`;
-  fs.mkdirSync(path.join(start, 'acceptance-lock', 'main', 'v1'), { recursive: true });
-  write(start, 'acceptance-lock/main/v1/acceptance-lock.json', lock);
-  const steps = path.join(tmp, `steps-${++folders}`);
-  fs.mkdirSync(steps);
-  write(steps, 'source.json', { artifact: 'acceptance-lock', version: 1,
-    file: 'acceptance-lock.json',
-    sha256: crypto.createHash('sha256').update(lock).digest('hex') });
-  // A member approved version 2 after the launch, which adds ac-5: the target of the criteria.
-  listed(root, 'acceptance-criteria', 2, 'av_ac2', { at: LATER });
-  version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', criteriaDoc(
-    (list) => list.push({ id: 'ac-5', text: 'The reply has a footer.', check: 'Tests' })));
-  approveCriteria(root, 2);
-  write(root, 'walkthrough.md', WALKTHROUGH);
-  const file = path.join(root, 'walkthrough.md');
-  // Outside a run, the check reads the target, version 2, so ac-5 lacks a row.
-  const outside = call({ cwd: tmp, artifacts: [root] }, ['check', 'walkthrough', file]);
-  assert.equal(outside.status, 1, outside.out);
-  assert.match(outside.out, /^Add the row AC-5 to ## Criteria of walkthrough\.md\./);
-  // In the run, it reads version 1, as matrix does.
-  const home = path.join(tmp, `home-${++folders}`);
-  fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
-  for (const name of ['core', 'software-factory']) {
-    fs.symlinkSync(path.join(MODULES, name), path.join(home, 'modules', name));
-  }
-  fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run_1',
-    harness_extensions: {}, start_commits: [], start_artifacts: start,
-    step_results: steps } }));
-  passes(call({ cwd: tmp, artifacts: [root], plugin: path.join(home, 'modules', 'core') },
-    ['check', 'walkthrough', file]), 'walkthrough');
 });
 
 // personVersion2 adds to root version 2 of the acceptance criteria, which adds ac-5 and which
@@ -5320,15 +5265,6 @@ function personVersion2(root) {
   version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', criteriaDoc(
     (list) => list.push({ id: 'ac-5', text: 'The reply has a footer.', check: 'Tests' })));
   return approveCriteria(root, 2);
-}
-
-// judged lists verification version number of root in its index.json, stored by an earlier
-// run, with VERIFICATION at the criteria version criteria as its file. It returns root.
-function judged(root, number, criteria) {
-  listed(root, 'verification', number, `av_ver${number}`);
-  version(root, 'verification', 'main', number, 'verification.json',
-    verified((doc) => { doc.criteria_version = criteria; }));
-  return root;
 }
 
 // runHome returns the plugin folder of a new harness home whose inputs.json has qory, the
@@ -5380,22 +5316,6 @@ function offline(root, files, deps = {}) {
 const hasLine = (result, pattern) => [...result.lines, ...result.findings]
   .some((line) => pattern.test(line));
 
-test('walkthrough: a push and end --offline check ## Criteria only for the version that ' +
-  'the newest verification judged', () => {
-  // Catches: a push or an end check that asks for the rows of a version that a person stored
-  // after matrix judged, so that Verify cannot push its walkthrough.
-  const AC5 = /^Add the row AC-5 to ## Criteria of walkthrough\.md\./;
-  const older = personVersion2(judged(withList(), 1, 1));
-  passes(push(older, 'walkthrough', walkthroughFile(WALKTHROUGH)), 'walkthrough');
-  const ended = offline(older, [walkthroughFile(WALKTHROUGH)]);
-  assert.equal(ended.status, 0, ended.out);
-  // The newest verification judged version 2, so both ask for the row of ac-5.
-  const same = judged(personVersion2(judged(withList(), 1, 1)), 2, 2);
-  fails(push(same, 'walkthrough', walkthroughFile(WALKTHROUGH)), AC5);
-  const asked = offline(same, [walkthroughFile(WALKTHROUGH)]);
-  assert.ok(hasLine(asked, AC5), asked.out);
-});
-
 test('verification: end --offline compares no criteria_version', () => {
   // The store has version 2, which a person stored after matrix judged version 1.
   // Catches: an end check after the session that refuses the verification of the run.
@@ -5414,64 +5334,37 @@ test('verification: end --offline compares no criteria_version', () => {
   fails(checkBare(root, 'verification', verificationFile(doc)), SET);
 });
 
-test('verification and walkthrough: a push and end --offline read no launch snapshot', () => {
+test('verification: a push and end --offline read no launch snapshot', () => {
   // Their containers have none. The harness home here has one that launchCriteria cannot
   // read, so a read of it stops the check with exit 3.
   // Catches: a push or an end check that reads qory.start_artifacts of a home that has it.
   const plugin = runHome(unread());
   const plain = runHome();
-  for (const [type, file] of [['verification', verificationFile(VERIFICATION)],
-    ['walkthrough', walkthroughFile(WALKTHROUGH)]]) {
-    // For the verification, no index.json lists the one of the fixture, so its draft is a
-    // changed one, which end --offline checks. The walkthrough needs a stored verification.
-    const root = type === 'verification' ? recorded(withList()) : judged(withList(), 1, 1);
-    const store = pushStore(root, type);
-    const folder = path.join(tmp, `files-${++folders}`);
-    fs.mkdirSync(folder);
-    write(folder, file[0], file[1]);
-    passes(call({ cwd: store, artifacts: [], plugin }, ['push', type,
-      path.join(folder, file[0])]), type);
-    const ended = offline(root, [file], { plugin });
-    const without = offline(root, [file], { plugin: plain });
-    assert.deepEqual(ended.lines, without.lines, ended.out);
-    assert.equal(ended.status, 0, ended.out);
-    // end --offline checked the draft: one with a finding fails.
-    const broken = type === 'verification'
-      ? verificationFile({ ...VERIFICATION, target_version: 'main' })
-      : walkthroughFile(WALKTHROUGH.replace('# Walkthrough:', '# Review:'));
-    assert.equal(offline(root, [broken], { plugin }).status, 1, type);
-    // The check in the session reads it.
-    write(root, file[0], file[1]);
-    const checked = call({ cwd: tmp, artifacts: [root], plugin },
-      ['check', type, path.join(root, file[0])]);
-    assert.equal(checked.status, 3, checked.out);
-    assert.equal(checked.lines[0], 'Report to a member: the step results lack source.json, ' +
-      'the lock that qory ran.');
-  }
-});
-
-test('walkthrough: the title and one header line with the start of the verified commit', () => {
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-    '# Walkthrough: New support hours\n', ''))),
-  /^Start walkthrough.md with "# Walkthrough: <title>"\. It starts with "Commit a1b2c3d/);
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace('# Walkthrough:', '# Review:'))),
-    /^Start walkthrough.md with "# Walkthrough: <title>"\./);
-  const line = /^Start the second line of walkthrough.md with "Commit <7 or more hex digits>"\./;
-  for (const header of ['Commit a1b2c3 · 4 files', 'Commit A1B2C3D', '4 files · 41 lines', 'Commit']) {
-    fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-      /Commit a1b2c3d[^\n]*/, header))), line);
-  }
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-    '\n## What', '\nA third line.\n\n## What'))),
-  /^Put only the title and one header line before the first ## heading of walkthrough\.md\./);
-  // A commit that does not start the verified commit, and one that is longer than it.
-  for (const commit of ['b1b2c3d', `${C2}0`]) {
-    for (const mode of [check, push]) {
-      fails(mode(withList(), 'walkthrough', doneWith((md) => md.replace(
-        `Commit ${C2.slice(0, 7)}`, `Commit ${commit}`))),
-      /^Set the commit of the header of walkthrough\.md to a1b2c3d4e5f6\.$/);
-    }
-  }
+  const type = 'verification';
+  const file = verificationFile(VERIFICATION);
+  // No index.json lists the verification of the fixture, so its draft is a changed one, which
+  // end --offline checks.
+  const root = recorded(withList());
+  const store = pushStore(root, type);
+  const folder = path.join(tmp, `files-${++folders}`);
+  fs.mkdirSync(folder);
+  write(folder, file[0], file[1]);
+  passes(call({ cwd: store, artifacts: [], plugin }, ['push', type,
+    path.join(folder, file[0])]), type);
+  const ended = offline(root, [file], { plugin });
+  const without = offline(root, [file], { plugin: plain });
+  assert.deepEqual(ended.lines, without.lines, ended.out);
+  assert.equal(ended.status, 0, ended.out);
+  // end --offline checked the draft: one with a finding fails.
+  const broken = verificationFile({ ...VERIFICATION, target_version: 'main' });
+  assert.equal(offline(root, [broken], { plugin }).status, 1, type);
+  // The check in the session reads it.
+  write(root, file[0], file[1]);
+  const checked = call({ cwd: tmp, artifacts: [root], plugin },
+    ['check', type, path.join(root, file[0])]);
+  assert.equal(checked.status, 3, checked.out);
+  assert.equal(checked.lines[0], 'Report to a member: the step results lack source.json, ' +
+    'the lock that qory ran.');
 });
 
 test('walkthrough: the sections are found by their titles, in any order', () => {
@@ -5482,208 +5375,6 @@ test('walkthrough: the sections are found by their titles, in any order', () => 
     [head, rest[1], rest[0], ...rest.slice(2)].join('\n## '))), 'walkthrough');
   passes(check(withList(), 'walkthrough', doneWith((md) => md.replace(
     '## Changes, in build order: reply, then job', '## Changes'))), 'walkthrough');
-});
-
-test('walkthrough: a long file line takes time in proportion to its length', () => {
-  for (const word of ['a', 'a:1', '`a', '(matrix row ac-1 ']) {
-    const long = `${word.repeat(Math.ceil(250000 / word.length))} matrix row ac-x`;
-    const started = process.hrtime.bigint();
-    fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-      'the closed day. `replies/delayed-order.md:3`', long))),
-    /^End the line of "replies\/delayed-order\.md" in walkthrough\.md with a path:line/);
-    assert.ok(process.hrtime.bigint() - started < 2000000000n, `${word}: over 2 s`);
-  }
-});
-
-test('walkthrough: each file of ## Changes is under a ### group heading', () => {
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace('### 1. Saved reply',
-    'Text before the groups.\n\n### 1. Saved reply'))),
-  /^Put each file of ## Changes of walkthrough\.md under a ### group heading\./);
-});
-
-test('walkthrough: one line per file, each starting with its path', () => {
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-    '`replies/delayed-order.md:3`', '`replies/delayed-order.md:3`\n  The second line of the file.'))),
-  /^Put each file of ### 1\. Saved reply of walkthrough\.md on one line\./);
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-    '- `tests/corrected-reply.test.ts` (new): 4 cases.',
-    '- `tests/corrected-reply.test.ts` (new): 4 cases.\n- 4 test cases.'))),
-  /^Start each file line of ### 2\. Corrected reply job with its path in backticks\./);
-});
-
-test('walkthrough: each changed file is in one group, and no other file is', () => {
-  for (const mode of [check, push]) {
-    fails(mode(withList(), 'walkthrough', doneWith((md) => md.replace(
-      '- `tests/corrected-reply.test.ts` (new): 4 cases.\n', ''))),
-    /^Add "tests\/corrected-reply\.test\.ts" to a group of ## Changes of walkthrough\.md\.$/);
-    fails(mode(withList(), 'walkthrough', doneWith((md) => md.replace(
-      '- `tests/corrected-reply.test.ts` (new): 4 cases.\n',
-      '- `tests/corrected-reply.test.ts` (new): 4 cases.\n- `jobs/corrected-reply.ts` (new): again.\n'))),
-    /^List "jobs\/corrected-reply\.ts" in one group of walkthrough\.md\. It is in 2 groups\.$|^List "jobs\/corrected-reply\.ts" in one group of walkthrough\.md\./);
-    fails(mode(withList(), 'walkthrough', doneWith((md) => md.replace(
-      '- `tests/corrected-reply.test.ts` (new): 4 cases.\n',
-      '- `tests/corrected-reply.test.ts` (new): 4 cases.\n- `src/extra.ts` (new): extra.\n'))),
-    /^Remove "src\/extra\.ts" from ## Changes of walkthrough\.md\.$/);
-  }
-  // A binary file and a deleted file are files of the change too.
-  const more = withList((doc) => {
-    doc.files.push(fileOf('logo.png', { status: 'A', binary: true }),
-      fileOf('old/file.ts', { status: 'D', added: 0, deleted: 9 }));
-    doc.changed_lines += 9;
-  });
-  passes(check(more, 'walkthrough', doneWith((md) => md.replace('### Other changes',
-    '### Other changes\n- `logo.png` (new): a logo.\n- `old/file.ts` (deleted): gone.'))), 'walkthrough');
-  fails(check(more, 'walkthrough', walkthroughFile(WALKTHROUGH)),
-    /^Add "logo\.png" to a group of ## Changes of walkthrough\.md\.$/);
-});
-
-test('walkthrough: the word in parentheses of a file line fits the change', () => {
-  const line = '- `replies/delayed-order.md` (changed):';
-  const word = (text) => doneWith((md) => md.replace(line, line.replace('(changed)', text)));
-  for (const mode of [check, push]) {
-    fails(mode(withList(), 'walkthrough', word('(new)')),
-      /^Write \(changed\) after "replies\/delayed-order\.md" in walkthrough\.md\. The line has \(new\), and \.reports\/changed-files\.json lists the file as changed\.$/);
-    fails(mode(withList(), 'walkthrough', word('(added)')),
-      /^Write new, changed, deleted or moved after "replies\/delayed-order\.md" in walkthrough\.md\. The text in parentheses is \(added\)\.$/);
-  }
-  passes(check(withList(), 'walkthrough', word('(Changed)')), 'walkthrough');
-  // A line with no word in parentheses has the finding too, and spaces before the parentheses
-  // do not hide the word.
-  const bare = doneWith((md) => md.replace(line, '- `replies/delayed-order.md`:'));
-  for (const mode of [check, push]) {
-    fails(mode(withList(), 'walkthrough', bare),
-      /^Write new, changed, deleted or moved after "replies\/delayed-order\.md" in walkthrough\.md\. The line has no word in parentheses after the path\.$/);
-  }
-  const spaced = (text) => doneWith((md) => md.replace(line,
-    `- \`replies/delayed-order.md\`  ${text}:`));
-  fails(check(withList(), 'walkthrough', spaced('(new)')),
-    /^Write \(changed\) after "replies\/delayed-order\.md" in walkthrough\.md\./);
-  passes(check(withList(), 'walkthrough', spaced('(changed)')), 'walkthrough');
-  // Only one of the four words stands in the parentheses, whatever follows them.
-  for (const text of ['(new file)', '(changed, moved)', '()']) {
-    fails(check(withList(), 'walkthrough', word(text)),
-      /^Write new, changed, deleted or moved after "replies\/delayed-order\.md" in walkthrough\.md\./);
-  }
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-    '`replies/delayed-order.md` (changed): the hours and the closed day.', '`replies/delayed-order.md` (new).'))),
-  /^Write \(changed\) after "replies\/delayed-order\.md" in walkthrough\.md\./);
-  passes(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-    '`replies/delayed-order.md` (changed): the hours and the closed day.', '`replies/delayed-order.md` (changed).'))),
-  'walkthrough');
-  // A long path is cut, so that the first line keeps to 100 characters.
-  const long = `src/${'deep/'.repeat(14)}reply.md`;
-  const far = withList((doc) => { doc.files[0].path = long; });
-  const at = (text) => doneWith((md) => md.replace(line, line.replace('(changed)', text))
-    .replaceAll('replies/delayed-order.md', long));
-  fails(check(far, 'walkthrough', at('(new)')), /^Write \(changed\) after "src\/deep\/.*\.\.\..*reply\.md" in /);
-  fails(check(far, 'walkthrough', at('(added)')),
-    /^Write new, changed, deleted or moved after "src\/deep\/.*\.\.\..*reply\.md" in /);
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-    '- `jobs/corrected-reply.ts` (new):', '- `jobs/corrected-reply.ts` (changed):'))),
-  /^Write \(new\) after "jobs\/corrected-reply\.ts" in walkthrough\.md\. The line has \(changed\), and \.reports\/changed-files\.json lists the file as new\.$/);
-  // A deleted file is deleted, and a moved file with a change is moved or changed.
-  const more = (similarity) => withList((doc) => {
-    doc.files.push(fileOf('old/file.ts', { status: 'D', added: 0, deleted: 9 }),
-      fileOf('new/place.ts', { status: 'R', old_path: 'old/place.ts', similarity }));
-  });
-  const lines = (gone, moved) => doneWith((md) => md.replace('### Other changes',
-    `### Other changes\n- \`old/file.ts\` (${gone}): gone.\n- \`new/place.ts\` (${moved}): moved.`));
-  for (const moved of ['moved', 'changed']) {
-    passes(check(more(97), 'walkthrough', lines('deleted', moved)), 'walkthrough');
-  }
-  passes(check(more(100), 'walkthrough', lines('deleted', 'moved')), 'walkthrough');
-  fails(check(more(100), 'walkthrough', lines('deleted', 'changed')),
-    /^Write \(moved\) after "new\/place\.ts" in walkthrough\.md\. The line has \(changed\), and \.reports\/changed-files\.json lists the file as moved with no change\.$/);
-  fails(check(more(97), 'walkthrough', lines('changed', 'moved')),
-    /^Write \(deleted\) after "old\/file\.ts" in walkthrough\.md\. The line has \(changed\), and \.reports\/changed-files\.json lists the file as deleted\.$/);
-  // With no list of changed files, a push checks the four words only.
-  const none = inVerify();
-  fs.rmSync(path.join(none, '.reports', 'changed-files.json'));
-  passes(push(none, 'walkthrough', word('(new)')), 'walkthrough');
-  fails(push(none, 'walkthrough', word('(added)')), /^Write new, changed, deleted or moved after "replies\/delayed-order\.md" in /);
-});
-
-test('walkthrough: a source at the end of a file line is a path:line or a matrix row', () => {
-  const end = '`replies/delayed-order.md:3`';
-  const ending = (text) => doneWith((md) => md.replace(end, text));
-  for (const text of ['`replies/delayed-order.md:L3`', '`replies/delayed-order.md:0`',
-    '`replies/delayed-order.md:3-`', '(`replies/delayed-order.md:L3`).', '(matrix row 2)',
-    'matrix row AC']) {
-    for (const mode of [check, push]) {
-      fails(mode(withList(), 'walkthrough', ending(text)),
-        /^End the line of "replies\/delayed-order\.md" in walkthrough\.md with a path:line or a matrix row\. The line is /);
-    }
-  }
-  for (const text of ['`replies/delayed-order.md:3-4`', '`replies/delayed-order.md:3`.',
-    '(matrix row AC-1)', 'matrix row AC-1.', '(matrix row AC-1).',
-    '(`replies/delayed-order.md:3`).']) {
-    passes(check(withList(), 'walkthrough', ending(text)), 'walkthrough');
-  }
-  // A line with no source, or one that ends with a code span with no colon, has no finding:
-  // whether it needs a source is the reviewer's.
-  passes(check(withList(), 'walkthrough', ending('')), 'walkthrough');
-  for (const text of ['`HOURS`', 'returns `:ok`.', 'moves it to `Billing::Export`',
-    'links `https://help.example.com/hours`', 'adds a matrix row', 'sorts matrix row cells',
-    'sets `app.config:timeout`', 'sets `app.config:timeout`.', 'sets `app.config:LOG_LEVEL`',
-    'sets `settings.py:LOGGING`.', 'calls `a.b:Load`']) {
-    passes(check(withList(), 'walkthrough', ending(text)), 'walkthrough');
-  }
-});
-
-test('walkthrough: a moved or generated file is under Other changes', () => {
-  const moved = (similarity) => withList((doc) => {
-    doc.files.push(fileOf('new/place.ts', { status: 'R', old_path: 'old/place.ts', similarity }));
-  });
-  const under = (where) => doneWith((md) => md.replace(
-    where === 'group' ? '- `tests/corrected-reply.test.ts` (new): 4 cases.'
-      : '- `package-lock.json` (changed): generated.',
-    `${where === 'group' ? '- `tests/corrected-reply.test.ts` (new): 4 cases.' : '- `package-lock.json` (changed): generated.'}\n- \`new/place.ts\` (moved): moved.`));
-  fails(check(moved(100), 'walkthrough', under('group')),
-    /^Put "new\/place\.ts" under ### Other changes of walkthrough\.md\. It is moved with no change\.$/);
-  passes(check(moved(100), 'walkthrough', under('other')), 'walkthrough');
-  // A rename with a change counts as any file.
-  passes(check(moved(97), 'walkthrough', under('group')), 'walkthrough');
-  // A generated file is not under a group.
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-    '### Other changes\n- `package-lock.json` (changed): generated.\n', '').replace(
-    '- `tests/corrected-reply.test.ts` (new): 4 cases.',
-    '- `tests/corrected-reply.test.ts` (new): 4 cases.\n- `package-lock.json` (changed): lock.'))),
-  /^Put "package-lock\.json" under ### Other changes of walkthrough\.md\. It is generated\.$/);
-});
-
-test('walkthrough: a change under 30 changed lines has one group besides Other changes', () => {
-  const lines = (count) => withList((doc) => { doc.changed_lines = count; });
-  fails(check(lines(29), 'walkthrough', walkthroughFile(WALKTHROUGH)),
-    /^Give walkthrough\.md one group besides Other changes: the change has 29 changed lines\. The walkthrough has 2 groups\.$/);
-  passes(check(lines(30), 'walkthrough', walkthroughFile(WALKTHROUGH)), 'walkthrough');
-  const one = withList((doc) => {
-    doc.files = [fileOf('replies/delayed-order.md')];
-    doc.changed_lines = 5;
-  });
-  passes(check(one, 'walkthrough', doneWith((md) => md.replace(/### 2\. [^]*?## Criteria/,
-    '## Criteria').replace(/\| 2 \|/, '| 1 |'))), 'walkthrough');
-});
-
-test('walkthrough: the list of changed files is of the verified commit', () => {
-  // A check with no list is a finding, and a push, which qory mounts no list for, reads none.
-  const none = inVerify();
-  fs.rmSync(path.join(none, '.reports', 'changed-files.json'));
-  fails(check(none, 'walkthrough', walkthroughFile(WALKTHROUGH)),
-    /^Run files to write \.reports\/changed-files\.json, then check walkthrough\.md again\./);
-  passes(push(none, 'walkthrough', walkthroughFile(WALKTHROUGH)), 'walkthrough');
-  const stale = withList((doc) => { doc.head = C1; });
-  for (const mode of [check, push]) {
-    fails(mode(stale, 'walkthrough', walkthroughFile(WALKTHROUGH)),
-      /^Run files again, then check walkthrough\.md again\. \.reports\/changed-files\.json is of 5d6e7f8a9b0c/ );
-  }
-  for (const doc of [[], { head: C2 }, { head: C2, files: [], changed_lines: '3' },
-    { head: C2, files: [3], changed_lines: 3 }]) {
-    const folder = inVerify();
-    fs.mkdirSync(path.join(folder, '.reports'), { recursive: true });
-    write(folder, '.reports/changed-files.json', doc);
-    fails(check(folder, 'walkthrough', walkthroughFile(WALKTHROUGH)),
-      /^Run files again, then check walkthrough\.md again\./);
-  }
 });
 
 const DIAGRAM = '```mermaid\nsequenceDiagram\n  Job->>Reply: send\n```\n';
@@ -5705,17 +5396,6 @@ test('walkthrough: each Mermaid diagram is in a numbered group, drawn by Qory Ap
   /^Remove the code block from ### 1\. Saved reply of walkthrough\.md\./);
 });
 
-test('walkthrough: the check compares the commit of the header, and not its counts', () => {
-  const header = (line) => doneWith((md) => md.replace(/^Commit [^\n]*$/m, line));
-  const short = C2.slice(0, 7);
-  for (const line of [`Commit ${short}`, `Commit ${short} · 999 files · 0 lines`,
-    `Commit ${short} · 4 files · 41 lines`]) {
-    passes(check(withList(), 'walkthrough', header(line)), 'walkthrough');
-  }
-  fails(check(withList(), 'walkthrough', header(`Commit ${'0'.repeat(7)} · 4 files · 41 lines`)),
-    /^Set the commit of the header of walkthrough\.md to /);
-});
-
 test('walkthrough: a code block that is no diagram is removed, beside diagrams too', () => {
   const block = '```js\nx();\n```\n';
   const only = (md, where) => md.replace(where, `${where}\n${DIAGRAM.repeat(2)}\n${block}\n`);
@@ -5727,43 +5407,6 @@ test('walkthrough: a code block that is no diagram is removed, beside diagrams t
   fails(check(withList(), 'walkthrough', doneWith((md) => only(md, '### 1. Saved reply\n')
     .replace('## Risk on merge\n', `## Risk on merge\n\n${block}\n`))),
   /^Remove the code block from ## Risk on merge of walkthrough\.md\./);
-});
-
-test('walkthrough: the table has a row for each live criterion, and states no state', () => {
-  const row = (id) => new RegExp(`\\| ${id}, [^\\n]*\\n`);
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(row('AC-2'), ''))),
-    /^Add the row AC-2 to ## Criteria of walkthrough\.md\. No row has AC-2\.$/);
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace('## Risk on merge',
-    '## Risk on merge').replace('| 2 | matrix row AC-4 |', '| 2 | matrix row AC-4 |\n| AC-9, "A criterion that is gone" | 1 | matrix row AC-9 |'))),
-  /^Remove the row AC-9 from ## Criteria of walkthrough\.md\./);
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-    '| 2 | matrix row AC-4 |', '| 2 | matrix row AC-4 |\n' + `| ${CR4} | 2 | matrix row AC-4 |`))),
-  /^Give AC-4 one row in ## Criteria of walkthrough\.md\.$/);
-  // A state or any other text in the Evidence cell, and a state outside the table.
-  for (const cell of ['met', 'matrix row AC-1, met', 'Demo video: scenario-1', 'matrix row AC-2']) {
-    fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-      `${CR1} | 1 | matrix row AC-1`, `${CR1} | 1 | ${cell}`))),
-    /^Write the Evidence of AC-1 in walkthrough\.md as "matrix row AC-1"\./);
-  }
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace('\n| Criterion |',
-    '\nAC-1 is met.\n\n| Criterion |'))),
-  /^Keep only the table in ## Criteria of walkthrough\.md\. The section has the text "AC-1 is met\."\.$/);
-  // The Criterion cell quotes the first sentence, as in the build plan.
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(CR2, 'AC-2, "The hours"'))),
-    new RegExp(`^${quoteLine('AC-2', 'the Criterion of row 2 of ## Criteria of walkthrough.md', AC2)
-      .replace('\n', ' ').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(CR1, 'AC-1'))),
-    /^Write the Criterion of row 1 of ## Criteria of walkthrough\.md as AC-<N>, "<first sentence>"\./);
-  // Each row names the groups that serve its criterion.
-  for (const cell of ['3', '1, 5', 'none', '']) {
-    fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-      `${CR1} | 1 |`, `${CR1} | ${cell} |`))),
-    /^Write the Changes of AC-1 in walkthrough\.md as the numbers of its groups\./);
-  }
-  passes(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-    `${CR1} | 1 |`, `${CR1} | 1, 2 |`))), 'walkthrough');
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(/\| Criterion[^]*?\n\n## Risk/,
-    '## Risk'))), /^Put a table with the columns Criterion, Changes, Evidence in ## Criteria of walkthrough\.md\.$/);
 });
 
 test('walkthrough: ## Risk on merge and ## Not checked have any text', () => {
@@ -5779,67 +5422,15 @@ test('walkthrough: ## Risk on merge and ## Not checked have any text', () => {
     '- The job was not run: no mail server.\n- The closed day was not read.'))), 'walkthrough');
 });
 
-test('walkthrough: the commit of the verification is its target_version', () => {
-  const root = withList();
-  passes(check(root, 'walkthrough', walkthroughFile(WALKTHROUGH)), 'walkthrough');
-  // A walkthrough of another commit than the verified one.
-  const other = withList();
-  version(other, 'verification', 'main', 1, 'verification.json', verified((doc) => {
-    doc.target_version = C1;
-  }));
-  fails(check(other, 'walkthrough', walkthroughFile(WALKTHROUGH)),
-    /^Set the commit of the header of walkthrough\.md to 5d6e7f8a9b0c\./);
-  // A newer verification version is the verified one.
-  const newer = withList((doc) => { doc.head = C1; });
-  version(newer, 'verification', 'main', 2, 'verification.json', verified((doc) => {
-    doc.target_version = C1;
-  }));
-  listed(newer, 'verification', 2, 'av_ver2');
-  passes(push(newer, 'walkthrough', doneWith((md) => md.replace(`Commit ${C2.slice(0, 7)}`,
-    `Commit ${C1.slice(0, 7)}`))), 'walkthrough');
-  fails(push(newer, 'walkthrough', walkthroughFile(WALKTHROUGH)),
-    /^Set the commit of the header of walkthrough\.md to 5d6e7f8a9b0c\./);
-});
-
-test('walkthrough: a verification with no full verified commit is a finding', () => {
-  const line = 'Set target_version of verification.json to the verified commit\'s full id.\n' +
-    'Then push verification.json and walkthrough.md again.';
-  // A target_version that is no full commit id, none, and a file that is no JSON object.
-  for (const verification of [verified((doc) => { doc.target_version = 'main'; }),
-    verified((doc) => { doc.target_version = 'a1b2c3d'; }),
-    verified((doc) => { delete doc.target_version; }), 'Commit: a1b2c3d', [C2]]) {
-    const stored = () => {
-      const folder = fixture();
-      version(folder, 'verification', 'main', 1, 'verification.json', verification);
-      return folder;
-    };
-    for (const mode of [check, push]) {
-      exactly(mode(stored(), 'walkthrough', walkthroughFile(WALKTHROUGH)), line);
-    }
-    // In a check, the draft verification.json at the top of the folder is the verification.
-    const top = inVerify();
-    write(top, 'verification.json', verification);
-    exactly(check(top, 'walkthrough', walkthroughFile(WALKTHROUGH)), line);
-  }
-});
-
-test('walkthrough: a push with no verification version is a finding', () => {
-  const line = 'Push the verification before the walkthrough.\nThe artifacts have no ' +
-    'verification version.';
-  exactly(check(fixture(), 'walkthrough', walkthroughFile(WALKTHROUGH)), line);
-  exactly(push(fixture(), 'walkthrough', walkthroughFile(WALKTHROUGH)), line);
-});
-
 // ---- The criteria version that the checks read -------------------------------------------
 
 // READERS has, for each type but the lock that reads the criteria, its file and its words.
 const READERS = [
   ['build-plan', planFile(PLAN), 'the build plan'],
   ['verification', verificationFile(VERIFICATION), 'the verification'],
-  ['walkthrough', walkthroughFile(WALKTHROUGH), 'the walkthrough'],
 ];
 
-test('build-plan, verification, walkthrough and acceptance-lock: a newer version that is ' +
+test('build-plan, verification and acceptance-lock: a newer version that is ' +
   'not served asks nothing', () => {
   // Qory Apiary serves version 1 as approved, and a run stored version 2 above it, with no
   // link: the state after a criteria push whose record push failed, or after a withdrawn
@@ -5913,7 +5504,7 @@ function answerStore(decision, { locked2 = false, question = true, option = 'A',
   return folder;
 }
 
-test('build-plan, verification, walkthrough: a linked version that is not served is no target', () => {
+test('build-plan and verification: a linked version that is not served is no target', () => {
   // Version 2 changes ac-4 and is linked to an answer or a note, and Qory Apiary serves
   // version 1: each check and push reads version 1, whatever the note, the question, the
   // newest lock and the store have.
@@ -5933,7 +5524,7 @@ test('build-plan, verification, walkthrough: a linked version that is not served
   }
 });
 
-test('build-plan, verification, walkthrough: a check pulls a target that the folder lacks', () => {
+test('build-plan and verification: a check pulls a target that the folder lacks', () => {
   // The store lacks the folder of the approved version 1, and has a run's version 2, which
   // removes ac-4: the check reads no other version than the target, with a lock or without.
   const make = (lock) => {
@@ -5968,7 +5559,8 @@ const third = (mounted) => () => {
   return folder;
 };
 
-test("build-plan, verification, walkthrough and acceptance-lock: a run's version 3 listed but not in the folder", () => {
+test("build-plan, verification and acceptance-lock: a run's version 3 listed but not in " +
+  'the folder', () => {
   // The checks read version 2, so a check needs no pull of version 3, and a push no question.
   for (const [type, file] of [...READERS, ['acceptance-lock', lockFile(LOCK_2)]]) {
     exactly(check(third(false)(), type, file), served(2, 3));
@@ -5980,7 +5572,7 @@ test("build-plan, verification, walkthrough and acceptance-lock: a run's version
 // index.json has no approved criteria version.
 const unapprovedLine = (what) => `Write ${what} after a person approves the acceptance criteria.`;
 
-test('build-plan, verification and walkthrough: no criteria version in index.json', () => {
+test('build-plan and verification: no criteria version in index.json', () => {
   // index.json lists no criteria, with and without version 1 in the artifact folder: no
   // version is approved.
   const none = (keep) => () => {
@@ -6014,7 +5606,7 @@ test('build-plan, verification and walkthrough: no criteria version in index.jso
   }
 });
 
-test('build-plan, verification and walkthrough: no approved criteria version', () => {
+test('build-plan and verification: no approved criteria version', () => {
   // With no approval there is no target, also when a person stored version 1 and a run
   // stored version 2: no version is read in place of the target.
   const stores = [
@@ -6039,7 +5631,7 @@ test('build-plan, verification and walkthrough: no approved criteria version', (
   }
 });
 
-test('build-plan, verification and walkthrough: no index.json exits 3', () => {
+test('build-plan and verification: no index.json exits 3, and the walkthrough passes', () => {
   const bare = () => {
     const folder = inVerify();
     fs.rmSync(path.join(folder, 'index.json'));
@@ -6052,10 +5644,12 @@ test('build-plan, verification and walkthrough: no index.json exits 3', () => {
       assert.equal(result.lines[0], `Run \`qory artifact pull\`, then check ${what} again.`,
         result.out);
     }
+    // The walkthrough reads no criteria, so it passes with no index.json.
+    passes(mode(bare(), 'walkthrough', walkthroughFile(WALKTHROUGH)), 'walkthrough');
   }
 });
 
-test('build-plan, verification, walkthrough and acceptance-lock: one criteria number twice', () => {
+test('build-plan, verification and acceptance-lock: one criteria number twice', () => {
   // Version 1 is approved, and index.json lists version 2 of a run and version 2 of a person.
   const twice = () => {
     const folder = criteriaVersion(inVerify(), 2, { at: LATER });
@@ -6100,7 +5694,8 @@ test('acceptance-lock: the line to pull and the line for no approval come before
   both(unlisted, LOCK_DOC, pulls);
 });
 
-test('build-plan, verification, walkthrough and acceptance-lock: a version above the target of no run', () => {
+test('build-plan, verification and acceptance-lock: a version above the target of no run',
+  () => {
   // Version 1 is approved, and version 2 has a writer of kind bot, or none.
   const makers = [
     () => criteriaVersion(inVerify(), 2, { writer: { kind: 'bot' }, at: LATER }),

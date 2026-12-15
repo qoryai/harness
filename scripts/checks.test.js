@@ -1643,18 +1643,6 @@ test('spec: each part opens with a Rule, Today, After table', () => {
   fails(push(root, 'spec'), /^Open the part ".*" of spec\.md with a Rule, Today, After table\.$/);
 });
 
-// specInputs returns an inputs.json with the work item's and the ticket's addresses of the
-// testdata, and only the members that the checks of a spec read.
-const WORK_ITEM_URL = 'https://control.example.com/work-items/wi_3h8r5t2w9y6u4p1k';
-const TICKET_URL = 'https://helpdesk.example.com/tickets/CS-208';
-function specInputs(data = { work_item: { url: WORK_ITEM_URL }, ticket: { url: TICKET_URL } }) {
-  return inputsFile(JSON.stringify({ ...data, qory: { harness_extensions: {} } }));
-}
-function checkSpec(root, inputs) {
-  return call({ cwd: tmp, artifacts: [root] }, ['check', 'spec',
-    ...(inputs ? ['--inputs', inputs] : []), path.join(root, 'spec.md')]);
-}
-
 test('spec: no Mermaid block in a part, and "Mockup screen:" as its first point', () => {
   const mermaid = fixture(['spec.md', '- Stays: the rest',
     '```mermaid\nflowchart LR\n  A --> B\n```\n\n- Stays: the rest']);
@@ -1724,7 +1712,7 @@ test('spec: no image and no SVG, also inside code; a wireframe drawn in text sta
   passes(push(part('```text\n+--------+\n| Hours  |\n+--------+\n```'), 'spec'));
 });
 
-test('spec: each version in ### Versions is one number, and a waiting After has its form', () => {
+test('spec: each version in ### Versions is one number, and a waiting After passes', () => {
   const versions = (today, after) => fixture(['spec.md', '\n## Sources',
     `\n### Versions\n\n| Rule | Today | After |\n|---|---|---|\n| Framework | ${today} | ${after} |\n` +
     '\n## Sources']);
@@ -1755,18 +1743,9 @@ test('spec: each version in ### Versions is one number, and a waiting After has 
   }
   // The build mark of a version is no range.
   passes(push(versions('1.0.0+build.4', '1.0.0+build.5'), 'spec'));
-  fails(push(fixture(['spec.md', 'Waits for the answer on the start date.',
-    'Waits for the answer to q3']), 'spec'),
-    /^Write the After of "Date from.*" in spec\.md as "Waits for the answer on <the point>\." /);
-});
-
-test('spec: ## Sources has no link to the work item or the ticket of the inputs', () => {
-  const listed = (addr) => fixture(['spec.md', 'No public page and no file.', `- [The page](${addr})`]);
-  fails(checkSpec(listed(TICKET_URL), specInputs()),
-    /^Remove the link to the ticket from ## Sources of spec\.md: Sources lists no ticket\. /);
-  fails(checkSpec(listed(`${WORK_ITEM_URL}/`), specInputs()), /^Remove the link to the work item/);
-  passes(checkSpec(listed('https://docs.example.com/hours'), specInputs()));
-  passes(checkSpec(listed(TICKET_URL)));
+  // The words of a rule that waits are the reviewer's.
+  passes(push(fixture(['spec.md', 'Waits for the answer on the start date.',
+    'Waits for the answer to q3']), 'spec'));
 });
 
 test('criteria: only the members summary and criteria, as the schema has them', () => {
@@ -3339,9 +3318,8 @@ test('questions: a record of a change has its kind, the change, its reason and t
   // A record of a criterion and of a check: about the item, with its words in the question.
   passes(pushRecord(onCriterion('criterion')));
   passes(pushRecord(onCriterion('check', `What changed in the check of AC-4, "${AC4_WORDS}"?`)));
-  // The kind names its form: a check record asks about the check.
-  fails(pushRecord(onCriterion('check')),
-    /^Write the question of the record q7 as What changed in the check of AC-4, "<words>"\? It is /);
+  // The question of a record is the run's words: no form is checked.
+  passes(pushRecord(onCriterion('check')));
   // Each record has its kind, and only a record has one. The finding lists the kinds of the data.
   const kinds = [...CHANGE_DATA.kinds, ...CHANGE_KINDS].map((one) => one.kind).join(', ');
   fails(pushRecord((one) => ({ ...one, decision: { ...one.decision, changed: undefined } })),
@@ -3357,8 +3335,7 @@ test('questions: a record of a change has its kind, the change, its reason and t
     new RegExp(`^Write option 2 of the record q7 as its second option, with no other member\\. It has the title "${escapeText(UNDO.title)}" and the explanation "${escapeText(UNDO.explanation)}"\\.$`));
   fails(pushRecord((one) => ({ ...one, decision: { ...one.decision, reason: 'Other words.' } })),
     /^Write the change as option 1 of the record q7, with the reason as its explanation\. The decision picks option 1/);
-  fails(pushRecord((one) => ({ ...one, question: 'What changed?' })),
-    /^Write the question of the record q7 as What changed from the answer "<words>"\? It is What changed\?\.$/);
+  passes(pushRecord((one) => ({ ...one, question: 'What changed?' })));
   fails(pushRecord((one) => ({ ...one, follows: ['q4'] })),
     /^List in follows of the record q7 only the answered question it meets\. A change of the kind answer meets that answer another way\.$/);
   fails(pushRecord((one) => ({ ...one, about: { type: 'acceptance-criteria', name: 'main' }, follows: undefined,

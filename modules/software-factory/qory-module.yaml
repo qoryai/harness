@@ -148,7 +148,6 @@ push_checks:
     reads: [acceptance-criteria, acceptance-lock, questions]
   - type: walkthrough
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, walkthrough]
-    reads: [verification, acceptance-criteria, acceptance-lock, questions]
   - type: feedback
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, feedback]
     reads: [acceptance-criteria, questions]

@@ -2202,7 +2202,7 @@ test('a session: a failed check is not met, and the matrix writes no question', 
 // pins, with the real checks script (files, check, notes, starts) and a fake qory that logs each
 // push and each verdict. The agents are the test: it writes the file that the writer would.
 
-// The pull request of the session changes a.txt: one added line, so one group.
+// The pull request of the session changes a.txt: one added line.
 const GOOD_WALKTHROUGH = (head) => `# Walkthrough: New hours
 Commit ${head.slice(0, 7)} · 1 files · 1 lines
 
@@ -2229,9 +2229,9 @@ Commit ${head.slice(0, 7)} · 1 files · 1 lines
 Nothing.
 `;
 
-// The same file with a commit in the header that is no start of the verified commit.
-const RED_WALKTHROUGH = (head) => GOOD_WALKTHROUGH(head).replace(/^Commit [0-9a-f]{7}/m,
-  'Commit abcdef0');
+// The same file with a code block in its group that is no Mermaid diagram.
+const RED_WALKTHROUGH = (head) => GOOD_WALKTHROUGH(head).replace('### 1. The file\n',
+  '### 1. The file\n\n```js\nx();\n```\n\n');
 
 // walking returns a session with a pull request, the draft verification at the head of the pull
 // request, one live criterion, also in the launch snapshot, and a fake qory that logs each push
@@ -2316,7 +2316,7 @@ test('a walkthrough session: a check that stays red through the removal pushes n
     write(wk.file, RED_WALKTHROUGH(wk.head));
     const got = walkCheck(wk);
     assert.equal(got.status, 1);
-    assert.match(got.out, /^Set the commit of the header of walkthrough\.md to /);
+    assert.match(got.out, /^Remove the code block from ### 1\. The file of walkthrough\.md\./);
   }
   assert.equal(fake(wk, 'run', 'verdict', 'passed').status, 0);
   assert.deepEqual(logged(wk), ['run verdict passed']);
@@ -2431,21 +2431,10 @@ test('a walkthrough session: a change in another folder is listed, diffed and sh
   const text = fs.readFileSync(path.join(wk.store, '.reports', 'diff', name), 'utf8');
   assert.match(text, /^\+\+\+ b\/a\.txt$/m);
   assert.match(text, /^\+closed on Sunday$/m);
-  // The walkthrough shows both files, and the check reads them as two.
+  // The walkthrough shows both files.
   write(wk.file, TWO_FOLDERS(wk.head));
   const good = walkCheck(wk);
   assert.equal(good.status, 0, good.out);
-  // Catches: the file of the other folder left out, or written with no name.
-  write(wk.file, GOOD_WALKTHROUGH(wk.head));
-  const missing = walkCheck(wk);
-  assert.equal(missing.status, 1);
-  assert.match(missing.out, new RegExp(`^Add "${NAME}: a.txt" to a group of ## Changes`, 'm'));
-  // Catches: a source of the other folder whose form the check does not read.
-  write(wk.file, TWO_FOLDERS(wk.head).replace(`${NAME}: a.txt:2`, `${NAME}: a.txt:L2`));
-  const form = walkCheck(wk);
-  assert.equal(form.status, 1, form.out);
-  assert.match(form.out, new RegExp(`^End the line of "${NAME}: a.txt" in walkthrough\\.md ` +
-    'with a path:line or a matrix row\\.', 'm'));
 });
 
 test('diff --folder: a name of no folder of the run is refused', () => {

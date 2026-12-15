@@ -849,6 +849,7 @@ module.exports = (lib) => {
     // The check of --inputs at step begin, as lib/start.cjs reads it.
     pin: (io, { inputs }) => {
       starts.startOnly(io, inputs, 'step begin');
+      starts.readStart(io.cwd, inputs, io.env);
     },
   };
 };

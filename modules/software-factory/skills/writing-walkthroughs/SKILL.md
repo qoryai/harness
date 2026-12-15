@@ -70,5 +70,3 @@ and the removal is the write after the findings of round 2.
 
 - shortcut: after more than one Build run, the list covers the last run only; replace it
   when the ledger base reaches Verify.
-- shortcut: the push check reads a list that the session wrote; replace it when qory mounts
-  a record that no session writes.

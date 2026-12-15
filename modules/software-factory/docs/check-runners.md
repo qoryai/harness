@@ -389,7 +389,8 @@ runs the row of `## Commands in <name>` in the folder's checkout, with the
 (`skills/running-a-software-workflow/verbs/run.cjs:153-159`, `:181-184`, `:199`, `:990-999`,
 `skills/running-a-software-workflow/lib/repository-settings.cjs:344`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
-(`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no member `folders`.
+(`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no
+member `folders`.
 
 ## The verb matrix
 

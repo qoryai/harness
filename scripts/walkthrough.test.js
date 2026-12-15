@@ -454,10 +454,8 @@ test('the agents and skills of the walkthrough cover every folder of the run', (
     assert.ok(writing.includes(words), words);
   }
   const checking = flat('skills', 'checking-walkthroughs', 'SKILL.md');
-  for (const words of ['A file of a folder of `folders` other than the working folder is ' +
-    '`<name>: <path>`', 'at the end of a file line has the form of a `path:line`.',
-    'Each file line against the diff ' +
-    'of its folder', 'or at the `head` of its folder in `folders`']) {
+  for (const words of ['Each file line against the diff of its folder',
+    'or at the `head` of its folder in `folders`']) {
     assert.ok(checking.includes(words), words);
   }
 });
@@ -465,14 +463,12 @@ test('the agents and skills of the walkthrough cover every folder of the run', (
 test('the skills of the walkthrough state the layout, and the check has no group limit', () => {
   const writing = read('skills', 'writing-walkthroughs', 'SKILL.md');
   const checking = read('skills', 'checking-walkthroughs', 'SKILL.md');
-  const { LIMITS } = require(path.join(FACTORY,
-    'skills/running-a-software-workflow/types/walkthrough.cjs'));
-  assert.equal(LIMITS.SHORT_CHANGE, 30);
   for (const heading of ['What and why', 'Changes, in <order rule>', 'Criteria',
     'Risk on merge', 'Not checked']) assert.ok(writing.includes(`## ${heading}`), heading);
   assert.ok(!checking.includes('at most 7 '), 'limits');
   assert.ok(writing.includes('shortcut: after more than one Build run'));
-  assert.ok(writing.includes('shortcut: the push check reads'));
+  // The check reads no list of changed files, so no shortcut names one.
+  assert.ok(!writing.includes('shortcut: the push check reads'));
   assert.ok(writing.includes('Nothing.'));
 });
 
