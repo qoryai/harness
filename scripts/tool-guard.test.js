@@ -5030,6 +5030,31 @@ test('each agent writes its own report file, and the session copies one', () => 
   firstLine(call(bashAs(`echo clean > ${file}`, 'harness:spec-reviewer')), 'Name .reports/');
 });
 
+test('no agent writes the report file of another agent', () => {
+  const { runFolder, call } = reportSetup();
+  const other = path.join(runFolder, '.reports', 'shape-reviewer-1.md');
+  for (const name of ['spec-reviewer', 'code-explorer', 'questions-writer']) {
+    for (const input of [writeAs(other, `harness:${name}`),
+      codex('apply_patch', { command: add(other) }, name)]) {
+      firstLine(call(input), 'Write only your own report file');
+    }
+  }
+  // The main session still copies a report that its agent did not write.
+  assert.equal(call(claude('Write', { file_path: other, content: 'clean\n' })), null);
+});
+
+test('a reviewer writes only its reports', () => {
+  const { runFolder, call } = reportSetup();
+  const type = 'harness:check-reviewer';
+  firstLine(call(writeAs(path.join(WORK, 'src', 'reply.ts'), type)), REPORT_ONLY);
+  firstLine(call(writeAs(path.join(runFolder, 'notes.md'), type)), REPORT_ONLY);
+  // Its report file and its step report pass.
+  assert.equal(call(writeAs(path.join(runFolder, '.reports', 'check-reviewer-1.md'), type)), null);
+  const step = path.join(runFolder, '.step-reports', 'check-reviewer', `${'a'.repeat(64)}.json`);
+  assert.equal(call(writeAs(step, type)), null);
+  firstLine(call(writeAs(step.replace('check-reviewer', 'plan-reviewer'), type)), REPORT_ONLY);
+});
+
 test('the checks script runs with a path of the artifact folder', () => {
   const { runFolder, call } = sessionSetup(() => ({}));
   const step = `node ${SESSION_CHECKS} step end plan done`;
@@ -5111,8 +5136,8 @@ test('an extraction into the artifact folder or above it passes', () => {
 
 test('a review session keeps the lock, .qory/build/ and the guard of .reports/', () => {
   const { reports, call } = sessionSetup();
-  firstLine(call(writeAs(LOCKED, REVIEWER)), 'Leave the locked file as it is');
-  firstLine(call(writeAs(path.join(WORK, '.qory', 'build', 'x.json'), REVIEWER)),
+  firstLine(call(writeAs(LOCKED, 'implementer')), 'Leave the locked file as it is');
+  firstLine(call(writeAs(path.join(WORK, '.qory', 'build', 'x.json'), 'implementer')),
     'Leave .qory/build/ as it is');
   const dotted = path.join(reports, '.reports');
   fs.mkdirSync(dotted);
