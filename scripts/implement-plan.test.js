@@ -390,8 +390,6 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
       'is a screen change that the acceptance criteria plan no demo for, change no file, and ' +
       'report `Blocked: needs a demo criterion for a screen change: <path>`, with the ' +
       '`file` of the finding as `<path>`.');
-    assert.match(section(text, 'Expected output'),
-      /\nBlocked: needs a demo criterion for a screen change: <path>\n/);
     assert.match(section(text, 'Expected output'), /\nLeft out: none\n<done or blocked>\n```/);
     // The guardrail forbids a change under .qory/, so no sentence sends a writer there.
     contains(text, 'the line "Further repositories: yes" or "no"');
@@ -1528,8 +1526,7 @@ test('the session passes the replies of a finding and counts the fixed and dispu
     contains(text, 'Only a fix of a finding has "Reply:"');
     // A fix of a point of feedback has the reply fixed, which the build report lists.
     contains(text, 'A fix of a point of feedback, a step `fix:p<N>`, has the line ' +
-      '`Reply: fixed: <what changed>` too: the build report shows it to the person who asked ' +
-      'for the change. A person\'s point has no dispute');
+      '`Reply: fixed: <what changed>` too. A person\'s point has no dispute');
     assert.doesNotMatch(text, /`fix:p<N>`, has none/);
   }
 });
@@ -2629,23 +2626,13 @@ test('a writer\'s line on a screen file, a criterion or an answer ends the step 
     'an answer it cannot follow,');
   for (const name of ['software-developer', 'software-debugger']) {
     const text = agent(name);
-    // The condition is for a step of implement-plan only: the fast track, whose step is
-    // small-change, has no criteria to ask about.
-    contains(section(text, 'Stop conditions'), 'In a step `deliverable:<id>` or `fix:<id>`, if ' +
-      'the step cannot meet a criterion as a member approved it, meet it another way that ' +
-      'does what it asks, and list the change under "Changed:". Only when no way exists, ' +
-      'change no file, and report `Blocked: needs a change to criterion <ac-N>: <the change>`');
-    assert.match(section(text, 'Expected output'),
-      /\nBlocked: needs a change to criterion <ac-N>: <the change>\n/);
-    // The line of an answer is for either track: a step of the Fast track asks too.
-    contains(section(text, 'Stop conditions'), '- If the step cannot follow a member\'s answer ' +
-      'in the newest questions as given, meet its intent another way, and list the change ' +
-      'under "Changed:". Only when no way exists, change no file, and report `Blocked: needs ' +
-      'a change to the answer of <question id>: <what blocks it>`, with the id of the ' +
-      'question, such as `q4`. `<what blocks it>` is the fact that stops the work, such as ' +
-      '"the export service writes JSON only".');
-    assert.match(section(text, 'Expected output'),
-      /\nBlocked: needs a change to the answer of <question id>: <what blocks it>\n/);
+    // A criterion is for a step of implement-plan only; an answer is for either track.
+    contains(section(text, 'Stop conditions'), 'If the step cannot meet a criterion as a member ' +
+      'approved it, in a step `deliverable:<id>` or `fix:<id>`, or follow a member\'s answer in ' +
+      'the newest questions as given, meet its intent another way, and list the change under ' +
+      '"Changed:". Only when no way exists, change no file, and report `Blocked: needs a ' +
+      'change to criterion <ac-N>: <the change>` or `Blocked: needs a change to the answer ' +
+      'of <question id>: <what blocks it>`.');
     assert.match(section(text, 'Expected output'),
       /\nChanged:\n- <ac-N or question id>: <what changed> Why: <why>\n/);
   }

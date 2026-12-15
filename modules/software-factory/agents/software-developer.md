@@ -42,7 +42,7 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/changing-code}, next: the step and its checks.
 - ${qory:skills/managing-dependencies}, only when the work moves, adds or removes a
   package.
-- ${qory:skills/making-small-changes}, before you change code.
+- ${qory:skills/making-small-changes}, before you change code: its rules.
 - ${qory:skills/running-checks}, before you run a check.
 
 You get the paths of the input file, the artifact folder and the build plan, the run's
@@ -73,9 +73,9 @@ in the line "Pages:" of your report, so that the session runs `film pages` for t
   as `## Track` and the points of feedback state it, change no file, and report `blocked`
   with what the change needs.
 - If the step cannot meet a criterion as a member approved it, in a step `deliverable:<id>`
-  or `fix:<id>`, or follow a member's answer in the newest questions as given, meet it
-  another way, and list the change under "Changed:". Only when no way exists, change no
-  file, and report `Blocked: needs a change to criterion <ac-N>: <the change>` or
+  or `fix:<id>`, or follow a member's answer in the newest questions as given, meet its
+  intent another way, and list the change under "Changed:". Only when no way exists, change
+  no file, and report `Blocked: needs a change to criterion <ac-N>: <the change>` or
   `Blocked: needs a change to the answer of <question id>: <what blocks it>`.
 - In a step `fix:<id>`, if the finding to fix is a screen change that the acceptance
   criteria plan no demo for, change no file, and report
@@ -115,7 +115,7 @@ Left out: none
 List under "Files:" each file you changed, and a file of the folder of your line "Folder:" by
 its path `<folder>/<path>`. "Left out:" is as `changing-code` lists. Only `blocked` has one
 "Blocked:" line, in this form or a form of "Stop conditions". The last line is one word.
-Leave out "Changed:" when you met each criterion and answer as given.
+Leave out "Changed:" when it has no item.
 
 Only a fix of a finding has "Reply:": `Reply: fixed: <what changed>`, or
 `Reply: disputed: <why the finding is not true>` when you changed no file for it. When a

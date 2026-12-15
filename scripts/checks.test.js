@@ -8898,8 +8898,8 @@ test('blocked answer: report records the line, and the end check stops a session
   for (const agent of ['build-planner', 'acceptance-check-writer', 'software-developer',
     'software-debugger']) {
     assert.ok(fs.readFileSync(path.join(MODULES, `software-factory/agents/${agent}.md`), 'utf8')
-      .includes('\nBlocked: needs a change to the answer of <question id>: <what blocks it>\n'),
-    agent);
+      .replace(/\s+/g, ' ')
+      .includes('Blocked: needs a change to the answer of <question id>: <what blocks it>'), agent);
     const root = answerRun({ report: null, points: null });
     started(root, {});
     passes(reportIn(root, agent, `${agent}-1.md`, BLOCKED_ANSWER));

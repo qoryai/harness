@@ -112,10 +112,9 @@ test('the texts say where the end check reads a changed check and a criterion al
     says(start, 'For a check locked as already met whose last result is not a pass, it ' +
       'prints "Write the check of <criterion> again, then end the step again."');
     const writer = agent('acceptance-check-writer');
-    says(writer, 'write its entry with `"already_met": true` in place of `failed_with`, and ' +
-      'list it as `- <ac-N>: kept: the start commit already meets <ac-N>: <what you checked ' +
-      'in its code>`. The check reviewer judges the claim from that item, and `run locked` ' +
-      'must then pass the check on the start commit.');
+    says(writer, 'keep it as `writing-acceptance-checks` lists, and list it as `- <ac-N>: ' +
+      'kept: the start commit already meets <ac-N>: <what you checked in its code>`, with no ' +
+      '"Blocked:" line.');
     says(writer, 'Its item has the criterion id, then what the new check tests that the ' +
       'locked one did not, and why.');
     const process = read(SOFTWARE, 'docs', 'process.md');
