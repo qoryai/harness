@@ -2426,7 +2426,12 @@ test('the review skill needs no build plan, no lock and no ledger, and sends no 
   assert.doesNotMatch(oneLine(REVIEW), /no build ledger/);
   const round = section(REVIEW, 'The round');
   contains(round, 'Run `<skill folder>/checks.cjs findings round <reports> --reviewers ' +
-    'code-reviewer --suite <suite>` once, with `<previous>` at the end.');
+    'code-reviewer <suite> <previous>` once.');
+  // With no commands.test in qory.yaml, qory writes no suite_result: the round has no --suite.
+  contains(REVIEW, '`<suite>` is `--suite <qory.review_session.suite_result>`, and ' +
+    '`<previous>` is `--previous <qory.review_session.previous_findings>`, each when the ' +
+    'input file has that member, else nothing.');
+  assert.doesNotMatch(oneLine(section(REVIEW, 'The order of the run')), /`<suite>`/);
   contains(round, 'With 0 or 1, run no verdict, and end with the last line of `findings round`.');
   contains(round, 'qory then sends the verdict: `changes-requested` while a blocking finding ' +
     'of the stage is open, else `passed`.');

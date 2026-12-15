@@ -100,9 +100,12 @@ test('the skill prints the round once with the earlier findings, and qory sends 
   () => {
   const round = section(WORKFLOW, 'The round');
   says(round, '`<skill folder>/checks.cjs findings round <reports> --reviewers <names> ' +
-    '--suite <suite>` once, with `<previous>` at the end.');
-  says(WORKFLOW, '`<previous>` is `--previous <qory.review_session.previous_findings>` when ' +
-    'the input file has that member, else nothing.');
+    '<suite> <previous>` once.');
+  // With no commands.test in qory.yaml, qory writes no suite_result: the round has no --suite.
+  says(WORKFLOW, '`<suite>` is `--suite <qory.review_session.suite_result>`, and `<previous>` ' +
+    'is `--previous <qory.review_session.previous_findings>`, each when the input file has ' +
+    'that member, else nothing.');
+  assert.doesNotMatch(oneLine(section(WORKFLOW, 'The order of the run')), /`<suite>`/);
   says(section(WORKFLOW, 'The reviewers'), '`<skill folder>/checks.cjs panel --names ' +
     '"${qory:agents/reviewers}" --files <paths>`, with `<previous>` at the end.');
   says(round, 'With 0 or 1, run no verdict, and end with the last line of `findings round`.');
@@ -111,8 +114,7 @@ test('the skill prints the round once with the earlier findings, and qory sends 
   // that `qory run verdict` failed in one of them.
   assert.doesNotMatch(WORKFLOW, /changes-requested --points|run verdict passed|## The end/);
   assert.equal(WORKFLOW.match(/run verdict/g).length, 1);
-  // The suite result and the plan come from the input file; the plan from the start only.
-  says(WORKFLOW, '`<suite>` is `qory.review_session.suite_result`');
+  // The plan comes from the start only.
   says(section(WORKFLOW, 'The ledger check'), 'in `<start>/index.json`');
   assert.doesNotMatch(WORKFLOW, /or `<folder>` when the input file has no `qory\.start_artifacts`/);
 });
