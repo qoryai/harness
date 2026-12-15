@@ -20,9 +20,8 @@ and `node -e 0` took 27.4 ms.
 - An agent can write its report file again after `report` took it, or write the file of
   another start, such as `questions-reviewer-1.md` in place of `questions-reviewer-2.md`.
   No check compares the file with what `report` took.
-- `report` checks no text of the report file, and no text that the agent returns: the
-  session passes the last word and the count of findings to `checks.cjs report --returned`,
-  which reads neither.
+- `report` checks no text of the report file, and no text that the agent returns. It
+  accepts `--returned <last word> <count>` and reads neither.
 - When the agent wrote no report file, the main session writes the report that the agent
   returned, on every runtime, and `report` cannot tell who wrote the file.
 - A tool of an MCP server that writes files passes without a check. Verify's

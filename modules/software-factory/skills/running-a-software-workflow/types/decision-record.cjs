@@ -292,7 +292,7 @@ module.exports = (lib) => {
     }
     // writing-decisions (SKILL.md:37: "- Question: `q6`."): "Question:" cites a question
     // of this run. That it is decided or answered, and open for an open decision, only
-    // checking-decisions (SKILL.md:47: "in the state that the decision needs") states.
+    // checking-decisions (SKILL.md:46-47: "in the state that the decision needs") states.
     let questions = null;
     // The run's number and the open questions of the newest version, each read once, and only
     // for an open decision that cites an open question.

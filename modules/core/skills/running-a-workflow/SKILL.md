@@ -275,7 +275,7 @@ allow rule matches these forms:
 ```
 <skill folder>/checks.cjs check <type> <file>...
 <skill folder>/checks.cjs check <type> --inputs <input file> <file>...
-<skill folder>/checks.cjs report <agent> <file> --returned <last word> <count>
+<skill folder>/checks.cjs report <agent> <file>
 <skill folder>/checks.cjs starts <run> <name> <limit>
 <skill folder>/checks.cjs begin
 <skill folder>/checks.cjs fixes
@@ -318,10 +318,9 @@ format rules, so the run pushed no <output>."
 Each agent writes its report to `<folder>/.reports/<agent>-<n>.md`, where `<agent>` is the
 agent's name without the runtime's prefix, such as `questions-writer`, and `<n>` counts that
 agent's reports in this run from 1. After the agent returns, run
-`checks.cjs report <agent> <that file> --returned <last word> <count>`, with the last word
-of the report that the agent returned, or `none`, and the count of its findings. When its
-last line ends with "then run report again.", write the report that the agent returned to
-that file, whole and unchanged, and run `report` again.
+`checks.cjs report <agent> <that file>`. When its last line ends with "then run report
+again.", write the report that the agent returned to that file, whole and unchanged, and run
+`report` again.
 
 ## The end check
 

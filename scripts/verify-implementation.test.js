@@ -2412,7 +2412,8 @@ const TWO_FOLDERS = (head) => GOOD_WALKTHROUGH(head).replace('- `a.txt` (changed
   'line. `a.txt:2`', '- `a.txt` (changed): one new line. `a.txt:2`\n' +
   `- \`${NAME}: a.txt\` (changed): the closed day. \`${NAME}: a.txt:2\``);
 
-test('a walkthrough session: a change in another folder is listed, diffed and shown', () => {
+test('a walkthrough session: a change in another folder is listed and diffed, and its ' +
+  'walkthrough passes the check', () => {
   const wk = walking();
   const base = otherFolder(wk);
   assert.equal(call(wk, ['files']).status, 0);
@@ -2431,7 +2432,7 @@ test('a walkthrough session: a change in another folder is listed, diffed and sh
   const text = fs.readFileSync(path.join(wk.store, '.reports', 'diff', name), 'utf8');
   assert.match(text, /^\+\+\+ b\/a\.txt$/m);
   assert.match(text, /^\+closed on Sunday$/m);
-  // The walkthrough shows both files.
+  // A walkthrough of both files passes the check.
   write(wk.file, TWO_FOLDERS(wk.head));
   const good = walkCheck(wk);
   assert.equal(good.status, 0, good.out);

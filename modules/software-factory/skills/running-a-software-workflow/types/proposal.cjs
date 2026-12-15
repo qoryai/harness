@@ -399,7 +399,7 @@ module.exports = (lib) => {
 
   // atTop finds, in a check of a session, sources.json and each wireframe of files that is not
   // at the top of the artifact folder, as
-  // writing-proposals (SKILL.md:239-240: "in the artifact folder, next to `proposal.md`")
+  // writing-proposals (SKILL.md:241-242: "in the artifact folder, next to `proposal.md`")
   // lists. A push has no artifact folder: qory gives it the files of the version.
   function atTop(run, files) {
     if (run.context.mode !== 'check' || !run.context.root) return;
@@ -457,7 +457,7 @@ module.exports = (lib) => {
     // refuses it. The rules of the stored version, such as its sections, its links and the
     // members of sources.json, run in both.
     const written = run.context.mode === 'check';
-    // writing-proposals (SKILL.md:241-242: "Link it from the proposed solution by its file name"):
+    // writing-proposals (SKILL.md:243-244: "Link it from the proposed solution by its file name"):
     // an image links a wireframe of the same version by its file name.
     // artifact-text (SKILL.md:28-29: "The one exception is a file of the same artifact version")
     // allows that one exception.
@@ -470,7 +470,7 @@ module.exports = (lib) => {
     // writing-proposals (SKILL.md:185-192: "List every public page and every file"):
     // sources.json and ## Sources list each page and file. That both list the same, and that no
     // file ref has .qory/repositories, a .. part or a machine path, only
-    // checking-proposals (SKILL.md:37: "never contains `.qory/repositories`") states.
+    // checking-proposals (SKILL.md:38: "never contains `.qory/repositories`") states.
     run.did('sources');
     const json = files.get('sources.json');
     // writing-proposals (SKILL.md:16-18: "`sources.json` next to it"): the draft of a session
@@ -532,7 +532,7 @@ module.exports = (lib) => {
   }
 
   // targetsCheck checks targets.json and the destination line of each part, as
-  // checking-proposals (SKILL.md:44: "A proposal of a run whose input file has") lists:
+  // checking-proposals (SKILL.md:45: "A proposal of a run whose input file has") lists:
   // required with destinations in the inputs, and their ids only.
   function targetsCheck(run, files, list) {
     const listed = run.context.destinations();
