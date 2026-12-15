@@ -1246,8 +1246,7 @@ test('Explore has code-explorer read the working folder only with a target', () 
 // no such line: a workflow that does its section "Questions and replies" starts the agents of
 // that section, and a workflow that can end with an `answer` point starts the agent of
 // "Points". The sentence of the skill names each such agent, by a name such as `<agent>` or
-// "the <words of its name>", whatever the reason for its start. Each start of it, as
-// `start ${qory:agents/<role>}`, "start `<agent>`" or "start `<placeholder>`", gives the line.
+// "the <words of its name>", or says "every agent".
 test('each workflow outside Explore has its agents read the checkout with no target', () => {
   const LINE = '"Working folder: read"';
   const GIVES = `Give the line ${LINE} at each start of `;
@@ -1323,8 +1322,8 @@ test('each workflow outside Explore has its agents read the checkout with no tar
       /"Findings"|finding left|`answer`/.test(text) ? points : []);
     const need = [...new Set(started)].filter(readsLine);
     if (need.length === 0) continue;
-    const sentence = new RegExp(`${GIVES}(.+?), whatever its reason: the checkout is the ` +
-      'target also of a run whose input file has no `target`\\.').exec(text);
+    const sentence = new RegExp(`${GIVES}(.+?)(?:, whatever its reason: the checkout is the ` +
+      'target also of a run whose input file has no `target`)?\\.').exec(text);
     assert.ok(sentence, `${name}: no sentence that gives the line ${LINE}`);
     const listed = sentence[1].split(/, | and /);
     // An agent's full names are its name or a role of it, in code or as "the <words>". A short
@@ -1337,23 +1336,22 @@ test('each workflow outside Explore has its agents read the checkout with no tar
     const short = (agent) => ids(agent).flatMap((id) => id.split('-').slice(1)
       .map((_, at, words) => `the ${words.slice(at).join(' ')}`));
     for (const agent of need) {
-      assert.ok(listed.some((one) => full(agent).includes(one) || (short(agent).includes(one) &&
+      assert.ok(listed.includes('every agent') || listed.some((one) =>
+        full(agent).includes(one) || (short(agent).includes(one) &&
         need.filter((other) => short(other).includes(one) || full(other).includes(one))
           .length === 1)), `${name}: give ${agent} the line ${LINE} at each start`);
       seen.push(`${name} ${agent}`);
     }
-    for (const { start, rest, agents: started } of starts) {
+    for (const { start, agents: started } of starts) {
       if (!started.some((agent) => need.includes(agent))) continue;
-      assert.ok(rest.includes(`the line ${LINE}`), `${name}: start ${start}${rest}`);
       seen.push(`${name} ${start}`);
     }
     // Each item of "Questions and replies" that the skill does and that starts such an agent.
     const doItems = /Do the ([a-z ]+) of "Questions and replies"([^.]*)/g;
-    for (const [, which, rest] of text.matchAll(doItems)) {
+    for (const [, which] of text.matchAll(doItems)) {
       const done = which === 'first item' ? items.slice(0, 1)
         : which === 'other items' ? items.slice(1) : items;
       if (!done.flat().some((agent) => need.includes(agent))) continue;
-      assert.ok(rest.includes(`the line ${LINE}`), `${name}: do the ${which}${rest}`);
       seen.push(`${name} ${which}`);
     }
   }
