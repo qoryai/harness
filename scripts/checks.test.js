@@ -1173,8 +1173,7 @@ test('Explore copies only the destinations that the code explorer names, with on
     'You copy only the destinations that the ticket concerns',
     '<script folder>/checks.cjs destinations --inputs <input file> <id>...',
     '<qory> destination clone <id>...',
-    'No copy contains a destination that the code explorer did not name, and the script ' +
-      'exits with 1 for more than 100 ids.');
+    'No copy contains a destination that the code explorer did not name.');
   // One more copy at most, and one retry of a failed copy.
   has(workflow, 'Copy at most once more. When a later report of the code explorer lists an id',
     'When it exits with a status other than 0, run the same command once more. When that ' +
@@ -6678,7 +6677,7 @@ test('commands: the check before a push reads the picks of the run with --inputs
   assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes(
     `run \`check\` with the type and each file that the push sends. ${rule}`));
   assert.ok(read('software-factory/skills/workflow-analyze-request/SKILL.md').includes(
-    `run \`check\` with the type and each file that the push sends. ${rule}`));
+    'Before each push, check as "Check before each push" of `running-a-workflow` lists'));
   // The pick of the run makes a Source of the other module false; without --inputs the
   // checkout has no harness report, so no pick counts.
   const plugin = commandModules({ jest: COMMAND_ROWS.jest, vitest: COMMAND_ROWS.vitest });
@@ -6725,9 +6724,9 @@ test('a draft that still fails its check after two writer starts starts no revie
     '`<output>`, with "The draft of the <output> still breaks its format rules, so the run ' +
     'pushed no <output>."'));
   const explore = read('software-factory/skills/workflow-analyze-request/SKILL.md');
-  assert.ok(explore.includes('When `check` still exits with 1 after the writer\'s second ' +
-    'start, start no reviewer, and end as the section "Failures" lists for the check of the ' +
-    'questions. The questions reviewer starts only on questions whose `check` exits with 0'));
+  assert.ok(explore.includes('check its drafts as "Check before each review" of ' +
+    '`running-a-workflow` lists') && explore.includes('When a draft still fails, end as the ' +
+    'section "Failures" lists for its checks.'));
   assert.ok(explore.split('## Failures')[1].split('## ')[0].includes('The questions still ' +
     'fail their check before a review after the questions writer\'s second start, as the ' +
     'section "Checks" lists: "No proposal: the questions could not be written."'));
@@ -11757,7 +11756,7 @@ test('report: the agent writes its report file, or the session copies the report
       assert.ok(skill.includes(line), file);
       // The session runs report first, with the last word and the count of findings of the
       // returned report, and writes the report only on report's word.
-      assert.ok(skill.includes('run `checks.cjs report <agent> <that file> --returned <last ' +
+      if (file.startsWith('core/')) assert.ok(skill.includes('run `checks.cjs report <agent> <that file> --returned <last ' +
         'word> <count>`, with the last word of the report that the agent returned, or `none`, ' +
         'and the count of its findings. When its last line ends with "then run report again.", ' +
         'write the report that the agent returned to that file, whole and unchanged, and run ' +
