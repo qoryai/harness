@@ -37,7 +37,7 @@ a run that writes"). This section cites qory at commit `1ce3b162`.
   each folder compares its paths with the Files of the build plan the same way (`scopeCheck`
   of qory's `cmd/scopecheck.go`).
 - `screens` gets a path of another folder as `<name>: <path>`
-  (`skills/workflow-review-implementation/SKILL.md:209-216`). It matches the surface rules
+  (`skills/workflow-review-implementation/SKILL.md:125-128`). It matches the surface rules
   by the path, judges it by the Files of that folder, and keeps the name in each line, so a
   `go-back` point shows `<name>: <path>`
   (`skills/running-a-software-workflow/verbs/screens.cjs:193-226`, `:302-327`).
