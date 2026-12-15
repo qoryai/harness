@@ -71,6 +71,7 @@ runtime:
   of the working folder, which a compose with links writes.
 
 OpenCode has no hook that keeps a headless `opencode run` going, and Amp and Goose render no
-hooks. These three runtimes end with no check. A stop on a fault still reaches the outbox
-folder there: after the session writes `fault.json`, it runs `checks.cjs end` itself, as
-"Failures" of `skills/running-a-workflow/SKILL.md` lists.
+hooks. These three runtimes end with no check. A stop on a fault reaches the outbox folder
+there only when the session's own `checks.cjs end` call runs, as "Failures" of
+`skills/running-a-workflow/SKILL.md` lists: when that call is refused or fails,
+`fault.json` stays in the artifact folder.
