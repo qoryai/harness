@@ -482,8 +482,7 @@ module.exports = (lib) => {
     const lines = [];
     const short = commit && commit.slice(0, 12);
     // Each line is the fix alone, with the kind of key on the line after it when the fix would
-    // pass 100 characters: qory pushes every commit, and a key in a commit leaks, as
-    // running-checks (SKILL.md) states.
+    // pass 100 characters: qory pushes every commit, and a key in a commit leaks.
     const line = (kind, where) => (commit ? `Rewrite commit ${short} without ${kind} in ${where}.`
       : `Remove ${kind} from ${where}, then ${verb} again.`);
     const fix = (kind, where) => secrets.fitKind((one) => line(one, where), kind);

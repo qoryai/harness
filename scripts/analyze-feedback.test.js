@@ -160,10 +160,10 @@ test('the feedback of the case passes as a draft and as a push', () => {
   passes(checked);
   assert.deepEqual(checked.started, ['work-item show']);
   passes(push(CASE));
-  // A draft has no reply yet, and a push has one for each new point.
+  // A point with no reply passes too: the build report shows its change in its place.
   const bare = changed(({ points: [first] }) => { delete first.reply; });
   passes(check(bare));
-  fails(push(bare), /^Add the reply of point p1: /);
+  passes(push(bare));
 });
 
 test('a feedback that breaks a rule of a point fails', () => {
@@ -172,8 +172,6 @@ test('a feedback that breaks a rule of a point fails', () => {
       'Quote point p1 word for word from the text of its source.'],
     [(d) => { d.points[0].sort = 'dispute'; }, /sort/],
     [(d) => { d.points[0].state = 'open'; }, /state/],
-    [(d) => { d.points[0].reply = 'One. Two. Three. Four.'; },
-      'Cut the reply of point p1 to 3 sentences.'],
     // A fix has an item only with the output: the fix of a comment on the words of a criterion.
     [(d) => { d.points[0].item = 'ac-2'; },
       'Give point p1 the output acceptance-criteria and its item, or neither.'],
@@ -287,9 +285,6 @@ test('back on the fast track, feedback points prints no group for a criterion ch
   passes(standard);
   assert.ok(standard.out.includes('"decision":"gd_1"'), standard.out);
   assert.equal(standard.lines.at(-1), 'Open points: 1 to fix; 1 group of criterion changes.');
-  assert.ok(flat(WORKFLOW).includes('A criterion change that Standard sorted before a switch ' +
-    'back, and that has not ended, counts as outside the fast track too: `feedback points` ' +
-    'prints no JSON line for it, and the build report lists it as not built.'));
 });
 
 test('a draft feedback.json may have up to the size_limit of process.yaml, 1 MiB', () => {
@@ -311,8 +306,7 @@ test('the words of a quote pass the check of the text of a point', () => {
     'Show Export \'everywhere\', see the page');
   assert.equal(wordsOf(Array(25).fill('word').join(' ')), `${Array(20).fill('word').join(' ')} \u2026`);
   assert.equal(wordsOf('AC-2'), '\u2026');
-  const { pointCheck, pointRules } = require(path.join(CORE, 'types/points.cjs'));
-  const rules = pointRules(registry.loadRegistry(path.join(MODULES, 'core')));
+  const { pointCheck } = require(path.join(CORE, 'types/points.cjs'));
   const texts = [P2.quote, TEXT, 'See scenario-12, step-3 and q4: is d-1 right? No.',
     '1. *Use* __bold__ > AC-2 "and" AC-3.', '### Show \u201cExport\u201d e.g. on AC-21 and AC-2.'];
   for (const quote of texts) {
@@ -322,7 +316,7 @@ test('the words of a quote pass the check of the text of a point', () => {
       `The run could not sort the feedback "${wordsOf(quote)}".`,
       `The feedback "${wordsOf(quote)}" can be read 2 ways, and a user sees a different result ` +
         'for each.',
-    ]) pointCheck(at, { text, action: 'run_again' }, 1, new Set(), new Set(), rules);
+    ]) pointCheck(at, { text, action: 'run_again' }, 1, new Set());
     assert.deepEqual(found, [], quote);
   }
 });
@@ -845,7 +839,7 @@ test('feedback open exits 3 when the notes cannot be read', () => {
 // feedback open exits 0 also with a line, so step 2 reads the lines, not the status.
 test('step 2 of the skill decides on the lines of feedback open', () => {
   const text = flat(WORKFLOW);
-  for (const line of ['it exits with 0 also when it prints a line.',
+  for (const line of [
     '- With a JSON line or a line "Not asked:", go on.',
     '- With none of those lines and a line "Waiting for an answer:", start no agent']) {
     assert.ok(text.includes(line), line);
@@ -1017,13 +1011,10 @@ test('feedback build: with nothing open, the fixes that an earlier run sorted st
     assert.ok(!started.lines.some((line) => line.startsWith('{')), started.out);
     assert.deepEqual(builds(build(sorted)), NEEDED);
     const step = flat(WORKFLOW);
-    assert.ok(step.includes('With none of those three lines, in any other case, nothing is ' +
-      'open. Start no agent, push nothing, and run `<skill folder>/checks.cjs feedback build`'));
-    assert.ok(step.includes('As the last command, run `<qory> run verdict changes-requested` ' +
-      'for "Build: needed", and end with "The run sent the open fixes back to Build." For ' +
-      '"Build: not needed", run `<qory> run verdict passed` as the last command, and end with ' +
-      '"The run found no ' +
-      'new feedback, so it changed nothing."'));
+    assert.ok(step.includes('otherwise start no agent, push nothing, and run `feedback build` ' +
+      'as step 10 lists'));
+    assert.ok(step.includes('End with "The run sent the open fixes back to Build." for "Build: ' +
+      'needed", else with "The run found no new feedback, so it changed nothing."'));
   });
 
 // On the fast track the work item has no acceptance criteria, so the check of feedback sorts no
@@ -1089,12 +1080,12 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   assert.equal(sourcesIn(open(store({ ...fast, feedback: [{ data: all }] }), notes)).length, 0);
   // The behaviour note ends the run with the run_again point of the one section for it, whose
   // text passes the check of the text of a point with a reason on what the product does.
-  const { pointCheck, pointRules } = require(path.join(CORE, 'types/points.cjs'));
+  const { pointCheck } = require(path.join(CORE, 'types/points.cjs'));
   const found = [];
   pointCheck({ did() {}, find: (line) => found.push(line) }, {
     text: 'The feedback "Make the button send the order twice" is not a text that the product ' +
       'shows: the button would then send each order twice.', action: 'run_again' }, 1,
-  new Set(), new Set(), pointRules(registry.loadRegistry(path.join(MODULES, 'core'))));
+  new Set());
   assert.deepEqual(found, []);
   // No point is a criterion change, and a question is about a point, not a criterion.
   fails(check(CASE, { types: fast }),
@@ -1111,19 +1102,14 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
     'point that can be read in two or more ways', '2. `fix`, for a point that is a change of ' +
     'that kind and keeps what the product does', '3. `outside`, for any other point: a change ' +
     'of another kind, or a change of what the product does', 'A request that adds, changes ' +
-    'or removes a criterion or a demo scenario is `outside` too.', 'No step builds it, and the ' +
-    'build report of the fast track lists its `change` as not built.']) {
+    'or removes a criterion or a demo scenario is `outside` too.']) {
     assert.ok(fastPart.includes(phrase), phrase);
   }
-  for (const phrase of ['`track` of the input file is `fast-track`', 'the run skips ' +
-    '"Criterion changes"', 'for a change of another kind or of what the product does, do ' +
-    'steps 4 to 8 of "The order of the run": check and push the feedback, and the questions ' +
-    'when step 5 wrote them.', 'Then run no step 9 or 10, and end as "Points" of ' +
-    '`running-a-workflow` lists with one `run_again` point.', 'and a point with the sort ' +
-    '`outside` for the change outside the fast track. No step builds an `outside` point: the ' +
-    'build report of the fast track lists it as not built.', 'For each new point with the ' +
-    'sort `outside`, also give it the line "<id>: the Fast track does not build this ' +
-    'request." It adds the `reply` of each new point.']) {
+  for (const phrase of ['With `track` `fast-track` in the input file, skip "Criterion ' +
+    'changes".', '"Blocked: outside the fast track: "<words>" is not <kind>: <reason>", do ' +
+    'steps 4 to 8, run no step 9 or 10, and end as "Points" lists with one `run_again` point',
+    'For each new point with the sort `outside`, also give it the line "<id>: the Fast track ' +
+    'does not build this request."']) {
     assert.ok(flat(WORKFLOW).includes(phrase), phrase);
   }
   // No text of the skill names a button: the buttons of the escalation are the steps.
@@ -1133,11 +1119,10 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   assert.ok(fastPart.includes('read the first line of `## Track` of the approved proposal, ' +
     '"Fast track: <kind>. <exact change>"'));
   // The approved version, as prove and the code reviewer read it, not a newer one.
-  assert.ok(fastPart.includes('The approved proposal is the version that a member approved, ' +
-    'not a newer one: in `<start>/index.json`, where `<start>` is `qory.start_artifacts` of ' +
-    'the input file, the entry of `artifacts` whose `type` is `proposal` has ' +
-    '`approved_version`, the id of one of its `versions`. Read ' +
-    '`<start>/proposal/main/v<N>/proposal.md`, where `<N>` is the `number` of that version.'));
+  assert.ok(fastPart.includes('The approved proposal is ' +
+    '`<start>/proposal/main/v<N>/proposal.md`: `<start>` is `qory.start_artifacts` of the ' +
+    'input file, and `<N>` the `number` of the version `approved_version` of the `proposal` ' +
+    'entry in `<start>/index.json`.'));
   assert.ok(!fastPart.includes('newest proposal'));
   assert.ok(fastPart.includes('`fix`, for a point that is a change of that kind'));
   const { kinds } = JSON.parse(fs.readFileSync(path.join(SKILL, 'short-path.json'), 'utf8'));
@@ -1148,7 +1133,7 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
     }
   }
   // On the standard track the sort reads the criteria as before.
-  assert.ok(flat(SORTING).includes('Otherwise, read the newest approved `acceptance-criteria`, ' +
+  assert.ok(flat(SORTING).includes('Read the newest approved `acceptance-criteria`, ' +
     'the `spec` and the `demo-scenarios`'));
 });
 
@@ -1989,15 +1974,13 @@ test('the group of a question answered with Add AC-N has the criterion of the pr
   assert.equal(before.status, 1, before.out + before.err);
   assert.deepEqual(before.lines, takenLines);
   assert.ok(flat(WORKFLOW).includes('When the group has `adds`, run `<skill folder>/checks.cjs ' +
-    'feedback amended <output> --decision <decision>` before the writer starts: for the id ' +
-    'that the answer adds, the check reads no draft. With 1 and a first line that starts with ' +
-    '`Push version <N> again with --decision <decision>`, the newest criteria already have ' +
-    'the id of the criterion that the answer adds, and no start of the writer can change ' +
-    'that. Start no writer, and run `<qory> artifact push acceptance-criteria ' +
+    'feedback amended <output> --decision <decision>` before the writer starts. With 1 and a ' +
+    'first line that starts with `Push version <N> again with --decision <decision>`, start ' +
+    'no writer, and run `<qory> artifact push acceptance-criteria ' +
     '<folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json --decision ' +
-    '<decision>`, with the `<N>` of that line'));
-  assert.ok(flat(WORKFLOW).includes('end as "Points" of `running-a-workflow` lists, with each ' +
-    `\`answer\` point of this section and one \`run_again\` point. Its text is "${point}"`));
+    '<decision>`'));
+  assert.ok(flat(WORKFLOW).includes('end as "Points" lists, with each `answer` point of this ' +
+    `section and one \`run_again\` point: "${point}"`));
 });
 
 test('a newer answer to the question keeps the group of a taken id, and the link of the ' +
@@ -2042,7 +2025,7 @@ test('the question about a screen change cuts <paths> after 3, and <N> counts a 
   // <paths>, as the skill states it: each once, and past the cap, the first paths and the
   // count of the rest.
   const cap = new RegExp('each once, joined by ", ": with more than (\\d+), the first ' +
-    '(\\d+) and ", and <m> more", where `<m>` counts the rest\\.').exec(offer);
+    '(\\d+) and ", and <m> more"\\.').exec(offer);
   assert.ok(cap && cap[1] === cap[2], offer);
   const most = Number(cap[1]);
   const pathsOf = (list) => {
@@ -2056,8 +2039,8 @@ test('the question about a screen change cuts <paths> after 3, and <N> counts a 
   assert.equal(pathsOf(pages.slice(0, 3)), 'app/a/page.tsx, app/b/page.tsx, app/c/page.tsx');
   // <N>, as the skill states it, beside the newest criteria, whose ac-4 is removed: the id
   // that the answer adds must be free there, or feedback amended ends the group.
-  const removedCounts = offer.includes('`<N>` is one more than the largest number of an id in ' +
-    'the newest acceptance criteria, a removed criterion included.');
+  const removedCounts = offer.includes('`<N>` is one more than the largest id number in the ' +
+    'newest criteria, removed ones included.');
   const removed = CRITERIA.replace(/("id": "ac-4"[^\n]*"check": "Tests")\}/,
     '$1, "removed": {"reason": "The member asked for it."}}');
   assert.notEqual(removed, CRITERIA);
@@ -2266,11 +2249,9 @@ test('the undo of a reword is a criterion change on the criterion of its record'
   fails(sortedUndo('fix'), 'Add a criterion-change point on ac-4 for an_1.');
   assert.ok(sortedUndo('fix').lines.includes('  The member picked Undo this change in q3.'));
   // The triager reads that line in its skill, and the session in step 2 of the workflow.
-  assert.ok(flat(SORTING).includes('When a line "Restore of <id>: <criterion>" follows the ' +
-    'source, the run changed the words of that criterion, and the second option gets one ' +
-    '`criterion-change` in place of the `fix`'));
-  assert.ok(flat(WORKFLOW).includes('A line "Restore of <id>: <criterion>" is the criterion ' +
-    'whose approved words the answer puts back'));
+  assert.ok(flat(SORTING).includes('After a line "Restore of <id>: <criterion>", it is a ' +
+    '`criterion-change` with the `output` `acceptance-criteria` and that criterion as its ' +
+    '`item`.'));
   // On another criterion, the point is a question, as for any answer.
   const other = undoPoint('criterion-change');
   other.points[2].item = 'ac-3';
@@ -2341,9 +2322,8 @@ test('the undo of the change of a demo scenario is a criterion change on that sc
   data.points = data.points.map((one) => ({ id: one.id, source: one.source, quote: one.quote,
     sort: 'fix', change: one.change, ...(one.reply === undefined ? {} : { reply: one.reply }) }));
   passes(check(data, { notes: [GD1, AN1], types, plugin: fast }));
-  assert.ok(flat(SORTING).includes('When the record is about a demo scenario (`about.type` ' +
-    'is `demo-scenarios`), the second option gets one `criterion-change` in place of the ' +
-    '`fix`'));
+  assert.ok(flat(SORTING).includes('For a record with `about.type` `demo-scenarios`, it is a ' +
+    '`criterion-change` with the `output` `demo-scenarios`'));
 });
 
 test('on the Fast track, the undo of a reword is a fix, and never outside', () => {
@@ -2367,8 +2347,7 @@ test('on the Fast track, the undo of a reword is a fix, and never outside', () =
     .lines.filter((line) => line.startsWith('Restore of'));
   assert.deepEqual(lines(fast), []);
   assert.deepEqual(lines(trackHome('standard')), ['Restore of an_1: ac-4']);
-  assert.ok(flat(SORTING).includes('On the Fast track no such line comes, and the second ' +
-    'option gets the `fix`: it is never `outside`.'));
+  assert.ok(flat(SORTING).includes('On the Fast track it is the `fix`, never `outside`.'));
 });
 
 test('an undo that restores no words stays one fix point, as before', () => {
@@ -2714,7 +2693,7 @@ test('the skill checks a taken id before any start of the writer of a group', ()
   const text = flat(WORKFLOW.slice(WORKFLOW.indexOf('## Criterion changes'),
     WORKFLOW.indexOf('### A change that the run could not write')));
   const at = ['When the group has `adds`, run', 'starts with `Push version <N> again',
-    'Start no writer', '3. Start `<writer>`', '4. Run `<skill folder>/checks.cjs feedback ' +
+    'start no writer', '3. Start `<writer>`', '4. Run `<skill folder>/checks.cjs feedback ' +
     'amended', 'With 1, start the writer again'].map((phrase) => text.indexOf(phrase));
   assert.ok(at.every((place, n) => place >= 0 && (n === 0 || place > at[n - 1])), at.join(' '));
   // After the first start of the writer, no case of a taken id is left: the writer never
@@ -2734,8 +2713,7 @@ test('the settings allow the skills and the agent of the workflow', () => {
 });
 
 test('each text that the skill ends with passes the check of the text of a point', () => {
-  const { pointCheck, pointRules } = require(path.join(CORE, 'types/points.cjs'));
-  const rules = pointRules(registry.loadRegistry(path.join(MODULES, 'core')));
+  const { pointCheck } = require(path.join(CORE, 'types/points.cjs'));
   const fill = (text) => text.replace('<words>', wordsOf(P2.quote)).replace(/<kind>/g,
     'a text that the product shows').replace(/<(?:the )?(?:cause|built part|reason)[^>]*>/g,
     'the toolbar has 4 buttons').replace(/<criterion text>|<first sentence>/,
@@ -2762,7 +2740,7 @@ test('each text that the skill ends with passes the check of the text of a point
     }
     const found = [];
     pointCheck({ did() {}, find: (line) => found.push(line) }, { text: fill(text),
-      action: 'run_again', ...(fix ? { fix: fill(fix) } : {}) }, 1, new Set(), new Set(), rules);
+      action: 'run_again', ...(fix ? { fix: fill(fix) } : {}) }, 1, new Set());
     assert.deepEqual(found, [], text);
   }
   // No point tells the member to run Build or another round: the buttons are the steps.
@@ -2777,20 +2755,20 @@ test('each text that the skill ends with passes the check of the text of a point
 test('the skill writes each group as one linked version that feedback amended and a reviewer check', () => {
   const changes = flat(WORKFLOW.slice(WORKFLOW.indexOf('## Criterion changes'),
     WORKFLOW.indexOf('## Questions with no answer')));
-  for (const line of ['With a JSON line, do "Criterion changes" before step 10.',
+  for (const line of ['With a JSON line, a group of criterion changes, do "Criterion changes" ' +
+      'before step 10.',
     'Skip a group with `waiting`',
     '`<skill folder>/checks.cjs feedback amended <output> --decision <decision>`, with ' +
       '`--same <id>` for each point on the writer\'s list "Already so:"',
-    'Start the writer at most twice for these findings.',
+    'start the writer again with each finding quoted, at most twice',
     'with `analyze-feedback-<n>-<reviewer>-<decision>` as `<name>`',
     // A format fix can undo the change that the person asked for, so amended checks it again.
-    'After each start of the writer for a line of `check`, do step 4 again, then run `check` ' +
-      'again.',
-    '`<qory> artifact push <output> <folder>/<file> --decision <decision>`, also when the file ' +
-      'has the same bytes as the newest version.',
+    'after each start of the writer for it, do step 4 again.',
+    'Push once with the link, also when nothing changed: ' +
+      '`<qory> artifact push <output> <folder>/<file> --decision <decision>`.',
     'the line "A change from a person\'s feedback:" and the group\'s JSON line after it, ' +
       'unchanged, and no other source or note.',
-    'run `<qory> artifact pull` and `feedback points` again.']) {
+    'run `<qory> artifact pull` and `feedback points` again']) {
     assert.ok((line.startsWith('With a JSON') ? flat(WORKFLOW) : changes).includes(line), line);
   }
   assert.ok(!WORKFLOW.includes('shortcut:'));
@@ -2819,19 +2797,16 @@ test('the skill writes each group as one linked version that feedback amended an
     'and each Screen that the draft changed, also in another scenario.'));
   // The wording of a Change pick: the triager sorts it, the writer writes it, the reviewer
   // compares it, and the group of an answer changes only its question's criterion.
-  assert.ok(flat(WORKFLOW).includes('- `wording`: only for a group of the acceptance criteria'));
-  for (const line of ['## A pick on a criterion that Build cannot meet',
+  for (const line of ['## A pick on a question of Build',
     '- "Change AC-N": a `criterion-change` with the `output` `acceptance-criteria`',
-    '- "Make it met another way": a `fix`.', 'Ask no question for it.',
+    '- "Make it met another way": a `fix`, with the note. Ask no question for it.',
     '- "Withdraw AC-N": a `criterion-change` that removes the criterion',
-    'those are the options of the question of Build about a criterion that it cannot meet.',
     // The picks of the question about a screen change: one change that adds the criterion,
     // with no point that adds a scenario, or a fix.
-    '## A pick on a screen change',
     '- "Add AC-N": a `criterion-change` with the `output` `acceptance-criteria` and no `item`',
     'Write no point that adds a scenario, a point on `demo-scenarios` with no `item`',
     '- "Undo the screen change": a `fix`',
-    'those are the options of the question of Build about a screen change.']) {
+    'Give no option a title that "A pick on a question of Build" lists.']) {
     assert.ok(flat(SORTING).includes(line), line);
   }
   assert.ok(!flat(SORTING).includes('a question of Verify'));

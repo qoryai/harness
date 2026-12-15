@@ -214,28 +214,6 @@ test('outbox: the file of a type with schema null is checked as JSON, with no sc
   assert.match(typed.text, /^Pull the artifacts first\.\n\s+The check of review-comments /m);
 });
 
-test('outbox: a reply phrase in a string of a file of a module type is a finding', () => {
-  // The phrase is in the list of a further module alone.
-  const home = path.join(tmp, `home-${++folders}`, 'modules');
-  fs.mkdirSync(home, { recursive: true });
-  for (const module of ['core', 'software-factory']) {
-    fs.symlinkSync(path.join(MODULES, module), path.join(home, module));
-  }
-  fs.writeFileSync(path.join(home, '..', 'inputs.json'),
-    JSON.stringify({ qory: { run_id: 'run-1' } }));
-  const extra = path.join(home, 'phrases', 'skills', 'extra');
-  fs.mkdirSync(extra, { recursive: true });
-  fs.writeFileSync(path.join(extra, 'workflow-checks.cjs'), 'module.exports = () => ({});\n');
-  fs.writeFileSync(path.join(extra, 'reply-phrases.json'), JSON.stringify({ phrases: ['per your note'] }));
-  const { readTrusted, treeHash } = require(path.join(CORE, 'skills/running-a-workflow/lib/registry.cjs'));
-  const found = end(session([entry('pull-request', true)],
-    { 'pull-request': JSON.stringify({ title: 'Per your note, add export to CSV' }) }), {},
-  { plugin: path.join(home, 'core'), trusted: [...readTrusted(), treeHash(extra)] });
-  assert.equal(found.status, 1, found.text);
-  assert.match(found.text,
-    /^Remove "per your note" from \/title of pull-request\.json and state the outcome\.$/m);
-});
-
 test('outbox: with an empty outputs.json, no inputs file or no --inputs, the check passes', () => {
   assert.equal(end(session([])).status, 0);
   // With no inputs file, the check reads no outputs.json, present or not.

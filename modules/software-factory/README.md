@@ -56,8 +56,7 @@ The plugins of the software factory are [`typescript`][], [`react`][], [`nextjs`
   what the locked checks do not catch; [`artifact-checks.md`][], the push check of a demo
   script.
 - Permissions: [`settings.md`][], why the Claude Code settings allow and deny what they do;
-  [`read-access.md`][], what a run may read on Claude Code and Codex; [`tool-guard.md`][],
-  the limits of the tool guard in a reviewer session.
+  [`read-access.md`][], what a run may read on Claude Code and Codex.
 - Workflows: why the decision record has no spec version ([`decision-record.md`][]), the
   answer to the limit of 7 deliverables ([`plan-implementation.md`][]), why
   `scripting-demos` is loaded by name ([`implement-plan.md`][]) and why three reviewers have
@@ -101,7 +100,6 @@ The plugins of the software factory are [`typescript`][], [`react`][], [`nextjs`
 [`process.md`]: docs/process.md
 [`check-runners.md`]: docs/check-runners.md
 [`run-locked.md`]: docs/run-locked.md
-[`tool-guard.md`]: docs/tool-guard.md
 [`settings.md`]: docs/settings.md
 [`read-access.md`]: docs/read-access.md
 [`artifact-checks.md`]: docs/artifact-checks.md

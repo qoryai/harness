@@ -14,7 +14,7 @@ const test = require('node:test');
 const MODULES = path.join(__dirname, '../modules');
 const CORE = path.join(MODULES, 'core/skills/running-a-workflow');
 const { main } = require(path.join(CORE, 'checks.cjs'));
-const { pointCheck, pointRules } = require(path.join(CORE, 'types/points.cjs'));
+const { pointCheck } = require(path.join(CORE, 'types/points.cjs'));
 const registry = require(path.join(CORE, 'lib/registry.cjs'));
 const { watch } = require('./first-line.js');
 const homes = require('./composed-home.js');
@@ -209,15 +209,12 @@ test('the developer may change the files of a merge in the folder of a change re
   const file = (name) => oneLine(fs.readFileSync(path.join(MODULES, 'software-factory', name),
     'utf8'));
   const agent = file('agents/software-developer.md');
-  assert.match(agent, /description: [^:]* Use in implement-plan[^:]* in resolve-conflicts, for the conflicts of a merge\./);
-  inOrder(agent, 'In resolve-conflicts, when the prompt of the session states "Change only ' +
-    'these files.", change exactly the files that it names, also in a folder ' +
-    '`.qory/change-requests/<name>`.', 'no locked file of the acceptance lock and nothing ' +
-    'else under `.qory/`.', '`run targeted --inputs <path>`, with no path, only when the');
-  inOrder(file('skills/changing-code/SKILL.md'), 'Change nothing under `.qory/`',
-    'In resolve-conflicts, when the prompt of the session states "Change only these files.", ' +
-    'change exactly the files that it names, in place of the Files cells. They can be in a ' +
-    'folder `.qory/change-requests/<name>`.');
+  assert.match(agent, /description: [^:]* Use in implement-plan[^:]* and resolve-conflicts\./);
+  inOrder(agent, 'as `changing-code` lists.', '`run targeted <path>...`, with no path only ' +
+    'when the session gives it');
+  inOrder(file('skills/changing-code/SKILL.md'), 'nothing under `.qory/`',
+    'In resolve-conflicts, change only the files of the prompt\'s line "Change only these ' +
+    'files.", also under `.qory/`.');
 });
 
 // ---- The texts and the lines ------------------------------------------------------------------
@@ -235,11 +232,9 @@ test('with no merge_start and no merge in progress, the run passes with no agent
 });
 
 test('each text that a person reads is in the skill, and each point passes its check', () => {
-  const rules = pointRules(registry.loadRegistry(path.join(MODULES, 'core')));
   const check = (point) => {
     const found = [];
-    pointCheck({ did() {}, find: (line) => found.push(line) }, point, 1, new Set(['q4']),
-      new Set(), rules);
+    pointCheck({ did() {}, find: (line) => found.push(line) }, point, 1, new Set(['q4']));
     return found;
   };
   for (const text of ['<File> conflicts with <base>: <question>?',
@@ -264,7 +259,7 @@ test('the lines of the developer pass the report check and need no other questio
     write(root, '.reports/software-developer-1.md', `What you read:\n- none\n\nFiles:\n- none\n\n` +
       `Checks:\n- none\n\nChange: none\n${lines[0]}\nLeft out: none\n${word}\n`);
     const got = call(tmp, root, 'report', 'software-developer',
-      path.join(root, '.reports/software-developer-1.md'), '--returned', word, '0');
+      path.join(root, '.reports/software-developer-1.md'));
     assert.equal(got.status, 0, got.out);
     write(root, 'points.json', [{ text: 'The conflicts could not be resolved.',
       action: 'run_again' }]);

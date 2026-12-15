@@ -8,7 +8,7 @@ repository root. `qory <path>` is a file of qory at commit `b49421da`.
 ## Agents in the foreground
 
 The session starts every agent in the foreground when its runtime offers that, and waits
-for its report (`modules/core/skills/running-a-workflow/SKILL.md:34`).
+for its report (`modules/core/skills/running-a-workflow/SKILL.md:27`).
 
 - `settings/claude/settings.json:3` sets `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` to `1`. The
   compose moves the variable from the settings file to the environment of the process, and
@@ -32,19 +32,19 @@ for its report (`modules/core/skills/running-a-workflow/SKILL.md:34`).
 folder and in any folder, for the run and its agents. On Claude Code, this deny also keeps
 those files out of Grep and Glob. A rule on Read does not cover a shell `grep`, so the
 search forms keep their exclusion: `--exclude='.env*'` in
-`skills/exploring-code/SKILL.md:131-137`, `--exclude-from` with
+`skills/exploring-code/SKILL.md:75-77`, `--exclude-from` with
 `modules/core/skills/run-artifacts/secret-files.txt`, which contains `.env*`, in the `grep`
 form of `agents/acceptance-check-writer.md`, and `glob: "!.env*"` in
-`modules/core/skills/run-artifacts/SKILL.md:38`. No test in `scripts/` checks these four
+`modules/core/skills/run-artifacts/SKILL.md:22`. No test in `scripts/` checks these four
 deny rules.
 
 ## The mockup scripts of designer
 
-`designer` lists Bash for the two mockup scripts alone (`agents/designer.md:4`, `:10`).
+`designer` lists Bash for the two mockup scripts alone (`agents/designer.md:4`, `:9`).
 `settings/claude/settings.json:72-73` allows Bash for `pack-mockups.cjs` and
 `render-mockups.cjs` by their whole path below `$QORY_HARNESS_HOME`. Each script is
 executable and lies in the folder of `designing-mockups`, which Claude Code states when the
-skill loads (`skills/designing-mockups/SKILL.md:136-139`).
+skill loads (`skills/designing-mockups/SKILL.md:82-85`).
 
 - On Claude Code 2.1.316 under `dontAsk`, in a test with a scripted API, the allow rule of
   the render script matched the whole path of the script, also in a subagent. The rule

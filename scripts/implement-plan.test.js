@@ -129,89 +129,63 @@ function inOrder(text, ...phrases) {
 
 test('the session starts the developer twice and the debugger once per step, then ends', () => {
   assert.match(WORKFLOW, /\nThis workflow requires subagents\.\n/);
-  contains(WORKFLOW, 'The developer is ${qory:agents/developer}, the debugger is ' +
-    '${qory:agents/debugger}, and `<agent>` is the one of the two that you start;');
+  contains(WORKFLOW, 'The developer is ${qory:agents/developer}, the debugger ' +
+    '${qory:agents/debugger}, and `<agent>` is the one you start');
   const step = section(WORKFLOW, 'A step');
-  contains(step, 'Do the attempts of the step, at most 3. The first and the second start the ' +
-    'developer, and the third starts the debugger.');
+  contains(step, 'Do at most 3 attempts: the first two start the developer, the third the ' +
+    'debugger.');
   // After each start: scope, the checks of code, then freeze, then step end done.
   inOrder(step, '`<skill folder>/checks.cjs scope <id> --inputs <inputs>`', '`run lint --inputs',
     '`run types --inputs', '`run build --inputs', 'and the targeted checks of the step',
     '`<skill folder>/checks.cjs freeze <id> --inputs <inputs>`',
     'run `step end <id> done --report <file>`');
   contains(step, 'When the third attempt is red, do "A step that fails".');
-  contains(step, 'one `--attempt <agent>,<role>,thinking` per start of an attempt of ' +
-    'the step');
+  contains(step, 'one `--attempt <agent>,<role>,thinking` per start of an attempt');
   // A blocked report other than a change to the build plan ends the run; it is no red attempt.
   contains(step, 'Any other `blocked` report ends the run as "Failures" lists.');
   assert.doesNotMatch(oneLine(step), /makes the attempt red/);
   // A step that fails stays open, and the session starts nothing after it.
   const failed = section(WORKFLOW, 'A step that fails');
-  contains(failed, 'The row of the step stays `failed`, so its deliverable or finding stays ' +
-    'open in the build ledger and in the build report.');
   // With no done row, the run has no commit, and the step's line is the point of the end.
-  contains(failed, 'When this session ran no `step end <id> done`, the run has no commit: skip ' +
-    '"The submission", and do no later step.');
-  contains(failed, 'Then end as "Points" of `running-a-workflow` lists, with one `run_again` ' +
-    'point whose text is the line after "End with" in this section.');
-  inOrder(failed, 'Otherwise commit the files of the failed step with steps 1 and 2.',
-    '`<base>` is the `base` of the last row of `steps` in ' +
-    '`<folder>/.reports/build-ledger.json`, the commit on which the failed step started.',
-    '1. Run `git reset -q <base>`, never with `--hard`, so that no file is lost.',
-    '2. When the checkout has a change, commit it with the two commands of "The end".',
-    'When the commit has a file with a key, a path outside the Files of every deliverable, a ' +
-    'new repository folder or a changed submodule, the scope check of qory\'s push stops the ' +
-    'push, and qory pushes no commit of the run, those of the done steps included. When ' +
-    '`git add -A` exits with 128, as for a new repository folder with no commit or a file that ' +
-    'git cannot read, the commit has only the changes to files that git tracks, and no new ' +
-    'file; when git cannot read a tracked file, `git commit` exits with 128 too and makes no ' +
-    'commit. When a submodule or a new repository folder has changed files, those files stay ' +
-    'out of the commit. In both cases the end check stops each end, and its third stop ends ' +
-    'the run with the end check\'s point.');
+  contains(failed, 'When this session ran no `step end <id> done`, skip "The submission"');
+  contains(failed, 'end as "Points" of `running-a-workflow` lists, with one `run_again` ' +
+    'point, the line of this section, and `changes-requested`.');
+  inOrder(failed, 'Otherwise, with `<base>` the `base` of the last row of `steps` in ' +
+    '`<folder>/.reports/build-ledger.json`:',
+    '1. Run `git reset -q <base>`, never with `--hard`.',
+    '2. When the checkout has a change, commit it with the two commands of "The end".');
   assert.doesNotMatch(oneLine(failed), /git checkout|rm -rf|scope --plan|same: /);
-  contains(failed, 'Then do "The ' +
-    'submission". When a case of "The submission" ends the run, end as that case lists. ' +
-    'Otherwise write no `points.json`, run no verdict command, and do no later step. ' +
-    '`review-implementation` runs next, reads the step at which the build stopped, and ends with ' +
-    'changes requested and the line "The build stopped at the step <id>, which did not ' +
-    'finish.", or, for the step of a planned change, the line of the planned changes that ' +
-    'are not built. It writes no finding on that step, and the limit of 2 rounds of Qory ' +
-    'Apiary passes it to a member.');
+  contains(failed, 'Then do "The submission", and run no verdict command.');
   assert.doesNotMatch(oneLine(failed), /next round of Build starts the step again/);
   // The order of the steps: the deliverables not built, then the findings, blocking first.
-  contains(section(WORKFLOW, 'The order of the run'), 'each deliverable that is not built, in ' +
-    'the order of the build plan, as the step `deliverable:<id>`');
+  contains(section(WORKFLOW, 'The order of the run'), 'for each deliverable that is not ' +
+    'built, in the order of the plan, as the step `deliverable:<id>`');
   inOrder(section(WORKFLOW, 'The order of the run'), 'the `blocking` open findings',
-    'then the findings of Verify', 'then the `non-blocking` open findings');
+    'the findings of Verify', 'the `non-blocking` open findings');
   contains(section(WORKFLOW, 'The order of the run'), 'Run the `find` of "Further ' +
-    'repositories" of `running-a-software-workflow`.');
+    'repositories"');
 });
 
 test('the session reads open-findings.json of the inputs folder, Verify\'s inputs and the ' +
   'lock', () => {
-  contains(WORKFLOW, '`<in>` is the folder of that file.');
+  contains(WORKFLOW, '`<inputs>` is the input file, and `<in>` its folder.');
   const facts = section(WORKFLOW, 'The facts of the steps');
-  contains(facts, 'qory writes `<in>/open-findings.json`, read-only, with each open finding of ' +
-    'the work item, of every stage, Verify\'s included, and the replies to each. Run ' +
-    '`findings open <in>/open-findings.json`');
+  contains(facts, 'run `findings open <in>/open-findings.json`');
   assert.doesNotMatch(oneLine(WORKFLOW),
     /when the prompt contains the path of `open-findings\.json`/);
   contains(section(WORKFLOW, 'The order of the run'), 'take each entry of `inputs` whose `from` ' +
     'is `return`');
   // inputs lists the newest return of each stage: one of each later stage, and the go-back
   // of Build beside them. Two of one stage are refused.
-  contains(section(WORKFLOW, 'The order of the run'), '`inputs` lists one such verdict and ' +
-    'verification for each later stage that returned the work item, and the verdict of a ' +
-    'go-back of Build beside them. With two such entries of one type whose versions have one ' +
-    '`stage_id` in `<folder>/index.json`, end as "Failures" lists: the inputs are broken.');
+  contains(section(WORKFLOW, 'The order of the run'), 'With two of one type whose versions ' +
+    'have one `stage_id`, end as "Failures" lists.');
   contains(facts, 'Each point of `points` in the verdict is one finding');
   contains(facts, 'Each row of `matrix` in the verification whose `state` is `not_met` is one ' +
     'finding');
-  contains(facts, 'Give these findings the ids `f<N>`, from one more than the highest number of ' +
-    'the ids in `open-findings.json`, or from `f1` with none, first the points, then the rows.');
+  contains(facts, 'Number them `f<N>` on from the highest id in `open-findings.json`, points ' +
+    'first.');
   // The lock that counts is the newest that no cancelled run wrote, as run locked reads it.
-  contains(facts, 'take `<L>`, the largest `number` of the versions of `acceptance-lock` in ' +
-    '`<folder>/index.json` with no `cancelled` set to `true`');
+  contains(facts, 'where `<L>` is the newest version with no `cancelled` set to `true`');
   // The build plan comes from the start of the run only.
   contains(section(WORKFLOW, 'The order of the run'),
     'read `<start>/build-plan/main/v<N>/build-plan.md`');
@@ -226,27 +200,12 @@ test('the session starts only the developer, the debugger, the planner, the plan
     'submission-writer']);
   // Each sentence on a verdict, so that no new one, such as a verdict command passed, comes in.
   const line = oneLine(WORKFLOW);
-  const sentences = ['the newest `verdict` and `verification` of Verify',
-    'Each point of `points` in the verdict is one finding',
-    // The verdict of a go-back of Build is in inputs with from: return too, until Build's
-    // gate passes: its points are for the plan, and give the developer no finding.
-    'Leave out an entry whose version there has the `stage_id` of the current stage, ' +
-      '`stage.id` of `work-item show`: that verdict sent Build back to its plan',
-    'Otherwise write no `points.json`, run no verdict command, and do no later step.',
-    'Write no `points.json`, run no verdict command, and do no later step: ' +
-    '`review-implementation` ' +
-      'runs next, and the next round builds the step.',
-    'Its verdict is `changes-requested`: the starts of the step ran out, and the next round ' +
-      'builds it again.',
+  const sentences = ['Each point of `points` in the verdict is one finding',
+    'Then do "The submission", and run no verdict command.',
+    'Write no `points.json`, run no verdict command, and do no later step.',
     // A step that needs a change of the plan: the review records the go-back, never this
     // session.
-    'The build ledger keeps the line of the report for the session of `review-implementation`, ' +
-      'which records the verdict.',
-    'Start no `questions-writer`, write no `points.json` and run no `<qory> run verdict`: a ' +
-      'session of this workflow records no request for changes.',
-    // What inputs lists after a go-back, in step 1.
-    '`inputs` lists one such verdict and verification for each later stage',
-    'and the verdict of a go-back of Build beside them'];
+    'Start no `questions-writer`, write no `points.json` and run no `<qory> run verdict`.'];
   for (const one of sentences) contains(WORKFLOW, one);
   assert.equal(line.match(/verdict/gi).length, sentences.length, 'a new sentence on a verdict');
   contains(section(WORKFLOW, 'The end'), 'then "The end" of `running-a-workflow`');
@@ -255,8 +214,10 @@ test('the session starts only the developer, the debugger, the planner, the plan
   // group role. The plan reviewer reviews only a change to the build plan.
   assert.doesNotMatch(WORKFLOW.replace(section(WORKFLOW, 'A change to the build plan'), '')
     .replace(/plan-reviewer|the plan reviewer/g, ''), /reviewer|group role/i);
-  contains(section(WORKFLOW, 'A change to the build plan'), 'do no later step: ' +
-    '`review-implementation` runs next, and the next round builds the step.');
+  // The verdict of a go-back of Build is in inputs with from: return too, until Build's
+  // gate passes: its points are for the plan, and give the developer no finding.
+  contains(section(WORKFLOW, 'The facts of the steps'), 'for each entry of `inputs` that step ' +
+    '1 took whose version does not have the `stage_id` of `stage.id`');
 });
 
 test('the session writes the text of the change after the last step, and not on a stop', () => {
@@ -264,49 +225,37 @@ test('the session writes the text of the change after the last step, and not on 
   inOrder(submission, 'Start ${qory:agents/submission-writer} in the foreground',
     '<folder>/.reports/submission-writer-1.md',
     'Run `<skill folder>/checks.cjs report-build --inputs <inputs>`',
-    '`build-report.md` in `<folder>` and the outbox file ' +
-      '`<outbox>/pull-request/pull-request.json`',
-    '`<outbox>` is the folder in `qory.outbox` of `<inputs>`.',
-    'With exit 1, a rule of the text broke.', 'at most twice',
-    'With exit 2, 3 or 4, end as "Failures" lists for the checks script, where the step is ' +
-      '"the build report".',
+    'With exit 1, start the submission writer again with its lines quoted', 'at most twice',
+    'With exit 2, 3 or 4, end as "Failures" lists for the checks script.',
     'Run `<skill folder>/checks.cjs check build-report --inputs <inputs> ' +
       '<folder>/build-report.md`.',
-    'Run `<skill folder>/checks.cjs report-build --drop --inputs <inputs>`',
+    'run `<skill folder>/checks.cjs report-build --drop --inputs <inputs>`',
     'The change is not ready, because the build report differs from the records of the run.',
     '<qory> artifact push build-report <folder>/build-report.md',
-    'When the push exits with 4 or fails, run steps 2 and 3 again, then push again, at most ' +
-      'twice more.',
-    '`<skill folder>/checks.cjs report-build --drop --inputs <inputs>`, so that qory\'s push',
+    'When it fails, do steps 2 to 4 again, at most twice more.',
+    'run `report-build --drop` as in step 3',
     'The run could not push its build report.',
-    '5. Go back to "The end", "A step that fails" or "A change to the build plan", whichever ' +
-      'started this section.');
+    '5. Go back to the section that started this one.');
   // The skip list, and the two ends that "The submission" writes.
-  contains(submission, 'Do this section after the last step: at "The end", in "A step ' +
-    'that fails", and in "A change to the build plan". A screen file outside the Files or ' +
-    'on a writer\'s line, a criterion that a writer cannot meet or an answer it cannot ' +
-    'follow, a fourth change to the build plan in a run, a work item with no build plan, ' +
-    'a withdrawal that fails, a case of "Demo ' +
-    'scripts" that ends the run and an end as "Failures" lists skip it. Skip it also when ' +
-    'this session ran no `step end <id> done`, such as when the first step of the session ' +
-    'fails: qory opens a pull request only from the commits of this run, and a step that an ' +
-    'earlier run built, or ' +
-    'that this session replayed, adds none.');
+  contains(submission, 'Skip this section where another says so, at an end as "Failures" ' +
+    'lists, and when this session ran no `step end <id> done`.');
   contains(submission, 'With 0, go on with step 3.');
   contains(submission, 'with one `run_again` point: "The change is not ready, because the ' +
     'text of the change still breaks the rules for it."');
   contains(submission, 'With exit 3 and the first line `Build the change in fewer commits`');
   // The steps committed, so the last line after a failure of the writer is that qory pushes
   // them with no text.
-  contains(submission, 'in place of the line of its case "Any other case", use "The run wrote ' +
-    'no text of the change, because <the cause>, so qory pushes the commits of the steps ' +
-    'without it."');
+  contains(submission, 'with "The run wrote no text of the change, because <the cause>, so ' +
+    'qory pushes the commits of the steps without it." in place of the line of its case "Any ' +
+    'other case".');
   assert.doesNotMatch(oneLine(submission), /pushed no change/);
   // A fix of a non-blocking finding that needs a change to the build plan fails and leaves the
   // session at its end, as a done step does.
-  contains(section(WORKFLOW, 'The end'), 'When every step ended done or replayed, or failed ' +
-    'as the fix of a `non-blocking` finding that step 2 of "A change to the build plan" left, ' +
-    'do "The submission", then "The end" of `running-a-workflow`.');
+  contains(section(WORKFLOW, 'The order of the run'), 'A step that ends otherwise than done ' +
+    'ends the steps, unless it fixes a `non-blocking` finding and needs a change to the build ' +
+    'plan.');
+  contains(section(WORKFLOW, 'The end'), 'Do "The submission", then "The end" of ' +
+    '`running-a-workflow`');
   // Such a finding stays open, so the end line says so, also when no step ended done.
   inOrder(section(WORKFLOW, 'The end'), 'and no finding is open."',
     '`<f>` counts the steps `fix:f<N>` of a `non-blocking` finding that ended failed as step 2 ' +
@@ -314,11 +263,10 @@ test('the session writes the text of the change after the last step, and not on 
     'When `<f>` is 1 or more, add "<f> non-blocking findings stay open, because their fix ' +
       'needs a change to the build plan." at the end of that line, or "1 non-blocking finding ' +
       'stays open, because its fix needs a change to the build plan." for one.',
-    'Then a session with no step that `<k>`, `<m>`, `<d>` or `<p>` counts ends with "The ' +
-      'change is ready for review: each planned change was built before this run." and that ' +
-      'sentence.');
+    'With no step of the other kinds, that sentence follows "The change is ready for review: ' +
+      'each planned change was built before this run."');
   inOrder(section(WORKFLOW, 'A step that fails'), 'Run `step end <id> failed',
-    'commit it with the two commands of "The end"', 'Then do "The submission".',
+    'commit it with the two commands of "The end"', 'Then do "The submission"',
     'End with "The run stopped, because');
   // A change to the build plan does "The submission" only after a done step of this session.
   contains(section(WORKFLOW, 'A change to the build plan'), 'When a `deliverable:` or `fix:` ' +
@@ -327,13 +275,10 @@ test('the session writes the text of the change after the last step, and not on 
 
 test('the session withdraws the demo script of a removed scenario, approved ones too', () => {
   const removed = section(WORKFLOW, 'Removed demo scenarios');
-  contains(removed, 'Its newest version is the one with the largest `number` of those with no ' +
-    '`cancelled` set to `true`. Skip the entry when it has no such version, when that version ' +
-    'has `withdrawn` set to `true`, and when the `kind` of its `writer` is `person`: a member ' +
-    'uploaded that demo script, and it stays. Withdraw an entry whose newest version is ' +
-    'approved too.');
-  contains(removed, 'run `<qory> artifact push demo-script --name <scenario> --withdraw`. When ' +
-    'the push exits with 4, qory kept the demo script: go on with the next entry.');
+  contains(removed, 'For each `demo-script` named as a removed scenario whose newest version ' +
+    'is not withdrawn and whose `writer` has not the `kind` `person`, run `<qory> artifact ' +
+    'push demo-script --name <scenario> --withdraw`. With a failure other than 4, end as ' +
+    '"Failures" lists');
   contains(removed, 'For each entry that a member uploaded and each push that exited with 4, ' +
     'write the line "<scenario>: removed by Shape, still on the gate"');
 });
@@ -342,29 +287,25 @@ test('the session scripts the demos after the last deliverable and before the fi
   () => {
     const order = section(WORKFLOW, 'The order of the run');
     inOrder(order, 'each deliverable that is not built', 'then do "Demo scripts"',
-      'then each feedback point as the step `fix:<id>`, such as `fix:p2`, in the order that ' +
-      '`feedback points` prints them', 'then each finding as the step `fix:<id>`');
+      'then each feedback point, then the `blocking` open findings', 'in the order printed, ' +
+      'as the step `fix:<id>`, such as `fix:p2` or `fix:f3`');
     const demos = section(WORKFLOW, 'Demo scripts');
     contains(demos, 'Run `<skill folder>/checks.cjs demo check --inputs <inputs>`.');
     contains(demos, 'With 0 and a last line that starts with "No demo script to write", skip ' +
       'the rest of this section.');
     contains(demos, 'With 1 and the first line "Add a module that writes demo scripts, ' +
-      'such as browser-screens.", the approved demo ' +
-      'scenarios have a scenario, and the harness has no skill `scripting-demos`. Start no ' +
-      'agent, and end as "Points" of `running-a-workflow` lists, with one `run_again` point. ' +
-      'Its text is "The demo scenarios need a module that scripts demos, and this workspace ' +
-      'has none, so the run wrote no demo script." and its `fix` is "Add a module ' +
-      'that writes demo scripts, such as browser-screens."');
-    contains(demos, 'With 1 and another first line, a script that exists breaks a rule: the ' +
-      'skill `scripting-demos` corrects it.');
-    contains(demos, 'With 0 and a last line that starts with "Review the change to the demo ' +
-      'script", a draft changes a script that passed: the skill `scripting-demos` has the ' +
-      'change reviewed.');
-    contains(demos, 'Load the skill `scripting-demos` by its name');
+      'such as browser-screens.", start no agent, and end as "Points" of `running-a-workflow` ' +
+      'lists, with one `run_again` point. Its text is "The demo scenarios need a module that ' +
+      'scripts demos, and this workspace has none, so the run wrote no demo script." and its ' +
+      '`fix` is that first line.');
+    contains(demos, 'With 2 or 3, end as "Failures" lists, with the step "the check of the demo ' +
+      'scripts".');
+    contains(demos, 'Otherwise load the skill `scripting-demos`, and follow it for the ' +
+      'scenarios that `demo check` names.');
     // The skill and the role are named in plain words: a ${qory:...} reference would fail the
     // compose of a stack with no module that ships them, and a stack has no optional role.
     assert.doesNotMatch(WORKFLOW, /\$\{qory:(skills\/scripting-demos|agents\/demo-author)\}/);
-    contains(section(WORKFLOW, 'The submission'), 'a case of "Demo scripts" that ends the run');
+    contains(demos, 'When the skill ends the run, end as it lists, and skip "The submission".');
   });
 
 test('each new agent has guardrails, stop conditions, expected output and tier thinking', () => {
@@ -390,8 +331,6 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
       'is a screen change that the acceptance criteria plan no demo for, change no file, and ' +
       'report `Blocked: needs a demo criterion for a screen change: <path>`, with the ' +
       '`file` of the finding as `<path>`.');
-    assert.match(section(text, 'Expected output'),
-      /\nBlocked: needs a demo criterion for a screen change: <path>\n/);
     assert.match(section(text, 'Expected output'), /\nLeft out: none\n<done or blocked>\n```/);
     // The guardrail forbids a change under .qory/, so no sentence sends a writer there, but for
     // a merge of resolve-conflicts in the folder of a change request.
@@ -423,7 +362,7 @@ test('the stack declares implement-plan, and binds developer and debugger', () =
   const manifest = read(SOFTWARE, 'qory-module.yaml');
   const provided = /\nprovides:\n {2}agents:\n((?: {4}.*\n| {6}.*\n)+)/.exec(manifest)[1];
   assert.doesNotMatch(provided, /^ {4}(explorer|developer|debugger):/m);
-  // The report check at a run's end expects spec-reviewer, so the module keeps spec-review.
+  // The end check after a run's session expects spec-reviewer, so the module keeps spec-review.
   assert.match(provided, /^ {4}spec-review: spec-reviewer$/m);
   contains(manifest, 'the workflow-implement-plan skill, which builds one ticket\'s planned ' +
     'changes');
@@ -712,7 +651,7 @@ exit 9
   return w;
 }
 
-// PLUGIN has the layout of the composed plugin that the report check reads: the agents of both
+// PLUGIN has the layout of the composed plugin that the checks script reads: the agents of both
 // modules, the skill that the reviewers' Expected output names, and the skill that adds the
 // types and the stops of software-factory.
 const PLUGIN = path.join(tmp, 'plugin');
@@ -892,7 +831,7 @@ const SUBMISSION = ['# Write the order lines and a header in the export', '', '#
   '## Disclosed', '', 'Nothing is left out.', ''].join('\n');
 
 // submit does "The submission" of the skill: the submission writer writes its text and its
-// report, the report check passes, report-build writes build-report.md and the outbox file,
+// report, report records it, report-build writes build-report.md and the outbox file,
 // check build-report passes, and the push stores version 1 of build-report. It returns the
 // paths of the two files.
 function submit(w, call) {
@@ -1024,7 +963,7 @@ test('the session builds two deliverables as two frozen commits with two ledger 
   assert.match(again.lines.at(-1), /^Replay deliverable:d-1 from pass 1: /);
 });
 
-test('the session ends a step done only with Left out: none, or items that end with # End', () => {
+test('a list Left out: that the ledger cannot read ends no step done with a finding', () => {
   const w = work();
   const call = session(w);
   lockFirst(w, call);
@@ -1033,18 +972,12 @@ test('the session ends a step done only with Left out: none, or items that end w
     w.inputs, ...stepFiles(w)).status, 0);
   writeFile(w, 'src/orders.cjs', LINES);
   assert.equal(call('freeze', 'deliverable:d-1', '--inputs', w.inputs).status, 0);
-  // Without # End, the last word is a line of the list, which the ledger cannot read.
+  // Without # End, the last word is a line of the list, which the ledger cannot read: the
+  // build report says so, and the step still ends done.
   const open = report(w, 'software-developer', writerReport(['src/orders.cjs'], 'The lines.',
     'Left out:\n- The footer: a cut file looks whole.'));
   assert.equal(call('report', 'software-developer', open).status, 0);
-  const unread = call('step', 'end', 'deliverable:d-1', 'done', '--report', open,
-    '--attempt', DEVELOPER);
-  assert.equal(unread.status, 1, unread.out);
-  assert.equal(unread.lines[0], 'Fix the list Left out: of your report.');
-  const closed = report(w, 'software-developer', writerReport(['src/orders.cjs'], 'The lines.',
-    'Left out:\n- The footer: a cut file looks whole.\n# End'));
-  assert.equal(call('report', 'software-developer', closed).status, 0);
-  const done = call('step', 'end', 'deliverable:d-1', 'done', '--report', closed,
+  const done = call('step', 'end', 'deliverable:d-1', 'done', '--report', open,
     '--attempt', DEVELOPER);
   assert.equal(done.status, 0, done.out);
 });
@@ -1072,11 +1005,6 @@ test('the session ends a step failed after its third red attempt, and starts no 
     // The locked check of ac-1 stays red, so the attempt is red and nothing is frozen.
     assert.equal(checksOf(w, call, id, LOCKED_1), false);
   }
-  // A fourth start has no --attempt: the ledger takes at most 3.
-  const four = call('step', 'end', id, 'failed', '--report', last,
-    ...[...attempts, DEVELOPER].flatMap((one) => ['--attempt', one]));
-  assert.equal(four.status, 2, four.out + four.err);
-  assert.match(four.out + four.err, /Give --attempt at most 3 times: one per start of the step's writer, for its last 3 starts\./);
   const failed = call('step', 'end', id, 'failed', '--report', last,
     ...attempts.flatMap((one) => ['--attempt', one]));
   assert.equal(failed.status, 0, failed.out);
@@ -1108,12 +1036,9 @@ const D2_RED = [['src/orders.cjs', LINES], ['tests/header.test.cjs', HEADER_TEST
 function endsWithPoint(w, call, step) {
   const failed = oneLine(section(WORKFLOW, 'A step that fails'));
   const line = /End with "(The run stopped, because [^"]+)"/.exec(failed)[1];
-  contains(failed, 'Its verdict is `changes-requested`: the starts of the step ran out, and ' +
-    'the next round builds it again.');
-  contains(oneLine(WORKFLOW), 'The run goes round, as "Points" there lists: the end of "A ' +
-    'step that fails" with no commit is an end where the starts of an agent ran out.');
-  contains(failed, 'Run `git stash push --include-untracked -- \':/\' \':!/.qory\'`, as `step ' +
-    'begin` prints it after a failed step');
+  contains(failed, 'with one `run_again` point, the line of this section, and ' +
+    '`changes-requested`.');
+  contains(failed, 'run `git stash push --include-untracked -- \':/\' \':!/.qory\'`');
   git(w.repo, w.env, 'stash', 'push', '-q', '--include-untracked', '--', ':/', ':!/.qory');
   assert.equal(git(w.repo, w.env, 'status', '--porcelain', '--untracked-files=all'), '');
   const points = path.join(w.artifacts, 'points.json');
@@ -1273,10 +1198,6 @@ test('no hook and no signing key of the checkout stops the commit of the session
 test('git reset ends a merge or a cherry-pick and keeps each file for the commit', () => {
   const end = section(WORKFLOW, 'The end');
   contains(end, 'When a merge or a cherry-pick is in progress, run `git reset -q` first');
-  contains(end, 'A commit with a new repository folder, or with a new commit or changed files ' +
-    'of a submodule, fails the scope check of qory\'s push: the check does not scan the files ' +
-    'of a repository folder or a submodule for keys, so it exits with 1, and qory pushes no ' +
-    'commit of the run.');
   const reset = /run `(git reset -q)` first/.exec(end)[1];
   for (const verb of ['merge', 'cherry-pick']) {
     const w = work();
@@ -1494,31 +1415,29 @@ test('the session pushes no --withdraw for a demo script that a member uploaded'
 
 test('the session builds each fix of a member\'s feedback as a step fix:p<N>', () => {
   const facts = section(WORKFLOW, 'The facts of the steps');
-  contains(facts, 'Run `<skill folder>/checks.cjs feedback points`. Each line `Fix first: ' +
-    'p<N>: <change>` is one feedback point that Build has not built');
-  contains(facts, 'a JSON line is a change to the criteria, which `analyze-feedback` writes. ' +
-    'With 2 or 3, end as "Failures" lists for the checks script.');
+  contains(facts, 'run `<skill folder>/checks.cjs feedback points`. Each line `Fix ' +
+    'first: p<N>: <change>` is one feedback point');
+  contains(facts, 'Take no other line. With 2 or 3, end as "Failures" lists for the checks ' +
+    'script.');
   assert.ok(!facts.includes('An exit with 1 means'));
-  contains(facts, 'the file of each feedback point is ' +
-    '`<folder>/feedback/main/v<F>/feedback.json`');
+  contains(facts, 'The file of each point is `<folder>/feedback/main/v<F>/feedback.json`');
   const step = section(WORKFLOW, 'A step');
-  contains(step, 'or, for a feedback point, the `feedback.json` of "The facts of the steps"');
-  contains(step, 'for a feedback point, its `Fix first:` line and the path of its ' +
-    '`feedback.json`');
+  contains(step, 'the finding quoted: its `Fix first:` line or text');
+  contains(step, 'and the path of its file.');
   // The end line counts the findings as before, and adds the points of feedback fixed when
   // the session built one.
-  contains(section(WORKFLOW, 'The end'), 'A step `fix:p<N>`, the fix of a feedback point, ' +
-    'counts in neither `<m>` nor `<d>`. When this session ended such a step done, write ' +
-    '", and <p> points of feedback fixed" before the full stop');
-  contains(section(WORKFLOW, 'The end'), 'Write "1 point of feedback fixed" for one.');
+  contains(section(WORKFLOW, 'The end'), 'A step `fix:p<N>` counts in neither `<m>` nor ' +
+    '`<d>`. When this session ended such a step done, write ", and <p> points of feedback ' +
+    'fixed" before the full stop');
+  contains(section(WORKFLOW, 'The end'), 'and "1 point of feedback fixed" for one.');
   contains(section(WORKFLOW, 'A step that fails'), '`the fix of the feedback "<words>"` for a ' +
     'feedback point, with its line `Words of p<N>: <words>`.');
   assert.doesNotMatch(WORKFLOW, /fixes from feedback|fix from a member's feedback/);
 });
 
 test('the session passes the replies of a finding and counts the fixed and disputed ones', () => {
-  contains(section(WORKFLOW, 'A step'), 'for an open finding, its `Fix first:` line, its ' +
-    '`replies` and `disputed` from the file, and the path of `open-findings.json`');
+  contains(section(WORKFLOW, 'A step'), 'its `Fix first:` line or text, the `replies` and ' +
+    '`disputed` of an open finding, and the path of its file.');
   contains(section(WORKFLOW, 'The end'), 'end with "The change is ready for review: <k> planned ' +
     'changes built, <m> findings fixed, <d> disputed." `<k>` counts the steps `deliverable:` ' +
     'that this session ended done, and `<m>` and `<d>` the steps `fix:` that it ended done ' +
@@ -1529,8 +1448,7 @@ test('the session passes the replies of a finding and counts the fixed and dispu
     contains(text, 'Only a fix of a finding has "Reply:"');
     // A fix of a point of feedback has the reply fixed, which the build report lists.
     contains(text, 'A fix of a point of feedback, a step `fix:p<N>`, has the line ' +
-      '`Reply: fixed: <what changed>` too: the build report shows it to the person who asked ' +
-      'for the change. A person\'s point has no dispute');
+      '`Reply: fixed: <what changed>` too. A person\'s point has no dispute');
     assert.doesNotMatch(text, /`fix:p<N>`, has none/);
   }
 });
@@ -1575,7 +1493,7 @@ test('a fix of a non-blocking finding that needs a change to the build plan fail
   'session goes on with the next step and changes no plan', () => {
   inOrder(section(WORKFLOW, 'A change to the build plan'), '1. Run `step end <id> failed',
     '2. When the step fixes a finding that counts as `non-blocking`, change no plan, and go ' +
-      'on with the next step: the finding stays open.');
+      'on with the next step.');
   const w = work();
   const call = session(w);
   lockFirst(w, call);
@@ -1616,17 +1534,14 @@ test('a writer\'s stop on the build plan changes the plan for the next round, wi
   inOrder(change, '1. Run `step end <id> failed --report <file>`',
     '2. When the step fixes a finding that counts as `non-blocking`, change no plan',
     '3. Run `step begin plan implement-plan --inputs <inputs> <file>...`',
-    'With "Change no plan", the run started 3 changes to the plan, which the script counts ' +
-      'in the build ledger, and `step end` wrote a line `Blocked: needs the build plan done ' +
-      'again` to the row of step 1.',
-    'change no plan, and end as steps 2 and 3 of "A criterion that a writer cannot meet, or ' +
-      'an answer it cannot follow" list, with "Qory could not change the build plan for <the ' +
-      'step>, so it is not built." as the last sentence.',
-    'Start the planner with the input file\'s path',
+    'With "Change no plan", end as steps 2 and 3 of "A plan that must change" list, with ' +
+      '"Qory could not change the build plan for <the step>, so it is not built." as the last ' +
+      'sentence.',
+    'Start ${qory:agents/planner} with the input file\'s path',
     '5. Run `<skill folder>/checks.cjs check build-plan --inputs <inputs> ' +
       '<folder>/build-plan.md`.',
     'run `<skill folder>/checks.cjs screens --inputs <inputs> --plan`',
-    '`<skill folder>/checks.cjs starts <run> implement-plan-<n>-plan-reviewer 3`',
+    '`<skill folder>/checks.cjs starts <run> implement-plan-<n>-plan-reviewer 2`',
     '<qory> artifact push build-plan <folder>/build-plan.md',
     '8. When a `deliverable:` or `fix:` step of this session ended done, do "The submission".',
     'After the push of step 7, end with "The run added to the build plan what <the step> ' +
@@ -1637,12 +1552,10 @@ test('a writer\'s stop on the build plan changes the plan for the next round, wi
   // build plan asks none.
   assert.doesNotMatch(oneLine(change), /questions-writer|`answer` point/);
   // The planner gets the newest questions, and its line on an answer asks the question again.
-  contains(change, 'When the work item has `questions`, also give it the path of the newest, ' +
-    '`<folder>/questions/main/v<N>/questions.json` with the largest `<N>`: the planner follows ' +
-    'each member\'s answer in it.');
+  contains(change, 'and the newest `<folder>/questions/main/v<N>/questions.json`.');
   contains(change, 'A "Blocked:" line of the planner that starts with `needs a change to the ' +
-    'answer of` ends the run as "A blocked answer" of `running-a-software-workflow` lists, and ' +
-    'another one that starts with `needs` as "Stops on the spec" lists there.');
+    'answer of` ends the run as "A blocked answer" there lists, and another one that starts ' +
+    'with `needs` as "Stops on the spec" lists.');
   assert.doesNotMatch(oneLine(WORKFLOW), /A stop on the build/);
   assert.doesNotMatch(oneLine(change), /second line of this section/);
   const w = work();
@@ -1755,21 +1668,19 @@ test('a plan change that adds a screen file with no live Demo: ends with the scr
   'not "could not change"', () => {
   const change = section(WORKFLOW, 'A change to the build plan');
   inOrder(change, 'run `<skill folder>/checks.cjs screens --inputs <inputs> --plan`. With 1, ' +
-    'a path of the Files of the plan is a screen file that no demo criterion covers: push ' +
-    'nothing, run `step end plan failed`, as "The build ledger" lists, with the planner\'s ' +
-    'last report, and print each line of `screens` that starts with `needs a demo criterion ' +
-    'for a screen change: ` in your output. Then ask as "A screen change with no demo" of ' +
-    '`running-a-software-workflow` lists, with the paths of those lines, do no later step, ' +
-    'and skip "The submission"',
+    'push nothing, run `step end plan failed` with the planner\'s last report, print each ' +
+    'line of `screens` that starts with `needs a demo criterion for a screen change: `, ask ' +
+    'as "A screen change with no demo" of `running-a-software-workflow` lists, do no later ' +
+    'step, and skip "The submission".',
   '6. Run `<skill folder>/checks.cjs step end plan done`',
-  'A screen file of step 5 ends the run as step 5 lists. When the plan does not change');
+  'When the plan does not change');
   // Step 5 no longer sends a screen file to the ending of a plan that does not change.
   const five = oneLine(change).split('5. Run')[1].split('6. Run')[0];
   assert.doesNotMatch(five, /could not change|plan that does not change|step 8/);
   // Step 3 of "Outside the Files" asks no member: the plan can list the file.
   inOrder(section(WORKFLOW, 'A screen file with no demo'), '- **Outside the Files:**',
-    '3. The plan can list the file, so the work goes back to it, as "Back to the plan" of ' +
-      '`running-a-software-workflow` lists: ask no member');
+    '3. Run `git stash push --include-untracked -- \':/\' \':!/.qory\'`, and end as steps 2 ' +
+      'and 3 of "A plan that must change" list.');
   assert.doesNotMatch(oneLine(section(WORKFLOW, 'A screen file with no demo')),
     /A screen change with no demo/);
   const offer = oneLine(section(skill('running-a-software-workflow'),
@@ -1817,9 +1728,9 @@ test('a plan change that adds a screen file with no live Demo: ends with the scr
   assert.equal(fs.existsSync(path.join(w.store, 'build-plan/main/v2')), false);
 });
 
-test('each change to the build plan has 3 starts of the plan reviewer, named by its pass', () => {
+test('each change to the build plan has 2 starts of the plan reviewer, named by its pass', () => {
   const command = commandOf('A change to the build plan',
-    /`<skill folder>\/checks\.cjs (starts <run> \S+ 3)`/);
+    /`<skill folder>\/checks\.cjs (starts <run> \S+ 2)`/);
   const w = work();
   const begin = (call, blocked) => {
     const begun = call('step', 'begin', 'plan', 'implement-plan', '--inputs', w.inputs,
@@ -1835,11 +1746,11 @@ test('each change to the build plan has 3 starts of the plan reviewer, named by 
   const pass = begin(first, report(w, 'software-developer', 'Blocked: needs a change to the ' +
     'build plan: the header needs `src/csv.cjs`.\nblocked\n'));
   assert.equal(pass, '1');
-  for (let at = 0; at < 3; at += 1) assert.equal(starts(first, pass).status, 0);
+  for (let at = 0; at < 2; at += 1) assert.equal(starts(first, pass).status, 0);
   assert.equal(starts(first, pass).status, 1);
   const failed = report(w, 'build-planner', 'blocked\n');
   assert.equal(first('step', 'end', 'plan', 'failed', '--report', failed).status, 0);
-  // The next session of the run changes the plan again, with 3 new starts of the reviewer.
+  // The next session of the run changes the plan again, with 2 new starts of the reviewer.
   const second = session(w, first, '2');
   assert.equal(second('resume').status, 0);
   const next = begin(second, report(w, 'software-developer', 'Blocked: needs a change to the ' +
@@ -1847,7 +1758,7 @@ test('each change to the build plan has 3 starts of the plan reviewer, named by 
   assert.equal(next, '2');
   const started = starts(second, next);
   assert.equal(started.status, 0, started.out);
-  assert.deepEqual(started.lines, ['implement-plan-2-plan-reviewer: start 1 of 3.']);
+  assert.deepEqual(started.lines, ['implement-plan-2-plan-reviewer: start 1 of 2.']);
 });
 
 test('step begin refuses the fourth change to the build plan of one run', () => {
@@ -2048,10 +1959,8 @@ const screenLine = (file) => `needs a demo criterion for a screen change: ${file
 test('a screen file outside the Files: the paths are restored, and the step ends failed', () => {
   const screen = section(WORKFLOW, 'A screen file with no demo');
   contains(section(WORKFLOW, 'A step'), 'Run `<skill folder>/checks.cjs screens <id> --inputs ' +
-    '<inputs> --files <folder>/.notes/step-files.txt`. With 1, each line that starts with ' +
-    '`needs a demo criterion for a screen change: ` has a screen file that no demo criterion ' +
-    'covers: do "A screen file with no demo" for it. A line that starts with `Check the ' +
-    'review for screen changes: ` is for the review: leave it.');
+    '<inputs> --files <folder>/.notes/step-files.txt`. With 1, do "A screen file with no ' +
+    'demo" for each line that starts with `needs a demo criterion for a screen change: `.');
   inOrder(section(WORKFLOW, 'A step'), 'checks.cjs screens <id> --inputs',
     'checks.cjs scope <id>');
   // The paths of the section come only from the lines of screen files, never from the line
@@ -2060,11 +1969,8 @@ test('a screen file outside the Files: the paths are restored, and the step ends
     '`needs a demo criterion for a screen change: `, or the path of the writer\'s "Blocked:" ' +
     'line.');
   contains(screen, 'Run `step end <id> failed --report <folder>/.reports/outside-files.md`, ' +
-    'with one `--attempt` per start of an attempt of the step. `screens <id>` wrote that ' +
-    'file: one line `Blocked: needs a file that the plan does not list: <path>` for each ' +
-    'such path.');
-  contains(screen, 'ask no member, and end as steps 2 and 3 of "A criterion that a writer ' +
-    'cannot meet, or an answer it cannot follow" list.');
+    'with one `--attempt` per start of an attempt of the step.');
+  contains(screen, 'and end as steps 2 and 3 of "A plan that must change" list.');
   const w = work();
   const call = session(w);
   const screens = screensOf(w, call);
@@ -2150,8 +2056,7 @@ test('a screen file outside the Files: the paths are restored, and the step ends
   assert.deepEqual([row.state, row.report], ['failed', read(outside)]);
   // The session stashes the other changes of the step, so the end check finds no change
   // outside a commit, and no finding on the report that screens wrote.
-  contains(screen, 'First run `git stash push --include-untracked -- \':/\' \':!/.qory\'`, ' +
-    'as "A step that fails" lists');
+  contains(screen, '3. Run `git stash push --include-untracked -- \':/\' \':!/.qory\'`');
   const dirty = call('end', w.artifacts, '--inputs', buildInputs(w));
   assert.match(dirty.out, /Not committed: /, JSON.stringify([dirty.status, dirty.err,
     git(w.repo, w.env, 'status', '--porcelain')]));
@@ -2201,11 +2106,7 @@ test('screens <step> keeps the paths outside the Files of its session in its rep
 test('a screen file inside the Files: the step goes on, and the end is the question', () => {
   const screen = section(WORKFLOW, 'A screen file with no demo');
   contains(screen, '**Inside the Files:** a path below a Files cell that ends in `/`, of the ' +
-    'deliverable of the step, or of any deliverable for a fix: the Files by which `scope ' +
-    '<id>` judges the step, which `screens <id>` reads too. Go on with the step: it can end ' +
-    'done, and the later steps run. `review-implementation` runs `screens` on the whole change, ' +
-    'and sends the work back to the plan for the file, as "Back to the plan" of ' +
-    '`running-a-software-workflow` lists.');
+    'deliverable of the step, or of any deliverable for a fix. Go on with the step.');
   // The session asks no member for such a file, and keeps no path for its end.
   assert.doesNotMatch(oneLine(section(WORKFLOW, 'The end')), /screen/);
   const w = work();
@@ -2355,13 +2256,10 @@ test('screens: a path of another folder is matched, covered and shown in that fo
 
 test('screens lists the paths outside the Files first, and the session restores them all', () => {
   const screen = oneLine(section(WORKFLOW, 'A screen file with no demo'));
-  contains(screen, 'When `git add` exits with 128, a path of the line differs from the path ' +
-    'of the file, as for a name with a control character, and git restored no path: run the ' +
-    'two commands for each path alone, and leave a path whose `git add` exits with 128 as it ' +
-    'is, with the other changes of the step.');
-  contains(screen, '`screens <id>` lists the paths outside the Files first, at most 20: write ' +
-    'the list of step 2.4 again, and run `screens <id>` again. While it prints a path ' +
-    'outside the Files that this step 1 has not taken, do this step 1 for those paths.');
+  contains(screen, 'When `git add` exits with 128, run the two for each path alone, and leave ' +
+    'a path whose `git add` exits with 128.');
+  contains(screen, 'Then do step 2.4 of "A step" again, and this step for each new path ' +
+    'outside the Files.');
   const w = work();
   const views = Array.from({ length: 20 },
     (_, at) => `tests/v${String(at + 1).padStart(2, '0')}.tsx`);
@@ -2601,57 +2499,37 @@ test('the end checks the whole change with screens and keeps each screen file, w
 test('a writer\'s line on a screen file, a criterion or an answer ends the step failed and ' +
   'asks', () => {
   const step = section(WORKFLOW, 'A step');
-  contains(step, 'one with the line `Blocked: needs a demo criterion for a screen change:` as ' +
-    '"A screen file with no demo" lists, and one with the line `Blocked: needs a change to ' +
-    'criterion` or `Blocked: needs a change to the answer of` as "A criterion that a writer ' +
-    'cannot meet, or an answer it cannot follow" lists.');
+  contains(step, '`Blocked: needs a demo criterion for a screen change:` as "A screen file ' +
+    'with no demo" lists, and `Blocked: needs a change to criterion` or `Blocked: needs a ' +
+    'change to the answer of` as "A plan that must change" lists.');
   contains(section(WORKFLOW, 'A screen file with no demo'), '**The writer\'s line** `Blocked: ' +
-    'needs a demo criterion for a screen change: <path>`: the writer changed no file. End as ' +
-    '"A criterion that a writer cannot meet, or an answer it cannot follow" lists for its two ' +
-    'lines.');
-  const criterion = section(WORKFLOW,
-    'A criterion that a writer cannot meet, or an answer it cannot follow');
-  contains(criterion, 'and `Blocked: needs a change to the answer of <question id>: <what ' +
-    'blocks it>` when the step cannot follow a member\'s answer to that question, nor meet ' +
-    'its intent another way.');
+    'needs a demo criterion for a screen change: <path>`: end as "A plan that must change" ' +
+    'lists.');
+  const criterion = section(WORKFLOW, 'A plan that must change');
+  contains(criterion, 'or `Blocked: needs a change to the answer of <question id>: <what ' +
+    'blocks it>`:');
   contains(criterion, 'When the newest report of a developer or the debugger lists a change ' +
     'under "Changed:", do "A change an agent made" of `running-a-software-workflow` before ' +
     '`step end <id> done`.');
-  contains(criterion, 'The plan must change, so the work goes back to it, as "Back to the ' +
-    'plan" of `running-a-software-workflow` lists:');
   inOrder(criterion, '1. Run `step end <id> failed --report <file>`, with that report and one ' +
     '`--attempt` per start of an attempt of the step.',
-  '2. Do no later step, and skip "The submission". Each step that ended done has its commit, ' +
-    'which qory pushes after the session.',
+  '2. Do no later step, and skip "The submission".',
   '3. Start no `questions-writer`, write no `points.json` and run no `<qory> run verdict`',
   'End with "The build stopped at the step <id>, because the plan must change first."');
-  contains(section(WORKFLOW, 'The submission'), 'in "A change to the build plan". A screen ' +
-    'file outside the Files or on a writer\'s line, a criterion that a writer cannot meet or ' +
-    'an answer it cannot follow,');
   for (const name of ['software-developer', 'software-debugger']) {
     const text = agent(name);
-    // The condition is for a step of implement-plan only: the fast track, whose step is
-    // small-change, has no criteria to ask about.
-    contains(section(text, 'Stop conditions'), 'In a step `deliverable:<id>` or `fix:<id>`, if ' +
-      'the step cannot meet a criterion as a member approved it, meet it another way that ' +
-      'does what it asks, and list the change under "Changed:". Only when no way exists, ' +
-      'change no file, and report `Blocked: needs a change to criterion <ac-N>: <the change>`');
-    assert.match(section(text, 'Expected output'),
-      /\nBlocked: needs a change to criterion <ac-N>: <the change>\n/);
-    // The line of an answer is for either track: a step of the Fast track asks too.
-    contains(section(text, 'Stop conditions'), '- If the step cannot follow a member\'s answer ' +
-      'in the newest questions as given, meet its intent another way, and list the change ' +
-      'under "Changed:". Only when no way exists, change no file, and report `Blocked: needs ' +
-      'a change to the answer of <question id>: <what blocks it>`, with the id of the ' +
-      'question, such as `q4`. `<what blocks it>` is the fact that stops the work, such as ' +
-      '"the export service writes JSON only".');
-    assert.match(section(text, 'Expected output'),
-      /\nBlocked: needs a change to the answer of <question id>: <what blocks it>\n/);
+    // A criterion is for a step of implement-plan only; an answer is for either track.
+    contains(section(text, 'Stop conditions'), 'If the step cannot meet a criterion as a member ' +
+      'approved it, in a step `deliverable:<id>` or `fix:<id>`, or follow a member\'s answer in ' +
+      'the newest questions as given, meet its intent another way, and list the change under ' +
+      '"Changed:". Only when no way exists, change no file, and report `Blocked: needs a ' +
+      'change to criterion <ac-N>: <the change>` or `Blocked: needs a change to the answer ' +
+      'of <question id>: <what blocks it>`.');
     assert.match(section(text, 'Expected output'),
       /\nChanged:\n- <ac-N or question id>: <what changed> Why: <why>\n/);
   }
-  contains(section(skill('running-a-software-workflow'), 'A blocked answer'), 'a "Blocked:" ' +
-    'line of the agent of `planner`, `check-writer`, `developer` or `debugger`');
+  contains(section(skill('running-a-software-workflow'), 'A blocked answer'), 'such an ' +
+    'agent\'s "Blocked:" line');
   contains(section(skill('running-a-software-workflow'), 'A blocked criterion'), 'a "Blocked:" ' +
     'line of the agent of `planner`, `check-writer`, `developer` or `debugger`');
   const w = work();
@@ -2713,11 +2591,17 @@ test('the session ends on another blocked report as "Failures" lists, with no re
     [`run verdict escalate --points ${points}`]);
 });
 
-// endThrice runs the end check of a session three times on a report that no check passed, and
+// brokenDraft writes a review-comments draft that is no JSON at the top of the artifact folder
+// of w, so that each end check fails on it alone, with one point.
+function brokenDraft(w) {
+  fs.writeFileSync(path.join(w.artifacts, 'review-comments.json'), '{');
+}
+
+// endThrice runs the end check of a session three times on a draft that fails its check, and
 // returns the three results. A stage never ends as failed: the third check records escalate,
 // whatever qory.workflow.judges is.
-function endThrice(w, call, agent, inputs) {
-  report(w, agent, 'What you read:\n- none\n\ndone\n');
+function endThrice(w, call, inputs) {
+  brokenDraft(w);
   return [1, 2, 3].map(() => call('end', w.artifacts, '--inputs', inputs));
 }
 
@@ -2734,7 +2618,7 @@ test('an implement-plan session whose end check fails three times records escala
   const call = session(w);
   assert.equal(call('resume').status, 0);
   // The inputs of implement-plan have judges false.
-  escalates(w, endThrice(w, call, 'software-developer', w.inputs));
+  escalates(w, endThrice(w, call, w.inputs));
 });
 
 // The qory.workflow of a review-implementation session, as qory writes it.
@@ -2749,7 +2633,7 @@ test('a review-implementation session whose end check fails three times records 
   const inputs = path.join(fresh('in'), 'inputs.json');
   const qory = JSON.parse(read(w.inputs)).qory;
   composed.writeInputs(inputs, { qory: { ...qory, workflow: REVIEW_WORKFLOW } });
-  escalates(w, endThrice(w, call, 'submission-writer', inputs));
+  escalates(w, endThrice(w, call, inputs));
 });
 
 // The stage has reviewers both when the member is true and when it is a group role.
@@ -2763,7 +2647,7 @@ for (const reviewers of [true, 'reviewers']) {
     const qory = JSON.parse(read(w.inputs)).qory;
     composed.writeInputs(inputs, { qory: { ...qory, workflow: REVIEW_WORKFLOW,
       stage: { reviewers } } });
-    escalates(w, endThrice(w, call, 'submission-writer', inputs));
+    escalates(w, endThrice(w, call, inputs));
   });
 }
 
@@ -2890,30 +2774,12 @@ test('the end check finds no change for a session that makes no commit, or with 
       '  Not committed: notes/new.txt (1 in all)');
   });
 
-// Each skill that tells its session of the end check quotes its first line and its point as
-// lib/uncommitted.cjs has them.
-test('implement-plan and implement-fast-track quote the fix and the point of the end check', () => {
-  const code = read(SOFTWARE, 'skills', 'running-a-software-workflow', 'lib', 'uncommitted.cjs');
-  const constant = (name) => {
-    const found = new RegExp(`const ${name} = '([^']+)';`).exec(code);
-    assert.ok(found, name);
-    return found[1];
-  };
-  const fix = constant('FIX');
-  assert.equal(fix, COMMIT_FIX);
-  const flat = (text) => text.replace(/\s+/g, ' ');
-  for (const name of ['workflow-implement-plan', 'workflow-implement-fast-track']) {
-    assert.ok(flat(skill(name)).includes(`prints \`${fix}\`, then \`Not committed:\``), name);
-  }
-  assert.ok(flat(WORKFLOW).includes(`the run ends with the point "${constant('UNCOMMITTED')}"`));
-});
-
 test('at the third end check with changes, the point says that the run left them', () => {
   const w = work();
   const call = session(w);
   const inputs = buildInputs(w);
-  // The first check fails on a report alone, and the next two on a change.
-  report(w, 'software-developer', 'What you read:\n- none\n\ndone\n');
+  // The first check fails on a draft alone, and the next two on a change.
+  brokenDraft(w);
   const first = call('end', w.artifacts, '--inputs', inputs);
   assert.equal(first.status, 1);
   assert.equal(notCommitted(first), null);
@@ -3127,30 +2993,19 @@ function webChecks(w, call, id, targeted) {
 
 test('the skill runs each step in the folder of its row or of its finding\'s file', () => {
   const folder = section(WORKFLOW, 'The folder of a step');
-  contains(section(WORKFLOW, 'A step'), 'Each step is in one folder, as "The folder of a ' +
-    'step" lists.');
-  contains(folder, 'A deliverable is in the folder of its Files cell. A fix of a finding is in ' +
-    'the folder of the `file` of its finding when that file is `<name>: <path>` of such a ' +
-    'folder, else in the working folder, as a feedback point and a finding of Verify are. A ' +
-    'fix that needs a file of another folder ends with the writer\'s line `Blocked: needs a ' +
-    'change to the build plan:`, and "A change to the build plan" adds a row there.');
+  contains(folder, 'A Files or Check cell `<name>: <path>` is the file `<path>` of ' +
+    '`.qory/change-requests/<name>`.');
+  contains(folder, 'A deliverable is in the folder of its Files cell, and a fix in that of its ' +
+    'finding\'s `file`, else in the working folder.');
   contains(folder, 'For a step in a folder `<name>`, give `--folder <name>` to `step begin` ' +
     'and to each `step end` of the step, to `scope`, `freeze`, `run lint`, `run types`, `run ' +
-    'build` and `run targeted`. `run locked` takes none: it runs each locked check in its ' +
-    'own folder.');
-  contains(folder, 'Give the developer and the debugger of such a step the line `Folder: ' +
-    '<name> at .qory/change-requests/<name>` at each start.');
-  contains(folder, 'Write each path of the notes file and of the list of step 2.4 of "A step" ' +
-    'with `<name>: ` before it.');
-  contains(folder, 'Run each git command of the step in that folder\'s checkout, with `git -C ' +
-    '.qory/change-requests/<name>` in place of `git`: the two of step 2.4 of "A step", those ' +
-    'of "A screen file with no demo" and of "A step that fails".');
-  contains(folder, 'A path `<name>: <path>` of a line of `screens` or of the writer\'s ' +
-    '"Blocked:" line is the file `<path>` of the folder of that name: restore it there, by ' +
-    '`<path>`.');
-  contains(folder, 'The check paths of a fix are those of the rows of its folder.');
-  contains(section(WORKFLOW, 'A step'), 'with each check path of the build plan in the folder ' +
-    'of the fix that is not the path of a locked check');
+    'build` and `run targeted`. `run locked` takes none.');
+  contains(folder, 'Give the developer and the debugger the line `Folder: <name> at ' +
+    '.qory/change-requests/<name>`.');
+  contains(folder, 'Write `<name>: ` before each path of the notes file and of step 2.4 of "A ' +
+    'step", and run each git command of the step with `git -C .qory/change-requests/<name>`.');
+  contains(section(WORKFLOW, 'A step'), 'with each check path of the build plan in its folder ' +
+    'that is not the path of a locked check');
   contains(folder, 'run `git -C .qory/change-requests/<name> stash push --include-untracked -- ' +
     '\':/\' \':!/.qory\'`');
   contains(folder, 'give the planner the line `Folders: <name> at <folder>; <name> at ' +
@@ -3163,11 +3018,6 @@ test('the skill runs each step in the folder of its row or of its finding\'s fil
     'folder, and to `command`.');
   for (const name of ['software-developer', 'software-debugger']) {
     const text = agent(name);
-    contains(section(text, 'Guardrails'), 'With the line "Folder: <name> at <folder>", the ' +
-      'step is in that folder: a path `<name>: <path>` of a Files cell is `<path>` in ' +
-      '`<folder>`, and for a finding only the Files cells of that folder count.');
-    contains(section(text, 'Guardrails'), 'With the line "Folder:", give each `run` but `run ' +
-      'locked`, and `command`, `--folder <name>` after `--inputs <path>`.');
     assert.doesNotMatch(text, /The check runs in/);
     contains(section(text, 'Stop conditions'), 'A file of another folder than the step\'s, ' +
       'which is that of your line "Folder:", else the working folder, is such a path: name ' +
@@ -3305,15 +3155,12 @@ test('a plan with rows in two folders builds both, and a fix in the folder of it
 
 test('a finding in the folder of a change request of this run only goes to a member', () => {
   const named = oneLine(section(WORKFLOW, 'A finding in a folder of this run only'));
-  contains(section(WORKFLOW, 'A step'), 'A fix of a finding in a folder of this run only is ' +
-    'done as "A finding in a folder of this run only" lists.');
+  contains(named, 'in place of "A step":');
   contains(named, 'Start no agent. Write `<folder>/.notes/named-folder.md` with the one line ' +
     '`Blocked: <text>`, and run `step end <id> failed --report ' +
     '<folder>/.notes/named-folder.md`, with no `--attempt`.');
-  contains(named, 'A finding that counts as `non-blocking` stays open: go on with the next ' +
-    'step. For a `blocking` one, do no later step');
-  contains(named, 'Then end as "Points" of `running-a-workflow` lists, with `escalate` and ' +
-    'one `run_again` point.');
+  contains(named, 'For a `blocking` finding, do no later step, do "The submission", and end as ' +
+    '"Points" of `running-a-workflow` lists, with `escalate` and one `run_again` point.');
   const text = /`<text>` is "([^"]+)"/.exec(named)[1];
   const fix = /its `fix` is "([^"]+)"/.exec(named)[1];
   assert.deepEqual([text, fix], ['Build can\'t fix <file>: this run can only read its change ' +

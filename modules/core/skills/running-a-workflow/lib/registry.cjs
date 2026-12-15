@@ -12,7 +12,6 @@ const context = require('./context.cjs');
 const markdown = require('./markdown.cjs');
 const plugin = require('./plugin.cjs');
 const runIds = require('./run-id.cjs');
-const replyPhrases = require('./reply-phrases.cjs');
 const { REPORT_FILE } = require('./end.cjs');
 const { results } = require('./reports.cjs');
 const points = require('../types/points.cjs');
@@ -21,30 +20,14 @@ const questions = require('../types/questions.cjs');
 const reviewComments = require('../types/review-comments.cjs');
 
 // The file of a skill that adds to the registry. It exports a function that takes LIBRARY and
-// returns { types, stops, verbs, ledger }, each of which may be left out:
+// returns { types, verbs, ledger }, each of which may be left out:
 // - types: the types, each { type, main, words, reviewer, check(run, files) }, where
 //   reviewer is the name of the reviewer's agent, null, or a function of the harness home
 //   that returns the name, as lib/offline.cjs reads it, and
 //   optionally allowed(name), draft(names), mainOptional and verdict(text, body), the fixes
 //   for the recorded verdict body against the text of the main file, as lib/drafts.cjs and
 //   lib/end.cjs read them, and history, true for a type whose check reads the version that
-//   Context.history reads, which end --offline needs in --store. replyCheck of
-//   lib/reply-phrases.cjs reads two more: replies, true for a type whose text replies by
-//   design, which it skips, and uncheckedSections, the titles of the ## sections of a
-//   Markdown file that it skips;
-// - stops: the patterns of the Blocked: lines that the skill lists, besides `needs <type>`,
-//   each a RegExp or an object with its match method, and optionally finding(reason, root),
-//   the finding on a line that the session in the artifact folder root cannot end as the
-//   skill lists, or null;
-// - records: the records at the end of a report, each { heading, fields, what, check(text) }:
-//   an agent whose Expected output has the heading writes the record, and check returns why a
-//   report breaks it, or null. fields, which may be left out, lists the lines of the record,
-//   such as "Track review:", that check covers, so the report check looks for no such line;
-// - lists: the rules of the lists of a report, each { agent, heading, check(items, root,
-//   listOf) }: for a report of agent whose Expected output has the list heading, check
-//   gets the items of that list, each without its "- ", or null when the report has no such
-//   list, root, the artifact folder, and listOf(heading), which returns the items of another
-//   list of the report in the same way, and returns a list of findings;
+//   Context.history reads, which end --offline needs in --store;
 // - verbs: more verbs, each { usage, args(io, what, rest), run(io, what, rest) }, and
 //   optionally crash, the fix that a crash of the verb prints before it exits 4;
 // - items: the readers of the ids of a type, each { type, form, example, read(context, name) },
@@ -103,8 +86,6 @@ const reviewComments = require('../types/review-comments.cjs');
 //   home of io that the skill cannot read, or null. runId of lib/run-id.cjs prints them before
 //   its other reasons, so that every verb has the same lines for that file. One skill at
 //   most adds it.
-// The skill folder of a workflow-checks.cjs may also have reply-phrases.json, which adds
-// phrases to those of core, as lib/reply-phrases.cjs reads them. treeHash covers that file.
 const FILE = 'workflow-checks.cjs';
 
 // What a workflow-checks.cjs gets: the exports of base, context, markdown, plugin and run-id,
@@ -130,7 +111,7 @@ const LIBRARY = Object.freeze({
   POINT_TEXT: require('./findings.cjs').POINT_TEXT,
   FINDINGS_BYTES: require('./findings.cjs').FINDINGS_BYTES,
   FINDINGS_FIX: require('./findings.cjs').FINDINGS_FIX,
-  pointCheck: points.pointCheck, pointRules: points.pointRules, MAX_POINTS: points.MAX_POINTS,
+  pointCheck: points.pointCheck, MAX_POINTS: points.MAX_POINTS,
   moduleFolders: require('./module-folders.cjs').moduleFolders,
   globs: require('./globs.cjs'),
   hasTarget: require('./run-target.cjs').hasTarget,
@@ -145,9 +126,6 @@ const LIBRARY = Object.freeze({
   folderEntry: require('../verbs/panel.cjs').folderEntry,
   folderTest: require('../verbs/panel.cjs').folderTest,
   workingTop: require('../verbs/panel.cjs').workingTop,
-  // The open review comments on the outputs of some types, for the rule of a writer's list
-  // "Review comments".
-  openComments: reviewComments.openOn,
 });
 
 // The types that this skill checks: they need the words of no kind of work.
@@ -314,7 +292,7 @@ function part(file) {
       { cause: error });
   }
   if (!base.isObject(value)) {
-    throw new Error(`Fix ${file}: return { types, stops, verbs } from its function, not ` +
+    throw new Error(`Fix ${file}: return { types, verbs } from its function, not ` +
       `${base.jsonKind(value)}.`);
   }
   return value;
@@ -322,19 +300,18 @@ function part(file) {
 
 // loadRegistry returns the registry of the skills of the folders that skillsFolders
 // returns: the types of each workflow-checks.cjs, in the order of the folders and of the
-// skill names, then CORE_TYPES, and phraseFiles, the path of each reply-phrases.json beside a
-// loaded workflow-checks.cjs, in the same order, which it does not read. It loads a
-// workflow-checks.cjs only when trustedFile accepts its folder for trusted, by default the
-// list of TRUSTED, and throws the refusal of the first folder that trustedFile refuses
-// before any file loads. A skill name that two folders have counts once, from the first. A
-// type that two files add, or that this skill checks, stops the check: it is Missing.
+// skill names, then CORE_TYPES. It loads a workflow-checks.cjs only when trustedFile accepts
+// its folder for trusted, by default the list of TRUSTED, and throws the refusal of the first
+// folder that trustedFile refuses before any file loads. A skill name that two folders have
+// counts once, from the first. A type that two files add, or that this skill checks, stops
+// the check: it is Missing.
 // finding_kinds is the map that findingKinds of lib/findings.cjs returns for the
 // finding_kinds of the files.
 function loadRegistry(pluginFolder, trusted = readTrusted()) {
   const registry = {
-    types: [], stops: [], verbs: {}, records: [], lists: [], ids: [], items: [],
+    types: [], verbs: {}, items: [],
     questionRules: [], changeKinds: [], points: [], ledger: null, suite: null, trees: [],
-    end: null, inputs: null, finding_kinds: null, phraseFiles: [], ends_without_verdict: [],
+    end: null, inputs: null, finding_kinds: null, ends_without_verdict: [],
     unfinished: {}, loop_ends_with: {}, writes_in_any_stage: [],
   };
   const kinds = [];
@@ -355,18 +332,9 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
       files.push(trustedFile(path.join(folder, skill), trusted));
     }
   }
-  // Each folder of files passed trustedFile, so the hash covers each reply-phrases.json. The
-  // check of a type reads them, so a bad list stops only that check.
-  registry.phraseFiles = files.map((file) => path.join(path.dirname(file), replyPhrases.FILE))
-    .filter((file) => fs.existsSync(file));
   for (const file of files) {
     const added = part(file);
     registry.types.push(...(added.types || []));
-    registry.stops.push(...(added.stops || []));
-    registry.records.push(...(added.records || []));
-    if (Array.isArray(added.lists)) registry.lists.push(...added.lists);
-    // Only a list adds prefixes: the string 'ac' would add a and c.
-    if (Array.isArray(added.ids)) registry.ids.push(...added.ids);
     if (Array.isArray(added.items)) registry.items.push(...added.items);
     if (Array.isArray(added.questionRules)) registry.questionRules.push(...added.questionRules);
     if (Array.isArray(added.changeKinds)) {

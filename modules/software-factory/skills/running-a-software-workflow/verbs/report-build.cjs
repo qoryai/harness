@@ -27,10 +27,10 @@
 // { title, text, steps }. <outbox> is qory.outbox of the inputs.json of --inputs, an
 // absolute path; without one the verb writes no file and exits 3. title and text come from
 // .reports/submission.md of the artifact folder, which the agent submission-writer writes:
-// the first line is `# <title>`, and the rest is text, with the four parts of the type
-// pull-request. steps lists { commit, step } for each commit of a done row, the commits of
-// base..commit of the row, within <base of the first row>..HEAD, oldest first; a commit in
-// two rows goes to the later row. Each folder of the run with a row has its own list, from its
+// the first line is `# <title>`, and the rest is text, whose parts are not checked. steps
+// lists { commit, step } for each commit of a done row, the commits of base..commit of the
+// row, within <base of the first row>..HEAD, oldest first; a commit in two rows goes to the
+// later row. Each folder of the run with a row has its own list, from its
 // rows in its checkout, and its entries have folder, its name: the working folder first.
 // The session writes no target and no member that qory fills. With a text that breaks a rule
 // the verb writes no file and exits 1. With an output of more than the size limit of the type,
@@ -97,8 +97,7 @@ module.exports = (lib) => {
     const findings = [...(dropped.length ? dropped
       : schema.errors(SCHEMA, value.title, `the title of ${TEXT}`, 'title')),
     ...schema.errors(SCHEMA, value.text, `the text of ${TEXT}`, 'text')];
-    // The shared checks of the text: the four parts, and the forms of a secret.
-    findings.push(...lib.partFindings(value.text, `the text of ${TEXT}`));
+    // The shared check of the text: the forms of a secret.
     findings.push(...lib.secretFindings({ title: value.title, text: value.text },
       (member) => `the ${member} of ${TEXT}`, env));
     return findings.length ? { findings } : { value };
@@ -289,8 +288,7 @@ module.exports = (lib) => {
   function escalate(io, inputs) {
     const { root, top, data } = gathered(io, inputs);
     const proof = proved(io, inputs, top);
-    const found = lib.escalation(data, proof.kind, proof, { agents: io.plugin
-      ? lib.agentNames(io.plugin) : new Set(), rules: lib.pointRules(io.registry()) });
+    const found = lib.escalation(data, proof.kind, proof);
     if (!found) {
       dropOutput(io, inputs, true);
       io.print(['No case.\nThe proof of the kind has no finding, and no open finding of a ' +

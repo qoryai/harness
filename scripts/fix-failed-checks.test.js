@@ -13,8 +13,7 @@ const test = require('node:test');
 const MODULES = path.join(__dirname, '../modules');
 const CORE = path.join(MODULES, 'core/skills/running-a-workflow');
 const { main } = require(path.join(CORE, 'checks.cjs'));
-const { pointCheck, pointRules } = require(path.join(CORE, 'types/points.cjs'));
-const registry = require(path.join(CORE, 'lib/registry.cjs'));
+const { pointCheck } = require(path.join(CORE, 'types/points.cjs'));
 const { watch } = require('./first-line.js');
 const homes = require('./composed-home.js');
 
@@ -240,9 +239,9 @@ test('the developer and the debugger know the workflow and its call with no path
   for (const name of ['software-developer', 'software-debugger']) {
     const agent = oneLine(fs.readFileSync(path.join(MODULES, 'software-factory/agents',
       `${name}.md`), 'utf8'));
-    assert.match(agent, /description: [^:]* Use in implement-plan[^:]* in fix-failed-checks, for the /);
-    assert.ok(agent.includes('`run targeted --inputs <path>`, with no path, only when the ' +
-      'session gives you that call'), name);
+    assert.match(agent, /description: [^:]* Use in implement-plan[^:]* fix-failed-checks/);
+    assert.ok(agent.includes('`run targeted <path>...`, with no path only when the session ' +
+      'gives it'), name);
     assert.doesNotMatch(agent, /with no path, on the fast track/, name);
   }
 });
@@ -251,7 +250,6 @@ test('the developer and the debugger know the workflow and its call with no path
 
 test('each text that a person reads is in the skill, and each point passes its check', () => {
   assert.ok(FLAT.includes('"The run fixed <check>."'));
-  const rules = pointRules(registry.loadRegistry(path.join(MODULES, 'core')));
   for (const text of ['<Check> fails, and the fix changes what users see: <what>.',
     '<Check> fails for a cause outside this change: <cause>.',
     '<Check> fails, and the fix is outside the plan: <cause>.',
@@ -264,7 +262,7 @@ test('each text that a person reads is in the skill, and each point passes its c
     pointCheck({ did() {}, find: (line) => found.push(line) }, { text: text
       .replace('<Check>', 'Unit tests').replace('<what>', 'the list shows 20 orders, not 10')
       .replace('<cause>', 'the package server does not respond'), action: 'run_again' }, 1,
-    new Set(), new Set(), rules);
+    new Set());
     assert.deepEqual(found, [], text);
   }
 });
@@ -279,17 +277,13 @@ test('the Blocked: lines of the skill pass the report check and need no question
       write(root, `.reports/${agent}-1.md`, `${line.replace(/<\w+>/, 'the list is shorter')}\n` +
         'blocked\n');
       const report = path.join(root, `.reports/${agent}-1.md`);
-      const reported = call(tmp, root, 'report', agent, report, '--returned', 'blocked', '0');
+      const reported = call(tmp, root, 'report', agent, report);
       assert.equal(reported.status, 0, reported.out);
       write(root, 'points.json', [{ text: 'The failed checks could not be fixed.',
         action: 'run_again' }]);
       const points = path.join(root, 'points.json');
       const checked = call(tmp, root, 'check', 'points', points);
       assert.equal(checked.status, 0, checked.out);
-      // A line on a criterion needs a question, so the skill sends it to its section.
-      write(root, `.reports/${agent}-1.md`, 'Blocked: needs a change to criterion ac-1: none\n' +
-        'blocked\n');
-      assert.equal(call(tmp, root, 'check', 'points', points).status, 1);
     }
   }
   assert.ok(section('A check that stays failing').includes('end as "A blocked criterion" or ' +

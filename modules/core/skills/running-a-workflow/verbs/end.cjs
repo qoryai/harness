@@ -12,18 +12,16 @@ const {
 const { Context } = require('../lib/context.cjs');
 const { allowed, checkFiles } = require('../lib/drafts.cjs');
 const {
-  FAULT_POINT, FAULT_SETUP, FAULT_UNREAD, OUTBOX_SETUP, POINTS_BROKEN, RECORDS_UNREAD,
-  REPORT_BROKEN, REPORT_CHANGED, REPORT_FILE, REPORT_NONE, REPORT_UNCHECKED, VERDICT_UNREAD,
-  endDrafts, endList, leftLine, verdictDrafts,
+  FAULT_POINT, FAULT_SETUP, FAULT_UNREAD, OUTBOX_SETUP, POINTS_BROKEN, REPORT_FILE, REPORT_NONE,
+  VERDICT_UNREAD, endDrafts, endList, leftLine, verdictDrafts,
 } = require('../lib/end.cjs');
 const { offline, offlineArgs } = require('../lib/offline.cjs');
 const {
   FAULT, faultFile, outboxDrafts, readFault, readInputs, writeFault,
 } = require('../lib/outbox.cjs');
 const { agentNames, pluginHome } = require('../lib/plugin.cjs');
-const { results } = require('../lib/reports.cjs');
 const { runId } = require('../lib/run-id.cjs');
-const { openQuestions, pointCheck, pointRules, pointsType } = require('../types/points.cjs');
+const { openQuestions, pointCheck, pointsType } = require('../types/points.cjs');
 
 // end lets the session go on after this many failed checks less one; the next one ends the run.
 const END_TRIES = 3;
@@ -41,54 +39,27 @@ function agentOf(name, agents) {
   return null;
 }
 
-// endReports checks that the newest report of each agent under root/.reports passed report,
-// as that agent, with its text as it is now, and, unless review is set, that each agent that
-// starts.json counts has one. Each result is { line, point, item }, as endList reads it, with
-// the agent as item.
+// endReports finds, unless review is set, each agent that starts.json under root/.reports
+// counts and that has no report <agent>-<n>.md there. A starts.json that does not parse
+// counts no start. Each result is { line, point, item }, as endList reads it, with the agent
+// as item.
 function endReports(root, plugin, review) {
-  const dir = path.join(root, '.reports');
-  const newest = new Map();
-  for (const name of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
-    const match = REPORT_FILE.exec(name);
-    if (!match) continue;
-    const [, agent, number] = match;
-    if (!newest.has(agent) || newest.get(agent).number < Number(number)) {
-      newest.set(agent, { number: Number(number), name });
-    }
-  }
-  const found = [];
-  const list = results(root);
-  for (const [agent, { name }] of [...newest].sort(([a], [b]) => a.localeCompare(b))) {
-    const entry = list.findLast((one) => one.file === name && one.agent === agent);
-    const text = readFile(path.join(dir, name), name);
-    if (!entry) {
-      found.push({
-        line: `Run checks.cjs report on .reports/${short(name)}.\nNo check of .reports/${name} ` +
-          `as the report of ${agent} is recorded.`,
-        point: REPORT_UNCHECKED,
-        item: agent,
-      });
-    } else if (!entry.passed) {
-      found.push({
-        line: `Start ${short(agent)} again to fix the report that failed its check.\n` +
-          `.reports/${name} failed its report check. Give ${agent} the findings of that check.`,
-        point: REPORT_BROKEN,
-        item: agent,
-      });
-    } else if (entry.sha256 !== sha256(text)) {
-      found.push({
-        line: `Run checks.cjs report on .reports/${short(name)} again.\nThe report of ${agent} ` +
-          'changed after its check.',
-        point: REPORT_CHANGED,
-        item: agent,
-      });
-    }
-  }
   // A review session starts only reviewers, and each writes its report to
   // qory.review_session.reports, never here. findings round counts a missing one.
-  if (review) return found;
+  if (review) return [];
+  const dir = path.join(root, '.reports');
+  const reported = new Set();
+  for (const name of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+    const match = REPORT_FILE.exec(name);
+    if (match) reported.add(match[1]);
+  }
   const file = path.join(dir, 'starts.json');
-  const data = fs.existsSync(file) ? parseJson(readFile(file, file), file, null) : null;
+  let data = null;
+  try {
+    data = fs.existsSync(file) ? parseJson(readFile(file, file), file, null) : null;
+  } catch (error) {
+    if (!(error instanceof Missing)) throw error;
+  }
   const agents = agentNames(plugin);
   const started = new Set();
   for (const names of Object.values(isObject(data) && isObject(data.counts) ? data.counts : {})) {
@@ -97,18 +68,14 @@ function endReports(root, plugin, review) {
       if (agent) started.add(agent);
     }
   }
-  for (const agent of [...started].sort()) {
-    if (!newest.has(agent)) {
-      found.push({
-        line: `Start ${short(agent)} again to write its report, and run checks.cjs report on it.` +
-          `\nstarts.json counts a start of ${agent}, and the agent wrote no report. Its report ` +
-          `goes to .reports/${agent}-<n>.md.`,
-        point: REPORT_NONE,
-        item: agent,
-      });
-    }
-  }
-  return found;
+  return [...started].sort().filter((agent) => !reported.has(agent)).map((agent) => ({
+    // A name cut to 23 characters keeps the first line within 100.
+    line: `Write the report that ${short(agent, 23)} returned to its file, and run checks.cjs ` +
+      `report on it.\nIts file is .reports/${agent}-<n>.md. starts.json counts a start of ` +
+      `${agent}, and the agent wrote no report.`,
+    point: REPORT_NONE,
+    item: agent,
+  }));
 }
 
 // reviewSession reports whether the inputs.json at inputs, the file of --inputs, has
@@ -379,7 +346,7 @@ function endPoints(root, file, io) {
   let found;
   try {
     found = checkFiles('check', root, pointsType, [file], io.home, io.plugin, root, null,
-      { phraseFiles: null, env: io.env }).findings;
+      { env: io.env }).findings;
   } catch (error) {
     if (!(error instanceof Missing)) throw error;
     // The lines of more are the cause of the message, on the lines after it.
@@ -427,17 +394,9 @@ function passing(root, list, io) {
     if (!(error instanceof Missing)) throw error;
     // No open question can be read, so no point answer stays.
   }
-  const agents = agentNames(io.plugin);
-  let registry = {};
-  try {
-    registry = io.registry();
-  } catch (error) {
-    if (!(error instanceof Missing)) throw error;
-  }
-  const rules = pointRules(registry);
   return list.filter((point, place) => {
     const run = new Run(null);
-    pointCheck(run, point, place + 1, open, agents, rules);
+    pointCheck(run, point, place + 1, open);
     return !run.findings.length;
   });
 }
@@ -527,45 +486,32 @@ function end(io, folder) {
     !(isObject(stored().body) && stored().body.verdict === 'passed');
   // fault.json in the artifact folder, which the session writes when the platform failed it,
   // such as a checks script that cannot run, ends the run: end checks only that file, writes
-  // it to the outbox folder for qory and runs no verdict. A file that breaks its form is a
-  // finding until the third check, which writes FAULT_UNREAD. With no qory.outbox, or one that
+  // it to the outbox folder for qory and runs no verdict, with its reason on one line of at
+  // most 500 characters, or FAULT_UNREAD when it has none. With no qory.outbox, or one that
   // is not an absolute path, end has no outbox folder and checks the run as it does without
   // the file. When the outbox folder takes no file, such as a link, the run ends through
   // points.json, with the reason as its one point.
   const stop = fault && readFault(path.join(root, FAULT));
   if (stop) {
     // A run with points.json and a stored verdict other than passed has ended through
-    // "Points", such as a session that ended so after a fault.json that broke its form: a
-    // fault.json now would end it twice. An end call after a link took no fault.json finds the
-    // escalate that it stored here too.
+    // "Points": a fault.json now would end it twice. An end call after a link took no
+    // fault.json finds the escalate that it stored here too.
     if (fs.existsSync(points) && ended()) {
       if (session !== null) save(failures(counter, session));
       return { status: 0, findings: [], last: 'Checked fault.json: the run has points.json and ' +
         `stored version ${stored().number} of verdict, so it has ended.` };
     }
-    let { reason } = stop;
-    let findings = [];
-    let checked = 'Checked fault.json';
-    if (!reason) {
-      const failed = failures(counter, session) + 1;
-      save(failed);
-      findings = [`Write fault.json again as {"reason": "<one line>"}, with no other member.\n` +
-        `${path.join(root, FAULT)}\n${stop.cause}`];
-      checked += `: 1 finding; check ${Math.min(failed, END_TRIES)} of ${END_TRIES}`;
-      if (failed < END_TRIES) {
-        return { status: 1, findings, last: `${checked}. Fix it, then end again. At check ` +
-          `${END_TRIES}, the session ends with no verdict.` };
-      }
-      reason = FAULT_UNREAD;
-    }
+    // A fault.json whose reason a script cannot read gets the fixed reason FAULT_UNREAD.
+    const reason = stop.reason || FAULT_UNREAD;
+    const checked = 'Checked fault.json';
     if (writeFault(fault, reason)) {
-      return { status: 0, findings, last: `${checked}, so the run stops: wrote it to the ` +
+      return { status: 0, findings: [], last: `${checked}, so the run stops: wrote it to the ` +
         'outbox, and the session ends with no verdict.' };
     }
     const point = { text: reason, action: 'run_again' };
     writeJson(points, passing(root, [point], io).length ? [point]
       : [{ text: FAULT_POINT, action: 'run_again' }]);
-    return { status: 0, findings: [...findings, 'Make the outbox folder writable, no link: it ' +
+    return { status: 0, findings: ['Make the outbox folder writable, no link: it ' +
       `took no fault.json for the stop on the next line.\n${reason}`],
       last: `${checked}, so the run stops, but the outbox folder cannot take the file: wrote 1 ` +
         `point to points.json, and ${sent(failures(counter, session))}` };
@@ -626,21 +572,12 @@ function end(io, folder) {
         'setup of the run is broken, so the run stops: wrote fault.json in the outbox, and the ' +
         'session ends with no verdict.' };
     }
-    let reportResults;
-    try {
-      reportResults = endReports(root, io.plugin, reviewSession(io.inputs));
-    } catch (error) {
-      if (!(error instanceof Missing)) throw error;
-      // The lines of more are the cause of the message, on the lines after it.
-      reportResults = [{ line: [error.message, ...(error.more || [])].join('\n'),
-        point: RECORDS_UNREAD }];
-    }
     // moduleEnd is the check at the end that a module of the stack adds, if any. verdict
     // returns the body of the verdict that this session recorded, or null, as body does.
     found = [...pointResults, ...endDrafts(root, io.home, types, { plugin: io.plugin,
-      place: { workingFolder: path.resolve(io.cwd), inputs: io.inputs, env: io.env,
-        phraseFiles: io.registry().phraseFiles }, verdict: body }),
-    ...reportResults, ...outboxResults,
+      place: { workingFolder: path.resolve(io.cwd), inputs: io.inputs, env: io.env },
+      verdict: body }),
+    ...endReports(root, io.plugin, reviewSession(io.inputs)), ...outboxResults,
     ...(moduleEnd ? moduleEnd({ ...io, root, failed: failures(counter, session),
       verdict: body }) : [])];
   }

@@ -9,6 +9,10 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
+// The last line of the third failed end check, which escalates with points.json.
+const THIRD_CHECK = new RegExp('; check 3 of 3, so the run ends: wrote [0-9]+ points? to ' +
+  'points\\.json, and qory run verdict escalate exited with 0: Recorded');
+
 const SCRIPT = path.join(__dirname, '../modules/core/skills/running-a-workflow/checks.cjs');
 const TESTDATA = path.join(__dirname, '../modules/software-factory/testdata');
 const MODULES = path.join(__dirname, '../modules');
@@ -23,11 +27,10 @@ const { moduleDirs } = require('./module-dirs.cjs');
 const { pluginHome } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/plugin.cjs'));
 // The deny texts of reports-guard.cjs for a shell command, and a pattern of the first line of
 // each, so that a test reads the text that the guard has.
-const { HIDDEN_REASON, SHELL_REASON } = require(path.join(MODULES, 'core/hooks/reports-guard.cjs'));
+const { SHELL_REASON } = require(path.join(MODULES, 'core/hooks/reports-guard.cjs'));
 const firstOf = (reason) => new RegExp(`^${reason.split('\n')[0]
   .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\n`);
 const SHELL_FIRST = firstOf(SHELL_REASON);
-const HIDDEN_FIRST = firstOf(HIDDEN_REASON);
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'checks-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -53,6 +56,9 @@ const VERSIONED = ['acceptance-criteria', 'questions'];
 
 // fixture copies the testdata to a new artifact folder, with version 1 of each type of
 // VERSIONED, and applies each [file, from, to] edit to the top copy and the version copy.
+// IMAGE_SPEC is the edit of ## Background in spec.md that breaks a rule of its check: an image.
+const IMAGE_SPEC = '## Background\n\n![a](b.png)';
+
 function fixture(...edits) {
   const root = path.join(tmp, `run-${++folders}`);
   fs.cpSync(TESTDATA, root, { recursive: true });
@@ -222,9 +228,12 @@ test('each note of the testdata has null or a version id of index.json', () => {
 
 // ---- Sections and parts -------------------------------------------------------------------
 
-test('proposal: its five sections, in order', () => {
-  const root = fixture(['proposal.md', '## Proposed solution', '## Solution']);
-  fails(push(root, 'proposal'), /^Give proposal.md the 5 sections of its type, in their order\. They are .* proposal\.md has .*## Solution/);
+test('proposal: other sections and their order are not checked', () => {
+  passes(push(fixture(['proposal.md', '## Proposed solution', '## Solution']), 'proposal'));
+  const [head, ...rest] = fs.readFileSync(path.join(TESTDATA, 'proposal.md'), 'utf8')
+    .split('\n## ');
+  passes(push(fixture(['proposal.md', /^[^]*$/, [head, rest[1], rest[0], ...rest.slice(2)]
+    .join('\n## ')]), 'proposal'));
 });
 
 test('proposal: a version has at most 10 files', () => {
@@ -272,21 +281,19 @@ function fastSource(root) {
 const fast = (...lines) => fastSource(fixture(trackLines(...lines), FAST_SOURCE));
 const checkFiles = (root) => check(root, 'proposal', ...FILES.proposal.map((f) => path.join(root, f)));
 
-test('proposal: ## Track sits between ## Proposed solution and ## Sources', () => {
-  fails(push(fixture(['proposal.md', '## Track\n\nStandard track.\n\n', '']), 'proposal'),
-    /^Give proposal.md the 5 sections of its type, in their order\. They are ## Summary, ## Background, ## Proposed solution, ## Track, ## Sources\./);
+test('proposal: a proposal with no ## Track passes, as the standard track', () => {
+  passes(push(fixture(['proposal.md', '## Track\n\nStandard track.\n\n', '']), 'proposal'));
 });
 
-test('proposal: the fast track has ## Commands between ## Track and ## Sources', () => {
+test('proposal: the fast track has ## Commands, which the run reads', () => {
   const noTable = fastSource(fixture(['proposal.md', '## Track\n\nStandard track.\n',
     `## Track\n\n${FAST_LINE}\n${FAST_REASON}\n`], FAST_SOURCE));
   fails(push(noTable, 'proposal'),
-    /^Give proposal.md the 6 sections of its type, in their order\. They are ## Summary, ## Background, ## Proposed solution, ## Track, ## Commands, ## Sources\./);
-  // Another track has the five sections, and no ## Commands.
+    /^Add ## Commands to proposal\.md\. The fast track reads its table\.$/);
+  // On another track, no script reads ## Commands.
   const standard = fixture(['proposal.md', '## Track\n\nStandard track.\n',
     `## Track\n\nStandard track.\n\n## Commands\n\n${COMMANDS}\n`]);
-  fails(push(standard, 'proposal'),
-    /^Give proposal.md the 5 sections of its type, in their order\. They are .*proposal\.md has .*## Commands/);
+  passes(push(standard, 'proposal'));
   passes(push(fast(FAST_LINE, FAST_REASON), 'proposal'));
 });
 
@@ -418,31 +425,16 @@ test('proposal: a fenced line is no line of ## Track, as for the sections', () =
   const root = fastSource(fixture(['proposal.md', '## Track\n\nStandard track.\n',
     `## Track\n\n${track}\n\n## Commands\n\n${COMMANDS}\n`], FAST_SOURCE));
   passes(push(root, 'proposal'));
-  // In a session's check the track has no finding either. The code block has its own: it is
-  // under no part.
+  // In a session's check the track has no finding either.
   const found = checkFiles(root).findings.slice(0, -1);
-  assert.ok(found.includes('Put the code block at line 49 of proposal.md under the heading ' +
-    'of a part, or remove it. A part is a "###" heading under ## Proposed solution. Line 49 ' +
-    'is under "## Track".'), found.join('\n'));
   assert.ok(!found.some((line) => /## Track of|track\./i.test(line)), found.join('\n'));
 });
 
-test('proposal: a standard proposal with ## Commands has the section finding and no other', () => {
+test('proposal: a standard proposal with ## Commands has no check of its table', () => {
   // The section has no table: a check of the table would add a finding.
   const standard = fixture(['proposal.md', '## Track\n\nStandard track.\n',
     `## Track\n\nStandard track.\n\n## Commands\n\nNone.\n`]);
-  const got = push(standard, 'proposal');
-  assert.equal(got.status, 1, got.out);
-  assert.equal(got.findings.length, 2, got.out);
-});
-
-test('proposal: ## Commands counts toward no word limit, as ## Sources does', () => {
-  // A Source of 20 words breaks the limit of 12 words per cell, and one of 500 words the 450 of
-  // the proposal, in any other section.
-  for (const words of [20, 500]) {
-    passes(push(withCommands(LINT, BUILD,
-      `| full | \`npm test\` | none | none | none | repository: ${many(words)} |`), 'proposal'));
-  }
+  passes(push(standard, 'proposal'));
 });
 
 test('proposal: a track that takes no kind is the line "<Name> track." alone', () => {
@@ -502,79 +494,13 @@ test('proposal: the fast track states one kind, the exact change and the reason'
 test('proposal: a fast track names each changed file in a code span, as sources.json lists it', () => {
   passes(push(fast(...fastLines(FAST_CHANGE)), 'proposal'));
   fails(push(fixture(trackLines(...fastLines(FAST_CHANGE))), 'proposal'),
-    /^List each changed file in sources\.json and ## Sources, or remove it from ## Track\. "replies\/delayed-order\.md" is no file of sources\.json\.$/);
+    /^List each changed file in sources\.json, or remove it from ## Track\. "replies\/delayed-order\.md" is no file of sources\.json\.$/);
   const bare = FAST_CHANGE.replace(`\`${FAST_FILE}\``, FAST_FILE);
   fails(push(fast(...fastLines(bare)), 'proposal'),
     /^Write each changed file in a code span in the change under ## Track of proposal\.md\.$/);
   const two = FAST_CHANGE.replace('`.', '` and `replies/other.md`.');
   fails(push(fast(...fastLines(two)), 'proposal'),
-    /^List each changed file in sources\.json .* "replies\/other\.md" is no file of sources\.json\.$/);
-});
-
-// trackRecord returns the record of the track that a review writes, with the lines it read and
-// its result.
-const trackRecord = (read, result) => ['Track read:', '```text', ...read, '```',
-  `Track review: ${result}`];
-// withRecord returns a report of agent with the record of a review of "Standard track." before
-// its last word, when agent is proposal-reviewer, and the report unchanged otherwise.
-function withRecord(text, agent) {
-  if (agent !== 'proposal-reviewer') return text;
-  return text.replace(/\n(clean|changes-needed)\n?$/,
-    `\n${trackRecord(['Standard track.'], 'clean').join('\n')}\n\n$1\n`);
-}
-// reviewerReport returns a report of proposal-reviewer with the given findings, quoted words
-// each, and record lines before the last word.
-function reviewerReport(findings, record) {
-  const items = findings.flatMap((words, at) => [`${at + 1}. Quote: "${words}"`,
-    '   Problem: The draft breaks a rule of checking-proposals.', '   Fix: Change the draft.',
-    '   Point: The proposal needs a change before a member reads it.',
-    '   Marks: writer, direction, no break']);
-  return ['What you read:', '- proposal.md', '',
-    ...(findings.length ? ['Findings:', ...items, ''] : []),
-    ...record, '', findings.length ? 'changes-needed' : 'clean', ''].join('\n');
-}
-// trackReviewed writes report number of proposal-reviewer to root, and runs the report check
-// on it, which records its result in results.json, unless checked is false.
-function trackReviewed(root, number, findings, record, checked = true) {
-  const name = `proposal-reviewer-${number}.md`;
-  const text = typeof findings === 'string' ? findings : reviewerReport(findings, record);
-  if (checked) return reportIn(root, 'proposal-reviewer', name, text);
-  fs.mkdirSync(path.join(root, '.reports'), { recursive: true });
-  fs.writeFileSync(path.join(root, '.reports', name), text);
-  return null;
-}
-const FAST_READ = fastLines();
-
-test('proposal: check passes a fast track only when the newest review read it and found nothing', () => {
-  const draft = () => fast(...fastLines(FAST_CHANGE));
-  const refused = (end) => new RegExp('^Write "Standard track\\." in proposal\\.md: the fast ' +
-    `track has no clean review\\. \\.reports/proposal-reviewer-[\\d<>n]+\\.md ${end}`);
-  // Before the first review, no report and no result of its check exist.
-  passes(checkFiles(draft()));
-  // A clean review of this exact ## Track, with a finding in another section, passes.
-  const clean = draft();
-  trackReviewed(clean, 1, [FAST_REASON], trackRecord(['Standard track.'], 'clean'));
-  trackReviewed(clean, 2, ['Change the hours in the text of the saved reply'],
-    trackRecord(FAST_READ, 'clean'));
-  passes(checkFiles(clean));
-  // A finding on the path, whatever its quote says.
-  const found = draft();
-  trackReviewed(found, 1, ['the hours change'], trackRecord(FAST_READ, 'changes-needed'));
-  fails(checkFiles(found), refused('has a finding on the fast track\\.$'));
-  // A ## Track reworded after the review has no review.
-  const reworded = draft();
-  trackReviewed(reworded, 1, [], trackRecord(fastLines(FAST_CHANGE.replace('hours', 'times')), 'clean'));
-  fails(checkFiles(reworded), refused('reviewed another ## Track'));
-  // So has a ## Track whose reason changed after the review.
-  const reasoned = draft();
-  trackReviewed(reasoned, 1, [], trackRecord([FAST_LINE, FAST_REASON.replace('words', 'hours')],
-    'clean'));
-  fails(checkFiles(reasoned), refused('reviewed another ## Track'));
-  // A push reads no report, and the standard track needs no record.
-  passes(push(found, 'proposal'));
-  const full = fixture();
-  trackReviewed(full, 1, ['Standard track.'], trackRecord(['Standard track.'], 'changes-needed'));
-  passes(checkFiles(full));
+    /^List each changed file in sources\.json, .* "replies\/other\.md" is no file of sources\.json\.$/);
 });
 
 // explorerReport returns a report of the code explorer with each fact under "Facts:", or with
@@ -600,7 +526,7 @@ test('proposal: check refuses a fast track with a changed file that no fact of t
   const draft = () => fast(...fastLines(FAST_CHANGE));
   // With no report of the code explorer, the check skips the places, and a push reads none.
   passes(checkFiles(draft()));
-  // A report that passed its check names the file, with backticks or without.
+  // A report names the file, with backticks or without.
   for (const fact of [`${FAST_FILE}:4: The reply states the hours.`,
     `\`${FAST_FILE}:4-6\`: The reply states the hours.`]) {
     const root = draft();
@@ -611,12 +537,6 @@ test('proposal: check refuses a fast track with a changed file that no fact of t
     passes(reportIn(root, 'code-explorer', 'code-explorer-3.md', explorerReport()));
     passes(checkFiles(root));
   }
-  // A report with no passed check of its text counts no fact.
-  const unchecked = draft();
-  passes(reportIn(unchecked, 'code-explorer', 'code-explorer-1.md', explorerReport()));
-  fs.writeFileSync(path.join(unchecked, '.reports', 'code-explorer-2.md'),
-    explorerReport(`${FAST_FILE}:4: The reply states the hours.`));
-  fails(checkFiles(unchecked), outside(FAST_FILE));
   // A report that names another file, or that has no "Facts:", refuses the fast track.
   const other = draft();
   passes(reportIn(other, 'code-explorer', 'code-explorer-1.md',
@@ -716,60 +636,11 @@ test('proposal: a fast-track file of another folder names a folder of the run', 
     `its path under ## Track of proposal.md. "${web}" is no further repository of the run.`]);
   // With no change request in another folder, the run has one folder, and checks the proposal
   // as before a run had folders: a name before a path is that of a further repository, and
-  // ## Commands in <name> is a section of no kind.
+  // no check reads ## Commands in <name>.
   for (const requests of [null, [run[0]]]) {
     passes(checked(requests, plain));
-    fails(checked(requests), /^Give proposal\.md the 6 sections of its type, in their order\. /);
+    passes(checked(requests));
   }
-});
-
-test('proposal: check takes the record only from the newest report that passed its check', () => {
-  const draft = () => fast(...fastLines(FAST_CHANGE));
-  const unchecked = /has no passed report check of its text\.$/;
-  // A newest report with no check, such as one that the writer wrote.
-  const plain = draft();
-  trackReviewed(plain, 1, ['Standard track.'], trackRecord(['Standard track.'], 'clean'));
-  trackReviewed(plain, 2, [], trackRecord(FAST_READ, 'clean'), false);
-  fails(checkFiles(plain), unchecked);
-  // A report that changed after its check.
-  const changed = draft();
-  trackReviewed(changed, 1, [], trackRecord(FAST_READ, 'changes-needed'));
-  fs.writeFileSync(path.join(changed, '.reports', 'proposal-reviewer-1.md'),
-    reviewerReport([], trackRecord(FAST_READ, 'clean')));
-  fails(checkFiles(changed), unchecked);
-  // Two records, an indented record, or a record before a finding fail the report check, so
-  // check refuses the fast track.
-  const two = [...trackRecord(FAST_READ, 'changes-needed'), '', ...trackRecord(FAST_READ, 'clean')];
-  const indented = trackRecord(FAST_READ, 'clean').map((line) => `  ${line}`);
-  const early = ['What you read:', '- proposal.md', '', ...trackRecord(FAST_READ, 'clean'), '',
-    'Findings:', '1. Quote: "the hours change"', '   Problem: The reply text is read by code.',
-    '   Fix: "Standard track."', '   Point: The change can alter what the product does.',
-    '   Marks: writer, direction, no break', '', 'changes-needed', ''].join('\n');
-  for (const [text, finding] of [[reviewerReport([], two), /the report has 2 lines "Track read:"\.$/],
-    [reviewerReport([], indented), /no line "Track review: clean" or "Track review: changes-needed"/],
-    [early, /no line "Track review: clean" or "Track review: changes-needed"/]]) {
-    const root = draft();
-    fails(trackReviewed(root, 1, text), finding);
-    fails(checkFiles(root), unchecked);
-  }
-  // No report while the report check recorded one of proposal-reviewer.
-  const gone = draft();
-  trackReviewed(gone, 1, [], trackRecord(FAST_READ, 'clean'));
-  fs.rmSync(path.join(gone, '.reports', 'proposal-reviewer-1.md'));
-  fails(checkFiles(gone), /proposal-reviewer-<n>.md does not exist\.$/);
-});
-
-test('proposal: report requires the record of the track from proposal-reviewer', () => {
-  passes(report(reviewerReport([], trackRecord(FAST_READ, 'clean')), 'proposal-reviewer'));
-  passes(report(reviewerReport(['the hours change'], trackRecord(FAST_READ, 'changes-needed')),
-    'proposal-reviewer'));
-  fails(report(reviewerReport([], []), 'proposal-reviewer'),
-    /^End the report with the record of the track, then its last word\. The report is that of proposal-reviewer\. Its Expected output lists the record, and the report has no line "Track review: clean"/);
-  fails(report(reviewerReport([], trackRecord(FAST_READ, 'fine')), 'proposal-reviewer'),
-    /^End the report with the record of the track/);
-  // Another reviewer needs no record, and a blocked report has none.
-  passes(report(reviewerReport([], []), 'spec-reviewer'));
-  passes(report('What you read:\n- a\n\nBlocked: the draft is missing\nblocked\n', 'proposal-reviewer'));
 });
 
 test('proposal: the skills list the kinds and the sensitive areas of short-path.json', () => {
@@ -1229,8 +1100,7 @@ test('Explore copies only the destinations that the code explorer names, with on
     'You copy only the destinations that the ticket concerns',
     '<script folder>/checks.cjs destinations --inputs <input file> <id>...',
     '<qory> destination clone <id>...',
-    'No copy contains a destination that the code explorer did not name, and the script ' +
-      'exits with 1 for more than 100 ids.');
+    'No copy contains a destination that the code explorer did not name.');
   // One more copy at most, and one retry of a failed copy.
   has(workflow, 'Copy at most once more. When a later report of the code explorer lists an id',
     'When it exits with a status other than 0, run the same command once more. When that ' +
@@ -1241,20 +1111,20 @@ test('Explore copies only the destinations that the code explorer names, with on
   has(read('skills/exploring-code/SKILL.md'), 'When you got the line "Further repositories: yes"');
   // The code explorer and the planner read and search each other folder of the run.
   has(read('skills/exploring-code/SKILL.md').replace(/\s+/g, ' '),
-    'When you got the line "Folders:", the target\'s files also include each folder on it',
-    'give each source folder of each folder on it as `<source folder>` too',
-    'and of each folder on the line "Folders:" too',
-    'Write a file of a folder on the line "Folders:" as its name, a colon and the path');
+    'Each item `<name> at <folder>` of the line "Folders:" is a target\'s folder too.',
+    'search each source folder with',
+    'Write a file of a folder on the line "Folders:", or of a destination, as its name or id, ' +
+      'a colon and the path inside that folder');
   has(read('agents/code-explorer.md').replace(/\s+/g, ' '),
     'When you got the line "Folders:", read and search each folder on it too');
   has(read('agents/build-planner.md').replace(/\s+/g, ' '),
     'read and search the files of each folder on that line as those of the working folder');
   has(read('skills/workflow-plan-implementation/SKILL.md').replace(/\s+/g, ' '),
-    'Ask the code explorer to settle the files, the tests and the commands in each folder too.');
+    'Ask the code explorer to settle each folder too.');
   has(read('skills/running-a-software-workflow/SKILL.md'),
     'find . -maxdepth 2 -path ./.qory/repositories -type d');
-  has(read('agents/code-explorer.md'), 'Leave out "Destinations:", "Facts:" or "What the ' +
-    'files cannot show:" when it has no item.');
+  has(read('skills/exploring-code/SKILL.md'), 'Leave out "Destinations:", "Facts:" or ' +
+    '"What the files cannot show:" when it has no item.');
 });
 
 // Catches an Explore whose proposal writer never learns the folders of the run, so a fast
@@ -1302,8 +1172,7 @@ test('Explore has code-explorer read the working folder only with a target', () 
 // no such line: a workflow that does its section "Questions and replies" starts the agents of
 // that section, and a workflow that can end with an `answer` point starts the agent of
 // "Points". The sentence of the skill names each such agent, by a name such as `<agent>` or
-// "the <words of its name>", whatever the reason for its start. Each start of it, as
-// `start ${qory:agents/<role>}`, "start `<agent>`" or "start `<placeholder>`", gives the line.
+// "the <words of its name>", or says "every agent".
 test('each workflow outside Explore has its agents read the checkout with no target', () => {
   const LINE = '"Working folder: read"';
   const GIVES = `Give the line ${LINE} at each start of `;
@@ -1379,8 +1248,8 @@ test('each workflow outside Explore has its agents read the checkout with no tar
       /"Findings"|finding left|`answer`/.test(text) ? points : []);
     const need = [...new Set(started)].filter(readsLine);
     if (need.length === 0) continue;
-    const sentence = new RegExp(`${GIVES}(.+?), whatever its reason: the checkout is the ` +
-      'target also of a run whose input file has no `target`\\.').exec(text);
+    const sentence = new RegExp(`${GIVES}(.+?)(?:, whatever its reason: the checkout is the ` +
+      'target also of a run whose input file has no `target`)?\\.').exec(text);
     assert.ok(sentence, `${name}: no sentence that gives the line ${LINE}`);
     const listed = sentence[1].split(/, | and /);
     // An agent's full names are its name or a role of it, in code or as "the <words>". A short
@@ -1393,23 +1262,22 @@ test('each workflow outside Explore has its agents read the checkout with no tar
     const short = (agent) => ids(agent).flatMap((id) => id.split('-').slice(1)
       .map((_, at, words) => `the ${words.slice(at).join(' ')}`));
     for (const agent of need) {
-      assert.ok(listed.some((one) => full(agent).includes(one) || (short(agent).includes(one) &&
+      assert.ok(listed.includes('every agent') || listed.some((one) =>
+        full(agent).includes(one) || (short(agent).includes(one) &&
         need.filter((other) => short(other).includes(one) || full(other).includes(one))
           .length === 1)), `${name}: give ${agent} the line ${LINE} at each start`);
       seen.push(`${name} ${agent}`);
     }
-    for (const { start, rest, agents: started } of starts) {
+    for (const { start, agents: started } of starts) {
       if (!started.some((agent) => need.includes(agent))) continue;
-      assert.ok(rest.includes(`the line ${LINE}`), `${name}: start ${start}${rest}`);
       seen.push(`${name} ${start}`);
     }
     // Each item of "Questions and replies" that the skill does and that starts such an agent.
     const doItems = /Do the ([a-z ]+) of "Questions and replies"([^.]*)/g;
-    for (const [, which, rest] of text.matchAll(doItems)) {
+    for (const [, which] of text.matchAll(doItems)) {
       const done = which === 'first item' ? items.slice(0, 1)
         : which === 'other items' ? items.slice(1) : items;
       if (!done.flat().some((agent) => need.includes(agent))) continue;
-      assert.ok(rest.includes(`the line ${LINE}`), `${name}: do the ${which}${rest}`);
       seen.push(`${name} ${which}`);
     }
   }
@@ -1464,10 +1332,6 @@ const CLONE_ERRORS = [
   'Check /tmp/qory-destinations, then run qory destination clone again.',
 ];
 
-// The point of a line of the copy that check points refuses.
-const CLONE_FALLBACK = 'Report this run to the instance admin of Qory Apiary: copying the ' +
-  'destinations failed twice.';
-
 // The report of the code explorer's first start in Explore, which lists one destination.
 const PICKED = 'What you searched:\n- nothing: the question lists the destinations\n\n' +
   'Destinations:\n- tg_8k2m4n6p8q0r2s4t\n\ndone\n';
@@ -1479,22 +1343,16 @@ test('end: a copy that fails twice ends Explore with escalate and the line of th
     'unchanged, such as "([^"]+)"').exec(workflow);
   assert.ok(sample, 'the Explore skill lists no line for a copy that fails twice');
   assert.ok(CLONE_ERRORS.includes(sample[1]), sample[1]);
-  const fallback = /check points` exits with 1 on that line, .*?, write in its place "([^"]+)"/
-    .exec(workflow);
-  assert.equal(fallback?.[1], CLONE_FALLBACK);
   const root = fixture();
   started(root, {});
   passes(reportIn(root, 'code-explorer', 'code-explorer-1.md', PICKED));
   const points = path.join(root, 'points.json');
-  // Each line of the copy passes as the text of the first point, or check points refuses it
-  // and the fallback passes in its place.
-  const refused = [];
-  for (const text of [...CLONE_ERRORS, CLONE_FALLBACK]) {
+  // Each line of the copy passes as written as the text of the first point, also the one
+  // that names a file.
+  for (const text of CLONE_ERRORS) {
     write(root, 'points.json', [{ text, action: 'run_again' }]);
-    const result = check(root, 'points', points);
-    if (result.status !== 0) refused.push(text);
+    passes(check(root, 'points', points));
   }
-  assert.deepEqual(refused, [CLONE_ERRORS[14]]);
   older(root);
   const { args, env } = stub();
   const ended = end(root, env);
@@ -1503,7 +1361,7 @@ test('end: a copy that fails twice ends Explore with escalate and the line of th
     'qory run verdict escalate exited with 0'), ended.out);
   assert.deepEqual(verdicts(args), [`run verdict escalate --points ${points}`]);
   assert.deepEqual(JSON.parse(fs.readFileSync(points, 'utf8')),
-    [{ text: CLONE_FALLBACK, action: 'run_again' }]);
+    [{ text: CLONE_ERRORS.at(-1), action: 'run_again' }]);
 });
 
 test('end: with no points.json, as after a copy that works on its second call, no verdict', () => {
@@ -1680,44 +1538,6 @@ test('proposal: targets.json refuses an unlisted id, 21 targets, a repeat and a 
     inputs));
 });
 
-test('proposal: a part whose destination targets.json does not list, or that has none', () => {
-  const inputs = destinationsInputs(2);
-  exactly(checkTargets(targeted([TWO_TARGETS[0]]), inputs), [PARTS[2], PARTS[3]].map((part) =>
-    `Add "${destinationId(1)}" to targets.json, or change the destination of its part.\n` +
-    `  The part "${part}" has that id, and targets.json does not.`).join('\n'));
-  const root = targeted();
-  const text = fs.readFileSync(path.join(root, 'proposal.md'), 'utf8');
-  const opened = `### ${PARTS[2]}\n\nDestination: \`${destinationId(1)}\`\n\n`;
-  assert.ok(text.includes(opened));
-  write(root, 'proposal.md', text.replace(opened, `### ${PARTS[2]}\n\n`));
-  exactly(checkTargets(root, inputs), 'Open the part "Customers who got the old hours" of ' +
-    'proposal.md with the line of its destination.\n  Write "Destination: `<id>`" right under ' +
-    'its heading, with an id of targets.json.');
-});
-
-test('proposal: one destination line per part, and a solution with no part opens with one', () => {
-  const inputs = destinationsInputs(2);
-  const root = targeted();
-  const text = fs.readFileSync(path.join(root, 'proposal.md'), 'utf8');
-  const opened = `### ${PARTS[2]}\n\nDestination: \`${destinationId(1)}\`\n\n`;
-  write(root, 'proposal.md', text.replace(opened,
-    `${opened}Destination: \`${destinationId(0)}\`\n\n`));
-  exactly(checkTargets(root, inputs), `Keep one destination line in the part "${PARTS[2]}" of ` +
-    'proposal.md: it has 2.\n  Write a change that goes to two destinations as two parts.');
-  // With no ### part, the solution is one part: it opens with its destination line.
-  const whole = fixture();
-  const solution = /## Proposed solution\n\n[\s\S]*?(?=\n## )/;
-  const plain = fs.readFileSync(path.join(whole, 'proposal.md'), 'utf8')
-    .replace(solution, '## Proposed solution\n\nKeep the support hours on 09:00 to 17:00.\n');
-  write(whole, 'proposal.md', plain);
-  write(whole, 'targets.json', { targets: [TWO_TARGETS[0]] });
-  fails(checkTargets(whole, inputs),
-    /^Open ## Proposed solution of proposal\.md with the line of its destination\./);
-  write(whole, 'proposal.md', plain.replace('## Proposed solution\n\n',
-    `## Proposed solution\n\nDestination: \`${destinationId(0)}\`\n\n`));
-  assert.ok(!checkTargets(whole, inputs).out.includes('Destination'), 'a destination finding');
-});
-
 test('proposal: an empty destinations list is none, and a tg_ container must be listed', () => {
   const none = inputsFile(JSON.stringify({ destinations: [], qory: { harness_extensions: {} } }));
   passes(checkTargets(fixture(), none, FILES.proposal));
@@ -1782,84 +1602,6 @@ test('proposal: no file ref or text has the folder of the copied destinations', 
   passes(checkTargets(named, destinationsInputs(2)));
 });
 
-test('spec: its four sections, in order', () => {
-  const root = fixture(['spec.md', /^## Background$/m, '## Context']);
-  fails(push(root, 'spec'), /in this order\. It has ## Summary, ## Context/);
-});
-
-test('spec: each part opens with a Rule, Today, After table', () => {
-  const root = fixture(['spec.md', '| Rule | Today | After |', '| Value | Today | After |']);
-  fails(push(root, 'spec'), /^Open the part ".*" of spec\.md with a Rule, Today, After table\.$/);
-});
-
-// specInputs returns an inputs.json with the work item's and the ticket's addresses of the
-// testdata, and only the members that the checks of a spec read.
-const WORK_ITEM_URL = 'https://control.example.com/work-items/wi_3h8r5t2w9y6u4p1k';
-const TICKET_URL = 'https://helpdesk.example.com/tickets/CS-208';
-function specInputs(data = { work_item: { url: WORK_ITEM_URL }, ticket: { url: TICKET_URL } }) {
-  return inputsFile(JSON.stringify({ ...data, qory: { harness_extensions: {} } }));
-}
-function checkSpec(root, inputs) {
-  return call({ cwd: tmp, artifacts: [root] }, ['check', 'spec',
-    ...(inputs ? ['--inputs', inputs] : []), path.join(root, 'spec.md')]);
-}
-
-test('spec: the background links the proposal version to the work item, or follows the ticket', () => {
-  passes(checkSpec(fixture(), specInputs()));
-  passes(checkSpec(fixture(['spec.md', `(${WORK_ITEM_URL})`, `(${WORK_ITEM_URL}/)`]), specInputs()));
-  passes(checkSpec(fixture(['spec.md', /^This spec follows .*$/m,
-    'This spec follows the ticket. The ticket asks for the new hours.']), specInputs()));
-  const other = fixture(['spec.md', WORK_ITEM_URL, 'https://control.example.com/other']);
-  fails(checkSpec(other, specInputs()), /^Add the link to the work item to the first sentence of ## Background of spec\.md\. /);
-  // A link in the second sentence is no link of the first.
-  const later = fixture(['spec.md', /^This spec follows .*$/m,
-    `This spec follows the proposal, version 2. It is [the work item](${WORK_ITEM_URL}).`]);
-  fails(checkSpec(later, specInputs()), /^Add the link to the work item/);
-  // With no inputs, or inputs with no work item, nothing tells the address.
-  passes(checkSpec(other));
-  passes(checkSpec(other, specInputs({ ticket: { url: TICKET_URL } })));
-});
-
-test('spec: the background links the work item by a reference link, an autolink or a bare address', () => {
-  const first = /^This spec follows .*$/m;
-  const linked = (sentence) => fixture(['spec.md', first, sentence]);
-  // A full stop in the text of a link ends no sentence.
-  passes(checkSpec(linked(`This spec follows [the proposal, v. 2](${WORK_ITEM_URL}). It adds no more.`),
-    specInputs()));
-  passes(checkSpec(linked(`This spec follows [the proposal, v. 2][wi].\n\n[wi]: ${WORK_ITEM_URL}`),
-    specInputs()));
-  passes(checkSpec(linked(`This spec follows [the proposal][].\n\n[The  Proposal]: <${WORK_ITEM_URL}>`),
-    specInputs()));
-  passes(checkSpec(linked(`This spec follows the proposal, version 2, <${WORK_ITEM_URL}>.`), specInputs()));
-  passes(checkSpec(linked(`This spec follows the proposal, version 2, at ${WORK_ITEM_URL}.`), specInputs()));
-  // A reference with no definition, and a link in code, are no link.
-  fails(checkSpec(linked('This spec follows [the proposal, v. 2][wi].'), specInputs()),
-    /^Add the link to the work item to the first sentence of ## Background of spec\.md\. .* has no link\./);
-  fails(checkSpec(linked(`This spec follows the proposal, version 2, \`${WORK_ITEM_URL}\`.`), specInputs()),
-    /^Add the link to the work item/);
-  fails(checkSpec(linked(`This spec follows \`[the proposal, v. 2](${WORK_ITEM_URL})\`.`),
-    specInputs()), /^Add the link to the work item/);
-  // A definition in a code block defines no link.
-  fails(checkSpec(linked('This spec follows [the proposal, v. 2][wi].\n\n```\n' +
-    `[wi]: ${WORK_ITEM_URL}\n\`\`\``), specInputs()), /^Add the link to the work item/);
-  // A bare address in the second sentence is no link of the first.
-  fails(checkSpec(linked(`This spec follows the proposal, v. 2. It is at ${WORK_ITEM_URL}.`), specInputs()),
-    /^Add the link to the work item/);
-});
-
-test('spec: no Mermaid block in a part, and "Mockup screen:" as its first point', () => {
-  const mermaid = fixture(['spec.md', '- Stays: the rest',
-    '```mermaid\nflowchart LR\n  A --> B\n```\n\n- Stays: the rest']);
-  fails(push(mermaid, 'spec'), /^Remove the Mermaid block from the part "Saved reply for delayed orders" of spec\.md\. /);
-  passes(push(fixture(['spec.md', '- Stays: the rest', '```text\nA --> B\n```\n\n- Stays: the rest']), 'spec'));
-  const moved = fixture(['spec.md', '- Mockup screen: `delayed-order-reply`.\n- Stays: the rest',
-    '- Stays: the rest']);
-  const later = fixture(['spec.md', '- Mockup screen: `delayed-order-reply`.\n- Stays: the rest',
-    '- Stays: the rest\n- Mockup screen: `delayed-order-reply`.']);
-  fails(push(later, 'spec'), /^Put the point "Mockup screen:" first in the part "Saved reply for delayed orders" of spec\.md\. /);
-  passes(push(moved, 'spec'));
-});
-
 test('spec: a point "Mockup screen:" has exactly one screen id and no other word', () => {
   const point = (text) => fixture(['spec.md', '- Mockup screen: `delayed-order-reply`.', text]);
   // The id may have backticks and a full stop after it, as the pack script reads it.
@@ -1899,7 +1641,7 @@ test('spec: a point "Mockup screen:" has exactly one screen id and no other word
     '```\n- Mockup screen: none yet\n```\n\n## Changes\n']), 'spec'));
 });
 
-test('spec: no image and no SVG, also inside code; a wireframe drawn in text stays with the reviewer', () => {
+test('spec: no image, also inside code; a wireframe drawn in text stays with the reviewer', () => {
   const part = (text) => fixture(['spec.md', '- Stays: the rest', `${text}\n\n- Stays: the rest`]);
   // one asserts the finding as the only one.
   const one = (result, pattern) => {
@@ -1909,97 +1651,7 @@ test('spec: no image and no SVG, also inside code; a wireframe drawn in text sta
   one(push(part('<img src="https://docs.example.com/reply.png">'), 'spec'),
     /^Remove `!\[` and `<img` from spec\.md, also inside code\. Line \d+ is "<img src=/);
   one(push(part('`![Reply](reply.png)`'), 'spec'), /^Remove `!\[` and `<img` from spec\.md, also inside code\. /);
-  for (const svg of ['<svg viewBox="0 0 10 10"><rect width="4" height="4"/></svg>',
-    '```svg\n<SVG viewBox="0 0 10 10">\n</SVG>\n```', '```html\n<svg></svg>\n```']) {
-    one(push(part(svg), 'spec'), /^Remove `<svg` from spec\.md, also inside code\. Line \d+ is "<svg.*"\. The table is the picture of a part in a spec\.$/i);
-  }
   passes(push(part('```text\n+--------+\n| Hours  |\n+--------+\n```'), 'spec'));
-});
-
-test('spec: each version in ### Versions is one number, and a waiting After has its form', () => {
-  const versions = (today, after) => fixture(['spec.md', '\n## Sources',
-    `\n### Versions\n\n| Rule | Today | After |\n|---|---|---|\n| Framework | ${today} | ${after} |\n` +
-    '\n## Sources']);
-  passes(push(versions('4.1.3', '4.2.0'), 'spec'));
-  passes(push(versions('v1.0rc1', '`1.0.0-rc.2`'), 'spec'));
-  passes(push(versions('4.1.3', 'Waits for the answer on the framework version.'), 'spec'));
-  // A package that the move adds or removes has no version on one side.
-  passes(push(versions('', '1.4.0'), 'spec'));
-  passes(push(versions('None', '1.4.0'), 'spec'));
-  passes(push(versions('2.0.1', '-'), 'spec'));
-  passes(push(versions('n/a', '1.0~rc1'), 'spec'));
-  // A part ### Versions of another shape, such as one on a product's own versions, gets the
-  // finding of its table only, and none on its versions.
-  const other = push(fixture(['spec.md', '\n## Sources', '\n### Versions\n\n| Release | Notes |\n' +
-    '|---|---|\n| ^4.2 | The newest release |\n\n## Sources']), 'spec');
-  exactly(other, 'Open the part "Versions" of spec.md with a Rule, Today, After table.');
-  fails(push(versions('4.1.3', '^4.2'), 'spec'),
-    /^Write the version after of "Framework" in spec\.md as one number, such as 4\.2\.0\. /);
-  fails(push(versions('4.x', '4.2.0'), 'spec'), /^Write the version today of "Framework"/);
-  fails(push(versions('>=4.1', '4.2.0'), 'spec'), /^Write the version today of "Framework"/);
-  fails(push(versions('~4.1.3', '4.2.0'), 'spec'), /^Write the version today of "Framework"/);
-  fails(push(versions('4.1.3', '4.2 \\|\\| 5.0'), 'spec'), /^Write the version after of "Framework"/);
-  fails(push(versions('4.1.3', '4.2.0 - 4.4.0'), 'spec'), /^Write the version after of "Framework"/);
-  fails(push(versions('4.1.3', 'the newest release inside its range'), 'spec'),
-    /^Write the version after of "Framework"/);
-  for (const range of ['4.2+', '4.2.0 or later', 'at least 4.2', 'the next major', '4.2 and up']) {
-    fails(push(versions('4.1.3', range), 'spec'), /^Write the version after of "Framework"/);
-  }
-  // The build mark of a version is no range.
-  passes(push(versions('1.0.0+build.4', '1.0.0+build.5'), 'spec'));
-  fails(push(fixture(['spec.md', 'Waits for the answer on the start date.',
-    'Waits for the answer to q3']), 'spec'),
-    /^Write the After of "Date from.*" in spec\.md as "Waits for the answer on <the point>\." /);
-});
-
-test('spec: no rule has the id of an item with no words in quotes beside it', () => {
-  const rule = 'Support hours in the reply';
-  fails(push(fixture(['spec.md', `| ${rule} |`, `| ${rule} of ac-2 |`]), 'spec'),
-    /^Remove the id ac-2 from the rule ".*" of spec\.md\. A member reads the rule: write in words what the id stands for\. The whole rule is "Support hours in the reply of ac-2"\.$/);
-  fails(push(fixture(['spec.md', 'Waits for the answer on the start date.',
-    'Waits for the answer on q3.']), 'spec'), /^Remove the id q3 from the rule ".*" of spec\.md\. .* The whole rule is "Date from which the reply lists the new hours"\.$/);
-  passes(push(fixture(['spec.md', `| ${rule} |`,
-    `| ${rule} of ac-2, "The reply lists the hours" |`]), 'spec'));
-  passes(push(fixture(['spec.md', `| ${rule} |`, `| ${rule} in UTF-8 and Q4 |`]), 'spec'));
-});
-
-test('spec: no rule has the path of a file with a folder', () => {
-  const rule = 'Support hours in the reply';
-  const ruled = (cell) => fixture(['spec.md', '| 9:00 to 17:00 |', `| ${cell} |`]);
-  fails(push(ruled('`replies/delayed-order.md`'), 'spec'),
-    /^Remove the path "replies\/delayed-order\.md" from the rule ".*" of spec\.md\. A member reads the rule: write in words what the file holds or does\. The whole rule is "Support hours in the reply"\.$/);
-  fails(push(ruled('web: src/cart.ts.'), 'spec'), /^Remove the path "src\/cart\.ts" from the rule /);
-  // A line or a range of lines after the path does not hide it.
-  for (const cell of ['src/cart.ts:12', 'web: src/cart.ts:12-14.', '`src/cart.ts:12`']) {
-    fails(push(ruled(cell), 'spec'), /^Remove the path "src\/cart\.ts" from the rule /);
-  }
-  fails(push(fixture(['spec.md', `| ${rule} |`, '| Hours in config/.env |']), 'spec'),
-    /^Remove the path "config\/\.env" from the rule "Hours in config\/\.env" of spec\.md\. [^.]*\.$/);
-  // A route, an address, a version, short forms, words with a / and a name with no folder
-  // pass: a route and a name with no folder stay with the reviewer.
-  for (const cell of ['/help/hours.html', '[the hours](https://docs.example.com/help/hours.html)',
-    'https://docs.example.com/a/b.html', 'docs.example.com/help/hours.html', '18.x/20.x',
-    'v1/v2.x', '1.5x/2.0x', '24/7.5h', 'and/or 8.5 hours', '8 a.m./8 p.m.', 'a.m./p.m.', 'U.S./U.K.',
-    'hours.md', 'from 9:00/17:30', 'src/Makefile', '`src/replies/`']) {
-    passes(push(ruled(cell), 'spec'));
-  }
-  // The reviewer has the paths that the script does not find.
-  assert.ok(fs.readFileSync(path.join(MODULES, 'software-factory/skills/checking-specs',
-    'SKILL.md'), 'utf8').replace(/\s+/g, ' ').includes('a file name with no folder ' +
-    'or one that starts with `/`, a path with no extension, such as `src/Makefile`, a folder, ' +
-    'such as `src/replies/`, a field name'));
-  // The rules of ### Versions are packages.
-  passes(push(fixture(['spec.md', '\n## Sources', '\n### Versions\n\n| Rule | Today | After |\n' +
-    '|---|---|---|\n| example/charts.js | 4.1.3 | 4.2.0 |\n\n## Sources']), 'spec'));
-});
-
-test('spec: ## Sources has no link to the work item or the ticket of the inputs', () => {
-  const listed = (addr) => fixture(['spec.md', 'No public page and no file.', `- [The page](${addr})`]);
-  fails(checkSpec(listed(TICKET_URL), specInputs()),
-    /^Remove the link to the ticket from ## Sources of spec\.md: Sources lists no ticket\. /);
-  fails(checkSpec(listed(`${WORK_ITEM_URL}/`), specInputs()), /^Remove the link to the work item/);
-  passes(checkSpec(listed('https://docs.example.com/hours'), specInputs()));
-  passes(checkSpec(listed(TICKET_URL)));
 });
 
 test('criteria: only the members summary and criteria, as the schema has them', () => {
@@ -2017,14 +1669,7 @@ test('criteria: only the members summary and criteria, as the schema has them', 
   assert.equal(after.lines[0], 'Write acceptance-criteria.json as valid JSON.');
 });
 
-test('scenarios: only ## Summary', () => {
-  fails(push(fixture(['demo-scenarios.md', '## Summary', '## Background']), 'demo-scenarios'),
-    /only the section ## Summary\. It has ## Background/);
-});
-
-test('scenarios: a starting state, the step table and a Shows: line', () => {
-  fails(push(fixture(['demo-scenarios.md', /^Starting state:/m, 'State:']), 'demo-scenarios'),
-    /^Start scenario-1 with a line "Starting state/);
+test('scenarios: a Shows: line', () => {
   fails(push(fixture(['demo-scenarios.md', /^Shows: ac-3\n/m, '']), 'demo-scenarios'),
     /^Put one line "Shows: <ac-N>, \.\.\." right after the table of scenario-2/);
 });
@@ -2069,20 +1714,7 @@ test('scenarios: a check of the stored newest version finds a Screen the mockup 
   passes(check(root, 'demo-scenarios', stored));
 });
 
-test('scenarios: no step has the id of an item with no words in quotes beside it', () => {
-  const step = 'The reply lists the support hours as 8:00 to 20:00.';
-  fails(push(fixture(['demo-scenarios.md', step, 'The reply meets ac-1.']), 'demo-scenarios'),
-    /^Remove the id ac-1 from step 1 of scenario-1\. A member reads the step: write in words what the id stands for\.$/);
-  fails(push(fixture(['demo-scenarios.md', 'Read the sentence after the hours.', 'Answer q3.']),
-    'demo-scenarios'), /^Remove the id q3 from step 2 of scenario-1\. /);
-  passes(push(fixture(['demo-scenarios.md', step, 'The reply meets AC-1, "The hours".']),
-    'demo-scenarios'));
-  // The Screen is a screen id or a name, and no id of an item.
-  passes(push(fixture(['demo-scenarios.md', '`delayed-order-reply` |\n| 2', 'step-1 |\n| 2']),
-    'demo-scenarios'));
-});
-
-test('scenarios: each scenario ends with Evidence: film or Evidence: pictures', () => {
+test('scenarios: each scenario has Evidence: film or Evidence: pictures', () => {
   passes(push(fixture(), 'demo-scenarios'));
   passes(push(fixture(['demo-scenarios.md', 'Evidence: pictures', 'Evidence: film']), 'demo-scenarios'));
   passes(push(fixture(['demo-scenarios.md', /Evidence: pictures(?![\s\S]*Evidence)/, 'Evidence: film']), 'demo-scenarios'));
@@ -2095,11 +1727,9 @@ test('scenarios: each scenario ends with Evidence: film or Evidence: pictures', 
   fails(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/, 'Evidence:\n']), 'demo-scenarios'),
     /^Set the Evidence line of scenario-2 to .*\. The Evidence line is "Evidence:"\.$/);
   fails(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/, 'Proof: pictures\n']), 'demo-scenarios'),
-    /^Put an Evidence line right after the Shows: line of scenario-2\. The Evidence line is "Evidence: film" or "Evidence: pictures"\. "Proof: pictures" is there\.$/);
-  fails(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/, 'Evidence: pictures\n\nOne more line.\n']), 'demo-scenarios'),
-    /^End scenario-2 with its Evidence line\. "One more line\." comes after the Evidence line\.$/);
-  fails(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/, 'Evidence: pictures\n\nEvidence: film\n']), 'demo-scenarios'),
-    /^End scenario-2 with its Evidence line\. "Evidence: film" comes after the Evidence line\.$/);
+    /^Add an Evidence line after the Shows: line of scenario-2, with a blank line between\./);
+  passes(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/,
+    'Evidence: pictures\n\nOne more line.\n']), 'demo-scenarios'));
 });
 
 test('scenarios: a long scenario id is shortened on line 1 and whole on a later line', () => {
@@ -2123,21 +1753,7 @@ test('scenarios: with no Shows: line, the same round checks the Evidence line', 
   assert.ok(!noShows.lines.some((line) => /Evidence/.test(line)), noShows.out);
 });
 
-test('scenarios: the Evidence line follows the Shows: line after one blank line', () => {
-  fails(push(fixture(['demo-scenarios.md', 'Shows: ac-3\n\nEvidence: pictures', 'Shows: ac-3\nEvidence: pictures']), 'demo-scenarios'),
-    /^Put a blank line between the Shows: line and the Evidence line of scenario-2\. Without the blank line, Markdown shows the two lines as one paragraph\.$/);
-  const stray = push(fixture(['demo-scenarios.md', 'Shows: ac-3\n\nEvidence: pictures', 'Shows: ac-3\n\nA stray line.\n\nEvidence: pictures']), 'demo-scenarios');
-  assert.equal(stray.status, 1, stray.out);
-  assert.deepEqual(stray.lines.slice(0, -1),
-    ['Remove "A stray line." from scenario-2.',
-      '  The line is "A stray line.". Only the Evidence line follows the Shows: line.']);
-  fails(push(fixture(['demo-scenarios.md', 'Shows: ac-3\n\nEvidence: pictures', 'Evidence: pictures\n\nShows: ac-3']), 'demo-scenarios'),
-    /^Put one line "Shows: <ac-N>, \.\.\." right after the table of scenario-2\.$/);
-});
-
-test('scenarios: the Evidence line takes the same spaces as the Shows: line', () => {
-  fails(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/, '    Evidence: pictures\n']), 'demo-scenarios'),
-    /^Start the Evidence line of scenario-2 with "Evidence:", with no space before it\.$/);
+test('scenarios: a Shows: line starts with no space, and an Evidence line may end in one', () => {
   fails(push(fixture(['demo-scenarios.md', 'Shows: ac-3', '    Shows: ac-3']), 'demo-scenarios'),
     /^Put one line "Shows: <ac-N>, \.\.\." right after the table of scenario-2\.$/);
   passes(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/, 'Evidence: pictures   \n']), 'demo-scenarios'));
@@ -2145,8 +1761,6 @@ test('scenarios: the Evidence line takes the same spaces as the Shows: line', ()
 
 test('scenarios: the Evidence check reads CRLF line ends and blank lines at the end', () => {
   passes(push(fixture(['demo-scenarios.md', /\n/g, '\r\n']), 'demo-scenarios'));
-  fails(push(fixture(['demo-scenarios.md', /\n/g, '\r\n'], ['demo-scenarios.md', 'Shows: ac-3\r\n\r\nEvidence: pictures', 'Shows: ac-3\r\nEvidence: pictures']), 'demo-scenarios'),
-    /^Put a blank line between the Shows: line and the Evidence line of scenario-2/);
   fails(push(fixture(['demo-scenarios.md', /\n/g, '\r\n'], ['demo-scenarios.md', 'Evidence: pictures\r\n\r\n### scenario-2', 'Evidence: film\r\n\r\n### scenario-2'], ['demo-scenarios.md', /Evidence: pictures\r\n$/, 'Evidence: films\r\n']), 'demo-scenarios'),
     /^Set the Evidence line of scenario-2 to .*\. The Evidence line is "Evidence: films"\.$/);
   passes(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/, 'Evidence: pictures\n\n  \n\n']), 'demo-scenarios'));
@@ -2197,7 +1811,7 @@ test('scenarios: an empty file passes only with 0 bytes and with no criterion pl
   const result = push(empty, 'demo-scenarios');
   passes(result);
   assert.equal(result.lines.at(-1),
-    'Checked demo-scenarios (demo-scenarios.md): empty file, planned demos, phrases; 0 findings.');
+    'Checked demo-scenarios (demo-scenarios.md): empty file, planned demos; 0 findings.');
   const planned = withScenarios();
   write(planned, 'demo-scenarios.md', '');
   fails(push(planned, 'demo-scenarios'),
@@ -2207,7 +1821,7 @@ test('scenarios: an empty file passes only with 0 bytes and with no criterion pl
     fails(push(empty, 'demo-scenarios'), /^Write demo-scenarios.md with 0 bytes when no scenario is left/);
   }
   write(empty, 'demo-scenarios.md', 'No scenario is left.\n');
-  fails(push(empty, 'demo-scenarios'), /^Add a ### scenario-<N>: <title> heading to demo-scenarios.md/);
+  fails(push(empty, 'demo-scenarios'), /^Keep scenario-1 in demo-scenarios\.md/);
 });
 
 test('scenarios: an empty file with no version fails', () => {
@@ -2383,13 +1997,6 @@ test('scenarios: after an empty version, the ids in its note stay removed and ar
     /^Give the new scenario scenario-2 in demo-scenarios.md a number above 3\. The highest number of version 2 is 3\./);
 });
 
-test('decision record: each decision has its items in order, and its id in the heading', () => {
-  fails(push(fixture(['decision-record.md', /^- Cost:.*\n/m, '']), 'decision-record'),
-    /^Give decision-1 its 6 items in their order, or only "- Removed, because <the reason>\." The items are "Decision:", "Rests on:", "Today:", "Why:", "Question:", "Cost:"\.$/);
-  fails(push(fixture(['decision-record.md', '### `decision-1`', '### decision-1']), 'decision-record'),
-    /decision-<N>/);
-});
-
 // The record of the fixture has decision-1, whose last item is Cost. diagram(count, fence) is
 // the edit that adds count Mermaid blocks of the fence after it, each after a blank line.
 const COST = /^- Cost: .*$/m;
@@ -2406,15 +2013,8 @@ const decision = (number, withDiagram) => `\n\n### \`decision-${number}\`: where
 const withDecisions = (...flags) => ['decision-record.md', COST,
   (item) => item + flags.map((flag, at) => decision(at + 2, flag)).join('')];
 const FENCE = /^Write the fence of the Mermaid block of decision-1 as ```mermaid at the line start\.$/;
-const FIX = /^Cut decision-record.md to 2 Mermaid diagrams: it has 3\. Keep the diagrams of the decisions that change how two parts call each other or a state flow\.$/;
 
-test('decision record: 1 or 2 Mermaid diagrams in the record pass, 3 fail', () => {
-  passes(push(fixture(diagram(1)), 'decision-record'));
-  passes(push(fixture(withDecisions(true), diagram(1)), 'decision-record'));
-  fails(push(fixture(withDecisions(true, true), diagram(1)), 'decision-record'), FIX);
-});
-
-test('decision record: every Mermaid block that Qory Apiary draws counts toward the 2, and starts its line', () => {
+test('decision record: every Mermaid block that Qory Apiary draws starts its line', () => {
   const body = 'flowchart LR\n  A --> B';
   const quoted = (mark, info = 'mermaid') => `> ${mark}${info}\n> ${body.replace('\n', '\n> ')}\n> ${mark}`;
   const listed = (indent, mark = '```') => `${indent}${mark}mermaid\n${indent}${body.replace('\n',
@@ -2445,12 +2045,9 @@ test('decision record: every Mermaid block that Qory Apiary draws counts toward 
     forms[`in a quote with ${info}`] = `> \`\`\`${info}\n> flowchart LR\n> \`\`\``;
   }
   passes(push(fixture(withDecisions(true, false), diagram(1)), 'decision-record'));
-  for (const block of Object.values(forms)) {
-    fails(push(record(block), 'decision-record'), FIX);
-  }
-  // A fence with another first word is no Mermaid block, and 2 blocks in all are still 2. The text
-  // after the item list is a finding of its own, so only the findings about a block are tested.
-  const about = /^(Cut decision-record\.md to 2 Mermaid diagrams|Write the fence of the Mermaid)/;
+  // A fence with another first word is no Mermaid block. The text after the item list is a
+  // finding of its own, so only the findings about a block are tested.
+  const about = /^Write the fence of the Mermaid/;
   const found = (result) => result.findings.some((line) => about.test(line));
   // The info string of a backtick fence has no backtick: such a line is no fence.
   for (const block of ['```text\nflowchart LR\n```', '```mermaidx\nflowchart LR\n```',
@@ -2466,13 +2063,12 @@ test('decision record: every Mermaid block that Qory Apiary draws counts toward 
     const above = ['decision-record.md', '## Decisions\n', `## Decisions\n\n${block}\n`];
     fails(push(fixture(above), 'decision-record'), RECORD_FENCE);
   }
-  // A third block right after a Cost line, one in a quote under a list item and one at the line
-  // start with a %%{ line and url( are refused, whatever the entity in the info string.
-  const entity = '```mermaid&#32;x\nflowchart LR\n  A --> B\n```';
-  fails(push(fixture(withDecisions(true, false), diagram(1),
-    ['decision-record.md', /\n*$/, `\n${entity}\n`]), 'decision-record'), FIX);
-  fails(push(fixture(withDecisions(true, false), diagram(1),
-    third(`- item\n  > ${entity.replace(/\n/g, '\n  > ')}`)), 'decision-record'), FIX);
+  // A block at the line start above the decisions gets every check of a block.
+  const top = (text) => ['decision-record.md', '## Decisions\n', `## Decisions\n\n${text}\n`];
+  passes(push(fixture(top('```mermaid\nflowchart LR\n  A --> B\n```')), 'decision-record'));
+  fails(push(fixture(top('```mermaid\nsankey-beta\n```')), 'decision-record'),
+    /^Start the Mermaid block of decision-record\.md with a type that Qory Apiary draws\./);
+  // A block at the line start with url( is refused, whatever the entity in the info string.
   fails(push(fixture(third('```&#109;ermaid\nflowchart LR\n  A --> url(x)\n%%{init: {}}%%\n```')),
     'decision-record'), FENCE);
   // A refused form that Qory Apiary shows as text is not hidden in a quote: the fix comes first.
@@ -2492,62 +2088,6 @@ test('decision record: an image is refused', () => {
 test('decision record: a ~~~ fence is a Mermaid block, and an info string after mermaid is not', () => {
   passes(push(fixture(diagram(1, '~~~')), 'decision-record'));
   fails(push(fixture(diagram(1, '```', 'mermaid title')), 'decision-record'), FENCE);
-  fails(push(fixture(withDecisions(true, true), diagram(1, '~~~')), 'decision-record'), FIX);
-  fails(push(fixture(diagram(2, '~~~')), 'decision-record'),
-    /^Cut decision-1 to one Mermaid diagram: it has 2\.$/);
-});
-
-test('decision record: a code block that is no Mermaid block is still refused', () => {
-  const code = ['decision-record.md', COST, (item) => `${item}\n\n\`\`\`text\nA --> B\n\`\`\``];
-  fails(push(fixture(code), 'decision-record'),
-    /^Give decision-1 its 6 items in their order, or only "- Removed, because <the reason>\."/);
-});
-
-test('decision record: at most one diagram in a decision', () => {
-  fails(push(fixture(diagram(2)), 'decision-record'),
-    /^Cut decision-1 to one Mermaid diagram: it has 2\.$/);
-});
-
-test('decision record: the diagram is the last text of its decision, after a blank line', () => {
-  const moved = /^Put the Mermaid diagram of decision-1 after its last item, with a blank line before it\.$/;
-  const lastItem = '- Cost: The next change of hours edits this reply again, and support pays that cost.';
-  const after = /^Put the text after the Mermaid diagram of decision-1 above it, or delete it\.$/;
-  // Between items: with no blank line before the diagram, and with one but an item after it.
-  fails(push(fixture(['decision-record.md', '- Rests on:', `${BLOCK()}\n- Rests on:`]), 'decision-record'),
-    moved);
-  fails(push(fixture(['decision-record.md', '- Rests on:', `\n${BLOCK()}\n\n- Rests on:`]), 'decision-record'),
-    after);
-  // Before the first item.
-  fails(push(fixture(['decision-record.md', '- Decision:', `${BLOCK()}\n\n- Decision:`]), 'decision-record'),
-    moved);
-  // Right after the last item, with no blank line.
-  fails(push(fixture(['decision-record.md', lastItem, `${lastItem}\n${BLOCK()}`]), 'decision-record'),
-    moved);
-  // Text after the diagram: the blank line before it is right, so the fix is another.
-  fails(push(fixture(diagram(1), ['decision-record.md', '```\n', '```\n\nMore text.\n']), 'decision-record'),
-    after);
-  fails(push(fixture(diagram(1), ['decision-record.md', '```\n', '```\nMore text.\n']), 'decision-record'),
-    after);
-  // Blank lines after it are no text.
-  passes(push(fixture(diagram(1), ['decision-record.md', /\n*$/, '\n\n\n']), 'decision-record'));
-});
-
-test('decision record: a removed decision has no diagram, and it counts for no limit', () => {
-  const removedAt = (number) =>
-    `\n\n### \`decision-${number}\`: the old way\n\n- Removed, because the rule changed.`;
-  const removed = removedAt(2);
-  const plain = ['decision-record.md', COST, (item) => item + removed];
-  passes(push(fixture(plain), 'decision-record'));
-  const drawn = ['decision-record.md', COST, (item) => `${item}${removed}\n\n${BLOCK()}`];
-  fails(push(fixture(drawn), 'decision-record'),
-    /^Remove the Mermaid diagram of decision-2: the decision is removed\.$/);
-  // Two diagrams and a removed one: the removed diagram is not the third.
-  const two = fixture(withDecisions(true), diagram(1), ['decision-record.md', /\n*$/,
-    `${removedAt(3)}\n\n${BLOCK()}\n`]);
-  const result = push(two, 'decision-record');
-  fails(result, /^Remove the Mermaid diagram of decision-3: the decision is removed\.$/);
-  assert.ok(!result.findings.some((line) => /^Cut decision-record.md to 2 Mermaid/.test(line)),
-    result.out);
 });
 
 test('decision record: an unclosed Mermaid block is refused, and leaves nothing unchecked', () => {
@@ -2872,109 +2412,11 @@ test('decision record: the image scan takes linear time', () => {
   }
 });
 
-test('decision record: the 450 words leave out the diagram, whatever its size', () => {
-  const cost = (words) => ['decision-record.md', COST, `- Cost: ${many(words)}.`];
-  const count = /^Cut decision-record.md to 450 words: it has (\d+)\./;
-  const found = count.exec(push(fixture(cost(440)), 'decision-record').out);
-  assert.ok(found);
-  const exact = 440 + 450 - Number(found[1]);
-  passes(push(fixture(cost(exact), diagram(1)), 'decision-record'));
-  fails(push(fixture(cost(exact + 1), diagram(1)), 'decision-record'), count);
-  // A diagram of 5,000 characters, 1,000 of them words, adds no word.
-  const long = `flowchart LR\n${Array.from({ length: 1000 }, (_, at) => `  A${at}[word${at}]`).join('\n')}`;
-  assert.ok(long.length > 5000);
-  passes(push(fixture(cost(exact), drawn(long)), 'decision-record'));
-  fails(push(fixture(cost(exact + 1), drawn(long)), 'decision-record'), count);
-});
-
-// A line that starts with "|" counts toward the 450 words unless it is a row of a table with a
-// delimiter row. over(text) tells whether the record, with 440 words and then text as a last
-// paragraph, fails the word limit. Other findings of the record do not matter here.
-const tail = (text) => ['decision-record.md', /\n*$/, `\n\n${text}\n`];
-const WORDS = /^Cut decision-record.md to 450 words: it has (\d+)\./;
-const piped = (count) => `| ${many(count)} | ${many(count)} |`;
-
-test('decision record: a line that starts with "|" counts unless it is in a table', () => {
-  const cost = (count) => ['decision-record.md', COST, `- Cost: ${many(count)}.`];
-  const exact = 880 - Number(WORDS.exec(push(fixture(cost(440)), 'decision-record').out)[1]);
-  const over = (text) => push(fixture(cost(exact), tail(text)), 'decision-record')
-    .findings.some((line) => WORDS.test(line));
-  assert.ok(!over(many(10)) && over(many(11)));
-  const lines = Array(5).fill(piped(50)).join('\n');
-  // No delimiter row: 500 words in "|" lines fail, in a paragraph of 5 lines.
-  assert.ok(over(lines));
-  // A header, a delimiter row and rows add no word.
-  const table = `${piped(50)}\n|---|:--:|\n${piped(50)}\n${piped(50)}\n${piped(50)}`;
-  assert.ok(!over(table));
-  // A delimiter row with another count of cells: the lines count.
-  assert.ok(over(`${piped(50)}\n|---|---|---|\n${lines}`));
-  assert.ok(over(`${piped(50)}\n|---|\n${lines}`));
-  // A line that is no delimiter row: the lines count.
-  assert.ok(over(`${piped(50)}\n| - | x |\n${lines}`));
-  // A blank line between the header and the delimiter row: no table.
-  assert.ok(over(`${piped(50)}\n\n|---|---|\n${lines}`));
-  // After the table, a line that does not start with "|" ends it, and a later "|" line counts.
-  assert.ok(over(`${table}\nend of the table\n${lines}`));
-  // A line indented 4 spaces is code, not a table.
-  assert.ok(over(table.replace(/^/gm, '    ')));
-  // In a quote, a list item or an HTML block, the check cannot tell whether a table starts.
-  assert.ok(over(`- item\n${table}`));
-  assert.ok(over(`> quote\n${table}`));
-  assert.ok(over(`<div>\n${table}`));
-  assert.ok(over(`<!--\n\n${table}\n\n-->`));
-  assert.ok(!over(`<!-- x -->\n\n${table}`));
-  // A table that follows a paragraph line at once, as GFM reads it: the paragraph line counts,
-  // the table does not. The first "|" line of a paragraph of "|" lines counts too.
-  assert.ok(!over(`A line of text.\n${table}`));
-  assert.ok(over(`${piped(200)}\n${table}`));
-  // A table in a fence of 5 backticks is code: it counts.
-  assert.ok(over(`\`\`\`\`\`text\n${table}\n\`\`\`\`\``));
-});
-
 const MARKDOWN = path.join(MODULES, 'core/skills/running-a-workflow/lib/markdown.cjs');
-
-test('decision record: a line of a table that Qory Apiary shows as prose counts', () => {
-  const { counted } = require(MARKDOWN);
-  const kept = (text) => counted(text, false, { tables: true });
-  // Each text has "wq1" or "wq2" as a word of prose, or of a table that the check cannot tell
-  // from prose, so the check counts it.
-  const cases = {
-    'a line with only a pipe ends a table': ['| wq0 |\n|---|\n|\n| wq1 |\n', 'wq1'],
-    'a line with only a pipe is no header': ['|\n|-|\n| wq1 |\n', 'wq1'],
-    'a no-break space after a header makes a cell': ['| wq0 |  \n|---|\n', 'wq0'],
-    'an em space around dashes is no delimiter row': ['| wq0 |\n|  ---  |\n', 'wq0'],
-    'a row indented less than the header ends the table':
-      ['- x\n\n  | a |\n  |---|\n  | y |\n| wq1 |\n', 'wq1'],
-    'a line that continues the paragraph of a list item': ['* x\n\n  y\n| wq1 |\n|---|\n', 'wq1'],
-    'a line that continues the paragraph of an item with a tab':
-      ['-\tx\n\n\twq5\n| wq1 |\n|---|\n', 'wq1'],
-    'a delimiter-shaped line that opened no table':
-      ['| wq0 | wq1 |\n|---|\n| wq2 |\n|---|\n', 'wq2'],
-    'a delimiter-shaped line after a line that opened no table':
-      ['| wq0 | wq1 |\n|---|\n|---|\n| wq2 |\n', 'wq2'],
-  };
-  for (const [name, [text, word]] of Object.entries(cases)) {
-    assert.ok(kept(text).includes(word), name);
-  }
-  // The same texts without the cause: the table adds no word.
-  assert.equal(kept('| wq0 |\n|---|\n| wq1 |\n').includes('wq'), false);
-  assert.equal(kept('- x\n\n  | wq0 |\n  |---|\n  | wq1 |\n').includes('wq'), false);
-});
-
-test('decision record: every line that starts with "|" counts in over 50,000 cells', () => {
-  const { counted } = require(MARKDOWN);
-  const record = (rows) =>
-    `${'| a '.repeat(300)}|\n|${'---|'.repeat(300)}\n${'| wq9 |\n'.repeat(rows)}`;
-  // Qory Apiary formats a text of lines x (most pipes on a line + 1) cells up to 50,000 and shows
-  // a text with more as written: 100 rows have 102 x 301 = 30,702 cells, 200 have 61,102.
-  assert.equal(counted(record(100), false, { tables: true }).includes('wq9'), false);
-  assert.equal(counted(record(200), false, { tables: true }).includes('wq9'), true);
-  assert.equal(counted(record(200), false, { tables: false }).includes('wq9'), false);
-});
 
 test('a fence line in a block of HTML opens no code block, so the text after it counts', () => {
   const { lines, counted } = require(MARKDOWN);
-  const kept = (text) => counted(text, false);
+  const kept = (text) => counted(text);
   // Qory Apiary shows the fence line in a block of HTML as HTML, and the prose after the block.
   const blocks = {
     '<div>': '<div>\n```mermaid\nx\n\nprose wq1',
@@ -3008,9 +2450,7 @@ test('a fence line in a block of HTML opens no code block, so the text after it 
   }
 });
 
-test('a fence line in a block of HTML: a spec counts the text after it, a record refuses', () => {
-  const words = ['spec.md', /\n*$/, `\n\n<div>\n\`\`\`text\n\n${many(500)}\n`];
-  fails(push(fixture(words), 'spec'), /^Cut spec.md to 450 words: it has \d+\./);
+test('a fence line in a block of HTML: a record refuses it', () => {
   // A Mermaid fence at the start of a line in a block of HTML is a block that Qory Apiary does
   // not draw as one, but the check counts the line and refuses it.
   const html = (item) => `${item}\n\n<div>\n\`\`\`mermaid\nflowchart LR\n  A --> B\n\`\`\``;
@@ -3037,7 +2477,7 @@ test('a fence line in a block of HTML: the reading takes linear time', () => {
 // tabs only. A code block in a list item ends where the item ends. The words after that count.
 test('a line of marks with text is no closing line, and a code block ends with its item', () => {
   const { lines, counted } = require(MARKDOWN);
-  const kept = (text) => counted(text, false);
+  const kept = (text) => counted(text);
   const fenced = (text) => lines(text)
     .map((line) => (line.edge ? line.edge[0] : line.fenced ? 'f' : '.')).join('');
   // A closing line with spaces after it, and a longer closing run, close the block.
@@ -3060,27 +2500,6 @@ test('a line of marks with text is no closing line, and a code block ends with i
   assert.ok(kept('> ```mermaid\n> c\n\nwq1').includes('wq1'));
 });
 
-test('a code block that a line of marks or a list item ends: the full check counts words', () => {
-  const words = many(600);
-  const refused = /^Cut (decision-record|spec)\.md to 450 words: it has \d+\./;
-  const record = (block) => fixture(['decision-record.md', COST, (item) => `${item}${block}`]);
-  const spec = (block) => fixture(['spec.md', /\n*$/, `\n\n${block}\n`]);
-  const look = (info) => `\`\`\`${info}\nx\n\`\`\`wq ${words}\n\`\`\``;
-  fails(push(record(`\n${look('js')}`), 'decision-record'), refused);
-  fails(push(record(`\n\n${look('js')}`), 'decision-record'), refused);
-  fails(push(spec(look('js')), 'spec'), refused);
-  fails(push(spec(`-\n  \`\`\`mermaid\n  x\n\n${words}`), 'spec'), refused);
-  fails(push(spec(`-\n  \`\`\`js\n  x\n\n${words}`), 'spec'), refused);
-  fails(push(record(`\n\n-\n  \`\`\`js\n  x\n\n${words}`), 'decision-record'), refused);
-  // Words in the block, and a closing line with spaces after it, are as before.
-  fails(push(spec(`\`\`\`js\n${words}\n\`\`\``), 'spec'), refused);
-  passes(push(spec('```js\nx\n```  \n'), 'spec'));
-  // A proposal counts the words of the line too.
-  const proposal = (block) =>
-    total(push(fixture(beforeSources(`${parts(5)}### Code\n\n${block}\n\n`)), 'proposal'));
-  assert.ok(proposal(look('js')) - proposal('```js\nx\n```') >= 600);
-});
-
 test('a code block in a list item: the reading takes linear time', () => {
   const { lines } = require(MARKDOWN);
   for (const [name, text] of [
@@ -3097,9 +2516,8 @@ test('a code block in a list item: the reading takes linear time', () => {
 });
 
 // The word of each case follows a fence line that a block of HTML or a code block hides from the
-// reading, so a reading that is wrong loses the word and the 450 words do not count it.
-const keeps = (text, word) =>
-  require(MARKDOWN).counted(text, false, { tables: true }).includes(word);
+// reading, so a reading that is wrong loses the word and counted does not keep it.
+const keeps = (text, word) => require(MARKDOWN).counted(text).includes(word);
 
 test('a block of HTML in a list item ends at the item column of its tab', () => {
   assert.ok(keeps('-\t<p\n  ```\n```mermaid\nwq9', 'wq9'));
@@ -3125,8 +2543,6 @@ test('a lower case CDATA mark starts a block of HTML that ends at its end mark',
 
 test('a number other than 1 after a line of text starts no list, so no code block opens', () => {
   assert.ok(keeps('x\n2. ```mermaid\n    c\n\nwq1\n```\nwq2', 'wq2'));
-  const table = '|---|\n2. | wq0 |\n2. ~~~mermaid\n    | wq3 | wq4 |\n    |---|---|\n    | wq5 |';
-  assert.ok(keeps(table, 'wq5'));
 });
 
 test('a table in a code block of a list item counts its words', () => {
@@ -3134,16 +2550,14 @@ test('a table in a code block of a list item counts its words', () => {
   assert.ok(keeps(text, 'wq0') && keeps(text, 'wq1'));
 });
 
-test('a long run of spaces is read in linear time, in a line and in a table cell', () => {
+test('a long run of spaces is read in linear time', () => {
   const { counted } = require(MARKDOWN);
   for (const [name, text] of [
     ['spaces and x', `${' '.repeat(1000000)}x`],
-    ['a cell', `| a${' '.repeat(1000000)}b |\n|---|\n`],
-    ['a delimiter row', `| a |\n|---${' '.repeat(1000000)}x\n`],
     ['tabs', `${'\t'.repeat(1000000)}x`],
   ]) {
     const started = Date.now();
-    counted(text, false, { tables: true });
+    counted(text);
     assert.ok(Date.now() - started < 1000, `${name} took ${Date.now() - started} ms`);
   }
 });
@@ -3207,8 +2621,6 @@ test('a fence 4 columns in, in a list item, may open a code block: the words cou
     ['-\n\t```\n  ~~~wq1', 'wq1'],
     ['-\n    ```\n  ```wq9', 'wq9'],
     ['- x\n\n    ```\n    wq1\n   ```wq2\n', 'wq2'],
-    ['-\n    ```\n\n  ||wq1\n  |-|-', 'wq1'],
-    ['-\r    ```\r\r  ||wq4\r  |-|-', 'wq4'],
   ]) assert.ok(keeps(text, word), JSON.stringify(text));
 });
 
@@ -3220,10 +2632,6 @@ test('a number other than 1 after text starts no list, even before HTML or a fen
 test('an item that starts with a blank line ends at a second one: the words count', () => {
   assert.ok(keeps('-\n\n  ~~~\n    ~~~\n~~~wq3', 'wq3'));
   assert.ok(keeps('-\n\n  ```\n    ```\n~~~wq3', 'wq3'));
-});
-
-test('a table header after the text of an item that a code block opens is no table', () => {
-  assert.ok(keeps('- ~~~\n  ~~~\n\t|\n|wq3\n|-', 'wq3'));
 });
 
 test('a line after a block of HTML in a list item is no lazy line of the item', () => {
@@ -3307,32 +2715,15 @@ test('the check of how Qory Apiary shows a text takes linear time', () => {
   }
 });
 
-test('decision record: the table scan takes linear time', () => {
-  for (const [name, text] of [
-    ['a long line', `|${'|'.repeat(250000)}`],
-    ['header rows', `${'| a |\n'.repeat(40000)}`],
-    ['tables', '| a |\n|---|\n| b |\n\n'.repeat(15000)],
-    ['delimiter rows', '| a |\n|-|\n'.repeat(40000)],
-  ]) {
-    const started = Date.now();
-    const result = push(fixture(tail(text)), 'decision-record');
-    assert.ok(Date.now() - started < 5000, `${name} took ${Date.now() - started} ms`);
-    assert.ok([0, 1].includes(result.status), `${name}: ${result.out}`);
-  }
-});
-
 const MERMAID = path.join(MODULES, 'software-factory/skills/running-a-software-workflow/lib/mermaid.cjs');
 
-test('decision record: a Mermaid block with a %%{ line is refused', () => {
-  const directive = /^Remove the %%\{ line from the Mermaid block of decision-1\. Qory Apiary strips it before it draws, and a record needs none\.$/;
-  fails(push(fixture(drawn('flowchart LR\n  A --> B\n%%{init: {"theme": "dark"}}%%')), 'decision-record'),
-    directive);
-  fails(push(fixture(drawn('%%{init: {}}%%\nflowchart LR\n  A --> B')), 'decision-record'), directive);
+test('decision record: a Mermaid block with a %%{ line passes, as Qory Apiary strips it', () => {
+  passes(push(fixture(drawn('flowchart LR\n  A --> B\n%%{init: {"theme": "dark"}}%%')),
+    'decision-record'));
   const mermaid = require(MERMAID);
   // The size leaves out a %% comment line, and a directive line is dropped before.
   assert.equal(mermaid.size(mermaid.source('flowchart LR\n%%{ init }%%\n  A')),
     'flowchart LR\n  A\n'.length);
-  assert.equal(mermaid.directive('flowchart LR\n%\u200b%{ init }%%'), true);
 });
 
 test('decision record: a time limit for text that made a pattern slow', () => {
@@ -3401,469 +2792,36 @@ test('decision record: the checks of a diagram take linear time on long runs', (
 
 // ---- Limits -------------------------------------------------------------------------------
 
-test('a summary of 1 to 3 sentences', () => {
-  const root = fixture(['spec.md', 'The start date waits for an answer.', 'The start date waits. Four.']);
-  fails(push(root, 'spec'), /^Write ## Summary of spec.md in 1 to 3 sentences: it has 4/);
-  const sentences = fixture(['spec.md', /^The saved reply.*$/m, 'Version 2.5 lists 8:00 to 20:00. Two. Three']);
-  passes(push(sentences, 'spec'));
-});
-
-test('a summary: a # line in a code block ends no ## Summary', () => {
-  const block = '```text\n# 8:00 to 20:00\n```\n\n';
-  passes(push(fixture(['spec.md', '## Summary\n\n', `## Summary\n\n${block}`]), 'spec'));
-  const last = 'The start date waits for an answer.';
-  fails(push(fixture(['spec.md', last, `${last}\n\n${block}Four.`]), 'spec'),
-    /^Write ## Summary of spec.md in 1 to 3 sentences: it has 4/);
-});
-
-test('words: a spec counts as before: no table, Mermaid block or background after its first paragraph', () => {
-  const hidden = [
-    '',
-    'Why the work exists, in more words.',
-    '',
-    many(300),
-    '',
-    '| Data | Today | After |',
-    '|---|---|---|',
-    `| ${many(300)} | a | b |`,
-    '',
-    '```mermaid',
-    many(300),
-    '```',
-    '',
-  ].join('\n');
-  const code = ['spec.md', '## Sources', `\`\`\`text\n${many(460)}\n\`\`\`\n\n## Sources`];
-  const counted = (result) => /^Cut spec.md to 450 words: it has (\d+)\.$/m.exec(result.out)[1];
-  const base = push(fixture(code), 'spec');
-  const more = push(fixture(code, ['spec.md', '## Changes\n', `${hidden}\n## Changes\n`]), 'spec');
-  assert.equal(counted(more), counted(base), more.out);
-  assert.ok(Number(counted(base)) > 460, base.out);
-  passes(push(fixture(['spec.md', '## Changes\n', `${hidden}\n## Changes\n`]), 'spec'));
-});
-
-// parts returns count parts of a proposal, each a heading of 2 words and one point of size
-// words, to add before ## Sources.
-const parts = (count, size = 100) => Array.from({ length: count },
-  (_, at) => `### Part ${at + 1}\n\n- ${many(size)}.\n\n`).join('');
-// beforeSources returns the edit of a proposal fixture that adds text before ## Track, the
-// section before ## Sources.
-const beforeSources = (text) => ['proposal.md', '## Track', `${text}## Track`];
-// total returns the words of proposal.md that the finding on the 450 words states.
-function total(result) {
-  const found = /^Cut proposal.md to 450 words: it has (\d+)\.$/m.exec(result.out);
-  assert.ok(found, result.out);
-  return Number(found[1]);
-}
-
-test('words: a proposal counts its tables, its whole background, its code and its headings', () => {
-  const base = total(push(fixture(beforeSources(parts(5))), 'proposal'));
-  const table = '### Days\n\n| Day | Today | After |\n|---|---|---|\n| Monday | 9:00 | 8:00 |\n' +
-    '| Sunday | Closed | 8:00 |\n\n';
-  assert.equal(total(push(fixture(beforeSources(parts(5) + table)), 'proposal')), base + 10);
-  const code = `### Code\n\n\`\`\`text\n${many(50)}\n\`\`\`\n\n`;
-  assert.equal(total(push(fixture(beforeSources(parts(5) + code)), 'proposal')), base + 51);
-  const folded = fixture(beforeSources(parts(5)),
-    ['proposal.md', 'The change covers only this reply.', `The change covers only this reply. ${many(30)}.`]);
-  assert.equal(total(push(folded, 'proposal')), base + 30);
-});
-
-test('words: a Mermaid block, a wireframe link and ## Sources count no word', () => {
-  // A part has at most one picture, so each picture has its part.
-  const pictures = `### Pictures\n\n![${many(300)}](delayed-order-reply.svg)\n\n### Flow\n\n` +
-    `\`\`\`mermaid\nflowchart LR\n  A[${many(300)}] --> B[Done]\n\`\`\`\n\n- One point.\n\n`;
-  const base = total(push(fixture(beforeSources(parts(5))), 'proposal'));
-  // The headings and the point of the parts count: 1, 1 and 2 words.
-  assert.equal(total(push(fixture(beforeSources(parts(5) + pictures)), 'proposal')), base + 4);
-  passes(push(fixture(beforeSources(parts(2) + pictures)), 'proposal'));
-});
-
-test('words: the 450 words fail and pass at the limit', () => {
-  const base = total(push(fixture(beforeSources(parts(5))), 'proposal'));
-  // Each part of parts() has 102 words: the base proposal has base - 510.
-  const own = base - 510;
-  const fill = (size) => fixture(beforeSources(parts(2) + parts(1, size).replace('Part 1', 'Part 3')));
-  passes(push(fill(450 - own - 204 - 2), 'proposal'));
-  fails(push(fill(451 - own - 204 - 2), 'proposal'), /^Cut proposal.md to 450 words: it has 451\./);
-});
-
-test('words: the heading and the table of ## Commands count no word', () => {
-  // The same fast-track proposal over the limit, with and without ## Commands: the finding
-  // states the same number of words.
-  const fill = (...more) => fastSource(fixture(
-    beforeSources(parts(1) + parts(1, 500).replace('Part 1', 'Part 2')),
-    trackLines(FAST_LINE, FAST_REASON), FAST_SOURCE, ...more));
-  const without = fill(['proposal.md', `\n## Commands\n\n${COMMANDS}\n`, '']);
-  assert.equal(total(push(fill(), 'proposal')), total(push(without, 'proposal')));
-});
-
-// itemized returns a proposal fixture whose ## Sources lists count pages, each an item of 20
-// words on one line, followed by the lines that more returns for the page.
-function itemized(count, more) {
-  const pages = Array.from({ length: count }, (_, at) => `https://help.example.com/p${at}`);
-  const items = pages.map((page, at) => [`- [${many(20)}](${page})`, ...more(at)].join('\n'));
-  const root = fixture(['proposal.md', 'No public page and no file.', items.join('\n')]);
-  write(root, 'sources.json', {
-    sources: pages.map((ref) => ({ kind: 'page', ref, why: 'Lists the support hours.' })),
-  });
-  return root;
-}
-
-test('words: no line of ## Sources counts, a later line of an item included', () => {
-  passes(push(itemized(40, () => []), 'proposal'));
-  passes(push(itemized(40, () => [`  ${many(8)}`]), 'proposal'));
-  const nested = itemized(2, (at) => (at ? [] : [`  - [${many(300)}](https://help.example.com/p1)`]));
-  passes(push(nested, 'proposal'));
-});
-
-test('words: a one-line source item does not count', () => {
-  const page = 'https://help.example.com/hours';
-  const sources = (root) => write(root, 'sources.json', {
-    sources: [{ kind: 'page', ref: page, why: 'Lists the support hours.' }],
-  });
-  const long = ['proposal.md', 'No public page and no file.', `- [${many(500)}](${page})`];
-  const root = fixture(long);
-  sources(root);
-  passes(push(root, 'proposal'));
-  const code = fixture(long, ['proposal.md', '## Track', `\`\`\`text\n${many(300)}\n\`\`\`\n\n## Track`]);
-  sources(code);
-  fails(push(code, 'proposal'), /^Cut proposal.md to 450 words: it has \d+\./);
-});
-
-// ---- The limits of a proposal -------------------------------------------------------------
-
-const LAST = 'The start date waits for an answer.';
-const OPENING = 'Since 2026-10-01, support answers from 8:00 to 20:00, but the saved reply for ' +
-  'delayed orders still lists 9:00 to 17:00.';
-const TODAY = 'The change covers only this reply.';
-const RECOMMENDATION = 'Change the hours in the text of the saved reply, and send a corrected ' +
-  'reply to customers who got the old hours.';
-const ALTERNATIVE = '| Keep the hours in one shared setting | Every saved reply would need a change ' +
-  'to read the setting. |';
-const DAYS = '| 25 December | 9:00 to 17:00 | Closed |';
-
-test('proposal: a summary of 1 or 2 sentences and at most 40 words', () => {
-  passes(push(fixture(['proposal.md', LAST, 'The start date waits.']), 'proposal'));
-  fails(push(fixture(['proposal.md', LAST, 'The start date waits. It waits for an answer.']), 'proposal'),
-    /^Write ## Summary of proposal.md in 1 or 2 sentences: it has 3\.$/);
-  // The summary has 34 words.
-  passes(push(fixture(['proposal.md', LAST, `${LAST.slice(0, -1)} ${many(6)}.`]), 'proposal'));
-  fails(push(fixture(['proposal.md', LAST, `${LAST.slice(0, -1)} ${many(7)}.`]), 'proposal'),
-    /^Cut ## Summary of proposal.md to 40 words: it has 41\.$/);
-});
-
-// summarized returns a proposal fixture whose ## Summary is text.
-const summarized = (text) => fixture(['proposal.md', /## Summary\n\n.*\n/, `## Summary\n\n${text}\n`]);
-const THREE = /^Write ## Summary of proposal.md in 1 or 2 sentences: it has 3\.$/;
-
-test('proposal: a.m., p.m., etc. and approx. end a sentence only before a capital letter', () => {
-  passes(push(summarized('Support opens at 8 a.m. The start date waits for an answer.'), 'proposal'));
-  fails(push(summarized('Support opens at 8 a.m. Support closes at 8 p.m. The start date waits.'),
-    'proposal'), THREE);
-  passes(push(summarized('Hours run 8 a.m. to 8 p.m. every day.'), 'proposal'));
-  fails(push(summarized('It runs 8 a.m. to 8 p.m. daily. It waits. It ends.'), 'proposal'), THREE);
-  passes(push(summarized('Cards, letters, etc. wait approx. one day.'), 'proposal'));
-  fails(push(summarized('Cards wait approx. Two days pass. It ends.'), 'proposal'), THREE);
-});
-
-test('proposal: a weekday, a month or a word in capitals goes on the sentence', () => {
-  passes(push(summarized('Send the reminder at 6 p.m. Monday to Friday. It waits.'), 'proposal'));
-  passes(push(summarized('Send the reminder at 6 p.m. CET each day. It waits.'), 'proposal'));
-  passes(push(summarized('Cut the fee by approx. EUR 5 per order. It waits.'), 'proposal'));
-  passes(push(summarized('Open at 8 a.m. May to June. It waits.'), 'proposal'));
-  fails(push(summarized('Send it at 6 p.m. Monday to Friday. It waits. It ends.'), 'proposal'),
-    THREE);
-});
-
-test('proposal: vs. ends no sentence, also before a capital letter', () => {
-  passes(push(summarized('Hours run 8:00 to 20:00, vs. 9:00 to 17:00 today.'), 'proposal'));
-  fails(push(summarized('Hours vs. Today stay. It waits. It ends.'), 'proposal'), THREE);
-});
-
-test('a spec summary counts a.m. and p.m. as on main', () => {
-  const summary = (text) => fixture(['spec.md', /^The saved reply.*$/m, text]);
-  // "Support opens at 8 a.m.", "to 8 p.m." and "every day." are 3 sentences.
-  passes(push(summary('Support opens at 8 a.m. to 8 p.m. every day.'), 'spec'));
-  fails(push(summary('Support opens at 8 a.m. to 8 p.m. every day. It waits.'), 'spec'),
-    /^Write ## Summary of spec.md in 1 to 3 sentences: it has 4\.$/);
-});
-
-test('proposal: a first paragraph of at most 40 words, then at most 100 words', () => {
-  // The first paragraph has 20 words, and the rest of the background 30.
-  passes(push(fixture(['proposal.md', OPENING, `${OPENING} ${many(20)}.`]), 'proposal'));
-  fails(push(fixture(['proposal.md', OPENING, `${OPENING} ${many(21)}.`]), 'proposal'),
-    /^Cut the first paragraph of ## Background in proposal.md to 40 words: it has 41\.$/);
-  passes(push(fixture(['proposal.md', TODAY, `${TODAY} ${many(70)}.`]), 'proposal'));
-  fails(push(fixture(['proposal.md', TODAY, `${TODAY}\n\n### More\n\n${many(70)}.`]), 'proposal'),
-    /^Cut ## Background of proposal.md after its first paragraph to 100 words: it has 101\.$/);
-});
-
-test('proposal: the recommendation opens ## Proposed solution in 1 sentence of at most 30 words', () => {
-  // The recommendation has 22 words.
-  passes(push(fixture(['proposal.md', RECOMMENDATION, `${RECOMMENDATION.slice(0, -1)} ${many(8)}.`]), 'proposal'));
-  fails(push(fixture(['proposal.md', RECOMMENDATION, `${RECOMMENDATION.slice(0, -1)} ${many(9)}.`]), 'proposal'),
-    /^Cut the recommendation that opens ## Proposed solution of proposal.md to 30 words: it has 31\.$/);
-  fails(push(fixture(['proposal.md', RECOMMENDATION, `${RECOMMENDATION} It is short.`]), 'proposal'),
-    /^Write the recommendation that opens ## Proposed solution of proposal.md as 1 sentence\. The recommendation has 2 sentences\.$/);
-  fails(push(fixture(['proposal.md', `${RECOMMENDATION}\n\n`, '']), 'proposal'),
-    /^Open ## Proposed solution of proposal.md with the recommendation in 1 sentence of at most 30 words\. ## Proposed solution has no sentence before its first part\.$/);
-  const table = `| Alternative | Why not |\n|---|---|\n${ALTERNATIVE}`;
-  fails(push(fixture(['proposal.md', `${RECOMMENDATION}\n\n${table}`, `${table}\n\n${RECOMMENDATION}`]), 'proposal'),
-    /^Put the recommendation before the table of alternatives in ## Proposed solution of proposal.md\.$/);
-});
-
-test('proposal: a table of 0 to 3 alternatives, with a "Why not" of at most 15 words', () => {
-  passes(push(fixture(['proposal.md', `\n\n| Alternative | Why not |\n|---|---|\n${ALTERNATIVE}`, '']), 'proposal'));
-  passes(push(fixture(['proposal.md', ALTERNATIVE, [ALTERNATIVE, ALTERNATIVE, ALTERNATIVE].join('\n')]), 'proposal'));
-  fails(push(fixture(['proposal.md', ALTERNATIVE, Array(4).fill(ALTERNATIVE).join('\n')]), 'proposal'),
-    /^Cut the table of alternatives at line \d+ of proposal.md to 3 rows: it has 4\.$/);
-  fails(push(fixture(['proposal.md', `\n${ALTERNATIVE}`, '']), 'proposal'),
-    /^Remove the table of alternatives at line \d+ of proposal.md\. The table has no row\. With no alternative weighed, write no table\.$/);
-  fails(push(fixture(['proposal.md', '| Alternative | Why not |', '| Option | Cost |']), 'proposal'),
-    /^Give the table at line \d+ of proposal.md the columns Alternative and Why not\. For a table of another kind, move the table into a ### part\./);
-  const why = (size) => fixture(['proposal.md', ALTERNATIVE, `| One code for all | ${many(size)} |`]);
-  passes(push(why(15), 'proposal'));
-  fails(push(why(16), 'proposal'), /^Cut the cell "word word .*" of the table at line \d+ of proposal.md to 15 words\. The cell "word word .*" has 16 words\.$/);
-});
-
-test('proposal: each part has at most 120 words, with its table and code, not its Mermaid block', () => {
-  // The part "Support hours" has 48 words.
-  const code = (size) => fixture(['proposal.md', DAYS, `${DAYS}\n\n\`\`\`text\n${many(size)}\n\`\`\``]);
-  passes(push(code(72), 'proposal'));
-  fails(push(code(73), 'proposal'), /^Cut the part "Support hours" of proposal.md to 120 words\. The part "Support hours" has 121 words\.$/);
-  const mermaid = fixture(['proposal.md', '  B --> C[Corrected reply lists the new hours]',
-    `  B --> C[${many(300)}]`]);
-  passes(push(mermaid, 'proposal'));
-});
-
-test('proposal: a Today/After table has 2 to 6 rows, and each row changes something', () => {
-  const row = '| Monday to Friday | 9:00 to 17:00 | 8:00 to 20:00 |';
-  const rows = (count) => fixture(['proposal.md', /\| Monday to Friday[^]*\| Closed \|/,
-    Array.from({ length: count }, (_, at) => `| Day ${at + 1} | 9:00 | 8:00 |`).join('\n')]);
-  passes(push(rows(2), 'proposal'));
-  passes(push(rows(6), 'proposal'));
-  for (const count of [1, 7]) {
-    fails(push(rows(count), 'proposal'), new RegExp('^Give the Today/After table at line \\d+ of ' +
-      `proposal.md 2 to 6 rows\\. The table has ${count} rows?\\. Write a single change as one sentence\\.$`));
-  }
-  // A table with no delimiter row counts its second line as a row.
-  const undelimited = (count) => fixture(['proposal.md', /\|---\|---\|---\|\n\| Monday to Friday[^]*\| Closed \|/,
-    Array.from({ length: count }, (_, at) => `| Day ${at + 1} | 9:00 | 8:00 |`).join('\n')]);
-  passes(push(undelimited(6), 'proposal'));
-  fails(push(undelimited(7), 'proposal'), /^Give the Today\/After table at line \d+ of proposal.md 2 to 6 rows\. The table has 7 rows\./);
-  fails(push(fixture(['proposal.md', row, '| Monday to Friday | 9:00 to 17:00 |  9:00 TO 17:00 |']), 'proposal'),
-    /^Remove the row at line \d+ of proposal.md\. The row is "Monday to Friday \| 9:00 to 17:00 \| 9:00 TO 17:00"\. The Today and After cells of the row are the same\.$/);
-  for (const after of ['Unchanged', 'The same.', 'As today', 'same as\ttoday', 'Same as before',
-    'Unchanged since 2026', '"Same"', 'The same as today', 'No change', 'The unchanged rule']) {
-    fails(push(fixture(['proposal.md', row, `| Monday to Friday | 9:00 to 17:00 | ${after} |`]), 'proposal'),
-      /^Remove the row at line \d+ of proposal.md, or state its change\. The row is ".*"\. The After cell ".*" of the row states no change\.$/);
-  }
-  fails(push(fixture(['proposal.md', row, '| Monday to Friday | 9:00 to 17:00 | Same as before |']), 'proposal'),
-    /, or state its change\. The row is ".*"\. The After cell "Same as before" of the row states no change\.$/);
-  for (const after of ['Unchangeable, samedi', 'Same-day delivery', 'Closed, as today\'s Sunday rule']) {
-    passes(push(fixture(['proposal.md', row, `| Monday to Friday | 9:00 to 17:00 | ${after} |`]), 'proposal'));
-  }
-});
-
-test('proposal: every table cell has at most 12 words', () => {
-  const cell = (size) => fixture(['proposal.md', '| Monday to Friday |', `| ${many(size)} |`]);
-  passes(push(cell(12), 'proposal'));
-  fails(push(cell(13), 'proposal'), /^Cut the cell "word word .*" of the table at line \d+ of proposal.md to 12 words\. The cell "word word .*" has 13 words\.$/);
-});
-
-test('proposal: no reply phrase outside ## Sources, as whole words in any case', () => {
-  for (const phrase of ['that is correct', "that's correct", 'this is correct', 'you are correct',
-    "you're correct", "you're right", 'the comment asks', 'your answer', 'as asked', 'as requested',
-    'you asked', 'you suggested', 'you are right', 'good point', 'as discussed', 'the review found']) {
-    const result = push(fixture(['proposal.md', TODAY, `${TODAY} Here ${phrase.toUpperCase()} it.`]), 'proposal');
-    fails(result, new RegExp(`^Remove "${phrase}" from line \\d+ of proposal.md and state the ` +
-      'outcome\\. The line is ".*"\\.$'));
-  }
-  const across = fixture(['proposal.md', TODAY, `${TODAY} The comment\nasks for it.`]);
-  fails(push(across, 'proposal'), /^Remove "the comment asks" from line 9 of proposal.md/);
-  passes(push(fixture(['proposal.md', TODAY, `${TODAY} The hours are correctly listed as 8:00.`]), 'proposal'));
-  passes(push(fixture(['proposal.md', '- If the answer is to send nothing more',
-    '- If the answer is correct for each shop, send nothing more']), 'proposal'));
-  fails(push(fixture(['proposal.md', '- If the answer is to send nothing more',
-    '- Since that is correct, send nothing more']), 'proposal'), /^Remove "that is correct" from line/);
-  const page = 'https://help.example.com/hours';
-  const sources = fixture(['proposal.md', 'No public page and no file.', `- [Your answer is correct](${page})`]);
-  write(sources, 'sources.json', { sources: [{ kind: 'page', ref: page, why: 'Lists the hours.' }] });
-  passes(push(sources, 'proposal'));
-});
-
-test('proposal: the reply phrases skip code, quoted copy and an outcome that is correct', () => {
-  passes(push(fixture(['proposal.md', '  B --> C[Corrected reply lists the new hours]',
-    '  B --> C[Hours as requested]']), 'proposal'));
-  passes(push(fixture(beforeSources('```text\nThank you for your answer.\n```\n\n')), 'proposal'));
-  passes(push(fixture(['proposal.md', TODAY, `${TODAY} The button reads \`Your answer\`.`]), 'proposal'));
-  passes(push(fixture(['proposal.md', DAYS, '| 25 December | 9:00 to 17:00 | "Thanks for your answer." |']),
-    'proposal'));
-  passes(push(fixture(['proposal.md', TODAY, `${TODAY} The reply says “Hours as requested”.`]), 'proposal'));
-  passes(push(fixture(['proposal.md', TODAY, `${TODAY} The invoice total is correct after a partial refund.`]),
-    'proposal'));
-  for (const [text, phrase] of [['That’s correct', "that's correct"], ['You’re right', "you're right"],
-    ['YOU’RE CORRECT', "you're correct"]]) {
-    fails(push(fixture(['proposal.md', TODAY, `${TODAY} ${text}.`]), 'proposal'),
-      new RegExp(`^Remove "${phrase}" from line \\d+ of proposal.md`));
-  }
-  fails(push(fixture(['proposal.md', TODAY, `${TODAY} Thanks for your answer.`]), 'proposal'),
-    /^Remove "your answer" from line \d+ of proposal.md/);
-  fails(push(fixture(['proposal.md', TODAY, `${TODAY} The reply says "Thanks for your answer.`]), 'proposal'),
-    /^Remove "your answer" from line \d+ of proposal.md/);
-  fails(push(fixture(['proposal.md', TODAY, `${TODAY} The \`reply\` lists hours as requested.`]), 'proposal'),
-    /^Remove "as requested" from line \d+ of proposal.md/);
-});
-
 // checkProposal runs the check form on the proposal files of root.
 const checkProposal = (root) => check(root, 'proposal', ...FILES.proposal.map((f) => path.join(root, f)));
 
-test('words: check adds the reasons of the decided questions, and push counts proposal.md alone', () => {
-  // q6 of the testdata is decided, with a reason of 26 words.
-  const base = total(push(fixture(beforeSources(parts(5))), 'proposal'));
-  const own = base - 510;
-  const root = fixture(beforeSources(parts(2) + parts(1, 450 - own - 204 - 2).replace('Part 1', 'Part 3')));
-  passes(push(root, 'proposal'));
-  // The newest questions version stores the decision of q6, so its reason cannot change.
-  const reasons = /^Cut proposal.md to 424 words\. proposal.md has 450, and the reason of 1 decided question has 26\.$/;
-  fails(checkProposal(root), reasons);
-  // With no questions.json at the top of the folder, check reads the newest version.
-  fs.rmSync(path.join(root, 'questions.json'));
-  fails(checkProposal(root), reasons);
-  fs.rmSync(path.join(root, 'questions'), { recursive: true });
-  passes(checkProposal(root));
-  // Only a decided question counts.
-  const data = JSON.parse(fs.readFileSync(path.join(TESTDATA, 'questions.json'), 'utf8'));
-  data.questions[5].state = 'withdrawn';
-  write(root, 'questions.json', data);
-  passes(checkProposal(root));
-  data.questions[5].state = 'decided';
-  data.questions.push({ ...data.questions[5], id: 'q7', decision: { ...data.questions[5].decision, reason: 'One.' } });
-  write(root, 'questions.json', data);
-  // This run decided q7, so its reason can change.
-  fails(checkProposal(root), /^Cut proposal.md to 423 words, or shorten a reason of a question that this run decided\. proposal.md has 450, and the reasons of 2 decided questions have 27\.$/);
-  const short = fixture(beforeSources(parts(1)));
-  passes(checkProposal(short));
-});
-
-test('words: check proposal counts no reason of a questions.json that does not parse', () => {
+test('questions: a questions.json that does not parse stops the check, and no proposal check',
+  () => {
   const root = fixture();
   write(root, 'questions.json', '{"questions": [');
   passes(checkProposal(root));
-  // The same proposal fails with the reasons of the stored questions.
-  const base = total(push(fixture(beforeSources(parts(5))), 'proposal'));
-  const full = fixture(beforeSources(parts(2) + parts(1, 450 - (base - 510) - 204 - 2).replace('Part 1', 'Part 3')));
-  fails(checkProposal(full), /^Cut proposal.md to 424 words\. /);
-  write(full, 'questions.json', '{"questions": [');
-  passes(checkProposal(full));
   const questions = check(root, 'questions', path.join(root, 'questions.json'));
   assert.equal(questions.status, 3, questions.out);
   assert.match(questions.out, /Write questions\.json as valid JSON\.\n  questions\.json does not parse\./);
 });
 
-test('questions: a new or changed reason has at most 2 sentences and 40 words', () => {
-  const reason = /"reason": "In a note of 2026-10-18[^"]*"/;
-  // The fixture writes the same reason to questions.json and to its version 1.
-  const stored = fixture(['questions.json', reason, `"reason": "${many(59)}. Two. Three."`]);
-  passes(push(stored, 'questions'));
-  const data = JSON.parse(fs.readFileSync(path.join(stored, 'questions.json'), 'utf8'));
-  data.questions[5].decision.reason = `${many(59)}. Two. Four.`;
-  write(stored, 'questions.json', data);
-  const changed = push(stored, 'questions');
-  fails(changed, /^Cut the reason of q6 to 2 sentences\. The reason of q6 has 3\.$/);
-  fails(changed, /^Cut the reason of q6 to 40 words\. The reason of q6 has 61\.$/);
-  const root = fixture();
-  const added = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
-  const q7 = (text) => ({ ...added.questions[5], id: 'q7', decision: { ...added.questions[5].decision, reason: text } });
-  write(root, 'questions.json', { questions: [...added.questions, q7(`${many(39)}. Two.`)] });
-  passes(push(root, 'questions'));
-  write(root, 'questions.json', { questions: [...added.questions, q7(`${many(40)}. Two.`)] });
-  fails(push(root, 'questions'), /^Cut the reason of q7 to 40 words\. The reason of q7 has 41\.$/);
-  write(root, 'questions.json', { questions: [...added.questions, q7('One. Two. Three.')] });
-  fails(push(root, 'questions'), /^Cut the reason of q7 to 2 sentences\. The reason of q7 has 3\.$/);
-});
-
-test('words: the sources of a proposal end at the next heading of any level', () => {
+test('sources: the sources of a proposal end at the next heading of any level', () => {
   for (const heading of ['## Extra', '# Extra', '### Extra']) {
     const end = 'No public page and no file.';
     const root = fixture(['proposal.md', end, `${end}\n\n${heading}\n\n${many(500)}`]);
-    fails(push(root, 'proposal'), /^Cut proposal.md to 450 words: it has \d+\./);
+    passes(push(root, 'proposal'));
   }
 });
 
-test('words: a ## Sources heading in a code block starts no sources', () => {
+test('sources: a ## Sources heading in a code block starts no sources', () => {
   const fenced = `\`\`\`text\n## Sources\n${many(200)}\n\`\`\`\n\n${many(200)}\n\n## Track`;
   const root = fixture(['proposal.md', '## Track', fenced]);
-  fails(push(root, 'proposal'), /^Cut proposal.md to 450 words: it has \d+\./);
+  passes(push(root, 'proposal'));
 });
 
-test('words: a spec counts its sources', () => {
-  const end = 'No public page and no file.';
-  const root = fixture(['spec.md', end, `${end} ${many(450)}`]);
-  fails(push(root, 'spec'), /^Cut spec.md to 450 words: it has \d+\./);
-});
-
-test('a decision record counts its whole text', () => {
-  const root = fixture(['decision-record.md', /^- Cost: .*$/m, `- Cost: ${many(420)}.`]);
-  fails(push(root, 'decision-record'), /^Cut decision-record.md to 450 words: it has 4\d\d\./);
-});
-
-test('at most 3 points per part', () => {
-  const root = fixture(['spec.md', '- Mockup screen: `delayed-order-reply`.\n- Stays: the rest', '- Mockup screen: `delayed-order-reply`.\n- One more point.\n- Stays: the rest']);
-  fails(push(root, 'spec'), /^Cut the part "Saved reply for delayed orders" of spec.md to 3 points\. The part "Saved reply for delayed orders" has 4/);
-  const proposal = fixture(['proposal.md', '- If the answer is to send nothing more',
-    '- One.\n- Two.\n- Three.\n- If the answer is to send nothing more']);
-  fails(push(proposal, 'proposal'), /^Cut the part "Customers who got the old hours" of proposal.md to 3 points\. The part "Customers who got the old hours" has 4\.$/);
-});
-
-test('at most 1 picture per part, at the start of the part', () => {
-  const diagram = '```mermaid\nflowchart LR\n  A[Reply] --> B[Customer]\n```';
-  const image = '![The saved reply for delayed orders, today and after the change](delayed-order-reply.svg)';
-  const two = fixture(['proposal.md', image, `${image}\n\n${diagram}`]);
-  // The pictures of a proposal are a rule for a writer: a push, which may be a version that
-  // a person uploads, has no such finding.
-  passes(push(two, 'proposal'));
-  fails(checkProposal(two), /^Cut the part "Saved reply for delayed orders" of proposal\.md to 1 picture\. The part "Saved reply for delayed orders" has 2, at lines \d+ and \d+\.$/);
-  // A part with a line where the parsers may differ, such as a lone list mark after a line of
-  // text, has no finding on its pictures: the reviewer judges that part.
-  const unsure = checkProposal(fixture(['proposal.md', image,
-    `${image}\n\n${diagram}\n\nThe reply changes.\n-\n`]));
-  assert.ok(!unsure.out.includes('to 1 picture'), unsure.out);
-  const late = fixture(['proposal.md', '### Customers who got the old hours\n\n',
-    '### Customers who got the old hours\n\nEach customer gets one corrected reply.\n\n']);
-  passes(push(late, 'proposal'));
-  fails(checkProposal(late), /^Put the picture at line \d+ of proposal\.md at the start of its part\. The part "Customers who got the old hours" starts with "Each customer gets one corrected reply\."\.$/);
-  // The line Destination: stays above the picture, and a code block or a table of other
-  // columns after the picture is no second picture.
-  const inputs = destinationsInputs(2);
-  const root = targeted();
-  passes(checkTargets(root, inputs));
-  const text = fs.readFileSync(path.join(root, 'proposal.md'), 'utf8');
-  write(root, 'proposal.md', text.replace(`${image}\n`, `${image}\n\n| Reply | Sent |\n|---|---|\n` +
-    '| Delayed order | Daily |\n\n```text\nSupport hours: 8:00 to 20:00\n```\n'));
-  passes(checkTargets(root, inputs));
-  write(root, 'proposal.md', text.replace(`${image}\n`, `The reply changes.\n\n${image}\n`));
-  fails(checkTargets(root, inputs), /^Put the picture at line \d+ of proposal\.md at the start of its part\. The part "Saved reply for delayed orders" starts with "The reply changes\."\. Keep the line "Destination: `tg_\w+`" above the picture\.$/);
-  // A spec counts its tables with the columns Today and After; the table that opens a part has
-  // its own finding.
-  const table = '| Rule | Today | After |\n|---|---|---|\n| 25 December | Not stated | Support is closed |';
-  const spec = push(fixture(['spec.md', `${table}\n`, `${table}\n\n${table}\n`]), 'spec');
-  fails(spec, /^Cut the part "25 December" of spec\.md to 1 picture\. The part "25 December" has 2, at lines \d+ and \d+\.$/);
-  const opened = push(fixture(['spec.md', `### 25 December\n\n${table}`,
-    `### 25 December\n\nThe day changes.\n\n${table}`]), 'spec');
-  assert.ok(!opened.out.includes('Put the picture'), opened.out);
-  // A Mermaid block in a spec has its own finding, and is no second picture.
-  const drawn = push(fixture(['spec.md', `${table}\n`, `${table}\n\n${diagram}\n`]), 'spec');
-  fails(drawn, /^Remove the Mermaid block from the part "25 December" of spec\.md\. /);
-  assert.ok(!drawn.out.includes('to 1 picture'), drawn.out);
-});
-
-test('criteria: one sentence of at most 25 words', () => {
-  const root = fixture(setCriterion('ac-1', { text: `${many(26)}.` }),
-    setCriterion('ac-4', { text: 'One. Two.' }));
-  const result = push(root, 'acceptance-criteria');
-  fails(result, /^Cut the text of ac-1 in acceptance-criteria\.json to 25 words\. It has 26 /);
-  fails(result,
-    /^Write the text of ac-4 in acceptance-criteria\.json as one sentence\. It has 2 sentences\.$/);
+test('criteria: the length and sentences of a text are no finding', () => {
+  passes(push(fixture(setCriterion('ac-1', { text: `${many(26)}.` }),
+    setCriterion('ac-4', { text: 'One. Two.' })), 'acceptance-criteria'));
 });
 
 test('criteria: more than 7 is no finding, and the last line states the count', () => {
@@ -3875,45 +2833,30 @@ test('criteria: more than 7 is no finding, and the last line states the count', 
   assert.match(result.lines.at(-1), /; 8 criteria that are not removed; 0 findings\.$/);
 });
 
-test('scenarios: at most 8 steps each, and at most 12 not removed', () => {
+test('scenarios: at most 8 steps each', () => {
   const step = '| 2 | Read the sentence after the hours.';
   const steps = Array.from({ length: 8 }, (_, i) => `| ${i + 3} | Read. | The hours. | \`delayed-order-reply\` |`).join('\n');
   fails(push(fixture(['demo-scenarios.md', step, `${steps}\n${step}`]), 'demo-scenarios'),
     /^Cut scenario-1 to 8 steps: it has 10/);
-  const root = fixture();
-  for (let n = 3; n <= 13; n++) {
-    fs.appendFileSync(path.join(root, 'demo-scenarios.md'), `\n### scenario-${n}: Read the new hours\n\nStarting state: the reply is open.\n\n| Step | Action | What the viewer sees | Screen |\n|---|---|---|---|\n| 1 | Read the reply. | The hours. | \`delayed-order-reply\` |\n\nShows: ac-1\n\nEvidence: pictures\n`);
-  }
-  fails(push(root, 'demo-scenarios'), /^Cut demo-scenarios.md to 12 scenarios that are not removed: it has 13/);
 });
 
-test('questions: only new questions count, by context words and explanation sentences', () => {
+test('questions: a long context and a long explanation stay as written', () => {
   const root = fixture();
   const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
-  data.questions[0].context = many(200);
   version(root, 'questions', 2, 'questions.json', { questions: data.questions.slice(0, 3) });
   data.questions[3].context = `[${many(121)}](https://example.com/a)`;
   data.questions[3].options[1].explanation = 'One. Two. Three.';
   write(root, 'questions.json', data);
-  const result = push(root, 'questions');
-  assert.deepEqual(result.lines.slice(0, -1), [
-    'Cut the context of q4 to 120 words.',
-    '  The context of q4 has 121.',
-    'Cut the explanation of option 2 of q4 to 2 sentences.',
-    '  The explanation of option 2 of q4 has 3.',
-  ]);
+  passes(push(root, 'questions'));
 });
 
-test('replies: only new replies count, at most 80 words', () => {
+test('replies: a long new reply stays as written', () => {
   const root = fixture();
   const data = JSON.parse(fs.readFileSync(path.join(root, 'review-comments.json'), 'utf8'));
-  data.review_comments[0].replies[0].text = many(100);
   version(root, 'review-comments', 1, 'review-comments.json', data);
   data.review_comments[0].replies.push({ text: many(81), by: { run: 3 }, outcome: 'changed' });
   write(root, 'review-comments.json', data);
-  const result = push(root, 'review-comments');
-  assert.deepEqual(result.lines.slice(0, -1), ['Cut reply 2 of c1 to 80 words.',
-    '  Reply 2 of c1 has 81.']);
+  passes(push(root, 'review-comments'));
 });
 
 // ---- Ids ----------------------------------------------------------------------------------
@@ -3936,12 +2879,6 @@ test('criteria: a file that breaks a rule of the type check gets the fix line of
   refused((data) => { at('ac-2')(data).check = 'Later'; },
     'Set the check of ac-2 in acceptance-criteria.json to "Demo: <title>" or "Tests".',
     'The check is "Later".');
-  refused((data) => { at('ac-1')(data).text = 'The reply lists the hours. It lists them daily.'; },
-    'Write the text of ac-1 in acceptance-criteria.json as one sentence.', 'It has 2 sentences.');
-  refused((data) => { at('ac-1')(data).text = `${many(26)}.`; },
-    'Cut the text of ac-1 in acceptance-criteria.json to 25 words.', 'It has 26 words.');
-  refused((data) => { data.summary = 'One. Two. Three. Four.'; },
-    'Write the summary of acceptance-criteria.json in 1 to 3 sentences: it has 4.');
   refused((data) => { at('ac-1')(data).id = 'ac-01'; },
     'Write /criteria/0/id of acceptance-criteria.json so that it matches its pattern.',
     'A criterion\'s id: ac- and a number from 1 to 9999 with no leading zero, such as ac-3. ' +
@@ -4048,15 +2985,6 @@ test('scenarios: no id renumbered or reused against the newest version', () => {
   fails(result, /^Keep scenario-2 in demo-scenarios.md/);
 });
 
-test('decision record: no id renumbered or reused against the newest version', () => {
-  const root = fixture();
-  const text = fs.readFileSync(path.join(root, 'decision-record.md'), 'utf8');
-  version(root, 'decision-record', 3, 'decision-record.md', text);
-  withdrawIn(root, 'decision-record', 3, false);
-  write(root, 'decision-record.md', text.replace('`decision-1`', '`decision-2`'));
-  fails(push(root, 'decision-record'), /^Keep decision-1 in decision-record.md.*Version 3 has it/);
-});
-
 // withdrawIn lists version number of type in index.json of root as a withdrawal of main, as
 // `qory artifact push --withdraw` stores it: `withdrawn` set to true and no files. With
 // withdraw false, it lists a push of files instead.
@@ -4075,8 +3003,6 @@ test('ids: a withdrawal and a new push drop no id of the version before it', () 
   for (const [type, file, from, to, finding] of [
     ['acceptance-criteria', CRITERIA, /,\n *\{"id": "ac-4".*/, '',
       /^Keep ac-4 in acceptance-criteria\.json.*Version 1 has it/],
-    ['decision-record', 'decision-record.md', '`decision-1`', '`decision-2`',
-      /^Keep decision-1 in decision-record.md.*Version 1 has it/],
     ['demo-scenarios', 'demo-scenarios.md', '### scenario-2:', '### scenario-3:',
       /^Keep scenario-2 in demo-scenarios.md.*Version 1 has it/],
   ]) {
@@ -4180,9 +3106,8 @@ test('questions: a record of a change has its kind, the change, its reason and t
   // A record of a criterion and of a check: about the item, with its words in the question.
   passes(pushRecord(onCriterion('criterion')));
   passes(pushRecord(onCriterion('check', `What changed in the check of AC-4, "${AC4_WORDS}"?`)));
-  // The kind names its form: a check record asks about the check.
-  fails(pushRecord(onCriterion('check')),
-    /^Write the question of the record q7 as What changed in the check of AC-4, "<words>"\? It is /);
+  // The question of a record is the run's words: no form is checked.
+  passes(pushRecord(onCriterion('check')));
   // Each record has its kind, and only a record has one. The finding lists the kinds of the data.
   const kinds = [...CHANGE_DATA.kinds, ...CHANGE_KINDS].map((one) => one.kind).join(', ');
   fails(pushRecord((one) => ({ ...one, decision: { ...one.decision, changed: undefined } })),
@@ -4198,8 +3123,7 @@ test('questions: a record of a change has its kind, the change, its reason and t
     new RegExp(`^Write option 2 of the record q7 as its second option, with no other member\\. It has the title "${escapeText(UNDO.title)}" and the explanation "${escapeText(UNDO.explanation)}"\\.$`));
   fails(pushRecord((one) => ({ ...one, decision: { ...one.decision, reason: 'Other words.' } })),
     /^Write the change as option 1 of the record q7, with the reason as its explanation\. The decision picks option 1/);
-  fails(pushRecord((one) => ({ ...one, question: 'What changed?' })),
-    /^Write the question of the record q7 as What changed from the answer "<words>"\? It is What changed\?\.$/);
+  passes(pushRecord((one) => ({ ...one, question: 'What changed?' })));
   fails(pushRecord((one) => ({ ...one, follows: ['q4'] })),
     /^List in follows of the record q7 only the answered question it meets\. A change of the kind answer meets that answer another way\.$/);
   fails(pushRecord((one) => ({ ...one, about: { type: 'acceptance-criteria', name: 'main' }, follows: undefined,
@@ -4224,29 +3148,6 @@ test('questions: a record of a change meets no question rule of a module', () =>
     about: { type: 'feedback', name: 'main', item: 'p1' } })));
   write(root, 'questions.json', data);
   passes(push(root, 'questions'));
-});
-
-test('questions: what a record of a change says is one short sentence each, for a member', () => {
-  const said = (what, why = 'A save takes 2 seconds longer with the export.', kind = (one) => one) =>
-    pushRecord((one) => ({ ...kind(one), options: [{ title: what, explanation: why }, one.options[1]],
-      decision: { ...kind(one).decision, option: what, reason: why } }));
-  fails(said(`The export ${many(25)}.`), /^Cut the change in the record q7 to 25 words\. It has 27\.$/);
-  fails(said('The export runs at night. It ran on save.'), /^Write the change in the record q7 as one sentence\. It has 2\.$/);
-  fails(said('The export runs at night'), /^End the change in the record q7 with a full stop\.$/);
-  fails(said('The export in src/export.ts runs at night.'), /^Remove the file name from the change in the record q7\./);
-  fails(said('The export of app/orders/page runs at night.'), /^Remove the file name from the change in the record q7\./);
-  fails(said('The export runs at night.', 'The answer to q3 asks for it.'), /^Remove the code from the reason of the record q7\./);
-  fails(said('The export runs at night.', 'AC-4 asks for it.'), /^Quote the words of AC-4 beside it in the reason of the record q7\.$/);
-  // A version, a time, a name with a capital, a unit, a short form, a web domain and a word
-  // with an underscore are no file names and no codes.
-  passes(said('The export uses Node.js 22.1 at 1.5 seconds per save.'));
-  passes(said('The export runs 24/7 at 90 km/h, i.e. as CSV/JSON on example.com.'));
-  passes(said('The export keeps is_active as it was.'));
-  // A record of a criterion names its own criterion bare: its question quotes the words.
-  passes(said('AC-4 now says "within 2 seconds", not "at once".',
-    'The service answers in about 1 second.', onCriterion('criterion')));
-  fails(said('AC-3 now says "within 2 seconds".', 'The service answers in about 1 second.',
-    onCriterion('criterion')), /^Quote the words of AC-3 beside it in the change in the record q7\.$/);
 });
 
 // Each kind of a record of a change passes qory's questions schema, read from the folder
@@ -4366,7 +3267,7 @@ test('registry: a kind of a change whose name breaks the form of qory stops the 
   }
 });
 
-test('questions: a record of a criterion already met states the fixed words of its kind', () => {
+test('questions: a record of a criterion already met states the fixed reason of its kind', () => {
   const met = CHANGE_KINDS.find((one) => one.kind === 'already_met');
   const what = met.change.replace('<ID>', 'AC-4').replace('<words>', AC4_WORDS);
   const question = met.question.replace('<ID>', 'AC-4').replace('<words>', AC4_WORDS);
@@ -4379,11 +3280,10 @@ test('questions: a record of a criterion already met states the fixed words of i
   // The undo option of core is not its second option.
   fails(metRecord(what, met.why, UNDO), new RegExp('^Write option 2 of the record q7 as its ' +
     `second option, with no other member\\. It has the title "${escapeText(met.second.title)}"`));
-  // Another reason, or other words, break the fixed words.
+  // Another reason breaks the fixed reason; the words of the change are the run's.
   fails(metRecord(what, 'The code did it already.'), new RegExp('^Write the fixed reason of ' +
     `the record q7\\. It is "${escapeText(met.why)}"$`));
-  fails(metRecord('AC-4 was met before.', met.why),
-    /^Write the change of the record q7 in the fixed words of already_met\./);
+  passes(metRecord('AC-4 was met before.', met.why));
 });
 
 test('review comments: each id once, and on of an output comment names a version of index.json', () => {
@@ -4454,20 +3354,19 @@ test('a word that asks for a screen the spec lacks: the rule number that plannin
     .split(/^## /m)[0];
   const items = [...section.matchAll(/^(\d+)\. ([\s\S]*?)(?=^\d+\. |(?![\s\S]))/gm)]
     .map((found) => ({ number: Number(found[1]), text: found[2].replace(/\s+/g, ' ') }));
-  assert.ok(items.length >= 4, 'the section has its numbered items');
+  assert.ok(items.length >= 3, 'the section has its numbered items');
   const screen = items.filter((item) => item.text.includes('Mockup screen:'));
   assert.equal(screen.length, 1, 'one item routes a word that asks for a screen');
   const n = screen[0].number;
   const flat = planning.replace(/\s+/g, ' ');
   // Both places that cite the item cite its number.
-  assert.ok(flat.includes(`Rule ${n} adds \`write-requirements\` to a comment that asks for a ` +
-    `screen`),
-    `item 1 cites rule ${n}`);
   assert.ok(flat.includes(`(rule ${n} of "Which workflow a person's word concerns")`),
     `the write-requirements bullet cites rule ${n}`);
+  assert.ok(flat.includes(`the line about no mockup while rule ${n} lists`),
+    `"A stop in the log" cites rule ${n}`);
   // The item routes write-requirements, then draw-mockups, as checking-shape routes a word on the
   // spec.
-  assert.match(screen[0].text, /List `write-requirements`, then `draw-mockups`, each with a fact/);
+  assert.match(screen[0].text, /list `write-requirements`, then `draw-mockups`, until a follow/);
   assert.match(read('skills/checking-shape/SKILL.md').replace(/\s+/g, ' '),
     /Where a person's word needs the spec or a criterion to change, the finding goes to `write-requirements`/);
 });
@@ -4476,17 +3375,16 @@ test('a word that asks for a screen the spec lacks: no second write-requirements
   const module = path.join(MODULES, 'software-factory');
   const read = (file) => fs.readFileSync(path.join(module, file), 'utf8').replace(/\s+/g, ' ');
   const planning = read('skills/planning-shape/SKILL.md');
-  assert.match(planning, /After a follow of `write-requirements` in the log after the word's `at`, the spec needs no further change for the word, also when the reply of the spec writer has outcome `declined` or `asked`\. Then list `draw-mockups` when the newest spec lists the screen and the newest mockup lacks it\./);
-  // Otherwise the screen has no spec part, so draw-mockups is "Not run", with the reason.
-  assert.match(planning, /Otherwise, when the spec does not list the screen and no other word or change needs `draw-mockups`, list it under "Not run", with that reason/);
+  assert.match(planning, new RegExp('until a follow of `write-requirements` after the ' +
+    'word\'s `at`, whatever its outcome\\. Then list `draw-mockups` only when the newest spec ' +
+    'lists the screen and the mockup lacks it\\.'));
   // The session plans again after a follow of write-requirements that pushed no spec, or the case
   // never starts: no push, so no other case of step 3 does step 2.
   assert.match(read('skills/workflow-write-specification/SKILL.md'),
     /After a push of the spec or the acceptance criteria, or after a follow of `write-requirements` that pushed no spec while a later workflow of the same pass is still listed or has a pending item, do step 2\. Other pending items stay pending\./);
   // The rule and its end agree: write-requirements runs for the word until that follow.
-  assert.match(planning, /does not list as `Mockup screen:`, until a follow of `write-requirements` after the word's `at` \(rule \d of/);
-  assert.match(planning, /it reruns `write-requirements`, then `draw-mockups`, until a follow of `write-requirements` after the word's `at`/);
-  assert.match(planning, /and the log has no follow of `write-requirements` after the word's `at`: the spec needs a change/);
+  assert.match(planning,
+    /`write-requirements`: when no spec exists, and for a word on a screen \(rule \d of/);
   // checking-shape covers the same word, so shape-reviewer sends it to write-requirements no more.
   const shape = read('skills/checking-shape/SKILL.md');
   // shape-reviewer gets no follow log, so the follow is no part of its rule.
@@ -4498,30 +3396,17 @@ test('a word that asks for a screen the spec lacks: no second write-requirements
 });
 
 // A claim that no reviewer can check, such as one on a web page, came back after each writer
-// start that changed no file, and started a writer and a review up to the start limit.
-test('a claim that no reviewer can check starts no review after a writer changed nothing', () => {
+// start that changed no file, and started a writer and a review up to the start limit. A claim
+// starts no writer now, and a clean report ends the loop.
+test('a claim under "Unverified:" starts no writer, and a clean report ends the review', () => {
   const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
   const running = read('core/skills/running-a-workflow/SKILL.md');
   const shape = read('software-factory/skills/workflow-write-specification/SKILL.md');
-  // The session reads the line of compare, not its exit status.
-  assert.ok(running.includes('A review of that draft follows each such start, with one ' +
-    'exception. After a start on claims alone, run `compare` on each draft of that output, as ' +
-    '"Push only what changed" lists. When the line of each is "Same as <type> version <N>.", ' +
-    'the drafts are the same as their newest version: start no review of that draft, and keep ' +
-    'each claim.'));
-  // compare reads only the newest version, so the text claims no more than that.
-  assert.doesNotMatch(running, /changed no draft/);
-  assert.doesNotMatch(running, /A review of that draft follows each such start\./);
-  assert.match(read('core/skills/running-a-workflow/versions.cjs'),
-    /`Same as \$\{\w+\} version \$\{\w+\}\.(?:\\n)?`/);
-  // A clean report ends the loop also for a draft with no version, which compare cannot read.
-  assert.ok(running.includes('A `clean` report ends this section for that draft when it has ' +
-    'no "Unverified:" item, or when you already started a writer with each claim that it ' +
-    'lists or left it to a later stage.'));
-  // In Shape, a claim starts one follow of its workflow per run.
-  assert.ok(shape.includes('Each finding is a pending item of the workflow it lists. An ' +
-    '"Unverified:" claim is one too, once per run: a claim that a follow of its workflow ' +
-    'already got stays open and is no pending item.'));
+  assert.ok(running.includes('A claim under "Unverified:" starts no writer: keep it.'));
+  assert.ok(running.includes('A `clean` report ends this section for that draft.'));
+  // In Shape, a claim starts no writer either.
+  assert.ok(shape.includes('and each finding one of the workflow it lists. An ' +
+    '"Unverified:" claim starts no writer and is kept.'));
   assert.doesNotMatch(shape, /Each finding and "Unverified:" claim is a pending item/);
 });
 
@@ -4534,27 +3419,20 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
   const running = read('core/skills/running-a-workflow/SKILL.md');
   const stop = planning.split('## A stop in the log')[1];
   // The session keeps the points of a stop in the log, a person's point as person: (F3).
-  assert.ok(shape.includes('With a path of `points.json`, keep each of its points in the log ' +
-    'with the small workflow\'s report: a `run_again` point of a finding marked `person` as ' +
-    '`person: <text>`, and each other point as `<action>: <text>`. Then run ' +
-    '`<skill folder>/checks.cjs keep-points <workflow>-<n>`, where `<n>` is the follow\'s ' +
-    'number that `starts` printed, keep that name with the points, and do step 2.'));
+  assert.ok(shape.includes('With a path of `points.json`, keep each point in the log with the ' +
+    'report, a `run_again` point of a finding marked `person` as `person: <text>` and each ' +
+    'other as `<action>: <text>`. Run `<skill folder>/checks.cjs keep-points <workflow>-<n>`, ' +
+    'with `<n>` the follow\'s number that `starts` printed, keep that name with the points, ' +
+    'and do step 2.'));
   // points.json leaves the top once the log keeps its points, so end never reads it as the
   // end of the run, and comes back only when the run ends with it.
   assert.ok(shape.includes('On a "Stop:" line, run `keep-points` with the name of the newest ' +
-    'stop and `--back`, then pass the points on: run ' +
-    '`<qory> run verdict escalate --points <folder>/points.json`'));
+    'stop and `--back`, run `<qory> run verdict escalate --points <folder>/points.json`'));
   assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes(
     '<skill folder>/checks.cjs keep-points <name> [--back]'));
-  // A session lost between a stop and its follow finds points.json still at the top: the log
-  // never kept it, so the run ends with its points, which are not lost.
-  assert.ok(shape.includes('When you lose the log, start it again with the entry `lost`, and ' +
-    'add each later entry after it. Then, when `points.json` is at the top of the artifact ' +
-    'folder, the log never kept that stop, and its small workflow and line are lost with the ' +
-    'log: pass its points on as on a "Stop:" line in step 3, with no `--back`, and end with ' +
-    'the text of its first point.'));
-  assert.ok(stop.includes('When the workflow wrote `points.json`, the log also has the points ' +
-    'of the stop, each as `<action>: <text>` or `person: <text>`.'));
+  assert.ok(shape.includes('A lost log starts again with the entry `lost`.'));
+  assert.ok(stop.includes('When a small workflow that stopped wrote `points.json`, the log also ' +
+    'has the points of the stop, each as `<action>: <text>` or `person: <text>`.'));
   // Follows left: only the two lines of "Findings" route, with no point for a person and no
   // point on points left out (F6).
   const lines = ['The run pushed <output> with review findings left.',
@@ -4566,10 +3444,6 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
     `"${lines[0]}" or "${lines[1]}" No point starts with \`answer:\`, \`person:\` or "The run ` +
     'left out". List the stopped workflow, with the fact "Its review left findings for the ' +
     'writers; the points of the stop are in the log."'));
-  assert.ok(stop.includes('- A stop with a point that starts with `answer:` or `person:`: a ' +
-    'person must answer it.'));
-  assert.ok(stop.includes('- A stop with a point that starts with "The run left out": the ' +
-    'writers cannot get the points that the run left out.'));
   assert.ok(running.includes('"The run left out <m> more points."'));
   // A failure ends with a line of "Failures", never with a line of "Findings", so its
   // run_again point routes nowhere and goes after "Stop:".
@@ -4582,25 +3456,21 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
     'in the log" routes a stop to it, and also:'));
   // The session gives the points of the stop to the workflow; at the limit, the run ends with
   // them, so the member reads each finding's text.
-  assert.ok(shape.includes('When the fact names the points of a stop, also give the workflow ' +
-    'the points of that stop from the log, quoted, as the points of a stop.'));
+  assert.ok(shape.includes('When the fact names the points of a stop, also give it those ' +
+    'points from the log, quoted'));
   assert.ok(stop.includes('at the limit, the session ends the run with the points of the ' +
     'stop.'));
-  assert.ok(shape.includes('A planner\'s fact that names the points of a stop ends the run as ' +
-    'a "Stop:" line does in step 3, with the name of that stop and the line that ended the ' +
-    'stopped workflow. Any other planner\'s fact, and a line of a `check` of step 4, that ' +
-    'needs that start ends the run with a `run_again` point: "This run had no round left for ' +
-    'a needed change to the <output>."'));
+  assert.ok(shape.includes('A planner\'s fact that names the points of a stop ends it as a ' +
+    '"Stop:" line does in step 3. Any other planner\'s fact, and a line of a `check` of step ' +
+    '4, that needs that start ends it with a `run_again` point: "This run had no round left ' +
+    'for a needed change to the <output>."'));
   // Each small workflow of Shape gives the points of a stop to the questions writer and
-  // reviewer, and starts them also when the lists did not change (F1, F8).
-  const rule = 'When a higher workflow gives the points of a stop, quote them to the questions ' +
-    'writer and the questions reviewer at each start in this step. If `questions.json` is at ' +
+  // reviewer, and starts them also when the lists did not change (F1, F8): running-a-workflow,
+  // which the four load, states it once.
+  assert.ok(running.includes('When a higher workflow gives the points of a stop, quote them to ' +
+    'the questions writer and the questions reviewer at each start. If `questions.json` is at ' +
     'the top of the artifact folder, start the two also when the lists did not change, the ' +
-    'writer first. Any other fact or finding keeps the rule of that item.';
-  for (const name of ['write-requirements', 'record-technical-decisions', 'draw-mockups',
-    'write-demo-scenarios']) {
-    assert.ok(read(`software-factory/skills/workflow-${name}/SKILL.md`).includes(rule), name);
-  }
+    'writer first.'));
   assert.ok(read('core/agents/questions-writer.md').includes('You may also get a fact or ' +
     'finding that a higher workflow gives, such as the points of a stop'));
   assert.ok(read('core/agents/questions-reviewer.md').includes('You may also get a fact or ' +
@@ -4616,7 +3486,7 @@ test('a word that asks for a screen the spec lacks: the spec writer can add its 
   assert.match(read('skills/designing-mockups/SKILL.md'),
     /6\. Draw each screen that the spec lists as `Mockup screen:`, and each state of it that the spec states, and no other screen\. Note each `ac-N` that a person sees there\./);
   assert.match(read('skills/writing-specs/SKILL.md'),
-    /## A screen that a person asks for A person's word that asks for a screen/);
+    /## A screen that a person asks for When a person asks for a screen that the spec lacks/);
   assert.match(read('agents/spec-writer.md'),
     /under "A screen that a person asks for", with a `Mockup screen:` line/);
   // A spec with a new part for the screen and a new criterion for it passes the checks.
@@ -4681,8 +3551,6 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
         'newer versions changes.',
       'such as a value that a decided question settles and the spec leaves out',
       'The table of a `### Versions` part is one rule, with one criterion.',
-      'that no version today or after in a `### Versions` part is a range, such as ^4.2, 4.2+, ' +
-        '"at least 4.2" or "the newest release"',
     ],
     'agents/spec-writer.md': [
       'tools: Read, Grep, Glob, Skill, Write, Edit, WebFetch, WebSearch',
@@ -4745,8 +3613,8 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
   // state the facts on the packages that move together.
   assert.ok(read('skills/workflow-analyze-request/SKILL.md').includes('Before each start of ' +
     'the code explorer, the proposal writer and the proposal reviewer'));
-  assert.ok(read('skills/workflow-write-requirements/SKILL.md').includes('Before each start of ' +
-    'the spec writer, run `notes spec-writer --tree`'));
+  assert.ok(read('skills/workflow-write-requirements/SKILL.md').includes('Run `notes ' +
+    'spec-writer --tree`, then start ${qory:agents/spec-writer}'));
   assert.ok(read('skills/workflow-analyze-request/SKILL.md').includes('Run `notes` before the ' +
     'start of the proposal reviewer'));
   assert.ok(read('plugins/pnpm/skills/pnpm-packages/SKILL.md').includes('Leave out each peer ' +
@@ -4795,115 +3663,6 @@ test('review comments: a reply cites a question that exists and, when asked, is 
   fails(push(root, 'review-comments'), /^Cite a question that is not withdrawn in reply 1 of c2\. q2, in reply 1 of c2, is withdrawn\.$/);
 });
 
-test('decision record: Rests on: cites criteria that exist and are not removed', () => {
-  fails(push(fixture(['decision-record.md', '`ac-3`', '`ac-9`']), 'decision-record'),
-    /ac-9 is not in the newest criteria/);
-  fails(push(fixture(setCriterion('ac-3', { removed: { reason: 'The day stays open.' } })),
-    'decision-record'),
-    /ac-3 is removed/);
-  fails(push(fixture(['decision-record.md', '- Rests on: `ac-1`, `ac-2`, `ac-3`.', '- Rests on: all of them.']), 'decision-record'),
-    /^List the ac-N that decision-1 rests on/);
-});
-
-test('decision record: Question: cites a decided or answered question of this run', () => {
-  const missing = fixture(['decision-record.md', '`q6`', '`q9`']);
-  fails(check(missing, 'decision-record', path.join(missing, 'decision-record.md')), /q9 is not there/);
-  // A push reads only the newest questions, and the run pushes its new questions later.
-  passes(push(missing, 'decision-record'));
-  fails(push(fixture(['decision-record.md', '`q6`', '`q4`']), 'decision-record'), /q4 is open/);
-});
-
-// openCiting returns a fixture whose decision-1 is open and cites the questions of cited.
-const openCiting = (cited) => fixture(
-  ['decision-record.md', '- Decision: The hours stay in the text of the reply.',
-    '- Decision: open until the questions are answered.'],
-  ['decision-record.md', '`q6`', cited],
-  ['decision-record.md', /^- Cost:.*\n?/m, ''],
-);
-
-test('decision record: an open decision cites a question with no recommended option', () => {
-  // q4 is open and recommends an option; q3 is open with no option.
-  exactly(push(openCiting('`q4`'), 'decision-record'), 'Write decision-1 as its question ' +
-    'recommends, or cite a question with no recommended option.\n  decision-1 is open, and q4 ' +
-    'recommends an option.');
-  fails(push(openCiting('`q4`, `q5`'), 'decision-record'), /^Write decision-1 as its question recommends, .* q4, q5 recommend an option\.$/);
-  passes(push(openCiting('`q3`'), 'decision-record'));
-  passes(push(openCiting('`q3`, `q4`'), 'decision-record'));
-  // A question that the newest questions do not have may be a new question of this run.
-  passes(push(openCiting('`q4`, `q9`'), 'decision-record'));
-});
-
-// checkDecisions runs the check of the decision record at the top of root, as a session does.
-// With show, the check runs inside the wall of a run, and `qory work-item show` prints show, or
-// exits 1 when show is null; started lists each call of qory.
-function checkDecisions(root, show) {
-  const started = [];
-  const spawn = (program, args) => {
-    started.push(args.join(' '));
-    return show === null ? { status: 1, stdout: '', stderr: 'No run.\n' }
-      : { status: 0, stdout: JSON.stringify(show), stderr: '' };
-  };
-  const result = call({ cwd: tmp, artifacts: [root], plugin: checkPlugin, spawn,
-    walled: () => show !== undefined },
-  ['check', 'decision-record', path.join(root, 'decision-record.md')]);
-  return { ...result, started };
-}
-
-test('decision record: in a run, an open decision cites a question that the run asked', () => {
-  const run = (number) => ({ run: { id: 'run_a', number } });
-  // q3 is open: run 1 asked it, and its history has a reopen of run 2, in the old form.
-  const root = openCiting('`q3`');
-  const asked = checkDecisions(root, run(1));
-  passes(asked);
-  assert.deepEqual(asked.started, ['work-item show']);
-  passes(checkDecisions(root, run(2)));
-  // q3 is still open in the newest questions, so a later run may cite it: no run can reopen
-  // an open question, and a second question on the same subject is a duplicate.
-  passes(checkDecisions(root, run(3)));
-  // The newest questions have q3 answered, and the draft has it open: run 3 did not ask it.
-  const stale = openCiting('`q3`');
-  const stored = path.join(stale, 'questions', 'main', 'v1', 'questions.json');
-  const data = JSON.parse(fs.readFileSync(stored, 'utf8'));
-  data.questions.find((question) => question.id === 'q3').state = 'answered';
-  fs.writeFileSync(stored, JSON.stringify(data));
-  const cite = (number) => 'Cite on "Question:" of decision-1 a question this run asked, or ' +
-    `one open before it.\n  q3 has asked.run 1, and the run's number is ${number}. No stored ` +
-    'questions version has q3 open.';
-  exactly(checkDecisions(stale, run(3)), cite(3));
-  // A reopen counts for no run: no run reopens a question, and the check of the questions
-  // refuses a draft that does. Before, run 2 passed here by the reopen in the history.
-  exactly(checkDecisions(stale, run(2)), cite(2));
-  passes(checkDecisions(stale, run(1)));
-  // An entry that is no object in the newest questions is skipped, with no crash.
-  fs.writeFileSync(stored, JSON.stringify({ questions: [null, ...data.questions] }));
-  fails(checkDecisions(stale, run(3)), /^Cite on "Question:" of decision-1 a question this run/);
-  // With no questions version, only a question of the run passes.
-  fs.rmSync(path.join(stale, 'questions'), { recursive: true });
-  fails(checkDecisions(stale, run(3)), /^Cite on "Question:" of decision-1 a question this run/);
-  // No work item, no number, a check outside a run and a push: no check of the number.
-  for (const show of [null, { run: { id: 'run_a' } }, undefined]) passes(checkDecisions(root, show));
-  passes(push(root, 'decision-record'));
-  // A decided decision reads no work item.
-  const decided = checkDecisions(fixture(), run(3));
-  passes(decided);
-  assert.deepEqual(decided.started, []);
-});
-
-test('decision record: "Rests on:" copies no sentence of a criterion it cites', () => {
-  const copy = (line) => fixture(['decision-record.md', '- Rests on: `ac-1`, `ac-2`, `ac-3`.',
-    `- Rests on: ${line}`]);
-  const FIX = /^Cut the criterion text from "Rests on:" of decision-1: list only the ac-N\. The line copies the text of ac-3\.$/;
-  fails(push(copy('`ac-3`: the reply states that support is closed on 25 December.'),
-    'decision-record'), FIX);
-  // Case and white space do not count, nor does the end of the sentence.
-  fails(push(copy('`ac-3` (The reply states that SUPPORT is\n  closed on 25 December)'),
-    'decision-record'), FIX);
-  // A few words of a criterion, or a sentence of a criterion it does not cite, stand.
-  passes(push(copy('`ac-3`, closed on 25 December.'), 'decision-record'));
-  passes(push(copy('`ac-1`: the reply states that support is closed on 25 December.'),
-    'decision-record'));
-});
-
 test('decision record: a file is its path, not a link', () => {
   fails(push(fixture(['decision-record.md', '- Today: The ticket has no target.',
     '- Today: [The reply](src/reply.ts) has the hours.']), 'decision-record'),
@@ -4921,54 +3680,6 @@ test('scenarios: planned demos and Shows: lines match both ways', () => {
 });
 
 // ---- Proposal sources ---------------------------------------------------------------------
-
-test('proposal: a picture or a code block is under the heading of a part', () => {
-  const image = '![The reply](delayed-order-reply.svg)';
-  const moved = (what, line, where) => `Put the ${what} at line ${line} of proposal.md under ` +
-    'the heading of a part, or remove it.\n  A part is a "###" heading under ## Proposed ' +
-    `solution. Line ${line} is ${where}.`;
-  const under = (heading, text) => fixture(['proposal.md', `${heading}\n`,
-    `${heading}\n\n${text}\n`]);
-  const lineOf = (root, text) => fs.readFileSync(path.join(root, 'proposal.md'), 'utf8')
-    .split('\n').indexOf(text.split('\n')[0]) + 1;
-  const table = '| Today | After |\n|---|---|\n| 9:00 | 8:00 |\n| 17:00 | 20:00 |';
-  for (const [text, what] of [[image, 'picture'], ['```mermaid\nflowchart LR\n  a --> b\n```',
-    'picture'], [table, 'picture'], ['```\nhours: 8\n```', 'code block']]) {
-    const root = under('## Background', text);
-    exactly(checkProposal(root), moved(what, lineOf(root, text), 'under "## Background"'));
-    // The rule is for a writer: a push, which may be a version that a person uploads, passes.
-    passes(push(root, 'proposal'));
-  }
-  // Above the first part of the proposed solution, and in ## Track.
-  const lead = under('## Proposed solution', '```\nhours: 8\n```');
-  exactly(checkProposal(lead), moved('code block', lineOf(lead, '```'), 'above the first part'));
-  const track = under('## Track', image);
-  fails(checkProposal(track), /^Put the picture at line \d+ of proposal\.md under the heading of a part, or remove it\. .* is under "## Track"\.$/);
-  // One finding per section, for its first picture or code block.
-  const two = under('## Background', `${image}\n\n${image}`);
-  assert.equal(checkProposal(two).findings.filter((line) => / under the heading of a part/.test(line)).length,
-    1);
-  // An image in a code span is no picture, and ## Sources keeps its own finding for a block.
-  passes(checkProposal(under('## Background', `The link is \`${image}\`.`)));
-  const sources = fixture(['proposal.md', '## Sources\n', '## Sources\n\n```\na\n```\n']);
-  assert.ok(!checkProposal(sources).findings.some((line) => /heading of a part/.test(line)));
-  const linked = fixture(['proposal.md', '## Sources\n\n', `## Sources\n\n- ${image}\n`]);
-  fails(checkProposal(linked), /^Put the picture at line \d+ .* is under "## Sources"\.$/);
-  passes(checkProposal(fixture()));
-  // A table is a picture only with both columns in its header row.
-  for (const other of ['| Today | Later |\n|---|---|\n| 9:00 | 8:00 |\n| 17:00 | 20:00 |',
-    '| Before | After |\n|---|---|\n| 9:00 | 8:00 |\n| 17:00 | 20:00 |',
-    '| Was | Is |\n|---|---|\n| Today | After |\n| 17:00 | 20:00 |']) {
-    assert.ok(!checkProposal(under('## Background', other)).findings
-      .some((line) => /heading of a part/.test(line)), other);
-  }
-  // ## Sources keeps its own finding for a table.
-  assert.ok(!checkProposal(under('## Sources', table)).findings
-    .some((line) => /heading of a part/.test(line)));
-  // An image above the first section.
-  const above = fixture(['proposal.md', '## Summary\n', `${image}\n\n## Summary\n`]);
-  fails(checkProposal(above), /^Put the picture at line 1 of proposal\.md under the heading of a part, or remove it\. .* Line 1 is above the first section\.$/);
-});
 
 test('proposal: sources.json and each wireframe are at the top of the artifact folder', () => {
   const at = (mode, root, names) => (mode === 'check'
@@ -5013,180 +3724,13 @@ test('proposal: sources.json and each wireframe are at the top of the artifact f
   const ended = offline(run);
   assert.ok([0, 1].includes(ended.status), ended.out + ended.err);
   assert.ok(!/Add sources\.json/.test(ended.out + ended.err), ended.out);
-  // It applies the rules for a writer to the draft of the run, such as an id in the prose.
-  const withId = offline(offlineRun({ edits: [['proposal.md',
-    'The change covers only this reply.', 'The change covers only this reply and ac-2.']] }));
-  assert.match(withId.out + withId.err, /Remove the id ac-2 from line 9 of proposal\.md\./);
-});
-
-test('proposal: ## Sources and sources.json list the same pages and files', () => {
-  const root = fixture(['proposal.md', 'No public page and no file.', '- [Support hours](https://help.example.com/hours)\n- web: src/reply.ts']);
-  const result = push(root, 'proposal');
-  fails(result, /^Add ".*" to sources.json, or remove it from ## Sources of proposal\.md\. The item is "https:\/\/help.example.com\/hours"\.$/);
-  fails(result, /^Add "web: src\/reply.ts" to sources.json/);
-  write(root, 'sources.json', {
-    sources: [
-      { kind: 'page', ref: 'https://help.example.com/hours', why: 'Lists the hours.' },
-      { kind: 'file', ref: 'src/reply.ts', container: 'web', why: 'Has the reply.' },
-    ],
-  });
-  passes(push(root, 'proposal'));
-  write(root, 'sources.json', { sources: [{ kind: 'file', ref: 'src/other.ts', why: 'Other.' }] });
-  fails(push(root, 'proposal'), /^List "src\/other.ts" under ## Sources of proposal.md/);
-});
-
-// sourced returns a proposal fixture whose ## Sources has text in place of its one line, with
-// sources.json listing the page and the file that the items of text list.
-function sourced(text) {
-  const root = fixture(['proposal.md', 'No public page and no file.', text]);
-  write(root, 'sources.json', {
-    sources: [
-      { kind: 'page', ref: 'https://help.example.com/hours', why: 'Lists the hours.' },
-      { kind: 'file', ref: 'src/reply.ts', container: 'web', why: 'Has the reply.' },
-    ],
-  });
-  return root;
-}
-
-// SOURCE is the number of the line "No public page and no file." in the testdata proposal:
-// the first line that sourced() replaces.
-const SOURCE = fs.readFileSync(path.join(TESTDATA, 'proposal.md'), 'utf8').split('\n')
-  .indexOf('No public page and no file.') + 1;
-const PAGE = '- [Support hours](https://help.example.com/hours)';
-const FILE = '- web: src/reply.ts';
-const FORM = /^Write ## Sources of proposal\.md as "- " items, or only "No public page and no file\."\. Line (\d+) is "(.*)"\.$/;
-
-// forms returns the line number and the quoted line of each finding on the form of ## Sources,
-// and checks that the check fails.
-function forms(result) {
-  assert.equal(result.status, 1, result.out);
-  return result.findings.map((line) => FORM.exec(line)).filter(Boolean)
-    .map((found) => [Number(found[1]), found[2]]);
-}
-
-// form returns the one finding on the form of ## Sources.
-function form(result) {
-  const found = forms(result);
-  assert.equal(found.length, 1, result.out);
-  return found[0];
-}
-
-test('proposal: ## Sources has only list items and blank lines', () => {
-  passes(push(sourced(`${PAGE}\n  The page lists the hours of each day.\n\n\n${FILE}\n\tand its tests.`), 'proposal'));
-  passes(push(sourced(`${PAGE}\n\n  The page lists the hours of each day.\n${FILE}\n`), 'proposal'));
-  passes(push(sourced('* [Support hours](https://help.example.com/hours)\n+ web: src/reply.ts'), 'proposal'));
-  passes(push(fixture(['proposal.md', 'No public page and no file.', '\nNo public page and no file.\n\n']), 'proposal'));
-  const nested = sourced(`${PAGE}\n  - web: src/reply.ts\n\n    The file has the reply.\n${FILE}`);
-  passes(push(nested, 'proposal'));
-  passes(push(sourced(`${PAGE}\n-\n  The page lists the hours.\n${FILE}`), 'proposal'));
-});
-
-test('proposal: ## Sources with CRLF line endings', () => {
-  const crlf = (root) => {
-    const file = path.join(root, 'proposal.md');
-    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/\r?\n/g, '\r\n'));
-    return root;
-  };
-  passes(push(crlf(fixture()), 'proposal'));
-  passes(push(crlf(sourced(`${PAGE}\n  The page lists the hours.\n\n${FILE}`)), 'proposal'));
-  const prose = 'The ticket links no page.';
-  assert.deepEqual(form(push(crlf(sourced(`${PAGE}\n${FILE}\n\n${prose}`)), 'proposal')), [SOURCE + 3, prose]);
-});
-
-test('proposal: an empty item ends at a blank line under ## Sources', () => {
-  const text = `${PAGE}\n-\n\n  The page lists the hours.\n${FILE}`;
-  assert.deepEqual(form(push(sourced(text), 'proposal')), [SOURCE + 3, 'The page lists the hours.']);
-});
-
-test('proposal: each ## Sources section has its finding', () => {
-  const prose = 'The ticket links no page.';
-  const root = sourced(`${PAGE}\n${FILE}\n\n${prose}\n\n## Sources\n\n${PAGE}\n${prose}`);
-  assert.deepEqual(forms(push(root, 'proposal')), [[SOURCE + 3, prose], [SOURCE + 8, prose]]);
-});
-
-test('proposal: ## Sources has no prose, code block or other list', () => {
-  const prose = 'The sources are the support pages and the reply code.';
-  const result = push(sourced(`${prose}\n\n${PAGE}\n${FILE}`), 'proposal');
-  assert.ok(result.out.includes('Write ## Sources of proposal.md as "- " items, or only ' +
-    `"No public page and no file.".\n  Line ${SOURCE} is "${prose}".`), result.out);
-  assert.deepEqual(form(result), [SOURCE, prose]);
-  assert.deepEqual(form(push(sourced(`${PAGE}\n${FILE}\n\n${prose}`), 'proposal')), [SOURCE + 3, prose]);
-  assert.deepEqual(form(push(sourced(`${PAGE}\n${prose}\n${FILE}`), 'proposal')), [SOURCE + 1, prose]);
-  assert.deepEqual(form(push(sourced(`${PAGE}\n\n ${prose}\n${FILE}`), 'proposal')), [SOURCE + 2, prose]);
-  const fenced = `${PAGE}\n${FILE}\n\n\`\`\`text\nweb: src/other.ts\n\`\`\``;
-  assert.deepEqual(form(push(sourced(fenced), 'proposal')), [SOURCE + 3, '```text']);
-  const inItem = `${PAGE}\n${FILE}\n  \`\`\`text\n  web: src/other.ts\n  \`\`\``;
-  assert.deepEqual(form(push(sourced(inItem), 'proposal')), [SOURCE + 2, '```text']);
-  const ordered = '1. [Support hours](https://help.example.com/hours)';
-  const numbered = push(fixture(['proposal.md', 'No public page and no file.', ordered]), 'proposal');
-  assert.deepEqual(form(numbered), [SOURCE, ordered]);
-  assert.deepEqual(form(push(sourced(`${PAGE}\n\n* * *\n\n${FILE}`), 'proposal')), [SOURCE + 2, '* * *']);
-});
-
-test('proposal: the line "No public page and no file." stands alone under ## Sources', () => {
-  const none = 'No public page and no file.';
-  assert.deepEqual(form(push(sourced(`${none}\n\n${PAGE}\n${FILE}`), 'proposal')), [SOURCE, none]);
-  assert.deepEqual(form(push(sourced(`${PAGE}\n${FILE}\n\n${none}`), 'proposal')), [SOURCE + 3, none]);
-  const prose = fixture(['proposal.md', none, `${none}\n\nThe ticket links no page.`]);
-  assert.deepEqual(form(push(prose, 'proposal')), [SOURCE, none]);
-});
-
-test('proposal: ## Sources ends at the next heading of any level', () => {
-  const none = 'No public page and no file.';
-  passes(push(fixture(['proposal.md', none, `${none}\n\n### Notes\n\nThe ticket links no page.`]), 'proposal'));
-  const fenced = fixture(['proposal.md', none, `\`\`\`text\n## Notes\n\`\`\`\n\n${none}`]);
-  assert.deepEqual(form(push(fenced, 'proposal')), [SOURCE, '```text']);
-});
-
-// listings returns each finding that ## Sources and sources.json list different pages or files.
-const listings = (result) => result.lines.filter((line) => /^(Add|List) /.test(line));
-
-test('proposal: a heading or item in a code block under ## Sources lists no source', () => {
-  for (const line of ['# web: src/other.ts', '## Notes', '- web: src/other.ts']) {
-    const result = push(sourced(`${PAGE}\n\n\`\`\`text\n${line}\n\`\`\`\n\n${FILE}`), 'proposal');
-    assert.deepEqual(form(result), [SOURCE + 2, '```text']);
-    assert.deepEqual(listings(result), []);
-  }
-});
-
-test('proposal: a ## Sources heading in a code block before ## Sources lists no source', () => {
-  const block = '```md\n## Sources\n\n- web: src/other.ts\n```\n\n## Track';
-  const root = fixture(['proposal.md', '## Track', block],
-    ['proposal.md', 'No public page and no file.', `${PAGE}\n${FILE}`]);
-  write(root, 'sources.json', {
-    sources: [
-      { kind: 'page', ref: 'https://help.example.com/hours', why: 'Lists the hours.' },
-      { kind: 'file', ref: 'src/reply.ts', container: 'web', why: 'Has the reply.' },
-    ],
-  });
-  passes(push(root, 'proposal'));
-});
-
-test('proposal: a nested item under ## Sources lists no source', () => {
-  passes(push(sourced(`${PAGE}\n  - The page lists the hours.\n${FILE}`), 'proposal'));
-  passes(push(sourced(`${PAGE}\n\n    - web: src/other.ts\n${FILE}`), 'proposal'));
-});
-
-test('proposal: an empty ## Sources, and a page as a bare address, are findings', () => {
-  const empty = fixture(['proposal.md', 'No public page and no file.', '']);
-  exactly(checkProposal(empty),
-    'Write ## Sources of proposal.md as "- " items, or only "No public page and no file.".\n' +
-    '  ## Sources has no line.');
-  const bare = sourced(`- https://help.example.com/hours\n${FILE}`);
-  exactly(checkProposal(bare),
-    'Write each page under ## Sources of proposal.md as a link on words that describe it.\n' +
-    '  The item is the bare address "https://help.example.com/hours".');
-  passes(push(sourced(`${PAGE}\n${FILE}`), 'proposal'));
-  // Both are rules for a writer: a push, which may be a version that a person uploads, has
-  // neither finding.
-  passes(push(empty, 'proposal'));
-  passes(push(bare, 'proposal'));
 });
 
 test('proposal: each entry of sources.json has kind, ref and why, and no other member', () => {
   const page = { kind: 'page', ref: 'https://help.example.com/hours', why: 'Lists the hours.' };
   const listed = (entry) => {
-    const root = fixture(['proposal.md', 'No public page and no file.', PAGE]);
+    const root = fixture(['proposal.md', 'No public page and no file.',
+      '- [Support hours](https://help.example.com/hours)']);
     write(root, 'sources.json', { sources: [entry] });
     return root;
   };
@@ -5222,34 +3766,6 @@ test('proposal: each entry of sources.json has kind, ref and why, and no other m
   finds({ kind: 'Record' }, 'Write the kind of source 1 in sources.json as a lower-case word, ' +
     'such as file.\n  A kind starts with a letter, then letters, digits and hyphens. It is ' +
     '"Record".');
-});
-
-test('proposal: no line of the prose has the id of an item with no words in quotes beside it', () => {
-  const line = 'The change covers only this reply.';
-  const withId = fixture(['proposal.md', line, 'The change covers only this reply and ac-2.']);
-  // The rule is for a writer: a push, which may be a version that a person uploads, passes.
-  passes(push(withId, 'proposal'));
-  fails(checkProposal(withId),
-  /^Remove the id ac-2 from line 9 of proposal\.md\. A member reads the line: write in words what the id stands for\.$/);
-  fails(checkProposal(fixture(['proposal.md', '### Start date', '### Start date of q3'])),
-    /^Remove the id q3 from line 43 of proposal\.md\. /);
-  fails(checkProposal(fixture(['proposal.md', 'The start date waits for an answer.',
-    'The start date waits for step-2.'])), /^Remove the id step-2 from line 3 of /);
-  // Words in quotes beside the id, an upper-case Q, a code block and ## Track pass.
-  passes(checkProposal(fixture(['proposal.md', line,
-    'The change covers only this reply and ac-2, "The reply lists the hours".'])));
-  passes(checkProposal(fixture(['proposal.md', line, 'The change covers only this reply in Q4.'])));
-  passes(checkProposal(fixture(['proposal.md', 'B --> C[Corrected reply lists the new hours]',
-    'B --> C[Corrected reply of ac-2]'])));
-  const track = checkProposal(fixture(['proposal.md', 'Standard track.',
-    'Standard track.\n\nAs in ac-2.']));
-  assert.ok(!track.out.includes('Remove the id'), track.out);
-});
-
-test('proposal: a break such as * * * under ## Sources lists no source', () => {
-  const result = push(sourced(`${PAGE}\n\n* * *\n\n${FILE}`), 'proposal');
-  assert.deepEqual(form(result), [SOURCE + 2, '* * *']);
-  assert.deepEqual(listings(result), []);
 });
 
 test('proposal: a file ref has no .qory/repositories, .. part or machine path', () => {
@@ -5295,11 +3811,6 @@ test('an image only where the skill allows it', () => {
   const root = fixture();
   fails(push(root, 'proposal', ['proposal.md', 'sources.json']),
     /^Remove the image "delayed-order-reply.svg" from proposal.md/);
-});
-
-test('scenarios: no link', () => {
-  fails(push(fixture(['demo-scenarios.md', 'Two scenarios show', 'Two [scenarios](https://example.com/v) show']), 'demo-scenarios'),
-    /^Remove the link "https:\/\/example.com\/v" from demo-scenarios.md\. The link is "https:\/\/example.com\/v", and demo-scenarios.md may have no link\.$/);
 });
 
 test('no .qory/repositories and no path of the machine the run is on', () => {
@@ -5455,9 +3966,7 @@ test('push: a related type with no version yet is an empty set, never exit 3', (
     fs.copyFileSync(path.join(TESTDATA, file), path.join(store, file));
   }
   fails(push(store, 'demo-scenarios'), /^Remove ac-1 from the Shows: line of scenario-1/);
-  fails(push(store, 'decision-record'), /ac-1 is not in the newest criteria/);
   fails(push(store, 'review-comments'), /is "q4", which is not there\.$/);
-  write(store, 'decision-record.md', '## Decisions\n\nThe spec leaves no technical choice open.\n');
   passes(push(store, 'decision-record'));
 });
 
@@ -5499,8 +4008,6 @@ test('points: a run_again point may have a fix, by the rules of a text', () => {
   passes(checkPoints([{ ...AGAIN, fix: FIX }]));
   fails(checkPoints([{ ...ANSWER, fix: FIX }]), /^Remove fix from point 1: only a point with the action run_again or go_back has one\.$/);
   fails(checkPoints([{ ...AGAIN, fix: `${'a'.repeat(500)}.` }]), /^Write the fix of point 1 as text of 1 to 500 characters\. The fix of point 1 has 501 characters\.$/);
-  fails(checkPoints([{ ...AGAIN, fix: 'Run it again. Then close it.' }]), /^Write the fix of point 1 as one sentence with the step for the person\. The text has 2 sentences\.$/);
-  fails(checkPoints([{ ...AGAIN, fix: 'Close the work item' }]), /^End the fix of point 1 with a full stop\.$/);
   fails(checkPoints([{ ...AGAIN, fix: '' }]), /^Write the fix of point 1 as text of 1 to 500 characters/);
 });
 
@@ -5516,31 +4023,11 @@ test('points: the list has 1 to 20 points, each an object', () => {
   assert.equal(broken.status, 3);
 });
 
-test('points: each text is plain text for a person, on one line', () => {
+test('points: each text is 1 to 500 characters on one line', () => {
   const text = (value) => checkPoints([{ ...AGAIN, text: value }]);
   fails(text(''), /^Write the text of point 1 as text of 1 to 500 characters\. The text of point 1 has 0 characters\.$/);
   fails(text(`${'a'.repeat(490)} b c d e f.`), /^Write the text of point 1 as text of 1 to 500 characters\. The text of point 1 has 501/);
   fails(text('The checks\nfailed.'), /^Remove the control character U\+000A from text of point 1 of points\.json\.$/);
-  fails(text('The checks failed. Run another round.'), /^Write the text of point 1 as one sentence on what is wrong or missing\. The text has 2 sentences\. Leave the step for the person out of it\.$/);
-  fails(text('The checks failed'), /^End the text of point 1 with a full stop\.$/);
-  // Only a point that a member answers may end with a question.
-  fails(text('Does the list show 20 orders?'), /^End the text of point 1 with a full stop\.$/);
-  passes(checkPoints([{ ...ANSWER, text: 'Does the list show 20 orders?' }]));
-  fails(text('The `spec` breaks a rule.'), /^Write the text of point 1 as plain text, with no Markdown mark\.$/);
-  fails(text('Quote: "the price".'), /^Write the text of point 1 in plain words, with no label\. The labels are Quote, Problem, Fix, Point and Marks\.$/);
-  fails(text('Marks: writer, no direction.'), /with no label\. The labels are Quote, Problem, Fix, Point and Marks/);
-  fails(text('Point: the spec has a gap.'), /with no label\. The labels are Quote, Problem, Fix, Point and Marks/);
-  fails(text('The run left q4 open.'), /^Remove the question id from the text of point 1\. The member question links the point to its question\.$/);
-  fails(text('The draft spec.md breaks a rule.'), /^Remove the file name from the text of point 1\. Name what the file contains in its place\.$/);
-  fails(text('The spec-reviewer found a gap.'), /^Remove the agent name spec-reviewer from the text of point 1\. Name the work in place of spec-reviewer/);
-  // Words such as a version number or a hyphenated word are no id, file name or agent name.
-  passes(text('The spec of version 1.2 has a well-known gap, and the follow-up spec is missing.'));
-  // A product name such as Node.js is no file name, and a plain word such as designer is no
-  // agent name; a lower-case file name and a hyphenated agent name are.
-  passes(text('The spec names Node.js, which the designer must confirm.'));
-  fails(text('The draft points.json breaks a rule.'), /^Remove the file name from the text of point 1/);
-  fails(text('Run checks.cjs again.'), /^Remove the file name from the text of point 1/);
-  fails(text('The review by questions-reviewer stopped.'), /^Remove the agent name questions-reviewer from the text of point 1/);
 });
 
 test('points: an answer point names an open question, and a run_again point none', () => {
@@ -5565,80 +4052,16 @@ test('points: an answer point names an open question, and a run_again point none
   fails(checkPoints([ANSWER, { ...AGAIN, action: 'go_back' }]), /^Write each go_back point as run_again, or remove the answer points\. A list with an answer point ends with escalate, which takes no go_back point\.$/);
 });
 
-test('points: a point states its action, and the words of each id beside it', () => {
+test('points: a point states its action', () => {
   // A point with no action names the field and its fix first.
   exactly(checkPoints([{ text: ANSWER.text }]),
     'Set the action of point 1 to answer, run_again or go_back.\n  The action of point 1 is missing.');
   // The point of a criterion that cannot be met, with its id and its text in quotes.
   passes(checkPoints([{ ...ANSWER, text: 'AC-3, "A member exports up to 50,000 rows to CSV", ' +
     'cannot be met as approved: the export service returns at most 10,000 rows.' }]));
-  const text = (value) => checkPoints([{ ...AGAIN, text: value }]);
-  for (const id of ['AC-3', 'ac-3', 'd-2', 'scenario-1']) {
-    exactly(text(`The run could not meet ${id} as approved.`), `Quote the words of ${id} ` +
-      'beside it in the text of point 1.');
-  }
-  passes(text('The decision d-2 ("Keep the hours in the reply") breaks an answer.'));
-  passes(text('The answer "Keep the hours in the reply" (d-2) breaks a rule.'));
-  // Only the ids that the harness writes count: a name such as UTF-8, GPT-4 or top-10 is no id.
-  passes(text('The export file is not UTF-8.'));
-  passes(text('The keys use AES-256 and RSA-2048, the model is GPT-4 on Node-20, and the ' +
-    'COVID-19 report of Jan-2026 lists the top-10 items of grade A-1.'));
-  passes(text('The Q1 report has no total.'));
-  for (const id of ['Step-2', 'decision-1', 'SCENARIO-4']) {
-    exactly(text(`The run could not meet ${id} as approved.`), `Quote the words of ${id} ` +
-      'beside it in the text of point 1.');
-  }
-  // Quotes around the id alone, or quotes with no letter, are no words of the id.
-  for (const value of ['Fix "AC-3" before the build.', '"AC-3" asks for more rows.',
-    'The run could not meet AC-3, "".', 'The run could not meet AC-3, "12".']) {
-    exactly(text(value), 'Quote the words of AC-3 beside it in the text of point 1.');
-  }
-  passes(text('The run could not meet "AC-3", "A member exports up to 50,000 rows".'));
-  // A text over the limit gets the finding of its length and of each other rule it breaks.
-  const long = 'The run could not meet AC-3 as approved, and the file index.json is ';
-  assert.deepEqual(text(`${long}${'a'.repeat(500 - long.length)}.`).lines.slice(0, -1), [
-    'Write the text of point 1 as text of 1 to 500 characters.',
-    '  The text of point 1 has 501 characters.',
-    'Remove the file name from the text of point 1.',
-    '  Name what the file contains in its place.',
-    'Quote the words of AC-3 beside it in the text of point 1.']);
-  // A question id has one finding: remove it.
-  assert.deepEqual(text('The run left q4 open.').lines.slice(0, -1), [
-    'Remove the question id from the text of point 1.',
-    '  The member question links the point to its question.']);
-  // An id in the path of a file of the target is part of the path, but ids joined by a slash
-  // are no path.
-  passes(text('Edit docs/step-1.md so that it lists the refund.'));
-  passes(text('The file tests/ac-3.test.ts has no case for an empty list.'));
-  passes(text('The folder src/ac-3/ has no test.'));
-  exactly(text('The run could not meet the ac-3/ac-4 pair as approved.'), 'Quote the words of ' +
-    'ac-3 beside it in the text of point 1.');
-  // An empty part and a part of digits make no path.
-  for (const value of ['The run could not meet AC-3/4 as approved.',
-    'The run could not meet AC-3/ as approved.']) {
-    exactly(text(value), 'Quote the words of AC-3 beside it in the text of point 1.');
-  }
-  // A file that the member changes in the target may stay; a file of the run may not, in any
-  // folder.
-  passes(text('The file config/hours.json has no entry for public holidays.'));
-  passes(text('The file package.json has no start command.'));
-  fails(text('The run left index.json as it was.'), /^Remove the file name from the text of point 1/);
-  fails(text('The report reviewer-2.md is missing.'), /^Remove the file name from the text of point 1/);
-  // A file of the target with the name of a file of the run, in a folder of the target, may
-  // stay.
-  passes(text('The file docs/spec.md lacks a rule.'));
-  passes(text('The file src/checks.js has a bug.'));
-  passes(text('The file public/index.json is stale.'));
-  for (const value of ['The file .reports/end.json is missing.',
-    'The file /tmp/qory-artifacts/spec.md is empty.', 'The run left .qory/artifacts/points.json empty.',
-    'The report .reports/reviewer-2.md is missing.', 'The file ./points.json is broken.',
-    'The file ../.reports/end.json is missing.']) {
-    assert.deepEqual(text(value).lines.slice(0, -1), ['Remove the file name from the text of ' +
-      'point 1.', '  Name what the file contains in its place.'], value);
-  }
 });
 
-test('points: core alone checks only question ids, and a module gives the other ids', () => {
+test('bareId: core alone reads only question ids, and a module gives the other ids', () => {
   const { bareId } = require(path.join(path.dirname(SCRIPT), 'lib', 'markdown.cjs'));
   assert.equal(bareId('The run could not meet AC-3 as approved.'), null);
   assert.equal(bareId('The run could not meet AC-3 as approved.', { prefixes: ['ac'] }), 'AC-3');
@@ -5649,13 +4072,6 @@ test('points: core alone checks only question ids, and a module gives the other 
   }
   assert.equal(bareId('Build d-1 first.', { prefixes: ['ac', 'd'] }), 'd-1');
   assert.equal(bareId('Meet Ac-3 first.', { prefixes: ['ac', 'd'] }), 'Ac-3');
-  // A plugin with only the skills of core passes the id of a software factory.
-  const core = path.join(tmp, 'core-only');
-  fs.cpSync(path.join(MODULES, 'core', 'skills'), path.join(core, 'skills'), { recursive: true });
-  const root = fixture();
-  write(root, 'points.json', [{ ...AGAIN, text: 'The run could not meet AC-3 as approved.' }]);
-  passes(call({ cwd: tmp, artifacts: [root], plugin: core },
-    ['check', 'points', path.join(root, 'points.json')]));
 });
 
 test('points: the questions are questions.json at the top, else the newest version', () => {
@@ -5705,506 +4121,6 @@ function inRun(plugin) {
   return plugin;
 }
 
-function report(text, agent, plugin = PLUGIN) {
-  const root = path.join(tmp, `report-${++folders}`);
-  fs.mkdirSync(path.join(root, '.reports'), { recursive: true });
-  const file = path.join(root, '.reports', `${agent}-1.md`);
-  fs.writeFileSync(file, text);
-  return call({ cwd: tmp, artifacts: [root], plugin: homed(plugin) }, ['report', agent, file]);
-}
-
-const WRITER_REPORT = [
-  'What you read:',
-  '- /tmp/qory-artifacts/in/inputs.json',
-  '',
-  'Files:',
-  '- spec.md',
-  '',
-  'Criteria:',
-  '- ac-1: added',
-  '',
-  'What only a person can settle:',
-  '- none',
-  '',
-  'Decided:',
-  '- none',
-  '',
-  'Review comments:',
-  '- none',
-  '',
-  'done',
-  '',
-].join('\n');
-
-test('report: the last line is a word the agent may end with', () => {
-  passes(report(WRITER_REPORT, 'spec-writer'));
-  const result = report(WRITER_REPORT.replace(/done\n$/, 'Done.\n'), 'spec-writer');
-  fails(result, /^End the report with one word, done, blocked\. The last line of the report of spec-writer is "Done."/);
-  fails(report('What you read:\n- a\n\ndone\n', 'spec-reviewer'), /^End the report with one word, clean.* of spec-reviewer /);
-});
-
-// ALREADY is the list of a writer in a change from a person's feedback.
-const ALREADY = 'Already so:\n- p2: "A member exports up to 100 rows"\n\n';
-
-test('report: the writers list the points that the newest version meets under Already so', () => {
-  passes(report(WRITER_REPORT.replace('What only a person', `${ALREADY}What only a person`),
-    'spec-writer'));
-  const scenarios = 'What you read:\n- a\n\nFiles:\n- demo-scenarios.md\n\nScenarios:\n' +
-    '- scenario-1: changed; ac-2\n\nWhat only a person can settle:\n- none\n\nDecided:\n- none\n\n' +
-    'Review comments:\n- none\n\n';
-  passes(report(`${scenarios}${ALREADY}done\n`, 'scenario-writer'));
-  // The list is optional, and a report without it passes; a list with no item fails.
-  passes(report(`${scenarios}done\n`, 'scenario-writer'));
-  fails(report(WRITER_REPORT.replace('What only a person', 'Already so:\n\nWhat only a person'),
-    'spec-writer'), /Already so:/);
-});
-
-test('report: a report over about 2,000 tokens is refused, not counting "Files:"', () => {
-  // The bytes of WRITER_REPORT that count: all but "Files:" and its one item.
-  const counted = Buffer.byteLength(WRITER_REPORT) - Buffer.byteLength('Files:\n- spec.md\n');
-  const read = (size) => WRITER_REPORT.replace('inputs.json\n',
-    `inputs.json\n- docs/${'a'.repeat(size - counted - '- docs/.md\n'.length)}.md\n`);
-  passes(report(read(8000), 'spec-writer'));
-  exactly(report(read(8001), 'spec-writer'), 'Cut the report to about 2,000 tokens, counted as ' +
-    '8,000 bytes.\n  The report of spec-writer has 8001 bytes, not counting the list "Files:".');
-  // A list "Files:" of 400 paths, about 9,000 bytes, adds nothing to the count.
-  const files = Array.from({ length: 400 }, (_, at) => `- pages/page-${at}.md`).join('\n');
-  passes(report(read(8000).replace('- spec.md', files), 'spec-writer'));
-  // A report with no list "Files:", and a blocked report, count every byte.
-  const reviewer = `What you read:\n- ${'b'.repeat(8000)}\n\nclean\n`;
-  exactly(report(reviewer, 'spec-reviewer'), 'Cut the report to about 2,000 tokens, counted as ' +
-    `8,000 bytes.\n  The report of spec-reviewer has ${Buffer.byteLength(reviewer)} bytes.`);
-  const blocked = `What you read:\n- a\n\nBlocked: ${'c'.repeat(8000)}\nblocked\n`;
-  fails(report(blocked, 'spec-reviewer'), new RegExp('^Cut the report to about 2,000 tokens, ' +
-    'counted as 8,000 bytes\\. The report of spec-reviewer has 80\\d\\d bytes\\.$'));
-});
-
-test('report: only the path items directly under "Files:" are left out of the size', () => {
-  const counted = Buffer.byteLength(WRITER_REPORT) - Buffer.byteLength('Files:\n- spec.md\n');
-  const read = (size) => WRITER_REPORT.replace('inputs.json\n',
-    `inputs.json\n- docs/${'a'.repeat(size - counted - '- docs/.md\n'.length)}.md\n`);
-  const over = (size) => new RegExp('^Cut the report to about 2,000 tokens, counted as 8,000 ' +
-    `bytes\\. The report of spec-writer has ${size} bytes, not counting the list "Files:"\\.$`);
-  // Prose under "Files:" counts, and so does every line after it.
-  const prose = 'The spec adds a field to the order form.\n';
-  fails(report(read(8000).replace('- spec.md\n', `- spec.md\n${prose}`), 'spec-writer'),
-    over(8000 + Buffer.byteLength(prose)));
-  // A list right after "Files:", with no blank line, counts.
-  fails(report(read(8002).replace('- spec.md\n\nCriteria:', '- spec.md\nCriteria:'), 'spec-writer'),
-    over(8001));
-  // A code block under "Files:" counts.
-  const code = '```text\nspec.md\n```\n';
-  fails(report(read(8000).replace('- spec.md\n', `- spec.md\n${code}`), 'spec-writer'),
-    over(8000 + Buffer.byteLength(code)));
-  // A path item of at most 255 characters after "- " is left out. A longer one counts, and it
-  // ends the list, so the "- spec.md" after it counts too.
-  const long = (size, length) => read(size).replace('- spec.md',
-    `- ${'p'.repeat(length)}\n- spec.md`);
-  passes(report(long(8000, 255), 'spec-writer'));
-  fails(report(long(8001, 255), 'spec-writer'), over(8001));
-  fails(report(long(8000, 256), 'spec-writer'),
-    over(8000 + Buffer.byteLength(`- ${'p'.repeat(256)}\n- spec.md\n`)));
-  // A blocked report of a writer counts its "Blocked:" line, also right after "Files:".
-  const blocked = (size) => {
-    const start = 'What you read:\n- a\n\nFiles:\n- spec.md\nBlocked: ';
-    const fill = size - Buffer.byteLength(start) - '\nblocked\n'.length +
-      Buffer.byteLength('Files:\n- spec.md\n');
-    return `${start}${'c'.repeat(fill)}\nblocked\n`;
-  };
-  passes(report(blocked(8000), 'spec-writer'));
-  exactly(report(blocked(8001), 'spec-writer'), 'Cut the report to about 2,000 tokens, counted ' +
-    'as 8,000 bytes.\n  The report of spec-writer has 8001 bytes, not counting the list "Files:".');
-  // With CRLF, each line that counts has its 2 bytes of line ending, and the 400 path items
-  // of "Files:" none, as with LF.
-  const files = Array.from({ length: 400 }, (_, at) => `- pages/page-${at}.md`).join('\n');
-  const crlf = (size) => read(size).replace('- spec.md', files).replace(/\n/g, '\r\n');
-  const ends = read(8000).split('\n').length - 1 - 2;
-  passes(report(crlf(8000 - ends), 'spec-writer'));
-  exactly(report(crlf(8001 - ends), 'spec-writer'), 'Cut the report to about 2,000 tokens, ' +
-    'counted as 8,000 bytes.\n  The report of spec-writer has 8001 bytes, not counting the list ' +
-    '"Files:".');
-  // A character of 2 bytes in UTF-8 counts as 2 bytes.
-  const accents = (size) => read(size).replace('a'.repeat(1000), 'é'.repeat(500));
-  passes(report(accents(8000), 'spec-writer'));
-  fails(report(accents(8001), 'spec-writer'), over(8001));
-});
-
-test('report: lines after the last word are no finding, and the check reads them', () => {
-  const writer = [
-    'What you read:',
-    '- /tmp/qory-artifacts/in/inputs.json',
-    '',
-    'Files:',
-    '- proposal.md',
-    '- sources.json',
-    '',
-    'Direction: changed',
-    '',
-    'What only a person can settle:',
-    '- none',
-    '',
-    'Decided:',
-    '- none',
-    '',
-    'Review comments:',
-    '- none',
-    '',
-    'done',
-    '',
-    'Sources:',
-    '- https://example.com/docs/size-guide',
-    '- src/orders/reply.ts:12',
-    '',
-  ].join('\n');
-  passes(report(writer, 'proposal-writer'));
-  passes(report(`${WRITER_REPORT}\nNotes:\ndone means the draft is complete.\n`, 'spec-writer'));
-  fails(report(`${WRITER_REPORT}\nBlocked: input file\n`, 'spec-writer'),
-    /^Remove "Blocked:" from the report of spec-writer/);
-  passes(report(`${WRITER_REPORT.replace('Criteria:\n- ac-1: added\n\n', '')}\nCriteria:\n- ac-1: added\n`,
-    'spec-writer'));
-  fails(report(`${WRITER_REPORT.replace('Decided:\n- none\n', '')}\nDecided:\n`, 'spec-writer'),
-    /^Give the list "Decided:" an item.* The list "Decided:" of spec-writer has no item/);
-  fails(report(`${WRITER_REPORT}blocked\n`, 'spec-writer'), /one "Blocked:" line\. The report of spec-writer has 0 "Blocked:" lines\.$/);
-  fails(report('What you read:\n- a\n\nchanges-needed\n\nSources:\n- a\n', 'proposal-reviewer'),
-    /^Add the list "Findings:" to the report of proposal-reviewer/);
-  fails(report(`${WRITER_REPORT.replace(/done\n$/, 'Done.\n')}\nSources:\n- a\n`, 'spec-writer'),
-    /^End the report with one word, done, blocked\. The last line of the report of spec-writer is "- a"\.$/);
-  // A wrapped line of an item, or a last word with no blank line after it, is no last word.
-  const cut = [
-    'What you searched:',
-    '- reply in src',
-    '',
-    'Facts:',
-    '- src/a.ts:3: the refund step is',
-    '  done',
-    '  before the reply',
-    '- src/b.ts:9: the reply is sent by the queue wor',
-  ].join('\n');
-  fails(report(cut, 'code-explorer'), /^End the report with one word.* of code-explorer /);
-  fails(report(cut.replace('  done', 'done'), 'code-explorer'),
-    /^End the report with one word.* of code-explorer /);
-  // A report cut right after a wrapped "  done" line: only the indent rule catches it.
-  fails(report(cut.split('\n').slice(0, 6).join('\n'), 'code-explorer'),
-    / of code-explorer is "done", with an indent\.$/);
-  passes(report(`${WRITER_REPORT}\nSources:\n\`\`\`\nblocked\n\`\`\`\n`, 'spec-writer'));
-  // A line of a code block is no last word, also with a blank line after it or no closing
-  // fence.
-  passes(report(`${WRITER_REPORT}\n\`\`\`\nblocked\n\n\`\`\`\n`, 'spec-writer'));
-  passes(report(`${WRITER_REPORT}\n\`\`\`\nblocked\n`, 'spec-writer'));
-  passes(report(`${WRITER_REPORT}\n~~~\nblocked\n\n~~~\n`, 'spec-writer'));
-  passes(report(`${WRITER_REPORT}\n\`\`\`\`\n\`\`\`\nblocked\n\n\`\`\`\`\n`, 'spec-writer'));
-  // A line with code between backticks opens no code block.
-  passes(report(`${WRITER_REPORT.replace(/done\n$/, '')}\`\`\`x\`\`\` is code\n\ndone\n`,
-    'spec-writer'));
-  fails(report(`${WRITER_REPORT.replace(/done\n$/, '')}\`\`\`\ndone\n`, 'spec-writer'),
-    / of spec-writer is "done", in a code block\.$/);
-});
-
-test('report: each list that Expected output names is there, with an item', () => {
-  fails(report(WRITER_REPORT.replace('Criteria:\n- ac-1: added\n', ''), 'spec-writer'),
-    /^Add the list "Criteria:" to the report of spec-writer/);
-  fails(report(WRITER_REPORT.replace('Decided:\n- none\n', 'Decided:\n\n'), 'spec-writer'),
-    /^Give the list "Decided:" an item.* The list "Decided:" of spec-writer has no item/);
-  fails(report('What you read:\n- a\n\nchanges-needed\n', 'proposal-reviewer'),
-    /^Add the list "Findings:" to the report of proposal-reviewer/);
-  fails(report('What you read:\n- a\n\nFindings:\n1. Quote: "a"\n\nclean\n', 'spec-reviewer'),
-    /^Remove "Findings:" from the clean report/);
-  fails(report('What you searched:\n- nothing: no target\n\nDirection: changed\n', 'proposal-writer'),
-    /^End the report with one word.* of proposal-writer /);
-  assert.deepEqual(report(WRITER_REPORT.replace('Criteria:\n- ac-1: added\n', ''), 'proposal-writer').lines,
-    ['Add the line "Direction:" to the report of proposal-writer.',
-      'Checked the report of proposal-writer: size, last word, lists and Blocked: line; 1 ' +
-        'finding. ' +
-        'Start proposal-writer again with these findings to fix its report: fix 1 of 2.']);
-  passes(report('What you searched:\n- nothing: no target\n\ndone\n', 'code-explorer'));
-});
-
-// reviewed returns the changes-needed report of a reviewer with one finding per item of
-// points: a Point: line with that text, or no Point: line for null.
-function reviewed(...points) {
-  const findings = points.map((point, index) => [
-    `${index + 1}. Quote: "Refunds take a while."`,
-    '   Problem: Rule 15: `a while` is no number.',
-    '   Fix: The spec states the time of a refund in days.',
-    ...(point === null ? [] : [`   Point: ${point}`]),
-    '   Marks: writer, no direction, no break',
-  ].join('\n'));
-  return ['What you read:', '- /tmp/qory-artifacts/spec.md', '', 'Findings:',
-    findings.join('\n\n'), '', 'changes-needed', ''].join('\n');
-}
-const GOOD_POINT = 'The spec does not state how long a refund takes.';
-
-test('report: each finding of a reviewer has one Point: line that a point can copy', () => {
-  const result = report(reviewed(GOOD_POINT), 'spec-reviewer');
-  passes(result);
-  assert.equal(result.lines.at(-1), 'Checked the report of spec-reviewer: size, last word, ' +
-    'lists, Blocked: line and Point: lines; 0 findings.');
-  fails(report(reviewed(null), 'spec-reviewer'), new RegExp('^Add a "Point:" line to finding 1 ' +
-    'of spec-reviewer\\. The line is one sentence that a member reads when the finding is left\\.$'));
-  fails(report(reviewed(GOOD_POINT, null), 'spec-reviewer'), /^Add a "Point:" line to finding 2 of spec-reviewer/);
-  fails(report(reviewed('The `spec` does not state how long a refund takes.'), 'spec-reviewer'),
-    /^Write the "Point:" line of finding 1 as plain text, with no Markdown mark\. The line is in the report of spec-reviewer\.$/);
-  fails(report(reviewed('The draft spec.md does not state how long a refund takes.'), 'spec-reviewer'),
-    /^Remove the file name from the "Point:" line of finding 1\. Name what the file contains in its place\. The line is in the report of spec-reviewer\.$/);
-  fails(report(reviewed('The spec has a gap. It does not state how long a refund takes.'), 'spec-reviewer'),
-    /^Write the "Point:" line of finding 1 as one sentence on what is wrong or missing\. The text has 2 sentences\. Leave the step for the person out of it\. The line is in the report of spec-reviewer\.$/);
-  fails(report(reviewed('The spec does not state how long a refund takes'), 'spec-reviewer'),
-    /^End the "Point:" line of finding 1 with a full stop\. The line is in the report of spec-reviewer\.$/);
-  fails(report(reviewed('The answer to q3 is not in the spec.'), 'spec-reviewer'),
-    /^Remove the question id from the "Point:" line of finding 1\. The run links the point to its question\. The line is in the report of spec-reviewer\.$/);
-  fails(report(reviewed('The spec-writer left out the time of a refund.'), 'spec-reviewer'),
-    /^Remove the agent name spec-writer from the "Point:" line of finding 1\. Name the work in place of spec-writer, .* The line is in the report of spec-reviewer\.$/);
-  fails(report(reviewed('The spec does not meet AC-3 as approved.'), 'spec-reviewer'),
-    /^Quote the words of AC-3 beside it in the "Point:" line of finding 1\. The line is in the report of spec-reviewer\.$/);
-  passes(report(reviewed('The spec does not meet AC-3, "A refund takes at most 5 days".'),
-    'spec-reviewer'));
-  fails(report(reviewed(''), 'spec-reviewer'),
-    /^Write the "Point:" line of finding 1 as text of 1 to 500 characters\. The "Point:" line of finding 1 has 0 characters\. The line is in the report of spec-reviewer\.$/);
-  // Two Point: lines, and a Point: line that wraps onto a second line.
-  const twice = reviewed(GOOD_POINT).replace('   Marks:', `   Point: ${GOOD_POINT}\n   Marks:`);
-  fails(report(twice, 'spec-reviewer'), /^Give finding 1 of spec-reviewer one "Point:" line: it has 2\.$/);
-  // A wrap onto indented lines is joined with one space, and the joined text is checked.
-  const wrap = (point, more) => reviewed(point).replace('   Marks:', `${more}\n   Marks:`);
-  passes(report(wrap('The spec does not state how long', '     a refund takes\n     in days.'),
-    'spec-reviewer'));
-  fails(report(wrap('The spec does not state', '     how long. A refund takes.'), 'spec-reviewer'),
-    /^Write the "Point:" line of finding 1 as one sentence on what is wrong or missing\. The text has 2 sentences\./);
-  fails(report(wrap(`The spec ${'x'.repeat(300)}`, `     ${'y'.repeat(300)}.`), 'spec-reviewer'),
-    /^Write the "Point:" line of finding 1 as text of 1 to 500 characters\. The "Point:" line of finding 1 has 611 characters\./);
-  // A wrap with no indent, or an indented line after a blank line, is not joined.
-  fails(report(wrap('The spec does not state how long', 'a refund takes.'), 'spec-reviewer'),
-    /^Write the "Point:" line of finding 1 of spec-reviewer on one line\. The line after it is "a refund takes\."\.$/);
-  fails(report(wrap('The spec does not state how long', '     a refund takes\n\n     in days.'),
-    'spec-reviewer'),
-  /^Write the "Point:" line of finding 1 of spec-reviewer on one line\. The line after it is "\s*in days\."\.$/);
-  // A code block at column 0 inside a quote stays in its finding, and the list goes on to
-  // the next finding, which has no Point: line.
-  const fenced = reviewed(GOOD_POINT, null).replace('1. Quote: "Refunds take a while."',
-    '1. Quote: "Refunds take a while."\n```text\nRefunds take a while.\nPoint: none\n```');
-  const lines = report(fenced, 'spec-reviewer').lines;
-  assert.deepEqual(lines.slice(0, -1), ['Add a "Point:" line to finding 2 of spec-reviewer.',
-    '  The line is one sentence that a member reads when the finding is left.']);
-  // A free line after a blank line is no wrap of a Point: line that ends its finding.
-  const last = ['What you read:', '- /tmp/qory-artifacts/spec.md', '', 'Findings:',
-    '1. Quote: "Refunds take a while."', '   Problem: Rule 15: `a while` is no number.',
-    '   Fix: The spec states the time of a refund in days.',
-    '   Marks: writer, no direction, no break', `   Point: ${GOOD_POINT}`, '',
-    'I read every source.', '', 'changes-needed', ''].join('\n');
-  passes(report(last, 'spec-reviewer'));
-  // A quoted line with a capital and a colon, right after a line of a finding, ends no list:
-  // a list of the shape does, and so does a heading with no indent after a blank line.
-  const colon = reviewed(GOOD_POINT, null).replace('1. Quote: "Refunds take a while."',
-    '1. Quote: "Refunds take a while,\nThe spec says:\n  more"');
-  assert.deepEqual(report(colon, 'spec-reviewer').lines.slice(0, -1), [
-    'Add a "Point:" line to finding 2 of spec-reviewer.',
-    '  The line is one sentence that a member reads when the finding is left.']);
-  // A list of sources after the findings and a blank line is no finding.
-  const sources = (text) => text.replace('\n\nchanges-needed',
-    '\n\nSources checked against the outputs:\n- spec.md, version 2\n- criteria.json\n\n' +
-    'changes-needed');
-  passes(report(sources(reviewed(GOOD_POINT)), 'spec-reviewer'));
-  passes(report(sources(reviewed().replace('Findings:\n', 'Findings:\n- none')), 'spec-reviewer'));
-  fails(report(sources(reviewed(GOOD_POINT, null)), 'spec-reviewer'),
-    /^Add a "Point:" line to finding 2 of spec-reviewer/);
-  // An indented heading after a blank line stays in its finding, with the lines after it.
-  const inner = reviewed(GOOD_POINT, null).replace(/ {3}Marks:(?![^]*Marks:)/,
-    '\n   Sources:\n   - spec.md, version 2\n   Point: The spec does not name the refund time.' +
-    '\n   Marks:');
-  passes(report(inner, 'spec-reviewer'));
-  const lib = path.join(MODULES, 'core/skills/running-a-workflow/lib');
-  const { findingItems } = require(path.join(lib, 'reports.cjs'));
-  const { lines: split } = require(path.join(lib, 'markdown.cjs'));
-  const shape = { lists: ['Findings:', 'Unverified:'], words: ['clean', 'changes-needed'],
-    finding: ['Quote', 'Problem', 'Fix', 'Point', 'Marks'] };
-  const sizes = (text) => findingItems(split(text), shape).map((item) => item.length);
-  assert.deepEqual(sizes(inner), [5, 7]);
-  assert.deepEqual(sizes(sources(reviewed(GOOD_POINT))), [5]);
-  // A quote over a blank line and a heading with no indent stays in its finding, which has
-  // no "Marks:" line yet: a heading ends only a complete finding.
-  for (const heading of ['Acceptance criteria:', '## Refunds']) {
-    const spans = reviewed(GOOD_POINT).replace('1. Quote: "Refunds take a while."',
-      `1. Quote: "Refunds take a while.\n\n${heading}\nA refund takes at most 5 days."`);
-    assert.deepEqual(sizes(spans), [7]);
-    passes(report(spans, 'spec-reviewer'));
-  }
-  // A heading with no indent between two findings drops neither: the item with the first
-  // label of a finding, "2. Quote:", starts the next one.
-  const between = (text) => text.replace('\n\n2. Quote:',
-    '\n\nSecond part:\n- a note\n\n2. Quote:');
-  assert.deepEqual(sizes(between(reviewed(GOOD_POINT, null))), [5, 4]);
-  passes(report(between(reviewed(GOOD_POINT, GOOD_POINT)), 'spec-reviewer'));
-  fails(report(between(reviewed(GOOD_POINT, null)), 'spec-reviewer'),
-    /^Add a "Point:" line to finding 2 of spec-reviewer/);
-  // A Markdown heading after a blank line ends the list too.
-  const marked = (text) => text.replace('\n\nchanges-needed',
-    '\n\n## Sources\n- spec.md, version 2\n\nchanges-needed');
-  assert.deepEqual(sizes(marked(reviewed(GOOD_POINT))), [5]);
-  passes(report(marked(reviewed(GOOD_POINT)), 'spec-reviewer'));
-  assert.deepEqual(report(marked(reviewed(GOOD_POINT, null)), 'spec-reviewer').lines.slice(0, -1), [
-    'Add a "Point:" line to finding 2 of spec-reviewer.',
-    '  The line is one sentence that a member reads when the finding is left.']);
-  // "- none" is no finding, and a writer's report has no Point: line.
-  passes(report(reviewed().replace('Findings:\n', 'Findings:\n- none'), 'spec-reviewer'));
-  passes(report(WRITER_REPORT, 'spec-writer'));
-});
-
-test('report: every reviewer that a run starts needs a Point: line in each finding', () => {
-  // shape-reviewer has a Workflow: line in each finding. Each reviewer may have the list
-  // "Unverified:" with "- none", or leave it out.
-  const shaped = (text) => text.replace(/   Marks:/g, '   Workflow: write-requirements\n   Marks:')
-    .replace('\nchanges-needed', 'Unverified:\n- none\n\nchanges-needed');
-  for (const agent of ['questions-reviewer', 'proposal-reviewer', 'spec-reviewer', 'decision-reviewer',
-    'mockup-reviewer', 'scenario-reviewer', 'shape-reviewer']) {
-    passes(report(withRecord(shaped(reviewed(GOOD_POINT)), agent), agent));
-    fails(report(withRecord(shaped(reviewed(null)), agent), agent),
-      new RegExp(`^Add a "Point:" line to finding 1 of ${agent}`));
-  }
-});
-
-test('report: shape-reviewer ends its report as every other reviewer does', () => {
-  const finding = ['1. Quote: "Refunds take a while."', '   Problem: Rule 15: `a while` is no number.',
-    '   Fix: The spec states the time of a refund in days.', `   Point: ${GOOD_POINT}`,
-    '   Workflow: write-requirements', '   Marks: writer, no direction, no break'];
-  const read = ['What you read:', '- /tmp/qory-artifacts/spec.md', ''];
-  // A clean report has neither "Findings:" nor an empty "Unverified:".
-  passes(report([...read, 'clean', ''].join('\n'), 'shape-reviewer'));
-  passes(report([...read, 'Unverified:', '- write-requirements: the refund time: no source', '',
-    'clean', ''].join('\n'), 'shape-reviewer'));
-  fails(report([...read, 'Findings:', '- none', '', 'clean', ''].join('\n'), 'shape-reviewer'),
-    /^Remove "Findings:" from the clean report\. The report of shape-reviewer ends with clean/);
-  // A report with findings leaves out "Unverified:" when it has no item.
-  passes(report([...read, 'Findings:', ...finding, '', 'changes-needed', ''].join('\n'),
-    'shape-reviewer'));
-  fails(report([...read, 'changes-needed', ''].join('\n'), 'shape-reviewer'),
-    /^Add the list "Findings:" to the report of shape-reviewer/);
-});
-
-test('report passes a finding with the fourth mark sentence', () => {
-  // reviewing-drafts marks each break of a sentence rule `writer`, `no direction`,
-  // `no break` and `sentence`; each of the three report shapes allows the fourth mark.
-  for (const shape of ['core/skills/reviewing-drafts/SKILL.md', 'core/agents/questions-reviewer.md',
-    'software-factory/agents/proposal-reviewer.md']) {
-    const text = fs.readFileSync(path.join(__dirname, '../modules', shape), 'utf8');
-    assert.ok(text.includes('<break or no break>[, sentence]'), `${shape} lacks [, sentence]`);
-  }
-  const marked = reviewed(GOOD_POINT).replace('no break', 'no break, sentence');
-  assert.match(marked, /Marks: writer, no direction, no break, sentence\n/);
-  for (const agent of ['questions-reviewer', 'proposal-reviewer', 'spec-reviewer', 'decision-reviewer',
-    'mockup-reviewer', 'scenario-reviewer']) {
-    passes(report(withRecord(marked, agent), agent));
-  }
-});
-
-test('report: a Point: line that passes report passes check points as the text of a point', () => {
-  // The session copies each Point: line, unchanged, as the text of a point: both checks
-  // apply the same rules of the text.
-  const texts = [GOOD_POINT, 'The spec of version 1.2 names Node.js, which the designer must confirm.',
-    'The `spec` has a gap.', 'The spec has a gap. Run another round.', 'The draft spec.md has a gap.',
-    'The answer to q3 is missing.', 'The questions-reviewer stopped.', 'Fix: the spec has a gap.',
-    'The spec has a gap', `${'a'.repeat(500)}.`, 'The spec does not meet AC-3 as approved.',
-    'The spec does not meet "AC-3".', 'The file .reports/end.json is missing.'];
-  for (const text of texts) {
-    const fromReport = report(reviewed(text), 'spec-reviewer').status;
-    const fromPoints = checkPoints([{ text, action: 'run_again' }]).status;
-    assert.equal(fromReport, fromPoints, text);
-  }
-  passes(checkPoints([{ text: GOOD_POINT, action: 'run_again' }]));
-});
-
-test('report: a Blocked: line only when blocked, and a needs line that the skills list', () => {
-  passes(report('Blocked: needs acceptance-criteria\nblocked\n', 'scenario-writer'));
-  passes(report('Blocked: needs a change to criterion ac-3\nblocked\n', 'decision-writer'));
-  passes(report('Blocked: needs a change to criterion `ac-3`\nblocked\n', 'decision-writer'));
-  passes(report('Blocked: input file: it does not parse\nblocked\n', 'spec-writer'));
-  // A stop on the spec states the change after a colon, and the session copies it to the point.
-  const changes = [
-    ['decision-writer', 'needs a change to criterion ac-3: the feedback asks to export only the filtered rows'],
-    ['decision-writer', 'needs a new criterion: the feedback asks for a reply in French'],
-    ['decision-writer', 'needs a change to the spec: the answer lets the reply go out by text message'],
-    ['scenario-writer', 'needs a change to criterion `ac-2`: no step can show "every day" in one film'],
-    ['scenario-writer', 'needs a new criterion: the feedback asks for a demo of the closed day'],
-    ['designer', 'needs a change to criterion ac-3: the feedback asks to list each closed day'],
-  ];
-  for (const [agent, line] of changes) passes(report(`Blocked: ${line}\nblocked\n`, agent));
-  // Each agent's form has the change.
-  for (const file of ['agents/scenario-writer.md', 'agents/designer.md',
-    'skills/writing-decisions/SKILL.md']) {
-    const text = fs.readFileSync(path.join(MODULES, 'software-factory', file), 'utf8');
-    assert.ok(!/`Blocked: needs a (?:change to criterion <ac-N>|new criterion|change to the spec)`/
-      .test(text), `${file} has a stop with no change`);
-  }
-  fails(report('Blocked: needs the moon\nblocked\n', 'spec-writer'),
-    /^Start "Blocked:" with a stop line that the skills of the workflow list\. "needs the moon" of spec-writer is none\.$/);
-  fails(report('blocked\n', 'spec-writer'), /one "Blocked:" line\. The report of spec-writer has 0 "Blocked:" lines\.$/);
-  fails(report(WRITER_REPORT.replace('done', 'Blocked: input file\ndone'), 'spec-writer'),
-    /^Remove "Blocked:" from the report of spec-writer/);
-});
-
-// A report of software-developer or software-debugger, the writers of a build step.
-const STEP_REPORT = [
-  'What you read:',
-  '- /tmp/qory-artifacts/in/inputs.json',
-  '',
-  'Files:',
-  '- src/orders.cjs',
-  '',
-  'Checks:',
-  '- run targeted tests/orders.test.cjs: green; record r1; "Ran 2 tests."',
-  '',
-  'Change: The export writes one line per order.',
-  '',
-  'Left out: none',
-  '',
-  'done',
-  '',
-].join('\n');
-
-test('report: a writer of a build step has the line Left out:, as none or as items', () => {
-  const debugged = STEP_REPORT.replace('Change:', 'Cause: The export joins the lines with ' +
-    'a comma (`src/orders.cjs:3`).\nChange:');
-  passes(report(STEP_REPORT, 'software-developer'));
-  passes(report(debugged, 'software-debugger'));
-  // Items come on the lines after Left out:, and the line # End closes them.
-  const items = STEP_REPORT.replace('Left out: none', 'Left out:\n- The footer line: a cut ' +
-    'file looks whole.\n- shortcut: all rows load at once (`src/orders.cjs:9`): slow above ' +
-    '5,000 rows.\n# End');
-  passes(report(items, 'software-developer'));
-  for (const agent of ['software-developer', 'software-debugger']) {
-    const text = agent === 'software-developer' ? STEP_REPORT : debugged;
-    fails(report(text.replace('Left out: none\n\n', ''), agent),
-      new RegExp(`^Add the line "Left out:" to the report of ${agent}\\.$`));
-  }
-  fails(report(STEP_REPORT, 'software-debugger'),
-    /^Add the line "Cause:" to the report of software-debugger\.$/);
-  fails(report(STEP_REPORT.replace(/Change: .*\n/, ''), 'software-developer'),
-    /^Add the line "Change:" to the report of software-developer\.$/);
-});
-
-test('report: a writer of a build step stops with a change to the build plan', () => {
-  for (const agent of ['software-developer', 'software-debugger']) {
-    passes(report('Blocked: needs a change to the build plan: the header needs src/csv.cjs, ' +
-      'which no Files cell lists.\nblocked\n', agent));
-    // The line states the change after the colon.
-    fails(report('Blocked: needs a change to the build plan\nblocked\n', agent),
-      /^Start "Blocked:" with a stop line that the skills of the workflow list\./);
-  }
-  const workflow = fs.readFileSync(path.join(MODULES,
-    'software-factory/skills/workflow-implement-plan/SKILL.md'), 'utf8');
-  assert.match(workflow.replace(/\s+/g, ' '), /reports `Blocked: needs a change to the build plan: <the change>`/);
-});
-
-test('report: the writer of the fix of a screen change with no demo stops with its path', () => {
-  for (const agent of ['software-developer', 'software-debugger']) {
-    passes(report('Blocked: needs a demo criterion for a screen change: app/orders/page.tsx\n' +
-      'blocked\n', agent));
-    // The line has the path of the screen file after the colon.
-    fails(report('Blocked: needs a demo criterion for a screen change\nblocked\n', agent),
-      /^Start "Blocked:" with a stop line that the skills of the workflow list\./);
-    fails(report('Blocked: needs a demo criterion: app/orders/page.tsx\nblocked\n', agent),
-      /^Start "Blocked:" with a stop line that the skills of the workflow list\./);
-  }
-});
-
 test('making-small-changes: each writer of code and each code reviewer loads it', () => {
   const agentText = (name) => fs.readFileSync(path.join(MODULES, 'software-factory', 'agents',
     `${name}.md`), 'utf8');
@@ -6230,340 +4146,6 @@ test('making-small-changes: each writer of code and each code reviewer loads it'
   assert.deepEqual([...rules.matchAll(/^([0-9]+)\. \*\*/gm)].map((one) => Number(one[1])),
     [1, 2, 3, 4, 5, 6, 7, 8, 9]);
   assert.match(rules, /\n1\. \*\*The approved plan is the floor\.\*\* Build everything that the approved plan lists\. "Small"\n {3}decides how you build each part, never whether\./);
-});
-
-test('report: the scenario writer reports a version note only for an empty file', () => {
-  const scenarios = WRITER_REPORT.replace('- spec.md', '- demo-scenarios.md')
-    .replace('Criteria:\n- ac-1: added', 'Scenarios:\n- scenario-1: removed; none');
-  passes(report(scenarios, 'scenario-writer'));
-  const withNote = (lines) => scenarios.replace('\ndone', ['\nVersion note:',
-    ...lines.map((line) => `- ${line}`), '', 'done'].join('\n'));
-  const head = [
-    'No demo scenario is left, so this version of the demo scenarios is empty.',
-    'If no acceptance criterion needs a demo, pick Approve. If one does, pick Request ' +
-      'changes, choose the acceptance criteria under About, and quote that criterion in the ' +
-      'note of Request changes.',
-  ];
-  const line = 'scenario-1, "Read the new hours": removed, because AC-1, "The reply lists the ' +
-    'hours", is now checked by tests.';
-  passes(report(withNote([...head, line]), 'scenario-writer'));
-  fails(report(scenarios.replace('\ndone', '\nVersion note:\n\ndone'), 'scenario-writer'),
-    /^Give the list "Version note:" an item, or leave the list out\. The list "Version note:" of scenario-writer has no item\.$/);
-  fails(report(withNote(['none']), 'scenario-writer'),
-    /^Leave out the list "Version note:" in place of "- none"\. The list "Version note:" of scenario-writer has no "- none"\.$/);
-  const long = withNote([...head, ...Array(40).fill(line)]);
-  fails(report(long, 'scenario-writer'),
-    /^Cut the lines of "Version note:" to at most 4000 characters\. The lines of "Version note:" of scenario-writer have \d+\.$/);
-});
-
-test('report: the version note has the two lines, then one line per scenario of the newest version', () => {
-  const scenarios = WRITER_REPORT.replace('- spec.md', '- demo-scenarios.md')
-    .replace('Criteria:\n- ac-1: added', 'Scenarios:\n- scenario-1: removed; none');
-  const withNote = (lines) => scenarios.replace('\ndone', ['\nVersion note:',
-    ...lines.map((line) => `- ${line}`), '', 'done'].join('\n'));
-  // The template of writing-demo-scenarios starts with the two lines that the check compares.
-  const skill = fs.readFileSync(path.join(MODULES, 'software-factory', 'skills',
-    'writing-demo-scenarios', 'SKILL.md'), 'utf8');
-  const template = /Use this template:\n\n```text\n([^\n]+)\n([^\n]+)\n/.exec(skill);
-  const head = [template[1], template[2]];
-  assert.equal(head[0], 'No demo scenario is left, so this version of the demo scenarios is empty.');
-  const one = 'scenario-1, "Read the new hours": removed, because AC-1, "The reply lists the ' +
-    'hours", is now checked by tests.';
-  const two = 'scenario-2, "Read the closed day": removed, because AC-3, "The reply states the ' +
-    'closed day", is now checked by tests.';
-  // The draft at the top of the artifact folder is empty; version 1 has scenario-1 and
-  // scenario-2.
-  const root = withScenarios();
-  write(root, 'demo-scenarios.md', '');
-  const check = (text) => reportIn(root, 'scenario-writer', `scenario-writer-${++folders}.md`,
-    text);
-  passes(check(withNote([...head, one, two])));
-  fails(check(scenarios), /^Add the list "Version note:" to the report, as writing-demo-scenarios gives it\. demo-scenarios\.md is empty, and version 1 of the demo scenarios has scenarios\.$/);
-  fails(check(withNote([head[1], head[0], one, two])), /^Write line 1 of "Version note:" word for word as writing-demo-scenarios gives it\. Line 1 is "If no/);
-  fails(check(withNote([...head, two, one])), /^Write line 3 of "Version note:" as <id>, "<title>": removed, because <the reason>\. Line 3 is the line of scenario-1, which starts "scenario-1, "Read the new hours": removed, because", then the reason\./);
-  fails(check(withNote([...head, 'scenario-1, "Read the new hours": removed, because .', two])),
-    /^Write line 3 of "Version note:" as <id>/);
-  fails(check(withNote([...head, one])), /^Add line 4 to "Version note:", for scenario-2\. The line starts "scenario-2, "Read the closed day": removed, because"\. Version 1 of the demo scenarios has 2 scenarios\.$/);
-  fails(check(withNote([...head, one, two, two])), /^Cut "Version note:" to 4 lines: two lines, then one per scenario of version 1\. The list has 5 lines\.$/);
-  fails(check(withNote([...head, one.slice(0, -1), two])), /^End line 3 of "Version note:" with a full stop\./);
-  fails(check(withNote([...head, one, two.replace('AC-3', '`AC-3`')])), /^Remove each backtick from line 4 of "Version note:"\. The note has no Markdown\.$/);
-  // A draft with scenarios has no version note, and none needs one.
-  write(root, 'demo-scenarios.md', SCENARIOS);
-  passes(check(scenarios));
-  fails(check(withNote([...head, one, two])), /^Leave out the list "Version note:": demo-scenarios\.md is not empty\. Only an empty file has a version note\.$/);
-});
-
-test('report: each writer lists each open review comment on its outputs under "Review comments"', () => {
-  const comment = (id, on, state = 'open') => ({ id, on, text: 'Say it in fewer words.',
-    by: { name: 'Sam Example' }, at: '2026-10-17T11:00:00Z', state });
-  // Version 1 of the review comments: c7 and c8 open on the spec and the criteria, c9 closed,
-  // c10 a round comment, and c11 to c13 open on the proposal, the record and the mockup. The
-  // top review-comments.json of the testdata has none of these ids.
-  const root = fixture();
-  version(root, 'review-comments', 1, 'review-comments.json', { review_comments: [
-    comment('c7', { artifact: 'spec', version: 1 }),
-    comment('c8', { artifact: 'acceptance-criteria', version: 1 }),
-    comment('c9', { artifact: 'spec', version: 1 }, 'closed'),
-    comment('c10', { run: 2 }),
-    comment('c11', { artifact: 'proposal', version: 2 }),
-    comment('c12', { artifact: 'decision-record', version: 1 }),
-    comment('c13', { artifact: 'mockup', version: 1, screen: 'orders' }),
-    comment('c14', { artifact: 'demo-scenarios', version: 1 }),
-  ] });
-  const check = (agent, text) => reportIn(root, agent, `${agent}-${++folders}.md`, text);
-  const missing = (id, on) => new RegExp(`^List review comment ${id} under "Review comments", ` +
-    `with your decision on it\\. ${id} is open in version 1 of the review comments, on ${on}\\.$`);
-  const listed = (text, ...ids) => text.replace('Review comments:\n- none',
-    `Review comments:\n${ids.map((id) => `- ${id}: declined: the ticket rules it out`).join('\n')}`);
-  fails(check('spec-writer', WRITER_REPORT), missing('c7', 'spec version 1'));
-  fails(check('spec-writer', WRITER_REPORT), missing('c8', 'acceptance-criteria version 1'));
-  fails(check('spec-writer', listed(WRITER_REPORT, 'c7')), missing('c8', 'acceptance-criteria version 1'));
-  passes(check('spec-writer', listed(WRITER_REPORT, 'c7', 'c8')));
-  // Each other writer lists the open comments on its own outputs.
-  const scenarios = WRITER_REPORT.replace('- spec.md', '- demo-scenarios.md')
-    .replace('Criteria:\n- ac-1: added', 'Scenarios:\n- scenario-1: changed; ac-1');
-  const decisions = WRITER_REPORT.replace('- spec.md', '- decision-record.md')
-    .replace('Criteria:\n- ac-1: added', 'Decisions:\n- decision-1: added');
-  const mockup = WRITER_REPORT.replace('- spec.md', '- mockup-draft/screens.json')
-    .replace('Criteria:\n- ac-1: added', 'Screens:\n- orders: changed; ac-1\n\n' +
-      'Style sources:\n- none: the target has no style sheets');
-  for (const [agent, text, id, on] of [['scenario-writer', scenarios, 'c14', 'demo-scenarios'],
-    ['decision-writer', decisions, 'c12', 'decision-record'], ['designer', mockup, 'c13', 'mockup']]) {
-    fails(check(agent, text), missing(id, `${on} version 1`));
-    passes(check(agent, listed(text, id)));
-  }
-  // A comment that the draft at the top closed is no longer open.
-  const top = JSON.parse(fs.readFileSync(path.join(root, 'review-comments.json'), 'utf8'));
-  top.review_comments.push(comment('c7', { artifact: 'spec', version: 1 }, 'closed'),
-    comment('c8', { artifact: 'acceptance-criteria', version: 1 }, 'closed'));
-  write(root, 'review-comments.json', top);
-  passes(check('spec-writer', WRITER_REPORT));
-  // A start for a change from a person's feedback reads no review comment. Its report has the
-  // list "Already so:", so the lists of the spec writer and the scenario writer are not
-  // checked then, whichever run pushed the newest feedback.
-  const again = fixture();
-  version(again, 'review-comments', 1, 'review-comments.json', { review_comments: [
-    comment('c7', { artifact: 'spec', version: 1 }),
-    comment('c12', { artifact: 'decision-record', version: 1 }),
-    comment('c14', { artifact: 'demo-scenarios', version: 1 }),
-    comment('c-0123456789-0123456789-01234567', { artifact: 'decision-record', version: 1 })] });
-  const inAgain = (agent, text) => reportIn(again, agent, `${agent}-${++folders}.md`, text);
-  const already = (text) => text.replace('What only a person', `${ALREADY}What only a person`);
-  fails(inAgain('spec-writer', WRITER_REPORT), missing('c7', 'spec version 1'));
-  passes(inAgain('spec-writer', already(WRITER_REPORT)));
-  fails(inAgain('scenario-writer', scenarios), missing('c14', 'demo-scenarios version 1'));
-  passes(inAgain('scenario-writer', already(scenarios)));
-  // The decision writer has no such start, so its list is checked with that list too.
-  const result = inAgain('decision-writer', already(decisions));
-  fails(result, missing('c12', 'decision-record version 1'));
-  // The first line stays within 100 characters with an id of 32 characters.
-  const long = result.lines.find((line) => line.includes('c-0123'));
-  assert.match(long, /^List review comment c-0123\S+ under "Review comments", with your decision on it\.$/);
-  assert.ok(long.length <= 100, long);
-});
-
-test('report: with more than 7 criteria, the spec writer lists the split item', () => {
-  const root = fixture(editCriteria((data) => {
-    data.criteria.push(...[5, 6, 7, 8].map((n) => row(`ac-${n}`, 'The reply states the hours.')));
-  }));
-  const check = (text) => reportIn(root, 'spec-writer', `spec-writer-${++folders}.md`, text);
-  const keep = (n) => `Keep all ${n} criteria in this work item.`;
-  const split = WRITER_REPORT.replace('What only a person can settle:\n- none',
-    'What only a person can settle:\n- Add: Split the work item: hours, with ac-1 to ac-4; ' +
-    `old replies, with ac-5 to ac-8. Option: ${keep(8)}`);
-  passes(check(split));
-  const finding = ['List "Add: Split the work item: <the sub-items>" under "What only a ' +
-    'person can settle:".',
-  '  acceptance-criteria.json has 8 criteria that are not removed, and a work item has at ' +
-    'most 7.',
-  `  End the item with "Option: ${keep(8)}", the answer that keeps one work item.`,
-  '  A change from a person\'s feedback has the list "Already so:" and no split item.'];
-  const asked = (result) => {
-    assert.equal(result.status, 1, result.out);
-    assert.deepEqual(result.lines.slice(0, 4), finding);
-    assert.ok(finding[0].length <= 100, finding[0]);
-  };
-  asked(check(WRITER_REPORT));
-  // The item has its sub-items and ends with the option for the number of criteria.
-  for (const item of ['', ' hours, with ac-1 to ac-4', ` Option: ${keep(8)}`,
-    ` hours, with ac-1 to ac-4. Option: ${keep(7)}`,
-    ` hours, with ac-1 to ac-4. Option: ${keep(8)} Or not.`]) {
-    asked(check(WRITER_REPORT.replace('What only a person can settle:\n- none',
-      `What only a person can settle:\n- Add: Split the work item:${item}`)));
-  }
-  // A person who answered the option for at least that number settled the split.
-  const SPLIT_Q = { id: 'q1', question: 'Do you want to split the work item?',
-    about: { work_item: true }, context: 'The spec has 8 criteria.',
-    options: [{ title: 'Split it in two.', explanation: 'Two work items.' },
-      { title: keep(8), explanation: 'One work item.' }],
-    asked: { run: 1, at: '2026-11-25T09:00:00Z' } };
-  const answer = (option) => ({ option, by: { name: 'Sam Example' },
-    at: '2026-11-25T10:00:00Z' });
-  const withQuestions = (...versions) => {
-    const store = fixture(editCriteria((data) => {
-      data.criteria.push(...[5, 6, 7, 8].map((n) => row(`ac-${n}`, 'The reply states the hours.')));
-    }));
-    versions.forEach((question, place) => version(store, 'questions', place + 1,
-      'questions.json', { questions: [{ ...SPLIT_Q, ...question }] }));
-    return reportIn(store, 'spec-writer', `spec-writer-${++folders}.md`, WRITER_REPORT);
-  };
-  const kept = { state: 'answered', answer: answer(keep(8)) };
-  passes(withQuestions(kept));
-  passes(withQuestions({ state: 'answered', answer: answer(keep(9)),
-    options: [{ title: keep(9), explanation: 'One work item.' }] }));
-  // The option in quotes or backticks at the end of the item passes too.
-  for (const option of [`"${keep(8)}"`, `\u201c${keep(8)}\u201d`, `\`${keep(8)}\``]) {
-    passes(check(WRITER_REPORT.replace('What only a person can settle:\n- none',
-      'What only a person can settle:\n- Add: Split the work item: hours, with ac-1 to ' +
-      `ac-4. Option: ${option}`)));
-  }
-  // The title with no full stop at its end counts, and one with words around it does not.
-  const titled = (title) => withQuestions({ state: 'answered', answer: answer(title),
-    options: [{ title, explanation: 'One work item.' }] });
-  passes(titled(keep(8).slice(0, -1)));
-  asked(titled('Keep one work item.'));
-  asked(titled(`Do not keep all 8 criteria in this work item. Split it.`));
-  asked(titled(`${keep(8)} Or not.`));
-  asked(titled(`Split it, or: ${keep(8)}`));
-  // Of two questions, the second one answered with the option settles the split.
-  const two = fixture(editCriteria((data) => {
-    data.criteria.push(...[5, 6, 7, 8].map((n) => row(`ac-${n}`, 'The reply states the hours.')));
-  }));
-  version(two, 'questions', 1, 'questions.json', { questions: [
-    { ...SPLIT_Q, state: 'open' }, { ...SPLIT_Q, id: 'q2', ...kept }] });
-  passes(reportIn(two, 'spec-writer', `spec-writer-${++folders}.md`, WRITER_REPORT));
-  // Questions that cannot be read settle nothing, with exit 1 and no crash: an answered
-  // question with no answer, a stored file that does not parse, a version with no file and
-  // a broken index.json.
-  asked(withQuestions({ state: 'answered' }));
-  const broken = (change) => {
-    const store = fixture(editCriteria((data) => {
-      data.criteria.push(...[5, 6, 7, 8].map((n) => row(`ac-${n}`, 'The reply states the hours.')));
-    }));
-    version(store, 'questions', 1, 'questions.json', { questions: [{ ...SPLIT_Q, ...kept }] });
-    change(store);
-    return reportIn(store, 'spec-writer', `spec-writer-${++folders}.md`, WRITER_REPORT);
-  };
-  const stored = (store) => path.join(store, 'questions', 'main', 'v1', 'questions.json');
-  passes(broken(() => {}));
-  asked(broken((store) => fs.writeFileSync(stored(store), '{')));
-  asked(broken((store) => fs.rmSync(stored(store))));
-  asked(broken((store) => write(store, 'index.json', '{')));
-  // With 9 criteria, the item ends with the option for 9.
-  const nine = fixture(editCriteria((data) => {
-    data.criteria.push(...[5, 6, 7, 8, 9].map((n) => row(`ac-${n}`, 'The reply states the hours.')));
-  }));
-  const ends = (n) => reportIn(nine, 'spec-writer', `spec-writer-${++folders}.md`,
-    WRITER_REPORT.replace('What only a person can settle:\n- none', 'What only a person can ' +
-      `settle:\n- Add: Split the work item: hours, with ac-1 to ac-4. Option: ${keep(n)}`));
-  passes(ends(9));
-  fails(ends(8), /^List "Add: Split the work item: .* End the item with "Option: Keep all 9 criteria in this work item\."/);
-  // Another answer, a lower number, an open or reopened question, and an answer that only
-  // an older version has, settle nothing.
-  asked(withQuestions({ state: 'answered', answer: answer('Split it in two.') }));
-  asked(withQuestions({ state: 'answered', answer: answer(keep(7)),
-    options: [{ title: keep(7), explanation: 'One work item.' }] }));
-  asked(withQuestions({ state: 'open' }));
-  asked(withQuestions({ state: 'open', answer: answer(keep(8)) }));
-  asked(withQuestions(kept, { state: 'open', history: [{ ...answer(keep(8)),
-    reopened: { run: 2, at: '2026-11-26T09:00:00Z' } }] }));
-  // The questions writer has the rule that makes it copy the title of the option.
-  assert.ok(fs.readFileSync(path.join(MODULES, 'core/skills/writing-questions/SKILL.md'), 'utf8')
-    .replace(/\s+/g, ' ').includes('- When an item ends with "Option: <title>", offer an ' +
-      'option with that title, word for word.'));
-  // The title of the option is the one that the writer's skill and agent give.
-  const { KEEP_ALL } = require(path.join(MODULES, 'software-factory/skills/' +
-    'running-a-software-workflow/types/spec.cjs'))({ ...require(path.join(path.dirname(SCRIPT),
-    'lib', 'base.cjs')) });
-  assert.equal(KEEP_ALL, keep('<n>'));
-  for (const [file, items] of [['skills/writing-specs/SKILL.md', ', each with its criteria'],
-    ['agents/spec-writer.md', '']]) {
-    const text = fs.readFileSync(path.join(MODULES, 'software-factory', file), 'utf8')
-      .replace(/\s+/g, ' ');
-    assert.ok(text.includes(`Add: Split the work item: <the sub-items${items}>. Option: ` +
-      KEEP_ALL), file);
-  }
-  // A change from a person's feedback, whose report has "Already so:", asks no split.
-  passes(check(WRITER_REPORT.replace('Criteria:', 'Already so:\n- none\n\nCriteria:')));
-  // With 7 criteria that are not removed, or with no draft, no item is needed.
-  write(root, CRITERIA, criteriaText({ summary: 'The hours.', criteria: [
-    ...[1, 2, 3, 4, 5, 6, 7].map((n) => row(`ac-${n}`, 'The reply states the hours.')),
-    row('ac-8', 'The reply states the hours.', 'Tests', 'Merged into ac-1.')] }));
-  passes(check(WRITER_REPORT));
-  fs.rmSync(path.join(root, CRITERIA));
-  passes(check(WRITER_REPORT));
-});
-
-test('report: the triager lists each new source with no point under "Left out:", and no other', () => {
-  const source = (id, text) => ({ kind: 'note', id, at: '2026-11-25T09:00:00Z', by: 'Sam Example',
-    text });
-  const point = (id, from) => ({ id, source: from, quote: 'Show the total.', sort: 'fix',
-    change: 'Show the total.' });
-  // Version 1 has gd_old, with no point. The draft adds gd_1, which p2 cites, and gd_2, a
-  // thank-you with no point.
-  const root = fixture();
-  const old = { sources: [source('gd_old', 'Thank you.')], points: [] };
-  version(root, 'feedback', 1, 'feedback.json', old);
-  write(root, 'feedback.json', { sources: [...old.sources, source('gd_1', 'Show the total.'),
-    source('gd_2', 'Thanks.')], points: [point('p2', 'gd_1')] });
-  const triager = (...left) => ['What you read:', '- inputs.json', '', 'Files:',
-    '- feedback.json', '', 'Points:', '- fix: 1', '', 'What only a person can settle:', '- none',
-    '', 'Decided:', '- none', '', 'Left out:',
-    ...(left.length ? left.map((id) => (id.includes(' ') ? `- ${id}`
-      : `- ${id}: it asks for nothing`)) : ['- none']), '', 'done', ''].join('\n');
-  const check = (text) => reportIn(root, 'feedback-triager', `feedback-triager-${++folders}.md`,
-    text);
-  passes(check(triager('gd_2')));
-  // A new source with no point that the list drops.
-  fails(check(triager()), /^Add source gd_2 to "Left out:", with why it has no point\. feedback\.json has the new source gd_2, and no point cites it\.$/);
-  // An item that a point cites.
-  fails(check(triager('gd_2', 'gd_1')), /^Remove gd_1 from "Left out:": point p2 cites it\. "Left out:" lists only the new sources that no point cites\.$/);
-  // An item that is no new source: an old source, and no source at all.
-  fails(check(triager('gd_2', 'gd_old')), /^Remove gd_old from "Left out:": it is no new source of feedback\.json\. "Left out:" lists only the new sources that no point cites\.$/);
-  fails(check(triager('gd_2', 'gd_9')), /^Remove gd_9 from "Left out:": it is no new source of feedback\.json\./);
-  // The id of an item is the source id at its start, in each form that a triager writes.
-  for (const item of ['gd_2 (a thank-you): it asks for nothing', '**gd_2**: it asks for nothing',
-    '`gd_2`: it asks for nothing', 'gd_2, a thank-you, asks for nothing', 'gd_2']) {
-    passes(check(triager(item)));
-  }
-  // The ids of a review comment and of an escalation are read in the same way.
-  const kinds = fixture();
-  version(kinds, 'feedback', 1, 'feedback.json', old);
-  write(kinds, 'feedback.json', { sources: [...old.sources,
-    source('cm_0123456789abcdef', 'Thanks.'), source('es_1', 'Thanks.')], points: [] });
-  const inKinds = (...left) => reportIn(kinds, 'feedback-triager',
-    `feedback-triager-${++folders}.md`, triager(...left));
-  passes(inKinds('cm_0123456789abcdef (a thank-you): it asks for nothing',
-    'es_1 (a thank-you): it asks for nothing'));
-  fails(inKinds('es_1 (a thank-you): it asks for nothing'),
-    /^Add source cm_0123456789abcdef to "Left out:", with why it has no point\./);
-  fails(inKinds('cm_0123456789abcdef (a thank-you): it asks for nothing'),
-    /^Add source es_1 to "Left out:", with why it has no point\./);
-  // An item with no source id at its start is cut to 32 characters on the first line.
-  const long = check(triager('gd_2', `The note of ${'thanks '.repeat(20)}has no point: nothing`));
-  assert.equal(long.status, 1, long.out);
-  assert.equal(long.lines.length, 3, long.out);
-  assert.equal(long.lines[0], 'Remove The note of tha...s has no point from "Left out:": it is ' +
-    'no new source of feedback.json.');
-  assert.ok(long.lines[0].length <= 100, long.lines[0]);
-  // "- none" is no item: with each new source cited, the list has none.
-  const cited = fixture();
-  version(cited, 'feedback', 1, 'feedback.json', old);
-  write(cited, 'feedback.json', { sources: [...old.sources, source('gd_1', 'Show the total.')],
-    points: [point('p2', 'gd_1')] });
-  const inCited = (text) => reportIn(cited, 'feedback-triager',
-    `feedback-triager-${++folders}.md`, text);
-  passes(inCited(triager()));
-  // A stored version that cannot be read: check feedback reports it, and the list is not
-  // checked.
-  fs.rmSync(path.join(cited, 'feedback', 'main', 'v1', 'feedback.json'));
-  passes(inCited(triager('gd_9')));
-  // A draft that cannot be read is not checked here either.
-  write(root, 'feedback.json', '{ "sources": [');
-  passes(check(triager('gd_9')));
-  // With no draft, the list is not checked.
-  fs.rmSync(path.join(root, 'feedback.json'));
-  passes(check(triager()));
 });
 
 test('report: a file outside the reports folder exits 3', () => {
@@ -6622,15 +4204,15 @@ test('starts and report take an agent with the prefix of the runtime, and keep t
   const counts = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'starts.json'), 'utf8'));
   assert.deepEqual(counts.counts['run-1'],
     { 'software-developer': 1, 'write-requirements-1-spec-reviewer': 2 });
-  // end asks for the report of the bare agent, and report records it under that name.
-  fails(end(root), /^Start spec-reviewer again to write its report, and run checks\.cjs report on it\. /);
+  // report records the report under the bare agent.
   passes(reportIn(root, 'harness:spec-reviewer', 'spec-reviewer-1.md', CLEAN));
-  assert.doesNotMatch(end(root).out, /spec-reviewer/);
+  const recorded = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'results.json'), 'utf8'));
+  assert.deepEqual(recorded.reports.map((one) => one.agent), ['spec-reviewer']);
   // The skills name the agent without the prefix, in the file name of a report too.
   const text = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
   const workflow = text('core/skills/running-a-workflow/SKILL.md');
-  assert.ok(workflow.includes('where `<agent>` is the agent\'s name without the prefix of ' +
-    'the runtime, such as `questions-writer` for `harness:questions-writer`'));
+  assert.ok(workflow.includes('where `<agent>` is the agent\'s name without the runtime\'s ' +
+    'prefix, such as `questions-writer`'));
   assert.ok(workflow.includes('`<reviewer>` is the reviewer\'s name without the prefix of ' +
     'the runtime'));
   assert.ok(text('software-factory/skills/workflow-implement-fast-track/SKILL.md').includes(
@@ -7786,33 +5368,6 @@ test('globs: a glob with many stars matches a long path in a bounded time', () =
   assert.ok(Date.now() - start < 1000, `${Date.now() - start} ms`);
 });
 
-test('report: the lists and words come from the agent file, and a missing agent file exits 3', () => {
-  const plugin = path.join(tmp, `plugin-${++folders}`);
-  fs.mkdirSync(path.join(plugin, 'agents'), { recursive: true });
-  fs.writeFileSync(path.join(plugin, 'agents', 'sample-writer.md'), [
-    '## Expected output', '', '```text', 'Notes:', '- <note>', '', 'Extra:', '- <item>', '',
-    'Mode: <fast or slow>', '', 'Blocked: <why>', '<finished or stuck or blocked>', '```', '',
-    'Leave out "Extra:" when it has no item.', '',
-    '- `stuck`: Leave out "Notes:".', '', '## Other', '', 'Done.', '',
-  ].join('\n'));
-  passes(report('Notes:\n- a\n\nMode: fast\n\nfinished\n', 'sample-writer', plugin));
-  assert.deepEqual(report('Notes:\n\nfinished\n', 'sample-writer', plugin).lines.slice(0, -1), [
-    'Give the list "Notes:" an item, or "- none".',
-    '  The list "Notes:" of sample-writer has no item.',
-    'Add the line "Mode:" to the report of sample-writer.',
-  ]);
-  fails(report('Mode: fast\nNotes:\n- a\nstuck\n', 'sample-writer', plugin),
-    /^Remove "Notes:" from the stuck report\. The report of sample-writer ends with stuck, and has "Notes:"\.$/);
-  fails(report('Mode: fast\ndone\n', 'sample-writer', plugin),
-    /^End the report with one word, finished, stuck, blocked\. The last line of the report of sample-writer /);
-  const missing = report('done\n', 'spec-writer', plugin);
-  assert.equal(missing.status, 3);
-  assert.equal(missing.lines[0], 'Name an agent that the plugin has.');
-  assert.match(missing.lines[1], /^  .*spec-writer\.md cannot be read\.$/);
-  const reviewer = report('What you read:\n- a\n\nclean\n', 'spec-reviewer', plugin);
-  assert.equal(reviewer.status, 3, 'a reviewer with no agent file');
-});
-
 // A reviewer of a change, an agent whose file loads reviewing-changes, writes the JSON report
 // of a review round, which qory reads, and no text report. Its Expected output has a json
 // block that passes qory's report schema, with the agent's name as reviewer. The schema is
@@ -7823,7 +5378,7 @@ const REPORT_SCHEMA_PIN = /^\s*QORY_CONTRACTS_COMMIT: (\w+)$/m.exec(fs.readFileS
 const REPORT_SCHEMA_PATH = 'contracts/harness/v1/review-report.schema.json';
 const REPORT_SCHEMA_FILE = path.join(process.env.QORY_SOURCE || '', REPORT_SCHEMA_PATH);
 
-test('report: each agent of the modules has a shape that the script reads', () => {
+test('each reviewer of a change has an Expected output that passes qory\'s report schema', () => {
   if (!process.env.QORY_SOURCE || !fs.existsSync(REPORT_SCHEMA_FILE)) {
     throw new Error(`Set QORY_SOURCE to a folder with qory's contracts at ${REPORT_SCHEMA_PIN}.\n` +
       `Run: git -C <qory checkout> archive ${REPORT_SCHEMA_PIN} contracts | tar -x -C <dir>\n` +
@@ -7839,20 +5394,15 @@ test('report: each agent of the modules has a shape that the script reads', () =
   for (const file of fs.readdirSync(path.join(PLUGIN, 'agents'))) {
     const agent = file.replace(/\.md$/, '');
     const text = fs.readFileSync(path.join(PLUGIN, 'agents', file), 'utf8');
-    if (text.includes('${qory:skills/reviewing-changes}')) {
-      reviewers += 1;
-      const output = /^## Expected output\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(text);
-      assert.ok(output, `${agent}: no ## Expected output`);
-      const block = /^```json\n([\s\S]*?)\n```$/m.exec(output[1]);
-      assert.ok(block, `${agent}: no json block in ## Expected output`);
-      const example = JSON.parse(block[1]);
-      assert.deepEqual(schema.errors(loaded, example, 'report.json'), [], agent);
-      assert.equal(example.reviewer, agent);
-      continue;
-    }
-    const result = report('nothing\n', agent);
-    assert.equal(result.status, 1, `${agent}: ${result.out}`);
-    assert.match(result.lines[0], new RegExp(`^End the report with one word, .*blocked\\.$`));
+    if (!text.includes('${qory:skills/reviewing-changes}')) continue;
+    reviewers += 1;
+    const output = /^## Expected output\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(text);
+    assert.ok(output, `${agent}: no ## Expected output`);
+    const block = /^```json\n([\s\S]*?)\n```$/m.exec(output[1]);
+    assert.ok(block, `${agent}: no json block in ## Expected output`);
+    const example = JSON.parse(block[1]);
+    assert.deepEqual(schema.errors(loaded, example, 'report.json'), [], agent);
+    assert.equal(example.reviewer, agent);
   }
   assert.equal(reviewers, 8, 'code-reviewer, test-reviewer, acceptance-reviewer, ' +
     'security-reviewer, data-reviewer, failure-reviewer, tamper-reviewer and ' +
@@ -7910,51 +5460,6 @@ test('reading-the-work and reviewing-drafts read a file with Read when a search 
       drafts.indexOf('## Sentence rules')).includes(rule), 'reviewing-drafts');
   });
 
-// An agent reads the size limit of its report in its file: in a run, the main session passed
-// the limit at 2 of 15 starts, and the code explorer, whose file had no number, wrote 12,934
-// bytes, then 8,381. A writer's list "Files:" does not count, as reportBytes of
-// lib/reports.cjs counts it.
-test('report: each agent with a text report states its size limit in Expected output', () => {
-  const { expected, REPORT_TOKENS } = require(path.join(MODULES,
-    'core/skills/running-a-workflow/lib/reports.cjs'));
-  const limit = `Your report has at most about ${REPORT_TOKENS.toLocaleString('en-US')} tokens, ` +
-    `counted as ${(REPORT_TOKENS * 4).toLocaleString('en-US')} bytes.`;
-  const files = 'The list "Files:", with one path per line, each item `- <path>` with no space ' +
-    'in the path, does not count.';
-  // The agent cannot count the bytes of its report, and the check runs only after it returns:
-  // a code explorer wrote 8,364 bytes. An aim of 6,000 bytes leaves room.
-  const aim = 'Aim at 6,000 bytes, such as 80 lines of 75 characters: the check counts the bytes ' +
-    'only after you return.';
-  const dirs = moduleDirs(MODULES);
-  const folders = dirs.map(({ folder }) => folder);
-  let agents = 0;
-  for (const { folder } of dirs) {
-    const dir = path.join(folder, 'agents');
-    if (!fs.existsSync(dir)) continue;
-    for (const file of fs.readdirSync(dir).filter((name) => name.endsWith('.md'))) {
-      const text = fs.readFileSync(path.join(dir, file), 'utf8');
-      const output = /^## Expected output\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(text);
-      // A reviewer of reviewing-changes writes a JSON file, and no size check reads it.
-      if (!output || text.includes('${qory:skills/reviewing-changes}')) continue;
-      agents += 1;
-      const agent = file.replace(/\.md$/, '');
-      const words = output[1].replace(/\s+/g, ' ');
-      assert.ok(words.includes(limit), `${agent}: add "${limit}" to ## Expected output`);
-      assert.ok(words.includes(limit) && words.indexOf(aim, words.indexOf(limit)) !== -1,
-        `${agent}: add "${aim}" after "${limit}"`);
-      const listed = expected(folder, agent, folders).lists.includes('Files:');
-      assert.equal(words.includes(files), listed, listed
-        ? `${agent}: add "${files}" to ## Expected output, because its report has "Files:"`
-        : `${agent}: remove "${files}", because its report has no "Files:"`);
-    }
-  }
-  assert.equal(agents, 29);
-  // The session passes the limit and the aim at each start.
-  const session = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
-    'utf8').replace(/\s+/g, ' ');
-  assert.ok(session.includes(`Pass the aim too: "${aim}"`));
-});
-
 // ---- Time and size ------------------------------------------------------------------------
 
 // HOSTILE are lines of about 200 KB that made a pattern of the script take seconds or more.
@@ -7974,10 +5479,7 @@ const HOSTILE = {
   'routes': '`GET /home/x` '.repeat(14000),
   'addresses with routes': 'https://a.example.com/home/x `/home/x` '.repeat(5000),
   'title quotes': '[a](b "'.repeat(28000),
-  'reply phrases': 'the comment '.repeat(17000),
-  'spaces after a phrase word': `you are${' '.repeat(200000)}`,
   'quotes and code spans': '"a `b" c` '.repeat(20000),
-  'an open quote': `"${'your answer '.repeat(16000)}`,
   'table rows': '| a '.repeat(50000),
 };
 
@@ -7990,7 +5492,7 @@ test('a hostile line of 200 KB takes less than 5 s in every check', () => {
     write(root, 'proposal.md', `## Summary\n\n${cut}\n\n## Proposed solution\n\n${cut}\n\n### Part\n\n` +
       `| Day | Today | After |\n|---|---|---|\n| ${cut} | a | ${cut} |\n\n## Sources\n\n- ${cut}\n`);
     write(root, 'decision-record.md', `## Decisions\n\n### \`decision-1\`: a\n\n- Decision: ${line}\n`);
-    // The reply phrases read each string of a JSON file, such as the why of a source.
+    // The check of sources.json reads the why of a source.
     write(root, 'sources.json', { sources: [{ kind: 'page', ref: 'https://help.example.com/hours',
       why: line }] });
     const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
@@ -8037,17 +5539,16 @@ test('a draft above 256 KB is one finding, and no check reads it', () => {
   ]);
 });
 
-test('at most 50 findings, then one line with the number left out', () => {
+test('every finding prints while the findings fit in 200 lines', () => {
   const root = fixture();
   write(root, CRITERIA, withCriteria((data) => {
     data.criteria.push(...Array.from({ length: 60 }, (_, n) => row(`x-${n}`, 'One.')));
   }));
   const result = push(root, 'acceptance-criteria');
   assert.equal(result.status, 1);
-  assert.equal(result.findings.length, 52);
-  const left = /^Fix the findings above and run the check again: (\d+) more are not shown\.$/.exec(result.findings[50]);
-  const total = /; (\d+) findings\.$/.exec(result.findings[51]);
-  assert.ok(left && total && Number(left[1]) + 50 === Number(total[1]) && Number(left[1]) >= 10, result.out);
+  assert.equal(result.findings.length, 61);
+  assert.ok(!result.out.includes('not shown'), result.out);
+  assert.match(result.findings[60], /; 60 findings\.$/);
 });
 
 // printMany returns what checks.cjs prints for a verb that refuses with each finding of sizes,
@@ -8072,12 +5573,12 @@ module.exports = () => ({ types: [], verbs: { many: { usage: ['many'], args: () 
   return { lines, firsts: lines.filter((line) => !line.startsWith(' ')) };
 }
 
-test('past 50 findings of 3 lines, the print stays under 200 lines and ends with the count left out', () => {
-  const { lines, firsts } = printMany(Array(60).fill(3));
-  assert.ok(lines.length < 200, `${lines.length}`);
-  assert.equal(lines.length, 151);
-  assert.equal(firsts.length, 51);
-  assert.equal(lines.at(-1), 'Fix the findings above and run the check again: 10 more are not shown.');
+test('findings of 3 lines print up to 200 lines and end with the count left out', () => {
+  const { lines, firsts } = printMany(Array(70).fill(3));
+  assert.equal(lines.length, 199);
+  assert.equal(firsts.length, 67);
+  assert.equal(lines.at(-1),
+    'Fix the findings above and run the check again: 4 more are not shown.');
 });
 
 test('findings of 4 lines or more stop before 200 lines, and the last line counts the rest', () => {
@@ -8479,13 +5980,11 @@ test('commands: each first line that names a module file keeps at most 100 chara
 
 test('commands: the check before a push reads the picks of the run with --inputs', () => {
   const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
-  const rule = 'When the prompt gives an input file, run `checks.cjs check <type> --inputs ' +
-    '<input file> <file>...`, with `--inputs` right after the type, so that the check reads ' +
-    'the settings of the run.';
   assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes(
-    `run \`check\` with the type and each file that the push sends. ${rule}`));
+    'run `check` with the type and each file that the push sends; when the prompt gives an ' +
+    'input file, run `checks.cjs check <type> --inputs <input file> <file>...`.'));
   assert.ok(read('software-factory/skills/workflow-analyze-request/SKILL.md').includes(
-    `run \`check\` with the type and each file that the push sends. ${rule}`));
+    'Before each push, check as "Check before each push" of `running-a-workflow` lists'));
   // The pick of the run makes a Source of the other module false; without --inputs the
   // checkout has no harness report, so no pick counts.
   const plugin = commandModules({ jest: COMMAND_ROWS.jest, vitest: COMMAND_ROWS.vitest });
@@ -8525,25 +6024,25 @@ test('a draft that still fails its check after two writer starts starts no revie
   const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
   const running = read('core/skills/running-a-workflow/SKILL.md');
   assert.ok(running.includes('When it exits with 0, start the reviewer, and pass it no line of ' +
-    'the script. When it still exits with 1 after the agent\'s second start, start no ' +
-    'reviewer, push nothing more, and end as "Check before each push" lists for that case.'));
-  assert.ok(running.includes('When `check` still exits with 1 after the agent\'s second start, ' +
-    'push nothing more, and end as "Failures" lists for a later step, or, before the push of ' +
-    '`<output>`, with "The draft of the <output> still breaks its format rules, so the run ' +
-    'pushed no <output>."'));
+    'the script. When it still exits with 1, start no reviewer, and end as "Check before ' +
+    'each push" lists for that case.'));
+  assert.ok(running.includes('Push only when `check` exits with 0. Otherwise push nothing ' +
+    'more, and end as "Failures" lists for a later step, or, before the push of `<output>`, ' +
+    'with "The draft of the <output> still breaks its format rules, so the run pushed no ' +
+    '<output>."'));
   const explore = read('software-factory/skills/workflow-analyze-request/SKILL.md');
-  assert.ok(explore.includes('When `check` still exits with 1 after the writer\'s second ' +
-    'start, start no reviewer, and end as the section "Failures" lists for the check of the ' +
-    'questions. The questions reviewer starts only on questions whose `check` exits with 0'));
+  assert.ok(explore.includes('check its drafts as "Check before each review" of ' +
+    '`running-a-workflow` lists') && explore.includes('When a draft still fails, end as the ' +
+    'section "Failures" lists for its checks.'));
   assert.ok(explore.split('## Failures')[1].split('## ')[0].includes('The questions still ' +
     'fail their check before a review after the questions writer\'s second start, as the ' +
     'section "Checks" lists: "No proposal: the questions could not be written."'));
   const shape = read('software-factory/skills/workflow-write-specification/SKILL.md');
-  assert.ok(shape.includes('With such an item, start no `shape-reviewer`: do step 3 for only ' +
-    'the workflows with a pending item, then this step again. When no `check` printed a line, ' +
-    'start ${qory:agents/shape-reviewer}'));
+  assert.ok(shape.includes('When it prints no line, start ${qory:agents/shape-reviewer}'));
+  assert.ok(shape.includes('With any pending item, do step 3 for only those workflows, then ' +
+    'this step again.'));
   assert.ok(shape.includes('For a line of a `check`, start no `shape-reviewer` and push ' +
-    'nothing more before that end.'));
+    'nothing more first.'));
   for (const [name, text] of [['running', running], ['explore', explore]]) {
     assert.doesNotMatch(text, /also when `check` still exits with 1|still with 1 after/, name);
   }
@@ -8594,7 +6093,7 @@ test('commands: plan-implementation reads the checkout with no target, and Explo
   const read = (skill) => fs.readFileSync(path.join(MODULES, 'software-factory/skills', skill,
     'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   const plan = read('workflow-plan-implementation');
-  assert.ok(plan.includes('run `<skill folder>/checks.cjs commands --inputs <input file>` once'));
+  assert.ok(plan.includes('Run `<skill folder>/checks.cjs commands --inputs <input file>` once'));
   assert.ok(plan.includes('Run `check build-plan --inputs <input file> <folder>/build-plan.md`'));
   assert.doesNotMatch(plan, /--only-with-target/);
   assert.ok(read('workflow-analyze-request').includes(
@@ -8736,7 +6235,7 @@ test('commands: Explore goes on with a pick to settle, and ends on a broken modu
     'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   const has = (text, ...phrases) => phrases.forEach((one) => assert.ok(text.includes(one), one));
   const explore = read('workflow-analyze-request');
-  has(explore, 'The run goes on, and adds no `run_again` point for it.',
+  has(explore, 'With 1, the run goes on, and adds no `run_again` point for it.',
     'Each finding is a module point, which only a person can settle.',
     'With 2 or 3, end the run as the section "Failures" lists for the checks script.',
     'the module lines, any module points, the lines');
@@ -9744,9 +7243,7 @@ test('push: a file that is a link is refused', () => {
 
 // ---- Ids, scenarios and decisions ---------------------------------------------------------
 
-test('a decision or scenario id that is there twice is a finding', () => {
-  fails(push(fixture(['decision-record.md', /$/, '\n### `decision-1`: the same id\n\n- Removed, because it moved.\n']), 'decision-record'),
-    /^Give each decision of decision-record.md a different id\. decision-1 is there twice/);
+test('a scenario id that is there twice is a finding', () => {
   fails(push(fixture(['demo-scenarios.md', '### scenario-2:', '### scenario-1:']), 'demo-scenarios'),
     /^Give each scenario of demo-scenarios.md a different id\. scenario-1 is there twice/);
 });
@@ -9761,31 +7258,12 @@ test('scenarios: one scenario per title, and a Shows: line with at least one id'
     /^List at least one ac-N on the Shows: line of scenario-2/);
 });
 
-test('decision record: "no criterion yet." only on an open decision', () => {
-  fails(push(fixture(['decision-record.md', '- Rests on: `ac-1`, `ac-2`, `ac-3`.', '- Rests on: no criterion yet.']), 'decision-record'),
-    /^List the ac-N that decision-1 rests on, or write "Rests on: no criterion, by the answer\." decision-1 is decided\. Only an open decision has "Rests on: no criterion yet\."$/);
-  passes(push(fixture(['decision-record.md', '- Rests on: `ac-1`, `ac-2`, `ac-3`.', '- Rests on: no criterion, by the answer.']), 'decision-record'));
-  const open = fixture(
-    ['decision-record.md', '- Decision: The hours stay in the text of the reply.', '- Decision: open until the questions are answered.'],
-    ['decision-record.md', '- Rests on: `ac-1`, `ac-2`, `ac-3`.', '- Rests on: no criterion yet.'],
-    ['decision-record.md', '`q6`', '`q3`'],
-    ['decision-record.md', /^- Cost:.*\n?/m, ''],
-  );
-  passes(push(open, 'decision-record'));
-});
-
-test('decision record: a line right after an item continues it, also with no indent', () => {
-  passes(push(fixture(['decision-record.md', '- Today: The ticket has no target.', '- Today: The ticket\nhas no target.']), 'decision-record'));
-  fails(push(fixture(['decision-record.md', '- Today: The ticket has no target.', '- Today: The ticket.\n\nA paragraph.']), 'decision-record'),
-    /^Give decision-1 its 6 items in their order/);
-});
-
 test('criteria: only the member removed marks a criterion removed', () => {
   // A text that starts with "Removed" is a live criterion, checked as one.
   const kept = fixture(setCriterion('ac-4',
-    { text: `Removed items stay in the list, ${many(30)}.` }));
+    { text: 'Removed items stay in the list.', check: 'Later' }));
   fails(push(kept, 'acceptance-criteria'),
-    /^Cut the text of ac-4 in acceptance-criteria\.json to 25 words/);
+    /^Set the check of ac-4 in acceptance-criteria\.json to "Demo: <title>" or "Tests"/);
   // A removed criterion keeps its text and its check as they were, and neither is checked.
   passes(push(fixture(setCriterion('ac-4', { removed: { reason: 'It ended.' } })),
     'acceptance-criteria'));
@@ -9915,13 +7393,12 @@ const EXPORT_LIMIT = {
   asked: { run: 4, at: '2026-10-19T09:00:00Z' },
 };
 
-test('questions: a new open question has a context, options and the words of each id', () => {
+test('questions: a new question has options, and its context and ids stay as written', () => {
   const add = (question) => questionsAfter((byId, data) => { data.questions.push(question); });
   passes(add(EXPORT_LIMIT));
   const { context, ...noContext } = EXPORT_LIMIT;
   assert.ok(context);
-  exactly(add(noContext), 'Add a context to q7 that starts with the deciding fact.\n  q7 has no ' +
-    'context.');
+  passes(add(noContext));
   // A decided question records the run's choice, and its reason states the source.
   passes(add({ ...q7({ state: 'decided', decision: DECISION }), context: undefined }));
   const { options, ...noOptions } = EXPORT_LIMIT;
@@ -9931,18 +7408,8 @@ test('questions: a new open question has a context, options and the words of eac
   // A question that asks for a value has an empty list.
   passes(add({ ...EXPORT_LIMIT, question: 'From which date do you want the export?',
     options: [] }));
-  exactly(add({ ...EXPORT_LIMIT, question: 'Which limit do you want built for ac-3?' }),
-    'Quote the words of ac-3 beside it in the question.\n  The id ac-3 is in the question of q7.');
-  exactly(add({ ...EXPORT_LIMIT, context: 'AC-3 asks for 50,000 rows.' }),
-    'Quote the words of AC-3 beside it in the context.\n  The id AC-3 is in the context of q7.');
-  exactly(add({ ...EXPORT_LIMIT, options: [{ title: 'Drop scenario-1',
-    explanation: 'The demo shows no export.' }] }), 'Quote the words of scenario-1 ' +
-    'beside it in the title of option 1.\n  The id scenario-1 is in the title of option 1 of q7.');
-  passes(add({ ...EXPORT_LIMIT, context: 'AC-3, "A member exports up to 50,000 rows to ' +
-    'CSV", asks for 50,000 rows.' }));
-  // A context of only spaces and line feeds is none.
-  exactly(add({ ...EXPORT_LIMIT, context: ' \n\t ' }),
-    'Add a context to q7 that starts with the deciding fact.\n  q7 has no context.');
+  passes(add({ ...EXPORT_LIMIT, question: 'Which limit do you want built for ac-3?' }));
+  passes(add({ ...EXPORT_LIMIT, context: 'AC-3 asks for 50,000 rows.' }));
   // A decided question with no options gets the finding of its 2 to 4 options, and not the
   // one of [] for a question that asks for a value.
   const { options: none, ...decided } = q7({ state: 'decided', decision: DECISION });
@@ -9950,11 +7417,6 @@ test('questions: a new open question has a context, options and the words of eac
   const result = add(decided);
   fails(result, /^Give the decided q7 the 2 to 4 options that the run considered\. q7 has 0\.$/);
   assert.ok(!result.lines.some((line) => line.startsWith('Add options')), result.out);
-  // Only the ids that the harness writes count, and a question id with no words is bare.
-  passes(add({ ...EXPORT_LIMIT, context: 'The export service on Node-20 returns at most ' +
-    '10,000 rows per request, as the Q1 report of GPT-4 usage shows.' }));
-  exactly(add({ ...EXPORT_LIMIT, context: 'The limit of q3 returns at most 10,000 rows.' }),
-    'Quote the words of q3 beside it in the context.\n  The id q3 is in the context of q7.');
 });
 
 test('questions: an answer that gives the choice back leads to a new decided question that follows it', () => {
@@ -10261,10 +7723,8 @@ test('questions: a question about a screen change has Add AC-N with a proposal, 
   exactly(add(titled('Add AC-4: "A member filters the order list"')), 'Write Demo: after the ' +
     'id in the title of option 1 of q7, as Add AC-N: "Demo: <what the demo shows>".\n  The ' +
     'new criterion is checked by its demo, and the title has no Demo: after the id.');
-  // Without quotes the title is an Add title with Demo:, and the rule of core on ids finds it.
-  exactly(add(titled('Add AC-4: Demo: A member filters the order list by status')), 'Quote the ' +
-    'words of AC-4 beside it in the title of option 1.\n  The id AC-4 is in the title of option ' +
-    '1 of q7.');
+  // Without quotes the title is an Add title with Demo:, and it stays as written.
+  passes(add(titled('Add AC-4: Demo: A member filters the order list by status')));
   // An item in about names a criterion that exists, and the question adds one.
   fails(add({ about: { type: 'acceptance-criteria', name: 'main', item: 'ac-3' } }),
     /^Remove about\.item of q7: the question adds a criterion\. It is "ac-3"\.$/);
@@ -10314,8 +7774,7 @@ test('blocked-criterion: the question quotes the criterion, has the proof and th
     '"Write in the note how."', '"AC-3, "<first sentence>", stays in the criteria, marked ' +
       'withdrawn by you."', '"AC-3, "<first sentence>", cannot be met as approved: <the cause>."',
     '"The criterion reads as proposed, with a new check."',
-    'Write in the item the members below, filled in, with the two paragraphs of `context` and ' +
-      'the rule on 120 words: the writer adds a question with these members:']) {
+    'with these members:', '`run_again` when the questions fail to push.']) {
     assert.ok(BLOCKED_SKILL.includes(text), text);
   }
   assert.ok(!BLOCKED_SKILL.includes('leaves the acceptance criteria'));
@@ -10325,32 +7784,12 @@ test('blocked-criterion: the question quotes the criterion, has the proof and th
   passes(questions(root));
   passes(points(root));
   passes(points(blockedRun({ report: 'acceptance-check-writer-1.md' })));
-  const missing = 'Add an answer point for ac-3.\n  build-planner-1.md has a Blocked: line for it.';
-  // No point on the question, a question with no options, a question on another criterion,
-  // and no question at all fail.
-  exactly(points(blockedRun({ points: [{ text: 'The run could not plan the implementation.',
-    action: 'run_again' }] })), missing);
+  // A question with two options fails.
   const twoOptions = blockedRun({ question: blockedQuestion({ options: q7().options }) });
   fails(questions(twoOptions), /^Give q7 3 options: /);
-  exactly(points(twoOptions), missing);
-  exactly(points(blockedRun({ question: blockedQuestion({ about: { type: 'acceptance-criteria',
-    name: 'main', item: 'ac-2' } }) })), missing);
-  // With no question, the point on q7 also fails the check of core.
-  const none = points(blockedRun({ question: null }));
-  fails(none, /^Set the question of point 1 to the id of an open question/);
-  assert.ok(none.lines.join('\n').includes(missing), none.out);
-  // A later report of the same agent with no such line ends the line of the earlier one.
-  const later = blockedRun({ points: [{ text: 'The run could not plan the implementation.',
-    action: 'run_again' }] });
-  write(later, '.reports/build-planner-2.md', 'What you read:\n- a\n\ndone\n');
-  passes(points(later));
-  // In a harness home, the line of an agent of another workflow needs no such point; with no
-  // home, it does.
-  const other = blockedRun({ report: 'decision-writer-1.md', points: [{ text: 'The run could ' +
-    'not write the decision record.', action: 'run_again' }] });
-  passes(fromHome(harnessHome(), () => points(other)));
-  exactly(fromHome(null, () => points(other)),
-    'Add an answer point for ac-3.\n  decision-writer-1.md has a Blocked: line for it.');
+  // With no question, the point on q7 fails the check of core.
+  fails(points(blockedRun({ question: null })),
+    /^Set the question of point 1 to the id of an open question/);
 });
 
 const flatSkill = (skill) => fs.readFileSync(path.join(MODULES, 'software-factory/skills',
@@ -10379,18 +7818,12 @@ test('lock questions: the point of a store that lacks the lock passes the check 
 });
 
 // A writer of a build step that cannot meet a criterion ends the run of implement-plan with
-// the question of "A blocked criterion" and an answer point on it, as the planner does, in a
-// harness home and with none.
-test('blocked-criterion: a Blocked: line of a developer or the debugger needs its question ' +
-  'and an answer point', () => {
+// the question of "A blocked criterion" and an answer point on it, as the planner does.
+test('blocked-criterion: the question and answer point on a Blocked: line of a developer or ' +
+  'the debugger pass', () => {
   const home = harnessHome();
   for (const report of ['software-developer-1.md', 'software-debugger-2.md']) {
-    const missing = `Add an answer point for ac-3.\n  ${report} has a Blocked: line for it.`;
-    const failed = blockedRun({ report, question: null, points: [{ text: 'The run could not ' +
-      'build the step.', action: 'run_again' }] });
     const points = (root) => () => check(root, 'points', path.join(root, 'points.json'));
-    exactly(fromHome(home, points(failed)), missing);
-    exactly(fromHome(null, points(failed)), missing);
     // The question with its three answers and the answer point on it pass.
     const asked = blockedRun({ report });
     fromHome(home, () => passes(points(asked)()));
@@ -10446,6 +7879,18 @@ test('blocked-criterion: the end check stops a session with the line and no poin
     'in no harness home.');
 });
 
+test('blocked-criterion: a Blocked: line in another shape asks for no point at the end', () => {
+  // Catches: an end check that reads a line of the wrong shape as a blocked criterion, so the
+  // session cannot end and is told to fix the agent's words.
+  const root = blockedRun({ report: null, points: null });
+  started(root, {});
+  passes(reportIn(root, 'build-planner', 'build-planner-1.md', 'Blocked: needs a change to ' +
+    'criterion ac-3 because the code has no such state.\nBlocked: the tests cannot run.\n' +
+    'blocked\n'));
+  const result = endFrom(root, harnessHome());
+  assert.ok(!result.out.includes('Blocked: line for it'), result.out);
+});
+
 // "Back to the plan" of running-a-software-workflow: the line of a check writer in
 // write-acceptance-checks, and of a developer or the debugger in implement-plan, sends the
 // stage back to its plan. Only the session of write-acceptance-checks records that point.
@@ -10489,10 +7934,14 @@ test('blocked-criterion: the end check asks for a go_back point only in the sess
   for (const agent of ['build-planner', 'software-developer']) {
     assert.ok(ended(agent, 'write-acceptance-checks').lines.includes(ANSWER_LINE), agent);
   }
-  // Any other workflow, and one with no name, keeps the question for every role.
+  // Any other workflow, and one with no name, keeps the question for every role, but the
+  // fast track has no criteria to change: its developer's line needs no point.
   for (const workflow of ['plan-implementation', 'implement-fast-track', undefined]) {
     for (const agent of ['acceptance-check-writer', 'software-developer']) {
-      assert.ok(ended(agent, workflow).lines.includes(ANSWER_LINE), `${workflow} ${agent}`);
+      const lines = ended(agent, workflow).lines;
+      const asks = workflow !== 'implement-fast-track' || agent !== 'software-developer';
+      assert.equal(lines.includes(ANSWER_LINE), asks, `${workflow} ${agent}`);
+      assert.ok(!lines.includes(BACK_LINE), `${workflow} ${agent}`);
     }
   }
 });
@@ -10630,7 +8079,6 @@ const BLOCKED_ANSWER = 'What you read:\n- a\n\nBlocked: needs a change to the an
   `${ANSWER_CAUSE}.\n\nblocked\n`;
 const ANSWER_POINT = { action: 'answer', question: 'q1',
   text: `The build cannot follow the answer "The same hours": ${ANSWER_CAUSE}.` };
-const PLAN_AGAIN = [{ text: 'The run could not plan the implementation.', action: 'run_again' }];
 
 // answerRun returns an artifact folder with the report name that has text, and with q7, a new
 // open question of run 4 that follows q1 and says what blocks its answer, as "A blocked
@@ -10657,14 +8105,11 @@ function answerRun({ report = 'build-planner-1.md', text = BLOCKED_ANSWER, ask =
 }
 
 test('blocked answer: the skill asks one new question that follows the answered one', () => {
-  for (const text of ['The run never asks the\nquestion again: one new question says what ' +
-      'blocks the answer.',
-    'The writer adds a question whose\n   `follows` lists the answered question, and whose ' +
-      '`context` has a paragraph that starts\n   with `**Why:**`, with what blocks the answer, ' +
-      'and one that starts with `**Checked:**`,\n   with what the agent checked. The question ' +
-      'asks what to do now, never whether the member\n   still wants the answer.',
-    '"The build cannot follow\n   the answer "<answer>": <the cause>."',
-    'Then end as "Points" lists, with `escalate`.']) {
+  for (const text of ['The writer adds a question that follows the answered one, with ' +
+      '`**Why:**` and `**Checked:**` paragraphs, on what to do now, never whether the member ' +
+      'still wants the answer.',
+    '"The build cannot follow the answer "<answer>": <the cause>."',
+    'End as "Points" lists, with `escalate`.']) {
     assert.ok(BLOCKED_SKILL.split(' ## A blocked answer ')[1].split(' ## ')[0]
       .includes(text.replace(/\s+/g, ' ')), text);
   }
@@ -10675,53 +8120,25 @@ test('blocked answer: the skill asks one new question that follows the answered 
   const root = answerRun({ points: [{ ...ANSWER_POINT, question: 'q7' }] });
   passes(questions(root));
   passes(points(root));
-  // No answer point, and a point on another question, fail.
-  const missing = 'Add an answer point for a new question that follows q1.\n  build-planner-1.md ' +
-    'has a Blocked: line for it.';
-  exactly(points(answerRun({ points: PLAN_AGAIN })), missing);
-  exactly(points(answerRun({ points: [{ ...ANSWER_POINT, question: 'q3' }] })), missing);
   // A point on q1 itself fails the check of core: q1 is answered, so never asked again.
   fails(points(answerRun({ ask: false })),
     /^Set the question of point 1 to the id of an open question/);
-  // A line on an id that no question has, or on a question with no member's answer, ends as
-  // "Failures" lists, with no answer point: q2 is withdrawn, q4 open and never answered, and
-  // q6 decided by a run.
-  for (const id of ['q9', 'q2', 'q4', 'q6']) {
-    passes(points(answerRun({ text: BLOCKED_ANSWER.replace('of q1:', `of ${id}:`),
-      ask: false, points: PLAN_AGAIN })));
-  }
-  // An answered question with no new question that follows it still needs its point.
-  exactly(points(answerRun({ ask: false, points: PLAN_AGAIN })), missing);
-  // A later report of the same agent with no such line ends the line of the earlier one.
-  const later = answerRun({ points: PLAN_AGAIN });
-  write(later, '.reports/build-planner-2.md', 'What you read:\n- a\n\ndone\n');
-  passes(points(later));
-  // Each agent of a role of Build, in a harness home and with none.
+  // The question and its point pass for each agent of a role of Build.
   const home = harnessHome();
   for (const report of ['acceptance-check-writer-1.md', 'software-developer-1.md',
     'software-debugger-2.md']) {
-    const failed = answerRun({ report, points: PLAN_AGAIN });
-    const line = `Add an answer point for a new question that follows q1.\n  ${report} has a ` +
-      'Blocked: line for it.';
-    exactly(fromHome(home, () => points(failed)), line);
-    exactly(fromHome(null, () => points(failed)), line);
     fromHome(home, () => passes(points(answerRun({ report,
       points: [{ ...ANSWER_POINT, question: 'q7' }] }))));
   }
-  // A criterion and an answer in one run each need their point.
-  const both = blockedRun({ report: 'build-planner-1.md' });
-  write(both, '.reports/software-developer-1.md', BLOCKED_ANSWER);
-  exactly(points(both), 'Add an answer point for a new question that follows q1.\n  ' +
-    'software-developer-1.md has a Blocked: line for it.');
 });
 
-test('blocked answer: the report check takes the line, and the end check stops a session ' +
+test('blocked answer: report records the line, and the end check stops a session ' +
   'with it and no points.json', () => {
   for (const agent of ['build-planner', 'acceptance-check-writer', 'software-developer',
     'software-debugger']) {
     assert.ok(fs.readFileSync(path.join(MODULES, `software-factory/agents/${agent}.md`), 'utf8')
-      .includes('\nBlocked: needs a change to the answer of <question id>: <what blocks it>\n'),
-    agent);
+      .replace(/\s+/g, ' ')
+      .includes('Blocked: needs a change to the answer of <question id>: <what blocks it>'), agent);
     const root = answerRun({ report: null, points: null });
     started(root, {});
     passes(reportIn(root, agent, `${agent}-1.md`, BLOCKED_ANSWER));
@@ -10732,13 +8149,15 @@ test('blocked answer: the report check takes the line, and the end check stops a
         'session has no points.json.'), result.out);
     }
   }
-  // A line with no question id, or with no change after it, is no stop of the skills.
-  const root = answerRun({ report: null, points: null });
-  started(root, {});
+  // A line with no question id, or with no change after it, matches no line: report records
+  // it, and the end check asks for no point.
   for (const line of ['needs a change to the answer: support is open.',
     'needs a change to the answer of q1:']) {
-    fails(reportIn(root, 'build-planner', 'build-planner-1.md', `What you read:\n- a\n\n` +
-      `Blocked: ${line}\n\nblocked\n`), /^Start "Blocked:" with a stop line that the skills/);
+    const root = answerRun({ report: null, points: null });
+    started(root, {});
+    passes(reportIn(root, 'build-planner', 'build-planner-1.md', `What you read:\n- a\n\n` +
+      `Blocked: ${line}\n\nblocked\n`));
+    assert.doesNotMatch(end(root, stub().env).out, /Add an answer point/);
   }
 });
 
@@ -10925,178 +8344,17 @@ test('a criterion that a point added: the end check of plan-implementation finds
   assert.equal(after(has99, 'implement-plan').pulls, 0);
 });
 
-test('a change an agent made: the end check finds each change with no record in the questions',
-  () => {
-    const run = (records) => {
-      const root = answerRun({ report: 'software-developer-1.md', text: CHANGED, ask: false,
-        points: null });
-      const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
-      data.questions.push(...records);
-      write(root, 'questions.json', data);
-      started(root, {});
-      return end(root, stub().env);
-    };
-    const line = (id) => `Record the change of ${id} in the questions.`;
-    const none = run([]);
-    assert.equal(none.status, 1, none.out);
-    assert.ok(none.lines.includes(line('q1')) && none.lines.includes(line('ac-4')), none.out);
-    assert.ok(none.lines.includes('  software-developer-1.md lists it under Changed:, and no ' +
-      'record of a change in the questions has it.'), none.out);
-    // A record that follows q1 covers q1, and one about ac-4 covers ac-4.
-    const both = run([record(), record((one) => ({ ...onCriterion('criterion')(one), id: 'q8' }))]);
-    assert.ok(!both.lines.includes(line('q1')) && !both.lines.includes(line('ac-4')), both.out);
-    // A change with no record is work of the session alone (1220.3): no member reads it. With
-    // no other finding, the third end check lists its line for the session, writes no
-    // points.json and sends no verdict.
-    const third = (checked, options = {}, plugin = RUN_PLUGIN) => {
-      const root = answerRun({ report: checked ? null : 'software-developer-1.md', text: CHANGED,
-        ask: false, points: null });
-      if (checked) {
-        passes(reportIn(root, 'acceptance-check-writer', 'acceptance-check-writer-1.md',
-          CHANGED.replace('Changed:', 'Files:\n- checks/reply.test.js\n\nChanged:')));
-      }
-      started(root, {});
-      const first = end(root, stub().env, plugin);
-      fs.writeFileSync(path.join(root, '.reports', 'end.json'), JSON.stringify({ failures: 2 }));
-      const qory = stub(0, options);
-      return { root, qory, first, ended: end(root, qory.env, plugin) };
-    };
-    const alone = third(true);
-    assert.match(alone.first.lines.at(-1),
-      /: 2 findings; check 1 of 3\. .* At check 3, end sends no verdict\.$/,
-      alone.first.out);
-    assert.equal(alone.ended.status, 0, alone.ended.out);
-    assert.ok(alone.ended.lines.includes(line('q1')), alone.ended.out);
-    assert.match(alone.ended.lines.at(-1),
-      /: 2 findings; check 3 of 3, so end sends no verdict\.$/, alone.ended.out);
-    assert.ok(!fs.existsSync(path.join(alone.root, 'points.json')));
-    assert.deepEqual(verdicts(alone.qory.args), []);
-    // In the last round no round follows, so a workflow that judges escalates with the one
-    // line that the module has for it, and with no word of the change.
-    const home = path.join(tmp, `run-home-${++folders}`);
-    composed.runHome(home, { run_id: 'run-1',
-      workflow: { name: 'write-acceptance-checks', judges: true } });
-    const last = third(true, { stage: { round: 3, rounds: 3 } },
-      composed.pluginAt(home, PLUGIN_FOLDER));
-    assert.equal(last.ended.status, 0, last.ended.out);
-    assert.ok(last.ended.lines.includes(line('q1')), last.ended.out);
-    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(last.root, 'points.json'), 'utf8')),
-      [{ text: 'The acceptance checks could not be written.', action: 'run_again' }], last.ended.out);
-    assert.equal(verdicts(last.qory.args).length, 1, last.ended.out);
-    // With a finding that has a point, here a report with no check, the run escalates with
-    // that point alone.
-    const mixed = third(false);
-    assert.match(mixed.first.lines.at(-1), /At check 3, the run ends with the verdict escalate\.$/,
-      mixed.first.out);
-    assert.equal(mixed.ended.status, 0, mixed.ended.out);
-    assert.ok(mixed.ended.lines.includes(line('q1')), mixed.ended.out);
-    const texts = JSON.parse(fs.readFileSync(path.join(mixed.root, 'points.json'), 'utf8'))
-      .map((point) => point.text);
-    assert.equal(texts.length, 1, texts.join('\n'));
-    assert.ok(!/Decisions|record of a change|Changed:/.test(texts[0]), texts[0]);
-    assert.equal(verdicts(mixed.qory.args).length, 1, mixed.ended.out);
-    // A withdrawn record covers nothing.
-    const withdrawn = run([record((one) => ({ ...one, state: 'withdrawn' }))]);
-    assert.ok(withdrawn.lines.includes(line('q1')), withdrawn.out);
-    // A record whose undo option a member picked covers a report written before the answer,
-    // and not one written after it: the run made the change again.
-    const undone = (at) => run([record((one) => ({ ...one, state: 'answered',
-      answer: { option: UNDO.title, by: { name: 'Sam Example' }, at } }))]);
-    assert.ok(!undone('2099-01-01T00:00:00Z').lines.includes(line('q1')));
-    assert.ok(undone('2001-01-01T00:00:00Z').lines.includes(line('q1')));
-    // A record that a member has answered since still counts.
-    const answered = run([record((one) => ({ ...one, state: 'answered',
-      answer: { option: one.options[0].title, by: { name: 'Sam Example' },
-        at: '2026-10-18T09:00:00Z' } }))]);
-    assert.ok(!answered.lines.includes(line('q1')), answered.out);
-    // A list "Changed:" with "- none" lists no change.
-    const root = answerRun({ report: 'software-developer-1.md', ask: false, points: null,
-      text: 'What you read:\n- a\n\nChanged:\n- none\n\nLeft out: none\ndone\n' });
-    started(root, {});
-    const nothing = end(root, stub().env);
-    assert.ok(!nothing.lines.some((one) => one.startsWith('Record the change')), nothing.out);
-    // A decided question with no kind and no second option is no record.
-    const plain = run([record((one) => ({ ...one, options: [one.options[0],
-      { title: 'Keep it', explanation: 'Nothing changes.' }],
-    decision: { ...one.decision, changed: undefined } }))]);
-    assert.ok(plain.lines.includes(line('q1')), plain.out);
-    // Every report of an agent counts: a later start that changed nothing ends no change. An
-    // id in upper case counts as its id.
-    const later = answerRun({ report: 'software-developer-1.md', ask: false, points: null,
-      text: CHANGED.replace('- ac-4:', '- AC-4:') });
-    write(later, '.reports/software-developer-2.md', 'What you read:\n- a\n\nLeft out: none\ndone\n');
-    started(later, {});
-    const both2 = end(later, stub().env);
-    assert.ok(both2.lines.includes(line('q1')) && both2.lines.includes(line('ac-4')), both2.out);
-    // Each agent of Build lists its changes under Changed:, which the skill records.
-    for (const agent of ['build-planner', 'acceptance-check-writer', 'software-developer',
-      'software-debugger']) {
-      const text = fs.readFileSync(path.join(MODULES, `software-factory/agents/${agent}.md`),
-        'utf8');
-      assert.ok(text.includes('\nChanged:\n- <ac-N or question id>: <what changed> Why: <why>\n'),
-        agent);
-      assert.ok(text.replace(/\s+/g, ' ').includes('meet its intent another way'), agent);
-    }
-    assert.ok(BLOCKED_SKILL.includes('## A change an agent made In a Build workflow'));
-  });
-
-test('a change an agent made: a record covers only a change of its kind', () => {
-  // The check writer lists ac-4 under "Changed:": its record has the kind check. A record that
-  // the criterion is met another way is no word on its check.
-  const run = (agent, records) => {
-    const root = answerRun({ report: `${agent}-1.md`, ask: false, points: null,
-      text: CHANGED.replace(/- q1:[^]*?\n(?=- ac-4)/, '') });
-    const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
-    data.questions.push(...records);
-    write(root, 'questions.json', data);
-    started(root, {});
-    return [end(root, stub().env), endFrom(root, harnessHome())];
-  };
-  const line = (kind) => 'Record the change of ac-4 in the questions.\n' +
-    `  ${kind === 'check' ? 'acceptance-check-writer' : 'software-developer'}-1.md lists it ` +
-    `under Changed:, and no record of a change of the kind ${kind} in the questions has it.`;
-  const has = (result, text) => result.out.includes(text);
-  for (const [agent, kind, other] of [['acceptance-check-writer', 'check', 'criterion'],
-    ['software-developer', 'criterion', 'check']]) {
-    for (const result of run(agent, [record(onCriterion(other))])) {
-      assert.ok(has(result, line(kind)), result.out);
-    }
-    for (const result of run(agent, [record(onCriterion(kind))])) {
-      assert.ok(!has(result, 'Record the change of ac-4'), result.out);
-    }
+test('a change an agent made: each agent of Build lists its changes under Changed:', () => {
+  // The skill records each change.
+  for (const agent of ['build-planner', 'acceptance-check-writer', 'software-developer',
+    'software-debugger']) {
+    const text = fs.readFileSync(path.join(MODULES, `software-factory/agents/${agent}.md`),
+      'utf8');
+    assert.ok(text.includes('\nChanged:\n- <ac-N or question id>: <what changed> Why: <why>\n'),
+      agent);
+    assert.ok(text.replace(/\s+/g, ' ').includes('meet its intent another way'), agent);
   }
-});
-
-test('a change an agent made: an agent of two roles, and one of no role', () => {
-  // Catches: an agent that roles.json binds as planner and as check writer, whose change of a
-  // check then needs a record of the kind criterion alone; and an agent of no role, in an end
-  // check with no home, whose change then needs a kind.
-  const run = (agent, records, home) => {
-    const root = answerRun({ report: `${agent}-1.md`, ask: false, points: null,
-      text: CHANGED.replace(/- q1:[^]*?\n(?=- ac-4)/, '') });
-    const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
-    data.questions.push(...records);
-    write(root, 'questions.json', data);
-    started(root, {});
-    return home ? endFrom(root, home) : end(root, stub().env);
-  };
-  const both = () => boundHome([{ role: 'planner', agent: 'both-agent' },
-    { role: 'check-writer', agent: 'both-agent' }]);
-  const two = run('both-agent', [], both());
-  assert.ok(two.out.includes('Record the change of ac-4 in the questions.\n  both-agent-1.md ' +
-    'lists it under Changed:, and no record of a change of the kind check or criterion in ' +
-    'the questions has it.'), two.out);
-  // The change has one line, though the agent fills two roles.
-  assert.equal(two.out.split('Record the change of ac-4').length, 2, two.out);
-  for (const kind of ['check', 'criterion']) {
-    unasked(run('both-agent', [record(onCriterion(kind))], both()));
-  }
-  assert.ok(run('both-agent', [metRecord()], both()).out.includes('Record the change of ac-4'));
-  // With no home, the report of an agent that fills no role counts, and its change has no
-  // kind: a record of any kind about the criterion covers it.
-  for (const kind of ['check', 'criterion']) {
-    unasked(run('some-helper', [record(onCriterion(kind))]));
-  }
+  assert.ok(BLOCKED_SKILL.includes('## A change an agent made Such an agent lists'));
 });
 
 // A report of the check writer that keeps the check of ac-4 with the claim that the start
@@ -11236,8 +8494,8 @@ test('a criterion already met: the end check finds it in the done row checks wit
     assert.ok(!answered('2099-01-01T00:00:00Z').out.includes(MET_LINE));
     assert.ok(answered('2001-01-01T00:00:00Z').out.includes(MET_LINE));
     // The skill names the record.
-    assert.ok(BLOCKED_SKILL.includes('`<kind>` is `already_met`, and "Record:" and "Why:" are ' +
-      'the `change` and the `why` of the kind, as they are.'));
+    assert.ok(BLOCKED_SKILL.includes('`already_met`: a criterion whose locked checks passed on ' +
+      'the start commit, with the `change` and `why` of the kind as "Record:" and "Why:".'));
   });
 
 test('a changed check: the end check compares the lock of the run with the one Verify ran',
@@ -11357,8 +8615,8 @@ test('a changed check: the end check compares the lock of the run with the one V
       [check('b'), at(12)]), seen(at(11))));
     assert.ok(timeless.out.includes('Run `qory artifact pull`, then end again.\n  index.json ' +
       'has no time of acceptance-lock version 2.'), timeless.out);
-    // The item that the check writer lists under "Changed:" and the changed lock are one
-    // change of one kind: one line.
+    // The end check reads no list "Changed:": the item that the check writer lists there adds
+    // no line beside the changed lock.
     const listed = endedWith([], (root) => {
       changed(root);
       write(root, '.reports/acceptance-check-writer-1.md',
@@ -11373,6 +8631,9 @@ test('a changed check: the end check compares the lock of the run with the one V
     unasked(undone('2099-01-01T00:00:00Z'));
     unasked(undone('2026-11-18T12:00:01Z'));
     assert.ok(undone('2001-01-01T00:00:00Z').out.includes(LOCK_LINE));
+    // A withdrawn record covers nothing.
+    assert.ok(endedWith([record((one) => ({ ...onCriterion('check')(one), state: 'withdrawn' }))],
+      changed).out.includes(LOCK_LINE));
   });
 
 // The point of the end check on a blocked answer, which its third check writes to points.json.
@@ -11387,138 +8648,6 @@ test('blocked answer: the third end check of a session with the line and no poin
     point.text === 'The run stopped on an answer the build can\'t follow and didn\'t ask ' +
       'what to do.'),
   third.out);
-});
-
-// ---- A push of the questions that fails after a blocked criterion or answer --------------
-
-// The run_again points of "A blocked criterion" and "A blocked answer" for a failed push: a
-// blocked answer keeps the text of its answer point, as "Points" of running-a-workflow lists.
-const AGAIN_AC = { text: `AC-3, "${AC3}", cannot be met as approved: the code has no such ` +
-  'state.', action: 'run_again' };
-const AGAIN_ANSWER = { text: ANSWER_POINT.text, action: 'run_again' };
-
-// writerReport writes the newest report of the questions writer in root, with the lists
-// "Added:" and "Withdrawn:".
-function writerReport(root, added = '- none', withdrawn = '- none') {
-  write(root, '.reports/questions-writer-1.md', 'What you read:\n- a\n\nAdded:\n' +
-    `${added}\n\nWithdrawn:\n${withdrawn}\n\ndone\n`);
-}
-
-// pulledPoints runs check points on root, in a walled run unless walled is false. The pull of
-// the questions prints root, as a pull in a run does, after stored, when true, copies the
-// top questions.json into the stored version: Qory Apiary then has the draft. With failed,
-// the pull exits 1, and with timedOut, it ends with ETIMEDOUT, as spawnSync past its timeout.
-// With empty, it prints a folder whose index.json lists no questions. It returns the result,
-// the arguments of each call of qory and the timeout of each.
-function pulledPoints(root, { walled = true, stored = false, failed = false, timedOut = false,
-  empty = false } = {}) {
-  const calls = [];
-  const timeouts = [];
-  const spawn = (program, args, options) => {
-    calls.push(args.join(' '));
-    timeouts.push(options.timeout);
-    if (failed) return { status: 1, stdout: '', stderr: 'The pull failed.\n' };
-    if (timedOut) {
-      return { status: null, stdout: '', stderr: '',
-        error: Object.assign(new Error('spawnSync qory ETIMEDOUT'), { code: 'ETIMEDOUT' }) };
-    }
-    if (empty) {
-      const store = path.join(tmp, `empty-store-${++folders}`);
-      fs.mkdirSync(store);
-      fs.writeFileSync(path.join(store, 'index.json'), JSON.stringify({ artifacts: [] }));
-      return { status: 0, stdout: `${store}\n`, stderr: '' };
-    }
-    if (stored) {
-      fs.copyFileSync(path.join(root, 'questions.json'),
-        path.join(root, 'questions', 'main', 'v1', 'questions.json'));
-    }
-    return { status: 0, stdout: `${root}\n`, stderr: '' };
-  };
-  const result = call({ cwd: tmp, artifacts: [root], plugin: checkPlugin, walled: () => walled,
-    spawn }, ['check', 'points', path.join(root, 'points.json')]);
-  return { result, calls, timeouts };
-}
-
-test('blocked criterion: a run_again point of a failed push passes only when the writer ' +
-  'added the question and Qory Apiary does not have it', () => {
-  const missing = 'Add an answer point for ac-3.\n  build-planner-1.md has a Blocked: line for it.';
-  const run = ({ report = true, points = [AGAIN_AC] } = {}) => {
-    const root = blockedRun({ points });
-    if (report) writerReport(root, `- q7: Add: AC-3, "${AC3}"; follows: none`);
-    return root;
-  };
-  // The writer added q7, and the pull shows no question about ac-3: the push failed. The
-  // pull has 5 s, which the end hook counts in its time.
-  const failedPush = pulledPoints(run());
-  passes(failedPush.result);
-  assert.deepEqual(failedPush.calls, ['artifact pull questions']);
-  assert.deepEqual(failedPush.timeouts, [5000]);
-  // A work item whose store has no questions yet: the push of its first question failed.
-  passes(pulledPoints(run(), { empty: true }).result);
-  // Qory Apiary has the open question: the answer point is still needed.
-  exactly(pulledPoints(run(), { stored: true }).result, missing);
-  // A pull past its 5 s checks nothing.
-  exactly(pulledPoints(run(), { timedOut: true }).result, missing);
-  // The text of the point for another criterion names no failed push of ac-3.
-  exactly(pulledPoints(run({ points: [{ ...AGAIN_AC,
-    text: `AC-2, "${AC3}", cannot be met as approved: the code has no such state.` }] }))
-    .result, missing);
-  // The point names AC-3 with no words of it: the rule of a point of core refuses it.
-  fails(pulledPoints(run({ points: [{ ...AGAIN_AC, text: 'AC-3 cannot be met as approved: ' +
-    'the code has no such state.' }] })).result,
-  /^Quote the words of AC-3 beside it in the text of point 1\.$/);
-  // The writer added no question: the session skipped it. No pull runs.
-  const skipped = pulledPoints(run({ report: false }));
-  exactly(skipped.result, missing);
-  assert.deepEqual(skipped.calls, []);
-  // A run_again point that names no failed push, a pull that fails, and a check outside a run
-  // pass nothing.
-  exactly(pulledPoints(run({ points: PLAN_AGAIN })).result, missing);
-  exactly(pulledPoints(run(), { failed: true }).result, missing);
-  const outside = pulledPoints(run(), { walled: false });
-  exactly(outside.result, missing);
-  assert.deepEqual(outside.calls, []);
-  assert.ok(BLOCKED_SKILL.includes('When the push of the questions fails, the point is ' +
-    '`run_again`, as "Points" lists.'));
-  assert.ok(!BLOCKED_SKILL.includes('was not sent.'));
-});
-
-test('blocked answer: a run_again point of a failed push passes only when the writer ' +
-  'added a question that follows it and Qory Apiary does not have it', () => {
-  const missing = 'Add an answer point for a new question that follows q1.\n  build-planner-1.md ' +
-    'has a Blocked: line for it.';
-  const run = ({ report = true, points = [AGAIN_ANSWER] } = {}) => {
-    const root = answerRun({ points });
-    if (report) writerReport(root, '- q7: Add: Which hours does the reply list?; follows: q1');
-    return root;
-  };
-  // The writer added q7, which follows q1, and the pull does not have q7: the push failed. The
-  // stored q5, which follows q1 too, changes nothing.
-  const failedPush = pulledPoints(run());
-  passes(failedPush.result);
-  assert.deepEqual(failedPush.calls, ['artifact pull questions']);
-  assert.deepEqual(failedPush.timeouts, [5000]);
-  exactly(pulledPoints(run(), { timedOut: true }).result, missing);
-  // A store with no questions does not have q7: the push failed.
-  passes(pulledPoints(run(), { empty: true }).result);
-  // Qory Apiary has q7: the answer point is still needed.
-  exactly(pulledPoints(run(), { stored: true }).result, missing);
-  // The writer added nothing, or a question that follows another one: the session skipped it.
-  // No pull runs.
-  const skipped = pulledPoints(run({ report: false }));
-  exactly(skipped.result, missing);
-  assert.deepEqual(skipped.calls, []);
-  const other = run({ report: false });
-  writerReport(other, '- q7: Add: Which hours does the reply list?; follows: q3');
-  exactly(pulledPoints(other).result, missing);
-  // A run_again point that names no failed push, a pull that fails, and a check outside a run
-  // pass nothing.
-  exactly(pulledPoints(run({ points: PLAN_AGAIN })).result, missing);
-  exactly(pulledPoints(run(), { failed: true }).result, missing);
-  const outside = pulledPoints(run(), { walled: false });
-  exactly(outside.result, missing);
-  assert.deepEqual(outside.calls, []);
-  assert.ok(!BLOCKED_SKILL.includes('was not sent again'));
 });
 
 // rolesHome returns a harness home whose roles.json has rows, each { role, agent, ... } with
@@ -11841,7 +8970,6 @@ test('plugin: the checks and reports of a copied skill run as those of a linked 
 // A session from <checkout>/.agents reads the agents of the home alone: no file of the checkout
 // beside it adds a name of an agent or decides what a report must have.
 test('plugin: no agent file of the checkout decides a check of a session from .agents', () => {
-  const { spawnSync } = require('node:child_process');
   const { agentNames } = require(path.join(MODULES,
     'core/skills/running-a-workflow/lib/plugin.cjs'));
   const { checkout, home } = composedHome({ runtime: 'codex', harness: true, stack: 'software' });
@@ -11853,14 +8981,6 @@ test('plugin: no agent file of the checkout decides a check of a session from .a
   }
   assert.deepEqual([...agentNames(plugin)].sort(),
     [...agentNames(path.join(home, 'modules', 'core'))].sort());
-  const reports = path.join(checkout, '.qory', 'artifacts', '.reports');
-  fs.mkdirSync(reports, { recursive: true });
-  const file = path.join(reports, 'code-explorer-1.md');
-  fs.writeFileSync(file, 'fine\n');
-  const ran = spawnSync(process.execPath, [path.join(plugin, CHECKS), 'report', 'code-explorer',
-    file], { cwd: checkout, encoding: 'utf8', timeout: 20000 });
-  assert.equal(ran.status, 1, `${ran.stdout}${ran.stderr}`);
-  assert.equal(ran.stdout.split('\n')[0], 'End the report with one word, done, blocked.');
 });
 
 // upsOf returns, for each path from __dirname, __filename or require in text, how many folders
@@ -11894,8 +9014,6 @@ test('plugin: a script of a skill reads only listed files outside its skill fold
     }
   }
   assert.deepEqual(found.sort(), [
-    // The skill simple-communication, beside this skill in each skills folder.
-    'core/running-a-workflow/lib/reply-phrases.cjs',
     // The module software-factory, else the one in <home>/modules.
     'software-factory/running-a-software-workflow/lib/run-lists.cjs',
     'software-factory/running-a-software-workflow/lib/template.cjs',
@@ -12274,23 +9392,21 @@ test('plugin: checks.cjs started from .agents/skills reads the home of the link'
 // A stack or a checkout may bind planner or check-writer to another agent: the line of that
 // agent counts, and the line of the factory's agent no longer does.
 test('blocked-criterion: the Blocked: line of the agent bound to the role counts', () => {
-  const points = (root) => check(root, 'points', path.join(root, 'points.json'));
-  const again = [{ text: 'The run could not plan the implementation.', action: 'run_again' }];
   for (const [role, agent, factory] of [['planner', 'typed-planner', 'build-planner'],
     ['check-writer', 'typed-check-writer', 'acceptance-check-writer']]) {
     const home = boundHome([{ role, agent }]);
-    fromHome(home, () => {
-      exactly(points(blockedRun({ report: `${agent}-1.md`, points: again })),
-        `Add an answer point for ac-3.\n  ${agent}-1.md has a Blocked: line for it.`);
-      passes(points(blockedRun({ report: `${factory}-1.md`, points: again })));
-    });
     // The end check reads the home of its plugin folder, and no QORY_HARNESS_HOME.
-    const root = blockedRun({ report: `${agent}-1.md`, points: null });
-    started(root, {});
-    const result = endFrom(root, home);
+    const ended = (report) => {
+      const root = blockedRun({ report, points: null });
+      started(root, {});
+      return endFrom(root, home);
+    };
+    const result = ended(`${agent}-1.md`);
     assert.equal(result.status, 1, result.out);
     assert.ok(result.lines.includes(`  ${agent}-1.md has a Blocked: line for it, and the ` +
       'session has no points.json.'), result.out);
+    const other = ended(`${factory}-1.md`);
+    assert.ok(!other.lines.includes('Add an answer point for ac-3.'), other.out);
   }
 });
 
@@ -12486,17 +9602,13 @@ test('questions: a question that stays answered or decided keeps its context, an
 // q7Of returns the question q7 of data.
 const q7Of = (data) => data.questions.find((question) => question.id === 'q7');
 
-test('questions: each question has at most 4 options, and a new or changed question one sentence', () => {
+test('questions: each question has at most 4 options', () => {
   const five = (question) => question.options.push(...['C', 'D', 'E'].map((title) => (
     { title, explanation: `Option ${title}.` })));
   exactly(questionsAfter((byId, data) => { data.questions.push(q7()); five(q7Of(data)); }),
     'Cut the options of q7 to 4.\n  q7 has 5.');
   exactly(questionsAfter((byId) => { five(byId('q4')); }), 'Cut the options of q4 to 4.\n  q4 has 5.');
   passes(questionsAfter((byId) => { byId('q4').options.push({ title: 'C', explanation: 'C.' }); }));
-  exactly(questionsAfter((byId) => { byId('q4').question = 'Which hours apply? From when?'; }),
-    'Write the question of q4 as one sentence.\n  The question of q4 has 2.');
-  // A question stored before this rule keeps its text.
-  passes(questionsAfter(() => {}, (byId) => { byId('q4').question = 'Which hours apply? From when?'; }));
 });
 
 test('questions: the newest questions keep their order, and none is removed', () => {
@@ -12546,21 +9658,15 @@ test('questions: no answer is added or changed, and a reopen is refused', () => 
   exactly(reopen((q1) => { delete q1.history; }), refused);
 });
 
-test('questions: one recommended option at most, listed first, in new or changed options', () => {
+test('questions: one recommended option at most, in new or changed options', () => {
   const marked = (first, second) => q7({ options: [
     { title: 'The reply', explanation: 'Only the reply lists them.', ...first },
     { title: 'The help page', explanation: 'The reply links to it.', ...second }] });
   const add = (question) => questionsAfter((byId, data) => { data.questions.push(question); });
   exactly(add(marked({ recommended: true }, { recommended: true })),
     'Keep recommended on one option of q7 at most.\n  Options 1, 2 of q7 are marked.');
-  exactly(add(marked({}, { recommended: true })),
-    'List the recommended option of q7 first.\n  Option 2 of q7 is the recommended one.');
   passes(add(marked({ recommended: true }, {})));
   passes(add(marked({}, {})));
-  // q4 has its recommended option first; moved second, it is a finding, unless stored so.
-  const second = (byId) => { byId('q4').options.reverse(); };
-  fails(questionsAfter(second), /^List the recommended option of q4 first\./);
-  passes(questionsAfter(() => {}, second));
 });
 
 // checkQuestions runs the check of data as questions.json at the top of root, as a session
@@ -12634,21 +9740,16 @@ test('questions: end --offline and a push read no run number', () => {
   assert.deepEqual(started, ['work-item show']);
 });
 
-test('questions: a new question has its limits of characters, one sentence and no Markdown', () => {
+test('questions: a new question has its limits of characters', () => {
   const root = fixture();
   const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
   version(root, 'questions', 2, 'questions.json', { questions: data.questions.slice(0, 2) });
-  data.questions[5].question = 'Should the reply list the hours? Or link?';
-  data.questions[2].question = 'From which date does the `reply` list the new hours?';
   data.questions[2].context = 'x'.repeat(20001);
   data.questions[3].question = 'a'.repeat(501);
   data.questions[3].options[0].title = 't'.repeat(201);
   data.questions[3].options[1].explanation = '';
-  data.questions[4].question = 'Should the reply list 25 December as closed, e.g. on the page?';
   write(root, 'questions.json', data);
   assert.deepEqual(push(root, 'questions').lines.slice(0, -1), [
-    'Write the question of q3 as plain text, with no Markdown mark.',
-    '  The question of q3 has a Markdown mark.',
     'Write the context of q3 as text of 1 to 20000 characters.',
     '  The context of q3 has 20001 characters.',
     'Write the question of q4 as text of 1 to 500 characters.',
@@ -12657,8 +9758,6 @@ test('questions: a new question has its limits of characters, one sentence and n
     '  The title of option 1 of q4 has 201 characters.',
     'Write the explanation of option 2 of q4 as text of 1 to 2000 characters.',
     '  The explanation of option 2 of q4 has 0 characters.',
-    'Write the question of q6 as one sentence.',
-    '  The question of q6 has 2.',
   ]);
   // The stored questions keep their text: the limits apply only to new questions.
   data.questions[0].question = 'a'.repeat(501);
@@ -12708,19 +9807,13 @@ test('machine paths: another home folder is no machine path, and no home folder 
 
 // ---- Output -------------------------------------------------------------------------------
 
-test('"e.g." ends no sentence', () => {
-  passes(push(fixture(['spec.md', 'The start date waits for an answer.', 'The start date waits, e.g. for an answer.']), 'spec'));
-  fails(push(fixture(['spec.md', 'The start date waits for an answer.', 'The start date waits. For an answer.']), 'spec'),
-    /^Write ## Summary of spec.md in 1 to 3 sentences: it has 4/);
-});
-
 test('a quote cuts no surrogate pair, and one finding is singular', () => {
   const heading = `### ${'a'.repeat(76)}${'\u{1F600}'.repeat(5)}`;
   const result = push(fixture(['demo-scenarios.md', '### scenario-1: Read the new hours', heading]), 'demo-scenarios');
   const quoted = result.lines.find((line) => line.startsWith('  The heading is'));
   assert.ok(quoted.includes(`"${'a'.repeat(76)}\u{1F600}..."`), quoted);
   assert.doesNotMatch(quoted, /[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
-  const one = push(fixture(['spec.md', '## Background', '## Context']), 'spec');
+  const one = push(fixture(['spec.md', '## Background', IMAGE_SPEC]), 'spec');
   assert.match(one.lines.at(-1), /; 1 finding\.$/);
   const criteria = fixture();
   write(criteria, CRITERIA, withCriteria((data) => {
@@ -12732,34 +9825,17 @@ test('a quote cuts no surrogate pair, and one finding is singular', () => {
 // ---- Each finding of the form checks -------------------------------------------------------
 
 test('each finding of the sections and files fires on a draft that breaks it', () => {
-  fails(push(fixture(['spec.md', '## Summary', 'Text first.\n\n## Summary']), 'spec'),
-    /^Start spec.md with its first ## heading: it has text before that heading/);
   const page = fixture(['proposal.md', 'No public page and no file.', '- [Hours](http://help.example.com/hours)']);
   write(page, 'sources.json', { sources: [{ kind: 'page', ref: 'http://help.example.com/hours', why: 'A.' }] });
   fails(push(page, 'proposal'), /^Fix the ref of source 1 in sources.json: write it as https:\/\/, never http:\/\/\. The ref is "http:\/\/help.example.com\/hours"\.$/);
-  fails(push(fixture(['spec.md', /^## Changes\n/m, '## Changes\n\nText first.\n']), 'spec'),
-    /^Start ## Changes in spec.md with a ### part/);
-  fails(push(fixture(['spec.md', /^### .*$/gm, 'A line.']), 'spec'),
-    /^Add at least one ### part under ## Changes in spec.md/);
   fails(push(fixture(setCriterion('ac-4', { id: 'criterion-4' })), 'acceptance-criteria'),
     new RegExp('^Write /criteria/3/id of acceptance-criteria\\.json so that it matches its ' +
       'pattern\\. A criterion\'s id: ac- and a number from 1 to 9999 with no leading zero, ' +
       'such as ac-3\\. It is "criterion-4"\\.$'));
-  fails(push(fixture(['demo-scenarios.md', /^### .*$/gm, 'A line.']), 'demo-scenarios'),
-    /^Add a ### scenario-<N>: <title> heading to demo-scenarios.md/);
   fails(push(fixture(['demo-scenarios.md', /Starting state: the support member `sam@example.com` signs in with a password\. The account is in the support team, which has the saved reply for delayed orders\. The list of saved replies is open\.\n\n\| Step \| Action \| What the viewer sees \| Screen \|\n\|---\|---\|---\|---\|\n\| 1 \| Open the saved reply for delayed orders\. \| The reply states[^\n]*\n\nShows: ac-3/, 'Removed, because it ended.\n\nA second line.']), 'demo-scenarios'),
     /^Give the removed scenario-2 only the line/);
   fails(push(fixture(['demo-scenarios.md', '| Step | Action | What the viewer sees | Screen |', '| Step | Action | Screen |']), 'demo-scenarios'),
     /^Put a step table after the starting state of scenario-1\. The step table has the columns Step, Action, What the viewer sees, Screen\./);
-  fails(push(fixture(['decision-record.md', '## Decisions', '## Choices']), 'decision-record'),
-    /^Give decision-record.md only the section ## Decisions\. It has ## Choices/);
-  const nothing = fixture();
-  write(nothing, 'decision-record.md', '## Decisions\n\nNo choice.\n');
-  fails(push(nothing, 'decision-record'), /^Add a decision to decision-record.md, or write only one line under ## Decisions\. That line is "The spec leaves no technical choice open\."$/);
-  fails(push(fixture(['decision-record.md', '## Decisions\n', '## Decisions\n\nText first.\n']), 'decision-record'),
-    /^Start ## Decisions in decision-record.md with a ### decision/);
-  fails(push(fixture(['decision-record.md', '- Question: `q6`.', '- Question: none.']), 'decision-record'),
-    /^Cite the question of decision-1 on its "Question:" line/);
   const decided = fixture();
   const data = JSON.parse(fs.readFileSync(path.join(decided, 'questions.json'), 'utf8'));
   data.questions[5].options.pop();
@@ -12832,11 +9908,6 @@ test('registry: with core alone, the script checks questions and review-comments
   assert.equal(spec.status, 2, spec.err);
   assert.match(spec.err, /^Give a type that the script checks: spec/);
   assert.match(spec.err, /<type> is one of questions, review-comments, and for check also points/);
-  const reports = path.join(root, '.reports');
-  fs.mkdirSync(reports, { recursive: true });
-  const file = path.join(reports, 'questions-reviewer-1.md');
-  fs.writeFileSync(file, 'Blocked: needs a change to criterion ac-3\nblocked\n');
-  fails(call(deps, ['report', 'questions-reviewer', file]), /^Start "Blocked:" with a stop line .* of questions-reviewer is none\.$/);
 });
 
 test('registry: a type that two skills add stops each verb that reads the registry', () => {
@@ -12853,18 +9924,6 @@ test('registry: a type that two skills add stops each verb that reads the regist
     ['check', 'questions', path.join(root, 'questions.json')]);
   assert.equal(result.status, 3, result.out);
   assert.match(result.out, /^Remove one of the two checks of the type notes: two skills add it/);
-});
-
-test('registry: only a list of ids adds prefixes', () => {
-  const { loadRegistry } = require(path.join(path.dirname(SCRIPT), 'lib', 'registry.cjs'));
-  for (const [ids, expected] of [["'ac'", []], ["['ac']", ['ac']]]) {
-    const plugin = corePlugin();
-    fs.mkdirSync(path.join(plugin, 'skills', 'notes'));
-    fs.writeFileSync(path.join(plugin, 'skills', 'notes', 'workflow-checks.cjs'),
-      `module.exports = () => ({ types: [], ids: ${ids} });\n`);
-    assert.deepEqual(loadRegistry(plugin, trusting(path.join(plugin, 'skills', 'notes'))).ids,
-      expected);
-  }
 });
 
 test('registry: a list of rules of questions is loaded, and none gives an empty list', () => {
@@ -12886,327 +9945,12 @@ test('registry: a list of rules of questions is loaded, and none gives an empty 
   assert.deepEqual(other.questionRules.map((rule) => rule.type), ['mockup']);
 });
 
-// ---- Reply phrases --------------------------------------------------------------------------
-
-// phrasePlugin returns a plugin with core and a skill notes whose workflow-checks.cjs adds the
-// type notes, with the members of fields, a JS object literal, and no check of its text. With
-// phrases, the skill also has reply-phrases.json with that text.
-function phrasePlugin(fields = '', phrases = null) {
-  const plugin = corePlugin();
-  const skill = path.join(plugin, 'skills', 'notes');
-  fs.mkdirSync(skill);
-  fs.writeFileSync(path.join(skill, 'workflow-checks.cjs'), "module.exports = () => ({ types: [{ " +
-    `type: 'notes', main: 'notes.md', words: 'notes', reviewer: null, check() {}, ${fields} }] });\n`);
-  if (phrases !== null) fs.writeFileSync(path.join(skill, 'reply-phrases.json'), phrases);
-  return { plugin, trusted: trusting(skill) };
-}
-
-// pushNotes writes each [name, text] of files to a new folder and pushes them as notes.
-function pushNotes({ plugin, trusted }, files) {
-  const root = path.join(tmp, `notes-${++folders}`);
-  fs.mkdirSync(root);
-  for (const [name, text] of files) fs.writeFileSync(path.join(root, name), text);
-  return call({ cwd: root, artifacts: [], plugin, trusted },
-    ['push', 'notes', ...files.map(([name]) => path.join(root, name))]);
-}
-
-test('reply phrases: a type with no check of its text gets them in each text file', () => {
-  const notes = phrasePlugin("allowed: (name) => /^notes\\.(md|svg|png)$/.test(name), " +
-    "binary: (name) => name.endsWith('.png')");
-  const result = pushNotes(notes, [['notes.md', '## Hours\n\nAs discussed, the shop opens at 8:00.\n'],
-    ['notes.svg', '<svg>\n<text>Good point</text>\n</svg>\n'], ['notes.png', 'you are right']]);
-  exactly(result, [
-    'Remove "as discussed" from line 3 of notes.md and state the outcome.',
-    '  The line is "As discussed, the shop opens at 8:00.".',
-    'Remove "good point" from line 2 of notes.svg and state the outcome.',
-    '  The line is "<text>Good point</text>".',
-  ].join('\n'));
-  assert.match(result.lines.at(-1), /^Checked notes \(notes\.md, notes\.svg, notes\.png\): phrases; 2 findings\.$/);
-  passes(pushNotes(notes, [['notes.md', '## Hours\n\nThe shop opens at 8:00, as `as discussed` reads.\n']]));
-  passes(pushNotes(notes, [['notes.md', 'Fine.\n'],
-    ['notes.svg', '<svg>\n<text>"Good point"</text>\n</svg>\n']]));
-});
-
-test('reply phrases: a JSON file is checked by each string, with its JSON pointer', () => {
-  const notes = phrasePlugin("main: 'notes.json'");
-  const result = pushNotes(notes, [['notes.json', JSON.stringify({ items: [{ id: 'as asked', count: 2,
-    text: 'The shop opens at 8:00.\nAs discussed, it closes at 20:00.' }], 'a/b': 'Good point.' })]]);
-  exactly(result, [
-    'Remove "as asked" from /items/0/id of notes.json and state the outcome.',
-    '  The line is "as asked".',
-    'Remove "as discussed" from /items/0/text of notes.json and state the outcome.',
-    '  The line is "As discussed, it closes at 20:00.".',
-    'Remove "good point" from /a~1b of notes.json and state the outcome.',
-    '  The line is "Good point.".',
-  ].join('\n'));
-  passes(pushNotes(notes, [['notes.json', '"The shop opens at 8:00."']]));
-  // Quoted copy passes in a JSON member, as in Markdown; a code span is no mark outside it.
-  passes(pushNotes(notes, [['notes.json', JSON.stringify({ text: 'The button reads "As requested".',
-    other: 'The reply reads “Good point”.' })]]));
-  fails(pushNotes(notes, [['notes.json', JSON.stringify({ text: 'The button reads `as asked`.' })]]),
-    /^Remove "as asked" from \/text of notes\.json/);
-});
-
-test('reply phrases: a type with replies set to true gets none', () => {
-  const notes = phrasePlugin('replies: true');
-  const result = pushNotes(notes, [['notes.md', 'You are right: the shop opens at 8:00.\n']]);
-  passes(result);
-  assert.match(result.lines.at(-1), /^Checked notes \(notes\.md\): nothing; 0 findings\.$/);
-  // The replies to review comments reply by design.
-  const root = fixture();
-  const comments = JSON.parse(fs.readFileSync(path.join(root, 'review-comments.json'), 'utf8'));
-  comments.review_comments[0].replies.push({ text: 'You are right, so the hours read 8:00.',
-    by: { run: 3 }, outcome: 'changed' });
-  write(root, 'review-comments.json', comments);
-  const pushed = push(root, 'review-comments');
-  assert.match(pushed.lines.at(-1), /^Checked review-comments \(review-comments\.json\): (?!.*phrases)/);
-  assert.doesNotMatch(pushed.out, /^Remove "you are right"/m);
-  // So do the points of feedback, which quote and reply to a person.
-  const { loadRegistry } = require(path.join(path.dirname(SCRIPT), 'lib', 'registry.cjs'));
-  const types = loadRegistry(path.join(MODULES, 'software-factory')).types;
-  assert.deepEqual(types.filter((def) => def.replies === true).map((def) => def.type).sort(),
-    ['feedback', 'questions', 'review-comments']);
-});
-
-test('reply phrases: uncheckedSections skips each ## section of its titles, up to the next # or ##', () => {
-  const notes = phrasePlugin("uncheckedSections: ['Quotes']");
-  const result = pushNotes(notes, [['notes.md', ['## Quotes', '', 'As discussed.', '', '### More', '',
-    'Good point.', '', '## Hours', '', 'As discussed, 8:00.', ''].join('\n')]]);
-  exactly(result, 'Remove "as discussed" from line 11 of notes.md and state the outcome.\n' +
-    '  The line is "As discussed, 8:00.".');
-  // A # heading also ends the section.
-  const top = pushNotes(notes, [['notes.md', ['## Quotes', '', 'Good point.', '', '# Top', '',
-    'Good point.', ''].join('\n')]]);
-  exactly(top, 'Remove "good point" from line 7 of notes.md and state the outcome.\n' +
-    '  The line is "Good point.".');
-});
-
-test('reply phrases: a reply-phrases.json adds phrases and removes none', () => {
-  const long = 'per the note that the member wrote on the old page of a shop';
-  assert.equal([...long].length, 60);
-  const phrases = JSON.stringify({ phrases: ['per your note', 'As  Discussed', 'see note 1.2', long] });
-  const notes = phrasePlugin('', phrases);
-  const result = pushNotes(notes, [['notes.md', ['Per your note, the shop opens at 8:00.',
-    'As discussed, it closes at 20:00.', 'See note 132 and see note 1.2.', `It is ${long}.`, ''].join('\n')]]);
-  exactly(result, [
-    'Remove "as discussed" from line 2 of notes.md and state the outcome.',
-    '  The line is "As discussed, it closes at 20:00.".',
-    'Remove "per your note" from line 1 of notes.md and state the outcome.',
-    '  The line is "Per your note, the shop opens at 8:00.".',
-    'Remove "see note 1.2" from line 3 of notes.md and state the outcome.',
-    '  The line is "See note 132 and see note 1.2.".',
-    'Remove "per the not... of a shop" from line 4 of notes.md and state the outcome.',
-    '  The line is "It is per the note that the member wrote on the old page of a shop.".',
-    `  The phrase "${long}" is in line 4 of notes.md.`,
-  ].join('\n'));
-  // With the longest phrase and a long file name, the first line keeps 100 characters.
-  const name = `${'n'.repeat(60)}.md`;
-  const wide = pushNotes(phrasePlugin('allowed: () => true', phrases), [['notes.md', 'Fine.\n'],
-    [name, `It is ${long}.\n`]]);
-  assert.equal(wide.lines[0], `Remove "per the not... of a shop" from line 1 of ${'n'.repeat(8)}...` +
-    `${'n'.repeat(14)}.md and state the outcome.`);
-  assert.equal([...wide.lines[0]].length, 100);
-  assert.equal(wide.lines[2], `  The phrase "${long}" is in line 1 of ${name}.`);
-});
-
-test('reply phrases: a bad reply-phrases.json is a fault of the harness', () => {
-  for (const [text, pattern] of [
-    ['{', /^Fix .*reply-phrases\.json: reading it failed: /],
-    ['{"phrases": "as asked"}', /^Fix .*reply-phrases\.json: give phrases as a list of texts, not a string\.$/],
-    ['{"phrases": [" "]}', /^Fix .*reply-phrases\.json: write phrase 1 as text of 1 to 60 characters, not ""\.$/],
-    [JSON.stringify({ phrases: ['as asked', 'a'.repeat(61)] }), /^Fix .*reply-phrases\.json: write phrase 2 as text of 1 to 60 characters, not "a{61}"\.$/],
-    ['{"phrases": [3]}', /^Fix .*reply-phrases\.json: write phrase 1 as text of 1 to 60 characters, not a number\.$/],
-    ['{"phrases": ["the \\"note\\""]}', /^Fix .*reply-phrases\.json: remove the double quote from phrase 1\. The check skips text in double quotes, so the phrase never matches\.$/],
-    [JSON.stringify({ phrases: ['as asked', 'the “note”'] }), /^Fix .*reply-phrases\.json: remove the double quote from phrase 2\. /],
-    [JSON.stringify({ phrases: ['\u0000'] }), /^Fix .*reply-phrases\.json: remove the control character from phrase 1\. /],
-  ]) {
-    const notes = phrasePlugin('', text);
-    assert.throws(() => pushNotes(notes, [['notes.md', 'The shop opens at 8:00.\n']]), { message: pattern });
-    // Only the check of a type with the phrases reads the list: report and questions pass.
-    const root = fixture();
-    const deps = { cwd: tmp, artifacts: [root], ...notes };
-    passes(call(deps, ['check', 'questions', path.join(root, 'questions.json')]));
-    fs.mkdirSync(path.join(root, '.reports'), { recursive: true });
-    const file = path.join(root, '.reports', 'questions-reviewer-1.md');
-    fs.writeFileSync(file, CLEAN);
-    passes(call(deps, ['report', 'questions-reviewer', file]));
-  }
-  // A stack without simple-communication stops the check alone: the registry loads without the
-  // list of core.
-  const skills = path.join(tmp, `core-copy-${++folders}`, 'skills');
-  const copy = path.join(skills, 'running-a-workflow');
-  fs.cpSync(path.dirname(SCRIPT), copy, { recursive: true });
-  const loaded = require(path.join(copy, 'lib', 'registry.cjs')).loadRegistry(corePlugin());
-  assert.deepEqual(loaded.phraseFiles, []);
-  const list = path.join(skills, 'simple-communication', 'references', 'reply-phrases.json');
-  const { phraseList } = require(path.join(copy, 'lib', 'reply-phrases.cjs'));
-  assert.throws(() => phraseList([]), { message: "Add simple-communication to the stack's core " +
-    `skills.\nThe check of reply phrases reads ${list}, which does not exist.` });
-  // A list of core that exists and is bad stops it with the fix of the file.
-  fs.mkdirSync(path.dirname(list), { recursive: true });
-  fs.writeFileSync(list, '{');
-  assert.throws(() => phraseList([]), { message: /^Fix .*simple-communication\/references\/reply-phrases\.json: reading it failed: / });
-});
-
-test('reply phrases: check finds them as push does, and skips a JSON file that does not parse', () => {
-  const notes = phrasePlugin("allowed: (name) => /^notes\\.(md|json)$/.test(name)");
-  const root = path.join(tmp, `notes-${++folders}`);
-  fs.mkdirSync(root);
-  write(root, 'notes.md', 'As discussed, the shop opens at 8:00.\n');
-  write(root, 'notes.json', '{"text": "As discussed"');
-  const result = call({ cwd: tmp, artifacts: [root], ...notes },
-    ['check', 'notes', path.join(root, 'notes.md'), path.join(root, 'notes.json')]);
-  exactly(result, 'Remove "as discussed" from line 1 of notes.md and state the outcome.\n' +
-    '  The line is "As discussed, the shop opens at 8:00.".');
-});
-
-test('reply phrases: check points finds none, since points is no type of the registry', () => {
-  passes(checkPoints([{ ...AGAIN, text: 'The summary, as discussed, lists no hours.' }]));
-});
-
-test('reply phrases: end --offline finds them in a draft of a type with no code for them', () => {
-  // The phrase is in the list of a further module alone.
-  const home = harnessHome();
-  const extra = path.join(home, 'modules', 'phrases', 'skills', 'extra');
-  fs.mkdirSync(extra, { recursive: true });
-  fs.writeFileSync(path.join(extra, 'workflow-checks.cjs'), 'module.exports = () => ({});\n');
-  fs.writeFileSync(path.join(extra, 'reply-phrases.json'), JSON.stringify({ phrases: ['per your note'] }));
-  const run = offlineRun({ edits: [['spec.md', 'This spec follows', 'Per your note, this spec follows']] });
-  const result = call({ cwd: tmp, plugin: path.join(home, 'modules', 'core'), trusted: trusting(extra),
-    env: { HOME: '/tmp' }, home: '/tmp' }, run.args);
-  fails(result, /^Remove "per your note" from line 7 of spec\.md and state the outcome\. The line is "Per your note, this spec follows/);
-});
-
-test('reply phrases: a wide JSON file, a member name with a line break and a top string', () => {
-  const notes = phrasePlugin("main: 'notes.json', maxBytes: 1024 * 1024");
-  // 130,000 members in one array: the walk overflows no call stack.
-  const wide = `[${'1,'.repeat(130000)}"Good point."]`;
-  exactly(pushNotes(notes, [['notes.json', wide]]),
-    'Remove "good point" from /130000 of notes.json and state the outcome.\n' +
-    '  The line is "Good point.".');
-  // A line break in a member name stays on the first line of the finding.
-  exactly(pushNotes(notes, [['notes.json', JSON.stringify({ 'k\nx': 'Good point.' })]]),
-    'Remove "good point" from /k x of notes.json and state the outcome.\n' +
-    '  The line is "Good point.".');
-  exactly(pushNotes(notes, [['notes.json', '"As asked, the shop opens at 8:00."']]),
-    'Remove "as asked" from notes.json and state the outcome.\n' +
-    '  The line is "As asked, the shop opens at 8:00.".');
-});
-
-test('reply phrases: a phrase crosses no skipped line and no blank line, and counts once a line', () => {
-  const notes = phrasePlugin();
-  passes(pushNotes(notes, [['notes.md', 'The shop opens as\n```\nx\n```\ndiscussed.\n']]));
-  passes(pushNotes(notes, [['notes.md', 'The hours are what you\n\nAsked for: 8:00.\n']]));
-  exactly(pushNotes(notes, [['notes.md', 'The shop opens as\ndiscussed, at 8:00.\n']]),
-    'Remove "as discussed" from line 1 of notes.md and state the outcome.\n' +
-    '  The line is "The shop opens as".');
-  // A code span over two lines of a paragraph is masked.
-  passes(pushNotes(notes, [['notes.md', 'The button reads `as\nasked` at 8:00.\n']]));
-  exactly(pushNotes(notes, [['notes.md', 'Good point, and good point again.\n']]),
-    'Remove "good point" from line 1 of notes.md and state the outcome.\n' +
-    '  The line is "Good point, and good point again.".');
-});
-
-test('reply phrases: closing hashes, setext headings and .MD files keep their sections', () => {
-  const notes = phrasePlugin("uncheckedSections: ['Quotes'], allowed: () => true");
-  const at = (line) => `Remove "as discussed" from line ${line} of notes.md and state the ` +
-    'outcome.\n  The line is "As discussed.".';
-  exactly(pushNotes(notes, [['notes.md', '## Quotes ##\n\nGood point.\n\nHours\n-----\n\n' +
-    'As discussed.\n']]), at(8));
-  exactly(pushNotes(notes, [['notes.md', 'Quotes\n------\n\nGood point.\n\nHours\n=====\n\n' +
-    'As discussed.\n']]), at(9));
-  // A file named .MD is Markdown: its code block and its section are skipped.
-  exactly(pushNotes(notes, [['notes.md', 'Fine.\n'], ['extra.MD', '## Quotes\n\nGood point.\n\n' +
-    '## Hours\n\n```\nas asked\n```\n\nAs discussed.\n']]),
-  'Remove "as discussed" from line 11 of extra.MD and state the outcome.\n' +
-    '  The line is "As discussed.".');
-});
-
-test('reply phrases: the lists of two skill folders count in the order of the folders', () => {
-  const notes = phrasePlugin('', JSON.stringify({ phrases: ['per your note'] }));
-  const more = path.join(notes.plugin, 'skills', 'more');
-  fs.mkdirSync(more);
-  fs.writeFileSync(path.join(more, 'workflow-checks.cjs'), 'module.exports = () => ({});\n');
-  fs.writeFileSync(path.join(more, 'reply-phrases.json'), JSON.stringify({ phrases: ['see the note'] }));
-  const result = pushNotes({ plugin: notes.plugin, trusted: trusting(more, path.join(notes.plugin,
-    'skills', 'notes')) }, [['notes.md', 'Per your note, 8:00.\nSee the note: 20:00.\n']]);
-  exactly(result, [
-    'Remove "see the note" from line 2 of notes.md and state the outcome.',
-    '  The line is "See the note: 20:00.".',
-    'Remove "per your note" from line 1 of notes.md and state the outcome.',
-    '  The line is "Per your note, 8:00.".',
-  ].join('\n'));
-});
-
-test('reply phrases: end finds them in a draft that the run has not pushed', () => {
-  // The phrase is in the list of the module alone.
-  const notes = phrasePlugin('', JSON.stringify({ phrases: ['per your note'] }));
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(tmp, 'end-')));
-  write(root, 'notes.md', 'Per your note, the shop opens at 8:00.\n');
-  const result = call({ cwd: tmp, ...notes, plugin: inRun(notes.plugin), env: RUN_ENV },
-    ['end', root]);
-  assert.equal(result.status, 1, result.out);
-  assert.match(result.out, /^Remove "per your note" from line 1 of notes\.md and state the outcome\.$/m);
-});
-
-test('reply phrases: end skips them in points.json, which is no type of the registry', () => {
-  const root = fixture();
-  started(root, {});
-  write(root, 'points.json', [{ ...AGAIN_POINT, text: 'The run stopped, as discussed with the team.' }]);
-  older(root);
-  passes(end(root, stub().env));
-});
-
-test('reply phrases: a call of checkFiles without phraseFiles is a fault of the harness', () => {
-  const { checkFiles: filesOf } = require(path.join(path.dirname(SCRIPT), 'lib', 'drafts.cjs'));
-  assert.throws(() => filesOf('check', tmp, { type: 'notes' }, [], tmp),
-    { message: /^Fix the call of checkFiles for notes: give place\.phraseFiles\.\nGive null / });
-});
-
 test('checkFiles: a call without env, or with a null env, is a fault of the harness', () => {
   const { checkFiles: filesOf } = require(path.join(path.dirname(SCRIPT), 'lib', 'drafts.cjs'));
-  for (const place of [{ phraseFiles: null }, { phraseFiles: null, env: null }]) {
+  for (const place of [{}, { env: null }]) {
     assert.throws(() => filesOf('check', tmp, { type: 'notes' }, [], tmp, null, tmp, null, place),
       { message: 'Fix the call of checkFiles for notes: give place.env, the io.env of the verb.' });
   }
-});
-
-test('reply phrases: the checks of setext headings and of a paragraph', () => {
-  const notes = phrasePlugin("uncheckedSections: ['Sources']");
-  // A --- after a blank line, after a list item or after another --- is no underline.
-  for (const text of ['## Sources\n\nx\n\n---\nAs discussed.\n', '## Sources\n\n- x\n---\nAs discussed.\n',
-    '## Sources\n\n---\n---\nAs discussed.\n']) passes(pushNotes(notes, [['notes.md', text]]));
-  // An underline of = makes a heading of level 1, which no title skips.
-  fails(pushNotes(notes, [['notes.md', 'Sources\n=======\n\nAs discussed.\n']]),
-    /^Remove "as discussed" from line 4 of notes\.md/);
-  // A blank line, a code block, a list item, a table row or a heading ends a paragraph: no
-  // code span crosses it.
-  fails(pushNotes(notes, [['notes.md', 'Run `a\n\nas discussed `b.\n']]),
-    /^Remove "as discussed" from line 3 of notes\.md/);
-  fails(pushNotes(notes, [['notes.md', 'Run `a\n```\nx\n```\nas discussed `b.\n']]),
-    /^Remove "as discussed" from line 5 of notes\.md/);
-  fails(pushNotes(notes, [['notes.md', '- Press the ` key.\n- As discussed, run `make`.\n']]),
-    /^Remove "as discussed" from line 2 of notes\.md/);
-  fails(pushNotes(notes, [['notes.md', '## Run `a\nas discussed `b.\n']]),
-    /^Remove "as discussed" from line 2 of notes\.md/);
-  fails(pushNotes(notes, [['notes.md', 'Run `a\n| as discussed `b.\n']]),
-    /^Remove "as discussed" from line 2 of notes\.md/);
-  fails(pushNotes(notes, [['notes.md', 'Title `a\n---\nAs discussed `b.\n']]),
-    /^Remove "as discussed" from line 3 of notes\.md/);
-  fails(pushNotes(notes, [['notes.md', 'Run `a\n## As discussed `b.\n']]),
-    /^Remove "as discussed" from line 2 of notes\.md/);
-  // A masked code span or quote between two words ends a phrase.
-  passes(pushNotes(notes, [['notes.md', 'The shop opens as `x` discussed.\n']]));
-  passes(pushNotes(notes, [['notes.md', 'The shop opens as\n"x"\ndiscussed.\n']]));
-  // A file named .JSON is JSON.
-  const json = phrasePlugin('allowed: () => true');
-  fails(pushNotes(json, [['notes.md', 'Fine.\n'], ['notes.JSON', '{"a": "As discussed."}']]),
-    /^Remove "as discussed" from \/a of notes\.JSON and state the outcome\./);
-});
-
-test('reply phrases: a fast-track proposal may have them under ## Commands', () => {
-  passes(push(withCommands(LINT, '| build | none | none | none | none | The repository has no build, as discussed. |',
-    FULL), 'proposal'));
 });
 
 test('registry: one skill adds a check at the end, whose results end prints', () => {
@@ -13333,7 +10077,7 @@ test('check, push, end and end --offline print only the findings on stdout, and 
   // The lines at column 0 of stdout are the findings that the line on stderr counts.
   const starts = (stdout) => stdout.split('\n').filter((line) => /^\S/.test(line)).length;
   // end in a run, with a finding in a draft: the home has the inputs.json of the run.
-  const broken = fixture(['spec.md', '## Background', '## Context']);
+  const broken = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(broken, {});
   fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run-1' } }));
   const inRun = spawnSync(process.execPath, [checks, 'end', broken],
@@ -13346,15 +10090,16 @@ test('check, push, end and end --offline print only the findings on stdout, and 
   // end --offline, with a finding in a draft, and with none.
   const offlineChild = (run) => spawnSync(process.execPath, [OFFLINE_SCRIPT, ...run.args],
     { cwd: tmp, env: { PATH: process.env.PATH, HOME: tmp }, encoding: 'utf8' });
-  const found = offlineChild(offlineRun({ edits: [['spec.md', '## Background', '## Context']] }));
+  const found = offlineChild(offlineRun({ edits: [['spec.md', '## Background', IMAGE_SPEC]] }));
   assert.equal(found.status, 1, found.stdout + found.stderr);
   assert.match(found.stdout, /^Fix the \d+ findings? of the spec draft in the lines after this one:\n  The spec draft has 1 file: spec\.md\.\n/);
   assert.doesNotMatch(found.stdout, /^Checked /m);
-  assert.match(found.stderr, new RegExp(`^Checked the drafts and reports after the session: ${starts(found.stdout)} findings; wrote 1 point to points\\.json of --out\\.\\n$`));
+  assert.match(found.stderr, new RegExp('^Checked the drafts after the session: ' +
+    `${starts(found.stdout)} findings; wrote 1 point to points\\.json of --out\\.\\n$`));
   const clean = offlineChild(offlineRun());
   assert.equal(clean.status, 0, clean.stdout + clean.stderr);
   assert.equal(clean.stdout, '');
-  assert.equal(clean.stderr, 'Checked the drafts and reports after the session: 0 findings.\n');
+  assert.equal(clean.stderr, 'Checked the drafts after the session: 0 findings.\n');
 });
 
 test('push-check.cjs of core runs the push of checks.cjs for questions and review-comments only', () => {
@@ -13889,12 +10634,12 @@ test('fixes exits 3 when it cannot read the work item, and 2 with an argument', 
 });
 
 test('check takes the artifact folder of its files, never one left from an earlier run', () => {
-  const stale = fixture(['spec.md', '## Background', '## Context']);
+  const stale = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   const root = fixture();
   const result = call({ cwd: tmp, artifacts: [stale, root] }, ['check', 'spec', path.join(root, 'spec.md')]);
   passes(result);
   fails(call({ cwd: tmp, artifacts: [stale, root] }, ['check', 'spec', path.join(stale, 'spec.md')]),
-    /in this order\. It has ## Summary, ## Context/);
+    /^Remove `!\[` and `<img` from spec\.md/);
 });
 
 test('review comments: a comment with no "on" object is a finding', () => {
@@ -13918,13 +10663,6 @@ test('review comments: a 64-character id is cut on the first line and whole on t
     `it\\. The "on" object of ${id} is missing\\.$`));
 });
 
-test('report: an unclosed backtick is no stop line', () => {
-  fails(report('Blocked: needs a change to criterion `ac-2\nblocked\n', 'decision-writer'),
-    /^Start "Blocked:" with a stop line .* of decision-writer is none\.$/);
-  fails(report('Blocked: needs a change to criterion ac-2`\nblocked\n', 'decision-writer'),
-    /^Start "Blocked:" with a stop line .* of decision-writer is none\.$/);
-});
-
 test('a missing member is "missing", and a criterion with no id is named by its place', () => {
   const root = fixture();
   const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
@@ -13942,12 +10680,9 @@ test('a missing member is "missing", and a criterion with no id is named by its 
     /^Write \/criteria\/4\/id of acceptance-criteria\.json so that it matches its .* It is ""\.$/);
 });
 
-// ---- Results of the report check and the end check ----------------------------------------
+// ---- Records of report and the end check --------------------------------------------------
 
 const CLEAN = 'What you read:\n- a\n\nclean\n';
-// cleanOf returns CLEAN for agent, with the record of the track for proposal-reviewer, which
-// read the "Standard track." of the testdata.
-const cleanOf = (agent) => (agent === 'proposal-reviewer' ? withRecord(CLEAN, agent) : CLEAN);
 
 // reportIn writes text as .reports/<name> of root and checks it as the report of agent.
 function reportIn(root, agent, name, text) {
@@ -14023,29 +10758,21 @@ function older(root, seconds = 60) {
   walk(root);
 }
 
-test('report: records each result, and asks for at most 2 fixes in a row', () => {
+test('report: records each report, and checks none of its text', () => {
   const root = path.join(tmp, `results-${++folders}`);
   const broken = 'What you read:\n- a\n\nDone.\n';
-  const first = reportIn(root, 'spec-reviewer', 'spec-reviewer-1.md', broken);
-  assert.equal(first.status, 1);
-  assert.match(first.lines.at(-1), /Start spec-reviewer again with these findings to fix its report: fix 1 of 2\.$/);
-  assert.match(reportIn(root, 'spec-reviewer', 'spec-reviewer-2.md', broken).lines.at(-1), /fix 2 of 2\.$/);
-  assert.match(reportIn(root, 'spec-reviewer', 'spec-reviewer-3.md', broken).lines.at(-1),
-    /Start no fix: the report of spec-reviewer failed 3 checks in a row\.$/);
-  const pass = reportIn(root, 'spec-reviewer', 'spec-reviewer-4.md', CLEAN);
-  passes(pass);
-  assert.match(pass.lines.at(-1), /; 0 findings\.$/);
-  // A pass ends the row: the next failure asks for fix 1 again.
-  assert.match(reportIn(root, 'spec-reviewer', 'spec-reviewer-5.md', broken).lines.at(-1), /fix 1 of 2\.$/);
+  for (const [name, text] of [['spec-reviewer-1.md', broken], ['spec-reviewer-2.md', CLEAN]]) {
+    const result = reportIn(root, 'spec-reviewer', name, text);
+    passes(result);
+    assert.deepEqual(result.lines, ['Recorded the report of spec-reviewer.']);
+  }
   const stored = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'results.json'), 'utf8'));
-  assert.deepEqual(stored.reports.map((one) => [one.file, one.agent, one.passed]), [
-    ['spec-reviewer-1.md', 'spec-reviewer', false],
-    ['spec-reviewer-2.md', 'spec-reviewer', false],
-    ['spec-reviewer-3.md', 'spec-reviewer', false],
-    ['spec-reviewer-4.md', 'spec-reviewer', true],
-    ['spec-reviewer-5.md', 'spec-reviewer', false],
+  assert.deepEqual(stored.reports.map((one) => [one.file, one.agent]), [
+    ['spec-reviewer-1.md', 'spec-reviewer'],
+    ['spec-reviewer-2.md', 'spec-reviewer'],
   ]);
-  assert.equal(stored.reports[3].sha256,
+  assert.deepEqual(Object.keys(stored.reports[0]), ['file', 'agent', 'sha256']);
+  assert.equal(stored.reports[1].sha256,
     require('node:crypto').createHash('sha256').update(CLEAN).digest('hex'));
 });
 
@@ -14071,8 +10798,7 @@ test('report: on a report file that does not exist, the session writes the retur
     const copied = check(file);
     passes(copied);
     const stored = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'results.json'), 'utf8'));
-    assert.deepEqual(stored.reports.map((one) => [one.file, one.passed]),
-      [['spec-reviewer-1.md', true]]);
+    assert.deepEqual(stored.reports.map((one) => one.file), ['spec-reviewer-1.md']);
     assert.doesNotMatch(end(root).out, /spec-reviewer/);
     // A file that does not exist outside .reports of the artifact folder exits 3.
     const other = path.join(tmp, `results-${++folders}`, '.reports');
@@ -14103,19 +10829,15 @@ test('report: the agent writes its report file, or the session copies the report
       'software-factory/skills/workflow-analyze-request/SKILL.md']) {
       const skill = text(file);
       assert.ok(skill.includes(line), file);
-      // The session runs report first, with the last word and the count of findings of the
-      // returned report, and writes the report only on report's word.
-      assert.ok(skill.includes('run `checks.cjs report <agent> <that file> --returned <last ' +
-        'word> <count>`, with the last word of the report that the agent returned, or `none`, ' +
-        'and the count of its findings. When its last line ends with "then run report again.", ' +
-        'write the report that the agent returned to that file, whole and unchanged, and run ' +
-        '`report` on it again.'), file);
-      // report compares the file with those values, so the session compares nothing.
-      assert.ok(skill.includes('A file whose last word or count of findings differs from those ' +
-        'of `--returned` fails the check, as any other finding.'), file);
+      // The session runs report first, and writes the report only on report's word.
+      if (file.startsWith('core/')) {
+        assert.ok(skill.includes('run `checks.cjs report <agent> <that file>`. When its last ' +
+          'line ends with "then run report again.", write the report that the agent returned ' +
+          'to that file, whole and unchanged, and run `report` again.'), file);
+      }
       assert.doesNotMatch(skill, /the file is not that report|Your report file differs/, file);
       assert.doesNotMatch(skill, /missing or at fault|when that file does not exist/i, file);
-      assert.ok(skill.includes('and a report that its agent did not write, as'), file);
+      assert.ok(skill.includes('and a report that its agent did not write'), file);
       assert.doesNotMatch(skill, /You write no report|Claude Code and Codex/, file);
     }
     for (const file of ['software-factory/skills/workflow-implement-fast-track/SKILL.md',
@@ -14124,7 +10846,7 @@ test('report: the agent writes its report file, or the session copies the report
       'browser-screens/skills/scripting-demos/SKILL.md']) {
       assert.doesNotMatch(text(file), /Write its (text )?report to/, file);
     }
-    // The report check reads the file the same way, whoever wrote it: the agent wrote the
+    // report records the file the same way, whoever wrote it: the agent wrote the
     // first, and for the second the agent wrote none, so the session wrote the report that the
     // agent returned.
     const root = path.join(tmp, `results-${++folders}`);
@@ -14133,58 +10855,9 @@ test('report: the agent writes its report file, or the session copies the report
     assert.equal(fs.existsSync(copy), false);
     passes(reportIn(root, 'spec-reviewer', 'spec-reviewer-2.md', CLEAN));
     const stored = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'results.json'), 'utf8'));
-    assert.deepEqual(stored.reports.map((one) => [one.file, one.passed]),
-      [['spec-reviewer-1.md', true], ['spec-reviewer-2.md', true]]);
+    assert.deepEqual(stored.reports.map((one) => one.file),
+      ['spec-reviewer-1.md', 'spec-reviewer-2.md']);
   });
-
-test('report: --returned compares the file with the returned report, as a fix of the report',
-  () => {
-    const root = path.join(tmp, `results-${++folders}`);
-    const broken = 'What you read:\n- a\n\nDone.\n';
-    const check = (name, text, last, count) => {
-      const file = path.join(root, '.reports', name);
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, text);
-      return call({ cwd: tmp, artifacts: [root], plugin: PLUGIN },
-        ['report', 'spec-reviewer', file, '--returned', last, count]);
-    };
-    // The file and the returned report match: the check passes.
-    passes(check('spec-reviewer-1.md', reviewed(GOOD_POINT), 'changes-needed', '1'));
-    passes(check('spec-reviewer-2.md', CLEAN, 'clean', '0'));
-    // A difference in the last word or the count is a finding, counted with the fixes.
-    const word = check('spec-reviewer-3.md', CLEAN, 'changes-needed', '0');
-    fails(word, new RegExp('^Write the report that you return to its file, whole and ' +
-      'unchanged\\. The file of spec-reviewer ends with clean and lists 0 findings; the report ' +
-      'that it returned ends with changes-needed and lists 0 findings\\.$'));
-    assert.match(word.lines.at(-1), /fix 1 of 2\.$/);
-    // Faults of the file and differences alternate, and stop after two fixes.
-    assert.match(check('spec-reviewer-4.md', broken, 'clean', '0').lines.at(-1), /fix 2 of 2\.$/);
-    const third = check('spec-reviewer-5.md', reviewed(GOOD_POINT), 'changes-needed', '2');
-    fails(third, /lists 1 finding; the report that it returned ends with changes-needed and/);
-    assert.match(third.lines.at(-1),
-      /Start no fix: the report of spec-reviewer failed 3 checks in a row\.$/);
-    // A missing last word is none, and the values must have their form.
-    passes(check('spec-reviewer-6.md', CLEAN, 'clean', '0'));
-    fails(check('spec-reviewer-7.md', 'What you read:\n- a\n', 'none', '0'), /^End the report/);
-    for (const [last, count] of [['Clean', '0'], ['clean', '-1'], ['clean', '01'], ['', '0']]) {
-      assert.equal(check('spec-reviewer-8.md', CLEAN, last, count).status, 2, `${last} ${count}`);
-    }
-  });
-
-test('report: a check of unchanged bytes adds no entry and counts no fix', () => {
-  const root = path.join(tmp, `results-${++folders}`);
-  const broken = 'What you read:\n- a\n\nDone.\n';
-  assert.match(reportIn(root, 'spec-reviewer', 'spec-reviewer-1.md', broken).lines.at(-1), /fix 1 of 2\.$/);
-  assert.match(reportIn(root, 'spec-reviewer', 'spec-reviewer-1.md', broken).lines.at(-1), /fix 1 of 2\.$/);
-  const stored = () => JSON.parse(fs.readFileSync(path.join(root, '.reports', 'results.json'), 'utf8')).reports;
-  assert.equal(stored().length, 1);
-  // The same bytes checked as another agent are a new check.
-  reportIn(root, 'questions-reviewer', 'spec-reviewer-1.md', broken);
-  assert.equal(stored().length, 2);
-  // Changed bytes are a new check, and count the next fix.
-  assert.match(reportIn(root, 'spec-reviewer', 'spec-reviewer-1.md', `${broken}\n`).lines.at(-1), /fix 2 of 2\.$/);
-  assert.equal(stored().length, 3);
-});
 
 test('report: record calls in parallel processes lose no entry of results.json', async () => {
   const { spawn } = require('node:child_process');
@@ -14395,7 +11068,7 @@ test('runId reads qory.run_id of inputs.json in the harness home, and fails clos
 });
 
 test('end: does nothing outside a run', () => {
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, {});
   // A harness home with no inputs.json is outside a run, though QORY_RUN_ID is set.
   const outside = end(root, RUN_ENV, PLUGIN);
@@ -14433,7 +11106,7 @@ const AGAIN_POINT = { text: 'The run could not run its checks script.',
   action: 'run_again' };
 
 test('end: a run that ended with points.json records the verdict escalate, also when it fails', () => {
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, { 'write-requirements-1-spec-reviewer': 1 });
   const points = path.join(root, 'points.json');
   write(root, 'points.json', [AGAIN_POINT]);
@@ -14468,7 +11141,7 @@ test('end: a runtime that starts no agents ends the run with escalate and its po
   // The text and the fix of the point, as running-a-workflow lists them under "Failures".
   const skill = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
     'utf8').replace(/\s+/g, ' ');
-  const lines = new RegExp('When your runtime has no tool that starts an agent, .*? Its text ' +
+  const lines = new RegExp('When your runtime cannot start agents, .*? Its text ' +
     'is "([^"]+)":.*?Its `fix` is "([^"]+)"').exec(skill);
   assert.ok(lines, 'running-a-workflow lists no point for a runtime that starts no agents');
   const point = { text: lines[1].replace('<agent>', 'questions writer')
@@ -14539,7 +11212,7 @@ test('end: an Explore run that escalates with a run_again point and answer point
   assert.match(end(root, env).lines.at(-1), /^Checked points\.json: the run ended with it, and qory run verdict/);
   assert.equal(verdicts(args).length, 1);
   // A draft after points.json that breaks its rules: the third check keeps both points.
-  fs.appendFileSync(path.join(root, 'spec.md'), '\n## Context\n');
+  fs.appendFileSync(path.join(root, 'spec.md'), '\n![a](b.png)\n');
   fs.writeFileSync(path.join(root, '.reports', 'end.json'), JSON.stringify({ failures: 2 }));
   passes(end(root, env));
   const points = JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8'));
@@ -14548,7 +11221,7 @@ test('end: an Explore run that escalates with a run_again point and answer point
 });
 
 test('end: points.json older than a report or a draft ends nothing, as under Shape', () => {
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, { 'write-requirements-1-spec-reviewer': 1 });
   write(root, 'points.json', [AGAIN_POINT]);
   older(root);
@@ -14600,7 +11273,7 @@ function trackQory(body) {
 test('end: a stored verdict of this run: end checks nothing', () => {
   // As under Shape: a spec draft that fails, a planner report after points.json, and the
   // verdict.
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, { 'write-requirements-1-spec-reviewer': 1 });
   write(root, 'points.json', [AGAIN_POINT]);
   older(root);
@@ -14623,7 +11296,7 @@ test('end: a stored verdict of this run: end checks nothing', () => {
 test('end: points.json beside a stored verdict passed ends nothing and keeps no point', () => {
   // As under Shape after a follow that settled a small workflow's stop: points.json is left
   // from that stop, and the run recorded passed. end checks the drafts and reports.
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, { 'write-requirements-1-spec-reviewer': 1 });
   write(root, 'points.json', [AGAIN_POINT]);
   older(root);
@@ -14717,7 +11390,7 @@ test('end: in a run, a failed lookup of the verdict is a finding when a draft ne
 
 test('end: a forged work item in the cache of the run changes nothing', () => {
   // A process of an agent can write the cache: end reads the run's id from qory each time.
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, {});
   const mine = trackQory({ verdict: 'passed', track: STANDARD });
   const cwd = path.join(tmp, `forged-${++folders}`);
@@ -14734,7 +11407,7 @@ test('end: a forged work item in the cache of the run changes nothing', () => {
 test('end: a run with a verdict and no points.json is still checked', () => {
   // As after `verdict passed`: a failing spec draft and no points.json. end checks it and runs
   // no verdict. It looks up the stored verdict only for the track of proposal.md.
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, {});
   const mine = trackQory({ verdict: 'passed', track: STANDARD });
   fails(end(root, mine.env), /^Fix the \d+ findings? of the spec draft/);
@@ -14898,7 +11571,7 @@ test('end: a points.json beside a changes-requested of an earlier session ends n
   assert.equal(second.lines.at(-1), 'Checked the drafts and reports at the end: 0 findings.');
   assert.deepEqual(verdicts(qory.args), []);
   // At the third failed check of session 2, its points are its own.
-  const later = fixture(['spec.md', '## Background', '## Context']);
+  const later = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(later, {});
   write(later, 'points.json', [STOP_POINT]);
   older(later);
@@ -14931,7 +11604,7 @@ test('end: a listed workflow ends with no verdict at the third failed check', ()
   // A spec draft that fails its check, and points.json, if any, written before the draft
   // changed last.
   const folder = (points) => {
-    const root = fixture(['spec.md', '## Background', '## Context']);
+    const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
     started(root, {});
     if (points) {
       write(root, 'points.json', points);
@@ -15314,7 +11987,7 @@ test('end: with no point in the last round, the run escalates with one line', ()
 // after two failed checks leaves its count, and the next session, the next round, counts its
 // failed checks from 0.
 test('end: each session counts its own failed checks', () => {
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, {});
   const qory = sessionsQory({ 5: { verdict: 'changes-requested', points: [STOP_POINT],
     track: STANDARD } });
@@ -15403,7 +12076,7 @@ test('end: without QORY_SESSION, a verdict of the run counts as today', () => {
 });
 
 test('end: points.json beside a passed of this session ends nothing, with QORY_SESSION', () => {
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, {});
   write(root, 'points.json', [AGAIN_POINT]);
   older(root);
@@ -15475,7 +12148,7 @@ test('end --offline: the track of the --verdict body is that of proposal.md', ()
 });
 
 test('end: at most 20 points, with one point of end in place of its others', () => {
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, { 'write-requirements-1-questions-reviewer': 1 });
   write(root, 'points.json', Array(19).fill(AGAIN_POINT));
   older(root);
@@ -15504,7 +12177,7 @@ test('end: at most 20 points, with one point of end in place of its others', () 
 });
 
 test('end: no verdict when the run stored one already', () => {
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, {});
   older(root);
   write(root, 'points.json', [AGAIN_POINT]);
@@ -15525,10 +12198,10 @@ test('end: no verdict when the run stored one already', () => {
   assert.equal(verdicts(failed.args).length, 1);
 });
 
-test('end: passes a run whose drafts and newest reports pass their checks', () => {
+test('end: passes a run whose drafts pass their checks', () => {
   const root = fixture();
   started(root, { 'write-shape-1-write-requirements': 1, 'write-requirements-1-spec-reviewer': 2, 'questions-reviewer': 1 });
-  assert.equal(reportIn(root, 'spec-reviewer', 'spec-reviewer-1.md', 'Done.\n').status, 1);
+  passes(reportIn(root, 'spec-reviewer', 'spec-reviewer-1.md', 'Done.\n'));
   passes(reportIn(root, 'spec-reviewer', 'spec-reviewer-2.md', CLEAN));
   passes(reportIn(root, 'questions-reviewer', 'questions-reviewer-1.md', CLEAN));
   const result = end(root);
@@ -15596,35 +12269,31 @@ test('end: a copy with the bytes of its newest version is no draft of the run', 
   const root = fixture();
   started(root, {});
   // A stored spec that breaks a rule, and its copy at the top, unchanged.
-  write(root, 'spec.md', fs.readFileSync(path.join(root, 'spec.md'), 'utf8').replace('## Background', '## Context'));
+  write(root, 'spec.md', fs.readFileSync(path.join(root, 'spec.md'), 'utf8')
+    .replace('## Background', IMAGE_SPEC));
   version(root, 'spec', 1, 'spec.md', fs.readFileSync(path.join(root, 'spec.md'), 'utf8'));
   passes(end(root));
   fs.appendFileSync(path.join(root, 'spec.md'), '\nOne more line.\n');
   fails(end(root), /^Fix the \d+ findings? of the spec draft in the lines after this one: The spec draft has 1 file: spec\.md\.$/);
 });
 
-test('end: each report finding', () => {
+test('end: an agent that starts.json counts and that wrote no report is a finding', () => {
   const root = fixture();
   started(root, { 'write-requirements-1-spec-reviewer': 1,
     'write-requirements-1-questions-reviewer': 1 });
-  fs.mkdirSync(path.join(root, '.reports'), { recursive: true });
-  fs.writeFileSync(path.join(root, '.reports', 'spec-writer-1.md'), WRITER_REPORT);
-  assert.equal(reportIn(root, 'decision-writer', 'decision-writer-1.md', 'Done.\n').status, 1);
   passes(reportIn(root, 'spec-reviewer', 'spec-reviewer-1.md', CLEAN));
-  fs.appendFileSync(path.join(root, '.reports', 'spec-reviewer-1.md'), '\nchanges-needed\n');
-  // A report that passed as another agent's report counts as not checked.
-  passes(reportIn(root, 'questions-reviewer', 'shape-reviewer-1.md', CLEAN));
   const result = end(root);
-  fails(result, /^Run checks\.cjs report on \.reports\/spec-writer-1\.md\. No check of \.reports\/spec-writer-1\.md as the report of spec-writer is recorded\.$/);
-  fails(result, /^Run checks\.cjs report on \.reports\/shape-reviewer-1\.md\. No check of \.reports\/shape-reviewer-1\.md as the report of shape-reviewer/);
-  fails(result, /^Start decision-writer again to fix the report that failed its check\. \.reports\/decision-writer-1\.md failed its report check\. Give decision-writer the findings of that check\.$/);
-  fails(result, /^Run checks\.cjs report on \.reports\/spec-reviewer-1\.md again\. The report of spec-reviewer changed/);
-  fails(result, /^Start questions-reviewer again to write its report, and run checks\.cjs report on it\. starts\.json counts a start of questions-reviewer, and the agent wrote no report\. Its report goes to \.reports\/questions-reviewer-<n>\.md\.$/);
-  assert.match(result.lines.at(-1), /: 5 findings; check 1 of 3\. Fix them, then end again\./);
+  fails(result, new RegExp('^Write the report that questions-reviewer returned to its file, ' +
+    'and run checks\\.cjs report on it\\. Its file is \\.reports/questions-reviewer-<n>\\.md\\. ' +
+    'starts\\.json counts a start of questions-reviewer, and the agent wrote no report\\.$'));
+  assert.equal(result.findings.length, 2, result.out);
+  // A starts.json that does not parse counts no start.
+  fs.writeFileSync(path.join(root, '.reports', 'starts.json'), '{');
+  passes(end(root));
 });
 
 test('end: the third failed check writes points.json and records the verdict escalate', () => {
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, { 'write-requirements-1-spec-reviewer': 1,
     'write-requirements-1-questions-reviewer': 1,
     'write-requirements-1-decision-reviewer': 1 });
@@ -15677,7 +12346,7 @@ test('end: a review session needs no report in .reports of the reviewers it star
   passes(run(review));
   // Outside a review session, the same starts need their reports.
   fails(run(workflowInputs({})),
-    /^Start code-reviewer again to write its report, and run checks\.cjs report on it\. /);
+    /^Write the report that code-reviewer returned to its file, and run checks\.cjs report /);
   assert.deepEqual(verdicts(args), []);
 });
 
@@ -15685,7 +12354,7 @@ test('end: a review session needs no report in .reports of the reviewers it star
 // inputs.json at inputs (none when null), and returns the third result, the stub's calls of
 // qory and the folder.
 function endThrice(inputs) {
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, { 'write-requirements-1-spec-reviewer': 1,
     'write-requirements-1-questions-reviewer': 1,
     'write-requirements-1-decision-reviewer': 1 });
@@ -15727,11 +12396,11 @@ test('end: the third failed check runs the verdict escalate, whatever qory.workf
     workflowInputs({}), bad, path.join(tmp, 'no-inputs.json')]) {
     const { third, args, root } = endThrice(inputs);
     passes(third);
-    assert.match(third.lines.at(-1), /; check 3 of 3, so the run ends: wrote [0-9]+ points to points\.json, and qory run verdict escalate exited with 0: Recorded/);
+    assert.match(third.lines.at(-1), THIRD_CHECK);
     assert.deepEqual(verdicts(args), [`run verdict escalate --points ${path.join(root, 'points.json')}`],
       String(inputs));
   }
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, { 'write-requirements-1-spec-reviewer': 1 });
   passes(reportIn(root, 'spec-reviewer', 'spec-reviewer-1.md', CLEAN));
   const first = call({ cwd: tmp, plugin: RUN_PLUGIN, env: RUN_ENV },
@@ -15746,7 +12415,7 @@ test('end: the third failed check runs the verdict escalate, whatever qory.workf
 // artifact folder. It returns the folder, the outbox, the inputs file, the calls of the stub
 // qory, by default one that recorded no verdict, and run, which runs end with that inputs.json.
 function faultRun(reason, { clean = false, qory = stub() } = {}) {
-  const root = clean ? fixture() : fixture(['spec.md', '## Background', '## Context']);
+  const root = clean ? fixture() : fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, clean ? {}
     : { 'write-requirements-1-spec-reviewer': 1, 'write-requirements-1-questions-reviewer': 1 });
   const inputs = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
@@ -15809,12 +12478,11 @@ test('end: a checks script that exits 3 stops the run with fault.json, and no ve
 });
 
 test('end: with fault.json, end skips the findings that follow a stop', () => {
-  // Without fault.json, the same run has findings of its draft and its reports.
+  // Without fault.json, the same run has findings of its draft.
   const before = faultRun();
   const found = before.run();
   assert.equal(found.status, 1);
   fails(found, /^Fix the \d+ findings? of the spec draft in the lines after this one: /);
-  fails(found, /^Start questions-reviewer again to write its report, and run checks\.cjs report on it\. /);
   // With fault.json, also beside a points.json that the session wrote before the stop, end
   // checks neither and runs no verdict.
   const reason = 'The run stopped at the check of the spec before its review, because its ' +
@@ -15828,35 +12496,27 @@ test('end: with fault.json, end skips the findings that follow a stop', () => {
   assert.deepEqual(verdicts(args), []);
 });
 
-test('end: a fault.json that breaks its form is a finding until the third check', () => {
-  for (const [text, cause] of [
+test('end: a script puts the reason of fault.json on one line, or writes the fixed reason', () => {
+  const unread = 'The run stopped at the end check, because the fault.json that the session ' +
+    'wrote breaks its form, so the reason of the stop is lost.';
+  const long = `${'x'.repeat(249)}...${'x'.repeat(248)}`;
+  for (const [text, reason] of [
     [JSON.stringify({ reason: 'The run stopped at the push,\nbecause the store failed.' }),
-      'Its reason has a line break.'],
-    [JSON.stringify({ reason: 'x'.repeat(501) }), 'Its reason has 501 characters, not 1 to 500.'],
-    [JSON.stringify({ reason: '' }), 'Its reason has 0 characters, not 1 to 500.'],
-    [JSON.stringify({ reason: 'The run stopped.', step: 'push' }), 'It has the member "step".'],
-    [JSON.stringify(['The run stopped.']), 'It is a list, not an object.'],
-    ['not json', /^It cannot be read as JSON: /],
+      'The run stopped at the push, because the store failed.'],
+    [JSON.stringify({ reason: 'x'.repeat(501) }), long],
+    [JSON.stringify({ reason: '' }), unread],
+    [JSON.stringify({ reason: 'The run stopped.', step: 'push' }), 'The run stopped.'],
+    [JSON.stringify(['The run stopped.']), unread],
+    ['not json', unread],
   ]) {
     const { root, outbox, args, run } = faultRun();
     fs.writeFileSync(path.join(root, 'fault.json'), text);
-    for (const at of [1, 2]) {
-      const result = run();
-      assert.equal(result.status, 1, text);
-      fails(result, /^Write fault\.json again as \{"reason": "<one line>"\}, with no other member\./);
-      const lines = result.out.split('\n');
-      const third = lines[lines.findIndex((line) => line.startsWith('Write fault')) + 2].trim();
-      if (typeof cause === 'string') assert.equal(third, cause);
-      else assert.match(third, cause);
-      assert.match(result.lines.at(-1), new RegExp(`: 1 finding; check ${at} of 3\\. `));
-      assert.equal(fs.existsSync(path.join(outbox, 'fault.json')), false);
-    }
-    const last = run();
-    passes(last);
-    assert.match(last.lines.at(-1), /: 1 finding; check 3 of 3, so the run stops: wrote it to the outbox, and the session ends with no verdict\.$/);
-    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')), {
-      reason: 'The run stopped at the end check, because the fault.json that the session ' +
-        'wrote breaks its form, so the reason of the stop is lost.' });
+    const result = run();
+    passes(result);
+    assert.equal(result.lines.at(-1), 'Checked fault.json, so the run stops: wrote it to the ' +
+      'outbox, and the session ends with no verdict.');
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')),
+      { reason }, text);
     assert.deepEqual(verdicts(args), []);
     assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
   }
@@ -15900,7 +12560,7 @@ test('end: an agent that fails the end check three times still escalates with po
   assert.equal(run().status, 1);
   const third = run();
   passes(third);
-  assert.match(third.lines.at(-1), /; check 3 of 3, so the run ends: wrote [0-9]+ points to points\.json, and qory run verdict escalate exited with 0: Recorded/);
+  assert.match(third.lines.at(-1), THIRD_CHECK);
   assert.deepEqual(verdicts(args), [`run verdict escalate --points ${path.join(root, 'points.json')}`]);
   assert.equal(fs.existsSync(path.join(outbox, 'fault.json')), false);
 });
@@ -15960,34 +12620,27 @@ test('end: when the outbox folder takes no fault.json, the run ends through poin
   assert.equal(second.lines.at(-1), 'Checked fault.json: the run has points.json and stored ' +
     'version 2 of verdict, so it has ended.');
   assert.equal(verdicts(linked.args).length, 1);
-  // A reason that breaks the rules for points, here with no full stop, gives a fixed point.
-  const bad = faultRun('The run stopped at the push, because the store failed', { clean: true });
+  // A reason with no full stop is the point as written.
+  const bare = 'The run stopped at the push, because the store failed';
+  const bad = faultRun(bare, { clean: true });
   fs.renameSync(bad.outbox, `${bad.outbox}-real`);
   fs.symlinkSync(`${bad.outbox}-real`, bad.outbox);
   passes(bad.run());
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(bad.root, 'points.json'), 'utf8')),
-    [{ text: require(path.join(path.dirname(SCRIPT), 'lib/end.cjs')).FAULT_POINT,
-      action: 'run_again' }]);
+    [{ text: bare, action: 'run_again' }]);
   assert.equal(verdicts(bad.args).length, 1);
 });
 
 test('Failures: a stop of the checks script writes fault.json in place of points', () => {
   const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
     'utf8').replace(/\s+/g, ' ');
-  assert.ok(text.includes('So when `qory.outbox` of the input file is an absolute path, the ' +
-    'outbox folder, write that line to `<folder>/fault.json`, in place of any file there, as ' +
-    '`{"reason": "<the line>"}`: one line of 1 to 500 characters, and no other member. Then ' +
-    'run `<skill folder>/checks.cjs end <folder> --inputs <input file>`, also on a runtime with ' +
-    'no end hook, such as OpenCode, Amp or Goose.'));
-  assert.ok(text.includes('Then write no `points.json`, run no verdict command, and end the ' +
+  assert.ok(text.includes('When `qory.outbox` of the input file is an absolute path, write ' +
+    'that line to `<folder>/fault.json` as `{"reason": "<the line>"}`, in place of any file ' +
+    'there, and run `<skill folder>/checks.cjs end <folder> --inputs <input file>`.'));
+  assert.ok(text.includes('write no `points.json`, run no verdict command, and end the ' +
     'session with the line of the stop'));
-  assert.ok(text.includes('Every other result ends as "Points" lists, with the line of the ' +
-    'stop and no more calls: another status or last line, an exit with 1 and no such line, ' +
-    'which is a checks script that cannot run, a call that cannot run or is refused, no input ' +
-    'file, and no `qory.outbox` or one that is not an absolute path.'));
-  assert.ok(text.includes('With `fault.json` of "Failures" in the folder and an absolute path ' +
-    'in `qory.outbox` of `inputs.json`, the hook checks only that file, writes it to the outbox ' +
-    'folder, runs no verdict, and lets the session end.'));
+  assert.ok(text.includes('Otherwise, end as "Points" lists, with the line of the stop and no ' +
+    'more calls.'));
 });
 
 test('The end: the result on the Run page claims only what the records show', () => {
@@ -16010,29 +12663,15 @@ test('The end: the result on the Run page claims only what the records show', ()
   assert.ok(end.includes('In a part that you write, write no word that the member cannot act ' +
     'on, such as "the writer", "the reviewer", "a start", "the lock", "escalate", the version ' +
     'of a verdict'));
-  // A fixed line of a skill, such as "The <agent> did not start on <runtime>, which starts no
-  // agents.", keeps its words.
-  assert.ok(end.includes('A line that a skill lists keeps its words.'));
   assert.ok(end.includes('Write no claim about what people, a later round or a change needs ' +
     'or will do.'));
-  // A reviewer's Point: line becomes the text of a point, so it gets the same rule.
-  const drafts = fs.readFileSync(path.join(MODULES, 'core/skills/reviewing-drafts/SKILL.md'),
-    'utf8').replace(/\s+/g, ' ');
-  assert.ok(drafts.includes('The member knows the work item and its outputs, not how the run ' +
-    'works. Name each output and each step of the run in plain words, such as "the questions" ' +
-    'or "the review of the questions", and never by a word of how the run works, such as "the ' +
-    'writer", "the reviewer", "a report", "a start", "a later step", "the lock" or "the ' +
-    'verdict". Claim nothing about what another round, a person or a change needs or will do: ' +
-    'state what the draft lacks or gets wrong.'));
   const points = text.slice(text.indexOf('\n## Points\n'), text.indexOf('\n## The versions'))
     .replace(/\s+/g, ' ');
-  assert.ok(points.includes('In a part that you write, such as the cause of a stop, use no ' +
-    'word of how the run works, such as "the writer", "the reviewer", "a start", "a later ' +
-    'step", "the lock" or "the verdict": a line that a skill lists keeps its words.'));
   // A point that said what another round does claimed what a later round will do.
-  assert.ok(points.includes('So a text says nothing about what another round does: it has no ' +
-    'instruction, such as "Run another round.", and no question number. A line that a skill ' +
-    'lists keeps its words.'));
+  assert.ok(points.includes('A point says nothing about what another round does: it has no ' +
+    'instruction, such as "Run another round.", and no question number.'));
+  assert.ok(points.includes('Each line that ends the run as this section lists, here or in ' +
+    'your workflow\'s skill, keeps its words'));
   assert.ok(!points.includes('It may say what another round does.'));
   // The point of a line of lock that starts with "Ask a member" said "the lock".
   const locked = text.slice(text.indexOf('\n## Locked files\n')).replace(/\s+/g, ' ');
@@ -16054,19 +12693,13 @@ test('The end: the result on the Run page claims only what the records show', ()
 function failuresRule() {
   const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
     'utf8').replace(/\s+/g, ' ');
-  const [, again] = /While that call exits with 1 and its last line starts with "([^"]+)"/
-    .exec(text);
-  const [, ...phrases] = new RegExp('The stop is done when a call exits with 0 and its last ' +
-    'line contains "([^"]+)", "([^"]+)" or "([^"]+)", and a line with "([^"]+)" only when it ' +
-    'also contains "([^"]+)"').exec(text);
+  const [, ...phrases] = new RegExp('When it exits with 0, its last line contains "([^"]+)", ' +
+    '"([^"]+)" or "([^"]+)", and a line with "([^"]+)" also contains "([^"]+)"').exec(text);
   const cannot = phrases[3];
   const escalated = phrases[4];
   const done = phrases.slice(0, 3);
-  assert.ok(text.includes(`"${again}", write the file again as its finding lists, and run the ` +
-    'call again: end stops the run at its third check.'));
   return (result) => {
     const last = result.lines.at(-1) || '';
-    if (result.status === 1 && last.startsWith(again)) return 'again';
     if (result.status === 0 && done.some((phrase) => last.includes(phrase)) &&
       (!last.includes(cannot) || last.includes(escalated))) return 'done';
     return 'points';
@@ -16076,7 +12709,7 @@ function failuresRule() {
 // The session reads only the exit status and the last line of its own end call, so the lines
 // that "Failures" quotes must be the lines that end prints: a stop that end wrote to the
 // outbox, a stop that end recorded as escalate because the outbox takes no file, a rerun after
-// that escalate, and a fault.json that breaks its form.
+// that escalate, and a fault.json with no reason.
 test('Failures: the session counts a stop only on the lines of end that stop the run', () => {
   const rule = failuresRule();
   const reason = 'The run stopped at the push, because its format checks could not start.';
@@ -16096,10 +12729,7 @@ test('Failures: the session counts a stop only on the lines of end that stop the
   assert.equal(rule(rerun), 'done', rerun.lines.at(-1));
   assert.equal(verdicts(linked.args).length, 1);
   const bad = faultRun('', { clean: true }).run();
-  assert.ok(bad.stdout.trim(), 'end printed no finding');
-  assert.equal(rule(bad), 'again', bad.lines.at(-1));
-  // The exit 1 of a broken fault.json names the end with no verdict, but is no stop.
-  assert.match(bad.lines.at(-1), /the session ends with no verdict\.$/);
+  assert.equal(rule(bad), 'done', bad.lines.at(-1));
   // A fault.json that end wrote to the outbox earlier, for the setup of the run, is a stop.
   const setup = faultRun(undefined, { clean: true });
   fs.writeFileSync(path.join(setup.outbox, 'fault.json'), JSON.stringify({ reason }));
@@ -16151,41 +12781,32 @@ test('Failures: a relative qory.outbox is no outbox, so the run gets one escalat
   assert.equal(verdicts(relative.args).length, 1);
 });
 
-// The session of the end through "Points" below wrote fault.json with a line break twice, and
-// stopped after the second finding, so the third end call is that of the end hook.
-test('end: a broken fault.json ends with exactly one of a fault or an escalate', () => {
-  const rule = failuresRule();
+test('end: a fault.json with a line break ends with exactly one of a fault or an escalate', () => {
   const broken = JSON.stringify({ reason: 'The run stopped at the push,\nbecause the store ' +
     'failed.' });
   const fixed = 'The run stopped at the push, because the store failed.';
-  // A session that follows "Failures" runs end again until the third check writes the fixed
-  // reason: a fault, and no verdict. The end hook after it changes nothing.
+  // The first check writes the fixed line: a fault, and no verdict. The end hook after it
+  // changes nothing.
   const follows = faultRun(undefined, { qory: escalated() });
   fs.writeFileSync(path.join(follows.root, 'fault.json'), broken);
-  assert.equal(rule(follows.run()), 'again');
-  fs.writeFileSync(path.join(follows.root, 'fault.json'), broken);
-  assert.equal(rule(follows.run()), 'again');
-  assert.equal(rule(follows.run()), 'done');
+  assert.equal(failuresRule()(follows.run()), 'done');
   passes(follows.run());
-  assert.ok(fs.existsSync(path.join(follows.outbox, 'fault.json')));
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(follows.outbox, 'fault.json'), 'utf8')),
+    { reason: fixed });
   assert.deepEqual(verdicts(follows.args), []);
   assert.equal(fs.existsSync(path.join(follows.root, 'points.json')), false);
-  // A session that ends as "Points" after the second finding stores escalate: the end hook
-  // then finds it, and writes no fault.json.
+  // A session that ended as "Points" and stored escalate: the end hook then finds it, and
+  // writes no fault.json.
   const qory = escalated();
   const points = faultRun(undefined, { qory });
-  fs.writeFileSync(path.join(points.root, 'fault.json'), broken);
-  assert.equal(points.run().status, 1);
-  fs.writeFileSync(path.join(points.root, 'fault.json'), broken);
-  assert.equal(points.run().status, 1);
   write(points.root, 'points.json', [{ text: fixed, action: 'run_again' }]);
   const { spawnSync } = require('node:child_process');
   assert.equal(spawnSync(path.join(qory.bin, 'qory'), ['run', 'verdict', 'escalate', '--points',
     path.join(points.root, 'points.json')]).status, 0);
+  fs.writeFileSync(path.join(points.root, 'fault.json'), broken);
   const hook = points.run();
   passes(hook);
-  assert.deepEqual(hook.lines, ['Checked fault.json: the run has points.json and stored ' +
-    'version 2 of verdict, so it has ended.']);
+  assert.match(hook.lines.at(-1), /^Checked fault\.json: the run has points\.json and stored /);
   assert.equal(fs.existsSync(path.join(points.outbox, 'fault.json')), false);
   assert.equal(verdicts(points.args).length, 1);
 });
@@ -16221,8 +12842,8 @@ test('Failures: an exit 1 of the checks script ends as Points, with no fault.jso
   const skill = (name) => fs.readFileSync(path.join(MODULES, 'software-factory', 'skills', name,
     'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   for (const [name, text] of [
-    ['running-a-software-workflow', 'When `changes` exits with 2 or 3, end as "Failures" lists ' +
-      'for the checks script. With 1, end as "Points" lists, with "The run stopped at the ' +
+    ['running-a-software-workflow', 'When `changes` exits with 1, end as "Points" lists, with ' +
+      '"The run stopped at the ' +
       'comparison of the criteria with the acceptance lock, because its format checks could ' +
       'not load."'],
     ['workflow-review-implementation', 'With 1, start no member, and end as "Points" lists, with ' +
@@ -16231,11 +12852,10 @@ test('Failures: an exit 1 of the checks script ends as Points, with no fault.jso
       'script.'],
     ['workflow-verify-implementation', 'With 1, end as "Points" lists, with "The run stopped at ' +
       'the matrix of the verification, because its format checks could not load." With another ' +
-      'status other than 0, end as "Failures" lists for the checks script.'],
+      'status, end as "Failures" lists for the checks script.'],
     ['workflow-verify-implementation', 'With any other 1, end as "Points" lists, with "The run ' +
       'stopped at the check of the verification before its push, because the verification ' +
-      'that the run wrote breaks its format rules." With 2 or 3, end as "Failures" lists for ' +
-      'the checks script.'],
+      'that the run wrote breaks its format rules."'],
     ['workflow-verify-implementation', 'With 1 and a first line that starts with "Pull version", ' +
       'run `<qory> artifact pull acceptance-criteria` and the check once more.'],
   ]) {
@@ -16248,9 +12868,8 @@ test('The end: a workflow runs verdict passed, unless qory.workflow.judges is fa
     'utf8').replace(/\s+/g, ' ');
   assert.ok(text.includes('When the run is alone and no case in this skill ended it, run ' +
     '`<qory> run verdict passed`, with questions open or not. When `qory.workflow.judges` of ' +
-    '`inputs.json`, the inputs file whose path the prompt contains, is `false`, run no verdict ' +
-    'command: the stack\'s entry of the workflow sets `judges: false`, and a later workflow of ' +
-    'the stage judges the change. A case of "Points" still records its verdict there.'));
+    '`inputs.json` is `false`, run no verdict command; a case of "Points" still records its ' +
+    'verdict.'));
   assert.doesNotMatch(text, /stage\.reviewers|stage that has reviewers/);
 });
 
@@ -16261,45 +12880,36 @@ test('Points: changes-requested only for a run that goes round, after its starts
   const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
     'utf8').replace(/\s+/g, ' ');
   for (const words of [
-    'record one of these verdicts, also when its workflow records no other verdict, as "The ' +
-      'end" lists:',
+    'When the run is alone, record one of these verdicts:',
     // A finding marked person goes to a member also when its point is run_again, such as
     // when the questions push failed: the marks decide, not the actions of the points.
     '- `changes-requested` when every point is `run_again`, no finding left is marked ' +
       '`person`, the skill of your workflow states that its run goes round, and the starts of ' +
-      'an agent ran out: a finding left after the last start of a reviewer that fails a push, ' +
-      'as "Findings" lists, a draft that still fails `check` when "Check before each push" ' +
-      'allows its writer no more starts, or an end that the skill of your workflow names as ' +
-      'one.',
-    'At the loop\'s limit of rounds, Qory Apiary escalates to a member, with the stage\'s open ' +
-      'findings, or with the run\'s points when it has none.',
+      'an agent ran out: a finding left after a reviewer\'s last start that fails a push, a ' +
+      'draft that still fails `check` when its writer has no more starts, or an end that your ' +
+      'workflow\'s skill names as one.',
     'before the first agent starts: once per session, and again only when you lost its output.',
     // A check or lock line for a member never goes round: only a member can do that work.
-    'A line of the checks script that starts with "Ask a member" is work for a member: an ' +
-      'end with such a line is none of these.',
-    '- `escalate` in every other case, such as an `answer` point: a member decides.',
+    'An end with a line of the checks script that starts with "Ask a member" is none of these.',
+    '- `escalate` in every other case.',
     // qory allows each of the two commands in the form of its literal line, the session of
     // write-acceptance-checks included.
-    'Run `<qory> run verdict <verdict> --points <folder>/points.json`, as one of these two ' +
-      'commands: `<qory> run verdict changes-requested --points <folder>/points.json` or ' +
+    'Run `<qory> run verdict changes-requested --points <folder>/points.json` or ' +
       '`<qory> run verdict escalate --points <folder>/points.json`. End with the text of the ' +
       'first point',
-    // The end after a push goes round only where the workflow's skill names how the next
-    // round does the work again; else the pushed <output> stands for a member.
-    'The first of these two ends can go round, as "Points" lists. The second goes round only ' +
-      'when the skill of your workflow names it as an end that goes round, and states how the ' +
-      'next round does the work again from the pushed <output>, with these points as its lines ' +
-      '"Fix first:". Otherwise the pushed <output> stands, so a member decides on the findings ' +
-      'left.',
-    'It runs `escalate` also where "Points" lists `changes-requested`: it cannot tell that ' +
-      'case apart, and a member decides.']) {
+    // The end after a push goes round only where the workflow's skill names it; else the
+    // pushed <output> stands for a member.
+    'The first of these ends can go round, as "Points" lists. The second goes round only when ' +
+      'the skill of your workflow names it as an end that goes round, with these points as its ' +
+      'lines "Fix first:". Otherwise the pushed <output> stands, so a member decides on the ' +
+      'findings left.']) {
     assert.ok(text.includes(words), words);
   }
 });
 
 test('end: an end.json that cannot be read counts as the last check', () => {
   for (const text of ['{', '{"failures": 1.5}', '{"failures": -1}', '{"failures": "x"}', '[]']) {
-    const root = fixture(['spec.md', '## Background', '## Context']);
+    const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
     started(root, {});
     fs.writeFileSync(path.join(root, '.reports', 'end.json'), text);
     const { args, env } = stub();
@@ -16311,18 +12921,8 @@ test('end: an end.json that cannot be read counts as the last check', () => {
   }
 });
 
-test('end: a results.json that cannot be read is a finding, not exit 3', () => {
-  const root = fixture();
-  started(root, {});
-  fs.writeFileSync(path.join(root, '.reports', 'results.json'), '{');
-  fs.writeFileSync(path.join(root, '.reports', 'spec-reviewer-1.md'), CLEAN);
-  const result = end(root);
-  fails(result, /^Write results\.json as valid JSON\. .*results\.json does not parse\.$/);
-  assert.equal(result.status, 1);
-});
-
 test('end: a passing check sets the count back to 0', () => {
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, {});
   assert.equal(end(root).status, 1);
   assert.equal(end(root).status, 1);
@@ -16736,7 +13336,7 @@ test('each end-gate adapter turns the end check into what its runtime reads', (t
   fs.mkdirSync(path.join(work, '.git'));
   fs.mkdirSync(path.join(work, 'src'));
   const root = path.join(work, '.qory', 'artifacts');
-  fs.cpSync(fixture(['spec.md', '## Background', '## Context']), root, { recursive: true });
+  fs.cpSync(fixture(['spec.md', '## Background', IMAGE_SPEC]), root, { recursive: true });
   started(root, { 'write-requirements-1-spec-reviewer': 1 });
   passes(reportIn(root, 'spec-reviewer', 'spec-reviewer-1.md', CLEAN));
   const { env } = stub();
@@ -16864,7 +13464,7 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
     '/tmp/qory-artifacts/.reports/starts.json.lock.break',
     '/tmp/qory-artifacts/.reports/results.json.lock',
     '/tmp/qory-artifacts/.reports/build-ledger.json.lock',
-    '.qory/artifacts/.reports/ledger.json.lock']) {
+    '.qory/artifacts/.reports/ledger.json.lock', '/w/.reports/a b/end.json']) {
     assert.match(denied('write', { file_path: file }), /^Write no file under \.reports\//, file);
   }
   assert.ok(denied('write', '*** Update File: /tmp/qory-artifacts/.reports/end.json\n@@\n-1\n+0\n'));
@@ -16876,7 +13476,7 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
   for (const command of [`echo '{}' > /tmp/qory-artifacts/.reports/end.json`, 'rm -f .reports/end.json',
     'cd /tmp/qory-artifacts/.reports', `${checks} report a .reports/a-1.md; rm .reports/end.json`,
     `node /tmp/fake/running-a-workflow/checks.cjs report a .reports/a-1.md`,
-    `${checks} report a $(rm .reports/end.json)`]) {
+    `${checks} report a $(rm .reports/end.json)`, 'mkdir .reports\\']) {
     assert.match(denied('shell', { command }), SHELL_FIRST,
       command);
   }
@@ -16934,106 +13534,6 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
   // Outside a run, and for any other tool, it denies nothing.
   assert.equal(decide({ kind: 'write', args: { file_path: '.reports/end.json' }, env: {}, script }), null);
   assert.equal(denied(undefined, { file_path: '.reports/end.json' }), null);
-});
-
-test('reports-guard denies a shell command that reaches .reports through a glob, a quote or a variable', () => {
-  const { decide } = require(path.join(MODULES, 'core', 'hooks', 'reports-guard.cjs'));
-  const home = harnessHome();
-  const script = path.join(home, 'hooks', 'reports-guard-gemini.cjs');
-  const env = { QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: home, HOME: tmp };
-  const cwd = path.join(tmp, `glob-${++folders}`);
-  fs.mkdirSync(path.join(cwd, '.reports'), { recursive: true });
-  fs.mkdirSync(path.join(cwd, 'src'));
-  for (const file of ['.reports/starts.json', 'a.md', 'src/b.md']) fs.writeFileSync(path.join(cwd, file), '{}');
-  const shell = (command, from = cwd) => decide({ kind: 'shell', args: { command }, env: { ...env, HOME: cwd }, script,
-    cwd: from });
-  for (const [command, part] of [
-    ['cat .rep*/starts.json', 'The glob .rep*/starts.json matches .reports/starts.json.'],
-    ['rm .r?ports/starts.json', 'The glob .r?ports/starts.json matches .reports/starts.json.'],
-    ['cp a.md {.reports,x}/starts.json', 'The glob {.reports,x}/starts.json matches .reports/starts.json.'],
-    // A glob of a file that does not exist yet matches its folder.
-    ['touch .rep*/new.json', 'The glob .rep*/new.json matches .reports.'],
-    [`cat ${cwd}/.rep[o]rts/starts.json`, `The glob ${cwd}/.rep[o]rts/starts.json matches ${cwd}/.reports/starts.json.`],
-    [`cat '.rep''orts/starts.json'`, `The shell turns the word '.rep''orts/starts.json' into .reports/starts.json.`],
-    ['d=.rep; cat $d/x', 'The command has $ and .r, which can build the name .reports.'],
-    ['cat `echo .rep`orts/starts.json', 'The command has a backtick and .r, which can build the name .reports.'],
-    [`eval 'cat .rep''orts/starts.json'`, `The shell turns the word 'cat .rep''orts/starts.json' into cat .reports/starts.json.`],
-    ['eval cat .re"p"x', 'The command has eval and .r, which can build the name .reports.'],
-    ['cat ${d:-.rep}orts/starts.json', 'The command has $ and .r, which can build the name .reports.'],
-    // A backslash before a line break, a $'...' quote and a ~ read as the shell reads them.
-    ['cat .rep\\\norts/starts.json', 'The shell turns the word .rep\\\norts/starts.json into .reports/starts.json.'],
-    ['cat ".rep\\\norts/starts.json"', 'The shell turns the word ".rep\\\norts/starts.json" into .reports/starts.json.'],
-    ["cat $'.\\x72eports/starts.json'", "The shell turns the word $'.\\x72eports/starts.json' into .reports/starts.json."],
-    ["cat $'.\\162ep\\u006frts/starts.json'", "The shell turns the word $'.\\162ep\\u006frts/starts.json' into .reports/starts.json."],
-    ['cat ~/.rep*/starts.json', `The glob ~/.rep*/starts.json matches ${cwd}/.reports/starts.json.`],
-  ]) {
-    const reason = shell(command);
-    assert.ok((reason || '').startsWith(HIDDEN_REASON), command);
-    assert.equal(reason.slice(HIDDEN_REASON.length), part, command);
-    assert.ok(reason.split('\n')[0].length <= 100, command);
-  }
-  // ~+ reads as the working folder, ~- as OLDPWD, and a glob after another ~name is denied.
-  assert.match(shell('cat ~+/.rep*/starts.json'), /\nThe glob ~\+\/\.rep\*\/starts\.json matches .*\/\.reports\/starts\.json\.$/);
-  assert.match(decide({ kind: 'shell', args: { command: 'cat ~-/.rep*/starts.json' }, env: { ...env, OLDPWD: cwd }, script, cwd: tmp }),
-    /\nThe glob ~-\/\.rep\*\/starts\.json matches .*\/\.reports\/starts\.json\.$/);
-  assert.equal(decide({ kind: 'shell', args: { command: 'ls ~-/*.md' }, env: { ...env, OLDPWD: path.join(cwd, 'src') }, script, cwd }),
-    null);
-  assert.match(shell('cat ~-/.rep*'), /\nThe guard reads ~- in the word ~-\/\.rep\* as OLDPWD, which is not set\.$/);
-  assert.match(shell('cat ~alex/.rep*'), /\nThe guard does not expand ~alex in the glob ~alex\/\.rep\*\.$/);
-  assert.equal(shell('ls ~alex/notes.md'), null);
-  // A glob of more than 4,096 characters is denied before fs.globSync runs: bash still expands
-  // it, and fs.globSync stopped on one of 64 KB.
-  assert.match(shell(`cat .[${'r'.repeat(70000)}]eports/starts.json`),
-    /\nA glob of the command has more than 4,096 characters, and the guard expands at most 4,096\.$/);
-  // A glob expands from the working folder of the command, which the hook's input contains.
-  assert.equal(shell('cat ../.rep*/starts.json'), null);
-  assert.match(shell('cat ../.rep*/starts.json', path.join(cwd, 'src')),
-    /\nThe glob \.\.\/\.rep\*\/starts\.json matches \.\.\/\.reports\/starts\.json\.$/);
-  // A ** counts as *, so the glob reaches no .reports two folders down.
-  fs.mkdirSync(path.join(cwd, 'src', 'deep', '.reports'), { recursive: true });
-  fs.writeFileSync(path.join(cwd, 'src', 'deep', '.reports', 'x.zz'), '');
-  assert.equal(shell('grep -l foo **/*.zz'), null);
-  // Without fs.globSync, before Node 22, a glob is denied.
-  const globSync = fs.globSync;
-  fs.globSync = undefined;
-  try {
-    assert.match(shell('ls *.md'), /\nThe guard needs Node 22 or later to expand the glob \*\.md; this is Node /);
-    assert.equal(shell('ls src'), null);
-  } finally {
-    fs.globSync = globSync;
-  }
-  // The literal check keeps its reason.
-  assert.match(shell('rm .reports/starts.json'),
-    SHELL_FIRST);
-  // zsh reads a group in a word as a glob, with | between its alternatives, and a group at the
-  // end of a word can be a qualifier.
-  for (const command of ['cat .(r|x)eports/starts.json', 'cat (.r|.x)eports/starts.json',
-    'rm .rep(o)rts/starts.json', 'cat .((r))eports/starts.json', 'cat .rep*(N)/starts.json']) {
-    assert.match(shell(command), /\nThe glob .* matches \.reports\/starts\.json\.$/, command);
-  }
-  for (const command of ['(cd src && ls)', 'cat a.(md|txt)', 'ls src(/)', 'f() { ls; }',
-    'echo $(ls)', '((x=1))']) {
-    assert.equal(shell(command), null, command);
-  }
-  // A command of many (, as a minified script has, is read in time in its length.
-  for (const command of ['('.repeat(1 << 20), `cat a${'(b'.repeat(1 << 18)}`,
-    `cat ${'a(b|c)'.repeat(1 << 17)}`]) {
-    const start = process.hrtime.bigint();
-    shell(command);
-    const ms = Number(process.hrtime.bigint() - start) / 1e6;
-    assert.ok(ms < 2000, `${command.slice(0, 20)}: ${ms} ms`);
-  }
-  // A glob that matches nothing under .reports, a quoted glob character and a $ without .r pass.
-  for (const command of ['ls *.md', 'cat */*.md', 'grep -r foo src', 'ls $HOME', 'cat "$HOME/notes.md"',
-    `grep '.rep*' a.md`, `awk '{print}' a.md`, '[ -f a.md ] && echo yes', 'ls src/*',
-    // A .r counts with $ only at the start of a path part.
-    'grep -n "foo$" src/b.rs', 'cat foo.rs $X', "awk '{print $1}' notes.rst", 'echo `date` > foo.rb']) {
-    assert.equal(shell(command), null, command);
-  }
-  // checks.cjs alone runs, though its path has $.
-  assert.equal(shell('node ' +
-    '"$QORY_HARNESS_HOME/modules/core/skills/running-a-workflow/checks.cjs" ' +
-    'report a .reports/a-1.md'), null);
 });
 
 test('reports-guard strips a trailing 2>&1 as the expression that it replaced did', () => {
@@ -17189,34 +13689,12 @@ test('each reports-guard adapter writes the deny of its runtime', () => {
   assert.match(shell.agent_message, SHELL_FIRST);
   assert.equal(guard('cursor', { hook_event_name: 'preToolUse', tool_name: 'Write', tool_input: { file_path: '/w/a.md' } }),
     null);
-  // Each adapter passes the working folder of the call from its input, from which a glob expands.
-  const work = path.join(tmp, `adapter-${++folders}`);
-  fs.mkdirSync(path.join(work, 'sub', '.reports'), { recursive: true });
-  fs.writeFileSync(path.join(work, 'sub', '.reports', 'starts.json'), '{}');
-  const glob = 'cat .rep*/starts.json';
-  const sub = path.join(work, 'sub');
-  assert.equal(guard('gemini', { tool_name: 'run_shell_command', cwd: work, tool_input: { command: glob, dir_path: 'sub' } })
-    .decision, 'deny');
-  assert.deepEqual(guard('gemini', { tool_name: 'run_shell_command', cwd: work, tool_input: { command: glob } }), {});
-  assert.equal(guard('copilot', { toolName: 'bash', cwd: sub, toolArgs: JSON.stringify({ command: glob }) }).permissionDecision,
-    'deny');
-  assert.equal(guard('cursor', { hook_event_name: 'beforeShellExecution', cwd: sub, command: glob }).permission, 'deny');
-  assert.equal(guard('cursor', { hook_event_name: 'beforeShellExecution', workspace_roots: [sub], command: glob }).permission,
-    'deny');
   // The matcher of beforeShellExecution passes each command that the guard can deny, and no
   // ordinary command.
   const hooks = JSON.parse(fs.readFileSync(path.join(MODULES, 'core', 'settings', 'cursor', 'hooks.json'), 'utf8'));
   const matcher = new RegExp(hooks.hooks.beforeShellExecution[0].matcher);
-  for (const denied of ['rm .reports/end.json', 'cat .rep*/starts.json', 'ls .r?ports', 'cat {.reports,x}/starts.json',
-    'cat .[r]eports/starts.json', `cat '.rep''orts/starts.json'`, 'cat .rep\\orts/starts.json', 'cat .rep\\\norts/starts.json',
-    "cat $'.\\x72eports/starts.json'", 'd=.rep; cat $d/x', 'cat `echo .rep`orts/starts.json', 'eval cat .re"p"x',
-    'cat ~/.rep*', 'cat .R*/starts.json', 'cat .{r,x}eports/starts.json',
-    'cat .(r|x)eports/starts.json', 'cat (.r|.x)eports/starts.json']) {
-    assert.match(denied, matcher, denied);
-  }
+  assert.match('rm .reports/end.json', matcher);
   for (const command of ['npm test', 'git status', 'ls src']) assert.doesNotMatch(command, matcher, command);
-  assert.match(guard('cursor', { hook_event_name: 'beforeShellExecution', command: 'cat $d/.rx' }).agent_message,
-    HIDDEN_FIRST);
   assert.equal(guard('cursor', { hook_event_name: 'beforeShellExecution', command: 'ls *.md' }), null);
   assert.equal(guard('cursor', { hook_event_name: 'beforeShellExecution', command: 'grep -n "foo$" src/b.rs' }), null);
 });
@@ -17233,9 +13711,6 @@ const OFFLINE_SCRIPT = path.join(OFFLINE_PLUGIN, 'skills', 'running-a-workflow',
 const REVIEWED = ['proposal-reviewer', 'spec-reviewer', 'decision-reviewer', 'scenario-reviewer'];
 // REVIEW_NONE returns the point of end --offline for a draft with no report of its reviewer.
 const REVIEW_NONE = (draft) => `The draft of the ${draft} has no review.`;
-// REPORT_BROKEN returns the point of end on a report that breaks its format rules.
-const REPORT_BROKEN = (agent) => `The report of the ${agent.replace(/-/g, ' ')} breaks its ` +
-  'format rules.';
 // The id of the run that end --offline checks, which no version of the testdata has.
 const THIS_RUN = 'run_this1';
 // The types whose base, the newest version that no run of --run or --continues wrote, differs
@@ -17297,7 +13772,7 @@ function offlineRun({ verdict = { verdict: 'passed', track: STANDARD }, reviewed
   fs.writeFileSync(file, JSON.stringify(verdict));
   fs.mkdirSync(path.join(artifacts, '.reports'));
   for (const agent of reviewed ? REVIEWED : []) {
-    fs.writeFileSync(path.join(artifacts, '.reports', `${agent}-1.md`), cleanOf(agent));
+    fs.writeFileSync(path.join(artifacts, '.reports', `${agent}-1.md`), CLEAN);
   }
   run.args = ['end', '--offline', '--artifacts', artifacts, '--store', store, '--verdict', file,
     '--out', out, '--run', THIS_RUN];
@@ -17328,20 +13803,20 @@ function snapshot(dir) {
   return out;
 }
 
-test('end --offline: exit 0 when the drafts and the reviewers\' reports pass', () => {
+test('end --offline: exit 0 when the drafts pass', () => {
   const run = offlineRun();
   // The copy's index.json is never read: the store's is.
   write(run.artifacts, 'index.json', '{');
   const result = offline(run);
   passes(result);
-  assert.deepEqual(result.lines, ['Checked the drafts and reports after the session: 0 findings.']);
+  assert.deepEqual(result.lines, ['Checked the drafts after the session: 0 findings.']);
   assert.deepEqual(outFiles(run), []);
 });
 
 // A finding with no point is work of the session alone. No check of this checkout gives
 // end --offline such a finding alone, so a preload takes the point of each finding away.
 test('end --offline: with no point to write, it writes no points.json and exits 0', () => {
-  const run = offlineRun({ edits: [['spec.md', '## Background', '## Context']] });
+  const run = offlineRun({ edits: [['spec.md', '## Background', IMAGE_SPEC]] });
   const preload = path.join(tmp, `no-point-preload-${++folders}.cjs`);
   const lib = path.join(fs.realpathSync(path.dirname(OFFLINE_SCRIPT)), 'lib', 'end.cjs');
   fs.writeFileSync(preload, `const end = require(${JSON.stringify(lib)});\n` +
@@ -17352,7 +13827,7 @@ test('end --offline: with no point to write, it writes no points.json and exits 
     { cwd: tmp, env: { HOME: '/tmp', PATH: process.env.PATH }, encoding: 'utf8' });
   assert.equal(ran.status, 0, ran.stderr);
   assert.match(ran.stdout, /^Fix the \d+ findings? of the spec draft/);
-  assert.match(ran.stderr, new RegExp('^Checked the drafts and reports after the session: ' +
+  assert.match(ran.stderr, new RegExp('^Checked the drafts after the session: ' +
     '\\d+ findings; none has a point, so it wrote no points\\.json\\.$', 'm'));
   assert.deepEqual(outFiles(run), []);
   // Without the preload, the same run writes its point and exits 1.
@@ -17363,10 +13838,10 @@ test('end --offline: with no point to write, it writes no points.json and exits 
 });
 
 test('end --offline: a finding fails at once, with exit 1 and points.json in --out', () => {
-  const run = offlineRun({ edits: [['spec.md', '## Background', '## Context']] });
+  const run = offlineRun({ edits: [['spec.md', '## Background', IMAGE_SPEC]] });
   const result = offline(run);
   fails(result, /^Fix the \d+ findings? of the spec draft in the lines after this one: The spec draft has 1 file: spec\.md\.$/);
-  assert.equal(result.lines.at(-1), 'Checked the drafts and reports after the session: ' +
+  assert.equal(result.lines.at(-1), 'Checked the drafts after the session: ' +
     `${result.findings.length - 1} findings; wrote 1 point to points.json of --out.`);
   assert.deepEqual(outFiles(run), ['points.json']);
   const points = outPoints(run);
@@ -17401,9 +13876,9 @@ test('end --offline: exit 2 for a missing or wrong argument', () => {
 });
 
 test('end --offline: exit 3 when an input is missing or unreadable', () => {
-  const run = offlineRun({ edits: [['spec.md', '## Background', '## Context']] });
+  const run = offlineRun({ edits: [['spec.md', '## Background', IMAGE_SPEC]] });
   const broken = (change) => {
-    const one = offlineRun({ edits: [['spec.md', '## Background', '## Context']] });
+    const one = offlineRun({ edits: [['spec.md', '## Background', IMAGE_SPEC]] });
     change(one);
     return one;
   };
@@ -17439,19 +13914,19 @@ test('end --offline: exit 4 with the fix first when the script crashes', () => {
     { cwd: tmp, env: { HOME: '/tmp' }, encoding: 'utf8' });
   assert.equal(ran.status, 4, ran.stderr);
   assert.deepEqual(ran.stderr.split('\n').slice(0, 3), ['Send this error to the harness ' +
-    'maintainers.', '  The end check after the session crashed, so it checked no draft and no ' +
-    'report.', 'Error: planted crash']);
+    'maintainers.', '  The end check after the session crashed, so it checked no draft.',
+    'Error: planted crash']);
   assert.deepEqual(outFiles(run), []);
 });
 
 test('end --offline: ignores results.json, starts.json, end.json, points.json, copies and file times', () => {
-  const run = offlineRun({ edits: [['spec.md', '## Background', '## Context']] });
+  const run = offlineRun({ edits: [['spec.md', '## Background', IMAGE_SPEC]] });
   const reports = path.join(run.artifacts, '.reports');
-  // A report that fails its check, which a planted results.json lists as passed.
+  // A report that a planted results.json lists.
   const broken = 'What you read:\n- a\n\nDone.\n';
   fs.writeFileSync(path.join(reports, 'spec-reviewer-2.md'), broken);
   fs.writeFileSync(path.join(reports, 'results.json'), JSON.stringify({ reports: [{
-    file: 'spec-reviewer-2.md', agent: 'spec-reviewer', passed: true,
+    file: 'spec-reviewer-2.md', agent: 'spec-reviewer',
     sha256: require('node:crypto').createHash('sha256').update(broken).digest('hex') }] }));
   // starts.json counts an agent with no report; today's end finds that, offline mode does not.
   started(run.artifacts, { 'write-requirements-1-questions-reviewer': 1 });
@@ -17464,14 +13939,9 @@ test('end --offline: ignores results.json, starts.json, end.json, points.json, c
   const before = snapshot(run.artifacts);
   const result = offline(run);
   fails(result, /^Fix the \d+ findings? of the spec draft in the lines after this one: The spec draft has 1 file: spec\.md\.$/);
-  fails(result, /^Fix the 2 findings of the report of spec-reviewer in the lines after this one: The report is \.reports\/spec-reviewer-2\.md, of spec-reviewer\.$/);
-  fails(result, /^End the report with one word.* of spec-reviewer /);
   assert.equal(result.lines.slice(0, -1).some((line) => /questions-reviewer|points\.json|results/.test(line)),
     false, result.out);
-  assert.deepEqual(outPoints(run).map((point) => point.text), [
-    outPoints(run)[0].text,
-    REPORT_BROKEN('spec-reviewer'),
-  ]);
+  assert.equal(outPoints(run).length, 1);
   assert.match(outPoints(run)[0].text, /^The draft of the spec breaks/);
   assert.deepEqual(snapshot(run.artifacts), before);
 });
@@ -17479,9 +13949,6 @@ test('end --offline: ignores results.json, starts.json, end.json, points.json, c
 test('end --offline: a draft with no report of its reviewer, or with a link, is a finding', () => {
   const run = offlineRun();
   fs.rmSync(path.join(run.artifacts, '.reports', 'spec-reviewer-1.md'));
-  // A writer's report is checked too, and a report of no agent of the harness is not.
-  fs.writeFileSync(path.join(run.artifacts, '.reports', 'spec-writer-1.md'), WRITER_REPORT);
-  fs.writeFileSync(path.join(run.artifacts, '.reports', 'nobody-1.md'), 'Done.\n');
   const first = offline(run);
   fails(first, /^Start spec-reviewer on the spec draft\. The folder has no report of spec-reviewer\. Its report goes to \.reports\/spec-reviewer-<n>\.md\.$/);
   assert.equal(first.findings.length, 2, first.out);
@@ -17492,14 +13959,8 @@ test('end --offline: a draft with no report of its reviewer, or with a link, is 
   const stored = path.join(two.store, 'acceptance-criteria', 'main', 'v1', CRITERIA);
   fs.rmSync(path.join(two.artifacts, CRITERIA));
   fs.symlinkSync(stored, path.join(two.artifacts, CRITERIA));
-  fs.renameSync(path.join(two.artifacts, '.reports', 'scenario-reviewer-1.md'),
-    path.join(tmp, `moved-${++folders}.md`));
-  fs.symlinkSync(path.join(tmp, `moved-${folders}.md`),
-    path.join(two.artifacts, '.reports', 'scenario-reviewer-1.md'));
-  const second = offline(two);
-  fails(second,
+  fails(offline(two),
     /^Name the file itself, not a link to it\. .*acceptance-criteria\.json is a link\.$/);
-  fails(second, /^Write \.reports\/scenario-reviewer-1\.md as a regular file\. \.reports\/scenario-reviewer-1\.md is not one\.$/);
 });
 
 test('end --offline: two drafts of one reviewer make one point', () => {
@@ -17628,28 +14089,8 @@ test('end --offline: a Blocked: line of the agent bound to planner needs the thr
   assert.ok(three(none), none.out);
 });
 
-test('end and end --offline: a draft question takes the id prefixes of the modules', () => {
-  const bare = { ...EXPORT_LIMIT, context: 'AC-3 asks for 50,000 rows.' };
-  const finding = /^\s*Quote the words of AC-3 beside it in the context\.$/;
-  const root = fixture();
-  const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
-  data.questions.push(bare);
-  write(root, 'questions.json', data);
-  started(root, {});
-  const result = end(root);
-  assert.equal(result.status, 1, result.out);
-  assert.ok(result.lines.some((line) => finding.test(line)), result.out);
-  const run = offlineRun();
-  const top = JSON.parse(fs.readFileSync(path.join(run.artifacts, 'questions.json'), 'utf8'));
-  top.questions.push(bare);
-  write(run.artifacts, 'questions.json', top);
-  const after = offline(run);
-  assert.equal(after.status, 1, after.out);
-  assert.ok(after.lines.some((line) => finding.test(line)), after.out);
-});
-
 test('end --offline: writes only to --out, and runs no qory', () => {
-  const run = offlineRun({ edits: [['spec.md', '## Background', '## Context']] });
+  const run = offlineRun({ edits: [['spec.md', '## Background', IMAGE_SPEC]] });
   const home = path.join(tmp, `empty-home-${++folders}`);
   fs.mkdirSync(home);
   // A qory on PATH that records each call, and QORY_RUN_ID set: neither changes the check.
@@ -17667,7 +14108,8 @@ test('end --offline: writes only to --out, and runs no qory', () => {
   }
   assert.equal(ran.status, 1, ran.stdout + ran.stderr);
   // The line of what it checked is the only line on stderr.
-  assert.match(ran.stderr, /^Checked the drafts and reports after the session: 2 findings; wrote 1 point to points\.json of --out\.\n$/);
+  assert.equal(ran.stderr,
+    'Checked the drafts after the session: 2 findings; wrote 1 point to points.json of --out.\n');
   assert.doesNotMatch(ran.stdout, /^Checked /m);
   assert.equal(fs.existsSync(args), false);
   assert.deepEqual(outFiles(run), ['points.json']);
@@ -17685,7 +14127,7 @@ test('end --offline: writes only to --out, and runs no qory', () => {
 });
 
 test('end --offline: after the verdict escalate, checks nothing', () => {
-  const run = offlineRun({ reviewed: false, edits: [['spec.md', '## Background', '## Context']],
+  const run = offlineRun({ reviewed: false, edits: [['spec.md', '## Background', IMAGE_SPEC]],
     verdict: { verdict: 'escalate', points: [AGAIN_POINT] } });
   const result = offline(run);
   passes(result);
@@ -17698,7 +14140,7 @@ test('end --offline: takes changes-requested, passed and no verdict alike', () =
   for (const verdict of [{ verdict: 'changes-requested', track: STANDARD },
     { verdict: 'passed', track: STANDARD }, { verdict: null }]) {
     passes(offline(offlineRun({ verdict })));
-    const failing = offlineRun({ verdict, edits: [['spec.md', '## Background', '## Context']] });
+    const failing = offlineRun({ verdict, edits: [['spec.md', '## Background', IMAGE_SPEC]] });
     fails(offline(failing), /^Fix the \d+ findings? of the spec draft/);
     assert.equal(outPoints(failing).length, 1);
   }
@@ -17708,15 +14150,16 @@ test('end: each point of end names the fault alone, with nothing on another roun
   const end = require(path.join(path.dirname(SCRIPT), 'lib', 'end.cjs'));
   const one = ['questions-writer'];
   const two = ['scenario-writer', 'proposal-reviewer'];
-  // Twelve agents: the first 5 by name, the others counted, within 500 characters.
-  const many = Array.from({ length: 12 }, (_, at) => `agent-number-${at}-reviewer`);
-  const texts = [end.END_POINT(1), end.END_POINT(5), end.RECORDS_UNREAD, end.FAULT_POINT,
-    ...[one, two, many].flatMap((agents) => [end.REPORT_BROKEN(agents), end.REPORT_NONE(agents),
-      end.REPORT_UNCHECKED(agents), end.REPORT_CHANGED(agents)]),
+  // Twelve types: the first 5 by name, the others counted, within 500 characters.
+  const many = Array.from({ length: 12 }, (_, at) => `type-number-${at}`);
+  // Twelve agents too.
+  const agents = Array.from({ length: 12 }, (_, at) => `agent-number-${at}-reviewer`);
+  const texts = [end.END_POINT(1), end.END_POINT(5), end.FAULT_POINT,
+    ...[one, two, agents].map((list) => end.REPORT_NONE(list)),
     end.REVIEW_NONE(['spec']), end.REVIEW_NONE(['spec', 'proposal']), end.DRAFT_BROKEN('spec', 1),
     end.DRAFT_BROKEN('spec', 3), end.OUTBOX_BROKEN(['release-notes']),
-    end.OUTBOX_BROKEN(['release-notes', 'summary']), end.POINTS_BROKEN(1), end.POINTS_BROKEN(4),
-    end.POINTS_BROKEN(null), end.OUTBOX_SETUP];
+    end.OUTBOX_BROKEN(['release-notes', 'summary']), end.OUTBOX_BROKEN(many),
+    end.POINTS_BROKEN(1), end.POINTS_BROKEN(4), end.POINTS_BROKEN(null), end.OUTBOX_SETUP];
   for (const text of texts) {
     // One sentence of at most 500 characters, with no hyphenated agent name: the check of a
     // point passes it.
@@ -17726,12 +14169,10 @@ test('end: each point of end names the fault alone, with nothing on another roun
     assert.doesNotMatch(text, /\b[a-z]+-(?:writer|reviewer|explorer)\b/, text);
   }
   assert.equal(end.REPORT_NONE(['scenario-writer']), 'The scenario writer returned no report.');
-  assert.equal(end.REPORT_BROKEN(two), 'The reports of the scenario writer and the proposal ' +
-    'reviewer break their format rules.');
+  assert.match(end.REPORT_NONE(agents), /, the agent number 4 reviewer and 7 more agents returned/);
   assert.equal(end.DRAFT_BROKEN('spec', 18), 'The draft of the spec breaks 18 format rules.');
   assert.equal(end.OUTBOX_BROKEN(['release-notes', 'summary']), 'The release notes and the ' +
     'summary outputs break their format rules.');
-  assert.match(end.REPORT_NONE(many), /, the agent number 4 reviewer and 7 more agents returned/);
 });
 
 test('end: the point of a setup that gave no usable outputs passes the check of points', () => {
@@ -17823,7 +14264,7 @@ test('end --offline: each changed type needs the report of its reviewer, and no 
     // The report of every other reviewer, which counts for no draft of type.
     for (const agent of new Set(Object.values(reviewers))) {
       if (agent === reviewers[type]) continue;
-      fs.writeFileSync(path.join(run.artifacts, '.reports', `${agent}-1.md`), cleanOf(agent));
+      fs.writeFileSync(path.join(run.artifacts, '.reports', `${agent}-1.md`), CLEAN);
     }
     const result = offline(run);
     assert.equal(result.status, 1, `${type}: ${result.out}`);
@@ -17835,8 +14276,7 @@ test('end --offline: each changed type needs the report of its reviewer, and no 
     assert.deepEqual(outPoints(run), [{ text: REVIEW_NONE(words[type] || type),
       action: 'run_again' }], type);
     // With the report of its reviewer, the run passes.
-    fs.writeFileSync(path.join(run.artifacts, '.reports', `${reviewers[type]}-1.md`),
-      cleanOf(reviewers[type]));
+    fs.writeFileSync(path.join(run.artifacts, '.reports', `${reviewers[type]}-1.md`), CLEAN);
     passes(offline(run));
   }
   // review-comments has no reviewer: a changed draft of it needs no report.
@@ -17880,7 +14320,7 @@ test('end --offline: a pushed fast track with no report of proposal-reviewer fai
   storeVersion(run, 'proposal', 3, { writer: { kind: 'run', run_id: THIS_RUN } });
   fs.rmSync(path.join(run.artifacts, '.reports', 'proposal-reviewer-1.md'));
   const result = offline(run);
-  fails(result, /^Write "Standard track\." in proposal\.md: the fast track has no clean review\. \.reports\/proposal-reviewer-<n>\.md does not exist\.$/);
+  fails(result, /^Start proposal-reviewer on the proposal draft\. The folder has no report /);
   const points = JSON.parse(fs.readFileSync(path.join(run.out, 'points.json'), 'utf8'));
   assert.ok(points.length > 0, result.out);
   assert.ok(points.every((point) => point.action === 'run_again'), JSON.stringify(points));
@@ -17967,52 +14407,6 @@ test('end --offline: exit 4 through the start of the script when the crash repor
   assert.deepEqual(outFiles(run), []);
 });
 
-test('end --offline: a report that cannot be read is a finding', () => {
-  const run = offlineRun();
-  const report = path.join(run.artifacts, '.reports', 'spec-reviewer-1.md');
-  fs.chmodSync(report, 0o000);
-  let result;
-  try {
-    result = offline(run);
-  } finally {
-    fs.chmodSync(report, 0o644);
-  }
-  fails(result, /^Fix the 1 finding of the report of spec-reviewer in the lines after this one: The report is \.reports\/spec-reviewer-1\.md, of spec-reviewer\.$/);
-  fails(result, /^Name a file that exists and can be read\. \.reports\/spec-reviewer-1\.md cannot be read\.$/);
-  assert.deepEqual(outPoints(run), [{ text: REPORT_BROKEN('spec-reviewer'),
-    action: 'run_again' }]);
-});
-
-test('end --offline: a report over about 2,000 tokens is a finding', () => {
-  const run = offlineRun();
-  const text = CLEAN.replace('- a\n', `- ${'a'.repeat(8000)}\n`);
-  fs.writeFileSync(path.join(run.artifacts, '.reports', 'spec-reviewer-1.md'), text);
-  const result = offline(run);
-  fails(result, /^Fix the 1 finding of the report of spec-reviewer in the lines after this one: The report is \.reports\/spec-reviewer-1\.md, of spec-reviewer\.$/);
-  fails(result, new RegExp('^Cut the report to about 2,000 tokens, counted as 8,000 bytes\\. ' +
-    `The report of spec-reviewer has ${Buffer.byteLength(text)} bytes\\.$`));
-  assert.deepEqual(outPoints(run), [{ text: REPORT_BROKEN('spec-reviewer'),
-    action: 'run_again' }]);
-});
-
-test('end --offline: a reviewer\'s finding needs a Point: line with no agent name', () => {
-  const cases = [
-    [reviewed(null), /^Add a "Point:" line to finding 1 of spec-reviewer\. The line is one sentence/],
-    [reviewed('The spec-writer left out how long a refund takes.'),
-      /^Remove the agent name spec-writer from the "Point:" line of finding 1\. Name the work in place of spec-writer, .* The line is in the report of spec-reviewer\.$/],
-  ];
-  for (const [text, line] of cases) {
-    const run = offlineRun();
-    fs.writeFileSync(path.join(run.artifacts, '.reports', 'spec-reviewer-1.md'), text);
-    const result = offline(run);
-    assert.equal(result.status, 1, result.out);
-    fails(result, /^Fix the 1 finding of the report of spec-reviewer in the lines after this one: The report is \.reports\/spec-reviewer-1\.md, of spec-reviewer\.$/);
-    fails(result, line);
-    assert.deepEqual(outPoints(run), [{ text: REPORT_BROKEN('spec-reviewer'),
-      action: 'run_again' }]);
-  }
-});
-
 test('end --offline: a top questions.json above 256 KB is one finding, of the questions draft', () => {
   const run = offlineRun();
   fs.writeFileSync(path.join(run.artifacts, '.reports', 'questions-reviewer-1.md'), CLEAN);
@@ -18058,24 +14452,20 @@ const BROKEN = [
   ['exports no function', 'module.exports = { types: [] };\n',
     /^Fix .*workflow-checks\.cjs: export a function that takes the library, not an object\./],
   ['returns no object', 'module.exports = () => 3;\n',
-    /^Fix .*workflow-checks\.cjs: return \{ types, stops, verbs \} from its function, not a number\./],
+    /^Fix .*workflow-checks\.cjs: return \{ types, verbs \} from its function, not a number\./],
 ];
 
 for (const [name, text, pattern] of BROKEN) {
-  test(`registry: a workflow-checks.cjs that ${name} stops check, push, report and end --offline`, () => {
+  test(`registry: a workflow-checks.cjs that ${name} stops check, push and end --offline`, () => {
     const plugin = brokenPlugin(text);
     const trusted = trusting(path.join(plugin, 'skills', 'broken'));
     const root = fixture();
     const deps = { cwd: tmp, artifacts: [root], plugin, trusted };
-    // check, push and report read the registry: the error names the file.
+    // check and push read the registry: the error names the file.
     assert.throws(() => call(deps, ['check', 'questions', path.join(root, 'questions.json')]),
       { message: pattern });
     assert.throws(() => call({ cwd: root, artifacts: [], plugin, trusted },
       ['push', 'questions', path.join(root, 'questions.json')]), { message: pattern });
-    fs.mkdirSync(path.join(root, '.reports'), { recursive: true });
-    const file = path.join(root, '.reports', 'questions-reviewer-1.md');
-    fs.writeFileSync(file, CLEAN);
-    assert.throws(() => call(deps, ['report', 'questions-reviewer', file]), { message: pattern });
     // Started as a program, with the list that core ships, check refuses the file and
     // exits 3 with the error on stderr.
     const { spawnSync } = require('node:child_process');
@@ -18268,12 +14658,8 @@ test('registry: a workflow-checks.cjs off the list stops each verb before its co
   const root = fixture();
   const refused = /^Remove skills\/x\/workflow-checks\.cjs from team: only the stack's modules add checks\.$/;
   const plugin = path.join(home, 'modules', 'core');
-  fs.mkdirSync(path.join(root, '.reports'), { recursive: true });
-  const report = path.join(root, '.reports', 'questions-reviewer-1.md');
-  fs.writeFileSync(report, CLEAN);
   for (const argv of [['check', 'questions', path.join(root, 'questions.json')],
-    ['push', 'spec', path.join(root, 'spec.md')], ['report', 'questions-reviewer', report],
-    ['nothing']]) {
+    ['push', 'spec', path.join(root, 'spec.md')], ['nothing']]) {
     assert.throws(() => call({ cwd: root, artifacts: [root], plugin }, argv), { message: refused },
       argv.join(' '));
   }
@@ -18405,7 +14791,7 @@ test('registry: the hash is the sha256 of the JSON of the sorted pairs of path a
 test('core alone: end and end --offline check only questions and review-comments', () => {
   const plugin = inRun(corePlugin());
   // In a run, end checks the questions draft and no draft of another module.
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, {});
   passes(call({ cwd: tmp, plugin, env: RUN_ENV }, ['end', root]));
   write(root, 'questions.json', '{');
@@ -18624,16 +15010,13 @@ test('end: the lists of a fast track come from --inputs in the session too', () 
   }
 });
 
-// offlineFast returns the inputs of end --offline with a fast track that changes file, and
-// a clean review of that path.
+// offlineFast returns the inputs of end --offline with a fast track that changes file.
 function offlineFast(file) {
   const change = FAST_CHANGE.replace(FAST_FILE, file);
   const run = offlineRun({ verdict: { verdict: 'passed', track: FAST_TRACK },
     edits: [trackLines(...fastLines(change)),
     ['proposal.md', 'No public page and no file.', `- ${file}`]] });
   write(run.artifacts, 'sources.json', { sources: [{ kind: 'file', ref: file, why: 'Has the text.' }] });
-  fs.writeFileSync(path.join(run.artifacts, '.reports', 'proposal-reviewer-1.md'),
-    reviewerReport([], trackRecord(fastLines(change), 'clean')));
   return run;
 }
 
@@ -18703,8 +15086,6 @@ test('the findings of the track keep their first line within 100 characters', ()
   const areas = Array.from({ length: 11 }, (_, at) => ({ name: `area ${at}`, patterns: [`**/a${at}/**`] }));
   const area = { name: `refunds ${long}`.slice(0, 150), patterns: [`**/${'refunds-'.repeat(12)}x/**`] };
   const draft = () => fastWith('docs/opening-hours.md');
-  const reviewed = fast(...fastLines(FAST_CHANGE));
-  trackReviewed(reviewed, 123456789, ['the hours change'], trackRecord(FAST_READ, 'changes-needed'));
   const ended = (body, root = fixture()) => {
     started(root, {});
     return end(root, body ? trackStub(body) : stub(0, { runId: null }).env);
@@ -18725,8 +15106,6 @@ test('the findings of the track keep their first line within 100 characters', ()
     [push(fastWith(`${dir}/notes`), 'proposal'), /^List each changed file under ## Track of proposal\.md, not a folder/],
     [push(fastWith(`${dir}/../x.md`), 'proposal'), /^Remove the \.\. part from the ref/],
     [inFolder(fastWith(`${dir}/${'refunds-'.repeat(12)}x/y.md`), factory({ add_sensitive_areas: [area] })), /^Write "Standard track\." in proposal\.md: a changed file is in a sensitive area/],
-    [checkFiles(reviewed), /^Write "Standard track\." in proposal\.md: the fast track has no clean review/],
-    [report(reviewerReport([], []), 'proposal-reviewer'), /^End the report with the record of the track/],
     [inFolder(draft(), '[]'), /^Compose the harness again\./],
     [pushIn(fastWith(BILLING_FILE), path.join(tmp, long.replace(/ /g, '-'), 'inputs.json')), /^Give --inputs the inputs\.json/],
     [ended({ verdict: 'passed', track: { id: long } }), /^Record the verdict again with --track standard\.$/],
@@ -18806,7 +15185,7 @@ test('end: the header of a draft counts the findings that follow, and the lines 
     check() { throw error; },
     verdict: () => ['Record the verdict again.'] });
   const lines = (error) => endDrafts(root, tmp, [def(error)],
-    { verdict: () => ({ verdict: 'passed' }), place: { phraseFiles: [], env: {} } })
+    { verdict: () => ({ verdict: 'passed' }), place: { env: {} } })
     .map((one) => one.line);
   const header = (count) => `Fix the ${count} findings of the acceptance-criteria draft in the ` +
     `lines after this one:\nThe acceptance-criteria draft has 6 files: ${names.join(', ')}.`;
@@ -18823,42 +15202,6 @@ test('end: the header of a draft counts the findings that follow, and the lines 
 
 // A name of the longest length that an agent can have, 64 characters, ending in letter.
 const LONG_AGENT = (letter) => `${'r'.repeat(63)}${letter}`;
-
-test('report: the finding about the record of the track has the fix first and the agent on the next line', () => {
-  const agent = LONG_AGENT('e');
-  // PLUGIN is a flat copy of the agents and skills: it gets one more agent.
-  const plugin = path.join(tmp, `plugin-${++folders}`);
-  fs.cpSync(PLUGIN_FOLDER, plugin, { recursive: true });
-  fs.copyFileSync(path.join(PLUGIN, 'agents', 'proposal-reviewer.md'), path.join(plugin, 'agents', `${agent}.md`));
-  const recorded = report(reviewerReport([], []), agent, plugin);
-  assert.equal(recorded.status, 1, recorded.out);
-  // The record is the only finding of that report: its check covers the line "Track review:",
-  // so no other check of the report asks for the line with the agent name.
-  assert.equal(recorded.lines[0], 'End the report with the record of the track, then its last word.');
-  assert.match(recorded.lines[1], new RegExp(`^  The report is that of ${agent}\\. Its Expected output lists the`));
-  assert.equal(recorded.lines.filter((line) => /^\S/.test(line)).length, 2, recorded.out);
-  assert.ok([...recorded.lines[0]].length <= 100, recorded.lines[0]);
-  // The cause goes on as many indented lines as it needs, and no line is cut: all of it is
-  // there, as it is for the proposal reviewer.
-  const cause = (lines) => lines.slice(1, -1).map((line) => line.trim()).join(' ');
-  const short = report(reviewerReport([], []), 'proposal-reviewer', plugin);
-  assert.ok(recorded.lines.slice(1, -1).every((line) => /^  \S/.test(line) && [...line].length <= 122), recorded.out);
-  assert.equal(cause(recorded.lines).replace(agent, 'proposal-reviewer'), cause(short.lines));
-  assert.match(cause(recorded.lines), /"Track review: changes-needed"[^.]*\.$/);
-  assert.ok(!recorded.lines.slice(0, -1).some((line) => line.endsWith('...')), recorded.out);
-});
-
-test('report: a finding on the report of a long agent has its name whole on a later line', () => {
-  const agent = LONG_AGENT('d');
-  const plugin = path.join(tmp, `plugin-${++folders}`);
-  fs.cpSync(PLUGIN_FOLDER, plugin, { recursive: true });
-  fs.copyFileSync(path.join(PLUGIN, 'agents', 'spec-reviewer.md'), path.join(plugin, 'agents', `${agent}.md`));
-  const result = report(reviewed(null), agent, plugin);
-  assert.equal(result.status, 1, result.out);
-  assert.match(result.lines[0], /^Add a "Point:" line to finding 1 of r+\.\.\.r+d\.$/);
-  assert.ok([...result.lines[0]].length <= 100, result.lines[0]);
-  assert.equal(result.lines[2], `  The agent is ${agent}.`);
-});
 
 // The verbs other than report that take an agent name or a path, with an agent of 64
 // characters and a root folder about 200 characters deep: each call has findings, and the
@@ -18877,7 +15220,7 @@ test('first lines: a long agent name and long paths keep each first line to 100 
   const file = path.join(root, '.reports', `${agent}-1.md`);
   fs.writeFileSync(file, ['What you read:', '- notes.md', '', 'Findings:', '1. Quote: "x"',
     '   Problem: The notes break a rule.', '', 'changes-needed', ''].join('\n'));
-  fs.writeFileSync(path.join(root, 'spec.md'), '# Spec\n');
+  fs.writeFileSync(path.join(root, 'spec.md'), '# Spec\n\n![a](b.png)\n');
   const deps = { cwd: deep, artifacts: [root], plugin };
   passes(call(deps, ['starts', 'r1', agent, '1']));
   // The disk has no room, so the member waits.
@@ -18965,24 +15308,6 @@ test('extensions: the schema stops at load for a keyword form that check does no
   ]) {
     assert.throws(load(edit), (error) => error.message.startsWith('Fix ') && form.test(error.message), String(form));
   }
-});
-
-test('report: a record covers its lines only for an agent whose Expected output has its heading', () => {
-  // An agent that lists "Track review:" and not "Track read:" gets the finding of the line.
-  const plugin = path.join(tmp, `plugin-${++folders}`);
-  fs.cpSync(PLUGIN_FOLDER, plugin, { recursive: true });
-  const text = fs.readFileSync(path.join(PLUGIN, 'agents', 'proposal-reviewer.md'), 'utf8')
-    .replace('Track read:\n', '').replace('<a code block with the lines of ## Track, as the draft has them>\n', '');
-  assert.ok(!/^Track read:$/m.test(text) && /^Track review: /m.test(text));
-  fs.writeFileSync(path.join(plugin, 'agents', 'line-reviewer.md'), text);
-  const without = report(reviewerReport([], []), 'line-reviewer', plugin);
-  assert.equal(without.status, 1, without.out);
-  assert.ok(without.lines.includes('Add the line "Track review:" to the report of line-reviewer.'), without.out);
-  assert.ok(!without.lines.some((line) => /^End the report with the record/.test(line)), without.out);
-  // The proposal reviewer has both, so the record finding replaces the finding of the line.
-  const record = report(reviewerReport([], []), 'proposal-reviewer', plugin);
-  assert.ok(record.lines.includes('End the report with the record of the track, then its last word.'), record.out);
-  assert.ok(!record.lines.some((line) => /^Add the line "Track review:"/.test(line)), record.out);
 });
 
 test('proposal: every bad name and every bad area of the extensions is reported', () => {

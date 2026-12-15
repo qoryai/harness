@@ -11,7 +11,7 @@ const {
 } = require('../lib/base.cjs');
 const { compileGlobs, matchesAny } = require('../lib/globs.cjs');
 const {
-  NOTES_FOLDER, READ_HEADING, readRecord, recordPath, runKey, safeName,
+  NOTES_FOLDER, readRecord, recordPath, runKey, safeName,
 } = require('../lib/notes.cjs');
 const { hasTarget } = require('../lib/run-target.cjs');
 const { pluginHome } = require('../lib/plugin.cjs');
@@ -190,11 +190,6 @@ function shown(note, whole = false) {
     : cut(note.name, 40);
 }
 
-// The instruction that the notes file has before and after the role notes.
-const LIST_THEM = `List the name of each role note in this file under "${READ_HEADING}" in your ` +
-  'report, one "- <name>" line for each role note, directly under the heading. The check of ' +
-  'your report fails without them.';
-
 // fenced returns body in a code fence of backticks that is longer than each run of backticks
 // in body, so that the text cannot close the fence.
 function fenced(body) {
@@ -207,7 +202,7 @@ function fenced(body) {
 function notesFile(agent, attached, left, bodies) {
   const out = [`# Role notes for ${agent}`, '',
     'Read each role note below before you start. Each applies to the files of your work.',
-    '', LIST_THEM, ''];
+    ''];
   attached.forEach((note, at) => {
     out.push(`## Role note: ${note.name}`, '', fenced(bodies[at]), '');
   });
@@ -217,7 +212,6 @@ function notesFile(agent, attached, left, bodies) {
       'role notes, so they are not here:', '', ...left.map((note) => `- ${shown(note, true)}`),
       '');
   }
-  out.push(LIST_THEM, '');
   return out.join('\n');
 }
 

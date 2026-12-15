@@ -3403,7 +3403,7 @@ review-comments:core:questions
 screenshot:software-factory:demo-script
 spec:software-factory:
 verification:software-factory:acceptance-criteria,acceptance-lock,questions
-walkthrough:software-factory:verification,acceptance-criteria,acceptance-lock,questions'
+walkthrough:software-factory:'
 # The composes of the core stack, earlier, and of the software stack wrote push-checks.json.
 [ "$(push_types "$TMP/consumer/.qory/harness/push-checks.json")" = "$CORE_CHECKS" ] ||
 	fail "the core stack's push-checks.json has the checks of questions and review-comments"

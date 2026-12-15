@@ -1508,8 +1508,6 @@ function notesPlugin() {
     '(data) => (Array.isArray(data && data.files) ? data.files.map((entry) => ({ folder: ' +
     "'', path: entry.path, entry, ...(entry.problem === undefined ? {} : { problem: " +
     'entry.problem }) })) : null) } }] });\n');
-  fs.writeFileSync(path.join(plugin, 'skills', 'notes', 'reply-phrases.json'),
-    JSON.stringify({ phrases: ['per your note'] }));
   const { readTrusted, treeHash } = require(path.join(path.dirname(SCRIPT), 'lib/registry.cjs'));
   return { plugin: composed.pluginAt(next('home'), plugin),
     trusted: [...readTrusted(), treeHash(path.join(plugin, 'skills', 'notes'))] };
@@ -1529,17 +1527,6 @@ test('lock of core takes the working directory as the working folder, with no re
   exitsWith(result, 0);
   assert.equal(readJson(file).files[0].sha256, sha('a note\n'));
   assert.deepEqual(qory.calls(), [`artifact push notes-lock ${file}`]);
-});
-
-test('lock finds a reply phrase in the draft, with and without a list of locked files', () => {
-  for (const files of [[{ path: 'notes.md' }], 'notes.md']) {
-    // The phrase is in the list of the module alone.
-    const result = notesLock(files, { note: 'Per your note, the note is locked.' });
-    exitsWith(result, 1);
-    assert.equal(result.lines[0],
-      'Remove "per your note" from /note of notes-lock.json and state the outcome.');
-    assert.deepEqual(result.calls, []);
-  }
 });
 
 // notesLock runs lock on a notes-lock draft whose files are files, and with the members of more,
@@ -1808,22 +1795,23 @@ test('end --offline gives the pull of a lock that the store lacks, with then end
   assert.ok(!result.out.includes('before the withdrawal'), result.out);
 });
 
-test('past 50 lines, lock shows whole refusals and counts the refusals not shown', () => {
-  // 26 refusals of 2 lines make 52 lines: 24 refusals fit with the line that counts the others.
+test('past 200 lines, lock shows whole refusals and counts the refusals not shown', () => {
+  // 101 refusals of 2 lines make 202 lines: 99 refusals fit with the line that counts the others.
   const work = working();
   writeJson(path.join(work, '.qory/repositories/example-org/shop', CHECK_PATH), CHECK_TEXT);
   const draft = clone(DRAFT);
-  for (let at = 0; at < 26; at += 1) {
+  for (let at = 0; at < 101; at += 1) {
     draft.checks.push({ ...DRAFT.checks[0], repository: 'example-org/shop' });
   }
   const qory = fakeQory();
   qory.env.QORY_RUN_REPOSITORIES = 'example-org/shop,example-org/web';
   const result = lock(artifacts(), work, draft, qory);
   assert.equal(result.status, 1, result.out);
-  assert.equal(result.lines.length, 50, result.out);
-  assert.deepEqual(result.lines.slice(46), [OWN(25), '  `repository` is "example-org/shop", the run\'s repository.',
+  assert.equal(result.lines.length, 200, result.out);
+  assert.deepEqual(result.lines.slice(196), [OWN(100),
+    '  `repository` is "example-org/shop", the run\'s repository.',
     'Fix the findings above and lock again: 2 more are not shown.',
-    'Locked nothing: 26 findings on the listed files.']);
+    'Locked nothing: 101 findings on the listed files.']);
   assert.deepEqual(result.calls, []);
 });
 
@@ -1840,9 +1828,10 @@ test('lock --verify refuses a stored repository that is the run\'s repository', 
     'Verified acceptance-lock version 1: 2 locked files, 1 finding.']);
 });
 
-test('past 50 lines, lock --verify shows whole refusals and counts the refusals not shown', () => {
+test('lock --verify shows each refusal while they fit in 200 lines', () => {
+  // The schema allows 50 checks: 49 refusals of 2 lines fit.
   const doc = clone(LOCK);
-  for (let at = 0; at < 26; at += 1) {
+  for (let at = 0; at < 49; at += 1) {
     doc.checks.push({ ...LOCK.checks[0], repository: 'example-org/shop' });
   }
   const work = working();
@@ -1851,10 +1840,10 @@ test('past 50 lines, lock --verify shows whole refusals and counts the refusals 
   qory.env.QORY_RUN_REPOSITORIES = 'example-org/shop,example-org/web';
   const result = verify(stored(artifacts(), 1, doc), work, [], qory);
   assert.equal(result.status, 1, result.out);
-  assert.equal(result.lines.length, 50, result.out);
-  assert.deepEqual(result.lines.slice(46), [OWN(25), '  `repository` is "example-org/shop", the run\'s repository.',
-    'Fix the findings above and verify again: 2 more are not shown.',
-    'Verified acceptance-lock version 1: 27 locked files, 26 findings.']);
+  assert.equal(result.lines.length, 99, result.out);
+  assert.deepEqual(result.lines.slice(96), [OWN(50),
+    '  `repository` is "example-org/shop", the run\'s repository.',
+    'Verified acceptance-lock version 1: 50 locked files, 49 findings.']);
 });
 
 test('the push check leaves out the test of repository, and Verify\'s lock --verify refuses', () => {
@@ -2129,12 +2118,12 @@ test('lock exits 1 with the findings of qory when the push check refuses the loc
   assert.equal(caused.status, 1, caused.out);
   assert.deepEqual(caused.lines, [...frame, ask, 'Restore "checks/c1.check.ts".',
     '  The bytes of "checks/c1.check.ts" differ from acceptance-lock version 1.', last]);
-  // 60 findings of 2 lines and the 2 lines of the frame are 62 findings: the count after the
-  // first 50 counts findings, not lines.
+  // 110 findings of 2 lines and the 2 lines of the frame are 112 findings: the count after
+  // the first 200 lines counts findings, not lines.
   const many = lock(artifacts(), working(), DRAFT, fakeQory({ pushStatus: 6,
-    refusal: [...frame, ...Array.from({ length: 60 }, (_, n) => restore(n + 1)).flat()] }));
+    refusal: [...frame, ...Array.from({ length: 110 }, (_, n) => restore(n + 1)).flat()] }));
   assert.equal(many.status, 1, many.out);
-  assert.equal(many.lines.filter((line) => line.startsWith('  ')).length, 48);
+  assert.equal(many.lines.filter((line) => line.startsWith('  ')).length, 98);
   assert.deepEqual(many.lines.slice(-2), [
     'Fix the findings above and run the check again: 12 more are not shown.', last]);
 });
@@ -3759,10 +3748,11 @@ test('every type family exits 3 when the store lacks the newest version that cou
   const cases = [
     // The types of core.
     same('questions', 'questions.json'),
-    same('review-comments', 'review-comments.json'),
+    // The review comments check reads no older review comments, only the questions.
+    ['review-comments', 'review-comments.json', data('review-comments.json'), 'questions',
+      'main', 'questions.json', data('questions.json')],
     // The documents of software-factory.
     same('acceptance-criteria', 'acceptance-criteria.json'),
-    same('decision-record', 'decision-record.md'),
     same('demo-scenarios', 'demo-scenarios.md'),
     // The types of Build and Verify, and a type of several names.
     ['build-ledger', 'build-ledger.json', sample('build-ledger'), 'build-ledger', 'main',

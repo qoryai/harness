@@ -362,27 +362,23 @@ test('preflight: a serve command or a variable name that breaks the text of a po
   };
   const fallback = 'Make the serve command of the build plan start the app in the dev ' +
     'container.';
-  for (const command of ['node . --port 3000', '`npm run dev`', 'npm run **dev**',
-    'npm run __dev__', 'make q1', 'cd web && npm start # d-1', `npm run ${'x'.repeat(500)}`,
-    'npm run dev\nrm -rf /', '[dev](http://x.test)', '![dev](x.png)']) {
-    const point = preflight.pointOf('app', command, { agents: new Set(),
-      rules: LIBRARY.pointRules({ ids: ['ac', 'd', 'step', 'scenario', 'decision'] }) });
+  for (const command of [`npm run ${'x'.repeat(500)}`, 'npm run dev\nrm -rf /']) {
+    const point = preflight.pointOf('app', command);
     assert.equal(point.fix, fallback, command);
     checks(point);
   }
-  const kept = preflight.pointOf('app', 'npm run dev -- --port 3000', { agents: new Set(),
-    rules: LIBRARY.pointRules() });
-  assert.equal(kept.fix, 'Make npm run dev -- --port 3000 start the app in the dev ' +
-    'container.');
-  checks(kept);
-  const names = preflight.pointOf('signIn', 'DEMO__PASSWORD', { agents: new Set(),
-    rules: LIBRARY.pointRules() });
+  for (const command of ['npm run dev -- --port 3000', '`npm run dev`', 'npm run __dev__']) {
+    const kept = preflight.pointOf('app', command);
+    assert.equal(kept.fix, `Make ${command} start the app in the dev container.`);
+    checks(kept);
+  }
+  const long = 'DEMO_'.repeat(100);
+  const names = preflight.pointOf('signIn', long);
   assert.equal(names.text, 'The run could not sign in to the app: the workspace has no AGENT_ ' +
     'variable with a value for the sign-in variables of the demo scripts.');
   assert.equal(names.fix, P03_FIX);
   checks(names);
-  const setup = preflight.pointOf('signInSetup', 'DEMO__PASSWORD', { agents: new Set(),
-    rules: LIBRARY.pointRules() });
+  const setup = preflight.pointOf('signInSetup', long);
   assert.equal(setup.text, 'The sign-in of the app failed with the values of the sign-in ' +
     'variables of the demo scripts set in the workspace\'s variables.');
   assert.equal(setup.fix, P03_SETUP_FIX);

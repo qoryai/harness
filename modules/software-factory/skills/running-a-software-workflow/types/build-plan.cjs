@@ -4,9 +4,6 @@
 // implement-plan keeps the version before it, and may only add to it (keptPlan).
 'use strict';
 
-const fs = require('node:fs');
-const path = require('node:path');
-
 const changeRecord = require('../lib/change-record.cjs');
 const { readQory, isMap, kindOf } = require('../lib/repository-settings.cjs');
 
@@ -21,11 +18,11 @@ const INPUTS_FIX = 'Give --inputs the inputs.json that qory wrote for the run.';
 
 module.exports = (lib) => {
   const {
-    Missing, appAddress, brief, checkCell, checkoutFiles, commandsTable, counted, criteriaTarget,
-    criterionList, filesCell, folderWords, full, headingLevel, inOrder, isObject, isPath,
-    lastingFolders, lines, liveCriteria, liveLocks, markdownText, MAX_DELIVERABLES, memberLimit,
-    oneFolder, parseJson, plural, sectionRows, scenarios, sectionTable, sectionTitles, sections,
-    sentences, short, shown, wrongWords,
+    Missing, appAddress, brief, checkCell, commandsTable, criteriaTarget,
+    criterionList, filesCell, folderWords, full, inOrder, isObject, isPath, lastingFolders,
+    lines, liveCriteria, liveLocks, markdownText, MAX_DELIVERABLES, memberLimit, oneFolder,
+    parseJson, plural, sectionRows, scenarios, sectionTable, sectionTitles, sections, short,
+    shown, wrongWords,
   } = lib;
 
   const FILE = 'build-plan.md';
@@ -348,127 +345,6 @@ module.exports = (lib) => {
     });
   }
 
-  // FURTHER is the folder of the working folder where qory run fetches each further
-  // repository of a run, at the repository's path (running-a-software-workflow, "Further
-  // repositories").
-  const FURTHER = '.qory/repositories';
-
-  // newFiles finds the files of the Files cells of the rows of own, the rows that written
-  // returns, that do not exist and that the Change of their row does not create, as
-  // planning-builds asks for a file that the change creates. A folder may be new, such as the
-  // folder of the new helpers of a check, and the Check path of a row is the file that the check
-  // writer creates. A file exists in the working folder, or in a further repository of
-  // QORY_RUN_REPOSITORIES under FURTHER, with the path relative to that repository. Each file
-  // that does not exist belongs to the first row that lists it: a later row that lists it needs
-  // no words for it. A Change creates one file for each time it has the words "new file", and
-  // any number with "new files", as the Change names no path. Only a check of a session in a
-  // checkout has a working folder to read; with further repositories and no list of them, the
-  // check finds nothing. A file of a row of another folder of the run exists in the place of
-  // that row, and a row whose folder the run lacks gets no finding.
-  function newFiles(run, rows, own) {
-    const { context } = run;
-    if (context.mode !== 'check' || context.offline || !context.workingFolder ||
-      !checkoutFiles(context)) return;
-    const top = context.workingFolder;
-    const listed = String((context.env || {}).QORY_RUN_REPOSITORIES || '').split(',')
-      .map((one) => one.trim()).filter(Boolean).slice(1);
-    if (!listed.length && fs.existsSync(path.join(top, FURTHER))) return;
-    const working = [top, ...listed.map((one) => path.join(top, FURTHER, one))];
-    run.did('new files');
-    const seen = new Set();
-    rows.forEach((row, place) => {
-      if (!row.place) return;
-      const folders = row.place === '.' ? working : [path.join(top, row.place)];
-      // key keeps a path of one folder apart from the same path of another.
-      const key = (one) => `${row.folder}\0${one}`;
-      const missing = [...new Set(filesCell(row.files).paths)].filter((one) =>
-        !one.endsWith('/') && one !== row.check && !seen.has(key(one)) &&
-        !folders.some((folder) => fs.existsSync(path.join(folder, one))));
-      for (const one of filesCell(row.files).paths) seen.add(key(one));
-      if (!own.has(row) || /\bnew files\b/i.test(row.change)) return;
-      const created = (row.change.match(/\bnew file\b/gi) || []).length;
-      if (missing.length <= created) return;
-      const { name, more } = nameOf(row.id, place);
-      const others = missing.length > 1 ? ` and ${plural(missing.length - 1, 'other file')}` : '';
-      const words = created ? `has the words "new file" ${created === 1 ? 'once'
-        : `${created} times`}` : 'has no words "new file"';
-      run.find(`Write "${created ? 'new files' : 'new file'}" in the Change of ${name} of ` +
-        `${FILE}, or fix its Files.\n${short(missing[0], 80)}${others} of its Files ` +
-        `${others ? 'do' : 'does'} not exist in the checkout, and the Change ${words}.` + more);
-    });
-  }
-
-  // The words of a Change whose full stop ends a sentence only before a capital letter, as in
-  // "the hours, the labels, etc. in the reply" or "from 8 a.m. to 8 p.m. on each day".
-  const CHANGE_SENTENCES = { unlessCapital: new Set(['etc', 'a.m', 'p.m', 'vs', 'approx']) };
-  // A text in quotes of a Change: in double quotes, or in single quotes that start a word and
-  // end one, so that the apostrophe of "the member's reply" opens no text.
-  const QUOTED = new RegExp('"[^"\\n]*"|\u201c[^\u201d\\n]*\u201d|(?<![\\p{L}\\p{N}])' +
-    "(?:'[^'\\n]*'|\u2018[^\u2019\\n]*\u2019)(?![\\p{L}\\p{N}])", 'gu');
-
-  // pathWord returns word with no backtick, quote or bracket around it, no mark that ends a
-  // sentence after it, no 's after it and no line number, such as :4 or :4-9, after it.
-  function pathWord(word) {
-    let out = word.replace(/^[`"'([\u201c\u2018]+/, '');
-    for (let before = ''; before !== out;) {
-      before = out;
-      out = out.replace(/[`"')\].,;:!?\u201d\u2019]+$/, '').replace(/['\u2019]s$/, '')
-        .replace(/(?::[0-9]+(?:-[0-9]+)?)+$/, '');
-    }
-    return out;
-  }
-
-  // changeCells finds a Change of a row of own, the rows that written returns, that is not one
-  // sentence, or that has an id of the plan or a path: a member reads it. A text in quotes,
-  // as QUOTED reads it, counts as one word, so that a full stop in it ends no sentence. A path
-  // counts as one
-  // word, as pathWord reads it. A word is a path when a Files cell has it with a / or a ., when
-  // it is the name of a file of a Files cell and has a ., and when it has a / and its last part
-  // has an extension, a . with a letter after it. Whether the Change is in plain words stays
-  // with the reviewer.
-  function changeCells(run, rows, own) {
-    const paths = new Set(rows.flatMap((row) => filesCell(row.files).paths)
-      .flatMap((one) => [one, ...(one.endsWith('/') ? [] : [path.posix.basename(one)])])
-      .filter((one) => /[./]/.test(one)));
-    const isPathWord = (word) => paths.has(word) ||
-      (word.includes('/') && /^[^/]*\.[\p{L}\p{N}]*\p{L}[\p{L}\p{N}]*$/u.test(
-        word.slice(word.lastIndexOf('/') + 1)));
-    rows.forEach((row, place) => {
-      if (!own.has(row)) return;
-      const { name, more } = nameOf(row.id, place);
-      const count = sentences(row.change.replace(QUOTED, 'quote'), CHANGE_SENTENCES);
-      if (count !== 1) {
-        run.find(`Write the Change of ${name} in ${FILE} as one sentence: it has ${count}.` +
-          more);
-      }
-      const id = /\b(?:d|ac|scenario)-[0-9]+\b/i.exec(row.change);
-      const named = row.change.split(/\s+/).map(pathWord).find(isPathWord);
-      if (id || named) {
-        // The first line has at most 100 characters with a value of 28 and a name of 16.
-        const value = id ? id[0] : named;
-        run.find(`Remove ${id ? `the id ${brief(value, 28)}` : `the path ${shown(value, 28)}`} ` +
-          `from the Change of ${name} in ${FILE}.\nA member reads the Change: say in words what ` +
-          `changes, and write "new file" for a file that the change creates.${full(value, 28)}` +
-          more);
-      }
-    });
-  }
-
-  // summaryCount checks one to three sentences in part, ## Summary, as summary of core counts
-  // them, with no line App address: that line is the address of the app, which the preflight
-  // reads. It counts as a check of the sections, so that the line of what the check read
-  // stays within 200 characters.
-  function summaryCount(run, part) {
-    const end = part.lines.findIndex((line) => !line.fenced && headingLevel(line.text) > 0);
-    const kept = (end < 0 ? part.lines : part.lines.slice(0, end))
-      .filter((line) => line.fenced || !/^App address:/.test(line.text.trim()));
-    const count = sentences(counted(kept.map((line) => line.text).join('\n'), false));
-    if (count < 1 || count > 3) {
-      run.find(`Write ## Summary of ${FILE} in 1 to 3 sentences: it has ${count}.\nThe line ` +
-        'App address does not count.');
-    }
-  }
-
   // commands checks ## Commands as commandsTable of lib/build.cjs does, and adds the serve
   // kind for a criterion planned as Demo. It returns the kinds whose Command is not none.
   // A section ## Commands in <name> has the rows of ## Commands for the checkout of folder,
@@ -686,15 +562,12 @@ module.exports = (lib) => {
     const named = [...new Set(parts.map((part) => part.title)
       .filter((title) => FOLDER_TITLE.test(title)))];
     if (inOrder(run, FILE, parts, [...SECTIONS, ...named])) {
-      summaryCount(run, parts[0]);
       const { folders, names: inFolders } = runFolders(run);
       const rows = deliverables(run, parts[1], folders, inFolders);
       if (rows) {
         criteria(run, rows, live);
         const before = earlier(run, mode);
         const own = written(rows, before, mode);
-        changeCells(run, rows, own);
-        newFiles(run, rows, own);
         shownBy(run, rows, own, live);
         if (mode !== 'keep') keptIds(run, rows, before, changedRows(run, rows));
       }

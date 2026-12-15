@@ -2,9 +2,10 @@
 // feedback has a fix point of the acceptance criteria with `criterion: add`, the newest
 // criteria have the criterion of its item, and the questions have no record of a change
 // about it, of a kind that opens a criterion (change-kinds.json). A session of
-// plan-implementation pushes the criteria with the new criterion first and its record after
-// (workflow-plan-implementation, "A person's comment that adds or removes a criterion"): Qory
-// Apiary takes a record only about a criterion that a stored version has. When the push of
+// plan-implementation pushes the criteria with the new criterion first and its record after,
+// as "A person's comment on a criterion" of
+// workflow-plan-implementation (SKILL.md:148-153: "For an add, push the criteria first") lists:
+// Qory Apiary takes a record only about a criterion that a stored version has. When the push of
 // the record fails, or the session ends between the two pushes, no person is told of the
 // new criterion.
 //

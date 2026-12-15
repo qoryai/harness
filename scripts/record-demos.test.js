@@ -458,8 +458,7 @@ test('film: a sign-in that fails is of kind setup, and a variable with no value 
 
 test('film: the fix with the whole name of 64 characters passes the check of points', () => {
   // The session takes the name from the line "the variable <name> has no value", since the
-  // first line of film cuts a name of more than 31 characters to 28 and ..., and "... in"
-  // ends a sentence for the check.
+  // first line of film cuts a name of more than 31 characters to 28 and ....
   const name = `SHOP_${'X'.repeat(50)}_PASSWORD`;
   const here = checkout([script('scenario-1')]);
   const file = path.join(here.root, 'points.json');
@@ -472,9 +471,6 @@ test('film: the fix with the whole name of 64 characters passes the check of poi
   };
   const whole = check(name);
   assert.equal(whole.status, 0, whole.out + whole.err);
-  const cut = check(`${name.slice(0, 28)}...`);
-  assert.equal(cut.status, 1);
-  assert.equal(cut.out.split('\n')[1], '  The text has 2 sentences.');
 });
 
 // keyRunner returns a runner that writes the file started when it starts, for the tests of a
@@ -1524,42 +1520,6 @@ test('demo-video check: the cues are those of the newest version that index.json
   assert.equal(got.status, 0, got.out);
 });
 
-// ---- the report of demo-reviewer -------------------------------------------------------------
-
-// PLUGIN_COPY has the layout of the composed plugin for the agents of software-factory.
-const PLUGIN_COPY = path.join(tmp, 'plugin');
-fs.mkdirSync(path.join(PLUGIN_COPY, 'agents'), { recursive: true });
-fs.cpSync(path.join(MODULES, 'software-factory', 'agents'), path.join(PLUGIN_COPY, 'agents'),
-  { recursive: true });
-
-// reviewed runs the report check of demo-reviewer on text.
-function reviewed(text) {
-  const root = next('report');
-  fs.mkdirSync(path.join(root, '.reports'), { recursive: true });
-  const file = path.join(root, '.reports', 'demo-reviewer-1.md');
-  fs.writeFileSync(file, text);
-  return call(['report', 'demo-reviewer', file], { cwd: tmp, artifacts: [root],
-    plugin: composed.pluginAt(path.join(tmp, 'report-home'), PLUGIN_COPY) });
-}
-
-test('report: demo-reviewer ends with done or blocked, and its step lines are the lines that film record reads', () => {
-  const body = ['What you read:', '- /tmp/qory-artifacts/demo-script/scenario-1/v1/scenario-1.json',
-    '- /tmp/qory-artifacts/.film/scenario-1/frames/step-1-start.png', ''];
-  const passed = reviewed([...body, 'Step 1: passed', 'Step 2: passed', '', 'done', ''].join('\n'));
-  assert.equal(passed.status, 0, passed.out + passed.err);
-  const failed = reviewed([...body, 'Step 1: passed',
-    'Step 2: failed: The page shows no date, and the step expects 2026-11-24.',
-    'Class: product', '', 'done', ''].join('\n'));
-  assert.equal(failed.status, 0, failed.out + failed.err);
-  const film = reviewed([...body, 'Step 1: not-reached', 'Needs film: 1', '', 'done', ''].join('\n'));
-  assert.equal(film.status, 0, film.out + film.err);
-  const clean = reviewed([...body, 'Step 1: passed', '', 'clean', ''].join('\n'));
-  assert.equal(clean.status, 1);
-  assert.match(clean.out, /End the report with one word, done, blocked\./);
-  const blocked = reviewed(['Blocked: /tmp/x.png is no image.', '', 'blocked', ''].join('\n'));
-  assert.equal(blocked.status, 0, blocked.out + blocked.err);
-});
-
 test('film record reads the lines that demo-reviewer writes', () => {
   const here = filmed();
   const text = ['What you read:', '- x', '', 'Step 1: passed',
@@ -1710,7 +1670,7 @@ test('the skill: a setup fault ends changes-requested with points, and no other 
   const POINTS = '--points <folder>/points.json';
   const setup = section('A setup fault');
   assert.ok(setup.includes(`\`<qory> run verdict changes-requested ${POINTS}\``));
-  assert.ok(setup.includes('checks.cjs check points <folder>/points.json'));
+  assert.ok(setup.includes('after `check points`'));
   assert.equal(WORKFLOW.match(/run verdict changes-requested/g).length, 1);
   assert.doesNotMatch(WORKFLOW.replace(/\s+/g, ' '), /with no point/);
   // A cause that no change to the repository repairs goes to a member, not to Build.
@@ -1720,26 +1680,21 @@ test('the skill: a setup fault ends changes-requested with points, and no other 
   // Nothing to film, and a scenario that failed with the class product or script, end passed
   // with no point: verify-implementation reads the evidence, and the review decides the return.
   const end = section('The end');
-  assert.ok(end.includes('`<qory> run verdict passed`.'));
+  assert.ok(end.includes('`<qory> run verdict passed` as the last command'));
   assert.doesNotMatch(end, /--points|changes-requested|escalate/);
   assert.ok(section('The order of the run').includes('With "To film: none", go to "The end".'));
-  assert.doesNotMatch(section('Failures'), /changes-requested/);
 });
 
 test('the skill: film todo with no accepted version ends the run with nothing filmed, as no ' +
   'failure', () => {
   // Catches: every exit 3 of film todo sent to Failures, though its first line ends the run.
   assert.ok(section('The order of the run').includes('With 3 and a first line that starts ' +
-    'with "End the run, and film nothing: ", no version of the demo scenarios is accepted ' +
-    'yet: film nothing, withdraw nothing, and go to "The end". With 2, or 3 with another ' +
-    'first line, end as "Failures" lists for the checks script.'));
+    'with "End the run, and film nothing: ", film nothing, withdraw nothing, and go to "The ' +
+    'end".'));
   // film todo exits 1 only when Node cannot load the checks script: a point, no fault.json.
   assert.ok(section('The order of the run').includes('With 1, end as "Points" lists, with ' +
     '"The run stopped at the list of demos to film, because its format checks could not ' +
     'load."'));
-  // The session writes fault.json too, for a stop of the checks script.
-  assert.ok(section('What the session writes').includes('`<folder>/fault.json`, only for a ' +
-    'stop of the checks script'));
   // The line starts with the step that a person takes.
   assert.ok(section('The end').includes('"Accept the demo scenarios at their gate, or answer ' +
     'the open question about them. No demo scenario was filmed, because no version of them ' +
@@ -1747,8 +1702,7 @@ test('the skill: film todo with no accepted version ends the run with nothing fi
 });
 
 // TITLE is the one rule of the skill for <title>: the title of the newest demo script.
-const TITLE = '`<title>` is the `title` of the newest demo script of `<id>`, ' +
-  '`<folder>/demo-script/<id>/v<V>/<id>.json`, with `<V>` as step 2 of "The review" lists.';
+const TITLE = '`<title>` is the `title` in `<folder>/demo-script/<id>/v<V>/<id>.json`.';
 
 // pointCheck returns a function that writes one run_again point with text and fix to the
 // artifact folder of a checkout with the demo script one, and runs check points on it.
@@ -1761,9 +1715,6 @@ function pointCheck(one) {
   };
 }
 
-// BARE is the finding of check points for the id scenario-1 with no words in quotes beside it.
-const BARE = /^Quote the words of scenario-1 beside it in the text of point 1\.$/m;
-
 test('the skill: <title> has one rule, the title of the newest demo script', () => {
   assert.ok(WORKFLOW.split(/^## /m)[0].replace(/\s+/g, ' ').includes(TITLE));
   assert.equal(WORKFLOW.match(/`title`/g).length, 1);
@@ -1772,13 +1723,14 @@ test('the skill: <title> has one rule, the title of the newest demo script', () 
 
 test('the skill: the points of a setup fault of film and of a review pass the check of points', () => {
   const setup = section('A setup fault');
+  const filmPoint = section('The film point');
   const FILM = 'The run could not film <id>, "<title>", because <the cause in plain words>.';
   const REVIEW = 'The demo of <id>, "<title>", failed in step <k> in the setup: <the finding ' +
     'in plain words>.';
   const FIX = 'Make the app start in the state that the demo scenario starts from.';
   const SIGN_IN = 'Check the sign-in against the app.';
-  for (const words of [FILM, REVIEW, FIX, SIGN_IN]) assert.ok(setup.includes(`"${words}"`), words);
-  assert.ok(setup.includes('For a review, they are the `text` and `fix` of the point.'));
+  assert.ok(filmPoint.includes(`"${FILM}"`), FILM);
+  for (const words of [REVIEW, FIX]) assert.ok(setup.includes(`"${words}"`), words);
   // The points as the skill states them, with the title of the demo script of scenario-1.
   const one = script('scenario-1');
   const check = pointCheck(one);
@@ -1791,13 +1743,6 @@ test('the skill: the points of a setup fault of film and of a review pass the ch
     [review(`, "${one.title}"`), FIX]]) {
     const checked = check(text, fix);
     assert.equal(checked.status, 0, checked.out + checked.err);
-  }
-  // The check of points refuses the id of a scenario with no words beside it, so each text
-  // has the title of the scenario.
-  for (const [text, fix] of [[film(''), SIGN_IN], [review(''), FIX]]) {
-    const bare = check(text, fix);
-    assert.equal(bare.status, 1);
-    assert.match(bare.out, BARE);
   }
 });
 
@@ -1812,9 +1757,6 @@ test('the skill: the point of a review that did not finish passes the check of p
   const fix = 'Check the frames of the demo.';
   const checked = check(fill(`, "${one.title}"`), fix);
   assert.equal(checked.status, 0, checked.out + checked.err);
-  const bare = check(fill(''), fix);
-  assert.equal(bare.status, 1);
-  assert.match(bare.out, BARE);
 });
 
 test('the skill: the point of an outside cause for film passes the check of points', () => {
@@ -1822,7 +1764,9 @@ test('the skill: the point of an outside cause for film passes the check of poin
   const TEXT = 'The run could not film <id>, "<title>", because <the cause in plain words>.';
   const FIXES = ['Add ffmpeg to the dev container.',
     'Add AGENT_<name> in Workspace settings > Secrets and variables > Variables.'];
-  for (const words of [TEXT, ...FIXES]) assert.ok(outside.includes(`"${words}"`), words);
+  const filmPoint = section('The film point');
+  for (const words of [TEXT, FIXES[0]]) assert.ok(filmPoint.includes(`"${words}"`), words);
+  assert.ok(outside.includes('write the film point'));
   assert.doesNotMatch(outside, /<ids>/);
   // The point as the skill states it: the id of the scenario and the title of its demo script.
   const one = script('scenario-1');
@@ -1833,8 +1777,4 @@ test('the skill: the point of an outside cause for film passes the check of poin
     const checked = check(filled(`, "${one.title}"`), fix);
     assert.equal(checked.status, 0, checked.out + checked.err);
   }
-  // The text before, with the bare id, fails the rule of points.cjs.
-  const bare = check(filled(''), FIXES[0]);
-  assert.equal(bare.status, 1);
-  assert.match(bare.out, BARE);
 });

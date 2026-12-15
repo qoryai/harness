@@ -10,11 +10,9 @@ const {
 } = require('./base.cjs');
 const { Context } = require('./context.cjs');
 const {
-  REPORT_BROKEN, REPORT_FILE, REVIEW_NONE, endDrafts, endList, leftLine,
+  REPORT_FILE, REVIEW_NONE, endDrafts, endList, leftLine,
 } = require('./end.cjs');
-const { startNotes } = require('./notes.cjs');
-const { agentNames, pluginFolders, pluginHome } = require('./plugin.cjs');
-const { expected, reportCheck } = require('./reports.cjs');
+const { pluginHome } = require('./plugin.cjs');
 
 // The arguments of end --offline, each once with a value. --inputs is the path of the run's
 // inputs.json.
@@ -26,7 +24,7 @@ const VERDICTS = ['passed', 'changes-requested', 'escalate', null];
 
 // The first lines on stderr when end --offline crashes, with exit 4: the fix, then the cause.
 const OFFLINE_CRASH = 'Send this error to the harness maintainers.\nThe end check after the ' +
-  'session crashed, so it checked no draft and no report.';
+  'session crashed, so it checked no draft.';
 
 // offlineArgs returns { args } with each flag and its value, or { wrong } with the fix.
 function offlineArgs(rest) {
@@ -81,77 +79,6 @@ function verdictArg(io, args) {
   return data;
 }
 
-// offlineReports runs the report check on the newest report <agent>-<n>.md under
-// root/.reports of each agent of folders, and finds each type of needed with no report of
-// its reviewer, as registry lists the types, their reviewers and the stops. A reviewer that
-// is a function gets home, the harness home, as pluginHome reads it, or null. A report that
-// is a link is a finding: no link is followed. Each result is { line, point }, as endDrafts
-// lists. run is --run, the key of the run in the record of the starts of
-// .reports/note-starts.json.
-function offlineReports(root, folders, home, needed, registry, run) {
-  const dir = path.join(root, '.reports');
-  let names = [];
-  try {
-    if (fs.lstatSync(dir).isDirectory()) names = fs.readdirSync(dir);
-  } catch {
-    // No reports.
-  }
-  const agents = agentNames(folders[0]);
-  const newest = new Map();
-  for (const name of names) {
-    const match = REPORT_FILE.exec(name);
-    if (!match || !agents.has(match[1])) continue;
-    const [, agent, number] = match;
-    if (!newest.has(agent) || newest.get(agent).number < Number(number)) {
-      newest.set(agent, { number: Number(number), name });
-    }
-  }
-  const found = [];
-  for (const [agent, { name }] of [...newest].sort(([a], [b]) => a.localeCompare(b))) {
-    const file = path.join(dir, name);
-    const stat = fs.lstatSync(file);
-    let lines;
-    try {
-      if (!stat.isFile()) {
-        lines = [`Write .reports/${short(name)} as a regular file.\n.reports/${name} is not one.`];
-      } else if (stat.size > MAX_BYTES) {
-        lines = [`Cut the report to at most ${MAX_BYTES / 1024} KB.\nThe report of ${agent} has ` +
-          `${stat.size} bytes.`];
-      } else {
-        const text = readFile(file, `.reports/${name}`);
-        lines = reportCheck(text, agent,
-          expected(folders[0], agent, folders, registry.records), agents, registry.stops,
-          registry, startNotes(root, run, agent, { file: name, sha256: sha256(text) },
-            true), root);
-      }
-    } catch (error) {
-      if (!(error instanceof Missing)) throw error;
-      // The lines of more are the cause of the message, on the lines after it.
-      lines = [[error.message, ...(error.more || [])].join('\n')];
-    }
-    if (lines.length) {
-      found.push({
-        line: `Fix the ${plural(lines.length, 'finding')} of the report of ${short(agent, 32)} ` +
-          `in the lines after this one:\nThe report is .reports/${name}, of ${agent}.`,
-        point: REPORT_BROKEN,
-        item: agent,
-      }, ...lines.map((line) => ({ line, point: null })));
-    }
-  }
-  for (const { type, reviewer: given, words } of registry.types) {
-    if (!needed.has(type)) continue;
-    const reviewer = typeof given === 'function' ? given(home) : given;
-    if (!reviewer || newest.has(reviewer)) continue;
-    found.push({
-      line: `Start ${short(reviewer)} on the ${type} draft.\nThe folder has no report of ` +
-        `${reviewer}. Its report goes to .reports/${reviewer}-<n>.md.`,
-      point: REVIEW_NONE,
-      item: words || type,
-    });
-  }
-  return found;
-}
-
 // badQuestions returns the fix for a questions.json at the top of root that exists and is no
 // regular file of at most MAX_BYTES, or null.
 function badQuestions(root) {
@@ -160,6 +87,35 @@ function badQuestions(root) {
   const stat = fs.lstatSync(top);
   return stat.isFile() && stat.size <= MAX_BYTES ? null : `Write questions.json as a regular ` +
     `file of at most ${MAX_BYTES / 1024} KB.`;
+}
+
+// offlineReviews finds each type of needed with no report of its reviewer under root/.reports,
+// as registry lists the types and their reviewers. A reviewer that is a function gets home,
+// the harness home, as pluginHome reads it, or null. Each result is { line, point, item }, as
+// endList reads it.
+function offlineReviews(root, home, needed, registry) {
+  const dir = path.join(root, '.reports');
+  let names = [];
+  try {
+    if (fs.lstatSync(dir).isDirectory()) names = fs.readdirSync(dir);
+  } catch {
+    // No reports.
+  }
+  const reported = new Set(names.map((name) => REPORT_FILE.exec(name)).filter(Boolean)
+    .map((match) => match[1]));
+  const found = [];
+  for (const { type, reviewer: given, words } of registry.types) {
+    if (!needed.has(type)) continue;
+    const reviewer = typeof given === 'function' ? given(home) : given;
+    if (!reviewer || reported.has(reviewer)) continue;
+    found.push({
+      line: `Start ${short(reviewer)} on the ${type} draft.\nThe folder has no report of ` +
+        `${reviewer}. Its report goes to .reports/${reviewer}-<n>.md.`,
+      point: REVIEW_NONE,
+      item: words || type,
+    });
+  }
+  return found;
 }
 
 // sameFiles reports whether the files names at the top of root are regular files with the
@@ -241,16 +197,13 @@ function offline(io, args) {
   const inputs = args['--inputs'] ? path.resolve(io.cwd, args['--inputs']) : null;
   const drafts = endDrafts(root, io.home, registry.types,
     { store, view, base: context.base, checked, plugin: io.plugin,
-      place: { workingFolder: path.resolve(io.cwd), inputs, phraseFiles: registry.phraseFiles,
-        env: io.env },
+      place: { workingFolder: path.resolve(io.cwd), inputs, env: io.env },
       verdict: () => (recorded === null ? null : body) });
   const needed = reviewNeeded(root, context.index, args['--run'], earlier, checked,
     registry.types);
-  const found = [...drafts,
-    ...offlineReports(root, pluginFolders(io.plugin), home, needed, registry, args['--run'])];
+  const found = [...drafts, ...offlineReviews(root, home, needed, registry)];
   const findings = found.map((one) => one.line);
-  const what = `Checked the drafts and reports after the session: ` +
-    `${plural(findings.length, 'finding')}`;
+  const what = `Checked the drafts after the session: ${plural(findings.length, 'finding')}`;
   if (!findings.length) return { status: 0, findings, last: `${what}.` };
   const points = path.join(out, 'points.json');
   const { list, left } = endList([], found);

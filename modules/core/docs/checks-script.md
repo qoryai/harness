@@ -27,11 +27,11 @@ folder of its workflow skill, with `running-a-workflow` in place of the last nam
 ## Role notes
 
 `notes` writes the text of the role notes of an agent's start to `.notes/<agent>-<k>.md` of
-the artifact folder (`verbs/notes.cjs:286-290`). The file is outside `.reports`, because
+the artifact folder (`verbs/notes.cjs:281-285`). The file is outside `.reports`, because
 the guard of `.reports` denies a shell command that reads a file there on some runtimes.
 
 The record `.reports/note-starts.json` keeps the SHA-256 of each notes file
-(`verbs/notes.cjs:289-293`). The guard of `.reports` keeps agents from writing the record,
+(`verbs/notes.cjs:284-288`). The guard of `.reports` keeps agents from writing the record,
 but `.notes/` has no guard, so the SHA-256 shows when an agent changed a notes file.
 
 ## Versions of an artifact
@@ -40,7 +40,7 @@ but `.notes/` has no guard, so the SHA-256 shows when an agent changed a notes f
 (`preparation.TempStore` in qory).
 
 When `versions.cjs copy` fails, the writer copies the files with Read and Write
-(`modules/core/skills/reading-the-work/SKILL.md:85-87`). Such a copy can differ from the
+(`modules/core/skills/reading-the-work/SKILL.md:54-56`). Such a copy can differ from the
 version in a byte, such as a line end, so the run may then push a version with no change
 that a member sees.
 
@@ -50,7 +50,7 @@ push artifacts, and no call that removes one.
 ## Why trusted-checks.json marks the modules of the stack
 
 The registry loads `workflow-checks.cjs` only from a skill folder whose hash is in
-`trusted-checks.json` (`lib/registry.cjs:156-162`). That list, and no file that qory
+`trusted-checks.json` (`lib/registry.cjs:134-140`). That list, and no file that qory
 writes, decides which modules belong to the stack. These facts, read from qory at
 `0e02282`, are the reasons:
 
@@ -78,7 +78,7 @@ writes, decides which modules belong to the stack. These facts, read from qory a
 In a copy of a module, a file `qory-harness-home` at the top of its folder stops the checks
 that start there, unless the file contains the path of the home (`lib/plugin.cjs:49-54`).
 In a copy of `core`, the tool guard then finds no home and reads the lock as outside a run
-(`modules/core/hooks/tool-guard.cjs:760-765`): from the working folder, which the session
+(`modules/core/hooks/tool-guard.cjs:687-688`): from the working folder, which the session
 can change, in place of the run's lock.
 
 ## Files outside the folder of a skill

@@ -196,8 +196,9 @@ module.exports = (lib) => {
     if (!shown) {
       return { reason: `The demo of ${found[0].scenario} passed with no film and no pictures.` };
     }
+    // Qory Apiary links "scenario <N>", with a space, to the evidence of scenario-<N>.
     return { state: 'met', text: `${shown.data.evidence === 'film' ? 'Demo video' : 'Pictures'}: ` +
-      `${shown.scenario}` };
+      `${shown.scenario.replace(/^scenario-/, 'scenario ')}` };
   }
 
   // stepResults returns { folder } of qory.step_results in $QORY_HARNESS_HOME/inputs.json, the

@@ -984,8 +984,8 @@ test('end: the schema of the type as qory sends it checks the output file of a s
     fails(got, new RegExp(`^Remove the member ${member} from <outbox>/pull-request/` +
       'pull-request\\.json\\.'));
   }
-  const parts = end(run, session(run, { ...pullRequest(), text: '## Problem\n\nx' }));
-  fails(parts, /^Write \/text of pull-request\.json in four parts, in their order\./);
+  // The parts of the text are not checked.
+  passes(end(run, session(run, { ...pullRequest(), text: '## Problem\n\nx' })));
   const missing = end(run, session(run, { title: 'Add the sum helper' }));
   fails(missing, /^Add the member text to <outbox>\/pull-request\/pull-request\.json\./,
     /^Add the member steps to /);
@@ -1054,11 +1054,10 @@ test('end: the check of the module passes with a qory.outbox through a link', ()
   assert.notEqual(fs.realpathSync(outbox), outbox);
   passes(end(run, folder, outbox));
   passes(end(run, folder, path.join(top, 'x', 'outbox')));
-  // The module check still runs through the link: a text of three parts fails.
+  // The module check still runs through the link: a text with a key fails.
   fs.writeFileSync(path.join(alias, 'x/outbox/pull-request/pull-request.json'),
-    JSON.stringify({ ...pullRequest(), text: '## Problem\n\nx' }));
-  fails(end(run, folder, outbox),
-    /^Write \/text of pull-request\.json in four parts, in their order\./);
+    JSON.stringify({ ...pullRequest(), text: `## Problem\n\nAKIA${'A'.repeat(16)}` }));
+  fails(end(run, folder, outbox), /^Remove .* from \/text of pull-request\.json\./);
 });
 
 test('end: a link in the outbox, its parent or the folder of the type is refused through an alias',
