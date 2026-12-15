@@ -221,7 +221,7 @@ module.exports = (lib) => {
   // harness writes, and a Result file of the build plan, of ## Commands for the working folder
   // and of ## Commands in <name> for another, the output of a check, count as none. A path of
   // another folder shows as <name>: <path>. The writer gets the line from
-  // workflow-write-acceptance-checks (SKILL.md:156-160: "Undo each change that no").
+  // workflow-write-acceptance-checks (SKILL.md:89-90: "Undo each change that no").
   function unlisted(io, places, root) {
     const cwd = realOf(path.resolve(io.cwd));
     const agent = agentOf(homeOf(io.plugin), 'check-writer', 'acceptance-check-writer');
@@ -707,7 +707,7 @@ module.exports = (lib) => {
       ? reply(row.id, report ?? null, reported) : {};
     if (answer.finding) findings.push(answer.finding);
     // A call of the checks step with no --report records nothing, and the checks are frozen
-    // after their review (workflow-write-acceptance-checks, SKILL.md:174-179), so an edit
+    // after their review (workflow-write-acceptance-checks, SKILL.md:99-102), so an edit
     // that no step committed is no finding of it: the call with --report checks the edits.
     const files = row.kind === 'checks' && !reported ? [] : changed(at);
     if (files.length) {

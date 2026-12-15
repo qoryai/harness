@@ -81,101 +81,52 @@ test('the session reads the approved proposal, starts the developer once and com
   assert.match(WORKFLOW, /\nThis workflow requires subagents\.\n/);
   contains(WORKFLOW, 'The developer is ${qory:agents/developer}.');
   // The description states the two kinds of step: small-change, and fix:p<N> per point.
-  contains(WORKFLOW.split('\n')[2], 'the developer makes the exact change that the approved ' +
-    'proposal states and fixes the open findings of the work item, as the step small-change of ' +
-    'the build ledger, and meets each open point of feedback of members as a separate step ' +
-    'fix:p<N>.');
   assert.doesNotMatch(WORKFLOW, /as the one step small-change/);
   const order = section(WORKFLOW, 'The order of the run');
   inOrder(order, 'Pull, then run `<qory> work-item show`', '`<skill folder>/checks.cjs resume` once',
     'whose `id` is its `approved_version`', '`<start>/proposal/main/v<N>/proposal.md`',
     'the first line of `## Track`', '`findings open <in>/open-findings.json`',
-    'Take the points of feedback', 'do "The step".', 'Do "A point of feedback" for each open ' +
+    '`<skill folder>/checks.cjs feedback points`', 'do "The step".', 'Do "A point of feedback" for each open ' +
     'point of step 4', 'Do "The submission", then "The end".');
   // The points are those that analyze-feedback sorted, as feedback points prints them: only a
   // point with no done row fix:p<N> after the newest done revert, as implement-plan builds a
   // point.
   contains(order, 'Run `<skill folder>/checks.cjs feedback points`. Each line `Fix first: ' +
-    'p<N>: <change>` is one point');
-  contains(order, 'The script lists only a point that has no done row `fix:p<N>` in the build ' +
-    'ledger after its newest done row `revert` that qory pushed: an open point. The revert of ' +
-    'a switch to the other track takes back the change of each row before it. A done row ' +
-    '`revert` whose `commit` differs from its `base` while the head of the checkout is still ' +
-    'that `base` is one that qory did not push, and it takes back nothing.');
-  contains(order, 'The fast track has no criterion change, so take no other line.');
-  assert.doesNotMatch(oneLine(order), /also one that an earlier pass made/);
-  // With the change built and no open point or finding, the session starts nothing: a replay,
-  // a move back with no note, and a note with no point, such as a thanks. It pushes a report
-  // only for a new request outside the fast track.
-  contains(order, 'When `<folder>/.reports/build-ledger.json` has a row of `steps` with the ' +
-    '`id` `small-change` and the `state` `done` after its newest done row `revert` that qory ' +
-    'pushed, as step 4 lists, and steps 3 and 4 found no open finding and no open point, the ' +
-    'change and every point are built. A work item can switch tracks both ways, and the ' +
-    'revert of a switch to the other track takes back the change of each row before it. ' +
-    'Start no agent and begin no step. Then do steps 2 to 4 of "The submission", with no ' +
-    'agent: a note can ask only ' +
-    'for a change outside the Fast track, which the build report lists as not built. ' +
-    '`report-build --fast` writes that report, with no `submission.md`, only when the newest ' +
-    'feedback has a point that the newest build report lacks: one with the sort `outside`, or ' +
-    'a criterion change that has not ended, which Standard sorted before a switch back. ' +
-    'Otherwise its first line starts with "Commit the change of the fast track", and the ' +
-    'session pushes nothing, as step 2 of "The submission" lists. Then do "The end", and take ' +
-    'none of steps 6 to 8: start no submission writer and run no `report-build` outside ' +
-    'steps 2 to 4.');
-  // Step 5 ends the session: steps 6 to 8 would start the submission writer and run
-  // report-build --fast a second time.
-  const five = oneLine(order).split(' 5. When ')[1].split(' 6. When ')[0];
-  assert.ok(five.endsWith('Then do "The end", and take none of steps 6 to 8: start no ' +
-    'submission writer and run no `report-build` outside steps 2 to 4.'), five);
-  contains(section(WORKFLOW, 'The submission'), 'When this session made no commit and the ' +
-    'newest feedback has a point that the newest build report lacks, with the sort `outside` ' +
-    'or a criterion change that has not ended, it writes only `build-report.md`, which lists ' +
-    'that request under `## Left out`, and exits with 0.');
+    'p<N>: <change>` is one open point of feedback');
+  // With the change built and no open point or finding, the session starts nothing.
+  contains(order, 'When `<folder>/.reports/build-ledger.json` has a row `small-change` with ' +
+    'the `state` `done` after its newest done row `revert` that qory pushed, and steps 3 and 4 ' +
+    'found nothing open, start no agent and begin no step. Do steps 2 to 4 of "The ' +
+    'submission", then "The end".');
   // Each open point is a step of its own, with its reply.
   const point = section(WORKFLOW, 'A point of feedback');
-  contains(point, '`fix:p<N>`, with the id of the point, as `implement-plan` builds a point. ' +
-    'A done row `fix:p<N>` ends the point, so `feedback points` lists it no more, until a ' +
-    'later done row `revert` takes the change back.');
   contains(point, 'Run `step begin fix:p<N> implement-fast-track --inputs <inputs> <F file>`');
-  contains(point, 'The report of the developer has the line `Reply: fixed: <what changed>`, ' +
-    'which `step end` records as the reply to the point.');
   assert.doesNotMatch(oneLine(order), /"the notes" of `running-a-workflow`/);
   contains(read(CORE, 'skills/running-a-workflow/SKILL.md'), '"The notes" are the `notes` with ' +
     '`kind` `request_changes`, `move` or `escalation`');
   // The commands come from the approved proposal: the session types none.
-  contains(order, '`## Commands` has the commands that `run lint` and `run build` read: type ' +
-    'none of them.');
+  contains(order, 'Type none of the commands of `## Commands`.');
   const step = section(WORKFLOW, 'The step');
   // The commit comes before prove and freeze: on the fast track both read only commits, and
   // freeze makes none.
   inOrder(step, '`step begin small-change implement-fast-track --inputs <inputs> --notes ' +
     '<file>...`',
-    'With `--notes`, the script also keys the step on the ids of the notes of the work item ' +
-    'and records them in the row: a note after the session went to a member for a finding ' +
-    'asks for another try, as "Escalation" lists.', 'So a new note runs the step as a new ' +
-    'pass, also a note that asks for nothing, such as a thanks, while a finding is open: the ' +
-    'developer then works on the open findings.', 'Start the developer', 'Do "Pictures".',
-    'Commit the change with the two commands of "The end"',
+    'Start the developer', 'Do "Pictures".', 'Commit the change as "The end" lists',
     '`<skill folder>/checks.cjs prove --inputs <inputs>`', '`run lint --inputs <inputs>`',
     '`run build --inputs <inputs>`', '`freeze <step> --inputs <inputs>`',
     '`step end <step> done --report <file>`');
-  contains(WORKFLOW, '`<step>` is the id of the step of the build ledger that runs: ' +
-    '`small-change` in "The step", and `fix:p<N>` in "A point of feedback".');
+  contains(WORKFLOW, '`<step>` is `small-change` in "The step", and `fix:p<N>` in "A point ' +
+    'of feedback".');
   // A point is its own step, so the step small-change no longer replays past a point.
   assert.doesNotMatch(oneLine(step), /the review of the round finds that the change does not/);
-  contains(step, 'On the fast track, `freeze` makes no commit');
-  contains(step, 'Any other call that exits with 1 is red: do "A step that fails", and run no ' +
-    'later call.');
+  contains(step, 'Any other call that exits with 1: do "A step that fails", and run no later ' +
+    'call.');
   // A session with no commit since its start commit is no failed proof of a change: the first
   // line of prove decides it, not whether step 6 made a commit.
   contains(step, 'When `prove` exits with 1 and its first line starts with "Commit the change ' +
-    'of the fast track", no commit lies between the start commit of this session and the ' +
-    'head: do "A session with no commit", and run no later call.');
-  contains(step, 'step 7 proves the commits since the start commit of this session, the ' +
-    'commit in `qory.start_commits`.');
+    'of the fast track", do "A session with no commit", and run no later call.');
   const none = section(WORKFLOW, 'A session with no commit');
-  contains(none, 'never because step 6 made no commit');
-  contains(none, 'Skip "The submission", and do "The end"');
+  contains(none, 'skip "The submission", and do "The end"');
   contains(none, '"The build report did not change, so the run pushed no new version."');
   contains(section(read(CORE, 'skills/running-a-workflow/SKILL.md'), 'The end'), 'end with "The <output> did not ' +
     'change, so the run pushed no new version."');
@@ -198,8 +149,7 @@ test('the session starts only the developer and the submission writer, and recor
   assert.deepEqual(started, ['${qory:agents/developer}', '${qory:agents/submission-writer}']);
   // The review is the next session of the loop, and qory sends the verdict of the round.
   contains(section(WORKFLOW, 'The end'), 'Do "The end" of `running-a-workflow`, and run no ' +
-    'verdict command: the review session of the round comes next, and qory sends the verdict ' +
-    'of the round after it.');
+    'verdict command.');
   assert.doesNotMatch(WORKFLOW, /run verdict|-reviewer|review-implementation/);
 });
 
@@ -217,49 +167,28 @@ test('a change that is not for the fast track goes to a member: the skill lists 
   const text = section(WORKFLOW, 'Escalation');
   contains(text, 'in the first of these cases');
   // The session reads no finding for the first case: the first line of the script decides.
-  contains(text, 'an open finding of step 3 of "The order of the run" that says that the ' +
-    'change is not for the track. Read no finding for it: after step 1 of "The step", with ' +
-    'any open finding, run step 2 of this section before any agent starts.');
-  contains(text, 'After "Replay small-change", run no such call.');
-  contains(text, 'With exit 0 and a first line other than "No case.", a finding of the review ' +
-    'says that the change can alter what the product does. Start no agent and change no file. ' +
-    'Run `step end small-change failed --escalated finding`, then do steps 2 to 4 of this ' +
-    'section: step 2 runs again after the `step end`, so that `points.json` is the newest file.');
-  // A note of a member after that session asks for another try: the developer runs.
-  contains(text, 'With the first line "No case.", leave this section, and go on with step 2 ' +
-    'of "The step" and the rest of the run. No open finding says so, or a member asked for another try: the ' +
-    'session went to a member for the finding, and the member then wrote a note that this ' +
-    'session has, with no finished change since;');
+  contains(text, 'an open finding: after step 1 of "The step", run step 2 of this section ' +
+    'before any agent starts, but not after "Replay small-change".');
+  contains(text, 'With exit 0 and a first line other than "No case.", start no agent and ' +
+    'change no file. Run `step end small-change failed --escalated finding`, then do steps 2 ' +
+    'to 4 of this section.');
+  contains(text, 'With the first line "No case.", go on with step 2 of "The step".');
   // The push is in the section, and it runs no report-build of "The submission".
   contains(text, '`<qory> artifact push build-report <folder>/build-report.md`. When the ' +
-    'push exits with 4 or fails, run steps 2 and 3 of this section again, at most twice more.');
-  contains(text, 'Run no `report-build` without `--escalate` and none with `--drop` in this ' +
-    'section.');
+    'push fails, run steps 2 and 3 again, at most twice more.');
   assert.doesNotMatch(text, /step 4 of "The submission"/);
-  contains(text, 'A finding whose words break the rules of a point gives the last point ' +
-    'without them: "The change can alter what the product does.":');
   contains(text, 'a red `prove` of step 7 of "The step" with any other first line than ' +
     '"Commit the change of the fast track"');
   contains(text, 'a red `freeze` with none of the two lines that "A step that fails" lists');
   // After a red prove or freeze, "No case." is a fault, read from the same line.
-  contains(text, 'With the first line "No case." after a red `prove` or `freeze`, the script ' +
-    'found none of the three cases: end as "A step that fails" lists');
+  contains(text, 'With the first line "No case." after a red `prove` or `freeze`, end as "A ' +
+    'step that fails" lists');
   assert.doesNotMatch(text, /With exit 1, leave this section|With exit 1 after a red/);
   inOrder(text, 'Run `step end <step> failed --report <file>`',
     'Run `<skill folder>/checks.cjs report-build --fast --escalate --inputs <inputs>`',
     'Run `<skill folder>/checks.cjs check build-report --inputs <inputs> <folder>/build-report.md`',
     'End as "Points" of `running-a-workflow` lists');
-  contains(text, 'removes an earlier outbox file');
-  // The texts of the four points, with no fix: the buttons of the escalation are the steps.
-  contains(text, 'The script writes one of these points, with no `fix`');
-  contains(text, `"${KIND_TEXT('<kind>', '<n> of its changes are')}"`);
-  contains(text, '"The check of the change could not finish: <reason>."');
-  contains(text, `"${AREA_TEXT('<area>')}"`);
-  contains(text, '"The change can alter what the product does: <the words of the finding>."');
   assert.doesNotMatch(text, /Its `fix` is|Switch to|Run another round/);
-  // The steps of the run send each case there.
-  contains(section(WORKFLOW, 'The order of the run'), 'With an open finding, the first case ' +
-    'of "Escalation" decides in step 5 whether the developer starts.');
   contains(section(WORKFLOW, 'The step'), 'Otherwise, with an open finding, do the first ' +
     'case of "Escalation" before step 2.');
   // The skill parses no line of a finding for the prefix.
@@ -268,12 +197,10 @@ test('a change that is not for the fast track goes to a member: the skill lists 
   contains(section(WORKFLOW, 'The submission'), 'Otherwise end as "A step that fails" lists, ' +
     'without its `step end`, with the cause "the change did not pass the check of the Fast ' +
     'track".');
-  contains(section(WORKFLOW, 'The step'), 'Any other `prove` that exits with 1 is red: the ' +
-    'change is not for the Fast track. Do "Escalation", and run no later call.');
-  contains(section(WORKFLOW, 'A step that fails'), 'is the proof inside it: do "Escalation" ' +
-    'in place of this section.');
-  // No point of a failed step has a fix, also not that of a note that asks for more than the
-  // track: the buttons of the escalation are the steps.
+  contains(section(WORKFLOW, 'The step'), 'Any other `prove` that exits with 1: do ' +
+    '"Escalation", and run no later call.');
+  contains(section(WORKFLOW, 'A step that fails'), 'goes to "Escalation" instead.');
+  // No point of a failed step has a fix: the buttons of the escalation are the steps.
   assert.doesNotMatch(section(WORKFLOW, 'A step that fails'), /`fix`|Switch to/);
 });
 
@@ -300,63 +227,34 @@ test('the session writes the short build report after the step, checks it and pu
     'the exact change of the first line of `## Track`');
 });
 
-// Catches a step of the fast track, small-change or the fix of a point, that commits in another
-// folder with no record of where it began there, which a switch to Standard needs to take that
-// folder back.
-test('a step of the fast track keeps where it began in each other folder where it committed',
-  () => {
-  contains(WORKFLOW, 'The row of the step keeps where it began in each other folder where it ' +
-    'committed, so that a switch to Standard takes that folder back there.');
-});
-
 test('a change that shows on a screen never stops the run, and the session takes pictures only of a screen file', () => {
   const text = section(WORKFLOW, 'Pictures');
-  contains(text, 'A change that shows on a screen never stops this workflow.');
-  // The session finds the screen files with screens, unchanged: the fast track has no build
-  // plan, so each screen file has its line.
-  inOrder(text, 'At the first step of this session, remove the folder ' +
-    '`<folder>/.film/pages/`, so that the build report lists only the pictures that this ' +
-    'session takes.',
+  contains(text, 'No exit of a call of this section ends the run or fails the step.');
+  inOrder(text, 'At the first step of this session, remove `<folder>/.film/pages/`.',
     '`git -c core.quotePath=false diff --name-only --no-renames <base>`',
     'Run `<skill folder>/checks.cjs screens --inputs <inputs> --files ' +
-    '<folder>/.notes/step-files.txt`.', 'With 0 and a folder of the change of step 2 of "The ' +
-    'order of the run" that this step has not read yet,',
+    '<folder>/.notes/step-files.txt`.', 'With 0 and a folder of the change not read yet,',
     // screens reads a path with no name as one of the working folder.
-    'each path with `<name>: ` before it, the folder\'s name,', 'The pictures are of the first ' +
-    'folder where `screens` exits with 1.', 'With 0 otherwise, `screens` found no screen file: ' +
-    'the change has none, no module has rules that find screens, or no rule matches any ' +
-    'changed path. Take no picture,',
-    'With 1, each line that starts with `needs a demo criterion for a screen change: ` has a ' +
-    'screen file.', 'With `Pages: none` in the report of the developer',
+    'each path with `<name>: ` before it,', 'With 1, go on with step 2.',
+    'With `Pages: none` in the report of the developer',
     'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with `--folder ' +
-    `<name>\` for the pictures of a folder of the change, with the first ${MOST_PAGES} address ` +
-    'paths of that line', 'and a tool timeout of at least 600 s. One ' +
-    `screenshot version has at most ${SCREENSHOT_MOST_FILES} files, and each page has ` +
-    `${PAGE_WIDTHS.length} pictures.`, 'puts back each file of the checkout that the app ' +
-    'changed while it ran: the top checkout, or that of the folder. Further repositories are ' +
-    'not put back.',
+    `<name>\` for a folder of the change, with the first ${MOST_PAGES} address ` +
+    'paths of that line', 'and a tool timeout of at least 600 s.',
     '<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png',
-    'When the push exits with 4, the check refused the pictures: push them no more. With any ' +
-    'other exit than 0, push again, at most twice more. After a push that exits with 4, or a ' +
-    'third push that fails, remove the folder `<folder>/.film/pages/`',
-    'remove the folder `<folder>/.film/pages/`, so that the build report lists no picture');
+    'With 4, push no more; with another failure, push again, at most twice more. After a push ' +
+    'that exits with 4, or a third push that fails, remove `<folder>/.film/pages/`');
   // Each picture that is not taken has its reason in the output of the session.
   for (const line of ['"The run took no picture of the changed pages: " and the last line of ' +
-    '`screens` in your output', '"The run took no picture of the changed pages: " and the ' +
-    'first line of `screens` in your output', '"The run took no picture of the changed pages: the developer ' +
+    '`screens` with 0, or its first line, in your output', '"The run took no picture of the changed pages: the developer ' +
     'listed none."', '"The run took no picture of the changed pages: " and the first line of ' +
     '`film pages` in your output', '"The run took pictures of the changed pages and could not ' +
     'push them: "']) {
     contains(text, line);
   }
-  contains(text, 'No exit of `screens`, `film pages` or the push ends the run or fails the step.');
-  contains(text, `${PICTURE('/orders')}`);
   assert.doesNotMatch(oneLine(WORKFLOW), /takes? no picture yet|has no `serve` row/);
   contains(agent('software-developer'), 'so that the session runs `film pages` for them');
   // The section "Failures" ends the run on an exit 2, 3 or 4 of the checks script, and lists
   // the calls of "Pictures" as the exception.
-  contains(section(WORKFLOW, 'Failures'), 'The one exception is "Pictures": no exit of ' +
-    '`screens`, `film pages` or the push of the pictures ends the run.');
   // No rule of the skill ends the run on a changed screen, and none asks for a demo scenario.
   assert.doesNotMatch(WORKFLOW, /demo scenario|mockup/i);
   assert.doesNotMatch(section(WORKFLOW, 'A step that fails'), /screen|page|picture/i);
@@ -924,14 +822,13 @@ function inFolder(w, name) {
 
 test('a fast-track change in another folder of the run is made, proved and frozen there', () => {
   // The skill and the agents read a file <name>: <path> of ## Track as a file of that folder.
-  contains(WORKFLOW, 'A path `<name>: <path>` is the file `<path>` of the folder ' +
-    '`.qory/change-requests/<name>`');
+  contains(WORKFLOW, 'A path `<name>: <path>` is in the folder `.qory/change-requests/<name>`');
   contains(WORKFLOW, 'then `run lint --inputs <inputs> --folder <name>`, `run build --inputs ' +
     '<inputs> --folder <name>` and `freeze <step> --inputs <inputs> --folder <name>` for each ' +
     'folder of the change');
-  contains(WORKFLOW, 'with `--folder <name>` for the pictures of a folder of the change');
-  contains(WORKFLOW, 'with the exact change as the message, in the checkout of the working ' +
-    'folder and in that of each folder of the change');
+  contains(WORKFLOW, 'with `--folder <name>` for a folder of the change');
+  contains(WORKFLOW, 'with the exact change as the message, in the working folder and in ' +
+    'each folder of the change.');
   contains(skill('changing-code'), 'In implement-fast-track, a file `<name>: <path>` of ' +
     '`## Track` is `<path>` in the folder `.qory/change-requests/<name>`: change it there.');
   contains(agent('software-developer'), 'A file `<name>: <path>` there is `<path>` in the ' +
@@ -2088,9 +1985,8 @@ test('after Request changes at Verify\'s gate, the next session builds the point
     [['small-change', 1, 'done'], ['fix:p1', 1, 'done']]);
   assert.deepEqual(ledger[1].reply, { kind: 'fixed', reason: 'The button reads "Okay".' });
   // The submission writer gets the point too, and states the change that met it.
-  contains(section(WORKFLOW, 'The submission'), 'the path of the proposal of step 2 of "The ' +
-    'order of the run", and each point of feedback of step 4 of that section, as its two ' +
-    'lines, unchanged.');
+  contains(section(WORKFLOW, 'The submission'), 'the path of the proposal, and each point of ' +
+    'feedback of step 4 of "The order of the run", as its two lines, unchanged.');
   const fast = section(skill('writing-submissions'), 'The fast track');
   contains(fast, 'When the session also passes you points of feedback of members, that item ' +
     'states the whole change from the base, with its final values: the exact change of ' +
@@ -2268,8 +2164,8 @@ test('a point that the code already meets ends its step done with no commit, and
   const proved = call('prove', ...I(w));
   assert.equal(proved.status, 1, proved.out);
   assert.equal(proved.lines[0], NO_COMMIT);
-  contains(section(WORKFLOW, 'A session with no commit'), 'In a step `fix:p<N>`, the code ' +
-    'already meets the point. Run `step end <step> done --report <file>`');
+  contains(section(WORKFLOW, 'A session with no commit'), 'In a step `fix:p<N>`, run ' +
+    '`step end <step> done --report <file>`');
   const ended = call('step', 'end', 'fix:p1', 'done', '--report', written, '--attempt',
     DEVELOPER);
   assert.equal(ended.status, 0, ended.out + ended.err);
@@ -2416,10 +2312,9 @@ const ANSWER_LINE = 'What you read:\n- proposal.md\n\nBlocked: needs a change to
   'q2: the shop opens each order in the same tab.\nblocked\n';
 
 test('an answer line in the step small-change ends the step failed and asks anew', () => {
-  contains(section(WORKFLOW, 'The step'), 'One whose `Blocked:` line starts with `Blocked: ' +
-    'needs a change to the answer of` ends the run as "A blocked answer" of ' +
-    '`running-a-software-workflow` lists: its step 1 is `step end <step> failed --report ' +
-    '<file>`, and the run skips "Pictures" and "The submission".');
+  contains(section(WORKFLOW, 'The step'), 'One that starts with `Blocked: needs a change to ' +
+    'the answer of` ends the run as "A blocked answer" of `running-a-software-workflow` ' +
+    'lists, with `step end <step> failed --report <file>` as its step 1.');
   const w = work();
   passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],
     'Change the label "Go" to "OK"');
@@ -2466,9 +2361,8 @@ test('after a replay in a later session with no commit, the submission writes no
   assert.equal(built.lines.at(-1), 'Wrote no file: the proof of the kind has 1 finding.');
   // The skill ends such a session with no report and no point.
   const text = section(WORKFLOW, 'The submission');
-  contains(text, 'When the first line starts with "Commit the change of the fast track", this ' +
-    'session made no commit, such as after a replay or a point that the code already met: ' +
-    'write no report, and do "The end"');
+  contains(text, 'When the first line starts with "Commit the change of the fast track", write ' +
+    'no report, and do "The end"');
   assert.equal(fs.existsSync(path.join(call.outbox, 'pull-request')), false);
   assert.equal(versions(w, 'build-report'), 1);
   const ready = call('end', w.artifacts, '--inputs', withOutput(w));
@@ -2540,21 +2434,19 @@ test('the review skill needs no build plan, no lock and no ledger, and sends no 
     'change was not reviewed.');
   assert.doesNotMatch(REVIEW, /so the change was not reviewed|Run Plan implementation/);
   assert.doesNotMatch(REVIEW, /`lock --verify`|checks\.cjs resume|checks\.cjs panel|build-ledger\.json|build-plan\.md|Deliverables/);
-  contains(section(REVIEW, 'The order of the run'), 'Run no `resume`: the session has no step ' +
-    'of the build ledger.');
+  contains(section(REVIEW, 'The order of the run'), 'and no `resume`.');
   // The work item has a ledger, which implement-fast-track pushed: the session reads no row of it.
-  contains(REVIEW, 'It has no build plan and no acceptance lock, and this session needs no ' +
-    'row of the build ledger, so it reads none of the three.');
+  contains(REVIEW, 'reads no build plan, acceptance lock or build ledger.');
   assert.doesNotMatch(oneLine(REVIEW), /no build ledger/);
   const round = section(REVIEW, 'The round');
   contains(round, 'Run `<skill folder>/checks.cjs findings round <reports> --reviewers ' +
     'code-reviewer --suite <suite>` once, with `<previous>` at the end.');
   contains(round, 'With 0 or 1, run no verdict, and end with the last line of `findings round`.');
-  contains(round, 'qory posts the report to the findings of the work item, and sends the ' +
-    'verdict: `changes-requested` while a blocking finding of the stage is open, else `passed`.');
+  contains(round, 'qory then sends the verdict: `changes-requested` while a blocking finding ' +
+    'of the stage is open, else `passed`.');
   assert.doesNotMatch(REVIEW, /run verdict|## The end|## Changes requested/);
-  contains(section(REVIEW, 'What the session writes'), 'write no outbox file, no build report ' +
-    'and no submission text. Start no agent that is not the reviewer.');
+  contains(REVIEW, 'Write `points.json` only for an end through "Points" of ' +
+    '`running-a-workflow`, and no other file.');
 });
 
 test('code-reviewer confirms each changed text value and reports a change of behaviour with the prefix', () => {

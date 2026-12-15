@@ -334,7 +334,7 @@ then runs `analyze-feedback`, which sorts the note into points of feedback, and 
 the small change from round 1. `implement-fast-track` reads the open points with `feedback
 points`, and builds each as a step `fix:p<N>` of the build ledger, which closes the point
 until a later revert of a switch to Standard takes the change back
-(`skills/workflow-implement-fast-track/SKILL.md:63-77`, `:163-176`). With the change built
+(`skills/workflow-implement-fast-track/SKILL.md:38-43`, `:93-101`). With the change built
 and no open point or finding, such as after a note that sorts into no point, the session
 starts no agent. It pushes nothing, unless the newest feedback has a request outside the
 fast track that the newest build report lacks: then it pushes the build report with that
@@ -424,7 +424,7 @@ holds them.
   (`skills/workflow-plan-implementation/SKILL.md:167-181`).
 - `write-acceptance-checks` writes and commits a check whose Check cell is `<name>: <path>`
   in that folder. `lock` records it with `repository` set to `<name>`, and the head of that
-  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:229-261`). The
+  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:133-151`). The
   second run puts that folder back from this base ([run-locked.md](run-locked.md)).
 - `implement-plan` builds each step in one folder: a deliverable in the folder of its Files
   cell, a fix in the folder of its finding's file, else in the working folder. Each call of
@@ -443,7 +443,7 @@ holds them.
   the pictures of the first folder with a screen file, with `film pages --folder`. `prove`,
   `report-build --fast` and the check of `pull-request` prove each folder, and a folder with
   no commit passes while another one has a commit
-  (`skills/workflow-implement-fast-track/SKILL.md:53-57`, `:134-150`, `:193-197`,
+  (`skills/workflow-implement-fast-track/SKILL.md:33-35`, `:76-85`, `:113-115`,
   `skills/running-a-software-workflow/lib/proof.cjs:450-477`). The developer and the
   reviewer of the fast track read such a file in its folder.
 - `verify-implementation` lists and diffs the change of every folder, and its walkthrough
