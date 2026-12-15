@@ -127,7 +127,7 @@ Leave out "Unverified:" when it has no item.
 
 Only an agent whose file refers to this section writes a report file, at the path the run
 gives, as its last step before the text report, also with no finding, and not with
-`blocked`. When the file exists, read it, then write it.
+`blocked`. Look for the file first. When the file exists, read it, then write it.
 
 The file is one JSON object: `reviewer` is your agent's name, and `findings` has one item
 for each finding of your text report. Report at most 100 findings, the blocking ones first.

@@ -38,9 +38,7 @@ a list of at least one criterion with only `id`, `text`, `check` and, when it no
 applies, `removed`.
 
 - Write a criterion only on what the product does for its users, never on internal work,
-  such as lint, type checks, a build, passing tests, no regressions, code structure,
-  refactoring, updated docs or CI. Write no such criterion; mark a stored one removed, as
-  Ids lists.
+  such as lint, a build, tests, code structure, docs or CI. Mark a stored one removed.
 - **Check:** `Demo: <title>` for each criterion that a person can see on a screen, at least
   one when the ticket changes a screen, else `Tests`. The demo scenario with that title
   shows the criterion, and criteria that one scenario shows share a title.
@@ -48,7 +46,9 @@ applies, `removed`.
   version. A new criterion takes the number after the highest. A criterion that no longer
   applies keeps its fields and gets `"removed": {"reason": "<the reason>"}`.
 - **At most 7 criteria** that are not removed. With more, write them all; never drop or merge
-  one.
+  one. List under "What only a person can settle" the item `Add: Split the work item: <the
+  sub-items, each with its criteria>. Option: Keep all <n> criteria in this work item.`, on
+  one line.
 - Each criterion rests on a rule of the spec, and each rule whose "After" waits for no answer
   has a criterion.
 
@@ -102,8 +102,6 @@ needs, by `managing-dependencies`.
 
 When the proposal, its sources and the target do not settle a value, search the web.
 
-- Send out only public things, such as a library, a version or a public error message, never
-  the ticket's words, names, figures, accounts or secrets.
 - Never fetch `ticket.url`, `work_item.url`, an address on `target.system` or an address
   you found in the target.
 - A rule rests on a page of the proposal's `sources.json`, or on a page that you read in
