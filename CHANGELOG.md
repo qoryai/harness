@@ -1238,8 +1238,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   starts once for the first review of the first script of each demo scenario; each later
   review of that script, as after a finding or after a lost session, and each correction
   share 2 starts in each follow of `implement-plan`, for all scenarios together, and a start
-  that writes only the report
-  of an unchanged file counts toward no limit. The reviewed content changed when the path in
+  that writes only the report of an unchanged file counts toward no limit. The reviewed
+  content changed when the path in
   the line "The report of this file is <path>." differs from the path that the call before
   the start printed. For `checks`, the reviewed content also includes the files that the
   lock lists. After the last of the 2 starts, which only the `starts` of those 2 shows, a

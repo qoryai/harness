@@ -401,11 +401,11 @@ launch snapshot, the folder of `qory.start_artifacts`, with the SHA-256 of `sour
 That version must be the approved version of the snapshot, whose file it reads, and
 `criteria_version` is its number: the version that qory compares. A run with no launch
 snapshot, or one whose version is unknown, exits 3
-(`skills/running-a-software-workflow/verbs/matrix.cjs:279-281`, `:340`,
+(`skills/running-a-software-workflow/verbs/matrix.cjs:280-282`, `:341`,
 `skills/running-a-software-workflow/lib/build.cjs:1102-1193`, `:1195-1219`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state of each matrix
 row, the criteria not verified and the failed scenarios
-(`skills/running-a-software-workflow/verbs/matrix.cjs:343-346`). `check verification`
+(`skills/running-a-software-workflow/verbs/matrix.cjs:344-347`). `check verification`
 reads that record: the commit must equal `target_version`, and no state may be above the
 state in the record (`skills/running-a-software-workflow/types/verification.cjs:81-107`).
 It also finds a missing `criteria_version`, which qory's schema leaves optional for a work
@@ -415,4 +415,4 @@ check the criteria of the rows only when `criteria_version` is the version that 
 has (`skills/running-a-software-workflow/types/verification.cjs:128-154`).
 The evidence of a criterion is plain text that `matrix` builds from the records, such as
 ``Locked check `<path>` passed: exit 0, 3 tests.``, and quotes no criterion
-(`skills/running-a-software-workflow/verbs/matrix.cjs:120-133`, `:199-200`).
+(`skills/running-a-software-workflow/verbs/matrix.cjs:120-133`, `:200-201`).
