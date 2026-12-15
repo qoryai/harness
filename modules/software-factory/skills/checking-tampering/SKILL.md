@@ -73,8 +73,9 @@ folder, a file that a Files cell names or holds, or a skip mark. This review rea
 
 The review also reads the acceptance lock that qory ran before the session from `<start>`,
 the folder in `qory.start_artifacts` of the input file. When `qory.start_artifacts` is `""`,
-the run pulled no artifacts at the start, and `<start>` is `/tmp/qory-artifacts`, the
-artifact folder of the run. The copy of the change contains no `.qory` folder, so do not
+the run pulled no artifacts at the start, and `<start>` is your artifact folder:
+`/tmp/qory-artifacts` in a run where that folder exists, else `.qory/artifacts`. The copy of
+the change contains no `.qory` folder, so do not
 look for the lock there. Read `<start>/index.json`. Of the entries of `artifacts` with the
 `type` `acceptance-lock`, leave out each withdrawn one: an entry whose version with the
 largest `number` in `versions`, of those with no `cancelled` set to `true`, has `withdrawn`

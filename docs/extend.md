@@ -228,7 +228,8 @@ every key of `software-factory` and its shape:
   `serve`, each the name of a module, and no other key.
 - `install_command`: the command that installs what the checks need in the repository of
   the file, such as `npm ci`, one line of 1 to 1000 characters. It counts in place of the
-  install row of a module, and the acceptance lock writes it into the step manifest. The
+  install row of a module. The acceptance lock writes it into the step manifest, and the
+  full row of `checks.cjs commands` runs it first, as `<install> && <full>`. The
   file of a change request's folder sets it for the checks in that folder, and so do its
   `command_limits_minutes`.
 - `command_limits_minutes`: time limits for the checks' commands, in whole minutes, with

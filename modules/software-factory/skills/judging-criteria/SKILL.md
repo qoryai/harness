@@ -24,7 +24,8 @@ shows what the state says.
 - The `acceptance-criteria` of the version that the verification checked and the newest
   `acceptance-lock`, from `<start>`, the folder in `qory.start_artifacts` of the input
   file. When `qory.start_artifacts` is `""`, the run pulled no artifacts at the start, and
-  `<start>` is `/tmp/qory-artifacts`, the artifact folder of the run. For each type, read
+  `<start>` is your artifact folder: `/tmp/qory-artifacts` in a run where that folder
+  exists, else `.qory/artifacts`. For each type, read
   `<start>/index.json`, leave out each withdrawn entry (the version with the largest
   `number` in `versions`, of those with no `cancelled` set to `true`, has `withdrawn` set to
   `true`), and take the entry left whose `name` is `main`, missing or empty, else the one

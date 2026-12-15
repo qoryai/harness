@@ -5401,6 +5401,17 @@ test('check: an index.json that contradicts itself exits 3', () => {
   assert.match(result.lines[1], /^ {2}newest_version of proposal in index.json is 3/);
 });
 
+test('check: newest_version leaves out a version of a cancelled run, as the run API sets it', () => {
+  const cancelled = ['index.json', /"number": 2,/, '"number": 2,\n"cancelled": true,'];
+  const current = fixture(cancelled, ['index.json', /"newest_version": 2,/,
+    '"newest_version": 1,']);
+  passes(check(current, 'spec', path.join(current, 'spec.md')));
+  const root = fixture(cancelled);
+  const result = check(root, 'spec', path.join(root, 'spec.md'));
+  assert.equal(result.status, 3);
+  assert.match(result.lines[1], /^ {2}newest_version of proposal in index.json is 2/);
+});
+
 test('check: approved_version is the id of a version, as the run API sets it', () => {
   const index = JSON.parse(fs.readFileSync(path.join(TESTDATA, 'index.json'), 'utf8'));
   assert.equal(index.artifacts[0].approved_version, 'av_prop2');
@@ -8998,19 +9009,23 @@ test('commands: install_command is one line of 1 to 1000 characters, and no pick
     assert.deepEqual(findings('x'.repeat(1000)), []);
     assert.deepEqual(findings(''), ['Write install_command in qory.yaml as text of at least 1 ' +
       'character.\nIt has 0 characters.']);
-    // The verb commands prints no install line, and the setting is no pick of a check.
+    // The verb commands prints no install line, and the setting is no pick of a check. Two
+    // modules that offer an install command leave the full row to the setting.
     const plugin = commandModules({ pnpm: INSTALL_ROWS.pnpm, bun: INSTALL_ROWS.bun,
       vitest: COMMAND_ROWS.vitest });
     const checkout = commandCheckout(['pnpm-lock.yaml', 'package.json']);
     const before = commands(plugin, checkout);
-    assert.equal(before.status, 0, before.out);
-    assert.deepEqual(before.lines.map((line) => line.split(' | ')[0]), ['targeted', 'full']);
+    assert.equal(before.status, 1, before.out);
+    assert.deepEqual(before.lines, [`targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | ` +
+      'junit | module: vitest', 'Set harness.extensions.software-factory.install_command in ' +
+      'qory.yaml to the install command.', '  Two modules offer install commands: bun and pnpm.']);
     fs.mkdirSync(path.join(checkout, '.qory'));
     fs.writeFileSync(path.join(checkout, '.qory/harness-report.json'), JSON.stringify({
       extensions: { 'software-factory': { install_command: 'pnpm install' } } }));
     const after = commands(plugin, checkout);
     assert.equal(after.status, 0, after.out);
-    assert.deepEqual(after.lines, before.lines);
+    assert.deepEqual(after.lines.map((line) => line.split(' | ').slice(0, 2)), [
+      ['targeted', VITEST_PNPM], ['full', `pnpm install && ${VITEST_PNPM}`]]);
   });
 
 // buildRow returns a fast-track proposal fixture whose ## Commands has the lint and full rows
@@ -9100,6 +9115,33 @@ test('commands: a check in a checkout takes the rows whose when applies, end --o
     'nextjs', 'npm run build'), null);
   assert.equal(moduleSource(context({ mode: 'check', offline: true, workingFolder: checkout }),
     'build', 'remix', 'npm run build'), null);
+});
+
+// The full suite runs in a fresh copy, so its row installs first, with the install command of
+// the checkout before it.
+test('commands: the full row has the install command of the checkout before it', () => {
+  const plugin = commandModules({ pnpm: INSTALL_ROWS.pnpm, vitest: COMMAND_ROWS.vitest });
+  const pnpm = INSTALL_ROWS.pnpm[0].command;
+  const fullOf = (got) => got.lines.find((line) => line.startsWith('full | '));
+  assert.equal(fullOf(commands(plugin, commandCheckout(['pnpm-lock.yaml']))),
+    `full | ${pnpm} && ${VITEST_PNPM} | none | ${JUNIT} | junit | module: vitest`);
+  // With no install command, the row stays as the module has it.
+  assert.equal(fullOf(commands(plugin, commandCheckout(['package-lock.json']))),
+    `full | ${VITEST_NPM} | none | ${JUNIT} | junit | module: vitest`);
+  // The check of a Source "module: <name>" takes the same row.
+  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
+  const { moduleSource } = require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/lib/check-commands.cjs'))(LIBRARY);
+  const context = (mode) => ({ plugin, extensions: () => ({}), env: process.env, mode,
+    workingFolder: commandCheckout(['pnpm-lock.yaml']) });
+  assert.equal(moduleSource(context('check'), 'full', 'vitest', `${pnpm} && ${VITEST_PNPM}`),
+    null);
+  assert.equal(moduleSource(context('check'), 'full', 'vitest', VITEST_PNPM),
+    'module vitest offers another full command');
+  // A push check has no checkout, so the row counts with and without the install command.
+  for (const command of [VITEST_PNPM, `${pnpm} && ${VITEST_PNPM}`]) {
+    assert.equal(moduleSource(context('push'), 'full', 'vitest', command), null);
+  }
 });
 
 test('commands: no module offers a kind that has no row, and the home is the plugin\'s', () => {
@@ -11146,7 +11188,8 @@ function store(root, type, number, data, entry = {}) {
     writer: { kind: 'run', run_id: 'run-0' }, at: '2026-11-18T10:00:00Z', approvals: [],
     files: [{ filename: `${type}.json`, sha256: require('node:crypto').createHash('sha256')
       .update(fs.readFileSync(path.join(root, file))).digest('hex') }], ...entry });
-  artifact.newest_version = number;
+  const live = artifact.versions.filter((one) => one.cancelled !== true);
+  artifact.newest_version = live.length ? Math.max(...live.map((one) => one.number)) : null;
   write(root, 'index.json', index);
 }
 // NO_FINDING is the last line of an end check with nothing to fix.
@@ -15144,6 +15187,53 @@ test('end: with no point to write, the third failed check ends with no verdict',
   assert.match(verdicts(qory.args)[0], ESCALATED);
 });
 
+// With an outbox folder, the third failed check of a judging session that recorded no verdict
+// writes fault.json there, also in a round before the last, so that the run stops as a fault of
+// the harness and never reads as succeeded. In the last round, an unfinished line escalates.
+test('end: with no point to write and an outbox, the third failed check writes fault.json', () => {
+  const inputs = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
+  const outbox = path.join(path.dirname(inputs), '.qory', 'outbox');
+  fs.mkdirSync(outbox, { recursive: true });
+  composed.writeInputs(inputs, { qory: { run_id: 'run-1', harness_extensions: {}, outbox } });
+  const ending = (judges, round, more = '') => {
+    const placed = noPointPlugin('write-notes', more, judges);
+    const root = fixture();
+    const qory = stub(0, { stage: { round, rounds: 2 } });
+    const run = () => call({ cwd: tmp, env: inSession(qory, '1'), ...placed },
+      ['end', root, '--inputs', inputs]);
+    return { root, qory, run };
+  };
+  // A workflow that does not judge ends with no verdict: a later session of the round judges.
+  const later = ending(false, 1);
+  later.run();
+  later.run();
+  assert.match(later.run().lines.at(-1), /; check 3 of 3, so end sends no verdict\.$/);
+  assert.equal(fs.existsSync(path.join(outbox, 'fault.json')), false);
+  // In the last round, the line that the registry has under unfinished still escalates.
+  const LINE = 'The notes could not be written.';
+  const last = ending(true, 2, `unfinished: { 'write-notes': ${JSON.stringify(LINE)} },`);
+  assert.match(last.run().lines.at(-1), /At check 3, the run ends with the verdict escalate\.$/);
+  last.run();
+  assert.match(last.run().lines.at(-1), /; check 3 of 3, so the run ends: wrote 1 point /);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(last.root, 'points.json'), 'utf8')),
+    [{ text: LINE, action: 'run_again' }]);
+  assert.match(verdicts(last.qory.args)[0], ESCALATED);
+  assert.equal(fs.existsSync(path.join(outbox, 'fault.json')), false);
+  // In a round before the last, the fault stops the run: a later round would fail the same way.
+  const { root, qory, run } = ending(true, 1);
+  assert.match(run().lines.at(-1), /At check 3, the run stops with fault\.json\.$/);
+  run();
+  const third = run();
+  assert.equal(third.status, 0, third.out);
+  assert.ok(third.lines.at(-1).endsWith(': 1 finding; check 3 of 3, so the run stops: wrote ' +
+    'fault.json in the outbox, and the session ends with no verdict.'), third.out);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')), {
+    reason: 'The run stopped at the end check, because the session could not fix this in 3 ' +
+      `checks: ${NO_POINT_LINE}` });
+  assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
+  assert.deepEqual(verdicts(qory.args), []);
+});
+
 // In the last round of the loop of the stage, or a round after it, no next round follows: with
 // no point to write, the third failed check escalates with one point, the line that the
 // registry has under unfinished for the workflow of the session. In an earlier round, with
@@ -17786,6 +17876,7 @@ test('end --offline: a version of a cancelled run is no base version', () => {
   const index = JSON.parse(fs.readFileSync(file, 'utf8'));
   const spec = index.artifacts.find((one) => one.type === 'spec');
   spec.versions.find((one) => one.number === 2).cancelled = true;
+  spec.newest_version = 1;
   fs.writeFileSync(file, JSON.stringify(index, null, 2));
   fs.rmSync(path.join(run.store, 'spec', 'main', 'v1'), { recursive: true, force: true });
   const result = offline(run);
@@ -19018,7 +19109,8 @@ const build = require(path.join(MODULES,
 // fields], newest first, written by run_7c3k1 unless fields has another writer.
 function entry(type, name, versions) {
   return { type, name, stage_id: 'st_6ns22c4pav', approved_version: null,
-    newest_version: Math.max(...versions.map(([number]) => number)),
+    newest_version: Math.max(...versions.filter(([, fields = {}]) => fields.cancelled !== true)
+      .map(([number]) => number)),
     changed_after_approval: false, versions: versions.map(([number, fields = {}]) => ({
       id: `av_${type}_${name}_${number}`, number, writer: { kind: 'run', run_id: 'run_7c3k1' },
       cancelled: false, stage_id: 'st_6ns22c4pav', note: null, at: '2026-11-15T09:00:00Z',

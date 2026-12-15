@@ -65,7 +65,9 @@ class Context {
 
   // checkIndex refuses an index.json that contradicts itself, because the checks of ids rest on it:
   // run-artifacts (SKILL.md:75-77: "`index.json` lists every version") lists every version in it,
-  // and the newest version is the largest number.
+  // and newest_version is the largest number of a version that no cancelled run wrote, or null
+  // when a cancelled run wrote every version, as the run API (docs/contract/run-api.md of Qory
+  // Apiary, "GET artifacts") sets it.
   checkIndex() {
     const ids = new Set();
     this.index.artifacts.forEach((artifact, place) => {
@@ -77,7 +79,8 @@ class Context {
         throw new Missing(`Pull the artifacts again.\nArtifact ${place + 1} of index.json has no ` +
           `list of versions, each with a whole number.`);
       }
-      const numbers = versions.map((version) => version.number);
+      const numbers = versions.filter((version) => version.cancelled !== true)
+        .map((version) => version.number);
       for (const version of versions) {
         // Qory Apiary docs/contract/run-api.md, "GET artifacts": a version written by a run
         // has {"kind": "run", "run_id": "..."}, and one by a person {"kind": "person", ...}.
@@ -97,7 +100,8 @@ class Context {
       if (artifact.newest_version !== largest) {
         throw new Missing(
           `Pull the artifacts again.\nnewest_version of ${artifact.type} in index.json is ` +
-            `${artifact.newest_version}, and its largest version is ${largest}.`,
+            `${artifact.newest_version}, and its largest version that no cancelled run wrote is ` +
+            `${largest}.`,
         );
       }
       // The run API (docs/contract/run-api.md of Qory Apiary, "GET artifacts") sets

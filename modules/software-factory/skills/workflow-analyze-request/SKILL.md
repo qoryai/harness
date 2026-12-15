@@ -404,8 +404,8 @@ name, question id, agent name, or Quote, Problem, Fix, Point or Marks label, and
 of how the run works, as `text` in "Points" of `running-a-workflow` lists. It states what is
 wrong or missing and no step: Qory Apiary shows the step for the action. Write
 `points.json` at the top of the artifact folder, in place of any that exists, and never push
-it. With no artifact folder, write it in `/tmp/qory-artifacts` in a run, and in
-`.qory/artifacts` outside one. The file is a JSON list of these points, the first point
+it. With no artifact folder, write it in `/tmp/qory-artifacts` in a run where that folder
+exists, else in `.qory/artifacts`. The file is a JSON list of these points, the first point
 first, such as:
 
 ```json
@@ -461,8 +461,7 @@ only these forms:
 <script folder>/versions.cjs compare proposal <N> <file>...
 ```
 
-Run the script only when your artifact folder is `/tmp/qory-artifacts`, the folder of a run.
-Outside a run, the folder is `.qory/artifacts`, which the script never reads: run no `copy`,
+When `copy` fails,
 tell the proposal writer at each start that the copy failed, and push the proposal without
 `compare`.
 

@@ -248,9 +248,9 @@ the point with `run_again` and no `question`:
 - the push of the questions fails.
 
 Write `points.json` at the top of the artifact folder, in place of any that exists, and
-never push it. With no artifact folder, write it in `/tmp/qory-artifacts` in a run, and in
-`.qory/artifacts` outside one. The file is a JSON list of 1 to 20 points, in the order of
-this skill's lines and findings, such as:
+never push it. With no artifact folder, write it in `/tmp/qory-artifacts` in a run where that
+folder exists, else in `.qory/artifacts`. The file is a JSON list of 1 to 20 points, in the
+order of this skill's lines and findings, such as:
 
 ```json
 [
@@ -346,8 +346,7 @@ forms:
 `<type>` has only lower-case letters and hyphens, `<N>` only digits, and each `<file>` is a
 whole path under the artifact folder. Exit status 2 means wrong arguments.
 
-Run the script only when your artifact folder is `/tmp/qory-artifacts`, the folder of a run.
-Outside a run, run no `copy`, tell the writer at each start that the copy failed, and push
+When `copy` fails, tell the writer at each start that the copy failed, and push
 each output without `compare`.
 
 ## Copy the newest version

@@ -34,7 +34,8 @@ Each value is one of "The values of the review" of `judging-findings`.
 The review also reads the newest version of the acceptance criteria, the spec and the build
 plan of the work item, from `<start>`, the folder in `qory.start_artifacts` of the input
 file. When `qory.start_artifacts` is `""`, the run pulled no artifacts at the start, and
-`<start>` is `/tmp/qory-artifacts`, the artifact folder of the run. The copy at `commit`
+`<start>` is your artifact folder: `/tmp/qory-artifacts` in a run where that folder exists,
+else `.qory/artifacts`. The copy at `commit`
 contains no `.qory` folder, so do not look for them there. Read `<start>/index.json`. Then,
 for each of the types `acceptance-criteria`, `spec` and `build-plan`:
 

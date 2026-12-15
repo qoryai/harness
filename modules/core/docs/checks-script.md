@@ -36,8 +36,8 @@ but `.notes/` has no guard, so the SHA-256 shows when an agent changed a notes f
 
 ## Versions of an artifact
 
-`versions.cjs` works only in `/tmp/qory-artifacts`, the artifact folder of a read run
-(`preparation.TempStore` in qory).
+`versions.cjs` works in the artifact folder that the tool guard allows, as `folder` of
+`hooks/end-gate.cjs` gives it.
 
 When `versions.cjs copy` fails, the writer copies the files with Read and Write
 (`modules/core/skills/reading-the-work/SKILL.md:85-87`). Such a copy can differ from the
