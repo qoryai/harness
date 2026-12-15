@@ -1928,7 +1928,8 @@ module.exports = (lib) => {
   // results names. install is the one of installsOf, with commands.install of qory.commands
   // in the inputs.json of the run, or of the entry of a folder, and none outside a run, and the
   // full-suite limit as its minutes (settingsOf). Inputs that cannot be read give their
-  // finding, ahead of any finding on the manifest or on the history of a repository.
+  // finding ahead of those on put_back.keep, on a manifest that differs from the lock, and on
+  // the history of a repository.
   function verifyManifest(data, io) {
     const stored = data.step_manifest;
     // A file that lockedFiles stops on has its finding, and the manifest adds nothing to it.
