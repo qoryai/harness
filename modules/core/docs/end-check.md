@@ -20,9 +20,10 @@ runtimes were checked by hand. Paths are relative to `modules/core/`.
   or a signal ends it, the session ends with no verdict and no `fault.json` too.
 - At its third failed check, the end check writes no `points.json` and sends no `escalate`
   when no finding has a point, such as a change that no question records: those findings are
-  work of the session alone. When the session recorded no verdict and `qory.outbox` gives an
-  outbox folder that takes the file, the end check writes `fault.json` there with the first
-  finding, so the run stops as a fault of the harness; else it sends no verdict
+  work of the session alone. When the session recorded no verdict, its workflow judges and
+  `qory.outbox` gives an outbox folder that takes the file, the end check writes `fault.json`
+  there with the first finding, so the run stops as a fault of the harness; else it sends no
+  verdict
   (`skills/running-a-workflow/verbs/end.cjs`, `end`). `end --offline` writes no
   `points.json` there either, and exits 0 (`skills/running-a-workflow/lib/offline.cjs`,
   `offline`).

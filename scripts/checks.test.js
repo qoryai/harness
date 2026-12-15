@@ -15160,15 +15160,25 @@ test('end: with no point to write, the third failed check ends with no verdict',
 // fault.json there, so that the run stops as a fault of the harness and never reads as
 // succeeded.
 test('end: with no point to write and an outbox, the third failed check writes fault.json', () => {
-  const placed = noPointPlugin('write-notes');
-  const root = fixture();
-  const qory = stub();
   const inputs = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
   const outbox = path.join(path.dirname(inputs), '.qory', 'outbox');
   fs.mkdirSync(outbox, { recursive: true });
   composed.writeInputs(inputs, { qory: { run_id: 'run-1', harness_extensions: {}, outbox } });
-  const run = () => call({ cwd: tmp, env: inSession(qory, '1'), ...placed },
-    ['end', root, '--inputs', inputs]);
+  const ending = (judges) => {
+    const placed = noPointPlugin('write-notes', '', judges);
+    const root = fixture();
+    const qory = stub();
+    const run = () => call({ cwd: tmp, env: inSession(qory, '1'), ...placed },
+      ['end', root, '--inputs', inputs]);
+    return { root, qory, run };
+  };
+  // A workflow that does not judge ends with no verdict: a later session of the round judges.
+  const later = ending(false);
+  later.run();
+  later.run();
+  assert.match(later.run().lines.at(-1), /; check 3 of 3, so end sends no verdict\.$/);
+  assert.equal(fs.existsSync(path.join(outbox, 'fault.json')), false);
+  const { root, qory, run } = ending(true);
   assert.match(run().lines.at(-1), /At check 3, the run stops with fault\.json\.$/);
   run();
   const third = run();
