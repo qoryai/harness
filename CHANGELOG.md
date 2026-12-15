@@ -4381,6 +4381,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   testdata and watches the check fail. `8c3df7a` is the first qory commit that reads
   `push_checks`.
 
+### Removed
+
+- Guards and limits that no run needed: the tool guard's rules for reviewers and review
+  sessions, `verification.json`, `.reports/matrix-record.json`, `.step-reports/` and other
+  agents' reports; the glob, brace, `~` and link reading of the guard of `.reports/`; and the
+  ledger's caps on escalations, replays, `--attempt` and `--pushed`.
+
 ### Fixed
 
 - The spec writer writes acceptance criteria only on what the product does for its users; a criterion on internal work, such as lint, tests or CI, is dropped with no finding.

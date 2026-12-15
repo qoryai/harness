@@ -26,7 +26,8 @@ module.exports = (lib) => {
 
   // The most bytes of report and of detail as written in the file: the text of the string in
   // the file without its quotes, in UTF-8. The schema counts characters, and a character takes
-  // up to 4 bytes, so these keep the ledger under the 1 MiB of its type.
+  // up to 4 bytes. These bound a row's two long texts, not the ledger: attempts and pushed have
+  // no cap, so a ledger can pass the 1 MiB of its type, and push refuses it then.
   const REPORT_BYTES = 8192;
   const DETAIL_BYTES = 1000;
 

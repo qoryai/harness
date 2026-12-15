@@ -49,6 +49,7 @@ const USAGE = 'Usage: pack-mockups.cjs --pages=<dir>/mockup-pages --out=<dir>/mo
 
 // The limits of contract.md, which Qory Apiary checks too.
 const MAX_SCREENS = 9;
+// The one bound of the read of a version folder: readVersion reads no folder with more files.
 const MAX_FILES = 10;
 const MAX_VERSION_BYTES = 10 * 1024 * 1024;
 const MAX_PAGE_BYTES = 1024 * 1024;

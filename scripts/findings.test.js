@@ -140,13 +140,7 @@ test('reviewing-changes has the steps to write one file and, when the reviewer c
   assert.match(REVIEWING, /the path is\s+`<reports>\/<your agent name>\.json`, where/);
   assert.match(REVIEWING, /where `<reports>` is `qory\.review_session\.reports`/);
   assert.match(REVIEWING, /When you cannot finish the review, stop and write no file\./);
-  assert.match(REVIEWING, /If your session has a shell, run only commands that read, with only the options in this\s+list\./);
-  assert.match(REVIEWING, /`cat`: `-n -b -s -A -E -T -v`/);
-  assert.match(REVIEWING, /The guard allows Read, Grep, Glob, Skill, TodoWrite, update_plan/);
-  assert.match(REVIEWING, /`mcp__qory_review__read_file`/);
-  assert.match(REVIEWING, /`'HEAD\^'`/);
-  assert.match(REVIEWING, /`\/dev\/null` too/);
-  assert.match(REVIEWING, /--before-context\s+--regexp`/);
+  assert.match(REVIEWING, /If your session has a shell, run only commands that read\./);
   assert.match(REVIEWING, /Start no agent and use no network\./);
   assert.match(REVIEWING, /with\s+Write or, on Codex, with `apply_patch`/);
   // The report has no result word and no list of unverified claims.

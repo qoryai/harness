@@ -70,8 +70,8 @@ const UNWRITABLE = 'Report to a member: the step limit cannot write the step cou
   'agent.\nThe count folder is ';
 // The tools whose presence in an agent's `tools` key make it an agent that may write.
 const WRITING = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Bash', 'apply_patch']);
-// The agents that review the file of a step inside a session: tool-guard.cjs lets each of them
-// write its reports only, so Write in their `tools` key leaves them read-only agents.
+// The agents that review the file of a step inside a session and write only their reports, so
+// Write in their `tools` key leaves them read-only agents.
 const STEP_REVIEWERS = new Set(['check-reviewer', 'plan-reviewer']);
 // The prefix of an agent of the harness's Claude Code plugin in agent_type.
 const PLUGIN = 'harness:';
@@ -157,9 +157,9 @@ function readOnly(home, agentType, runtime, root) {
     !(one === 'Write' && reportOnly(home, name, root)));
 }
 
-// reportOnly reports whether tool-guard.cjs lets the agent name write only its reports, the
-// scope of the guard and not the tools that it lists: an agent of STEP_REVIEWERS, or an agent
-// whose `writes` key lists no file, as writesOf reads it. Each agent may also write its report
+// reportOnly reports whether the agent name writes only its reports, whatever tools it lists:
+// an agent of STEP_REVIEWERS, or an agent whose `writes` key lists no file, as writesOf reads
+// it, which tool-guard.cjs lets write only its report. Each agent may also write its report
 // file in .reports of the artifact folder, as ownReport of tool-guard.cjs reads it.
 function reportOnly(home, name, root) {
   if (STEP_REVIEWERS.has(name)) return true;

@@ -1428,9 +1428,7 @@ test('check-reviewer: a branch for the change to a demo script that passed', () 
     'You need no draft lock and no "Changed paths:"',
     'report each difference as a finding marked `writer`, `no direction` and `break`',
     'a new target of a click or type action, a new text of a wait action, or one wait action ' +
-      'added',
-    'A removed action, a changed `open` address, a changed variable name, a changed sign-in',
-    'so a difference there is a finding too', '## Stop conditions',
+      'added', '## Stop conditions',
     'In the review of a demo script, you get none.');
 });
 

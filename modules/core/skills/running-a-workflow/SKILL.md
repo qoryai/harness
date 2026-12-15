@@ -613,8 +613,7 @@ A round of review runs in one of two ways:
   reviewer writes one JSON file, `<reports>/<agent>.json`, where `<reports>` is
   `qory.review_session.reports`. The session prints the findings of the round from those
   files with `findings round`, and qory posts the reports to the findings of the work item
-  after the session. The tool guard lets the session start agents, and lets a reviewer
-  agent write only its report file.
+  after the session.
 
 When a finding of the work item is open, qory starts the next session that writes the work
 with `open-findings.json` in the inputs folder, read-only: each open finding of every stage,

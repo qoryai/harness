@@ -3746,7 +3746,9 @@ test('every type family exits 3 when the store lacks the newest version that cou
   const cases = [
     // The types of core.
     same('questions', 'questions.json'),
-    same('review-comments', 'review-comments.json'),
+    // The review comments check reads no older review comments, only the questions.
+    ['review-comments', 'review-comments.json', data('review-comments.json'), 'questions',
+      'main', 'questions.json', data('questions.json')],
     // The documents of software-factory.
     same('acceptance-criteria', 'acceptance-criteria.json'),
     same('decision-record', 'decision-record.md'),

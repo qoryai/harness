@@ -39,7 +39,7 @@ forms keep their exclusion: `--exclude='.env*'` in `skills/exploring-code/SKILL.
 
 ## The mockup scripts of designer
 
-`designer` lists Bash for the two mockup scripts alone (`agents/designer.md:4`, `:10`).
+`designer` lists Bash for the two mockup scripts alone (`agents/designer.md:4`, `:9`).
 `settings/claude/settings.json:69-70` allows Bash for `pack-mockups.cjs` and
 `render-mockups.cjs` by their whole path below `$QORY_HARNESS_HOME`. Each script is
 executable and lies in the folder of `designing-mockups`, which Claude Code states when the

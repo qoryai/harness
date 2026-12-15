@@ -59,7 +59,7 @@ write to a report file of the checks. Every stack of this harness has this modul
 | [`end-check.md`][] | What the end check does on each runtime. |
 | [`hook-environment.md`][] | The variables that a hook gets. |
 | [`tool-guard.md`][] | Limits and measurements of the tool guard and the step limit. |
-| [`reports-guard.md`][] | Reasons and measurements behind the reports guard. |
+| [`reports-guard.md`][] | Reasons behind the reports guard. |
 | [`workflows.md`][] | How deep one workflow follows another. |
 | [`simple-communication/README.md`][sc-readme] | Why its rules are all in `SKILL.md`. |
 

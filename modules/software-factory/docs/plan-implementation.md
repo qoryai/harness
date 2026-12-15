@@ -28,9 +28,9 @@ Each start of the build planner gets the path of the newest `questions.json`, in
 `plan-implementation` and in a change to the build plan by `implement-plan`
 (`skills/workflow-plan-implementation/SKILL.md:73-75`,
 `skills/workflow-implement-plan/SKILL.md:397-399`). The planner follows each answer
-(`agents/build-planner.md:65-69`). The plan reviewer counts the answers among the person's
+(`agents/build-planner.md:41-42`). The plan reviewer counts the answers among the person's
 words, and a plan that does not follow one is a blocking finding
-(`skills/checking-build-plans/SKILL.md:14-20`).
+(`skills/checking-build-plans/SKILL.md:14-19`).
 
 When the planner, the check writer, the developer or the debugger cannot follow an answer as
 given, it meets its intent another way and lists the change under "Changed:". The run records

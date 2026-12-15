@@ -41,8 +41,7 @@ The files are:
 
 Write `points.json` in `<folder>` only for an end through "Points" of `running-a-workflow`,
 and write no outbox file, no build report and no submission text. Start no agent that is
-not one of the two reviewers. The tool guard lets a reviewer write only
-`<reports>/<agent>.json`.
+not one of the two reviewers.
 
 ## The order of the run
 

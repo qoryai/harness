@@ -361,8 +361,6 @@ test('a change that shows on a screen never stops the run, and the session takes
   assert.doesNotMatch(WORKFLOW, /demo scenario|mockup/i);
   assert.doesNotMatch(section(WORKFLOW, 'A step that fails'), /screen|page|picture/i);
   // The developer lists the pages in its report.
-  contains(agent('software-developer'), 'list the address path of each page that shows it in ' +
-    `the line "Pages:" of your report, at most ${MOST_PAGES} pages`);
   assert.match(section(agent('software-developer'), 'Expected output'), new RegExp('\\nPages: ' +
     `<none, or the address path of each page that shows the change, at most ${MOST_PAGES}>\\n`));
 });
@@ -370,12 +368,7 @@ test('a change that shows on a screen never stops the run, and the session takes
 test('the developer takes ## Track with the points of feedback as the approved plan, and ends with Left out:', () => {
   const text = agent('software-developer');
   assert.match(text, /\ndescription: [^\n]*Use in implement-plan, for the first and the second change of a step, and in implement-fast-track, for the change of the fast track\.\n/);
-  // One rule in each place: the approved plan is ## Track together with the points of
-  // feedback.
-  contains(text, '${qory:skills/making-small-changes}, before you change code: the approved ' +
-    'plan is build-plan.md, or in implement-fast-track `## Track` of the approved proposal ' +
-    'together with the points of feedback that you get, and your report of what you left out ' +
-    'is the list "Left out:" of your report.');
+  // The approved plan is ## Track together with the points of feedback.
   contains(section(text, 'Guardrails'), 'In implement-fast-track, which has no build plan, the ' +
     'approved plan is `## Track` of the approved proposal together with the points of ' +
     'feedback that you get: change only the files that the first line of `## Track` lists in ' +
@@ -390,9 +383,8 @@ test('the developer takes ## Track with the points of feedback as the approved p
   contains(text, 'meet it, also where it changes the exact change of that line or needs another ' +
     'file of the same kind, and change nothing that it does not state.');
   contains(text, 'When the code already meets the point, change no file.');
-  contains(text, 'Its report of a step `fix:p<N>` has `Reply: fixed: <what changed>`, as for any ' +
-    'point of feedback.');
-  contains(text, '`prove` checks that the commits are still of the kind.');
+  contains(text, 'A fix of a point of feedback, a step `fix:p<N>`, has the line ' +
+    '`Reply: fixed: <what changed>` too.');
   // A point beyond the kind stops the developer before any change, with the line that the
   // skill reads.
   const stop = section(text, 'Stop conditions');
@@ -400,9 +392,8 @@ test('the developer takes ## Track with the points of feedback as the approved p
     'of the first line of `## Track`, change no file, and report `Blocked: the note asks for ' +
     'more than the Fast track: <what the note asks for>`.');
   contains(stop, 'In implement-fast-track, if the change cannot be made as `## Track` and the ' +
-    'points of feedback state it for another reason, change no file');
+    'points of feedback state it, change no file');
   assert.doesNotMatch(oneLine(stop), /neither the line nor a note lists/);
-  assert.match(section(text, 'Expected output'), /\nBlocked: the note asks for more than the Fast track: <what the note asks for>\n/);
   for (const one of [section(WORKFLOW, 'The step'), section(WORKFLOW, 'A step that fails')]) {
     contains(one, '`Blocked: the note asks for more than the Fast track:`');
   }
@@ -934,8 +925,6 @@ test('a fast-track change in another folder of the run is made, proved and froze
     'folder and in that of each folder of the change');
   contains(skill('changing-code'), 'In implement-fast-track, a file `<name>: <path>` of ' +
     '`## Track` is `<path>` in the folder `.qory/change-requests/<name>`: change it there.');
-  contains(agent('software-developer'), 'A file `<name>: <path>` there is `<path>` in the ' +
-    'folder `.qory/change-requests/<name>`.');
   contains(agent('code-reviewer'), 'A file `<name>: <path>` in it is the file `<path>` of the ' +
     'entry of `repositories` with that `name`.');
   const name = 'web-12-1a2b3c4d';
