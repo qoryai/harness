@@ -13,7 +13,8 @@ is `plan-implementation`, and what changed is the `d-N` ids; in "Failures" and "
 `<output>` stands for "build plan". Without one, push nothing and end with "The run could
 not load the rules it needs, so it pushed no build plan."
 
-`<skill folder>` is the folder of `running-a-workflow`.
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill.
 
 Give the line "Working folder: read" at each start of the code explorer, the planner, the
 plan reviewer, the scenario writer and the questions writer.
@@ -40,11 +41,12 @@ plan reviewer, the scenario writer and the questions writer.
    Run `<skill folder>/checks.cjs commands --inputs <input file>` once, as "Module commands"
    lists, and do "Folders of the run". Run `notes` for the explorer with `--tree`, and
    start ${qory:agents/explorer} with the input file's path, the artifact folder, the
-   "Further repositories" line, the module lines, the lines of "Folders of the run", and what to
-   settle: for each criterion of the `acceptance-criteria.json` of step 2, whose path you
-   give it, the files that its change touches, the tests of that area, and the commands that
-   run the tests, the linter, the type check, the build and the app. In change mode, give it
-   the lines "Changed:" and "Added:" of `changes`, quoted, for those criteria only.
+   "Further repositories" line, the module lines, the lines of "Folders of the run", and
+   what to settle: for each criterion of the `acceptance-criteria.json` of step 2, whose
+   path you give it, the files that its change touches, the tests of that area, and the
+   commands that run the tests, the linter, the type check, the build and the app. In change
+   mode, give it the lines "Changed:" and "Added:" of `changes`, quoted, for those criteria
+   only.
 4. Run `notes` for the planner with `--files` and the paths under the explorer's "Facts:".
    Start ${qory:agents/planner} with the input file's path, the artifact
    folder, the run's number, the notes, the "Further repositories" line, the lines of
@@ -106,8 +108,8 @@ end of each `step` call; after "Nothing to revert", go on with the next folder.
 
 ## Folders of the run
 
-Each entry of `qory.change_requests` of the input file whose `why` is `source` and whose
-`folder` is not `.` is a folder of the run. Give the code explorer and the planner, at each
+Each entry of `qory.change_requests` whose `why` is `source` and whose `folder` is not `.`
+is a folder of the run. Give the code explorer and the planner, at each
 start:
 
 - The line `Folders: <name> at <folder>; <name> at <folder>`, one item per folder, in
@@ -119,7 +121,7 @@ start:
 ## Module commands
 
 The lines that `checks.cjs commands` prints, or the one line "No module offers check
-commands.", are the module lines: give them unchanged to the code explorer and the planner.
+commands.", are the module lines: give them unchanged.
 
 When it exits with 1, each line after the module lines that starts with `Set ` or `Remove `
 is a finding. Run `step end plan failed`, start no agent, push nothing, and end the run as

@@ -5,9 +5,10 @@ description: "Write, run and freeze the demo script of each approved demo scenar
 
 # Scripting demos
 
-The words `<qory>`, `<folder>`, `<inputs>` and `<skill folder>` mean what they mean in
-`workflow-implement-plan`. Run each call of `preflight` and `demo run` with a tool timeout
-of at least 600 s, alone in its call.
+The words `<qory>`, `<folder>` and `<inputs>` mean what they mean in
+`workflow-implement-plan`. `<skill folder>` is the folder of the skill `running-a-workflow`,
+not the folder of this skill. Run each call of `preflight` and `demo run` with a tool
+timeout of at least 600 s, alone in its call.
 
 Give the line "Working folder: read" at each start of `check-reviewer`.
 
@@ -19,11 +20,10 @@ a line "Start check-reviewer" is about.
 
 ## For each scenario
 
-A script is frozen at its first pass of `demo run`, as the step `script:<id>` of the build
-ledger. A later change is a correction, at most 2 per scenario. Do these steps for one
-scenario `<id>`, such as `scenario-1`, before the next. `<step>` is `script:<id>` for its
-first script, and `script:<id>#<k+1>` for a correction, where `<k>` is the number of done
-steps `script:<id>`, `script:<id>#2` and `script:<id>#3` in
+A change of a script after its first pass of `demo run` is a correction, at most 2 per
+scenario. Do these steps for one scenario `<id>` before the next. `<step>` is `script:<id>`
+for its first script, and `script:<id>#<k+1>` for a correction, where `<k>` is the number of
+done steps `script:<id>`, `script:<id>#2` and `script:<id>#3` in
 `<folder>/.reports/build-ledger.json`.
 
 When the line of `demo check` for `<id>` starts with "Start check-reviewer", do step 1, then

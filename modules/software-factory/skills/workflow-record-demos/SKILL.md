@@ -13,8 +13,9 @@ ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `record-demos
 "Failures", `<output>` stands for "demo evidence". Without one, start nothing and end with
 "The run could not load the rules it needs, so no demo was filmed."
 
-`<skill folder>` is the folder of `running-a-workflow`. `<inputs>` is the input file. `<id>`
-is a scenario id, such as `scenario-2`, and `<N>` its number. `<V>` is the newest version of
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill. `<inputs>` is the input file. `<id>` is a scenario id, such as `scenario-2`, and
+`<N>` its number. `<V>` is the newest version of
 the `demo-script` named `<id>` in `<folder>/index.json` with no `cancelled` set to `true`.
 `<title>` is the `title` in `<folder>/demo-script/<id>/v<V>/<id>.json`. Run each call of
 `preflight` and `film` with a tool timeout of at least 600 s.
@@ -33,9 +34,8 @@ the `demo-script` named `<id>` in `<folder>/index.json` with no `cancelled` set 
    as "Failures" lists, with "The run could not withdraw the evidence of a removed demo
    scenario."
 4. With "To film: none", go to "The end".
-5. Run `<skill folder>/checks.cjs preflight --inputs <inputs>`. With 0, go on. With 1, it
-   wrote `<folder>/points.json`, and each finding has the line "Kind: outside" or "Kind:
-   setup":
+5. Run `<skill folder>/checks.cjs preflight --inputs <inputs>`. With 1, it wrote
+   `<folder>/points.json`, and each finding has the line "Kind: outside" or "Kind: setup":
    - When one finding has "Kind: outside", do "An outside cause" with those points.
    - Otherwise do "A setup fault" with the first finding. Its cause and repair are the
      `text` and the `fix` of the point whose `fix` is the text after "The fix of its
@@ -47,7 +47,6 @@ the `demo-script` named `<id>` in `<folder>/index.json` with no `cancelled` set 
 ## One scenario
 
 1. Run `<skill folder>/checks.cjs film <id> --inputs <inputs>`:
-   - With 0, go on to step 2.
    - With 4, run `<skill folder>/checks.cjs film recode <id>`, and take its status as
      that of `film`.
    - With 5, the run failed in step `<k>`: go on, with the first line of the output as its

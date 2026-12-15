@@ -118,7 +118,7 @@ with `writer`, `no direction` and `no break`.
 When your runtime cannot start agents, push nothing, and end as "Points" lists, with one
 `run_again` point. Its text is "The <agent> did not start on
 <runtime>, which starts no agents.": `<agent>` is the first agent that the workflow starts,
-in plain words, such as "questions writer", and `<runtime>` is the name of your runtime. Its
+in plain words, and `<runtime>` is the name of your runtime. Its
 `fix` is "Ask an owner or admin of your organisation to choose a runtime that starts agents
 in Workspace settings > Model."
 
@@ -134,12 +134,12 @@ check of the proposal before its review". The cause is one of these:
 
 When `qory.outbox` of the input file is an absolute path, write that line to
 `<folder>/fault.json` as `{"reason": "<the line>"}`, in place of any file there, and run
-`<skill folder>/checks.cjs end <folder> --inputs <input file>`. When it exits with 0 and its
+`<skill folder>/checks.cjs end <folder> --inputs <input file>`. When it exits with 0, its
 last line contains "so the run stops", "so it has ended" or "the session ends with no
-verdict", or "cannot take the file" with "run verdict escalate exited with 0", write no
-`points.json`, run no verdict command, and end the session with the line of the stop, also
-under a higher workflow. Otherwise, end as "Points" lists, with the line of the stop and no
-more calls.
+verdict", and a line with "cannot take the file" also contains "run verdict escalate exited
+with 0", write no `points.json`, run no verdict command, and end the session with the line
+of the stop, also under a higher workflow. Otherwise, end as "Points" lists, with the line
+of the stop and no more calls.
 
 Before the first push, push nothing and use one of these lines:
 

@@ -13,9 +13,10 @@ ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `verify-imple
 and in "Failures", `<output>` stands for "verification". Without one, start nothing and end
 with "The run could not load the rules it needs, so the change was not verified."
 
-`<skill folder>` is the folder of `running-a-workflow`. `<inputs>` is the input file.
-`<start>` is the folder in `qory.start_artifacts` of the input file, or `<folder>` when that
-is `""`. `<N>` is the number of the approved acceptance-lock version, as step 3 finds it.
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill. `<inputs>` is the input file. `<start>` is the folder in `qory.start_artifacts`, or
+`<folder>` when that is `""`. `<N>` is the number of the approved acceptance-lock version,
+as step 3 finds it.
 
 Write nothing in the checkout. Push only `verification` and `walkthrough`. Start no agent
 but the two walkthrough agents.
@@ -36,7 +37,7 @@ but the two walkthrough agents.
    - With the entry, and `approved_version` null or the `id` of no version, the text is "No
      acceptance lock is approved, so the change was not verified." and the `fix` is
      "Approve the acceptance lock, then run Verify again."
-4. Run `<skill folder>/checks.cjs lock --verify --version <V>` from the working folder.
+4. Run `<skill folder>/checks.cjs lock --verify --version <V>`.
    `<V>` is the `version` of `source.json` in the folder of `qory.step_results`. When the
    file cannot be read, or its `version` is no whole number from 1, end as "Failures"
    lists, with "The change was not verified, because the step results name no lock

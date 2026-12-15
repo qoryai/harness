@@ -13,13 +13,14 @@ ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `implement-pl
 Without one, start nothing and end with "The run could not load the rules it needs, so
 it changed no code."
 
-`<skill folder>` is the folder of `running-a-workflow`. `<inputs>` is the input file, and
-`<in>` its folder. `<start>` is the folder in `qory.start_artifacts`, or `<folder>` when
-that is `""`. Give each Bash call of `run` the timeout 3600000 ms, and run no other command
-in the same call.
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill. `<inputs>` is the input file, and `<in>` its folder. `<start>` is the folder in
+`qory.start_artifacts`, or `<folder>` when that is `""`. Give each Bash call of `run` the
+timeout 3600000 ms, and run no other command in the same call.
 
-The developer is ${qory:agents/developer} and the debugger ${qory:agents/debugger}. In
-`--attempt` and elsewhere, `<agent>` is the one you start, without the prefix of the runtime.
+The developer is ${qory:agents/developer}, the debugger ${qory:agents/debugger}, and
+`<agent>` is the one you start, in `--attempt` and elsewhere without the prefix of the
+runtime.
 
 Give the line "Working folder: read" at each start of the developer, the debugger, the
 planner, the plan reviewer and the questions writer.
@@ -361,10 +362,9 @@ the steps `deliverable:` that this session ended done, and `<m>` and `<d>` the s
 that it ended done whose report has the line `Reply: fixed:` or `Reply: disputed:`. Write "1
 planned change" and "1 finding" for one. A step `fix:p<N>` counts in neither `<m>` nor
 `<d>`. When this session ended such a step done, write ", and <p> points of feedback fixed"
-before the full stop, such as "The change is ready for review: 0 planned changes built, 1
-finding fixed, 0 disputed, and 2 points of feedback fixed." Write "1 point of feedback
-fixed" for one. With no step of these kinds, end with "The change is ready for review: each
-planned change was built before this run, and no finding is open."
+before the full stop, and "1 point of feedback fixed" for one. With no step of these kinds,
+end with "The change is ready for review: each planned change was built before this run, and
+no finding is open."
 
 `<f>` counts the steps `fix:f<N>` of a `non-blocking` finding that ended failed as step 2 of
 "A change to the build plan" lists. When `<f>` is 1 or more, add "<f> non-blocking findings

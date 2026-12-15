@@ -13,9 +13,9 @@ words "acceptance lock", `<workflow>` is `write-acceptance-checks`, and what cha
 checks that changed. Without one, push nothing and end with "The run could not load the
 rules it needs, so it pushed no acceptance lock."
 
-`<skill folder>` is the folder of `running-a-workflow`. `<inputs>` is the input file. Give
-each Bash call of `run locked` the timeout 3600000 ms, and run no other command in the same
-call.
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill. `<inputs>` is the input file. Give each Bash call of `run locked` the timeout 3600000
+ms, and run no other command in the same call.
 
 Give the line "Working folder: read" at each start of the acceptance check writer, the check
 reviewer and the questions writer.
@@ -65,9 +65,9 @@ reviewer and the questions writer.
    `<folder>/.notes/acceptance-check-writer-files.txt`, and run `notes` for the writer with
    `--files <that file> --ranked`.
    Start ${qory:agents/check-writer} with the input file's path, the artifact folder, the
-   line "Working folder: read", the run's number, the notes, the "Further repositories" line,
-   the paths of the checks, and any finding or line to fix. Once a writer's report has an
-   item "not run: Build's commits possible", give each later start of the writer the line
+   line "Working folder: read", the run's number, the notes, the "Further repositories"
+   line, the paths of the checks, and any finding or line to fix. Once a writer's report has
+   an item "not run: Build's commits possible", give each later start of the writer the line
    "Run no check: the checkout can have Build's commits." in place of any line that asks it
    to run the checks.
 
@@ -106,18 +106,17 @@ reviewer and the questions writer.
    <commit>:", and change nothing else in the file. After "Froze no new commit for checks",
    keep `commit` as it is. When `freeze` exits with 1, end as "Failures" lists.
 8. Run `<skill folder>/checks.cjs lock <folder>/acceptance-lock.json --inputs <inputs>` from
-   the working folder, as "Locked files" of `running-a-workflow` lists. Its last line has
-   the number of the version that the push stored. A line that starts with "Start
-   check-reviewer" or "Fix the blocking findings" sends the run to step 6, and starts no
-   writer. When it exits with 1 otherwise, give the writer every line that does not start
-   with "Ask a member", "Report to a member", "Push again", "Fix the setup" or "Keep
-   acceptance-lock version", at most twice, then do steps 5 to 8 again. With no start of
-   the reviewer left, end as "Failures" lists.
+   the working folder, as "Locked files" of `running-a-workflow` lists. A line that starts
+   with "Start check-reviewer" or "Fix the blocking findings" sends the run to step 6, and
+   starts no writer. When it exits with 1 otherwise, give the writer every line that does
+   not start with "Ask a member", "Report to a member", "Push again", "Fix the setup" or
+   "Keep acceptance-lock version", at most twice, then do steps 5 to 8 again. With no start
+   of the reviewer left, end as "Failures" lists.
    - A line that starts with "Report to a member" or "Fix the setup": start no writer, and
      end as "Failures" lists.
    - A line that starts with "Push again": start no writer, and end as "Points" lists, with
-     one `run_again` point, "Qory lacks the newest acceptance lock, so the run could not lock
-     the checks.", whose `fix` is "Tell the person who runs Qory."
+     one `run_again` point, "Qory lacks the newest acceptance lock, so the run could not
+     lock the checks.", whose `fix` is "Tell the person who runs Qory."
    - A line that starts with "Keep acceptance-lock version <N>": start no writer and push
      nothing more. Copy `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json` to
      `<folder>/acceptance-lock.json` with Read and Write, and do steps 9 and 10 with lock
@@ -212,9 +211,9 @@ those criteria as the criteria of "Checks to write:".
 Otherwise start no writer, and end: for "Ask a member", as "Locked files" of
 `running-a-workflow` lists; for "Report to a member", "Fix the setup" or "Push again", as
 step 8 lists; for "Keep acceptance-lock version", as "No criterion changed" lists; for any
-other line, as "Failures" lists. When the run is alone, run `<qory> run verdict passed`, and end with "No criterion
-changed. The plan's test command changed, so the run locked the checks again with it."
-Under a higher workflow, return that line as the report.
+other line, as "Failures" lists. When the run is alone, run `<qory> run verdict passed`, and
+end with "No criterion changed. The plan's test command changed, so the run locked the
+checks again with it." Under a higher workflow, return that line as the report.
 
 ## No check to write
 

@@ -13,8 +13,9 @@ ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `review-verif
 and `<output>` stands for "review of the verification". Without one, start nothing and end
 with "The run could not load the rules it needs, so the verification was not reviewed."
 
-`<skill folder>` is the folder of `running-a-workflow`. `<inputs>` is the path of the input
-file. `<reports>` is `qory.review_session.reports`. `<previous>` is
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill. `<inputs>` is the path of the input file. `<reports>` is
+`qory.review_session.reports`. `<previous>` is
 `--previous <qory.review_session.previous_findings>` when the input file has that member,
 else nothing.
 

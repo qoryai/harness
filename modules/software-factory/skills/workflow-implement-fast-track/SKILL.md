@@ -12,13 +12,13 @@ ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `implement-fa
 and `<output>` is `build-report`, in plain words "build report". Without one, start nothing
 and end with "The run could not load the rules it needs, so it changed no code."
 
-`<skill folder>` is the folder of `running-a-workflow`. `<inputs>` is the input file, and
-`<in>` its folder. `<start>` is the folder in `qory.start_artifacts`. Give each Bash call of
-`run` the timeout 3600000 ms, and run no other command in the same call.
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill. `<inputs>` is the input file, and `<in>` its folder. `<start>` is the folder in
+`qory.start_artifacts`. Give each Bash call of `run` the timeout 3600000 ms, and run no
+other command in the same call.
 
 The developer is ${qory:agents/developer}. In a report path, a `notes` call and `--attempt`,
-`<agent>` is the name of the agent that you start, without the prefix of the runtime, such
-as `software-developer`.
+`<agent>` is the name of the agent that you start, without the prefix of the runtime.
 
 Give the line "Working folder: read" at each start of the developer.
 
@@ -106,8 +106,8 @@ No exit of a call of this section ends the run or fails the step.
 1. At the first step of this session, remove `<folder>/.film/pages/`. Write the paths that
    the step changed to `<folder>/.notes/step-files.txt`, one per line: the lines that
    `git -c core.quotePath=false diff --name-only --no-renames <base>` and
-   `git -c core.quotePath=false ls-files --others --exclude-standard` print at the top of the
-   checkout, where `<base>` is the `base` of the last row of `steps` in
+   `git -c core.quotePath=false ls-files --others --exclude-standard` print at the top of
+   the checkout, where `<base>` is the `base` of the last row of `steps` in
    `<folder>/.reports/build-ledger.json`. Run `<skill folder>/checks.cjs screens --inputs
    <inputs> --files <folder>/.notes/step-files.txt`.
    - With 0 and a folder of the change not read yet, write the two lists of that folder's

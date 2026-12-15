@@ -13,9 +13,9 @@ ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `review-imple
 and `<output>` stands for "review of the change". Without one, start nothing and end with
 "The run could not load the rules it needs, so the review of the change did not start."
 
-`<skill folder>` is the folder of `running-a-workflow`. `<inputs>` is the input file.
-`<start>` is the folder in `qory.start_artifacts`, or `<folder>` when that is `""`.
-`<reports>` is `qory.review_session.reports`, and `<suite>` is
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill. `<inputs>` is the input file. `<start>` is the folder in `qory.start_artifacts`, or
+`<folder>` when that is `""`. `<reports>` is `qory.review_session.reports`, and `<suite>` is
 `qory.review_session.suite_result`. `<previous>` is `--previous
 <qory.review_session.previous_findings>` when the input file has that member, else nothing.
 
@@ -126,7 +126,7 @@ ${qory:agents/acceptance-reviewer}.
    Write each path once, one per line, to `<folder>/.notes/changed-files.txt`, which is
    `<paths>`. Also write them to `<folder>/.notes/folder-paths.txt`, which is `<folder
    paths>`: a path of the diff at `qory.review_session.diff` as it is, and a path of an
-   entry as `<name>: <path>`, such as `web-35-1a2b3c4d: src/cart.js`. When a diff cannot be
+   entry as `<name>: <path>`. When a diff cannot be
    read, end as "Failures" lists, with "The review of the change did not start, because its
    diff could not be read."
 2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <folder paths> --list
@@ -162,7 +162,7 @@ fix no report.
 Run `<skill folder>/checks.cjs findings round <reports> --reviewers <names> --suite <suite>`
 once, with `<previous>` at the end. `<names>` is the agent name of each member of a `Start:`
 line, also one whose start `starts` refused, joined by commas, in the order of the `Start:`
-lines, such as `code-reviewer,test-reviewer,acceptance-reviewer,security-reviewer`.
+lines.
 
 - With 0 or 1, run no verdict, and end with the last line of `findings round`.
 - With 2 or 3, end as "Failures" lists for the checks script.

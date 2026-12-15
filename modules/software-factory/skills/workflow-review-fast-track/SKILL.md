@@ -14,9 +14,10 @@ ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `review-fast-
 `<output>` stands for "review of the change". Without one, start nothing and end with "The
 run could not load the rules it needs, so the review of the change did not start."
 
-`<skill folder>` is the folder of `running-a-workflow`. `<inputs>` is the path of the input
-file. `<folder>` is the artifact folder. `<reports>` is `qory.review_session.reports`, and
-`<suite>` is `qory.review_session.suite_result`. `<previous>` is
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill. `<inputs>` is the path of the input file. `<folder>` is the artifact folder.
+`<reports>` is `qory.review_session.reports`, and `<suite>` is
+`qory.review_session.suite_result`. `<previous>` is
 `--previous <qory.review_session.previous_findings>` when the input file has that member,
 else nothing.
 

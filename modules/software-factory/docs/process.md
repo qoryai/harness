@@ -111,7 +111,7 @@ nothing. In a stage with `shared_run: true`, each session counts from its start.
 
 With no such feedback, Qory Apiary passes over the loop and counts no round.
 `analyze-feedback` records `passed` and the sequence goes on
-(`skills/workflow-analyze-feedback/SKILL.md:36`, `:75`), or it ends with `escalate` and its
+(`skills/workflow-analyze-feedback/SKILL.md:35`, `:74`), or it ends with `escalate` and its
 points for a member, as "Failures" of `running-a-workflow` lists
 (`skills/workflow-analyze-feedback/SKILL.md:12`).
 The session records no `changes-requested`, also when the starts of an agent run out: that
@@ -318,7 +318,7 @@ the work item has `demo-scenarios`, then `verify-implementation`, then `review-v
 `{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:167`, `:172`). When either
 entry ends `changes-requested`, Qory Apiary returns the work item to Build, at its first
 entry. `record-demos` ends so after a setup fault
-(`skills/workflow-record-demos/SKILL.md:115`). Qory Apiary counts the returns of each
+(`skills/workflow-record-demos/SKILL.md:114`). Qory Apiary counts the returns of each
 entry apart, so each returns the work item at most 2 times. At the third
 `changes-requested` of the same entry, the stage escalates with the cause `return_limit`.
 
@@ -353,7 +353,7 @@ is `{track: fast-track}`.
   has `when`: at most 2 rounds of `implement-fast-track` and `review-fast-track`
   (`process.yaml:103-115`). The condition of a loop is a key of its entry, beside `loop`. A
   clean review leaves the loop. A second review with a blocking finding open ends
-  `changes-requested` (`skills/workflow-review-fast-track/SKILL.md:60-62`), and the
+  `changes-requested` (`skills/workflow-review-fast-track/SKILL.md:61-63`), and the
   stage ends with `round_limit`, for a member.
 - A changed file of `## Track` can be in another folder of the run, as "Folders of a run"
   lists.
@@ -373,7 +373,7 @@ is `{track: fast-track}`.
 - If a work item on the fast track has demo scenarios, `record-demos` runs and films each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate
-  (`skills/workflow-record-demos/SKILL.md:26-35`, `:143`).
+  (`skills/workflow-record-demos/SKILL.md:27-36`, `:142`).
 
 ## Folders of a run
 
@@ -396,7 +396,7 @@ holds them.
   (`skills/running-a-software-workflow/lib/plan.cjs:90-101`). A finding of `implement-plan`
   in a named folder goes to a member: the step ends failed with "Build can't fix <file>:
   this run can only read its change request.", and the point's fix is "Fix it in that change
-  request." (`skills/workflow-implement-plan/SKILL.md:128-140`).
+  request." (`skills/workflow-implement-plan/SKILL.md:129-141`).
 - The form `<name>: <path>` is that of qory's file references
   (`skills/running-a-software-workflow/lib/plan.cjs:32-49`). A deliverable has the files of
   one folder (`skills/running-a-software-workflow/lib/plan.cjs:54-79`). In a run with one
@@ -421,10 +421,10 @@ holds them.
   (`skills/workflow-analyze-request/SKILL.md:165-176`).
 - `plan-implementation` gives the code explorer and the planner the line `Folders:` and the
   module lines of each folder, and plans each deliverable in one folder
-  (`skills/workflow-plan-implementation/SKILL.md:107-117`).
+  (`skills/workflow-plan-implementation/SKILL.md:109-119`).
 - `write-acceptance-checks` writes and commits a check whose Check cell is `<name>: <path>`
   in that folder. `lock` records it with `repository` set to `<name>`, and the head of that
-  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:133-151`). The
+  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:132-150`). The
   second run puts that folder back from this base ([run-locked.md](run-locked.md)).
 - `implement-plan` builds each step in one folder: a deliverable in the folder of its Files
   cell, a fix in the folder of its finding's file, else in the working folder. Each call of
@@ -432,7 +432,7 @@ holds them.
   line `Folder:`, and the git commands of the step run in that folder. A fix that needs a
   file of another folder stops on the build plan, and the planner gets the folders of the
   run, so that the plan can get a row there
-  (`skills/workflow-implement-plan/SKILL.md:103-126`). The build report lists the commits of
+  (`skills/workflow-implement-plan/SKILL.md:104-127`). The build report lists the commits of
   each folder with a row of the build ledger.
 - `review-implementation` has each reviewer read every folder. `screens` keeps the name of a
   file of another folder, and `built` reads the first row of the build ledger of each folder

@@ -13,7 +13,7 @@ ${qory:skills/running-a-software-workflow}. There, `<output>` is `feedback`, `<w
 nothing and end with "The run could not load the rules it needs, so it pushed no feedback."
 
 `<folder>` is the artifact folder that the pull prints. `<skill folder>` is the folder of
-`running-a-workflow`.
+the skill `running-a-workflow`, not the folder of this skill.
 
 With `track` `fast-track` in the input file, skip "Criterion changes".
 
@@ -26,8 +26,7 @@ the scenario writer, the questions writer and the reply writer.
 2. Run `<skill folder>/checks.cjs feedback open`. It prints one JSON line per source that no
    run sorted, each followed by lines such as "Words of <id>: <words>", and a last line that
    starts with "Open feedback:".
-   - With a JSON line or a line "Not asked:", go on. The run has sources when a JSON line
-     was printed.
+   - With a JSON line or a line "Not asked:", go on.
    - With none of those lines and a line "Waiting for an answer:", start no agent, and do
      "Questions with no answer".
    - With none of those three lines: when the `writer.run_id` of the newest `feedback` in
