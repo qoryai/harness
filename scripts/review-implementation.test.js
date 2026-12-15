@@ -281,8 +281,6 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
   says(section(reviewer, 'Stop conditions'), 'The prompt has the path of the acceptance lock, ' +
     'and the path of its criteria is missing, or the lock or the criteria cannot be read, as ' +
     '`checking-tests` lists.');
-  says(reviewer.split('\n').find((line) => line.startsWith('description: ')), 'and on a ' +
-    'change after which a locked acceptance check no longer proves its criterion.');
   // The area: helpers, runner configs and setup files count; dependency lists and lockfiles
   // go to the review of the code.
   const area = section(checking, 'The area');
@@ -320,8 +318,6 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
   says(skill('checking-tampering'), 'A check whose `repository` is the `name` of an entry is ' +
     'of that folder: read its file, and trace its command and imports, in the `commit_folder` ' +
     'of that entry.');
-  says(agent('tamper-reviewer'), 'A locked check whose `repository` is the `name` of such a ' +
-    'folder is in the `commit_folder` of that folder.');
   // A dependency list goes to the code review, so the doc names Build's review, not one
   // reviewer.
   assert.doesNotMatch(doc, /only `test-reviewer` in Build/);

@@ -1197,8 +1197,8 @@ test('Explore copies only the destinations that the code explorer names, with on
     'Ask the code explorer to settle the files, the tests and the commands in each folder too.');
   has(read('skills/running-a-software-workflow/SKILL.md'),
     'find . -maxdepth 2 -path ./.qory/repositories -type d');
-  has(read('agents/code-explorer.md'), 'Leave out "Destinations:", "Facts:" or "What the ' +
-    'files cannot show:" when it has no item.');
+  has(read('skills/exploring-code/SKILL.md'), 'Leave out "Destinations:", "Facts:" or ' +
+    '"What the files cannot show:" when it has no item.');
 });
 
 // Catches an Explore whose proposal writer never learns the folders of the run, so a fast
@@ -8897,8 +8897,8 @@ test('blocked answer: report records the line, and the end check stops a session
   for (const agent of ['build-planner', 'acceptance-check-writer', 'software-developer',
     'software-debugger']) {
     assert.ok(fs.readFileSync(path.join(MODULES, `software-factory/agents/${agent}.md`), 'utf8')
-      .includes('\nBlocked: needs a change to the answer of <question id>: <what blocks it>\n'),
-    agent);
+      .replace(/\s+/g, ' ')
+      .includes('Blocked: needs a change to the answer of <question id>: <what blocks it>'), agent);
     const root = answerRun({ report: null, points: null });
     started(root, {});
     passes(reportIn(root, agent, `${agent}-1.md`, BLOCKED_ANSWER));

@@ -222,9 +222,6 @@ test('the tamper review reads put-back.json: each member of it, and none of the 
   assert.ok(skill.replace(/\s+/g, ' ').includes('a file of the run\'s repository in the copy, ' +
     'a file of another folder in its `commit_folder`, and a file of a further repository in ' +
     'its review copy.'));
-  assert.ok(read('agents', 'tamper-reviewer.md').replace(/\s+/g, ' ').includes('A file of ' +
-    'another folder is in the `commit_folder` of that folder: its entry in `put-back.json` ' +
-    'has the folder\'s `name` as `repository`, and no `review_copy`.'));
   // What each member says of a file that the review cannot read in a copy.
   assert.ok(entry.includes('`unread` for a link or a submodule, which the copy leaves out'));
   assert.ok(entry.includes('A submodule has `binary` set to `true`, and a removed file has it ' +
@@ -2180,23 +2177,17 @@ test('the skill makes the walkthrough after the push of the verification', () =>
   assert.ok(steps.includes('"The end" adds one line that shows the reason.'));
   assert.ok(steps.includes('No stage requires it.'));
   assert.doesNotMatch(steps, /process\.yaml|could not review it|after round 2"/);
-  // The text files that the writer and the reviewer read define the rounds the same way.
+  // The skills that the writer and the reviewer load define the rounds the same way.
   const flat = (...parts) => oneLine(read(...parts));
   const rounds = 'Round 1 is your first write';
-  assert.ok(flat('agents', 'walkthrough-writer.md').includes(`${rounds}, round 2 is the write ` +
-    'after the findings of round 1, and the removal is the write after the findings of round 2.'));
   assert.ok(flat('skills', 'writing-walkthroughs', 'SKILL.md').includes(`${rounds} of the file, ` +
     'round 2 is the write after the findings of round 1, and the removal is the write after ' +
     'the findings of round 2.'));
   assert.ok(flat('skills', 'checking-walkthroughs', 'SKILL.md').includes('The writer fixes ' +
     'the findings of round 1 in round 2. For a finding of round 2 that is still open, the ' +
     'removal is the last write:'));
-  assert.ok(flat('agents', 'walkthrough-reviewer.md').includes('After the findings of round 2 ' +
-    'the writer removes'));
-  for (const text of [flat('agents', 'walkthrough-writer.md'),
-    flat('skills', 'writing-walkthroughs', 'SKILL.md')]) {
-    assert.ok(text.includes('still red after the removal'));
-  }
+  assert.ok(flat('skills', 'writing-walkthroughs', 'SKILL.md')
+    .includes('still red after the removal'));
   assert.doesNotMatch(REVIEW, /walkthrough/);
 });
 

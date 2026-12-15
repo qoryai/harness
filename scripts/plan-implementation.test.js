@@ -440,8 +440,8 @@ test('software-factory declares the scope check of build-plan, the plan of each 
 test('exploring-code keeps the form of its Report, so checking-proposals still reads it', () => {
   const headings = ['What you searched:', 'Facts:', 'What the files cannot show:'];
   const form = fenced(section(skill('exploring-code'), 'Report'));
-  const explorer = fenced(section(agent('code-explorer'), 'Expected output'));
-  assert.equal(form, explorer);
+  assert.ok(section(agent('code-explorer'), 'Expected output')
+    .includes('in the shape of the section "Report" of `exploring-code`'));
   for (const heading of headings) assert.ok(form.includes(heading), heading);
   // The check of a proposal reads the places of the fast track from "Facts:" of this report.
   assert.match(skill('checking-proposals'), /report lists each changed\sfile under\s"Facts:"/);
@@ -526,7 +526,7 @@ test('plan-implementation has code-explorer, build-planner and plan-reviewer rea
   const none = 'If you read nothing in the working folder, as `exploring-code` lists for the ' +
     'line "Working folder:" or for no such line, and you got no line under "Destinations:", ';
   assert.ok(stops.includes(`${none}list \`- nothing: no target\` under "What you searched:".`));
-  assert.ok(stops.includes(`${none}or the target has no files, report that under "What the ` +
+  assert.ok(stops.includes('Then, or when the target has no files, report it under "What the ' +
     'files cannot show", and do not report `blocked`.'));
   for (const name of ['build-planner', 'plan-reviewer']) {
     assert.ok(flat(agent(name)).includes('the line "Working folder:",'), name);
@@ -1428,16 +1428,12 @@ test('the skill and the planner state the order of a reword, and what stays with
   states('When no way does what its words ask, change its words in ' +
     '`acceptance-criteria.json` at the top of the artifact folder');
   states('Change the `text` of that criterion only: no check, no id, no other criterion, and ' +
-    'no other byte. Never remove a criterion, but for a line "Fix first: p<N>: Remove ' +
-    '<ac-N>:". When a demo checks the criterion, change its ' +
-    '`text` the same way and never its `check`: the run then changes its demo scenario. ' +
-    'Only when no such words exist, report `Blocked: needs a change to criterion <ac-N>: ' +
+    'no other byte. List each change under "Changed:". Only when no such words exist, report `Blocked: needs a change to criterion <ac-N>: ' +
     '<the change>`');
   // No wording at all is the withdraw question, and an undone criterion is reworded no more.
   states('when no wording and no other way meets it at all, write `none: <what blocks it>` ' +
     'as `<the change>`.');
-  states('When you would change the words of such a criterion, change none, and report the ' +
-    'line with the wording that the build can meet as `<the change>`.');
+  states('"Undo this change", change none of its words, and report that line.');
   // The words of the limit name the same workflow and the same rule.
   assert.ok(read(SOFTWARE, 'skills/running-a-software-workflow/lib/criteria-limit.cjs')
     .includes("const RECORDED_BY = 'plan-implementation';"));
@@ -3307,14 +3303,10 @@ test('a person\'s word: the planner gets the newest questions and follows each a
     'follows each member\'s answer in it.'), order);
   const planner = flat(agent('build-planner'));
   assert.ok(planner.includes('any finding to fix, and, when the work item has questions, the ' +
-    'path of the newest `questions.json`. Each member\'s answer in it is a person\'s word, as ' +
-    'the acceptance criteria are: the plan follows it.'), planner);
+    'path of the newest `questions.json`. Follow each member\'s answer in it.'), planner);
   assert.ok(flat(section(agent('build-planner'), 'Stop conditions')).includes('If the plan ' +
     'cannot follow a member\'s answer as given, meet its intent another way, and list the ' +
-    'change under "Changed:". Only when no way exists, report `Blocked: needs a change to the ' +
-    'answer of <question id>: <what blocks it>`, with the id of the question, such as `q4`. ' +
-    '`<what blocks it>` is the fact that stops the work, such as "the export service writes ' +
-    'JSON only".'));
+    'change under "Changed:". Only when no way exists, report its "Blocked:" line.'));
   assert.match(section(agent('build-planner'), 'Expected output'),
     /\nBlocked: needs a change to the answer of <question id>: <what blocks it>\n/);
   assert.ok(planner.includes('in one of these eight forms'));
@@ -3458,10 +3450,10 @@ test('screens --plan: step 5 runs it before the review, and a screen file ends t
     'change with no demo" lists'), stops);
   const planner = agent('build-planner');
   assert.ok(flatText(section(planner, 'Stop conditions')).includes('report `Blocked: needs a ' +
-    'demo criterion for a screen change: <path>`, with the path of that file. Write no file.'));
+    'demo criterion for a screen change: <path>`, with the path of that file.'));
   assert.match(section(planner, 'Expected output'),
     /\nBlocked: needs a demo criterion for a screen change: <path>\n/);
-  assert.match(planner, /in one of these eight forms\./);
+  assert.match(planner, /in\s+one\s+of\s+these\s+eight\s+forms\./);
   // The planner's report with that line passes the check of a report.
   const w = work();
   const session1 = session(w);

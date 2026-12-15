@@ -112,10 +112,9 @@ test('the texts say where the end check reads a changed check and a criterion al
     says(start, 'For a check locked as already met whose last result is not a pass, it ' +
       'prints "Write the check of <criterion> again, then end the step again."');
     const writer = agent('acceptance-check-writer');
-    says(writer, 'write its entry with `"already_met": true` in place of `failed_with`, and ' +
-      'list it as `- <ac-N>: kept: the start commit already meets <ac-N>: <what you checked ' +
-      'in its code>`. The check reviewer judges the claim from that item, and `run locked` ' +
-      'must then pass the check on the start commit.');
+    says(writer, 'keep it as `writing-acceptance-checks` lists, and list it as `- <ac-N>: ' +
+      'kept: the start commit already meets <ac-N>: <what you checked in its code>`, with no ' +
+      '"Blocked:" line.');
     says(writer, 'Its item has the criterion id, then what the new check tests that the ' +
       'locked one did not, and why.');
     const process = read(SOFTWARE, 'docs', 'process.md');
@@ -2484,8 +2483,6 @@ test('a check with two results on the start commit goes to the reviewer with bot
   says(oneLine(skill('checking-acceptance-checks')), 'With the line "The check of <id> gave ' +
     'two results on the start commit.", you get the lines that both runs printed for that ' +
     'check. A check must give one result for one commit.');
-  says(oneLine(agent('check-reviewer')), 'After a check gave two results on the start ' +
-    'commit, you get a line that says so, and the lines that both runs printed for it.');
 });
 
 test('in change mode, the skill passes the writer the changed Tests criteria only and runs only their checks', () => {
@@ -3590,7 +3587,7 @@ test('scope checks takes a helper folder below the first folder of the Check pat
     '`src/export/export.test.ts`, is in scope, and `check-reviewer` reports a write there to ' +
     'code under test';
   for (const text of [WORKFLOW, skill('writing-acceptance-checks'),
-    skill('checking-acceptance-checks'), agent('acceptance-check-writer')]) says(text, rule);
+    skill('checking-acceptance-checks')]) says(text, rule);
   // Check tests/lines.check.cjs, Files src/orders.cjs, tests/helpers/ and the Check path.
   const plan = PLAN.replace('`src/orders.cjs`, `tests/fixtures/`,',
     '`src/orders.cjs`, `tests/helpers/`,');
@@ -3757,12 +3754,6 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
     'review, with no line of a path under `.qory/`.');
   const reviewer = agent('check-reviewer');
   assert.match(reviewer, /\ntools: Read, Grep, Glob, Skill, Write\n/);
-  says(reviewer, '"Changed paths:", the output of `git status --porcelain ' +
-    '--untracked-files=all` and of `git diff --name-only --no-renames <start commit>`');
-  says(oneLine(reviewer), 'that the run ran in the working folder, with no line of a path ' +
-    'under `.qory/`. You run neither command');
-  says(oneLine(reviewer), 'You run neither command: use that list for the changes. In change ' +
-    'mode you also get the line "Causes of the run:"');
   assert.ok(!reviewer.includes('Writer reports:'));
   says(reviewer, 'You write one file: the report file, at the path that the run gives you');
   says(reviewer, 'Write it as the section "The report file" of `reviewing-drafts` lists');
@@ -3817,8 +3808,6 @@ test('the writer and the reviewer take no report of an earlier session as eviden
     `the runs in this session. ${none}: state no result of it.`);
   says(oneLine(skill('checking-acceptance-checks')), 'Only the checks script writes those ' +
     `records, and the folder has only those of the runs in this session. ${none}.`);
-  says(oneLine(agent('check-reviewer')), 'The records of the runs of checks in this session ' +
-    `are in \`.reports/runs/\` of the artifact folder. ${none}.`);
 });
 
 // A locked check runs with the limit of the targeted checks in Verify, after the build, so the
