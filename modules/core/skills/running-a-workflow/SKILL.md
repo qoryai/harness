@@ -317,7 +317,7 @@ format rules, so the run pushed no <output>."
 ## Check each report
 
 Each agent writes its report to `<folder>/.reports/<agent>-<n>.md`, where `<agent>` is the
-agent's name without the runtime's prefix, and `<n>` counts that
+agent's name without the runtime's prefix, such as `questions-writer`, and `<n>` counts that
 agent's reports in this run from 1. After the agent returns, run
 `checks.cjs report <agent> <that file> --returned <last word> <count>`, with the last word
 of the report that the agent returned, or `none`, and the count of its findings. When its
