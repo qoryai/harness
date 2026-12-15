@@ -15156,29 +15156,31 @@ test('end: with no point to write, the third failed check ends with no verdict',
   assert.match(verdicts(qory.args)[0], ESCALATED);
 });
 
-// With an outbox folder, the third failed check of a session that recorded no verdict writes
-// fault.json there, so that the run stops as a fault of the harness and never reads as
-// succeeded.
+// With an outbox folder, the third failed check of a judging session that recorded no verdict,
+// in the last round, writes fault.json there, so that the run stops as a fault of the harness
+// and never reads as succeeded. An earlier round, and a workflow that does not judge, end with
+// no verdict, so that a later round or session does the work again.
 test('end: with no point to write and an outbox, the third failed check writes fault.json', () => {
   const inputs = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
   const outbox = path.join(path.dirname(inputs), '.qory', 'outbox');
   fs.mkdirSync(outbox, { recursive: true });
   composed.writeInputs(inputs, { qory: { run_id: 'run-1', harness_extensions: {}, outbox } });
-  const ending = (judges) => {
+  const ending = (judges, round) => {
     const placed = noPointPlugin('write-notes', '', judges);
     const root = fixture();
-    const qory = stub();
+    const qory = stub(0, { stage: { round, rounds: 2 } });
     const run = () => call({ cwd: tmp, env: inSession(qory, '1'), ...placed },
       ['end', root, '--inputs', inputs]);
     return { root, qory, run };
   };
-  // A workflow that does not judge ends with no verdict: a later session of the round judges.
-  const later = ending(false);
-  later.run();
-  later.run();
-  assert.match(later.run().lines.at(-1), /; check 3 of 3, so end sends no verdict\.$/);
-  assert.equal(fs.existsSync(path.join(outbox, 'fault.json')), false);
-  const { root, qory, run } = ending(true);
+  for (const [judges, round] of [[false, 2], [true, 1]]) {
+    const later = ending(judges, round);
+    assert.match(later.run().lines.at(-1), /At check 3, end sends no verdict\.$/);
+    later.run();
+    assert.match(later.run().lines.at(-1), /; check 3 of 3, so end sends no verdict\.$/);
+    assert.equal(fs.existsSync(path.join(outbox, 'fault.json')), false);
+  }
+  const { root, qory, run } = ending(true, 2);
   assert.match(run().lines.at(-1), /At check 3, the run stops with fault\.json\.$/);
   run();
   const third = run();

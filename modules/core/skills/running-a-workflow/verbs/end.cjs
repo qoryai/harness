@@ -674,9 +674,10 @@ function end(io, folder) {
   // Findings with no point, such as a change that a module's check found with no record, are
   // work of the session alone, and no member reads them. An escalate needs a point, so with
   // no point to write, the third failed check writes no points.json and sends nothing. When
-  // the session recorded no verdict and its workflow judges, faulted writes fault.json to the
-  // outbox, as FAULT_UNFIXED has it, so that the run stops as a fault of the harness; else,
-  // or with no outbox folder that takes the file, end sends no verdict.
+  // the session recorded no verdict, its workflow judges and no round follows, faulted writes
+  // fault.json to the outbox, as FAULT_UNFIXED has it, so that the run stops as a fault of the
+  // harness; else, or with no outbox folder that takes the file, end sends no verdict, and a
+  // later session or round does the work again.
   // It escalates there with one point, the line that the module has for the workflow of what
   // it could not finish, only when all three hold: the session recorded no verdict, since a
   // recorded verdict stands; the workflow judges, since after one with judges: false a later
@@ -686,7 +687,8 @@ function end(io, folder) {
   const none = () => Boolean(stored().failed) || stored().number === null;
   const lastLine = () => (none() && workflowOf(io).judges &&
     noRoundFollows(stored().stage, loopOver()) ? ofWorkflow(io, 'unfinished') : null);
-  const faulted = () => none() && workflowOf(io).judges && Boolean(fault);
+  const faulted = () => none() && workflowOf(io).judges &&
+    noRoundFollows(stored().stage, loopOver()) && Boolean(fault);
   if (failed < END_TRIES) {
     const silent = !own && !found.some((one) => one.point) && !lastLine();
     const next = quiet ? 'the run ends with no verdict'
@@ -705,8 +707,8 @@ function end(io, folder) {
   const { kept, mine, list, left: out } = endList(own ? keptPoints(root, points, io) : [], found);
   if (!list.length) {
     const line = lastLine();
-    // With no verdict of a session that judges, the run stops as a fault of the harness, so
-    // that it does not read as succeeded.
+    // With no verdict of a session that judges, in no round that another follows, the run
+    // stops as a fault of the harness, so that it does not read as succeeded.
     if (!line && faulted() && writeFault(fault, FAULT_UNFIXED(findings[0]))) {
       return { status: 0, findings, last: `${what}; check ${Math.min(failed, END_TRIES)} of ` +
         `${END_TRIES}, so the run stops: wrote fault.json in the outbox, and the session ends ` +
