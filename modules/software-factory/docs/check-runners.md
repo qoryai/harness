@@ -83,7 +83,7 @@ Each folder has a chain of its own: a row starts on the commit of the session's 
 of its folder, else on the head of that folder that `resume` recorded, and a `revert` takes
 back the rows of its folder only (`:336-357`, `:421`, `:454-455`). Each reader of the rows
 that stand after a revert reads each folder's rows with the head of that folder: `feedback
-points`, `changes`, the build report, the rewrites of a lock and the point of the 101st row
+points`, `changes`, the build report and the rewrites of a lock
 (`skills/running-a-software-workflow/lib/feedback.cjs:141-195`,
 `skills/running-a-software-workflow/lib/start.cjs:520-538`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`

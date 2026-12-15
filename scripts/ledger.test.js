@@ -25,12 +25,6 @@ const composed = require('./composed-home.js');
 const { pluginHome } = require(path.join(MODULES,
   'core/skills/running-a-workflow/lib/plugin.cjs'));
 
-const FULL = 'Start no new step: the ledger has 100 rows, its limit. End the session with escalate.';
-const LIMIT = 'The build is at its limit of 100 steps, and';
-// The point of the full ledger has no fix: the buttons of the escalation are the steps.
-const POINT = { text: `${LIMIT} every criterion is built.`, action: 'run_again' };
-// The point of a full ledger with no build plan, no criteria and no deliverable row.
-const NONE = { text: `${LIMIT} no planned change is built.`, action: 'run_again' };
 const H = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 const T = '2026-11-15T10:00:00Z';
 // The longest id of a row: fix: and 40 characters.
@@ -866,40 +860,6 @@ test('ledger: after a crash with a commit, the next session returns to the crash
   const c2 = headOf(w);
   assert.equal(begin(next, w, 'deliverable:d-3').status, 0);
   assert.equal(stored(w).ledger.steps.at(-1).base, c2);
-});
-
-test('ledger: row 101 is refused with no agent start and no commit', () => {
-  const w = work();
-  const head = headOf(w);
-  store(w, fullLedger(w));
-  const call = session(w);
-  assert.match(call('resume').lines.at(-1), /: 100 rows, 100 done, 0 escalations\.$/);
-  const refused = begin(call, w, 'fix:f101');
-  assert.equal(refused.status, 1, refused.out);
-  assert.deepEqual(refused.lines, [FULL]);
-  const { ledger } = stored(w);
-  assert.equal(ledger.steps.length, 100);
-  assert.deepEqual(ledger.escalations.map((one) => [one.workflow, one.reason]),
-    [['implement-plan', 'ledger-full']]);
-  // points.json has the point of the 101st row, which passes the check of points. With no
-  // build plan, no criteria and no deliverable row, it counts no planned change.
-  const points = path.join(call.artifacts, 'points.json');
-  assert.deepEqual(JSON.parse(fs.readFileSync(points, 'utf8')), [NONE]);
-  assert.equal(call('check', 'points', points).status, 0);
-  // No agent started: no count of starts; no commit: the head is the same.
-  assert.equal(fs.existsSync(path.join(call.artifacts, '.reports', 'starts.json')), false);
-  assert.equal(headOf(w), head);
-  // In the same session, ledger-full counts once.
-  assert.deepEqual(begin(call, w, 'plan').lines, [FULL]);
-  assert.equal(stored(w).ledger.escalations.length, 1);
-  // The next session refuses again, and counts a second escalation.
-  const next = resumed(w);
-  assert.deepEqual(begin(next, w, 'plan').lines, [FULL]);
-  assert.equal(stored(w).ledger.escalations.length, 2);
-  // A step that replays adds no row, so it replays with a full ledger.
-  const replay = begin(next, w, 'fix:f1');
-  assert.equal(replay.status, 0, replay.out);
-  assert.match(replay.lines.at(-1), /^Replay fix:f1 from pass 1: start no agent/);
 });
 
 // ---- The chain of base ----------------------------------------------------------------------
@@ -2512,42 +2472,6 @@ test('ledger: a push that stored the version and failed leaves the draft behind;
   assert.equal(begin(call, w, 'checks').status, 0);
 });
 
-test('ledger: a failed escalation push', () => {
-  const other = work();
-  store(other, fullLedger(other));
-  const second = resumed(other);
-  fs.writeFileSync(path.join(other.bin, 'fail-push'), '');
-  const failed = begin(second, other, 'plan');
-  assert.equal(failed.status, 1, failed.out);
-  assert.equal(failed.lines[0], 'Run checks.cjs resume, then step begin again.');
-  assert.equal(failed.lines.at(-1), FULL);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(second.artifacts, 'points.json'), 'utf8')),
-    [NONE]);
-});
-
-test('ledger: at 20 points, the point of the full ledger replaces the last, with a line', () => {
-  const w = work();
-  store(w, fullLedger(w));
-  const call = resumed(w);
-  const others = Array.from({ length: 20 }, (_, n) => ({
-    text: `The review of part ${n + 1} found an open question.`, action: 'run_again',
-  }));
-  const points = path.join(call.artifacts, 'points.json');
-  fs.writeFileSync(points, JSON.stringify(others));
-  const refused = begin(call, w, 'plan');
-  assert.equal(refused.status, 1, refused.out);
-  assert.deepEqual(refused.lines, [
-    'Raise a point that step begin removed again in the next session.',
-    '  points.json had 20 points, its limit, so step begin removed the point for the point of ' +
-      'the full ledger.',
-    '  The point is "The review of part 20 found an open question.".',
-    FULL,
-  ]);
-  for (const line of refused.lines) assert.ok([...line].length <= 196, line);
-  assert.deepEqual(JSON.parse(fs.readFileSync(points, 'utf8')), [...others.slice(0, 19), NONE]);
-  assert.equal(call('check', 'points', points).status, 0);
-});
-
 // planText returns a build plan whose deliverable d-<N> lists the criteria of criteria[N - 1],
 // such as ['ac-1'].
 const planText = (criteria) => ['## Summary', '', 'The plan.', '', '## Deliverables', '',
@@ -2556,116 +2480,6 @@ const planText = (criteria) => ['## Summary', '', 'The plan.', '', '## Deliverab
     `| d-${n + 1} | A change. | ${ids.join(', ')} | src/a.js | tests/a.test.js |`),
   '', '## Commands', '', '| Kind | Command | Test files | Result file | Result format | Source |', '| --- | --- | --- | --- | --- | --- |',
   '| targeted | none | none | none | none | The shop has no tests. |', ''].join('\n');
-
-// criteriaFiles writes approved acceptance criteria with texts, and a build plan whose
-// deliverable d-<N> lists criterion ac-<N>, to the artifact folder of call.
-function criteriaFiles(call, texts) {
-  const root = call.artifacts;
-  const index = { version: 1, artifacts: [
-    { type: 'acceptance-criteria', name: 'main', approved_version: 'av_ac1', newest_version: 1,
-      versions: [{ id: 'av_ac1', number: 1, writer: { kind: 'person' } }] },
-    { type: 'build-plan', name: 'main', approved_version: null, newest_version: 1,
-      versions: [{ id: 'av_bp1', number: 1, writer: { kind: 'run', run_id: 'run-1' } }] },
-  ] };
-  fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
-  const criteria = path.join(root, 'acceptance-criteria', 'main', 'v1');
-  fs.mkdirSync(criteria, { recursive: true });
-  fs.writeFileSync(path.join(criteria, 'acceptance-criteria.json'), JSON.stringify({
-    summary: 'What the shop needs.',
-    criteria: texts.map((text, n) => ({ id: `ac-${n + 1}`, text, check: 'Tests' })),
-  }, null, 2));
-  const plan = path.join(root, 'build-plan', 'main', 'v1');
-  fs.mkdirSync(plan, { recursive: true });
-  fs.writeFileSync(path.join(plan, 'build-plan.md'),
-    planText(texts.map((_, n) => [`ac-${n + 1}`])));
-}
-
-// fullWith returns the point that step begin writes at the 101st row, with the criteria texts
-// and the deliverables of ids done in the ledger.
-function fullWith(texts, done) {
-  const w = work();
-  const ledger = fullLedger(w);
-  done.forEach((id, n) => Object.assign(ledger.steps[n], { id: `deliverable:${id}`,
-    kind: 'deliverable' }));
-  store(w, ledger);
-  const call = resumed(w);
-  criteriaFiles(call, texts);
-  const refused = begin(call, w, 'plan');
-  assert.deepEqual(refused.lines, [FULL]);
-  const points = path.join(call.artifacts, 'points.json');
-  const check = call('check', 'points', points);
-  assert.equal(check.status, 0, check.out);
-  return JSON.parse(fs.readFileSync(points, 'utf8'))[0];
-}
-
-test('ledger: the point of the full ledger names the criteria that are not built', () => {
-  const texts = ['The cart keeps its items after a reload. It shows a count.',
-    'The `checkout` page asks for an "address"', 'Orders export as CSV.'];
-  // Two of three: plural, each the first sentence with no full stop and no code mark.
-  assert.deepEqual(fullWith(texts, ['d-3']), { action: 'run_again',
-    text: `${LIMIT} 2 of 3 criteria are not built: "The cart keeps its items after a reload", ` +
-      '"The checkout page asks for an \'address\'".' });
-  // One of three: singular.
-  assert.equal(fullWith(texts, ['d-1', 'd-3']).text,
-    `${LIMIT} 1 of 3 criteria is not built: "The checkout page asks for an 'address'".`);
-  // Every one built.
-  assert.deepEqual(fullWith(texts, ['d-1', 'd-2', 'd-3']), POINT);
-  // Texts that do not fit in 500 characters end the list with the count of the rest.
-  const long = Array.from({ length: 6 },
-    (_, n) => `Criterion ${n + 1} ${'needs a long text '.repeat(6).trim()}`);
-  const cut = fullWith(long, []).text;
-  assert.ok([...cut].length <= 500, cut);
-  assert.ok(cut.startsWith(`${LIMIT} 6 of 6 criteria are not built: "Criterion 1 `), cut);
-  assert.match(cut, /", and [1-5] more, listed in the acceptance criteria of this work item\.$/);
-  // With no criteria, the count of deliverables of the ledger that are not built.
-  const w = work();
-  const ledger = fullLedger(w);
-  Object.assign(ledger.steps[0], { id: 'deliverable:d-1', kind: 'deliverable', state: 'failed' });
-  delete ledger.steps[0].commit;
-  store(w, ledger);
-  const call = resumed(w);
-  assert.deepEqual(begin(call, w, 'plan').lines, [FULL]);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(call.artifacts, 'points.json'), 'utf8')),
-    [{ text: `${LIMIT} 1 of 1 planned changes is not built.`, action: 'run_again' }]);
-  // With no criteria and every deliverable done, the point says that all are built.
-  const done = work();
-  const doneLedger = fullLedger(done);
-  Object.assign(doneLedger.steps[0], { id: 'deliverable:d-1', kind: 'deliverable' });
-  store(done, doneLedger);
-  const doneCall = resumed(done);
-  assert.deepEqual(begin(doneCall, done, 'plan').lines, [FULL]);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(doneCall.artifacts, 'points.json'),
-    'utf8')), [{ text: `${LIMIT} every planned change is built.`, action: 'run_again' }]);
-});
-
-// A done revert takes back the change of each row before it, so the point counts only the
-// deliverables after it: d-1 is not built, though a row before the revert built it.
-test('ledger: the point of the full ledger counts no deliverable before a revert', () => {
-  const texts = ['The cart keeps its items after a reload.', 'The page asks for an address.',
-    'Orders export as CSV.'];
-  const w = work();
-  const ledger = fullLedger(w);
-  ['d-1', 'revert', 'd-2', 'd-3'].forEach((id, n) => Object.assign(ledger.steps[n],
-    id === 'revert' ? { id, kind: 'revert', workflow: 'plan-implementation' }
-      : { id: `deliverable:${id}`, kind: 'deliverable' }));
-  store(w, ledger);
-  const call = resumed(w);
-  criteriaFiles(call, texts);
-  assert.deepEqual(begin(call, w, 'plan').lines, [FULL]);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(call.artifacts, 'points.json'), 'utf8'))[0]
-    .text, `${LIMIT} 1 of 3 criteria is not built: "The cart keeps its items after a reload".`);
-});
-
-// The check of a point refuses a file name of a run in its text, so the point leaves out a
-// criterion whose first sentence contains one, also a script name that ends in .cjs.
-test('ledger: the point of the full ledger leaves out a criterion with a file name', () => {
-  for (const name of ['checks.js', 'checks.cjs']) {
-    const texts = ['The cart keeps its items after a reload.', `Run ${name} before each push.`];
-    assert.equal(fullWith(texts, []).text, `${LIMIT} 2 of 2 criteria are not built: ` +
-      '"The cart keeps its items after a reload", and 1 more, listed in the acceptance ' +
-      'criteria of this work item.', name);
-  }
-});
 
 // startFolder writes a folder of build plans, as qory pulls it at the start of a run, with the
 // plan of criteria, as planText takes them, as version 1, and returns its path.
@@ -2687,48 +2501,6 @@ function inputsFile(qory) {
   fs.writeFileSync(file, JSON.stringify({ qory: { harness_extensions: {}, ...qory } }));
   return file;
 }
-
-test('ledger: with --inputs, the point reads the build plan of the start of the run', () => {
-  const texts = ['The cart keeps its items after a reload.', 'The page asks for an address.',
-    'Orders export as CSV.'];
-  const w = work();
-  const ledger = fullLedger(w);
-  Object.assign(ledger.steps[0], { id: 'deliverable:d-3', kind: 'deliverable' });
-  store(w, ledger);
-  const call = resumed(w);
-  criteriaFiles(call, texts);
-  // The session pushes the plan again as version 2, whose d-3, done, lists every criterion.
-  const index = JSON.parse(fs.readFileSync(path.join(call.artifacts, 'index.json'), 'utf8'));
-  const entry = index.artifacts.find((one) => one.type === 'build-plan');
-  entry.versions.push({ id: 'av_bp2', number: 2, writer: { kind: 'run', run_id: call.run } });
-  entry.newest_version = 2;
-  fs.writeFileSync(path.join(call.artifacts, 'index.json'), JSON.stringify(index));
-  const again = path.join(call.artifacts, 'build-plan', 'main', 'v2');
-  fs.mkdirSync(again, { recursive: true });
-  fs.writeFileSync(path.join(again, 'build-plan.md'), planText([[], [], ['ac-1', 'ac-2', 'ac-3']]));
-  const points = path.join(call.artifacts, 'points.json');
-  const pointOf = (...flags) => {
-    fs.rmSync(points, { force: true });
-    const refused = call('step', 'begin', 'plan', 'implement-plan', ...flags, ...w.inputs);
-    assert.deepEqual(refused.lines, [FULL], refused.out);
-    return JSON.parse(fs.readFileSync(points, 'utf8'))[0].text;
-  };
-  // Without --inputs, the newest version that the session pushed counts.
-  assert.equal(pointOf(), `${LIMIT} every criterion is built.`);
-  // With --inputs, the plan of the start counts, so the push changes nothing.
-  const start = startFolder(texts.map((_, n) => [`ac-${n + 1}`]));
-  const inputs = inputsFile({ start_commits: [{ path: w.repo, commit: headOf(w) }],
-    start_artifacts: start });
-  const pinned = `${LIMIT} 2 of 3 criteria are not built: ` +
-    '"The cart keeps its items after a reload", "The page asks for an address".';
-  assert.equal(pointOf('--inputs', inputs), pinned);
-  // --artifacts reads the same folder, and the flags may follow the files.
-  fs.rmSync(points, { force: true });
-  const after = call('step', 'begin', 'plan', 'implement-plan', ...w.inputs,
-    '--artifacts', start);
-  assert.deepEqual(after.lines, [FULL], after.out);
-  assert.equal(JSON.parse(fs.readFileSync(points, 'utf8'))[0].text, pinned);
-});
 
 test('ledger: step begin with an inputs.json without a start member exits 3', () => {
   const w = work();
@@ -3875,42 +3647,6 @@ test('ledger: the lines of a step in a folder with the longest name keep the nam
   }
   assert.equal(stored(w).ledger.steps[0].state, 'running');
   assert.equal(call('step', 'end', LONG, 'failed', '--folder', name).status, 0);
-});
-
-// Catches a revert of one folder that takes back the rows of another, and a revert read with
-// the head of the working folder in place of the head of its own folder.
-test('ledger: the point of the full ledger counts a revert in the rows of its folder only', () => {
-  const texts = ['The cart keeps its items after a reload.', 'The page asks for an address.',
-    'Orders export as CSV.'];
-  const { w, f } = folderWork();
-  // The folder is one commit ahead, so its head is not that of the working folder.
-  const ahead = commit(f, 'ahead.txt', 'A commit of the folder.\n');
-  const text = (rows) => {
-    const ledger = fullLedger(w);
-    rows.forEach((row, n) => Object.assign(ledger.steps[n], row));
-    store(w, ledger);
-    const call = resumed(w, { qory: FOLDERS() });
-    criteriaFiles(call, texts);
-    assert.deepEqual(begin(call, w, 'plan').lines, [FULL]);
-    return JSON.parse(fs.readFileSync(path.join(call.artifacts, 'points.json'), 'utf8'))[0]
-      .text;
-  };
-  const deliverable = (id, more = {}) => ({ id: `deliverable:${id}`, kind: 'deliverable',
-    ...more });
-  const revertRow = (more) => ({ id: 'revert', kind: 'revert', workflow: 'plan-implementation',
-    folder: 'r-2', ...more });
-  // A revert of r-2 that counts leaves d-1 of the working folder built.
-  assert.equal(text([deliverable('d-1'), revertRow({ base: ahead, commit: ahead }),
-    deliverable('d-2'), deliverable('d-3')]), POINT.text);
-  // A revert of r-2 that made a commit while the head of r-2 is still at its base counts for
-  // nothing, whatever the head of the working folder is.
-  assert.equal(text([deliverable('d-1', { folder: 'r-2', base: ahead, commit: ahead }),
-    revertRow({ base: ahead, commit: 'f'.repeat(40) }), deliverable('d-2'), deliverable('d-3')]),
-  POINT.text);
-  // A revert of the working folder still takes back d-1 there.
-  assert.equal(text([deliverable('d-1'), revertRow({ folder: undefined }), deliverable('d-2'),
-    deliverable('d-3')]), `${LIMIT} 1 of 3 criteria is not built: "The cart keeps its items ` +
-    'after a reload".');
 });
 
 // Catches a change of another folder in the step checks that no report of the writer lists.
