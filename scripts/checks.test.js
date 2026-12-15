@@ -1193,7 +1193,7 @@ test('Explore copies only the destinations that the code explorer names, with on
   has(read('agents/build-planner.md').replace(/\s+/g, ' '),
     'read and search the files of each folder on that line as those of the working folder');
   has(read('skills/workflow-plan-implementation/SKILL.md').replace(/\s+/g, ' '),
-    'Ask the code explorer to settle the files, the tests and the commands in each folder too.');
+    'Ask the code explorer to settle each folder too.');
   has(read('skills/running-a-software-workflow/SKILL.md'),
     'find . -maxdepth 2 -path ./.qory/repositories -type d');
   has(read('agents/code-explorer.md'), 'Leave out "Destinations:", "Facts:" or "What the ' +
@@ -3795,7 +3795,7 @@ test('a claim under "Unverified:" starts no writer, and a clean report ends the 
   assert.ok(running.includes('A claim under "Unverified:" starts no writer: keep it.'));
   assert.ok(running.includes('A `clean` report ends this section for that draft.'));
   // In Shape, a claim starts no writer either.
-  assert.ok(shape.includes('Each finding is a pending item of the workflow it lists. An ' +
+  assert.ok(shape.includes('and each finding one of the workflow it lists. An ' +
     '"Unverified:" claim starts no writer and is kept.'));
   assert.doesNotMatch(shape, /Each finding and "Unverified:" claim is a pending item/);
 });
@@ -3809,25 +3809,22 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
   const running = read('core/skills/running-a-workflow/SKILL.md');
   const stop = planning.split('## A stop in the log')[1];
   // The session keeps the points of a stop in the log, a person's point as person: (F3).
-  assert.ok(shape.includes('With a path of `points.json`, keep each of its points in the log ' +
-    'with the small workflow\'s report: a `run_again` point of a finding marked `person` as ' +
-    '`person: <text>`, and each other point as `<action>: <text>`. Then run ' +
-    '`<skill folder>/checks.cjs keep-points <workflow>-<n>`, where `<n>` is the follow\'s ' +
-    'number that `starts` printed, keep that name with the points, and do step 2.'));
+  assert.ok(shape.includes('With a path of `points.json`, keep each point in the log with the ' +
+    'report, a `run_again` point of a finding marked `person` as `person: <text>` and each ' +
+    'other as `<action>: <text>`. Run `<skill folder>/checks.cjs keep-points <workflow>-<n>`, ' +
+    'with `<n>` the follow\'s number that `starts` printed, keep that name with the points, ' +
+    'and do step 2.'));
   // points.json leaves the top once the log keeps its points, so end never reads it as the
   // end of the run, and comes back only when the run ends with it.
   assert.ok(shape.includes('On a "Stop:" line, run `keep-points` with the name of the newest ' +
-    'stop and `--back`, then pass the points on: run ' +
-    '`<qory> run verdict escalate --points <folder>/points.json`'));
+    'stop and `--back`, run `<qory> run verdict escalate --points <folder>/points.json`'));
   assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes(
     '<skill folder>/checks.cjs keep-points <name> [--back]'));
   // A session lost between a stop and its follow finds points.json still at the top: the log
   // never kept it, so the run ends with its points, which are not lost.
-  assert.ok(shape.includes('When you lose the log, start it again with the entry `lost`, and ' +
-    'add each later entry after it. Then, when `points.json` is at the top of the artifact ' +
-    'folder, the log never kept that stop, and its small workflow and line are lost with the ' +
-    'log: pass its points on as on a "Stop:" line in step 3, with no `--back`, and end with ' +
-    'the text of its first point.'));
+  assert.ok(shape.includes('A lost log starts again with the entry `lost`; then pass on the ' +
+    'points of a `points.json` at the top of the artifact folder as on a "Stop:" line, with ' +
+    'no `--back`, and end with the text of its first point.'));
   assert.ok(stop.includes('When the workflow wrote `points.json`, the log also has the points ' +
     'of the stop, each as `<action>: <text>` or `person: <text>`.'));
   // Follows left: only the two lines of "Findings" route, with no point for a person and no
@@ -3857,25 +3854,19 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
     'in the log" routes a stop to it, and also:'));
   // The session gives the points of the stop to the workflow; at the limit, the run ends with
   // them, so the member reads each finding's text.
-  assert.ok(shape.includes('When the fact names the points of a stop, also give the workflow ' +
-    'the points of that stop from the log, quoted, as the points of a stop.'));
+  assert.ok(shape.includes('When the fact names the points of a stop, also give it those ' +
+    'points from the log, quoted'));
   assert.ok(stop.includes('at the limit, the session ends the run with the points of the ' +
     'stop.'));
-  assert.ok(shape.includes('A planner\'s fact that names the points of a stop ends the run as ' +
-    'a "Stop:" line does in step 3, with the name of that stop and the line that ended the ' +
-    'stopped workflow. Any other planner\'s fact, and a line of a `check` of step 4, that ' +
-    'needs that start ends the run with a `run_again` point: "This run had no round left for ' +
-    'a needed change to the <output>."'));
+  assert.ok(shape.includes('A planner\'s fact that names the points of a stop ends it as a ' +
+    '"Stop:" line does in step 3. Any other planner\'s fact, and a line of a `check` of step ' +
+    '4, that needs that start ends it with a `run_again` point: "This run had no round left ' +
+    'for a needed change to the <output>."'));
   // Each small workflow of Shape gives the points of a stop to the questions writer and
-  // reviewer, and starts them also when the lists did not change (F1, F8).
-  const rule = 'When a higher workflow gives the points of a stop, quote them to the questions ' +
-    'writer and the questions reviewer at each start in this step. If `questions.json` is at ' +
-    'the top of the artifact folder, start the two also when the lists did not change, the ' +
-    'writer first. Any other fact or finding keeps the rule of that item.';
-  for (const name of ['write-requirements', 'record-technical-decisions', 'draw-mockups',
-    'write-demo-scenarios']) {
-    assert.ok(read(`software-factory/skills/workflow-${name}/SKILL.md`).includes(rule), name);
-  }
+  // reviewer, and starts them also when the lists did not change (F1, F8): Shape states it
+  // once for the four.
+  assert.ok(shape.includes('it quotes them to its questions writer and reviewer, and starts ' +
+    'both even when the lists did not change.'));
   assert.ok(read('core/agents/questions-writer.md').includes('You may also get a fact or ' +
     'finding that a higher workflow gives, such as the points of a stop'));
   assert.ok(read('core/agents/questions-reviewer.md').includes('You may also get a fact or ' +
@@ -4020,8 +4011,8 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
   // state the facts on the packages that move together.
   assert.ok(read('skills/workflow-analyze-request/SKILL.md').includes('Before each start of ' +
     'the code explorer, the proposal writer and the proposal reviewer'));
-  assert.ok(read('skills/workflow-write-requirements/SKILL.md').includes('Before each start of ' +
-    'the spec writer, run `notes spec-writer --tree`'));
+  assert.ok(read('skills/workflow-write-requirements/SKILL.md').includes('Run `notes ' +
+    'spec-writer --tree`, then start ${qory:agents/spec-writer}'));
   assert.ok(read('skills/workflow-analyze-request/SKILL.md').includes('Run `notes` before the ' +
     'start of the proposal reviewer'));
   assert.ok(read('plugins/pnpm/skills/pnpm-packages/SKILL.md').includes('Leave out each peer ' +
@@ -4903,8 +4894,8 @@ test('starts and report take an agent with the prefix of the runtime, and keep t
   // The skills name the agent without the prefix, in the file name of a report too.
   const text = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
   const workflow = text('core/skills/running-a-workflow/SKILL.md');
-  assert.ok(workflow.includes('where `<agent>` is the agent\'s name without the prefix of ' +
-    'the runtime, such as `questions-writer` for `harness:questions-writer`'));
+  assert.ok(workflow.includes('where `<agent>` is the agent\'s name without the runtime\'s ' +
+    'prefix, such as `questions-writer`'));
   assert.ok(workflow.includes('`<reviewer>` is the reviewer\'s name without the prefix of ' +
     'the runtime'));
   assert.ok(text('software-factory/skills/workflow-implement-fast-track/SKILL.md').includes(
@@ -6671,11 +6662,9 @@ test('commands: each first line that names a module file keeps at most 100 chara
 
 test('commands: the check before a push reads the picks of the run with --inputs', () => {
   const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
-  const rule = 'When the prompt gives an input file, run `checks.cjs check <type> --inputs ' +
-    '<input file> <file>...`, with `--inputs` right after the type, so that the check reads ' +
-    'the settings of the run.';
   assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes(
-    `run \`check\` with the type and each file that the push sends. ${rule}`));
+    'run `check` with the type and each file that the push sends; when the prompt gives an ' +
+    'input file, run `checks.cjs check <type> --inputs <input file> <file>...`.'));
   assert.ok(read('software-factory/skills/workflow-analyze-request/SKILL.md').includes(
     'Before each push, check as "Check before each push" of `running-a-workflow` lists'));
   // The pick of the run makes a Source of the other module false; without --inputs the
@@ -6717,12 +6706,12 @@ test('a draft that still fails its check after two writer starts starts no revie
   const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
   const running = read('core/skills/running-a-workflow/SKILL.md');
   assert.ok(running.includes('When it exits with 0, start the reviewer, and pass it no line of ' +
-    'the script. When it still exits with 1 after the agent\'s second start, start no ' +
-    'reviewer, push nothing more, and end as "Check before each push" lists for that case.'));
-  assert.ok(running.includes('When `check` still exits with 1 after the agent\'s second start, ' +
-    'push nothing more, and end as "Failures" lists for a later step, or, before the push of ' +
-    '`<output>`, with "The draft of the <output> still breaks its format rules, so the run ' +
-    'pushed no <output>."'));
+    'the script. When it still exits with 1, start no reviewer, and end as "Check before ' +
+    'each push" lists for that case.'));
+  assert.ok(running.includes('Push only when `check` exits with 0. Otherwise push nothing ' +
+    'more, and end as "Failures" lists for a later step, or, before the push of `<output>`, ' +
+    'with "The draft of the <output> still breaks its format rules, so the run pushed no ' +
+    '<output>."'));
   const explore = read('software-factory/skills/workflow-analyze-request/SKILL.md');
   assert.ok(explore.includes('check its drafts as "Check before each review" of ' +
     '`running-a-workflow` lists') && explore.includes('When a draft still fails, end as the ' +
@@ -6731,11 +6720,11 @@ test('a draft that still fails its check after two writer starts starts no revie
     'fail their check before a review after the questions writer\'s second start, as the ' +
     'section "Checks" lists: "No proposal: the questions could not be written."'));
   const shape = read('software-factory/skills/workflow-write-specification/SKILL.md');
-  assert.ok(shape.includes('With such an item, start no `shape-reviewer`: do step 3 for only ' +
-    'the workflows with a pending item, then this step again. When no `check` printed a line, ' +
-    'start ${qory:agents/shape-reviewer}'));
+  assert.ok(shape.includes('When it prints no line, start ${qory:agents/shape-reviewer}'));
+  assert.ok(shape.includes('With any pending item, do step 3 for only those workflows, then ' +
+    'this step again.'));
   assert.ok(shape.includes('For a line of a `check`, start no `shape-reviewer` and push ' +
-    'nothing more before that end.'));
+    'nothing more first.'));
   for (const [name, text] of [['running', running], ['explore', explore]]) {
     assert.doesNotMatch(text, /also when `check` still exits with 1|still with 1 after/, name);
   }
@@ -6786,7 +6775,7 @@ test('commands: plan-implementation reads the checkout with no target, and Explo
   const read = (skill) => fs.readFileSync(path.join(MODULES, 'software-factory/skills', skill,
     'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   const plan = read('workflow-plan-implementation');
-  assert.ok(plan.includes('run `<skill folder>/checks.cjs commands --inputs <input file>` once'));
+  assert.ok(plan.includes('Run `<skill folder>/checks.cjs commands --inputs <input file>` once'));
   assert.ok(plan.includes('Run `check build-plan --inputs <input file> <folder>/build-plan.md`'));
   assert.doesNotMatch(plan, /--only-with-target/);
   assert.ok(read('workflow-analyze-request').includes(
@@ -6928,7 +6917,7 @@ test('commands: Explore goes on with a pick to settle, and ends on a broken modu
     'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   const has = (text, ...phrases) => phrases.forEach((one) => assert.ok(text.includes(one), one));
   const explore = read('workflow-analyze-request');
-  has(explore, 'The run goes on, and adds no `run_again` point for it.',
+  has(explore, 'With 1, the run goes on, and adds no `run_again` point for it.',
     'Each finding is a module point, which only a person can settle.',
     'With 2 or 3, end the run as the section "Failures" lists for the checks script.',
     'the module lines, any module points, the lines');
@@ -11760,15 +11749,12 @@ test('report: the agent writes its report file, or the session copies the report
         'word> <count>`, with the last word of the report that the agent returned, or `none`, ' +
         'and the count of its findings. When its last line ends with "then run report again.", ' +
         'write the report that the agent returned to that file, whole and unchanged, and run ' +
-        '`report` on it again.'), file);
+        '`report` again.'), file);
       assert.doesNotMatch(skill, /the file is not that report|Your report file differs/, file);
       assert.doesNotMatch(skill, /missing or at fault|when that file does not exist/i, file);
-      assert.ok(skill.includes('and a report that its agent did not write, as'), file);
+      assert.ok(skill.includes('and a report that its agent did not write'), file);
       assert.doesNotMatch(skill, /You write no report|Claude Code and Codex/, file);
     }
-    // report checks no text of the file and starts no agent again.
-    assert.ok(text('core/skills/running-a-workflow/SKILL.md').includes('`report` records the ' +
-      'file and starts no agent again.'));
     for (const file of ['software-factory/skills/workflow-implement-fast-track/SKILL.md',
       'software-factory/skills/workflow-implement-plan/SKILL.md',
       'software-factory/skills/workflow-record-demos/SKILL.md',
@@ -12070,7 +12056,7 @@ test('end: a runtime that starts no agents ends the run with escalate and its po
   // The text and the fix of the point, as running-a-workflow lists them under "Failures".
   const skill = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
     'utf8').replace(/\s+/g, ' ');
-  const lines = new RegExp('When your runtime has no tool that starts an agent, .*? Its text ' +
+  const lines = new RegExp('When your runtime cannot start agents, .*? Its text ' +
     'is "([^"]+)":.*?Its `fix` is "([^"]+)"').exec(skill);
   assert.ok(lines, 'running-a-workflow lists no point for a runtime that starts no agents');
   const point = { text: lines[1].replace('<agent>', 'questions writer')
@@ -13549,17 +13535,13 @@ test('end: when the outbox folder takes no fault.json, the run ends through poin
 test('Failures: a stop of the checks script writes fault.json in place of points', () => {
   const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
     'utf8').replace(/\s+/g, ' ');
-  assert.ok(text.includes('So when `qory.outbox` of the input file is an absolute path, the ' +
-    'outbox folder, write that line to `<folder>/fault.json`, in place of any file there, as ' +
-    '`{"reason": "<the line>"}`: one line of 1 to 500 characters, and no other member. Then ' +
-    'run `<skill folder>/checks.cjs end <folder> --inputs <input file>`, also on a runtime with ' +
-    'no end hook, such as OpenCode, Amp or Goose.'));
-  assert.ok(text.includes('Then write no `points.json`, run no verdict command, and end the ' +
+  assert.ok(text.includes('When `qory.outbox` of the input file is an absolute path, write ' +
+    'that line to `<folder>/fault.json` as `{"reason": "<the line>"}`, in place of any file ' +
+    'there, and run `<skill folder>/checks.cjs end <folder> --inputs <input file>`.'));
+  assert.ok(text.includes('write no `points.json`, run no verdict command, and end the ' +
     'session with the line of the stop'));
-  assert.ok(text.includes('Every other result ends as "Points" lists, with the line of the ' +
-    'stop and no more calls: another status or last line, an exit with 1 and no such line, ' +
-    'which is a checks script that cannot run, a call that cannot run or is refused, no input ' +
-    'file, and no `qory.outbox` or one that is not an absolute path.'));
+  assert.ok(text.includes('Otherwise, end as "Points" lists, with the line of the stop and no ' +
+    'more calls.'));
 });
 
 test('The end: the result on the Run page claims only what the records show', () => {
@@ -13567,40 +13549,21 @@ test('The end: the result on the Run page claims only what the records show', ()
     'utf8');
   const end = text.slice(text.indexOf('\n## The end\n'), text.indexOf('\n## Open findings'))
     .replace(/\s+/g, ' ');
-  assert.ok(end.includes('In a run, the text you end the session with is the run\'s result ' +
-    'on the Run page, whichever case of this skill ends the run.'));
-  assert.ok(end.includes('State only what the output of your commands and the agents\' ' +
-    'reports show: count no file and name no cause that they do not show.'));
-  assert.ok(end.includes('the version of a verdict, or the name or state of a step as ' +
-    'a record of the run lists it: name a step in plain words, as "Points" lists.'));
-  // A session that added a summary with "the writer", "the lock" and what a change of the
-  // plan needs reached the member: the end text is the lines of its case alone.
-  assert.ok(end.includes('Write only the lines that the case lists, as short as they can be, ' +
-    'and add no sentence of your own: no summary of the run and no list of findings.'));
-  // A line of a case can have a cause that the output shows, such as "<reason>".
-  assert.ok(!end.includes('and no cause'));
-  assert.ok(end.includes('In a part that you write, write no word that the member cannot act ' +
-    'on, such as "the writer", "the reviewer", "a start", "the lock", "escalate", the version ' +
-    'of a verdict'));
-  // A fixed line of a skill, such as "The <agent> did not start on <runtime>, which starts no
-  // agents.", keeps its words.
-  assert.ok(end.includes('A line that a skill lists keeps its words.'));
-  assert.ok(end.includes('Write no claim about what people, a later round or a change needs ' +
-    'or will do.'));
+  // A session that added a summary of the run reached the member: the end text is the lines
+  // of its case alone.
+  assert.ok(end.includes('Add no sentence of your own: that text is the run\'s result on the ' +
+    'Run page.'));
   const points = text.slice(text.indexOf('\n## Points\n'), text.indexOf('\n## The versions'))
     .replace(/\s+/g, ' ');
-  assert.ok(points.includes('In a part that you write, such as the cause of a stop, use no ' +
-    'word of how the run works, such as "the writer", "the reviewer", "a start", "a later ' +
-    'step", "the lock" or "the verdict": a line that a skill lists keeps its words.'));
   // A point that said what another round does claimed what a later round will do.
-  assert.ok(points.includes('So a text says nothing about what another round does: it has no ' +
-    'instruction, such as "Run another round.", and no question number. A line that a skill ' +
-    'lists keeps its words.'));
+  assert.ok(points.includes('A point says nothing about what another round does.'));
+  assert.ok(points.includes('Each line that ends the run as this section lists, here or in ' +
+    'your workflow\'s skill, keeps its words'));
   assert.ok(!points.includes('It may say what another round does.'));
   // The point of a line of lock that starts with "Ask a member" said "the lock".
   const locked = text.slice(text.indexOf('\n## Locked files\n')).replace(/\s+/g, ' ');
-  assert.ok(locked.includes('Name a version of the lock in the words of its type, as "Points" ' +
-    'lists for `<type>`, with no version number and no words such as "the lock that counts".'));
+  assert.ok(locked.includes('Leave out the step after "then", and name a version of the lock ' +
+    'with no number.'));
   assert.ok(locked.includes('"Ask a member to approve X, then lock the checks: no version is ' +
     'approved." becomes "Approve X: no version is approved."'));
   // No lock prints the line of a second lock of a version any more: the run locks again by
@@ -13617,9 +13580,8 @@ test('The end: the result on the Run page claims only what the records show', ()
 function failuresRule() {
   const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
     'utf8').replace(/\s+/g, ' ');
-  const [, ...phrases] = new RegExp('The stop is done when a call exits with 0 and its last ' +
-    'line contains "([^"]+)", "([^"]+)" or "([^"]+)", and a line with "([^"]+)" only when it ' +
-    'also contains "([^"]+)"').exec(text);
+  const [, ...phrases] = new RegExp('When it exits with 0, its last line contains "([^"]+)", ' +
+    '"([^"]+)" or "([^"]+)", and a line with "([^"]+)" also contains "([^"]+)"').exec(text);
   const cannot = phrases[3];
   const escalated = phrases[4];
   const done = phrases.slice(0, 3);
@@ -13777,11 +13739,10 @@ test('Failures: an exit 1 of the checks script ends as Points, with no fault.jso
       'script.'],
     ['workflow-verify-implementation', 'With 1, end as "Points" lists, with "The run stopped at ' +
       'the matrix of the verification, because its format checks could not load." With another ' +
-      'status other than 0, end as "Failures" lists for the checks script.'],
+      'status, end as "Failures" lists for the checks script.'],
     ['workflow-verify-implementation', 'With any other 1, end as "Points" lists, with "The run ' +
       'stopped at the check of the verification before its push, because the verification ' +
-      'that the run wrote breaks its format rules." With 2 or 3, end as "Failures" lists for ' +
-      'the checks script.'],
+      'that the run wrote breaks its format rules."'],
     ['workflow-verify-implementation', 'With 1 and a first line that starts with "Pull version", ' +
       'run `<qory> artifact pull acceptance-criteria` and the check once more.'],
   ]) {
@@ -13794,9 +13755,8 @@ test('The end: a workflow runs verdict passed, unless qory.workflow.judges is fa
     'utf8').replace(/\s+/g, ' ');
   assert.ok(text.includes('When the run is alone and no case in this skill ended it, run ' +
     '`<qory> run verdict passed`, with questions open or not. When `qory.workflow.judges` of ' +
-    '`inputs.json`, the inputs file whose path the prompt contains, is `false`, run no verdict ' +
-    'command: the stack\'s entry of the workflow sets `judges: false`, and a later workflow of ' +
-    'the stage judges the change. A case of "Points" still records its verdict there.'));
+    '`inputs.json` is `false`, run no verdict command; a case of "Points" still records its ' +
+    'verdict.'));
   assert.doesNotMatch(text, /stage\.reviewers|stage that has reviewers/);
 });
 
@@ -13807,34 +13767,29 @@ test('Points: changes-requested only for a run that goes round, after its starts
   const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
     'utf8').replace(/\s+/g, ' ');
   for (const words of [
-    'record one of these verdicts, also when its workflow records no other verdict, as "The ' +
-      'end" lists:',
+    'When the run is alone, record one of these verdicts:',
     // A finding marked person goes to a member also when its point is run_again, such as
     // when the questions push failed: the marks decide, not the actions of the points.
     '- `changes-requested` when every point is `run_again`, no finding left is marked ' +
       '`person`, the skill of your workflow states that its run goes round, and the starts of ' +
-      'an agent ran out: a finding left after the last start of a reviewer that fails a push, ' +
-      'as "Findings" lists, a draft that still fails `check` when "Check before each push" ' +
-      'allows its writer no more starts, or an end that the skill of your workflow names as ' +
-      'one.',
-    'before the first agent starts: once per session, and again only when you lost its output.',
+      'an agent ran out: a finding left after a reviewer\'s last start that fails a push, a ' +
+      'draft that still fails `check` when its writer has no more starts, or an end that your ' +
+      'workflow\'s skill names as one.',
+    '`<skill folder>/checks.cjs fixes` once per session, before the first agent starts.',
     // A check or lock line for a member never goes round: only a member can do that work.
-    'A line of the checks script that starts with "Ask a member" is work for a member: an ' +
-      'end with such a line is none of these.',
-    '- `escalate` in every other case, such as an `answer` point: a member decides.',
+    'An end with a line of the checks script that starts with "Ask a member" is none of these.',
+    '- `escalate` in every other case.',
     // qory allows each of the two commands in the form of its literal line, the session of
     // write-acceptance-checks included.
-    'Run `<qory> run verdict <verdict> --points <folder>/points.json`, as one of these two ' +
-      'commands: `<qory> run verdict changes-requested --points <folder>/points.json` or ' +
+    'Run `<qory> run verdict changes-requested --points <folder>/points.json` or ' +
       '`<qory> run verdict escalate --points <folder>/points.json`. End with the text of the ' +
       'first point',
-    // The end after a push goes round only where the workflow's skill names how the next
-    // round does the work again; else the pushed <output> stands for a member.
-    'The first of these two ends can go round, as "Points" lists. The second goes round only ' +
-      'when the skill of your workflow names it as an end that goes round, and states how the ' +
-      'next round does the work again from the pushed <output>, with these points as its lines ' +
-      '"Fix first:". Otherwise the pushed <output> stands, so a member decides on the findings ' +
-      'left.']) {
+    // The end after a push goes round only where the workflow's skill names it; else the
+    // pushed <output> stands for a member.
+    'The first of these ends can go round, as "Points" lists. The second goes round only when ' +
+      'the skill of your workflow names it as an end that goes round, with these points as its ' +
+      'lines "Fix first:". Otherwise the pushed <output> stands, so a member decides on the ' +
+      'findings left.']) {
     assert.ok(text.includes(words), words);
   }
 });

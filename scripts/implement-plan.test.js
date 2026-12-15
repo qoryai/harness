@@ -129,8 +129,8 @@ function inOrder(text, ...phrases) {
 
 test('the session starts the developer twice and the debugger once per step, then ends', () => {
   assert.match(WORKFLOW, /\nThis workflow requires subagents\.\n/);
-  contains(WORKFLOW, 'The developer is ${qory:agents/developer} and the debugger ' +
-    '${qory:agents/debugger}. In `--attempt` and elsewhere, `<agent>` is the one you start');
+  contains(WORKFLOW, 'The developer is ${qory:agents/developer}, the debugger ' +
+    '${qory:agents/debugger}, and `<agent>` is the one you start');
   const step = section(WORKFLOW, 'A step');
   contains(step, 'Do at most 3 attempts: the first two start the developer, the third the ' +
     'debugger.');
@@ -1434,7 +1434,7 @@ test('the session builds each fix of a member\'s feedback as a step fix:p<N>', (
   contains(section(WORKFLOW, 'The end'), 'A step `fix:p<N>` counts in neither `<m>` nor ' +
     '`<d>`. When this session ended such a step done, write ", and <p> points of feedback ' +
     'fixed" before the full stop');
-  contains(section(WORKFLOW, 'The end'), 'Write "1 point of feedback fixed" for one.');
+  contains(section(WORKFLOW, 'The end'), 'and "1 point of feedback fixed" for one.');
   contains(section(WORKFLOW, 'A step that fails'), '`the fix of the feedback "<words>"` for a ' +
     'feedback point, with its line `Words of p<N>: <words>`.');
   assert.doesNotMatch(WORKFLOW, /fixes from feedback|fix from a member's feedback/);
