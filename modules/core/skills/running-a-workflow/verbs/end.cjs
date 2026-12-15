@@ -28,6 +28,11 @@ const { openQuestions, pointCheck, pointRules, pointsType } = require('../types/
 // end lets the session go on after this many failed checks less one; the next one ends the run.
 const END_TRIES = 3;
 
+// The reason that end writes to fault.json in the outbox when the session recorded no verdict
+// and the third failed check has no point for a member, with finding, its first finding.
+const FAULT_UNFIXED = (finding) => 'The run stopped at the end check, because the session ' +
+  `could not fix this in ${END_TRIES} checks: ${finding}`;
+
 // agentOf returns the agent that a name of starts.json counts, or null: the name itself,
 // such as questions-reviewer, or the part after <workflow>-<n>-, such as questions-reviewer
 // of explore-1-questions-reviewer. A name such as analyze-request, a follow of a workflow,
@@ -668,8 +673,10 @@ function end(io, folder) {
     beforeLastRound(stored().stage) && !loopOver();
   // Findings with no point, such as a change that a module's check found with no record, are
   // work of the session alone, and no member reads them. An escalate needs a point, so with
-  // no point to write, the third failed check writes no points.json and sends nothing: end
-  // sends no verdict.
+  // no point to write, the third failed check writes no points.json and sends nothing. When
+  // the session recorded no verdict, it writes fault.json to the outbox, as FAULT_UNFIXED has
+  // it, so that the run stops as a fault of the harness; else, or with no outbox folder that
+  // takes the file, end sends no verdict.
   // It escalates there with one point, the line that the module has for the workflow of what
   // it could not finish, only when all three hold: the session recorded no verdict, since a
   // recorded verdict stands; the workflow judges, since after one with judges: false a later
@@ -682,7 +689,8 @@ function end(io, folder) {
   if (failed < END_TRIES) {
     const silent = !own && !found.some((one) => one.point) && !lastLine();
     const next = quiet ? 'the run ends with no verdict'
-      : silent ? 'end sends no verdict' : 'the run ends with the verdict escalate';
+      : silent && none() && fault ? 'the run stops with fault.json'
+        : silent ? 'end sends no verdict' : 'the run ends with the verdict escalate';
     return { status: 1, findings, last: `${what}; check ${failed} of ${END_TRIES}. Fix them, ` +
       `then end again. At check ${END_TRIES}, ${next}.` };
   }
@@ -696,6 +704,13 @@ function end(io, folder) {
   const { kept, mine, list, left: out } = endList(own ? keptPoints(root, points, io) : [], found);
   if (!list.length) {
     const line = lastLine();
+    // With no verdict of the session, the run stops as a fault of the harness, so that it does
+    // not read as succeeded.
+    if (!line && none() && fault && writeFault(fault, FAULT_UNFIXED(findings[0]))) {
+      return { status: 0, findings, last: `${what}; check ${Math.min(failed, END_TRIES)} of ` +
+        `${END_TRIES}, so the run stops: wrote fault.json in the outbox, and the session ends ` +
+        'with no verdict.' };
+    }
     if (!line) {
       return { status: 0, findings, last: `${what}; check ${Math.min(failed, END_TRIES)} of ` +
         `${END_TRIES}, so end sends no verdict.` };

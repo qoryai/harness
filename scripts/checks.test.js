@@ -15156,6 +15156,32 @@ test('end: with no point to write, the third failed check ends with no verdict',
   assert.match(verdicts(qory.args)[0], ESCALATED);
 });
 
+// With an outbox folder, the third failed check of a session that recorded no verdict writes
+// fault.json there, so that the run stops as a fault of the harness and never reads as
+// succeeded.
+test('end: with no point to write and an outbox, the third failed check writes fault.json', () => {
+  const placed = noPointPlugin('write-notes');
+  const root = fixture();
+  const qory = stub();
+  const inputs = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
+  const outbox = path.join(path.dirname(inputs), '.qory', 'outbox');
+  fs.mkdirSync(outbox, { recursive: true });
+  composed.writeInputs(inputs, { qory: { run_id: 'run-1', harness_extensions: {}, outbox } });
+  const run = () => call({ cwd: tmp, env: inSession(qory, '1'), ...placed },
+    ['end', root, '--inputs', inputs]);
+  assert.match(run().lines.at(-1), /At check 3, the run stops with fault\.json\.$/);
+  run();
+  const third = run();
+  assert.equal(third.status, 0, third.out);
+  assert.ok(third.lines.at(-1).endsWith(': 1 finding; check 3 of 3, so the run stops: wrote ' +
+    'fault.json in the outbox, and the session ends with no verdict.'), third.out);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')), {
+    reason: 'The run stopped at the end check, because the session could not fix this in 3 ' +
+      `checks: ${NO_POINT_LINE}` });
+  assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
+  assert.deepEqual(verdicts(qory.args), []);
+});
+
 // In the last round of the loop of the stage, or a round after it, no next round follows: with
 // no point to write, the third failed check escalates with one point, the line that the
 // registry has under unfinished for the workflow of the session. In an earlier round, with
