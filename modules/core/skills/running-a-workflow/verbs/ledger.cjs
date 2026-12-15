@@ -1,7 +1,6 @@
 // step and resume: the frame of the ledger of a session's steps. The frame keeps the rows:
 // the pass of each id, the run and the session that started it, the state, the agent starts,
-// the report, the replays, the 101st row and the escalation ledger-full. A skill adds the
-// rest with the member ledger of its workflow-checks.cjs: the type and its schema, which
+// the report and the replays. A skill adds the rest with the member ledger of its workflow-checks.cjs: the type and its schema, which
 // allows the members run and session, the ids, the members that state where a step
 // started and ended, and the checks of edits made outside a step. With no such skill, step and
 // resume exit 3.
@@ -34,11 +33,9 @@
 //   flags by member, folder is the argument --folder, or undefined, and origin what origin
 //   returned at resume. A report that finish returns is the report that the row keeps.
 //   answer is true when the findings only answer the call, such as with the report to review;
-// - point(io, { ledger, root }): the point { text, action, fix } that step begin writes at
-//   the 101st row;
-// - pin(io, { inputs, artifacts }): at step begin, before any change, the io that point reads
-//   the build plan with, from the arguments --inputs and --artifacts, which may be undefined.
-//   Without pin, step begin exits 2 for either argument.
+// - pin(io, { inputs, artifacts }): at step begin, before any change, reads the arguments
+//   --inputs and --artifacts, which may be undefined. Without pin, step begin exits 2 for
+//   either argument.
 //
 // .reports/build-ledger.json, the copy of the draft, and .reports/ledger.json, the mark, each
 // have a lock: the file with .lock at its end, as withLock of lib/base.cjs takes it. step
@@ -56,20 +53,13 @@ const path = require('node:path');
 
 const {
   CONTROL_ALL, Missing, REFUSED_ALL, artifactFolder, cut, inside, isObject, plural, qoryPath,
-  quote, short, withLock, workItemShow, writeJson,
+  quote, short, withLock, workItemShow,
 } = require('../lib/base.cjs');
 const { Context } = require('../lib/context.cjs');
 const lockCache = require('../lib/lock-cache.cjs');
 const { runId } = require('../lib/run-id.cjs');
 
-// The limits of the rows that the frame keeps.
-const MAX_ROWS = 100;
-const MAX_ESCALATIONS = 20;
-const MAX_REPLAYS = 100;
-const MAX_ATTEMPTS = 3;
-const MAX_PUSHED = 4;
 const MAX_VERSION = 999999;
-const MAX_POINTS = 20;
 
 // The kinds of the notes of `work-item show` that a person wrote, "the notes" of the skill
 // running-a-workflow, which step begin --notes reads.
@@ -91,10 +81,6 @@ const TIERS = ['light', 'balanced', 'thinking'];
 
 // The longest finding line, so that each line keeps a quote of a value whole.
 const FINDING = 196;
-
-// The line of step begin for the 101st row, which the ledger refuses.
-const FULL = `Start no new step: the ledger has ${MAX_ROWS} rows, its limit. End the session ` +
-  'with escalate.';
 
 // The mark of a session, which resume writes and the other verbs read. Only the frame reads it,
 // and no push sends it. It stays in the artifact folder after the session, so it contains the
@@ -262,8 +248,7 @@ function readMark(io, root) {
   }
   if (!isObject(data) || typeof data.run !== 'string' || !Number.isInteger(data.session) ||
       !Object.hasOwn(data, 'origin') || !Array.isArray(data.rows) ||
-      !Array.isArray(data.replayed) || !Array.isArray(data.crashed) ||
-      typeof data.full !== 'boolean') {
+      !Array.isArray(data.replayed) || !Array.isArray(data.crashed)) {
     throw new Missing('Run checks.cjs resume first, once at the start of the session.\nThe ' +
       `artifact folder has no ${MARK} that resume writes.`);
   }
@@ -392,71 +377,17 @@ const highest = (rows, id) => rows.steps.filter((row) => row.id === id)
 
 // ---- step begin -----------------------------------------------------------------------------
 
-// fullPoint adds point to points.json at the top of the artifact folder, after the points of a
-// points.json that is a list, unless a point has its text. At the limit of 20 points, the
-// point of the full ledger replaces the last points, and fullPoint returns a finding for each
-// point it removed.
-function fullPoint(root, point) {
-  const file = path.join(root, 'points.json');
-  let list = [];
-  try {
-    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (Array.isArray(data)) list = data;
-  } catch {
-    // A new list.
-  }
-  const findings = [];
-  if (!list.some((one) => isObject(one) && one.text === point.text)) {
-    const head = 'Raise a point that step begin removed again in the next session.\n' +
-      `points.json had ${MAX_POINTS} points, its limit, so step begin removed the point for ` +
-      'the point of the full ledger.\nThe point is ';
-    for (const one of list.slice(MAX_POINTS - 1)) {
-      const text = isObject(one) && typeof one.text === 'string' ? one.text : JSON.stringify(one);
-      const room = Math.max(FINDING - [...'The point is '].length - 3, 10);
-      findings.push(`${head}"${cut(String(text).replace(CONTROL_ALL, ' ').trim(), room)}".`);
-    }
-    list = [...list.slice(0, MAX_POINTS - 1), point];
-  }
-  writeJson(file, list);
-  return findings;
-}
-
-// full refuses the 101st row: it writes the point, which point of the hook reads with planIo,
-// records ledger-full once per session, and returns the refusal, with a finding for a failed
-// push of the escalation.
-function full(io, planIo, root, ledger, rows, mark, workflow) {
-  const findings = [];
-  try {
-    findings.push(...fullPoint(root, ledger.point(planIo, { ledger: rows, root })));
-  } catch (error) {
-    if (!(error instanceof Missing)) throw error;
-    findings.push(error.message);
-  }
-  if (!mark.full && rows.escalations.length < MAX_ESCALATIONS) {
-    rows.escalations.push({ workflow, reason: 'ledger-full', at: now() });
-    try {
-      push(io, root, ledger, rows, 'step begin');
-      mark.full = true;
-      writeMark(root, mark, 'step begin');
-    } catch (error) {
-      if (!(error instanceof Missing)) throw error;
-      findings.push(error.message);
-    }
-  }
-  return { status: 1, findings, last: FULL };
-}
-
 // begin returns { status, findings, last, report }: 0 to run the step or to replay it, 1 when
 // no step may start. A replay prints the stored report before its last line. options has the
 // arguments --inputs and --artifacts, for pin of the hook, and --notes, which adds the notes of
 // the work item to the inputs.
 function begin(io, id, workflow, files, options) {
   const ledger = hook(io);
-  const planIo = ledger.pin ? ledger.pin(io, options) : io;
+  if (ledger.pin) ledger.pin(io, options);
   const root = artifactFolder(io);
   const notes = options.notes ? noteIds(io) : null;
   return locked(io, root, ledger, 'step begin', () =>
-    beginLocked(io, planIo, root, ledger,
+    beginLocked(io, root, ledger,
       { id, workflow, files, notes, given: options.inputs, folder: options.folder }));
 }
 
@@ -467,7 +398,7 @@ function begin(io, id, workflow, files, options) {
 // the highest number among those with the same inputs, also below it: a note that closed asks
 // for nothing new, and the work of the later pass stays. After a failed pass it replays none,
 // because the work of that pass may be on the head.
-function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes, given, folder }) {
+function beginLocked(io, root, ledger, { id, workflow, files, notes, given, folder }) {
   const mark = readMark(io, root);
   const rows = current(io, root, ledger);
   const open = rows.steps.findIndex((row) => row.state === 'running');
@@ -488,8 +419,7 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes, giv
   const last = same || top;
   if (last && last.state === 'done' && last.inputs === hash &&
       ledger.replay(io, last, rows.steps, folder)) {
-    if (!mark.rows.includes(key(last)) && !mark.replayed.includes(key(last)) &&
-        last.replays < MAX_REPLAYS) {
+    if (!mark.rows.includes(key(last)) && !mark.replayed.includes(key(last))) {
       last.replays += 1;
       push(io, root, ledger, rows, 'step begin');
       mark.replayed.push(key(last));
@@ -499,9 +429,6 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes, giv
     return { status: 0, findings: [], report: has ? last.report : null,
       last: `Replay ${id} from pass ${last.pass}: start no agent and push nothing again; ` +
         `${has ? 'its report is above' : 'it has no report'}.` };
-  }
-  if (rows.steps.length >= MAX_ROWS) {
-    return full(io, planIo, root, ledger, rows, mark, workflow);
   }
   const mine = rows.steps.filter((row) => mark.rows.includes(key(row)));
   const crashed = rows.steps.filter((row) => mark.crashed.includes(key(row)));
@@ -738,13 +665,6 @@ function endOptions(ledger, rest) {
       options.values[more.member] = value;
     }
   }
-  if (options.attempts.length > MAX_ATTEMPTS) {
-    return { wrong: `Give --attempt at most ${MAX_ATTEMPTS} times: one per start of the step's ` +
-      `writer, for its last ${MAX_ATTEMPTS} starts.` };
-  }
-  if (options.pushed.length > MAX_PUSHED) {
-    return { wrong: `Give --pushed at most ${MAX_PUSHED} times, once per version.` };
-  }
   return { options };
 }
 
@@ -800,8 +720,7 @@ function resumeLocked(io, root, ledger, id, origin) {
     fs.rmSync(path.join(root, ledger.file), { force: true });
     fs.rmSync(copyOf(root, ledger), { force: true });
   }
-  writeMark(root, { ...id, origin, rows: [], replayed: [], crashed: stopped, full: false },
-    'resume');
+  writeMark(root, { ...id, origin, rows: [], replayed: [], crashed: stopped }, 'resume');
   const lines = crashed.map((row) => `Run ${short(row.id)} again.\nIts pass ${row.pass} of ` +
     `${row.id} stopped while it ran, so step begin starts pass ${row.pass + 1}.`);
   const done = rows.steps.filter((row) => row.state === 'done').length;
@@ -820,7 +739,7 @@ function printReport(io, text) {
 }
 
 module.exports = {
-  FULL, MARK,
+  MARK,
   verbs: {
     step: {
       usage: [

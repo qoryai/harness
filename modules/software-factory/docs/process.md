@@ -34,7 +34,7 @@ not escalate.
   version after the first pull, and `stage.round` of `work-item show` is below
   `stage.rounds`. These ends are a proposal that still fails its checks after the writer's
   second start, questions that still fail their check after the questions writer's second
-  start, an agent that returned no report or whose report or finding still breaks its
+  start, an agent that returned no report or whose finding still breaks its
   rules, and review findings that the run could not settle. In every other case such an
   end records `escalate` with the same points, so the member reads what blocks: with a
   proposal version, in the last round or a later one, and when the round or its limit is
@@ -45,7 +45,7 @@ not escalate.
 - At the third failed end check, the session ends with no verdict in a round before the
   last when the work item has no proposal, because the registry lists `analyze-request`
   under `ends_without_verdict` and names `proposal` for it under `loop_ends_with`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:267-270`). In the last round, or
+  (`skills/running-a-software-workflow/workflow-checks.cjs:261-264`). In the last round, or
   with a proposal, the end check escalates with the points of its findings, or with "The
   proposal could not be written." when no finding has a point.
 - Every other end escalates at once: a failure of the setup of the run, such as a pull, a
@@ -111,7 +111,7 @@ nothing. In a stage with `shared_run: true`, each session counts from its start.
 
 With no such feedback, Qory Apiary passes over the loop and counts no round.
 `analyze-feedback` records `passed` and the sequence goes on
-(`skills/workflow-analyze-feedback/SKILL.md:64`, `:119`), or it ends with `escalate` and its
+(`skills/workflow-analyze-feedback/SKILL.md:35`, `:74`), or it ends with `escalate` and its
 points for a member, as "Failures" of `running-a-workflow` lists
 (`skills/workflow-analyze-feedback/SKILL.md:12`).
 The session records no `changes-requested`, also when the starts of an agent run out: that
@@ -318,7 +318,7 @@ the work item has `demo-scenarios`, then `verify-implementation`, then `review-v
 `{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:167`, `:172`). When either
 entry ends `changes-requested`, Qory Apiary returns the work item to Build, at its first
 entry. `record-demos` ends so after a setup fault
-(`skills/workflow-record-demos/SKILL.md:201`). Qory Apiary counts the returns of each
+(`skills/workflow-record-demos/SKILL.md:114`). Qory Apiary counts the returns of each
 entry apart, so each returns the work item at most 2 times. At the third
 `changes-requested` of the same entry, the stage escalates with the cause `return_limit`.
 
@@ -334,7 +334,7 @@ then runs `analyze-feedback`, which sorts the note into points of feedback, and 
 the small change from round 1. `implement-fast-track` reads the open points with `feedback
 points`, and builds each as a step `fix:p<N>` of the build ledger, which closes the point
 until a later revert of a switch to Standard takes the change back
-(`skills/workflow-implement-fast-track/SKILL.md:63-77`, `:163-176`). With the change built
+(`skills/workflow-implement-fast-track/SKILL.md:38-43`, `:93-101`). With the change built
 and no open point or finding, such as after a note that sorts into no point, the session
 starts no agent. It pushes nothing, unless the newest feedback has a request outside the
 fast track that the newest build report lacks: then it pushes the build report with that
@@ -353,7 +353,7 @@ is `{track: fast-track}`.
   has `when`: at most 2 rounds of `implement-fast-track` and `review-fast-track`
   (`process.yaml:103-115`). The condition of a loop is a key of its entry, beside `loop`. A
   clean review leaves the loop. A second review with a blocking finding open ends
-  `changes-requested` (`skills/workflow-review-fast-track/SKILL.md:97-99`), and the
+  `changes-requested` (`skills/workflow-review-fast-track/SKILL.md:61-63`), and the
   stage ends with `round_limit`, for a member.
 - A changed file of `## Track` can be in another folder of the run, as "Folders of a run"
   lists.
@@ -373,7 +373,7 @@ is `{track: fast-track}`.
 - If a work item on the fast track has demo scenarios, `record-demos` runs and films each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate
-  (`skills/workflow-record-demos/SKILL.md:51-63`, `:244-245`).
+  (`skills/workflow-record-demos/SKILL.md:27-36`, `:142`).
 
 ## Folders of a run
 
@@ -386,25 +386,25 @@ folder works as if this section did not exist. This section cites qory at commit
 ### Lasting and named folders, files and commands
 
 The rules that the main session follows are in "Folders of a run" of
-`running-a-software-workflow` (`skills/running-a-software-workflow/SKILL.md:31-52`): a
-lasting folder of `why` `source` and a named one of `why` `named`, a file of another folder
-as `<name>: <path>`, one folder per deliverable, a section `## Commands in <name>` for each
-other folder that a plan changes, and `--folder <name>`. This section lists where the code
+`running-a-software-workflow` (`skills/running-a-software-workflow/SKILL.md:25-39`): a
+lasting folder of `why` `source`, a file of another folder as `<name>: <path>`, one folder
+per deliverable, a section `## Commands in <name>` for each other folder that a plan
+changes, and `--folder <name>`. This section lists where the code
 holds them.
 
 - A change request with `why` `named` is in this run only
   (`skills/running-a-software-workflow/lib/plan.cjs:90-101`). A finding of `implement-plan`
   in a named folder goes to a member: the step ends failed with "Build can't fix <file>:
   this run can only read its change request.", and the point's fix is "Fix it in that change
-  request." (`skills/workflow-implement-plan/SKILL.md:222-239`).
+  request." (`skills/workflow-implement-plan/SKILL.md:130-142`).
 - The form `<name>: <path>` is that of qory's file references
   (`skills/running-a-software-workflow/lib/plan.cjs:32-49`). A deliverable has the files of
   one folder (`skills/running-a-software-workflow/lib/plan.cjs:54-79`). In a run with one
   folder, a name before a path breaks the form of a Files or Check cell.
 - `check build-plan` and `check proposal` report a folder with no section of commands and a
   section of no such folder
-  (`skills/running-a-software-workflow/types/build-plan.cjs:494-522`,
-  `skills/running-a-software-workflow/types/proposal.cjs:121-143`).
+  (`skills/running-a-software-workflow/types/build-plan.cjs:386-414`,
+  `skills/running-a-software-workflow/types/proposal.cjs:119-141`).
 - Each of these verbs takes `--folder <name>` and then acts on that folder: `scope`,
   `freeze`, `revert-attempt`, `probe`, `run targeted`, `run lint`, `run types`, `run build`,
   `step begin`, `step end`, `command`, `checks.cjs commands`, `diff --from` and, on the fast
@@ -418,13 +418,13 @@ holds them.
 - `analyze-request` gives the code explorer, the proposal writer and the proposal reviewer
   the line `Folders:` and the module lines of each folder, so that a fast-track proposal can
   change a file there
-  (`skills/workflow-analyze-request/SKILL.md:218-230`).
+  (`skills/workflow-analyze-request/SKILL.md:165-176`).
 - `plan-implementation` gives the code explorer and the planner the line `Folders:` and the
   module lines of each folder, and plans each deliverable in one folder
-  (`skills/workflow-plan-implementation/SKILL.md:167-181`).
+  (`skills/workflow-plan-implementation/SKILL.md:109-119`).
 - `write-acceptance-checks` writes and commits a check whose Check cell is `<name>: <path>`
   in that folder. `lock` records it with `repository` set to `<name>`, and the head of that
-  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:229-261`). The
+  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:132-152`). The
   second run puts that folder back from this base ([run-locked.md](run-locked.md)).
 - `implement-plan` builds each step in one folder: a deliverable in the folder of its Files
   cell, a fix in the folder of its finding's file, else in the working folder. Each call of
@@ -432,7 +432,7 @@ holds them.
   line `Folder:`, and the git commands of the step run in that folder. A fix that needs a
   file of another folder stops on the build plan, and the planner gets the folders of the
   run, so that the plan can get a row there
-  (`skills/workflow-implement-plan/SKILL.md:181-220`). The build report lists the commits of
+  (`skills/workflow-implement-plan/SKILL.md:105-128`). The build report lists the commits of
   each folder with a row of the build ledger.
 - `review-implementation` has each reviewer read every folder. `screens` keeps the name of a
   file of another folder, and `built` reads the first row of the build ledger of each folder
@@ -443,14 +443,14 @@ holds them.
   the pictures of the first folder with a screen file, with `film pages --folder`. `prove`,
   `report-build --fast` and the check of `pull-request` prove each folder, and a folder with
   no commit passes while another one has a commit
-  (`skills/workflow-implement-fast-track/SKILL.md:53-57`, `:134-150`, `:193-197`,
+  (`skills/workflow-implement-fast-track/SKILL.md:33-35`, `:76-85`, `:113-115`,
   `skills/running-a-software-workflow/lib/proof.cjs:450-477`). The developer and the
   reviewer of the fast track read such a file in its folder.
 - `verify-implementation` lists and diffs the change of every folder, and its walkthrough
   shows a file of another folder as `<name>: <path>` ([check-runners.md](check-runners.md),
   "The changed files of every folder"). `run locked` runs each locked check in its folder.
 - `notes` picks the role notes from the files of every folder
-  (`modules/core/skills/running-a-workflow/verbs/notes.cjs:128-160`, `:228-230`).
+  (`modules/core/skills/running-a-workflow/verbs/notes.cjs:128-160`, `:223-225`).
 
 ### What qory does in each folder
 
@@ -469,7 +469,7 @@ holds them.
 - A further repository under `.qory/repositories` stays read-only. A repository with no
   change request in the run has no folder to write.
 - Shape gives its agents no line `Folders:`, so its code explorer reads and searches the
-  working folder only (`skills/exploring-code/SKILL.md:43-46`). Its proposal takes the
+  working folder only (`skills/exploring-code/SKILL.md:28`). Its proposal takes the
   Standard track.
 - `built` counts a commit in a folder where the session has no row of the build ledger for
   nothing, such as a commit that qory makes after the session: the next round reviews it

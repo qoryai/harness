@@ -12,22 +12,17 @@ and `node -e 0` took 27.4 ms.
 
 ## What the guard does not cover
 
-- On Gemini CLI, Cursor and Copilot CLI, no guard protects `.step-reports` or the report
-  files `.reports/<agent>-<n>.md`, so the session and any agent can write a report there.
-  qory writes no `tools` key into an agent file for Gemini CLI and Cursor, so an agent
-  there can write any file. On Copilot CLI, qory drops Write from the `tools` key of an
-  agent whose `writes` key lists no file, such as `questions-reviewer` (qory 13304f24).
+- Only on Claude Code and Codex does the guard keep an agent to its own report, and a
+  reviewer to its reports. qory writes no `tools` key into an agent file for Gemini CLI and
+  Cursor, so an agent there can write any file. On Copilot CLI, qory drops Write from the
+  `tools` key of an agent whose `writes` key lists no file, such as `questions-reviewer` (qory 13304f24).
   That agent's report reaches `.reports` only through the session's copy of it.
-- An agent can write its report file again after the report check, or write the file of
+- An agent can write its report file again after `report` took it, or write the file of
   another start, such as `questions-reviewer-1.md` in place of `questions-reviewer-2.md`.
-  The end check then finds a report that changed after its check, or a newest report with
-  no check.
-- The report check reads the report file, not the text that the agent returns. The agent
-  writes the text that it returns, and the session compares only the last word and the
-  count of findings, which it passes to `checks.cjs report --returned`.
+  No check compares the file with what `report` took.
+- `report` checks no text of the report file, and no text that the agent returns.
 - When the agent wrote no report file, the main session writes the report that the agent
-  returned, on every runtime, and the report check cannot tell who wrote the file. The
-  guard denies the main session only a write over a report file that exists.
+  returned, on every runtime, and `report` cannot tell who wrote the file.
 - A tool of an MCP server that writes files passes without a check. Verify's
   `lock --verify --version <N>` still keeps the lock for its writes.
 - No guard records which agent wrote a report, on any runtime. A report needs no such
@@ -37,14 +32,6 @@ and `node -e 0` took 27.4 ms.
 - The `Skill` tool is allowed. The guard does not read the front matter of a skill, such as
   allowed tools and hooks, or a command that a skill file contains and the session runs.
   The skills of this harness have none.
-- A runtime that removes the shell and network tools of a reviewer from the start does not
-  depend on the guard: the guard is the second layer, and it cannot add a tool that the
-  runtime does not provide.
-- Two MCP servers whose ids give the same name after Codex replaces their characters rename
-  the tools of both, and the guard then denies them.
-- The names of the review tools of Codex, `REVIEW_MCP_PREFIX` and `REVIEW_MCP_TOOLS`
-  (`hooks/tool-guard.cjs:3500-3503`), follow the source of Codex rust-v0.169.0. They were
-  not run against Codex 0.169.0.
 
 ## A guard that runs past its timeout
 

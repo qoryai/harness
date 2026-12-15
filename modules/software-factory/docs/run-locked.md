@@ -18,7 +18,7 @@ with the mark of the check. So a process left running by accident does not chang
 during a later check (`skills/running-a-software-workflow/lib/supervise.cjs:1-15`).
 
 Before the lock, `check-reviewer` of `write-acceptance-checks` reviews the checks and
-their commands, as `skills/checking-acceptance-checks/SKILL.md:68-122` lists. It reads
+their commands, as `skills/checking-acceptance-checks/SKILL.md:26-85` lists. It reads
 files and no run, so no check here looks at what code under test does to a locked file
 during a check.
 
@@ -32,9 +32,9 @@ After the lock, `tamper-reviewer` reads the diff of each folder of the run for a
 that the change edits and for a test that the change newly skips, and the copy of each
 folder for what a locked check runs or imports. It also reads `second/put-back.json` of the
 step results, each file that the list contains, and the log of each locked check
-(`skills/checking-tampering/SKILL.md:32-102`). A file of another folder of the run is in the
+(`skills/checking-tampering/SKILL.md:12-44`). A file of another folder of the run is in the
 `commit_folder` of that folder: its entry in the list has the folder's name as `repository`
-and no `review_copy` (`skills/checking-tampering/SKILL.md:65-67`). It reads no file as it
+and no `review_copy` (`skills/checking-tampering/SKILL.md:38-40`). It reads no file as it
 was during a check, so a file that a check changes and restores within one run does not show
 in what it reads.
 
@@ -51,14 +51,14 @@ it and restore it, and no hash or review shows the change.
 In Build, `review-implementation` passes `test-reviewer` the paths of the newest acceptance
 lock that counts and of the criteria version that the lock proves, `criteria.version`. It
 pulls that version when the artifact folder lacks it, and ends the run as a failure when it
-cannot read either file (`skills/workflow-review-implementation/SKILL.md:167-182`,
-`:254-257`). The review takes each helper, fixture, setup file and config of the test runner
+cannot read either file (`skills/workflow-review-implementation/SKILL.md:93-105`,
+`:155-157`). The review takes each helper, fixture, setup file and config of the test runner
 that the change adds, changes or deletes and that a locked check runs or reads. It judges
-whether the check still proves its criterion (`skills/checking-tests/SKILL.md:29-49`,
-`:90-101`). A dependency list or a lockfile is no test file there. The review covers every
+whether the check still proves its criterion (`skills/checking-tests/SKILL.md:15-31`,
+`:54-60`). A dependency list or a lockfile is no test file there. The review covers every
 folder that a session of Build pushes: the first one, and that of each other change request
 of the run. It reads a check whose `repository` is the name of another folder in the
-`commit_folder` of that folder (`skills/checking-tests/SKILL.md:37-42`). It judges no check
+`commit_folder` of that folder (`skills/checking-tests/SKILL.md:21-25`). It judges no check
 of a further repository: no review copy holds its folder, which is under
 `.qory/repositories`.
 
@@ -76,7 +76,7 @@ and no check is no part of the put-back.
   lists.
 - `tamper-reviewer` reads the change of each file of a test tool, of each file in a folder
   beside a check folder, and of each file whose only use is the tests, in any folder,
-  whether an import links it or not (`skills/checking-tampering/SKILL.md:126-132`).
+  whether an import links it or not (`skills/checking-tampering/SKILL.md:79-82`).
   `put-back.json` lists only the files of a check folder and the files directly in a folder
   above (`qory internal/stepclone/putbacklist.go:17-18`), so the review finds the others in
   the diff.
@@ -120,5 +120,5 @@ check of Verify reads the lock from the server, so a forged cache cannot pass Ve
 
 - A bare `qory artifact push` inside a program that the guard can name, such as `node`,
   resets no cache, and the guard reads the new lock within 5 minutes
-  (`modules/core/hooks/tool-guard.cjs:839-841`). `lock` and `lock --verify` refresh the cache
-  themselves.
+  (`modules/core/hooks/tool-guard.cjs:766-768`). `lock` and `lock --verify` refresh the
+  cache themselves.

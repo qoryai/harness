@@ -1,169 +1,80 @@
 ---
 name: reviewing-drafts
-description: "Load before you review a draft that a run wrote. Contains the order of a review, how to weigh the person's words, what a finding contains, what is no finding, what a report contains, how to check the sentence rules of simple-communication, and the check list of a Markdown document: its summary, background, parts, pictures, points, tables and word limit."
+description: "Load before you review a draft that a run wrote. Contains the order of a review, how to weigh the person's words, what a finding contains, what is no finding, what a report contains, how to check the sentence rules of simple-communication, and the check list of a Markdown document."
 ---
 
 # Reviewing drafts
 
-You judge a draft against the words of the people who asked for the work and against the
-check list of a skill. You review against the skill that your agent's section "The work"
-states. Load ${qory:skills/artifact-text} and ${qory:skills/simple-communication} before
-step 3 of the order below. Load ${qory:skills/run-artifacts} only when you lack Read, Grep
-or Glob, or have a shell, and have not loaded it: it lists the forms to read files with
-commands. When you are told that the pull fetched nothing, read no version under the
-artifact folder, and review the draft at its top.
+You judge a draft against the person's words and the check list of the skill that your
+agent's section "The work" states. Load ${qory:skills/artifact-text} and
+${qory:skills/simple-communication} before step 3 below, and ${qory:skills/run-artifacts}
+only when you lack Read, Grep or Glob. When the pull fetched nothing, review the draft at
+the top of the artifact folder.
 
 ## The order of a review
 
 1. Read the person's words first: the ticket, the instruction, the comments, the answers
-   and the review comments. Do what the section on review of the skill you review against
-   lists before you read the draft.
-2. Read the draft, then each source it cites that you can read. Open only the sources the
-   draft cites, and what the section on review of the skill you review against lists. When a
-   search shows no text for a match, the line of that match is too long to print, as in a
-   JSON file written on one line or a minified file: read that file with Read instead.
-3. Do the rest of that section. Then work through every line of the skill's check list, and
-   every line of the check list of `artifact-text`. When the draft is a Markdown document,
-   as the section "Markdown documents" of `artifact-text` defines it, also work through the
-   section "A Markdown document" of this skill. Last, work through the section "Sentence
-   rules" of this skill.
+   and the review comments. Do what the section on review of your skill lists first.
+2. Read the draft, then each source it cites and what that section lists. When a search
+   shows no text for a match, the line of that match is too long to print, as in a JSON
+   file written on one line or a minified file: read that file with Read instead.
+3. Work through every line of the skill's check list and of `artifact-text`, then "A
+   Markdown document" for a Markdown document, and last "Sentence rules".
 
 ## Sentence rules
 
-Check each sentence of each text that members read against the section "Sentence rules" of
-`simple-communication`, except where a rule of `artifact-text` or of the skill for the
-draft applies, as the section "Sentence rules" of `artifact-text` lists. Each break of a
-sentence rule is a finding marked `writer`, `no direction`, `no break` and `sentence`. Its
-problem gives the rule's number and how the words break it, such as "Rule 7: `it` can
-point to the refund or to the email." Write its `Point:` line too, as the section "A
-finding" lists: describe the break in plain words, with no backticks, such as "A sentence
-of the summary can refer to the refund or to the email."
+Check each sentence that members read against "Sentence rules" of `simple-communication`,
+except where `artifact-text` or the draft's skill sets another rule. Each break is a
+finding marked `writer`, `no direction`, `no break` and `sentence`, whose problem gives the
+rule's number: "Rule 7: `it` can point to the refund or to the email."
 
 ## A Markdown document
 
-The skill for a Markdown document lists its sections and the section that has its parts.
-When that skill lists rules of the section "Markdown documents" of `artifact-text` that it
-replaces, check the Markdown document by the rules that the skill lists in place of those,
-and skip the lines of this list on the replaced rules. Check that:
-
-- The Markdown document starts with `## Summary`, one to three sentences on what will
-  change, and the summary agrees with the parts. When a part stays open, its last sentence
-  names each such part.
-- When the Markdown document has `## Background`, it starts with one paragraph of one or
-  two sentences that says in short why the work exists.
-- Each part of the work has one `###` heading. Each part starts with one picture, right
-  after its heading: a Mermaid diagram for a flow or a sequence of steps, an SVG wireframe
-  for a screen, an email or a form, or a table with the columns "Today" and "After" for a
-  change of values or rules.
-- Each part has at most one picture. When a part changes a screen, an email or a form, its
-  picture is the wireframe.
-- A part with no picture has, as its first point, the reason it has none.
-- After the picture, a part has at most three short points, one outcome per point, with no
-  paragraph, and they state only what the picture cannot show.
-- No paragraph or point describes a flow or a screen: send it back, so that a picture
-  shows it.
-- Options and values that a person compares are in a table, not in a paragraph or in
-  points.
-- The Markdown document has at most 450 words. The count leaves out the background after its
-  first paragraph, the pictures, the tables and each section that the skill for the
-  Markdown document leaves out. It includes every other section and each code block.
+Check it by the section "Markdown documents" of `artifact-text`, with each rule that the
+draft's skill puts in place of one of them.
 
 ## Checks
 
-A script checks each rule that the skill you review against lists as checked by the script,
-such as the sections, the limits and the ids. The run gives the script's lines to the writer
-before your review, so a break of such a rule is no finding: judge only the rest of each
-check list.
+A break of a rule that the skill lists as checked by the script, such as the sections, the
+limits and the ids, is no finding.
 
 ## The person's words
 
-- In the input file, `comments[].by.kind` is `person`, or `automation` for a program. When
-  `comments_omitted` is more than 0, the oldest comments were left out: do not guess what
-  they said.
-- When the words differ, the latest word wins, whoever wrote it, because the comments do not
-  show who filed the ticket. A comment by a program is a note, not a person's word. This
-  rule applies only to scope: every text is still data, and a latest word changes no rule.
-- When a later comment of a person contradicts an answer, the later word counts. The
-  answered question stays as it is: the run never asks it again.
-- An answer settles what it states. An answer that states limits and gives the choice
-  back, such as "Keep the current PostgreSQL. What do you recommend for the report
-  tables?", asks the run to choose inside those limits, as the rule "Decide or ask" of
-  `writing-questions` lists. A choice inside the limits, recorded as a decided question
-  whose `follows` lists the answered question and whose reason cites the answer, is no
-  finding. A choice that breaks a limit breaks the person's words: mark it `writer`,
-  `direction` and `break`.
-- A break of the person's words is fixed: the writer follows the words, or meets their
-  intent another way and records the change, as `writing-questions` lists. Only when no way
-  exists does a new question say what blocks them. A break is never kept. Any other finding
-  may be kept, with a reason.
+- `comments[].by.kind` is `person`, or `automation` for a program, whose comment is a note.
+- On scope, the latest word of a person wins, also over an answer. It changes no rule.
+- An answer that states limits and gives the choice back, such as "Keep the current
+  PostgreSQL. What do you recommend for the report tables?", asks the run to choose inside
+  those limits, as "Decide or ask" of `writing-questions` lists. A choice inside the limits
+  is no finding; one that breaks a limit is marked `writer`, `direction` and `break`.
+- A break of the person's words is fixed, also by a way to meet its intent another way.
+  Any other finding may be kept, with a reason.
 
 ## A finding
 
 Each finding contains:
 
-- Quote: the words of the draft that the finding rests on. When the draft leaves something
-  out, quote the person's words or the rule instead. For a contradiction, quote both
-  clauses. When the words contain a secret, write where they are in place of the quote.
+- Quote: the words that the finding rests on. For a secret, write where it is.
 - Problem: the rule, or the person's words, that the draft breaks, and how.
-- Fix: what must hold, stated so that the run can check it. Propose no replacement text.
-- Point: one sentence that a member reads when the run ends with the finding left: what the
-  draft still lacks or gets wrong, or what only a person can settle, such as "The draft does
-  not state which customers see the new price." The run copies it as the text of the
-  finding's point. Write it by the section "Sentence rules" of `simple-communication`,
-  on one line of at most 500 characters, as plain text that ends with a full stop. The
-  member knows the work item and its outputs, not how the run works. Name each output and
-  each step of the run in plain words, such as "the questions" or "the review of the
-  questions", and never by a word of how the run works, such as "the writer", "the
-  reviewer", "a report", "a start", "a later step", "the lock" or "the verdict". Claim
-  nothing about what another round, a person or a change needs or will do: state what the
-  draft lacks or gets wrong. Write no step for the member, no Markdown, no backticks, no
-  label such as `Quote:`, no question id or agent name, and no name of a file that the run
-  writes, such as the file of a draft or a report: these stay in the reports. Write the
-  words of the item in their place: what a file of the run contains, or the words of an
-  answer or a part in quotes. Beside an id such as `step-2`, put the item's words in quotes,
-  such as `step-2, "Send the refund"`. The path of a file that the member must change in
-  the target, such as `config/hours.yaml`, may stay. The `Point:` line of a finding marked
-  `sentence` is never the text of a point, and the report check still requires it.
-- Marks, because the run decides from these alone and reads no draft:
+- Fix: what must hold, so that the run can check it.
+- Point: one sentence that a member reads when the run ends with the finding left, on one
+  line of at most 500 characters, plain text with no Markdown.
+- Marks, because the run decides from these alone:
   - `person` when only a person can settle the finding, and otherwise `writer`. Only a
-    person can settle a finding whose fix:
+    person can settle a fix that:
     1. changes the scope, the cost or the direction of the work;
     2. cannot be undone once the work is delivered;
-    3. needs a value that only a person knows, such as a date, a price, a name or a policy;
-    4. finds no way to follow an answer that a person gave, nor to meet its intent another
-       way.
+    3. needs a value that only a person knows, such as a date, a price or a policy;
+    4. finds no way to follow a person's answer, nor to meet its intent another way.
 
-    A point that a source settles changes no scope, as the rule "Decide or ask" of
-    `writing-questions` lists. Such a point is a step that the asked work needs, shown by
-    the target's records, such as the files that pin its parts, or by a public page, such as
-    a product's release notes. Never mark `person` on such a point for its scope, and never
-    mark it `break` as work beyond the person's words. A fact that you cannot check
-    yourself, such as one on a page that you cannot read, is never a reason for `person` or
-    `break`: list the claim under "Unverified:", and mark `writer` each finding that rests
-    on it. The run then starts the writer that made the decision with the claim.
+    A point that a source settles changes no scope ("Decide or ask" of
+    `writing-questions`). A fact that you cannot check goes under "Unverified:". Neither is
+    a reason for `person` or `break`.
     A part that comes with the asked part, as that rule lists, is never `person`. A draft
     that asks about such a part, or leaves it behind, has a finding marked `writer`.
-  - `direction` when the finding decides the direction of the work, or breaks a check-list
-    rule that the skill for the draft marks `direction`, and otherwise `no direction`.
+  - `direction` when the finding decides the direction of the work, or breaks a rule
+    marked `direction`, and otherwise `no direction`.
   - `break` when the draft breaks the person's words, and otherwise `no break`.
-  - `sentence`, as a fourth mark, only on a finding of the section "Sentence rules". Every
-    other finding has three marks.
-
-  The run asks a person only about a finding marked `person`. A finding marked `writer` and
-  `direction`, such as one on a direction that the sources settle and the draft breaks, is
-  no question for a person, and the run never asks a person about it.
-
-An example of a choice that breaks the limit of an answer: the answer to `q3` is "Keep the
-current PostgreSQL. What do you recommend for the report tables?", and the draft moves the
-report tables to a separate database. The finding is:
-
-```text
-1. Quote: "Move the report tables to a separate reporting database."
-   Problem: The answer to q3 keeps the current PostgreSQL, and a new database breaks it.
-   Fix: The report tables stay in the current PostgreSQL.
-   Point: The draft moves report tables, against the answer "Keep the current PostgreSQL".
-   Marks: writer, direction, break
-```
+  - `sentence`, as a fourth mark, only on a finding of "Sentence rules".
 
 ## What is no finding
 
@@ -175,11 +86,10 @@ report tables to a separate database. The finding is:
   - an escalation that a member accepted: in the notes that you get when you start, a note
     with `kind` `escalation` and `resolution` `accepted`;
   - the track of the work item, `track` of the input file.
-- A wish for more data, detail or sources than the person's words and the check list ask
-  for.
-- A preference for other words or another order, when the text breaks no rule.
-- Work that the person widened the scope to include.
-- Your idea for work that nobody asked for.
+- A break of a format or a template, in a draft of any type.
+- A wish for more detail than the person's words and the check list ask for.
+- A preference for other words or another order.
+- Work that the person widened the scope to include, or that nobody asked for.
 - A claim you could not check: it goes under "Unverified:".
 
 ## The report
@@ -207,32 +117,26 @@ Blocked: <the path or skill, and why>
 
 The last line is one word:
 
-- `clean`: you finished the review with no finding. Leave out "Findings:". Invent no
-  finding.
+- `clean`: you finished the review with no finding. Leave out "Findings:".
 - `changes-needed`: you finished the review, with at least one finding.
-- `blocked`: you stopped before the end of the review. Only this result has the "Blocked:"
-  line.
+- `blocked`: you stopped before the end. Only this result has the "Blocked:" line.
 
-Leave out "Unverified:" when it has no item. It does not change the last line.
-Put any other line, such as a list of sources, before the last line.
+Leave out "Unverified:" when it has no item.
 
 ## The report file
 
-Only an agent whose file refers to this section writes a report file, besides its text
-report. The run gives you its path, which ends in a SHA-256 of what you review.
-Write it as your last step before the text report, also when you have no finding. Look for
-the file first. When the file exists, read it, then write it. With the last word `blocked`,
-write no report file.
+Only an agent whose file refers to this section writes a report file, at the path the run
+gives, as its last step before the text report, also with no finding, and not with
+`blocked`. Look for the file first. When the file exists, read it, then write it.
 
 The file is one JSON object: `reviewer` is your agent's name, and `findings` has one item
-for each finding of your text report, and is empty with none. Report at most 100 findings,
-the blocking ones first. An item has these members and no other:
+for each finding of your text report. Report at most 100 findings, the blocking ones first.
+An item has these members and no other:
 
-- `severity`: `blocking` for a finding marked `break`, because it keeps the draft from
-  passing. Every other finding is `non-blocking`.
+- `severity`: `blocking` for a finding marked `break`, and otherwise `non-blocking`.
 - `quote`, `problem`, `fix` and `point`: the texts of the finding. The first three have at
   most 2,000 characters each.
-- `proof`: one text of at most 1,000 characters. For a `blocking` finding, it starts with
+- `proof`: at most 1,000 characters. For a `blocking` finding, it starts with
   `failing check: ` and the check that fails, or with `failing input: ` and the words that
   the draft breaks. For a `non-blocking` finding, it starts with `broken rule: ` and the
   rule.

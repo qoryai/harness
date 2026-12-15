@@ -25,12 +25,6 @@ const composed = require('./composed-home.js');
 const { pluginHome } = require(path.join(MODULES,
   'core/skills/running-a-workflow/lib/plugin.cjs'));
 
-const FULL = 'Start no new step: the ledger has 100 rows, its limit. End the session with escalate.';
-const LIMIT = 'The build is at its limit of 100 steps, and';
-// The point of the full ledger has no fix: the buttons of the escalation are the steps.
-const POINT = { text: `${LIMIT} every criterion is built.`, action: 'run_again' };
-// The point of a full ledger with no build plan, no criteria and no deliverable row.
-const NONE = { text: `${LIMIT} no planned change is built.`, action: 'run_again' };
 const H = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 const T = '2026-11-15T10:00:00Z';
 // The longest id of a row: fix: and 40 characters.
@@ -313,8 +307,8 @@ const sha = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 const hashes = (files) => files.map((file) => sha(fs.readFileSync(file)));
 const inputHash = (w) => sha(JSON.stringify(hashes([...w.inputs, ...OWN])));
 
-// fullLedger returns 100 done rows on the head of w, with count escalations.
-function fullLedger(w, count = 0) {
+// fullLedger returns 100 done rows on the head of w, with no escalation.
+function fullLedger(w) {
   const top = headOf(w);
   const row = (n) => ({
     id: `fix:f${n}`, pass: 1, kind: 'fix', workflow: 'implement-plan', inputs: inputHash(w),
@@ -322,8 +316,7 @@ function fullLedger(w, count = 0) {
   });
   return {
     steps: Array.from({ length: 100 }, (_, n) => row(n + 1)),
-    escalations: Array.from({ length: count },
-      () => ({ workflow: 'implement-plan', reason: 'other', at: T })),
+    escalations: [],
   };
 }
 
@@ -869,40 +862,6 @@ test('ledger: after a crash with a commit, the next session returns to the crash
   assert.equal(stored(w).ledger.steps.at(-1).base, c2);
 });
 
-test('ledger: row 101 is refused with no agent start and no commit', () => {
-  const w = work();
-  const head = headOf(w);
-  store(w, fullLedger(w));
-  const call = session(w);
-  assert.match(call('resume').lines.at(-1), /: 100 rows, 100 done, 0 escalations\.$/);
-  const refused = begin(call, w, 'fix:f101');
-  assert.equal(refused.status, 1, refused.out);
-  assert.deepEqual(refused.lines, [FULL]);
-  const { ledger } = stored(w);
-  assert.equal(ledger.steps.length, 100);
-  assert.deepEqual(ledger.escalations.map((one) => [one.workflow, one.reason]),
-    [['implement-plan', 'ledger-full']]);
-  // points.json has the point of the 101st row, which passes the check of points. With no
-  // build plan, no criteria and no deliverable row, it counts no planned change.
-  const points = path.join(call.artifacts, 'points.json');
-  assert.deepEqual(JSON.parse(fs.readFileSync(points, 'utf8')), [NONE]);
-  assert.equal(call('check', 'points', points).status, 0);
-  // No agent started: no count of starts; no commit: the head is the same.
-  assert.equal(fs.existsSync(path.join(call.artifacts, '.reports', 'starts.json')), false);
-  assert.equal(headOf(w), head);
-  // In the same session, ledger-full counts once.
-  assert.deepEqual(begin(call, w, 'plan').lines, [FULL]);
-  assert.equal(stored(w).ledger.escalations.length, 1);
-  // The next session refuses again, and counts a second escalation.
-  const next = resumed(w);
-  assert.deepEqual(begin(next, w, 'plan').lines, [FULL]);
-  assert.equal(stored(w).ledger.escalations.length, 2);
-  // A step that replays adds no row, so it replays with a full ledger.
-  const replay = begin(next, w, 'fix:f1');
-  assert.equal(replay.status, 0, replay.out);
-  assert.match(replay.lines.at(-1), /^Replay fix:f1 from pass 1: start no agent/);
-});
-
 // ---- The chain of base ----------------------------------------------------------------------
 
 test('ledger: the first row takes the head as its base', () => {
@@ -1406,7 +1365,7 @@ test('ledger: a head with the tree of the branch cut, and no qory.branch_base, g
   // The point of the skill for this case passes the check of a point.
   const text = fs.readFileSync(path.join(MODULES,
     'software-factory/skills/workflow-plan-implementation/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
-  const point = /point and no `fix`\. Its text is "(The Fast track change is still on [^"]+)"/
+  const point = /point and no `fix`: "(The Fast track change is still on [^"]+)"/
     .exec(text);
   assert.ok(point, 'the skill has the point of a run with no commit of the branch cut');
   const points = path.join(next.artifacts, 'points.json');
@@ -1863,9 +1822,8 @@ test('ledger: a first script with a finding ends done after a review of the fixe
   const id = 'script:scenario-1';
   const count = (name, limit) => call('starts', call.run, name, String(limit));
   assert.equal(call('step', 'begin', id, 'implement-plan', ...w.inputs).status, 0);
-  // The first review: the 1 start of the scenario and 1 of the 12 of the run.
+  // The first review: the 1 start of the scenario.
   assert.equal(count('implement-plan-check-reviewer-scenario-1', 1).status, 0);
-  assert.equal(count('implement-plan-first-scripts', 12).status, 0);
   const first = '{"steps":1}\n';
   reviewedFile(call, id, { text: first,
     findings: [finding('blocking', 'failing input: "Export each order."')] });
@@ -1896,7 +1854,6 @@ test('ledger: a third later review with only non-blocking findings ends the step
   const count = (name, limit) => call('starts', call.run, name, String(limit));
   assert.equal(call('step', 'begin', id, 'implement-plan', ...w.inputs).status, 0);
   assert.equal(count('implement-plan-check-reviewer-scenario-1', 1).status, 0);
-  assert.equal(count('implement-plan-first-scripts', 12).status, 0);
   const lines = [];
   for (let at = 1; at <= 3; at += 1) {
     const started = count('implement-plan-1-check-reviewer', 3);
@@ -1921,21 +1878,6 @@ test('ledger: a third later review with only non-blocking findings ends the step
   assert.equal(count('implement-plan-1-check-reviewer', 3).status, 1);
 });
 
-test('ledger: the first scripts of a run have 12 starts of check-reviewer together', () => {
-  const call = resumed(work());
-  for (let at = 1; at <= 12; at += 1) {
-    assert.equal(call('starts', call.run, `implement-plan-check-reviewer-scenario-${at}`, '1')
-      .status, 0);
-    assert.equal(call('starts', call.run, 'implement-plan-first-scripts', '12').status, 0);
-  }
-  assert.equal(call('starts', call.run, 'implement-plan-check-reviewer-scenario-13', '1')
-    .status, 0);
-  const capped = call('starts', call.run, 'implement-plan-first-scripts', '12');
-  assert.equal(capped.status, 1, capped.out);
-  assert.equal(capped.lines[0], 'Start no more implement-plan-first-scripts: it has had 12 ' +
-    'starts, and the limit is 12.');
-});
-
 test('ledger: a failed step and a step of another kind end with no review', () => {
   const w = work();
   const call = resumed(w);
@@ -1943,7 +1885,7 @@ test('ledger: a failed step and a step of another kind end with no review', () =
     assert.equal(call('step', 'begin', id, 'implement-plan', ...w.inputs).status, 0);
     assert.equal(call('step', 'end', id, 'failed').status, 0, id);
   }
-  // A fix of a finding ends done only with its reply.
+  // A fix of a finding ends done, here with its reply.
   const replied = ['--report', report(call, 'software-developer-fix-f1',
     'Reply: fixed: The export returns the first limit rows.\n')];
   for (const id of ['deliverable:d-1', 'fix:f1', 'small-change', 'revert']) {
@@ -1954,28 +1896,13 @@ test('ledger: a failed step and a step of another kind end with no review', () =
   assert.ok(!fs.existsSync(path.join(call.artifacts, '.step-reports')));
 });
 
-// An unreadable list `Left out:` in the report fails step end done, with the cause of each
-// list on its own line; a list that leftOut reads, and a report with no such line, pass.
-const LINE = 'a line that is not an item in the list `Left out:`';
-const HEADER = 'a header that is not `Left out:` or `**Left out:**` at column 0';
-
-test('ledger: step end done of a fix of a finding needs one line Reply:, and records it', () => {
+test('ledger: step end done of a fix of a finding records its first line Reply: with a reason',
+  () => {
   const w = work();
   const call = resumed(w);
   const fix = 'Add one line Reply: fixed: <what changed> or Reply: disputed: <why> to the report ' +
     'of fix:f3.';
   assert.equal(begin(call, w, 'fix:f3').status, 0);
-  for (const [text, cause] of [['Change: the limit.\n', 'The report has no line Reply:.'],
-    ['Reply: fixed:   \n', 'The line Reply: has no reason.'],
-    ['Reply: fixed: a\nReply: disputed: b\n', 'The report has 2 lines Reply:.'],
-    ['Reply: agreed: the limit\n', 'The report has no line Reply:.']]) {
-    const refused = call('step', 'end', 'fix:f3', 'done', '--report',
-      report(call, 'software-developer-fix-f3', `${text}done\n`));
-    assert.equal(refused.status, 1, refused.out);
-    assert.deepEqual(refused.lines.slice(0, 2), [fix, `  ${cause}`], text);
-    assert.equal(refused.lines.at(-1), 'Checked the step fix:f3: the ledger is unchanged.');
-    assert.deepEqual(stored(w).ledger.steps.map((row) => row.state), ['running'], text);
-  }
   // With no --report, or a report too long for the ledger, the cause is that report.
   const none = call('step', 'end', 'fix:f3', 'done');
   assert.equal(none.status, 1, none.out);
@@ -2016,72 +1943,83 @@ test('ledger: step end done of a fix of a finding needs one line Reply:, and rec
   assert.equal(call('step', 'end', 'fix:f5', 'done', '--report', fixed).status, 0);
   assert.deepEqual(stored(w).ledger.steps.at(-1).reply,
     { kind: 'fixed', reason: 'Export the first limit rows.' });
+  // A report with no line Reply: with a reason ends the step done with no reply, and of
+  // several lines Reply:, the first one with a reason is the reply.
+  [['Change: the limit.\n'], ['Reply: fixed:   \n'], ['Reply: agreed: the limit\n'],
+    ['Reply: fixed: a\nReply: disputed: b\n', { kind: 'fixed', reason: 'a' }],
+    ['Reply: fixed:   \nReply: disputed: b\n', { kind: 'disputed', reason: 'b' }],
+  ].forEach(([text, answer], at) => {
+    const id = `fix:f${at + 6}`;
+    assert.equal(begin(call, w, id).status, 0, text);
+    const ended = call('step', 'end', id, 'done', '--report',
+      report(call, `software-developer-fix-f${at + 6}`, `${text}done\n`));
+    assert.equal(ended.status, 0, ended.out);
+    const last = stored(w).ledger.steps.at(-1);
+    assert.equal(last.state, 'done', text);
+    assert.deepEqual(last.reply, answer, text);
+  });
 });
 
-test('ledger: step end done of a fix of a point of feedback needs Reply: fixed:, not disputed',
-  () => {
+test('ledger: step end done of a fix of a point of feedback records its line Reply:', () => {
   const w = work();
   const call = resumed(w);
   assert.equal(begin(call, w, 'fix:p1').status, 0);
-  for (const [text, lines] of [
-    ['Change: the header row.\n', ['Add one line Reply: fixed: <what changed> to the report of ' +
-      'fix:p1.', '  The report has no line Reply:.']],
-    ['Reply: disputed: the export has a header row.\n', ['Write Reply: fixed: <reason> in the ' +
-      'report of fix:p1.', "  A person's point has no dispute."]]]) {
-    const refused = call('step', 'end', 'fix:p1', 'done', '--report',
-      report(call, 'software-developer-fix-p1', `${text}done\n`));
-    assert.equal(refused.status, 1, refused.out);
-    assert.deepEqual(refused.lines.slice(0, 2), lines, text);
-    assert.deepEqual(stored(w).ledger.steps.map((row) => row.state), ['running'], text);
-  }
+  // With no --report, the finding asks only for Reply: fixed:.
+  const none = call('step', 'end', 'fix:p1', 'done');
+  assert.equal(none.status, 1, none.out);
+  assert.deepEqual(none.lines.slice(0, 2), ['Add one line Reply: fixed: <what changed> to the ' +
+    'report of fix:p1.', '  Give the call --report.']);
+  assert.deepEqual(stored(w).ledger.steps.map((row) => row.state), ['running']);
   const done = call('step', 'end', 'fix:p1', 'done', '--report', report(call,
     'software-developer-fix-p1', 'Reply: fixed: The export starts with a header row.\ndone\n'));
   assert.equal(done.status, 0, done.out);
   assert.deepEqual(stored(w).ledger.steps[0].reply,
     { kind: 'fixed', reason: 'The export starts with a header row.' });
+  // A report with no line Reply: ends done with no reply; a disputed one keeps its reply.
+  for (const [id, text, answer] of [['fix:p2', 'Change: the header row.\n'],
+    ['fix:p3', 'Reply: disputed: the export has a header row.\n',
+      { kind: 'disputed', reason: 'the export has a header row.' }]]) {
+    assert.equal(begin(call, w, id).status, 0, id);
+    const ended = call('step', 'end', id, 'done', '--report',
+      report(call, `software-developer-${id.replace(':', '-')}`, `${text}done\n`));
+    assert.equal(ended.status, 0, ended.out);
+    const last = stored(w).ledger.steps.at(-1);
+    assert.equal(last.state, 'done', id);
+    assert.deepEqual(last.reply, answer, id);
+  }
+  // The next push keeps the rows with their replies.
+  assert.equal(begin(call, w, 'fix:p4').status, 0);
+  assert.deepEqual(stored(w).ledger.steps.map((row) => row.reply?.kind),
+    ['fixed', undefined, 'disputed', undefined]);
 });
 
-test('ledger: step end done refuses a report with a list Left out: that cannot be read', () => {
+// A list `Left out:` that cannot be read refuses no step end done: the report is stored.
+test('ledger: step end done accepts a report with a list Left out: that cannot be read', () => {
   const w = work();
   const call = resumed(w);
-  assert.equal(begin(call, w, 'plan').status, 0);
-  const cases = [
-    ['an indented bullet', 'Built it.\n\nLeft out:\n  - the cache: slow\n',
-      'an indented list'],
-    ['an item continued on an indented line', 'Left out:\n- the cache: slow\n  and stale\n',
-      'an item that continues on an indented line'],
-    ['items after none', 'Left out: none\n- the cache: slow\n', 'items after `Left out: none`'],
-    ['text after the header', 'Left out: the cache\n', 'text after `Left out:` on its line ' +
-      'that is not none'],
-    ['a header with no item', 'Left out:\n\nBuilt it.\n', 'no item and no none after `Left out:`'],
-    ['a line after an item', 'Left out:\n- the cache: slow\nBuilt it.\n', LINE],
-    ['a paragraph after a blank line', 'Left out:\n- the cache: slow\n\nBuilt it.\n', LINE],
-    ['a paragraph after two items', 'Left out:\n- a: r\n\n- b: r\n\nBuilt it.\n', LINE],
-    ['bold with the colon outside', '**Left out**:\n- the cache: slow\n', HEADER],
-    ['lower case', 'left out:\n- the cache: slow\n', HEADER],
-    ['leading spaces', '  Left out:\n- the cache: slow\n', HEADER],
-    ['a heading', '## Left out\n- the cache: slow\n', HEADER],
-    ['a heading with a colon', '### Left out:\n- the cache: slow\n', HEADER],
-    ['bold with an item on its line', '**Left out**: the cache\n', HEADER],
-    ['lower case with an item on its line', 'left out: the cache\n', HEADER],
-    ['a heading with an item on its line', '## Left out: the cache\n', HEADER],
+  const texts = [
+    'Built it.\n\nLeft out:\n  - the cache: slow\n',
+    'Left out:\n- the cache: slow\n  and stale\n',
+    'Left out: none\n- the cache: slow\n',
+    'Left out: the cache\n',
+    'Left out:\n\nBuilt it.\n',
+    'Left out:\n- the cache: slow\nBuilt it.\n',
+    'Left out:\n- a: r\n\n- b: r\n\nBuilt it.\n',
+    '**Left out**:\n- the cache: slow\n',
+    'left out: the cache\n',
+    '## Left out: the cache\n',
+    'Left out:\n\nLeft out: a\n',
   ];
-  for (const [name, text, problem] of cases) {
-    const refused = call('step', 'end', 'plan', 'done', '--report',
+  texts.forEach((text, at) => {
+    const id = `deliverable:d-${at + 1}`;
+    assert.equal(begin(call, w, id).status, 0, text);
+    const ended = call('step', 'end', id, 'done', '--report',
       report(call, 'software-developer-plan', text));
-    assert.equal(refused.status, 1, `${name}: ${refused.out}`);
-    assert.deepEqual(refused.lines.slice(0, 2),
-      ['Fix the list Left out: of your report.', `  ${problem}`], name);
-    assert.equal(refused.lines.at(-1), 'Checked the step plan: the ledger is unchanged.');
-    assert.deepEqual(stored(w).ledger.steps.map((row) => row.state), ['running'], name);
-  }
-  // Each list that cannot be read adds a line.
-  const two = call('step', 'end', 'plan', 'done', '--report',
-    report(call, 'software-developer-plan', 'Left out:\n\nLeft out: a\n'));
-  assert.equal(two.status, 1, two.out);
-  assert.deepEqual(two.lines.slice(0, 3), ['Fix the list Left out: of your report.',
-    '  no item and no none after `Left out:`', '  text after `Left out:` on its line that is ' +
-    'not none']);
+    assert.equal(ended.status, 0, `${text}: ${ended.out}`);
+    const row = stored(w).ledger.steps[at];
+    assert.equal(row.state, 'done', text);
+    assert.equal(row.report, text);
+  });
 });
 
 test('ledger: step end done accepts each list Left out: that can be read, or none', () => {
@@ -2256,8 +2194,6 @@ test('ledger: --report takes only a file under .reports, and no link', () => {
 test('ledger: wrong arguments exit 2 with the usage, and show no undefined', () => {
   const w = work();
   const call = resumed(w);
-  const attempt = ['--attempt', 'a,b,balanced'];
-  const pushed = ['--pushed', 'spec/main/1'];
   const cases = [
     [['step'], /^Give step begin or step end\.\n  nothing is neither\./],
     [['step', 'begin'], /^Give the id of a step, such as plan, checks, deliverable:d-1, fix:f1 or fix:p1\.\n  nothing is none\./],
@@ -2275,9 +2211,7 @@ test('ledger: wrong arguments exit 2 with the usage, and show no undefined', () 
     ].map(([value, cause]) => [['step', 'end', 'plan', 'done', '--attempt', value],
       new RegExp('^Give --attempt as <agent>,<role>,<tier>, with a tier of light, balanced, ' +
         `thinking\\.\\n {2}${cause}\\n`)]),
-    [['step', 'end', 'plan', 'done', ...attempt, ...attempt, ...attempt, ...attempt], /^Give --attempt at most 3 times/],
     [['step', 'end', 'plan', 'done', '--pushed', 'spec/main/0'], /^Give --pushed as/],
-    [['step', 'end', 'plan', 'done', ...pushed, ...pushed, ...pushed, ...pushed, ...pushed], /^Give --pushed at most 4 times/],
     [['step', 'end', 'plan', 'done', '--report'], /^Give --report a value\./],
     [['step', 'end', 'plan', 'done', '--report', 'a', '--report', 'b'], /^Give --report once\./],
     [['step', 'end', 'plan', 'done', '--script-sha256', 'ABC'], /^Give --script-sha256 64 lower-case hex digits\.\n  "ABC" is not\./],
@@ -2517,48 +2451,6 @@ test('ledger: a push that stored the version and failed leaves the draft behind;
   assert.equal(begin(call, w, 'checks').status, 0);
 });
 
-test('ledger: the 20-escalation limit, and a failed escalation push', () => {
-  const w = work();
-  store(w, fullLedger(w, 20));
-  const call = resumed(w);
-  const before = pushes(w);
-  assert.deepEqual(begin(call, w, 'plan').lines, [FULL]);
-  assert.equal(pushes(w), before, 'with 20 escalations, step begin pushes none');
-  const other = work();
-  store(other, fullLedger(other));
-  const second = resumed(other);
-  fs.writeFileSync(path.join(other.bin, 'fail-push'), '');
-  const failed = begin(second, other, 'plan');
-  assert.equal(failed.status, 1, failed.out);
-  assert.equal(failed.lines[0], 'Run checks.cjs resume, then step begin again.');
-  assert.equal(failed.lines.at(-1), FULL);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(second.artifacts, 'points.json'), 'utf8')),
-    [NONE]);
-});
-
-test('ledger: at 20 points, the point of the full ledger replaces the last, with a line', () => {
-  const w = work();
-  store(w, fullLedger(w));
-  const call = resumed(w);
-  const others = Array.from({ length: 20 }, (_, n) => ({
-    text: `The review of part ${n + 1} found an open question.`, action: 'run_again',
-  }));
-  const points = path.join(call.artifacts, 'points.json');
-  fs.writeFileSync(points, JSON.stringify(others));
-  const refused = begin(call, w, 'plan');
-  assert.equal(refused.status, 1, refused.out);
-  assert.deepEqual(refused.lines, [
-    'Raise a point that step begin removed again in the next session.',
-    '  points.json had 20 points, its limit, so step begin removed the point for the point of ' +
-      'the full ledger.',
-    '  The point is "The review of part 20 found an open question.".',
-    FULL,
-  ]);
-  for (const line of refused.lines) assert.ok([...line].length <= 196, line);
-  assert.deepEqual(JSON.parse(fs.readFileSync(points, 'utf8')), [...others.slice(0, 19), NONE]);
-  assert.equal(call('check', 'points', points).status, 0);
-});
-
 // planText returns a build plan whose deliverable d-<N> lists the criteria of criteria[N - 1],
 // such as ['ac-1'].
 const planText = (criteria) => ['## Summary', '', 'The plan.', '', '## Deliverables', '',
@@ -2567,116 +2459,6 @@ const planText = (criteria) => ['## Summary', '', 'The plan.', '', '## Deliverab
     `| d-${n + 1} | A change. | ${ids.join(', ')} | src/a.js | tests/a.test.js |`),
   '', '## Commands', '', '| Kind | Command | Test files | Result file | Result format | Source |', '| --- | --- | --- | --- | --- | --- |',
   '| targeted | none | none | none | none | The shop has no tests. |', ''].join('\n');
-
-// criteriaFiles writes approved acceptance criteria with texts, and a build plan whose
-// deliverable d-<N> lists criterion ac-<N>, to the artifact folder of call.
-function criteriaFiles(call, texts) {
-  const root = call.artifacts;
-  const index = { version: 1, artifacts: [
-    { type: 'acceptance-criteria', name: 'main', approved_version: 'av_ac1', newest_version: 1,
-      versions: [{ id: 'av_ac1', number: 1, writer: { kind: 'person' } }] },
-    { type: 'build-plan', name: 'main', approved_version: null, newest_version: 1,
-      versions: [{ id: 'av_bp1', number: 1, writer: { kind: 'run', run_id: 'run-1' } }] },
-  ] };
-  fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
-  const criteria = path.join(root, 'acceptance-criteria', 'main', 'v1');
-  fs.mkdirSync(criteria, { recursive: true });
-  fs.writeFileSync(path.join(criteria, 'acceptance-criteria.json'), JSON.stringify({
-    summary: 'What the shop needs.',
-    criteria: texts.map((text, n) => ({ id: `ac-${n + 1}`, text, check: 'Tests' })),
-  }, null, 2));
-  const plan = path.join(root, 'build-plan', 'main', 'v1');
-  fs.mkdirSync(plan, { recursive: true });
-  fs.writeFileSync(path.join(plan, 'build-plan.md'),
-    planText(texts.map((_, n) => [`ac-${n + 1}`])));
-}
-
-// fullWith returns the point that step begin writes at the 101st row, with the criteria texts
-// and the deliverables of ids done in the ledger.
-function fullWith(texts, done) {
-  const w = work();
-  const ledger = fullLedger(w);
-  done.forEach((id, n) => Object.assign(ledger.steps[n], { id: `deliverable:${id}`,
-    kind: 'deliverable' }));
-  store(w, ledger);
-  const call = resumed(w);
-  criteriaFiles(call, texts);
-  const refused = begin(call, w, 'plan');
-  assert.deepEqual(refused.lines, [FULL]);
-  const points = path.join(call.artifacts, 'points.json');
-  const check = call('check', 'points', points);
-  assert.equal(check.status, 0, check.out);
-  return JSON.parse(fs.readFileSync(points, 'utf8'))[0];
-}
-
-test('ledger: the point of the full ledger names the criteria that are not built', () => {
-  const texts = ['The cart keeps its items after a reload. It shows a count.',
-    'The `checkout` page asks for an "address"', 'Orders export as CSV.'];
-  // Two of three: plural, each the first sentence with no full stop and no code mark.
-  assert.deepEqual(fullWith(texts, ['d-3']), { action: 'run_again',
-    text: `${LIMIT} 2 of 3 criteria are not built: "The cart keeps its items after a reload", ` +
-      '"The checkout page asks for an \'address\'".' });
-  // One of three: singular.
-  assert.equal(fullWith(texts, ['d-1', 'd-3']).text,
-    `${LIMIT} 1 of 3 criteria is not built: "The checkout page asks for an 'address'".`);
-  // Every one built.
-  assert.deepEqual(fullWith(texts, ['d-1', 'd-2', 'd-3']), POINT);
-  // Texts that do not fit in 500 characters end the list with the count of the rest.
-  const long = Array.from({ length: 6 },
-    (_, n) => `Criterion ${n + 1} ${'needs a long text '.repeat(6).trim()}`);
-  const cut = fullWith(long, []).text;
-  assert.ok([...cut].length <= 500, cut);
-  assert.ok(cut.startsWith(`${LIMIT} 6 of 6 criteria are not built: "Criterion 1 `), cut);
-  assert.match(cut, /", and [1-5] more, listed in the acceptance criteria of this work item\.$/);
-  // With no criteria, the count of deliverables of the ledger that are not built.
-  const w = work();
-  const ledger = fullLedger(w);
-  Object.assign(ledger.steps[0], { id: 'deliverable:d-1', kind: 'deliverable', state: 'failed' });
-  delete ledger.steps[0].commit;
-  store(w, ledger);
-  const call = resumed(w);
-  assert.deepEqual(begin(call, w, 'plan').lines, [FULL]);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(call.artifacts, 'points.json'), 'utf8')),
-    [{ text: `${LIMIT} 1 of 1 planned changes is not built.`, action: 'run_again' }]);
-  // With no criteria and every deliverable done, the point says that all are built.
-  const done = work();
-  const doneLedger = fullLedger(done);
-  Object.assign(doneLedger.steps[0], { id: 'deliverable:d-1', kind: 'deliverable' });
-  store(done, doneLedger);
-  const doneCall = resumed(done);
-  assert.deepEqual(begin(doneCall, done, 'plan').lines, [FULL]);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(doneCall.artifacts, 'points.json'),
-    'utf8')), [{ text: `${LIMIT} every planned change is built.`, action: 'run_again' }]);
-});
-
-// A done revert takes back the change of each row before it, so the point counts only the
-// deliverables after it: d-1 is not built, though a row before the revert built it.
-test('ledger: the point of the full ledger counts no deliverable before a revert', () => {
-  const texts = ['The cart keeps its items after a reload.', 'The page asks for an address.',
-    'Orders export as CSV.'];
-  const w = work();
-  const ledger = fullLedger(w);
-  ['d-1', 'revert', 'd-2', 'd-3'].forEach((id, n) => Object.assign(ledger.steps[n],
-    id === 'revert' ? { id, kind: 'revert', workflow: 'plan-implementation' }
-      : { id: `deliverable:${id}`, kind: 'deliverable' }));
-  store(w, ledger);
-  const call = resumed(w);
-  criteriaFiles(call, texts);
-  assert.deepEqual(begin(call, w, 'plan').lines, [FULL]);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(call.artifacts, 'points.json'), 'utf8'))[0]
-    .text, `${LIMIT} 1 of 3 criteria is not built: "The cart keeps its items after a reload".`);
-});
-
-// The check of a point refuses a file name of a run in its text, so the point leaves out a
-// criterion whose first sentence contains one, also a script name that ends in .cjs.
-test('ledger: the point of the full ledger leaves out a criterion with a file name', () => {
-  for (const name of ['checks.js', 'checks.cjs']) {
-    const texts = ['The cart keeps its items after a reload.', `Run ${name} before each push.`];
-    assert.equal(fullWith(texts, []).text, `${LIMIT} 2 of 2 criteria are not built: ` +
-      '"The cart keeps its items after a reload", and 1 more, listed in the acceptance ' +
-      'criteria of this work item.', name);
-  }
-});
 
 // startFolder writes a folder of build plans, as qory pulls it at the start of a run, with the
 // plan of criteria, as planText takes them, as version 1, and returns its path.
@@ -2698,48 +2480,6 @@ function inputsFile(qory) {
   fs.writeFileSync(file, JSON.stringify({ qory: { harness_extensions: {}, ...qory } }));
   return file;
 }
-
-test('ledger: with --inputs, the point reads the build plan of the start of the run', () => {
-  const texts = ['The cart keeps its items after a reload.', 'The page asks for an address.',
-    'Orders export as CSV.'];
-  const w = work();
-  const ledger = fullLedger(w);
-  Object.assign(ledger.steps[0], { id: 'deliverable:d-3', kind: 'deliverable' });
-  store(w, ledger);
-  const call = resumed(w);
-  criteriaFiles(call, texts);
-  // The session pushes the plan again as version 2, whose d-3, done, lists every criterion.
-  const index = JSON.parse(fs.readFileSync(path.join(call.artifacts, 'index.json'), 'utf8'));
-  const entry = index.artifacts.find((one) => one.type === 'build-plan');
-  entry.versions.push({ id: 'av_bp2', number: 2, writer: { kind: 'run', run_id: call.run } });
-  entry.newest_version = 2;
-  fs.writeFileSync(path.join(call.artifacts, 'index.json'), JSON.stringify(index));
-  const again = path.join(call.artifacts, 'build-plan', 'main', 'v2');
-  fs.mkdirSync(again, { recursive: true });
-  fs.writeFileSync(path.join(again, 'build-plan.md'), planText([[], [], ['ac-1', 'ac-2', 'ac-3']]));
-  const points = path.join(call.artifacts, 'points.json');
-  const pointOf = (...flags) => {
-    fs.rmSync(points, { force: true });
-    const refused = call('step', 'begin', 'plan', 'implement-plan', ...flags, ...w.inputs);
-    assert.deepEqual(refused.lines, [FULL], refused.out);
-    return JSON.parse(fs.readFileSync(points, 'utf8'))[0].text;
-  };
-  // Without --inputs, the newest version that the session pushed counts.
-  assert.equal(pointOf(), `${LIMIT} every criterion is built.`);
-  // With --inputs, the plan of the start counts, so the push changes nothing.
-  const start = startFolder(texts.map((_, n) => [`ac-${n + 1}`]));
-  const inputs = inputsFile({ start_commits: [{ path: w.repo, commit: headOf(w) }],
-    start_artifacts: start });
-  const pinned = `${LIMIT} 2 of 3 criteria are not built: ` +
-    '"The cart keeps its items after a reload", "The page asks for an address".';
-  assert.equal(pointOf('--inputs', inputs), pinned);
-  // --artifacts reads the same folder, and the flags may follow the files.
-  fs.rmSync(points, { force: true });
-  const after = call('step', 'begin', 'plan', 'implement-plan', ...w.inputs,
-    '--artifacts', start);
-  assert.deepEqual(after.lines, [FULL], after.out);
-  assert.equal(JSON.parse(fs.readFileSync(points, 'utf8'))[0].text, pinned);
-});
 
 test('ledger: step begin with an inputs.json without a start member exits 3', () => {
   const w = work();
@@ -3887,42 +3627,6 @@ test('ledger: the lines of a step in a folder with the longest name keep the nam
   }
   assert.equal(stored(w).ledger.steps[0].state, 'running');
   assert.equal(call('step', 'end', LONG, 'failed', '--folder', name).status, 0);
-});
-
-// Catches a revert of one folder that takes back the rows of another, and a revert read with
-// the head of the working folder in place of the head of its own folder.
-test('ledger: the point of the full ledger counts a revert in the rows of its folder only', () => {
-  const texts = ['The cart keeps its items after a reload.', 'The page asks for an address.',
-    'Orders export as CSV.'];
-  const { w, f } = folderWork();
-  // The folder is one commit ahead, so its head is not that of the working folder.
-  const ahead = commit(f, 'ahead.txt', 'A commit of the folder.\n');
-  const text = (rows) => {
-    const ledger = fullLedger(w);
-    rows.forEach((row, n) => Object.assign(ledger.steps[n], row));
-    store(w, ledger);
-    const call = resumed(w, { qory: FOLDERS() });
-    criteriaFiles(call, texts);
-    assert.deepEqual(begin(call, w, 'plan').lines, [FULL]);
-    return JSON.parse(fs.readFileSync(path.join(call.artifacts, 'points.json'), 'utf8'))[0]
-      .text;
-  };
-  const deliverable = (id, more = {}) => ({ id: `deliverable:${id}`, kind: 'deliverable',
-    ...more });
-  const revertRow = (more) => ({ id: 'revert', kind: 'revert', workflow: 'plan-implementation',
-    folder: 'r-2', ...more });
-  // A revert of r-2 that counts leaves d-1 of the working folder built.
-  assert.equal(text([deliverable('d-1'), revertRow({ base: ahead, commit: ahead }),
-    deliverable('d-2'), deliverable('d-3')]), POINT.text);
-  // A revert of r-2 that made a commit while the head of r-2 is still at its base counts for
-  // nothing, whatever the head of the working folder is.
-  assert.equal(text([deliverable('d-1', { folder: 'r-2', base: ahead, commit: ahead }),
-    revertRow({ base: ahead, commit: 'f'.repeat(40) }), deliverable('d-2'), deliverable('d-3')]),
-  POINT.text);
-  // A revert of the working folder still takes back d-1 there.
-  assert.equal(text([deliverable('d-1'), revertRow({ folder: undefined }), deliverable('d-2'),
-    deliverable('d-3')]), `${LIMIT} 1 of 3 criteria is not built: "The cart keeps its items ` +
-    'after a reload".');
 });
 
 // Catches a change of another folder in the step checks that no report of the writer lists.

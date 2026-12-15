@@ -31,9 +31,6 @@ const SHORT = 40;
 // A draft above this size is refused, so that no check runs long on it.
 const MAX_BYTES = 256 * 1024;
 
-// At most this many findings are printed; one more line states how many are left out.
-const MAX_FINDINGS = 50;
-
 // At most this many lines of findings are printed, the line of how many are left out
 // included: qory keeps at most 200 lines that are not blank of the stdout of a push check,
 // and drops the rest with no line that counts them.
@@ -63,7 +60,7 @@ class Missing extends Error {
 }
 
 // The refused characters, as listed in
-// artifact-text (SKILL.md:21-30: "No text contains one of these characters"): the bidirectional
+// artifact-text (SKILL.md:18-24: "No text contains one of these characters"): the bidirectional
 // marks and controls, the invisible characters, and the line and paragraph separators.
 const REFUSED_SET =
   '\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069' +
@@ -74,7 +71,7 @@ const REFUSED = new RegExp(`[${REFUSED_SET}]`, 'u');
 
 const REFUSED_ALL = new RegExp(`[${REFUSED_SET}]`, 'gu');
 
-// artifact-text (SKILL.md:16-20: "Tab and line feed are the only control characters").
+// artifact-text (SKILL.md:15-17: "Tab and line feed are the only control characters").
 const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/u;
 
 const CONTROL_ALL = /[\u0000-\u001F\u007F-\u009F]/gu;
@@ -487,7 +484,7 @@ function artifactFolder(deps) {
 }
 
 module.exports = {
-  ARTIFACTS, NAME, RUN, STARTED, LIMIT, LINE, QUOTE, SHORT, MAX_BYTES, MAX_FINDINGS, LOCAL, PLACES,
+  ARTIFACTS, NAME, RUN, STARTED, LIMIT, LINE, QUOTE, SHORT, MAX_BYTES, LOCAL, PLACES,
   MAX_FINDING_LINES, DISK_FACTOR, Missing, REFUSED, REFUSED_ALL,
   CONTROL, CONTROL_ALL, HIDDEN, plain, hex, cut, short, given, plainLine, findingLines, quote, quoteBoth, fullQuote, plural, inside,
   lexists,

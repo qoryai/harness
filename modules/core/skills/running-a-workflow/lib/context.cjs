@@ -64,7 +64,7 @@ class Context {
   }
 
   // checkIndex refuses an index.json that contradicts itself, because the checks of ids rest on it:
-  // run-artifacts (SKILL.md:75-77: "`index.json` lists every version") lists every version in it,
+  // run-artifacts (SKILL.md:42-43: "`index.json` lists every version") lists every version in it,
   // and newest_version is the largest number of a version that no cancelled run wrote, or null
   // when a cancelled run wrote every version, as the run API (docs/contract/run-api.md of Qory
   // Apiary, "GET artifacts") sets it.
@@ -309,7 +309,7 @@ class Context {
 
   // questions returns the questions of this run, and none when no questions exist. In check mode,
   // that is questions.json at the top of the artifact folder, where the writer writes them:
-  // writing-questions (SKILL.md:77: "Write the whole document in `questions.json` at the top"),
+  // writing-questions (SKILL.md:57: "Write the whole document in `questions.json` at the top"),
   // else the newest version. A push reads only the newest version, because the run pushes its
   // questions after its other outputs.
   questions() {

@@ -59,7 +59,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `<name>: <path>`, one folder per deliverable, and the plan has a section `## Commands in
   <name>` with the table of `## Commands` for that folder, `full` included. `check
   build-plan` reports a name that is no such folder, a deliverable in two folders, a folder
-  with no such section and a section of no folder, and looks a new file up in its folder. A
+  with no such section and a section of no folder. A
   built row of a folder that the run lacks stays as it is. In a run with one folder, a name
   before a path breaks the form of a Files or Check cell of a row that is not built, and a
   changed file of the fast track with a name is no folder of the run. Without `--folder`,
@@ -1235,14 +1235,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   no flag records nothing and prints the path of the report,
   so the session runs it before each start of the reviewer and after each review. `step end`
   of a demo script compares `--script-sha256` with the reviewed file. `check-reviewer`
-  starts once for the first review of the first script of each demo scenario, and at most 12
-  times for those reviews in a run together; each later review of that script, as after a
-  finding or after a lost session, and each correction share 3 starts in each follow of
-  `implement-plan`, for all scenarios together, and a start that writes only the report
-  of an unchanged file counts toward no limit. The reviewed content changed when the path in
+  starts once for the first review of the first script of each demo scenario; each later
+  review of that script, as after a finding or after a lost session, and each correction
+  share 2 starts in each follow of `implement-plan`, for all scenarios together, and a start
+  that writes only the report of an unchanged file counts toward no limit. The reviewed
+  content changed when the path in
   the line "The report of this file is <path>." differs from the path that the call before
   the start printed. For `checks`, the reviewed content also includes the files that the
-  lock lists. After the last of the 3 starts, which only the `starts` of those 3 shows, a
+  lock lists. After the last of the 2 starts, which only the `starts` of those 2 shows, a
   review with only non-blocking findings ends the step `done` on the script as it was
   reviewed, with no fix, unless the session started again after a lost session. The tool
   guard lets each of the two agents write only its report, and denies `.step-reports` to
@@ -1569,8 +1569,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `verification.json` and `.reports/matrix-record.json` from the records of `run locked`,
   the demo evidence and Build's ledger, so no agent types a state, with the line of model
   families, such as `claude` and `deepseek`, or `unknown`. In a check, `verification`
-  refuses a state above that record, a missing record, and a met demo criterion whose
-  evidence is not `Demo video: scenario-N` or `Pictures: scenario-N`. A test shows that a
+  refuses a state above that record and a missing record. A test shows that a
   forged local lock passes Build's early check and fails Verify's `lock --verify --version`.
   The registry of the checks gains `questionRules`, rules for the questions about an output
   of a type; `software-factory` registers one for `acceptance-criteria` that refuses a
@@ -1620,10 +1619,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   and `proposal-writer` write it, and `check` and `push` of the type `proposal` with
   `--inputs` require it when the inputs list `destinations`. They refuse an unlisted or
   repeated id, more than 20 targets, a `why` that is empty or longer than 500 characters,
-  a part with no destination line, with two, or with an id that `targets.json` does not
-  list, and a `sources.json` container that starts with `tg_` and is no listed id. A
-  solution with no `###` part opens with one destination line. An empty `destinations` list
-  is no list.
+  and a `sources.json` container that starts with `tg_` and is no listed id. An empty
+  `destinations` list is no list.
 
 - A tier for each workflow of the `software` stack, and a plan for each write workflow. Each
   entry of `workflows` in `stacks/software/qory-stack.yaml` sets `tier`, the tier whose
@@ -1691,15 +1688,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `visuals`. The check of the type `decision-record` refuses, each with a fix line that
   starts with the fix: a Mermaid block with no closing fence ("Close the Mermaid block of
   decision-1 with a line of 3 backticks.", with the length and the mark of the opening
-  fence), a second diagram in a decision, a diagram that is not the last text of its
-  decision after a blank line, a diagram in a removed decision, and a third diagram in the
-  record ("Cut decision-record.md to 2 Mermaid diagrams: it has 3."), which counts each
-  block that Qory Apiary draws, also one in a quote or a list item, and refuses a block
-  whose fence is not at the start of the line. It also refuses a
+  fence), and a block that Qory Apiary draws, also one in a quote or a list item, whose
+  fence is not at the start of the line. It also refuses a
   block that Qory Apiary does not draw as a diagram: a fence that is not lower case
   `mermaid` at the start of its line with no other word, a first word that is not a type
   that Qory Apiary draws, a syntax that loads an address, more than 20,000 characters as
-  Qory Apiary measures them, a flowchart with more than 200 edges, and a `%%{` line.
+  Qory Apiary measures them, and a flowchart with more than 200 edges.
   `lib/mermaid.cjs` reads the text as Qory Apiary draws it, without the characters that Qory
   Apiary strips, and counts every link of a flowchart, because Qory Apiary sets the limit
   but has no edge count. The 450 words of a record leave out its diagrams. Qory Apiary
@@ -2012,22 +2006,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   standard track"; "a document" excludes `agents/**/*.md`, `AGENTS.local.md` and
   `GEMINI.local.md`.
 - The build ledger of a Build session, in the verbs `step` and `resume` of `checks.cjs`.
-  `core` keeps the rows: the pass of each id, the state, the agent starts, the report, the
-  replays, the 101st row and the escalation `ledger-full`; `running-a-software-workflow`
-  adds the type `build-ledger`, the members `base`, `commit` and `script_sha256`, and the
-  checks of edits made outside a step. `resume` pulls the newest version at the start of a
-  session, marks each `running` row `failed`, and writes the mark of the session in
-  `.reports/ledger.json`: its id, the pair of `QORY_RUN_ID` and `QORY_SESSION`, 1 when
-  unset, and the head at which it started; on Gemini CLI, the settings keep `QORY_SESSION`
-  in the environment. `step` refuses a mark of an earlier session.
-  `step begin <id> <workflow> <file>...` hashes the step's inputs, replays a step whose
-  newest row is `done` with the same inputs on a commit that the head has, and else adds a
-  `running` row with the next `pass`. It refuses a head that breaks the chain of `base`
-  within the session, and the 101st row before any agent starts: it prints "Start no new
-  step: the ledger has 100 rows, its limit. End the session with escalate.", writes to
-  `points.json` the point of the full ledger, with the criteria that are not built, and
-  records `ledger-full` once per session. `step end <id> done|failed` records the report,
-  the attempts, the pushed versions and `script_sha256`; `done` also records the head as
+  `core` keeps the rows: the pass of each id, the state, the agent starts, the report and
+  the replays; `running-a-software-workflow` adds the type `build-ledger`, the members
+  `base`, `commit` and `script_sha256`, and the checks of edits made outside a step.
+  `resume` pulls the newest version at the start of a session, marks each `running` row
+  `failed`, and writes the mark of the session in `.reports/ledger.json`: its id, the pair
+  of `QORY_RUN_ID` and `QORY_SESSION`, 1 when unset, and the head at which it started; on
+  Gemini CLI, the settings keep `QORY_SESSION` in the environment. `step` refuses a mark of
+  an earlier session. `step begin <id> <workflow> <file>...` hashes the step's inputs,
+  replays a step whose newest row is `done` with the same inputs on a commit that the head
+  has, and else adds a `running` row with the next `pass`. It refuses a head that breaks the
+  chain of `base` within the session. `step end <id> done|failed` records the report, the
+  attempts, the pushed versions and `script_sha256`; `done` also records the head as
   `commit`, and refuses a change of the checkout or a head that does not follow `base`.
   `failed` always records the row, and leaves out a report that is too long or cannot be
   read. Each change pushes a new version, and a failed push asks for `resume` first. A crash
@@ -2036,11 +2026,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   compares with: the newest version that `index.json` lists, with no version of a cancelled
   run, and while `main` is withdrawn, the version before the withdrawal. A version folder
   that `index.json` does not list counts for nothing. `step begin` takes `--inputs <path>`
-  and `--artifacts <folder>`, anywhere after the workflow, and reads the build plan of the
-  point of the full ledger from `qory.start_artifacts` or that folder, so a plan that the
-  session pushes again changes nothing in the point. Without either flag, the plan is the
-  newest pulled version, never a draft. An inputs.json without `qory.start_commits` or
-  `qory.start_artifacts` exits 3.
+  and `--artifacts <folder>`, anywhere after the workflow. An inputs.json without
+  `qory.start_commits` or `qory.start_artifacts` exits 3.
 - `step begin`, `step end` and `resume` hold the locks `.reports/build-ledger.json.lock` and
   `.reports/ledger.json.lock`, in that order, from their first read to their last write,
   across the pull and the push of qory, so each call in one artifact folder that exits 0 is
@@ -2670,6 +2657,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Prose checks never refuse a draft or a report, and never start an agent again (1243 (a)).
+  A script fixes what it can, such as the line of a point or the reason of `fault.json`,
+  and the rest stays as written.
 - A file of a further repository is named by the repository's path below
   `.qory/repositories`, where qory clones it, such as `example-org/web: src/cart.ts`, and
   `sources.json` gives that path as `container`. Proposals, specs, decision records and
@@ -2971,9 +2961,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   write for the step limit, so it gives an agent no new steps, and it passes the limit.
 - `checks.cjs report` on a report file in `.reports` that does not exist tells the session
   to write the report that the agent returned to the file and to run `report` again, and
-  records no check, in place of exit 3, which ended the run. With `--returned <last word>
-  <count>`, the values of the report that the agent returned, a file that differs in either
-  fails the check and counts with its fixes.
+  records no check, in place of exit 3, which ended the run.
 - "Failures" of the workflow skills and `writing-skills` no longer end a run on a missing
   report: only a report that still fails its check after two fixes ends it.
 - `writing-specs` states the step limit as 12 steps plus, until the first write, one for
@@ -3066,7 +3054,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   not built, unless qory did not push the commit of that revert. The point is open again,
   the step runs again with the same inputs as a new pass (the replay hook of the ledger gets
   the rows), and step 5 of `implement-fast-track`, the files of the submission,
-  `## Left out`, the replies to findings and the point of the full ledger read only the rows
+  `## Left out` and the replies to findings read only the rows
   after the revert. The row `revert` records `last_point`, the highest id of a point of the
   newest feedback when it began (in the schema of `build-ledger` in `process.yaml` too).
   Back on the fast track, `## Left out` lists only the `outside` points with a higher id,
@@ -4258,7 +4246,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   one picture per step: a starting state, a table of steps, a `Shows:` line with the `ac-N`
   ids it shows, and the line `Evidence: film` or `Evidence: pictures`. The push check of
   `demo-scenarios` fails on a scenario that is not removed and has no Evidence line or
-  another value. Scenarios cover only the criteria planned as a demo, at most 12, and their
+  another value. Scenarios cover only the criteria planned as a demo, and their
   titles match the planned checks both ways. The Given/When/Then form is gone.
   `scenario-reviewer` checks that a step shows each `ac-N` on a `Shows:` line. When a rework
   leaves no scenario, the writer empties `demo-scenarios.md` to 0 bytes, and the run pushes
@@ -4377,6 +4365,21 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `checks.cjs` with one rule, and `scripts/checks.test.js` breaks each rule in a copy of the
   testdata and watches the check fail. `8c3df7a` is the first qory commit that reads
   `push_checks`.
+
+### Removed
+
+- Guards and limits that no run needed: the tool guard's rules for review, reviewer and hook
+  sessions, `verification.json`, `.reports/matrix-record.json` and `.step-reports/`; the
+  glob, brace, `~` and link reading of the guard of `.reports/`; and the ledger's caps on
+  rows, escalations, replays, `--attempt` and `--pushed`.
+- Checks of prose that no program reads: of a spec, its sections, `Rule`, `Today`, `After`
+  tables, Mermaid blocks, version ranges and the place of `Mockup screen:`; of a decision
+  record, its sections, items, ids, `Rests on:` and `Question:` lines, and the count and
+  place of its diagrams; of demo scenarios, their sections, starting state, links and the
+  place of the Evidence line; of a walkthrough, its code blocks and the place of a diagram;
+  of a verification, its quotes and the form of a demo's evidence; of a proposal,
+  `## Sources` against `sources.json` and the destination lines; "new file" in a build
+  plan; and `report --returned`. The checks of what a program reads stay.
 
 ### Fixed
 
@@ -4706,9 +4709,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `$QORY_HARNESS_HOME` at its start, no glob, brace, parenthesis or quote, and the other
   words set no variable and have no parenthesis outside quotes, as `${x:=a}` and the `=(ls)`
   of zsh do.
-  The reports guard and the tool guard read a group of zsh, as in `.(r|x)eports` or
-  `rm -rf chec(k|x)s`, as a glob, and the Cursor matcher sends a command with `(` to the
-  guard.
+  The tool guard reads a group of zsh, as in `rm -rf chec(k|x)s`, as a glob.
 - Each git of a reviewer's shell runs with `--no-pager --no-optional-locks -c
   core.hooksPath=/dev/null -c core.fsmonitor=false -c log.showSignature=false`, and `git
   diff`, `git show` and `git log` with `--no-ext-diff --no-textconv`. A git without them is

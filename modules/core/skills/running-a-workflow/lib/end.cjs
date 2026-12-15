@@ -12,15 +12,15 @@ const { same } = require('./markdown.cjs');
 const { MAX_POINTS } = require('../types/points.cjs');
 
 // The points that end writes, which a member reads: each one sentence that keeps the rule of
-// running-a-workflow (SKILL.md:224-225: "says nothing about what another round does").
-// There is one point per kind of problem: a point on reports names each agent of that kind in
-// plain words, such as "the questions writer", because a point contains no hyphenated agent
-// name, and endList gives it the list of those agents.
+// running-a-workflow (SKILL.md:169: "says nothing about what another round does").
+// There is one point per kind of problem: a point names each agent or type of that kind in
+// plain words, such as "the questions writer" or "the build report", because a point contains
+// no hyphenated agent name, and endList gives it the list of those agents or types.
 
-// words returns the name of an agent in plain words.
+// words returns a name in plain words.
 const words = (agent) => `the ${agent.replace(/-/g, ' ')}`;
 
-// named returns the agents in plain words, joined with commas and "and", the first 5 by name
+// named returns the names in plain words, joined with commas and "and", the first 5 by name
 // and the others counted, so that a point stays within 500 characters.
 function named(agents) {
   const list = agents.slice(0, 5).map(words);
@@ -33,23 +33,12 @@ const capital = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
 
 // The point that end writes last when the points would pass MAX_POINTS, with left, the count
 // of the points left out, as the session writes it:
-// running-a-workflow (SKILL.md:296: "The run left out <m> more points").
+// running-a-workflow (SKILL.md:200: "The run left out <m> more points").
 const END_POINT = (left) => `The run left out ${plural(left, 'more point')}.`;
 
-// The points of end on reports, each of a list of agents.
-const REPORT_BROKEN = (agents) => (agents.length === 1
-  ? `The report of ${named(agents)} breaks its format rules`
-  : `The reports of ${named(agents)} break their format rules`) + '.';
-
+// The point of end on the agents that started and returned no report.
 const REPORT_NONE = (agents) => `${capital(named(agents))} returned ` +
   `${agents.length === 1 ? 'no report' : 'no reports'}.`;
-
-const REPORT_UNCHECKED = (agents) => `The run did not check the ` +
-  `${agents.length === 1 ? 'report' : 'reports'} of ${named(agents)}.`;
-
-const REPORT_CHANGED = (agents) => (agents.length === 1
-  ? `The report of ${named(agents)} changed after its check`
-  : `The reports of ${named(agents)} changed after their checks`) + '.';
 
 // The point of end on the outputs that the stage declares, of a list of types, which named()
 // writes in plain words.
@@ -69,7 +58,7 @@ const FAULT_SETUP = (cause) => 'The run stopped at the end check of its outputs,
   `${cause[0].toLowerCase()}${cause.slice(1)}`;
 
 // The reason that end writes to fault.json in the outbox when the fault.json of the session
-// still broke its form at the third check.
+// has no reason that a script can read.
 const FAULT_UNREAD = 'The run stopped at the end check, because the fault.json that the ' +
   'session wrote breaks its form, so the reason of the stop is lost.';
 
@@ -77,8 +66,6 @@ const FAULT_UNREAD = 'The run stopped at the end check, because the fault.json t
 // fault.json, and the reason that the session wrote breaks the rules for points. end prints the
 // reason in its output.
 const FAULT_POINT = 'The run stopped on a fault of the platform.';
-
-const RECORDS_UNREAD = 'The run could not read the records of its report checks.';
 
 // The point of end --offline for drafts that it checks with no report of their reviewers,
 // each as its words, such as 'proposal'.
@@ -96,7 +83,7 @@ const DRAFT_BROKEN = (draft, count) => `The draft of the ${draft} breaks ` +
 
 // The point of points.json with points that break the rules for points: left of them, or
 // null when the file is no list, as the session writes it:
-// running-a-workflow (SKILL.md:301: "that broke the rules for points").
+// running-a-workflow (SKILL.md:203: "that broke the rules for points").
 const POINTS_BROKEN = (left) => (left
   ? `The run left out ${plural(left, 'point')} that broke the rules for points.`
   : 'The list of what the run needs from you breaks the rules for points.');
@@ -241,10 +228,9 @@ function verdictDrafts(root, types, verdict) {
 // with the names of its files. plugin is the plugin folder, which gives the checks the agent
 // names and the prefixes of ids, as check reads them. place is that of checkFiles. verdict,
 // when given, returns the body of the verdict that the run recorded, or null, or throws
-// Missing with the fix when its
-// lookup fails: for each type with verdict, such as proposal, the fixes that def.verdict
-// returns for its main file at the top are findings of its draft, also when the draft is
-// unchanged, and a failed lookup is a finding.
+// Missing with the fix when its lookup fails: for each type with verdict, such as proposal,
+// the fixes that def.verdict returns for its main file at the top are findings of its draft,
+// also when the draft is unchanged, and a failed lookup is a finding.
 function endDrafts(root, home, types, {
   store = root, view = null, base = null, checked = new Map(), place = {}, verdict = null,
   plugin = null,
@@ -287,7 +273,7 @@ const leftLine = (text) => 'Fix the problem of the point on the next line, which
 
 // endList returns the points that end writes: the points kept, then one point run_again for
 // each kind of problem of found. The point of an entry of found is a text, or a function of
-// the items of its kind, such as REPORT_BROKEN with item the agent: the entries of one
+// the items of its kind, such as OUTBOX_BROKEN with item the type: the entries of one
 // function give one point, with their items in order, each once. When the points would pass
 // MAX_POINTS, it keeps MAX_POINTS - 1 of them, the answer points first, each group in its
 // order, and adds END_POINT with the count left out. left has the texts of the points left
@@ -320,7 +306,7 @@ function endList(kept, found) {
 }
 
 module.exports = {
-  END_POINT, REPORT_BROKEN, REPORT_NONE, REPORT_UNCHECKED, REPORT_CHANGED, RECORDS_UNREAD,
-  REVIEW_NONE, DRAFT_BROKEN, POINTS_BROKEN, OUTBOX_BROKEN, OUTBOX_SETUP, FAULT_POINT, FAULT_SETUP,
-  FAULT_UNREAD, REPORT_FILE, VERDICT_UNREAD, unchanged, endDrafts, endList, leftLine, verdictDrafts,
+  END_POINT, REPORT_NONE, REVIEW_NONE, DRAFT_BROKEN, POINTS_BROKEN, OUTBOX_BROKEN, OUTBOX_SETUP,
+  FAULT_POINT, FAULT_SETUP, FAULT_UNREAD, REPORT_FILE, VERDICT_UNREAD, unchanged, endDrafts,
+  endList, leftLine, verdictDrafts,
 };

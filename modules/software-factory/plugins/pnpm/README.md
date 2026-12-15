@@ -18,7 +18,7 @@ run with pnpm.
 | Part | Kind | What it is for |
 |---|---|---|
 | [`pnpm-packages`][] | role note | Dependencies, the lockfile, filters, versions to read. |
-| [`check-commands.json`][] | checks | `install` runs before each check of a build step and before the full suite. |
+| [`check-commands.json`][] | checks | `install` runs before checks and the full suite. |
 | [`change-commands.json`][] | changes | `add` and `update` change the packages. |
 
 The role note is for the developer, the debugger, the planner, the reviewers, the proposal

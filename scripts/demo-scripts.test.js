@@ -361,11 +361,9 @@ test('Shape plans a demo by the ticket, and no workflow of Shape reads the stack
   for (const [name, text] of texts) {
     assert.doesNotMatch(text, /demo surface|surface line|surface module/, name);
   }
-  assert.ok(read('writing-specs').includes('**Check:** a ticket that changes what people see ' +
-    'on a screen has at least one criterion with `Demo: <title>`, on the change that a ' +
-    'person sees. There, each criterion a person can see in the UI gets `Demo: <title>`, the ' +
-    'rest `Tests`. A ticket that changes nothing people see on a screen gets `Tests` on each ' +
-    'criterion.'));
+  assert.ok(read('writing-specs').includes('**Check:** `Demo: <title>` for each criterion that ' +
+    'a person can see on a screen, at least one when the ticket changes a screen, else ' +
+    '`Tests`.'));
   // The two reviews of Shape flag a check that breaks the rule.
   assert.ok(read('checking-specs').includes('A ticket that changes what people see on a ' +
     'screen with no `Demo` criterion, or a ticket that changes nothing people see on a ' +
@@ -504,7 +502,7 @@ test('a composed harness takes the stack\'s agents, or the one that a module pro
     { ...stack, 'agents/developer': 'typed-developer from provides developers' });
   const skill = fs.readFileSync(path.join(checkout,
     '.claude/skills/workflow-implement-plan/SKILL.md'), 'utf8');
-  assert.ok(skill.includes('The developer is typed-developer, the debugger is ' +
+  assert.ok(skill.includes('The developer is typed-developer, the debugger ' +
     'software-debugger, and'));
   // The allow rule that the module ships reaches the settings of the checkout and of a run.
   for (const file of ['.claude/settings.json', '.qory/harness/claude/settings.json']) {
@@ -785,32 +783,6 @@ test('demo takes check, write or run with a scenario id, and no other argument',
     ['demo', 'write', 'scenario-0'], ['demo', 'write', 'scenario-1', 'x'], ['demo', 'other']]) {
     assert.equal(call(artifacts(), argv).status, 2, argv.join(' '));
   }
-});
-
-test('the report of browser-demo-author follows the shape of its Expected output', () => {
-  const plugin = path.join(tmp, 'plugin');
-  fs.mkdirSync(path.join(plugin, 'agents'), { recursive: true });
-  for (const module of ['core', 'software-factory', 'browser-screens']) {
-    fs.cpSync(path.join(MODULES, module, 'agents'), path.join(plugin, 'agents'),
-      { recursive: true });
-  }
-  fs.cpSync(path.join(MODULES, 'software-factory/skills/running-a-software-workflow'),
-    path.join(plugin, 'skills/running-a-software-workflow'), { recursive: true });
-  const root = artifacts();
-  const check = (text) => {
-    const file = path.join(root, '.reports', 'browser-demo-author-1.md');
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, text);
-    return call(root, ['report', 'browser-demo-author', file],
-      homes.pluginAt(path.join(tmp, 'report-home'), plugin));
-  };
-  const body = (blocked) => `What you read:\n- src/views/replies.html\n\nFiles:\n- ` +
-    `${path.join(root, '.demo/scenario-1.actions.json')}\n\nTargets:\n- 1: text=Delayed order, ` +
-    `found in src/views/replies.html\n\n${blocked}`;
-  assert.equal(check(`${body('')}done\n`).status, 0);
-  assert.equal(check(`${body('Blocked: no screen for step 2\n')}blocked\n`).status, 0);
-  const missing = check(`What you read:\n- src/views/replies.html\n\ndone\n`);
-  assert.equal(missing.status, 1, missing.out);
 });
 
 test('browser-screens ships the agent that fills the role demo-author and the skill', () => {
@@ -1370,11 +1342,11 @@ test('scripting-demos: the check of step 6 runs as the skill writes it', () => {
 });
 
 test('scripting-demos: the steps of a scenario in order, with the freeze and the step id', () => {
-  inText(SCRIPTING, 'For a correction it is `script:<id>#<k+1>`, where `<k>` is the number of ' +
-    'done steps', 'Take it from the ledger, not from the output of `demo check`');
+  inText(SCRIPTING, 'and `script:<id>#<k+1>` for a correction, where `<k>` is the number of ' +
+    'done steps', '`<folder>/.reports/build-ledger.json`');
   inText(SCRIPTING, '1. Run `<skill folder>/checks.cjs step begin <step> implement-plan',
     '2. Run `<skill folder>/checks.cjs notes browser-demo-author`',
-    '3. Start the demo author in the foreground',
+    '3. Start ${qory:agents/demo-author}',
     '4. Run `<skill folder>/checks.cjs demo write <id>`',
     '5. Run `<skill folder>/checks.cjs demo check <id> --inputs <inputs>`',
     '6. Run `<skill folder>/checks.cjs check demo-script',
@@ -1384,68 +1356,35 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
     '9. Run `<skill folder>/checks.cjs step end <step> done` once more',
     '10. Run `<skill folder>/checks.cjs step end <step> done --script-sha256 <sha256>`');
   inText(SCRIPTING, 'With 1 and a first line that starts with "Keep the script of"',
-    'When a line of the finding starts with',
-    '"Push the frozen script"',
-    'Otherwise run',
-    'a script has 2',
-    'With 0, have the script reviewed. A line that starts with "Start check-reviewer"');
-  inText(SCRIPTING, 'starts with "Start check-reviewer", `.demo/<id>.json` exists and differs',
-    'skip steps 2 to 4, do step 1, and go on from step 5',
-    'starts with "Push the frozen script", the pushed script differs from the newest done ' +
-      'step, and `.demo/<id>.json` does not exist or is a draft of an earlier pass',
-    'skip steps 2 to 4: copy the pushed file', 'do step 1, and go on from step 5 on that copy',
-    'Run this step once for each `<step>`');
+    'when a line starts with "Push the frozen script"', 'Otherwise run', 'a script has 2',
+    'With 0, run `<skill folder>/checks.cjs step end <step> done` for the path of the ' +
+      'report file');
+  inText(SCRIPTING, 'When the line of `demo check` for `<id>` starts with ' +
+    '"Start check-reviewer", do step 1, then go on from step 5.',
+    'When it starts with "Push the frozen script", copy the pushed file',
+    'do step 1, and go on from step 5 on that copy, as a correction.');
   inText(SCRIPTING, '5. Run `<skill folder>/checks.cjs demo check <id>',
-    'Open only pages under <App address> in the sign-in steps of <script>.',
-    'With 0, have the script reviewed. A line that starts with "Start check-reviewer" means ' +
-      'that the draft changes a script that passed, whether the author wrote it or it is a ' +
-      'copy of the pushed file; for the first script there is no such line',
-    '`<skill folder>/checks.cjs step end <step> done` for the path of the report file',
-    'Count the start, as "Count the starts" of `running-a-workflow` lists. For the first ' +
-      'review of `script:<id>`, run `<skill folder>/checks.cjs starts <run> ' +
-      'implement-plan-check-reviewer-<id> 1`.',
-    // After a lost session, the first review of the scenario is in the counts of the run.
-    'When that `starts` exits with 1 because the first script of the scenario had its first ' +
-      'review earlier in this run, count the review as a later review. With 0, run ' +
-      '`<skill folder>/checks.cjs starts <run> implement-plan-first-scripts 12`: the first ' +
-      'script of a scenario has 1 start, and only the first review of each first script ' +
-      'counts toward the 12 of the run.',
-    'For each later review of `script:<id>`, such as of a script that the author fixed after ' +
-      'a finding, and for a correction, run `<skill folder>/checks.cjs starts <run> ' +
-      'implement-plan-<n>-check-reviewer 3`: these reviews have the 3 starts of the ' +
-      'corrections. All scenarios of a follow share these 3 starts. When another `starts` ' +
-      'exits with 1, run `step end <step> failed`',
-    'When `<step>` is `script:<id>`, add the line "Review the first demo script" and `<id>`',
-    'For a correction, add the line "Review the change to a demo script" and the path of the ' +
-      'script that passed',
+    'for the first review of `script:<id>`, `starts <run> implement-plan-check-reviewer-<id> ' +
+      '1`; with 1, and for any other review, `starts <run> implement-plan-<n>-check-reviewer ' +
+      '2`. When a `starts` but the first exits with 1, run `step end <step> failed`',
+    'For `script:<id>`, add the line "Review the first demo script" and `<id>`; for a ' +
+      'correction, the line "Review the change to a demo script" and the path of the script ' +
+      'that passed.',
     // A review with only non-blocking findings after the last of the 3 starts gets no fix.
-    'With `changes-needed` and only non-blocking findings in its report file, after a ' +
-      '`starts` of `implement-plan-<n>-check-reviewer 3` in this follow printed "This is ' +
-      'the last start.", no start of the 3 is left: start no author, and go on to step 6 with ' +
-      'the script as it was reviewed.',
-    // starts prints that line whenever a count reaches its limit, as each first review does.
-    'Only the line of that `starts` counts; the `starts` of a first review prints "This is ' +
-      'the last start." every time.',
-    'A session that started again after a lost session cannot see whether that line was ' +
-      'printed, so it starts the author as before.',
-    'Step 10 then ends the step `done` with the sha256 of that script, and the report of that ' +
-      'sha256 has those findings.',
-    'With any other `changes-needed`, do "Start the author again", with each finding quoted; ' +
-      'the review of the fixed script has the 3 starts of the corrections. While a start of ' +
-      'the 3 is left, a non-blocking finding needs a fix and a later review too.',
-    'review a script that changes after its review again');
+    'With `changes-needed` and only non-blocking findings, after a `starts` of ' +
+      '`implement-plan-<n>-check-reviewer 2` in this follow printed "This is the last start.", ' +
+      'go on to step 6 with the script as reviewed.',
+    'With any other `changes-needed`, do "Start the author again", with each finding quoted.',
+    'Review a script that changes after its review again.');
   // The report file is read after each review, before the run and the push of the script.
   inText(SCRIPTING, 'With `blocked`, run `step end <step> failed`, and end as "Failures" lists. ' +
-    'Then run the same call of `step end` again for the report file, as "The build ledger" ' +
-    'lists, and do no step 6 to 9 while it prints a line that starts with "Start check-reviewer" ' +
-    'or "Fix the blocking findings".', '8. Run `<skill folder>/checks.cjs demo run <id>',
+    'Run the same `step end` again for the report file, and do no step 6 to 9 while it prints ' +
+    'a line that starts with "Start check-reviewer" or "Fix the blocking findings".',
+    '8. Run `<skill folder>/checks.cjs demo run <id>',
     '9. Run `<skill folder>/checks.cjs step end <step> done` once more.',
-    'go back to the review of step 5. Otherwise push the script',
-    'With a line that starts with "Run demo run", the sha256 is not that of `.demo/<id>.json`: ' +
-      'do steps 8 to 10 again, once. With that line again, run `step end <step> failed`');
-  // The limit of the sign-in check with no build plan is stated.
-  inText(SCRIPTING, 'only when the build plan is readable and has the line `App address:`',
-    'With no such plan, it compares nothing');
+    'go back to step 5. Otherwise push the script',
+    'With a line that starts with "Run demo run", do steps 8 to 10 again, once; with that line ' +
+      'again, run `step end <step> failed`');
   inText(SCRIPTING, 'Start the demo author again at most twice');
 });
 
@@ -1456,14 +1395,13 @@ test('check-reviewer: a branch for the change to a demo script that passed', () 
     'You need no draft lock and no "Changed paths:"',
     'report each difference as a finding marked `writer`, `no direction` and `break`',
     'a new target of a click or type action, a new text of a wait action, or one wait action ' +
-      'added',
-    'A removed action, a changed `open` address, a changed variable name, a changed sign-in',
-    'so a difference there is a finding too', '## Stop conditions',
+      'added', '## Stop conditions',
     'In the review of a demo script, you get none.');
 });
 
 test('check-reviewer: a branch for the first demo script of a scenario', () => {
-  inText(SCRIPTING, '`check-reviewer` reviews the first script and each correction before it runs');
+  inText(SCRIPTING, 'for the first review of `script:<id>`',
+    'For `script:<id>`, add the line "Review the first demo script" and `<id>`');
   // A start that writes only the report counts toward no limit, as for every reviewer.
   assert.ok(!SCRIPTING.includes('writes only the report of a first script'));
   inText(REVIEWER, 'Also reviews the first demo script of a scenario', '## A demo script',

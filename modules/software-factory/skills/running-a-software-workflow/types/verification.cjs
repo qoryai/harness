@@ -3,23 +3,19 @@
 // that the schema cannot state: target_version is a full commit id, criteria_version is
 // present and is the version of the acceptance criteria that the lock that qory ran locks,
 // each live criterion of that version is in matrix or in not_verified, once (criteriaVersion
-// of lib/build.cjs), the evidence of a met criterion with a demo check names its scenario,
-// and, in a check, no state is above the record that the verb matrix wrote, and each failed
-// scenario of that record is in failed_scenarios.
+// of lib/build.cjs), and, in a check, no state is above the record that the verb matrix
+// wrote, and each failed scenario of that record is in failed_scenarios.
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
 
 module.exports = (lib) => {
-  const { COMMIT, MATRIX_RECORD, characters, criteriaVersion, isObject, jsonFile, paths, short,
-    wrongQuotes } = lib;
+  const { COMMIT, MATRIX_RECORD, characters, criteriaVersion, isObject, jsonFile, paths,
+    short } = lib;
 
   const FILE = 'verification.json';
 
-  // The evidence of a criterion that a demo proves: the film or the pictures, and the id of the
-  // scenario, which Qory Apiary links to the scenario's evidence.
-  const DEMO = /^(?:Demo video|Pictures): scenario-[1-9][0-9]?(?![0-9A-Za-z-])/;
 
   // A state, from the highest: the record of matrix is the ceiling of the file.
   const RANK = { met: 2, not_met: 1, not_verified: 0 };
@@ -60,19 +56,6 @@ module.exports = (lib) => {
         run.find(`Keep ${id} once in matrix or in not_verified of ${FILE}.\nIt is ${where}.`);
       }
     }
-  }
-
-  // demoForm finds the evidence of each met criterion with a demo check that has no demo form.
-  function demoForm(run, data, byId) {
-    run.did('demo evidence');
-    data.matrix.forEach((row, place) => {
-      const criterion = byId.get(row.criterion);
-      if (!criterion || !criterion.check.startsWith('Demo: ') || row.state !== 'met' ||
-        DEMO.test(row.evidence)) return;
-      run.find(`Write the evidence of ${row.criterion} as "Demo video: scenario-N" or ` +
-        `"Pictures: scenario-N".\n/matrix/${place}/evidence of ${FILE} is ` +
-        `${short(row.evidence, 60)}.`);
-    });
   }
 
   // aboveRecord finds a state of the file above the record that the verb matrix wrote, in a
@@ -168,11 +151,6 @@ module.exports = (lib) => {
     const all = entries(data);
     if (!snapshotless || data.criteria_version === judged.number) {
       criteriaOnce(run, all, live);
-      // A criterion quoted in an evidence or a reason, whatever the form of the text.
-      run.did('quotes');
-      const byId = new Map(live.map((criterion) => [criterion.id, criterion]));
-      for (const entry of all) wrongQuotes(run, entry.text, byId, `${entry.where} of ${FILE}`);
-      demoForm(run, data, byId);
     }
     aboveRecord(run, data);
     for (const entry of all) {

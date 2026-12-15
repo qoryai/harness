@@ -83,9 +83,6 @@ function size(text) {
   return `${kept.concat(blank).join('\n')}\n`.trimStart().length;
 }
 
-// directive reports whether text has a line with a directive (%%{), as Qory Apiary reads it.
-const directive = (text) => shown(text).includes('%%{');
-
 // firstLine returns the first line of text that is not blank and not a %% comment, trimmed
 // (mermaid.js:254-258).
 function firstLine(text) {
@@ -300,5 +297,5 @@ function refusal(text) {
 }
 
 module.exports = {
-  MAX_CHARACTERS, MAX_EDGES, TYPES, directive, edges, loads, refusal, size, source, typeOf,
+  MAX_CHARACTERS, MAX_EDGES, TYPES, edges, loads, refusal, size, source, typeOf,
 };

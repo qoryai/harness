@@ -403,14 +403,12 @@ artifact_types:
         "properties": {
           "steps": {
             "type": "array",
-            "maxItems": 100,
             "items": {
               "$ref": "#/$defs/step"
             }
           },
           "escalations": {
             "type": "array",
-            "maxItems": 20,
             "items": {
               "$ref": "#/$defs/escalation"
             }
@@ -538,14 +536,12 @@ artifact_types:
               },
               "attempts": {
                 "type": "array",
-                "maxItems": 3,
                 "items": {
                   "$ref": "#/$defs/attempt"
                 }
               },
               "pushed": {
                 "type": "array",
-                "maxItems": 4,
                 "items": {
                   "$ref": "#/$defs/version"
                 }
@@ -590,8 +586,7 @@ artifact_types:
               },
               "replays": {
                 "type": "integer",
-                "minimum": 0,
-                "maximum": 100
+                "minimum": 0
               },
               "started_at": {
                 "$ref": "#/$defs/time"
@@ -682,7 +677,6 @@ artifact_types:
                 "enum": [
                   "short-path",
                   "plan-limit",
-                  "ledger-full",
                   "check-judged-wrong",
                   "findings-open",
                   "preflight",

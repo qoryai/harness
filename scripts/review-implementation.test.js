@@ -73,30 +73,27 @@ const GROUP = ['security-reviewer', 'data-reviewer', 'failure-reviewer'];
 // ---- The skill, the agents and the stack ----------------------------------------------------
 
 test('the skill starts the members of the group reviewers that panel starts, in turn', () => {
-  assert.match(WORKFLOW, /\nThis workflow requires subagents\. The session is a review session/);
+  assert.match(WORKFLOW, /\nThis workflow requires subagents\. The session reviews the change/);
   const reviewers = section(WORKFLOW, 'The reviewers');
   assert.doesNotMatch(WORKFLOW, /`git /);
-  says(reviewers, '${qory:agents/code-reviewer}, ${qory:agents/test-reviewer} and ' +
-    '${qory:agents/acceptance-reviewer} start for every change');
-  inOrder(reviewers, 'Read the diff of the change, the file at `qory.review_session.diff`',
-    'not from its `diff --git` lines, where a path may contain ` b/`',
+  says(reviewers, 'The reviewers are the members of the group role `reviewers`, among them ' +
+    '${qory:agents/code-reviewer}, ${qory:agents/test-reviewer} and ' +
+    '${qory:agents/acceptance-reviewer}.');
+  inOrder(reviewers, 'Read the diff at `qory.review_session.diff`',
+    'Take the path of each file from the header lines',
     'Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`',
     'Start each member of a `Start:` line in turn');
-  says(reviewers, 'Pass each reviewer the path of the input file, `<inputs>`, and nothing ' +
-    'else, except the lines of step 2, which `acceptance-reviewer` gets after that path, and ' +
-    '`<lock>` and `<criteria>` of "The lock", which `test-reviewer` gets after that path, in ' +
-    'that order, when they exist.');
-  says(reviewers, 'reads every value of the review from `qory.review_session` of the input file');
-  says(reviewers, 'Read no report of a reviewer, start no reviewer again, and fix no report');
+  says(reviewers, 'Pass each reviewer `<inputs>` and nothing else, except the lines of step ' +
+    '2, which `acceptance-reviewer` gets after it, and `<lock>` and `<criteria>`, which ' +
+    '`test-reviewer` gets after it, in that order, when they exist.');
+  says(reviewers, 'Read no report, start no reviewer again, and fix no report.');
 });
 
 test('the skill starts no submission-writer and writes no build report or submission text', () => {
   assert.doesNotMatch(WORKFLOW,
     /submission-writer|QORY_SUBMISSION_HANDOFF|qory\.outbox|<outbox>|pull-request\.json/);
   assert.doesNotMatch(WORKFLOW, /report-build|build-report|artifact push/);
-  says(section(WORKFLOW, 'What the session writes'), 'write no outbox file, no build report ' +
-    'and no submission text. Start no agent that is not a reviewer.');
-  says(WORKFLOW, 'The session pushes no artifact');
+  says(WORKFLOW, 'Write nothing in the checkout. Start no agent that is not a reviewer.');
 });
 
 test('the skill prints the round once with the earlier findings, and qory sends its verdict',
@@ -104,24 +101,19 @@ test('the skill prints the round once with the earlier findings, and qory sends 
   const round = section(WORKFLOW, 'The round');
   says(round, '`<skill folder>/checks.cjs findings round <reports> --reviewers <names> ' +
     '--suite <suite>` once, with `<previous>` at the end.');
-  says(WORKFLOW, '`<previous>` is `--previous <qory.review_session.previous_findings>`, the ' +
-    'file of the earlier findings of the stage, when the input file has that member, and ' +
-    'nothing when it has none.');
+  says(WORKFLOW, '`<previous>` is `--previous <qory.review_session.previous_findings>` when ' +
+    'the input file has that member, else nothing.');
   says(section(WORKFLOW, 'The reviewers'), '`<skill folder>/checks.cjs panel --names ' +
     '"${qory:agents/reviewers}" --files <paths>`, with `<previous>` at the end.');
   says(round, 'With 0 or 1, run no verdict, and end with the last line of `findings round`.');
-  says(round, 'qory posts the reports to the findings of the work item, and sends the ' +
-    'verdict: `changes-requested` while a blocking finding of the stage is open, else ' +
-    '`passed`.');
   // Only an earlier exit records a verdict, and never passed: the command of "Changes
   // requested", and the verdicts that go-back and built record: each other phrase states
   // that `qory run verdict` failed in one of them.
   assert.doesNotMatch(WORKFLOW, /changes-requested --points|run verdict passed|## The end/);
-  assert.equal(WORKFLOW.match(/run verdict/g).length, 2);
-  says(round, 'A reviewer that wrote no valid report is one blocking finding');
+  assert.equal(WORKFLOW.match(/run verdict/g).length, 1);
   // The suite result and the plan come from the input file; the plan from the start only.
-  says(WORKFLOW, '`<suite>` is the result of the full suite, `qory.review_session.suite_result`');
-  says(section(WORKFLOW, 'The ledger check'), 'Read `<start>/index.json`');
+  says(WORKFLOW, '`<suite>` is `qory.review_session.suite_result`');
+  says(section(WORKFLOW, 'The ledger check'), 'in `<start>/index.json`');
   assert.doesNotMatch(WORKFLOW, /or `<folder>` when the input file has no `qory\.start_artifacts`/);
 });
 
@@ -142,42 +134,33 @@ test('the session runs screens and passes the line of the files that the script 
   'a screen file that the script finds is a finding only with no branch base', () => {
   const reviewers = section(WORKFLOW, 'The reviewers');
   // The script finds the screen files before panel starts the reviewers.
-  inOrder(reviewers, 'Write those paths, one per line, to `<folder>/.notes/changed-files.txt`',
-    'Also write them, one per line, to `<folder>/.notes/folder-paths.txt`, which is `<folder ' +
-    'paths>`: a path of the diff at `qory.review_session.diff` as it is, and a path of the ' +
-    'diff of an entry as `<name>: <path>`, with the entry\'s `name`',
+  inOrder(reviewers, 'Write each path once, one per line, to `<folder>/.notes/changed-files.txt`',
+    'Also write them to `<folder>/.notes/folder-paths.txt`, which is `<folder paths>`: a path ' +
+    'of the diff at `qory.review_session.diff` as it is, and a path of an entry as `<name>: ' +
+    '<path>`',
     '2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <folder paths> --list ' +
-    '<folder>/.notes/screen-files.txt`. It matches the rules by the path after the name, and ' +
-    'shows a path of another folder with its name.',
-    'With 0 or 1, keep the line that starts with `Check the review for screen changes: `, and ' +
-    'pass it, unchanged, to `acceptance-reviewer` after the path of the input file',
+    '<folder>/.notes/screen-files.txt`.',
+    'With 0 or 1, pass the line that starts with `Check the review for screen changes: ` ' +
+    'unchanged to `acceptance-reviewer`',
     // The line lists at most 20 paths, and the file of --list has each of them.
-    'When that line ends with ", and <n> more.", pass the path ' +
-    '`<folder>/.notes/screen-files.txt` after it: that file lists every such path.',
+    'when it ends with ", and <n> more.", the path `<folder>/.notes/screen-files.txt` after it.',
     // A screen file that the script finds sends the work back to the plan: no reviewer starts.
-    'With 1 and a line `needs a demo criterion for a screen change: `, a screen file of the ' +
-    'change has no demo criterion, so the plan must change: run `<skill folder>/checks.cjs ' +
-    'go-back --inputs <inputs> --screens <folder>/.notes/screen-files.txt`.',
-    'With 1, it recorded `changes-requested` with one `go_back` point, recorded it with no ' +
-    'point because qory refused the points, or printed that `qory ' +
-    'run verdict` failed: start no reviewer, run no verdict, and end with the first line that ' +
-    'it printed, the point.',
-    'With 0, 2 or 3, end as "Failures" lists for the checks script. So pass no such line to a ' +
-    'reviewer: it is no finding.',
-    '`acceptance-reviewer` gets nothing else besides the path of the input file.',
+    'With 1 and a line `needs a demo criterion for a screen change: `, run `<skill ' +
+    'folder>/checks.cjs go-back --inputs <inputs> --screens <folder>/.notes/screen-files.txt`.',
+    'With 1, start no reviewer, run no verdict, and end with the first line that it printed.',
+    'With another status of it, or 2 or 3 of `screens`, end as "Failures" lists for the ' +
+    'checks script.',
     // screens exits 0 to 3, or 1 with no line when Node cannot load the checks script.
-    'With 2 or 3 of `screens`, end as "Failures" lists for the checks script. With 1 and none ' +
-    'of these lines, end as "Points" lists, with "The run stopped at the check of the screen ' +
-    'changes, because its format checks could not load."',
+    'With 1 and none of these lines, end as "Points" lists, with "The run stopped at the ' +
+    'check of the screen changes, because its format checks could not load."',
     '3. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`');
   assert.equal(WORKFLOW.match(/checks\.cjs screens --/g).length, 1);
   const checking = skill('checking-acceptance');
   const steps = section(checking, 'Review of the acceptance');
   inOrder(steps, '7. Screen changes with no demo criterion. A screen file that `checks.cjs ' +
-    'screens` finds is no finding: the session of `review-implementation` runs that script on ' +
-    'the whole change, and sends the work back to the plan for such a file before it starts you.',
-    'the session of `review-implementation` copies its line that starts with `Check the review ' +
-    'for screen changes: ` into your prompt, after the path of the input file.',
+    'screens` finds is no finding.',
+    'your prompt has its line that starts with `Check the review for screen changes: `, after ' +
+    'the path of the input file.',
     'With no line `Check the review for screen changes: `, judge no file from the diff for a ' +
     'new finding of this step.',
     '8. A change that meets every criterion and builds every deliverable, with no finding of ' +
@@ -192,28 +175,24 @@ test('the session runs screens and passes the line of the files that the script 
   assert.doesNotMatch(rest, /step 7/);
   // An earlier finding of the script follows the lines of the prompt; a judged one is judged
   // again in a review session, and a session of qory.review gets no line, so it stays open.
-  says(steps, 'Close one whose proof is a `failing check` as `dismissed`: the script found ' +
-    'its `file`, and the run sends the work back to the plan for such a file.');
+  says(steps, 'In a review session, close an earlier finding of this step whose proof is a ' +
+    '`failing check` as `dismissed`.');
   says(steps, 'Judge the `file` of each other earlier finding of this step from the diff ' +
     'again, and repeat it or close it as `fixed`.');
-  says(steps, 'In a session that qory starts for this review alone, you get no line, so ' +
-    'neither repeat nor close an earlier finding of this step: it stays open.');
-  // The check list agrees with step 7 on such a finding.
-  says(section(checking, 'Check list'), 'The one exception is a finding of step 7 in a ' +
-    'session that qory starts for this review alone: it stays open, as step 7 lists.');
-  says(section(checking, 'Earlier findings'), 'repeat or close each of them by its id, ' +
-    'except a finding of step 7 that stays open as that step lists.');
+  says(steps, 'In a session that qory starts for this review alone, neither repeat nor close ' +
+    'an earlier finding of this step: it stays open.');
+  says(section(checking, 'Earlier findings'), 'for the findings of your role, except a ' +
+    'finding of step 7 that stays open as that step lists.');
   const judging = skill('judging-findings');
-  says(judging, 'the session passes none, except the lines that step 7 of ' +
-    '`checking-acceptance` lists for the review of the acceptance, and the path');
+  says(judging, 'Read no value of the review from your prompt, except the lines and paths that ' +
+    '`checking-acceptance` and `checking-tests` list.');
   assert.doesNotMatch(judging, /The one exception is the `failing check` of step 7/);
-  says(blocking, 'You judge the file after the line `Check the review for screen changes: `, ' +
-    'so the proof is a `failing input`');
+  says(blocking, 'The proof is a `failing input`: the path');
   says(blocking, 'The `point` is "The change alters a screen that the acceptance criteria plan ' +
     'no demo for: <path>."');
   says(blocking, 'The `fix` is "Either a member adds a demo of the screen in <path> to the ' +
     'acceptance criteria, or the change to <path> is undone."');
-  says(blocking, 'the writer of the fix changes no file and reports `Blocked: needs a demo ' +
+  says(blocking, 'The writer of the fix changes no file and reports `Blocked: needs a demo ' +
     'criterion for a screen change: <path>`.');
   says(agent('acceptance-reviewer'), 'The prompt contains the path of the input file and, in ' +
     'a review session, the lines of `checks.cjs screens` that step 7 of ' +
@@ -229,29 +208,25 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
     '## The lock', '## The reviewers');
   const lock = section(WORKFLOW, 'The lock');
   inOrder(lock, '1. Take `<L>`, the largest `number` of the versions of `acceptance-lock` in ' +
-    '`<folder>/index.json` with no `cancelled` and no `withdrawn` set to `true`. With no such ' +
-    'version, no check is locked: there is no `<lock>` and no `<criteria>`, and you are done.',
+    '`<folder>/index.json` with no `cancelled` and no `withdrawn` set to `true`. With none, ' +
+    'there is no `<lock>` and no `<criteria>`.',
     // index.json lists the lock and the pull lacks it: the review must not skip the checks.
     '2. `<lock>` is `<folder>/acceptance-lock/main/v<L>/acceptance-lock.json`. When it does ' +
     'not exist, is no JSON or has no whole number `criteria.version`, end as "Failures" ' +
     'lists, with "The review didn\'t start: the locked checks couldn\'t be read."',
     // The criteria are the version that the lock proves, not the approved version of the
     // launch snapshot: a newer version can add or reword a criterion.
-    '3. `<V>` is `criteria.version` of `<lock>`, and `<criteria>` is ' +
-    '`<folder>/acceptance-criteria/main/v<V>/acceptance-criteria.json`. When it does not ' +
-    'exist, run `<qory> artifact pull acceptance-criteria --version <V>`. When the pull exits ' +
-    'with a status other than 0, or the file still does not exist, end as "Failures" lists, ' +
-    'with "The review didn\'t start: the acceptance criteria couldn\'t be read."');
-  says(section(WORKFLOW, 'Failures'), 'and a lock or its criteria that cannot be read end the ' +
-    'run as "Failures" of `running-a-workflow` lists.');
-  says(section(WORKFLOW, 'The reviewers'), 'and `<lock>` and `<criteria>` of "The lock", which ' +
-    '`test-reviewer` gets after that path, in that order, when they exist.');
+    '3. `<criteria>` is `<folder>/acceptance-criteria/main/v<V>/acceptance-criteria.json`, ' +
+    'with `criteria.version` of `<lock>` as `<V>`. When it does not exist, run `<qory> ' +
+    'artifact pull acceptance-criteria --version <V>`. When the pull fails, or the file still ' +
+    'does not exist, end as "Failures" lists, with "The review didn\'t start: the acceptance ' +
+    'criteria couldn\'t be read."');
+  says(section(WORKFLOW, 'The reviewers'), 'and `<lock>` and `<criteria>`, which ' +
+    '`test-reviewer` gets after it, in that order, when they exist.');
   assert.doesNotMatch(WORKFLOW, /<start>\/acceptance-(lock|criteria)/);
   // judging-findings names the two more values of the prompt.
-  says(skill('judging-findings'), 'the session passes none, except the lines that step 7 of ' +
-    '`checking-acceptance` lists for the review of the acceptance, and the paths of the ' +
-    'acceptance lock and of its criteria that `checking-tests` lists for the review of the ' +
-    'tests.');
+  says(skill('judging-findings'), 'Read no value of the review from your prompt, except the ' +
+    'lines and paths that `checking-acceptance` and `checking-tests` list.');
   // The reviewer reads both files from its prompt, never the criteria of the launch snapshot;
   // a file that it cannot read is no report, so a blocking finding of the round.
   const checking = skill('checking-tests');
@@ -263,12 +238,9 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
     // A check of another folder of the run has the name of that folder as its repository.
     'An entry whose `repository` is the `name` of an entry of `repositories` is a check of ' +
     'that folder: read its `path` and trace its command in the `commit_folder` of that entry.',
-    'Leave out an entry with any other `repository`, a check of a further repository: no ' +
-    'review copy holds its folder, which is under `.qory/repositories`. Each check with no ' +
-    '`repository` is of the first folder. A file with the same path in another folder is not ' +
-    'the file of the check.',
-    'The acceptance criteria: the version `criteria.version` of the lock, which the session ' +
-    'pulled for this review.',
+    'Leave out an entry with any other `repository`. Each check with no `repository` is of the ' +
+    'first folder. A file with the same path in another folder is not the file of the check.',
+    'The acceptance criteria: the version `criteria.version` of the lock.',
     'The criterion of a locked check is the entry of `criteria` whose `id` is the check\'s ' +
     '`criterion`. Leave out a check whose criterion has no such entry, or one with `removed`',
     'When your prompt has the path of the lock, and the path of the criteria is missing, or ' +
@@ -281,14 +253,11 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
   says(section(reviewer, 'Stop conditions'), 'The prompt has the path of the acceptance lock, ' +
     'and the path of its criteria is missing, or the lock or the criteria cannot be read, as ' +
     '`checking-tests` lists.');
-  says(reviewer.split('\n').find((line) => line.startsWith('description: ')), 'and on a ' +
-    'change after which a locked acceptance check no longer proves its criterion.');
   // The area: helpers, runner configs and setup files count; dependency lists and lockfiles
   // go to the review of the code.
   const area = section(checking, 'The area');
   says(area, 'a config of the test runner, a setup file, a helper or a fixture that a test uses.');
   says(area, 'A dependency list or a lockfile is no test file: the review of the code reads it.');
-  says(area, 'a change after which a locked check no longer proves its criterion.');
   // The step judges the goal: does the check still prove its criterion. No bookkeeping.
   const steps = section(checking, 'Review of the tests');
   inOrder(steps, '6. The test setup', '7. The locked checks: for each locked check, find each ' +
@@ -320,8 +289,6 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
   says(skill('checking-tampering'), 'A check whose `repository` is the `name` of an entry is ' +
     'of that folder: read its file, and trace its command and imports, in the `commit_folder` ' +
     'of that entry.');
-  says(agent('tamper-reviewer'), 'A locked check whose `repository` is the `name` of such a ' +
-    'folder is in the `commit_folder` of that folder.');
   // A dependency list goes to the code review, so the doc names Build's review, not one
   // reviewer.
   assert.doesNotMatch(doc, /only `test-reviewer` in Build/);
@@ -330,11 +297,9 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
 
 test('each reviewer reads qory.review, or qory.review_session in a review session', () => {
   const judging = skill('judging-findings');
-  says(judging, 'When `inputs.json` has the member `qory.review`, qory started you as the main ' +
-    'agent of a session for this review.');
-  says(judging, 'When `inputs.json` has no `qory.review` and has the member ' +
-    '`qory.review_session`, the session of `review-implementation` started you as one of its ' +
-    'agents.');
+  says(judging, 'In a session for this review alone, `inputs.json` has `qory.review`.');
+  says(judging, 'In a session of `review-implementation`, `inputs.json` has ' +
+    '`qory.review_session`.');
   says(judging, SESSION_VALUES);
   // outputs is no path: the outputs that passed their schema check, inline, by type.
   says(judging, '`outputs`: no path. An object in the input file whose members are the ' +
@@ -369,7 +334,7 @@ test('each reviewer reads every folder of the change, and a finding has the name
   inOrder(values, '- `repositories`: in a review session, the other folders of the change, a ' +
     'list with one entry per folder. It is missing when the change has one folder.',
     'Two folders may be of one repository.',
-    'each step and each stop condition of your review that names the diff, the copy or a file ' +
+    'Each step and each stop condition of your review that names the diff, the copy or a file ' +
     'of the change covers those of each entry too. A criterion, a deliverable or a point of ' +
     'feedback that the folders together meet is met.',
     'In a finding in such a folder, `file` is `<name>: <path>`: the entry\'s `name`, a ' +
@@ -387,14 +352,12 @@ test('each reviewer reads every folder of the change, and a finding has the name
       'each other folder of the change.');
   }
   // The session takes the paths of every diff, with no folder name, as qory does.
-  inOrder(section(WORKFLOW, 'The reviewers'), 'When `qory.review_session` has `repositories`, ' +
-    'the change has other folders: also read the file at the `diff` of each entry.',
-    'each path once, also one that two diffs have, and with no name of a folder, because ' +
-    'qory selects the reviewers by the paths alone.',
+  inOrder(section(WORKFLOW, 'The reviewers'), 'Read the diff at `qory.review_session.diff`, ' +
+    'and the `diff` of each entry of `repositories`.',
+    'Write each path once, one per line, to `<folder>/.notes/changed-files.txt`',
     // screens gets the paths with the name of each other folder, from its own file.
-    'so that a path that two diffs have is two lines. When a diff cannot be read, end as ' +
-    '"Failures" lists',
-    'the other folders of the change in `repositories`');
+    'a path of an entry as `<name>: <path>`', 'When a diff cannot be read, end as ' +
+    '"Failures" lists');
   says(read(SOFTWARE, 'skills/workflow-review-fast-track/SKILL.md'),
     'the diff, the other folders of the change in `repositories`, the earlier findings');
 });
@@ -811,11 +774,11 @@ test('a planned deliverable that is not built gives changes-requested with no po
   // The decisions, in their order: no build plan, a ledger that cannot be read, then a
   // deliverable that is not built or an open step.
   inOrder(ledger, 'Then decide, in this order, and go no further when a case ends the run:',
-    'the work item has no build plan. Start nothing and end as "Points" lists',
-    'When the ledger of item 2 exists and cannot be read, end as "Failures" lists',
+    'start nothing and end as "Points" lists',
+    'When the ledger exists and cannot be read, end as "Failures" lists',
     'When one or more deliverables are not built, or the build has an open step, end as ' +
       '"Changes requested" lists');
-  says(ledger, 'the line "<k> of <n> planned changes are not built: <list>."');
+  says(ledger, 'The line "<k> of <n> planned changes are not built: <list>."');
   says(ledger, 'With one, write "1 of <n> planned changes is not built".');
   says(ledger, 'While the line has more than 500 characters, cut each Change cell to its ' +
     'first 8 words and "...", then leave out the last item and end with "and <m> more"');
@@ -832,37 +795,29 @@ test('a planned deliverable that is not built gives changes-requested with no po
 test('the session runs no lock --verify: its copy of the commit has no git folder', () => {
   // Catches: a step that runs the verb in the review copy, where it exits 3.
   const order = section(WORKFLOW, 'The order of the run');
-  says(order, 'Run no `lock --verify` in this session: the verb reads the checkout of the ' +
-    'work with git, and the session has a copy of the commit with no git folder.');
+  says(WORKFLOW, 'Run no `lock --verify`');
   assert.doesNotMatch(order, /checks\.cjs lock/);
   assert.doesNotMatch(WORKFLOW, /locked files? differs?/);
 });
 
 test('the session counts a planned deliverable as built only when its newest row is done', () => {
-  says(section(WORKFLOW, 'The ledger check'), 'A deliverable `d-<N>` is built when the ledger ' +
-    'has a row in `steps` with the `id` `deliverable:d-<N>`, and the row of that id with the ' +
-    'highest `pass` has the `state` `done`. Each other deliverable of the plan is not built, ' +
-    'also one with no row.');
+  says(section(WORKFLOW, 'The ledger check'), 'A deliverable `d-<N>` is built when its row in ' +
+    '`steps` with the `id` `deliverable:d-<N>` and the highest `pass` has the `state` `done`.');
 });
 
 test('the acceptance reviewer leaves to the tools only the cases that they check', () => {
   // Catches: a rule that dismisses a finding of a deliverable whose Files the work branch does
   // not change, in a case where freeze does not check it (verbs/scope.cjs notBuilt).
   const tools = oneLine(section(skill('checking-acceptance'), 'What the tools check'));
-  says(tools, 'The run checks these with tools, so a break of them is no finding: a ' +
-    'deliverable that is not `done` in the build ledger, a changed path that no Files cell ' +
-    'lists, and the build report, which the run writes from its records and checks against ' +
-    'them.');
+  says(tools, 'No finding for a deliverable that is not `done` in the build ledger, a changed ' +
+    'path that no Files cell lists, or the build report.');
   // The tool checks a deliverable at its freeze only, so a later fix: step can undo it.
-  says(tools, 'A tool also checks that the work branch changes the Files of each deliverable, ' +
-    'only when it freezes the step of that deliverable: a later `fix:` step that undoes the ' +
-    'change is a finding of step 3.');
+  says(tools, 'A tool checks that the work branch changes the Files of a deliverable only when ' +
+    'it freezes its step: a later `fix:` step that undoes the change is a finding of step 3.');
   // Each case in which notBuilt prints "Did not check that <id> changes its Files".
-  says(tools, 'The tool does not check a deliverable with a Files path under `.qory` or in a ' +
-    'further repository, or with no Files path in the copy of the first folder. It checks none ' +
-    'in a run whose input file has no `qory.branch_base`, or whose checkout lacks the tree of ' +
-    '`qory.branch_base`. In those cases, a deliverable whose Files the diff does not change ' +
-    'is a finding of step 3.');
+  says(tools, 'So is a deliverable whose Files the diff does not change, when a Files path is ' +
+    'under `.qory` or in a further repository, or none is in the copy of the first folder, or ' +
+    'the input file has no `qory.branch_base`, or the checkout lacks its tree.');
   assert.doesNotMatch(tools, /or whose Files the work branch does not change/);
   says(section(skill('checking-acceptance'), 'Earlier findings'), 'Close as `dismissed` each ' +
     'earlier finding that "What the tools check" lists as no finding.');
@@ -871,20 +826,18 @@ test('the acceptance reviewer leaves to the tools only the cases that they check
 test('a newest row of implement-plan that failed gives the line of the open step', () => {
   const ledger = section(WORKFLOW, 'The ledger check');
   says(ledger, 'of the rows in `steps` whose `workflow` is `implement-plan`, take the one ' +
-    'with the latest `started_at`, and of two with the same `started_at`, the one that comes ' +
-    'later in `steps`.');
-  says(ledger, 'The build has an open step only when that row has the `state` `failed`, and ' +
-    'the open step is the `id` of that row, whatever the `kind` of the row.');
-  says(ledger, 'the line "The build stopped at the step <id>, which did not finish." ' +
-    '`<id>` is the `id` of the row as it is, such as `fix:f1`.');
+    'with the latest `started_at`, and of two with the same `started_at`, the later in ' +
+    '`steps`.');
+  says(ledger, 'The open step is the `id` of that row when its `state` is `failed`.');
+  says(ledger, 'the line "The build stopped at the step <id>, which did not finish.", such as ' +
+    '`fix:f1`.');
   // The line has one id, so it has no count, no list and no cut of its length: the cut is
   // that of the planned changes and that of the points of feedback.
   assert.doesNotMatch(oneLine(ledger), /steps of the build|did not finish: /);
-  assert.equal(oneLine(ledger).split('more than 500 characters').length, 3);
+  assert.equal(oneLine(ledger).split('more than 500 characters').length, 2);
+  says(ledger, 'Cut it to 500 characters as above.');
   const description = WORKFLOW.match(/^description: .*$/m);
   assert.ok(description, 'no description in the front matter');
-  says(description[0], 'end with changes requested while a planned deliverable or a point of ' +
-    'feedback is not built or the build stopped at a step that did not finish');
 });
 
 // implement-plan adds a row plan after a step that needs a change to the build plan. When
@@ -892,10 +845,8 @@ test('a newest row of implement-plan that failed gives the line of the open step
 test('a newest failed change to the build plan gives the line of the step before it', () => {
   const ledger = section(WORKFLOW, 'The ledger check');
   inOrder(ledger, 'take the one with the latest `started_at`',
-    'When that row is a failed change to the build plan, the row whose id is plan, take the ' +
-      'row before it by the same order: the step that needed the change, which the person ' +
-      'knows.',
-    'The build has an open step only when that row has the `state` `failed`');
+    'When that row\'s id is plan, take the row before it.',
+    'The open step is the `id` of that row when its `state` is `failed`.');
   // The rule, as the skill states it, on the rows of a done step, a blocked fix:f1 and a
   // failed plan change: the open step is fix:f1, not plan.
   const rows = [
@@ -917,36 +868,24 @@ test('an older failed row with a newer done row of another step gives no line', 
   const ledger = section(WORKFLOW, 'The ledger check');
   // Only the newest row is read, and only its state: a done row gives no open step.
   inOrder(ledger, 'take the one with the latest `started_at`',
-    'The build has an open step only when that row has the `state` `failed`',
-    'An older `failed` row never counts: a session of `implement-plan` starts no step ' +
-      'after one that fails, so a later session either began that step again or did not ' +
-      'need it.');
-  says(ledger, 'After the `resume` of step 1 of "The order of the run", each row is `done` or ' +
-    '`failed`.');
+    'The open step is the `id` of that row when its `state` is `failed`.');
 });
 
 test('a newer row of another workflow neither hides nor becomes the open step', () => {
   const ledger = section(WORKFLOW, 'The ledger check');
   inOrder(ledger, 'of the rows in `steps` whose `workflow` is `implement-plan`, take the ' +
     'one with the latest `started_at`',
-  'A row of another workflow, such as a row of `plan-implementation`, is never that row, also ' +
-    'when it started later.',
-  'The build has an open step only when that row has the `state` `failed`');
+  'The open step is the `id` of that row when its `state` is `failed`.');
 });
 
 test('a newest row that is a failed deliverable of the plan gives the first line only', () => {
   const ledger = section(WORKFLOW, 'The ledger check');
-  inOrder(ledger, 'with the line of each of these two cases that applies, on separate ' +
-    'lines, the line of the deliverables first:',
-  'One or more deliverables are not built: the line "<k> of <n> planned changes are not ' +
-    'built: <list>."',
-  'The build has an open step, and it is not the step `deliverable:d-<N>` of a deliverable ' +
-    'of the plan: the line "The build stopped at the step <id>',
-  'When the open step is the step of a deliverable of the plan, that deliverable is not ' +
-    'built and the first line reports it, so write no second line.');
-  says(section(WORKFLOW, 'Changes requested'), 'end with each line that the case lists.');
-  says(section(WORKFLOW, 'Changes requested'), 'When the command fails, end with the same ' +
-    'lines, and the run ends with no verdict.');
+  inOrder(ledger, 'with the line of each case that applies, on separate lines:',
+  'The line "<k> of <n> planned changes are not built: <list>."',
+  'When the open step is not `deliverable:d-<N>` of the plan: the line "The build stopped at ' +
+    'the step <id>');
+  says(section(WORKFLOW, 'Changes requested'), 'end with each line that the case lists, also ' +
+    'when the command fails.');
 });
 
 // The points of feedback that no done row builds: feedback points prints them, with the
@@ -955,15 +894,12 @@ test('a point of feedback that is not built ends the run with changes requested 
   const ledger = section(WORKFLOW, 'The ledger check');
   inOrder(ledger, '5. The points of feedback: run `<skill folder>/checks.cjs feedback points` ' +
     'once, from the working folder.',
-  'Each line `Fix first: p<N>: <change>` is a point of feedback that a person gave on the ' +
-    'change and that no done row `fix:p<N>` after the newest done row `revert` that qory ' +
-    'pushed builds, and the ' +
-    'line `Words of p<N>: <words>` ' +
-    'after it has the person\'s words.',
+  'Each line `Fix first: p<N>: <change>` is a point not built, and the line ' +
+    '`Words of p<N>: <words>` after it has its words.',
   'With 2 or 3, end as "Failures" lists for the checks script.',
   'Then decide, in this order',
   'When one or more deliverables are not built, or the build has an open step',
-  'When one or more points of feedback of item 5 are not built, end as "Changes requested" ' +
+  'When one or more points of feedback are not built, end as "Changes requested" ' +
     'lists, with the line "<k> of <n> points of feedback are not built: <list>."');
   says(ledger, '`<list>` is each of them in the order of `feedback points`, as its id and its ' +
     'words in quotes, joined by ", ", such as `p1, "Add a header row"`. With one, write "1 of ' +
@@ -977,7 +913,7 @@ test('the ledger check has no list of the kinds of steps', () => {
   // The rule reads the workflow, the time and the state of a row, so of the ids of the
   // ledger the text has only the two examples, and it gives no kind.
   assert.deepEqual([...new Set(ledger.match(/\b[a-z-]+:[a-z]+-?(?:<N>|\d+)/g))].sort(),
-    ['deliverable:d-<N>', 'fix:f1', 'fix:f<N>', 'fix:p<N>']);
+    ['deliverable:d-<N>', 'fix:f1', 'fix:f<N>']);
   assert.doesNotMatch(ledger, /`(?:script|plan|checks|small-change)`/);
   assert.doesNotMatch(ledger, /`kind` (?:is|of) `/);
 });
@@ -1228,37 +1164,27 @@ test('with no rules that find screens, or a file that no rule matches, the sessi
     docs.map((one) => `no screen rule matches: ${one}`));
 
   const reviewers = section(WORKFLOW, 'The reviewers');
-  says(reviewers, 'When no module has rules that find screens, or no rule matches any path of ' +
-    'the change, it prints one line that starts with `Check the review for screen changes: `: ' +
-    'the script checked no file, so the reviewer judges the change from the diff.');
-  says(reviewers, 'When a rule matches some paths of the change and no rule matches others, it ' +
-    'also prints such a line, which lists those others: the reviewer judges them from the diff.');
+  says(reviewers, 'With 0 or 1, pass the line that starts with `Check the review for screen ' +
+    'changes: ` unchanged to `acceptance-reviewer`');
   assert.doesNotMatch(oneLine(reviewers), /changes nothing in the review/);
   const checking = skill('checking-acceptance');
   const steps = section(checking, 'Review of the acceptance');
-  says(steps, 'When the script did not check some files of the change, the session of ' +
-    '`review-implementation` copies its line that starts with `Check the review for screen ' +
-    'changes: ` into your prompt, after the path of the input file.');
-  says(steps, 'With that line, judge those files from the diff: - When the line ' +
-    'lists paths after "changed files: ", no rule matches those paths, though a rule matches ' +
-    'other files of the change: judge each path that it lists. When the line ends with ", and ' +
-    '<n> more.", it lists only the first 20, and the path of a file follows it in your prompt: ' +
-    'read that file, and judge the path of each of its lines `no screen rule matches: <path>`. ' +
-    '- Else no module has rules that find screens, or no rule matches any path of ' +
-    'the change, so the script checked no file: judge each file of the change. When no live ' +
-    'criterion has a `check` that starts with `Demo: `, find each file that you judge whose ' +
-    'lines change what a person sees on a screen of the product, such as a text, a field or a ' +
-    'button. Judge by the lines of the diff, not by the name or the kind of the file.');
+  says(steps, 'When the script did not check some files, your prompt has its line that starts ' +
+    'with `Check the review for screen changes: `, after the path of the input file.');
+  says(steps, 'With that line, judge the paths that it lists after "changed files: ". When it ' +
+    'ends with ", and <n> more.", also read the file whose path follows it, and judge the path ' +
+    'of each of its lines `no screen rule matches: <path>`. With no paths listed, judge each ' +
+    'file of the change. When no live criterion has a `check` that starts with `Demo: `, find ' +
+    'each file that you judge whose lines change what a person sees on a screen of the ' +
+    'product, such as a text, a field or a button. Judge by the lines of the diff, not by the ' +
+    'file name or kind.');
   says(steps, 'Judge the `file` of each other earlier finding of this step from the diff again');
   // A judged finding is blocking with a failing input, never judgement alone.
   const [blocking] = oneLine(section(checking, 'Blocking in this area'))
     .split('- `non-blocking`: ');
-  says(blocking, 'the proof is a `failing input`: the path, the lines of the diff that change ' +
+  says(blocking, 'The proof is a `failing input`: the path, the lines of the diff that change ' +
     'what a person sees, and the version of the acceptance criteria, in which no live ' +
     'criterion has a `check` that starts with `Demo: `.');
-  says(section(checking, 'Check list'), 'With the line `Check the review for screen changes: ` ' +
-    'and no live `Demo:` criterion, each file that you judge after that line, whose lines ' +
-    'change what a person sees on a screen, has a `blocking` finding.');
   // A report with a judged finding passes the check of the round.
   const w = work(CLEAN);
   const file = 'src/pages/list.cjs';
@@ -1366,22 +1292,13 @@ const STOP = 'Blocked: needs a change to the build plan: add src/jobs/header.cjs
 test('the session runs built before the ledger check, and starts no reviewer on exit 1', () => {
   const order = section(WORKFLOW, 'The order of the run');
   inOrder(order, '3. When `work-item show` printed a `run.id`, run ' +
-    '`<skill folder>/checks.cjs go-back --inputs <inputs>` from the working folder, then ' +
-    '`<skill folder>/checks.cjs built --inputs <inputs>`.',
+    '`<skill folder>/checks.cjs go-back --inputs <inputs>` from the working folder:',
   // go-back comes first: a step that stopped on a criterion is also a session that built
   // nothing, or an open step, and each of those would end as a point run_again.
-  'When `go-back` exits with 1, a step of that session stopped on a criterion that it cannot ' +
-    'meet, an answer that it cannot follow, a screen file with no demo criterion, a file ' +
-    'that the plan does not list or a fourth change to the build plan in the run: the plan ' +
-    'must change.',
-  'recorded it with no point because qory refused the points, or printed that `qory run ' +
-    'verdict` failed.',
-  'Run no `built`, start no reviewer, run no verdict, and end with the lines that `go-back` ' +
-    'printed before its last line, the points.',
-  'With 1, that session built nothing: `built` recorded `changes-requested` with one point, ' +
-    'recorded it with no point because qory refused the points, or ' +
-    'printed that `qory run verdict` failed. Start no reviewer, run no verdict, and end with ' +
-    'the first line that `built` printed, the point.',
+  'With 1, run no `built`, start no reviewer, run no verdict, and end with the lines that ' +
+    '`go-back` printed before its last line.',
+  'With 0, run `<skill folder>/checks.cjs built --inputs <inputs>`. With 0, go on. With 1, ' +
+    'start no reviewer, run no verdict, and end with the first line that `built` printed.',
   '4. Do "The ledger check".', '5. Do "The lock", then "The reviewers", then "The round".');
   // The session has a copy of the commit with no git folder, so no step runs lock --verify.
   assert.doesNotMatch(order, /checks\.cjs lock/);
