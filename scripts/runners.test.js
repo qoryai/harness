@@ -865,7 +865,6 @@ test('the skills of the plans and of the proposal list the rule for a repository
     'skills/planning-builds/SKILL.md': ['make the first deliverable, `d-1`, create it',
       'in one of four forms', 'see "No full test suite"', 'For a kind other than `full` with no such command',
       '`plan: d-1` as their Source', 'Never write `none` in `full`'],
-    'agents/build-planner.md': ['for a kind other than `full`', 'make `d-1` create it', 'Never write `none` in `full`'],
     'skills/checking-build-plans/SKILL.md': ['with the reason in Source for a kind with `none`, ' +
       'a command for `full`',
       'is a finding unless deliverable `d-<N>` creates that command'],

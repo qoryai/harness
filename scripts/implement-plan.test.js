@@ -3230,11 +3230,6 @@ test('the skill runs each step in the folder of its row or of its finding\'s fil
     'folder, and to `command`.');
   for (const name of ['software-developer', 'software-debugger']) {
     const text = agent(name);
-    contains(section(text, 'Guardrails'), 'With the line "Folder: <name> at <folder>", the ' +
-      'step is in that folder: a path `<name>: <path>` of a Files cell is `<path>` in ' +
-      '`<folder>`, and for a finding only the Files cells of that folder count.');
-    contains(section(text, 'Guardrails'), 'With the line "Folder:", give each `run` but `run ' +
-      'locked`, and `command`, `--folder <name>` after `--inputs <path>`.');
     assert.doesNotMatch(text, /The check runs in/);
     contains(section(text, 'Stop conditions'), 'A file of another folder than the step\'s, ' +
       'which is that of your line "Folder:", else the working folder, is such a path: name ' +

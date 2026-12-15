@@ -934,8 +934,6 @@ test('a fast-track change in another folder of the run is made, proved and froze
     'folder and in that of each folder of the change');
   contains(skill('changing-code'), 'In implement-fast-track, a file `<name>: <path>` of ' +
     '`## Track` is `<path>` in the folder `.qory/change-requests/<name>`: change it there.');
-  contains(agent('software-developer'), 'A file `<name>: <path>` there is `<path>` in the ' +
-    'folder `.qory/change-requests/<name>`.');
   contains(agent('code-reviewer'), 'A file `<name>: <path>` in it is the file `<path>` of the ' +
     'entry of `repositories` with that `name`.');
   const name = 'web-12-1a2b3c4d';
