@@ -461,10 +461,13 @@ module.exports = (lib) => {
         : folderSettings(context, folder);
       const modules = moduleRows(context.plugin);
       context.moduleOffers.set(folder, { byKind: offers(modules, files),
-        chosen: picks(settings === undefined ? {} : settings, folder),
-        installs: installsOf(modules, files, settings) });
+        chosen: picks(settings === undefined ? {} : settings, folder), modules, files, settings });
     }
-    const { byKind, chosen, installs } = context.moduleOffers.get(folder);
+    const offered = context.moduleOffers.get(folder);
+    if (kind === 'full' && !offered.installs) {
+      offered.installs = installsOf(offered.modules, offered.files, offered.settings);
+    }
+    const { byKind, chosen, installs } = offered;
     const pick = Object.hasOwn(chosen, kind) ? chosen[kind] : undefined;
     const rows = (byKind.get(kind) || []).filter((one) => one.module === module &&
       (pick === undefined || pick === module)).flatMap((one) => (kind === 'full'
