@@ -29,7 +29,8 @@ planner, the plan reviewer and the questions writer.
 
 1. Pull, then run `<qory> work-item show`, and take each entry of `inputs` whose `from` is
    `return`. With two of one type whose versions have one `stage_id`, end as "Failures"
-   lists. Run the `find` of "Further repositories", then `resume` once.
+   lists. Run the `find` of "Further repositories", then `<skill folder>/checks.cjs resume`
+   once.
 2. Take `<N>`, the `newest_version` of `build-plan` in `<start>/index.json`, and read
    `<start>/build-plan/main/v<N>/build-plan.md`. Take the Id, Change, Criteria, Files and
    Check cells of each row of `## Deliverables`. With no version, start no agent, and end
@@ -94,8 +95,8 @@ planner, the plan reviewer and the questions writer.
      browser-screens.", start no agent, and end as "Points" of `running-a-workflow` lists,
      with one `run_again` point. Its text is "The demo scenarios need a module that scripts
      demos, and this workspace has none, so the run wrote no demo script." and its `fix` is
-     "Add a module that writes demo scripts, such as browser-screens." Print the first line
-     of `demo check` in your output.
+     that first line. Print the first line of `demo check` in your output.
+   - With 2 or 3, end as "Failures" lists, with the step "the check of the demo scripts".
 2. Otherwise load the skill `scripting-demos`, and follow it for the scenarios that `demo
    check` names. When it cannot be loaded or read, end as "Failures" lists, with "The run
    could not load the rules for a demo script, so it wrote no demo script."

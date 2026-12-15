@@ -65,7 +65,7 @@ reviewer and the questions writer.
    `<folder>/.notes/acceptance-check-writer-files.txt`, and run `notes` for the writer with
    `--files <that file> --ranked`.
    Start ${qory:agents/check-writer} with the input file's path, the artifact folder, the
-   line "Working folder: read", the run's number, the notes, the "Further repositories"
+   run's number, the notes, the "Further repositories"
    line, the paths of the checks, and any finding or line to fix. Once a writer's report has
    an item "not run: Build's commits possible", give each later start of the writer the line
    "Run no check: the checkout can have Build's commits." in place of any line that asks it
@@ -92,7 +92,7 @@ reviewer and the questions writer.
    Run `notes` for the reviewer as for the writer. Before each start, run
    `<skill folder>/checks.cjs starts <run> write-acceptance-checks-<n>-check-reviewer 3`,
    where `<n>` is the pass that `step begin` printed in step 3.
-   Start ${qory:agents/check-reviewer} with the same first five, the path of the report
+   Start ${qory:agents/check-reviewer} with the same first four, the path of the report
    file, the writer's newest report, unchanged, the two git outputs under "Changed paths:",
    the path that `diff` printed under "Diff:", in change mode the line "Causes of the run:"
    and the "Fix first:" lines under it, quoted, and the lines that step 2 of "The run on the
@@ -140,8 +140,10 @@ is a folder of the run. With none, give no line "Folders:" and skip this section
   <folder>; <name> at <folder>`, one item per folder, in the order of the list.
 - For each folder that a Check path names, run the calls of steps 5 to 7 of "The order of
   the run" in that folder too: `scope` and `freeze` with `--folder <name>`, after which
-  `commit` stays as it is, and the git calls with `-C .qory/change-requests/<name>`, that
-  folder's start commit, and `<name>: ` before each path.
+  `commit` stays as it is, and `git -C .qory/change-requests/<name> status --porcelain
+  --untracked-files=all` and `git -C .qory/change-requests/<name> diff --name-only
+  --no-renames <start commit>` with that folder's start commit, and `<name>: ` before each
+  path.
 - A path `<name>: <path>` in the line "Undo each change that no report of the writer lists
   under "Files:", or list it there." is the file `<folder>/<path>`.
 - When each check path is in the same folder, give `step begin` and each `step end checks`
