@@ -108,10 +108,9 @@ test('the open note is of the working folder', () => {
 test('the newest checks_failed note is open only while its key is the head of the change', () => {
   const open = section('The open note');
   inOrder(open, 'The run takes the newest note of `work-item show` whose `kind` is `event` and ' +
-    'whose `event.kind` is `change.checks_failed`.', 'Its `event.key` is the head commit that ' +
-    'the checks failed on.', 'The note is open when its `event.key` is the commit that ' +
-    '`git rev-parse HEAD` prints in `.` in step 1: with another key, the change has moved on, ' +
-    'and the new head gets its own checks.');
+    'whose `event.kind` is `change.checks_failed`.', 'The note is open when its `event.key` is ' +
+    'the commit that `git rev-parse HEAD` prints in `.` in step 1: with another key, the ' +
+    'change has moved on.');
   assert.doesNotMatch(open, /`at`|last `passed`|artifact pull verdict/);
   const order = section('The order of the run');
   assert.doesNotMatch(order, /every open note|each open note|oldest first|open notes/);
@@ -236,6 +235,8 @@ test('a check that stays failing gets the point of its case', () => {
       'the run could not run it."',
     'With 0 in step 5 of "The order of the run": "<Check> fails, but passed when the run ran ' +
       'it."',
+    'For a line `Blocked: needs a change to criterion` or `to the answer of`, run no later ' +
+      'check, and end as "A blocked criterion" or "A blocked answer"',
     'After the developer: "<Check> could not be fixed."',
     'In any other case, once: "The failed checks could not be fixed."');
 });

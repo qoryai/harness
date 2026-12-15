@@ -155,9 +155,9 @@ test('the session resolves where the merge is, and leaves it for qory to commit'
     '`folder` of each entry of `qory.change_requests` that has `merge_start`', 'Commit nothing, ' +
     'and run `git reset`, `git stash` or `git merge` only to take a merge back');
   // One attempt: the developer starts once, and a red line takes the merge back.
-  inOrder(section('A merge'), 'Start the developer once', 'Run no git command that stages, ' +
-    'ends the merge or moves HEAD.', 'With `blocked`, take the merge back.', 'With no red line, ' +
-    'the merge is resolved in another checkout than `.`.', '`run build --inputs <inputs>`',
+  inOrder(section('A merge'), 'Start the developer once', 'With `blocked`, take the merge ' +
+    'back.', 'With no red line, the merge is resolved in another checkout than `.`.',
+  '`run build --inputs <inputs>`',
   '`run targeted --inputs <inputs>`, with no path', '`scope --plan --inputs <inputs>`, then ' +
     '`lock --verify`', 'With a red line or a 1, take the merge back.');
   assert.doesNotMatch(FLAT, /attempts?\b|Keep: |<resolved>/);
@@ -165,10 +165,12 @@ test('the session resolves where the merge is, and leaves it for qory to commit'
 });
 
 test('a choice goes to a member as an answer point', () => {
-  inOrder(section('A merge taken back'), 'For `Blocked: a choice for a member: <path>: ' +
-    '<question>`, the `answer` point "<File> conflicts with <base>: <question>?"',
-  '`<question>` with no question mark', 'Else, once, the `run_again` point "The conflicts ' +
-    'could not be resolved." with no `fix`.');
+  inOrder(section('A merge taken back'), 'Keep one point, and go on with the next checkout:',
+    'For `Blocked: a choice for a member: <path>: <question>`, the `answer` point "<File> ' +
+    'conflicts with <base>: <question>?"', '`<question>` with no question mark',
+  'For a line `Blocked: needs a change to criterion` or `to the answer of`, take back each ' +
+    'other merge, and end as "A blocked criterion" or "A blocked answer"',
+  'Else, once, the `run_again` point "The conflicts could not be resolved." with no `fix`.');
 });
 
 test('the session may push the questions of a choice, which no output of its stage lists', () => {
@@ -190,7 +192,7 @@ test('the session passes only with every merge resolved', () => {
   inOrder(section('The end'), 'When every merge is resolved, run `<qory> run verdict passed` as ' +
     'the last command, and end with "The run resolved the conflict."', 'Otherwise end as ' +
     '"Points" lists, with the points that you kept, never with `passed`.', 'A failure takes ' +
-    'back each merge in progress');
+    'back each merge before it ends');
   assert.equal(FLAT.match(/run verdict passed/g).length, 2);
   // The stage has no loop: changes-requested would pass it with the conflict left.
   assert.ok(FLAT.includes('The stage has this one workflow and no loop, so an end through ' +
@@ -320,7 +322,8 @@ test('a later session of a merge finds every conflict', () => {
 });
 
 test('a merge taken back leaves the files of HEAD and the counts of the step limits', () => {
-  assert.ok(section('A merge taken back').includes('so that qory pushes nothing more of the merge:'));
+  assert.ok(section('A merge taken back')
+    .includes('so that qory pushes nothing more of the merge:'));
   for (const exclude of ['/.qory/outbox/', '/.qory']) {
     for (const later of [false, true]) {
       const m = conflicted(fresh('work'), 'one', '');

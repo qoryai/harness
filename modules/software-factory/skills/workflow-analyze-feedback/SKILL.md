@@ -73,10 +73,10 @@ the scenario writer, the questions writer and the reply writer.
 10. Run `<skill folder>/checks.cjs feedback open` again. With a line "Not asked:", end as
     "Failures" lists for a step after the push. With a line "Waiting for an answer:", or an
     `answer` point that "Criterion changes" kept, do "Questions with no answer", with those
-    points too. Otherwise run `<skill folder>/checks.cjs feedback build`; with 2 or 3, end as
-    "Failures" lists. As the last command, run `<qory> run verdict changes-requested` for its
-    line "Build: needed", which sends the work item back to Build, else `<qory> run verdict
-    passed`. End with "The run sorted the feedback: <k> to fix in Build."
+    points too. Otherwise run `<skill folder>/checks.cjs feedback build`; with 2 or 3, end
+    as "Failures" lists. As the last command, run `<qory> run verdict changes-requested` for
+    its line "Build: needed", which sends the work item back to Build, else `<qory> run
+    verdict passed`. End with "The run sorted the feedback: <k> to fix in Build."
 
 ## Criterion changes
 
@@ -161,10 +161,10 @@ of these, by the words that follow in the context:
 ## Feedback that cannot be sorted
 
 Push nothing more, and end as "Points" lists, with one `run_again` point. `<words>` is the
-text after "Words of <id>: " of the first source. From step 4, its text is "The feedback could not be sorted." From step 5,
-its text is "The feedback could not be sorted: <why>." `<why>` is what in the feedback is
-unclear, in one clause, with the words of the feedback, such as "it does not say which of
-the two lists "<words>" means".
+text after "Words of <id>: " of the first source. From step 4, its text is "The feedback
+could not be sorted." From step 5, its text is "The feedback could not be sorted: <why>."
+`<why>` is what in the feedback is unclear, in one clause, with the words of the feedback,
+such as "it does not say which of the two lists "<words>" means".
 
 ## A point outside the fast track
 

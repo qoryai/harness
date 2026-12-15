@@ -1,6 +1,6 @@
 ---
 name: workflow-fix-failed-checks
-description: "Orchestrate the fix of the failed checks of a change. Use in a headless run of the workflow fix-failed-checks."
+description: "Orchestrate the fix of a change's failed checks, in a headless run of the workflow fix-failed-checks."
 ---
 
 # Fix failed checks
@@ -17,16 +17,15 @@ it changed no code."
 folder `<folder>` when that is `""`. The Fast track is `track` `fast-track` in `<inputs>`.
 Give each Bash call of `run` the timeout 3600000 ms, alone in its call. Give the line
 "Working folder: read" at each start of the explorer, ${qory:agents/explorer}, the
-developer, ${qory:agents/developer}, and the questions writer. `<agent>` is the name of the
-one that you start, without the prefix of the runtime.
+developer, ${qory:agents/developer}, and the questions writer. `<agent>` is the started
+agent's name, without the prefix of the runtime.
 
 ## The open note
 
 The run takes the newest note of `work-item show` whose `kind` is `event` and whose
-`event.kind` is `change.checks_failed`. Its `event.key` is the head commit that the checks
-failed on. The note is open when its `event.key` is the commit that `git rev-parse HEAD`
-prints in `.` in step 1: with another key, the change has moved on, and the new head gets
-its own checks. The `note` names the failed checks.
+`event.kind` is `change.checks_failed`. The note is open when its `event.key` is the commit
+that `git rev-parse HEAD` prints in `.` in step 1: with another key, the change has moved
+on. The `note` names the failed checks.
 
 ## The order of the run
 
@@ -45,7 +44,7 @@ its own checks. The `note` names the failed checks.
    report, or the same check, and its call of `checks.cjs`, with `--inputs <inputs>`:
    `run lint`, `run types` or `run build` for the row of that kind, and `run targeted` with
    no path for a `targeted` row or the row `full`. Type no command of the report.
-5. Run each call once, each in a Bash call. With 2 or 3, end as "Failures" lists. Do "A
+5. Run each call once. With 2 or 3, end as "Failures" lists. Do "A
    check" for each check whose call exits with 1, in the order of the note.
 6. Do "A check that stays failing" for each other check, then do "The end".
 
@@ -65,9 +64,9 @@ its own checks. The `note` names the failed checks.
 5. Run the call of the check, of each check that passed in step 5 of "The order of the run",
    and of each that a commit of this session fixed, each once.
 6. With 0 from each, commit with the two commands of "The end", then run `checks.cjs scope
-   --plan --inputs <inputs>` and, off the Fast track, `checks.cjs lock --verify`, each in a
-   Bash call. With 0 from each, the check is fixed. When one exits with 1, run
-   `git reset -q <head>`, never with `--hard`.
+   --plan --inputs <inputs>` and, off the Fast track, `checks.cjs lock --verify`. With 0
+   from each, the check is fixed. When one exits with 1, run `git reset -q <head>`, never
+   with `--hard`.
 
 With `blocked`, 1 from a call, or no change to commit, do "A check that stays failing". With
 2 or 3 from a call, end as "Failures" lists.
@@ -82,6 +81,9 @@ stays. Keep one point, with the check's name as `<Check>`:
   the run could not run it."
 - With 0 in step 5 of "The order of the run": "<Check> fails, but passed when the run ran
   it."
+- For a line `Blocked: needs a change to criterion` or `to the answer of`, run no later
+  check, and end as "A blocked criterion" or "A blocked answer" of
+  `running-a-software-workflow` lists, without its `step end`.
 - After the developer: "<Check> could not be fixed."
 - In any other case, once: "The failed checks could not be fixed."
 

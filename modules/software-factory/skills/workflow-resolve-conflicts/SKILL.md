@@ -1,6 +1,6 @@
 ---
 name: workflow-resolve-conflicts
-description: "Orchestrate the resolution of the conflicts of qory's merge of the base. Use in a headless run of the workflow resolve-conflicts."
+description: "Orchestrate the resolution of the conflicts of qory's merge of the base, in a headless run of the workflow resolve-conflicts."
 ---
 
 # Resolve conflicts
@@ -22,7 +22,7 @@ runtime.
 
 ## The merge
 
-`<checkout>` is the folder of one merge with conflicts that qory left in progress: `.` when
+`<checkout>` is the folder of one merge that qory left in progress: `.` when
 `qory` of `<inputs>` has `merge_start`, and the `folder` of each entry of
 `qory.change_requests` that has `merge_start`, which is `<merge start>`. The merge is in
 progress when `git -C <checkout> rev-parse -q --verify MERGE_HEAD` prints a commit.
@@ -41,7 +41,7 @@ qory commits each merge.
 3. When `.` has a merge in progress, read with `run-artifacts` the `## Commands` of the
    newest build plan in `<start>`, or on the Fast track the first two lines of `## Track`
    and `## Commands` of the approved proposal. With none, take the merge of `.` back.
-4. Do "A merge" for each checkout whose merge is still in progress.
+4. Do "A merge" for each checkout with a merge in progress.
 5. Do "The end".
 
 ## A merge
@@ -67,10 +67,8 @@ qory commits each merge.
    `<before>`, and the last one only in another checkout than `.`:
 
    ```
-   qory merged the base into this change in <checkout>, and these files conflict.
-   A conflict has the lines of this change, then those of the base.
+   qory merged the base into <checkout>, and these files conflict.
    Keep what both sides changed, and leave no marker.
-   Run no git command that stages, ends the merge or moves HEAD.
    An answer in the newest questions settles its choice.
    When a conflict hides a choice about the product, change no file, and report
    "Blocked: a choice for a member: <path>: <the choice, as one question>".
@@ -90,8 +88,8 @@ qory commits each merge.
 5. With no red line, the merge is resolved in another checkout than `.`. In `.`, run these
    calls of `checks.cjs`:
    - `run build --inputs <inputs>`
-   - `run targeted --inputs <inputs>`, with no path, when `## Commands` has a command of the
-     kind `targeted`, or on the Fast track of the kind `full`
+   - `run targeted --inputs <inputs>`, with no path, when `## Commands` has a `targeted`
+     command, or on the Fast track a `full` one
    - off the Fast track, `scope --plan --inputs <inputs>`, then `lock --verify`
 
    With 0 from each, the merge is resolved. With 2 or 3, end as "Failures" lists.
@@ -99,26 +97,27 @@ qory commits each merge.
 
 ## A merge taken back
 
-Run these two commands, each in a Bash call, so that qory pushes nothing more of the
-merge:
+Run these two commands, so that qory pushes nothing more of the merge:
 
 ```
 git -C <checkout> reset -q
 git -C <checkout> stash push --include-untracked -- ':/' ':!/[.]qory/build/*'
 ```
 
-Keep one point:
+Keep one point, and go on with the next checkout:
 
 - For `Blocked: a choice for a member: <path>: <question>`, the `answer` point "<File>
   conflicts with <base>: <question>?", with `<path>` as `<File>`, `<question>` with no
   question mark, and as `<base>` the branch in "Merge branch <base>, with conflict markers"
   that `git -C <checkout> show -s --format=%s <merge start>` prints.
+- For a line `Blocked: needs a change to criterion` or `to the answer of`, take back each
+  other merge, and end as "A blocked criterion" or "A blocked answer" of
+  `running-a-software-workflow` lists, without its `step end`.
 - Else, once, the `run_again` point "The conflicts could not be resolved." with no `fix`.
 
 ## The end
 
 When every merge is resolved, run `<qory> run verdict passed` as the last command, and end
 with "The run resolved the conflict." Otherwise end as "Points" lists, with the points that
-you kept, never with `passed`. A failure takes back each merge in
-progress before it ends as "Failures" lists, with "The conflicts could not be resolved." for
-"Any other case".
+you kept, never with `passed`. A failure takes back each merge before it ends as "Failures"
+lists, with "The conflicts could not be resolved." for "Any other case".
