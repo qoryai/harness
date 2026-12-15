@@ -183,7 +183,8 @@ the questions as "Questions and replies" lists, before the verdict, also when yo
 the point with `run_again` and no `question`.
 
 Write `points.json` at the top of the artifact folder, in place of any that exists, and
-never push it. The file is a JSON list of 1 to 20 points, in the order of
+never push it. With no artifact folder, write it in `/tmp/qory-artifacts` where that folder
+exists, else in `.qory/artifacts`. The file is a JSON list of 1 to 20 points, in the order of
 this skill's lines and findings. Each point has these members, and no other:
 
 - `text`: one sentence on one line of 1 to 500 characters, plain text with no Markdown, that
@@ -232,9 +233,8 @@ rule matches only:
 ```
 
 `<type>` has only lower-case letters and hyphens, `<N>` only digits, and each `<file>` is a
-whole path under the artifact folder. Run the script
-only when your artifact folder is `/tmp/qory-artifacts`. Otherwise run no `copy`, tell the
-writer at each start that the copy failed, and push without `compare`.
+whole path under the artifact folder. When `copy` fails, tell the writer at each start that
+the copy failed, and push without `compare`.
 
 ## Copy the newest version
 

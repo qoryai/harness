@@ -3219,7 +3219,8 @@ function lockOf(dir, versions) {
       ...(one.cancelled ? { cancelled: true } : {}) };
   });
   index.artifacts.push({ type: 'acceptance-lock', name: 'main', approved_version: null,
-    newest_version: listed.length, versions: listed.reverse() });
+    newest_version: Math.max(0, ...listed.filter((one) => !one.cancelled)
+      .map((one) => one.number)) || null, versions: listed.reverse() });
   write(dir, '.qory/artifacts/index.json', JSON.stringify(index));
 }
 

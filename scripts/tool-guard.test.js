@@ -806,6 +806,33 @@ test('the guard reads no file of a pulled version that index.json does not list 
       'could not read the lock.');
     assert.match(reason, /\nPull acceptance-lock version 2 again: index\.json has no SHA-256 of its acceptance-lock\.json\./);
   }
+  // A lock that index.json does not list right names the cause after the pull, once.
+  const wrong = liftCase(options);
+  for (const root of [wrong.from, wrong.store]) {
+    const file = path.join(root, 'index.json');
+    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+    index.artifacts.find((one) => one.type === 'acceptance-lock').newest_version = 7;
+    fs.writeFileSync(file, JSON.stringify(index));
+  }
+  const reason = wrong.call(writeOf(wrong.a));
+  firstLine(reason, 'Run `qory artifact pull acceptance-lock`, then try again: the guard ' +
+    'could not read the lock.');
+  assert.match(reason, /\nnewest_version of acceptance-lock in index\.json is 7,/);
+  assert.doesNotMatch(reason, /Pull the artifacts again/);
+  // The pull that the deny names runs, and the session can still write points.json.
+  for (const command of ['qory artifact pull acceptance-lock', '/qory/qory artifact pull']) {
+    assert.equal(unlocked.call(claude('Bash', { command })), null);
+  }
+  for (const command of ['qory artifact pull > x.json', 'qory artifact pull $(node x.js)']) {
+    firstLine(unlocked.call(claude('Bash', { command })), 'Run `qory artifact pull acceptance-lock`');
+  }
+  assert.equal(unlocked.call(writeOf(path.join(unlocked.store, 'points.json'), null)), null);
+  // A points.json that is a hard link, such as to a check, is denied.
+  fs.linkSync(unlocked.a, path.join(unlocked.store, 'points.json'));
+  firstLine(unlocked.call(writeOf(path.join(unlocked.store, 'points.json'), null)),
+    'Run `qory artifact pull acceptance-lock`');
+  firstLine(unlocked.call(writeOf(path.join(unlocked.store, 'spec.md'), null)),
+    'Run `qory artifact pull acceptance-lock`');
 });
 
 test('the guard reads no file that a pull did not return, beside the files that it did', () => {

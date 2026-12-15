@@ -14,14 +14,15 @@ Load `reviewing-changes` first and `judging-findings` next.
 - `outputs`, when it exists: the `title` and the `text` of its `pull-request`.
 
 Also read the newest acceptance criteria, spec and build plan from `<start>`: the folder in
-`qory.start_artifacts`, or `/tmp/qory-artifacts` when it is `""`. In `<start>/index.json`,
-for each type `acceptance-criteria`, `spec` and `build-plan`, leave out each entry of
-`artifacts` whose newest version with no `cancelled: true` has `withdrawn: true`. Take the
-entry left named `main`, missing or empty, else the one entry left. Read
-`<start>/<type>/<name>/v<N>/<file>`: `<N>` is its `newest_version`, `<name>` its `name` or
-`main`, and `<file>` is `acceptance-criteria.json`, `spec.md` or `build-plan.md`. When
-`qory.start_artifacts` is missing, or a file cannot be read, or `<name>` is not a folder
-name of letters, digits, `.`, `_` and `-` other than `.` and `..`, stop and write no file.
+`qory.start_artifacts`, or when it is `""`, `/tmp/qory-artifacts` where that folder exists,
+else `.qory/artifacts`. In `<start>/index.json`, for each type `acceptance-criteria`, `spec`
+and `build-plan`, leave out each entry of `artifacts` whose newest version with no
+`cancelled: true` has `withdrawn: true`. Take the entry left named `main`, missing or empty,
+else the one entry left. Read `<start>/<type>/<name>/v<N>/<file>`: `<N>` is its
+`newest_version`, `<name>` its `name` or `main`, and `<file>` is `acceptance-criteria.json`,
+`spec.md` or `build-plan.md`. When `qory.start_artifacts` is missing, or a file cannot be
+read, or `<name>` is not a folder name of letters, digits, `.`, `_` and `-` other than `.`
+and `..`, stop and write no file.
 
 ## The area
 
