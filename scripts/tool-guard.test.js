@@ -770,9 +770,12 @@ test('the guard reads no file of a pulled version that index.json does not list 
   for (const command of ['qory artifact pull acceptance-lock', '/qory/qory artifact pull']) {
     assert.equal(unlocked.call(claude('Bash', { command })), null);
   }
-  firstLine(unlocked.call(claude('Bash', { command: 'qory artifact pull > x.json' })),
-    'Run `qory artifact pull acceptance-lock`');
+  for (const command of ['qory artifact pull > x.json', 'qory artifact pull $(node x.js)']) {
+    firstLine(unlocked.call(claude('Bash', { command })), 'Run `qory artifact pull acceptance-lock`');
+  }
   assert.equal(unlocked.call(writeOf(path.join(unlocked.store, 'points.json'), null)), null);
+  firstLine(unlocked.call(writeOf(path.join(unlocked.store, 'spec.md'), null)),
+    'Run `qory artifact pull acceptance-lock`');
 });
 
 test('the guard reads no file that a pull did not return, beside the files that it did', () => {

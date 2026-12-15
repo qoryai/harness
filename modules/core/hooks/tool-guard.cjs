@@ -1901,11 +1901,12 @@ function segmentWrites(segment) {
   return redirectTargets(segment).length > 0;
 }
 
-// pulls reports whether segment is `qory artifact pull` with no redirect.
+// pulls reports whether segment is `qory artifact pull` with no redirect and no prefix that the
+// guard does not read.
 function pulls(segment) {
   const [first, second, third] = plainWords(segment.words);
   return path.basename(first) === 'qory' && second === 'artifact' && third === 'pull' &&
-    !segmentWrites(segment);
+    !segment.blind && !segmentWrites(segment);
 }
 
 // redirectTargets returns the files that the redirects of a simple command write, and the
@@ -2767,9 +2768,10 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   // more than one link, which can be a hard link to a locked file, as sameFile finds it.
   if (paths.some((full) => inside(full, root) || linkedFile(full))) {
     const { files = [], what, problem, type, retry, fix } = lockOf();
-    // A write in the artifact folder, such as points.json, passes a lock that cannot be read, so
-    // that the session can still end with its points.
-    if (problem && !(artifacts && paths.every((full) => inside(full, artifacts)))) {
+    // A write of points.json at the top of the artifact folder passes a lock that cannot be
+    // read, so that the session can still end with its points.
+    if (problem && !(artifacts && paths.every((full) =>
+      fold(full) === fold(path.join(artifacts, 'points.json'))))) {
       return unread({ type, problem, fix });
     }
     const file = paths.find((full) => files.some((one) => fold(one) === fold(full) ||
