@@ -4708,9 +4708,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `$QORY_HARNESS_HOME` at its start, no glob, brace, parenthesis or quote, and the other
   words set no variable and have no parenthesis outside quotes, as `${x:=a}` and the `=(ls)`
   of zsh do.
-  The reports guard and the tool guard read a group of zsh, as in `.(r|x)eports` or
-  `rm -rf chec(k|x)s`, as a glob, and the Cursor matcher sends a command with `(` to the
-  guard.
+  The tool guard reads a group of zsh, as in `rm -rf chec(k|x)s`, as a glob.
 - Each git of a reviewer's shell runs with `--no-pager --no-optional-locks -c
   core.hooksPath=/dev/null -c core.fsmonitor=false -c log.showSignature=false`, and `git
   diff`, `git show` and `git log` with `--no-ext-diff --no-textconv`. A git without them is
