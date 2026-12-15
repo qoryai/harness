@@ -353,7 +353,7 @@ is `{track: fast-track}`.
   has `when`: at most 2 rounds of `implement-fast-track` and `review-fast-track`
   (`process.yaml:103-115`). The condition of a loop is a key of its entry, beside `loop`. A
   clean review leaves the loop. A second review with a blocking finding open ends
-  `changes-requested` (`skills/workflow-review-fast-track/SKILL.md:97-99`), and the
+  `changes-requested` (`skills/workflow-review-fast-track/SKILL.md:60-62`), and the
   stage ends with `round_limit`, for a member.
 - A changed file of `## Track` can be in another folder of the run, as "Folders of a run"
   lists.
