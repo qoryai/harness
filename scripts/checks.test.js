@@ -348,8 +348,8 @@ test('proposal: ## Commands has at most a serve row, each with a Source', () => 
 });
 
 test('proposal: the lint, build and full rows of an older proposal count for nothing', () => {
-  // lib/check-commands.cjs works these commands out for the checkout, so a stored proposal
-  // with them passes, whatever their cells, and a second row of one is no finding.
+  // The repository's qory.yaml sets these commands, so a stored proposal with them passes,
+  // whatever their cells, and a second row of one is no finding.
   passes(push(withCommands(LINT, BUILD, FULL, LINT), 'proposal'));
   passes(push(withCommands(LINT, BUILD, '| full | none | none | none | none | |',
     '| types | `tsc {path}` | `**` | `x.xml` | tap | the manual |'), 'proposal'));

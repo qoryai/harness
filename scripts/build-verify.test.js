@@ -168,8 +168,8 @@ App address: \`http://localhost:3000/\`
 | serve | \`npm run dev\` | none | none | none | found: \`package.json:6\` |
 `;
 
-// OLD_ROWS are the rows of the kinds that a build plan had before the run worked out lint,
-// types, build and the full suite itself.
+// OLD_ROWS are the rows of the kinds that a build plan had before the repository's qory.yaml
+// set lint, types, build and the full suite.
 const OLD_ROWS = ['| full | `npm test` | none | `reports/junit.xml` | junit | found: `package.json:12` |',
   '| lint | none | none | none | none | The storefront has no linter. |',
   '| types | `npx tsc --noEmit` | none | none | none | found: `package.json:9` |',

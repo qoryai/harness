@@ -5318,9 +5318,9 @@ test('a relock takes a new install at the push only of commands.install of the r
   passes(push(thirty, limited));
 });
 
-test('lock --verify gives a further base that git cannot list the line on its history', () => {
+test('lock --verify gives a further base that its HEAD does not descend from the line on its history', () => {
   // Catches: the line for a member ahead of the fix that the session can take.
-  const { work, commit } = installWork(false);
+  const { work, commit } = installWork();
   const shop = path.join(work, '.qory/repositories/example-org/shop');
   writeJson(path.join(shop, CHECK_PATH), CHECK_TEXT);
   commitAll(shop);

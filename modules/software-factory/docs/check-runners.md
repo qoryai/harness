@@ -386,8 +386,8 @@ qory's scope check of a folder other than `.` gives the verb `--folder <name>` (
 folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and the other kinds
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
-`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:156-167`, `:183-185`, `:199`,
-`:997-1006`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`, `:459-476`).
+`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:156-171`, `:187-189`, `:203`,
+`:1001-1010`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`, `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no
 member `folders`.

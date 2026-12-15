@@ -927,6 +927,8 @@ test('run: on the fast track, targeted exits 3, and a proposal with no table too
   const inputs = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS));
   const got = call(dir, ['run', 'targeted', '--inputs', inputs]);
   assert.equal(got.status, 3, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Run lint or build: the fast track has no targeted command.',
+    '  ## Commands of the approved proposal has no targeted row.']);
   const bare = proposed(dir, '## Track\n\n' + FAST_TRACK + '\n');
   const lint = call(dir, ['run', 'lint', '--inputs', bare]);
   assert.equal(lint.status, 3, lint.out);

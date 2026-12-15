@@ -138,7 +138,7 @@ test('the session reads the approved proposal, starts the developer once and com
   for (const call of step.match(/`(?:<skill folder>\/checks\.cjs )?(?:prove|run lint|run build|freeze small-change|step begin small-change)[^`]*`/g)) {
     if (call !== '`prove`') assert.match(call, /--inputs <inputs>/, call);
   }
-  // The fast track has no command for these two, which exit 3 there.
+  // The workflow runs lint and build only: it calls no run types, run targeted or run locked.
   assert.doesNotMatch(WORKFLOW, /run types|run targeted|run locked/);
   // One start of the developer, and no debugger.
   assert.doesNotMatch(WORKFLOW, /debugger/);

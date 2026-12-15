@@ -164,7 +164,11 @@ module.exports = (lib) => {
     // run targeted takes each targeted row of its paths, and a fast kind the command of
     // qory.yaml.
     const rows = kind === 'targeted' ? plan.commands.targeted || [] : null;
-    const row = rows ? rows[0] : fixedRow(io, kind, inputs, work.top, place.folder);
+    const row = rows ? rows[0] : repositoryRow(io, kind, inputs, work.top, place.folder);
+    if (!row && plan.fast) {
+      throw new Missing(`Run lint or build: the fast track has no ${kind} command.`,
+        [`${section} of the approved proposal has no ${kind} row.`]);
+    }
     if (!row) {
       throw new Missing(fit(`Add the kind ${kind} to ${section} of the build plan, then push ` +
         `it: version ${plan.version} has none.`));
@@ -299,11 +303,11 @@ module.exports = (lib) => {
     }, designed ? 0 : mustFail ? 1 : undefined);
   }
 
-  // fixedRow returns { command } of kind, a fast kind, as the qory.yaml of the checkout whose
+  // repositoryRow returns { command } of kind, a fast kind, as the qory.yaml of the checkout whose
   // top folder is top sets it, from inputs, or from the entry of folder, a folder of the run
   // below the working folder (commands of lib/repository-settings.cjs). command is null for
   // none. Inputs that cannot be read exit 3.
-  function fixedRow(io, kind, inputs, top, folder) {
+  function repositoryRow(io, kind, inputs, top, folder) {
     const got = repositorySettings.commands({ inputs: inputs && path.resolve(io.cwd, inputs),
       top, env: io.env, folder });
     if (got.problem) throw new Missing(got.problem, got.more);

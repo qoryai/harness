@@ -1925,10 +1925,10 @@ module.exports = (lib) => {
   // Result file lies in its repository and outside the locked files (manifestProblem), each
   // step's command is its check's command, and each kept file lies in a folder of
   // put_back.folders and is no locked file. qory runs the lock that source.json of the step
-  // results names. install is the one of installsOf, with the settings of the inputs.json of
-  // the run, or of the harness report outside one, and their full-suite limit as its minutes
-  // (settingsOf). A further base whose files git cannot list gets the finding on the history
-  // of its repository, ahead of any finding on install.
+  // results names. install is the one of installsOf, with commands.install of qory.commands
+  // in the inputs.json of the run, or of the entry of a folder, and none outside a run, and the
+  // full-suite limit as its minutes (settingsOf). Inputs that cannot be read give their
+  // finding, ahead of any finding on the manifest or on the history of a repository.
   function verifyManifest(data, io) {
     const stored = data.step_manifest;
     // A file that lockedFiles stops on has its finding, and the manifest adds nothing to it.
