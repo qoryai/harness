@@ -416,9 +416,8 @@ test('the agents of the walkthrough have their tier, tools, guardrails and stops
 });
 
 test('the agents of the walkthrough read the criteria that the verification checked', () => {
-  // Catches: an agent that reads the newest criteria, while check walkthrough judges
-  // ## Criteria against the version that matrix wrote as criteria_version (criteriaVersion of
-  // lib/build.cjs), so that the check refuses the rows of a newer version.
+  // Catches: an agent that reads the newest criteria, while the verification judged the
+  // version that matrix wrote as criteria_version, so the rows name a newer version.
   for (const name of ['walkthrough-writer', 'walkthrough-reviewer']) {
     const text = read('agents', `${name}.md`).replace(/\s+/g, ' ');
     assert.ok(text.includes('the acceptance criteria that the verification checked: ' +
