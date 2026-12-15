@@ -4087,9 +4087,10 @@ test('the writer and the skill write a check of another folder in that folder', 
     '<name> at <folder>; <name> at <folder>`');
   says(folders, 'For each folder that a Check path names, run the calls of steps 5 to 7 of ' +
     '"The order of the run" in that folder too: `scope` and `freeze` with `--folder <name>`, ' +
-    'after which `commit` stays as it is, and the git calls with ' +
-    '`-C .qory/change-requests/<name>`, that folder\'s start commit, and `<name>: ` before ' +
-    'each path.');
+    'after which `commit` stays as it is, and `git -C .qory/change-requests/<name> status ' +
+    '--porcelain --untracked-files=all` and `git -C .qory/change-requests/<name> diff ' +
+    '--name-only --no-renames <start commit>` with that folder\'s start commit, and ' +
+    '`<name>: ` before each path.');
   says(agent('acceptance-check-writer'), 'and a file of a folder of your line "Folders:" by its ' +
     'path `<folder>/<path>`');
   says(folders, 'is the file `<folder>/<path>`.');

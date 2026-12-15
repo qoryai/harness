@@ -297,7 +297,9 @@ test('the session scripts the demos after the last deliverable and before the fi
       'such as browser-screens.", start no agent, and end as "Points" of `running-a-workflow` ' +
       'lists, with one `run_again` point. Its text is "The demo scenarios need a module that ' +
       'scripts demos, and this workspace has none, so the run wrote no demo script." and its ' +
-      '`fix` is "Add a module that writes demo scripts, such as browser-screens."');
+      '`fix` is that first line.');
+    contains(demos, 'With 2 or 3, end as "Failures" lists, with the step "the check of the demo ' +
+      'scripts".');
     contains(demos, 'Otherwise load the skill `scripting-demos`, and follow it for the ' +
       'scenarios that `demo check` names.');
     // The skill and the role are named in plain words: a ${qory:...} reference would fail the
