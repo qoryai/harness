@@ -638,7 +638,8 @@ test('lock stops when the pulled artifacts lack the build plan that it records',
   const result = lock(root, working(), DRAFT);
   exitsWith(result, 3);
   assert.deepEqual(result.lines.slice(0, 2), ['Run `qory artifact pull build-plan --version 2`, ' +
-    'then check again.', '  The store lacks build-plan version 2, the newest version that counts.']);
+    'then check again.',
+    '  The store lacks build-plan version 2, the newest version that counts.']);
 });
 
 test('the folder of a check keeps its Files cells, and a file at the top folder keeps all', () => {

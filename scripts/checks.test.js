@@ -3912,7 +3912,8 @@ test('check: an index.json that contradicts itself exits 3', () => {
   assert.match(result.lines[1], /^ {2}newest_version of proposal in index.json is 3/);
 });
 
-test('check: newest_version leaves out a version of a cancelled run, as the run API sets it', () => {
+test('check: newest_version leaves out a version of a cancelled run, as the run API sets it',
+  () => {
   const cancelled = ['index.json', /"number": 2,/, '"number": 2,\n"cancelled": true,'];
   const current = fixture(cancelled, ['index.json', /"newest_version": 2,/,
     '"newest_version": 1,']);

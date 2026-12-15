@@ -162,7 +162,8 @@ test('copy takes the artifact folder of the tool guard', () => {
   const env = { ...process.env, CLAUDE_PROJECT_DIR: checkout };
   delete env.QORY_RUN_ID;
   const result = spawnSync(process.execPath, [path.join(plugin, 'skills', 'running-a-workflow',
-    'versions.cjs'), 'copy', 'proposal', '2'], { cwd: path.join(checkout, 'src'), env, encoding: 'utf8' });
+    'versions.cjs'), 'copy', 'proposal', '2'],
+    { cwd: path.join(checkout, 'src'), env, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   assert.ok(fs.existsSync(path.join(checkout, '.qory', 'artifacts', 'proposal.md')));
 });
