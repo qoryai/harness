@@ -1,15 +1,18 @@
 // The check commands that the composed modules offer: the rows of check-commands.json at the
 // top of each module, in the form of schemas/check-commands.schema.json, read from the folders
-// that moduleFolders of core returns. The kinds of a plan, targeted and serve: the verb
-// commands prints them for the build planner, and the check of ## Commands of a build plan and
-// a proposal reads them for a Source of the form "module: <name>". The kind targeted takes a
-// row of each module, one per test tool.
+// that moduleFolders of core returns. The verb commands prints them for the build planner, and
+// the check of ## Commands of a build plan and a proposal reads them for a Source of the form
+// "module: <name>". The kinds are those of a plan, targeted and serve. A repository picks one
+// module for a kind under harness.extensions.software-factory.check_commands of its qory.yaml.
+// The kind targeted takes a row of each module, one per test tool, while no tracked file
+// matches the tests of two.
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
 
 const git = require('./git.cjs');
+const repositorySettings = require('./repository-settings.cjs');
 const { SCHEMAS } = require('./template.cjs');
 
 const FILE = 'check-commands.json';
@@ -21,6 +24,7 @@ const CHANGE_FILE = 'change-commands.json';
 // look for the file in the checkout of the run; the name finds the module where its
 // repository keeps it and in the harness home, where qory composes it at modules/<name>/.
 const fileLabel = (name, base = FILE) => `${base} of the module ${name}`;
+const KEY = 'check_commands';
 // The most bytes of one check-commands.json: a module has a few rows.
 const MAX_BYTES = 256 * 1024;
 // The most characters of the first line of a finding: the fix.
@@ -36,7 +40,7 @@ const COMMAND_COLUMNS = ['Kind', 'Command', 'Test files', 'Result file', 'Result
   'Source'];
 
 module.exports = (lib) => {
-  const { Missing, cut, globs, moduleFolders, readFile, schema } = lib;
+  const { Missing, cut, globs, moduleFolders, plainLine, readFile, schema, short } = lib;
 
   const loaded = new Map();
   // rowSchema returns the schema of the file base, check-commands.json or
@@ -161,6 +165,15 @@ module.exports = (lib) => {
     return null;
   }
 
+  // shared returns { modules, path } of the first of files that the tests of the rows of two
+  // or more of offered match: the modules of those rows and the file, or null. Only the verb
+  // pays the cost of sharedFile here, with two or more modules for a kind of BY_TESTS and no
+  // pick.
+  function shared(offered, files) {
+    const both = sharedFile(offered.map((one) => one.row.tests), files);
+    return both && { modules: both.at.map((place) => offered[place].module), path: both.path };
+  }
+
   // placeholders returns each placeholder of command, in order, such as ['{path}'].
   const placeholders = (command) => command.match(PLACEHOLDER) || [];
 
@@ -189,12 +202,113 @@ module.exports = (lib) => {
   const kindWords = (list, verb) => `${names(list, 'and')} ` +
     (list.length > 1 ? verb : { have: 'has' }[verb] || `${verb}s`);
 
+  // picks returns the object check_commands of settings, the object software-factory, or {}.
+  // A value in another form exits 3 with the findings of the schema, as limits of
+  // lib/limits.cjs does for its key, each with the qory.yaml of folder (fileOf).
+  function picks(settings, folder = '.') {
+    const findings = repositorySettings.check(settings, [KEY]).map((one) => fileOf(one, folder));
+    if (findings.length) throw new Missing(findings[0], findings.slice(1), true);
+    return (settings && settings[KEY]) || {};
+  }
+
+  // fileOf returns finding, a finding on a setting of qory.yaml, with the qory.yaml of folder
+  // named at the end of its second line, for a folder of the run other than '.': its picks
+  // come from that file. The first line keeps the words "in qory.yaml": with the path of the
+  // folder it would pass the limit of a first line, and a point of the run takes its text
+  // from the second line.
+  function fileOf(finding, folder) {
+    if (folder === '.' || folder === null) return finding;
+    const [first, second, ...more] = finding.split('\n');
+    const file = `The file is ${folder}/qory.yaml.`;
+    return [first, second === undefined ? file : `${second} ${file}`, ...more].join('\n');
+  }
+
+  // folderSettings returns the object software-factory of the settings of folder, a folder of
+  // the run below the working folder of context, from its entry in qory.change_requests of the
+  // inputs of context (entryExtensions), or undefined with no inputs or a folder of null. A
+  // fault of the inputs exits 3.
+  function folderSettings(context, folder) {
+    if (folder === null || !context.inputs) return undefined;
+    const got = repositorySettings.readQory(context.workingFolder || process.cwd(),
+      context.inputs, context.env);
+    const found = got.problem ? { problem: 'Give --inputs the inputs.json that qory wrote ' +
+      'for the run.', more: [`${got.problem}.`] }
+      : repositorySettings.entryExtensions(got.qory, folder);
+    if (found.problem) throw new Missing(found.problem, found.more);
+    return found.settings;
+  }
+
   // names returns the names of list, one module each, joined with word, such as "jest or
   // vitest", and with commas from three names on, such as "ava, jest, or vitest".
   const names = (list, word) => {
     if (list.length < 3) return list.join(` ${word} `);
     return `${list.slice(0, -1).join(', ')}, ${word} ${list[list.length - 1]}`;
   };
+
+  // setting returns the words of the pick of kind in qory.yaml, with its whole path, as a
+  // person writes it in qory.yaml.
+  // For a folder of the run other than '.', it names the qory.yaml of that folder.
+  const setting = (kind, folder = '.') => `harness.extensions.software-factory.${KEY}.${kind} ` +
+    `in ${folder === '.' || folder === null ? '' : `${folder}/`}qory.yaml`;
+
+  // pickLine returns { line, named }: line is the first line of a finding on the pick of kind,
+  // the fix, with the names of modules when it keeps at most LINE characters, else with no
+  // name, and named says which.
+  function pickLine(kind, modules) {
+    const full = `Set ${setting(kind)} to ${names(modules, 'or')}.`;
+    return [...full].length <= LINE ? { line: full, named: true }
+      : { line: `Set ${setting(kind)} to one module.`, named: false };
+  }
+
+  // choose returns { lines, findings } for the offers of byKind and the picks of chosen: one
+  // { kind, module, row } per kind that a module offers. A pick wins for its kind. Two modules
+  // or more for a kind with no pick, and a pick of a module that offers no command for its
+  // kind, are findings, the fix first. The line after the fix names the modules. A kind of
+  // BY_TESTS with no pick gets one line per module, and a finding only when one of files, the
+  // tracked files of the checkout, matches the tests of two modules. With no such file the
+  // kind needs no pick, so the fix of a pick of a module that offers nothing is to take the
+  // pick out of qory.yaml.
+  function choose(byKind, chosen, files) {
+    const lines = [];
+    const findings = [];
+    for (const kind of kinds()) {
+      const offered = byKind.get(kind);
+      const modules = offered.map((one) => one.module);
+      const pick = Object.hasOwn(chosen, kind) ? chosen[kind] : undefined;
+      if (pick !== undefined) {
+        const picked = offered.find((one) => one.module === pick);
+        if (picked) {
+          lines.push({ kind, ...picked });
+        } else if (offered.length && BY_TESTS.has(kind) && !shared(offered, files)) {
+          findings.push(`Remove harness.extensions.software-factory.${KEY}.${kind} from ` +
+            `qory.yaml.\n${cut(pick, 40)} offers no ${kind} check command for this checkout.`);
+        } else if (offered.length) {
+          const { line, named } = pickLine(kind, modules);
+          const offer = modules.length === 1 ? 'offers' : 'offer';
+          findings.push(`${line}\n${cut(pick, 40)} offers no ${kind} check command for this ` +
+            `checkout.${named ? '' : ` ${names(modules, 'and')} ${offer} one.`}`);
+        } else {
+          findings.push(`Remove harness.extensions.software-factory.${KEY}.${kind} from ` +
+            `qory.yaml.\nNo module offers ${kind} check commands for this checkout.`);
+        }
+      } else if (offered.length === 1) {
+        lines.push({ kind, ...offered[0] });
+      } else if (BY_TESTS.has(kind)) {
+        const both = shared(offered, files);
+        if (both) {
+          const example = short(plainLine(both.path), 80);
+          findings.push(`${pickLine(kind, both.modules).line}\n${names(both.modules, 'and')} ` +
+            `offer ${kind} commands for the same files, such as ${example}.`);
+        } else {
+          for (const one of offered) lines.push({ kind, ...one });
+        }
+      } else if (offered.length > 1) {
+        findings.push(`${pickLine(kind, modules).line}\n${names(modules, 'and')} offer ` +
+          `${kind} check commands.`);
+      }
+    }
+    return { lines, findings };
+  }
 
   // lineText returns the line of a command as the verb prints it: the kind, the command, the
   // globs of tests, each in backticks, the result file, its format and the module, with none
@@ -204,14 +318,14 @@ module.exports = (lib) => {
     row.result ? row.result.file : 'none', row.result ? row.result.format : 'none',
     `module: ${module}`].join(' | ') + (row.address ? `\nApp address: ${row.address}` : '');
 
-  // offeredCommands returns { lines } of the modules of plugin for the checkout whose top
-  // folder is top: one line per module that offers a kind of a plan. A failed git ls-files
-  // exits 3.
-  function offeredCommands({ plugin, env, top }) {
+  // offeredCommands returns { lines, findings } of the modules of plugin for the checkout whose
+  // top folder is top, with the picks of settings, the object software-factory. A failed git
+  // ls-files exits 3.
+  function offeredCommands({ plugin, env, top, settings, folder = '.' }) {
     const files = listed(git.ok(Missing, top, ['ls-files', '-z'],
       'Run commands in the checkout of the work', { env, raw: true }));
-    const byKind = offers(moduleRows(plugin), files);
-    return { lines: kinds().flatMap((kind) => byKind.get(kind).map((one) => ({ kind, ...one }))) };
+    const got = choose(offers(moduleRows(plugin), files), picks(settings, folder), files);
+    return { lines: got.lines, findings: got.findings.map((one) => fileOf(one, folder)) };
   }
 
   // checkoutFiles returns the tracked files of the checkout of folder in the check of context,
@@ -250,8 +364,12 @@ module.exports = (lib) => {
   }
 
   // moduleSource returns null when module offers command for kind, as offers reads the files of
-  // the checkout of folder, as checkoutFiles takes it, or why not. A push check, and a check in
-  // a folder that is in no checkout, take a row of any when. end --offline checks nothing here.
+  // the checkout of folder, as checkoutFiles takes it, or why not. A pick of another module for
+  // kind counts: the module of a pick is the one that offers kind. The picks are those of the
+  // qory.yaml of folder: of the run's repository for '.', else of its entry in
+  // qory.change_requests (folderSettings), and none for a folder that the run lacks. A push
+  // check, and a check in a folder that is in no checkout, take a row of any when. end
+  // --offline checks nothing here.
   // shortcut: a push check has no checkout, so a row of any when counts there; replace it when
   // qory gives the push check the list of files.
   function moduleSource(context, kind, module, command, folder = '.') {
@@ -260,12 +378,20 @@ module.exports = (lib) => {
     if (context.offline) return null;
     if (!context.moduleOffers) context.moduleOffers = new Map();
     if (!context.moduleOffers.has(folder)) {
-      context.moduleOffers.set(folder, offers(moduleRows(context.plugin),
-        checkoutFiles(context, folder)));
+      const files = checkoutFiles(context, folder);
+      const settings = folder === '.' ? context.extensions()['software-factory']
+        : folderSettings(context, folder);
+      context.moduleOffers.set(folder, { byKind: offers(moduleRows(context.plugin), files),
+        chosen: picks(settings === undefined ? {} : settings, folder) });
     }
-    const rows = (context.moduleOffers.get(folder).get(kind) || [])
-      .filter((one) => one.module === module).map((one) => one.row.command);
+    const { byKind, chosen } = context.moduleOffers.get(folder);
+    const pick = Object.hasOwn(chosen, kind) ? chosen[kind] : undefined;
+    const rows = (byKind.get(kind) || []).filter((one) => one.module === module &&
+      (pick === undefined || pick === module)).map((one) => one.row.command);
     if (rows.includes(command)) return null;
+    if (pick !== undefined && pick !== module) {
+      return `${setting(kind, folder)} picks ${cut(pick, 40)}`;
+    }
     if (!rows.length) {
       return `module ${cut(module, 40)} offers no ${kind} command for this checkout`;
     }
@@ -273,8 +399,8 @@ module.exports = (lib) => {
   }
 
   return {
-    offeredCommands, lineText, moduleSource, checkoutFiles, isTop,
-    sharedFile, placeholders, testsRule,
+    offeredCommands, lineText, moduleSource, checkoutFiles, isTop, sharedFile, placeholders,
+    testsRule,
     testFiles, COMMAND_COLUMNS, PLACEHOLDER, moduleRows, applies, listed,
     CHANGE_FILE, fileLabel,
     // The kinds whose row has Test files and whose command may have a placeholder, in words

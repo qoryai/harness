@@ -2,21 +2,29 @@
 // lib/check-commands.cjs reads them.
 //
 //   commands [--inputs <path> [--only-with-target]]
-//       prints one line per module that offers a command for a kind of a plan, targeted or
-//       serve, `<kind> | <command> | <test files> | <result file> | <format> | module:
+//       prints one line per kind that a module offers a command for, and for targeted one
+//       per module, `<kind> | <command> | <test files> | <result file> | <format> | module:
 //       <name>`, with `App address: <url>` after the line of serve. With no line, it prints
-//       "No module offers check commands.". With --only-with-target, a run whose inputs.json
-//       has no target reads no checkout, and the verb prints "No module offers check
-//       commands: the run has no target.". Without it, the verb reads the checkout in every
-//       run.
+//       "No module offers check commands.". It exits 1 when qory.yaml leaves the module of a
+//       kind open: two modules offer the kind and qory.yaml picks neither, it picks a module
+//       that offers no command for the kind, or it picks one for a kind that no module
+//       offers. For targeted, two modules leave it open only when a tracked file matches the
+//       tests of both. It then prints the lines of the other kinds first, and the findings
+//       after them. With --only-with-target, a run whose inputs.json has no target reads no
+//       checkout, and the verb prints "No module offers check commands: the run has no
+//       target.". Without it, the verb reads the checkout in every run.
 //   commands --inputs <path> --folder <name> [--only-with-target]
 //       prints the same lines for the checkout of the folder <name> of the run: the folder of
 //       the change request of that name in qory.change_requests of inputs.json, with why
-//       source, below the working folder. A name that inputs.json does not list so, and a
-//       folder that is no checkout, exit 3.
+//       source, below the working folder. The picks are those of the qory.yaml of that folder,
+//       which qory writes in the entry as harness_extensions, and a finding names that file. A
+//       name that inputs.json does not list so, a folder that is no checkout, and an entry with
+//       no harness_extensions or one that is no map, exit 3.
 //
-// It writes nothing. Exit 3 means that the checkout or a check-commands.json cannot be read,
-// or, with --folder or --only-with-target, inputs.json.
+// The picks are under harness.extensions.software-factory.check_commands: read from the
+// inputs.json of --inputs in a run, else from .qory/harness-report.json, as
+// lib/repository-settings.cjs reads them. It writes nothing. Exit 3 means that the checkout,
+// a check-commands.json or the settings cannot be read.
 'use strict';
 
 const path = require('node:path');
@@ -34,8 +42,11 @@ const FOLDER = '--folder';
 module.exports = (lib) => {
   const { Missing, brief, hasTarget, isTop, lastingFolders, lineText, offeredCommands } = lib;
 
-  // folderOf returns the top folder of the checkout of the folder name of the run, below top,
-  // the working folder, as lastingFolders reads qory.change_requests of inputs.
+  // folderOf returns { top, folder, settings } of the folder name of the run, below top, the
+  // working folder, as lastingFolders reads qory.change_requests of inputs: the top folder of
+  // its checkout, its path below top, and the settings of its entry, as entryExtensions reads
+  // them. An entry with no harness_extensions exits 3, as inputs with no
+  // qory.harness_extensions do.
   function folderOf(io, inputs, top, name) {
     const got = repositorySettings.readQory(top, inputs, io.env);
     if (got.problem) throw new Missing('Give --inputs the inputs.json that qory wrote for the run.',
@@ -54,7 +65,9 @@ module.exports = (lib) => {
       throw new Missing('Start the run again: the folder of the change request is no checkout.',
         [`${folder} has no checkout of its own.`]);
     }
-    return found;
+    const settings = repositorySettings.entryExtensions(got.qory, folder);
+    if (settings.problem) throw new Missing(settings.problem, settings.more);
+    return { top: found, folder, settings: settings.settings };
   }
 
   function run(io, args) {
@@ -65,8 +78,16 @@ module.exports = (lib) => {
       return 0;
     }
     const working = git.top(Missing, io.cwd, io.env);
-    const top = name === undefined ? working : folderOf(io, inputs, working, name);
-    const { lines } = offeredCommands({ plugin: io.plugin, env: io.env, top });
+    const got = name === undefined ? repositorySettings.read({ inputs, top: working, env: io.env })
+      : { problem: null, ...folderOf(io, inputs, working, name) };
+    if (got.problem) throw new Missing(got.problem, got.more);
+    const { lines, findings } = offeredCommands({ plugin: io.plugin, env: io.env,
+      top: got.top || working, settings: got.settings, folder: got.folder || '.' });
+    if (findings.length) {
+      if (lines.length) io.out.write(`${lines.map(lineText).join('\n')}\n`);
+      io.print(findings, null);
+      return 1;
+    }
     if (!lines.length) {
       io.print([], 'No module offers check commands.');
       return 0;

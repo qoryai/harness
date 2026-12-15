@@ -121,8 +121,13 @@ start:
 ## Module commands
 
 The lines that `checks.cjs commands` prints, or the one line "No module offers check
-commands.", are the module lines: give them unchanged. When it exits with 2 or 3, end as
-"Failures" lists for the checks script.
+commands.", are the module lines: give them unchanged.
+
+When it exits with 1, each line after the module lines that starts with `Set ` or `Remove `
+is a finding. Run `step end plan failed`, start no agent, push nothing, and end the run as
+"Points" lists, with one `run_again` point per finding: its text is the indented line after
+it, without the indent, and its `fix` is the finding's line. With 2 or 3, end as "Failures"
+lists for the checks script.
 
 ## A person's comment on a criterion
 

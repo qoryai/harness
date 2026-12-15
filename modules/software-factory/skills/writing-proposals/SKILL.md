@@ -165,6 +165,12 @@ The session may give you module lines, of the form
 of the repository wins when it meets the rules above. Else copy the `serve` module line into
 the row.
 
+The session may also give you module points: the module pick for a kind of check in
+`qory.yaml` is missing or wrong, with its fix first. Only a person can settle a module
+point. List each under "What only a person can settle" as an `Add:` item: ask the person to
+make the change that its fix states, with the fix quoted as its source. It has no
+recommended option. For that kind, the rules above apply as with no module line.
+
 With no full test suite, write the track Standard.
 
 When the `serve` row has a command, write one line under the table: `App address: ` and the
@@ -271,6 +277,8 @@ pushes only the proposal.
 
 - Write a part that needs a question in the direction of the option you recommend. With no
   recommended option, list the item in your report as deciding the direction.
+- A module point needs no question to go on, and it never decides the direction: list it
+  as "The commands" says, and the run still pushes the proposal.
 - For a finding that only a person can settle and that does not decide the direction, follow
   the option you recommend, or with none, remove what the finding disputes.
 

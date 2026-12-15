@@ -4378,12 +4378,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Removed
 
-- The settings `check_commands` and `install_command` of `harness.extensions.software-factory`:
-  `commands.install` of `qory.yaml` takes the place of `install_command`. The module rows of
-  the kinds `lint`, `types`, `build`, `full` and `install`: the `pnpm` and `typescript`
-  modules have no `check-commands.json`, `nextjs` offers only `serve`, and `vitest` only
-  `targeted`. `checks.cjs commands` prints only the `targeted` and `serve` lines, and has no
-  findings (1247 (a)).
+- The setting `install_command` of `harness.extensions.software-factory`: `commands.install`
+  of `qory.yaml` takes its place. The module rows of the kinds `lint`, `types`, `build`,
+  `full` and `install`: the `pnpm` and `typescript` modules have no `check-commands.json`,
+  `nextjs` offers only `serve`, and `vitest` only `targeted`. `check_commands` keeps only
+  `targeted` and `serve`, and `checks.cjs commands` prints only their lines (1247 (a)).
 
 - Guards and limits that no run needed: the tool guard's rules for review, reviewer and hook
   sessions, `verification.json`, `.reports/matrix-record.json` and `.step-reports/`; the
